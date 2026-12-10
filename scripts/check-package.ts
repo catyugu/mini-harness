@@ -14,7 +14,8 @@ import type { ProfileEntry } from '@mini-harness/plugin-api/configuration';
 import type { PluginMetadata } from '@mini-harness/plugins/metadata';
 import { parseNpmPackResult } from './npm-pack.ts';
 import { workspaceExport, workspacePackages } from './workspace.ts';
-import { toolRecords } from '../test/support/runs.ts';
+import { readEventsUntil, toolRecords } from '../test/support/runs.ts';
+import { isRunning, type SessionSnapshot } from '@mini-harness/conversation/stream';
 import {
   createFixturePaths,
   createMockProvider,
@@ -521,12 +522,26 @@ async function checkPackage() {
       body: { message: string; model?: { provider: string; id: string } },
     ) => {
       const path = '/api/sessions/' + sessionId;
-      const { leafId } = await (await get(path + '/history')).json();
+      const {
+        leafId,
+        epoch,
+        sequence,
+        run: previous,
+      }: SessionSnapshot = await (await get(path + '/history')).json();
       assert.equal((await write(path + '/runs', 'POST', { ...body, target: { leafId } })).status, 202);
-      const { run } = await (await get(path + '/runs')).json();
-      const stream = await get(path + '/events?run=' + run.id);
+      const stream = await fetch(origin + path + '/events?epoch=' + epoch + '&after=' + sequence, {
+        headers,
+        signal: AbortSignal.timeout(30000),
+      });
       assert.equal(stream.status, 200);
-      return stream.text();
+      const events = await readEventsUntil(
+        stream,
+        (event) => event.type === 'run' && event.run.id !== previous?.id && !isRunning(event.run),
+      );
+      const result = events.at(-1);
+      assert.ok(result?.type === 'run');
+      assert.equal(result.run.state, 'completed', result.run.error);
+      return JSON.stringify(events);
     };
     const { id: sessionId } = await (await write('/api/sessions', 'POST', {})).json();
     assert.match(await runIn(sessionId, { message: 'Pack smoke test' }), /Mock response/);

@@ -2,6 +2,7 @@ import type { Observable } from '@mini-harness/ui-runtime/observable';
 import type { Resource } from '@mini-harness/ui-runtime/resource';
 import type { SessionSummary } from '@mini-harness/conversation/stream';
 import type { SessionRecord, SessionSearchResult } from '@mini-harness/sessions/identity';
+import type { ModelOptions } from '@mini-harness/llm/vocabulary';
 import type { RevisionTarget, RunSubmission } from '@mini-harness/conversation/api';
 import type { SessionSnapshot } from '@mini-harness/conversation/stream';
 
@@ -22,7 +23,7 @@ export interface ClientSession {
   subscribe(listener: () => void): () => void;
   refresh(): Promise<boolean>;
   submit(input: Omit<RunSubmission, 'target'>, revision?: RevisionTarget): Promise<{ messageId: string }>;
-  retry(): Promise<void>;
+  retry(options?: ModelOptions): Promise<void>;
   cancel(): Promise<void>;
   cancelQueue(item?: string): Promise<void>;
   fork(sourceEntryId: string): Promise<SessionRecord>;

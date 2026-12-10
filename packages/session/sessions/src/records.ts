@@ -37,6 +37,8 @@ export interface SessionCreation {
 export interface SessionInitialization {
   /** Repeatable initialization identity; publication with the same key returns the existing Session. */
   key?: string;
+  /** Check a new identity before persistence; an existing initialization key skips this check. */
+  validate?(session: SessionRecord): void;
   /** Initial records to append after inherited data, in order. */
   records: readonly LogRecord[];
   /** Original uploads supplied with the initialization records. */

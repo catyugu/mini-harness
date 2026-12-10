@@ -5,10 +5,12 @@ import {
   type PluginRecord,
   type SessionLogPort,
   type SessionLogReader,
+  type SessionEntry,
 } from '@mini-harness/sessions/log-api';
 import { defaultMessageMode, messageModes, type MessageMode, type QueueEntry } from './shared/stream.ts';
 
 import { DomainError } from '@mini-harness/platform/errors';
+import type { ModelOptions } from '@mini-harness/llm/vocabulary';
 import type { MessageOrigin } from '@mini-harness/input/message';
 import type { PreparedInput } from './execution-api.ts';
 
@@ -22,13 +24,13 @@ type InboxEvent =
   | { type: 'enqueue'; item: InboxItem }
   | { type: 'pause' | 'resume' }
   | { type: 'cancel'; ids: string[] }
-  | { type: 'retry'; id: string }
+  | { type: 'retry'; id: string; options: ModelOptions }
   | { type: 'fail'; id: string; runId: string; reason: string };
 
 export const inboxNamespace = 'runs/inbox';
 
-export function inboxRecord(event: InboxEvent): PluginRecord<InboxEvent> {
-  const record: PluginRecord<InboxEvent> = {
+export function inboxRecord<Event extends InboxEvent>(event: Event): PluginRecord<Event> {
+  const record: PluginRecord<Event> = {
     type: 'plugin-record',
     namespace: inboxNamespace,
     category: 'execution',
@@ -37,17 +39,13 @@ export function inboxRecord(event: InboxEvent): PluginRecord<InboxEvent> {
   if (event.type === 'enqueue') {
     record.key = 'input:' + event.item.id;
     record.attachments = event.item.original.attachments.map(({ id }) => id);
-  } else if (event.type === 'fail') {
-    record.key = 'failure:' + event.runId;
   }
   return record;
 }
 
 export function failedSubmission(log: SessionLogReader, runId: string) {
-  const failure = recordIn<InboxEvent>(log.latest(inboxNamespace, 'failure:' + runId), inboxNamespace)?.data;
-  if (failure?.type !== 'fail' || !inboxProjection(log).failures.has(failure.id)) return;
-  const input = recordIn<InboxEvent>(log.latest(inboxNamespace, 'input:' + failure.id), inboxNamespace)?.data;
-  if (input?.type === 'enqueue') return input.item;
+  return [...inboxProjection(log).failures.values()].reverse().find((failure) => failure.runId === runId)
+    ?.item;
 }
 
 function queueEntry(item: InboxItem): QueueEntry {
@@ -62,13 +60,12 @@ function queueEntry(item: InboxItem): QueueEntry {
 }
 
 class InboxProjection {
-  readonly seen = new Set<string>();
-  readonly timestamps = new Map<string, number>();
+  readonly accepted = new Map<string, { item: InboxItem; timestamp: number }>();
   readonly pending = new Map<string, InboxItem>();
-  readonly failures = new Map<string, QueueEntry>();
+  readonly failures = new Map<string, { item: InboxItem; runId: string; reason: string }>();
   paused = false;
 
-  apply(entry: import('@mini-harness/sessions/log-api').SessionEntry, log: SessionLogReader) {
+  apply(entry: SessionEntry) {
     const event = recordIn<InboxEvent>(entry, inboxNamespace)?.data;
     switch (event?.type) {
       case 'enqueue': {
@@ -82,11 +79,10 @@ class InboxProjection {
           typeof item.original?.userText !== 'string' ||
           !Array.isArray(item.original.attachments) ||
           !item.origin ||
-          this.seen.has(item.id)
+          this.accepted.has(item.id)
         )
           throw new Error('Invalid queued input');
-        this.seen.add(item.id);
-        this.timestamps.set(item.id, Date.parse(entry.timestamp));
+        this.accepted.set(item.id, { item, timestamp: Date.parse(entry.timestamp) });
         this.pending.set(item.id, item);
         if (item.origin.source === 'user') this.paused = false;
         break;
@@ -102,21 +98,17 @@ class InboxProjection {
         }
         break;
       case 'retry': {
-        const accepted = recordIn<InboxEvent>(
-          log.latest(inboxNamespace, 'input:' + event.id),
-          inboxNamespace,
-        )?.data;
-        if (accepted?.type !== 'enqueue') throw new Error('Missing accepted input');
+        const failed = this.failures.get(event.id);
+        if (!failed) throw new Error('Inbox input has not failed');
         this.failures.delete(event.id);
-        this.pending.set(event.id, accepted.item);
+        this.pending.set(event.id, { ...failed.item, ...event.options });
         this.paused = false;
         break;
       }
       case 'fail': {
         const item = this.pending.get(event.id);
         if (!item) throw new Error('Inbox input is not pending');
-        if (this.failures.size === 5) this.failures.delete(this.failures.keys().next().value!);
-        this.failures.set(item.id, { ...queueEntry(item), state: 'failed', reason: event.reason });
+        this.failures.set(item.id, { item, runId: event.runId, reason: event.reason });
         this.pending.delete(event.id);
         break;
       }
@@ -128,15 +120,19 @@ class InboxProjection {
   queue() {
     return [
       ...Array.from(this.pending.values(), queueEntry),
-      ...structuredClone([...this.failures.values()]),
+      ...[...this.failures.values()].map(({ item, reason }) => ({
+        ...queueEntry(item),
+        state: 'failed' as const,
+        reason,
+      })),
     ];
   }
 }
 
-export const inboxProjection = defineProjection({
+export const inboxProjection = defineProjection<InboxProjection, InboxProjection, object>({
   source: 'log',
   initial: () => new InboxProjection(),
-  apply: (state, entry, log) => state.apply(entry, log),
+  apply: (state, entry) => state.apply(entry),
   view: (state) => state,
 });
 
@@ -162,7 +158,7 @@ export class Inbox {
   }
 
   has(id: string) {
-    return this.state.seen.has(id);
+    return this.state.accepted.has(id);
   }
 
   get paused() {
@@ -205,12 +201,14 @@ export class Inbox {
     if (this.state.pending.has(item.id)) this.append({ type: 'fail', id: item.id, runId, reason });
   }
 
-  retry(id: string) {
-    this.append({ type: 'retry', id });
+  retry(id: string, options: ModelOptions) {
+    this.append({ type: 'retry', id, options });
   }
 
   private discard(matches: (item: Pick<InboxItem, 'id' | 'mode'>) => boolean, includeFailed = true) {
-    const items = includeFailed ? [...this.pending(), ...this.state.failures.values()] : this.pending();
+    const items = includeFailed
+      ? [...this.pending(), ...[...this.state.failures.values()].map(({ item }) => item)]
+      : this.pending();
     const ids = items.filter(matches).map((item) => item.id);
     if (ids.length) this.append({ type: 'cancel', ids });
   }

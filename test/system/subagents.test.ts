@@ -302,7 +302,12 @@ test('reopening a log after a failed settlement does not replay accepted input',
     release.release();
     await assert.rejects(active.result, /Run settlement could not be saved/);
     fault.mock.restore();
-    assert.equal(await sendRun(ctx, child.sessionId, 'Only this input runs now'), 'Done');
+    assert.match(sessions.logError(child.sessionId)!, /Could not save settlement/);
+    execution.send(child.sessionId, { message: 'Only this input runs now', origin: { source: 'user' } });
+    const next = expectPresent(execution.currentRun(child.sessionId), 'reopened child Run');
+    await next.result;
+    assert.equal(execution.result(child.sessionId, next.id)?.answer, 'Done');
+    assert.equal(sessions.logError(child.sessionId), undefined);
     assert.equal(execution.result(child.sessionId, child.runId)?.run.state, 'interrupted');
     assert.deepEqual(
       inputs(ctx, child.sessionId).map(({ text }) => text),

@@ -1,6 +1,6 @@
 import { messageRecord, transcriptMessage } from '../src/transcript.ts';
 import { prepareInput } from '@mini-harness/input/prepare';
-import { projectTimeline } from '../src/history.ts';
+import { createTimelineProjection } from '../src/history.ts';
 import { modelMessages } from '../src/model-context.ts';
 import { modelAuditEntries, requestSnapshot } from '@mini-harness/model-audit/api';
 import { modelRecord } from '../src/model-requests.ts';
@@ -166,6 +166,8 @@ async function fixture(
   };
   return { agent, ctx, sessions, tools, record };
 }
+
+const projectTimeline = createTimelineProjection().history;
 
 function queueInput(
   sessions: Sessions,

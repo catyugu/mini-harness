@@ -669,6 +669,7 @@ test('a stale HTTP Stop leaves the replacement run and its Inbox untouched', asy
   const cancelled = assert.rejects(queued.result, /Stopped by the user/);
   assert.deepEqual((await stop(queued.id)).body, { cancelled: true });
   await cancelled;
+  assert.equal(execution.result(id, queued.id)?.run.cancellationReason, 'stop');
 });
 
 test('uncertain catalog deletion rejects new input and lets an existing run stop', async (t) => {
@@ -868,7 +869,7 @@ test('retry continues an accepted failure without duplicating its user input', a
     .history(session.id)
     .timeline.filter(isViewMessage)
     .filter((message) => message.role === 'user');
-  execution.retry(session.id, acceptedId, log.leafId);
+  execution.retry(session.id, acceptedId, log.leafId, { thinkingLevel: 'off' });
   await expectPresent(execution.currentRun(session.id), 'continuation run').result;
   assert.deepEqual(
     execution
@@ -878,6 +879,7 @@ test('retry continues an accepted failure without duplicating its user input', a
     beforeRetry,
   );
   assert.equal(execution.info(session.id)?.state, 'completed');
+  assert.equal(execution.history(session.id).selection?.thinkingLevel, 'off');
   assert.deepEqual(
     modelMessages(log)
       .filter((message) => message.role === 'user')
@@ -902,16 +904,19 @@ test('delivery retry retains the accepted Message ID and discarded failures cann
     message: 'Retry the same input',
     mode: 'steer',
     messageId: 'retry-identity',
+    model: { provider: 'unavailable-model', id: 'missing' },
   });
   const failed = expectPresent(conversation.currentRun(id), 'failed delivery');
-  await assert.rejects(failed.result, /Delivery blocked/);
+  await assert.rejects(failed.result, /Unknown model/);
   assert.ok(
     conversation
       .snapshot(id)
       .timeline.some((entry) => entry.type === 'input' && entry.id === messageId && entry.state === 'failed'),
   );
   blocked = false;
-  conversation.retry(id, failed.id, sessions.log(id).leafId);
+  conversation.retry(id, failed.id, sessions.log(id).leafId, {
+    model: { provider: 'local-mock', id: 'mock-model' },
+  });
   await expectPresent(conversation.currentRun(id), 'retried delivery').result;
   assert.equal(
     conversation
@@ -943,6 +948,33 @@ test('delivery retry retains the accepted Message ID and discarded failures cann
   assert.throws(() => conversation.retry(id, failure.id, sessions.log(id).leafId), /No failed delivery/);
 });
 
+test('recovery keeps every failed delivery from one Run settled', async (t) => {
+  const { app, mock } = await fixture(t);
+  const { harnessSessions: sessions, harnessConversation: conversation } = app.runtime.ctx;
+  const { id } = await sessions.create();
+  const model = { provider: 'unavailable-model', id: 'missing' };
+  const messages = Array.from({ length: 6 }, (_, index) =>
+    conversation.send(id, { message: 'Rejected delivery ' + index, mode: 'steer', model }),
+  );
+  const failed = expectPresent(conversation.currentRun(id), 'shared failed Run');
+  await assert.rejects(failed.result, /Unknown model/);
+  await app.runtime.stop();
+  await app.runtime.start();
+  const restored = app.runtime.ctx.harnessConversation;
+  assert.deepEqual(
+    restored.settlements(id).map(({ id }) => id),
+    [failed.id],
+  );
+  assert.equal(restored.currentRun(id), undefined);
+  assert.deepEqual(
+    restored
+      .snapshot(id)
+      .timeline.flatMap((entry) => (entry.type === 'input' && entry.state === 'failed' ? [entry.id] : [])),
+    messages,
+  );
+  assert.equal(mock.requests.length, 0);
+});
+
 test('atomic creation publishes one first message across concurrent retries and restart', async (t) => {
   const { app } = await fixture(t);
   const command = { message: 'Atomic first input', messageId: 'create-retry' };
@@ -955,10 +987,16 @@ test('atomic creation publishes one first message across concurrent retries and 
   await app.runtime.stop();
   await app.runtime.start();
   const restored = app.runtime.ctx.harnessConversation;
+  await app.runtime.configuration.update([{ id: 'provider-local-mock', disabled: true }]);
   const retried = await restored.create({ ...command, message: 'A retry cannot replace accepted content' });
   assert.equal(retried.session.id, first.session.id);
   assert.equal(app.runtime.ctx.harnessSessions.list().length, 1);
   assert.equal(restored.currentRun(first.session.id), undefined);
+  await assert.rejects(
+    restored.create({ ...command, messageId: 'new-unavailable-input' }),
+    /Configure a model/,
+  );
+  assert.equal(app.runtime.ctx.harnessSessions.list().length, 1);
   assert.deepEqual(
     restored
       .history(first.session.id)
@@ -1036,6 +1074,10 @@ test(
     assert.equal(calls, 1);
     assert.equal(mock.requests.length, 2);
     const { timeline } = conversationHistory(app.runtime.ctx, id);
+    const interruption = timeline.find((entry) => entry.type === 'termination' && entry.id === first.id);
+    assert.ok(interruption?.type === 'termination');
+    assert.equal(interruption.state, 'cancelled');
+    assert.equal(interruption.cancellationReason, 'interrupt');
     assert.equal(toolRecords(timeline)[0]?.content.state, 'cancelled');
     assert.deepEqual(
       timeline
@@ -1292,6 +1334,8 @@ test('plugin events are visible before delivery and continue the same Run at a t
   execution.send(id, { message: 'Start', origin: { source: 'user' } });
   await entered.promise;
   const active = expectPresent(execution.currentRun(id), 'active run');
+  const inputEntryId = execution.info(id)?.inputEntryId;
+  assert.ok(inputEntryId);
   const event = { namespace: 'fixture', key: 'done', title: 'Fixture completed', text: 'Fixture result' };
   execution.postEvent(id, event);
   execution.postEvent(id, event);
@@ -1306,6 +1350,15 @@ test('plugin events are visible before delivery and continue the same Run at a t
   await active.result;
   assert.equal(execution.info(id)?.id, active.id);
   assert.equal(execution.result(id, active.id)?.answer, 'Event acknowledged');
+  assert.equal(execution.info(id)?.inputEntryId, inputEntryId, 'Session events keep the user input identity');
+  assert.equal(
+    execution.info(id)?.answerEntryId,
+    execution
+      .history(id)
+      .timeline.filter(isViewMessage)
+      .filter((entry) => entry.role === 'assistant')
+      .at(-1)?.id,
+  );
   assert.deepEqual(
     execution
       .history(id)

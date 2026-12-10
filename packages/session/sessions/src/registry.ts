@@ -261,6 +261,7 @@ export class SessionRegistry implements Sessions {
         creation = { ...input, title, workspaceId: source.workspaceId };
       }
       const session = Object.freeze(this.newSession(creation, origin, id));
+      initial.validate?.(session);
       const history = new SessionHistory(session.id);
       if (origin !== null) {
         this.inspectLog(origin.sessionId, (log) => {

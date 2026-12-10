@@ -1,3 +1,4 @@
+import { ModelOptionsProperties } from '@mini-harness/llm/schema';
 import { endpoint, Type } from '@mini-harness/transport/endpoint';
 import { SessionRecordSchema, SessionSearchResultSchema } from '@mini-harness/sessions/identity';
 import {
@@ -78,7 +79,7 @@ export const executionEndpoints = {
   retry: endpoint({
     method: 'POST',
     path: '/api/sessions/:id/runs/:run/retry',
-    input: Type.Object({ ...run, expectedLeafId: HistoryPositionSchema }),
+    input: Type.Object({ ...run, expectedLeafId: HistoryPositionSchema, ...ModelOptionsProperties }),
     output: Type.Object({ ok: Type.Literal(true) }),
   }),
   submit: endpoint({

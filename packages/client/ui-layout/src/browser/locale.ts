@@ -14,7 +14,6 @@ export const en = {
   panelHome: 'Workspace panel home',
   closePanel: 'Close workspace panel',
   tabError: 'Could not display this tab.',
-  confirmDeletion: 'Confirm deletion',
 } as const;
 export const zh: Record<keyof typeof en, string> = {
   conversations: '对话',
@@ -32,7 +31,6 @@ export const zh: Record<keyof typeof en, string> = {
   panelHome: '工作区面板首页',
   closePanel: '关闭工作区面板',
   tabError: '无法显示此标签页。',
-  confirmDeletion: '确认删除',
 };
 declare module '@mini-harness/ui-slots/browser/api' {
   interface LocaleNamespaceMap {

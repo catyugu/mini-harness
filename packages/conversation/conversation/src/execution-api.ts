@@ -29,7 +29,7 @@ export interface RunExecutionInput {
   /** Admit initial work once, then drain Steer and plugin events at a complete execution boundary. */
   advance(options?: {
     prepare?: PrepareDelivery;
-    selectEvents?: () => ResolvedModelOptions;
+    selectEvents?: (options: ModelOptions) => ResolvedModelOptions;
   }): Promise<boolean>;
   assistant(message: NativeAssistantMessage, displays?: readonly RecordPresentation[]): void;
   toolResult(
@@ -43,6 +43,12 @@ export interface RunExecutionInput {
 
 export interface RunExecution {
   readonly provider: Context;
+  /** Pure admission checks; delivery transforms run only at an execution boundary. */
+  validateInput?(
+    ctx: Context,
+    input: PreparedInput,
+    previous: ResolvedModelOptions | undefined,
+  ): string | undefined;
   execute(ctx: Context, sessionId: string, input: RunExecutionInput): Promise<void>;
 }
 

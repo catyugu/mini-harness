@@ -1,3 +1,4 @@
+import type { InboxItem } from './inbox.ts';
 import type { SessionEvent } from './session-events.ts';
 export { sessionEvent } from './session-events.ts';
 export type { SessionEvent } from './session-events.ts';
@@ -54,7 +55,7 @@ export interface Branches {
 
 export interface PreparedSubmission {
   messageId: string;
-  record: PluginRecord;
+  record: PluginRecord<{ type: 'enqueue'; item: InboxItem }>;
   attachments: readonly HashedBytes[];
 }
 
@@ -90,7 +91,7 @@ export interface ConversationPort {
   stop(id: string, runId: string): boolean;
   revise(id: string, input: RevisionInput): string;
   /** Retry failed delivery with the same Message ID, or continue a delivered Run on its existing branch. */
-  retry(id: string, runId: string, expectedLeafId: string | null): void;
+  retry(id: string, runId: string, expectedLeafId: string | null, options?: ModelOptions): void;
   selectBranch(id: string, input: BranchSelectionInput): void;
   /** Read the history position immediately before the Assistant message that issued a tool call. */
   toolCallParent(id: string, runId: string, callId: string): string | null;

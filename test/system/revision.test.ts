@@ -43,14 +43,18 @@ test('conversation edits branch the native session instead of appending and enfo
     { message: '/skill:missing-skill' },
     { message: 'Unsupported reasoning', thinkingLevel: 'high' },
   ];
+  let acceptedFailures = 0;
   for (const input of invalid) {
     const result = await request('/sessions/' + session.id + '/revise', 'POST', {
       sourceEntryId: first.id,
       expectedLeafId: beforeProjection.leafId,
       ...input,
     });
-    if (result.status === 202) assert.equal((await finish(session.id)).body.run.state, 'failed');
-    else assert.equal(result.status, 400, JSON.stringify(result.body));
+    assert.equal(result.status, input.message.startsWith('/skill:') ? 202 : 400, JSON.stringify(result.body));
+    if (result.status === 202) {
+      acceptedFailures++;
+      assert.equal((await finish(session.id)).body.run.state, 'failed');
+    }
     const unchanged = execution.history(session.id)!;
     assert.equal(
       unchanged.leafId,
@@ -138,7 +142,7 @@ test('conversation edits branch the native session instead of appending and enfo
     assert.equal(rejected.status, status);
   }
   assert.equal(execution.history(session.id).leafId, after.leafId);
-  assert.equal(execution.snapshot(session.id).queue.length, invalid.length);
+  assert.equal(execution.snapshot(session.id).queue.length, acceptedFailures);
   assert.ok(execution.snapshot(session.id).queue.every(({ state }) => state === 'failed'));
   const exportFile = expectPresent(
     app.runtime.ctx.harnessSessions.export([session.id])[0],

@@ -2,6 +2,7 @@ import { freezeJson } from '@mini-harness/platform/json';
 import { eventDelivery } from './session-events.ts';
 import { storedMessage } from './tool-journal.ts';
 import { displayMessage } from './message-view.ts';
+import { runTermination } from './shared/stream.ts';
 import type { HistoryEntry } from './shared/message.ts';
 import { transcriptMessage } from './transcript.ts';
 import { defineProjection, displayRecords } from '@mini-harness/sessions/projection';
@@ -58,16 +59,8 @@ export function createTimelineProjection(content?: (sessionId: string) => ToolCo
       let index = 0;
       function advance(before: number) {
         for (let settlement; (settlement = settlements[index]) && settlement.seq < before; index++) {
-          const { id, state, error, createdAt, finishedAt } = settlement.data;
-          if (state === 'failed' || state === 'cancelled' || state === 'interrupted')
-            timeline.push({
-              type: 'termination',
-              id,
-              state,
-              createdAt,
-              ...(error === undefined ? {} : { error }),
-              ...(finishedAt === undefined ? {} : { finishedAt }),
-            });
+          const termination = runTermination(settlement.data);
+          if (termination) timeline.push(termination);
         }
       }
       for (const row of state.rows) {
@@ -80,11 +73,8 @@ export function createTimelineProjection(content?: (sessionId: string) => ToolCo
   };
 }
 
-const timelineProjection = createTimelineProjection();
-export const projectTimeline = timelineProjection.history;
-
 /** Project the same committed entry for history and incremental replay. */
-export function projectEntry(
+function projectEntry(
   log: SessionLogReader,
   entry: SessionEntry,
   projectContent: ToolContentProjection | undefined,

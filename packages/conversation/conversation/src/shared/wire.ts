@@ -27,12 +27,14 @@ export const RunInfoSchema = Type.Object({
   startedAt: Type.Optional(Type.String()),
   finishedAt: Type.Optional(Type.String()),
   error: Type.Optional(Type.String()),
+  cancellationReason: Type.Optional(Type.Enum(['stop', 'interrupt'])),
   /** The latest failed Run has input available for explicit resubmission. */
   retryable: Type.Optional(Type.Literal(true)),
 });
 export const RunSummarySchema = Type.Pick(RunInfoSchema, ['id', 'state', 'createdAt', 'finishedAt', 'error']);
 export const RunTerminationSchema = Type.Object({
   type: Type.Literal('termination'),
+  cancellationReason: RunInfoSchema.properties.cancellationReason,
   id: Type.String(),
   state: Type.Union([Type.Literal('failed'), Type.Literal('cancelled'), Type.Literal('interrupted')]),
   createdAt: Type.String(),

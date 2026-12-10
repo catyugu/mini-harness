@@ -124,6 +124,21 @@ export function recordPublisher(emit: (event: RecordUpdate) => void): RecordPubl
   };
 }
 
+/** Keep durable history and incremental mirrors on the same termination contract. */
+export function runTermination(run: RunInfo): RunTermination | undefined {
+  const { id, state, createdAt, finishedAt, error, cancellationReason } = run;
+  if (state !== 'failed' && state !== 'cancelled' && state !== 'interrupted') return;
+  return {
+    type: 'termination',
+    id,
+    state,
+    createdAt,
+    ...(finishedAt === undefined ? {} : { finishedAt }),
+    ...(error === undefined ? {} : { error }),
+    ...(cancellationReason === undefined ? {} : { cancellationReason }),
+  };
+}
+
 /** The protocol reducer is shared by every Session mirror; it makes no feature decisions. */
 export function applySessionEvent(state: SessionSnapshot, event: SessionEvent): SessionSnapshot {
   if (event.type === 'snapshot') {
@@ -156,16 +171,8 @@ export function applySessionEvent(state: SessionSnapshot, event: SessionEvent): 
       const timeline = state.timeline.filter(
         (entry) => entry.type !== 'input' && (entry.type !== 'termination' || entry.id !== run.id),
       );
-      if (run.state === 'failed' || run.state === 'cancelled' || run.state === 'interrupted') {
-        timeline.push({
-          type: 'termination',
-          id: run.id,
-          state: run.state,
-          createdAt: run.createdAt,
-          ...(run.finishedAt === undefined ? {} : { finishedAt: run.finishedAt }),
-          ...(run.error === undefined ? {} : { error: run.error }),
-        });
-      }
+      const termination = runTermination(run);
+      if (termination) timeline.push(termination);
       return {
         ...state,
         ...version,

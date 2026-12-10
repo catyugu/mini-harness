@@ -1,3 +1,4 @@
+import type { SessionLogReader } from '@mini-harness/sessions/log-api';
 import { randomUUID } from 'node:crypto';
 import { freezeJson } from '@mini-harness/platform/json';
 import type { TaskHandle } from '@mini-harness/tasks/api';
@@ -60,12 +61,11 @@ export class SessionReplay {
 
 export class ActiveRun {
   private live: RunActivity = { partial: '', records: Object.freeze([]) };
-  inputEntryId: string | null = null;
-  answerEntryId?: string;
   writeError?: Error;
 
   constructor(
     readonly handle: TaskHandle<void>,
+    readonly log: SessionLogReader,
     readonly pending: ReadonlySet<string>,
     private readonly emit: (event: StreamEvent) => void,
   ) {}

@@ -1,4 +1,5 @@
 import { defineProjection } from '@mini-harness/sessions/projection';
+import type { Sessions } from '@mini-harness/sessions/records';
 import { storedMessage } from './tool-journal.ts';
 import {
   recordIn,
@@ -7,9 +8,9 @@ import {
   type SessionLogPort,
 } from '@mini-harness/sessions/log-api';
 import type { NativeUserMessage } from '@mini-harness/llm/api';
-import type { ResolvedModelOptions } from '@mini-harness/llm/vocabulary';
+import type { ModelOptions, ResolvedModelOptions } from '@mini-harness/llm/vocabulary';
 
-export interface SessionEvent {
+export interface SessionEvent extends ModelOptions {
   namespace: string;
   key: string;
   title: string;
@@ -25,8 +26,9 @@ export function sessionEvent(entry: SessionEntry | undefined) {
   return recordIn<SessionEvent>(entry, namespace)?.data;
 }
 
-export function hasEvent(log: SessionLogReader, event: Pick<SessionEvent, 'namespace' | 'key'>) {
-  return log.latest(namespace, eventKey(event)) !== undefined;
+export function hasEvent(sessions: Sessions, id: string, event?: Pick<SessionEvent, 'namespace' | 'key'>) {
+  if (!event) return sessions.historyPosition(id)?.hasRecords(namespace) === true;
+  return sessions.pluginRecords(id, namespace, { key: eventKey(event) }).length > 0;
 }
 
 export function postEvent(log: SessionLogPort, event: SessionEvent) {
@@ -94,10 +96,20 @@ export function pendingEvents(log: SessionLogReader) {
   return [...pending.values()].filter((id) => !delivered.has(id));
 }
 
-export function deliverEvents(log: SessionLogPort, runId: string, select: () => ResolvedModelOptions) {
+export function deliverEvents(
+  log: SessionLogPort,
+  runId: string,
+  select: (options: ModelOptions) => ResolvedModelOptions,
+) {
   const eventIds = pendingEvents(log);
   if (!eventIds.length) return false;
-  const data: EventDelivery = { eventIds, runId, selection: select() };
+  const options: ModelOptions = {};
+  for (const id of eventIds) {
+    const event = sessionEvent(log.entry(id))!;
+    if (event.model !== undefined) options.model = event.model;
+    if (event.thinkingLevel !== undefined) options.thinkingLevel = event.thinkingLevel;
+  }
+  const data: EventDelivery = { eventIds, runId, selection: select(options) };
   log.append({ type: 'plugin-record', namespace: deliveryNamespace, data });
   return true;
 }

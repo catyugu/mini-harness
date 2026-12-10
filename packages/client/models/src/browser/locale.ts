@@ -15,7 +15,6 @@ export const en = {
   high: 'High',
   xhigh: 'Extra high',
   max: 'Max',
-  modelCommand: 'Choose a configured model',
   pickerUnavailable: 'Model picker is unavailable.',
 } as const;
 export const zh: Record<keyof typeof en, string> = {
@@ -35,7 +34,6 @@ export const zh: Record<keyof typeof en, string> = {
   high: '高',
   xhigh: '很高',
   max: '最高',
-  modelCommand: '选择已配置的模型',
   pickerUnavailable: '模型选择器不可用。',
 };
 declare module '@mini-harness/ui-slots/browser/api' {

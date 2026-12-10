@@ -2,6 +2,7 @@ import { modelMessages, transcriptSelection } from './model-context.ts';
 import { recordToolExecution } from './tool-journal.ts';
 import { FiberState, type Context, type Plugin } from 'mini-harness/cordis';
 import { scopeTarget } from '@mini-harness/plugin-api/scopes';
+import type { ResolvedModelOptions } from '@mini-harness/llm/vocabulary';
 import type { AgentTurn } from '@mini-harness/agent/api';
 import type { InputContext, StepContext, RequestPreparation, ToolActivity } from './execution-events.ts';
 import { DomainError } from '@mini-harness/platform/errors';
@@ -18,6 +19,14 @@ import { retryPolicy } from './retry-policy.ts';
 import { applyTransforms, recoverRequest } from './transforms.ts';
 import type { PreparedInput, RunExecutionInput } from './execution-api.ts';
 import { prepareModelMessages, resolveThinking, imageInputError } from '@mini-harness/llm/selection';
+
+function selectInput(ctx: Context, item: PreparedInput, previous: ResolvedModelOptions | undefined) {
+  const policy = ctx.get('harnessModelSelection');
+  if (!policy || !ctx.get('harnessModels')) return 'Models and Model Selection are required to accept input';
+  const selected = policy(ctx, item, previous);
+  if (typeof selected === 'string') return selected;
+  return imageInputError(selected.binding.capabilities, item.images.length) ?? selected;
+}
 
 export async function executeSession(
   sessions: Sessions,
@@ -60,11 +69,8 @@ async function runAgent(
   const protocol = ctx.get('harnessToolProtocol');
   signal.throwIfAborted();
   const log = sessions.log(id);
-  const selection = (item: PreparedInput, leafId = log.leafId) => {
-    const selected = ctx.harnessModelSelection(ctx, item, transcriptSelection(log, leafId));
-    if (typeof selected === 'string') return selected;
-    return imageInputError(selected.binding.capabilities, item.images.length) ?? selected;
-  };
+  const selection = (item: PreparedInput, leafId = log.leafId) =>
+    selectInput(ctx, item, transcriptSelection(log, leafId));
 
   const prepare = async (item: PreparedInput, leafId = log.leafId) => {
     const selected = selection(item, leafId);
@@ -102,9 +108,9 @@ async function runAgent(
   const advance = () =>
     options.advance({
       prepare: (item, { leafId }) => prepare(item, leafId),
-      selectEvents: () => {
+      selectEvents: (requested) => {
         signal.throwIfAborted();
-        const selected = ctx.harnessModelSelection(ctx, {}, transcriptSelection(log));
+        const selected = ctx.harnessModelSelection(ctx, requested, transcriptSelection(log));
         if (typeof selected === 'string') throw new DomainError('invalid_input', selected);
         const { binding, ...settings } = selected;
         return { model: binding.model, ...settings };
@@ -272,6 +278,10 @@ const plugin: Plugin.Object = {
   apply(ctx) {
     ctx.provide('harnessRunExecution', {
       provider: ctx,
+      validateInput(scope, input, previous) {
+        const selected = selectInput(scope, input, previous);
+        return typeof selected === 'string' ? selected : undefined;
+      },
       execute: (scope, id, input) => executeSession(ctx.harnessSessions, scope, id, input),
     });
   },

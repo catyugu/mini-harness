@@ -149,9 +149,45 @@ test('a rejected image draft stays with its conversation and can be sent again',
   await expect(error).toBeVisible();
   await expect(prompt).toHaveText('Read the picture');
   await expect(attachment).toBeVisible();
+  const accepted = Promise.withResolvers<{ status: number; messageId: string }>();
+  const loseReceipt = Promise.withResolvers<void>();
+  const dropped = Promise.withResolvers<void>();
+  const released = page.waitForEvent('requestfailed', (request) =>
+    /\/api\/sessions\/[^/]+\/events\?/.test(request.url()),
+  );
+  await page.route(runs, async (route) => {
+    const response = await route.fetch();
+    accepted.resolve({ status: response.status(), messageId: route.request().postDataJSON().messageId });
+    await loseReceipt.promise;
+    await route.abort('connectionreset');
+    dropped.resolve();
+  });
+  let messageId: string;
+  try {
+    await send.click();
+    const receipt = await accepted.promise;
+    expect(receipt.status).toBe(202);
+    messageId = receipt.messageId;
+    await page.getByRole('button', { name: 'New conversation', exact: true }).click();
+  } finally {
+    loseReceipt.resolve();
+  }
+  await dropped.promise;
+  await released;
+  await page.unroute(runs);
+  await expect(prompt).toHaveText('Independent draft');
+  await page.getByRole('button', { name: 'Original conversation', exact: true }).click();
+  await expect(prompt).toHaveText('Read the picture');
+  await expect(attachment).toBeVisible();
+  const retried = page.waitForRequest(
+    (request) => request.method() === 'POST' && request.url().endsWith('/runs'),
+  );
   await send.click();
+  expect((await retried).postDataJSON().messageId).toBe(messageId);
+  await expect(prompt).toHaveText('');
   await expect(page.locator('.message.assistant')).toHaveCount(2);
   await expect(page.locator('.message-row.user').getByRole('img', { name: 'icon-192.png' })).toBeVisible();
+  expect(mock.requests).toHaveLength(2);
   expect(mock.requests.at(-1)?.model).toBe('vision-model');
   expect(JSON.stringify(mock.requests.at(-1))).toContain('image_url');
 });

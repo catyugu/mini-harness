@@ -10,9 +10,16 @@ import { RemoteError, wait } from '@mini-harness/ui-runtime/http';
 import { executionEndpoints as execution } from '@mini-harness/conversation/endpoints';
 import { conversationEndpoints as conversation } from '@mini-harness/conversation/endpoints';
 import type { RevisionTarget, RunSubmission } from '@mini-harness/conversation/api';
+import type { ModelOptions } from '@mini-harness/llm/vocabulary';
 import type { ClientSession, SessionState } from './api.ts';
 
-export function createSession(ctx: Context, id: string, signal: AbortSignal): ClientSession {
+export function createSession(
+  ctx: Context,
+  id: string,
+  signal: AbortSignal,
+  commands: Map<string, { key: string; messageId: string }>,
+): ClientSession {
+  const commandKey = 'session:' + id;
   const listeners = new Set<() => void>();
   let state: SessionState = {
     data: undefined,
@@ -22,7 +29,6 @@ export function createSession(ctx: Context, id: string, signal: AbortSignal): Cl
     error: undefined,
   };
   let connection: AbortController | undefined;
-  let pending: { key: string; messageId: string } | undefined;
 
   let frame: number | undefined;
   function publish() {
@@ -89,6 +95,10 @@ export function createSession(ctx: Context, id: string, signal: AbortSignal): Cl
                 conversation.events,
                 { id, epoch: data.epoch, after: data.sequence },
                 request,
+                () => {
+                  request.throwIfAborted();
+                  update({ connection: 'connected', error: undefined });
+                },
               )) {
                 request.throwIfAborted();
                 const current = state.data!;
@@ -137,13 +147,17 @@ export function createSession(ctx: Context, id: string, signal: AbortSignal): Cl
       const data = state.data;
       if (!data) throw new Error('Conversation history is not available.');
       const key = JSON.stringify([revision, input]);
-      if (key !== pending?.key) pending = { key, messageId: input.messageId ?? crypto.randomUUID() };
+      let pending = commands.get(commandKey);
+      if (key !== pending?.key) {
+        pending = { key, messageId: input.messageId ?? crypto.randomUUID() };
+        commands.set(commandKey, pending);
+      }
       const messageId = pending.messageId;
       const target = data.run && isRunning(data.run) ? { runId: data.run.id } : { leafId: data.leafId };
       const receipt = await (revision
         ? remoteCall(ctx, execution.revise, { id, ...input, ...revision, messageId }, signal)
         : remoteCall(ctx, execution.submit, { id, ...input, target, messageId }, signal));
-      pending = undefined;
+      if (commands.get(commandKey) === pending) commands.delete(commandKey);
       return receipt;
     });
   }
@@ -159,12 +173,17 @@ export function createSession(ctx: Context, id: string, signal: AbortSignal): Cl
     },
     refresh,
     submit: admit,
-    async retry() {
+    async retry(options: ModelOptions = {}) {
       const data = state.data;
       const run = data?.run;
       if (!data || !run || run.state !== 'failed' || !run.retryable) return;
       await mutate('retry', () =>
-        remoteCall(ctx, execution.retry, { id, run: run.id, expectedLeafId: data.leafId }, signal),
+        remoteCall(
+          ctx,
+          execution.retry,
+          { id, run: run.id, expectedLeafId: data.leafId, ...options },
+          signal,
+        ),
       );
     },
     async cancel() {

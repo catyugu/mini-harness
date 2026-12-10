@@ -132,10 +132,6 @@ function setup(ctx: Context) {
   ctx.effect(() => store.subscribe(reconcile));
   reconcile();
 
-  const questions = {
-    getSnapshot: store.getSnapshot,
-    subscribe: (listener: () => void) => store.subscribe(listener),
-  };
   const answers = {
     getSnapshot: () => {
       const id = current();
@@ -145,7 +141,7 @@ function setup(ctx: Context) {
   };
   const View = ctx.miniSlots.bind(
     (_owner: SlotViewProps) => ({
-      hooks: { selection, questions, answers },
+      hooks: { selection, questions: store, answers },
       updateDraft,
       answer: async (id: string, runId: string, callId: string, answers: Answer[], signal: AbortSignal) => {
         await remoteCall(ctx, questionEndpoints.answer, { id, runId, callId, answers }, signal);
@@ -201,7 +197,7 @@ function setup(ctx: Context) {
   ctx.miniSlots.register('conversation.composer-header', View, { key: 'questions' });
   const QuestionStatus = ctx.miniSlots.bind(
     (_owner: SlotViewProps & { id: string; sessionId: string; running: boolean }) => ({
-      hooks: { questions },
+      hooks: { questions: store },
     }),
     function QuestionStatus({ id, sessionId, running, useQuestions, t }) {
       const batch = useQuestions((snapshot) =>
@@ -215,7 +211,7 @@ function setup(ctx: Context) {
   );
   const QuestionResult = ctx.miniSlots.bind(
     (_owner: SlotViewProps & { tool: ToolView; id: string; sessionId: string }) => ({
-      hooks: { questions },
+      hooks: { questions: store },
       updateDraft,
     }),
     function QuestionResult({ tool, id, sessionId, signal, useQuestions, updateDraft, t }) {

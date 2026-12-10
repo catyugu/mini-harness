@@ -2,14 +2,22 @@ import { branchEntries, defineProjection } from '@mini-harness/sessions/projecti
 import { searchSessions } from './search.ts';
 import { eventDelivery, hasEvent, pendingEvents, postEvent, type SessionEvent } from './session-events.ts';
 import type { SessionCreation } from '@mini-harness/sessions/records';
+import type { ModelOptions, ResolvedModelOptions } from '@mini-harness/llm/vocabulary';
+import type { PreparedInput } from './execution-api.ts';
+import { transcriptSelection } from './model-context.ts';
 import type { Context } from 'mini-harness/cordis';
 import { DomainError } from '@mini-harness/platform/errors';
 import type { SessionCommit, SessionHistoryPosition, Sessions } from '@mini-harness/sessions/records';
 import { tagScope, scopeTarget } from '@mini-harness/plugin-api/scopes';
 import { terminal, type TaskContext, type TaskEvent, type TaskOptions } from '@mini-harness/tasks/api';
 import type { SessionLogReader } from '@mini-harness/sessions/log-api';
-import { isUserRecord, transcriptMessage } from './transcript.ts';
-import { submissionIdentity, prepareInboxSubmission, prepareRevision } from './inputs.ts';
+import { isUserRecord, transcriptMessage, transcriptNamespace } from './transcript.ts';
+import {
+  submissionIdentity,
+  prepareInboxSubmission,
+  prepareRevision,
+  prepareModelOptions,
+} from './inputs.ts';
 import { assertNoPendingInput, failedSubmission, Inbox, inboxNamespace, inboxProjection } from './inbox.ts';
 import {
   isRunning,
@@ -36,21 +44,28 @@ import type {
 
 const lanePrefix = 'conversation:';
 const interruptReason = new DOMException('Interrupted by a new message', 'AbortError');
+const stopReason = new DOMException('Stopped by the user', 'AbortError');
 
 function assertHistoryPointer(value: unknown): asserts value is string | null {
   if (value !== null && (typeof value !== 'string' || !entryIdPattern.test(value)))
     throw new DomainError('invalid_input', 'Invalid history position');
 }
 
-const runInputs = defineProjection({
+const runMessages = defineProjection({
   source: 'branch',
-  initial: () => new Map<string, string>(),
-  apply(inputs, entry) {
+  initial: () => new Map<string, Pick<RunInfo, 'inputEntryId' | 'answerEntryId'>>(),
+  apply(runs, entry) {
     const message = transcriptMessage(entry);
-    const runId = isUserRecord(message) ? message.runId : eventDelivery(entry)?.runId;
-    if (runId) inputs.set(runId, entry.id);
+    const event = eventDelivery(entry);
+    const runId = message?.runId ?? event?.runId;
+    if (!runId) return;
+    const current = runs.get(runId) ?? { inputEntryId: null };
+    if (isUserRecord(message)) current.inputEntryId = entry.id;
+    else if (message?.message.role === 'assistant') current.answerEntryId = entry.id;
+    else if (event && current.inputEntryId === null) current.inputEntryId = entry.id;
+    runs.set(runId, current);
   },
-  view: (inputs) => inputs,
+  view: (runs) => runs,
 });
 
 export class Conversation implements ConversationPort {
@@ -162,7 +177,7 @@ export class Conversation implements ConversationPort {
     const result = task.result.finally(() => {
       if (run.writeError) throw run.writeError;
     });
-    run = new ActiveRun({ ...task, result }, pending, (event) => this.replay(id).publish(event));
+    run = new ActiveRun({ ...task, result }, log, pending, (event) => this.replay(id).publish(event));
     void result.catch(() => {});
     try {
       recordRun(this.registry, this.projectRun(id, run));
@@ -178,6 +193,12 @@ export class Conversation implements ConversationPort {
 
   private projectRun(id: string, run: ActiveRun): RunInfo {
     const { id: taskId, state, createdAt, startedAt, finishedAt, error } = run.handle.snapshot();
+    const messages = runMessages(run.log).get(taskId);
+    let cancellationReason: RunInfo['cancellationReason'];
+    if (state === 'cancelled') {
+      if (run.handle.signal.reason === interruptReason) cancellationReason = 'interrupt';
+      else if (run.handle.signal.reason === stopReason) cancellationReason = 'stop';
+    }
     return {
       id: taskId,
       sessionId: id,
@@ -186,8 +207,9 @@ export class Conversation implements ConversationPort {
       ...(startedAt === undefined ? {} : { startedAt }),
       ...(finishedAt === undefined ? {} : { finishedAt }),
       ...(error === undefined ? {} : { error }),
-      inputEntryId: run.inputEntryId,
-      ...(run.answerEntryId === undefined ? {} : { answerEntryId: run.answerEntryId }),
+      inputEntryId: messages?.inputEntryId ?? null,
+      ...(messages?.answerEntryId === undefined ? {} : { answerEntryId: messages.answerEntryId }),
+      ...(cancellationReason === undefined ? {} : { cancellationReason }),
     };
   }
 
@@ -263,16 +285,7 @@ export class Conversation implements ConversationPort {
     if (entry.id === leafId) {
       try {
         const message = transcriptMessage(entry);
-        if (run && message?.runId === run.handle.id) {
-          if (isUserRecord(message)) {
-            run.inputEntryId = entry.id;
-            if (message.messageId) inboxChanged = true;
-          } else if (message.message.role === 'assistant') {
-            run.answerEntryId = entry.id;
-          }
-        }
-        if (run && eventDelivery(entry)?.runId === run.handle.id && run.inputEntryId === null)
-          run.inputEntryId = entry.id;
+        if (isUserRecord(message) && message.messageId) inboxChanged = true;
         const commit = this.timeline.entry(this.registry.log(id), entry);
         if (entry.parentId === previousLeafId) {
           const delta = { type: 'branch' as const, leafId, ...commit, ...this.status(id) };
@@ -344,7 +357,8 @@ export class Conversation implements ConversationPort {
   }
 
   summary(id: string) {
-    const record = this.registry.assertAvailable(id);
+    const record = this.registry.get(id);
+    if (!record) throw new DomainError('not_found', 'Conversation not found');
     const info = this.info(id);
     const modified = this.registry.modifiedAt(record);
     const run = info && {
@@ -391,12 +405,23 @@ export class Conversation implements ConversationPort {
       },
       {
         key: 'conversation:' + prepared.messageId,
+        validate: (session) => {
+          const scope = session.workspaceId
+            ? this.ctx.harnessProfileScopes.context(`workspace:${session.workspaceId}`)
+            : this.ctx;
+          if (origin.source === 'user') this.validateInput(scope, prepared.record.data.item);
+        },
         records: [prepared.record],
         attachments: prepared.attachments,
       },
     );
     this.wake(session.id);
     return { session: this.summary(session.id), messageId: prepared.messageId };
+  }
+
+  private validateInput(scope: Context, input: PreparedInput, previous?: ResolvedModelOptions) {
+    const reason = scope.get('harnessRunExecution')?.validateInput?.(scope, input, previous);
+    if (reason) throw new DomainError('invalid_input', reason);
   }
 
   prepare(
@@ -457,6 +482,12 @@ export class Conversation implements ConversationPort {
       (origin.source === 'user' ? this.ctx.bail(scope, 'runs/default-message-mode') : undefined);
     const mode = inbox.admit(origin, preferredMode);
     const prepared = prepareInboxSubmission(input, mode, identity);
+    if (origin.source === 'user')
+      this.validateInput(
+        this.ctx.harnessProfileScopes.context(`session:${id}`),
+        prepared.record.data.item,
+        transcriptSelection(log),
+      );
     this.registry.storeAttachments(id, prepared.attachments);
     log.append(prepared.record);
     this.wake(id);
@@ -471,7 +502,7 @@ export class Conversation implements ConversationPort {
   }
 
   hasEvent(id: string, event: Pick<SessionEvent, 'namespace' | 'key'>) {
-    return this.registry.inspectLog(id, (log) => hasEvent(log, event));
+    return hasEvent(this.registry, id, event);
   }
 
   stop(id: string, runId: string) {
@@ -481,7 +512,7 @@ export class Conversation implements ConversationPort {
     const inbox = new Inbox(this.registry.log(id));
     inbox.pause();
     inbox.cancelSteering();
-    return current.cancel(new DOMException('Stopped by the user', 'AbortError'));
+    return current.cancel(stopReason);
   }
 
   wake(id: string, previous?: ReadonlySet<string>): ReturnType<ConversationPort['wake']> {
@@ -520,21 +551,26 @@ export class Conversation implements ConversationPort {
       if (this.laneTask(id) || this.registry.logError(id)) continue;
       try {
         const position = this.registry.historyPosition(id);
-        const { interrupted, wake } = this.registry.inspectLog(id, (log) => {
-          const runs = position && this.runHistory(id, position);
-          const unfinished = runs?.history.unfinished();
-          const inbox = inboxProjection(log);
-          const interrupted = unfinished && this.interruptedRun(log, unfinished);
-          return {
-            interrupted,
-            wake: !inbox.paused && (inbox.pending.size > 0 || pendingEvents(log).length > 0),
-          };
-        });
-        if (interrupted) {
+        if (!position) continue;
+        const inbox = inboxProjection.indexed(position, (after) =>
+          [
+            ...this.registry.pluginRecords(id, inboxNamespace, { after }),
+            ...this.registry.pluginRecords(id, transcriptNamespace, { after }),
+          ].sort((left, right) => left.seq - right.seq),
+        );
+        const unfinished = this.runHistory(id, position).history.unfinished();
+        if (unfinished) {
+          const interrupted = this.registry.inspectLog(id, (log) => this.interruptedRun(log, unfinished));
           recordRun(this.registry, interrupted);
           this.runEnded(interrupted);
         }
-        if (wake) this.wake(id);
+        if (
+          !inbox.paused &&
+          (inbox.pending.size > 0 ||
+            (hasEvent(this.registry, id) &&
+              this.registry.inspectLog(id, (log) => pendingEvents(log).length > 0)))
+        )
+          this.wake(id);
       } catch (error) {
         this.ctx.logger.error('Could not recover conversation ' + id, error);
       }
@@ -542,10 +578,11 @@ export class Conversation implements ConversationPort {
   }
 
   private interruptedRun(log: SessionLogReader, run: RunInfo): RunInfo {
-    const inputEntryId = runInputs(log).get(run.id);
+    const messages = runMessages(log).get(run.id);
     return {
       ...run,
-      inputEntryId: inputEntryId ?? run.inputEntryId,
+      ...messages,
+      inputEntryId: messages?.inputEntryId ?? run.inputEntryId,
       state: 'interrupted',
       finishedAt: new Date().toISOString(),
       error: 'Run interrupted before settlement was recorded',
@@ -565,6 +602,11 @@ export class Conversation implements ConversationPort {
     if (!this.currentRun(id)) this.assertIdle(id);
     if (this.waking.has(id)) throw new DomainError('conflict', 'Conversation operation is in progress');
     const prepared = prepareRevision(log, input);
+    this.validateInput(
+      this.ctx.harnessProfileScopes.context(`session:${id}`),
+      prepared.record.data.item,
+      transcriptSelection(log, prepared.record.data.item.revision!.parentId),
+    );
     this.registry.storeAttachments(id, prepared.attachments);
     log.append(prepared.record);
     this.wake(id);
@@ -614,8 +656,9 @@ export class Conversation implements ConversationPort {
     });
   }
 
-  retry(id: string, runId: string, expectedLeafId: string | null) {
+  retry(id: string, runId: string, expectedLeafId: string | null, requested: ModelOptions = {}) {
     this.assertIdle(id);
+    const options = prepareModelOptions(requested);
     this.assertInputAllowed(id);
     const log = this.registry.log(id);
     if (log.leafId !== expectedLeafId)
@@ -626,6 +669,11 @@ export class Conversation implements ConversationPort {
     if (run.inputEntryId === null) {
       const input = failedSubmission(log, runId);
       if (!input) throw new DomainError('conflict', 'No failed delivery to retry');
+      this.validateInput(
+        this.ctx.harnessProfileScopes.context(`session:${id}`),
+        { ...input, ...options },
+        transcriptSelection(log, input.revision ? input.revision.parentId : log.leafId),
+      );
       const missing = input.original.attachments.filter(
         ({ id: contentId }) => !this.registry.readAttachment(id, contentId),
       );
@@ -634,16 +682,28 @@ export class Conversation implements ConversationPort {
           'invalid_input',
           'Original uploads are unavailable: ' + missing.map(({ name }) => name).join(', '),
         );
-      new Inbox(log).retry(input.id);
+      new Inbox(log).retry(input.id, options);
       this.wake(id);
       return;
     }
+    this.validateInput(
+      this.ctx.harnessProfileScopes.context(`session:${id}`),
+      {
+        ...options,
+        text: 'Continue.',
+        images: [],
+        original: { userText: 'Continue.', attachments: [] },
+        origin: { source: 'user' },
+      },
+      transcriptSelection(log),
+    );
     new Inbox(log).resume();
     this.postEvent(id, {
       namespace: 'conversation',
       key: 'retry:' + runId,
       title: 'Retry',
       text: 'Continue.',
+      ...options,
     });
   }
 
@@ -683,7 +743,7 @@ export class Conversation implements ConversationPort {
           attachments: item.attachments,
           origin: item.origin,
           state: item.state,
-          timestamp: state.timestamps.get(item.id)!,
+          timestamp: state.accepted.get(item.id)!.timestamp,
           ...(item.reason === undefined ? {} : { reason: item.reason }),
         }));
       return { inputs, queue: queue.filter((item) => item.mode !== 'steer') };

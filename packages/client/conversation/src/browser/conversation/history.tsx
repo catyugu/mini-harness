@@ -48,40 +48,6 @@ function MessageMarkdown({
   return <div ref={host} className={assistant ? 'message assistant' : undefined} />;
 }
 
-function LiveMarkdown({
-  partial,
-  partialId,
-  mountMarkdown,
-}: {
-  partial: string;
-  partialId: symbol;
-  mountMarkdown: MountMarkdown;
-}) {
-  const host = useRef<HTMLDivElement>(null);
-  const stream = useRef<{ markdown: MarkdownRenderer; turn?: symbol; offset: number }>(null);
-  useLayoutEffect(() => {
-    const lifetime = new AbortController();
-    const markdown = mountMarkdown(host.current!, lifetime.signal, workspaceLinkIcon);
-    stream.current = { markdown, offset: 0 };
-    return () => {
-      lifetime.abort();
-      stream.current = null;
-    };
-  }, [mountMarkdown]);
-  useLayoutEffect(() => {
-    const value = stream.current;
-    if (!value) return;
-    if (value.turn !== partialId || partial.length < value.offset) {
-      value.markdown.reset();
-      value.turn = partialId;
-      value.offset = 0;
-    }
-    value.markdown.append(partial.slice(value.offset));
-    value.offset = partial.length;
-  }, [partial, partialId, mountMarkdown]);
-  return <div ref={host} className="message assistant" />;
-}
-
 function Footer({
   outlet,
   visit,
@@ -178,7 +144,7 @@ function Termination({
   const seconds = (Date.parse(run.finishedAt ?? '') - Date.parse(run.createdAt)) / 1000;
   let title = seconds >= 1 ? t('runCancelledAfter', { seconds: Math.round(seconds) }) : t('runCancelled');
   if (run.state === 'failed') title = t('runFailed') + (run.error ? ': ' + run.error : '');
-  else if (run.state === 'interrupted') title = t('runInterrupted');
+  else if (run.state === 'interrupted' || run.cancellationReason === 'interrupt') title = t('runInterrupted');
   return (
     <div className="run-termination" data-state={run.state}>
       <div className={run.state === 'failed' ? 'message error' : 'hint'}>{title}</div>
@@ -226,6 +192,37 @@ export function registerHistory(ctx: Context) {
   const current = ctx.miniSessions.current;
   const footerOutlet = slots.declare('conversation.message-footer', 'list');
   const recordOutlet = slots.declare('conversation.record', 'keyed');
+  const LiveMarkdown = slots.bind(
+    (_owner: SlotViewProps) => ({ hooks: { session: current }, mountMarkdown: ctx.miniMarkdown.mount }),
+    function LiveMarkdown({ useSession, mountMarkdown }) {
+      const partial = useSession((value) => value?.data?.partial) ?? '';
+      const partialId = useSession((value) => value?.partialId);
+      const host = useRef<HTMLDivElement>(null);
+      const stream = useRef<{ markdown: MarkdownRenderer; turn?: symbol; offset: number }>(null);
+      useLayoutEffect(() => {
+        const lifetime = new AbortController();
+        const markdown = mountMarkdown(host.current!, lifetime.signal, workspaceLinkIcon);
+        stream.current = { markdown, offset: 0 };
+        return () => {
+          lifetime.abort();
+          stream.current = null;
+        };
+      }, [mountMarkdown]);
+      useLayoutEffect(() => {
+        const value = stream.current;
+        if (!value || !partialId) return;
+        if (value.turn !== partialId || partial.length < value.offset) {
+          value.markdown.reset();
+          value.turn = partialId;
+          value.offset = 0;
+        }
+        value.markdown.append(partial.slice(value.offset));
+        value.offset = partial.length;
+      }, [partial, partialId, mountMarkdown]);
+      return <div ref={host} className="message assistant" />;
+    },
+    'conversation',
+  );
   const preview = {
     getSnapshot: () => Boolean(ctx.get('miniFilePreview')),
     subscribe: (listener: () => void) =>
@@ -332,14 +329,11 @@ export function registerHistory(ctx: Context) {
         t,
         localeRevision,
       }) {
-        const state = useSession((value) => value);
-        const history = state?.data;
-        const { run, partial = '' } = history ?? {};
-        const partialId = state?.partialId;
+        const run = useSession((value) => value?.data?.run);
+        const leafId = useSession((value) => value?.data?.leafId);
         const rows = useRows((value) => value);
         const selected = useSelection((value) => value);
         const visitSignal = readVisit();
-        const visitLifetime = useMemo(() => AbortSignal.any([signal, visitSignal]), [signal, visitSignal]);
         const sending = useComposer((value) => value.awaitingAcceptance);
         const sessions = useSessions((value) => value);
         const recordViews = useRecordViews((value) => value);
@@ -394,15 +388,15 @@ export function registerHistory(ctx: Context) {
         const sessionId = selected.sessionId;
         const visit = useMemo(
           () =>
-            sessionId && history
+            sessionId && leafId !== undefined
               ? {
                   workspaceId: selected.workspaceId,
                   sessionId,
-                  leafId: history.leafId,
-                  signal: visitLifetime,
+                  leafId,
+                  signal: visitSignal,
                 }
               : undefined,
-          [sessionId, selected.workspaceId, history?.leafId, visitLifetime],
+          [sessionId, selected.workspaceId, leafId, visitSignal],
         );
 
         useLayoutEffect(() => {
@@ -415,7 +409,8 @@ export function registerHistory(ctx: Context) {
               !visible ||
               document.visibilityState !== 'visible' ||
               !root.clientHeight ||
-              visitLifetime.aborted
+              signal.aborted ||
+              visitSignal.aborted
             )
               return;
             const bounds = target.getBoundingClientRect();
@@ -442,7 +437,7 @@ export function registerHistory(ctx: Context) {
             document.removeEventListener('close', acknowledge, true);
             document.removeEventListener('toggle', acknowledge, true);
           };
-        }, [sessionId, result, visitLifetime]);
+        }, [sessionId, result, signal, visitSignal]);
 
         function userMessage(message: UserMessage | InputMessage, visit: Visit) {
           const text = message.text;
@@ -528,14 +523,7 @@ export function registerHistory(ctx: Context) {
                   assistant
                 />
               );
-            return partialId ? (
-              <LiveMarkdown
-                key="partial"
-                partial={partial}
-                partialId={partialId}
-                mountMarkdown={mountMarkdown}
-              />
-            ) : null;
+            return <LiveMarkdown key="partial" signal={visit.signal} />;
           };
           return rows.map((row) => {
             let key = row.type + ':' + row.id;

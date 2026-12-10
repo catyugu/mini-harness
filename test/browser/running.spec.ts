@@ -93,11 +93,16 @@ export function apply(ctx) {
     await expect(replacement).toHaveText(opening);
     let connections = 0;
     let baselines = 0;
+    let disconnectIdle = false;
     page.on('request', (request) => {
       if (/\/api\/sessions\/[^/]+\/history$/.test(request.url())) baselines++;
     });
     await page.route(/\/api\/sessions\/[^/]+\/events\?/, async (route) => {
       connections++;
+      if (disconnectIdle) {
+        disconnectIdle = false;
+        return route.abort('connectionreset');
+      }
       if (connections === 1) return route.abort('connectionreset');
       if (connections === 2) {
         const id = new URL(route.request().url()).pathname.split('/').at(-2);
@@ -179,6 +184,16 @@ export function apply(ctx) {
     await send.click();
     await expect(formula).toHaveCount(2);
     expect(await answers.last().innerHTML()).toBe(finalHtml);
+    await expect(page.getByLabel('Latest run')).toHaveAttribute('data-state', 'completed');
+    const beforeReconnect = connections;
+    const beforeBaseline = baselines;
+    await page.getByRole('button', { name: 'New conversation', exact: true }).click();
+    disconnectIdle = true;
+    await page.getByRole('button', { name: 'Keep working', exact: true }).click();
+    await expect.poll(() => connections).toBeGreaterThan(beforeReconnect + 1);
+    await expect(page.getByLabel('Latest run')).toContainText('Completed');
+    await expect(page.locator('#runError')).toBeEmpty();
+    expect(baselines).toBe(beforeBaseline + 1);
   } finally {
     finish();
   }
