@@ -1,5 +1,4 @@
 import { explicitFileReader, fileView } from '@mini-harness/file-access/api';
-import { containsPath } from '@mini-harness/platform/paths';
 import { ToolDenied, type ToolDefinition } from '@mini-harness/tools/api';
 import test from 'node:test';
 import { fileTools } from '../src/server/tools.ts';
@@ -10,22 +9,18 @@ import { join } from 'node:path';
 
 import { fixture } from '../../../../test/support/api-fixture.ts';
 
-test('explicit reads use native paths while searches and writes use the view with exclusions', async (t) => {
+test('explicit reads use native paths while searches and writes use the view', async (t) => {
   const { app, root: directory } = await fixture(t);
   const root = realpathSync.native(directory);
   const cwd = join(root, 'project');
   const privateDir = join(root, 'private');
-  const state = join(cwd, 'state');
-  for (const dir of [cwd, privateDir, state]) mkdirSync(dir);
+  for (const dir of [cwd, privateDir]) mkdirSync(dir);
   writeFileSync(join(privateDir, 'secret.txt'), 'secret text');
-  writeFileSync(join(state, 'secret.txt'), 'secret text');
   symlinkSync(privateDir, join(cwd, 'linked'), 'junction');
   writeFileSync(join(cwd, '.gitignore'), 'hidden.txt\n');
   writeFileSync(join(cwd, 'hidden.txt'), 'marked text');
   const access = app.runtime.ctx.harnessFileAccess;
-  const workspace = fileView(access, cwd, {
-    exclude: (path) => containsPath(state, path),
-  });
+  const workspace = fileView(access, cwd);
   const binding = {
     cwd,
     access: () => ({ view: workspace, explicit: explicitFileReader(access, cwd) }),
@@ -83,9 +78,7 @@ test('explicit reads use native paths while searches and writes use the view wit
   assert.deepEqual((await execute('ls', { path: privateDir })).content, [
     { type: 'text', text: 'secret.txt' },
   ]);
-  for (const path of ['../private/secret.txt', 'state/secret.txt']) {
-    assert.match(JSON.stringify(await execute('read', { path })), /secret text/);
-  }
+  assert.match(JSON.stringify(await execute('read', { path: '../private/secret.txt' })), /secret text/);
   await execute('write', { path: '../private/secret.txt', content: 'changed outside' });
   assert.equal(readFileSync(join(privateDir, 'secret.txt'), 'utf8'), 'changed outside');
   await execute('write', { path: 'linked/secret.txt', content: 'through the link' });
@@ -97,12 +90,4 @@ test('explicit reads use native paths while searches and writes use the view wit
   assert.deepEqual((await execute('find', { path: privateDir, pattern: '*.txt' })).content, [
     { type: 'text', text: '../private/secret.txt' },
   ]);
-  for (const name of ['write', 'edit'] as const) {
-    const value =
-      name === 'write'
-        ? { path: 'state/secret.txt', content: 'changed' }
-        : { path: 'state/secret.txt', edits: [{ oldText: 'secret', newText: 'changed' }] };
-    await assert.rejects(execute(name, value), { message: /excluded from this view/ });
-  }
-  assert.equal(readFileSync(join(state, 'secret.txt'), 'utf8'), 'secret text');
 });

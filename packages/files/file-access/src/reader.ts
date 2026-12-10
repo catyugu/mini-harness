@@ -55,7 +55,7 @@ export function explicitFileReader(native: FileAccessPort, cwd: string): FileRea
     async entries(path = '.', signal) {
       const target = resolve(cwd, path);
       if (!(await statPath(native, target)).isDirectory()) throw new FileTypeError('not-directory');
-      return directoryEntries(await native.opendir(target), undefined, signal);
+      return directoryEntries(await native.opendir(target), signal);
     },
   };
 }
@@ -84,17 +84,12 @@ export async function* fileChunks(open: () => Promise<FileHandle>, signal?: Abor
   }
 }
 
-export async function directoryEntries(
-  directory: Dir,
-  exclude?: (name: string) => boolean,
-  signal?: AbortSignal,
-) {
+export async function directoryEntries(directory: Dir, signal?: AbortSignal) {
   const result: { name: string; directory: boolean }[] = [];
   for await (const entry of directory) {
     signal?.throwIfAborted();
     // Follow explicitly requested links and skip links encountered during enumeration.
     if (!(entry.isFile() || entry.isDirectory())) continue;
-    if (exclude?.(entry.name)) continue;
     result.push({ name: entry.name, directory: entry.isDirectory() });
   }
   return result.sort((a, b) => a.name.localeCompare(b.name));
