@@ -163,7 +163,13 @@ function locateBrowser(options: EntryOptions, loaded: LoadedModule) {
   if (packagePath.startsWith('packages/')) return compiledAssets(packagePath);
   const { root, metadata: staticMetadata } = readPluginPackage(path);
   const metadata = { ...staticMetadata, ...record(loaded.metadata) };
-  return readBrowserAssets(options.id, root, relativePath(root, path), metadata, stylesheetPaths(metadata.browserStyles));
+  return readBrowserAssets(
+    options.id,
+    root,
+    relativePath(root, path),
+    metadata,
+    stylesheetPaths(metadata.browserStyles),
+  );
 }
 
 export function publicConfig(metadata: unknown): readonly string[] {

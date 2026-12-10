@@ -97,8 +97,7 @@ function checkEntry(value: unknown, patch = false) {
     if (!fields.has(key) && !(patch && key === 'insert'))
       throw invalid('Invalid Profile entry field: ' + key);
   }
-  const { id, name, group, config, disabled, inject, isolate, intercept, required } =
-    value;
+  const { id, name, group, config, disabled, inject, isolate, intercept, required } = value;
   if (id != null && (typeof id !== 'string' || !id || id.includes('/')))
     throw invalid('Invalid Profile entry ID');
   if (name != null && (typeof name !== 'string' || !name)) throw invalid('Invalid Profile plugin name');
@@ -242,8 +241,7 @@ function compose(
   for (const row of flatten(plugins)) {
     if (!row.id || ids.has(row.id)) throw invalid('Duplicate Profile entry ID: ' + row.id);
     ids.add(row.id);
-    if (!row.name)
-      throw invalid('Profile entry requires a plugin name: ' + row.id);
+    if (!row.name) throw invalid('Profile entry requires a plugin name: ' + row.id);
     if (row.group && (!row.name || !Array.isArray(row.config)))
       throw invalid('Group configuration must be an entry list: ' + row.id);
   }
@@ -253,13 +251,7 @@ function compose(
 }
 
 function loaderEntry(entry: ProfileEntry, prefix = ''): EntryOptions {
-  const {
-    id: localId,
-    name,
-    config,
-    required: _required,
-    ...options
-  } = entry;
+  const { id: localId, name, config, required: _required, ...options } = entry;
   const id = prefix + localId;
   if (!name) throw invalid('Loader entry requires a name: ' + id);
   return {
