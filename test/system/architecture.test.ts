@@ -91,11 +91,13 @@ test('workspace dependencies are acyclic and browser imports are browser-safe', 
     const { name } = manifest;
     const directory = join(root, manifest.directory);
     const actual = new Set<string>();
+    const client = manifest.directory.startsWith('packages/client/');
     for (const file of sources(join(directory, 'src'))) {
       const imports: string[] = [];
       browserModules.set(file, imports);
       const area = relative(directory, file).split(sep)[1];
       const dependencies = manifest.dependencies ?? {};
+      if (area === 'browser') assert.ok(client, 'Browser implementation outside Client: ' + file);
       if (file.endsWith('.tsx')) {
         assert.equal(area, 'browser', file);
         assert.ok(dependencies.react, file + ' requires react/jsx-runtime');
@@ -130,6 +132,10 @@ test('workspace dependencies are acyclic and browser imports are browser-safe', 
           continue;
         }
         const { owner, target } = workspaceTarget(specifier, file);
+        assert.ok(
+          client || !workspace.get(owner)!.directory.startsWith('packages/client/'),
+          'Host depends on Client: ' + reason,
+        );
         actual.add(owner);
         if (!typeOnly) imports.push(target);
       }

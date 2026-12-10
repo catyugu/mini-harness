@@ -7,7 +7,7 @@ import type {} from '@mini-harness/client-conversation/browser/session-data';
 import type {} from '@mini-harness/client-conversation/browser/selection';
 import { toolCard, type ToolView } from '@mini-harness/client-conversation/browser/tool-record';
 import { toolRecordId, toolRecordOwner } from '@mini-harness/conversation-execution/tool-record';
-import type {} from '@mini-harness/settings/browser/api';
+import type {} from '@mini-harness/client-settings/browser/api';
 import { browserRequest, payload } from '@mini-harness/ui-runtime/http';
 import { browserPluginId, browserPluginSettings } from '@mini-harness/ui-runtime/plugin-settings';
 import { RemoteStore } from '@mini-harness/ui-runtime/remote-store';

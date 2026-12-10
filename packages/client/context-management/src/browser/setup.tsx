@@ -12,7 +12,7 @@ import type { Context } from 'mini-harness/cordis';
 import type { ComposerCommand } from '@mini-harness/client-conversation/browser/composer-api';
 import type { RunProjection } from '@mini-harness/client-conversation/browser/run-projection-api';
 import type {} from '@mini-harness/ui-slots/browser/api';
-import type { SettingsContribution } from '@mini-harness/settings/browser/api';
+import type { SettingsContribution } from '@mini-harness/client-settings/browser/api';
 import type { BrowserProjection } from '@mini-harness/ui-runtime/projection-api';
 import { Icon, IconButton, usePopover, type FloatingOptions } from '@mini-harness/ui-components';
 import { renderMarkdown } from '@mini-harness/ui-markdown';

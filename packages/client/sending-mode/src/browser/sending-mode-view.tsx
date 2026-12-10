@@ -1,4 +1,4 @@
-import { SettingsSelect } from '@mini-harness/settings/browser/configuration-field';
+import { SettingsSelect } from '@mini-harness/client-settings/browser/configuration-field';
 import { useSyncExternalStore } from 'react';
 import { browserPluginId, browserPluginSettings } from '@mini-harness/ui-runtime/plugin-settings';
 import { messageModes, isRunning } from '@mini-harness/conversation-execution/stream';

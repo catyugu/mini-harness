@@ -264,12 +264,12 @@ importers:
       '@mini-harness/client-models':
         specifier: workspace:*
         version: link:../models
+      '@mini-harness/client-settings':
+        specifier: workspace:*
+        version: link:../settings
       '@mini-harness/context-management':
         specifier: workspace:*
         version: link:../../context-management
-      '@mini-harness/settings':
-        specifier: workspace:*
-        version: link:../../settings
       '@mini-harness/ui-components':
         specifier: workspace:*
         version: link:../ui-components
@@ -435,15 +435,15 @@ importers:
       '@mini-harness/client-conversation':
         specifier: workspace:*
         version: link:../conversation
+      '@mini-harness/client-settings':
+        specifier: workspace:*
+        version: link:../settings
       '@mini-harness/conversation-execution':
         specifier: workspace:*
         version: link:../../conversation/conversation-execution
       '@mini-harness/questions':
         specifier: workspace:*
         version: link:../../questions
-      '@mini-harness/settings':
-        specifier: workspace:*
-        version: link:../../settings
       '@mini-harness/ui-components':
         specifier: workspace:*
         version: link:../ui-components
@@ -459,12 +459,12 @@ importers:
       '@mini-harness/client-conversation':
         specifier: workspace:*
         version: link:../conversation
+      '@mini-harness/client-settings':
+        specifier: workspace:*
+        version: link:../settings
       '@mini-harness/conversation-execution':
         specifier: workspace:*
         version: link:../../conversation/conversation-execution
-      '@mini-harness/settings':
-        specifier: workspace:*
-        version: link:../../settings
       '@mini-harness/ui-components':
         specifier: workspace:*
         version: link:../ui-components
@@ -480,6 +480,24 @@ importers:
       '@mini-harness/client-conversation':
         specifier: workspace:*
         version: link:../conversation
+
+  packages/client/settings:
+    dependencies:
+      '@mini-harness/plugin-api':
+        specifier: workspace:*
+        version: link:../../plugins/plugin-api
+      '@mini-harness/ui-components':
+        specifier: workspace:*
+        version: link:../ui-components
+      '@mini-harness/ui-runtime':
+        specifier: workspace:*
+        version: link:../ui-runtime
+      '@mini-harness/ui-slots':
+        specifier: workspace:*
+        version: link:../ui-slots
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
 
   packages/client/skills:
     dependencies:
@@ -606,12 +624,12 @@ importers:
 
   packages/client/ui-theme:
     dependencies:
+      '@mini-harness/client-settings':
+        specifier: workspace:*
+        version: link:../settings
       '@mini-harness/plugin-api':
         specifier: workspace:*
         version: link:../../plugins/plugin-api
-      '@mini-harness/settings':
-        specifier: workspace:*
-        version: link:../../settings
       '@mini-harness/ui-runtime':
         specifier: workspace:*
         version: link:../ui-runtime
@@ -932,18 +950,6 @@ importers:
       '@mini-harness/plugin-api':
         specifier: workspace:*
         version: link:../plugins/plugin-api
-      '@mini-harness/ui-components':
-        specifier: workspace:*
-        version: link:../client/ui-components
-      '@mini-harness/ui-runtime':
-        specifier: workspace:*
-        version: link:../client/ui-runtime
-      '@mini-harness/ui-slots':
-        specifier: workspace:*
-        version: link:../client/ui-slots
-      react:
-        specifier: 19.3.1
-        version: 19.3.1
 
   packages/skills:
     dependencies:

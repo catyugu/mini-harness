@@ -1,6 +1,6 @@
 import './style.css';
 import './foundation.css';
-import { SettingsSelect } from '@mini-harness/settings/browser/configuration-field';
+import { SettingsSelect } from '@mini-harness/client-settings/browser/configuration-field';
 import { browserPluginId, browserPluginSettings } from '@mini-harness/ui-runtime/plugin-settings';
 import type { Context } from 'mini-harness/cordis';
 

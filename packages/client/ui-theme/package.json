@@ -8,9 +8,9 @@
     "./locale/en.json": "./locale/en.json"
   },
   "dependencies": {
-    "@mini-harness/settings": "workspace:*",
     "@mini-harness/plugin-api": "workspace:*",
     "@mini-harness/ui-runtime": "workspace:*",
-    "react": "19.3.1"
+    "react": "19.3.1",
+    "@mini-harness/client-settings": "workspace:*"
   }
 }
