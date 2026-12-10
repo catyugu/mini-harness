@@ -3,7 +3,7 @@ import { HttpError, HttpReply } from '@mini-harness/transport/routes';
 import type { Context, Plugin } from 'mini-harness/cordis';
 
 export const metadata = {
-  browser: 'packages/workspaces/src/browser/setup.js',
+  browser: 'packages/client/workspaces/src/browser/setup.js',
 };
 
 export default {

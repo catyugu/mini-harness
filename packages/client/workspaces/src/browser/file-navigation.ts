@@ -1,4 +1,4 @@
-import { codeExtensions, extension } from '../shared/file-type.ts';
+import { codeExtensions, extension } from '@mini-harness/workspaces/file-type';
 
 // An empty path is a local link without a usable destination. Undefined leaves navigation to the browser.
 function localLinkPath(href: string, report?: (message: string) => void) {

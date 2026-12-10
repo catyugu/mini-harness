@@ -1,8 +1,8 @@
-import { fileRoute } from '@mini-harness/workspaces/browser/file-views';
+import { fileRoute } from '@mini-harness/client-workspaces/browser/file-views';
 import { browserRequest } from '@mini-harness/ui-runtime/http';
 import type { Context } from 'mini-harness/cordis';
 import { decodeText, mediaType, textLimit, type PreviewContent } from '../shared/content.ts';
-import type { PreviewResource } from '@mini-harness/workspaces/browser/file-preview';
+import type { PreviewResource } from '@mini-harness/client-workspaces/browser/file-preview';
 
 export const nameOf = (resource: PreviewResource) =>
   resource.kind === 'workspace'

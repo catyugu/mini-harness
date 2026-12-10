@@ -1,15 +1,18 @@
 import './style.css';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { useFileRead } from '@mini-harness/workspaces/browser/file-views';
+import { useFileRead } from '@mini-harness/client-workspaces/browser/file-views';
 import { isCanonicalWorkspacePath, normalizeWorkspacePath } from '@mini-harness/workspaces/path';
 import { renderMarkdown } from '@mini-harness/ui-markdown';
 import { actionFeedbackMs, Button, IconButton, ModalDialog } from '@mini-harness/ui-components';
 import type { Context } from 'mini-harness/cordis';
 import { codeExtensions, extension } from '@mini-harness/workspaces/file-type';
-import type { PreviewResource, PreviewTarget } from '@mini-harness/workspaces/browser/file-preview';
+import type { PreviewResource, PreviewTarget } from '@mini-harness/client-workspaces/browser/file-preview';
 import { imageMime, mediaType, type PreviewContent } from '../shared/content.ts';
 import { blobUrl, copyFileText, downloadFile, fetchContent, nameOf } from './content.ts';
-import { bindMarkdownNavigation, workspaceLinkIcon } from '@mini-harness/workspaces/browser/file-navigation';
+import {
+  bindMarkdownNavigation,
+  workspaceLinkIcon,
+} from '@mini-harness/client-workspaces/browser/file-navigation';
 import { Source } from './source.tsx';
 
 function errorText(error: unknown) {

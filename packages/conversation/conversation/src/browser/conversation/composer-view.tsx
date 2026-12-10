@@ -14,7 +14,7 @@ import type { Context } from 'mini-harness/cordis';
 import { createComposer, emptySuggestions, type Suggestions } from './composer.ts';
 import { isRunning } from '@mini-harness/conversation-execution/stream';
 import { decodedSize } from '@mini-harness/input/attachment';
-import type { PreviewResource } from '@mini-harness/workspaces/browser/file-preview';
+import type { PreviewResource } from '@mini-harness/client-workspaces/browser/file-preview';
 import type { DraftAttachment } from '../composer-api.ts';
 import { FileAttachment } from './attachment-view.tsx';
 
