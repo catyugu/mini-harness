@@ -3,7 +3,7 @@ import { expect } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { checkpointFixture } from '../support/mock-provider.ts';
 import { join } from 'node:path';
-import { addWebProfileEntries, browserTest as test } from '../support/browser.ts';
+import { addWebProfileEntries, browserTest as test, openApp } from '../support/browser.ts';
 import { installClientFixture, writePlugin } from '../support/plugin-fixture.ts';
 
 test('renders and freezes Markdown blocks across streamed chunks', async ({ page, launch }) => {
@@ -405,7 +405,7 @@ Below display math`,
   page.on('pageerror', (error) => {
     unhandled.push(error.message);
   });
-  await page.goto(host.url + '/#token=' + host.token);
+  await openApp(page, host);
   await page
     .getByRole('textbox', { name: 'Message' })
     .fill('Show a result ' + 'Workspace notes. '.repeat(300));
@@ -595,7 +595,7 @@ test('keeps process cards open when parallel tools finish out of order', async (
       ]);
     },
   });
-  await page.goto(host.url + '/#token=' + host.token);
+  await openApp(page, host);
   await page.getByRole('textbox', { name: 'Message' }).fill('Run the parallel checks');
   await page.getByRole('button', { name: 'Send', exact: true }).click();
   const execution = page.locator('.execution-group');

@@ -26,6 +26,21 @@ Tests protect observable contracts and meaningful failure modes. Prefer a small 
 - Implement substantial provider and plugin fixtures in type-checked modules. Use inline source strings only for small activation wrappers or source-loading behavior. Diagnose installation, startup, request handling and teardown separately before changing a timeout.
 - Keep performance experiments out of regression tests. Do not preserve ad hoc benchmarks without a maintained measurement purpose.
 
+## Time
+
+A fixed real wait for time to pass inside the code under test is a review finding, not a mechanically checked rule. Whether a wait lets implementation time pass or waits for a real event cannot be decided from source, so reviewers apply this rule and no lint gate enforces it.
+
+A fixed real wait is a sleep or timeout whose purpose is to let the code under test reach a later state, because the test could not observe that state directly. Waiting for observable state is not a fixed wait: `waitUntil`, `expect.poll`, an awaited event or stream, and `AbortSignal.timeout` bound a real operation or synchronize on its result instead of assuming elapsed time.
+
+A time-dependent behavior that virtual time can verify must not be tested with a fixed real wait.
+
+- Node suites use `node:test` mock timers: `t.mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: Date.now() })`, then `t.mock.timers.tick(ms)` or `setTime()`. Mock `Date` only when the code under test reads `Date`. When the code derives a delay from two `Date.now()` calls, enable `setTimeout` and `Date` together at the current time, observe the waiting state through an event (not by polling), read the deadline the code reported, and tick to that deadline. Verify the boundary itself, for example nothing fires at 59_999 ms and the task fires at 60_000 ms.
+- Browser suites use `page.clock`, installed before the first navigation. `fastForward` skips a span and runs the timers that fall at its end; `runFor` fires every timer inside the span; `pauseAt`, `setFixedTime` and `resume` cover the remaining cases. Never rewind a running application's clock to an epoch such as 1970: install at the current time and move forward. `page.clock` changes only the browser; the host process keeps its own clock.
+
+Application startup is a real wait the suite absorbs once. A test that starts an application, a session and a profile may wait for first paint or stream readiness with one explicit longer readiness wait, and one first answer may keep a longer assertion window when it includes that startup. Do not widen a global assertion timeout, because that hides latency regressions and lets negative assertions accept a transient wrong state.
+
+Keep real time where the behavior depends on real execution: subprocesses, shell and PTY output, network transport, and file-system events. Do not fake those clocks and do not shrink their timeouts.
+
 Follow [module imports](module-imports.md) in test code as well as production code. See [Development](../development.md) for verification commands.
 
 ## Architectural review in existing checks

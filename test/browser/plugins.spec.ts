@@ -3,7 +3,7 @@ import { expect } from '@playwright/test';
 import { mkdirSync, writeFileSync, cpSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { writeJson } from '@mini-harness/platform/json';
-import { addWebProfileEntries, browserTest as test, settingsSection } from '../support/browser.ts';
+import { addWebProfileEntries, browserTest as test, settingsSection, openApp } from '../support/browser.ts';
 
 test('plugin settings keep their identity when renamed and disappear on disable', async ({
   page,
@@ -58,7 +58,7 @@ export function apply(ctx) {
       ]);
     },
   });
-  await page.goto(host.url + '/#token=' + host.token);
+  await openApp(page, host);
   const response = await page.request.get(host.url + '/api/plugins', {
     headers: { Authorization: 'Bearer ' + host.token },
   });
@@ -172,7 +172,7 @@ export function apply(ctx) {
       ]);
     },
   });
-  await page.goto(host.url + '/#token=' + host.token);
+  await openApp(page, host);
   await page.getByRole('button', { name: 'Browse plugins' }).click();
   const control = page.getByRole('switch', { name: 'Retry Ui' });
   await control.check();
@@ -251,7 +251,7 @@ export function apply(ctx) {
       ]);
     },
   });
-  await page.goto(host.url + '/#token=' + host.token);
+  await openApp(page, host);
   await expect(page.getByRole('button', { name: 'Replacement conversation' })).toBeVisible();
   const replacement = page.getByRole('textbox', { name: 'Replacement message' });
   const native = page.getByRole('textbox', { name: 'Message', exact: true });

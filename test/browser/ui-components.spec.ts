@@ -2,7 +2,7 @@ import { installClientFixture } from '../support/plugin-fixture.ts';
 import { expect } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { addWebProfileEntries, browserTest as test } from '../support/browser.ts';
+import { addWebProfileEntries, browserTest as test, openApp } from '../support/browser.ts';
 
 test('overflow preserves controls and follows an anchor moved by container layout', async ({
   page,
@@ -56,7 +56,7 @@ export function apply(ctx) {
       addWebProfileEntries(paths, [{ insert: [{ id: 'primitive-fixture', name: 'primitive-fixture' }] }]);
     },
   });
-  await page.goto(host.url + '/#token=' + host.token);
+  await openApp(page, host);
   const area = page.getByRole('region', { name: 'Action fixture' });
   const draft = page.getByRole('textbox', { name: 'Draft' });
   const more = page.getByRole('button', { name: 'More actions' });

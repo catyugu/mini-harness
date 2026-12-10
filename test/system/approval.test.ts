@@ -87,9 +87,15 @@ test('Approval owns decisions, grants, expiry and cancellation without Terminal'
   ctx.harnessConversationPermissions.set(id, 'normal');
   ctx.harnessApprovals.setMode(id, 'standard');
   await app.runtime.configuration.update([{ id: 'approval', config: { timeoutMs: 50 } }]);
-  const expired = await invoke(id, 'expired-operation');
-  assert.equal(expired.state, 'denied');
-  assert.match(JSON.stringify(expired.content), /approval expired/i);
+  t.mock.timers.enable({ apis: ['setTimeout'], now: 0 });
+  const expired = invoke(id, 'expired-operation');
+  await new Promise((done) => setImmediate(done));
+  t.mock.timers.tick(49);
+  assert.equal(ctx.harnessApprovals.list().length, 1, 'an approval stays pending before its timeout');
+  t.mock.timers.tick(1);
+  assert.equal((await expired).state, 'denied');
+  t.mock.timers.reset();
+  assert.match(JSON.stringify((await expired).content), /approval expired/i);
   assert.deepEqual((await request('/approvals')).body, []);
 });
 
