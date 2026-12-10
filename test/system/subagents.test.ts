@@ -685,6 +685,109 @@ test(
   },
 );
 
+test(
+  'a parent reads the bounded trajectory of its child without changing it',
+  { timeout: 15000 },
+  async (t) => {
+    const entered = gate();
+    const held = gate();
+    t.after(held.release);
+    const note = 'n'.repeat(300);
+    const { app } = await fixture(t, async ({ messages }) => {
+      const last = messages.at(-1);
+      if (last?.content.endsWith('] Write the note'))
+        return {
+          text: 'Writing the note',
+          tools: [{ tool: 'write', args: { path: 'note.txt', content: note } }],
+        };
+      if (last?.role === 'tool') {
+        entered.release();
+        await held.promise;
+        return 'Child wrote the note';
+      }
+      return 'Acknowledged';
+    });
+    const ctx = app.runtime.ctx;
+    const { harnessSessions: sessions, harnessConversationExecution: execution } = ctx;
+    const parent = await sessions.create();
+    seedInboxPause(sessions.log(parent.id));
+    const child = await spawn(ctx, parent.id, 'Write the note');
+    await entered.promise;
+    const childRun = expectPresent(execution.currentRun(child.sessionId), 'running child');
+    const control = agentTool(ctx, parent.id, 'subagent_control');
+    const read = async (steps?: number) => {
+      const result = finishedJson(
+        await runTool(control, 'trajectory', {
+          action: 'trajectory',
+          sessionId: child.sessionId,
+          ...(steps === undefined ? {} : { steps }),
+        }),
+      );
+      assert.ok(result && typeof result === 'object');
+      return result as {
+        sessionId: string;
+        title: string;
+        run?: { id: string; state: string };
+        steps: {
+          kind: string;
+          tool?: string;
+          text?: string;
+          arguments?: string;
+          state?: string;
+          elapsedMs?: number;
+        }[];
+      };
+    };
+
+    const live = await read();
+    assert.equal(live.sessionId, child.sessionId);
+    assert.equal(live.title, 'Write the note');
+    assert.deepEqual(live.run, { id: child.runId, state: 'running' });
+    assert.deepEqual(
+      live.steps.map(({ kind }) => kind),
+      ['input', 'text', 'tool-call', 'tool-result'],
+    );
+    const [input, text, call, result] = live.steps;
+    assert.equal(input?.text, 'Write the note');
+    assert.equal(text?.text, 'Writing the note');
+    assert.equal(call?.tool, 'write');
+    assert.equal(call?.arguments?.length, 200);
+    assert.equal(result?.tool, 'write');
+    assert.equal(result?.state, 'finished');
+    assert.ok(typeof live.steps[3]?.elapsedMs === 'number');
+    assert.ok((result?.text?.length ?? 0) <= 200);
+    const recent = await read(2);
+    assert.deepEqual(
+      recent.steps.map(({ kind }) => kind),
+      ['tool-call', 'tool-result'],
+    );
+    assert.equal(childRun.signal.aborted, false);
+    assert.equal(childRun.snapshot().state, 'running');
+
+    held.release();
+    await childRun.result;
+    const settled = await read();
+    assert.deepEqual(settled.run, { id: child.runId, state: 'completed' });
+    assert.deepEqual(settled.steps.at(-1), { kind: 'text', text: 'Child wrote the note' });
+  },
+);
+
+test('trajectory requires a direct child and refuses an unknown session', async (t) => {
+  const { app } = await fixture(t);
+  const { harnessSessions: sessions } = app.runtime.ctx;
+  const parent = await sessions.create();
+  const caller = await sessions.create({ ownerId: parent.id, title: 'Caller' });
+  const child = await sessions.create({ ownerId: caller.id, title: 'Child' });
+  const grandchild = await sessions.create({ ownerId: child.id, title: 'Grandchild' });
+  const control = agentTool(app.runtime.ctx, caller.id, 'subagent_control');
+  const read = (sessionId: string) =>
+    runTool(control, 'trajectory-foreign', { action: 'trajectory', sessionId });
+  await assert.rejects(read(parent.id), /Only a direct child/);
+  await assert.rejects(read(grandchild.id), /Only a direct child/);
+  await assert.rejects(read('deadbeefdeadbeef'), /Agent not found in this ownership tree/);
+  await assert.rejects(read(child.id), /has no recorded steps/);
+});
+
 test('agent messages wake an idle owner without stopping the sender', { timeout: 15000 }, async (t) => {
   const entered = gate();
   const held = gate();
