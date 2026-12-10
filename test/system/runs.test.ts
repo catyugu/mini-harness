@@ -390,9 +390,14 @@ test('the configured sending mode applies when a user submission omits its mode'
     assert.equal(steer.status, 202);
     const endpoint = '/sessions/' + session.id + '/queue';
     const remaining = await request(endpoint, 'DELETE');
-    assert.deepEqual(remaining.body.map(({ id, text, mode }: { id: string; text: string; mode: string }) => ({ id, text, mode })), [
-      { id: steer.body.messageId, text: 'Steering input', mode: 'steer' },
-    ]);
+    assert.deepEqual(
+      remaining.body.map(({ id, text, mode }: { id: string; text: string; mode: string }) => ({
+        id,
+        text,
+        mode,
+      })),
+      [{ id: steer.body.messageId, text: 'Steering input', mode: 'steer' }],
+    );
     assert.equal((await request(runs + '/' + run.id + '/cancel', 'POST', {})).status, 200);
     assert.deepEqual((await request(endpoint)).body, []);
   } finally {

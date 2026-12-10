@@ -17,7 +17,8 @@ export function QueueView({
   return (
     <div id="queuedMessages" className="queued-messages" hidden={visible.length === 0}>
       {visible.map((item) => {
-        const summary = notificationLabel(item.origin, t) ?? (item.text || item.attachments[0]?.name || '').slice(0, 180);
+        const summary =
+          notificationLabel(item.origin, t) ?? (item.text || item.attachments[0]?.name || '').slice(0, 180);
         return (
           <div className="queue-item" key={item.id}>
             <span>

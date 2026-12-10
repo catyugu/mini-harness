@@ -191,12 +191,14 @@ export class Inbox {
   }
 
   private discard(matches: (item: InboxItem) => boolean) {
-    const ids = this.pending().filter(matches).map((item) => item.id);
+    const ids = this.pending()
+      .filter(matches)
+      .map((item) => item.id);
     if (ids.length) this.append({ type: 'cancel', ids });
   }
 
   cancel(id?: string) {
-    this.discard((item) => id === undefined ? item.mode !== 'steer' : item.id === id);
+    this.discard((item) => (id === undefined ? item.mode !== 'steer' : item.id === id));
     return this.queue();
   }
 

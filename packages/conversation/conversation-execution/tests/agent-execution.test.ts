@@ -510,8 +510,14 @@ test('steered and queued inputs apply the selected model and thinking level at d
             assert.equal(result?.state, 'finished');
             const input = request.messages
               .filter((message) => message.role === 'user')
-              .map((message) => message.content.flatMap((part) => part.type === 'text' ? [part.text] : []).join(''));
-            assert.deepEqual(input.slice(-3), ['Actual instruction', 'Another instruction', 'Background event']);
+              .map((message) =>
+                message.content.flatMap((part) => (part.type === 'text' ? [part.text] : [])).join(''),
+              );
+            assert.deepEqual(input.slice(-3), [
+              'Actual instruction',
+              'Another instruction',
+              'Background event',
+            ]);
           }
           yield { type: 'done', message: answer() };
         }

@@ -470,18 +470,27 @@ export function registerHistory(ctx: Context) {
             <div className="message-row user">
               {body}
               {'type' in message ? (
-                <Footer outlet={footerOutlet} t={t} visit={visit} target={{ type: 'user-message', message, rawText: text }} />
+                <Footer
+                  outlet={footerOutlet}
+                  t={t}
+                  visit={visit}
+                  target={{ type: 'user-message', message, rawText: text }}
+                />
               ) : message.state === 'failed' ? (
-                <span className="status error" role="status">{message.reason ?? t('deliveryFailed')}</span>
+                <span className="status error" role="status">
+                  {message.reason ?? t('deliveryFailed')}
+                </span>
               ) : null}
             </div>
           );
         }
 
         function steeringMessages(visit: Visit) {
-          const delivered = new Set(history?.timeline.flatMap((entry) =>
-            entry.type === 'message' && entry.role === 'user' && entry.messageId ? [entry.messageId] : [],
-          ));
+          const delivered = new Set(
+            history?.timeline.flatMap((entry) =>
+              entry.type === 'message' && entry.role === 'user' && entry.messageId ? [entry.messageId] : [],
+            ),
+          );
           return state?.queue
             .filter((item) => item.mode === 'steer' && !delivered.has(item.id))
             .map((item) => <Fragment key={'steer:' + item.id}>{userMessage(item, visit)}</Fragment>);
@@ -585,7 +594,12 @@ export function registerHistory(ctx: Context) {
             }}
           >
             <div className="message-list ui-content-width" ref={messages}>
-              {visit && <Fragment key={visit.sessionId}>{renderRows(visit)}{steeringMessages(visit)}</Fragment>}
+              {visit && (
+                <Fragment key={visit.sessionId}>
+                  {renderRows(visit)}
+                  {steeringMessages(visit)}
+                </Fragment>
+              )}
             </div>
           </section>
         );
