@@ -318,6 +318,15 @@ export const apply = (ctx) => {
   assert.ok(execution && accepted);
   assert.equal(accepted.executionId, execution.id);
   assert.ok(JSON.stringify(accepted).length < JSON.stringify(execution).length);
+  const projectionEvents: StreamEvent[] = [];
+  const baseline = app.runtime.ctx.harnessConversation.snapshot(session.id);
+  const detachProjection = app.runtime.ctx.harnessConversation.watch(
+    session.id,
+    baseline.sequence,
+    baseline.epoch,
+    (event) => projectionEvents.push(event),
+  );
+  t.after(detachProjection);
   const removed = await request('/settings', 'PATCH', {
     patches: [
       { id: 'transport', disabled: true },
@@ -325,6 +334,15 @@ export const apply = (ctx) => {
     ],
   });
   assert.equal(removed.status, 200);
+  const reset = projectionEvents.find((event) => event.type === 'snapshot');
+  assert.ok(reset?.type === 'snapshot');
+  assert.match(JSON.stringify(reset.timeline), /Value transformed/);
+  assert.doesNotMatch(JSON.stringify(reset.timeline), /Display value/);
+  assert.doesNotMatch(
+    JSON.stringify(app.runtime.ctx.harnessConversation.history(session.id)),
+    /Display value/,
+  );
+  detachProjection();
   assert.equal(await sendRun(app.runtime.ctx, session.id, 'Restore the built-in LLM'), 'Mock response');
 });
 

@@ -46,7 +46,6 @@ function setupRoutes(ctx: Context) {
     if (!cancelled) sessions.assertAvailable(id);
     return { cancelled };
   });
-  routes.register(endpoints.retryInput, ({ id, run }) => execution.retryInput(id, run) ?? null);
   routes.register(endpoints.retry, ({ id, run, expectedLeafId }) => {
     execution.retry(id, run, expectedLeafId);
     return { ok: true as const };

@@ -23,7 +23,7 @@ export function createApprovalMode(
       key: (id: string) => id,
       load: (id, signal) => remoteCall(ctx, approvalEndpoints.readMode, { id }, signal),
     },
-    ctx.fiber.signal,
+    ctx.fiber,
     (error) => ctx.logger.error(error),
   );
   const resource = provider.follow(ctx.miniSessions.current.identity, ctx.fiber.signal);
@@ -38,7 +38,7 @@ export function createApprovalMode(
   };
   ctx.effect(() => resource.subscribe(changed));
   ctx.effect(() => selection.subscribe(changed));
-  ctx.effect(() => () => provider.dispose());
+
   ctx.miniProjections.register('approval-mode', {
     sync(_revision, reconnect, id) {
       return provider.invalidate((key) => reconnect || !id || key === id);

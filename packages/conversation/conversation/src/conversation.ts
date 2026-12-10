@@ -9,7 +9,7 @@ import { tagScope, scopeTarget } from '@mini-harness/plugin-api/scopes';
 import { terminal, type TaskContext, type TaskEvent, type TaskOptions } from '@mini-harness/tasks/api';
 import type { SessionLogReader } from '@mini-harness/sessions/log-api';
 import { isUserRecord, transcriptMessage } from './transcript.ts';
-import { submissionIdentity, prepareInboxSubmission, prepareRevision, recoverInput } from './inputs.ts';
+import { submissionIdentity, prepareInboxSubmission, prepareRevision } from './inputs.ts';
 import { assertNoPendingInput, failedSubmission, Inbox, inboxNamespace, inboxProjection } from './inbox.ts';
 import {
   isRunning,
@@ -54,7 +54,7 @@ const runInputs = defineProjection({
 });
 
 export class Conversation implements ConversationPort {
-  private readonly timeline = createTimelineProjection((id) => this.toolContent(id));
+  private timeline = createTimelineProjection((id) => this.toolContent(id));
   private readonly replays = new Map<string, SessionReplay>();
   private readonly activeRuns = new Map<string, ActiveRun>();
   private readonly waking = new Set<string>();
@@ -322,6 +322,14 @@ export class Conversation implements ConversationPort {
     this.replay(id).publish({ ...this.snapshot(id), type: 'snapshot' });
   }
 
+  projectionChanged() {
+    this.timeline = createTimelineProjection((id) => this.toolContent(id));
+    for (const [id, replay] of this.replays) {
+      if (!replay.watched || !this.registry.get(id) || this.registry.logError(id)) continue;
+      this.publishSnapshot(id);
+    }
+  }
+
   metadataChanged(id: string) {
     if (this.registry.get(id)) this.replay(id).publish({ type: 'summary', ...this.status(id) });
   }
@@ -381,7 +389,11 @@ export class Conversation implements ConversationPort {
         ...(workspaceId === undefined ? {} : { workspaceId }),
         ...(options === undefined ? {} : { options }),
       },
-      { records: [prepared.record], attachments: prepared.attachments },
+      {
+        key: 'conversation:' + prepared.messageId,
+        records: [prepared.record],
+        attachments: prepared.attachments,
+      },
     );
     this.wake(session.id);
     return { session: this.summary(session.id), messageId: prepared.messageId };
@@ -609,8 +621,23 @@ export class Conversation implements ConversationPort {
     if (log.leafId !== expectedLeafId)
       throw new DomainError('conflict', 'Conversation changed; refresh before retrying');
     const run = this.info(id);
-    if (run?.id !== runId || run.state !== 'failed' || run.inputEntryId === null)
-      throw new DomainError('conflict', 'No accepted failed Run to continue');
+    if (run?.id !== runId || run.state !== 'failed')
+      throw new DomainError('conflict', 'This run is no longer the failed conversation run');
+    if (run.inputEntryId === null) {
+      const input = failedSubmission(log, runId);
+      if (!input) throw new DomainError('conflict', 'No failed delivery to retry');
+      const missing = input.original.attachments.filter(
+        ({ id: contentId }) => !this.registry.readAttachment(id, contentId),
+      );
+      if (missing.length)
+        throw new DomainError(
+          'invalid_input',
+          'Original uploads are unavailable: ' + missing.map(({ name }) => name).join(', '),
+        );
+      new Inbox(log).retry(input.id);
+      this.wake(id);
+      return;
+    }
     new Inbox(log).resume();
     this.postEvent(id, {
       namespace: 'conversation',
@@ -618,13 +645,6 @@ export class Conversation implements ConversationPort {
       title: 'Retry',
       text: 'Continue.',
     });
-  }
-
-  retryInput(id: string, runId: string) {
-    const run = this.info(id);
-    if (run?.id !== runId || run.state !== 'failed')
-      throw new DomainError('conflict', 'This run is no longer the failed conversation run');
-    return recoverInput(this.registry, run);
   }
 
   private toolContent(sessionId: string): ToolContentProjection {

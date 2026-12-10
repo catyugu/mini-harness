@@ -22,6 +22,7 @@ type InboxEvent =
   | { type: 'enqueue'; item: InboxItem }
   | { type: 'pause' | 'resume' }
   | { type: 'cancel'; ids: string[] }
+  | { type: 'retry'; id: string }
   | { type: 'fail'; id: string; runId: string; reason: string };
 
 export const inboxNamespace = 'runs/inbox';
@@ -44,7 +45,7 @@ export function inboxRecord(event: InboxEvent): PluginRecord<InboxEvent> {
 
 export function failedSubmission(log: SessionLogReader, runId: string) {
   const failure = recordIn<InboxEvent>(log.latest(inboxNamespace, 'failure:' + runId), inboxNamespace)?.data;
-  if (failure?.type !== 'fail') return;
+  if (failure?.type !== 'fail' || !inboxProjection(log).failures.has(failure.id)) return;
   const input = recordIn<InboxEvent>(log.latest(inboxNamespace, 'input:' + failure.id), inboxNamespace)?.data;
   if (input?.type === 'enqueue') return input.item;
 }
@@ -64,10 +65,10 @@ class InboxProjection {
   readonly seen = new Set<string>();
   readonly timestamps = new Map<string, number>();
   readonly pending = new Map<string, InboxItem>();
-  readonly failures: QueueEntry[] = [];
+  readonly failures = new Map<string, QueueEntry>();
   paused = false;
 
-  apply(entry: import('@mini-harness/sessions/log-api').SessionEntry) {
+  apply(entry: import('@mini-harness/sessions/log-api').SessionEntry, log: SessionLogReader) {
     const event = recordIn<InboxEvent>(entry, inboxNamespace)?.data;
     switch (event?.type) {
       case 'enqueue': {
@@ -95,13 +96,27 @@ class InboxProjection {
         this.paused = event.type === 'pause';
         break;
       case 'cancel':
-        for (const id of event.ids) this.pending.delete(id);
+        for (const id of event.ids) {
+          this.pending.delete(id);
+          this.failures.delete(id);
+        }
         break;
+      case 'retry': {
+        const accepted = recordIn<InboxEvent>(
+          log.latest(inboxNamespace, 'input:' + event.id),
+          inboxNamespace,
+        )?.data;
+        if (accepted?.type !== 'enqueue') throw new Error('Missing accepted input');
+        this.failures.delete(event.id);
+        this.pending.set(event.id, accepted.item);
+        this.paused = false;
+        break;
+      }
       case 'fail': {
         const item = this.pending.get(event.id);
         if (!item) throw new Error('Inbox input is not pending');
-        if (this.failures.length === 5) this.failures.shift();
-        this.failures.push({ ...queueEntry(item), state: 'failed', reason: event.reason });
+        if (this.failures.size === 5) this.failures.delete(this.failures.keys().next().value!);
+        this.failures.set(item.id, { ...queueEntry(item), state: 'failed', reason: event.reason });
         this.pending.delete(event.id);
         break;
       }
@@ -111,14 +126,17 @@ class InboxProjection {
   }
 
   queue() {
-    return [...Array.from(this.pending.values(), queueEntry), ...structuredClone(this.failures)];
+    return [
+      ...Array.from(this.pending.values(), queueEntry),
+      ...structuredClone([...this.failures.values()]),
+    ];
   }
 }
 
 export const inboxProjection = defineProjection({
   source: 'log',
   initial: () => new InboxProjection(),
-  apply: (state, entry) => state.apply(entry),
+  apply: (state, entry, log) => state.apply(entry, log),
   view: (state) => state,
 });
 
@@ -187,19 +205,21 @@ export class Inbox {
     if (this.state.pending.has(item.id)) this.append({ type: 'fail', id: item.id, runId, reason });
   }
 
-  private discard(matches: (item: InboxItem) => boolean) {
-    const ids = this.pending()
-      .filter(matches)
-      .map((item) => item.id);
+  retry(id: string) {
+    this.append({ type: 'retry', id });
+  }
+
+  private discard(matches: (item: Pick<InboxItem, 'id' | 'mode'>) => boolean, includeFailed = true) {
+    const items = includeFailed ? [...this.pending(), ...this.state.failures.values()] : this.pending();
+    const ids = items.filter(matches).map((item) => item.id);
     if (ids.length) this.append({ type: 'cancel', ids });
   }
 
   cancel(id?: string) {
     this.discard((item) => (id === undefined ? item.mode !== 'steer' : item.id === id));
-    return this.queue();
   }
 
   cancelSteering() {
-    this.discard((item) => item.mode === 'steer');
+    this.discard((item) => item.mode === 'steer', false);
   }
 }

@@ -23,21 +23,18 @@ export function QueueView({
             <span>
               {t(item.mode)} · {summary}
             </span>
-            {item.state === 'failed' ? (
-              <span role="status">{item.reason ?? t('deliveryFailed')}</span>
-            ) : (
-              <Button
-                data-size="compact"
-                aria-label={t('cancelQueued', { summary })}
-                onClick={() => cancel(item.id)}
-              >
-                {t('cancel')}
-              </Button>
-            )}
+            {item.state === 'failed' && <span role="status">{item.reason ?? t('deliveryFailed')}</span>}
+            <Button
+              data-size="compact"
+              aria-label={t('cancelQueued', { summary })}
+              onClick={() => cancel(item.id)}
+            >
+              {t('cancel')}
+            </Button>
           </div>
         );
       })}
-      {queue.filter(({ state }) => state !== 'failed').length > 1 && (
+      {queue.length > 1 && (
         <Button data-size="compact" onClick={() => cancel()}>
           {t('clearQueue')}
         </Button>

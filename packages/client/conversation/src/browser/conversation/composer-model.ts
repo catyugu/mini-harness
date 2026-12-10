@@ -109,7 +109,11 @@ export function createComposerModel(ctx: Context): ComposerModel {
     }
     if (entry() === owner) change();
   }
-  async function submit(input: RunSubmission, options: ModelOptions, revision?: RevisionTarget) {
+  async function submit(
+    input: Omit<RunSubmission, 'target'>,
+    options: ModelOptions,
+    revision?: RevisionTarget,
+  ) {
     const id = selection.activeConversation;
     input = { ...input, ...options };
     if (id) return sessions.submit(id, input, revision);
@@ -354,43 +358,7 @@ export function createComposerModel(ctx: Context): ComposerModel {
     send,
     async retry() {
       const session = selected.current();
-      if (!session || busy()) return;
-      const owner = entry();
-      const current = draft();
-      const visit = selected.signal;
-      const submitted = current.content;
-      await withSubmission(owner, current, async () => {
-        const input = await session.retry();
-        if (!input || visit.aborted) return;
-        const { missing, ...submission } = input;
-        if (missing.length) {
-          if (submitted !== current.content) return;
-          if (
-            current === draft() &&
-            !submitted.text &&
-            !submitted.attachments.length &&
-            !submitted.revision
-          ) {
-            edit(
-              current,
-              {
-                text: submission.message,
-                attachments: Object.freeze(submission.attachments.map(identify)),
-                options: Object.freeze({
-                  ...(submission.model === undefined ? {} : { model: submission.model }),
-                  ...(submission.thinkingLevel === undefined
-                    ? {}
-                    : { thinkingLevel: submission.thinkingLevel }),
-                  ...submitted.options,
-                }),
-              },
-              true,
-            );
-          }
-          current.submissionError = inputError('reattach', { names: missing.join(', ') });
-          return;
-        }
-      });
+      if (session && !busy()) await withSubmission(entry(), draft(), () => session.retry());
     },
   };
 }

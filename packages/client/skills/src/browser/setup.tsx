@@ -22,7 +22,7 @@ const setup = (ctx: Context) => {
           signal,
         ),
     },
-    signal,
+    ctx.fiber,
     (error) => ctx.logger.error(error),
   );
   const resource = resources.follow(
@@ -48,7 +48,6 @@ const setup = (ctx: Context) => {
   ctx.effect(() => resource.subscribe(update));
   ctx.effect(() => () => {
     for (const dispose of commands) dispose();
-    return resources.dispose();
   });
   update();
 

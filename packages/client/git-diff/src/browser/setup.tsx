@@ -60,10 +60,10 @@ function setup(ctx: Context) {
         key: (owner: { scope: string; data: D }) => JSON.stringify([owner.scope, owner.data]),
         load,
       },
-      ctx.fiber.signal,
+      ctx.fiber,
       (error) => ctx.logger.error(error),
     );
-    ctx.effect(() => () => provider.dispose());
+
     ctx.miniProjections.register('files', {
       sync(_revision, reconnect, id) {
         return provider.invalidate((owner) => reconnect || !id || id === owner.scope);

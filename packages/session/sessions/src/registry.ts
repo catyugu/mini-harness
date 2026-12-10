@@ -16,7 +16,7 @@ import {
   storeAttachments,
   deleteAttachments,
 } from './attachments.ts';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import type { WorkspacePort } from '@mini-harness/workspaces/api';
 import type {
   PluginRecordQuery,
@@ -191,6 +191,7 @@ export class SessionRegistry implements Sessions {
   private newSession(
     { ownerId = null, title, workspaceId }: SessionCreation,
     origin: SessionOrigin | null,
+    id: string = randomUUID(),
   ): SessionRecord {
     this.assertOpen();
     this.assertCatalogValid();
@@ -210,7 +211,7 @@ export class SessionRegistry implements Sessions {
       workspaces.resolveRoot(workspace.path, workspace.id);
     }
     return {
-      id: randomUUID(),
+      id,
       title: title?.slice(0, 140) || 'New conversation',
       titleSource: title ? 'manual' : 'auto',
       workspaceId: targetWorkspace,
@@ -239,13 +240,27 @@ export class SessionRegistry implements Sessions {
   ) {
     return this.transactResources(async () => {
       await this.cleanResources();
+      let id: string | undefined;
+      if (initial.key !== undefined) {
+        if (typeof initial.key !== 'string' || !initial.key || initial.key.length > 256)
+          throw new DomainError('invalid_input', 'Invalid Session initialization key');
+        const hash = createHash('sha256').update(initial.key).digest('hex').slice(0, 32);
+        id = [
+          hash.slice(0, 8),
+          hash.slice(8, 12),
+          hash.slice(12, 16),
+          hash.slice(16, 20),
+          hash.slice(20),
+        ].join('-');
+        if (this.get(id)) return this.assertAvailable(id);
+      }
       const source = origin === null ? undefined : this.assertAvailable(origin.sessionId);
       let creation = input;
       if (source) {
         const { title = `Branch · ${source.title}`.slice(0, 140) } = input;
         creation = { ...input, title, workspaceId: source.workspaceId };
       }
-      const session = Object.freeze(this.newSession(creation, origin));
+      const session = Object.freeze(this.newSession(creation, origin, id));
       const history = new SessionHistory(session.id);
       if (origin !== null) {
         this.inspectLog(origin.sessionId, (log) => {

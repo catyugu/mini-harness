@@ -134,6 +134,7 @@ function RecordView({
   const wildcard = record.plugin + ':*';
   const key = views.some((view) => view.key === exact) ? exact : wildcard;
   const available = views.some((view) => view.key === key);
+  const content = typeof record.content === 'string' ? record.content : JSON.stringify(record.content);
   const fallback =
     record.content === undefined ? (
       <p className="hint">{record.title}</p>
@@ -177,8 +178,7 @@ function Termination({
   const seconds = (Date.parse(run.finishedAt ?? '') - Date.parse(run.createdAt)) / 1000;
   let title = seconds >= 1 ? t('runCancelledAfter', { seconds: Math.round(seconds) }) : t('runCancelled');
   if (run.state === 'failed') title = t('runFailed') + (run.error ? ': ' + run.error : '');
-  else if (run.state === 'interrupted' || run.error === 'Interrupted by a new message')
-    title = t('runInterrupted');
+  else if (run.state === 'interrupted') title = t('runInterrupted');
   return (
     <div className="run-termination" data-state={run.state}>
       <div className={run.state === 'failed' ? 'message error' : 'hint'}>{title}</div>
@@ -412,12 +412,18 @@ export function registerHistory(ctx: Context) {
           let visible = false;
           const acknowledge = () => {
             if (
-              visible &&
-              document.visibilityState === 'visible' &&
-              root.clientHeight &&
-              !visitLifetime.aborted
+              !visible ||
+              document.visibilityState !== 'visible' ||
+              !root.clientHeight ||
+              visitLifetime.aborted
             )
-              markViewed(sessionId, result);
+              return;
+            const bounds = target.getBoundingClientRect();
+            const front = document.elementFromPoint(
+              bounds.x + bounds.width / 2,
+              bounds.y + bounds.height / 2,
+            );
+            if (front && target.contains(front)) markViewed(sessionId, result);
           };
           const observer = new IntersectionObserver(
             ([entry]) => {
@@ -428,9 +434,13 @@ export function registerHistory(ctx: Context) {
           );
           observer.observe(target);
           document.addEventListener('visibilitychange', acknowledge);
+          document.addEventListener('close', acknowledge, true);
+          document.addEventListener('toggle', acknowledge, true);
           return () => {
             observer.disconnect();
             document.removeEventListener('visibilitychange', acknowledge);
+            document.removeEventListener('close', acknowledge, true);
+            document.removeEventListener('toggle', acknowledge, true);
           };
         }, [sessionId, result, visitLifetime]);
 
@@ -528,7 +538,9 @@ export function registerHistory(ctx: Context) {
             ) : null;
           };
           return rows.map((row) => {
-            const key = row.type + ':' + row.id;
+            let key = row.type + ':' + row.id;
+            if (row.type === 'input') key = 'user:' + row.id;
+            else if (row.type === 'message' && row.messageId) key = 'user:' + row.messageId;
             switch (row.type) {
               case 'record':
                 return (

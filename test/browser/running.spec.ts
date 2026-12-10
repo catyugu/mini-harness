@@ -414,7 +414,9 @@ test('terminal indicators acknowledge visible results, persist receipts, and ign
     const session = page.getByRole('button', { name: 'Complete unseen', exact: true });
     const indicator = session.locator('..').locator('.session-indicator');
     await expect(indicator).toHaveAttribute('data-state', 'running');
+    await expect(page.locator('.message.assistant')).toContainText('Working on Complete unseen');
     await page.getByRole('button', { name: 'Settings', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Close settings' })).toBeVisible();
     finish();
     await expect(indicator).toHaveAttribute('data-state', 'completed');
     await page.getByRole('button', { name: 'Close settings' }).click();

@@ -159,13 +159,13 @@ function mountStats(ctx: Context, defaults: () => ContextSettings) {
       key: (id: string) => id,
       load: (id, signal) => remoteCall(ctx, contextEndpoints.read, { id }, signal),
     },
-    signal,
+    ctx.fiber,
     (error) => ctx.logger.error(error),
   );
   const resource = resources.follow(current.identity, signal);
   ctx.effect(() => resource.subscribe(publish));
   ctx.effect(() => selection.subscribe(publish));
-  ctx.effect(() => () => resources.dispose());
+
   const workspace = () => selection.selectedWorkspace;
   const active = () => current.identity.getSnapshot();
   const readDraft = () => drafts.get(workspace() ?? '');

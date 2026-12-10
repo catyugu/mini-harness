@@ -342,10 +342,10 @@ function setup(ctx: Context) {
       key: identity,
       load: (resource: PreviewResource, signal: AbortSignal) => fetchContent(ctx, resource, signal),
     },
-    ctx.fiber.signal,
+    ctx.fiber,
     (error) => ctx.logger.error(error),
   );
-  ctx.effect(() => () => sources.dispose());
+
   ctx.miniProjections.register('files', {
     sync(_revision, reconnect, id) {
       return sources.invalidate(

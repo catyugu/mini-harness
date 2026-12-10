@@ -74,12 +74,12 @@ function setup(ctx: Context) {
         return { ...snapshot, id, received: performance.now() };
       },
     },
-    signal,
+    ctx.fiber,
     (error) => ctx.logger.error(error),
   );
   const resource = resources.follow(ctx.miniSessions.current.identity, signal);
   const store = { getSnapshot: () => resource.getSnapshot().data, subscribe: resource.subscribe };
-  ctx.effect(() => () => resources.dispose());
+
   const drafts = new Map<string, Map<string, Draft>>();
   ctx.effect(() =>
     ctx.miniSessions.subscribe(() => {

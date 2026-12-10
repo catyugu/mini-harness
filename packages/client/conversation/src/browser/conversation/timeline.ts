@@ -49,6 +49,7 @@ export function createTimeline(
   renderers: Observable<readonly { key: string; metadata?: RecordPlacement }[]>,
   signal: AbortSignal,
 ) {
+  signal.throwIfAborted();
   let rows: readonly HistoryRow[] = [];
   let prefix: HistoryRow[] = [];
   let turn: Turn | undefined;

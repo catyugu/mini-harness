@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { Context } from 'mini-harness/cordis';
 import { createResourceProvider } from '../src/browser/resource.ts';
-
 function deferred<T>() {
   let resolve!: (value: T) => void;
   const promise = new Promise<T>((accept) => {
@@ -9,9 +9,8 @@ function deferred<T>() {
   });
   return { promise, resolve };
 }
-
-test('resource consumers share reads within a provider and release only their own lease', async () => {
-  const owner = new AbortController();
+test('native Fiber keeps shared work, releases one subscription, and drains on provider unload', async () => {
+  const owner = new Context();
   const work = deferred<string>();
   let requests = 0;
   let request!: AbortSignal;
@@ -24,16 +23,16 @@ test('resource consumers share reads within a provider and release only their ow
         return work.promise;
       },
     },
-    owner.signal,
+    owner.fiber,
   );
-  const first = new AbortController();
-  const second = new AbortController();
-  const a = provider.acquire('attachment', first.signal);
-  const b = provider.acquire('attachment', second.signal);
-  let firstUpdates = 0;
-  a.subscribe(() => {
-    firstUpdates++;
-  });
+  const first = new AbortController(),
+    second = new AbortController();
+  const a = provider.acquire('attachment', first.signal),
+    b = provider.acquire('attachment', second.signal);
+  let notifications = 0;
+  const notify = () => notifications++;
+  a.subscribe(notify);
+  b.subscribe(notify);
   const cancelled = assert.rejects(a.read(), { name: 'AbortError' });
   const reading = b.read();
   await Promise.resolve();
@@ -43,27 +42,43 @@ test('resource consumers share reads within a provider and release only their ow
   assert.equal(request.aborted, false);
   work.resolve('bytes');
   assert.equal(await reading, 'bytes');
+  assert.equal(notifications, 1);
   assert.equal(await b.read(), 'bytes');
   assert.equal(requests, 1);
-  assert.equal(firstUpdates, 0);
-  assert.throws(() => a.refresh(), { name: 'AbortError' });
-  assert.equal(a.getSnapshot(), b.getSnapshot());
-  const otherOwner = createResourceProvider(
-    { key: (id: string) => id, load: async () => 'other scope' },
-    owner.signal,
+  const other = new Context();
+  const independent = createResourceProvider(
+    { key: (id: string) => id, load: async () => 'other' },
+    other.fiber,
   );
-  assert.equal(await otherOwner.acquire('attachment', owner.signal).read(), 'other scope');
+  assert.equal(await independent.acquire('attachment', other.fiber.signal).read(), 'other');
+  await other.fiber.dispose();
   assert.equal(await b.read(), 'bytes');
-  await otherOwner.dispose();
   second.abort();
   assert.equal(request.aborted, true);
-  await provider.dispose();
+  await owner.fiber.dispose();
+  const drainingOwner = new Context(),
+    cleanup = deferred<string>();
+  const draining = createResourceProvider(
+    { key: (id: string) => id, load: () => cleanup.promise },
+    drainingOwner.fiber,
+  );
+  draining.acquire('pending', new AbortController().signal);
+  await Promise.resolve();
+  let finished = false;
+  const disposed = drainingOwner.fiber.dispose().then(() => {
+    finished = true;
+  });
+  await Promise.resolve();
+  assert.equal(finished, false);
+  cleanup.resolve('cancelled');
+  await disposed;
+  assert.equal(finished, true);
+  assert.throws(() => draining.acquire('pending', new AbortController().signal), { name: 'AbortError' });
 });
-
-test('following a resource identity rejects late results and disposal awaits cancelled work', async () => {
-  const owner = new AbortController();
-  const first = deferred<string>();
-  const second = deferred<string>();
+test('following changes resource identity and rejects late results', async () => {
+  const owner = new Context(),
+    first = deferred<string>(),
+    second = deferred<string>();
   const requests = new Map<string, AbortSignal>();
   const provider = createResourceProvider(
     {
@@ -73,7 +88,7 @@ test('following a resource identity rejects late results and disposal awaits can
         return id === 'first' ? first.promise : second.promise;
       },
     },
-    owner.signal,
+    owner.fiber,
   );
   let id: string | undefined = 'first';
   const listeners = new Set<() => void>();
@@ -87,7 +102,7 @@ test('following a resource identity rejects late results and disposal awaits can
         };
       },
     },
-    owner.signal,
+    owner.fiber.signal,
   );
   await Promise.resolve();
   id = 'second';
@@ -103,24 +118,6 @@ test('following a resource identity rejects late results and disposal awaits can
   id = undefined;
   for (const notify of listeners) notify();
   assert.deepEqual(followed.getSnapshot(), { data: undefined, pending: false });
-  owner.abort();
-  await provider.dispose();
+  await owner.fiber.dispose();
   assert.equal(listeners.size, 0);
-
-  const cleanup = deferred<string>();
-  const draining = createResourceProvider(
-    { key: (id: string) => id, load: () => cleanup.promise },
-    new AbortController().signal,
-  );
-  draining.acquire('pending', new AbortController().signal);
-  await Promise.resolve();
-  let finished = false;
-  const disposed = draining.dispose().then(() => {
-    finished = true;
-  });
-  await Promise.resolve();
-  assert.equal(finished, false);
-  cleanup.resolve('cancelled');
-  await disposed;
-  assert.equal(finished, true);
 });

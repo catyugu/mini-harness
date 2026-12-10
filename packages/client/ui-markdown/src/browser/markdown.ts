@@ -11,8 +11,6 @@ const blockMath =
 const inlineMath =
   /^(?:\$(?![\s$])((?:\\[^\n]|[^\\$`\n])+)(?<!\s)\$(?![\d$])|\\\(((?:\\(?!\))[^\n]|[^\\`\n])+)\\\))/;
 
-type LinkIcon = MarkdownLinkIcon;
-
 function markdownLabels(text: (value: { en: string; zh: string }) => string) {
   return {
     table: text({ en: 'Markdown table', zh: 'Markdown 表格' }),
@@ -24,84 +22,6 @@ function markdownLabels(text: (value: { en: string; zh: string }) => string) {
 }
 
 type MarkdownLabels = ReturnType<typeof markdownLabels>;
-
-function renderMarkdown(
-  target: HTMLElement,
-  text: string,
-  labels: MarkdownLabels,
-  signal: AbortSignal,
-  linkIcon?: LinkIcon,
-) {
-  target.classList.add('markdown');
-  // Only placeholders emitted by this parse can select formulas for rendering.
-  const marker = 'math-' + crypto.getRandomValues(new Uint32Array(4)).join('-');
-  const formulas = new Map<string, { text: string; displayMode: boolean }>();
-  function placeholder(text: string, displayMode: boolean) {
-    const title = `${marker}-${formulas.size}`;
-    formulas.set(title, { text, displayMode });
-    const tag = displayMode ? 'p' : 'em';
-    return `<${tag} title="${title}"></${tag}>`;
-  }
-
-  const parser = new Marked({
-    gfm: true,
-    extensions: [
-      {
-        name: 'blockMath',
-        level: 'block',
-        start(src) {
-          for (const opener of src.matchAll(/\n(?= {0,3}(?:\$\$|\\\[))/g)) {
-            const index = opener.index + 1;
-            if (blockMath.test(src.slice(index))) return index;
-          }
-        },
-        tokenizer(src) {
-          const match = blockMath.exec(src);
-          const text = match?.[1] ?? match?.[2];
-          if (match && text !== undefined) return { type: 'blockMath', raw: match[0], text: text.trim() };
-        },
-        renderer: (token) => placeholder(token.text, true),
-      },
-      {
-        name: 'inlineMath',
-        level: 'inline',
-        start: (src) => src.search(/\$|\\\(/),
-        tokenizer(src) {
-          if (this.lexer.state.inRawBlock) return;
-          const match = inlineMath.exec(src);
-          if (match) return { type: 'inlineMath', raw: match[0], text: match[1] ?? match[2] };
-          // Keep dollar runs intact so a display opener is not split into inline math.
-          const dollars = /^\$+/.exec(src);
-          if (dollars) return { type: 'text', raw: dollars[0], text: dollars[0] };
-        },
-        renderer: (token) => placeholder(token.text, false),
-      },
-    ],
-  });
-  const fragment = markdownFragment(parser.parser(parser.lexer(text)), labels, signal, linkIcon);
-  for (const placeholder of fragment.querySelectorAll(`[title^="${marker}-"]`)) {
-    const formula = formulas.get(placeholder.getAttribute('title') ?? '');
-    if (!formula) continue;
-    const { text, displayMode } = formula;
-    const math = document.createElement(displayMode ? 'div' : 'span');
-    if (displayMode) math.className = 'markdown-math';
-    try {
-      katex.render(text, math, {
-        displayMode,
-        trust: false,
-        throwOnError: false,
-        maxSize: 20,
-        maxExpand: 200,
-      });
-    } catch (error) {
-      if (!(error instanceof RangeError)) throw error;
-      math.classList.add('katex-error');
-      math.textContent = text;
-    }
-    placeholder.replaceWith(math);
-  }
-  target.replaceChildren(fragment);
-}
 
 const gfm = new Marked({
   gfm: true,
@@ -124,85 +44,200 @@ function isContent(token: Token) {
   return token.type !== 'space' && token.type !== 'def';
 }
 
-function createStreamingMarkdown(
+/** One owner for locale, complete content, incremental tail and DOM lifetimes. */
+export function createMarkdownRenderer(
   target: HTMLElement,
-  labels: MarkdownLabels,
+  locale: Pick<LocaleFace, 'resolveText' | 'subscribe'>,
   signal: AbortSignal,
-  linkIcon?: LinkIcon,
-) {
+  linkIcon?: MarkdownLinkIcon,
+): MarkdownRenderer {
+  signal.throwIfAborted();
   target.classList.add('markdown');
-  let tail = '';
-  let trailingCR = false;
+  let labels = markdownLabels(locale.resolveText.bind(locale));
+  let source = '',
+    tail = '';
+  let streaming = true,
+    trailingCR = false;
   let blocks: RenderedBlock[] = [];
-
-  return {
-    append(text: string) {
-      if (!text) return;
-      const start = trailingCR && text.startsWith('\n') ? 1 : 0;
-      trailingCR = text.endsWith('\r');
-      const added = text.slice(start).replace(/\r\n?/g, '\n');
-      if (!added) return;
-      tail += added;
-      const tokens = gfm.lexer(tail, { ...gfm.defaults });
-      let keepFrom = tokens.length;
-      for (let remaining = mutableBlocks, token; remaining > 0 && (token = tokens[keepFrom - 1]); ) {
-        keepFrom--;
-        if (isContent(token)) remaining--;
+  let lifetime = new AbortController();
+  let contentSignal = AbortSignal.any([signal, lifetime.signal]);
+  function clear() {
+    lifetime.abort();
+    lifetime = new AbortController();
+    contentSignal = AbortSignal.any([signal, lifetime.signal]);
+    tail = '';
+    trailingCR = false;
+    blocks = [];
+    target.replaceChildren();
+  }
+  function reset() {
+    if (signal.aborted) return;
+    source = '';
+    streaming = true;
+    clear();
+  }
+  function render(text: string) {
+    if (signal.aborted) return;
+    source = text;
+    streaming = false;
+    clear();
+    const marker = 'math-' + crypto.getRandomValues(new Uint32Array(4)).join('-');
+    const formulas = new Map<string, { text: string; displayMode: boolean }>();
+    function placeholder(text: string, displayMode: boolean) {
+      const title = `${marker}-${formulas.size}`;
+      formulas.set(title, { text, displayMode });
+      const tag = displayMode ? 'p' : 'em';
+      return `<${tag} title="${title}"></${tag}>`;
+    }
+    const parser = new Marked({
+      gfm: true,
+      extensions: [
+        {
+          name: 'blockMath',
+          level: 'block',
+          start(src) {
+            for (const opener of src.matchAll(/\n(?= {0,3}(?:\$\$|\\\[))/g)) {
+              const index = opener.index + 1;
+              if (blockMath.test(src.slice(index))) return index;
+            }
+          },
+          tokenizer(src) {
+            const match = blockMath.exec(src);
+            const text = match?.[1] ?? match?.[2];
+            if (match && text !== undefined) return { type: 'blockMath', raw: match[0], text: text.trim() };
+          },
+          renderer: (token) => placeholder(token.text, true),
+        },
+        {
+          name: 'inlineMath',
+          level: 'inline',
+          start: (src) => src.search(/\$|\\\(/),
+          tokenizer(src) {
+            if (this.lexer.state.inRawBlock) return;
+            const match = inlineMath.exec(src);
+            if (match) return { type: 'inlineMath', raw: match[0], text: match[1] ?? match[2] };
+            // Keep dollar runs intact so a display opener is not split into inline math.
+            const dollars = /^\$+/.exec(src);
+            if (dollars) return { type: 'text', raw: dollars[0], text: dollars[0] };
+          },
+          renderer: (token) => placeholder(token.text, false),
+        },
+      ],
+    });
+    const fragment = markdownFragment(parser.parser(parser.lexer(text)), labels, contentSignal, linkIcon);
+    for (const placeholder of fragment.querySelectorAll(`[title^="${marker}-"]`)) {
+      const formula = formulas.get(placeholder.getAttribute('title') ?? '');
+      if (!formula) continue;
+      const { text, displayMode } = formula;
+      const math = document.createElement(displayMode ? 'div' : 'span');
+      if (displayMode) math.className = 'markdown-math';
+      try {
+        katex.render(text, math, {
+          displayMode,
+          trust: false,
+          throwOnError: false,
+          maxSize: 20,
+          maxExpand: 200,
+        });
+      } catch (error) {
+        if (!(error instanceof RangeError)) throw error;
+        math.classList.add('katex-error');
+        math.textContent = text;
       }
-
-      const next: RenderedBlock[] = [];
-      const fragment = document.createDocumentFragment();
-      let matched = 0;
-      function renderBlock(html: string) {
-        const previous = blocks[next.length];
-        if (next.length === matched && previous?.html === html) {
-          next.push(previous);
-          matched++;
-          return;
-        }
-        const lifetime = new AbortController();
-        const block = markdownFragment(html, labels, AbortSignal.any([signal, lifetime.signal]), linkIcon);
-        next.push({ html, nodes: [...block.childNodes], lifetime });
-        fragment.append(block);
+      placeholder.replaceWith(math);
+    }
+    target.replaceChildren(fragment);
+  }
+  function append(text: string) {
+    if (signal.aborted) return;
+    if (!streaming) reset();
+    source += text;
+    if (!text) return;
+    const start = trailingCR && text.startsWith('\n') ? 1 : 0;
+    trailingCR = text.endsWith('\r');
+    const added = text.slice(start).replace(/\r\n?/g, '\n');
+    if (!added) return;
+    tail += added;
+    const tokens = gfm.lexer(tail, { ...gfm.defaults });
+    let keepFrom = tokens.length;
+    for (let remaining = mutableBlocks, token; remaining > 0 && (token = tokens[keepFrom - 1]); ) {
+      keepFrom--;
+      if (isContent(token)) remaining--;
+    }
+    const next: RenderedBlock[] = [];
+    const fragment = document.createDocumentFragment();
+    let matched = 0;
+    function renderBlock(html: string) {
+      const previous = blocks[next.length];
+      if (next.length === matched && previous?.html === html) {
+        next.push(previous);
+        matched++;
+        return;
       }
+      const lifetime = new AbortController();
+      const block = markdownFragment(
+        html,
+        labels,
+        AbortSignal.any([contentSignal, lifetime.signal]),
+        linkIcon,
+      );
+      next.push({ html, nodes: [...block.childNodes], lifetime });
+      fragment.append(block);
+    }
+    let offset = 0;
+    let frozenEnd = 0;
+    let frozenBlocks = 0;
+    for (const [index, token] of tokens.entries()) {
+      if (isContent(token)) renderBlock(gfm.parser([token]));
+      if (index >= keepFrom || offset === -1) continue;
 
-      let offset = 0;
-      let frozenEnd = 0;
-      let frozenBlocks = 0;
-      for (const [index, token] of tokens.entries()) {
-        if (isContent(token)) renderBlock(gfm.parser([token]));
-        if (index >= keepFrom || offset === -1) continue;
-
-        // Marked can rewrite raw text while combining tokens. Verify each source span.
-        if (!tail.startsWith(token.raw, offset)) {
-          offset = -1;
-          continue;
-        }
-        offset += token.raw.length;
-        if (tail[offset - 1] === '\n') {
-          frozenEnd = offset;
-          frozenBlocks = next.length;
-        }
+      // Marked can rewrite raw text while combining tokens. Verify each source span.
+      if (!tail.startsWith(token.raw, offset)) {
+        offset = -1;
+        continue;
       }
-
-      for (const block of blocks.slice(matched)) {
-        block.lifetime.abort();
-        for (const node of block.nodes) node.remove();
+      offset += token.raw.length;
+      if (tail[offset - 1] === '\n') {
+        frozenEnd = offset;
+        frozenBlocks = next.length;
       }
-      target.append(fragment);
-      tail = tail.slice(frozenEnd);
-      blocks = next.slice(frozenBlocks);
-    },
-    reset() {
-      tail = '';
-      trailingCR = false;
+    }
+    for (const block of blocks.slice(matched)) {
+      block.lifetime.abort();
+      for (const node of block.nodes) node.remove();
+    }
+    target.append(fragment);
+    tail = tail.slice(frozenEnd);
+    blocks = next.slice(frozenBlocks);
+  }
+  const release = locale.subscribe(() => {
+    labels = markdownLabels(locale.resolveText.bind(locale));
+    const text = source;
+    if (streaming) {
+      reset();
+      append(text);
+    } else render(text);
+  });
+  signal.addEventListener(
+    'abort',
+    () => {
+      release();
+      lifetime.abort();
+      source = tail = '';
       blocks = [];
       target.replaceChildren();
     },
-  };
+    { once: true },
+  );
+  return { render, append, reset };
 }
 
-function markdownFragment(html: string, labels: MarkdownLabels, signal: AbortSignal, linkIcon?: LinkIcon) {
+function markdownFragment(
+  html: string,
+  labels: MarkdownLabels,
+  signal: AbortSignal,
+  linkIcon?: MarkdownLinkIcon,
+) {
   const fragment = purify.sanitize(html, {
     RETURN_DOM_FRAGMENT: true,
     ALLOWED_TAGS: [
@@ -319,80 +354,4 @@ function markdownFragment(html: string, labels: MarkdownLabels, signal: AbortSig
     box.append(header, pre);
   }
   return fragment;
-}
-
-/** Locale changes and DOM disposal stay within the rendering capability. */
-export function createMarkdownRenderer(
-  target: HTMLElement,
-  locale: Pick<LocaleFace, 'resolveText' | 'subscribe'>,
-  signal: AbortSignal,
-  linkIcon?: MarkdownLinkIcon,
-): MarkdownRenderer {
-  signal.throwIfAborted();
-  let source = '';
-  let mode: 'stream' | 'complete' = 'stream';
-  let lifetime = new AbortController();
-  let stream = createStreamingMarkdown(
-    target,
-    markdownLabels(locale.resolveText.bind(locale)),
-    AbortSignal.any([signal, lifetime.signal]),
-    linkIcon,
-  );
-  function reset() {
-    lifetime.abort();
-    lifetime = new AbortController();
-    stream.reset();
-    stream = createStreamingMarkdown(
-      target,
-      markdownLabels(locale.resolveText.bind(locale)),
-      AbortSignal.any([signal, lifetime.signal]),
-      linkIcon,
-    );
-  }
-  const refresh = () => {
-    reset();
-    if (mode === 'stream') stream.append(source);
-    else
-      renderMarkdown(
-        target,
-        source,
-        markdownLabels(locale.resolveText.bind(locale)),
-        AbortSignal.any([signal, lifetime.signal]),
-        linkIcon,
-      );
-  };
-  const release = locale.subscribe(refresh);
-  signal.addEventListener(
-    'abort',
-    () => {
-      release();
-      lifetime.abort();
-      target.replaceChildren();
-    },
-    { once: true },
-  );
-  return {
-    render(text) {
-      if (signal.aborted) return;
-      source = text;
-      mode = 'complete';
-      refresh();
-    },
-    append(text) {
-      if (signal.aborted) return;
-      if (mode === 'complete') {
-        mode = 'stream';
-        source = '';
-        reset();
-      }
-      source += text;
-      stream.append(text);
-    },
-    reset() {
-      if (signal.aborted) return;
-      source = '';
-      mode = 'stream';
-      reset();
-    },
-  };
 }

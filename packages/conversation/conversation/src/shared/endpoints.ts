@@ -7,7 +7,6 @@ import {
   SessionEventSchema,
   HistoryPositionSchema,
   BranchesSchema,
-  RetryInputSchema,
   MessageInputProperties,
   QueueEntrySchema,
   MessageModeSchema,
@@ -75,12 +74,6 @@ export const executionEndpoints = {
     path: '/api/sessions/:id/runs/:run/cancel',
     input: Type.Object(run),
     output: Type.Object({ cancelled: Type.Boolean() }),
-  }),
-  retryInput: endpoint({
-    method: 'GET',
-    path: '/api/sessions/:id/runs/:run/input',
-    input: Type.Object(run),
-    output: Type.Union([RetryInputSchema, Type.Null()]),
   }),
   retry: endpoint({
     method: 'POST',

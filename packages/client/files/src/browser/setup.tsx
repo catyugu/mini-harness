@@ -20,10 +20,10 @@ function setup(ctx: Context) {
       load: ({ workspaceId, path }: DirectoryResource, signal: AbortSignal) =>
         readDirectory(ctx, { workspaceId }, path, signal),
     },
-    ctx.fiber.signal,
+    ctx.fiber,
     (error) => ctx.logger.error(error),
   );
-  ctx.effect(() => () => directories.dispose());
+
   ctx.miniProjections.register('files', {
     sync(_revision, reconnect, id) {
       return directories.invalidate(({ workspaceId }) => reconnect || !id || id === workspaceId);

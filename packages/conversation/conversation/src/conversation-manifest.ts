@@ -13,6 +13,7 @@ const plugin: Plugin.Object = {
     ctx.effect(() => () => execution.dispose());
     ctx.on('conversation/waiting-for-user-changed', (id) => execution.metadataChanged(id));
     ctx.on('harness/start', () => execution.recover());
+    ctx.on('profile/committed', () => execution.projectionChanged());
     ctx.on(
       'runs/prepare-request',
       (request, { sessionId }) => {

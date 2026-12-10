@@ -825,7 +825,6 @@ test('retry continues an accepted failure without duplicating its user input', a
     .filter((message) => message.role === 'user')
     .find(({ id }) => id === execution.info(session.id)?.inputEntryId);
   assert.equal(delivered?.messageId, 'recover-this');
-  assert.equal(execution.retryInput(session.id, failedId), undefined);
   const failedLeaf = log.leafId;
   assert.throws(
     () => execution.selectBranch(session.id, { leafId: beforeFailure, expectedLeafId: null }),
@@ -837,7 +836,7 @@ test('retry continues an accepted failure without duplicating its user input', a
     execution.history(session.id).timeline.some(({ type }) => type === 'termination'),
     false,
   );
-  assert.throws(() => execution.retryInput(session.id, failedId), /no longer the failed/);
+  assert.throws(() => execution.retry(session.id, failedId, log.leafId), /no longer the failed/);
   execution.selectBranch(session.id, { leafId: failedLeaf, expectedLeafId: beforeFailure });
   assert.equal(execution.info(session.id)?.id, failedId);
   const attachment = {
@@ -861,8 +860,10 @@ test('retry continues an accepted failure without duplicating its user input', a
       .find(({ id }) => id === execution.info(session.id)?.inputEntryId)?.messageId,
     accepted,
   );
-  assert.equal(execution.retryInput(session.id, acceptedId), undefined);
-  assert.throws(() => execution.retryInput(session.id, failedId), /no longer the failed conversation run/);
+  assert.throws(
+    () => execution.retry(session.id, failedId, log.leafId),
+    /no longer the failed conversation run/,
+  );
   const beforeRetry = execution
     .history(session.id)
     .timeline.filter(isViewMessage)
@@ -882,6 +883,95 @@ test('retry continues an accepted failure without duplicating its user input', a
       .filter((message) => message.role === 'user')
       .at(-1)?.content,
     [{ type: 'text', text: 'Continue.' }],
+  );
+});
+
+test('delivery retry retains the accepted Message ID and discarded failures cannot be retried', async (t) => {
+  const { app } = await fixture(t);
+  const ctx = app.runtime.ctx;
+  const { harnessSessions: sessions, harnessConversation: conversation } = ctx;
+  const { id } = await sessions.create();
+  let blocked = true;
+  t.after(
+    ctx.on('runs/prepare-input', (content, target) => {
+      if (target.sessionId === id && blocked) throw new Error('Delivery blocked');
+      return content;
+    }),
+  );
+  const messageId = conversation.send(id, {
+    message: 'Retry the same input',
+    mode: 'steer',
+    messageId: 'retry-identity',
+  });
+  const failed = expectPresent(conversation.currentRun(id), 'failed delivery');
+  await assert.rejects(failed.result, /Delivery blocked/);
+  assert.ok(
+    conversation
+      .snapshot(id)
+      .timeline.some((entry) => entry.type === 'input' && entry.id === messageId && entry.state === 'failed'),
+  );
+  blocked = false;
+  conversation.retry(id, failed.id, sessions.log(id).leafId);
+  await expectPresent(conversation.currentRun(id), 'retried delivery').result;
+  assert.equal(
+    conversation
+      .history(id)
+      .timeline.filter(isViewMessage)
+      .filter((message) => message.role === 'user' && message.messageId === messageId).length,
+    1,
+  );
+  const accepted = sessions
+    .log(id)
+    .entries()
+    .filter(
+      (entry) =>
+        entry.type === 'plugin-record' &&
+        entry.namespace === 'runs/inbox' &&
+        (entry.data as { type: string }).type === 'enqueue',
+    );
+  assert.equal(accepted.length, 1, 'Retry references the original acceptance instead of copying the input');
+  blocked = true;
+  const discarded = conversation.send(id, { message: 'Discard failed delivery', mode: 'steer' });
+  const failure = expectPresent(conversation.currentRun(id), 'delivery to discard');
+  await assert.rejects(failure.result, /Delivery blocked/);
+  conversation.cancelQueue(id, discarded);
+  assert.equal(
+    conversation.snapshot(id).timeline.some((entry) => entry.type === 'input'),
+    false,
+  );
+  assert.equal(conversation.info(id)?.retryable, undefined);
+  assert.throws(() => conversation.retry(id, failure.id, sessions.log(id).leafId), /No failed delivery/);
+});
+
+test('atomic creation publishes one first message across concurrent retries and restart', async (t) => {
+  const { app } = await fixture(t);
+  const command = { message: 'Atomic first input', messageId: 'create-retry' };
+  const conversation = app.runtime.ctx.harnessConversation;
+  const [first, duplicate] = await Promise.all([conversation.create(command), conversation.create(command)]);
+  assert.equal(first.session.id, duplicate.session.id);
+  assert.equal(first.messageId, duplicate.messageId);
+  await conversation.currentRun(first.session.id)?.result;
+  assert.equal(app.runtime.ctx.harnessSessions.list().length, 1);
+  await app.runtime.stop();
+  await app.runtime.start();
+  const restored = app.runtime.ctx.harnessConversation;
+  const retried = await restored.create({ ...command, message: 'A retry cannot replace accepted content' });
+  assert.equal(retried.session.id, first.session.id);
+  assert.equal(app.runtime.ctx.harnessSessions.list().length, 1);
+  assert.equal(restored.currentRun(first.session.id), undefined);
+  assert.deepEqual(
+    restored
+      .history(first.session.id)
+      .timeline.filter(isViewMessage)
+      .flatMap((message) => (message.role === 'user' ? [message.text] : [])),
+    [command.message],
+  );
+  assert.equal(
+    restored
+      .history(first.session.id)
+      .timeline.filter(isViewMessage)
+      .filter((message) => message.role === 'user' && message.messageId === first.messageId).length,
+    1,
   );
 });
 
@@ -1115,7 +1205,7 @@ test('a run without delivered input belongs to its settlement point and summarie
   assert.equal(execution.info(id)?.id, failed.id);
   assert.equal(execution.info(id)?.state, 'failed');
   assert.equal(execution.snapshot(id).run?.retryable, undefined);
-  assert.equal(execution.retryInput(id, failed.id), undefined);
+  assert.throws(() => execution.retry(id, failed.id, preparation), /No failed delivery/);
   assert.equal(execution.history(id).timeline.at(-1)?.id, failed.id);
   for (const leaf of [point, firstLeaf, secondLeaf])
     assert.equal(

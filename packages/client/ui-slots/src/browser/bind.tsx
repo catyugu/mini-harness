@@ -1,9 +1,9 @@
 import {
   createElement,
+  memo,
   useContext,
   useLayoutEffect,
   useMemo,
-  useRef,
   useState,
   useSyncExternalStore,
   type ComponentType,
@@ -18,7 +18,7 @@ import type {
   ObservableSource,
   SlotChildren,
 } from './api.ts';
-import { ChildSlots } from './composition.ts';
+import { ChildSlots, useViewSignal } from './composition.ts';
 
 const selectors = new WeakMap<ObservableSource<unknown>, SnapshotSelector<unknown>>();
 
@@ -58,57 +58,20 @@ export function bindView<P extends object, I extends Injection, N extends Locale
   const formatError = (error: unknown) => locale.face.formatError(error);
   const subscribe = (notify: () => void) => locale.face.subscribe(notify);
   const read = () => locale.face.getSnapshot();
-  return function BoundView(owner: P) {
+  return memo(function BoundView(owner: P) {
     const parent = 'signal' in owner && owner.signal instanceof AbortSignal ? owner.signal : undefined;
     const inherited = useContext(ChildSlots)?.signal;
-    const mounted = useRef<{
-      controller: AbortController;
-      owner: P;
-      signal: AbortSignal;
-      parent: AbortSignal | undefined;
-      inherited: AbortSignal | undefined;
-    }>(undefined);
+    const signal = useViewSignal(parent, inherited);
     const [bound, setBound] = useState<{ injection: I; signal: AbortSignal }>();
     useLayoutEffect(() => {
-      const previous = mounted.current;
-      if (
-        previous &&
-        previous.inherited === inherited &&
-        Object.keys(owner).length === Object.keys(previous.owner).length &&
-        Object.entries(owner).every(([key, value]) => Object.is(value, Reflect.get(previous.owner, key)))
-      )
-        return;
-      const reusable = previous && previous.parent === parent && previous.inherited === inherited;
-      if (previous && !reusable) previous.controller.abort();
-      const controller = reusable ? previous.controller : new AbortController();
-      const parents = [controller.signal];
-      if (parent) parents.push(parent);
-      if (inherited) parents.push(inherited);
-      const signal = reusable ? previous.signal : AbortSignal.any(parents);
-      const scoped = { ...owner, signal };
-      try {
-        const value = inject(scoped);
-        mounted.current = { controller, owner, signal, parent, inherited };
-        setBound({ injection: value, signal });
-      } catch (error) {
-        controller.abort();
-        mounted.current = undefined;
-        throw error;
-      }
-    });
-    useLayoutEffect(
-      () => () => {
-        mounted.current?.controller.abort();
-        mounted.current = undefined;
-      },
-      [],
-    );
+      if (signal && !signal.aborted) setBound({ injection: inject({ ...owner, signal }), signal });
+    }, [owner, signal]);
     const snapshot = useSyncExternalStore(subscribe, read);
     const composition = useMemo(
       () => (children && bound ? { children, signal: bound.signal } : undefined),
       [children, bound?.signal],
     );
-    if (!bound) return null;
+    if (!bound || bound.signal !== signal) return null;
     const { hooks = {}, ...values } = bound.injection;
     const props: Record<string, unknown> = {
       ...owner,
@@ -123,5 +86,5 @@ export function bindView<P extends object, I extends Injection, N extends Locale
       props['use' + name[0]!.toUpperCase() + name.slice(1)] = bindSnapshot(source);
     const element = createElement(View, props as P & BoundProps<I> & PropsLocale<N>);
     return composition ? <ChildSlots value={composition}>{element}</ChildSlots> : element;
-  };
+  });
 }

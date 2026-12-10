@@ -9,7 +9,7 @@ import { remoteCall, stream } from '@mini-harness/ui-runtime/remote';
 import { RemoteError, wait } from '@mini-harness/ui-runtime/http';
 import { executionEndpoints as execution } from '@mini-harness/conversation/endpoints';
 import { conversationEndpoints as conversation } from '@mini-harness/conversation/endpoints';
-import type { RevisionInput, RunSubmission } from '@mini-harness/conversation/api';
+import type { RevisionTarget, RunSubmission } from '@mini-harness/conversation/api';
 import type { ClientSession, SessionState } from './api.ts';
 
 export function createSession(ctx: Context, id: string, signal: AbortSignal): ClientSession {
@@ -126,27 +126,26 @@ export function createSession(ctx: Context, id: string, signal: AbortSignal): Cl
     if (state.operation) throw new Error('Wait for the current conversation operation to finish.');
     update({ operation });
     try {
-      const result = await action();
-      return result;
+      return await action();
     } finally {
       update({ operation: undefined });
     }
   }
 
-  async function admit(input: Omit<RunSubmission, 'target'> | RevisionInput, revision: boolean) {
-    const data = state.data;
-    if (!data) throw new Error('Conversation history is not available.');
-    const key = JSON.stringify([revision, input]);
-    if (key !== pending?.key) pending = { key, messageId: input.messageId ?? crypto.randomUUID() };
-    const messageId = pending.messageId;
-    const target = data.run && isRunning(data.run) ? { runId: data.run.id } : { leafId: data.leafId };
-    const receipt = await mutate(revision ? 'revise' : 'submit', () =>
-      revision && 'sourceEntryId' in input
-        ? remoteCall(ctx, execution.revise, { id, ...input, messageId }, signal)
-        : remoteCall(ctx, execution.submit, { id, ...input, target, messageId }, signal),
-    );
-    if (pending?.messageId === messageId) pending = undefined;
-    return receipt;
+  async function admit(input: Omit<RunSubmission, 'target'>, revision?: RevisionTarget) {
+    return mutate(revision ? 'revise' : 'submit', async () => {
+      const data = state.data;
+      if (!data) throw new Error('Conversation history is not available.');
+      const key = JSON.stringify([revision, input]);
+      if (key !== pending?.key) pending = { key, messageId: input.messageId ?? crypto.randomUUID() };
+      const messageId = pending.messageId;
+      const target = data.run && isRunning(data.run) ? { runId: data.run.id } : { leafId: data.leafId };
+      const receipt = await (revision
+        ? remoteCall(ctx, execution.revise, { id, ...input, ...revision, messageId }, signal)
+        : remoteCall(ctx, execution.submit, { id, ...input, target, messageId }, signal));
+      pending = undefined;
+      return receipt;
+    });
   }
 
   return {
@@ -159,31 +158,14 @@ export function createSession(ctx: Context, id: string, signal: AbortSignal): Cl
       return () => listeners.delete(listener);
     },
     refresh,
-    submit: (input) => admit(input, false),
-    revise: (input) => admit(input, true),
+    submit: admit,
     async retry() {
       const data = state.data;
       const run = data?.run;
       if (!data || !run || run.state !== 'failed' || !run.retryable) return;
-      return mutate('retry', async () => {
-        if (run.inputEntryId !== null) {
-          await remoteCall(ctx, execution.retry, { id, run: run.id, expectedLeafId: data.leafId }, signal);
-          return;
-        }
-        const input = await remoteCall(ctx, execution.retryInput, { id, run: run.id }, signal);
-        if (!input) throw new Error('The failed message is unavailable.');
-        if (input.missing.length) return input;
-        const { missing: _missing, ...submission } = input;
-        await remoteCall(
-          ctx,
-          execution.submit,
-          { id, ...submission, target: { leafId: data.leafId } },
-          signal,
-        );
-      });
-    },
-    async selectBranch(input) {
-      await mutate('branch', () => remoteCall(ctx, execution.selectBranch, { id, ...input }, signal));
+      await mutate('retry', () =>
+        remoteCall(ctx, execution.retry, { id, run: run.id, expectedLeafId: data.leafId }, signal),
+      );
     },
     async cancel() {
       const run = state.data?.run;
@@ -197,9 +179,6 @@ export function createSession(ctx: Context, id: string, signal: AbortSignal): Cl
           : remoteCall(ctx, execution.discardInput, { id, item }, signal),
       );
     },
-    history: (leafId, caller) =>
-      remoteCall(ctx, conversation.history, { id, leafId: leafId ?? '' }, AbortSignal.any([signal, caller])),
-    branches: (caller) => remoteCall(ctx, execution.branches, { id }, AbortSignal.any([signal, caller])),
     fork: (sourceEntryId) => remoteCall(ctx, execution.fork, { id, sourceEntryId }, signal),
   };
 }

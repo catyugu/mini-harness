@@ -129,13 +129,6 @@ function completeEntries(entries: readonly SourcedMessage[]) {
   return result;
 }
 
-function completeContext(context: SessionContext): SessionContext {
-  const entries = completeEntries(context.entries);
-  return entries.length === context.entries.length
-    ? context
-    : Object.freeze({ leafId: context.leafId, entries: Object.freeze(entries) });
-}
-
 const contextProjection = defineProjection({
   source: 'branch',
   initial: () => ({ entries: [] as SourcedMessage[], leafId: null as string | null }),
@@ -151,12 +144,10 @@ const contextProjection = defineProjection({
     state.leafId = entry.id;
   },
   view: ({ entries, leafId }): SessionContext =>
-    Object.freeze({ leafId, entries: Object.freeze([...entries]) }),
+    Object.freeze({ leafId, entries: Object.freeze(completeEntries(entries)) }),
 });
 
-export function modelContext(log: SessionLogReader, leafId = log.leafId): SessionContext {
-  return completeContext(contextProjection(log, leafId));
-}
+export const modelContext = contextProjection;
 
 export function modelMessages(log: SessionLogReader, leafId = log.leafId) {
   return modelContext(log, leafId).entries.map(({ message }) => message);

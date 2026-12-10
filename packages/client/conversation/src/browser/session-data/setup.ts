@@ -61,10 +61,10 @@ export async function setupSessionData(ctx: Context) {
         return data;
       },
     },
-    ctx.fiber.signal,
+    ctx.fiber,
     report,
   );
-  ctx.effect(() => () => attachments.dispose());
+
   const selection = selectedSession(ctx);
   const receipts = createReceipts(ctx);
   const creating = new Map<string, { key: string; messageId: string }>();
@@ -105,8 +105,7 @@ export async function setupSessionData(ctx: Context) {
       const model = service.acquire(id, AbortSignal.any([ctx.fiber.signal, operation.signal]));
       try {
         if (!model.getSnapshot().data) await model.refresh();
-        if (revision) return await model.revise({ ...input, ...revision });
-        return await model.submit(input);
+        return await model.submit(input, revision);
       } finally {
         operation.abort();
       }
@@ -128,7 +127,7 @@ export async function setupSessionData(ctx: Context) {
         ...input,
         messageId: request.messageId,
       });
-      creating.delete(workspaceId);
+      if (creating.get(workspaceId) === request) creating.delete(workspaceId);
       sessions.accept([session], [session.id]);
       void ctx.parallel('conversation/created', workspaceId, options).catch(report);
       return session;

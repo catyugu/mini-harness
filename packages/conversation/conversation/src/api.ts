@@ -42,11 +42,6 @@ export interface RevisionTarget {
 
 export type RevisionInput = MessageInput & ModelOptions & RevisionTarget & { messageId?: string };
 
-export interface RetryInput extends MessageInput, ModelOptions {
-  attachments: Attachment[];
-  missing: string[];
-}
-
 export interface BranchSelectionInput {
   leafId: string | null;
   expectedLeafId: string | null;
@@ -94,10 +89,8 @@ export interface ConversationPort {
   /** Pause the Inbox and cancel only the matching live Run. */
   stop(id: string, runId: string): boolean;
   revise(id: string, input: RevisionInput): string;
-  /** Continue an accepted Run on its existing history without resubmitting user input. */
+  /** Retry failed delivery with the same Message ID, or continue a delivered Run on its existing branch. */
   retry(id: string, runId: string, expectedLeafId: string | null): void;
-  /** Recover an input that failed before delivery, for explicit resubmission. */
-  retryInput(id: string, runId: string): RetryInput | undefined;
   selectBranch(id: string, input: BranchSelectionInput): void;
   /** Read the history position immediately before the Assistant message that issued a tool call. */
   toolCallParent(id: string, runId: string, callId: string): string | null;

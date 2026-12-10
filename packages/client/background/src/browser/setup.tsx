@@ -98,7 +98,7 @@ function setup(ctx: Context) {
       key: (id: string) => id,
       load: (id, signal) => remoteCall(ctx, backgroundEndpoints.list, { id }, signal),
     },
-    signal,
+    ctx.fiber,
     (error) => ctx.logger.error(error),
   );
   const resource = resources.follow(ctx.miniSessions.current.identity, signal);
@@ -114,7 +114,7 @@ function setup(ctx: Context) {
     });
   };
   ctx.effect(() => resource.subscribe(update));
-  ctx.effect(() => () => resources.dispose());
+
   ctx.miniProjections.register('background', {
     sync(_revision, reconnect, id) {
       return resources.invalidate((key) => reconnect || !id || key === id);

@@ -174,11 +174,6 @@ export const MessageInputProperties = {
   attachments: Type.Optional(Type.Array(AttachmentSchema)),
   ...ModelOptionsProperties,
 };
-export const RetryInputSchema = Type.Object({
-  ...MessageInputProperties,
-  attachments: Type.Array(AttachmentSchema),
-  missing: Type.Array(Type.String()),
-});
 export const BranchesSchema = Type.Object({
   leafId: HistoryPositionSchema,
   heads: Type.Array(Type.String()),

@@ -2,22 +2,15 @@ import type { Observable } from '@mini-harness/ui-runtime/observable';
 import type { Resource } from '@mini-harness/ui-runtime/resource';
 import type { SessionSummary } from '@mini-harness/conversation/stream';
 import type { SessionRecord, SessionSearchResult } from '@mini-harness/sessions/identity';
-import type {
-  Branches,
-  BranchSelectionInput,
-  RevisionInput,
-  RevisionTarget,
-  RetryInput,
-  RunSubmission,
-} from '@mini-harness/conversation/api';
-import type { RunHistory, SessionSnapshot } from '@mini-harness/conversation/stream';
+import type { RevisionTarget, RunSubmission } from '@mini-harness/conversation/api';
+import type { SessionSnapshot } from '@mini-harness/conversation/stream';
 
 export interface SessionState {
   data: Readonly<SessionSnapshot> | undefined;
   /** Stable while streamed assistant text grows; reset on a new source or baseline. */
   partialId: symbol;
   connection: 'loading' | 'connected' | 'reconnecting';
-  operation: 'submit' | 'revise' | 'retry' | 'branch' | 'cancel' | 'queue' | undefined;
+  operation: 'submit' | 'revise' | 'retry' | 'cancel' | 'queue' | undefined;
   error: unknown;
 }
 
@@ -28,14 +21,10 @@ export interface ClientSession {
   getSnapshot(): Readonly<SessionState>;
   subscribe(listener: () => void): () => void;
   refresh(): Promise<boolean>;
-  submit(input: Omit<RunSubmission, 'target'>): Promise<{ messageId: string }>;
-  revise(input: RevisionInput): Promise<{ messageId: string }>;
-  retry(): Promise<RetryInput | undefined>;
-  selectBranch(input: BranchSelectionInput): Promise<void>;
+  submit(input: Omit<RunSubmission, 'target'>, revision?: RevisionTarget): Promise<{ messageId: string }>;
+  retry(): Promise<void>;
   cancel(): Promise<void>;
   cancelQueue(item?: string): Promise<void>;
-  history(leafId: string | null, signal: AbortSignal): Promise<RunHistory>;
-  branches(signal: AbortSignal): Promise<Branches>;
   fork(sourceEntryId: string): Promise<SessionRecord>;
 }
 

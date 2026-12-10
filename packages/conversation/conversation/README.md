@@ -6,7 +6,7 @@ The `conversation-runtime` Profile entry provides `harnessConversation`. The ind
 
 ## Message lifecycle
 
-[`mini-harness/conversation`](src/api.ts) exposes admission and query operations. `send(id, input)` returns a stable Message ID after the original input, attachments and selected delivery mode have been durably accepted. Supplying the same `messageId` again is idempotent, including after delivery, cancellation or failure. `create(input)` publishes a Session and its first ordinary accepted input together through Sessions initialization; it returns the Session summary and Message ID.
+[`mini-harness/conversation`](src/api.ts) exposes admission and query operations. `send(id, input)` returns a stable Message ID after the original input, attachments and selected delivery mode have been durably accepted. Supplying the same `messageId` again is idempotent, including after delivery, cancellation or failure. `create(input)` publishes a Session and its first ordinary accepted input together through Sessions initialization; it returns the Session summary and Message ID. Repeating the creation Message ID, including after a lost response or restart, returns that same published Session. Sessions owns the deterministic initialization identity and serializes publication.
 
 Acceptance and delivery are separate transitions. A pending input enters model context only when Conversation commits its user transcript entry. That same commit acknowledges its Message ID. The Message ID identifies the logical input; the Entry ID identifies one branch node; transformed model content is distinct from the original text and uploads. These identities are not interchangeable.
 
@@ -22,7 +22,7 @@ Queue is a field in the Session projection, not another stored business entity. 
 
 `revise(id, input)` uses the same durable admission and Message ID receipt. Its accepted input retains the requested source branch position. Delivery moves the branch and commits the replacement message together. Failed preparation leaves the selected history unchanged. A revision cannot carry unrelated pending inputs onto its replacement branch. Its target survives restart with the accepted input.
 
-`retry` continues a delivered failed Run on its current branch without duplicating the original user message. `retryInput` recovers original input and uploads after a failure before delivery, for an explicit resubmission. Missing uploads are reported by name. The projected Run marks available recovery with `retryable`.
+`retry` continues a delivered failed Run on its current branch without duplicating the original user message. After a failure before delivery, the same command transitions the original accepted Message ID back to pending, reusing its original input and revision target. It validates original uploads on the server and reports missing files without changing the failure. Explicit cancellation also dismisses failed input projections; cancelled failures are no longer retryable. The projected Run marks available recovery with `retryable`.
 
 ## One execution boundary
 
@@ -40,7 +40,7 @@ The default strategy resolves Models, Model Selection, Agent and the Tool Execut
 
 The snapshot contains the selected timeline, pending queue projection, current or latest Run, live assistant text, live records and the same summary definition used by the lightweight catalog. The server projects pending Steer as first-class input nodes. A client applies the shared reducer and does not reconstruct these nodes from Queue, infer delivery from unrelated channels or merge separate Run and history baselines.
 
-The stream resumes with an epoch and sequence. A missing or stale epoch, an unavailable replay range or a cursor ahead of the server produces a current snapshot. Clients recover a detected sequence gap from the same contract. Branch replacement also produces a snapshot. Replay is bounded by event count and bytes. Removing the Session or disposing the domain closes its subscribers; settling a Run does not.
+The stream resumes with an epoch and sequence. A missing or stale epoch, an unavailable replay range or a cursor ahead of the server produces a current snapshot. Clients recover a detected sequence gap from the same contract. Branch replacement also produces a snapshot. Replay is bounded by event count and bytes. A committed Profile change invalidates policy-dependent timeline projection; watched Sessions receive an ordered snapshot, and other Sessions rebuild when next read. Removing the Session or disposing the domain closes its subscribers; settling a Run does not.
 
 The public [endpoint definitions](src/shared/endpoints.ts) separate commands from reads. Session details use `/api/sessions/:id/history` and `/api/sessions/:id/events`; independent historical branch queries use `/api/sessions/:id/branch-history`. Catalog summaries and search stay lightweight. There are no separate current-Run or Queue polling endpoints. The Web adapter validates and serializes these contracts and delegates decisions to Conversation.
 

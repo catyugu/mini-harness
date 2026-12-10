@@ -28,7 +28,7 @@ function setup(ctx: Context) {
       key: (id: string) => id,
       load: (id, signal) => remoteCall(ctx, permissionEndpoints.read, { id }, signal),
     },
-    ctx.fiber.signal,
+    ctx.fiber,
     (error) => ctx.logger.error(error),
   );
   const resource = provider.follow(ctx.miniSessions.current.identity, ctx.fiber.signal);
@@ -43,7 +43,7 @@ function setup(ctx: Context) {
   };
   ctx.effect(() => resource.subscribe(publish));
   ctx.effect(() => selection.subscribe(publish));
-  ctx.effect(() => () => provider.dispose());
+
   const getSnapshot = () =>
     selection.activeConversation
       ? resource.getSnapshot().data

@@ -1,14 +1,12 @@
 import {
   Component,
   useContext,
-  useLayoutEffect,
   useMemo,
-  useState,
   useSyncExternalStore,
   type ReactElement,
   type ReactNode,
 } from 'react';
-import { ChildSlots } from './composition.ts';
+import { ChildSlots, useViewSignal } from './composition.ts';
 import type { SlotOutlet, SlotView, SlotViewProps } from './api.ts';
 
 export class ViewBoundary extends Component<
@@ -38,19 +36,7 @@ function MountedView<P extends object>({
   parent?: AbortSignal;
   ancestor?: AbortSignal;
 }) {
-  const [signal, setSignal] = useState<AbortSignal>();
-  useLayoutEffect(() => {
-    const lifetime = new AbortController();
-    setSignal(
-      AbortSignal.any([
-        view.signal,
-        lifetime.signal,
-        ...(parent ? [parent] : []),
-        ...(ancestor ? [ancestor] : []),
-      ]),
-    );
-    return () => lifetime.abort();
-  }, [view.signal, parent, ancestor]);
+  const signal = useViewSignal(view.signal, parent, ancestor);
   const scope = useMemo(
     () => (signal ? { children: view.children, signal } : undefined),
     [view.children, signal],

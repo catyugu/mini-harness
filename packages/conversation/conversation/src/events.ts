@@ -47,6 +47,10 @@ export class SessionReplay {
     return () => this.listeners.delete(emit);
   }
 
+  get watched() {
+    return this.listeners.size > 0;
+  }
+
   close() {
     const listeners = [...this.listeners.values()];
     this.listeners.clear();
