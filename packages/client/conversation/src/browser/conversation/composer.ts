@@ -8,6 +8,7 @@ export interface Suggestions {
   entries: readonly Suggestion[];
   selected: number;
   emptyText: string;
+  error?: unknown;
 }
 
 export const emptySuggestions: Suggestions = { entries: [], selected: -1, emptyText: '' };
@@ -19,6 +20,8 @@ export function createComposer(
   signal: AbortSignal,
 ) {
   const { miniComposer: model, miniSelection: selection } = ctx;
+  const t = ctx.locale.bind('conversation');
+  const labels = () => ({ placeholder: t('promptPlaceholder'), message: t('message') });
   const state = promptState(
     (path) => {
       const workspaceId = selection.selectedWorkspace;
@@ -28,8 +31,12 @@ export function createComposer(
       model.setText(text, start, end);
       if (!composing) refresh();
     },
+    labels(),
   );
-  const editor = new EditorView({ parent: host, state: state(model.draft().text, model.cursor()) });
+  const editor = new EditorView({
+    parent: host,
+    state: state.create(model.getSnapshot().text, model.cursor()),
+  });
   const prompt = editor.contentDOM;
   let visit = selection.signal;
   const text = () => editor.state.doc.toString();
@@ -87,13 +94,13 @@ export function createComposer(
   }
 
   function sync(focus = false) {
-    const value = model.draft().text;
+    const value = model.getSnapshot().text;
     const before = text();
     const cursor = Math.min(model.cursor(), value.length);
     if (visit !== selection.signal) {
       visit = selection.signal;
       hide();
-      editor.setState(state(value, cursor));
+      editor.setState(state.create(value, cursor));
     } else if (before !== value) {
       hide();
       let from = 0;
@@ -162,7 +169,7 @@ export function createComposer(
         }),
       )
       .catch((error) => {
-        if (!controller.signal.aborted) show([], error instanceof Error ? error.message : String(error));
+        if (!controller.signal.aborted) setSuggestions({ ...emptySuggestions, error });
       });
   }
 
@@ -179,7 +186,10 @@ export function createComposer(
     { signal },
   );
   prompt.addEventListener('click', () => refresh(), { signal });
-  function keydown(event: KeyboardEvent<HTMLFormElement>, { entries, selected, emptyText }: Suggestions) {
+  function keydown(
+    event: KeyboardEvent<HTMLFormElement>,
+    { entries, selected, emptyText, error }: Suggestions,
+  ) {
     if (
       !prompt.contains(event.target as Node) ||
       event.defaultPrevented ||
@@ -189,7 +199,7 @@ export function createComposer(
     )
       return;
     const selectedEntry = entries[selected];
-    if (event.key === 'Escape' && (entries.length || emptyText)) {
+    if (event.key === 'Escape' && (entries.length || emptyText || error !== undefined)) {
       event.preventDefault();
       event.stopPropagation();
       hide();
@@ -218,6 +228,10 @@ export function createComposer(
     { signal },
   );
   const subscriptions = [
+    ctx.locale.subscribe(() => {
+      editor.dispatch({ effects: state.localize(labels()) });
+      refresh(true);
+    }),
     ctx.on('composer/changed', sync),
     ctx.on('composer/completions-changed', () => refresh(true)),
     ctx.on('composer/focus', () => editor.focus()),

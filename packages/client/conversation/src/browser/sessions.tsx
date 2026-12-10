@@ -1,5 +1,6 @@
 import type { SessionSearchResult } from '@mini-harness/sessions/identity';
 import { Button, IconButton } from '@mini-harness/ui-components';
+import type { TranslateNS } from '@mini-harness/ui-slots/browser/api';
 import type { SessionSummary } from '@mini-harness/conversation/session-data';
 
 function highlight(text: string, start: number, end: number) {
@@ -13,6 +14,7 @@ function highlight(text: string, start: number, end: number) {
 }
 
 export interface SessionTreeOptions {
+  t: TranslateNS<'conversation'>;
   active: string | undefined;
   expanded: ReadonlySet<string>;
   selected: ReadonlySet<string>;
@@ -35,6 +37,7 @@ export function SessionTree({
   options: SessionTreeOptions;
   parent?: string | null;
 }) {
+  const { t } = options;
   return (
     <ul className="session-branch">
       {children.get(parent)?.map((item) => {
@@ -56,7 +59,7 @@ export function SessionTree({
               {children.has(item.id) && (
                 <IconButton
                   id={'tree-' + item.id}
-                  label={(open ? 'Collapse ' : 'Expand ') + item.title}
+                  label={t(open ? 'collapseItem' : 'expandItem', { name: item.title })}
                   name="chevron"
                   className="tree-button"
                   aria-expanded={open}
@@ -70,7 +73,7 @@ export function SessionTree({
                     name="selected-sessions"
                     id={'select-' + item.id}
                     checked={options.selected.has(item.id)}
-                    aria-label={'Select ' + item.title}
+                    aria-label={t('selectItem', { name: item.title })}
                     onChange={({ currentTarget }) => options.select(item.id, currentTarget.checked)}
                   />
                   <label htmlFor={'select-' + item.id}>{title}</label>
@@ -90,13 +93,13 @@ export function SessionTree({
                   <div className="session-actions">
                     <IconButton
                       id={'rename-' + item.id}
-                      label={'Rename ' + item.title}
+                      label={t('renameItem', { name: item.title })}
                       name="edit"
                       onClick={() => options.rename(item)}
                     />
                     <IconButton
                       id={'delete-' + item.id}
-                      label={'Delete ' + item.title}
+                      label={t('deleteItem', { name: item.title })}
                       name="trash"
                       onClick={() => options.remove(item)}
                     />
@@ -107,9 +110,9 @@ export function SessionTree({
                 <span
                   className="run-state"
                   data-state={status}
-                  title={waiting ? 'Waiting for user' : (item.run?.error ?? status)}
+                  title={waiting ? t('waiting') : (item.run?.error ?? t(status))}
                 >
-                  {waiting ? 'Waiting for user' : status}
+                  {waiting ? t('waiting') : t(status)}
                 </span>
               )}
             </div>

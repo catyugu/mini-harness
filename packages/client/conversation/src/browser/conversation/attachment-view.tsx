@@ -1,5 +1,5 @@
 import type { StoredAttachment } from '@mini-harness/input/message';
-import { useEffect, useState } from 'react';
+import type { TranslateNS } from '@mini-harness/ui-slots/browser/api';
 import { imageMimeType } from '@mini-harness/input/attachment';
 import { Icon } from '@mini-harness/ui-components';
 
@@ -19,57 +19,30 @@ function attachmentCardLabel({ name, mimeType, size }: Pick<StoredAttachment, 'n
 
 type AttachmentLabel = Pick<StoredAttachment, 'name' | 'mimeType' | 'size'>;
 
-function AttachmentImage({
-  file,
-  readData,
-  signal,
-}: {
-  file: AttachmentLabel;
-  readData(signal: AbortSignal): string | Promise<string>;
-  signal: AbortSignal;
-}) {
-  const [data, setData] = useState<string>();
-  const [error, setError] = useState<string>();
-  useEffect(() => {
-    const controller = new AbortController();
-    const own = AbortSignal.any([signal, controller.signal]);
-    void Promise.resolve()
-      .then(() => readData(own))
-      .then(
-        (value) => {
-          if (!own.aborted) setData(value);
-        },
-        (error) => {
-          if (!own.aborted) setError(error instanceof Error ? error.message : String(error));
-        },
-      );
-    return () => controller.abort();
-  }, [readData, signal]);
-  return (
-    <img
-      alt={error ? 'Could not load ' + file.name : file.name}
-      title={error}
-      src={data ? 'data:' + file.mimeType + ';base64,' + data : undefined}
-    />
-  );
-}
-
 export function FileAttachment({
   file,
   open,
   popup,
-  readData,
-  signal,
+  data,
+  error,
+  t,
 }: {
   file: AttachmentLabel;
   open: (() => void) | undefined;
   popup: 'dialog' | undefined;
-  readData(signal: AbortSignal): string | Promise<string>;
-  signal: AbortSignal;
+  data?: string | undefined;
+  error?: string | undefined;
+  t: TranslateNS<'conversation'>;
 }) {
-  const label = 'Preview ' + file.name;
+  const label = t('previewFile', { name: file.name });
   if (imageMimeType.test(file.mimeType)) {
-    const image = <AttachmentImage file={file} readData={readData} signal={signal} />;
+    const image = (
+      <img
+        alt={error ? t('loadFileFailed', { name: file.name }) : file.name}
+        title={error}
+        src={data ? 'data:' + file.mimeType + ';base64,' + data : undefined}
+      />
+    );
     return open ? (
       <button
         type="button"

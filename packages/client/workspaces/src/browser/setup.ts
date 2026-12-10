@@ -1,39 +1,35 @@
-import { browserRequest, data, payload } from '@mini-harness/ui-runtime/http';
+import { remoteCall } from '@mini-harness/ui-runtime/remote';
+import { workspaceEndpoints as endpoints } from '@mini-harness/workspaces/endpoints';
 import type { Context } from 'mini-harness/cordis';
-import type { WorkspaceRecord } from '@mini-harness/workspaces/record';
-import type { WorkspacesData, DirectoryListing } from './api.ts';
-import { workspaceRoute } from './route.ts';
+import type { WorkspacesData } from './api.ts';
 import { RemoteStore } from '@mini-harness/ui-runtime/remote-store';
 
 const setup = async (ctx: Context) => {
-  const store = new RemoteStore(() => browserRequest<WorkspaceRecord[]>(ctx, '/workspaces'));
+  const store = new RemoteStore(() => remoteCall(ctx, endpoints.list, {}));
   await store.refresh();
   ctx.miniProjections.register('workspaces', store);
   const workspaces: WorkspacesData = {
-    get: store.get,
-    find: (id) => store.get().find((record) => record.id === id),
-    subscribe: store.subscribe,
+    getSnapshot: store.getSnapshot,
+    find: (id) => store.getSnapshot().find((record) => record.id === id),
+    subscribe: (listener) => store.subscribe(listener, ctx.fiber.signal),
     async create(path) {
-      const record = await data<WorkspaceRecord>('/workspaces', payload('POST', { path }));
+      const record = await remoteCall(ctx, endpoints.create, { path });
       await store.refresh();
       return record;
     },
     async rename(id, name) {
-      await data(workspaceRoute(id), payload('PATCH', { name }));
+      await remoteCall(ctx, endpoints.rename, { id, name });
       await store.refresh();
     },
     async remove(id) {
-      await data(workspaceRoute(id), { method: 'DELETE' });
+      await remoteCall(ctx, endpoints.remove, { id });
       await store.refresh();
     },
     async reorder(ids) {
-      await data('/workspaces', payload('PUT', { ids }));
+      await remoteCall(ctx, endpoints.reorder, { ids });
       await store.refresh();
     },
-    browse: (path, signal) =>
-      browserRequest<DirectoryListing>(ctx, '/workspaces/directories?path=' + encodeURIComponent(path), {
-        signal,
-      }),
+    browse: (path, signal) => remoteCall(ctx, endpoints.directories, { path }, signal),
   };
   ctx.provide('miniWorkspaces', workspaces);
 };

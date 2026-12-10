@@ -3,36 +3,46 @@ import type { Context } from 'mini-harness/cordis';
 const workspaceKey = 'mini-harness-workspace';
 const sessionKey = 'mini-harness-active';
 
+export interface SelectionState {
+  workspaceId: string | undefined;
+  sessionId: string | undefined;
+}
+
 export class Selection {
-  private workspace = localStorage.getItem(workspaceKey) ?? undefined;
-  private conversation: string | undefined;
+  private current: Readonly<SelectionState> = {
+    workspaceId: localStorage.getItem(workspaceKey) ?? undefined,
+    sessionId: undefined,
+  };
   private visit = new AbortController();
   private readonly deletions = new Set<ReadonlySet<string>>();
 
   constructor(private readonly ctx: Context) {
     const { miniSessions: sessions, miniWorkspaces: workspaces } = ctx;
-    const lifetime = ctx.fiber.signal;
     const remembered = sessionStorage.getItem(sessionKey);
     this.reconcile();
-    const available = sessions.get().filter(({ workspaceId }) => this.hasWorkspace(workspaceId));
+    const available = sessions.getSnapshot().filter(({ workspaceId }) => this.hasWorkspace(workspaceId));
     const initial =
       available.find(({ id }) => id === remembered) ??
-      available.find(({ ownerId, workspaceId }) => !ownerId && workspaceId === this.workspace) ??
+      available.find(({ ownerId, workspaceId }) => !ownerId && workspaceId === this.current.workspaceId) ??
       available.find(({ ownerId, workspaceId }) => !ownerId && workspaceId === null);
     if (initial) this.set(initial.workspaceId ?? undefined, initial.id);
     else sessionStorage.removeItem(sessionKey);
 
-    sessions.subscribe(this.reconcile, lifetime);
-    workspaces.subscribe(this.reconcile, lifetime);
+    ctx.effect(() => sessions.subscribe(this.reconcile));
+    ctx.effect(() => workspaces.subscribe(this.reconcile));
     ctx.effect(() => () => this.visit.abort());
   }
 
+  getSnapshot = () => this.current;
+
+  subscribe = (listener: () => void) => this.ctx.on('selection/changed', listener);
+
   get selectedWorkspace() {
-    return this.workspace;
+    return this.current.workspaceId;
   }
 
   get activeConversation() {
-    return this.conversation;
+    return this.current.sessionId;
   }
 
   get signal() {
@@ -40,12 +50,14 @@ export class Selection {
   }
 
   scope() {
-    return this.workspace ? { workspaceId: this.workspace, sessionId: this.conversation } : undefined;
+    return this.current.workspaceId
+      ? { workspaceId: this.current.workspaceId, sessionId: this.current.sessionId }
+      : undefined;
   }
 
   selectWorkspace(id: string) {
     if (!this.ctx.miniWorkspaces.find(id)) throw new Error('Workspace not found');
-    if (this.workspace !== id) this.set(id, undefined);
+    if (this.current.workspaceId !== id) this.set(id, undefined);
   }
 
   selectConversation(id: string) {
@@ -57,7 +69,7 @@ export class Selection {
   async removeConversations(ids: string[]) {
     const deletion = new Set(ids);
     this.deletions.add(deletion);
-    if (this.conversation && this.isDeleting(this.conversation)) this.clearConversation();
+    if (this.current.sessionId && this.isDeleting(this.current.sessionId)) this.clearConversation();
     try {
       await this.ctx.miniSessions.remove(ids);
     } finally {
@@ -66,7 +78,7 @@ export class Selection {
   }
 
   clearConversation() {
-    this.set(this.workspace, undefined, true);
+    this.set(this.current.workspaceId, undefined, true);
   }
 
   private isDeleting(id: string) {
@@ -86,21 +98,21 @@ export class Selection {
   }
 
   private reconcile = () => {
-    const active = this.ctx.miniSessions.find(this.conversation);
+    const active = this.ctx.miniSessions.find(this.current.sessionId);
     if (active && this.hasWorkspace(active.workspaceId)) {
       this.set(active.workspaceId ?? undefined, active.id);
     } else {
-      const workspace = this.workspace && this.ctx.miniWorkspaces.find(this.workspace);
-      this.set(workspace ? workspace.id : this.ctx.miniWorkspaces.get()[0]?.id, undefined);
+      const workspace = this.current.workspaceId && this.ctx.miniWorkspaces.find(this.current.workspaceId);
+      this.set(workspace ? workspace.id : this.ctx.miniWorkspaces.getSnapshot()[0]?.id, undefined);
     }
   };
 
   private set(workspace: string | undefined, conversation: string | undefined, forceVisit = false) {
-    if (!forceVisit && workspace === this.workspace && conversation === this.conversation) return;
+    if (!forceVisit && workspace === this.current.workspaceId && conversation === this.current.sessionId)
+      return;
     const previous = this.visit;
     this.visit = new AbortController();
-    this.workspace = workspace;
-    this.conversation = conversation;
+    this.current = { workspaceId: workspace, sessionId: conversation };
     if (workspace) localStorage.setItem(workspaceKey, workspace);
     else localStorage.removeItem(workspaceKey);
     if (conversation) sessionStorage.setItem(sessionKey, conversation);

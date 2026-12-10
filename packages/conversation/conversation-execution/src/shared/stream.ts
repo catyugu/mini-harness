@@ -1,34 +1,19 @@
 import type { HistoryEntry } from './message.ts';
-import type { TaskState } from '@mini-harness/tasks/api';
-import type { MessageOrigin } from '@mini-harness/input/message';
 import type { LiveRecord, RecordPublisher } from '@mini-harness/sessions/display-record';
-import type { ResolvedModelOptions } from '@mini-harness/llm/vocabulary';
+import type { Static } from 'typebox';
+import type {
+  QueueEntrySchema,
+  RunEventSchema,
+  RunHistorySchema,
+  RunInfoSchema,
+  RunProjectionSchema,
+  RunSummarySchema,
+  RunTerminationSchema,
+} from './wire.ts';
 
-export interface RunInfo {
-  inputEntryId: string | null;
-  answerEntryId?: string;
-  sequence: number;
-  id: string;
-  sessionId: string;
-  state: TaskState;
-  createdAt: string;
-  startedAt?: string;
-  finishedAt?: string;
-  error?: string;
-  /** The latest failed Run has input available for explicit resubmission. */
-  retryable?: true;
-}
-
-export interface RunTermination {
-  type: 'termination';
-  id: string;
-  state: 'failed' | 'cancelled' | 'interrupted';
-  createdAt: string;
-  finishedAt?: string;
-  error?: string;
-}
-
-export type RunSummary = Pick<RunInfo, 'id' | 'state' | 'createdAt' | 'finishedAt' | 'error'>;
+export type RunInfo = Static<typeof RunInfoSchema>;
+export type RunTermination = Static<typeof RunTerminationSchema>;
+export type RunSummary = Static<typeof RunSummarySchema>;
 
 export const isRunning = (run?: Pick<RunInfo, 'state'>) =>
   run?.state === 'queued' || run?.state === 'running' || run?.state === 'waiting';
@@ -39,55 +24,33 @@ export const messageModes = ['steer', 'interrupt', 'queue'] as const;
 export type MessageMode = (typeof messageModes)[number];
 export const defaultMessageMode: MessageMode = 'interrupt';
 
-export interface QueueEntry {
-  id: string;
-  mode: MessageMode;
-  summary: string;
-  state: 'pending' | 'failed';
-  origin: MessageOrigin;
-  reason?: string;
-}
-
-export interface RunHistory {
-  selection?: ResolvedModelOptions;
-  leafId: string | null;
+export type QueueEntry = Static<typeof QueueEntrySchema>;
+export type RunHistory = Omit<Static<typeof RunHistorySchema>, 'timeline'> & {
   timeline: RunHistoryEntry[];
-}
+};
 
 export interface RunActivity {
   partial: string;
   records: readonly Readonly<LiveRecord>[];
 }
 
-export interface RunProjection extends RunHistory, RunActivity {
-  run?: RunInfo;
-}
+export type RunProjection = RunHistory & RunActivity & Pick<Static<typeof RunProjectionSchema>, 'run'>;
 
-export type StreamEvent =
-  | RunStreamEvent
-  | { type: 'run'; run: RunInfo }
-  | BranchCommit
-  | (RunProjection & { type: 'snapshot'; run: RunInfo });
-
-interface BranchCommit {
-  type: 'branch';
-  leafId: string;
-  entries: HistoryEntry[];
-  selection?: ResolvedModelOptions;
-  forked: boolean;
-}
-
-export type RunEvent = StreamEvent & { sequence: number };
-
-export type AssistantStreamEvent = { type: 'assistant-start' } | { type: 'delta'; text: string };
+type WireEvent = Static<typeof RunEventSchema>;
+/** The protocol owns fields; domain snapshots retain their readonly collections. */
+export type RunEvent =
+  | Exclude<WireEvent, { type: 'branch' | 'snapshot' }>
+  | (Omit<Extract<WireEvent, { type: 'branch' }>, 'entries'> & { entries: HistoryEntry[] })
+  | (Omit<Extract<WireEvent, { type: 'snapshot' }>, 'timeline' | 'records'> &
+      Pick<RunProjection, 'timeline' | 'records'>);
+type Unsequenced<E> = E extends { sequence: number } ? Omit<E, 'sequence'> : never;
+export type StreamEvent = Unsequenced<RunEvent>;
+export type AssistantStreamEvent = Extract<StreamEvent, { type: 'assistant-start' | 'delta' }>;
 export type RunStreamEvent = RecordUpdate | AssistantStreamEvent;
 
 export type { LiveRecord } from '@mini-harness/sessions/display-record';
 /** Volatile presentation updates. Only the producer interprets its data and channel names. */
-type RecordUpdate =
-  | { type: 'record-update'; operation: 'set'; record: LiveRecord }
-  | { type: 'record-update'; operation: 'append'; id: string; channel: string; text: string }
-  | { type: 'record-update'; operation: 'remove'; id: string };
+type RecordUpdate = Extract<StreamEvent, { type: 'record-update' }>;
 
 /** Shared by the live snapshot owner and its browser replica. Upserts preserve record order. */
 function updateRecords(records: readonly LiveRecord[], event: RecordUpdate): LiveRecord[] {

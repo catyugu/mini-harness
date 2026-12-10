@@ -1,32 +1,36 @@
 import { Button } from '@mini-harness/ui-components';
-import type { MessageMode, QueueEntry } from '@mini-harness/conversation-execution/stream';
+import type { QueueEntry } from '@mini-harness/conversation-execution/stream';
 import { notificationLabel } from './notification.ts';
 
-export const modeLabel: Record<MessageMode, string> = {
-  steer: 'Steer',
-  interrupt: 'Interrupt',
-  queue: 'Queue',
-};
+import type { TranslateNS } from '@mini-harness/ui-slots/browser/api';
 
-export function QueueView({ queue, cancel }: { queue: readonly QueueEntry[]; cancel(id?: string): void }) {
+export function QueueView({
+  queue,
+  cancel,
+  t,
+}: {
+  queue: readonly QueueEntry[];
+  cancel(id?: string): void;
+  t: TranslateNS<'conversation'>;
+}) {
   return (
     <div id="queuedMessages" className="queued-messages" hidden={queue.length === 0}>
       {queue.map((item) => {
-        const summary = notificationLabel(item.origin) ?? item.summary;
+        const summary = notificationLabel(item.origin, t) ?? item.summary;
         return (
           <div className="queue-item" key={item.id}>
             <span>
-              {modeLabel[item.mode]} · {summary}
+              {t(item.mode)} · {summary}
             </span>
             {item.state === 'failed' ? (
-              <span role="status">{item.reason ?? 'Could not deliver'}</span>
+              <span role="status">{item.reason ?? t('deliveryFailed')}</span>
             ) : (
               <Button
                 data-size="compact"
-                aria-label={'Cancel queued message: ' + summary}
+                aria-label={t('cancelQueued', { summary })}
                 onClick={() => cancel(item.id)}
               >
-                Cancel
+                {t('cancel')}
               </Button>
             )}
           </div>
@@ -34,7 +38,7 @@ export function QueueView({ queue, cancel }: { queue: readonly QueueEntry[]; can
       })}
       {queue.filter(({ state }) => state !== 'failed').length > 1 && (
         <Button data-size="compact" onClick={() => cancel()}>
-          Clear queue
+          {t('clearQueue')}
         </Button>
       )}
     </div>
