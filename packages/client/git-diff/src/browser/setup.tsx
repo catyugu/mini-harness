@@ -2,7 +2,7 @@ import './style.css';
 import { isCanonicalWorkspacePath, normalizeWorkspacePath } from '@mini-harness/workspaces/path';
 import { Button, DiffBlock, IconButton, type DiffPart } from '@mini-harness/ui-components';
 import { remoteCall } from '@mini-harness/ui-runtime/remote';
-import { createResource } from '@mini-harness/ui-runtime/resource';
+import { createResourceProvider } from '@mini-harness/ui-runtime/resource';
 import { gitEndpoints } from '@mini-harness/git-diff/endpoints';
 import type { RightTabViewProps } from '@mini-harness/ui-layout/browser/api';
 import type { TranslateNS } from '@mini-harness/ui-slots/browser/api';
@@ -54,27 +54,37 @@ function GitDiff({ content, truncated, t }: { content: string; truncated?: boole
 function setup(ctx: Context) {
   ctx.locale.register('git', { en, zh });
   const { miniTabs: tabs, miniSlots: slots } = ctx;
-  function resource<T>(
-    fetch: (signal: AbortSignal) => Promise<T>,
-    owner: { signal: AbortSignal; scope: string; active: boolean },
-  ) {
-    const model = createResource(fetch, owner.signal);
-    const release = ctx.miniProjections.register('files', {
+  function resource<D, T>(load: (owner: { scope: string; data: D }, signal: AbortSignal) => Promise<T>) {
+    const provider = createResourceProvider(
+      {
+        key: (owner: { scope: string; data: D }) => JSON.stringify([owner.scope, owner.data]),
+        load,
+      },
+      ctx.fiber.signal,
+      (error) => ctx.logger.error(error),
+    );
+    ctx.effect(() => () => provider.dispose());
+    ctx.miniProjections.register('files', {
       sync(_revision, reconnect, id) {
-        if (reconnect || !id || id === owner.scope) model.refresh();
+        return provider.invalidate((owner) => reconnect || !id || id === owner.scope);
       },
     });
-    owner.signal.addEventListener('abort', release, { once: true });
-    window.addEventListener('focus', model.refresh, { signal: owner.signal });
-    model.setActive(owner.active);
-    return model;
-  }
-  const readDiff = (owner: RightTabViewProps<string>) =>
-    resource(
-      (signal) => remoteCall(ctx, gitEndpoints.diff, { id: owner.scope, path: owner.data }, signal),
-      owner,
+    window.addEventListener(
+      'focus',
+      () => {
+        void provider.invalidate();
+      },
+      { signal: ctx.fiber.signal },
     );
-  const diffs = new WeakMap<AbortSignal, ReturnType<typeof readDiff>>();
+    return (owner: RightTabViewProps<D>) => {
+      const model = provider.acquire({ scope: owner.scope, data: owner.data }, owner.signal);
+      model.setActive(owner.active);
+      return model;
+    };
+  }
+  const readDiff = resource((owner: { scope: string; data: string }, signal) =>
+    remoteCall(ctx, gitEndpoints.diff, { id: owner.scope, path: owner.data }, signal),
+  );
   const diff = tabs.register<string>('git-diff.diff', {
     persistence: {
       save: (path) => path,
@@ -86,12 +96,7 @@ function setup(ctx: Context) {
     }),
     View: slots.bind(
       (owner: RightTabViewProps<string>) => {
-        let model = diffs.get(owner.signal);
-        if (!model) {
-          model = readDiff(owner);
-          diffs.set(owner.signal, model);
-        }
-        model.setActive(owner.active);
+        const model = readDiff(owner);
         return { hooks: { result: model }, refresh: model.refresh };
       },
       function Diff({ data: path, useResult, refresh, t, formatError }) {
@@ -110,20 +115,15 @@ function setup(ctx: Context) {
       'git',
     ),
   });
-  const readChanges = (owner: RightTabViewProps<null>) =>
-    resource((signal) => remoteCall(ctx, gitEndpoints.changes, { id: owner.scope }, signal), owner);
-  const changeSets = new WeakMap<AbortSignal, ReturnType<typeof readChanges>>();
+  const readChanges = resource((owner: { scope: string; data: null }, signal) =>
+    remoteCall(ctx, gitEndpoints.changes, { id: owner.scope }, signal),
+  );
   const changes = tabs.register<null>('git-diff.changes', {
     persistence: { save: () => null, restore: (data) => (data === null ? null : undefined) },
     title: () => ({ en: en.changes, zh: zh.changes }),
     View: slots.bind(
       (owner: RightTabViewProps<null>) => {
-        let model = changeSets.get(owner.signal);
-        if (!model) {
-          model = readChanges(owner);
-          changeSets.set(owner.signal, model);
-        }
-        model.setActive(owner.active);
+        const model = readChanges(owner);
         return {
           hooks: { result: model },
           refresh: model.refresh,

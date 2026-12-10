@@ -1,15 +1,16 @@
 import './style.css';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { createResource, type Resource, type ResourceSnapshot } from '@mini-harness/ui-runtime/resource';
+import { createResourceProvider, type ResourceSnapshot } from '@mini-harness/ui-runtime/resource';
 import type { SlotViewProps, SnapshotSelector, PropsLocale } from '@mini-harness/ui-slots/browser/api';
 import type { RightTabViewProps } from '@mini-harness/ui-layout/browser/api';
 import { en, zh } from './locale.ts';
 import { isCanonicalWorkspacePath, normalizeWorkspacePath } from '@mini-harness/workspaces/path';
-import { renderMarkdown, markdownLabels } from '@mini-harness/ui-markdown';
+import type { MountMarkdown } from '@mini-harness/ui-markdown';
 import { actionFeedbackMs, Button, IconButton, ModalDialog } from '@mini-harness/ui-components';
 import type { Context } from 'mini-harness/cordis';
 import { codeExtensions, extension } from '@mini-harness/workspaces/file-type';
-import type { PreviewResource, PreviewTarget } from '@mini-harness/client-workspaces/browser/file-preview';
+import type { PreviewResource, PreviewTarget } from '@mini-harness/file-preview/preview';
+import type {} from '@mini-harness/files/tree';
 import { imageMime, mediaType, type PreviewContent } from '@mini-harness/file-preview/content';
 import { blobUrl, copyFileText, downloadFile, fetchContent, nameOf } from './content.ts';
 import { bindMarkdownNavigation, workspaceLinkIcon } from '@mini-harness/workspaces/navigation';
@@ -17,6 +18,7 @@ import { Source } from './source.tsx';
 
 interface PreviewProps extends PropsLocale<'preview'> {
   resource: PreviewResource;
+  mountMarkdown: MountMarkdown;
   signal: AbortSignal;
   active: boolean;
   useContent: SnapshotSelector<ResourceSnapshot<PreviewContent>>;
@@ -127,7 +129,7 @@ function TextPreview({
   signal,
   openRelative,
   t,
-  text: localize,
+  mountMarkdown,
   localeRevision,
   content,
   showSource,
@@ -146,12 +148,12 @@ function TextPreview({
     if (!markdown) return;
     const content = rendered.current!;
     const own = new AbortController();
-    renderMarkdown(
+    const renderer = mountMarkdown(
       content,
-      body,
-      markdownLabels(localize),
+      AbortSignal.any([signal, own.signal]),
       resource.kind === 'workspace' ? workspaceLinkIcon : undefined,
     );
+    renderer.render(body);
     bindMarkdownNavigation(content, AbortSignal.any([signal, own.signal]), {
       open(path) {
         if (resource.kind !== 'workspace') {
@@ -164,7 +166,7 @@ function TextPreview({
       report,
     });
     return () => own.abort();
-  }, [markdown, report, resource, signal, body, openRelative, t, localize, localeRevision]);
+  }, [markdown, report, resource, signal, body, openRelative, t, mountMarkdown, localeRevision]);
   return (
     <>
       <div hidden={markdown && !showSource}>
@@ -321,7 +323,40 @@ function previewTarget(resource: PreviewResource, owner?: string): PreviewTarget
 
 function setup(ctx: Context) {
   ctx.locale.register('preview', { en, zh });
-  const sources = new WeakMap<AbortSignal, Resource<PreviewContent>>();
+  const memoryScopes = new WeakMap<AbortSignal, number>();
+  let nextMemoryScope = 0;
+  function identity(resource: PreviewResource) {
+    if (resource.kind === 'workspace')
+      return JSON.stringify([resource.kind, resource.workspaceId, resource.path]);
+    if (resource.kind === 'attachment')
+      return JSON.stringify([resource.kind, resource.sessionId, resource.id]);
+    let scope = memoryScopes.get(resource.signal);
+    if (scope === undefined) {
+      scope = nextMemoryScope++;
+      memoryScopes.set(resource.signal, scope);
+    }
+    return JSON.stringify([resource.kind, scope, resource.key]);
+  }
+  const sources = createResourceProvider(
+    {
+      key: identity,
+      load: (resource: PreviewResource, signal: AbortSignal) => fetchContent(ctx, resource, signal),
+    },
+    ctx.fiber.signal,
+    (error) => ctx.logger.error(error),
+  );
+  ctx.effect(() => () => sources.dispose());
+  ctx.miniProjections.register('files', {
+    sync(_revision, reconnect, id) {
+      return sources.invalidate(
+        (resource) => resource.kind === 'workspace' && (reconnect || !id || id === resource.workspaceId),
+      );
+    },
+  });
+  const refreshFiles = () => {
+    void sources.invalidate((resource) => resource.kind === 'workspace');
+  };
+  window.addEventListener('focus', refreshFiles, { signal: ctx.fiber.signal });
   const filesAvailable = {
     getSnapshot: () => Boolean(ctx.get('miniFileTree')),
     subscribe: (notify: () => void) =>
@@ -331,28 +366,11 @@ function setup(ctx: Context) {
   };
   const injectPreview = (owner: { resource: PreviewResource; signal: AbortSignal; active: boolean }) => {
     const { resource, signal } = owner;
-    let source = sources.get(signal);
-    if (!source) {
-      source = createResource(
-        (request) => fetchContent(ctx, resource, request),
-        signal,
-        (error) => ctx.logger.error(error),
-      );
-      sources.set(signal, source);
-      if (resource.kind === 'workspace') {
-        const refresh = source.refresh;
-        const release = ctx.miniProjections.register('files', {
-          sync(_revision, reconnect, id) {
-            if (reconnect || !id || id === resource.workspaceId) refresh();
-          },
-        });
-        window.addEventListener('focus', refresh, { signal });
-        signal.addEventListener('abort', release, { once: true });
-      }
-    }
+    const source = sources.acquire(resource, signal);
     source.setActive(owner.active);
     return {
       hooks: { content: source, filesAvailable },
+      mountMarkdown: ctx.miniMarkdown.mount,
       refresh: source.refresh,
       download: () => downloadFile(ctx, resource, signal),
       copyFile: () => copyFileText(ctx, resource, signal),
@@ -472,21 +490,9 @@ function setup(ctx: Context) {
     const signal = resource.kind === 'memory' ? AbortSignal.any([lifetime, resource.signal]) : lifetime;
     if (signal.aborted) return;
     if (target.kind === 'tab') {
-      let key: string;
-      switch (resource.kind) {
-        case 'workspace':
-          key = resource.path;
-          break;
-        case 'attachment':
-          key = resource.sessionId + ':' + resource.id;
-          break;
-        case 'memory':
-          key = resource.key;
-          break;
-      }
       tab.open({
         owner: target.owner,
-        key: resource.kind + ':' + key,
+        key: identity(resource),
         data: resource,
         ...(resource.kind === 'memory' ? { signal } : {}),
       });
@@ -519,7 +525,7 @@ function setup(ctx: Context) {
 }
 
 export default {
-  inject: ['miniTabs', 'miniProjections', 'miniSlots', 'locale'],
+  inject: ['miniTabs', 'miniProjections', 'miniSlots', 'miniSessions', 'miniMarkdown', 'locale'],
   provide: ['miniFilePreview'],
   apply: setup,
 };

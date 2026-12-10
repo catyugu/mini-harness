@@ -1,5 +1,5 @@
-import type { LiveRecord } from '@mini-harness/conversation-execution/stream';
-import type { ViewMessage } from '@mini-harness/conversation-execution/message';
+import type { LiveRecord } from '@mini-harness/conversation/stream';
+import type { ViewMessage } from '@mini-harness/conversation/message';
 
 export type MessageFooterTarget =
   | {
@@ -23,6 +23,10 @@ export interface MessageFooterContext {
   readonly target: MessageFooterTarget;
 }
 
+export interface RecordPlacement {
+  placement: 'turn' | 'standalone';
+}
+
 export interface RecordViewProps {
   readonly record: LiveRecord;
   readonly sessionId: string;
@@ -32,7 +36,7 @@ export interface RecordViewProps {
 declare module '@mini-harness/ui-slots/browser/api' {
   interface SlotMap {
     'conversation.history': { kind: 'single' };
-    'conversation.record': { kind: 'keyed'; props: RecordViewProps };
+    'conversation.record': { kind: 'keyed'; props: RecordViewProps; metadata: RecordPlacement };
     'conversation.message-footer': { kind: 'list'; props: MessageFooterContext };
   }
 }

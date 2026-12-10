@@ -11,11 +11,9 @@
     "./sdk/conversation/history": "./src/browser/history-api.tsx",
     "./browser/session-data": "./src/browser/session-data/api.ts",
     "./browser/selection": "./src/browser/selection.ts",
-    "./browser/feedback": "./src/browser/feedback.ts",
     "./sdk/conversation/session-data": "./src/browser/session-data/api.ts",
     "./sdk/conversation/selection": "./src/browser/selection.ts",
     "./sdk/conversation/feedback": "./src/browser/feedback.ts",
-    "./browser/queue-view": "./src/browser/conversation/queue-view.tsx",
     "./locale/en.json": "./locale/en.json",
     "./plugin/conversation/client": "./src/browser/conversation/setup.tsx",
     "./plugin/tool-presentation/client": "./src/browser/tool-record.tsx",
@@ -28,7 +26,6 @@
     "react": "19.3.1",
     "@mini-harness/client-workspaces": "workspace:*",
     "@mini-harness/conversation": "workspace:*",
-    "@mini-harness/conversation-execution": "workspace:*",
     "@mini-harness/input": "workspace:*",
     "@mini-harness/llm": "workspace:*",
     "@mini-harness/plugin-api": "workspace:*",
@@ -38,6 +35,7 @@
     "@mini-harness/ui-markdown": "workspace:*",
     "@mini-harness/ui-runtime": "workspace:*",
     "@mini-harness/ui-slots": "workspace:*",
-    "@mini-harness/workspaces": "workspace:*"
+    "@mini-harness/workspaces": "workspace:*",
+    "@mini-harness/file-preview": "workspace:*"
   }
 }

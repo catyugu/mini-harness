@@ -1,0 +1,57 @@
+import type { Context, Plugin } from 'mini-harness/cordis';
+import { conversationEndpoints, executionEndpoints as endpoints } from './shared/endpoints.ts';
+export default {
+  inject: ['harnessRoutes', 'harnessChanges', 'harnessConversation', 'harnessSessions'],
+  apply: setupRoutes,
+} satisfies Plugin.Object;
+function setupRoutes(ctx: Context) {
+  const {
+    harnessRoutes: routes,
+    harnessChanges: changes,
+    harnessSessions: sessions,
+    harnessConversation: execution,
+  } = ctx;
+  changes.register('sessions');
+  ctx.on('conversation/waiting-for-user-changed', (id) => changes.invalidate('sessions', id));
+  ctx.on('session/changed', ({ id }) => changes.invalidate('sessions', id));
+  ctx.on('conversation/execution-changed', (id) => changes.invalidate('sessions', id));
+  routes.register(conversationEndpoints.search, ({ q }, { signal }) => execution.search(q.trim(), signal));
+  routes.register(conversationEndpoints.summaries, ({ id }) => execution.summaries(id));
+  routes.register(conversationEndpoints.create, (input) => execution.create(input));
+  routes.register(conversationEndpoints.snapshot, ({ id }) => execution.snapshot(id));
+  routes.register(conversationEndpoints.history, ({ id, leafId }) => execution.history(id, leafId || null));
+  routes.register(conversationEndpoints.events, ({ id, epoch, after = 0 }, { stream, response }) => {
+    const detach = execution.watch(id, after, epoch, (event) => stream.send(event), stream.end);
+    response.once('close', detach);
+    stream.start();
+    return stream.closed;
+  });
+  routes.register(endpoints.branches, ({ id }) => execution.branches(id));
+  routes.register(endpoints.selectBranch, ({ id, ...input }) => {
+    execution.selectBranch(id, input);
+    return execution.branches(id);
+  });
+  routes.register(endpoints.fork, ({ id, sourceEntryId, ...input }) =>
+    sessions.fork({ sessionId: id, entryId: sourceEntryId }, input),
+  );
+  routes.register(endpoints.revise, ({ id, ...input }) => ({ messageId: execution.revise(id, input) }));
+  routes.register(endpoints.discardQueue, ({ id }, { signal }) =>
+    execution.cancelQueue(id, undefined, signal),
+  );
+  routes.register(endpoints.discardInput, ({ id, item }, { signal }) =>
+    execution.cancelQueue(id, item, signal),
+  );
+  routes.register(endpoints.cancel, ({ id, run }) => {
+    const cancelled = execution.stop(id, run);
+    if (!cancelled) sessions.assertAvailable(id);
+    return { cancelled };
+  });
+  routes.register(endpoints.retryInput, ({ id, run }) => execution.retryInput(id, run) ?? null);
+  routes.register(endpoints.retry, ({ id, run, expectedLeafId }) => {
+    execution.retry(id, run, expectedLeafId);
+    return { ok: true as const };
+  });
+  routes.register(endpoints.submit, ({ id, ...input }) => ({
+    messageId: execution.send(id, { ...input, origin: { source: 'user' } }),
+  }));
+}

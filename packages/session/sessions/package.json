@@ -20,7 +20,8 @@
     "./locale/en.json": "./locale/en.json",
     "./endpoints": "./src/shared/endpoints.ts",
     "./sdk/sessions/endpoints": "./src/shared/endpoints.ts",
-    "./locale/zh.json": "./locale/zh.json"
+    "./locale/zh.json": "./locale/zh.json",
+    "./sdk/sessions/projection": "./src/projection.ts"
   },
   "dependencies": {
     "@mini-harness/cordis-include": "workspace:*",

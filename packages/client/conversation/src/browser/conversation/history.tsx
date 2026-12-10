@@ -1,26 +1,26 @@
 import { Slot } from '@mini-harness/ui-slots/browser/slot';
 import { Fragment, useCallback, useLayoutEffect, useMemo, useRef } from 'react';
 import type { Context } from 'mini-harness/cordis';
-import type { ViewMessage } from '@mini-harness/conversation-execution/message';
-import type { LiveRecord, RunTermination, QueueEntry } from '@mini-harness/conversation-execution/stream';
+import type { ViewMessage } from '@mini-harness/conversation/message';
+import type { LiveRecord, RunTermination, InputMessage } from '@mini-harness/conversation/stream';
 import { bindMarkdownNavigation, workspaceLinkIcon } from '@mini-harness/workspaces/navigation';
-import type { PreviewResource } from '@mini-harness/client-workspaces/browser/file-preview';
+import type { PreviewResource } from '@mini-harness/file-preview/preview';
 import { Icon } from '@mini-harness/ui-components';
 import type { StoredAttachment } from '@mini-harness/input/message';
-import {
-  createStreamingMarkdown,
-  renderMarkdown,
-  markdownLabels,
-  type MarkdownLabels,
-} from '@mini-harness/ui-markdown';
-import type { MessageFooterContext, MessageFooterTarget, RecordViewProps } from '../history-api.tsx';
+import type { MountMarkdown, MarkdownRenderer } from '@mini-harness/ui-markdown';
+import type {
+  MessageFooterContext,
+  MessageFooterTarget,
+  RecordViewProps,
+  RecordPlacement,
+} from '../history-api.tsx';
 import type { SlotOutlet, SlotView, SlotViewProps, TranslateNS } from '@mini-harness/ui-slots/browser/api';
-import { bindSelectedSession } from './session-binding.ts';
 import { imageMimeType } from '@mini-harness/input/attachment';
 import { FileAttachment } from './attachment-view.tsx';
 import { references } from './file-references.ts';
 import { notificationLabel } from './notification.ts';
-import { groupHistory, type TurnPart } from './timeline.ts';
+import { terminalResult } from '../session-data/receipts.ts';
+import { createTimeline, type TurnPart } from './timeline.ts';
 
 interface Visit {
   workspaceId: string | undefined;
@@ -31,55 +31,54 @@ interface Visit {
 
 function MessageMarkdown({
   text,
-  labels,
+  mountMarkdown,
   assistant = false,
 }: {
   text: string;
-  labels: MarkdownLabels;
+  mountMarkdown: MountMarkdown;
   assistant?: boolean;
 }) {
   const host = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    renderMarkdown(host.current!, text, labels, assistant ? workspaceLinkIcon : undefined);
-  }, [text, labels, assistant]);
+    const lifetime = new AbortController();
+    const renderer = mountMarkdown(host.current!, lifetime.signal, assistant ? workspaceLinkIcon : undefined);
+    renderer.render(text);
+    return () => lifetime.abort();
+  }, [text, mountMarkdown, assistant]);
   return <div ref={host} className={assistant ? 'message assistant' : undefined} />;
 }
 
 function LiveMarkdown({
   partial,
   partialId,
-  labels,
+  mountMarkdown,
 }: {
   partial: string;
   partialId: symbol;
-  labels: MarkdownLabels;
+  mountMarkdown: MountMarkdown;
 }) {
   const host = useRef<HTMLDivElement>(null);
-  const stream = useRef<{
-    markdown: ReturnType<typeof createStreamingMarkdown>;
-    turn?: symbol;
-    offset: number;
-  }>(null);
+  const stream = useRef<{ markdown: MarkdownRenderer; turn?: symbol; offset: number }>(null);
   useLayoutEffect(() => {
-    if (!host.current) return;
-    const markdown = createStreamingMarkdown(host.current, labels, workspaceLinkIcon);
+    const lifetime = new AbortController();
+    const markdown = mountMarkdown(host.current!, lifetime.signal, workspaceLinkIcon);
     stream.current = { markdown, offset: 0 };
     return () => {
-      markdown.reset();
+      lifetime.abort();
       stream.current = null;
     };
-  }, [labels]);
+  }, [mountMarkdown]);
   useLayoutEffect(() => {
     const value = stream.current;
     if (!value) return;
-    if (value.turn !== partialId) {
+    if (value.turn !== partialId || partial.length < value.offset) {
       value.markdown.reset();
       value.turn = partialId;
       value.offset = 0;
     }
     value.markdown.append(partial.slice(value.offset));
     value.offset = partial.length;
-  }, [partial, partialId, labels]);
+  }, [partial, partialId, mountMarkdown]);
   return <div ref={host} className="message assistant" />;
 }
 
@@ -123,31 +122,34 @@ function RecordView({
   views,
   record,
   visit,
-  labels,
+  mountMarkdown,
 }: {
-  outlet: SlotOutlet<RecordViewProps>;
-  views: readonly SlotView<RecordViewProps>[];
+  outlet: SlotOutlet<RecordViewProps, RecordPlacement>;
+  views: readonly SlotView<RecordViewProps, RecordPlacement>[];
   record: LiveRecord;
   visit: Visit;
-  labels: MarkdownLabels;
+  mountMarkdown: MountMarkdown;
 }) {
   const exact = record.plugin + ':' + record.kind;
   const wildcard = record.plugin + ':*';
   const key = views.some((view) => view.key === exact) ? exact : wildcard;
   const available = views.some((view) => view.key === key);
   const fallback =
-    record.kind === 'event' ? (
+    record.content === undefined ? (
+      <p className="hint">{record.title}</p>
+    ) : (
       <details className="ui-record ui-disclosure">
         <summary>
           <Icon name="chevron" />
           <span className="ui-record-label">{record.title}</span>
         </summary>
         <div className="ui-record-body">
-          <MessageMarkdown text={String(record.content ?? '')} labels={labels} />
+          <MessageMarkdown
+            text={content}
+            mountMarkdown={mountMarkdown}
+          />
         </div>
       </details>
-    ) : (
-      <p className="hint">{record.title}</p>
     );
   return (
     <div className="conversation-record" data-conversation-record={record.id}>
@@ -224,7 +226,7 @@ function UserText({ text, open }: { text: string; open(path: string): void }) {
 
 export function registerHistory(ctx: Context) {
   const { miniSelection: selection, miniComposer: composer, miniSessions: sessions, miniSlots: slots } = ctx;
-  const current = bindSelectedSession(ctx);
+  const current = ctx.miniSessions.current;
   const footerOutlet = slots.declare('conversation.message-footer', 'list');
   const recordOutlet = slots.declare('conversation.record', 'keyed');
   const preview = {
@@ -246,49 +248,8 @@ export function registerHistory(ctx: Context) {
     if (workspaceId && preview) preview.open({ kind: 'workspace', workspaceId, path });
     else report(t('previewUnavailable'));
   };
-  type ImageState = { data?: string; error?: unknown };
-  const images = new WeakMap<
-    AbortSignal,
-    Map<string, { getSnapshot(): ImageState; subscribe(listener: () => void): () => void }>
-  >();
-  function attachment(file: StoredAttachment, visit: Visit, signal: AbortSignal) {
-    let owned = images.get(signal);
-    if (!owned) {
-      owned = new Map();
-      images.set(signal, owned);
-    }
-    const key = visit.sessionId + ':' + file.id;
-    const existing = owned.get(key);
-    if (existing) return existing;
-    let value: ImageState = {};
-    const listeners = new Set<() => void>();
-    const publish = (next: ImageState) => {
-      if (signal.aborted) return;
-      value = next;
-      for (const listener of listeners) {
-        try {
-          listener();
-        } catch (error) {
-          ctx.logger.error(error);
-        }
-      }
-    };
-    const source = {
-      getSnapshot: () => value,
-      subscribe(listener: () => void) {
-        listeners.add(listener);
-        return () => listeners.delete(listener);
-      },
-    };
-    owned.set(key, source);
-    if (imageMimeType.test(file.mimeType))
-      void sessions.readAttachment(visit.sessionId, file.id, signal).then(
-        (data) => publish({ data }),
-        (error) => publish({ error }),
-      );
-    signal.addEventListener('abort', () => listeners.clear(), { once: true });
-    return source;
-  }
+  const noImage: { data?: string; error?: unknown; pending: boolean } = { pending: false };
+  const emptyImage = { getSnapshot: () => noImage, subscribe: (_listener: () => void) => () => {} };
   const StoredFile = slots.bind(
     (owner: { file: StoredAttachment; visit: Visit; signal: AbortSignal }) => {
       const { file, visit, signal } = owner;
@@ -301,7 +262,11 @@ export function registerHistory(ctx: Context) {
       };
       const preview = ctx.get('miniFilePreview');
       return {
-        hooks: { image: attachment(file, visit, signal) },
+        hooks: {
+          image: imageMimeType.test(file.mimeType)
+            ? sessions.attachment(visit.sessionId, file.id, signal)
+            : emptyImage,
+        },
         popup: preview?.target(resource, visit.workspaceId).kind === 'tab' ? undefined : ('dialog' as const),
         open: preview
           ? () => {
@@ -329,19 +294,31 @@ export function registerHistory(ctx: Context) {
   slots.register(
     'conversation.history',
     slots.bind(
-      (_owner: SlotViewProps) => ({
-        hooks: { session: current, selection, composer, sessions, recordViews: recordOutlet, preview },
+      (owner: SlotViewProps) => ({
+        hooks: {
+          session: current,
+          rows: createTimeline(current, recordOutlet, owner.signal),
+          selection,
+          composer,
+          sessions,
+          recordViews: recordOutlet,
+          preview,
+        },
+        mountMarkdown: ctx.miniMarkdown.mount,
         footerOutlet,
         recordOutlet,
         StoredFile,
         openPath,
         report,
+        markViewed: (id: string, result: string) => sessions.markViewed(id, result),
         retry: () => composer.retry(),
-        visitSignal: () => selection.signal,
+        visitSignal: () => ctx.miniSessions.current.signal,
       }),
       function History({
         signal,
         useSession,
+        useRows,
+        mountMarkdown,
         useSelection,
         useComposer,
         useSessions,
@@ -352,20 +329,17 @@ export function registerHistory(ctx: Context) {
         StoredFile,
         openPath,
         report,
+        markViewed,
         retry,
         visitSignal: readVisit,
         t,
-        text: localize,
         localeRevision,
       }) {
-        const labels = useMemo(() => markdownLabels(localize), [localize, localeRevision]);
         const state = useSession((value) => value);
-        const { history, run, records = [], partial = '', partialId } = state ?? {};
-        const timeline = history?.timeline;
-        const rows = useMemo(
-          () => (timeline ? groupHistory(timeline, run?.id, Boolean(partial), records) : []),
-          [timeline, run?.id, Boolean(partial), records],
-        );
+        const history = state?.data;
+        const { run, partial = '' } = history ?? {};
+        const partialId = state?.partialId;
+        const rows = useRows((value) => value);
         const selected = useSelection((value) => value);
         const visitSignal = readVisit();
         const visitLifetime = useMemo(() => AbortSignal.any([signal, visitSignal]), [signal, visitSignal]);
@@ -375,6 +349,8 @@ export function registerHistory(ctx: Context) {
         usePreview((value) => value);
         const viewport = useRef<HTMLElement>(null);
         const messages = useRef<HTMLDivElement>(null);
+        const resultEnd = useRef<HTMLSpanElement>(null);
+        const result = terminalResult(run);
         const following = useRef(true);
         const followedOffset = useRef<number>(undefined);
         const scroll = useCallback(() => {
@@ -419,17 +395,49 @@ export function registerHistory(ctx: Context) {
         }, [sending, scroll]);
 
         const sessionId = selected.sessionId;
-        const visit =
-          sessionId && history
-            ? {
-                workspaceId: selected.workspaceId,
-                sessionId,
-                leafId: history.leafId,
-                signal: visitLifetime,
-              }
-            : undefined;
+        const visit = useMemo(
+          () =>
+            sessionId && history
+              ? {
+                  workspaceId: selected.workspaceId,
+                  sessionId,
+                  leafId: history.leafId,
+                  signal: visitLifetime,
+                }
+              : undefined,
+          [sessionId, selected.workspaceId, history?.leafId, visitLifetime],
+        );
 
-        function userMessage(message: UserMessage | Readonly<QueueEntry>, visit: Visit) {
+        useLayoutEffect(() => {
+          const target = resultEnd.current;
+          const root = viewport.current;
+          if (!target || !root || !sessionId || !result) return;
+          let visible = false;
+          const acknowledge = () => {
+            if (
+              visible &&
+              document.visibilityState === 'visible' &&
+              root.clientHeight &&
+              !visitLifetime.aborted
+            )
+              markViewed(sessionId, result);
+          };
+          const observer = new IntersectionObserver(
+            ([entry]) => {
+              visible = Boolean(entry?.isIntersecting);
+              acknowledge();
+            },
+            { root },
+          );
+          observer.observe(target);
+          document.addEventListener('visibilitychange', acknowledge);
+          return () => {
+            observer.disconnect();
+            document.removeEventListener('visibilitychange', acknowledge);
+          };
+        }, [sessionId, result, visitLifetime]);
+
+        function userMessage(message: UserMessage | InputMessage, visit: Visit) {
           const text = message.text;
           const notification = notificationLabel(message.origin, t);
           const attachments = message.attachments;
@@ -444,7 +452,7 @@ export function registerHistory(ctx: Context) {
               )}
               {text &&
                 (notification ? (
-                  <MessageMarkdown text={text} labels={labels} />
+                  <MessageMarkdown text={text} mountMarkdown={mountMarkdown} />
                 ) : (
                   <UserText text={text} open={openPath} />
                 ))}
@@ -466,34 +474,29 @@ export function registerHistory(ctx: Context) {
               </details>
             );
           }
+          let footer;
+          if (message.type === 'message') {
+            footer = (
+              <Footer
+                outlet={footerOutlet}
+                t={t}
+                visit={visit}
+                target={{ type: 'user-message', message, rawText: text }}
+              />
+            );
+          } else if (message.state === 'failed') {
+            footer = (
+              <span className="status error" role="status">
+                {message.reason ?? t('deliveryFailed')}
+              </span>
+            );
+          }
           return (
             <div className="message-row user">
               {body}
-              {'type' in message ? (
-                <Footer
-                  outlet={footerOutlet}
-                  t={t}
-                  visit={visit}
-                  target={{ type: 'user-message', message, rawText: text }}
-                />
-              ) : message.state === 'failed' ? (
-                <span className="status error" role="status">
-                  {message.reason ?? t('deliveryFailed')}
-                </span>
-              ) : null}
+              {footer}
             </div>
           );
-        }
-
-        function steeringMessages(visit: Visit) {
-          const delivered = new Set(
-            history?.timeline.flatMap((entry) =>
-              entry.type === 'message' && entry.role === 'user' && entry.messageId ? [entry.messageId] : [],
-            ),
-          );
-          return state?.queue
-            .filter((item) => item.mode === 'steer' && !delivered.has(item.id))
-            .map((item) => <Fragment key={'steer:' + item.id}>{userMessage(item, visit)}</Fragment>);
         }
 
         function renderRows(visit: Visit) {
@@ -506,13 +509,25 @@ export function registerHistory(ctx: Context) {
                   views={recordViews}
                   record={entry}
                   visit={visit}
-                  labels={labels}
+                  mountMarkdown={mountMarkdown}
                 />
               );
             if (entry.type === 'text')
-              return <MessageMarkdown key={'text:' + entry.id} text={entry.text} labels={labels} assistant />;
+              return (
+                <MessageMarkdown
+                  key={'text:' + entry.id}
+                  text={entry.text}
+                  mountMarkdown={mountMarkdown}
+                  assistant
+                />
+              );
             return partialId ? (
-              <LiveMarkdown key="partial" partial={partial} partialId={partialId} labels={labels} />
+              <LiveMarkdown
+                key="partial"
+                partial={partial}
+                partialId={partialId}
+                mountMarkdown={mountMarkdown}
+              />
             ) : null;
           };
           return rows.map((row) => {
@@ -526,7 +541,7 @@ export function registerHistory(ctx: Context) {
                     views={recordViews}
                     record={row}
                     visit={visit}
-                    labels={labels}
+                    mountMarkdown={mountMarkdown}
                   />
                 );
               case 'termination':
@@ -544,6 +559,7 @@ export function registerHistory(ctx: Context) {
                     }
                   />
                 );
+              case 'input':
               case 'message':
                 return <Fragment key={key}>{userMessage(row, visit)}</Fragment>;
               case 'turn': {
@@ -597,7 +613,9 @@ export function registerHistory(ctx: Context) {
               {visit && (
                 <Fragment key={visit.sessionId}>
                   {renderRows(visit)}
-                  {steeringMessages(visit)}
+                  {result && (
+                    <span ref={resultEnd} className="conversation-result-receipt" aria-hidden="true" />
+                  )}
                 </Fragment>
               )}
             </div>
@@ -606,6 +624,6 @@ export function registerHistory(ctx: Context) {
       },
       'conversation',
     ),
-    { key: 'history' },
+    { key: 'history', children: ['conversation.record', 'conversation.message-footer'] },
   );
 }

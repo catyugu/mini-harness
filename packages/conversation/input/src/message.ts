@@ -31,7 +31,8 @@ export interface MessageOrigin {
 }
 
 /** An input successfully committed to conversation history. */
-export interface AcceptedInput {
+export interface DeliveredInput {
+  messageId: string;
   sessionId: string;
   inputEntryId: string;
   source: InputSource;
@@ -41,6 +42,6 @@ export interface AcceptedInput {
 
 declare module 'mini-harness/cordis' {
   interface Events {
-    'runs/input-accepted'(input: AcceptedInput): void | Promise<void>;
+    'conversation/input-delivered'(input: DeliveredInput): void | Promise<void>;
   }
 }

@@ -20,6 +20,10 @@ export class HistoryIndex {
   modifiedAt?: string;
   leafId: string | null = null;
 
+  get sequence() {
+    return this.entries.size;
+  }
+
   *ancestors() {
     for (let id = this.leafId; id !== null; id = this.entries.get(id)!.parentId) yield id;
   }

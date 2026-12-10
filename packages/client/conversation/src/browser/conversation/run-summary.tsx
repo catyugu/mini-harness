@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { isRunning } from '@mini-harness/conversation-execution/stream';
+import { isRunning } from '@mini-harness/conversation/stream';
 import type { SessionState } from '../session-data/api.ts';
 import type { TranslateNS } from '@mini-harness/ui-slots/browser/api';
 
@@ -8,14 +8,16 @@ function statusLabel(
   waitingForUser: boolean,
   t: TranslateNS<'conversation'>,
 ) {
-  if (state?.status === 'loading') return t('loadingConversation');
-  if (state?.status === 'cancelling') return t('cancelling');
-  if (state?.status === 'reconnecting') return t('reconnecting');
+  if (state?.connection === 'loading') return t('loadingConversation');
+  if (state?.operation === 'cancel') return t('cancelling');
+  if (state?.connection === 'reconnecting') return t('reconnecting');
   if (waitingForUser) return t('waiting');
-  if (state?.run?.state === 'queued') return t('queued');
-  if (isRunning(state?.run))
-    return [...(state?.records ?? [])].reverse().find((record) => record.activity)?.activity ?? t('thinking');
-  return state?.run ? t(state.run.state) : '';
+  if (state?.data?.run?.state === 'queued') return t('queued');
+  if (isRunning(state?.data?.run))
+    return (
+      [...(state?.data?.records ?? [])].reverse().find((record) => record.activity)?.activity ?? t('thinking')
+    );
+  return state?.data?.run ? t(state.data.run.state) : '';
 }
 
 export function RunSummary({
@@ -27,7 +29,7 @@ export function RunSummary({
   waitingForUser: boolean;
   t: TranslateNS<'conversation'>;
 }) {
-  const run = state?.run;
+  const run = state?.data?.run;
   const running = isRunning(run);
   const [now, setNow] = useState(Date.now);
   useEffect(() => {

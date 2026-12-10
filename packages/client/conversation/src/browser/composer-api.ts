@@ -1,8 +1,8 @@
 import type { LocalizedText } from '@mini-harness/plugin-api/descriptor';
-import type { ViewMessage } from '@mini-harness/conversation-execution/message';
+import type { ViewMessage } from '@mini-harness/conversation/message';
 import type { Attachment } from '@mini-harness/input/message';
 import type { ModelOptions } from '@mini-harness/llm/vocabulary';
-import type { RevisionTarget, RunSubmission } from '@mini-harness/conversation-execution/api';
+import type { RevisionTarget } from '@mini-harness/conversation/api';
 
 export interface ComposerCommand {
   name: string;
@@ -78,8 +78,6 @@ declare module 'mini-harness/cordis' {
   interface Events {
     'conversation/draft-options'(workspaceId: string, options: Record<string, unknown>): void;
     'conversation/created'(workspaceId: string, options: Readonly<Record<string, unknown>>): void;
-    /** Return a reason to reject input before it is submitted. */
-    'composer/before-send'(input: Readonly<RunSubmission>): LocalizedText | undefined;
     'composer/changed'(focus: boolean): void;
     'composer/completions-changed'(): void;
     'composer/focus'(): void;

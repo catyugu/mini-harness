@@ -6,7 +6,7 @@ import type { RecordViewProps } from 'mini-harness/conversation/history';
 import type { SlotViewProps, SnapshotSelector, PropsLocale } from 'mini-harness/ui-slots';
 import { browserPluginId, clientConfig, type ConfigSnapshotView } from 'mini-harness/ui-runtime/config';
 import { ConfigurationForm } from 'mini-harness/ui-components';
-import { toolRecordOwner } from 'mini-harness/conversation-execution/tool-record';
+import { toolRecordOwner } from 'mini-harness/conversation/tool-record';
 import { ConfigSchema } from './shared.ts';
 declare module 'mini-harness/ui-slots' {
   interface LocaleNamespaceMap {

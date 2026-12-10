@@ -2,7 +2,7 @@ import { Service, type Context } from 'mini-harness/cordis';
 import type { ReactNode } from 'react';
 import type { ToolLabel, ToolParts, ToolView } from './tool-api.ts';
 import type { TranslateNS } from '@mini-harness/ui-slots/browser/api';
-import { toolRecordOwner, type ToolDisplay } from '@mini-harness/conversation-execution/tool-record';
+import { toolRecordOwner, type ToolDisplay } from '@mini-harness/conversation/tool-record';
 import { Icon } from '@mini-harness/ui-components';
 import { ViewBoundary } from '@mini-harness/ui-slots/browser/slot';
 import { imageMimeType } from '@mini-harness/input/attachment';

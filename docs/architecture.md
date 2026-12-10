@@ -58,64 +58,69 @@ flowchart TD
 
 The launcher supplies paths and process controls. Host mounts the Profile Include plugin, which owns YAML declarations and reconciles its children through the Loader. The Web Gateway publishes the Client roster and public configuration mirrors separately. Each browser mounts the roster in its own Context; ordinary configuration changes update the affected mirror without remounting successful Client Entries. Failed Client Entries may retry when their own mirrored configuration changes. Profile changes validate and reconcile a candidate before accepting it. Shutdown drains work before closing the Loader. See [composition](subsystems/composition.md) and [Cordis](cordis.md).
 
-## Message execution
+## Conversation admission, execution and synchronization
 
 ```mermaid
 flowchart TD
-  UI[Client input] --> Execution[Conversation Execution commits Inbox input]
-  Execution --> Tasks[Task Runtime]
-  Tasks --> Strategy[Scoped run strategy]
-  Strategy --> Agent[Agent turn loop]
-  Agent --> LLM[Selected LLM adapter]
-  LLM --> Agent
-  Agent --> Tools[Tool Executor]
-  Execution --> Log[SessionLog]
-  Execution --> Replay[Run replay]
-  Log --> UI
-  Replay --> UI
+  Input[Client command] --> Conversation[Conversation admission and scheduling]
+  Conversation --> Log[Session Log]
+  Conversation --> Tasks[Task lane]
+  Tasks --> Strategy[Scoped Run Strategy]
+  Strategy --> Agent[Agent model and tool loop]
+  Agent --> Boundary[Complete execution boundary]
+  Boundary --> Conversation
+  Log --> Projection[Plugin-owned reducers]
+  Projection --> Sync[Session snapshot and ordered delta]
+  Conversation --> Sync
+  Sync --> Model[Client Session mirror]
 ```
 
-A Run is a Task with a conversation-specific lane and durable projection. Conversation Execution resolves the scoped execution strategy from Cordis. The Inbox admits messages to existing conversations. A new Session can be published with an opening input already bound to its initial Run. Model selection is a scoped policy. The default strategy prepares inputs and orchestrates Agent turns. Agent executes native model turns; the LLM adapter translates the protocol and Tools invokes the selected tool provider through its Cordis Fiber. Subagents submit independent child conversation runs through the same contracts. The client reads durable history and transient replay. Foreground tools publish through the same Run record service as other contributors. See [execution](subsystems/execution.md) and [sessions](subsystems/sessions.md).
+Conversation accepts an input durably once and returns its Message ID. The original input and delivery mode are immutable; the delivered branch Entry ID and transformed model-visible content remain distinct. New-session creation uses the Sessions initialization transaction to commit the first input before publication. Revisions use the same admission receipt. Composer clears the matching draft after acceptance, without waiting for a Run or reconstructing server state.
+
+A Run is a Task in a conversation lane. The independent default Run Strategy prepares inputs and orchestrates the generic Agent model/tool loop. At a complete execution boundary Conversation drains Steer inputs in FIFO order, then plugin Session Events. Interrupt cancels the current Run; Queue waits for termination. Pending and failed Steer are timeline projections of the accepted input, while Queue contains the other pending deliveries. Neither creates another logical message.
+
+Sessions drives deterministic domain projections from its branch-aware log/index. Plugins interpret their own records; the shared driver owns cursors, incremental application and reconstruction. Conversation publishes one Session epoch/sequence across durable and transient changes. Detail subscriptions survive Run completion, apply ordered deltas and recover gaps with a snapshot. The lightweight catalog reuses the same Conversation summary without subscribing to token streams. See [execution](subsystems/execution.md), [sessions](subsystems/sessions.md) and [transport](subsystems/transport.md).
 
 ## State ownership
 
-| State or resource                                                            | Owner                        |
-| ---------------------------------------------------------------------------- | ---------------------------- |
-| Profile selection and launch resources                                       | Host                         |
-| Layer reconciliation and accepted YAML persistence                           | Profile Include              |
-| Entry Tree, module activation, reconciliation and scoped groups              | Cordis Loader                |
-| Service injection and Fiber effects                                          | Cordis                       |
-| Persistent resource scope bindings                                           | Profile Scopes               |
-| Plugin-private data and secrets                                              | Plugin Data                  |
-| Browser bootstrap, assets, Web listener and instance credential              | UI Gateway                   |
-| Workspace identity and canonical roots                                       | Workspaces                   |
-| Conversation identity, ownership, history, and attachments                   | Sessions                     |
-| Physical conversation storage                                                | Session Persistence provider |
-| Live task state, exclusive lanes, capacity and settlement                    | Tasks                        |
-| Run admission, settlement, replay, inbox delivery, revisions and transcript  | Conversation Execution       |
-| Independent tool work, output and completion delivery                        | Background                   |
-| Child creation, cooperation, concurrency and initial Run notices             | Subagents                    |
-| Context preparation policy, token meter and derived usage statistics         | Context Management           |
-| Tool registrations and invocation contract                                   | Tools                        |
-| Provider configuration and model contribution for one Entry                  | That Provider Entry          |
-| Provider credentials                                                         | Credential document          |
-| Native provider templates and protocol execution                             | Pi adapter                   |
-| Recent application model                                                     | Model preference             |
-| Approval mode, requests and durable grants                                   | Approval                     |
-| Conversation terminal IDs and command output                                 | Terminal                     |
-| Subprocess and PTY resources                                                 | Process                      |
-| HTTP registrations and projection revisions                                  | Transport                    |
-| Selected workspace and conversation IDs                                      | Selection                    |
-| Browser Session metadata and list summaries                                  | Sessions Data                |
-| History, branch, Run, replay, queue, errors and mutation guard for a Session | Its Client Session Model     |
-| Public Entry configuration mirror and editor projection                      | UI Runtime / Profile owner   |
-| Language preference and live dictionary selection                            | Locale / Home Config         |
-| Drafts, sending mode and input submission                                    | Composer                     |
-| Workspace-owned open tabs and page/dialog contributions                      | UI Layout                    |
-| Slot registry, contributions and renderer lifetime                           | UI Slots                     |
-| Theme configuration and visual tokens                                        | UI Theme                     |
+| State or resource                                                            | Owner                         |
+| ---------------------------------------------------------------------------- | ----------------------------- |
+| Profile selection and launch resources                                       | Host                          |
+| Layer reconciliation and accepted YAML persistence                           | Profile Include               |
+| Entry Tree, module activation, reconciliation and scoped groups              | Cordis Loader                 |
+| Service injection and Fiber effects                                          | Cordis                        |
+| Persistent resource scope bindings                                           | Profile Scopes                |
+| Plugin-private data and secrets                                              | Plugin Data                   |
+| Browser bootstrap, assets, Web listener and instance credential              | UI Gateway                    |
+| Workspace identity and canonical roots                                       | Workspaces                    |
+| Conversation identity, ownership, history, and attachments                   | Sessions                      |
+| Physical conversation storage                                                | Session Persistence provider  |
+| Live task state, exclusive lanes, capacity and settlement                    | Tasks                         |
+| Input admission, scheduling, transcript, queries and Session replay          | Conversation                  |
+| Independent tool work, output and completion delivery                        | Background                    |
+| Child creation, cooperation, concurrency and initial Run notices             | Subagents                     |
+| Context preparation policy, token meter and derived usage statistics         | Context Management            |
+| Tool registrations and invocation contract                                   | Tools                         |
+| Provider configuration and model contribution for one Entry                  | That Provider Entry           |
+| Provider credentials                                                         | Credential document           |
+| Native provider templates and protocol execution                             | Pi adapter                    |
+| Recent application model                                                     | Model preference              |
+| Approval mode, requests and durable grants                                   | Approval                      |
+| Conversation terminal IDs and command output                                 | Terminal                      |
+| Subprocess and PTY resources                                                 | Process                       |
+| HTTP registrations and projection revisions                                  | Transport                     |
+| Selected workspace and conversation IDs                                      | Selection                     |
+| Browser catalog and viewed terminal result identities                        | Client Sessions               |
+| History, branch, Run, replay, queue, errors and mutation guard for a Session | Its Client Session Model      |
+| Public Entry configuration mirror and editor projection                      | UI Runtime / Profile owner    |
+| Language preference and live dictionary selection                            | Locale / Home Config          |
+| Input text, attachments, cursor and drafts                                   | Composer                      |
+| Global default delivery mode                                                 | Sending Mode / Profile Config |
+| Workspace-owned open tabs and page/dialog contributions                      | UI Layout                     |
+| Slot registry, contributions and renderer lifetime                           | UI Slots                      |
+| Theme configuration and visual tokens                                        | UI Theme                      |
 
-The owner exposes the authoritative contract; a derived view, historical record or transport projection is not another mutable owner. Client Selection holds IDs and interaction scope. `miniSessions.acquire(id, consumerSignal)` retains an identity-stable Session Model; several views can observe different Sessions at the same time. The last consumer releases that model's browser synchronization without cancelling server execution.
+The owner exposes the authoritative contract; a derived view, historical record or transport projection is not another mutable owner. Client Selection holds IDs. Client Sessions owns the shared current-visit binding and per-session mutation locks. `miniSessions.acquire(id, consumerSignal)` retains an identity-stable Session Model; several views can observe different Sessions at the same time. The last consumer releases that model's browser synchronization without cancelling server execution. Plugin-private data stays in its own identity-keyed provider. Renderer acquires view bindings after commit and subscribes to selected snapshots; its cleanup releases references and drains owned work.
 
 Each model provider is also a separate Loader Entry. The model runtime owns scoped selection, and a request binding captures a fixed provider generation. Configuration replacement or removal cancels that generation's owned work. Management holds Entry references and never creates a second routing catalog.
 

@@ -120,7 +120,7 @@ test('workspace registration, session navigation and scoped tools leave an activ
         'file write record',
       ).content;
       assert.deepEqual(write.arguments, { path: 'isolated.txt', content: 'second workspace' });
-      assert.equal((await request('/sessions/' + session.id + '/runs')).body.run.state, 'running');
+      assert.equal((await request('/sessions/' + session.id + '/history')).body.run.state, 'running');
       assert.equal((await request(second, 'PATCH', { name: 'Second project' })).body.name, 'Second project');
       assert.deepEqual(
         (await request('/workspaces', 'PUT', { ids: [workspace.id, session.workspaceId] })).body.map(

@@ -13,7 +13,6 @@ export class Selection {
     workspaceId: localStorage.getItem(workspaceKey) ?? undefined,
     sessionId: undefined,
   };
-  private visit = new AbortController();
   private readonly deletions = new Set<ReadonlySet<string>>();
 
   constructor(private readonly ctx: Context) {
@@ -30,7 +29,6 @@ export class Selection {
 
     ctx.effect(() => sessions.subscribe(this.reconcile));
     ctx.effect(() => workspaces.subscribe(this.reconcile));
-    ctx.effect(() => () => this.visit.abort());
   }
 
   getSnapshot = () => this.current;
@@ -43,10 +41,6 @@ export class Selection {
 
   get activeConversation() {
     return this.current.sessionId;
-  }
-
-  get signal() {
-    return this.visit.signal;
   }
 
   scope() {
@@ -110,14 +104,11 @@ export class Selection {
   private set(workspace: string | undefined, conversation: string | undefined, forceVisit = false) {
     if (!forceVisit && workspace === this.current.workspaceId && conversation === this.current.sessionId)
       return;
-    const previous = this.visit;
-    this.visit = new AbortController();
     this.current = { workspaceId: workspace, sessionId: conversation };
     if (workspace) localStorage.setItem(workspaceKey, workspace);
     else localStorage.removeItem(workspaceKey);
     if (conversation) sessionStorage.setItem(sessionKey, conversation);
     else sessionStorage.removeItem(sessionKey);
-    previous.abort();
     void this.ctx.parallel('selection/changed').catch((error) => this.ctx.logger.error(error));
   }
 }

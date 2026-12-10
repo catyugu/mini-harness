@@ -1,32 +1,24 @@
-import type { SessionSummary } from '@mini-harness/conversation/session-data';
+import type { Observable } from '@mini-harness/ui-runtime/observable';
+import type { Resource } from '@mini-harness/ui-runtime/resource';
+import type { SessionSummary } from '@mini-harness/conversation/stream';
 import type { SessionRecord, SessionSearchResult } from '@mini-harness/sessions/identity';
 import type {
   Branches,
   BranchSelectionInput,
   RevisionInput,
+  RevisionTarget,
   RetryInput,
   RunSubmission,
-} from '@mini-harness/conversation-execution/api';
-import type {
-  QueueEntry,
-  RunActivity,
-  RunHistory,
-  RunHistoryEntry,
-  RunInfo,
-} from '@mini-harness/conversation-execution/stream';
+} from '@mini-harness/conversation/api';
+import type { RunHistory, SessionSnapshot } from '@mini-harness/conversation/stream';
 
-export interface SessionState extends RunActivity {
-  /** While this identity is unchanged, partial only grows by appending text. */
+export interface SessionState {
+  data: Readonly<SessionSnapshot> | undefined;
+  /** Stable while streamed assistant text grows; reset on a new source or baseline. */
   partialId: symbol;
-  history:
-    | (Omit<Readonly<RunHistory>, 'timeline'> & { readonly timeline: readonly RunHistoryEntry[] })
-    | undefined;
-  run: Readonly<RunInfo> | undefined;
-  queue: readonly Readonly<QueueEntry>[];
-  status: 'idle' | 'loading' | 'cancelling' | 'reconnecting';
-  mutating: boolean;
-  loadError: unknown;
-  connectionError: unknown;
+  connection: 'loading' | 'connected' | 'reconnecting';
+  operation: 'submit' | 'revise' | 'retry' | 'branch' | 'cancel' | 'queue' | undefined;
+  error: unknown;
 }
 
 /** An identity-stable mirror owned by Client Sessions, independent of view selection. */
@@ -36,27 +28,42 @@ export interface ClientSession {
   getSnapshot(): Readonly<SessionState>;
   subscribe(listener: () => void): () => void;
   refresh(): Promise<boolean>;
-  submit(input: RunSubmission & { target: NonNullable<RunSubmission['target']> }): Promise<void>;
-  revise(input: RevisionInput): Promise<RunInfo>;
-  retry(runId: string, expectedLeafId: string | null): Promise<void>;
+  submit(input: Omit<RunSubmission, 'target'>): Promise<{ messageId: string }>;
+  revise(input: RevisionInput): Promise<{ messageId: string }>;
+  retry(): Promise<RetryInput | undefined>;
   selectBranch(input: BranchSelectionInput): Promise<void>;
   cancel(): Promise<void>;
   cancelQueue(item?: string): Promise<void>;
   history(leafId: string | null, signal: AbortSignal): Promise<RunHistory>;
   branches(signal: AbortSignal): Promise<Branches>;
   fork(sourceEntryId: string): Promise<SessionRecord>;
-  retryInput(runId: string, signal: AbortSignal): Promise<RetryInput | null>;
+}
+
+export interface CurrentSession {
+  readonly identity: Observable<string | undefined>;
+  readonly signal: AbortSignal;
+  current(): ClientSession | undefined;
+  getSnapshot(): Readonly<SessionState> | undefined;
+  subscribe(listener: () => void): () => void;
 }
 
 export interface ClientSessions {
+  readonly receipts: Observable<ReadonlyMap<string, string>>;
+  markViewed(id: string, result: string): void;
+  readonly current: CurrentSession;
   getSnapshot(): readonly SessionSummary[];
   find(id: string | undefined): SessionSummary | undefined;
   /** Retain one shared model until the consumer aborts. The last release stops synchronization. */
   acquire(id: string, consumer: AbortSignal): ClientSession;
   refresh(id: string): Promise<void>;
-  readAttachment(sessionId: string, attachmentId: string, signal: AbortSignal): Promise<string>;
+  submit(
+    id: string,
+    input: Omit<RunSubmission, 'target'>,
+    revision?: RevisionTarget,
+  ): Promise<{ messageId: string }>;
+  attachment(sessionId: string, attachmentId: string, signal: AbortSignal): Resource<string>;
   subscribe(listener: () => void): () => void;
-  create(workspaceId: string, options: Record<string, unknown>): Promise<SessionRecord>;
+  create(workspaceId: string, input: Omit<RunSubmission, 'target'>): Promise<SessionRecord>;
   rename(id: string, title: string): Promise<void>;
   remove(ids: string[]): Promise<void>;
   search(query: string, signal: AbortSignal): Promise<SessionSearchResult[]>;

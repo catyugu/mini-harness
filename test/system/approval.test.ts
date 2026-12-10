@@ -204,7 +204,7 @@ test(
     writeFileSync(join(paths.cwd, 'steering.txt'), 'The read tool ran.');
     const ctx = app.runtime.ctx;
     const { id } = await ctx.harnessSessions.create();
-    const execution = ctx.harnessConversationExecution;
+    const execution = ctx.harnessConversation;
     execution.send(id, { message: 'Hold this Run', origin: { source: 'user' } });
     const run = expectPresent(execution.currentRun(id), 'held Run');
     await entered;
@@ -248,9 +248,12 @@ test(
       mode: 'steer',
     });
     const pluginNotice = execution.send(id, { message: 'Plugin finished' });
-    const pendingIds = [queued, taskNotice, agentNotice, pluginNotice];
+    const pendingIds = [queued, taskNotice, pluginNotice];
+    assert.ok(
+      execution.snapshot(id).timeline.some((entry) => entry.type === 'input' && entry.id === agentNotice),
+    );
     assert.deepEqual(
-      execution.queue(id).map(({ id }) => id),
+      execution.snapshot(id).queue.map(({ id }) => id),
       pendingIds,
     );
 
@@ -262,7 +265,7 @@ test(
     assert.equal(records.find(({ content }) => content.name === 'read')?.content.state, 'finished');
     await decideApproval(request, pending[0].id, 'deny');
     assert.deepEqual(
-      execution.queue(id).map(({ id }) => id),
+      execution.snapshot(id).queue.map(({ id }) => id),
       pendingIds,
     );
     assert.equal(mock.requests.length, 1);
@@ -270,7 +273,7 @@ test(
     await Promise.all(approvals);
     await run.result;
     await waitUntil(
-      () => execution.queue(id),
+      () => execution.snapshot(id).queue,
       (queue) => queue.length === 0,
     );
     await execution.currentRun(id)?.result;
@@ -290,19 +293,19 @@ test('an internal interrupt takes effect once approval clears', { timeout: 15000
     messages.at(-1)?.content === 'Request approval' ? { tool: 'approval_fixture', args: {} } : 'Continued',
   );
   t.after(registerApprovalTool(app.runtime.ctx));
-  const { harnessSessions: sessions, harnessConversationExecution: execution } = app.runtime.ctx;
+  const { harnessSessions: sessions, harnessConversation: execution } = app.runtime.ctx;
   const { id } = await sessions.create();
   execution.send(id, { message: 'Request approval', origin: { source: 'user' } });
   const run = expectPresent(execution.currentRun(id), 'approval Run');
   const approval = await pendingApproval(request);
   const messageId = execution.send(id, { message: 'Interrupt after approval', mode: 'interrupt' });
   assert.equal(run.signal.aborted, false);
-  assert.equal(execution.queue(id)[0]?.id, messageId);
+  assert.equal(execution.snapshot(id).queue[0]?.id, messageId);
   await decideApproval(request, approval.id, 'deny');
   await assert.rejects(run.result, /Interrupted by a new message/);
   await waitUntil(
     () => execution.info(id),
     (next) => next?.id !== run.id && next?.state === 'completed',
   );
-  assert.deepEqual(execution.queue(id), []);
+  assert.deepEqual(execution.snapshot(id).queue, []);
 });

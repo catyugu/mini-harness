@@ -20,7 +20,7 @@ export interface SessionRecords<Data = unknown> {
   append(data: Data, display?: RecordDisplay): Promise<string>;
 }
 
-export type PluginRecordQuery = { limit?: number; keyPrefix?: string } | { key: string };
+export type PluginRecordQuery = { limit?: number; keyPrefix?: string; after?: number } | { key: string };
 
 export interface SessionChange {
   id: string;
@@ -47,6 +47,7 @@ export interface SessionForkOptions extends Pick<SessionCreation, 'ownerId' | 't
 
 /** In-memory topology of the selected path. */
 export interface SessionHistoryPosition {
+  readonly sequence: number;
   readonly leafId: string | null;
   ancestors(): Iterable<string>;
   hasRecords(namespace: string): boolean;

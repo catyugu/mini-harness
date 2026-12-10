@@ -8,6 +8,8 @@ import type {
   LocaleNamespace,
   PropsLocale,
   SlotMap,
+  SlotMetadata,
+  SlotChildren,
   SlotOptions,
   SlotKind,
   SlotName,
@@ -20,13 +22,13 @@ import { bindView } from './bind.tsx';
 
 type View = ComponentType<SlotViewProps>;
 
-type Entry = { View: View; key: string; order: number };
+type Entry = { View: View; key: string; order: number; children: SlotChildren; metadata?: unknown };
 type SlotKey = string | View;
 
 interface Outlet {
   update(entries: readonly Entry[]): void;
   kind: SlotKind;
-  outlet?: SlotOutlet;
+  outlet?: SlotOutlet<SlotViewProps, unknown>;
 }
 
 export class SlotRegistry {
@@ -49,20 +51,21 @@ export class SlotRegistry {
     inject: (owner: P) => I,
     View: ComponentType<P & BoundProps<I> & PropsLocale<N>>,
     namespace: N,
+    children?: SlotChildren,
   ): ComponentType<P> {
     const locale = this.locale;
     if (!locale) throw new Error('A localized view requires the locale service');
-    return bindView(inject, View, { face: locale, namespace });
+    return bindView(inject, View, { face: locale, namespace }, children);
   }
 
   declare<N extends SlotName>(
     name: N,
     kind: SlotMap[N]['kind'],
-  ): SlotOutlet<SlotViewProps & SlotOwnerProps<N>> {
+  ): SlotOutlet<SlotViewProps & SlotOwnerProps<N>, SlotMetadata<N>> {
     const caller = Service.caller(this);
-    const active = new Map<Entry, { view: SlotView; lifetime: AbortController }>();
+    const active = new Map<Entry, { view: SlotView<SlotViewProps, unknown>; lifetime: AbortController }>();
     const listeners = new Set<() => void>();
-    let snapshot: readonly SlotView[] = [];
+    let snapshot: readonly SlotView<SlotViewProps, unknown>[] = [];
     const owner: Outlet = {
       kind,
       update: (entries) => {
@@ -75,7 +78,14 @@ export class SlotRegistry {
           const previous = active.get(entry);
           if (previous) return previous.view;
           const lifetime = new AbortController();
-          const view = { id: this.nextId++, key: entry.key, View: entry.View, signal: lifetime.signal };
+          const view = {
+            id: this.nextId++,
+            key: entry.key,
+            View: entry.View,
+            signal: lifetime.signal,
+            children: entry.children,
+            ...(entry.metadata === undefined ? {} : { metadata: entry.metadata }),
+          };
           active.set(entry, { view, lifetime });
           return view;
         });
@@ -100,6 +110,7 @@ export class SlotRegistry {
       };
     });
     const outlet = {
+      name,
       kind,
       getSnapshot: () => snapshot,
       subscribe(listener: () => void) {
@@ -108,23 +119,34 @@ export class SlotRegistry {
       },
     };
     owner.outlet = outlet;
-    return outlet as SlotOutlet<SlotViewProps & SlotOwnerProps<N>>;
+    return outlet as SlotOutlet<SlotViewProps & SlotOwnerProps<N>, SlotMetadata<N>>;
   }
 
-  outlet<N extends SlotName>(name: N): SlotOutlet<SlotViewProps & SlotOwnerProps<N>> {
+  outlet<N extends SlotName>(name: N): SlotOutlet<SlotViewProps & SlotOwnerProps<N>, SlotMetadata<N>> {
     const outlet = this.owners.get(name)?.outlet;
     if (!outlet) throw new Error('Undeclared slot: ' + name);
-    return outlet as SlotOutlet<SlotViewProps & SlotOwnerProps<N>>;
+    return outlet as SlotOutlet<SlotViewProps & SlotOwnerProps<N>, SlotMetadata<N>>;
   }
 
   register<N extends SlotName>(
     name: N,
     View: ComponentType<SlotViewProps & SlotOwnerProps<N>>,
-    { key, order = 0, priority = 0 }: SlotOptions = {},
+    { key, order = 0, priority = 0, children = [], metadata }: SlotOptions<N> = {},
   ) {
     if (typeof View !== 'function' && (!View || typeof View !== 'object' || !('$$typeof' in View)))
       throw new Error('Invalid slot component: ' + name);
-    return this.add(name, key ?? (View as View), { View: View as View, key: key ?? '', order }, priority);
+    return this.add(
+      name,
+      key ?? (View as View),
+      {
+        View: View as View,
+        key: key ?? '',
+        order,
+        children,
+        ...(metadata === undefined ? {} : { metadata }),
+      },
+      priority,
+    );
   }
 
   private add(name: SlotName, key: SlotKey, entry: Entry, priority: number) {

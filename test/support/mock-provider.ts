@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { getPaths, ensurePaths } from '@mini-harness/platform/paths';
 import { writeAtomic, writeJson } from '@mini-harness/platform/json';
-import { parseProvider, type ProviderConfig } from '@mini-harness/models/configuration';
+import type { ProviderModelDefinition } from '@mini-harness/models/providers';
 
 export interface MockProvider {
   url: string;
@@ -180,17 +180,25 @@ export function fixtureProfileFile(home: string) {
   return join(home, 'profiles', 'web', 'cordis.patch.yml');
 }
 
+interface FixtureProvider {
+  id: string;
+  name: string;
+  api: string;
+  baseUrl: string;
+  apiKeyEnv?: string;
+  models: ProviderModelDefinition[];
+}
+
 export function readProviderConfiguration(home: string, id = 'local-mock') {
   const profile = parse(readFileSync(fixtureProfileFile(home), 'utf8'));
   const row = profile
     .flatMap((patch: { insert?: unknown[] }) => patch.insert ?? [])
     .find((entry: { config?: { id?: string } }) => entry.config?.id === id);
-  const config = parseProvider(row?.config);
-  if (!('api' in config)) throw new Error('Expected a custom fixture provider');
+  const config: FixtureProvider = row.config;
   return { ...config, models: config.models.map((model) => ({ ...model, input: [...model.input] })) };
 }
 
-export function writeProviderConfiguration(home: string, configuration: ProviderConfig) {
+export function writeProviderConfiguration(home: string, configuration: FixtureProvider) {
   const file = fixtureProfileFile(home);
   const profile = parse(readFileSync(file, 'utf8'));
   const row = profile

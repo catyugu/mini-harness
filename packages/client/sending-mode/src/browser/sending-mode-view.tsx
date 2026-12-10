@@ -1,6 +1,6 @@
 import { clientConfig } from '@mini-harness/ui-runtime/config';
 import { ConfigSchema } from '@mini-harness/sending-mode/config';
-import { messageModes } from '@mini-harness/conversation-execution/stream';
+import { messageModes } from '@mini-harness/conversation/stream';
 import { SelectField } from '@mini-harness/ui-components';
 import type { Context } from 'mini-harness/cordis';
 import type { SlotViewProps } from '@mini-harness/ui-slots/browser/api';

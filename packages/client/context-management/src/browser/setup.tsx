@@ -3,16 +3,15 @@ import './form.css';
 import { Fragment, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { Context } from 'mini-harness/cordis';
 import type { ComposerCommand } from '@mini-harness/client-conversation/browser/composer-api';
-import type { ClientSession } from '@mini-harness/client-conversation/browser/session-data';
 import type {
   MessageFooterContext,
   RecordViewProps,
 } from '@mini-harness/client-conversation/browser/history-api';
 import type { SlotViewProps, TranslateNS } from '@mini-harness/ui-slots/browser/api';
-import type { BrowserProjection } from '@mini-harness/ui-runtime/projection-api';
 import { Icon, IconButton, usePopover, type FloatingOptions } from '@mini-harness/ui-components';
-import { renderMarkdown, markdownLabels } from '@mini-harness/ui-markdown';
 import { remoteCall } from '@mini-harness/ui-runtime/remote';
+import { createResourceProvider } from '@mini-harness/ui-runtime/resource';
+import type { MountMarkdown } from '@mini-harness/ui-markdown';
 import { contextEndpoints } from '@mini-harness/context-management/endpoints';
 import { Check } from 'typebox/value';
 import { ConfigSchema } from '@mini-harness/context-management/config';
@@ -135,71 +134,42 @@ function ContextOccupancy({ value, t }: { value: ContextState['occupancy']; t: T
 
 function mountStats(ctx: Context, defaults: () => ContextSettings) {
   const selection = ctx.miniSelection;
-  let session: ClientSession | undefined;
-  const attach = () => {
-    session = selection.activeConversation
-      ? ctx.miniSessions.acquire(
-          selection.activeConversation,
-          AbortSignal.any([selection.signal, ctx.fiber.signal]),
-        )
-      : undefined;
-  };
-  ctx.on('selection/changed', attach);
-  attach();
-  const empty = { getSnapshot: () => undefined, subscribe: (_listener: () => void) => () => {} };
+  const current = ctx.miniSessions.current;
   const t = ctx.locale.bind('context');
   const signal = ctx.fiber.signal;
-  const updates = new EventTarget();
   const drafts = new Map<string, ContextSettings>();
-  const workspace = () => selection.selectedWorkspace;
-  let state: ContextState | undefined;
-  const publish = () => updates.dispatchEvent(new Event('change'));
+  const listeners = new Set<() => void>();
+  const publish = () => {
+    for (const listener of listeners) {
+      try {
+        listener();
+      } catch (error) {
+        ctx.logger.error(error);
+      }
+    }
+  };
   const subscribe = (listener: () => void) => {
-    updates.addEventListener('change', listener);
-    return () => updates.removeEventListener('change', listener);
-  };
-  const readState = () => state;
-  const active = () => selection.activeConversation;
-  const readDraft = () => {
-    const key = workspace();
-    return key ? drafts.get(key) : undefined;
-  };
-  const currentSettings = () => state?.settings ?? readDraft() ?? defaults();
-  let refresh = visitRefresh();
-
-  function visitRefresh() {
-    const id = active();
-    const request = AbortSignal.any([selection.signal, signal]);
-    let inFlight: Promise<void> | undefined;
-    let queued = false;
-    return async () => {
-      if (!id || request.aborted) return;
-      queued = true;
-      inFlight ??= (async () => {
-        while (queued && !request.aborted) {
-          queued = false;
-          try {
-            const data = await remoteCall(ctx, contextEndpoints.read, { id }, request);
-            if (request.aborted) return;
-            state = data;
-            publish();
-          } catch (error) {
-            if (!request.aborted) console.error('Could not load context statistics', error);
-          }
-        }
-      })().finally(() => {
-        inFlight = undefined;
-      });
-      await inFlight;
+    listeners.add(listener);
+    return () => {
+      listeners.delete(listener);
     };
-  }
-
-  ctx.on('selection/changed', () => {
-    refresh = visitRefresh();
-    state = undefined;
-    publish();
-    void refresh();
-  });
+  };
+  const resources = createResourceProvider(
+    {
+      key: (id: string) => id,
+      load: (id, signal) => remoteCall(ctx, contextEndpoints.read, { id }, signal),
+    },
+    signal,
+    (error) => ctx.logger.error(error),
+  );
+  const resource = resources.follow(current.identity, signal);
+  ctx.effect(() => resource.subscribe(publish));
+  ctx.effect(() => selection.subscribe(publish));
+  ctx.effect(() => () => resources.dispose());
+  const workspace = () => selection.selectedWorkspace;
+  const active = () => current.identity.getSnapshot();
+  const readDraft = () => drafts.get(workspace() ?? '');
+  const currentSettings = () => resource.getSnapshot().data?.settings ?? readDraft() ?? defaults();
   ctx.on('conversation/draft-options', (workspaceId, options) => {
     const settings = drafts.get(workspaceId);
     if (settings) options.context = settings;
@@ -207,13 +177,11 @@ function mountStats(ctx: Context, defaults: () => ContextSettings) {
   ctx.on('conversation/created', (workspaceId, options) => {
     if (options.context === drafts.get(workspaceId) && drafts.delete(workspaceId)) publish();
   });
-  const projection: BrowserProjection = {
-    async sync(_revision, _reset, changed) {
-      if (!changed || changed === active()) await refresh();
+  ctx.miniProjections.register('context-management', {
+    sync(_revision, reconnect, id) {
+      return resources.invalidate((key) => reconnect || !id || key === id);
     },
-  };
-  ctx.miniProjections.register('context-management', projection);
-  void refresh();
+  });
 
   const write = async (values: ContextSettings | null) => {
     const id = active();
@@ -225,19 +193,12 @@ function mountStats(ctx: Context, defaults: () => ContextSettings) {
       publish();
       return currentSettings();
     }
-    const visit = selection.signal;
-    try {
-      await remoteCall(ctx, contextEndpoints.write, { id, settings: values }, visit);
-    } catch (error) {
-      if (!visit.aborted && !signal.aborted) throw error;
-    }
-    if (!visit.aborted && !signal.aborted) await refresh();
-    visit.throwIfAborted();
-    signal.throwIfAborted();
+    await remoteCall(ctx, contextEndpoints.write, { id, settings: values });
+    await resources.invalidate((key) => key === id);
     return currentSettings();
   };
 
-  const source = { getSnapshot: readState, subscribe };
+  const source = { getSnapshot: () => resource.getSnapshot().data, subscribe };
   const Statistics = ctx.miniSlots.bind(
     (_owner: SlotViewProps) => ({ hooks: { state: source, selection } }),
     function ConversationStatistics({ signal, useState, useSelection, t }) {
@@ -315,7 +276,7 @@ function mountStats(ctx: Context, defaults: () => ContextSettings) {
   const compactConversation = async () => {
     const sessionId = active();
     if (!sessionId) throw new Error(t('openCompact'));
-    const visit = selection.signal;
+    const visit = ctx.miniSessions.current.signal;
     const { compacted } = await remoteCall(ctx, contextEndpoints.compact, { id: sessionId }, visit);
     if (!compacted && !visit.aborted) ctx.emit('conversation/feedback', t('nothingCompact'));
   };
@@ -327,7 +288,7 @@ function mountStats(ctx: Context, defaults: () => ContextSettings) {
         state: source,
         draft: { getSnapshot: readDraft, subscribe },
         selection,
-        session: () => session ?? empty,
+        session: current,
         composer: ctx.miniComposer,
         defaults: {
           getSnapshot: defaults,
@@ -359,7 +320,7 @@ function mountStats(ctx: Context, defaults: () => ContextSettings) {
       const state = useContext((value) => value);
       const draft = useDraft((value) => value);
       const visit = useSelection((value) => value);
-      const status = useSession((value) => value?.status);
+      const status = useSession((value) => value?.connection);
       const submitting = useComposer((value) => value.awaitingAcceptance);
       const defaults = useDefaults((value) => value);
       const { trigger, panel, isOpen, hide, show } = usePopover(signal, settingsPlacement);
@@ -402,7 +363,11 @@ function mountStats(ctx: Context, defaults: () => ContextSettings) {
     },
     'context',
   );
-  ctx.miniSlots.register('conversation.composer', ButtonView, { key: 'context-settings', order: 10 });
+  ctx.miniSlots.register('conversation.composer', ButtonView, {
+    key: 'context-settings',
+    order: 10,
+    children: ['models.picker'],
+  });
 
   const Footer = ctx.miniSlots.bind(
     (_owner: MessageFooterContext) => ({ hooks: { state: source, selection } }),
@@ -441,14 +406,18 @@ function mountStats(ctx: Context, defaults: () => ContextSettings) {
 function setup(ctx: Context) {
   ctx.locale.register('context', { en, zh });
   const Checkpoint = ctx.miniSlots.bind(
-    (_owner: RecordViewProps) => ({}),
-    function Checkpoint({ record, t, text, localeRevision }) {
+    (_owner: RecordViewProps): { mountMarkdown: MountMarkdown } => ({
+      mountMarkdown: ctx.miniMarkdown.mount,
+    }),
+    function Checkpoint({ record, t, mountMarkdown }) {
       const body = useRef<HTMLDivElement>(null);
       const content = record.content;
       if (typeof content !== 'string') throw new Error('Invalid checkpoint summary');
       useLayoutEffect(() => {
-        renderMarkdown(body.current!, content, markdownLabels(text));
-      }, [content, text, localeRevision]);
+        const lifetime = new AbortController();
+        mountMarkdown(body.current!, lifetime.signal).render(content);
+        return () => lifetime.abort();
+      }, [content, mountMarkdown]);
       return (
         <details className="ui-record ui-disclosure">
           <summary>
@@ -461,7 +430,10 @@ function setup(ctx: Context) {
     },
     'context',
   );
-  ctx.miniSlots.register('conversation.record', Checkpoint, { key: 'context-management:checkpoint' });
+  ctx.miniSlots.register('conversation.record', Checkpoint, {
+    key: 'context-management:checkpoint',
+    metadata: { placement: 'standalone' },
+  });
   ctx.inject(
     ['miniSessions', 'miniModels', 'miniProjections', 'miniSelection', 'miniComposer', 'miniConfig'],
     (stats) => {
@@ -474,4 +446,4 @@ function setup(ctx: Context) {
     },
   );
 }
-export default { inject: ['miniSlots', 'locale'], apply: setup };
+export default { inject: ['miniSlots', 'miniMarkdown', 'locale'], apply: setup };

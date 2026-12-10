@@ -1,12 +1,13 @@
 import './style.css';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ToolView, ToolLabel } from '@mini-harness/client-conversation/browser/tool-presentation';
-import { toolRecordOwner } from '@mini-harness/conversation-execution/tool-record';
+import { toolRecordOwner } from '@mini-harness/conversation/tool-record';
 import type { SlotViewProps, TranslateNS } from '@mini-harness/ui-slots/browser/api';
 import { en, zh } from './locale.ts';
 import type { Context } from 'mini-harness/cordis';
 import type { Work } from '@mini-harness/background/work';
 import { remoteCall } from '@mini-harness/ui-runtime/remote';
+import { createResourceProvider } from '@mini-harness/ui-runtime/resource';
 import { backgroundEndpoints } from '@mini-harness/background/endpoints';
 import { Button, Icon, usePopover, type FloatingOptions } from '@mini-harness/ui-components';
 
@@ -81,7 +82,6 @@ function setup(ctx: Context) {
     request?: { id: string };
   };
   let snapshot: Snapshot = { active: undefined, tasks: [], notice: undefined };
-  let refreshRequest: AbortController | undefined;
   const read = () => snapshot;
   const publish = (next: Snapshot) => {
     snapshot = next;
@@ -93,28 +93,34 @@ function setup(ctx: Context) {
   };
   const source = { getSnapshot: read, subscribe };
 
-  async function refresh() {
-    const active = selection.activeConversation;
-    refreshRequest?.abort();
-    if (active !== snapshot.active) publish({ active, tasks: [], notice: undefined });
-    if (!active) return;
-    refreshRequest = new AbortController();
-    const request = AbortSignal.any([signal, selection.signal, refreshRequest.signal]);
-    try {
-      const tasks = await remoteCall(ctx, backgroundEndpoints.list, { id: active }, request);
-      if (!request.aborted) publish({ ...snapshot, tasks, notice: undefined });
-    } catch (error) {
-      if (!request.aborted) publish({ ...snapshot, notice: error });
-    }
-  }
+  const resources = createResourceProvider(
+    {
+      key: (id: string) => id,
+      load: (id, signal) => remoteCall(ctx, backgroundEndpoints.list, { id }, signal),
+    },
+    signal,
+    (error) => ctx.logger.error(error),
+  );
+  const resource = resources.follow(ctx.miniSessions.current.identity, signal);
+  const refresh = resource.refresh;
+  const update = () => {
+    const active = ctx.miniSessions.current.identity.getSnapshot();
+    const { data, error } = resource.getSnapshot();
+    publish({
+      active,
+      tasks: data ?? [],
+      notice: error,
+      ...(active === snapshot.active && snapshot.request ? { request: snapshot.request } : {}),
+    });
+  };
+  ctx.effect(() => resource.subscribe(update));
+  ctx.effect(() => () => resources.dispose());
   ctx.miniProjections.register('background', {
     sync(_revision, reconnect, id) {
-      if (!id || reconnect || id === snapshot.active) return refresh();
+      return resources.invalidate((key) => reconnect || !id || key === id);
     },
   });
-  ctx.on('selection/changed', () => {
-    if (selection.activeConversation !== snapshot.active) void refresh();
-  });
+  update();
 
   type OutputProps = { task: Work; sessionId: string; signal: AbortSignal };
   function createOutput({ task, sessionId, signal }: OutputProps) {
@@ -343,7 +349,7 @@ function setup(ctx: Context) {
     'header.actions',
     slots.bind(
       (_owner: SlotViewProps) => ({ hooks: { data: source }, TaskRow, refresh }),
-      function TasksButton({ signal, useData, TaskRow, refresh, t, formatError }) {
+      function TasksButton({ signal, useData, TaskRow, t, formatError }) {
         const data = useData((value) => value);
         const { active, tasks, notice, request } = data;
         const { trigger, panel, show, hide } = usePopover(signal, placement);
@@ -421,7 +427,6 @@ function setup(ctx: Context) {
                 setOpen(visible);
                 if (visible) {
                   setNow(Date.now());
-                  void refresh();
                 } else setExpanded(undefined);
               }}
             >
@@ -511,10 +516,9 @@ function setup(ctx: Context) {
     }),
     { key: toolRecordOwner + ':start_background' },
   );
-  void refresh();
 }
 
 export default {
-  inject: ['miniSelection', 'miniSlots', 'miniProjections', 'miniToolPresentation', 'locale'],
+  inject: ['miniSelection', 'miniSessions', 'miniSlots', 'miniProjections', 'miniToolPresentation', 'locale'],
   apply: setup,
 };

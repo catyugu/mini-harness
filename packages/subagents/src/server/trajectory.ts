@@ -1,6 +1,6 @@
-import { isViewMessage } from '@mini-harness/conversation-execution/message';
-import type { RunProjection } from '@mini-harness/conversation-execution/stream';
-import { toolRecordOwner, type ToolDisplay } from '@mini-harness/conversation-execution/tool-record';
+import { isViewMessage } from '@mini-harness/conversation/message';
+import type { SessionSnapshot } from '@mini-harness/conversation/stream';
+import { toolRecordOwner, type ToolDisplay } from '@mini-harness/conversation/tool-record';
 
 /** One answer is bounded in code, whatever the caller asks for. */
 export const trajectoryLimits = { steps: 8, maxSteps: 20, text: 200 };
@@ -28,7 +28,7 @@ function toolResult({ name, state, content, elapsedMs }: ToolDisplay): Trajector
 
 /** Reduce a projection to the last `limit` steps, with every text and argument clipped. */
 export function trajectorySteps(
-  { timeline, records, partial }: RunProjection,
+  { timeline, records, partial }: SessionSnapshot,
   limit: number,
 ): TrajectoryStep[] {
   const steps: TrajectoryStep[] = [];

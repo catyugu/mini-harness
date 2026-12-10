@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import { isBuiltin } from 'node:module';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import test from 'node:test';
@@ -220,6 +221,8 @@ test('workspace dependencies are acyclic and browser imports are browser-safe', 
           'Host depends on Client: ' + reason,
         );
         actual.add(owner);
+        if (!typeOnly && workspace.get(owner)!.directory.startsWith('packages/'))
+          assert.ok(!specifier.includes('/plugin/'), 'Feature bypasses plugin activation: ' + reason);
         if (!typeOnly && !client)
           assert.ok(
             !target.includes(sep + 'src' + sep + 'server' + sep),
@@ -321,4 +324,215 @@ test('Core Guidelines reject nested conditionals and direct assertions to unknow
     visit(source);
   }
   assert.deepEqual(violations, [], 'Core Guidelines violations:\n' + violations.join('\n'));
+});
+
+test('public exports, capability ownership and architectural review signals', (context) => {
+  const consumers = new Set<string>();
+  const capabilities = new Map<
+    string,
+    { declares: Set<string>; provides: Set<string>; injects: Set<string>; optional: Set<string> }
+  >();
+  const reviews: { file: string; assertions: number; nullable: number; detached: number; catches: number }[] =
+    [];
+  let lines = 0;
+  function capability(name: string) {
+    let item = capabilities.get(name);
+    if (!item) {
+      item = { declares: new Set(), provides: new Set(), injects: new Set(), optional: new Set() };
+      capabilities.set(name, item);
+    }
+    return item;
+  }
+  for (const file of [
+    ...features.flatMap(({ directory }) => sources(join(root, directory, 'src'))),
+    ...['bin', 'scripts'].flatMap((directory) => sources(join(root, directory))),
+  ]) {
+    const text = readFileSync(file, 'utf8');
+    const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
+    const path = relative(root, file).split(sep).join('/');
+    for (const { literal } of moduleReferences(source)) consumers.add(literal.text);
+    if (!path.startsWith('packages/')) continue;
+    lines += text.split('\n').length - 1;
+    const review = { file: path, assertions: 0, nullable: 0, detached: 0, catches: 0 };
+    function dependencies(kind: 'inject' | 'provide', node: ts.Node | undefined) {
+      if (!node || !ts.isArrayLiteralExpression(node)) return;
+      for (const value of node.elements) {
+        if (ts.isStringLiteral(value))
+          capability(value.text)[kind === 'inject' ? 'injects' : 'provides'].add(path);
+      }
+    }
+    function visit(node: ts.Node, functionDepth = 0) {
+      if (ts.isFunctionLike(node)) functionDepth++;
+      assert.ok(
+        functionDepth || (!ts.isAwaitExpression(node) && !(ts.isForOfStatement(node) && node.awaitModifier)),
+        path + ' initializes runtime work with module-scope await',
+      );
+      if (
+        ts.isPropertyAccessExpression(node) &&
+        node.name.text === 'root' &&
+        ts.isIdentifier(node.expression) &&
+        node.expression.text === 'Context'
+      )
+        assert.ok(path.startsWith('packages/plugins/plugin-api/'), path + ' bypasses its injected scope');
+      if (
+        ts.isCallExpression(node) &&
+        ts.isPropertyAccessExpression(node.expression) &&
+        node.expression.name.text === 'provide' &&
+        node.arguments[0] &&
+        ts.isStringLiteral(node.arguments[0])
+      )
+        capability(node.arguments[0].text).provides.add(path);
+      if (
+        ts.isCallExpression(node) &&
+        ts.isPropertyAccessExpression(node.expression) &&
+        node.expression.name.text === 'inject'
+      )
+        dependencies('inject', node.arguments[0]);
+      if (
+        ts.isCallExpression(node) &&
+        ts.isPropertyAccessExpression(node.expression) &&
+        node.expression.name.text === 'get' &&
+        ts.isIdentifier(node.expression.expression) &&
+        node.expression.expression.text === 'ctx' &&
+        node.arguments[0] &&
+        ts.isStringLiteral(node.arguments[0])
+      )
+        capability(node.arguments[0].text).optional.add(path);
+      if (ts.isInterfaceDeclaration(node) && node.name.text === 'Context') {
+        let owner: ts.Node | undefined = node.parent;
+        while (owner && !ts.isModuleDeclaration(owner)) owner = owner.parent;
+        if (
+          owner &&
+          ts.isModuleDeclaration(owner) &&
+          ts.isStringLiteral(owner.name) &&
+          owner.name.text === 'mini-harness/cordis'
+        )
+          for (const member of node.members) {
+            if (member.name && (ts.isIdentifier(member.name) || ts.isStringLiteral(member.name)))
+              capability(member.name.text).declares.add(path);
+          }
+      }
+      if (
+        ts.isPropertyAssignment(node) &&
+        ts.isIdentifier(node.name) &&
+        ['inject', 'provide'].includes(node.name.text) &&
+        ts.isArrayLiteralExpression(node.initializer)
+      ) {
+        dependencies(node.name.text === 'inject' ? 'inject' : 'provide', node.initializer);
+      }
+      if (
+        ts.isVariableDeclaration(node) &&
+        ts.isIdentifier(node.name) &&
+        ['inject', 'provide'].includes(node.name.text)
+      )
+        dependencies(node.name.text === 'inject' ? 'inject' : 'provide', node.initializer);
+      if (ts.isAsExpression(node) || ts.isTypeAssertionExpression(node) || ts.isNonNullExpression(node))
+        review.assertions++;
+      if (
+        ts.isUnionTypeNode(node) &&
+        node.types.some(
+          (type) =>
+            type.kind === ts.SyntaxKind.UndefinedKeyword ||
+            (ts.isLiteralTypeNode(type) && type.literal.kind === ts.SyntaxKind.NullKeyword),
+        )
+      )
+        review.nullable++;
+      if (ts.isVoidExpression(node)) review.detached++;
+      if (ts.isCatchClause(node)) review.catches++;
+      ts.forEachChild(node, (child) => visit(child, functionDepth));
+    }
+    visit(source);
+    if (review.assertions || review.nullable || review.detached || review.catches) reviews.push(review);
+  }
+  for (const { name, directory, exports: entries = {} } of features) {
+    const published = new Set(
+      Object.entries(entries)
+        .filter(([key]) => key.startsWith('./sdk/'))
+        .map(([, value]) => value),
+    );
+    for (const [key, target] of Object.entries(entries)) {
+      const file = resolve(root, directory, target);
+      assert.ok(
+        file.startsWith(resolve(root, directory) + sep) && existsSync(file),
+        name + key + ' has no owned implementation',
+      );
+      if (key.startsWith('./plugin/') || key.startsWith('./locale/') || key.startsWith('./sdk/')) continue;
+      const specifier = name + (key === '.' ? '' : key.slice(1));
+      assert.ok(
+        consumers.has(specifier) || published.has(target),
+        specifier + ' is unused or exported only for tests',
+      );
+    }
+  }
+  for (const [name, { declares }] of capabilities)
+    assert.ok(
+      declares.size <= 1,
+      'Capability contract has multiple owners: ' + name + ': ' + [...declares].join(', '),
+    );
+  const graph = Object.fromEntries(
+    [...capabilities]
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([name, item]) => [
+        name,
+        {
+          declares: [...item.declares].sort(),
+          provides: [...item.provides].sort(),
+          injects: [...item.injects].sort(),
+          optional: [...item.optional].sort(),
+        },
+      ]),
+  );
+  context.diagnostic(
+    'Capability graph (static declarations; scoped replacements remain valid): ' + JSON.stringify(graph),
+  );
+  context.diagnostic('Review signals, not lint violations: ' + JSON.stringify(reviews));
+  context.diagnostic(
+    'Complexity: ' +
+      JSON.stringify({
+        productionLines: lines,
+        exports: features.reduce((sum, item) => sum + Object.keys(item.exports ?? {}).length, 0),
+        dependencyEdges: features.reduce(
+          (sum, item) =>
+            sum + Object.keys(item.dependencies ?? {}).filter((name) => name.startsWith(prefix)).length,
+          0,
+        ),
+      }),
+  );
+  const git = (...args: string[]) => spawnSync('git', args, { cwd: root, encoding: 'utf8' });
+  const base = git('rev-parse', '--verify', process.env.ARCHITECTURE_BASE ?? 'HEAD^');
+  if (base.status !== 0) {
+    context.diagnostic(
+      'Complexity delta unavailable without a parent; set ARCHITECTURE_BASE to a local review base.',
+    );
+    return;
+  }
+  const revision = base.stdout.trim();
+  const diff = git('diff', '--numstat', '--no-renames', revision, '--', 'packages/');
+  assert.equal(diff.status, 0, diff.stderr);
+  let added = 0,
+    removed = 0,
+    exports = 0,
+    edges = 0;
+  for (const row of diff.stdout.trim().split('\n')) {
+    const [plus, minus, path] = row.split('\t');
+    if (!path) continue;
+    if (/\/src\/.*\.tsx?$/.test(path)) {
+      added += Number(plus);
+      removed += Number(minus);
+    }
+    if (!path.endsWith('/package.json')) continue;
+    const previous = git('show', revision + ':' + path);
+    const before = previous.status === 0 ? JSON.parse(previous.stdout) : {};
+    const after = existsSync(join(root, path)) ? readManifest(join(root, path)) : undefined;
+    exports += Object.keys(after?.exports ?? {}).length - Object.keys(before.exports ?? {}).length;
+    edges +=
+      Object.keys(after?.dependencies ?? {}).filter((name) => name.startsWith(prefix)).length -
+      Object.keys(before.dependencies ?? {}).filter((name) => name.startsWith(prefix)).length;
+  }
+  context.diagnostic(
+    'Complexity delta against ' +
+      revision +
+      ': ' +
+      JSON.stringify({ added, removed, net: added - removed, exports, dependencyEdges: edges }),
+  );
 });

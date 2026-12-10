@@ -13,16 +13,24 @@ export type SlotOwnerProps<N extends SlotName> = SlotMap[N] extends { props: inf
 export interface SlotViewProps {
   signal: AbortSignal;
 }
-export interface SlotView<P extends object = SlotViewProps> {
+export type SlotMetadata<N extends SlotName> = SlotMap[N] extends { metadata: infer M } ? M : never;
+export type SlotChildren = readonly SlotName[] | (() => readonly SlotName[]);
+export interface SlotView<P extends object = SlotViewProps, M = never> {
   id: number;
   key: string;
   signal: AbortSignal;
+  children: SlotChildren;
+  metadata?: M;
   View: ComponentType<P>;
 }
-export interface SlotOutlet<P extends object = SlotViewProps> extends Observable<readonly SlotView<P>[]> {
+export interface SlotOutlet<P extends object = SlotViewProps, M = never>
+  extends Observable<readonly SlotView<P, M>[]> {
+  readonly name: SlotName;
   readonly kind: SlotKind;
 }
-export interface SlotOptions {
+export interface SlotOptions<N extends SlotName = SlotName> {
+  children?: SlotChildren;
+  metadata?: SlotMetadata<N>;
   key?: string;
   order?: number;
   /** Higher priority wins for the same key. Equal priorities conflict. */
@@ -74,18 +82,19 @@ declare module 'mini-harness/cordis' {
       declare<N extends SlotName>(
         name: N,
         kind: SlotMap[N]['kind'],
-      ): SlotOutlet<SlotViewProps & SlotOwnerProps<N>>;
-      outlet<N extends SlotName>(name: N): SlotOutlet<SlotViewProps & SlotOwnerProps<N>>;
+      ): SlotOutlet<SlotViewProps & SlotOwnerProps<N>, SlotMetadata<N>>;
+      outlet<N extends SlotName>(name: N): SlotOutlet<SlotViewProps & SlotOwnerProps<N>, SlotMetadata<N>>;
       register<N extends SlotName>(
         name: N,
         view: ComponentType<SlotViewProps & SlotOwnerProps<N>>,
-        options?: SlotOptions,
+        options?: SlotOptions<N>,
       ): () => void;
       /** Bind observables and localized copy; no service or source reaches a component. */
       bind<P extends object, I extends Injection, N extends LocaleNamespace>(
         inject: (owner: P) => I,
         View: ComponentType<P & BoundProps<I> & PropsLocale<N>>,
         namespace: N,
+        children?: SlotChildren,
       ): ComponentType<P>;
       installLocale(locale: LocaleFace): void;
     };

@@ -66,7 +66,7 @@ const setup = (ctx: Context) => {
         async run() {
           const source = forkPoint(owner.target);
           if (!source) return;
-          const visit = ctx.miniSelection.signal;
+          const visit = ctx.miniSessions.current.signal;
           const operation = new AbortController();
           const signal = AbortSignal.any([owner.signal, ctx.fiber.signal, operation.signal]);
           try {

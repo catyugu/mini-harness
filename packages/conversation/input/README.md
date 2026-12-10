@@ -1,6 +1,6 @@
 # Input
 
-Input defines user-message and attachment contracts and validates submitted content before it becomes model input. It owns conversion and validation, while [Sessions](../../session/sessions/README.md) owns original-byte storage and [Conversation Execution](../conversation-execution/README.md) owns admission and durable delivery.
+Input defines user-message and attachment contracts and validates submitted content before it becomes model input. It owns conversion and validation, while [Sessions](../../session/sessions/README.md) owns original-byte storage and [Conversation](../conversation/README.md) owns admission and durable delivery.
 
 ## Public contracts and usage
 
@@ -10,7 +10,7 @@ The browser-safe `mini-harness/input` export exposes the types in [message.ts](s
 - `StoredAttachment`: the original name, normalized MIME type, SHA-256 identity and byte count of a stored upload.
 - `PreparedMessage`: original user text and stored upload metadata.
 - `InputSource`: identifies user, agent, plugin and task input for preparation hooks.
-- `AcceptedInput`: the `runs/input-accepted` event carries the durable input identity, source, requested model and effective model.
+- `DeliveredInput`: the `conversation/input-delivered` event carries the logical Message ID, committed Entry ID, source, requested model and effective model.
 
 For example, a caller can supply a UTF-8 attachment in a conversation input:
 
@@ -20,7 +20,7 @@ import type { Attachment } from 'mini-harness/input';
 const attachments: Attachment[] = [{ name: 'note.txt', mimeType: 'text/plain', data: 'aGVsbG8=' }];
 ```
 
-Pass this array with the message to the [Conversation Execution API](../conversation-execution/README.md). Conversation Execution prepares the input and stores the originals through Sessions. [Conversation](../conversation/README.md) owns draft attachments, the file chooser and the `/file` command. The composer and server preparation share attachment limits.
+Pass this array with the message to the [Conversation API](../conversation/README.md). Conversation prepares the input and stores the originals through Sessions. [Client Conversation](../../client/conversation/README.md) owns draft attachments, the file chooser and the `/file` command. The composer and server preparation share attachment limits.
 
 ## Preparation behavior
 
@@ -34,4 +34,4 @@ Preparation preserves the submitted user text for display independently from aug
 
 ## Testing
 
-[Input tests](tests/prepare.test.ts) cover encoding, image signatures and attachment limits. [Run execution tests](../conversation-execution/tests/agent-execution.test.ts) cover model-capability handling. [API feature tests](../../../test/system/api-features.test.ts) cover original upload storage and retrieval, including conversations without a workspace. [Session log tests](../../session/sessions/tests/log.test.ts) cover the separation of model input and original presentation.
+[Input tests](tests/prepare.test.ts) cover encoding, image signatures and attachment limits. [Run execution tests](../conversation/tests/agent-execution.test.ts) cover model-capability handling. [API feature tests](../../../test/system/api-features.test.ts) cover original upload storage and retrieval, including conversations without a workspace. [Session log tests](../../session/sessions/tests/log.test.ts) cover the separation of model input and original presentation.

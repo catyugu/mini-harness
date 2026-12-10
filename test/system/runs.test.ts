@@ -1,7 +1,14 @@
-import { modelMessages } from '@mini-harness/conversation-execution/model-context';
-import { messageRecord } from '@mini-harness/conversation-execution/transcript';
-import { toolRecords, conversationHistory, sendRun, activeRunCount, seedInbox } from '../support/runs.ts';
-import { isViewMessage } from '@mini-harness/conversation-execution/message';
+import { modelMessages } from '@mini-harness/conversation/model-context';
+import { messageRecord } from '@mini-harness/conversation/transcript';
+import {
+  toolRecords,
+  conversationHistory,
+  sendRun,
+  activeRunCount,
+  seedInbox,
+  readEventsUntil,
+} from '../support/runs.ts';
+import { isViewMessage } from '@mini-harness/conversation/message';
 import { expectPresent } from '../support/required.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -10,7 +17,7 @@ import { join } from 'node:path';
 import { syncBuiltinESMExports } from 'node:module';
 import { fixture, waitUntil, editConfiguration } from '../support/api-fixture.ts';
 import { createMiniHarnessServer } from '../support/profile.ts';
-import type { RunEvent } from '@mini-harness/conversation-execution/stream';
+import { applySessionEvent, type SessionEvent } from '@mini-harness/conversation/stream';
 import { createFixturePaths, createMockProvider } from '../support/mock-provider.ts';
 
 function sessionLogFile(home: string, id: string) {
@@ -68,8 +75,8 @@ test(
     assert.deepEqual(await start.json(), { messageId: 'reconnect-input' });
     const {
       run: { id: runId },
-    } = await (await fetch(base + '/api/sessions/' + item.id + '/runs', { headers })).json();
-    const response = await fetch(base + '/api/sessions/' + item.id + '/events?run=' + runId, {
+    } = await (await fetch(base + '/api/sessions/' + item.id + '/history', { headers })).json();
+    const response = await fetch(base + '/api/sessions/' + item.id + '/events', {
       headers,
       signal: controller.signal,
     });
@@ -87,13 +94,14 @@ test(
     const cursor = firstEvent.sequence;
     controller.abort();
     await reader.cancel().catch(() => {});
-    assert.equal(Boolean(app.runtime.ctx.harnessConversationExecution.currentRun(item.id)), true);
-    const status = await (await fetch(base + '/api/sessions/' + item.id + '/runs', { headers })).json();
+    assert.equal(Boolean(app.runtime.ctx.harnessConversation.currentRun(item.id)), true);
+    const status = await (await fetch(base + '/api/sessions/' + item.id + '/history', { headers })).json();
     assert.equal(status.run.state, 'running');
-    const { harnessConversationExecution: execution } = app.runtime.ctx;
+    const { harnessConversation: execution } = app.runtime.ctx;
     const pending = execution.currentRun(item.id)?.result;
-    const observed: RunEvent[] = [];
-    const detach = execution.watch(item.id, runId, status.run.sequence, (event) => observed.push(event));
+    const observed: SessionEvent[] = [];
+    const current = execution.snapshot(item.id);
+    const detach = execution.watch(item.id, current.sequence, current.epoch, (event) => observed.push(event));
     const record = app.runtime.ctx.harnessSessions.log(item.id).append({
       type: 'plugin-record',
       namespace: 'plugin:fixture',
@@ -147,22 +155,22 @@ test(
     assert.equal(execution.info(fork.id), undefined);
     detach();
     const replay = fetch(
-      base + '/api/sessions/' + item.id + '/events?run=' + status.run.id + '&after=' + cursor,
+      base + '/api/sessions/' + item.id + '/events?epoch=' + firstEvent.epoch + '&after=' + cursor,
       { headers },
     );
     held.release();
     await pending;
-    const events = (await (await replay).text())
-      .trim()
-      .split('\n')
-      .map((line) => JSON.parse(line));
+    const events = await readEventsUntil(
+      await replay,
+      (event) => event.type === 'run' && event.run?.state === 'completed',
+    );
     assert.ok(events.every((event) => event.sequence > cursor));
     assert.ok(
       events.some(
-        (event) => (event.type === 'run' || event.type === 'snapshot') && event.run.state === 'completed',
+        (event) => (event.type === 'run' || event.type === 'snapshot') && event.run?.state === 'completed',
       ),
     );
-    const finishedRun = app.runtime.ctx.harnessConversationExecution.info(item.id);
+    const finishedRun = app.runtime.ctx.harnessConversation.info(item.id);
     assert.ok(finishedRun);
     assert.equal(finishedRun.state, 'completed');
     const durable = readFileSync(sessionLogFile(paths.home, item.id), 'utf8')
@@ -204,7 +212,7 @@ test(
       await mock.close();
       rmSync(root, { recursive: true, force: true });
     });
-    const { harnessSessions: sessions, harnessConversationExecution: execution } = app.runtime.ctx;
+    const { harnessSessions: sessions, harnessConversation: execution } = app.runtime.ctx;
     const { id } = await sessions.create();
     let executions = 0;
     app.runtime.ctx.harnessTools.register({
@@ -235,11 +243,12 @@ test(
         },
       }),
     );
+    const baseline = execution.snapshot(id);
     execution.send(id, { message: 'Continue' });
     const run = expectPresent(execution.currentRun(id), 'new run');
-    const events: RunEvent[] = [];
+    const events: SessionEvent[] = [];
     const inputIdentities: { leafId: string; inputEntryId?: string | null }[] = [];
-    const detach = execution.watch(id, run.id, 0, (event) => {
+    const detach = execution.watch(id, baseline.sequence, baseline.epoch, (event) => {
       if (
         event.type === 'branch' &&
         event.entries.some((entry) => entry.type === 'message' && entry.role === 'user')
@@ -271,6 +280,7 @@ test(
       }),
     );
     assert.equal(execution.info(id)?.answerEntryId, undefined);
+    const current = execution.snapshot(id);
     const log = sessions.log.bind(sessions);
     let failProjection = true;
     const fault = t.mock.method(sessions, 'log', (sessionId: string) => {
@@ -283,8 +293,8 @@ test(
     let closed = false;
     execution.watch(
       id,
-      run.id,
-      execution.info(id)!.sequence,
+      current.sequence,
+      current.epoch,
       () => {},
       () => {
         closed = true;
@@ -296,7 +306,7 @@ test(
     } finally {
       fault.mock.restore();
     }
-    assert.equal(closed, true);
+    assert.equal(closed, false);
     assert.equal(failProjection, false);
     const result = expectPresent(execution.result(id, run.id), 'settled run');
     assert.equal(result.answer, 'Recovered');
@@ -337,11 +347,11 @@ test(
     const second = sendRun(app.runtime.ctx, other.id, 'Root two');
     await entered.promise;
     assert.equal(activeRunCount(app.runtime.ctx), 2);
-    const queued = app.runtime.ctx.harnessConversationExecution.send(parent.id, {
+    const queued = app.runtime.ctx.harnessConversation.send(parent.id, {
       message: 'After the first run',
       mode: 'queue',
     });
-    assert.equal(app.runtime.ctx.harnessConversationExecution.queue(parent.id).at(-1)?.id, queued);
+    assert.equal(app.runtime.ctx.harnessConversation.snapshot(parent.id).queue.at(-1)?.id, queued);
     const child = await app.runtime.ctx.harnessSessions.create({ ownerId: parent.id });
     const childWork = sendRun(app.runtime.ctx, child.id, 'Child');
     const childCancelled = assert.rejects(childWork, /cancelled/);
@@ -349,7 +359,7 @@ test(
     await Promise.all([cancelled, childCancelled]);
     assert.deepEqual(new Set(deleted), new Set([parent.id, child.id]));
     assert.equal(app.runtime.ctx.harnessSessions.get(parent.id), undefined);
-    assert.equal(Boolean(app.runtime.ctx.harnessConversationExecution.currentRun(other.id)), true);
+    assert.equal(Boolean(app.runtime.ctx.harnessConversation.currentRun(other.id)), true);
     held.release();
     assert.equal(await second, 'Done');
     assert.equal(activeRunCount(app.runtime.ctx), 0);
@@ -376,13 +386,15 @@ test('the configured sending mode applies when a user submission omits its mode'
     await entered.promise;
     const {
       body: { run },
-    } = await request(runs);
+    } = await request('/sessions/' + session.id + '/history');
     const next = await request(runs, 'POST', {
       message: 'Wait for the active run',
       target: { runId: run.id },
     });
     assert.equal(next.status, 202);
-    const { body: queue } = await request('/sessions/' + session.id + '/queue');
+    const {
+      body: { queue },
+    } = await request('/sessions/' + session.id + '/history');
     const queued = queue.find(({ id }: { id: string }) => id === next.body.messageId);
     assert.equal(queued?.mode, 'queue');
     assert.equal((await editConfiguration(request, 'sending-mode', { messageMode: 'steer' })).status, 200);
@@ -390,16 +402,21 @@ test('the configured sending mode applies when a user submission omits its mode'
     assert.equal(steer.status, 202);
     const endpoint = '/sessions/' + session.id + '/queue';
     const remaining = await request(endpoint, 'DELETE');
+    assert.deepEqual(remaining.body, []);
+    const pending = (await request('/sessions/' + session.id + '/history')).body.timeline.filter(
+      ({ type }: { type: string }) => type === 'input',
+    );
     assert.deepEqual(
-      remaining.body.map(({ id, text, mode }: { id: string; text: string; mode: string }) => ({
-        id,
-        text,
-        mode,
-      })),
-      [{ id: steer.body.messageId, text: 'Steering input', mode: 'steer' }],
+      pending.map(({ id, text }: { id: string; text: string }) => ({ id, text })),
+      [{ id: steer.body.messageId, text: 'Steering input' }],
     );
     assert.equal((await request(runs + '/' + run.id + '/cancel', 'POST', {})).status, 200);
-    assert.deepEqual((await request(endpoint)).body, []);
+    const stopped = (await request('/sessions/' + session.id + '/history')).body;
+    assert.deepEqual(stopped.queue, []);
+    assert.equal(
+      stopped.timeline.some(({ type }: { type: string }) => type === 'input'),
+      false,
+    );
   } finally {
     held.release();
   }
@@ -446,19 +463,19 @@ test('startup durably interrupts runs and delivers pending inbox messages', asyn
       ['Old instruction', 'Recovered follow-up', 'New manual input'],
     );
     assert.deepEqual(
-      restarted.runtime.ctx.harnessConversationExecution
+      restarted.runtime.ctx.harnessConversation
         .history(child.id, null)!
         .timeline.flatMap((entry) => (entry.type === 'termination' ? [[entry.id, entry.state]] : [])),
       [['fixture-run', 'interrupted']],
     );
     assert.equal(
-      restarted.runtime.ctx.harnessConversationExecution
+      restarted.runtime.ctx.harnessConversation
         .history(child.id)
         .timeline.some(({ id }) => id === 'fixture-run'),
       false,
     );
     assert.deepEqual(
-      restarted.runtime.ctx.harnessConversationExecution.queue(child.id).map(({ id, state }) => [id, state]),
+      restarted.runtime.ctx.harnessConversation.snapshot(child.id).queue.map(({ id, state }) => [id, state]),
       [],
     );
   } finally {
@@ -466,23 +483,49 @@ test('startup durably interrupts runs and delivers pending inbox messages', asyn
   }
 });
 
-test('late observers receive a saved snapshot and stale cursors cannot attach to a newer run', async (t) => {
+test('a Session subscription spans runs and resets a missing epoch or invalid replay range', async (t) => {
   const { app } = await fixture(t);
   const ctx = app.runtime.ctx;
-  const execution = ctx.harnessConversationExecution;
+  const execution = ctx.harnessConversation;
   const { id } = await ctx.harnessSessions.create();
   await sendRun(ctx, id, 'First');
-  const first = expectPresent(execution.info(id), 'completed run');
-  const events: RunEvent[] = [];
-  execution.watch(id, first.id, 0, (event) => events.push(event));
-  assert.equal(events.length, 1);
-  const snapshot = events[0];
-  assert.ok(snapshot?.type === 'snapshot');
-  assert.ok(snapshot.timeline.filter(isViewMessage).some(({ role }) => role === 'assistant'));
+  const events: SessionEvent[] = [];
+  let mirror = execution.snapshot(id);
+  let closed = false;
+  const stop = execution.watch(
+    id,
+    0,
+    undefined,
+    (event) => {
+      events.push(event);
+      mirror = applySessionEvent(mirror, event);
+    },
+    () => {
+      closed = true;
+    },
+  );
+  const first = events[0];
+  assert.ok(first?.type === 'snapshot');
+  assert.ok(first.timeline.filter(isViewMessage).some(({ role }) => role === 'assistant'));
   await sendRun(ctx, id, 'Second');
-  assert.throws(() => execution.watch(id, first.id, 0, () => {}), /Run not found/);
-  const latest = expectPresent(execution.info(id), 'latest run');
-  assert.throws(() => execution.watch(id, latest.id, Number.NaN, () => {}), /Invalid event cursor/);
+  assert.equal(closed, false);
+  assert.deepEqual(mirror, execution.snapshot(id));
+  assert.ok(events.some((event) => event.type === 'run' && event.run.state === 'completed'));
+  assert.deepEqual(
+    events.slice(1).map(({ sequence }) => sequence),
+    events.slice(1).map((_, index) => first.sequence + index + 1),
+  );
+  stop();
+  for (const [cursor, epoch] of [
+    [0, 'previous-process'],
+    [Number.MAX_SAFE_INTEGER, first.epoch],
+  ] as const) {
+    const replay: SessionEvent[] = [];
+    execution.watch(id, cursor, epoch, (event) => replay.push(event))();
+    assert.equal(replay.length, 1);
+    assert.equal(replay[0]?.type, 'snapshot');
+  }
+  assert.throws(() => execution.watch(id, Number.NaN, first.epoch, () => {}), /Invalid event cursor/);
 });
 
 test('append, torn write and fsync failures evict the writer without acknowledging a queued run', async (t) => {
@@ -510,7 +553,7 @@ test('append, torn write and fsync failures evict the writer without acknowledgi
     });
     assert.equal(response.status, 400);
   }
-  assert.equal(app.runtime.ctx.harnessConversationExecution.info(rejected.id), undefined);
+  assert.equal(app.runtime.ctx.harnessConversation.info(rejected.id), undefined);
   const healthy = await app.runtime.ctx.harnessSessions.create();
   for (const fault of ['append', 'torn', 'sync']) {
     const session = await app.runtime.ctx.harnessSessions.create();
@@ -546,7 +589,7 @@ test('append, torn write and fsync failures evict the writer without acknowledgi
     try {
       assert.throws(
         () =>
-          app.runtime.ctx.harnessConversationExecution.send(session.id, {
+          app.runtime.ctx.harnessConversation.send(session.id, {
             message: 'Unacknowledged',
             origin: { source: 'user' },
           }),
@@ -557,7 +600,7 @@ test('append, torn write and fsync failures evict the writer without acknowledgi
       syncBuiltinESMExports();
     }
     assert.throws(() => log.append({ type: 'plugin-record', namespace: 'fixture', data: null }), /closed/);
-    assert.equal(Boolean(app.runtime.ctx.harnessConversationExecution.currentRun(session.id)), false);
+    assert.equal(Boolean(app.runtime.ctx.harnessConversation.currentRun(session.id)), false);
     const damaged = readFileSync(file);
     if (fault === 'append') assert.deepEqual(damaged, original);
     if (fault === 'torn') {
@@ -568,7 +611,7 @@ test('append, torn write and fsync failures evict the writer without acknowledgi
     const details = await fetch(base + '/api/sessions/' + session.id + '/history', { headers });
     assert.equal(details.status, 503);
     assert.equal((await details.json()).code, 'unavailable');
-    const execution = app.runtime.ctx.harnessConversationExecution;
+    const execution = app.runtime.ctx.harnessConversation;
     assert.throws(
       () => execution.hasEvent(session.id, { namespace: 'test', key: 'unavailable' }),
       /session diagnostics/,
@@ -580,9 +623,9 @@ test('append, torn write and fsync failures evict the writer without acknowledgi
     assert.equal(await sendRun(app.runtime.ctx, healthy.id, 'Healthy session'), 'Mock response');
     const reopened = app.runtime.ctx.harnessSessions.log(session.id);
     assert.notStrictEqual(reopened, log);
-    assert.equal(app.runtime.ctx.harnessConversationExecution.info(session.id), undefined);
-    for (const item of app.runtime.ctx.harnessConversationExecution.queue(session.id))
-      await app.runtime.ctx.harnessConversationExecution.cancelQueue(session.id, item.id);
+    assert.equal(app.runtime.ctx.harnessConversation.info(session.id), undefined);
+    for (const item of app.runtime.ctx.harnessConversation.snapshot(session.id).queue)
+      await app.runtime.ctx.harnessConversation.cancelQueue(session.id, item.id);
     if (fault === 'torn') assert.deepEqual(readFileSync(file), original);
     assert.equal(await sendRun(app.runtime.ctx, session.id, 'Accepted retry'), 'Mock response');
     assert.deepEqual(
@@ -609,7 +652,7 @@ test('a stale HTTP Stop leaves the replacement run and its Inbox untouched', asy
   });
   const ctx = app.runtime.ctx;
   const { id } = await ctx.harnessSessions.create();
-  const execution = ctx.harnessConversationExecution;
+  const execution = ctx.harnessConversation;
   execution.send(id, { message: 'First' });
   const first = expectPresent(execution.currentRun(id), 'first run');
   await first.result;
@@ -640,7 +683,7 @@ test('uncertain catalog deletion rejects new input and lets an existing run stop
   const {
     harnessSessions: sessions,
     harnessSessionPersistence: storage,
-    harnessConversationExecution: execution,
+    harnessConversation: execution,
   } = app.runtime.ctx;
   const deleted = await sessions.create();
   const log = sessions.log(deleted.id);
@@ -686,11 +729,11 @@ test('uncertain catalog deletion rejects new input and lets an existing run stop
     restored.harnessSessions.list().map(({ id }) => id),
     [survivor.id],
   );
-  assert.equal(restored.harnessConversationExecution.info(survivor.id)?.state, 'cancelled');
+  assert.equal(restored.harnessConversation.info(survivor.id)?.state, 'cancelled');
   assert.equal(fs.existsSync(file), false);
 });
 
-test('a settlement write failure closes replay and reports a Session Log diagnostic', async (t) => {
+test('a settlement write failure reports a Session Log diagnostic on the live Session', async (t) => {
   const entered = gate();
   const held = gate();
   t.after(held.release);
@@ -701,12 +744,12 @@ test('a settlement write failure closes replay and reports a Session Log diagnos
   });
   const ctx = app.runtime.ctx;
   const { id } = await ctx.harnessSessions.create();
-  const execution = ctx.harnessConversationExecution;
+  const execution = ctx.harnessConversation;
   execution.send(id, { message: 'Finish' });
   const run = expectPresent(execution.currentRun(id), 'active run');
   const failed = assert.rejects(run.result, /Run settlement could not be saved/);
   await entered.promise;
-  const stream = await fetch(base + '/api/sessions/' + id + '/events?run=' + run.id, { headers });
+  const stream = await fetch(base + '/api/sessions/' + id + '/events', { headers });
   const write = fs.writeSync;
   const fault = t.mock.method(fs, 'writeSync', ((...args: Parameters<typeof write>) => {
     const line = String(args[1]);
@@ -726,15 +769,14 @@ test('a settlement write failure closes replay and reports a Session Log diagnos
     fault.mock.restore();
     syncBuiltinESMExports();
   }
-  const events = (await stream.text())
-    .trim()
-    .split('\n')
-    .map((line) => JSON.parse(line) as RunEvent);
+  const events = await readEventsUntil(
+    stream,
+    (event) => event.type === 'run' && event.run.state === 'completed',
+  );
   const terminal = events.at(-1);
   assert.ok(terminal?.type === 'run');
   assert.equal(terminal.run.state, 'completed');
   assert.equal(execution.currentRun(id), undefined);
-  assert.deepEqual((await request('/sessions/' + id + '/runs')).body, { run: null });
   const {
     body: [summary],
   } = await request('/session-summaries?id=' + id);
@@ -754,7 +796,7 @@ test('retry continues an accepted failure without duplicating its user input', a
     await mock.close();
     rmSync(root, { recursive: true, force: true });
   });
-  const { harnessSessions: registry, harnessConversationExecution: execution } = app.runtime.ctx;
+  const { harnessSessions: registry, harnessConversation: execution } = app.runtime.ctx;
   const session = await registry.create();
   await sendRun(app.runtime.ctx, session.id, 'Earlier user message');
   const log = registry.log(session.id);
@@ -765,7 +807,7 @@ test('retry continues an accepted failure without duplicating its user input', a
     /pending input/,
   );
   assert.deepEqual(
-    execution.queue(session.id).map(({ id }) => id),
+    execution.snapshot(session.id).queue.map(({ id }) => id),
     ['pending'],
   );
   execution.cancelQueue(session.id, 'pending');
@@ -857,7 +899,7 @@ test(
     const { root, paths } = createFixturePaths(mock.url);
     const app = await createMiniHarnessServer(paths);
     const ctx = app.runtime.ctx;
-    const { harnessConversationExecution: execution } = ctx;
+    const { harnessConversation: execution } = ctx;
     const sessions = ctx.harnessSessions;
     const remove = ctx.harnessTools.register({
       name: 'hold_tool',
@@ -928,7 +970,7 @@ test('independent work releases the conversation lane without consuming or inter
     rmSync(root, { recursive: true, force: true });
   });
   const ctx = app.runtime.ctx;
-  const execution = ctx.harnessConversationExecution;
+  const execution = ctx.harnessConversation;
   const { id } = await ctx.harnessSessions.create();
   const independent = execution.runTask(ctx, id, async (_, { signal }) => {
     entered.release();
@@ -948,7 +990,7 @@ test('independent work releases the conversation lane without consuming or inter
   assert.equal(execution.currentRun(id), undefined);
   assert.equal(independent.signal.aborted, false);
   assert.deepEqual(
-    execution.queue(id).map(({ id }) => id),
+    execution.snapshot(id).queue.map(({ id }) => id),
     [receipt],
   );
   assert.equal(mock.requests.length, 0);
@@ -958,7 +1000,7 @@ test('independent work releases the conversation lane without consuming or inter
   assert.notEqual(next.id, independent.id);
   await next.result;
   assert.equal(execution.result(id, next.id)?.answer, 'Delivered');
-  assert.deepEqual(execution.queue(id), []);
+  assert.deepEqual(execution.snapshot(id).queue, []);
   assert.deepEqual(
     execution.settlements(id).map(({ id }) => id),
     [next.id],
@@ -968,7 +1010,7 @@ test('independent work releases the conversation lane without consuming or inter
 test('revision cannot take pending input onto a different branch', async (t) => {
   const { app } = await fixture(t);
   const ctx = app.runtime.ctx;
-  const { harnessSessions: sessions, harnessConversationExecution: execution } = ctx;
+  const { harnessSessions: sessions, harnessConversation: execution } = ctx;
   const { id } = await sessions.create();
   await sendRun(ctx, id, 'Original input');
   const original = expectPresent(execution.info(id), 'original run');
@@ -980,10 +1022,13 @@ test('revision cannot take pending input onto a different branch', async (t) => 
   };
 
   seedInbox(sessions.log(id), { id: 'old-steer', mode: 'steer', text: 'Old branch steering', images: [] });
-  await assert.rejects(execution.reviseAndStart(id, edit), /pending input/);
+  assert.throws(() => execution.revise(id, edit), /pending input/);
   assert.equal(execution.history(id).leafId, originalLeaf);
   assert.deepEqual(
-    execution.queue(id).map(({ id }) => id),
+    execution
+      .snapshot(id)
+      .timeline.filter(({ type }) => type === 'input')
+      .map(({ id }) => id),
     ['old-steer'],
   );
   execution.cancelQueue(id, 'old-steer');
@@ -1000,7 +1045,9 @@ test('revision cannot take pending input onto a different branch', async (t) => 
     sessionId === id && waitingForApproval ? 'Waiting for approval' : undefined,
   );
   let queued: string;
-  const revision = execution.reviseAndStart(id, edit);
+  const revision = execution.revise(id, edit);
+  const revisionTask = expectPresent(execution.currentRun(id), 'revision run');
+  const rejected = assert.rejects(revisionTask.result, /pending input/);
   try {
     await entered.promise;
     const run = expectPresent(execution.currentRun(id), 'revising Run');
@@ -1016,9 +1063,8 @@ test('revision cannot take pending input onto a different branch', async (t) => 
     release.release();
     ctx.emit('conversation/input-restriction-changed', id);
   }
-  const rejected = await revision;
-  assert.equal(rejected.state, 'failed');
-  assert.match(rejected.error ?? '', /pending input/);
+  await rejected;
+  assert.ok(execution.snapshot(id).queue.some(({ id, state }) => id === revision && state === 'failed'));
   await waitUntil(
     () => execution.info(id),
     (run) => run?.state === 'completed' && run.id !== original.id,
@@ -1036,10 +1082,10 @@ test('revision cannot take pending input onto a different branch', async (t) => 
   assert.ok(log.branch().some(({ id }) => id === originalLeaf));
 });
 
-test('an unaccepted run belongs to its settlement point and summaries do not read stored history', async (t) => {
+test('a run without delivered input belongs to its settlement point and summaries do not read stored history', async (t) => {
   const { app } = await fixture(t);
   const ctx = app.runtime.ctx;
-  const { harnessSessions: sessions, harnessConversationExecution: execution } = ctx;
+  const { harnessSessions: sessions, harnessConversation: execution } = ctx;
   const { id } = await sessions.create();
   await sendRun(ctx, id, 'Shared history');
   const point = execution.history(id).leafId;
@@ -1086,7 +1132,7 @@ test('an unaccepted run belongs to its settlement point and summaries do not rea
   const restored = app.runtime.ctx;
   const readHistory = t.mock.method(restored.harnessSessionPersistence, 'readHistory');
   const readEntry = t.mock.method(restored.harnessSessionPersistence, 'readEntry');
-  const summary = () => restored.harnessConversationExecution.info(id);
+  const summary = () => restored.harnessConversation.info(id);
   assert.equal(summary()?.id, second.id);
   assert.equal(summary()?.id, second.id);
   assert.equal(readHistory.mock.callCount(), 0);
@@ -1109,7 +1155,7 @@ test('Stop persists the wake pause, preserves pending input and deduplicates not
     messageId: 'task-123:settled',
     mode: 'queue' as const,
   };
-  const original = app.runtime.ctx.harnessConversationExecution;
+  const original = app.runtime.ctx.harnessConversation;
   original.send(id, { message: 'Start paused conversation' });
   const stopped = expectPresent(original.currentRun(id), 'run to stop');
   assert.equal(original.stop(id, stopped.id), true);
@@ -1118,18 +1164,18 @@ test('Stop persists the wake pause, preserves pending input and deduplicates not
   original.send(id, message);
   await app.close();
   app = await createMiniHarnessServer(paths);
-  const { harnessConversationExecution: execution } = app.runtime.ctx;
+  const { harnessConversation: execution } = app.runtime.ctx;
   assert.equal(execution.currentRun(id), undefined);
   const receipt = execution.send(id, message);
   assert.equal(receipt, message.messageId);
   assert.deepEqual(
-    execution.queue(id).map(({ id }) => id),
+    execution.snapshot(id).queue.map(({ id }) => id),
     [receipt],
   );
   await sendRun(app.runtime.ctx, id, 'Resume', undefined, { mode: 'queue' });
   await execution.currentRun(id)?.result;
   assert.deepEqual(execution.send(id, message), receipt);
-  assert.deepEqual(execution.queue(id), []);
+  assert.deepEqual(execution.snapshot(id).queue, []);
   assert.deepEqual(
     conversationHistory(app.runtime.ctx, id)
       .timeline.filter(isViewMessage)
@@ -1151,7 +1197,7 @@ test('plugin events are visible before delivery and continue the same Run at a t
     return 'Event acknowledged';
   });
   const ctx = app.runtime.ctx;
-  const { harnessSessions: sessions, harnessConversationExecution: execution } = ctx;
+  const { harnessSessions: sessions, harnessConversation: execution } = ctx;
   const { id } = await sessions.create();
   execution.send(id, { message: 'Start', origin: { source: 'user' } });
   await entered.promise;
@@ -1159,7 +1205,7 @@ test('plugin events are visible before delivery and continue the same Run at a t
   const event = { namespace: 'fixture', key: 'done', title: 'Fixture completed', text: 'Fixture result' };
   execution.postEvent(id, event);
   execution.postEvent(id, event);
-  assert.deepEqual(execution.queue(id), []);
+  assert.deepEqual(execution.snapshot(id).queue, []);
   assert.equal(
     execution.history(id).timeline.filter((entry) => entry.type === 'record' && entry.title === event.title)
       .length,

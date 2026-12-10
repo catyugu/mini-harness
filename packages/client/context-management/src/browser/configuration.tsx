@@ -52,6 +52,10 @@ function setup(ctx: Context) {
     },
     'context-settings',
   );
-  ctx.miniSlots.register('settings.section.context', View, { key: configuration.id, order: 10 });
+  ctx.miniSlots.register('settings.section.context', View, {
+    key: configuration.id,
+    order: 10,
+    children: ['models.picker'],
+  });
 }
 export default { inject: ['miniSettings', 'miniSlots', 'miniModels', 'miniConfig', 'locale'], apply: setup };

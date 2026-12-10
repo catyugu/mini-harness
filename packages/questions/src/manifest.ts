@@ -5,12 +5,6 @@ import { setupQuestions } from './server/questions.ts';
 
 export default {
   Config: defineConfig(ConfigSchema),
-  inject: [
-    'harnessSessions',
-    'harnessConversationExecution',
-    'harnessTools',
-    'harnessRoutes',
-    'harnessChanges',
-  ],
+  inject: ['harnessSessions', 'harnessConversation', 'harnessTools', 'harnessRoutes', 'harnessChanges'],
   apply: setupQuestions,
 } satisfies Plugin.Object;

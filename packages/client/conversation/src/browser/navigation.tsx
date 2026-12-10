@@ -3,7 +3,7 @@ import type { SessionSearchResult } from '@mini-harness/sessions/identity';
 import type { SlotViewProps, TranslateNS } from '@mini-harness/ui-slots/browser/api';
 import type { DialogViewProps } from '@mini-harness/ui-layout/browser/api';
 import type { Context } from 'mini-harness/cordis';
-import type { SessionSummary } from '@mini-harness/conversation/session-data';
+import type { SessionSummary } from '@mini-harness/conversation/stream';
 import type { WorkspaceRecord } from '@mini-harness/workspaces/record';
 import type { ClientSessions } from './session-data/api.ts';
 import { Button, Icon, IconButton, usePopover, type FloatingOptions } from '@mini-harness/ui-components';
@@ -243,7 +243,13 @@ export function sessionNavigation(ctx: Context) {
           searches.set(owner.signal, search);
         }
         return {
-          hooks: { sessions: sessionStore, workspaces: workspaceStore, selection: state, matches: search },
+          hooks: {
+            sessions: sessionStore,
+            receipts: sessionStore.receipts,
+            workspaces: workspaceStore,
+            selection: state,
+            matches: search,
+          },
           search: search.search,
           selectWorkspace,
           report,
@@ -283,6 +289,7 @@ export function sessionNavigation(ctx: Context) {
       function Navigation({
         signal,
         useSessions,
+        useReceipts,
         useWorkspaces,
         useSelection,
         useMatches,
@@ -301,6 +308,7 @@ export function sessionNavigation(ctx: Context) {
         t,
       }) {
         const sessions = useSessions((value) => value);
+        const receipts = useReceipts((value) => value);
         const workspaces = useWorkspaces((value) => value);
         const selectedLocation = useSelection((value) => value);
         const visit = selectedLocation.sessionId;
@@ -390,6 +398,7 @@ export function sessionNavigation(ctx: Context) {
 
         const sessionOptions: SessionTreeOptions = {
           active: selectedLocation.sessionId,
+          receipts,
           expanded,
           selected,
           selecting: Boolean(selection),

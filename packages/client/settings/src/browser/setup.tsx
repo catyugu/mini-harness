@@ -174,7 +174,10 @@ function setup(ctx: Context) {
     },
     'settings',
   );
-  ctx.miniSlots.register('dialog.root', Dialog, { key: 'settings' });
+  ctx.miniSlots.register('dialog.root', Dialog, {
+    key: 'settings',
+    children: () => sections.getSnapshot().map(({ outlet }) => outlet.name),
+  });
   ctx.effect(() => () => state?.lifetime.abort());
 }
 

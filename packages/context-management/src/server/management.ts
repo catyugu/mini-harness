@@ -1,5 +1,5 @@
-import { transcriptMessage } from '@mini-harness/conversation-execution/transcript';
-import { recordModelRequests } from '@mini-harness/conversation-execution/model-requests';
+import { transcriptMessage } from '@mini-harness/conversation/transcript';
+import { recordModelRequests } from '@mini-harness/conversation/model-requests';
 import {
   assistantFailed,
   validateRequestSnapshot,
@@ -8,7 +8,7 @@ import {
   type NativeMessage,
 } from '@mini-harness/llm/api';
 import type { ModelCatalogPort } from '@mini-harness/llm/api';
-import type { RequestPreparation } from '@mini-harness/conversation-execution/execution-events';
+import type { RequestPreparation } from '@mini-harness/conversation/execution-events';
 import { requestModel, type ModelFailure } from '@mini-harness/llm/request';
 import { DomainError } from '@mini-harness/platform/errors';
 import {
@@ -17,10 +17,17 @@ import {
   replaceContext,
   type ContextReplacement,
   type SessionContext,
-} from '@mini-harness/conversation-execution/model-context';
+} from '@mini-harness/conversation/model-context';
 import type { SessionLogPort } from '@mini-harness/sessions/log-api';
+import { defineProjection } from '@mini-harness/sessions/projection';
 import type { ContextSettings } from '../shared/state.ts';
-import { checkpoint, splitPoint } from './compaction.ts';
+import {
+  checkpoint,
+  checkpointMessage,
+  checkpointOutputLimit,
+  nextExchange,
+  splitPoint,
+} from './compaction.ts';
 import { validateSettings } from './config.ts';
 import { calibration, estimate, measure, totalTokens, type MeasuredRequest } from './meter.ts';
 import { offloadImages, offloadMessage, prune } from './prune.ts';
@@ -33,14 +40,19 @@ export function configuration(stored: unknown, defaults: ContextSettings) {
 
 type ProjectMessages = RequestPreparation['projectMessages'];
 
-function pendingInputStart(log: SessionLogPort, projection: SessionContext) {
-  const pending = new Set<string>();
-  for (const entry of log.branch().reverse()) {
+const pendingInputs = defineProjection({
+  source: 'branch',
+  initial: () => new Set<string>(),
+  apply(pending, entry) {
     const message = transcriptMessage(entry)?.message;
-    if (!message) continue;
-    if (message.role === 'assistant' && !assistantFailed(message)) break;
-    if (message.role === 'user') pending.add(entry.id);
-  }
+    if (message?.role === 'assistant' && !assistantFailed(message)) pending.clear();
+    if (message?.role === 'user') pending.add(entry.id);
+  },
+  view: (pending) => new Set(pending),
+});
+
+function pendingInputStart(log: SessionLogPort, projection: SessionContext) {
+  const pending = pendingInputs(log);
   const first = projection.entries.findIndex(({ entryId }) => pending.has(entryId));
   return first === -1 ? projection.entries.length : first;
 }
@@ -105,43 +117,58 @@ export class ContextManagement {
     const binding = settings.summaryModel ? this.models.resolve(settings.summaryModel) : this.binding;
     if (!binding) throw new DomainError('invalid_input', 'Summary model is unavailable');
     const { model, capabilities } = binding;
-    // Retention is a soft target, but an entire retained exchange must leave room for a checkpoint.
-    const maximum = Math.max(
-      0,
-      Math.floor(
-        (Math.min(counts.budget, totalTokens(counts) - 1) - fixed - capabilities.maxTokens) / messageScale,
-      ) - 16,
-    );
-    const cut = Math.min(splitPoint(messages, retain, maximum), pendingInputStart(log, projection));
+    const protectedStart = pendingInputStart(log, projection);
+    let cut = Math.min(splitPoint(messages, retain), protectedStart);
     if (!cut) return;
-    const kept = messages.slice(cut);
-    const suffix = await this.measureContext(log, request, kept, projectMessages);
-    const retained = totalTokens(suffix.inputMeasurement);
-    // The target is aspirational; the retained suffix must leave room for a smaller
-    // checkpoint within the actual model input budget.
-    const available = Math.min(counts.budget, totalTokens(counts) - 1) - retained;
-    if (available <= 0) return;
-    const desired = target - retained;
-    const checkpointTarget = desired > 0 ? Math.min(desired, available) : available;
     let scale: number | undefined;
+    const summaryCalibration = () => (scale ??= calibration(log, model));
     const summaryRequest: LlmRequest = {
       model,
       systemPrompt:
         'Prepare a continuation checkpoint. Aim for at most ' +
-        checkpointTarget +
+        capabilities.maxTokens +
         ' tokens of checkpoint text.',
       messages: [],
       thinkingLevel: 'off',
-      maxTokens: capabilities.maxTokens,
       signal: request.signal,
     };
+    const summaryLimit = await checkpointOutputLimit(summaryRequest, binding, summaryCalibration);
+    const limit = Math.min(counts.budget, totalTokens(counts) - 1);
+    let kept: NativeMessage[];
+    let retained: number;
+    let outputLimit: number;
+    // Measure the complete projection, including checkpoint framing and plugin contributions.
+    // Drop whole exchanges only while the preferred retention leaves insufficient summary space.
+    for (;;) {
+      kept = messages.slice(cut);
+      const suffix = await this.measureContext(
+        log,
+        request,
+        [checkpointMessage(''), ...kept],
+        projectMessages,
+      );
+      retained = totalTokens(suffix.inputMeasurement);
+      outputLimit = Math.min(summaryLimit, Math.floor((limit - retained) / messageScale));
+      if (outputLimit >= summaryLimit || cut === protectedStart) break;
+      cut = Math.min(nextExchange(messages, cut), protectedStart);
+    }
+    if (outputLimit <= 0) return;
+    const checkpointTarget = Math.min(
+      outputLimit,
+      Math.max(1, Math.floor((target - retained) / messageScale)),
+    );
+    summaryRequest.systemPrompt =
+      'Prepare a continuation checkpoint. Aim for at most ' +
+      checkpointTarget +
+      ' tokens of checkpoint text.';
+    summaryRequest.maxTokens = outputLimit;
     const onRequest = recordModelRequests(log, { purpose: 'summary', taskId }, this.auditRequest);
     const summary = await checkpoint(
       summaryRequest,
       binding,
       projection.entries.slice(0, cut).map(({ message, entryId }) => offloadMessage(message, entryId)),
       (outgoing) => requestModel(binding, outgoing, { retry: this.retry, onRequest }),
-      () => (scale ??= calibration(log, model)),
+      summaryCalibration,
     );
     const next = await this.measureContext(log, request, [summary, ...kept], projectMessages);
     validateRequestSnapshot(next);

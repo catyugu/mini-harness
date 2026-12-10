@@ -4,7 +4,6 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./graph-api": "./src/browser/graph-api.ts",
     "./http": "./src/browser/http.ts",
     "./projection-api": "./src/browser/projection-api.ts",
     "./remote-store": "./src/browser/remote-store.ts",

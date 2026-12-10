@@ -4,15 +4,15 @@ Previews and downloads workspace files and conversation attachments. It owns pre
 
 ## Activation and public API
 
-The [web Profile](../../../profiles/web.yml) enables `mini-harness/plugins/file-preview` as `file-preview`. It has no configuration. The server injects Routes, Workspaces, Profile Scopes and File Access; the browser injects `miniTabs`, `miniSlots` and `miniProjections`, with file-tree navigation used when available. When the Prompt service is active, File Preview contributes guidance for linking to workspace files in assistant replies.
+The [web Profile](../../../profiles/web.yml) enables `mini-harness/plugins/file-preview` as `file-preview`. It has no configuration. The server injects Routes, Workspaces, Profile Scopes and File Access; the browser injects `miniTabs`, `miniSlots`, `miniProjections`, `miniSessions` and `miniMarkdown`, with file-tree navigation used when available. When the Prompt service is active, File Preview contributes guidance for linking to workspace files in assistant replies.
 
-Browser plugins import [`mini-harness/file-preview`](../../client/workspaces/src/browser/file-preview.ts) and inject `miniFilePreview`. `open(resource, owner?)` takes a typed resource and an optional workspace for its tab:
+Browser plugins import [`mini-harness/file-preview`](src/shared/preview.ts) and inject `miniFilePreview`. File Preview owns this contract and its implementation; Workspaces only owns workspace identity and path rules. `open(resource, owner?)` takes a typed resource and an optional workspace for its tab:
 
-| Resource     | Identity and content owner                                                      |
-| ------------ | ------------------------------------------------------------------------------- |
-| `workspace`  | Workspace ID and relative path, read through the selected File Access provider. |
-| `attachment` | Session ID and attachment ID, original name and MIME type.                      |
-| `memory`     | Stable key, base64 data, name, MIME type and caller-owned abort signal.         |
+| Resource     | Identity and content owner                                                                                                           |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `workspace`  | Workspace ID and relative path, read through the selected File Access provider.                                                      |
+| `attachment` | Session ID and attachment ID, original name and MIME type.                                                                           |
+| `memory`     | Caller-owned abort signal plus stable key, base64 data, name and MIME type. Keys for different caller lifetimes never share content. |
 
 Inside a browser plugin with a workspace ID, a text file can be opened with:
 
@@ -28,7 +28,7 @@ The [server routes](src/server/setup.ts) expose `GET /api/workspaces/:id/files/p
 
 Sidebar tabs use the resource name; the preview toolbar shows the workspace-relative path for files and the resource name for attachments and memory resources.
 
-Text previews are bounded, decoded as UTF-8 and marked when truncated. The Markdown toolbar switches between the sanitized rendered view and source. Copy and Download read the original file when clicked, with a 16 MiB limit for workspace files. Copy is available for UTF-8 text and works in either Markdown mode. Images and videos use recognized media types. Unsupported binary content can be downloaded. See [`shared/content.ts`](src/shared/content.ts) for supported formats and byte limits, and [`source.tsx`](src/browser/source.tsx) for display-line limits.
+Text previews are bounded, decoded as UTF-8 and marked when truncated. The Markdown toolbar switches between the sanitized rendered view and source. Copy and Download read the original file when clicked, with a 16 MiB limit for workspace files. Copy is available for UTF-8 text and works in either Markdown mode. Images and videos use recognized media types. Unsupported binary content can be downloaded. See [`shared/content.ts`](src/shared/content.ts) for supported formats and byte limits, and [`source.tsx`](../../client/file-preview/src/browser/source.tsx) for display-line limits.
 
 Rendered document links use the preview container's navigation. Relative paths resolve against the source workspace file, and paths beginning with `/` resolve from the workspace root. External URLs keep their normal browser behavior. Attachments and memory resources have no relative file base. Local file destinations open through the existing preview or directory browser. Document anchors are not supported: fragment-only links display a notice, and links to other files ignore the fragment.
 
@@ -36,7 +36,9 @@ Rendered document links use the preview container's navigation. Relative paths r
 
 A sidebar resource is keyed within its workspace. Workspace file previews use the [canonical workspace path](../../workspaces/README.md#file-views) for both identity and resource data. Reopening an equivalent path selects the existing tab. Canonical workspace paths and stored attachment identities restore across reloads; preview contents are fetched when displayed. Memory resources last for the caller’s browser lifetime. Workspace previews refresh on the shared file invalidation projection, tab activation, window focus and explicit refresh; external processes do not provide a continuous filesystem-watch guarantee.
 
-Only one preview dialog is active per preview plugin. Opening another or changing workspaces closes it. Copy and Download follow the view lifetime and continue during a preview refresh. Closing a view cancels its requests and revokes media object URLs. Aborting a `memory` resource's caller signal also closes its tab or dialog; persistent attachments remain Sessions-owned and are not deleted by closing their preview.
+The feature's [resource provider](../../client/ui-runtime/README.md#shared-resource-reads) shares content reads by canonical identity across tabs and dialogs. Attachment bytes are acquired from Client Sessions, so previews and history images share the same underlying read. Each view owns a consumer lease; closing it releases its subscriptions and media object URLs, while another consumer keeps shared work alive. The last release cancels the load, and unloading the provider waits for pending cleanup. The provider owns file invalidation and focus listeners once for all views.
+
+Only one preview dialog is active per preview plugin. Opening another or changing workspaces closes it. Copy and Download follow the view lifetime and continue during a preview refresh. Aborting a `memory` resource's caller signal also closes its tab or dialog; persistent attachments remain Sessions-owned and are not deleted by closing their preview.
 
 Read failures and unsupported media are presented in the view. Source content is rendered as text, and Markdown uses the shared sanitized renderer. This package provides read-only inspection, not a file editor.
 

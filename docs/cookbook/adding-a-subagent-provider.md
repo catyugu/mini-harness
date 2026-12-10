@@ -1,6 +1,6 @@
 # Run a child agent with a selected provider
 
-Child agents use ordinary Sessions, Conversation Execution and model providers. To supply another backend, [register a model provider](adding-a-model-provider.md), then select it for a child Run.
+Child agents use ordinary Sessions, Conversation and model providers. To supply another backend, [register a model provider](adding-a-model-provider.md), then select it for a child Run.
 
 ## Configure model-driven delegation
 
@@ -12,10 +12,10 @@ Use the returned `sessionId` to find the child in the conversation tree and the 
 
 The complete [Task notes follow-up endpoint](../examples/task-notes/plugin.ts) demonstrates this sequence:
 
-1. Inject Sessions, Conversation Execution, Models and Profile Scopes through Cordis.
+1. Inject Sessions, Conversation, Models and Profile Scopes through Cordis.
 2. Validate the parent and message; prepare `session:<parentId>` before resolving scoped model services.
 3. Read the parent's committed model and verify it resolves in that composition.
-4. Create the child with `await harnessSessions.create({ ownerId: parentId, title })` and send `harnessConversationExecution.send(child.id, { message, model, origin })`.
+4. Create the child with `await harnessSessions.create({ ownerId: parentId, title })` and send `harnessConversation.send(child.id, { message, model, origin })`.
 5. Capture the handle from `currentRun(child.id)`, wait for it and use its Run ID to retrieve the saved result.
 
 After enabling Task notes and sending a parent message with a configured model, call its authenticated `POST /api/extensions/task-notes/follow-up` endpoint with `parentId` and `message`. The response waits for the result. Disconnecting ends the wait. The child Run continues independently.

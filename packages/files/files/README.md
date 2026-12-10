@@ -34,4 +34,6 @@ There is no public `mini-harness/files` SDK constructor or Files Config schema. 
 
 Files owns the tools and its Web adapter owns the routes. The browser companion owns the tab and completion contributions. Tool invocations use their Task cancellation signal; file mutations rely on File Access's atomic publication. Unloading the feature removes its contributions without changing workspace files.
 
+The browser directory provider shares reads by workspace and canonical path while each tab retains its own expansion intent. File invalidations and window focus refresh the provider once. Hidden tabs suspend their demand; another visible consumer can keep the same directory loaded. Final release cancels work, and provider disposal drains pending reads. The Files-owned [`tree` contract](src/shared/tree.ts) declares the optional `miniFileTree` navigation capability consumed by File Preview.
+
 [Policy tests](tests/policy.test.ts) cover explicit reads, workspace-relative and absolute search and writes, and the state exclusion. [Files browser tests](../../../test/browser/files.spec.ts) cover directory navigation, previews and replay of write and edit cards. See [frontend coordination](../../../docs/subsystems/frontend.md) for the neighboring view owners.

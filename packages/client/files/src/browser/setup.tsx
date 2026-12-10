@@ -1,16 +1,41 @@
 import './style.css';
-import type { WorkspaceView } from '@mini-harness/client-workspaces/browser/file-views';
+import type { DirectoryScope } from '@mini-harness/files/tree';
+import type {} from '@mini-harness/client-workspaces/browser/api';
+import type {} from '@mini-harness/file-preview/preview';
 import { isCanonicalWorkspacePath, normalizeWorkspacePath } from '@mini-harness/workspaces/path';
 import type { Context } from 'mini-harness/cordis';
 import { fileCompletion } from './completion.ts';
 import type { RightTabViewProps } from '@mini-harness/ui-layout/browser/api';
-import { createTree, type Directory } from './data.ts';
+import { createTree, readDirectory, type Directory, type DirectoryResource } from './data.ts';
+import { createResourceProvider } from '@mini-harness/ui-runtime/resource';
 import { en, zh } from './locale.ts';
 import { FileTree } from './tree.tsx';
 import { registerMutationRecords } from './mutation-records.tsx';
 
 function setup(ctx: Context) {
   ctx.locale.register('files', { en, zh });
+  const directories = createResourceProvider(
+    {
+      key: ({ workspaceId, path }: DirectoryResource) => JSON.stringify([workspaceId, path]),
+      load: ({ workspaceId, path }: DirectoryResource, signal: AbortSignal) =>
+        readDirectory(ctx, { workspaceId }, path, signal),
+    },
+    ctx.fiber.signal,
+    (error) => ctx.logger.error(error),
+  );
+  ctx.effect(() => () => directories.dispose());
+  ctx.miniProjections.register('files', {
+    sync(_revision, reconnect, id) {
+      return directories.invalidate(({ workspaceId }) => reconnect || !id || id === workspaceId);
+    },
+  });
+  window.addEventListener(
+    'focus',
+    () => {
+      void directories.invalidate();
+    },
+    { signal: ctx.fiber.signal },
+  );
   const models = new WeakMap<AbortSignal, ReturnType<typeof createTree>>();
   const preview = {
     getSnapshot: () => Boolean(ctx.get('miniFilePreview')),
@@ -29,7 +54,7 @@ function setup(ctx: Context) {
       (owner: RightTabViewProps<Directory>) => {
         let model = models.get(owner.signal);
         if (!model) {
-          model = createTree(ctx, owner.data, owner.scope, owner.signal);
+          model = createTree(ctx, directories, owner.data, owner.scope, owner.signal);
           models.set(owner.signal, model);
         }
         model.setActive(owner.active);
@@ -77,7 +102,7 @@ function setup(ctx: Context) {
       'files',
     ),
   });
-  function open(path: string, { workspaceId }: WorkspaceView) {
+  function open(path: string, { workspaceId }: DirectoryScope) {
     path = normalizeWorkspacePath(path);
     tab.open({ owner: workspaceId, key: path, data: { path, expanded: new Set() } });
   }

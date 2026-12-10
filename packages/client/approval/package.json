@@ -15,7 +15,7 @@
     "react": "19.3.1",
     "@mini-harness/approval": "workspace:*",
     "@mini-harness/client-conversation": "workspace:*",
-    "@mini-harness/conversation-execution": "workspace:*",
+    "@mini-harness/conversation": "workspace:*",
     "@mini-harness/ui-components": "workspace:*",
     "@mini-harness/ui-runtime": "workspace:*",
     "@mini-harness/ui-slots": "workspace:*"

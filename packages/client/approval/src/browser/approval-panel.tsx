@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { Button, IconButton } from '@mini-harness/ui-components';
 import type { Context } from 'mini-harness/cordis';
+import type { CurrentSession } from '@mini-harness/client-conversation/browser/session-data';
 import { approvalChoices, type ApprovalChoice, type PendingApproval } from '@mini-harness/approval/shared';
-import { isRunning } from '@mini-harness/conversation-execution/stream';
+import { isRunning } from '@mini-harness/conversation/stream';
 import type { SlotViewProps, PropsLocale, TranslateNS } from '@mini-harness/ui-slots/browser/api';
-import type { ClientSession } from '@mini-harness/client-conversation/browser/session-data';
 
 function ApprovalCard({
   approval,
@@ -53,22 +53,11 @@ function ApprovalCard({
 
 export function approvalView(ctx: Context) {
   const { miniSelection: selection, miniApprovals: approvals } = ctx;
-  let session: ClientSession | undefined;
-  const attach = () => {
-    session = selection.activeConversation
-      ? ctx.miniSessions.acquire(
-          selection.activeConversation,
-          AbortSignal.any([selection.signal, ctx.fiber.signal]),
-        )
-      : undefined;
-  };
-  ctx.on('selection/changed', attach);
-  attach();
-  const empty = { getSnapshot: () => undefined, subscribe: (_listener: () => void) => () => {} };
+  const current: CurrentSession = ctx.miniSessions.current;
   const report = (error: unknown) => ctx.emit('conversation/feedback', error);
   return ctx.miniSlots.bind(
     (_owner: SlotViewProps) => ({
-      hooks: { selection, approvals, session: () => session ?? empty },
+      hooks: { selection, approvals, session: current },
       decide: async (approval: PendingApproval, choice: ApprovalChoice) => {
         if (selection.activeConversation !== approval.sessionId) return;
         try {
@@ -78,7 +67,7 @@ export function approvalView(ctx: Context) {
         }
       },
       cancel: () => {
-        void session?.cancel().catch(report);
+        void current.current()?.cancel().catch(report);
       },
     }),
     function Approvals({ signal, useSelection, useApprovals, useSession, decide, cancel, t, text }) {
@@ -99,12 +88,12 @@ export function approvalView(ctx: Context) {
               />
             ))}
           </div>
-          {run && isRunning(run.run) && (
+          {run && isRunning(run.data?.run) && (
             <div className="ui-row approval-actions">
               <IconButton
                 name="stop"
                 label={t('stopResponse')}
-                disabled={run.status === 'cancelling'}
+                disabled={run.operation === 'cancel'}
                 onClick={cancel}
               />
             </div>

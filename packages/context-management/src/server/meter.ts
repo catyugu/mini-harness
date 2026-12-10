@@ -1,4 +1,4 @@
-import { modelRecord } from '@mini-harness/conversation-execution/model-requests';
+import { modelRecord } from '@mini-harness/conversation/model-requests';
 import type {
   InputMeasurement,
   InputTokenCounts,
@@ -8,6 +8,7 @@ import type {
   NativeMessage,
 } from '@mini-harness/llm/api';
 import type { SessionLogReader } from '@mini-harness/sessions/log-api';
+import { defineProjection } from '@mini-harness/sessions/projection';
 import { DomainError } from '@mini-harness/platform/errors';
 
 function units(character: string) {
@@ -65,26 +66,27 @@ export function estimate(request: Pick<LlmRequest, 'systemPrompt' | 'tools' | 'm
   };
 }
 
-/** Use the newest same-model provider usage with an uncalibrated input estimate. */
-export function calibration(log: SessionLogReader, model: LlmRequest['model']) {
-  for (const entry of log.entries().reverse()) {
+/** Calibration is derived incrementally from recorded requests and provider usage. */
+const calibrations = defineProjection({
+  source: 'log',
+  initial: () => new Map<string, number>(),
+  apply(scales, entry, log) {
     const attempt = modelRecord(entry);
-    if (attempt?.type !== 'model-attempt' || !attempt.usage) continue;
+    if (attempt?.type !== 'model-attempt' || !attempt.usage) return;
     const { input, cacheRead, cacheWrite } = attempt.usage;
     const actual = input + cacheRead + cacheWrite;
-    if (!Number.isFinite(actual) || actual <= 0) continue;
+    if (!Number.isFinite(actual) || actual <= 0) return;
     const request = modelRecord(log.entry(attempt.requestId));
-    if (
-      request?.type !== 'model-request' ||
-      !request.request.inputMeasurement?.estimated ||
-      request.request.model.provider !== model.provider ||
-      request.request.model.id !== model.id
-    )
-      continue;
+    if (request?.type !== 'model-request' || !request.request.inputMeasurement?.estimated) return;
     const raw = request.request.inputMeasurement.uncalibratedTokens;
-    if (raw && Number.isFinite(raw) && raw > 0) return actual / raw;
-  }
-  return 1;
+    if (raw && Number.isFinite(raw) && raw > 0)
+      scales.set(JSON.stringify(request.request.model), actual / raw);
+  },
+  view: (scales) => new Map(scales),
+});
+
+export function calibration(log: SessionLogReader, model: LlmRequest['model']) {
+  return calibrations(log).get(JSON.stringify(model)) ?? 1;
 }
 
 export type MeasuredRequest = LlmRequest & { maxTokens: number; inputMeasurement: InputMeasurement };

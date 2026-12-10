@@ -221,21 +221,7 @@ export const inject = [
 
 export function apply(ctx) {
   const { miniComposer, miniModels } = ctx;
-  let session;
-  let unsubscribe;
-  const listeners = new Set();
-  const notify = () => { for (const listener of listeners) listener(); };
-  function select() {
-    unsubscribe?.();
-    const id = ctx.miniSelection.activeConversation;
-    session = id ? ctx.miniSessions.acquire(id, AbortSignal.any([ctx.fiber.signal, ctx.miniSelection.signal])) : undefined;
-    unsubscribe = session?.subscribe(notify);
-    notify();
-  }
-  ctx.on('selection/changed', select);
-  ctx.effect(() => () => { unsubscribe?.(); listeners.clear(); });
-  select();
-  const current = { getSnapshot: () => session?.getSnapshot(), subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener); } };
+  const current = ctx.miniSessions.current;
   ctx.miniSlots.register('app.body', ctx.miniSlots.bind(() => ({
     hooks: { session: current, models: miniModels },
     async send() {
@@ -244,7 +230,7 @@ export function apply(ctx) {
       await miniComposer.send();
     },
   }), function Replacement({ signal, useSession, useModels, send }) {
-    const response = useSession(value => value?.history?.timeline.findLast(
+    const response = useSession(value => value?.data?.timeline.findLast(
       entry => entry.type === 'message' && entry.role === 'assistant',
     )?.content[0]?.text);
     const available = useModels(value => value.models.some(model => model.configured));
@@ -268,10 +254,12 @@ export function apply(ctx) {
   });
   await page.goto(host.url + '/#token=' + host.token);
   const session = page.waitForResponse(
-    (response) => response.request().method() === 'POST' && response.url().endsWith('/sessions'),
+    (response) => response.request().method() === 'POST' && response.url().endsWith('/conversations'),
   );
   await page.getByRole('button', { name: 'Send from replacement' }).click();
-  const { id } = await (await session).json();
+  const {
+    session: { id },
+  } = await (await session).json();
   const permission = await page.request.get(host.url + '/api/sessions/' + id + '/permissions', {
     headers: { Authorization: 'Bearer ' + host.token },
   });

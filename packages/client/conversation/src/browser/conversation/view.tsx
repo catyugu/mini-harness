@@ -1,15 +1,14 @@
 import type { Context } from 'mini-harness/cordis';
 import { Slot } from '@mini-harness/ui-slots/browser/slot';
-import { isRunning } from '@mini-harness/conversation-execution/stream';
+import { isRunning } from '@mini-harness/conversation/stream';
 import type { SlotViewProps } from '@mini-harness/ui-slots/browser/api';
-import { bindSelectedSession } from './session-binding.ts';
 import { hasContent } from './timeline.ts';
 import { RunSummary } from './run-summary.tsx';
 import { QueueView } from './queue-view.tsx';
 
 export function mountConversationLayout(ctx: Context) {
   const { miniSelection: selection, miniSessions: sessions, miniComposer: composer } = ctx;
-  const current = bindSelectedSession(ctx);
+  const current = ctx.miniSessions.current;
   const updateTitle = () =>
     ctx.miniHeader.setTitle(
       sessions.find(selection.activeConversation)?.title ?? { en: 'New conversation', zh: '新建对话' },
@@ -53,39 +52,24 @@ export function mountConversationLayout(ctx: Context) {
     'app.body',
     slots.bind(
       (_owner: SlotViewProps) => ({
-        hooks: { session: current, composer, selection, sessions, feedback: feedbackSource },
+        hooks: { session: current, composer, feedback: feedbackSource },
         outlets: { welcomeOutlet, historyOutlet, headerOutlet, composerOutlet, footerOutlet },
         cancel(id?: string) {
           void current.current()?.cancelQueue(id).catch(report);
         },
       }),
-      function Conversation({
-        useSession,
-        useComposer,
-        useSelection,
-        useSessions,
-        useFeedback,
-        outlets,
-        cancel,
-        t,
-        formatError,
-      }) {
+      function Conversation({ useSession, useComposer, useFeedback, outlets, cancel, t, formatError }) {
         const state = useSession((value) => value);
         const draft = useComposer((value) => value);
-        const selected = useSelection((value) => value.sessionId);
-        const session = useSessions((values) => values.find((item) => item.id === selected));
+        const session = state?.data?.summary;
         const message = useFeedback((value) => value);
-        const runError = state?.loadError ?? state?.connectionError;
+        const runError = state?.error;
         let feedback = '';
         if (typeof message === 'string') feedback = message;
         else if (message !== undefined) feedback = formatError(message);
         const { welcomeOutlet, historyOutlet, headerOutlet, composerOutlet, footerOutlet } = outlets;
-        const busy = state?.status === 'loading' || draft.awaitingAcceptance;
-        const showWelcome =
-          !busy &&
-          !isRunning(state?.run) &&
-          !state?.history?.timeline.some(hasContent) &&
-          !state?.queue.some(({ mode }) => mode === 'steer');
+        const busy = state?.connection === 'loading' || draft.awaitingAcceptance;
+        const showWelcome = !busy && !isRunning(state?.data?.run) && !state?.data?.timeline.some(hasContent);
         return (
           <div className="conversation">
             <section id="welcome" className="welcome" hidden={!showWelcome}>
@@ -103,7 +87,7 @@ export function mountConversationLayout(ctx: Context) {
               <div id="composerHeader" className="ui-pane-list">
                 <Slot outlet={headerOutlet} />
               </div>
-              <QueueView queue={state?.queue ?? []} cancel={cancel} t={t} />
+              <QueueView queue={state?.data?.queue ?? []} cancel={cancel} t={t} />
               <div id="runError" className="status error" role="status">
                 {runError === undefined ? '' : formatError(runError)}
               </div>
@@ -135,6 +119,15 @@ export function mountConversationLayout(ctx: Context) {
       },
       'conversation',
     ),
-    { key: 'conversation' },
+    {
+      key: 'conversation',
+      children: [
+        'workspace.welcome',
+        'conversation.history',
+        'conversation.composer-header',
+        'conversation.composer-view',
+        'conversation.composer-footer',
+      ],
+    },
   );
 }

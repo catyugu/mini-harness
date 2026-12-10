@@ -2,12 +2,11 @@ import { Slot } from '@mini-harness/ui-slots/browser/slot';
 import { useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from 'react';
 import { Icon, IconButton, OverflowActions } from '@mini-harness/ui-components';
 import type { SlotViewProps, TranslateNS, PropsLocale } from '@mini-harness/ui-slots/browser/api';
-import { bindSelectedSession } from './session-binding.ts';
 import type { Context } from 'mini-harness/cordis';
 import { createComposer, emptySuggestions, type Suggestions } from './composer.ts';
-import { isRunning } from '@mini-harness/conversation-execution/stream';
+import { isRunning } from '@mini-harness/conversation/stream';
 import { decodedSize } from '@mini-harness/input/attachment';
-import type { PreviewResource } from '@mini-harness/client-workspaces/browser/file-preview';
+import type { PreviewResource } from '@mini-harness/file-preview/preview';
 import type { DraftAttachment } from '../composer-api.ts';
 import { FileAttachment } from './attachment-view.tsx';
 
@@ -106,7 +105,7 @@ function SuggestionList({
 
 export function registerComposer(ctx: Context) {
   const { miniComposer: model, miniSelection: selection } = ctx;
-  const current = bindSelectedSession(ctx);
+  const current = ctx.miniSessions.current;
   const preview = {
     getSnapshot: () => Boolean(ctx.get('miniFilePreview')),
     subscribe: (listener: () => void) =>
@@ -199,7 +198,7 @@ export function registerComposer(ctx: Context) {
           void current.current()?.cancel().catch(report);
         },
         report,
-        visit: () => selection.signal,
+        visit: () => ctx.miniSessions.current.signal,
       }),
       function Composer({
         signal,
@@ -228,14 +227,14 @@ export function registerComposer(ctx: Context) {
         const run = useSession((value) => value);
         const { policy, primary, submit, tools } = outlets;
         const hasInput = Boolean(draft.text.trim() || attachments.length || draft.loading);
-        const showStop = isRunning(run?.run) && !hasInput;
+        const showStop = isRunning(run?.data?.run) && !hasInput;
         const disabled =
           !hasInput ||
           draft.loading ||
           draft.awaitingAcceptance ||
-          run?.status === 'loading' ||
-          Boolean(run?.mutating) ||
-          Boolean(revision && !run?.history?.timeline.some(({ id }) => id === revision.sourceEntryId));
+          Boolean(run && !run.data) ||
+          Boolean(run?.operation) ||
+          Boolean(revision && !run?.data?.timeline.some(({ id }) => id === revision.sourceEntryId));
         const form = useRef<HTMLFormElement>(null);
         const suggestions = useRef<HTMLDivElement>(null);
         const [suggestionState, setSuggestions] = useState(emptySuggestions);
@@ -262,7 +261,7 @@ export function registerComposer(ctx: Context) {
 
         const label =
           revision &&
-          (!run?.history?.timeline.some(({ id }) => id === revision.sourceEntryId)
+          (!run?.data?.timeline.some(({ id }) => id === revision.sourceEntryId)
             ? t('historyChanged')
             : t('editing'));
         return (
@@ -354,7 +353,7 @@ export function registerComposer(ctx: Context) {
                     name="stop"
                     label={t('stopResponse')}
                     data-variant="primary"
-                    disabled={run?.status === 'cancelling'}
+                    disabled={run?.operation === 'cancel'}
                     onClick={() => {
                       if (!signal.aborted) cancel();
                     }}
@@ -371,6 +370,14 @@ export function registerComposer(ctx: Context) {
       },
       'conversation',
     ),
-    { key: 'composer' },
+    {
+      key: 'composer',
+      children: [
+        'conversation.composer-policy',
+        'conversation.composer-primary',
+        'conversation.composer-submit',
+        'conversation.composer',
+      ],
+    },
   );
 }

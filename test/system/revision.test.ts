@@ -1,3 +1,4 @@
+import { readEventsUntil } from '../support/runs.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -31,7 +32,7 @@ test('conversation edits branch the native session instead of appending and enfo
   );
   assert.ok(first?.id, 'Session Log identity must be present on persisted user messages');
   assert.ok(before.leafId, 'API must expose current branch leaf');
-  const { harnessConversationExecution: execution } = app.runtime.ctx;
+  const { harnessConversation: execution } = app.runtime.ctx;
   const beforeProjection = execution.history(session.id)!;
   const invalid = [
     { message: 'Invalid model', model: { provider: 'unknown-provider', id: 'unknown-model' } },
@@ -48,7 +49,7 @@ test('conversation edits branch the native session instead of appending and enfo
       expectedLeafId: beforeProjection.leafId,
       ...input,
     });
-    if (result.status === 200) assert.equal((await finish(session.id)).body.run.state, 'failed');
+    if (result.status === 202) assert.equal((await finish(session.id)).body.run.state, 'failed');
     else assert.equal(result.status, 400, JSON.stringify(result.body));
     const unchanged = execution.history(session.id)!;
     assert.equal(
@@ -60,7 +61,7 @@ test('conversation edits branch the native session instead of appending and enfo
       unchanged.timeline.filter((entry) => entry.type !== 'termination'),
       beforeProjection.timeline,
     );
-    if (result.status === 200) assert.equal(unchanged.timeline.at(-1)?.type, 'termination');
+    if (result.status === 202) assert.equal(unchanged.timeline.at(-1)?.type, 'termination');
     assert.deepEqual(unchanged.selection, beforeProjection.selection);
   }
   const log = app.runtime.ctx.harnessSessions.log(session.id);
@@ -78,18 +79,21 @@ test('conversation edits branch the native session instead of appending and enfo
     expectedLeafId: before.leafId,
     message: 'Revised first',
   });
-  assert.equal(revision.status, 200, JSON.stringify(revision.body));
-  assert.ok(revision.body.inputEntryId, 'Revision receipt must acknowledge the committed input');
-  const replay = await fetch(base + '/api/sessions/' + session.id + '/events?run=' + revision.body.id, {
+  assert.equal(revision.status, 202, JSON.stringify(revision.body));
+  assert.ok(revision.body.messageId, 'Revision receipt acknowledges durable message acceptance');
+  const finished = await finish(session.id);
+  assert.equal(finished.body.run.state, 'completed');
+  const replay = await fetch(base + '/api/sessions/' + session.id + '/events', {
     headers,
   });
   assert.equal(replay.status, 200);
-  const snapshot = JSON.parse(expectPresent((await replay.text()).trim().split('\n')[0], 'replay snapshot'));
-  assert.equal(snapshot.type, 'snapshot');
+  const snapshot = expectPresent(
+    (await readEventsUntil(replay, (event) => event.type === 'snapshot'))[0],
+    'replay snapshot',
+  );
+  assert.ok(snapshot.type === 'snapshot');
   assert.match(JSON.stringify(snapshot.timeline), /Revised first/);
   assert.doesNotMatch(JSON.stringify(snapshot.timeline), /Original (first|second)/);
-  const finished = await finish(session.id);
-  assert.equal(finished.body.run.state, 'completed');
   const after = (await request('/sessions/' + session.id + '/history')).body;
   assert.ok(
     after.timeline.some(
@@ -134,7 +138,8 @@ test('conversation edits branch the native session instead of appending and enfo
     assert.equal(rejected.status, status);
   }
   assert.equal(execution.history(session.id).leafId, after.leafId);
-  assert.deepEqual(execution.queue(session.id), []);
+  assert.equal(execution.snapshot(session.id).queue.length, invalid.length);
+  assert.ok(execution.snapshot(session.id).queue.every(({ state }) => state === 'failed'));
   const exportFile = expectPresent(
     app.runtime.ctx.harnessSessions.export([session.id])[0],
     'exported session',

@@ -1,4 +1,4 @@
-import { messageRecord, transcriptMessage } from '@mini-harness/conversation-execution/transcript';
+import { messageRecord, transcriptMessage } from '@mini-harness/conversation/transcript';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { scopeParentOf } from '@mini-harness/plugin-api/scopes';
@@ -9,12 +9,8 @@ import {
   replaceContext,
   modelMessages,
   storedMessage,
-} from '@mini-harness/conversation-execution/model-context';
-import {
-  acceptToolResult,
-  recordToolExecution,
-  toolRecord,
-} from '@mini-harness/conversation-execution/tool-journal';
+} from '@mini-harness/conversation/model-context';
+import { acceptToolResult, recordToolExecution, toolRecord } from '@mini-harness/conversation/tool-journal';
 import { fixture } from '../support/api-fixture.ts';
 import { sendRun } from '../support/runs.ts';
 import { expectPresent } from '../support/required.ts';
@@ -243,7 +239,7 @@ test('fork inherits complete context, accepted tool results and original uploads
   const { app, request, finish } = await fixture(t);
   const {
     harnessSessions: sessions,
-    harnessConversationExecution: execution,
+    harnessConversation: execution,
     harnessConversationPermissions: permissions,
   } = app.runtime.ctx;
   const owner = await sessions.create({ workspaceId: null });
@@ -390,7 +386,7 @@ test('fork inherits complete context, accepted tool results and original uploads
     transcriptMessage(forkLog.entry(original.inputEntryId))?.messageId,
     transcriptMessage(log.entry(original.inputEntryId))?.messageId,
   );
-  assert.deepEqual(execution.queue(fork.id), []);
+  assert.deepEqual(execution.snapshot(fork.id).queue, []);
   assert.equal(execution.result(fork.id, original.id), undefined);
   assert.equal(execution.info(fork.id), undefined);
   assert.throws(() => execution.retryInput(fork.id, original.id), /no longer the failed/);
@@ -413,16 +409,20 @@ test('fork inherits complete context, accepted tool results and original uploads
   );
 
   assert.equal(await sendRun(live, fork.id, 'Continue independently'), 'Mock response');
-  const executionAfterRestart = live.harnessConversationExecution;
-  const revision = await executionAfterRestart.reviseAndStart(fork.id, {
+  const executionAfterRestart = live.harnessConversation;
+  const revision = await executionAfterRestart.revise(fork.id, {
     sourceEntryId: original.inputEntryId,
     expectedLeafId: executionAfterRestart.history(fork.id).leafId,
     message: 'Edit the inherited input',
   });
+  assert.ok(revision);
   const task = executionAfterRestart.currentRun(fork.id);
   await task?.result;
   assert.equal(
-    expectPresent(executionAfterRestart.result(fork.id, revision.id), 'revision settlement').run.state,
+    expectPresent(
+      executionAfterRestart.result(fork.id, expectPresent(task, 'revision task').id),
+      'revision settlement',
+    ).run.state,
     'completed',
   );
 });

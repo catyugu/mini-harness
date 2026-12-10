@@ -558,3 +558,8 @@ button.file-card:hover {
 #composerPolicy:empty {
   display: none;
 }
+
+.conversation-result-receipt {
+  display: block;
+  height: 1px;
+}

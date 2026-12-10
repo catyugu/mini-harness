@@ -58,7 +58,7 @@ function registerApprovals(ctx: Context) {
   render();
 }
 export default {
-  inject: ['miniSelection', 'miniProjections', 'miniConfig', 'locale'],
+  inject: ['miniSelection', 'miniSessions', 'miniProjections', 'miniConfig', 'locale'],
   provide: ['miniApprovals'],
   async apply(ctx: Context) {
     ctx.locale.register('approval', { en, zh });

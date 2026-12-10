@@ -322,6 +322,7 @@ const setup = async (ctx: Context) => {
       );
     },
     'plugins',
+    ['settings.plugin'],
   );
   const ButtonView = ctx.miniSlots.bind(
     (_owner: SlotViewProps) => ({

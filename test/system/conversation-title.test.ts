@@ -1,4 +1,4 @@
-import { transcriptMessage } from '@mini-harness/conversation-execution/transcript';
+import { transcriptMessage } from '@mini-harness/conversation/transcript';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { setImmediate } from 'node:timers/promises';
@@ -14,7 +14,7 @@ test(
   async (t) => {
     const { app } = await fixture(t);
     const ctx = app.runtime.ctx;
-    const { harnessModels: models, harnessConversationExecution: execution, harnessSessions: sessions } = ctx;
+    const { harnessModels: models, harnessConversation: execution, harnessSessions: sessions } = ctx;
     const model = { provider: 'title-fixture', id: 'fixture' };
     const capabilities = {
       id: model.id,
@@ -87,7 +87,7 @@ test(
       app.runtime.configuration.update([{ id: 'conversation-title', disabled }]);
     const titleOf = (id: string) => sessions.get(id)?.title;
     const observedTitles = new Map<string, string | undefined>();
-    ctx.on('runs/input-accepted', (event) => {
+    ctx.on('conversation/input-delivered', (event) => {
       if (event.source === 'user') observedTitles.set(event.sessionId, titleOf(event.sessionId));
     });
 
@@ -143,7 +143,7 @@ test(
       })?.id,
       'first input',
     );
-    await execution.reviseAndStart(session.id, {
+    await execution.revise(session.id, {
       sourceEntryId,
       expectedLeafId: log.leafId,
       message: 'Revised',

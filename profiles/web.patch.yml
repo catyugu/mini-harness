@@ -26,8 +26,6 @@
       name: mini-harness/plugins/sessions-web
     - id: conversation-services
       name: mini-harness/plugins/conversation-services
-    - id: conversation-execution-web
-      name: mini-harness/plugins/conversation-execution-web
     - id: tool-policy-web
       name: mini-harness/plugins/tool-policy-web
     - id: ui-tool-policy

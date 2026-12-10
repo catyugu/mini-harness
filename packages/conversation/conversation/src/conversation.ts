@@ -1,0 +1,761 @@
+import { branchEntries, defineProjection } from '@mini-harness/sessions/projection';
+import { searchSessions } from './search.ts';
+import { eventDelivery, hasEvent, pendingEvents, postEvent, type SessionEvent } from './session-events.ts';
+import type { SessionCreation } from '@mini-harness/sessions/records';
+import type { Context } from 'mini-harness/cordis';
+import { DomainError } from '@mini-harness/platform/errors';
+import type { SessionCommit, SessionHistoryPosition, Sessions } from '@mini-harness/sessions/records';
+import { tagScope, scopeTarget } from '@mini-harness/plugin-api/scopes';
+import { terminal, type TaskContext, type TaskEvent, type TaskOptions } from '@mini-harness/tasks/api';
+import type { SessionLogReader } from '@mini-harness/sessions/log-api';
+import { isUserRecord, transcriptMessage } from './transcript.ts';
+import { submissionIdentity, prepareInboxSubmission, prepareRevision, recoverInput } from './inputs.ts';
+import { assertNoPendingInput, failedSubmission, Inbox, inboxNamespace, inboxProjection } from './inbox.ts';
+import {
+  isRunning,
+  recordPublisher,
+  type SessionEvent as ConversationEvent,
+  type SessionSnapshot,
+  type RunInfo,
+  type InputMessage,
+} from './shared/stream.ts';
+import { ActiveRun, SessionReplay } from './events.ts';
+import { createTimelineProjection } from './history.ts';
+import { projectTool, type ToolContentProjection } from './tool-projection.ts';
+import { recordRun, runAnswer, runProjection, runNamespace } from './run-records.ts';
+import { withExecutionInput } from './execution-input.ts';
+import { retryPolicy } from './retry-policy.ts';
+import { entryIdPattern } from '@mini-harness/sessions/log-api';
+import type {
+  BranchSelectionInput,
+  ConversationPort,
+  PreparedSubmission,
+  RevisionInput,
+  RunSubmission,
+} from './api.ts';
+
+const lanePrefix = 'conversation:';
+const interruptReason = new DOMException('Interrupted by a new message', 'AbortError');
+
+function assertHistoryPointer(value: unknown): asserts value is string | null {
+  if (value !== null && (typeof value !== 'string' || !entryIdPattern.test(value)))
+    throw new DomainError('invalid_input', 'Invalid history position');
+}
+
+const runInputs = defineProjection({
+  source: 'branch',
+  initial: () => new Map<string, string>(),
+  apply(inputs, entry) {
+    const message = transcriptMessage(entry);
+    const runId = isUserRecord(message) ? message.runId : eventDelivery(entry)?.runId;
+    if (runId) inputs.set(runId, entry.id);
+  },
+  view: (inputs) => inputs,
+});
+
+export class Conversation implements ConversationPort {
+  private readonly timeline = createTimelineProjection((id) => this.toolContent(id));
+  private readonly replays = new Map<string, SessionReplay>();
+  private readonly activeRuns = new Map<string, ActiveRun>();
+  private readonly waking = new Set<string>();
+
+  constructor(
+    private readonly ctx: Context,
+    private readonly registry: Sessions,
+  ) {}
+
+  retryPolicy(scope: Context, sessionId: string) {
+    return retryPolicy(scope, sessionId, this.ctx.fiber.signal);
+  }
+
+  private changed(id: string) {
+    void this.ctx
+      .parallel('conversation/execution-changed', id)
+      .catch((error) => this.ctx.logger.error(error));
+  }
+
+  busy(id: string) {
+    return this.laneTask(id) !== undefined;
+  }
+
+  currentRun(id: string) {
+    return this.activeRuns.get(id)?.handle;
+  }
+
+  private laneTask(id: string) {
+    return this.ctx.harnessTasks.active(lanePrefix + id);
+  }
+
+  private assertOpen() {
+    if (this.ctx.harnessTasks.sealed || this.ctx.fiber.signal.aborted)
+      throw new DomainError('unavailable', 'Conversation execution is closing');
+  }
+
+  private assertIdle(id: string) {
+    this.registry.assertAvailable(id);
+    this.assertOpen();
+    if (this.laneTask(id) || this.activeRuns.has(id))
+      throw new DomainError('conflict', 'Conversation is already running');
+  }
+
+  private startTask<T>(
+    provider: Context,
+    id: string,
+    work: (ctx: Context, task: TaskContext) => Promise<T>,
+    options?: Pick<TaskOptions, 'pool'>,
+  ) {
+    this.assertIdle(id);
+    const lane = lanePrefix + id;
+    return this.ctx.harnessTasks.start(
+      {
+        owner: lane,
+        lane,
+        ...options,
+        onEvent: (event) => this.taskChanged(id, event),
+        provider: this.ctx,
+        signal: provider.fiber.signal,
+      },
+      (task) =>
+        this.withRunContext(id, task, (ctx) =>
+          provider.fiber === this.ctx.fiber ? work(ctx, task) : task.runIn(provider, () => work(ctx, task)),
+        ),
+    );
+  }
+
+  runTask<T>(provider: Context, id: string, work: (ctx: Context, task: TaskContext) => Promise<T>) {
+    return this.startTask(provider, id, work);
+  }
+
+  private launch(id: string) {
+    this.registry.assertAvailable(id);
+    const log = this.registry.log(id);
+    const position = this.registry.historyPosition(id);
+    const unfinished = position && this.runHistory(id, position).history.unfinished();
+    if (unfinished) {
+      const interrupted = this.interruptedRun(log, unfinished);
+      recordRun(this.registry, interrupted);
+      this.runEnded(interrupted);
+    }
+    const pending = new Set([...new Inbox(log).pending().map(({ id }) => id), ...pendingEvents(log)]);
+    const policy = this.ctx.harnessProfileScopes.context(`session:${id}`).bail('runs/policy', id);
+    let run: ActiveRun;
+    const task = this.startTask(
+      this.ctx,
+      id,
+      async (ctx, task) => {
+        const strategy = ctx.get('harnessRunExecution');
+        if (!strategy)
+          throw new DomainError('unavailable', 'No conversation execution strategy is available');
+        return task.runIn(strategy.provider, () =>
+          withExecutionInput(
+            ctx,
+            log,
+            task,
+            (event) => run.publish(event),
+            (input) => strategy.execute(ctx, id, input),
+            () => this.inputRestriction(id),
+          ),
+        );
+      },
+      policy,
+    );
+    const result = task.result.finally(() => {
+      if (run.writeError) throw run.writeError;
+    });
+    run = new ActiveRun({ ...task, result }, pending, (event) => this.replay(id).publish(event));
+    void result.catch(() => {});
+    try {
+      recordRun(this.registry, this.projectRun(id, run));
+    } catch (error) {
+      task.cancel(error);
+      throw error;
+    }
+    this.activeRuns.set(id, run);
+    run.publish({ type: 'run', run: this.projectRun(id, run), summary: this.summary(id) });
+    this.changed(id);
+    return run.handle;
+  }
+
+  private projectRun(id: string, run: ActiveRun): RunInfo {
+    const { id: taskId, state, createdAt, startedAt, finishedAt, error } = run.handle.snapshot();
+    return {
+      id: taskId,
+      sessionId: id,
+      state,
+      createdAt,
+      ...(startedAt === undefined ? {} : { startedAt }),
+      ...(finishedAt === undefined ? {} : { finishedAt }),
+      ...(error === undefined ? {} : { error }),
+      inputEntryId: run.inputEntryId,
+      ...(run.answerEntryId === undefined ? {} : { answerEntryId: run.answerEntryId }),
+    };
+  }
+
+  private taskChanged(id: string, { type, task }: TaskEvent) {
+    if (type === 'cancelling') return;
+    const active = this.activeRuns.get(id);
+    const run = active?.handle.id === task.id ? active : undefined;
+    const ended = terminal(task.state);
+    try {
+      if (run && type === 'transition') {
+        const info = this.projectRun(id, run);
+        if (ended) {
+          try {
+            recordRun(this.registry, info);
+          } catch (error) {
+            run.writeError = new Error('Run settlement could not be saved', { cause: error });
+            this.ctx.logger.error('Could not record run ' + task.id, error);
+          }
+        }
+        if (ended) this.activeRuns.delete(id);
+        run.publish({ type: 'run', run: ended ? (this.info(id) ?? info) : info, summary: this.summary(id) });
+      }
+    } finally {
+      if (ended) {
+        if (run) {
+          this.activeRuns.delete(id);
+          if (!run.writeError) this.runEnded(this.projectRun(id, run));
+        }
+        const interrupted = run?.handle.signal.reason === interruptReason;
+        if (!run?.writeError) queueMicrotask(() => this.wake(id, interrupted ? undefined : run?.pending));
+      }
+      this.changed(id);
+    }
+  }
+
+  private runEnded(run: RunInfo) {
+    const target = scopeTarget(this.ctx, this.registry.runScope(run.sessionId));
+    void this.ctx.parallel(target, 'runs/ended', run).catch(this.reportObserverError);
+  }
+
+  private readonly reportObserverError = (error: unknown) =>
+    this.ctx.logger.warn(
+      error instanceof AggregateError ? error.errors.map(String).join('\n') : String(error),
+    );
+
+  private runHistory(id: string, position: SessionHistoryPosition) {
+    return runProjection.indexed(position, (after) =>
+      this.registry.pluginRecords(id, runNamespace, { after }),
+    );
+  }
+
+  info(id: string) {
+    const run = this.activeRuns.get(id);
+    if (run) return this.projectRun(id, run);
+    if (this.registry.logError(id)) return;
+    const position = this.registry.historyPosition(id);
+    if (!position) return;
+    const runs = this.runHistory(id, position);
+    if (!runs) return;
+    const latest = runs.latest;
+    if (
+      latest?.state === 'failed' &&
+      (latest.inputEntryId !== null ||
+        this.registry.inspectLog(id, (log) => failedSubmission(log, latest.id) !== undefined))
+    )
+      return { ...latest, retryable: true } as const;
+    return latest;
+  }
+
+  committed(id: string, { entry, previousLeafId, leafId }: SessionCommit) {
+    const run = this.activeRuns.get(id);
+    let inboxChanged = entry.type === 'plugin-record' && entry.namespace === inboxNamespace;
+    if (entry.id === leafId) {
+      try {
+        const message = transcriptMessage(entry);
+        if (run && message?.runId === run.handle.id) {
+          if (isUserRecord(message)) {
+            run.inputEntryId = entry.id;
+            if (message.messageId) inboxChanged = true;
+          } else if (message.message.role === 'assistant') {
+            run.answerEntryId = entry.id;
+          }
+        }
+        if (run && eventDelivery(entry)?.runId === run.handle.id && run.inputEntryId === null)
+          run.inputEntryId = entry.id;
+        const commit = this.timeline.entry(this.registry.log(id), entry);
+        if (entry.parentId === previousLeafId) {
+          const delta = { type: 'branch' as const, leafId, ...commit, ...this.status(id) };
+          if (run) run.publish(delta);
+          else this.replay(id).publish(delta);
+        } else this.publishSnapshot(id);
+      } catch (error) {
+        this.ctx.logger.error('Could not process conversation commit ' + entry.id, error);
+        this.publishSnapshot(id);
+      }
+    }
+    if (entry.type === 'branch-selection') this.publishSnapshot(id);
+    if (inboxChanged) {
+      this.replay(id).publish({ type: 'inputs', ...this.inputViews(id), ...this.status(id) });
+    } else if (entry.id !== leafId && entry.type !== 'branch-selection') this.metadataChanged(id);
+  }
+
+  settlements(id: string) {
+    const position = this.registry.historyPosition(id);
+    return (
+      (position &&
+        this.runHistory(id, position)
+          .history.settlements()
+          .map(({ data }) => data)) ??
+      []
+    );
+  }
+
+  async remove(id: string) {
+    await this.ctx.harnessTasks.removeOwner(lanePrefix + id);
+    this.replays.get(id)?.close();
+    this.replays.delete(id);
+  }
+
+  dispose() {
+    for (const replay of this.replays.values()) replay.close();
+    this.replays.clear();
+  }
+
+  private replay(id: string) {
+    let replay = this.replays.get(id);
+    if (!replay) this.replays.set(id, (replay = new SessionReplay()));
+    return replay;
+  }
+
+  private publishSnapshot(id: string) {
+    this.replay(id).publish({ ...this.snapshot(id), type: 'snapshot' });
+  }
+
+  metadataChanged(id: string) {
+    if (this.registry.get(id)) this.replay(id).publish({ type: 'summary', ...this.status(id) });
+  }
+
+  private status(id: string) {
+    const run = this.info(id);
+    return { summary: this.summary(id), ...(run ? { run } : {}) };
+  }
+
+  search(query: string, signal: AbortSignal) {
+    return searchSessions(this.registry, query, signal);
+  }
+
+  summary(id: string) {
+    const record = this.registry.assertAvailable(id);
+    const info = this.info(id);
+    const modified = this.registry.modifiedAt(record);
+    const run = info && {
+      id: info.id,
+      state: info.state,
+      createdAt: info.createdAt,
+      ...(info.finishedAt === undefined ? {} : { finishedAt: info.finishedAt }),
+      ...(info.error === undefined ? {} : { error: info.error }),
+    };
+    const lastRun = run?.finishedAt ?? run?.createdAt;
+    const scope = scopeTarget(this.ctx, this.registry.runScope(id));
+    const logError = this.registry.logError(id);
+    return {
+      ...record,
+      updatedAt: lastRun && lastRun > modified ? lastRun : modified,
+      waitingForUser: scope.bail(scope, 'conversation/waiting-for-user', id) === true,
+      ...(logError === undefined ? {} : { logError }),
+      ...(run === undefined ? {} : { run }),
+    };
+  }
+
+  summaries(ids: readonly string[] = []) {
+    const records = ids.length
+      ? [...new Set(ids)].flatMap((id) => this.registry.get(id) ?? [])
+      : this.registry.list();
+    return records.map(({ id }) => this.summary(id));
+  }
+
+  branches(id: string) {
+    this.registry.assertAvailable(id);
+    return this.registry.inspectLog(id, (log) => ({ leafId: log.leafId, heads: log.heads() }));
+  }
+
+  async create(input: Omit<RunSubmission, 'target'> & Pick<SessionCreation, 'workspaceId' | 'options'>) {
+    const { workspaceId, options, ...message } = input;
+    const origin = message.origin ?? { source: 'user' as const };
+    const scope = workspaceId ? this.ctx.harnessProfileScopes.context(`workspace:${workspaceId}`) : this.ctx;
+    const mode = message.mode ?? this.ctx.bail(scope, 'runs/default-message-mode') ?? 'interrupt';
+    const prepared = this.prepare({ ...message, origin, mode });
+    const session = await this.registry.createInitialized(
+      {
+        ...(workspaceId === undefined ? {} : { workspaceId }),
+        ...(options === undefined ? {} : { options }),
+      },
+      { records: [prepared.record], attachments: prepared.attachments },
+    );
+    this.wake(session.id);
+    return { session: this.summary(session.id), messageId: prepared.messageId };
+  }
+
+  prepare(
+    input: Omit<RunSubmission, 'target'> & { mode: NonNullable<RunSubmission['mode']> },
+  ): PreparedSubmission {
+    this.assertOpen();
+    const identity = submissionIdentity(input);
+    if (input.mode === undefined) throw new DomainError('invalid_input', 'Invalid message mode');
+    return prepareInboxSubmission(input, input.mode, identity);
+  }
+
+  inputRestriction(id: string) {
+    return this.ctx.bail(
+      scopeTarget(this.ctx, this.registry.runScope(id)),
+      'conversation/input-restriction',
+      id,
+    );
+  }
+
+  private assertInputAllowed(id: string) {
+    const reason = this.inputRestriction(id);
+    if (reason) throw new DomainError('conflict', reason);
+  }
+
+  send(id: string, input: RunSubmission) {
+    this.assertOpen();
+    this.registry.assertAvailable(id);
+    const identity = submissionIdentity(input);
+    const { origin, messageId } = identity;
+    const log = this.registry.log(id);
+    const inbox = new Inbox(log);
+    if (inbox.has(messageId)) return messageId;
+    if (origin.source === 'user') this.assertInputAllowed(id);
+    const target = input.target;
+    if (target !== undefined) {
+      if (
+        !target ||
+        typeof target !== 'object' ||
+        Array.isArray(target) ||
+        Object.hasOwn(target, 'leafId') === Object.hasOwn(target, 'runId')
+      )
+        throw new DomainError('invalid_input', 'Invalid input target');
+      if ('leafId' in target) {
+        assertHistoryPointer(target.leafId);
+        if (log.leafId !== target.leafId)
+          throw new DomainError('conflict', 'Conversation changed; refresh before sending');
+      } else {
+        if (typeof target.runId !== 'string' || !target.runId)
+          throw new DomainError('invalid_input', 'Invalid Run target');
+        const run = this.info(id);
+        if (!run || !isRunning(run) || run.id !== target.runId)
+          throw new DomainError('conflict', 'Conversation Run changed; refresh before sending');
+      }
+    }
+    const scope = scopeTarget(this.ctx, this.registry.runScope(id));
+    const preferredMode =
+      input.mode ??
+      (origin.source === 'user' ? this.ctx.bail(scope, 'runs/default-message-mode') : undefined);
+    const mode = inbox.admit(origin, preferredMode);
+    const prepared = prepareInboxSubmission(input, mode, identity);
+    this.registry.storeAttachments(id, prepared.attachments);
+    log.append(prepared.record);
+    this.wake(id);
+    return messageId;
+  }
+
+  postEvent(id: string, event: SessionEvent) {
+    this.assertOpen();
+    this.registry.assertAvailable(id);
+    postEvent(this.registry.log(id), event);
+    this.wake(id);
+  }
+
+  hasEvent(id: string, event: Pick<SessionEvent, 'namespace' | 'key'>) {
+    return this.registry.inspectLog(id, (log) => hasEvent(log, event));
+  }
+
+  stop(id: string, runId: string) {
+    const current = this.currentRun(id);
+    if (current?.id !== runId || current.signal.aborted || terminal(current.snapshot().state)) return false;
+    this.assertOpen();
+    const inbox = new Inbox(this.registry.log(id));
+    inbox.pause();
+    inbox.cancelSteering();
+    return current.cancel(new DOMException('Stopped by the user', 'AbortError'));
+  }
+
+  wake(id: string, previous?: ReadonlySet<string>): ReturnType<ConversationPort['wake']> {
+    const run = this.activeRuns.get(id);
+    const active = run?.handle;
+    if (this.waking.has(id) || (!active && this.laneTask(id))) return active;
+    this.waking.add(id);
+    try {
+      this.assertOpen();
+      this.registry.assertAvailable(id);
+      if (this.inputRestriction(id)) return active;
+      const log = this.registry.log(id);
+      const inbox = new Inbox(log);
+      const pending = inbox.pending();
+      if (run) {
+        if (!inbox.paused && pending.some(({ id, mode }) => mode === 'interrupt' && !run.pending.has(id)))
+          run.handle.cancel(interruptReason);
+        return run.handle;
+      }
+      const work = [...pending.map(({ id }) => id), ...pendingEvents(log)];
+      if (inbox.paused || !work.length) return;
+      // Retry only when the previous executor advanced pending work or new work arrived.
+      if (previous && work.length === previous.size && work.every((id) => previous.has(id))) return;
+      return this.launch(id);
+    } catch (error) {
+      if (error instanceof DomainError && ['not_found', 'conflict', 'unavailable'].includes(error.code))
+        return;
+      this.ctx.logger.error('Could not wake conversation ' + id, error);
+    } finally {
+      this.waking.delete(id);
+    }
+  }
+
+  recover() {
+    for (const { id } of this.registry.list()) {
+      if (this.laneTask(id) || this.registry.logError(id)) continue;
+      try {
+        const position = this.registry.historyPosition(id);
+        const { interrupted, wake } = this.registry.inspectLog(id, (log) => {
+          const runs = position && this.runHistory(id, position);
+          const unfinished = runs?.history.unfinished();
+          const inbox = inboxProjection(log);
+          const interrupted = unfinished && this.interruptedRun(log, unfinished);
+          return {
+            interrupted,
+            wake: !inbox.paused && (inbox.pending.size > 0 || pendingEvents(log).length > 0),
+          };
+        });
+        if (interrupted) {
+          recordRun(this.registry, interrupted);
+          this.runEnded(interrupted);
+        }
+        if (wake) this.wake(id);
+      } catch (error) {
+        this.ctx.logger.error('Could not recover conversation ' + id, error);
+      }
+    }
+  }
+
+  private interruptedRun(log: SessionLogReader, run: RunInfo): RunInfo {
+    const inputEntryId = runInputs(log).get(run.id);
+    return {
+      ...run,
+      inputEntryId: inputEntryId ?? run.inputEntryId,
+      state: 'interrupted',
+      finishedAt: new Date().toISOString(),
+      error: 'Run interrupted before settlement was recorded',
+    };
+  }
+
+  revise(id: string, input: RevisionInput) {
+    this.assertOpen();
+    this.registry.assertAvailable(id);
+    const log = this.registry.log(id);
+    if (input.messageId && new Inbox(log).has(input.messageId)) return input.messageId;
+    this.assertInputAllowed(id);
+    assertHistoryPointer(input.expectedLeafId);
+    assertNoPendingInput(log);
+    if (input.expectedLeafId !== null && !branchEntries(log).has(input.expectedLeafId))
+      throw new DomainError('conflict', 'Conversation branch changed; refresh before editing');
+    if (!this.currentRun(id)) this.assertIdle(id);
+    if (this.waking.has(id)) throw new DomainError('conflict', 'Conversation operation is in progress');
+    const prepared = prepareRevision(log, input);
+    this.registry.storeAttachments(id, prepared.attachments);
+    log.append(prepared.record);
+    this.wake(id);
+    return prepared.messageId;
+  }
+
+  private withHistoryChange<T>(
+    id: string,
+    expectedLeafId: string | null,
+    apply: (log: SessionLogReader) => T,
+  ) {
+    this.assertIdle(id);
+    assertHistoryPointer(expectedLeafId);
+    return this.registry.inspectLog(id, (log) => {
+      assertNoPendingInput(log);
+      if (log.leafId !== expectedLeafId)
+        throw new DomainError(
+          'conflict',
+          'Conversation changed; refresh before editing or selecting history',
+        );
+      return apply(log);
+    });
+  }
+
+  selectBranch(id: string, { leafId, expectedLeafId }: BranchSelectionInput) {
+    assertHistoryPointer(leafId);
+    this.withHistoryChange(id, expectedLeafId, (log) => branchEntries(log, leafId));
+    if (leafId !== expectedLeafId) this.registry.log(id).select(leafId, expectedLeafId);
+  }
+
+  toolCallParent(id: string, runId: string, callId: string) {
+    if (this.currentRun(id)?.id !== runId)
+      throw new DomainError('not_found', 'Tool call not found in active conversation history');
+    return this.registry.inspectLog(id, (log) => {
+      for (let entryId = log.leafId; entryId !== null; ) {
+        const entry = log.entry(entryId)!;
+        const message = transcriptMessage(entry);
+        if (
+          message?.runId === runId &&
+          message.message.role === 'assistant' &&
+          message.message.content.some((part) => part.type === 'toolCall' && part.id === callId)
+        )
+          return entry.parentId;
+        entryId = entry.parentId;
+      }
+      throw new DomainError('not_found', 'Tool call not found in active conversation history');
+    });
+  }
+
+  retry(id: string, runId: string, expectedLeafId: string | null) {
+    this.assertIdle(id);
+    this.assertInputAllowed(id);
+    const log = this.registry.log(id);
+    if (log.leafId !== expectedLeafId)
+      throw new DomainError('conflict', 'Conversation changed; refresh before retrying');
+    const run = this.info(id);
+    if (run?.id !== runId || run.state !== 'failed' || run.inputEntryId === null)
+      throw new DomainError('conflict', 'No accepted failed Run to continue');
+    new Inbox(log).resume();
+    this.postEvent(id, {
+      namespace: 'conversation',
+      key: 'retry:' + runId,
+      title: 'Retry',
+      text: 'Continue.',
+    });
+  }
+
+  retryInput(id: string, runId: string) {
+    const run = this.info(id);
+    if (run?.id !== runId || run.state !== 'failed')
+      throw new DomainError('conflict', 'This run is no longer the failed conversation run');
+    return recoverInput(this.registry, run);
+  }
+
+  private toolContent(sessionId: string): ToolContentProjection {
+    let target: Context | undefined;
+    return (tool, content) =>
+      projectTool((target ??= scopeTarget(this.ctx, this.registry.runScope(sessionId))), {
+        sessionId,
+        tool,
+        content,
+      });
+  }
+
+  private projectHistory(id: string, leafId?: string | null) {
+    this.registry.assertAvailable(id);
+    const position = this.registry.historyPosition(id);
+    return this.registry.inspectLog(id, (log) => {
+      const runs = position && this.runHistory(id, position);
+      return this.timeline.history(log, runs?.history, leafId);
+    });
+  }
+
+  history(id: string, leafId?: string | null) {
+    return this.projectHistory(id, leafId);
+  }
+
+  private inputViews(id: string) {
+    return this.registry.inspectLog(id, (log) => {
+      const state = inboxProjection(log);
+      const queue = state.queue();
+      const inputs: InputMessage[] = queue
+        .filter((item) => item.mode === 'steer')
+        .map((item) => ({
+          type: 'input',
+          id: item.id,
+          text: item.text,
+          attachments: item.attachments,
+          origin: item.origin,
+          state: item.state,
+          timestamp: state.timestamps.get(item.id)!,
+          ...(item.reason === undefined ? {} : { reason: item.reason }),
+        }));
+      return { inputs, queue: queue.filter((item) => item.mode !== 'steer') };
+    });
+  }
+
+  snapshot(id: string): SessionSnapshot {
+    const active = this.activeRuns.get(id);
+    const history = this.projectHistory(id);
+    const run = this.info(id);
+    const { inputs, queue } = this.inputViews(id);
+    const replay = this.replay(id);
+    return {
+      ...history,
+      timeline: [...history.timeline, ...inputs],
+      queue,
+      ...(active?.activity() ?? { partial: '', records: [] }),
+      ...(run ? { run } : {}),
+      epoch: replay.epoch,
+      sequence: replay.sequence,
+      summary: this.summary(id),
+    };
+  }
+
+  private settlement(id: string, runId: string) {
+    const position = this.registry.historyPosition(id);
+    if (position) return this.runHistory(id, position).history.settlement(runId);
+  }
+
+  result(id: string, runId: string) {
+    const run = this.settlement(id, runId);
+    if (!run) return;
+    const answer = runAnswer(this.registry, run);
+    return answer === undefined ? { run } : { run, answer };
+  }
+
+  watch(
+    id: string,
+    after: number,
+    epoch: string | undefined,
+    emit: (event: ConversationEvent) => void,
+    end = () => {},
+  ) {
+    this.registry.assertAvailable(id);
+    if (!Number.isSafeInteger(after) || after < 0)
+      throw new DomainError('invalid_input', 'Invalid event cursor');
+    return this.replay(id).watch(after, epoch, emit, () => ({ ...this.snapshot(id), type: 'snapshot' }), end);
+  }
+
+  cancelQueue(id: string, itemId?: string, signal?: AbortSignal) {
+    signal?.throwIfAborted();
+    this.assertOpen();
+    new Inbox(this.registry.log(id)).cancel(itemId);
+    return this.inputViews(id).queue;
+  }
+
+  private async withRunContext<T>(id: string, task: TaskContext, work: (ctx: Context) => Promise<T>) {
+    const { signal } = task;
+    const key = `session:${id}` as const;
+    const scopes = this.ctx.harnessProfileScopes;
+    const scope = await scopes.resolve(key, signal);
+    signal.throwIfAborted();
+    const keyForRun = this.registry.runScope(id);
+    if (!keyForRun) throw new DomainError('not_found', 'Conversation not found');
+    const active = this.activeRuns.get(id);
+    const run = active?.handle.id === task.id ? active : undefined;
+    const fiber = tagScope(scope.isolate('harnessRunRecords'), keyForRun).plugin({
+      provide: run ? ['harnessRunRecords'] : [],
+      apply(ctx) {
+        if (!run) return;
+        ctx.provide(
+          'harnessRunRecords',
+          recordPublisher((event) => {
+            ctx.fiber.signal.throwIfAborted();
+            run.publish(event);
+          }),
+        );
+      },
+    });
+    try {
+      await fiber;
+      return await task.runIn(fiber.ctx, async () => {
+        for (const { context, callback } of fiber.ctx.events.listeners(
+          'runs/setup',
+          scopeTarget(fiber.ctx),
+        )) {
+          await context.fiber.run((signal) => callback(fiber.ctx, id, signal), signal);
+        }
+        return work(fiber.ctx);
+      });
+    } finally {
+      await fiber.dispose();
+    }
+  }
+}

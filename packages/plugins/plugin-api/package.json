@@ -7,7 +7,6 @@
     "./configuration": "./src/configuration.ts",
     "./entry-address": "./src/entry-address.ts",
     "./descriptor": "./src/descriptor.ts",
-    "./services": "./src/services.ts",
     "./plugin-configuration": "./src/shared/plugin-configuration.ts",
     "./scopes": "./src/scopes.ts",
     "./profile": "./src/profile.ts",

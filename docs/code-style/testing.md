@@ -27,3 +27,11 @@ Tests protect observable contracts and meaningful failure modes. Prefer a small 
 - Keep performance experiments out of regression tests. Do not preserve ad hoc benchmarks without a maintained measurement purpose.
 
 Follow [module imports](module-imports.md) in test code as well as production code. See [Development](../development.md) for verification commands.
+
+## Architectural review in existing checks
+
+`pnpm run check:deps` runs the same architecture suite as the Node CI jobs. It enforces workspace dependency direction/cycles, declared dependencies, Host/Client separation, public exports, plugin activation boundaries, React ownership, module initialization and scoped service access. Unused workspace exports fail unless they also represent an installed SDK contract; tests do not justify a public API.
+
+The same suite reports the static service provider/injection graph, production line count, export count and dependency edges. CI compares changes with the merge commit's first parent; locally set `ARCHITECTURE_BASE` to the intended review base. Counts inform review and do not force artificial function splitting or cosmetic deletion.
+
+Assertion/nullability, detached promises and catch sites are review signals, not automatic violations. Check their actual type boundary, error policy, owning lifetime and disposal quiescence. Static capability reports also require semantic review for dynamic/scoped providers. Existing integration tests verify cancellation, branch replay, reconnect, replacement and cleanup; heuristics cannot prove those contracts.

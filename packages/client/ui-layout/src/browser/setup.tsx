@@ -480,7 +480,21 @@ function setup(ctx: Context) {
     },
     'layout',
   );
-  ctx.miniSlots.register('app.root', AppFrame, { key: 'layout' });
+  ctx.miniSlots.register('app.root', AppFrame, {
+    key: 'layout',
+    children: [
+      'sidebar.primary',
+      'sidebar.actions',
+      'sidebar.navigation',
+      'sidebar.footer',
+      'header.actions',
+      'header.context',
+      'app.body',
+      'dialog.root',
+      'page.body',
+      'panel.tab',
+    ],
+  });
 }
 
 export default {

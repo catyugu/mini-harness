@@ -1,8 +1,9 @@
+import { defineProjection } from '@mini-harness/sessions/projection';
 import {
   applyMessagePatch,
   modelMessages,
   type MessagePatch,
-} from '@mini-harness/conversation-execution/model-context';
+} from '@mini-harness/conversation/model-context';
 import { isDeepStrictEqual } from 'node:util';
 import {
   validateRequestSnapshot,
@@ -10,7 +11,7 @@ import {
   type NativeMessage,
 } from '@mini-harness/llm/api';
 import type { Plugin } from 'mini-harness/cordis';
-import { modelRecord, requestSettings } from '@mini-harness/conversation-execution/model-requests';
+import { modelRecord, requestSettings } from '@mini-harness/conversation/model-requests';
 import {
   recordIn,
   type SessionEntry,
@@ -57,14 +58,29 @@ function auditedRequest(log: SessionLogReader, entry: SessionEntry | undefined) 
   if (replay?.type === 'request-replay') return { ...request, messagesPatch: replay.messagesPatch };
 }
 
-export function modelAuditEntries(log: SessionLogReader) {
-  return log.entries().flatMap((entry) => {
+type AuditEntry =
+  | NonNullable<ReturnType<typeof auditedRequest>>
+  | (ModelDiagnostic & Pick<SessionEntry, 'id' | 'seq' | 'parentId'>);
+
+export const modelAuditEntries = defineProjection({
+  source: 'log',
+  initial: () => new Map<string, AuditEntry>(),
+  apply(entries, entry, log) {
     const diagnostic = recordIn<ModelDiagnostic>(entry, namespace);
-    if (diagnostic?.data.type !== 'diagnostic') return auditedRequest(log, entry) ?? [];
-    const { id, seq, parentId, data } = diagnostic;
-    return { ...data, id, seq, parentId };
-  });
-}
+    if (diagnostic?.data.type === 'diagnostic') {
+      const { id, seq, parentId, data } = diagnostic;
+      entries.set(id, { ...data, id, seq, parentId });
+      return;
+    }
+    const replay = recordIn<AuditedRequest>(entry, namespace);
+    const request = auditedRequest(
+      log,
+      replay?.data.type === 'request-replay' && replay.key ? log.entry(replay.key) : entry,
+    );
+    if (request) entries.set(request.id, request);
+  },
+  view: (entries) => [...entries.values()],
+});
 
 function auditRequest(
   log: SessionLogPort,

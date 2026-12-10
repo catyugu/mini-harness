@@ -1,4 +1,4 @@
-import { sendRun } from '../support/runs.ts';
+import { sendRun, readEventsUntil } from '../support/runs.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -64,28 +64,31 @@ test(
     const created = await post('/api/sessions', {});
     assert.equal(created.status, 201);
     const session = await created.json();
+    const baseline = await (await get('/api/sessions/' + session.id + '/history')).json();
     const started = await post('/api/sessions/' + session.id + '/runs', {
       target: { leafId: null },
       message: 'Test native integration',
     });
     assert.equal(started.status, 202);
-    const {
-      run: { id: runId },
-    } = await (await get('/api/sessions/' + session.id + '/runs')).json();
-    const stream = await get('/api/sessions/' + session.id + '/events?run=' + runId);
+    const stream = await get(
+      '/api/sessions/' + session.id + '/events?epoch=' + baseline.epoch + '&after=' + baseline.sequence,
+    );
     assert.equal(stream.status, 200);
-    const raw = await stream.text();
-    const events = raw
-      .trim()
-      .split('\n')
-      .map((line) => JSON.parse(line));
-    const user = events.flatMap((event) => event.entries ?? []).find((entry) => entry.role === 'user');
+    const events = await readEventsUntil(
+      stream,
+      (event) => event.type === 'run' && event.run.state === 'completed',
+    );
+    const user = events
+      .flatMap((event) => (event.type === 'branch' ? event.entries : []))
+      .find((entry) => entry.type === 'message' && entry.role === 'user');
+    assert.ok(user?.type === 'message' && user.role === 'user');
     assert.equal(user.text, 'Test native integration');
     assert.ok(
       events.some((event) => event.type === 'delta'),
-      raw,
+      JSON.stringify(events),
     );
-    assert.equal(events.at(-1)?.run.state, 'completed');
+    const completed = events.at(-1);
+    assert.ok(completed?.type === 'run' && completed.run.state === 'completed');
     assert.ok(mock.requests.length > 0);
 
     const sessionPath = '/api/sessions/' + session.id;
@@ -99,10 +102,11 @@ test(
       target: { leafId: stored.leafId },
     });
     assert.equal(skillRun.status, 202);
-    const { run: skill } = await (await get(sessionPath + '/runs')).json();
-    const skillRequest = await get(sessionPath + '/events?run=' + skill.id);
+    const skillRequest = await get(
+      sessionPath + '/events?epoch=' + stored.epoch + '&after=' + stored.sequence,
+    );
     assert.equal(skillRequest.status, 200);
-    assert.equal((await skillRequest.text()).includes('"type":"error"'), false);
+    await readEventsUntil(skillRequest, (event) => event.type === 'run' && event.run.state === 'completed');
     const directory = await realpath(skillDir);
     assert.ok(
       mock.requests.some((request) =>
@@ -122,7 +126,7 @@ test(
       join(skillDir, 'SKILL.md'),
       '---\nname: verification\ndescription: New description\n---\nChanged skill body',
     );
-    const { harnessConversationExecution: runs } = app.runtime.ctx;
+    const { harnessConversation: runs } = app.runtime.ctx;
     await sendRun(app.runtime.ctx, session.id, '', undefined, {
       attachments: [
         {

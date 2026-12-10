@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Context, Service } from 'mini-harness/cordis';
 import { BrowserProjections } from '../src/browser/projections.ts';
+import { RemoteStore } from '../src/browser/remote-store.ts';
 
 test('browser invalidations reach only registered feature owners and dispose independently', async () => {
   const ctx = new Context();
@@ -77,4 +78,35 @@ test('disposing an owner cancels a queued invalidation before its fetch begins',
   await pending;
   await disposal;
   assert.equal(calls, 0);
+});
+
+test('accepted command results survive an older catalog request and admission does not wait for that read', async () => {
+  let complete: (rows: string[]) => void = () => {};
+  let held = false;
+  let authoritative = ['accepted'];
+  const store = new RemoteStore(
+    async () =>
+      held
+        ? new Promise<string[]>((resolve) => {
+            complete = resolve;
+          })
+        : authoritative,
+    {
+      fetch: async () => [],
+      merge: (current, updated, ids) => [...current.filter((id) => !ids.has(id)), ...updated],
+    },
+  );
+  await store.refresh();
+  held = true;
+  const stale = store.refresh();
+  const published: string[][] = [];
+  store.subscribe(() => published.push(store.getSnapshot()));
+  store.accept(['new-session'], ['new-session']);
+  authoritative = ['accepted', 'new-session'];
+  assert.deepEqual(store.getSnapshot(), authoritative);
+  held = false;
+  complete(['accepted']);
+  await stale;
+  assert.deepEqual(store.getSnapshot(), authoritative);
+  assert.deepEqual(published, [authoritative], 'the stale read never replaces the accepted result');
 });

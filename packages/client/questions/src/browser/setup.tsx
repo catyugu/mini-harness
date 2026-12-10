@@ -6,7 +6,7 @@ import type {} from '@mini-harness/client-conversation/browser/session-data';
 import type {} from '@mini-harness/client-conversation/browser/selection';
 import type { ToolView } from '@mini-harness/client-conversation/browser/tool-presentation';
 import type { SlotViewProps } from '@mini-harness/ui-slots/browser/api';
-import { toolRecordId, toolRecordOwner } from '@mini-harness/conversation-execution/tool-record';
+import { toolRecordId, toolRecordOwner } from '@mini-harness/conversation/tool-record';
 import type {} from '@mini-harness/client-settings/browser/api';
 import { remoteCall } from '@mini-harness/ui-runtime/remote';
 import { questionEndpoints } from '@mini-harness/questions/endpoints';
@@ -14,7 +14,7 @@ import { ConfigSchema } from '@mini-harness/questions/config';
 import type { Answer } from '@mini-harness/questions/schema';
 import { en, zh } from './locale.ts';
 import { clientConfig } from '@mini-harness/ui-runtime/config';
-import { RemoteStore } from '@mini-harness/ui-runtime/remote-store';
+import { createResourceProvider } from '@mini-harness/ui-runtime/resource';
 import { toolName, waitSeconds } from '@mini-harness/questions/questions';
 import { QuestionPane, type Draft } from './pane.tsx';
 
@@ -62,25 +62,25 @@ function registerSettings(ctx: Context) {
   ctx.miniSlots.register('settings.plugin', View, { key: configuration.id });
 }
 
-async function setup(ctx: Context) {
+function setup(ctx: Context) {
   ctx.locale.register('questions', { en, zh });
   const { miniSelection: selection } = ctx;
   const signal = ctx.fiber.signal;
-  const store = new RemoteStore(async () => {
-    const id = selection.activeConversation;
-    if (!id) return null;
-    const visit = selection.signal;
-    try {
-      const snapshot = await remoteCall(ctx, questionEndpoints.read, { id }, visit);
-      return { ...snapshot, id, received: performance.now() };
-    } catch (error) {
-      if (visit.aborted) return null;
-      throw error;
-    }
-  });
-  const refresh = () => void store.refresh().catch((error) => ctx.emit('conversation/feedback', error));
+  const resources = createResourceProvider(
+    {
+      key: (id: string) => id,
+      async load(id, signal) {
+        const snapshot = await remoteCall(ctx, questionEndpoints.read, { id }, signal);
+        return { ...snapshot, id, received: performance.now() };
+      },
+    },
+    signal,
+    (error) => ctx.logger.error(error),
+  );
+  const resource = resources.follow(ctx.miniSessions.current.identity, signal);
+  const store = { getSnapshot: () => resource.getSnapshot().data, subscribe: resource.subscribe };
+  ctx.effect(() => () => resources.dispose());
   const drafts = new Map<string, Map<string, Draft>>();
-  ctx.on('selection/changed', refresh);
   ctx.effect(() =>
     ctx.miniSessions.subscribe(() => {
       for (const id of drafts.keys()) if (!ctx.miniSessions.find(id)) drafts.delete(id);
@@ -88,13 +88,11 @@ async function setup(ctx: Context) {
   );
 
   ctx.miniProjections.register('questions', {
-    sync(_revision, _reconnect, id) {
-      if (!id || id === selection.activeConversation) return store.refresh();
+    sync(_revision, reconnect, id) {
+      return resources.invalidate((key) => reconnect || !id || key === id);
     },
   });
   ctx.inject(['miniConfig'], registerSettings);
-  await store.refresh();
-  if (signal.aborted) return;
 
   const paneId = (recordId: string) => 'question-pane-' + encodeURIComponent(recordId);
   const updates = new EventTarget();
@@ -131,7 +129,7 @@ async function setup(ctx: Context) {
     else drafts.delete(snapshot.id);
     publishDraft();
   }
-  store.subscribe(reconcile, signal);
+  ctx.effect(() => store.subscribe(reconcile));
   reconcile();
 
   const questions = {

@@ -1,11 +1,11 @@
-import { Context, type Plugin } from 'mini-harness/cordis';
+import type { Context, Plugin } from 'mini-harness/cordis';
 import { spawn } from 'node:child_process';
 import { rmSync } from 'node:fs';
 import { DomainError } from '@mini-harness/platform/errors';
 import { writeJson } from '@mini-harness/platform/json';
 import { webServer } from './server.ts';
 
-const openedPorts = new WeakMap<Context, number>();
+const openedPorts = new WeakMap<Context['harnessLaunch'], number>();
 
 const plugin: Plugin.Object = {
   inject: [
@@ -47,8 +47,7 @@ const plugin: Plugin.Object = {
       }
     }
 
-    const root = ctx[Context.root];
-    const previous = openedPorts.get(root);
+    const previous = openedPorts.get(launch);
     if (previous !== undefined) {
       await listen(previous);
       return;
@@ -77,7 +76,7 @@ const plugin: Plugin.Object = {
       if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error('Invalid port');
       const token = ctx.harnessWebToken(reset);
       const url = await listen(port);
-      openedPorts.set(root, port);
+      openedPorts.set(launch, port);
       const address = url + '/#token=' + token;
       if (launch.detached) {
         console.log('mini-harness listening at ' + url);

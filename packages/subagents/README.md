@@ -26,7 +26,7 @@ Both creation tools accept optional `provider` and `model` overrides. An explici
 
 ## Completion and recovery
 
-Subagents initializes the child with an ordinary queued input and its managed-session marker. Sessions publishes both together. Conversation Execution admits the input through the normal Inbox path. After Conversation Execution commits the child's first Run settlement, Subagents posts one completion event to the direct parent's timeline, outside the Inbox. A tool result that already supplied the settlement acknowledges the event without repeating its model-visible content. Automatic notices cover only the initial Run. Follow-up Runs can report results through `send_message`.
+Subagents initializes the child with an ordinary queued input and its managed-session marker. Sessions publishes both together. Conversation admits the input through the normal Inbox path. After Conversation commits the child's first Run settlement, Subagents posts one completion event to the direct parent's timeline, outside the Inbox. A tool result that already supplied the settlement acknowledges the event without repeating its model-visible content. Automatic notices cover only the initial Run. Follow-up Runs can report results through `send_message`.
 
 At startup and when the plugin is re-enabled, Subagents uses the managed-session marker and first saved settlement to retry delivery. The event has a stable identity, so recovery can deduplicate it even after the parent has consumed it.
 

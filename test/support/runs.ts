@@ -1,13 +1,14 @@
+import assert from 'node:assert/strict';
 import type { Context } from 'mini-harness/cordis';
-import type { RunSubmission } from '@mini-harness/conversation-execution/api';
-import type { RunHistoryEntry, StreamEvent } from '@mini-harness/conversation-execution/stream';
-import { toolRecordOwner, type ToolDisplay } from '@mini-harness/conversation-execution/tool-record';
+import type { RunSubmission } from '@mini-harness/conversation/api';
+import type { RunHistoryEntry, StreamEvent, SessionEvent } from '@mini-harness/conversation/stream';
+import { toolRecordOwner, type ToolDisplay } from '@mini-harness/conversation/tool-record';
 import type { SessionLogPort } from '@mini-harness/sessions/records';
 import type { ToolResult } from '@mini-harness/tools/api';
 import type { InputSource } from '@mini-harness/input/message';
 
 export async function sendRun(
-  { harnessConversationExecution: execution }: Pick<Context, 'harnessConversationExecution'>,
+  { harnessConversation: execution }: Pick<Context, 'harnessConversation'>,
   id: string,
   message: string,
   emit?: (event: StreamEvent) => void,
@@ -15,10 +16,11 @@ export async function sendRun(
 ) {
   for (let current = execution.currentRun(id); current; current = execution.currentRun(id))
     await current.result.catch(() => {});
+  const baseline = execution.snapshot(id);
   execution.send(id, { message, origin: { source }, ...options });
   const task = execution.currentRun(id);
   if (!task) throw new Error('No active run after accepting input');
-  const stop = emit && execution.watch(id, task.id, 0, emit);
+  const stop = emit && execution.watch(id, baseline.sequence, baseline.epoch, emit);
   try {
     await task.result;
     return execution.result(id, task.id)?.answer ?? '';
@@ -27,8 +29,8 @@ export async function sendRun(
   }
 }
 
-export function conversationHistory(ctx: Pick<Context, 'harnessConversationExecution'>, id: string) {
-  return ctx.harnessConversationExecution.history(id);
+export function conversationHistory(ctx: Pick<Context, 'harnessConversation'>, id: string) {
+  return ctx.harnessConversation.history(id);
 }
 
 export function toolRecords(entries: readonly RunHistoryEntry[]) {
@@ -45,9 +47,8 @@ export function toolJson(result: Pick<ToolResult, 'content'>) {
   return JSON.parse(part.text);
 }
 
-export function activeRunCount(ctx: Pick<Context, 'harnessConversationExecution' | 'harnessSessions'>) {
-  return ctx.harnessSessions.list().filter(({ id }) => ctx.harnessConversationExecution.currentRun(id))
-    .length;
+export function activeRunCount(ctx: Pick<Context, 'harnessConversation' | 'harnessSessions'>) {
+  return ctx.harnessSessions.list().filter(({ id }) => ctx.harnessConversation.currentRun(id)).length;
 }
 
 export function seedInboxPause(log: SessionLogPort) {
@@ -82,4 +83,29 @@ export function seedInbox(
       },
     },
   });
+}
+
+export async function readEventsUntil(response: Response, complete: (event: SessionEvent) => boolean) {
+  assert.ok(response.body);
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  const events: SessionEvent[] = [];
+  let buffer = '';
+  try {
+    for (;;) {
+      const { value, done } = await reader.read();
+      assert.equal(done, false, 'Session stream ended before the expected event');
+      buffer += decoder.decode(value, { stream: true });
+      for (let index = buffer.indexOf('\n'); index >= 0; index = buffer.indexOf('\n')) {
+        const line = buffer.slice(0, index);
+        buffer = buffer.slice(index + 1);
+        if (!line.trim()) continue;
+        const event = JSON.parse(line) as SessionEvent;
+        events.push(event);
+        if (complete(event)) return events;
+      }
+    }
+  } finally {
+    await reader.cancel();
+  }
 }

@@ -1,51 +1,33 @@
 import type { Context } from 'mini-harness/cordis';
 import {
-  applyActivity,
+  applySessionEvent,
   isRunning,
-  type RunEvent,
-  type RunInfo,
-  type RunProjection,
-} from '@mini-harness/conversation-execution/stream';
-import { remoteCall } from '@mini-harness/ui-runtime/remote';
-import { executionEndpoints as execution } from '@mini-harness/conversation-execution/endpoints';
+  type SessionEvent,
+  type SessionSnapshot,
+} from '@mini-harness/conversation/stream';
+import { remoteCall, stream } from '@mini-harness/ui-runtime/remote';
+import { RemoteError, wait } from '@mini-harness/ui-runtime/http';
+import { executionEndpoints as execution } from '@mini-harness/conversation/endpoints';
 import { conversationEndpoints as conversation } from '@mini-harness/conversation/endpoints';
-import { observeRun } from '../run-client.ts';
+import type { RevisionInput, RunSubmission } from '@mini-harness/conversation/api';
 import type { ClientSession, SessionState } from './api.ts';
 
-const resetPartial = (partial = '') => ({ partial, partialId: Symbol() });
-
-function content({ timeline, leafId, selection, partial, records }: RunProjection) {
-  return {
-    history: { timeline, leafId, ...(selection === undefined ? {} : { selection }) },
-    ...resetPartial(partial),
-    records,
-  };
-}
-
-export function createSession(ctx: Context, id: string, signal: AbortSignal) {
+export function createSession(ctx: Context, id: string, signal: AbortSignal): ClientSession {
   const listeners = new Set<() => void>();
   let state: SessionState = {
-    ...resetPartial(),
-    records: [],
-    queue: [],
-    history: undefined,
-    run: undefined,
-    status: 'loading',
-    mutating: false,
-    loadError: undefined,
-    connectionError: undefined,
+    data: undefined,
+    partialId: Symbol(),
+    connection: 'loading',
+    operation: undefined,
+    error: undefined,
   };
-  let baseline = 0;
-  let loading: Promise<boolean> | undefined;
-  let baselineRequest: AbortController | undefined;
-  let following: AbortController | undefined;
-  let queueRequest: AbortController | undefined;
+  let connection: AbortController | undefined;
+  let pending: { key: string; messageId: string } | undefined;
 
-  function update(patch: Partial<SessionState>) {
-    if (signal.aborted) return;
-    const next = { ...state, ...patch };
-    if (!Object.keys(patch).some((key) => Reflect.get(next, key) !== Reflect.get(state, key))) return;
-    state = next;
+  let frame: number | undefined;
+  function publish() {
+    if (frame !== undefined) cancelAnimationFrame(frame);
+    frame = undefined;
     for (const listener of listeners) {
       try {
         listener();
@@ -54,170 +36,120 @@ export function createSession(ctx: Context, id: string, signal: AbortSignal) {
       }
     }
   }
-
-  signal.addEventListener('abort', () => listeners.clear(), { once: true });
-
-  function accept(event: RunEvent) {
-    switch (event.type) {
-      case 'branch': {
-        const history = state.history;
-        if (!history) throw new Error('Session replay requires a history baseline');
-        const timeline = [...history.timeline];
-        for (const entry of event.entries) {
-          const index = timeline.findIndex(({ type, id }) => type === entry.type && id === entry.id);
-          timeline.splice(index < 0 ? timeline.length : index, index < 0 ? 0 : 1, entry);
-        }
-        const activity = applyActivity(state, event);
-        const selection = event.selection ?? history.selection;
-        update({
-          history: { timeline, leafId: event.leafId, ...(selection === undefined ? {} : { selection }) },
-          ...activity,
-          partialId: state.partial && activity.partial === '' ? Symbol() : state.partialId,
-        });
-        return;
-      }
-      case 'snapshot':
-        update({ ...content(event), run: event.run });
-        return;
-      case 'run':
-        update({ run: event.run, ...(!isRunning(event.run) ? resetPartial() : {}) });
-        return;
-      case 'assistant-start':
-        update({ ...applyActivity(state, event), partialId: Symbol() });
-        return;
-      default:
-        update(applyActivity(state, event));
-    }
+  function update(patch: Partial<SessionState>, streaming = false) {
+    if (signal.aborted) return;
+    state = { ...state, ...patch };
+    if (streaming) frame ??= requestAnimationFrame(publish);
+    else publish();
   }
+  signal.addEventListener(
+    'abort',
+    () => {
+      if (frame !== undefined) cancelAnimationFrame(frame);
+      listeners.clear();
+    },
+    { once: true },
+  );
 
-  async function follow(run: RunInfo, controller: AbortController) {
-    const request = AbortSignal.any([signal, controller.signal]);
-    try {
-      await observeRun(
-        id,
-        run,
-        request,
-        (event) => {
-          if (!request.aborted) accept(event);
-        },
-        (connectionError) => {
-          if (request.aborted) return;
-          let status = state.status;
-          if (status !== 'cancelling') status = connectionError ? 'reconnecting' : 'idle';
-          update({ connectionError, status });
-        },
-      );
-    } catch (error) {
-      if (!request.aborted) {
-        following = undefined;
-        update({ connectionError: error, status: 'idle' });
-      }
-      return;
-    }
-    if (request.aborted) return;
-    following = undefined;
-    await refresh();
-  }
-
-  async function load() {
-    let generation = baseline;
-    try {
-      while (!signal.aborted) {
-        generation = baseline;
-        const queue = queueRequest;
-        const controller = new AbortController();
-        baselineRequest = controller;
-        const request = AbortSignal.any([signal, controller.signal]);
-        let snapshot;
-        try {
-          snapshot = await remoteCall(ctx, conversation.snapshot, { id }, request);
-        } catch (error) {
-          if (controller.signal.aborted && !signal.aborted) continue;
-          throw error;
-        }
-        if (signal.aborted) return { loaded: false, generation };
-        // Invalidation during a baseline read supersedes that entire response.
-        if (generation !== baseline) continue;
-        update({
-          ...content(snapshot),
-          run: snapshot.run,
-          queue: queue === queueRequest ? snapshot.queue : state.queue,
-          loadError: undefined,
-          connectionError: undefined,
-          status: 'idle',
-        });
-        if (generation !== baseline || signal.aborted) continue;
-        const run = snapshot.run;
-        if (run && isRunning(run)) {
-          const controller = new AbortController();
-          following = controller;
-          void ctx.fiber
-            .run(() => follow(run, controller), signal)
-            .catch((error) => {
-              if (!signal.aborted) ctx.logger.error(error);
-            });
-        }
-        return { loaded: true, generation };
-      }
-    } catch (error) {
-      if (!signal.aborted) update({ loadError: error, status: 'idle' });
-    } finally {
-      baselineRequest = undefined;
-    }
-    return { loaded: false, generation };
+  function accept(data: SessionSnapshot, event?: SessionEvent) {
+    const reset =
+      !event ||
+      event.type === 'snapshot' ||
+      event.type === 'assistant-start' ||
+      data.run?.id !== state.data?.run?.id ||
+      !data.partial;
+    update(
+      { data, error: undefined, connection: 'connected', partialId: reset ? Symbol() : state.partialId },
+      event?.type === 'delta' || event?.type === 'record-update',
+    );
   }
 
   function refresh(): Promise<boolean> {
     signal.throwIfAborted();
-    baseline++;
-    baselineRequest?.abort();
-    queueRequest?.abort();
-    queueRequest = undefined;
-    following?.abort();
-    following = undefined;
-    return (loading ??= ctx.fiber.run(load, signal).then(
-      ({ loaded, generation }) => {
-        loading = undefined;
-        // An invalidation may arrive after load returns but before this promise settles.
-        if (!signal.aborted && generation !== baseline) return refresh();
-        return loaded;
-      },
-      (error: unknown) => {
-        loading = undefined;
-        throw error;
-      },
-    ));
+    connection?.abort();
+    connection = new AbortController();
+    const request = AbortSignal.any([signal, connection.signal]);
+    return new Promise((ready) => {
+      void ctx.fiber
+        .run(async () => {
+          let baseline = true;
+          let retries = 0;
+          while (!request.aborted) {
+            try {
+              if (baseline) {
+                const snapshot = await remoteCall(ctx, conversation.snapshot, { id }, request);
+                request.throwIfAborted();
+                accept(snapshot);
+                ready(true);
+                baseline = false;
+              }
+              const data = state.data;
+              if (!data) throw new Error('Session subscription requires a snapshot');
+              for await (const event of stream(
+                conversation.events,
+                { id, epoch: data.epoch, after: data.sequence },
+                request,
+              )) {
+                request.throwIfAborted();
+                const current = state.data!;
+                if (event.epoch === current.epoch && event.sequence <= current.sequence) continue;
+                if (
+                  event.type !== 'snapshot' &&
+                  (event.epoch !== current.epoch || event.sequence !== current.sequence + 1)
+                ) {
+                  baseline = true;
+                  break;
+                }
+                accept(applySessionEvent(current, event), event);
+                retries = 0;
+              }
+              if (baseline) continue;
+              throw new RemoteError('network_error', 'Conversation event stream disconnected.', 0);
+            } catch (error) {
+              if (request.aborted) break;
+              update({ connection: 'reconnecting', error });
+              ready(false);
+              if (error instanceof RemoteError && (error.status === 401 || error.status === 404)) break;
+            }
+            await wait(Math.min(5000, 500 * ++retries), request);
+          }
+        }, request)
+        .catch((error) => {
+          if (!request.aborted) update({ connection: 'reconnecting', error });
+        })
+        .finally(() => ready(false));
+    });
   }
 
-  async function refreshQueue() {
-    queueRequest?.abort();
-    const controller = new AbortController();
-    queueRequest = controller;
-    const request = AbortSignal.any([signal, controller.signal]);
-    try {
-      const queue = await remoteCall(ctx, execution.queue, { id }, request);
-      if (!request.aborted) update({ queue });
-    } catch (error) {
-      if (!request.aborted) throw error;
-    }
-  }
-
-  async function mutate<T>(operation: () => Promise<T>) {
+  async function mutate<T>(operation: NonNullable<SessionState['operation']>, action: () => Promise<T>) {
     signal.throwIfAborted();
-    if (state.mutating) throw new Error('Wait for the current conversation operation to finish.');
-    update({ mutating: true });
+    if (state.operation) throw new Error('Wait for the current conversation operation to finish.');
+    update({ operation });
     try {
-      const result = await operation();
-      signal.throwIfAborted();
-      await refresh();
-      signal.throwIfAborted();
+      const result = await action();
       return result;
     } finally {
-      update({ mutating: false });
+      update({ operation: undefined });
     }
   }
 
-  const session: ClientSession = {
+  async function admit(input: Omit<RunSubmission, 'target'> | RevisionInput, revision: boolean) {
+    const data = state.data;
+    if (!data) throw new Error('Conversation history is not available.');
+    const key = JSON.stringify([revision, input]);
+    if (key !== pending?.key) pending = { key, messageId: input.messageId ?? crypto.randomUUID() };
+    const messageId = pending.messageId;
+    const target = data.run && isRunning(data.run) ? { runId: data.run.id } : { leafId: data.leafId };
+    const receipt = await mutate(revision ? 'revise' : 'submit', () =>
+      revision && 'sourceEntryId' in input
+        ? remoteCall(ctx, execution.revise, { id, ...input, messageId }, signal)
+        : remoteCall(ctx, execution.submit, { id, ...input, target, messageId }, signal),
+    );
+    if (pending?.messageId === messageId) pending = undefined;
+    return receipt;
+  }
+
+  return {
     id,
     signal,
     getSnapshot: () => state,
@@ -227,48 +159,47 @@ export function createSession(ctx: Context, id: string, signal: AbortSignal) {
       return () => listeners.delete(listener);
     },
     refresh,
-    async submit(input) {
-      await mutate(() => remoteCall(ctx, execution.submit, { id, ...input }, signal));
-    },
-    revise: (input) => mutate(() => remoteCall(ctx, execution.revise, { id, ...input }, signal)),
-    async retry(runId, expectedLeafId) {
-      await mutate(() => remoteCall(ctx, execution.retry, { id, run: runId, expectedLeafId }, signal));
+    submit: (input) => admit(input, false),
+    revise: (input) => admit(input, true),
+    async retry() {
+      const data = state.data;
+      const run = data?.run;
+      if (!data || !run || run.state !== 'failed' || !run.retryable) return;
+      return mutate('retry', async () => {
+        if (run.inputEntryId !== null) {
+          await remoteCall(ctx, execution.retry, { id, run: run.id, expectedLeafId: data.leafId }, signal);
+          return;
+        }
+        const input = await remoteCall(ctx, execution.retryInput, { id, run: run.id }, signal);
+        if (!input) throw new Error('The failed message is unavailable.');
+        if (input.missing.length) return input;
+        const { missing: _missing, ...submission } = input;
+        await remoteCall(
+          ctx,
+          execution.submit,
+          { id, ...submission, target: { leafId: data.leafId } },
+          signal,
+        );
+      });
     },
     async selectBranch(input) {
-      await mutate(() => remoteCall(ctx, execution.selectBranch, { id, ...input }, signal));
+      await mutate('branch', () => remoteCall(ctx, execution.selectBranch, { id, ...input }, signal));
     },
     async cancel() {
-      signal.throwIfAborted();
-      const run = state.run;
-      if (!run || !isRunning(run) || state.status === 'cancelling') return;
-      update({ status: 'cancelling' });
-      try {
-        const { cancelled } = await remoteCall(ctx, execution.cancel, { id, run: run.id }, signal);
-        if (state.run?.id === run.id && !cancelled) update({ status: 'idle' });
-        if (!following && !signal.aborted) await refresh();
-      } catch (error) {
-        if (state.run?.id === run.id) update({ status: 'idle' });
-        throw error;
-      }
+      const run = state.data?.run;
+      if (!run || !isRunning(run) || state.operation === 'cancel') return;
+      await mutate('cancel', () => remoteCall(ctx, execution.cancel, { id, run: run.id }, signal));
     },
     async cancelQueue(item) {
-      if (item === undefined) await remoteCall(ctx, execution.discardQueue, { id }, signal);
-      else await remoteCall(ctx, execution.discardInput, { id, item }, signal);
-      await refreshQueue();
+      await mutate('queue', () =>
+        item === undefined
+          ? remoteCall(ctx, execution.discardQueue, { id }, signal)
+          : remoteCall(ctx, execution.discardInput, { id, item }, signal),
+      );
     },
     history: (leafId, caller) =>
       remoteCall(ctx, conversation.history, { id, leafId: leafId ?? '' }, AbortSignal.any([signal, caller])),
     branches: (caller) => remoteCall(ctx, execution.branches, { id }, AbortSignal.any([signal, caller])),
     fork: (sourceEntryId) => remoteCall(ctx, execution.fork, { id, sourceEntryId }, signal),
-    retryInput: (run, caller) =>
-      remoteCall(ctx, execution.retryInput, { id, run }, AbortSignal.any([signal, caller])),
-  };
-
-  return {
-    session,
-    refreshQueue,
-    async syncRecords() {
-      if (!following) await refresh();
-    },
   };
 }

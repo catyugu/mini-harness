@@ -61,7 +61,7 @@ test('recent main model survives child overrides and a restart through the nativ
     const child = await runTool(spawn, task, { task, ...(model && { provider: 'local-mock', model }) });
     const sessionId = child.displayDetails?.sessionId;
     assert.ok(typeof sessionId === 'string');
-    await runtime.ctx.harnessConversationExecution.currentRun(sessionId)?.result;
+    await runtime.ctx.harnessConversation.currentRun(sessionId)?.result;
     assert.deepEqual(conversationHistory(runtime.ctx, sessionId).selection?.model, {
       provider: 'local-mock',
       id: expected,
@@ -107,7 +107,7 @@ test('a failed recent-model write does not delay accepted input or terminate exe
   });
   await runtime.start();
   const context = runtime.ctx;
-  const { harnessSessions: registry, harnessConversationExecution: execution } = context;
+  const { harnessSessions: registry, harnessConversation: execution } = context;
   const session = await registry.create();
   const providerBeforeFailure = context.harnessProviderAdministration
     .providers()

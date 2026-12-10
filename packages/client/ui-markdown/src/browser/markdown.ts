@@ -2,6 +2,8 @@ import { actionFeedbackMs, icon } from '@mini-harness/ui-components';
 import katex from './vendor/katex.ts';
 import { Marked, type Token } from './vendor/marked.ts';
 import purify from './vendor/purify.ts';
+import type { LocaleFace } from '@mini-harness/ui-slots/browser/api';
+import type { MarkdownRenderer, MarkdownLinkIcon } from './api.ts';
 
 // Stop display math at paragraph and fence boundaries when its closer is still missing.
 const blockMath =
@@ -9,9 +11,9 @@ const blockMath =
 const inlineMath =
   /^(?:\$(?![\s$])((?:\\[^\n]|[^\\$`\n])+)(?<!\s)\$(?![\d$])|\\\(((?:\\(?!\))[^\n]|[^\\`\n])+)\\\))/;
 
-type LinkIcon = (href: string) => Parameters<typeof icon>[0] | undefined;
+type LinkIcon = MarkdownLinkIcon;
 
-export function markdownLabels(text: (value: { en: string; zh: string }) => string) {
+function markdownLabels(text: (value: { en: string; zh: string }) => string) {
   return {
     table: text({ en: 'Markdown table', zh: 'Markdown 表格' }),
     code: text({ en: 'Code', zh: '代码' }),
@@ -21,12 +23,13 @@ export function markdownLabels(text: (value: { en: string; zh: string }) => stri
   };
 }
 
-export type MarkdownLabels = ReturnType<typeof markdownLabels>;
+type MarkdownLabels = ReturnType<typeof markdownLabels>;
 
-export function renderMarkdown(
+function renderMarkdown(
   target: HTMLElement,
   text: string,
   labels: MarkdownLabels,
+  signal: AbortSignal,
   linkIcon?: LinkIcon,
 ) {
   target.classList.add('markdown');
@@ -75,7 +78,7 @@ export function renderMarkdown(
       },
     ],
   });
-  const fragment = markdownFragment(parser.parser(parser.lexer(text)), labels, linkIcon);
+  const fragment = markdownFragment(parser.parser(parser.lexer(text)), labels, signal, linkIcon);
   for (const placeholder of fragment.querySelectorAll(`[title^="${marker}-"]`)) {
     const formula = formulas.get(placeholder.getAttribute('title') ?? '');
     if (!formula) continue;
@@ -114,13 +117,19 @@ const mutableBlocks = 2;
 interface RenderedBlock {
   html: string;
   nodes: ChildNode[];
+  lifetime: AbortController;
 }
 
 function isContent(token: Token) {
   return token.type !== 'space' && token.type !== 'def';
 }
 
-export function createStreamingMarkdown(target: HTMLElement, labels: MarkdownLabels, linkIcon?: LinkIcon) {
+function createStreamingMarkdown(
+  target: HTMLElement,
+  labels: MarkdownLabels,
+  signal: AbortSignal,
+  linkIcon?: LinkIcon,
+) {
   target.classList.add('markdown');
   let tail = '';
   let trailingCR = false;
@@ -151,8 +160,9 @@ export function createStreamingMarkdown(target: HTMLElement, labels: MarkdownLab
           matched++;
           return;
         }
-        const block = markdownFragment(html, labels, linkIcon);
-        next.push({ html, nodes: [...block.childNodes] });
+        const lifetime = new AbortController();
+        const block = markdownFragment(html, labels, AbortSignal.any([signal, lifetime.signal]), linkIcon);
+        next.push({ html, nodes: [...block.childNodes], lifetime });
         fragment.append(block);
       }
 
@@ -176,6 +186,7 @@ export function createStreamingMarkdown(target: HTMLElement, labels: MarkdownLab
       }
 
       for (const block of blocks.slice(matched)) {
+        block.lifetime.abort();
         for (const node of block.nodes) node.remove();
       }
       target.append(fragment);
@@ -191,7 +202,7 @@ export function createStreamingMarkdown(target: HTMLElement, labels: MarkdownLab
   };
 }
 
-function markdownFragment(html: string, labels: MarkdownLabels, linkIcon?: LinkIcon) {
+function markdownFragment(html: string, labels: MarkdownLabels, signal: AbortSignal, linkIcon?: LinkIcon) {
   const fragment = purify.sanitize(html, {
     RETURN_DOM_FRAGMENT: true,
     ALLOWED_TAGS: [
@@ -281,25 +292,107 @@ function markdownFragment(html: string, labels: MarkdownLabels, linkIcon?: LinkI
     copy.type = 'button';
     copy.textContent = labels.copy;
     let timer: number | undefined;
-    copy.onclick = async () => {
-      clearTimeout(timer);
-      copy.textContent = labels.copy;
-      copy.disabled = true;
-      try {
-        await navigator.clipboard.writeText(code.textContent ?? '');
-        copy.textContent = labels.copied;
-        timer = window.setTimeout(() => {
-          copy.textContent = labels.copy;
-        }, actionFeedbackMs);
-      } catch {
-        copy.textContent = labels.copyUnavailable;
-      } finally {
-        copy.disabled = false;
-      }
-    };
+    signal.addEventListener('abort', () => clearTimeout(timer), { once: true });
+    copy.addEventListener(
+      'click',
+      async () => {
+        clearTimeout(timer);
+        copy.textContent = labels.copy;
+        copy.disabled = true;
+        try {
+          await navigator.clipboard.writeText(code.textContent ?? '');
+          if (signal.aborted) return;
+          copy.textContent = labels.copied;
+          timer = window.setTimeout(() => {
+            copy.textContent = labels.copy;
+          }, actionFeedbackMs);
+        } catch {
+          if (!signal.aborted) copy.textContent = labels.copyUnavailable;
+        } finally {
+          if (!signal.aborted) copy.disabled = false;
+        }
+      },
+      { signal },
+    );
     header.append(label, copy);
     pre.replaceWith(box);
     box.append(header, pre);
   }
   return fragment;
+}
+
+/** Locale changes and DOM disposal stay within the rendering capability. */
+export function createMarkdownRenderer(
+  target: HTMLElement,
+  locale: Pick<LocaleFace, 'resolveText' | 'subscribe'>,
+  signal: AbortSignal,
+  linkIcon?: MarkdownLinkIcon,
+): MarkdownRenderer {
+  signal.throwIfAborted();
+  let source = '';
+  let mode: 'stream' | 'complete' = 'stream';
+  let lifetime = new AbortController();
+  let stream = createStreamingMarkdown(
+    target,
+    markdownLabels(locale.resolveText.bind(locale)),
+    AbortSignal.any([signal, lifetime.signal]),
+    linkIcon,
+  );
+  function reset() {
+    lifetime.abort();
+    lifetime = new AbortController();
+    stream.reset();
+    stream = createStreamingMarkdown(
+      target,
+      markdownLabels(locale.resolveText.bind(locale)),
+      AbortSignal.any([signal, lifetime.signal]),
+      linkIcon,
+    );
+  }
+  const refresh = () => {
+    reset();
+    if (mode === 'stream') stream.append(source);
+    else
+      renderMarkdown(
+        target,
+        source,
+        markdownLabels(locale.resolveText.bind(locale)),
+        AbortSignal.any([signal, lifetime.signal]),
+        linkIcon,
+      );
+  };
+  const release = locale.subscribe(refresh);
+  signal.addEventListener(
+    'abort',
+    () => {
+      release();
+      lifetime.abort();
+      target.replaceChildren();
+    },
+    { once: true },
+  );
+  return {
+    render(text) {
+      if (signal.aborted) return;
+      source = text;
+      mode = 'complete';
+      refresh();
+    },
+    append(text) {
+      if (signal.aborted) return;
+      if (mode === 'complete') {
+        mode = 'stream';
+        source = '';
+        reset();
+      }
+      source += text;
+      stream.append(text);
+    },
+    reset() {
+      if (signal.aborted) return;
+      source = '';
+      mode = 'stream';
+      reset();
+    },
+  };
 }

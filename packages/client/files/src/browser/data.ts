@@ -1,10 +1,10 @@
 import type { Context } from 'mini-harness/cordis';
-import type { WorkspaceView } from '@mini-harness/client-workspaces/browser/file-views';
+import type { DirectoryScope } from '@mini-harness/files/tree';
 import { fileEndpoints } from '@mini-harness/files/endpoints';
 import { remoteCall } from '@mini-harness/ui-runtime/remote';
-import { createResource, type ResourceSnapshot } from '@mini-harness/ui-runtime/resource';
+import type { ResourceProvider, ResourceSnapshot } from '@mini-harness/ui-runtime/resource';
 
-export async function readDirectory(ctx: Context, scope: WorkspaceView, path: string, signal: AbortSignal) {
+export async function readDirectory(ctx: Context, scope: DirectoryScope, path: string, signal: AbortSignal) {
   const entries = await remoteCall(
     ctx,
     fileEndpoints.tree,
@@ -24,6 +24,10 @@ export async function readDirectory(ctx: Context, scope: WorkspaceView, path: st
     }));
 }
 export type FileEntry = Awaited<ReturnType<typeof readDirectory>>[number];
+export interface DirectoryResource {
+  workspaceId: string;
+  path: string;
+}
 export interface Directory {
   path: string;
   expanded: Set<string>;
@@ -35,18 +39,22 @@ export interface TreeSnapshot {
 }
 
 /** The tab keeps expansion intent; this controller owns the lifetime of every directory read. */
-export function createTree(ctx: Context, directory: Directory, workspaceId: string, signal: AbortSignal) {
-  const read = (path: string) =>
-    createResource(
-      (signal) => readDirectory(ctx, { workspaceId }, path, signal),
-      signal,
-      (error) => ctx.logger.error(error),
-    );
+export function createTree(
+  ctx: Context,
+  directories: ResourceProvider<DirectoryResource, FileEntry[]>,
+  directory: Directory,
+  workspaceId: string,
+  signal: AbortSignal,
+) {
+  const read = (path: string) => {
+    const source = directories.acquire({ workspaceId, path }, signal);
+    source.setActive(false);
+    return source;
+  };
   const root = read(directory.path);
   const branches = new Map<string, ReturnType<typeof read>>();
   const listeners = new Set<() => void>();
   let active = false;
-  let previousRoot: FileEntry[] | undefined;
   let snapshot: TreeSnapshot = {
     root: root.getSnapshot(),
     branches: new Map(),
@@ -102,25 +110,12 @@ export function createTree(ctx: Context, directory: Directory, workspaceId: stri
     for (const [path, branch] of branches) if (!shown.has(path)) branch.setActive(false);
   }
   root.subscribe(() => {
-    const data = root.getSnapshot().data;
-    if (data && data !== previousRoot) {
-      previousRoot = data;
-      const loaded = [...branches.values()];
-      sync();
-      for (const branch of loaded) branch.refresh();
-    }
+    sync();
     notify();
   });
-  const release = ctx.miniProjections.register('files', {
-    sync(_revision, reconnect, id) {
-      if (reconnect || !id || id === workspaceId) root.refresh();
-    },
-  });
-  window.addEventListener('focus', root.refresh, { signal });
   signal.addEventListener(
     'abort',
     () => {
-      release();
       listeners.clear();
     },
     { once: true },
@@ -131,7 +126,14 @@ export function createTree(ctx: Context, directory: Directory, workspaceId: stri
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
-    refresh: root.refresh,
+    refresh: () =>
+      directories.invalidate(
+        (descriptor) =>
+          descriptor.workspaceId === workspaceId &&
+          (directory.path === '.' ||
+            descriptor.path === directory.path ||
+            descriptor.path.startsWith(directory.path + '/')),
+      ),
     setActive(next: boolean) {
       if (active === next) return;
       active = next;

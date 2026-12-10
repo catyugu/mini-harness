@@ -1,12 +1,12 @@
-import { sessionEvent } from '@mini-harness/conversation-execution/api';
+import { sessionEvent } from '@mini-harness/conversation/api';
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
-import { isViewMessage } from '@mini-harness/conversation-execution/message';
-import { messageRecord } from '@mini-harness/conversation-execution/transcript';
-import { modelMessages } from '@mini-harness/conversation-execution/model-context';
-import type { ToolDisplay } from '@mini-harness/conversation-execution/tool-record';
+import { isViewMessage } from '@mini-harness/conversation/message';
+import { messageRecord } from '@mini-harness/conversation/transcript';
+import { modelMessages } from '@mini-harness/conversation/model-context';
+import type { ToolDisplay } from '@mini-harness/conversation/tool-record';
 import { runTool } from '@mini-harness/tools/execution';
 import type { Context } from 'mini-harness/cordis';
 import { fixture, waitUntil } from '../support/api-fixture.ts';
@@ -61,7 +61,7 @@ function notices(ctx: Context, id: string) {
 }
 
 function inputs(ctx: Context, id: string) {
-  return ctx.harnessConversationExecution
+  return ctx.harnessConversation
     .history(id)
     .timeline.filter(isViewMessage)
     .filter((message) => message.role === 'user');
@@ -109,7 +109,7 @@ test(
       (paths) => writeFileSync(join(paths.cwd, '..', 'outside.txt'), 'Sibling read result'),
     );
     const ctx = app.runtime.ctx;
-    const { harnessSessions: sessions, harnessConversationExecution: execution } = ctx;
+    const { harnessSessions: sessions, harnessConversation: execution } = ctx;
     const root = await sessions.create();
     await sendRun(ctx, root.id, 'Remember this context');
     const published = new Map<string, string[]>();
@@ -117,7 +117,7 @@ test(
       if (sessions.get(id)?.ownerId === root.id)
         published.set(
           id,
-          execution.queue(id).map(({ summary }) => summary),
+          execution.snapshot(id).queue.map(({ text }) => text),
         );
     };
     t.after(ctx.on('session/membership-changed', observe));
@@ -267,7 +267,7 @@ test('reopening a log after a failed settlement does not replay accepted input',
   const ctx = app.runtime.ctx;
   const {
     harnessSessions: sessions,
-    harnessConversationExecution: execution,
+    harnessConversation: execution,
     harnessSessionPersistence: storage,
   } = ctx;
   const parent = await sessions.create();
@@ -348,7 +348,7 @@ test('startup delivers an initial Inbox input after uncertain session publicatio
   for (let restart = 0; restart < 2; restart++) {
     await runtime.stop();
     await runtime.start();
-    const execution = runtime.ctx.harnessConversationExecution;
+    const execution = runtime.ctx.harnessConversation;
     await waitUntil(
       () => execution.settlements(child.id),
       (runs) => runs.length === 1,
@@ -356,14 +356,14 @@ test('startup delivers an initial Inbox input after uncertain session publicatio
     const [run] = execution.settlements(child.id);
     assert.ok(run);
     assert.equal(run.state, 'completed');
-    assert.deepEqual(execution.queue(child.id), []);
+    assert.deepEqual(execution.snapshot(child.id).queue, []);
     assert.equal(inputs(runtime.ctx, child.id).length, 1);
     const events = await waitUntil(
       () => notices(runtime.ctx, parent.id),
       (items) => items.length === 1,
     );
     assert.equal(events[0]?.key, run.id + ':settled');
-    assert.deepEqual(execution.queue(parent.id), []);
+    assert.deepEqual(execution.snapshot(parent.id).queue, []);
   }
   assert.equal(mock.requests.length, 1);
 });
@@ -378,7 +378,7 @@ test('tool call lookup ignores other branches even for the active Run', async (t
     return 'Done';
   });
   const ctx = app.runtime.ctx;
-  const { harnessSessions: sessions, harnessConversationExecution: execution } = ctx;
+  const { harnessSessions: sessions, harnessConversation: execution } = ctx;
   const { id } = await sessions.create();
   const result = sendRun(ctx, id, 'Active branch');
   await entered.promise;
@@ -424,10 +424,7 @@ test('recursive waits yield the single child slot and reject a wait cycle', { ti
         app.runtime.ctx.harnessSessions.list().find(({ title }) => title === 'Child task'),
         'child session',
       );
-      assert.equal(
-        app.runtime.ctx.harnessConversationExecution.currentRun(child.id)?.snapshot().state,
-        'waiting',
-      );
+      assert.equal(app.runtime.ctx.harnessConversation.currentRun(child.id)?.snapshot().state, 'waiting');
       return { tool: 'subagent_control', args: { action: 'wait', sessionId: child.id } };
     }
     return last?.role === 'tool' ? 'Leaf finished' : 'Notice acknowledged';
@@ -439,7 +436,7 @@ test('recursive waits yield the single child slot and reject a wait cycle', { ti
     },
   ]);
   const ctx = app.runtime.ctx;
-  const { harnessSessions: sessions, harnessConversationExecution: execution } = ctx;
+  const { harnessSessions: sessions, harnessConversation: execution } = ctx;
   const root = await sessions.create();
   assert.equal(await sendRun(ctx, root.id, 'Root task'), 'Root finished');
   await waitUntil(
@@ -493,7 +490,7 @@ test(
       return 'Released';
     });
     const ctx = app.runtime.ctx;
-    const { harnessSessions: sessions, harnessConversationExecution: execution } = ctx;
+    const { harnessSessions: sessions, harnessConversation: execution } = ctx;
     const parent = await sessions.create();
     let stopped = false;
     const stopParent = (id: string) => {
@@ -532,7 +529,7 @@ test('child queues honor live limits and run-specific cancellation', { timeout: 
     return 'Done';
   });
   const ctx = app.runtime.ctx;
-  const { harnessSessions: sessions, harnessConversationExecution: execution } = ctx;
+  const { harnessSessions: sessions, harnessConversation: execution } = ctx;
   await app.runtime.configuration.update([{ id: 'subagents', config: { maxParallel: 1 } }]);
   const parent = await sessions.create();
   seedInboxPause(sessions.log(parent.id));
@@ -559,7 +556,7 @@ test('child queues honor live limits and run-specific cancellation', { timeout: 
     mode: 'interrupt',
   });
   assert.equal(execution.currentRun(cancelled.sessionId), undefined);
-  assert.ok(execution.queue(cancelled.sessionId).some(({ summary }) => summary === 'Stay queued'));
+  assert.ok(execution.snapshot(cancelled.sessionId).queue.some(({ text }) => text === 'Stay queued'));
 
   await app.runtime.configuration.update([{ id: 'subagents', config: { maxParallel: 2 } }]);
   await secondEntered.promise;
@@ -597,7 +594,7 @@ test(
       return last?.endsWith('] Additional instruction') ? 'Steered answer' : 'Acknowledged';
     });
     const ctx = app.runtime.ctx;
-    const { harnessSessions: sessions, harnessConversationExecution: execution } = ctx;
+    const { harnessSessions: sessions, harnessConversation: execution } = ctx;
     const parent = await sessions.create();
     seedInboxPause(sessions.log(parent.id));
     const receiver = await spawn(ctx, parent.id, 'Original child input');
@@ -659,7 +656,7 @@ test(
     await followUpEntered.promise;
     const replay = await runTool(message, 'cross-level', followUpInput);
     assert.deepEqual(finishedJson(replay), finishedJson(firstDelivery));
-    assert.deepEqual(execution.queue(receiver.sessionId), []);
+    assert.deepEqual(execution.snapshot(receiver.sessionId).queue, []);
     const historical = finishedJson(
       await runTool(senderControl, 'wait-settled-peer', { action: 'wait', ...receiver }),
     );
@@ -710,7 +707,7 @@ test(
       return 'Acknowledged';
     });
     const ctx = app.runtime.ctx;
-    const { harnessSessions: sessions, harnessConversationExecution: execution } = ctx;
+    const { harnessSessions: sessions, harnessConversation: execution } = ctx;
     const parent = await sessions.create();
     seedInboxPause(sessions.log(parent.id));
     const child = await spawn(ctx, parent.id, 'Write the note');
@@ -808,7 +805,7 @@ test('agent messages wake an idle owner without stopping the sender', { timeout:
     return 'Acknowledged';
   });
   const ctx = app.runtime.ctx;
-  const { harnessConversationExecution: execution } = ctx;
+  const { harnessConversation: execution } = ctx;
   parentId = (await ctx.harnessSessions.create()).id;
   const child = await spawn(ctx, parentId, 'Report to owner');
   await entered.promise;
@@ -833,7 +830,7 @@ test('agent messages wake an idle owner without stopping the sender', { timeout:
     inputs(ctx, parentId).map(({ text }) => text),
     ['Work started'],
   );
-  assert.deepEqual(execution.queue(parentId), []);
+  assert.deepEqual(execution.snapshot(parentId).queue, []);
 });
 
 test(
@@ -852,7 +849,7 @@ test(
     });
     const { runtime } = app;
     const ctx = runtime.ctx;
-    const { harnessSessions: sessions, harnessConversationExecution: execution } = ctx;
+    const { harnessSessions: sessions, harnessConversation: execution } = ctx;
     const parent = await sessions.create();
     const child = await spawn(ctx, parent.id, 'Start before disabling');
     await entered.promise;
@@ -869,7 +866,7 @@ test(
       ),
     );
     assert.deepEqual(inputs(ctx, parent.id), []);
-    assert.deepEqual(execution.queue(parent.id), []);
+    assert.deepEqual(execution.snapshot(parent.id).queue, []);
 
     await runtime.configuration.update([{ id: 'subagents', disabled: false }]);
     const [notice] = await waitUntil(
@@ -887,15 +884,15 @@ test(
     );
     assert.deepEqual(notices(ctx, parent.id), [notice]);
     assert.deepEqual(inputs(ctx, parent.id), []);
-    assert.deepEqual(execution.queue(parent.id), []);
+    assert.deepEqual(execution.snapshot(parent.id).queue, []);
 
     await runtime.stop();
     await runtime.start();
     const restored = runtime.ctx;
-    const restoredExecution = restored.harnessConversationExecution;
+    const restoredExecution = restored.harnessConversation;
     assert.deepEqual(notices(restored, parent.id), [notice]);
     assert.deepEqual(inputs(restored, parent.id), []);
-    assert.deepEqual(restoredExecution.queue(parent.id), []);
+    assert.deepEqual(restoredExecution.snapshot(parent.id).queue, []);
     const historical = finishedJson(
       await runTool(agentTool(restored, parent.id, 'subagent_control'), 'historical-status', {
         action: 'status',
@@ -944,7 +941,7 @@ test('restart projects an unknown creation outcome without starting another chil
   );
   assert.equal(recovered?.toolName, 'spawn');
   assert.equal(recovered?.state, 'cancelled');
-  assert.deepEqual(toolRecords(ctx.harnessConversationExecution.history(parent.id).timeline), []);
+  assert.deepEqual(toolRecords(ctx.harnessConversation.history(parent.id).timeline), []);
   assert.deepEqual(ctx.harnessSessions.descendants([parent.id]), [parent.id, existing.id]);
 });
 
@@ -964,7 +961,7 @@ test(
     });
     const { runtime } = app;
     const ctx = runtime.ctx;
-    const { harnessSessions: sessions, harnessConversationExecution: execution } = ctx;
+    const { harnessSessions: sessions, harnessConversation: execution } = ctx;
     const parent = await sessions.create();
     seedInboxPause(sessions.log(parent.id));
     const child = await spawn(ctx, parent.id, 'Start before shutdown');
@@ -979,7 +976,7 @@ test(
     }
 
     await runtime.start();
-    const restored = runtime.ctx.harnessConversationExecution;
+    const restored = runtime.ctx.harnessConversation;
     assert.equal(restored.result(child.sessionId, child.runId)?.run.state, 'interrupted');
     const events = notices(runtime.ctx, parent.id);
     assert.equal(events.length, 1);
@@ -988,6 +985,6 @@ test(
     assert.ok(event.text.includes(child.sessionId));
     assert.equal(event.key, child.runId + ':settled');
     assert.match(event.text, /^Child run interrupted/);
-    assert.deepEqual(restored.queue(parent.id), []);
+    assert.deepEqual(restored.snapshot(parent.id).queue, []);
   },
 );

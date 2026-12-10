@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { rmSync } from 'node:fs';
 import { test } from 'node:test';
 import type { RecordPublisher } from '@mini-harness/sessions/display-record';
-import type { RunExecutionInput } from '@mini-harness/conversation-execution/execution-api';
+import type { RunExecutionInput } from '@mini-harness/conversation/execution-api';
 import { createFixturePaths } from '../support/mock-provider.ts';
 import { startTestProfile } from '../support/profile.ts';
 import { expectPresent } from '../support/required.ts';
@@ -18,13 +18,9 @@ test(
       { id: 'session-fs', name: 'mini-harness/plugins/session-fs' },
       { id: 'sessions', name: 'mini-harness/plugins/sessions' },
       { id: 'tasks', name: 'mini-harness/plugins/tasks' },
-      { id: 'conversation-execution', name: 'mini-harness/plugins/conversation-execution' },
+      { id: 'conversation-runtime', name: 'mini-harness/plugins/conversation-runtime' },
     ]);
-    const {
-      harnessSessions: sessions,
-      harnessTasks: tasks,
-      harnessConversationExecution: execution,
-    } = app.ctx;
+    const { harnessSessions: sessions, harnessTasks: tasks, harnessConversation: execution } = app.ctx;
     let release!: () => void;
     const hold = new Promise<void>((resolve) => {
       release = resolve;
@@ -46,7 +42,7 @@ test(
         ctx.provide('harnessRunExecution', {
           provider: ctx,
           async execute(scope, id, input) {
-            await input.deliver();
+            await input.advance();
             const records = expectPresent(scope.get('harnessRunRecords'), 'Run record publisher');
             capture({ input, records });
             try {
@@ -77,7 +73,7 @@ test(
     const { input, records } = await entered;
     assert.equal(run.snapshot().state, 'waiting');
     const content = { text: 'Published' };
-    const cursor = expectPresent(execution.info(id), 'current status').sequence;
+    const cursor = execution.snapshot(id).sequence;
     records.set({
       type: 'record',
       id: 'live',
@@ -92,7 +88,7 @@ test(
     assert.deepEqual(snapshot.records[0]?.content, { text: 'Published' });
     assert.equal(Reflect.set(snapshot.records[0]!, 'content', {}), false);
     assert.equal(Reflect.set(snapshot.records[0]!.content as object, 'text', 'Changed by reader'), false);
-    execution.watch(id, run.id, cursor, (event) => {
+    execution.watch(id, cursor, snapshot.epoch, (event) => {
       assert.ok(event.type === 'record-update' && event.operation === 'set');
       assert.strictEqual(event.record, snapshot.records[0]);
     })();

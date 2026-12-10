@@ -207,8 +207,8 @@ async function checkPackage() {
       import type { Sessions } from 'mini-harness/sessions';
       import type { UpgradeHandler } from 'mini-harness/transport';
       import type { ProcessPort } from 'mini-harness/process';
-      import type { ConversationExecutionPort } from 'mini-harness/conversation-execution';
-      import type { InputContext } from 'mini-harness/conversation-execution/events';
+      import type { ConversationPort } from 'mini-harness/conversation';
+      import type { InputContext } from 'mini-harness/conversation/events';
       import type { ModelSelectionPolicy } from 'mini-harness/llm/selection';
       import type { ComponentType } from 'react';
       import type { SlotViewProps } from 'mini-harness/ui-slots';
@@ -239,7 +239,7 @@ async function checkPackage() {
       void scopes.changed('example:resource');
       const processes: ProcessPort = ctx.harnessProcess;
       processes.startTerminal?.({ file: 'sh', cwd: '.' });
-      const execution: ConversationExecutionPort = ctx.harnessConversationExecution;
+      const execution: ConversationPort = ctx.harnessConversation;
       const messageId: string = execution.send('session', { message: 'Hello' });
       execution.stop('session', 'run');
       // @ts-expect-error Stopping a conversation requires the run ID.
@@ -378,7 +378,7 @@ async function checkPackage() {
       (await cli('headless', '--from-default-profile', 'headless', '--dump-config')).stdout,
     );
     assert.ok(headlessDump.some(({ name }) => name === 'mini-harness/plugins/headless'));
-    assert.ok(headlessDump.some(({ name }) => name === 'mini-harness/plugins/conversation-execution'));
+    assert.ok(headlessDump.some(({ name }) => name === 'mini-harness/plugins/conversation-runtime'));
     assert.ok(headlessDump.every(({ id }) => id !== 'core:web-server'));
     const headlessHome = join(work, 'headless-home');
     await mkdir(headlessHome, { mode: 0o700 });
@@ -531,7 +531,7 @@ async function checkPackage() {
     const { id: sessionId } = await (await write('/api/sessions', 'POST', {})).json();
     assert.match(await runIn(sessionId, { message: 'Pack smoke test' }), /Mock response/);
     const conversation: {
-      timeline: import('@mini-harness/conversation-execution/stream').RunHistoryEntry[];
+      timeline: import('@mini-harness/conversation/stream').RunHistoryEntry[];
     } = await (await get('/api/sessions/' + sessionId + '/history')).json();
     assert.deepEqual(
       conversation.timeline.flatMap((entry) =>

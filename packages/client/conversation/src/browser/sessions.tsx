@@ -1,7 +1,9 @@
 import type { SessionSearchResult } from '@mini-harness/sessions/identity';
 import { Button, IconButton } from '@mini-harness/ui-components';
 import type { TranslateNS } from '@mini-harness/ui-slots/browser/api';
-import type { SessionSummary } from '@mini-harness/conversation/session-data';
+import type { SessionSummary } from '@mini-harness/conversation/stream';
+import { isRunning } from '@mini-harness/conversation/stream';
+import { terminalResult } from './session-data/receipts.ts';
 
 function highlight(text: string, start: number, end: number) {
   return (
@@ -16,6 +18,7 @@ function highlight(text: string, start: number, end: number) {
 export interface SessionTreeOptions {
   t: TranslateNS<'conversation'>;
   active: string | undefined;
+  receipts: ReadonlyMap<string, string>;
   expanded: ReadonlySet<string>;
   selected: ReadonlySet<string>;
   selecting: boolean;
@@ -50,8 +53,21 @@ export function SessionTree({
         if (titleMatch) title = highlight(item.title, ...hit.match);
         else if (options.query && start >= 0)
           title = highlight(item.title, start, start + options.query.length);
-        const status = item.waitingForUser ? 'waiting-for-user' : item.run?.state;
-        const waiting = status === 'waiting-for-user';
+        const result = terminalResult(item.run);
+        const unread = result !== undefined && options.receipts.get(item.id) !== result;
+        let status: 'waiting' | 'running' | NonNullable<typeof item.run>['state'] | undefined;
+        if (item.waitingForUser) status = 'waiting';
+        else if (isRunning(item.run)) status = 'running';
+        else if (unread) status = item.run?.state;
+        const indicator = status && (
+          <span
+            className="session-indicator"
+            data-state={status}
+            role="img"
+            aria-label={t(status)}
+            title={t(status)}
+          />
+        );
         const current = active ? 'page' : undefined;
         return (
           <li key={item.id}>
@@ -76,10 +92,14 @@ export function SessionTree({
                     aria-label={t('selectItem', { name: item.title })}
                     onChange={({ currentTarget }) => options.select(item.id, currentTarget.checked)}
                   />
-                  <label htmlFor={'select-' + item.id}>{title}</label>
+                  <label htmlFor={'select-' + item.id}>
+                    {indicator}
+                    {title}
+                  </label>
                 </>
               ) : (
                 <>
+                  {indicator}
                   <Button
                     id={'session-' + item.id}
                     variant="quiet"
@@ -88,7 +108,7 @@ export function SessionTree({
                     aria-current={current}
                     onClick={() => options.activate(item.id)}
                   >
-                    {title}
+                    <span className="ui-truncate">{title}</span>
                   </Button>
                   <div className="session-actions">
                     <IconButton
@@ -105,15 +125,6 @@ export function SessionTree({
                     />
                   </div>
                 </>
-              )}
-              {(waiting || status === 'running' || status === 'queued') && (
-                <span
-                  className="run-state"
-                  data-state={status}
-                  title={waiting ? t('waiting') : (item.run?.error ?? t(status))}
-                >
-                  {waiting ? t('waiting') : t(status)}
-                </span>
               )}
             </div>
             {hit?.field === 'message' && (

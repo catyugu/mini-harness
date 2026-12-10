@@ -1,27 +1,16 @@
 import type { Context } from 'mini-harness/cordis';
+import type { CurrentSession } from '@mini-harness/client-conversation/browser/session-data';
 import type { ModelChoice, ThinkingLevel } from '@mini-harness/llm/vocabulary';
 import { ChoicePicker } from '@mini-harness/ui-components';
 import { Slot } from '@mini-harness/ui-slots/browser/slot';
 import type { SlotViewProps } from '@mini-harness/ui-slots/browser/api';
 import { thinkingPreference } from '@mini-harness/llm/selection';
-import type { ClientSession } from '@mini-harness/client-conversation/browser/session-data';
 import type { ModelPickerHandle } from './api.ts';
 import { previewModel } from './selection.ts';
 
 export function registerModelControls(ctx: Context) {
   const { miniComposer: model, miniSelection: selection, miniModels: catalog } = ctx;
-  let session: ClientSession | undefined;
-  const attach = () => {
-    session = selection.activeConversation
-      ? ctx.miniSessions.acquire(
-          selection.activeConversation,
-          AbortSignal.any([selection.signal, ctx.fiber.signal]),
-        )
-      : undefined;
-  };
-  ctx.on('selection/changed', attach);
-  attach();
-  const empty = { getSnapshot: () => undefined, subscribe: (_listener: () => void) => () => {} };
+  const current: CurrentSession = ctx.miniSessions.current;
   const picker = { current: null as ModelPickerHandle | null };
   const outlet = ctx.miniSlots.outlet('models.picker');
   model.command({
@@ -35,7 +24,7 @@ export function registerModelControls(ctx: Context) {
   });
   const View = ctx.miniSlots.bind(
     (_owner: SlotViewProps) => ({
-      hooks: { composer: model, selection, catalog, session: () => session ?? empty },
+      hooks: { composer: model, selection, catalog, session: current },
       outlet,
       picker,
       select: (next: ModelChoice) => {
@@ -63,8 +52,8 @@ export function registerModelControls(ctx: Context) {
       const options = useComposer((value) => value.options);
       const directory = useCatalog((value) => value);
       const state = useSession((value) => value);
-      const choice = previewModel(directory, state?.history?.selection?.model, options);
-      const thinking = thinkingPreference(options.thinkingLevel, state?.history?.selection?.thinkingLevel);
+      const choice = previewModel(directory, state?.data?.selection?.model, options);
+      const thinking = thinkingPreference(options.thinkingLevel, state?.data?.selection?.thinkingLevel);
       const levels: ThinkingLevel[] = [
         'off',
         ...(choice?.thinkingLevels ?? []).filter((level) => level !== 'off'),
@@ -95,5 +84,8 @@ export function registerModelControls(ctx: Context) {
     },
     'models',
   );
-  ctx.miniSlots.register('conversation.composer-primary', View, { key: 'primary' });
+  ctx.miniSlots.register('conversation.composer-primary', View, {
+    key: 'primary',
+    children: ['models.picker'],
+  });
 }

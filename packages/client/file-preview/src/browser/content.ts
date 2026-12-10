@@ -1,9 +1,9 @@
 import { remoteCall } from '@mini-harness/ui-runtime/remote';
 import { previewEndpoints } from '@mini-harness/file-preview/endpoints';
-import { sessionEndpoints } from '@mini-harness/sessions/endpoints';
+import type {} from '@mini-harness/client-conversation/browser/session-data';
 import type { Context } from 'mini-harness/cordis';
 import { decodeText, mediaType, textLimit, type PreviewContent } from '@mini-harness/file-preview/content';
-import type { PreviewResource } from '@mini-harness/client-workspaces/browser/file-preview';
+import type { PreviewResource } from '@mini-harness/file-preview/preview';
 
 export const nameOf = (resource: PreviewResource) =>
   resource.kind === 'workspace'
@@ -32,14 +32,7 @@ async function readOriginal(ctx: Context, resource: PreviewResource, signal: Abo
           signal,
         )
       ).data
-    : (
-        await remoteCall(
-          ctx,
-          sessionEndpoints.attachment,
-          { id: resource.sessionId, attachment: resource.id },
-          signal,
-        )
-      ).data;
+    : ctx.miniSessions.attachment(resource.sessionId, resource.id, signal).read();
 }
 
 export async function fetchContent(

@@ -1,6 +1,6 @@
 # Sessions
 
-Sessions owns durable conversation identity, titles, ownership, provenance, branch history, original uploads and deletion. It provides the conversation service used by [Conversation Execution](../../conversation/conversation-execution/README.md), [Tools](../../tools/README.md) and external plugins.
+Sessions owns durable conversation identity, titles, ownership, provenance, branch history, original uploads and deletion. It provides the conversation service used by [Conversation](../../conversation/conversation/README.md), [Tools](../../tools/README.md) and external plugins.
 
 ## Public API and usage
 
@@ -21,7 +21,7 @@ export async function saveNote(ctx: Context, sessionId: string, text: string) {
 }
 ```
 
-The display-record contract describes generic presentation metadata. Conversation Execution handles grouping and Run attribution. Multiple producers may attach independent presentations to the same durable event. The shared RecordPublisher port allows live updates without a dependency on Conversation Execution. Volatile channels and record updates are owned by Conversation Execution and never persisted as a second copy of a transcript. The owner pair identifies the display contributor. `records().list()` uses the plugin instance's private namespace on the selected branch. For inheritable state, use a stable domain namespace and key with `category: 'state'`. See [fork record semantics](../../../docs/session-log.md#independent-forks). The [Task notes example](../../../docs/examples/task-notes/README.md) shows a complete tool, saved record and browser renderer.
+The display-record contract describes generic presentation metadata. Conversation handles grouping and Run attribution. Multiple producers may attach independent presentations to the same durable event. The shared RecordPublisher port allows live updates without a dependency on Conversation. Volatile channels and record updates are owned by Conversation and never persisted as a second copy of a transcript. The owner pair identifies the display contributor. `records().list()` uses the plugin instance's private namespace on the selected branch. For inheritable state, use a stable domain namespace and key with `category: 'state'`. See [fork record semantics](../../../docs/session-log.md#independent-forks). The [Task notes example](../../../docs/examples/task-notes/README.md) shows a complete tool, saved record and browser renderer.
 
 ## Responsibilities and contracts
 
@@ -77,3 +77,11 @@ The [persistence contract](src/persistence.ts) is synchronous. Catalog replaceme
 [registry.ts](src/registry.ts) owns catalog access, diagnostics, writer lifetime and deletion. [history.ts](src/history.ts) validates entries and owns branch and record indexes. Inactive sessions retain indexes while reading payloads on demand.
 
 [History tests](tests/log.test.ts) cover branches and immutable records. [Registry tests](tests/registry.test.ts) exercise commit failure and deletion recovery. An [application test](../../../test/system/session-persistence.test.ts) runs the Web Profile with in-memory history and filesystem-backed uploads.
+
+## Derived read models
+
+`mini-harness/sessions/projection` exports `defineProjection` for plugin-owned reducers. Its source selects physical log order (`log`), the selected history path (`branch`), or history plus operational records attached to that path (`branch-log`). The driver owns append cursors, branch ancestry, replay after a branch switch and cache lifetime; plugins own initial state, record interpretation and the projected view. `branchEntries` shares selected-path membership for transactional checks without repeated history scans.
+
+The returned reader also adapts the native namespace index through `indexed(position, read)`. `SessionHistoryPosition` supplies the stable source identity, selected leaf and append sequence. The callback receives the previous sequence and reads `pluginRecords` with `after`, which filters index addresses before reading payloads. This keeps catalog projections incremental without loading transcript history. Reopening or recovering storage replaces the position identity and rebuilds its projection. Projection caches contain derived state only; the Session Log remains authoritative.
+
+Read-only history and active writers share Sessions' existing bounded history cache. Repeated inspection preserves the reader identity without opening a writer. Writer acquisition, storage recovery or cache eviction replaces that identity; plugins do not keep an independent history traversal cache.
