@@ -6,7 +6,6 @@ export interface BrowserEntry {
 }
 
 export interface PublicPluginConfig {
-  name: string;
   config: Record<string, unknown>;
 }
 

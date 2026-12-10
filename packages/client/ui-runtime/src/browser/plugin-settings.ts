@@ -10,33 +10,18 @@ export function browserPluginId(ctx: Context) {
 export type BrowserPluginSettings = ReturnType<typeof browserPluginSettings>;
 
 /** Configuration editor for the owning browser Entry. */
-export function browserPluginSettings(ctx: Context, module?: string) {
+export function browserPluginSettings(ctx: Context) {
   const fiber = pluginEntryFiber(ctx);
-  const clientId = fiber.entry!.options.id;
-  const owner = () => {
-    if (module === undefined) return clientId;
-    const matches = Object.entries(ctx.miniBrowserProfile.settings()).filter(
-      ([, entry]) => entry.name === module,
-    );
-    if (matches.length !== 1) throw new Error('Expected one active configuration owner: ' + module);
-    return matches[0]![0];
-  };
-  const id = owner();
+  const id = fiber.entry!.options.id;
   const signal = ctx.fiber.signal;
   let saves = 0;
   // Keep this editor mounted while it acknowledges its own accepted write.
-  if (module === undefined)
-    ctx.effect(() =>
-      fiber.ctx.on('internal/update', (_candidate, next) => {
-        if (!saves) return next();
-      }),
-    );
-  const current = () => {
-    if (module === undefined) return fiber.effectiveConfig as Record<string, unknown>;
-    const config = ctx.miniBrowserProfile.settings()[owner()];
-    if (!config) throw new Error('Configuration is unavailable: ' + module);
-    return config.config;
-  };
+  ctx.effect(() =>
+    fiber.ctx.on('internal/update', (_candidate, next) => {
+      if (!saves) return next();
+    }),
+  );
+  const current = () => fiber.effectiveConfig as Record<string, unknown>;
   return {
     id,
     read<T>(): T {
@@ -63,14 +48,14 @@ export function browserPluginSettings(ctx: Context, module?: string) {
       try {
         const profile = await browserRequest<BrowserProfile>(
           ctx,
-          '/settings/plugins/' + encodeURIComponent(owner()),
+          '/settings/plugins/' + encodeURIComponent(id),
           {
             ...payload('PATCH', values),
             signal,
           },
         );
         const failures = await ctx.miniBrowserProfile.apply(profile);
-        if (failures.has(clientId)) throw failures.get(clientId);
+        if (failures.has(id)) throw failures.get(id);
       } finally {
         saves--;
       }

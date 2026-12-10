@@ -192,7 +192,7 @@ export function browserPublication(ctx: Context) {
         const config = Object.fromEntries(
           Object.entries(record(entry.fiber?.effectiveConfig)).filter(([key]) => fields.includes(key)),
         );
-        settings.set(id, { name: entry.options.name, config: JSON.parse(JSON.stringify(config)) });
+        settings.set(id, { config: JSON.parse(JSON.stringify(config)) });
       }
       const requiredRoutes = record(entry?.module?.metadata).clientRoutes;
       if (requiredRoutes !== undefined) {

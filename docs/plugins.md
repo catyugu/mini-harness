@@ -18,7 +18,7 @@ The installed `mini-harness` manifest defines the public SDK. The build collects
 
 A plugin package exports its Host module at `.` (or an ordinary subpath such as `./editor`) and its Client module at `./client` (or `./editor/client`). A Client-only plugin exports an empty Host `apply`. Node never imports the Client module. Declare the ordinary Host name in the Profile; a local module loaded by direct file path is Host-only.
 
-The Host owns configuration validation and persistence. A native `Config` may expose explicitly allowlisted fields through `metadata.publicConfig`. The accepted public values are projected separately from the Client roster; Client faces of the same Entry receive those values as their configuration. A separate Client settings renderer may use the public configuration of an active domain plugin through the existing settings editor. Never include secrets in public fields.
+The Host owns configuration validation and persistence. A native `Config` may expose explicitly allowlisted fields through `metadata.publicConfig`. The accepted public values are projected separately from the Client roster; Client faces of the same Entry receive those values as their configuration. Place configuration renderers in the configuration owner's `/client` face; independent feature views may inject a Client service from that face when they need its accepted settings. Never include secrets in public fields.
 
 Independent API adapters register routes through Transport. A Client Host face may declare `metadata.clientRoutes` as an array of HTTP method/path pairs; the Gateway publishes the Client only while those routes are registered, independently of the API provider's Entry ID.
 

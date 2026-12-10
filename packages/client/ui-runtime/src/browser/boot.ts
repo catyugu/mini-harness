@@ -91,7 +91,6 @@ async function boot() {
     apply: (profile: BrowserProfile) =>
       latest && latest.epoch !== profile.epoch ? latest.applying : apply(profile),
     failure: (id: string) => currentFailures.get(id),
-    settings: modules.settings,
   });
   async function refresh() {
     const epoch = latest?.epoch;

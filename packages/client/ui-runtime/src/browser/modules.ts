@@ -37,14 +37,11 @@ export function browserModules(ctx: Context) {
       await Promise.all(resources.map((href) => stylesheet(href, context)));
     },
   }));
-  let settings: BrowserBootstrap['settings'] = {};
   return {
-    settings: () => settings,
     sync: (snapshot: BrowserBootstrap) =>
       entries.run(async (composition) => {
-        settings = snapshot.settings;
         const activationErrors = await composition.update(
-          snapshot.ui.map((item) => entry(item, settings[item.id]?.config ?? {})),
+          snapshot.ui.map((item) => entry(item, snapshot.settings[item.id]?.config ?? {})),
         );
         const failures = new Map<string, unknown>();
         for (const { id } of snapshot.ui) {
