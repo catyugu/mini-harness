@@ -1,4 +1,5 @@
 import { readdirSync } from 'node:fs';
+import { availableParallelism } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 
@@ -12,8 +13,10 @@ function discover(directory: string): string[] {
 }
 const tests = [...discover('dist/test'), ...discover('dist/packages')].sort();
 if (!tests.length) throw new Error('No Node tests found');
-// npm and detached CLI fixtures also start subprocesses on the Windows runner.
-const concurrency = process.platform === 'win32' ? '2' : '4';
+// Every suite owns an isolated application home and port, so the runner process is the only
+// shared resource. Use most cores up to eight, and fewer on small CI machines that would
+// otherwise oversubscribe the machine and turn scheduling delay into test timeouts.
+const concurrency = String(Math.max(2, Math.min(8, availableParallelism() - 1)));
 const result = spawnSync(process.execPath, ['--test', '--test-concurrency=' + concurrency, ...tests], {
   stdio: 'inherit',
 });
