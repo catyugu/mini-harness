@@ -6,8 +6,8 @@
       "icon": "shield"
     },
     "mini-harness/plugins/approval-web": {
-      "title": "Approval UI",
-      "description": "Review tool requests and choose an approval mode.",
+      "title": "Approval API",
+      "description": "Expose pending requests, decisions and conversation approval mode.",
       "icon": "shield"
     }
   }

@@ -17,7 +17,7 @@ import type { BrowserProjection } from '@mini-harness/ui-runtime/projection-api'
 import { Icon, IconButton, usePopover, type FloatingOptions } from '@mini-harness/ui-components';
 import { renderMarkdown } from '@mini-harness/ui-markdown';
 import { browserRequest, payload } from '@mini-harness/ui-runtime/http';
-import { browserPluginId, browserPluginSettings } from '@mini-harness/ui-runtime/plugin-settings';
+import { browserPluginSettings } from '@mini-harness/ui-runtime/plugin-settings';
 import {
   defaultContextSettings,
   type ContextSettings,
@@ -130,10 +130,6 @@ function ContextOccupancy({ value }: { value: ContextState['occupancy'] }) {
       />
     </>
   );
-}
-
-function profileSettings(ctx: Context) {
-  return ctx.fiber.effectiveConfig as ContextSettings;
 }
 
 function mountStats(ctx: Context, defaults: () => ContextSettings) {
@@ -410,7 +406,8 @@ function mountStats(ctx: Context, defaults: () => ContextSettings) {
 }
 
 function setup(ctx: Context) {
-  ctx.on('internal/update', () => {});
+  const configuration = browserPluginSettings(ctx, 'mini-harness/plugins/context-management');
+  const read = () => configuration.read() as ContextSettings;
   ctx.inject(['miniMessages'], (history) => {
     history.miniMessages.registerRecord('context-management', 'checkpoint', function Checkpoint({ record }) {
       const body = useRef<HTMLDivElement>(null);
@@ -431,11 +428,9 @@ function setup(ctx: Context) {
     });
   });
   ctx.inject(['miniRunProjection', 'miniModels', 'miniSlots', 'miniProjections', 'miniSelection'], (stats) =>
-    mountStats(stats, () => profileSettings(ctx)),
+    mountStats(stats, read),
   );
   ctx.inject(['miniSettingsRegistry', 'miniModels'], (settings) => {
-    const configuration = browserPluginSettings(settings);
-    const read = () => profileSettings(ctx);
     settings.miniSettingsRegistry.registerSection({
       id: 'context',
       title: 'Context',
@@ -461,7 +456,7 @@ function setup(ctx: Context) {
         );
       },
     };
-    settings.miniSettingsRegistry.register(browserPluginId(ctx), contribution, configuration);
+    settings.miniSettingsRegistry.register(configuration.id, contribution, configuration);
   });
 }
 

@@ -13,5 +13,10 @@
     "@mini-harness/ui-slots": "workspace:*",
     "react": "19.3.1",
     "@mini-harness/client-settings": "workspace:*"
+  },
+  "exports": {
+    "./plugin/ui-context-management": "./src/manifest.ts",
+    "./plugin/ui-context-management/client": "./src/browser/setup.tsx",
+    "./locale/en.json": "./locale/en.json"
   }
 }

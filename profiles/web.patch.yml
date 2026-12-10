@@ -34,11 +34,13 @@
       name: mini-harness/plugins/ui-tool-policy
     - id: approval-web
       name: mini-harness/plugins/approval-web
-      browserFor: approval
+    - id: ui-approval
+      name: mini-harness/plugins/ui-approval
 - insert:
     - id: context-management-web
       name: mini-harness/plugins/context-management-web
-      browserFor: context-management
+    - id: ui-context-management
+      name: mini-harness/plugins/ui-context-management
     - id: background-web
       name: mini-harness/plugins/background-web
     - id: ui-background
@@ -52,7 +54,8 @@
       name: mini-harness/plugins/questions
     - id: terminal-web
       name: mini-harness/plugins/terminal-web
-      browserFor: terminal
+    - id: ui-terminal
+      name: mini-harness/plugins/ui-terminal
     - id: skills-web
       name: mini-harness/plugins/skills-web
     - id: ui-skills

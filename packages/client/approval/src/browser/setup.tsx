@@ -2,7 +2,7 @@ import './style.css';
 import { useSyncExternalStore } from 'react';
 import type { Context } from 'mini-harness/cordis';
 import { ChoicePicker, ConfigurationForm, Icon } from '@mini-harness/ui-components';
-import { browserPluginId, browserPluginSettings } from '@mini-harness/ui-runtime/plugin-settings';
+import { browserPluginSettings } from '@mini-harness/ui-runtime/plugin-settings';
 import { approvalView } from './approval-panel.tsx';
 import { setupApprovalData } from './approval-data.ts';
 import { approvalTimeout, type ApprovalMode } from '@mini-harness/approval/shared';
@@ -63,8 +63,8 @@ export function registerApprovals(ctx: Context) {
 }
 
 function registerSettings(ctx: Context) {
-  const config = browserPluginSettings(ctx);
-  ctx.miniSettingsRegistry.registerPlugin(browserPluginId(ctx), function ApprovalConfiguration({ signal }) {
+  const config = browserPluginSettings(ctx, 'mini-harness/plugins/approval');
+  ctx.miniSettingsRegistry.registerPlugin(config.id, function ApprovalConfiguration({ signal }) {
     return (
       <ConfigurationForm
         signal={signal}
