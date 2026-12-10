@@ -1,26 +1,78 @@
-import { useSyncExternalStore } from 'react';
-import { browserPluginId, browserPluginSettings } from '@mini-harness/ui-runtime/plugin-settings';
-import { ProviderManager } from './provider-manager.tsx';
 import type { Context } from 'mini-harness/cordis';
+import { remoteCall } from '@mini-harness/ui-runtime/remote';
+import type { InputOf } from '@mini-harness/transport/endpoint';
+import { modelEndpoints } from '@mini-harness/models/endpoints';
+import type { ProviderInfo } from '@mini-harness/models/providers';
+import type { SlotViewProps } from '@mini-harness/ui-slots/browser/api';
+import { ProviderManager } from './provider-manager.tsx';
+import { en, zh } from './provider-locale.ts';
+
+export function createProviderActions(ctx: Context) {
+  return {
+    refresh: () => ctx.miniModels.refresh(),
+    save: (input: InputOf<typeof modelEndpoints.save>, signal: AbortSignal) =>
+      remoteCall(ctx, modelEndpoints.save, input, signal),
+    defaults: (id: string, signal: AbortSignal) => remoteCall(ctx, modelEndpoints.defaults, { id }, signal),
+    discover: (input: InputOf<typeof modelEndpoints.discover>, signal: AbortSignal) =>
+      remoteCall(ctx, modelEndpoints.discover, input, signal),
+    confirmProtocol: (signal: AbortSignal) =>
+      ctx.miniDialogs.confirm(
+        { en: en.changeProtocolConfirmation, zh: zh.changeProtocolConfirmation },
+        {
+          title: { en: en.changeProtocol, zh: zh.changeProtocol },
+          confirmLabel: { en: en.saveChanges, zh: zh.saveChanges },
+          signal,
+        },
+      ),
+    async remove(provider: ProviderInfo, signal: AbortSignal) {
+      if (
+        !(await ctx.miniDialogs.confirm(
+          {
+            en: en.removeConfirmation.replace('{name}', provider.name),
+            zh: zh.removeConfirmation.replace('{name}', provider.name),
+          },
+          {
+            title: { en: en.removeProvider, zh: zh.removeProvider },
+            confirmLabel: { en: en.remove, zh: zh.remove },
+            signal,
+          },
+        ))
+      )
+        return false;
+      await remoteCall(
+        ctx,
+        modelEndpoints.remove,
+        { id: provider.id, entryId: provider.entryId, version: provider.version },
+        signal,
+      );
+      return true;
+    },
+  };
+}
+export type ProviderActions = ReturnType<typeof createProviderActions>;
 
 export function registerModelSettings(ctx: Context) {
+  ctx.locale.register('providers', { en, zh });
   const { miniSettings: settings, miniModels: models } = ctx;
-  ctx.miniSettingsRegistry.registerSection({ id: 'model', title: 'Model', icon: 'model', order: 20 });
-  ctx.miniSettingsRegistry.register(
-    browserPluginId(ctx),
-    {
-      id: 'providers',
-      sectionId: 'model',
-      View({ signal }) {
-        const snapshot = useSyncExternalStore(models.subscribe, models.get);
-        return snapshot.canManageProviders ? (
-          <ProviderManager ctx={ctx} snapshot={snapshot} signal={signal} />
-        ) : (
-          <p className="hint">Models are provided by plugins.</p>
-        );
-      },
+  settings.registerSection({ id: 'model', title: { en: 'Model', zh: '模型' }, icon: 'model', order: 20 });
+  const View = ctx.miniSlots.bind(
+    (_owner: SlotViewProps) => ({ hooks: { models }, actions: createProviderActions(ctx) }),
+    function ModelsSettings({ signal, useModels, actions, t, formatError }) {
+      const snapshot = useModels((value) => value);
+      return snapshot.canManageProviders ? (
+        <ProviderManager
+          actions={actions}
+          snapshot={snapshot}
+          signal={signal}
+          t={t}
+          formatError={formatError}
+        />
+      ) : (
+        <p className="hint">{t('providedByPlugins')}</p>
+      );
     },
-    browserPluginSettings(ctx),
+    'providers',
   );
-  if (!models.get().models.some((model) => model.configured)) settings.open('model');
+  ctx.miniSlots.register('settings.section.model', View, { key: 'providers' });
+  if (!models.getSnapshot().models.some((model) => model.configured)) settings.open('model');
 }

@@ -1,12 +1,15 @@
 import { useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import type { Context } from 'mini-harness/cordis';
-import { browserRequest, data, payload } from '@mini-harness/ui-runtime/http';
+import type { TranslateNS } from '@mini-harness/ui-slots/browser/api';
+import type { ProviderActions } from './administration.tsx';
 import { Button, Icon } from '@mini-harness/ui-components';
 import type { ProtocolInfo, ProviderInfo, ProviderModelDefinition } from '@mini-harness/models/providers';
 import { CatalogEditor, DiscoveryDialog, type CatalogDraft } from './catalog-editor.tsx';
+import { en, zh } from './provider-locale.ts';
 
 interface EditorProps {
-  ctx: Context;
+  actions: ProviderActions;
+  t: TranslateNS<'providers'>;
+  formatError(error: unknown): string;
   provider: ProviderInfo | undefined;
   protocols: readonly ProtocolInfo[];
   signal: AbortSignal;
@@ -20,21 +23,25 @@ export function ProviderEditor({
 }: EditorProps & {
   available: readonly ProviderInfo[];
 }) {
-  const { provider } = props;
+  const { provider, t } = props;
   const [custom, setCustom] = useState(provider?.custom ?? false);
-  const [selected, select] = useState('');
-  const builtin = provider ?? available.find(({ id }) => id === selected);
+  const [selected, select] = useState<ProviderInfo>();
+  const builtin = provider ?? selected;
+  const choices =
+    selected && !available.some(({ entryId }) => entryId === selected.entryId)
+      ? [...available, selected]
+      : available;
   const draft = custom ? provider : builtin;
   return (
     <EditorForm
-      key={custom ? 'custom' : (draft?.id ?? '')}
+      key={custom ? 'custom' : (draft?.entryId ?? '')}
       {...props}
       selected={draft}
       custom={custom}
       chooser={
         !provider && (
           <>
-            <fieldset className="provider-mode ui-row ui-wrap" aria-label="Provider type">
+            <fieldset className="provider-mode ui-row ui-wrap" aria-label={t('providerType')}>
               <label className="ui-button">
                 <input
                   type="radio"
@@ -42,22 +49,28 @@ export function ProviderEditor({
                   checked={!custom}
                   onChange={() => setCustom(false)}
                 />
-                Built-in provider
+                {t('builtInProvider')}
               </label>
               <label className="ui-button">
                 <input type="radio" name="provider-type" checked={custom} onChange={() => setCustom(true)} />
-                Custom API
+                {t('customApi')}
               </label>
             </fieldset>
             {!custom && (
               <label className="ui-field">
-                Provider
-                <select autoFocus value={selected} onChange={(event) => select(event.currentTarget.value)}>
-                  <option value="">Choose a provider</option>
-                  {[...available]
+                {t('provider')}
+                <select
+                  autoFocus
+                  value={selected?.entryId ?? ''}
+                  onChange={(event) =>
+                    select(choices.find(({ entryId }) => entryId === event.currentTarget.value))
+                  }
+                >
+                  <option value="">{t('chooseProvider')}</option>
+                  {[...choices]
                     .sort((a, b) => a.name.localeCompare(b.name))
                     .map((item) => (
-                      <option key={item.id} value={item.id}>
+                      <option key={item.entryId} value={item.entryId}>
                         {item.name}
                       </option>
                     ))}
@@ -72,9 +85,11 @@ export function ProviderEditor({
 }
 
 function EditorForm({
-  ctx,
+  actions,
+  t,
+  formatError,
   provider,
-  selected,
+  selected: currentSelection,
   custom,
   protocols,
   signal,
@@ -86,6 +101,7 @@ function EditorForm({
   custom: boolean;
   chooser: ReactNode;
 }) {
+  const [selected] = useState(currentSelection);
   const [endpoint, setEndpoint] = useState(
     custom || selected?.endpointCustomized ? (selected?.baseUrl ?? '') : '',
   );
@@ -96,7 +112,7 @@ function EditorForm({
   }));
   const nextKey = useRef(catalog.rows.length);
   const [pending, setPending] = useState<'save' | 'restore' | 'discover'>();
-  const [error, setError] = useState('');
+  const [error, setError] = useState<unknown>();
   const [found, setFound] = useState<ProviderModelDefinition[]>();
   const lifetime = useRef<AbortController>(null);
   const form = useRef<HTMLFormElement>(null);
@@ -112,6 +128,7 @@ function EditorForm({
     catalog.customized
       ? catalog.rows.map(({ model }) => ({
           ...model,
+          input: [...model.input],
           id: model.id.trim(),
           name: model.name.trim() || model.id.trim(),
         }))
@@ -125,11 +142,11 @@ function EditorForm({
     const own = AbortSignal.any([signal, lifetime.current!.signal]);
     if (busy || own.aborted) return;
     setPending(kind);
-    setError('');
+    setError(undefined);
     try {
       await action(own);
     } catch (failure) {
-      if (!own.aborted) setError(failure instanceof Error ? failure.message : String(failure));
+      if (!own.aborted) setError(failure);
     } finally {
       if (!own.aborted) setPending(undefined);
     }
@@ -148,44 +165,39 @@ function EditorForm({
     if (
       !provider &&
       selected &&
+      selected.enabled &&
       !selected.configured &&
       !key &&
       !endpoint.trim() &&
       definitions === undefined
     ) {
-      setError('Enter an API key or customize the provider to add it.');
+      setError({ en: en.configureToAdd, zh: zh.configureToAdd });
       return;
     }
     const id = custom ? value(fields, 'id') : selected!.id;
     const name = value(fields, 'name');
     void run('save', async (own) => {
       if (
-        provider?.custom &&
-        provider.api !== api &&
+        selected?.custom &&
+        selected.api !== api &&
         definitions?.some(
           ({ compat, thinkingLevelMap }) => compat !== undefined || thinkingLevelMap !== undefined,
         )
       ) {
-        if (
-          !(await ctx.miniDialogs.confirm(
-            'Changing API protocol clears model compatibility and thinking-level settings. Other model settings are kept.',
-            { title: 'Change API protocol', confirmLabel: 'Save changes', signal: own },
-          ))
-        )
-          return;
+        if (!(await actions.confirmProtocol(own))) return;
         definitions = definitions.map(({ compat: _compat, thinkingLevelMap: _mapping, ...model }) => model);
       }
-      const { id: savedId } = await data<{ id: string }>(
-        '/providers',
-        payload('PUT', {
+      const { id: savedId } = await actions.save(
+        {
           id,
-          create: custom && !provider,
-          name: custom ? name : undefined,
-          api: custom ? api : undefined,
+          ...(custom && !provider ? { create: true as const } : {}),
+          ...(selected ? { entryId: selected.entryId, version: selected.version } : {}),
+          ...(custom ? { name, api } : {}),
           baseUrl: endpoint.trim(),
           key,
-          models: definitions,
-        }),
+          ...(definitions === undefined ? {} : { models: definitions }),
+        },
+        own,
       );
       if (!own.aborted) await saved(savedId, own);
     });
@@ -196,12 +208,15 @@ function EditorForm({
     if (!input.reportValidity()) return;
     const key = value(new FormData(form.current!), 'key');
     void run('discover', async (own) => {
-      const result = await browserRequest<ProviderModelDefinition[]>(ctx, '/providers/discovery', {
-        ...payload('POST', { ...connection, id: selected?.id, key }),
-        signal: own,
-      });
+      const result = await actions.discover(
+        { ...connection, ...(selected ? { id: selected.id, entryId: selected.entryId } : {}), key },
+        own,
+      );
       if (own.aborted) return;
-      if (!result.length) throw new Error('The endpoint returned no available models.');
+      if (!result.length) {
+        setError({ en: en.noDiscoveredModels, zh: zh.noDiscoveredModels });
+        return;
+      }
       setFound(result);
     });
   }
@@ -223,7 +238,7 @@ function EditorForm({
   const body = (
     <div className="provider-options-body ui-stack">
       <label className="ui-field">
-        API endpoint
+        {t('apiEndpoint')}
         <input
           name="endpoint"
           type="url"
@@ -235,7 +250,7 @@ function EditorForm({
       </label>
       {custom && (
         <label className="ui-field">
-          API protocol
+          {t('apiProtocol')}
           <select required value={api} onChange={(event) => setApi(event.currentTarget.value)}>
             {protocols.map((protocol) => (
               <option key={protocol.api} value={protocol.api}>
@@ -246,6 +261,7 @@ function EditorForm({
         </label>
       )}
       <CatalogEditor
+        t={t}
         catalog={catalog}
         change={setCatalog}
         newRows={rows}
@@ -256,21 +272,17 @@ function EditorForm({
                 variant="quiet"
                 onClick={() =>
                   void run('restore', async (own) => {
-                    const defaults = await browserRequest<ProviderModelDefinition[]>(
-                      ctx,
-                      '/providers/' + encodeURIComponent(selected.id) + '/default-models',
-                      { signal: own },
-                    );
+                    const defaults = await actions.defaults(selected.id, own);
                     if (!own.aborted) setCatalog({ rows: rows(defaults), customized: false });
                   })
                 }
               >
-                Restore default models
+                {t('restoreModels')}
               </Button>
             )}
             {protocols.some((protocol) => protocol.api === api) && (
               <Button variant="quiet" disabled={!baseUrl} onClick={discover}>
-                {pending === 'discover' ? 'Fetching models…' : 'Fetch available models'}
+                {t(pending === 'discover' ? 'fetchingModels' : 'fetchModels')}
               </Button>
             )}
           </>
@@ -283,7 +295,7 @@ function EditorForm({
     <>
       <form
         className="provider-editor ui-stack"
-        aria-label={provider ? 'Edit ' + provider.name : 'Add provider'}
+        aria-label={provider ? t('editProvider', { name: provider.name }) : t('addProvider')}
         ref={form}
         onSubmit={submit}
       >
@@ -294,7 +306,7 @@ function EditorForm({
               {custom && (
                 <>
                   <label className="ui-field">
-                    Provider ID
+                    {t('providerId')}
                     <input
                       name="id"
                       placeholder="my-provider"
@@ -305,11 +317,11 @@ function EditorForm({
                     />
                   </label>
                   <label className="ui-field">
-                    Display name
+                    {t('displayName')}
                     <input
                       name="name"
                       maxLength={160}
-                      placeholder="My Provider"
+                      placeholder={t('providerNamePlaceholder')}
                       defaultValue={selected?.name}
                     />
                   </label>
@@ -317,14 +329,12 @@ function EditorForm({
               )}
               {(custom || selected?.canSetKey) && (
                 <label className="ui-field">
-                  API key
+                  {t('apiKey')}
                   <input
                     name="key"
                     type="password"
                     autoComplete="new-password"
-                    placeholder={
-                      selected?.storedCredential ? 'Leave blank to keep the saved key' : 'Enter API key'
-                    }
+                    placeholder={t(selected?.storedCredential ? 'keepSavedKey' : 'enterApiKey')}
                   />
                 </label>
               )}
@@ -339,7 +349,7 @@ function EditorForm({
                 >
                   <summary>
                     <Icon name="chevron" />
-                    Custom settings
+                    {t('customSettings')}
                   </summary>
                   {body}
                 </details>
@@ -348,19 +358,20 @@ function EditorForm({
           )}
         </fieldset>
         <p className="form-error" role="alert">
-          {error}
+          {error !== undefined && formatError(error)}
         </p>
         <footer className="ui-actions">
           <Button variant="quiet" disabled={pending === 'save'} onClick={cancel}>
-            Cancel
+            {t('cancel')}
           </Button>
           <Button variant="primary" type="submit" disabled={busy || (!custom && !selected)}>
-            {provider ? 'Save changes' : 'Create provider'}
+            {t(provider ? 'saveChanges' : 'createProvider')}
           </Button>
         </footer>
       </form>
       {found && (
         <DiscoveryDialog
+          t={t}
           models={found}
           existing={new Set(catalog.rows.map(({ model }) => model.id.trim()).filter(Boolean))}
           cancel={() => setFound(undefined)}

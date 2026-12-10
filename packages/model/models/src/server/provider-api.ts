@@ -1,9 +1,10 @@
-import type { Api, Credential, CredentialStore, Model } from '@earendil-works/pi-ai';
-import type { ModelChoice } from '@mini-harness/llm/vocabulary';
-import type { ModelSource } from '@mini-harness/llm/api';
+import type { Api, Credential, Model } from '@earendil-works/pi-ai';
 import type { ModelSummary } from '@mini-harness/llm/vocabulary';
+import type { Context } from 'mini-harness/cordis';
 import type { ProtocolInfo, ProviderInfo, ProviderModelDefinition } from '../shared/providers.ts';
 import type { ProviderConnection } from './provider-settings.ts';
+import type { PiModels } from './pi-adapter.ts';
+import type { Provider } from './provider.ts';
 
 export type CatalogModel = Model<Api>;
 export interface CatalogProvider extends ProviderConnection {
@@ -13,35 +14,27 @@ export interface CatalogProvider extends ProviderConnection {
   models: readonly CatalogModel[];
   apiKeyEnv?: string;
   headers?: Record<string, string | null>;
-  /** Must settle on abort, including the store's authentication deadline. */
+  /** Must settle on abort, including the provider's authentication deadline. */
   authStatus?(signal: AbortSignal): Promise<boolean>;
   endpointOverride?: string;
   discoveryKey?(credential: Credential | undefined, signal: AbortSignal): Promise<string | undefined>;
 }
 
-/** Administration is available only while its adapter provides this capability. */
+/** Management references active Entries. Model routing remains solely in harnessModels. */
 export interface ProviderAdministrationPort {
+  register(owner: Context, provider: Provider): void;
   available(): Promise<ModelSummary[]>;
   protocols(): ProtocolInfo[];
   providers(): ProviderInfo[];
   defaultModels(id: string): ProviderModelDefinition[];
-  saveProvider(input: unknown): Promise<string>;
-  removeProvider(input: unknown): Promise<string>;
+  saveProvider(input: unknown, signal?: AbortSignal): Promise<string>;
+  removeProvider(input: unknown, signal?: AbortSignal): Promise<string>;
   discoverModels(input: unknown, signal: AbortSignal): Promise<ProviderModelDefinition[]>;
 }
 
-export type ModelStorePort = ModelSource &
-  ProviderAdministrationPort & {
-    requestModel(choice: ModelChoice): { provider: CatalogProvider; model: CatalogModel } | undefined;
-    readonly credentials: CredentialStore;
-    resolveReference(ref: string): string | undefined;
-    apiKey(provider: CatalogProvider): Promise<string | undefined>;
-    registerDefaults(providers: readonly CatalogProvider[]): Promise<() => Promise<void>>;
-  };
-
 declare module 'mini-harness/cordis' {
   interface Context {
-    harnessModelStore: ModelStorePort;
+    harnessPiModels: PiModels;
     harnessProviderAdministration: ProviderAdministrationPort;
   }
 }

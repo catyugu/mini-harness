@@ -5,6 +5,8 @@
       name: mini-harness/plugins/profile-scopes
       group: true
       config: []
+    - id: locale
+      name: mini-harness/plugins/locale
     - id: workspace
       name: mini-harness/plugins/workspaces
     - id: tool-policy
@@ -27,12 +29,182 @@
       name: mini-harness/plugins/agent-prompt
     - id: prompt-defaults
       name: mini-harness/plugins/prompt-defaults
-    - id: model-store
-      name: mini-harness/plugins/model-store
     - id: model-runtime
       name: mini-harness/plugins/llm
     - id: pi-adapter
       name: mini-harness/plugins/pi-adapter
+    - id: provider-amazon-bedrock
+      name: mini-harness/plugins/model-provider
+      config:
+        id: amazon-bedrock
+    - id: provider-ant-ling
+      name: mini-harness/plugins/model-provider
+      config:
+        id: ant-ling
+    - id: provider-anthropic
+      name: mini-harness/plugins/model-provider
+      config:
+        id: anthropic
+    - id: provider-azure
+      name: mini-harness/plugins/model-provider
+      config:
+        id: azure
+    - id: provider-baseten
+      name: mini-harness/plugins/model-provider
+      config:
+        id: baseten
+    - id: provider-cerebras
+      name: mini-harness/plugins/model-provider
+      config:
+        id: cerebras
+    - id: provider-cloudflare-ai-gateway
+      name: mini-harness/plugins/model-provider
+      config:
+        id: cloudflare-ai-gateway
+    - id: provider-cloudflare-workers-ai
+      name: mini-harness/plugins/model-provider
+      config:
+        id: cloudflare-workers-ai
+    - id: provider-deepseek
+      name: mini-harness/plugins/model-provider
+      config:
+        id: deepseek
+    - id: provider-fireworks
+      name: mini-harness/plugins/model-provider
+      config:
+        id: fireworks
+    - id: provider-github-copilot
+      name: mini-harness/plugins/model-provider
+      config:
+        id: github-copilot
+    - id: provider-google
+      name: mini-harness/plugins/model-provider
+      config:
+        id: google
+    - id: provider-google-vertex
+      name: mini-harness/plugins/model-provider
+      config:
+        id: google-vertex
+    - id: provider-groq
+      name: mini-harness/plugins/model-provider
+      config:
+        id: groq
+    - id: provider-huggingface
+      name: mini-harness/plugins/model-provider
+      config:
+        id: huggingface
+    - id: provider-kimi-coding
+      name: mini-harness/plugins/model-provider
+      config:
+        id: kimi-coding
+    - id: provider-meta
+      name: mini-harness/plugins/model-provider
+      config:
+        id: meta
+    - id: provider-minimax
+      name: mini-harness/plugins/model-provider
+      config:
+        id: minimax
+    - id: provider-minimax-cn
+      name: mini-harness/plugins/model-provider
+      config:
+        id: minimax-cn
+    - id: provider-mistral
+      name: mini-harness/plugins/model-provider
+      config:
+        id: mistral
+    - id: provider-moonshotai
+      name: mini-harness/plugins/model-provider
+      config:
+        id: moonshotai
+    - id: provider-moonshotai-cn
+      name: mini-harness/plugins/model-provider
+      config:
+        id: moonshotai-cn
+    - id: provider-nvidia
+      name: mini-harness/plugins/model-provider
+      config:
+        id: nvidia
+    - id: provider-openai
+      name: mini-harness/plugins/model-provider
+      config:
+        id: openai
+    - id: provider-openai-codex
+      name: mini-harness/plugins/model-provider
+      config:
+        id: openai-codex
+    - id: provider-opencode
+      name: mini-harness/plugins/model-provider
+      config:
+        id: opencode
+    - id: provider-opencode-go
+      name: mini-harness/plugins/model-provider
+      config:
+        id: opencode-go
+    - id: provider-openrouter
+      name: mini-harness/plugins/model-provider
+      config:
+        id: openrouter
+    - id: provider-qwen-token-plan
+      name: mini-harness/plugins/model-provider
+      config:
+        id: qwen-token-plan
+    - id: provider-qwen-token-plan-cn
+      name: mini-harness/plugins/model-provider
+      config:
+        id: qwen-token-plan-cn
+    - id: provider-qwen-token-plan-individual
+      name: mini-harness/plugins/model-provider
+      config:
+        id: qwen-token-plan-individual
+    - id: provider-qwen-token-plan-individual-cn
+      name: mini-harness/plugins/model-provider
+      config:
+        id: qwen-token-plan-individual-cn
+    - id: provider-radius
+      name: mini-harness/plugins/model-provider
+      config:
+        id: radius
+    - id: provider-together
+      name: mini-harness/plugins/model-provider
+      config:
+        id: together
+    - id: provider-typesafe
+      name: mini-harness/plugins/model-provider
+      config:
+        id: typesafe
+    - id: provider-vercel-ai-gateway
+      name: mini-harness/plugins/model-provider
+      config:
+        id: vercel-ai-gateway
+    - id: provider-xai
+      name: mini-harness/plugins/model-provider
+      config:
+        id: xai
+    - id: provider-xiaomi
+      name: mini-harness/plugins/model-provider
+      config:
+        id: xiaomi
+    - id: provider-xiaomi-token-plan-ams
+      name: mini-harness/plugins/model-provider
+      config:
+        id: xiaomi-token-plan-ams
+    - id: provider-xiaomi-token-plan-cn
+      name: mini-harness/plugins/model-provider
+      config:
+        id: xiaomi-token-plan-cn
+    - id: provider-xiaomi-token-plan-sgp
+      name: mini-harness/plugins/model-provider
+      config:
+        id: xiaomi-token-plan-sgp
+    - id: provider-zai
+      name: mini-harness/plugins/model-provider
+      config:
+        id: zai
+    - id: provider-zai-coding-cn
+      name: mini-harness/plugins/model-provider
+      config:
+        id: zai-coding-cn
     - id: model-selection
       name: mini-harness/plugins/model-selection
     - id: conversation-execution

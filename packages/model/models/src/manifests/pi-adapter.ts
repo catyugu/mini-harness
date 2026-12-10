@@ -1,17 +1,17 @@
 import type { Plugin } from 'mini-harness/cordis';
-import { PiLlm } from '../server/pi-adapter.ts';
+import { applicationResources } from '@mini-harness/plugin-api/scopes';
+import { PiModels } from '../server/pi-adapter.ts';
+import { PiCredentials } from '../server/credentials.ts';
+import { ProviderAdministration } from '../server/provider-administration.ts';
 
-const plugin: Plugin.Object = {
-  inject: ['harnessModels', 'harnessModelStore'],
-  provide: ['harnessProviderAdministration'],
-  async apply(ctx) {
-    const store = ctx.harnessModelStore;
-    const adapter = new PiLlm(store);
-    const removeDefaults = await adapter.registerModels();
-    ctx.effect(() => removeDefaults);
-    ctx.harnessModels.register(store, adapter, -1);
-    ctx.provide('harnessProviderAdministration', store);
+export default {
+  inject: ['harnessCredentials', 'harnessProfile'],
+  provide: ['harnessPiModels', 'harnessProviderAdministration'],
+  apply(ctx) {
+    const credentials = new PiCredentials(ctx.harnessCredentials);
+    const pi = new PiModels(credentials);
+    applicationResources(ctx).provide('harnessPiModels', pi);
+    applicationResources(ctx).provide('harnessProviderAdministration', new ProviderAdministration(ctx, pi));
+    ctx.effect(() => () => credentials.close());
   },
-};
-
-export default plugin;
+} satisfies Plugin.Object;

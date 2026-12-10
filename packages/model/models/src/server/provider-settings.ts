@@ -3,7 +3,7 @@ import { Check } from 'typebox/value';
 import { ThinkingLevelMapSchema, ModelCostSchema } from '@earendil-works/pi-ai/providers/model-schema';
 import { CompatSchemasByApi, ProviderCompatSchema } from '@earendil-works/pi-ai/providers/compat-schema';
 import { modelCapacity, providerIdPattern, type ProviderModelDefinition } from '../shared/providers.ts';
-import type { CatalogModel } from './store-api.ts';
+import type { CatalogModel } from './provider-api.ts';
 import { protocols } from './protocols.ts';
 
 export interface ProviderConnection {
@@ -24,10 +24,7 @@ export interface CustomConfig extends ProviderConnection {
   apiKeyEnv?: string;
   headers?: Record<string, string | null>;
 }
-export interface ProviderConfiguration {
-  providers: Record<string, CustomConfig>;
-  builtins: Record<string, ProviderOverride>;
-}
+export type ProviderConfig = { id: string } & (CustomConfig | ProviderOverride);
 
 export const invalid = (message: string) => new DomainError('invalid_input', message);
 
@@ -176,19 +173,15 @@ export function parseOverride(value: unknown): ProviderOverride {
   };
 }
 
-export function parseConfiguration(value: unknown): ProviderConfiguration {
+/** Each provider is one Loader Entry; no other provider's state crosses this boundary. */
+export function parseProvider(value: unknown): ProviderConfig {
   const configuration = record(value);
-  const custom = record(configuration?.providers ?? {});
-  const overrides = record(configuration?.builtins ?? {});
-  if (!configuration || !custom || !overrides) throw invalid('Invalid model provider configuration');
-  return {
-    providers: Object.fromEntries(
-      Object.entries(custom).map(([id, item]) => [providerId(id), parseCustom(id, item)]),
-    ),
-    builtins: Object.fromEntries(
-      Object.entries(overrides).map(([id, item]) => [providerId(id), parseOverride(item)]),
-    ),
-  };
+  if (!configuration) throw invalid('Invalid provider configuration');
+  const id = providerId(configuration.id);
+  if (Object.hasOwn(configuration, 'api')) return { id, ...parseCustom(id, configuration) };
+  if (Object.keys(configuration).some((key) => !['id', 'baseUrl', 'models'].includes(key)))
+    throw invalid('Unsupported built-in provider configuration field');
+  return { id, ...parseOverride(configuration) };
 }
 
 /** Independent models use the provider connection; native derivatives retain the adapter definition. */
