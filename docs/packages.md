@@ -45,6 +45,12 @@ The source tree keeps related private packages together at any workspace depth. 
   - [approval](../packages/system/terminal/approval/README.md): Optional Terminal approval requests, decisions and grants.
 - [skills](../packages/skills/README.md): Skill discovery, loading and prompt contributions.
 
+## Client layer
+
+Browser implementations live in `packages/client/`. Host domain packages own business state, configuration and API contracts; Host API adapters expose services and projections through Transport. Client packages consume those contracts and own browser interaction state, views and contributions. Host packages must not import Client packages. The architecture test enforces this dependency direction.
+
+Client entries may be composed independently of API entries: a Client declares the HTTP routes it requires, and the gateway uses the active route registry to determine availability. Disabling such a Client does not stop the domain service or its API.
+
 ## UI infrastructure
 
 - [transport](../packages/transport/README.md): HTTP registration and projection revision transport.
