@@ -57,11 +57,11 @@ async function boot() {
         ),
       );
   });
-  const sync = browserModules(ctx);
+  const modules = browserModules(ctx);
 
   let currentFailures = new Map<string, string>();
   const applyGraph = async (snapshot: BrowserProfile) => {
-    const failures = await sync(snapshot);
+    const failures = await modules.sync(snapshot);
     for (const [id, message] of Object.entries(snapshot.errors ?? {})) {
       failures.set(id, new Error('Browser publication failed: ' + message));
     }
@@ -91,6 +91,7 @@ async function boot() {
     apply: (profile: BrowserProfile) =>
       latest && latest.epoch !== profile.epoch ? latest.applying : apply(profile),
     failure: (id: string) => currentFailures.get(id),
+    settings: modules.settings,
   });
   async function refresh() {
     const epoch = latest?.epoch;

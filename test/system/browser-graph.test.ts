@@ -48,9 +48,9 @@ test('the composed browser graph serves its runtime dependencies and excludes se
   assert.ok(app.runtime.loader.get('sending-mode')?.active);
   const agent = mounted.get('agent');
   assert.match(agent?.browser ?? '', /^\/packages\//);
-  assert.deepEqual(agent?.config, { maxTurns: 128 });
-  assert.deepEqual(mounted.get('theme')?.config, { appearance: 'system' });
-  assert.deepEqual(mounted.get('sending-mode')?.config, { messageMode: 'interrupt' });
+  assert.deepEqual(snapshot.settings.agent?.config, { maxTurns: 128 });
+  assert.deepEqual(snapshot.settings.theme?.config, { appearance: 'system' });
+  assert.deepEqual(snapshot.settings['sending-mode']?.config, { messageMode: 'interrupt' });
   const files = mounted.get('ui-files');
   assert.ok(files);
   const filesProvider = app.runtime.loader.get('files')?.fiber;
@@ -179,9 +179,9 @@ test('native configuration rejects a browser settings proposal before publishing
   assert.match(await (await fetch(base)).text(), /<html lang="en" data-theme="dark">/);
   const { body: published }: { body: BrowserBootstrap } = await request('/bootstrap');
   assert.equal(published.errors, undefined);
-  assert.deepEqual(published.ui.find(({ id }) => id === 'agent')?.config, { maxTurns: 64 });
-  assert.deepEqual(published.ui.find(({ id }) => id === 'theme')?.config, { appearance: 'dark' });
-  assert.deepEqual(published.ui.find(({ id }) => id === 'sending-mode')?.config, {
+  assert.deepEqual(published.settings.agent?.config, { maxTurns: 64 });
+  assert.deepEqual(published.settings.theme?.config, { appearance: 'dark' });
+  assert.deepEqual(published.settings['sending-mode']?.config, {
     messageMode: 'interrupt',
   });
   assert.deepEqual(app.runtime.settings.plugins.find(({ id }) => id === 'theme')?.config, {

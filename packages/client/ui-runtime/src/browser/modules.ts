@@ -26,7 +26,7 @@ function stylesheet(href: string, ctx: Context) {
   });
 }
 
-function entry({ id, browser, styles, config }: BrowserEntry): EntryOptions {
+function entry({ id, browser, styles }: BrowserEntry, config: Record<string, unknown>): EntryOptions {
   return { id, config, name: browser, ...(styles === undefined ? {} : { resources: styles }) };
 }
 
@@ -37,9 +37,14 @@ export function browserModules(ctx: Context) {
       await Promise.all(resources.map((href) => stylesheet(href, context)));
     },
   }));
-  return (snapshot: BrowserBootstrap) =>
-    entries.run(async (composition) => {
-      const activationErrors = await composition.update(snapshot.ui.map(entry));
+  let settings: BrowserBootstrap['settings'] = {};
+  return {
+    settings: () => settings,
+    sync: (snapshot: BrowserBootstrap) => entries.run(async (composition) => {
+      settings = snapshot.settings;
+      const activationErrors = await composition.update(
+        snapshot.ui.map((item) => entry(item, settings[item.id]?.config ?? {})),
+      );
       const failures = new Map<string, unknown>();
       for (const { id } of snapshot.ui) {
         if (activationErrors.has(id)) {
@@ -48,5 +53,6 @@ export function browserModules(ctx: Context) {
         }
       }
       return failures;
-    });
+    }),
+  };
 }

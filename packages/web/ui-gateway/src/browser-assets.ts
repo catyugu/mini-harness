@@ -194,6 +194,18 @@ export function browserPublication(ctx: Context) {
   const byId = new Map(plugins.map((plugin) => [plugin.id, plugin]));
   const paired = new Set(plugins.map(({ browserFor }) => browserFor));
   const loader = ctx.harnessLoader;
+  const settings: BrowserBootstrap['settings'] = {};
+  for (const plugin of plugins) {
+    const owner = loader.get(plugin.id);
+    const fields = publicConfig(owner?.module?.metadata);
+    if (!owner?.active || !owner.module?.plugin.Config || !fields.length) continue;
+    settings[plugin.id] = {
+      name: owner.options.name,
+      config: Object.fromEntries(
+        Object.entries(record(owner.fiber?.effectiveConfig)).filter(([key]) => fields.includes(key)),
+      ),
+    };
+  }
   for (const plugin of plugins) {
     const id = plugin.browserFor ?? plugin.id;
     if (plugin.disabled === true || plugin.browser === false || paired.has(plugin.id)) continue;
@@ -218,25 +230,13 @@ export function browserPublication(ctx: Context) {
       }
       const published = locateBrowser({ ...plugin, id }, entry?.module);
       if (!published) continue;
-      const fields = publicConfig(owner?.module?.metadata);
-      const config = owner
-        ? Object.fromEntries(
-            Object.entries(record(owner.fiber?.effectiveConfig)).filter(([key]) => fields.includes(key)),
-          )
-        : record(plugin.config);
-      const wireConfig = JSON.parse(JSON.stringify(config)) as BrowserBootstrap['ui'][number]['config'];
-      ui.push({
-        id,
-        browser: published.browser,
-        styles: published.styles,
-        config: wireConfig,
-      });
+      ui.push({ id, browser: published.browser, styles: published.styles });
       for (const [url, asset] of published.assets) assets.set(url, asset);
     } catch (error) {
       errors.push([id, error instanceof Error ? error.message : String(error)]);
     }
   }
-  const bootstrap: BrowserBootstrap = { ui };
+  const bootstrap: BrowserBootstrap = { ui, settings };
   if (errors.length) bootstrap.errors = Object.fromEntries(errors);
   return { bootstrap, assets };
 }
