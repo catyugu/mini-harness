@@ -256,6 +256,24 @@ importers:
         specifier: 19.3.1
         version: 19.3.1
 
+  packages/client/models:
+    dependencies:
+      '@mini-harness/llm':
+        specifier: workspace:*
+        version: link:../../model/llm
+      '@mini-harness/models':
+        specifier: workspace:*
+        version: link:../../model/models
+      '@mini-harness/ui-components':
+        specifier: workspace:*
+        version: link:../ui-components
+      '@mini-harness/ui-runtime':
+        specifier: workspace:*
+        version: link:../ui-runtime
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
+
   packages/client/session-helper:
     dependencies:
       '@mini-harness/client-conversation':
@@ -342,15 +360,15 @@ importers:
       '@mini-harness/client-conversation':
         specifier: workspace:*
         version: link:../client/conversation
+      '@mini-harness/client-models':
+        specifier: workspace:*
+        version: link:../client/models
       '@mini-harness/conversation-execution':
         specifier: workspace:*
         version: link:../conversation/conversation-execution
       '@mini-harness/llm':
         specifier: workspace:*
         version: link:../model/llm
-      '@mini-harness/models':
-        specifier: workspace:*
-        version: link:../model/models
       '@mini-harness/platform':
         specifier: workspace:*
         version: link:../platform
@@ -654,15 +672,6 @@ importers:
       '@mini-harness/plugin-api':
         specifier: workspace:*
         version: link:../../plugins/plugin-api
-      '@mini-harness/ui-components':
-        specifier: workspace:*
-        version: link:../../client/ui-components
-      '@mini-harness/ui-runtime':
-        specifier: workspace:*
-        version: link:../../client/ui-runtime
-      react:
-        specifier: 19.3.1
-        version: 19.3.1
 
   packages/platform: {}
 
@@ -821,15 +830,15 @@ importers:
       '@mini-harness/client-conversation':
         specifier: workspace:*
         version: link:../client/conversation
+      '@mini-harness/client-models':
+        specifier: workspace:*
+        version: link:../client/models
       '@mini-harness/conversation-execution':
         specifier: workspace:*
         version: link:../conversation/conversation-execution
       '@mini-harness/llm':
         specifier: workspace:*
         version: link:../model/llm
-      '@mini-harness/models':
-        specifier: workspace:*
-        version: link:../model/models
       '@mini-harness/platform':
         specifier: workspace:*
         version: link:../platform

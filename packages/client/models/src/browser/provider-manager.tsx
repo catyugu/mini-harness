@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import type { Context } from 'mini-harness/cordis';
 import { data, payload } from '@mini-harness/ui-runtime/http';
 import { Button, Icon, IconButton } from '@mini-harness/ui-components';
-import type { ProviderInfo, ProtocolInfo } from '../shared/providers.ts';
+import type { ProviderInfo, ProtocolInfo } from '@mini-harness/models/providers';
 import { ProviderEditor } from './provider-editor.tsx';
 
 const removable = (provider: ProviderInfo) =>

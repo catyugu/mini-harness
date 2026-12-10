@@ -12,7 +12,7 @@
   "dependencies": {
     "@mini-harness/client-conversation": "workspace:*",
     "@mini-harness/llm": "workspace:*",
-    "@mini-harness/models": "workspace:*",
+    "@mini-harness/client-models": "workspace:*",
     "@mini-harness/platform": "workspace:*",
     "@mini-harness/plugin-api": "workspace:*",
     "@mini-harness/conversation-execution": "workspace:*",

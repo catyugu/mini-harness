@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ModelPicker } from '@mini-harness/models/browser/model-picker';
+import { ModelPicker } from '@mini-harness/client-models/browser/model-picker';
 import type { Context } from 'mini-harness/cordis';
 import { Button } from '@mini-harness/ui-components';
 import { ratioIssue, type ContextSettings } from '../shared/state.ts';

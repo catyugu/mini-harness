@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ModelPicker } from '@mini-harness/models/browser/model-picker';
+import { ModelPicker } from '@mini-harness/client-models/browser/model-picker';
 import type { Context } from 'mini-harness/cordis';
 import type { ModelChoice } from '@mini-harness/llm/vocabulary';
 import { browserPluginId, browserPluginSettings } from '@mini-harness/ui-runtime/plugin-settings';

@@ -1,4 +1,4 @@
-import type { ModelDirectory } from '../shared/providers.ts';
+import type { ModelDirectory } from '@mini-harness/models/providers';
 
 export interface ModelsData {
   get(): ModelDirectory;
