@@ -6,7 +6,8 @@
   "exports": {
     "./plugin/context-management": "./src/server/manifest.ts",
     "./plugin/context-management-web": "./src/server/web.ts",
-    "./locale/en.json": "./locale/en.json"
+    "./locale/en.json": "./locale/en.json",
+    "./state": "./src/shared/state.ts"
   },
   "dependencies": {
     "@mini-harness/conversation": "workspace:*",

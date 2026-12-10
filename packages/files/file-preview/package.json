@@ -5,7 +5,8 @@
   "type": "module",
   "exports": {
     "./plugin/file-preview": "./src/manifest.ts",
-    "./locale/en.json": "./locale/en.json"
+    "./locale/en.json": "./locale/en.json",
+    "./content": "./src/shared/content.ts"
   },
   "dependencies": {
     "@mini-harness/file-access": "workspace:*",

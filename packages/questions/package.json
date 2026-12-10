@@ -6,7 +6,9 @@
   "exports": {
     "./plugin/questions": "./src/manifest.ts",
     "./plugin/questions-web": "./src/browser/setup.tsx",
-    "./locale/en.json": "./locale/en.json"
+    "./locale/en.json": "./locale/en.json",
+    "./questions": "./src/shared/questions.ts",
+    "./schema": "./src/shared/schema.ts"
   },
   "dependencies": {
     "@mini-harness/conversation": "workspace:*",

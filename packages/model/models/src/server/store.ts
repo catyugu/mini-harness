@@ -3,7 +3,7 @@ import { getSupportedThinkingLevels, type Credential, type CredentialStore } fro
 import { DomainError } from '@mini-harness/platform/errors';
 import type { CredentialDocument, CredentialRecord } from '@mini-harness/plugin-api/credentials';
 import type { ModelChoice } from '@mini-harness/llm/vocabulary';
-import type { ProviderInfo, ProviderModelDefinition } from '../shared/pi-provider.ts';
+import type { ProviderInfo, ProviderModelDefinition } from '../shared/providers.ts';
 import {
   resolveModel,
   credential,

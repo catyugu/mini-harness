@@ -1,7 +1,7 @@
 import './style.css';
 import { browserRequest } from '@mini-harness/ui-runtime/http';
 import type { Context } from 'mini-harness/cordis';
-import type { ModelDirectory } from '../shared/pi-provider.ts';
+import type { ModelDirectory } from '../shared/providers.ts';
 import { imageInputError } from '@mini-harness/llm/selection';
 import { RemoteStore } from '@mini-harness/ui-runtime/remote-store';
 import { previewModel } from './selection.ts';

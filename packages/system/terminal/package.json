@@ -6,7 +6,9 @@
   "exports": {
     "./plugin/terminal": "./src/manifest.ts",
     "./plugin/terminal-web": "./src/server/web.ts",
-    "./locale/en.json": "./locale/en.json"
+    "./locale/en.json": "./locale/en.json",
+    "./dialects": "./src/shared/dialects.ts",
+    "./limits": "./src/shared/limits.ts"
   },
   "dependencies": {
     "@mini-harness/approval": "workspace:*",

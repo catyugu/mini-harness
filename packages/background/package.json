@@ -6,7 +6,8 @@
   "exports": {
     "./plugin/background": "./src/manifest.ts",
     "./plugin/background-web": "./src/server/web.ts",
-    "./locale/en.json": "./locale/en.json"
+    "./locale/en.json": "./locale/en.json",
+    "./work": "./src/shared/work.ts"
   },
   "dependencies": {
     "@mini-harness/conversation": "workspace:*",

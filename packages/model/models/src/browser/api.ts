@@ -1,4 +1,4 @@
-import type { ModelDirectory } from '../shared/pi-provider.ts';
+import type { ModelDirectory } from '../shared/providers.ts';
 
 export interface ModelsData {
   get(): ModelDirectory;

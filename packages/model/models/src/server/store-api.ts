@@ -2,7 +2,7 @@ import type { Api, Credential, CredentialStore, Model } from '@earendil-works/pi
 import type { ModelChoice } from '@mini-harness/llm/vocabulary';
 import type { ModelSource } from '@mini-harness/llm/api';
 import type { ModelSummary } from '@mini-harness/llm/vocabulary';
-import type { ProtocolInfo, ProviderInfo, ProviderModelDefinition } from '../shared/pi-provider.ts';
+import type { ProtocolInfo, ProviderInfo, ProviderModelDefinition } from '../shared/providers.ts';
 import type { ProviderConnection } from './provider-settings.ts';
 
 export type CatalogModel = Model<Api>;

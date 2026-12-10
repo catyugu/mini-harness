@@ -11,7 +11,8 @@
     "./browser/model-picker": "./src/browser/model-picker-view.tsx",
     "./sdk/models/browser": "./src/browser/api.ts",
     "./sdk/models/model-picker": "./src/browser/model-picker-view.tsx",
-    "./locale/en.json": "./locale/en.json"
+    "./locale/en.json": "./locale/en.json",
+    "./providers": "./src/shared/providers.ts"
   },
   "dependencies": {
     "@mini-harness/llm": "workspace:*",

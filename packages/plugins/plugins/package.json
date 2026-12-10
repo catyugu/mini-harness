@@ -6,7 +6,8 @@
   "exports": {
     "./registry-client": "./src/server/registry-client.ts",
     "./plugin/ui-plugins": "./src/manifest.ts",
-    "./locale/en.json": "./locale/en.json"
+    "./locale/en.json": "./locale/en.json",
+    "./metadata": "./src/shared/metadata.ts"
   },
   "dependencies": {
     "@mini-harness/ui-slots": "workspace:*",

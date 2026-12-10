@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } fro
 import type { Context } from 'mini-harness/cordis';
 import { browserRequest, data, payload } from '@mini-harness/ui-runtime/http';
 import { Button, Icon } from '@mini-harness/ui-components';
-import type { ProtocolInfo, ProviderInfo, ProviderModelDefinition } from '../shared/pi-provider.ts';
+import type { ProtocolInfo, ProviderInfo, ProviderModelDefinition } from '../shared/providers.ts';
 import { CatalogEditor, DiscoveryDialog, type CatalogDraft } from './catalog-editor.tsx';
 
 interface EditorProps {
