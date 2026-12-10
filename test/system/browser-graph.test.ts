@@ -33,6 +33,10 @@ test('the composed browser graph serves its runtime dependencies and excludes se
     mounted.get('core:markdown')?.styles?.map((path) => path.split('/').at(-1)),
     ['style.css', 'katex.min.css'],
   );
+  for (const id of ['core:slots', 'core:components', 'core:markdown', 'layout', 'conversation', 'session-helper']) {
+    assert.ok(app.runtime.loader.get(id)?.active, id);
+    assert.ok(mounted.has(id), id);
+  }
   assert.ok(app.runtime.loader.get('theme')?.active);
   assert.ok(app.runtime.loader.get('sending-mode')?.active);
   const agent = mounted.get('agent');
@@ -55,6 +59,8 @@ test('the composed browser graph serves its runtime dependencies and excludes se
   for (const asset of [
     '/packages/app/host/src/application.js',
     '/packages/client/ui-theme/src/manifest.js',
+    '/packages/client/conversation/src/manifest.js',
+    '/packages/client/ui-layout/src/manifest.js',
     '/packages/conversation/sending-mode/src/manifest.js',
     '/packages/platform/src/local-secret.js',
     '/packages/conversation/input/src/prepare.js',

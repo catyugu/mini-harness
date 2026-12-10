@@ -27,7 +27,7 @@ for (const { directory, exports: entries = {} } of workspacePackages().values())
     const [, kind, alias] = match;
     const specifier = kind === 'plugin' ? './plugins/' + alias : './' + alias;
     publish(specifier, directory, target, kind === 'sdk');
-    if (kind === 'plugin')
+    if (kind === 'plugin' && !key.endsWith('/client'))
       for (const [resource, file] of locale) publish(specifier + resource.slice(1), directory, file);
   }
 }

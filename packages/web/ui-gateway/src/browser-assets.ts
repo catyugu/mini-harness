@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { lstatSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
-import { basename, dirname, extname, join, relative, sep } from 'node:path';
+import { basename, dirname, extname, isAbsolute, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readPluginPackage, resolveModule } from '@mini-harness/platform/modules';
 import type { ProfileEntry } from '@mini-harness/plugin-api/configuration';
@@ -145,13 +145,24 @@ function stylesheetPaths(value: unknown): string[] | undefined {
   return value;
 }
 
+function clientExport(plugin: ProfileEntry) {
+  const { name, source } = plugin;
+  if (!name || name.startsWith('.') || isAbsolute(name) || name.includes(':')) return;
+  try {
+    return resolveModule(name + '/client', source);
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    if (code !== 'ERR_PACKAGE_PATH_NOT_EXPORTED' && code !== 'ERR_MODULE_NOT_FOUND') throw error;
+  }
+}
+
 function locateBrowser(plugin: ProfileEntry, loaded: LoadedModule | undefined) {
   const { id, browser, browserSource } = plugin;
-  const explicit = typeof browser === 'string';
-  const source = explicit ? resolveModule(browser, browserSource) : loaded?.url;
+  const client = typeof browser === 'string' ? resolveModule(browser, browserSource) : clientExport(plugin);
+  const source = client ?? loaded?.url;
   if (!source) return;
   if (!source.startsWith('file:')) {
-    if (explicit || record(loaded?.metadata).browser !== undefined)
+    if (client || record(loaded?.metadata).browser !== undefined)
       throw new Error('Browser assets require a local file');
     return;
   }
@@ -162,7 +173,7 @@ function locateBrowser(plugin: ProfileEntry, loaded: LoadedModule | undefined) {
     ? { root: distribution, metadata: {} }
     : readPluginPackage(path);
   const metadata = { ...staticMetadata, ...record(loaded?.metadata) };
-  const entry = explicit ? relativePath(root, path) : metadata.browser;
+  const entry = client ? relativePath(root, path) : metadata.browser;
   if (entry === undefined && metadata.browserDirectory === undefined && metadata.browserStyles === undefined)
     return;
   if (typeof entry !== 'string') throw new Error('Expected a browser entry for its declared assets');

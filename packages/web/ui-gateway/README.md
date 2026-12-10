@@ -16,7 +16,7 @@ The Web listener uses `harnessGateway.asset(pathname)` to look up published plug
 
 ## Browser publication
 
-An enabled browser-only Profile entry declares a `browser` ESM specifier. An active server entry can use that same explicit override or let Gateway read its optional browser metadata. Gateway resolves explicit browser specifiers relative to their declaring YAML files. Browser modules are imported only by the browser.
+A Client-only plugin declares an ordinary Host entry and exports its browser implementation at `<entry>/client`. Gateway resolves that export from an active Loader entry without importing the Client in Node. An active server entry can use that same explicit override or let Gateway read its optional browser metadata. Gateway resolves explicit browser specifiers relative to their declaring YAML files. Browser modules are imported only by the browser.
 
 Shipped browser modules use their canonical compiled URLs so their imports share the same Cordis runtime. The build extracts ordered CSS imports from built-in browser entry modules; Gateway publishes their stylesheets for the lifetime of those entries. External resources use versioned URLs and include the selected entry, ordered styles and the contents of an explicitly named public build directory. Publish dedicated browser output. See the [plugin packaging reference](../../../docs/plugins.md) for the metadata fields.
 

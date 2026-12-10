@@ -115,7 +115,7 @@ for (const font of readdirSync(join(katex, 'fonts'))) {
 
 const { target: conversation } = workspaceExport(
   workspace,
-  '@mini-harness/client-conversation/plugin/conversation',
+  '@mini-harness/client-conversation/plugin/conversation/client',
 );
 const editorEntry = join(dirname(conversation), 'editor-vendor.ts');
 const editor = await build({
