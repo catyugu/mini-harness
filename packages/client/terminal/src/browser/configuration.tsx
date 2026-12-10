@@ -17,7 +17,8 @@ function registerConfiguration(ctx: Context) {
     useEffect(() => {
       const lifetime = new AbortController();
       const own = AbortSignal.any([signal, lifetime.signal]);
-      void ctx.miniTerminalDialects(own)
+      void ctx
+        .miniTerminalDialects(own)
         .then((shells) => {
           if (!own.aborted) setData({ shells });
         })

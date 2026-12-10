@@ -423,7 +423,14 @@ function setup(ctx: Context) {
     });
   });
   ctx.inject(
-    ['miniRunProjection', 'miniModels', 'miniSlots', 'miniProjections', 'miniSelection', 'miniContextDefaults'],
+    [
+      'miniRunProjection',
+      'miniModels',
+      'miniSlots',
+      'miniProjections',
+      'miniSelection',
+      'miniContextDefaults',
+    ],
     (stats) => mountStats(stats, () => stats.miniContextDefaults()),
   );
 }
