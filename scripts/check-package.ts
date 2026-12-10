@@ -418,8 +418,7 @@ async function checkPackage() {
             { id: persistence, name: './' + persistence + '.js' },
             { id: 'task-notes', name: pluginPack.name },
             ...additional.map(({ id, name }) => {
-              if (id === 'browser-panel')
-                return { id, name, config: { replaceComposer: true } };
+              if (id === 'browser-panel') return { id, name, config: { replaceComposer: true } };
               return { id, name, disabled: true };
             }),
           ],

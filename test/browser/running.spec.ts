@@ -63,9 +63,7 @@ export function apply(ctx) {
 `,
       );
       installClientFixture(paths, 'stream-observer');
-      addWebProfileEntries(paths, [
-        { insert: [{ id: 'stream-observer', name: 'stream-observer' }] },
-      ]);
+      addWebProfileEntries(paths, [{ insert: [{ id: 'stream-observer', name: 'stream-observer' }] }]);
     },
   });
   try {
