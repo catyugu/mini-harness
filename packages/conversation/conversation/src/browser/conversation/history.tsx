@@ -3,8 +3,11 @@ import { Fragment, useCallback, useLayoutEffect, useMemo, useRef, useSyncExterna
 import type { Context } from 'mini-harness/cordis';
 import type { ViewMessage } from '@mini-harness/conversation-execution/message';
 import type { LiveRecord, RunTermination } from '@mini-harness/conversation-execution/stream';
-import { bindMarkdownNavigation, workspaceLinkIcon } from '@mini-harness/workspaces/browser/file-navigation';
-import type { PreviewResource } from '@mini-harness/workspaces/browser/file-preview';
+import {
+  bindMarkdownNavigation,
+  workspaceLinkIcon,
+} from '@mini-harness/client-workspaces/browser/file-navigation';
+import type { PreviewResource } from '@mini-harness/client-workspaces/browser/file-preview';
 import { Icon } from '@mini-harness/ui-components';
 import type { StoredAttachment } from '@mini-harness/input/message';
 import { createStreamingMarkdown, renderMarkdown } from '@mini-harness/ui-markdown';

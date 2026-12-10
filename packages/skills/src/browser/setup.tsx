@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { browserRequest } from '@mini-harness/ui-runtime/http';
 import type { Context } from 'mini-harness/cordis';
-import { workspaceRoute } from '@mini-harness/workspaces/browser/route';
+import { workspaceRoute } from '@mini-harness/client-workspaces/browser/route';
 import { IconButton } from '@mini-harness/ui-components';
 
 const setup = (ctx: Context) => {

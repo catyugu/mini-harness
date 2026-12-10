@@ -9,6 +9,7 @@
     "./locale/en.json": "./locale/en.json"
   },
   "dependencies": {
+    "@mini-harness/client-workspaces": "workspace:*",
     "@mini-harness/conversation-execution": "workspace:*",
     "@mini-harness/platform": "workspace:*",
     "@mini-harness/sessions": "workspace:*",
@@ -16,7 +17,6 @@
     "@mini-harness/transport": "workspace:*",
     "@mini-harness/ui-components": "workspace:*",
     "@mini-harness/ui-runtime": "workspace:*",
-    "@mini-harness/workspaces": "workspace:*",
     "@mini-harness/prompt": "workspace:*",
     "react": "19.3.1"
   }

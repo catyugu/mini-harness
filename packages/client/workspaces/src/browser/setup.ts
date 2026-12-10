@@ -1,6 +1,6 @@
 import { browserRequest, data, payload } from '@mini-harness/ui-runtime/http';
 import type { Context } from 'mini-harness/cordis';
-import type { WorkspaceRecord } from '../shared/record.ts';
+import type { WorkspaceRecord } from '@mini-harness/workspaces/record';
 import type { WorkspacesData, DirectoryListing } from './api.ts';
 import { workspaceRoute } from './route.ts';
 import { RemoteStore } from '@mini-harness/ui-runtime/remote-store';

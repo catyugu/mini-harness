@@ -1,5 +1,5 @@
 import './style.css';
-import type { WorkspaceView } from '@mini-harness/workspaces/browser/file-views';
+import type { WorkspaceView } from '@mini-harness/client-workspaces/browser/file-views';
 import { isCanonicalWorkspacePath, normalizeWorkspacePath } from '@mini-harness/workspaces/path';
 import type { Context } from 'mini-harness/cordis';
 import { fileCompletion } from './completion.ts';

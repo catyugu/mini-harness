@@ -1,5 +1,9 @@
 import { Fragment, useCallback, useEffect, useState } from 'react';
-import { fileRoute, useFileRead, type WorkspaceView } from '@mini-harness/workspaces/browser/file-views';
+import {
+  fileRoute,
+  useFileRead,
+  type WorkspaceView,
+} from '@mini-harness/client-workspaces/browser/file-views';
 import { browserRequest } from '@mini-harness/ui-runtime/http';
 import { Button, Icon, IconButton } from '@mini-harness/ui-components';
 import type { Context } from 'mini-harness/cordis';

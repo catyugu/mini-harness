@@ -283,6 +283,18 @@ importers:
         specifier: 19.3.1
         version: 19.3.1
 
+  packages/client/workspaces:
+    dependencies:
+      '@mini-harness/ui-runtime':
+        specifier: workspace:*
+        version: link:../ui-runtime
+      '@mini-harness/workspaces':
+        specifier: workspace:*
+        version: link:../../workspaces
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
+
   packages/context-management:
     dependencies:
       '@mini-harness/conversation':
@@ -348,6 +360,9 @@ importers:
 
   packages/conversation/conversation:
     dependencies:
+      '@mini-harness/client-workspaces':
+        specifier: workspace:*
+        version: link:../../client/workspaces
       '@mini-harness/conversation-execution':
         specifier: workspace:*
         version: link:../conversation-execution
@@ -501,6 +516,9 @@ importers:
 
   packages/files/file-preview:
     dependencies:
+      '@mini-harness/client-workspaces':
+        specifier: workspace:*
+        version: link:../../client/workspaces
       '@mini-harness/file-access':
         specifier: workspace:*
         version: link:../file-access
@@ -528,6 +546,9 @@ importers:
 
   packages/files/files:
     dependencies:
+      '@mini-harness/client-workspaces':
+        specifier: workspace:*
+        version: link:../../client/workspaces
       '@mini-harness/conversation':
         specifier: workspace:*
         version: link:../../conversation/conversation
@@ -561,6 +582,9 @@ importers:
 
   packages/git-diff:
     dependencies:
+      '@mini-harness/client-workspaces':
+        specifier: workspace:*
+        version: link:../client/workspaces
       '@mini-harness/file-access':
         specifier: workspace:*
         version: link:../files/file-access
@@ -746,6 +770,9 @@ importers:
 
   packages/skills:
     dependencies:
+      '@mini-harness/client-workspaces':
+        specifier: workspace:*
+        version: link:../client/workspaces
       '@mini-harness/conversation-execution':
         specifier: workspace:*
         version: link:../conversation/conversation-execution
@@ -770,9 +797,6 @@ importers:
       '@mini-harness/ui-runtime':
         specifier: workspace:*
         version: link:../client/ui-runtime
-      '@mini-harness/workspaces':
-        specifier: workspace:*
-        version: link:../workspaces
       react:
         specifier: 19.3.1
         version: 19.3.1
@@ -930,12 +954,6 @@ importers:
       '@mini-harness/transport':
         specifier: workspace:*
         version: link:../transport
-      '@mini-harness/ui-runtime':
-        specifier: workspace:*
-        version: link:../client/ui-runtime
-      react:
-        specifier: 19.3.1
-        version: 19.3.1
 
   vendor/cordis:
     dependencies:

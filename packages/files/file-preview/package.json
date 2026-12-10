@@ -9,6 +9,7 @@
     "./content": "./src/shared/content.ts"
   },
   "dependencies": {
+    "@mini-harness/client-workspaces": "workspace:*",
     "@mini-harness/file-access": "workspace:*",
     "@mini-harness/platform": "workspace:*",
     "@mini-harness/ui-components": "workspace:*",

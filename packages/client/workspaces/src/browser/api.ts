@@ -1,4 +1,4 @@
-import type { WorkspaceRecord } from '../shared/record.ts';
+import type { WorkspaceRecord } from '@mini-harness/workspaces/record';
 
 export interface DirectoryListing {
   path: string;

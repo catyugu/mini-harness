@@ -30,6 +30,7 @@
     "./browser/conversation-mode": "./src/browser/conversation-mode.ts"
   },
   "dependencies": {
+    "@mini-harness/client-workspaces": "workspace:*",
     "@mini-harness/input": "workspace:*",
     "@mini-harness/llm": "workspace:*",
     "@mini-harness/plugin-api": "workspace:*",
