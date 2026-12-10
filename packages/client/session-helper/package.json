@@ -6,9 +6,13 @@
   "exports": {
     "./plugin/session-helper": "./src/manifest.ts",
     "./locale/en.json": "./locale/en.json",
-    "./plugin/session-helper/client": "./src/browser/setup.ts"
+    "./plugin/session-helper/client": "./src/browser/setup.tsx",
+    "./locale/zh.json": "./locale/zh.json"
   },
   "dependencies": {
-    "@mini-harness/client-conversation": "workspace:*"
+    "react": "19.3.1",
+    "@mini-harness/client-conversation": "workspace:*",
+    "@mini-harness/ui-components": "workspace:*",
+    "@mini-harness/ui-slots": "workspace:*"
   }
 }

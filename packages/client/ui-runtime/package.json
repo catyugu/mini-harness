@@ -8,11 +8,17 @@
     "./http": "./src/browser/http.ts",
     "./projection-api": "./src/browser/projection-api.ts",
     "./remote-store": "./src/browser/remote-store.ts",
-    "./plugin-settings": "./src/browser/plugin-settings.ts",
     "./keyed-registry": "./src/browser/keyed-registry.ts",
     "./sdk/ui-runtime/http": "./src/browser/http.ts",
-    "./sdk/ui-runtime/plugin-settings": "./src/browser/plugin-settings.ts",
-    "./sdk/ui-runtime/projections": "./src/browser/projection-api.ts"
+    "./sdk/ui-runtime/projections": "./src/browser/projection-api.ts",
+    "./observable": "./src/browser/observable.ts",
+    "./sdk/ui-runtime/observable": "./src/browser/observable.ts",
+    "./remote": "./src/browser/remote.ts",
+    "./sdk/ui-runtime/remote": "./src/browser/remote.ts",
+    "./config": "./src/browser/config.ts",
+    "./sdk/ui-runtime/config": "./src/browser/config.ts",
+    "./resource": "./src/browser/resource.ts",
+    "./sdk/ui-runtime/resource": "./src/browser/resource.ts"
   },
   "dependencies": {
     "@mini-harness/plugin-api": "workspace:*",

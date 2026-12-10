@@ -15,7 +15,11 @@ Use explicit `.ts` extensions for TypeScript source references and `import type`
 - Do not use a workspace's own package name to refer to its files. Do not traverse into another workspace's source or tests by relative path.
 - Declare each production workspace dependency in the consuming package manifest. Declare shipped plugin modules with `./plugin/<id>` exports in the owning package. The build collects them for the installed manifest.
 - Unit tests follow the same boundaries, including when using shared fixtures from `test/support/`. Prefer the service contract over another package's concrete implementation. See [Tests](testing.md).
-- Profile `module` and `browser` fields resolve standard module specifiers. The installed manifest exports shipped entries under `mini-harness/plugins/` and Profile bundles under `mini-harness/profiles/`. See [Distribution](../development.md#distribution).
+- Profile `name` resolves a standard Host module specifier; the optional `/client` export is discovered by Gateway. The installed manifest exports shipped entries under `mini-harness/plugins/` and Profile bundles under `mini-harness/profiles/`. See [Distribution](../development.md#distribution).
 - Resolve file-system paths with `node:path` and module-relative URLs with `import.meta.url`. Do not mix file paths, browser URLs, and module specifiers.
 
 Remove obsolete exports and dependency entries together with their last consumers. Do not retain compatibility aliases for internal refactoring.
+
+Shared endpoint and Config schemas must remain browser-safe. A Client may import the contract module of its Host Feature, but never its server implementation. A Library may import neutral contracts and other libraries, never a Feature implementation. Internal schema exports do not automatically become installed SDK exports.
+
+共享契约必须可安全加载于浏览器。Client 可以引用 Host 功能的共享 schema，不得导入其服务器实现；Library 只依赖通用契约和其他库，不反向依赖业务功能。内部 schema 出口不自动变成发布 SDK。

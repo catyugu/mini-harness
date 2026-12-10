@@ -6,7 +6,10 @@
   "exports": {
     "./plugin/files": "./src/manifest.ts",
     "./plugin/files-web": "./src/server/web.ts",
-    "./locale/en.json": "./locale/en.json"
+    "./locale/en.json": "./locale/en.json",
+    "./endpoints": "./src/shared/endpoints.ts",
+    "./sdk/files/endpoints": "./src/shared/endpoints.ts",
+    "./locale/zh.json": "./locale/zh.json"
   },
   "dependencies": {
     "@mini-harness/file-access": "workspace:*",

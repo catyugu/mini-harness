@@ -7,6 +7,8 @@
     "./api": "./src/api.ts",
     "./plugin/process": "./src/manifest.ts",
     "./sdk/process": "./src/api.ts",
-    "./locale/en.json": "./locale/en.json"
-  }
+    "./locale/en.json": "./locale/en.json",
+    "./locale/zh.json": "./locale/zh.json"
+  },
+  "dependencies": {}
 }

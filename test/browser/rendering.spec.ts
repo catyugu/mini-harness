@@ -140,8 +140,8 @@ Below display math`,
         `
     import { useEffect, useState } from "react";
     import { jsx } from "react/jsx-runtime";
-    import { toolCard, toolRecordOwner } from "mini-harness/conversation/tool-record";
-    export const inject = ["miniMessages"];
+    import { toolRecordOwner } from "mini-harness/conversation-execution/tool-record";
+    export const inject = ["miniToolPresentation", "miniSlots"];
 
     function BrokenOutput() {
       const [failed, setFailed] = useState(false);
@@ -158,7 +158,7 @@ Below display math`,
     }
 
     export function apply(ctx) {
-      ctx.miniMessages.registerRecord(toolRecordOwner, 'ls', toolCard({ output: () => jsx(BrokenOutput, {}) }));
+      ctx.miniSlots.register('conversation.record', ctx.miniToolPresentation.renderer({ output: () => jsx(BrokenOutput, {}) }), { key: toolRecordOwner + ':ls' });
     }
 
     `,

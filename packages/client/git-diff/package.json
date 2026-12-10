@@ -4,11 +4,13 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "@mini-harness/client-workspaces": "workspace:*",
+    "react": "19.3.1",
+    "@mini-harness/git-diff": "workspace:*",
     "@mini-harness/ui-components": "workspace:*",
+    "@mini-harness/ui-layout": "workspace:*",
     "@mini-harness/ui-runtime": "workspace:*",
-    "@mini-harness/workspaces": "workspace:*",
-    "react": "19.3.1"
+    "@mini-harness/ui-slots": "workspace:*",
+    "@mini-harness/workspaces": "workspace:*"
   },
   "exports": {
     "./plugin/git-diff/client": "./src/browser/setup.tsx"

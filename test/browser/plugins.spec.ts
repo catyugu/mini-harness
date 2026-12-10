@@ -17,32 +17,43 @@ test('plugin settings keep their identity when renamed and disappear on disable'
       writeFileSync(
         join(folder, 'web.js'),
         `
-export const inject = ['miniSlots', 'miniSettings', 'miniSettingsRegistry'];
-import { browserPluginSettings } from 'mini-harness/ui-runtime/plugin-settings';
+export const inject = ['miniSlots', 'miniSettings', 'locale'];
 import { jsx, jsxs } from 'react/jsx-runtime';
 import * as ui from 'mini-harness/ui-components';
 export function apply(ctx) {
-  const { miniSettingsRegistry: registry } = ctx;
-  const update = registry.registerSection({ id: 'example', title: 'Example settings' });
-  ctx.miniSlots.register('sidebar.actions', () => jsx(ui.Button, {
-    children: 'Open example settings', onClick: () => ctx.miniSettings.open('example'),
-  }));
-  registry.register('ui-example', {
-    id: 'preferences',
-    sectionId: 'example',
-    View() {
-      return jsxs('div', { children: [
-        jsxs('label', { className: 'ui-field', children: [jsx('span', { children: 'Display name' }), jsx('input', {})] }),
-        jsx(ui.Button, { onClick: () => update({ title: 'Translated settings' }), children: 'Translate section' }),
-      ] });
-    },
-  }, browserPluginSettings(ctx));
+  ctx.locale.register('example', {
+    en: { open: 'Open example settings', displayName: 'Display name', translate: 'Translate section' },
+    zh: { open: '打开示例设置', displayName: '显示名称', translate: '切换语言' },
+  });
+  ctx.miniSettings.registerSection({ id: 'example', title: { en: 'Example settings', zh: '示例设置' } });
+  ctx.miniSlots.register('sidebar.actions', ctx.miniSlots.bind(() => ({
+    open: () => ctx.miniSettings.open('example'),
+  }), function Open({ open, t }) {
+    return jsx(ui.Button, { children: t('open'), onClick: open });
+  }, 'example'));
+  ctx.miniSlots.register('settings.section.example', ctx.miniSlots.bind(() => ({
+    translate: () => ctx.locale.setLocale('zh'),
+  }), function Preferences({ translate, t }) {
+    return jsxs('div', { children: [
+      jsxs('label', { className: 'ui-field', children: [jsx('span', { children: t('displayName') }), jsx('input', { 'data-example-name': '' })] }),
+      jsx(ui.Button, { onClick: translate, children: t('translate') }),
+    ] });
+  }, 'example'), { key: 'preferences' });
 }
 `,
       );
       installClientFixture(paths, 'ui-example');
       addWebProfileEntries(paths, [
-        { insert: [{ id: 'ui-example', name: 'ui-example' }] },
+        {
+          insert: [
+            {
+              id: 'ui-example-group',
+              name: 'cordis:group',
+              group: true,
+              config: [{ id: 'ui-example', name: 'ui-example' }],
+            },
+          ],
+        },
         { id: 'session-helper', disabled: true },
       ]);
     },
@@ -52,37 +63,40 @@ export function apply(ctx) {
     headers: { Authorization: 'Bearer ' + host.token },
   });
   expect(response.ok()).toBe(true);
-  const plugins: { id: string; description: string; external: boolean }[] = await response.json();
+  type Text = string | { en: string; zh?: string };
+  const plugins: { id: string; title: Text; description: Text; external: boolean; state: string }[] =
+    await response.json();
   const catalog = new Map(plugins.map((plugin) => [plugin.id, plugin]));
-  expect(catalog.get('conversation')).toMatchObject({
-    description: 'Display the selected conversation and its controls',
-  });
-  expect(catalog.get('conversation-services')).toMatchObject({
-    description: 'Expose conversation history, state and updates to the browser.',
-  });
-  expect(catalog.get('default-conversation-title')).toMatchObject({ title: 'Conversation Titles' });
-  expect(catalog.get('conversation-title')).toMatchObject({ title: 'AI Conversation Titles' });
-  expect(catalog.get('session-helper')).toMatchObject({
-    description: 'Copy messages, revise input and fork conversation history',
-    state: 'disabled',
-  });
-  expect(catalog.get('ui-example')).toMatchObject({ title: 'Ui Example', description: '' });
+  const english = (value: Text | undefined) => (typeof value === 'string' ? value : value?.en);
+  expect(english(catalog.get('conversation')?.description)).toBe(
+    'Display the selected conversation and its controls',
+  );
+  expect(english(catalog.get('conversation-services')?.description)).toBe(
+    'Expose conversation history, state and updates to the browser.',
+  );
+  expect(english(catalog.get('default-conversation-title')?.title)).toBe('Conversation Titles');
+  expect(english(catalog.get('conversation-title')?.title)).toBe('AI Conversation Titles');
+  expect(english(catalog.get('session-helper')?.description)).toBe(
+    'Copy messages, revise input and fork conversation history',
+  );
+  expect(catalog.get('session-helper')?.state).toBe('disabled');
+  expect(catalog.get('ui-example-group/ui-example')).toMatchObject({ title: 'Ui Example', description: '' });
   for (const plugin of plugins.filter(({ external }) => !external))
-    expect(plugin.description).not.toMatch(/^\s*$|^mini-harness\//);
+    expect(english(plugin.description)).not.toMatch(/^\s*$|^mini-harness\//);
 
   const entry = page.getByRole('button', { name: 'Open example settings' });
   await entry.click();
   const input = page.getByRole('textbox', { name: 'Display name' });
   await input.fill('Keep this draft');
   await page.getByRole('button', { name: 'Translate section' }).click();
-  await expect(settingsSection(page, 'Translated settings')).toHaveAttribute('aria-current', 'page');
-  await expect(input).toHaveValue('Keep this draft');
-  await page.getByRole('button', { name: 'Close settings' }).click();
-  await page.getByRole('button', { name: 'Browse plugins' }).click();
+  await expect(settingsSection(page, '示例设置')).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByRole('textbox', { name: '显示名称' })).toHaveValue('Keep this draft');
+  await page.getByRole('button', { name: '关闭设置' }).click();
+  await page.getByRole('button', { name: '浏览插件' }).click();
   await page.getByRole('switch', { name: 'Ui Example', exact: true }).uncheck();
-  await expect(entry).toHaveCount(0);
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
-  await expect(settingsSection(page, 'Translated settings')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '打开示例设置' })).toHaveCount(0);
+  await page.getByRole('button', { name: '设置', exact: true }).click();
+  await expect(settingsSection(page, '示例设置')).toHaveCount(0);
 });
 
 test('a failed browser plugin reports the saved state and can be retried', async ({ page, launch }) => {
@@ -95,7 +109,6 @@ test('a failed browser plugin reports the saved state and can be retried', async
         `
 import { defineConfig } from 'mini-harness/configuration';
 import { readFileSync } from 'node:fs';
-export const metadata = { publicConfig: ['ready'] };
 export const Config = defineConfig(JSON.parse(readFileSync(new URL('./schema.json', import.meta.url), 'utf8')));
 export function apply() {}
 `,
@@ -104,7 +117,9 @@ export function apply() {}
         join(folder, 'schema.json'),
         JSON.stringify({
           type: 'object',
-          properties: { ready: { type: 'boolean', title: 'Ready', default: false } },
+          properties: {
+            ready: { type: 'boolean', title: 'Ready', default: false, 'x-public': true, 'x-editable': true },
+          },
         }),
       );
       writeJson(join(folder, 'plugin.json'), {});
@@ -112,10 +127,11 @@ export function apply() {}
         join(folder, 'web.js'),
         `
     import { jsx } from "react/jsx-runtime";
-    export const inject = ["miniSlots"];
+    export const inject = ["miniSlots", "miniConfig"];
 export const provide = ["retryFixture"];
 
-    export const apply = (ctx, config) => {
+    export const apply = (ctx) => {
+        const config = ctx.miniConfig.resolve('retry-ui').getSnapshot().config;
         const state = { active: true, label: 'Recovered UI' };
         ctx.effect(() => {
           document.body.dataset.retryEffect = 'mounted';
@@ -170,7 +186,7 @@ export function apply(ctx) {
   const retry = await fetch(host.url + '/api/settings', {
     method: 'PATCH',
     headers: { Authorization: 'Bearer ' + host.token, 'Content-Type': 'application/json' },
-    body: JSON.stringify([{ id: 'retry-ui', config: { ready: true } }]),
+    body: JSON.stringify({ patches: [{ id: 'retry-ui', config: { ready: true } }] }),
   });
   expect(retry.status, await retry.text()).toBe(200);
   await page.getByRole('button', { name: 'New conversation' }).click();
@@ -262,10 +278,12 @@ export function apply(ctx) {
   const settings = await fetch(host.url + '/api/settings', {
     method: 'PATCH',
     headers: { Authorization: 'Bearer ' + host.token, 'Content-Type': 'application/json' },
-    body: JSON.stringify([
-      { id: 'replace-new', disabled: true },
-      { id: 'browser-panel', disabled: true },
-    ]),
+    body: JSON.stringify({
+      patches: [
+        { id: 'replace-new', disabled: true },
+        { id: 'browser-panel', disabled: true },
+      ],
+    }),
   });
   expect(settings.status).toBe(200);
   await expect(page.getByRole('dialog', { name: 'Example preview' })).toHaveCount(0);

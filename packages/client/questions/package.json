@@ -7,12 +7,13 @@
     "./plugin/questions/client": "./src/browser/setup.tsx"
   },
   "dependencies": {
+    "react": "19.3.1",
     "@mini-harness/client-conversation": "workspace:*",
+    "@mini-harness/client-settings": "workspace:*",
     "@mini-harness/conversation-execution": "workspace:*",
     "@mini-harness/questions": "workspace:*",
     "@mini-harness/ui-components": "workspace:*",
     "@mini-harness/ui-runtime": "workspace:*",
-    "react": "19.3.1",
-    "@mini-harness/client-settings": "workspace:*"
+    "@mini-harness/ui-slots": "workspace:*"
   }
 }

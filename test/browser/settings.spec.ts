@@ -53,17 +53,47 @@ test('settings apply theme and context defaults and restore them after reload', 
   await expect(autoCompact).not.toBeChecked();
   await expect(threshold).toHaveValue('90');
   await expect(summary).toHaveText('Mock Model');
-  await dialog.getByRole('button', { name: 'Restore Default' }).click();
+  await dialog.getByRole('button', { name: 'Restore inherited' }).click();
   await expect(autoCompact).toBeChecked();
   await expect(threshold).toHaveValue('80');
   await expect(summary).toHaveText('Current model');
 
   await threshold.fill('95');
+  await threshold.evaluate((node) => {
+    node.dataset.draftIdentity = 'retained';
+  });
+  const headers = { Authorization: 'Bearer ' + host.token };
+  const configurationUrl = host.url + '/api/settings/plugins/context-management';
+  const baseline = await (await page.request.get(configurationUrl + '?target=profile', { headers })).json();
+  const synchronized = page.waitForResponse(
+    async (response) =>
+      response.url().startsWith(configurationUrl + '?') &&
+      response.request().method() === 'GET' &&
+      response.status() === 200 &&
+      (await response.json()).config.triggerRatio === 0.85,
+  );
+  const update = await page.request.put(configurationUrl, {
+    headers,
+    data: {
+      target: 'profile',
+      version: baseline.version,
+      config: { ...baseline.config, triggerRatio: 0.85 },
+    },
+  });
+  expect(update.ok()).toBe(true);
+  await synchronized;
+  await expect(threshold).toHaveValue('95');
+  await expect(threshold).toHaveAttribute('data-draft-identity', 'retained');
+  await expect(apply).toBeEnabled();
+  await apply.click();
+  await expect(dialog.getByRole('alert')).toContainText('This item changed');
+  await expect(threshold).toHaveValue('95');
+  expect(readWebProfile(paths).configuration('context-management').triggerRatio).toBe(0.85);
   await dialog.getByRole('button', { name: 'Close settings' }).click();
   await expect(dialog).toHaveCount(0);
   await openSettings();
   await settingsSection(page, 'Context').click();
-  await expect(threshold).toHaveValue('80');
+  await expect(threshold).toHaveValue('85');
 });
 
 test('primary settings actions preserve their colors on hover in both themes', async ({ page, launch }) => {

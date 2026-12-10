@@ -7,13 +7,17 @@
     "./plugin/context-management": "./src/server/manifest.ts",
     "./plugin/context-management-web": "./src/server/web.ts",
     "./locale/en.json": "./locale/en.json",
-    "./state": "./src/shared/state.ts"
+    "./state": "./src/shared/state.ts",
+    "./config": "./src/shared/config.ts",
+    "./endpoints": "./src/shared/endpoints.ts",
+    "./sdk/context-management/endpoints": "./src/shared/endpoints.ts",
+    "./locale/zh.json": "./locale/zh.json"
   },
   "dependencies": {
+    "@mini-harness/conversation-execution": "workspace:*",
     "@mini-harness/llm": "workspace:*",
     "@mini-harness/platform": "workspace:*",
     "@mini-harness/plugin-api": "workspace:*",
-    "@mini-harness/conversation-execution": "workspace:*",
     "@mini-harness/sessions": "workspace:*",
     "@mini-harness/tools": "workspace:*",
     "@mini-harness/transport": "workspace:*"

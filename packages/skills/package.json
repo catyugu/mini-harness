@@ -6,14 +6,17 @@
   "exports": {
     "./plugin/skills": "./src/manifest.ts",
     "./plugin/skills-web": "./src/server/web.ts",
-    "./locale/en.json": "./locale/en.json"
+    "./locale/en.json": "./locale/en.json",
+    "./endpoints": "./src/shared/endpoints.ts",
+    "./sdk/skills/endpoints": "./src/shared/endpoints.ts",
+    "./locale/zh.json": "./locale/zh.json"
   },
   "dependencies": {
     "@mini-harness/conversation-execution": "workspace:*",
     "@mini-harness/platform": "workspace:*",
+    "@mini-harness/prompt": "workspace:*",
     "@mini-harness/sessions": "workspace:*",
     "@mini-harness/tools": "workspace:*",
-    "@mini-harness/transport": "workspace:*",
-    "@mini-harness/prompt": "workspace:*"
+    "@mini-harness/transport": "workspace:*"
   }
 }

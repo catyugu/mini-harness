@@ -57,3 +57,19 @@ export async function fixture(
     );
   return { mock, paths, root, app: server, request, finish, base, headers };
 }
+
+/** Existing integration cases edit the new versioned public configuration document. */
+export async function editConfiguration(
+  request: Awaited<ReturnType<typeof fixture>>['request'],
+  id: string,
+  fields: Record<string, unknown>,
+) {
+  const path = '/settings/plugins/' + encodeURIComponent(id);
+  const current = await request(path + '?target=profile');
+  if (current.status !== 200) return current;
+  return request(path, 'PUT', {
+    target: 'profile',
+    version: current.body.version,
+    config: { ...current.body.config, ...fields },
+  });
+}

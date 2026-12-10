@@ -72,7 +72,7 @@ test('--detached starts an independent, accessible server', { timeout: 50000 }, 
     await fetch(state.url + '/api/settings', {
       method: 'PATCH',
       headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ plugins: [{ id: 'core:transport', disabled: true }] }),
+      body: JSON.stringify({ patches: { plugins: [{ id: 'core:transport', disabled: true }] } }),
     }).catch(() => {});
     await waitUntil(bootstrap, (response) => response?.ok === true);
     assert.equal(JSON.parse(readFileSync(statePath, 'utf8')).pid, state.pid);

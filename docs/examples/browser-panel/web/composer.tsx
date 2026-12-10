@@ -1,64 +1,75 @@
-import { useSyncExternalStore } from 'react';
 import type { Context } from 'mini-harness/cordis';
+import type { ComposerDraft } from 'mini-harness/conversation/composer';
 import { Button } from 'mini-harness/ui-components';
+import type { SlotViewProps, SnapshotSelector, PropsLocale } from 'mini-harness/ui-slots';
 
 export function replaceComposer(ctx: Context) {
-  const { miniComposer: model, miniRunProjection: runs } = ctx;
-  const subscribeStatus = (listener: () => void) => runs.subscribe(['status'], listener);
-  const readStatus = () => runs.get().status;
-
+  const model = ctx.miniComposer;
   ctx.miniSlots.register(
     'conversation.composer-view',
-    function ReplacementComposer({ signal }) {
-      const { text, attachments, loading, awaitingAcceptance } = useSyncExternalStore(
-        model.subscribe,
-        model.draft,
-      );
-      const status = useSyncExternalStore(subscribeStatus, readStatus);
-
-      return (
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (!signal.aborted) void model.send();
-          }}
-        >
-          <textarea
-            aria-label="Replacement message"
-            value={text}
-            onChange={({ currentTarget }) => {
-              if (!signal.aborted)
-                model.setText(currentTarget.value, currentTarget.selectionStart, currentTarget.selectionEnd);
-            }}
-          />
-          <input
-            type="file"
-            multiple
-            aria-label="Replacement attachments"
-            onChange={({ currentTarget }) => {
-              if (signal.aborted) return;
-              void model.addFiles([...(currentTarget.files ?? [])]);
-              currentTarget.value = '';
-            }}
-          />
-          <div>
-            {attachments.map(({ name, key }, index) => (
-              <Button
-                key={key}
-                onClick={() => {
-                  if (!signal.aborted) model.removeAttachment(index);
-                }}
-              >
-                Remove {name}
-              </Button>
-            ))}
-          </div>
-          <Button type="submit" disabled={loading || awaitingAcceptance || status === 'loading'}>
-            Send replacement message
-          </Button>
-        </form>
-      );
-    },
+    ctx.miniSlots.bind(
+      (_: SlotViewProps) => ({
+        hooks: { draft: model },
+        send: () => void model.send(),
+        setText: (text: string, start: number, end: number) => model.setText(text, start, end),
+        addFiles: (files: File[]) => void model.addFiles(files),
+        remove: (index: number) => model.removeAttachment(index),
+      }),
+      ReplacementComposer,
+      'example-panel',
+    ),
     { key: 'composer', priority: 1 },
+  );
+}
+function ReplacementComposer({
+  useDraft,
+  send,
+  setText,
+  addFiles,
+  remove,
+  t,
+}: SlotViewProps &
+  PropsLocale<'example-panel'> & {
+    useDraft: SnapshotSelector<Readonly<ComposerDraft>>;
+    send(): void;
+    setText(text: string, start: number, end: number): void;
+    addFiles(files: File[]): void;
+    remove(index: number): void;
+  }) {
+  const { text, attachments, loading, awaitingAcceptance } = useDraft((value) => value);
+  return (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        send();
+      }}
+    >
+      <textarea
+        aria-label={t('message')}
+        value={text}
+        onChange={({ currentTarget }) =>
+          setText(currentTarget.value, currentTarget.selectionStart, currentTarget.selectionEnd)
+        }
+      />
+      <input
+        type="file"
+        multiple
+        aria-label={t('attachments')}
+        onChange={({ currentTarget }) => {
+          addFiles([...(currentTarget.files ?? [])]);
+          currentTarget.value = '';
+        }}
+      />
+      <div>
+        {attachments.map(({ name, key }, index) => (
+          <Button key={key} onClick={() => remove(index)}>
+            {t('remove', { name })}
+          </Button>
+        ))}
+      </div>
+      <Button type="submit" disabled={loading || awaitingAcceptance}>
+        {t('send')}
+      </Button>
+    </form>
   );
 }

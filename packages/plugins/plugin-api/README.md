@@ -8,12 +8,13 @@ External plugins import the following root-package exports. The workspace packag
 
 | Import                              | Contract                                                                                                         |
 | ----------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `mini-harness/config-schema`        | Browser-safe public/editable Config schema annotations.                                                          |
 | `mini-harness/configuration`        | [Native configuration validation](src/configuration.ts), persistent `ScopeAddress` and `ProfileScopes` bindings. |
 | `mini-harness/scopes`               | [Opaque scope identities](src/scopes.ts), ancestry, contribution ranking and event targeting.                    |
 | `mini-harness/plugin-data`          | [PluginData, PluginSecrets and service declarations](src/services.ts).                                           |
 | `mini-harness/plugin-configuration` | [Helpers](src/shared/plugin-configuration.ts) for finding the owning Entry's Fiber.                              |
 
-Use `defineConfig` as a plugin's native Cordis `Config` export. It clones the candidate, applies JSON Schema defaults, validates synchronously, then runs an optional semantic refinement. Its `jsonSchema` describes the validation contract; browser configuration views are authored separately by each plugin. The [settings cookbook](../../../docs/cookbook/adding-a-settings-page.md) and [greeting example](../../../docs/examples/greeting-service/plugin.ts) show complete declarations.
+Use `defineConfig` as a plugin's native Cordis `Config` export. It clones the candidate, applies JSON Schema defaults, validates synchronously, then runs an optional semantic refinement. Its `jsonSchema` describes validation and public/editable fields. `publicConfigSchema` marks an explicitly public object. Client types derive from the same object schema, and browser views remain plugin-owned. The [settings cookbook](../../../docs/cookbook/adding-a-settings-page.md) and [greeting example](../../../docs/examples/greeting-service/plugin.ts) show complete declarations.
 
 ## Scope contracts
 
@@ -27,7 +28,7 @@ Domain owners register address resolvers through `harnessProfileScopes.register(
 
 ## Configuration, data and observations
 
-Read runtime configuration through the owning Fiber. Profile edits use the validated Profile transaction. `profile/committed` observes transactions after persistence.
+Host plugins read runtime configuration through the owning Fiber. Client plugins use `miniConfig` / `clientConfig` by actual Entry identity. Profile edits use the validated Profile transaction. `profile/committed` observes transactions after persistence.
 
 The base bundle loads [`mini-harness/plugins/plugin-data`](src/data.ts), which provides `harnessPluginData` and `harnessPluginSecrets`. Data is namespaced by Entry ID and persistent scope under `plugin-data/` in the application home. Secrets are namespaced records in the single `.credentials.yaml` document. Disabling an Entry retains its data. Forgetting a scope removes its data. Private names must start with a lowercase letter and may contain lowercase letters, digits and hyphens, up to 64 characters. Secret values are limited to 16 KiB of UTF-8 and stored in the owner-only credential document on Unix. On Windows, restrict access to the application home with filesystem permissions.
 

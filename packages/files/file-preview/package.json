@@ -6,12 +6,17 @@
   "exports": {
     "./plugin/file-preview": "./src/manifest.ts",
     "./locale/en.json": "./locale/en.json",
-    "./content": "./src/shared/content.ts"
+    "./content": "./src/shared/content.ts",
+    "./endpoints": "./src/shared/endpoints.ts",
+    "./sdk/file-preview/endpoints": "./src/shared/endpoints.ts",
+    "./locale/zh.json": "./locale/zh.json"
   },
   "dependencies": {
     "@mini-harness/file-access": "workspace:*",
+    "@mini-harness/files": "workspace:*",
     "@mini-harness/platform": "workspace:*",
-    "@mini-harness/workspaces": "workspace:*",
-    "@mini-harness/prompt": "workspace:*"
+    "@mini-harness/prompt": "workspace:*",
+    "@mini-harness/transport": "workspace:*",
+    "@mini-harness/workspaces": "workspace:*"
   }
 }

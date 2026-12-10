@@ -6,12 +6,15 @@
   "exports": {
     "./plugin/ui-theme": "./src/manifest.ts",
     "./locale/en.json": "./locale/en.json",
-    "./plugin/ui-theme/client": "./src/browser/setup.tsx"
+    "./plugin/ui-theme/client": "./src/browser/setup.tsx",
+    "./config": "./src/shared/config.ts",
+    "./locale/zh.json": "./locale/zh.json"
   },
   "dependencies": {
-    "@mini-harness/plugin-api": "workspace:*",
-    "@mini-harness/ui-runtime": "workspace:*",
     "react": "19.3.1",
-    "@mini-harness/client-settings": "workspace:*"
+    "@mini-harness/plugin-api": "workspace:*",
+    "@mini-harness/ui-components": "workspace:*",
+    "@mini-harness/ui-runtime": "workspace:*",
+    "@mini-harness/ui-slots": "workspace:*"
   }
 }

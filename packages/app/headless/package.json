@@ -5,7 +5,8 @@
   "type": "module",
   "exports": {
     "./plugin/headless": "./src/plugin.ts",
-    "./locale/en.json": "./locale/en.json"
+    "./locale/en.json": "./locale/en.json",
+    "./locale/zh.json": "./locale/zh.json"
   },
   "dependencies": {
     "@mini-harness/conversation-execution": "workspace:*",

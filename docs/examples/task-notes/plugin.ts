@@ -1,3 +1,4 @@
+import { ConfigSchema, endpoints } from './shared.ts';
 import type { Context } from 'mini-harness/cordis';
 import { defineConfig } from 'mini-harness/configuration';
 export const provide = ['taskNotes'];
@@ -26,22 +27,7 @@ declare module 'mini-harness/cordis' {
     taskNotes: { label(): string };
   }
 }
-export const metadata = { publicConfig: ['label'] };
-
-export const Config = defineConfig(
-  {
-    type: 'object',
-    properties: {
-      label: {
-        type: 'string',
-        title: 'Note label',
-        default: 'Task progress',
-      },
-    },
-    additionalProperties: false,
-  },
-  (config) => (typeof config.label !== 'string' || !config.label.trim() ? 'Enter a note label' : undefined),
-);
+export const Config = defineConfig(ConfigSchema);
 export function apply(ctx: Context) {
   const sessions: Sessions = ctx.harnessSessions;
   const execution: ConversationExecutionPort = ctx.harnessConversationExecution;
@@ -82,33 +68,22 @@ export function apply(ctx: Context) {
       };
     },
   });
-  routes.register('POST', '/api/extensions/task-notes/cancel-follow-up', async ({ body }) => {
-    const { runId } = await body();
+  routes.register(endpoints.cancel, ({ runId }) => {
     return {
-      cancelled: typeof runId === 'string' && (followUps.get(runId)?.() ?? false),
+      cancelled: followUps.get(runId)?.() ?? false,
     };
   });
-  routes.register('GET', '/api/extensions/task-notes/smoke', () => ({
+  routes.register(endpoints.smoke, () => ({
     label: label,
     ready: data.read('seen', false),
     credential: hasCredential(),
   }));
-  routes.register('PUT', '/api/extensions/task-notes/credential', async ({ body }) => {
-    const token = (await body())?.token;
-    if (typeof token !== 'string' || !token.trim())
-      throw new HttpError('invalid_input', 'Enter a service token');
+  routes.register(endpoints.credential, ({ token }) => {
     secrets.write('service-token', token);
     return { credential: hasCredential() };
   });
-  routes.register('POST', '/api/extensions/task-notes/follow-up', async ({ body, signal }) => {
-    const { parentId, message } = (await body()) ?? {};
-    if (
-      typeof parentId !== 'string' ||
-      typeof message !== 'string' ||
-      !message.trim() ||
-      !sessions.get(parentId)
-    )
-      throw new HttpError('invalid_input', 'Provide a parent conversation and a follow-up message');
+  routes.register(endpoints.followUp, async ({ parentId, message }, { signal }) => {
+    sessions.assertAvailable(parentId);
     const scope = `session:${parentId}` as const;
     const context = await ctx.harnessProfileScopes.resolve(scope, signal);
     const models: ModelCatalogPort | undefined = context.get('harnessModels');
@@ -133,7 +108,7 @@ export function apply(ctx: Context) {
         childId: child.id,
         runId: run.id,
         state: outcome.run.state,
-        text: outcome.answer,
+        ...(outcome.answer === undefined ? {} : { text: outcome.answer }),
       };
     } finally {
       followUps.delete(run.id);

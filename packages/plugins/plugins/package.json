@@ -7,10 +7,14 @@
     "./registry-client": "./src/server/registry-client.ts",
     "./plugin/ui-plugins": "./src/manifest.ts",
     "./locale/en.json": "./locale/en.json",
-    "./metadata": "./src/shared/metadata.ts"
+    "./metadata": "./src/shared/metadata.ts",
+    "./endpoints": "./src/shared/endpoints.ts",
+    "./sdk/plugins/endpoints": "./src/shared/endpoints.ts",
+    "./locale/zh.json": "./locale/zh.json"
   },
   "dependencies": {
     "@mini-harness/platform": "workspace:*",
-    "@mini-harness/plugin-api": "workspace:*"
+    "@mini-harness/plugin-api": "workspace:*",
+    "@mini-harness/transport": "workspace:*"
   }
 }

@@ -5,7 +5,8 @@
   "type": "module",
   "exports": {
     "./plugin/model-selection": "./src/manifest.ts",
-    "./locale/en.json": "./locale/en.json"
+    "./locale/en.json": "./locale/en.json",
+    "./locale/zh.json": "./locale/zh.json"
   },
   "dependencies": {
     "@mini-harness/llm": "workspace:*"

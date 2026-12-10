@@ -7,10 +7,12 @@
     "./message": "./src/message.ts",
     "./prepare": "./src/prepare.ts",
     "./attachment": "./src/shared/attachment.ts",
-    "./sdk/input": "./src/message.ts"
+    "./sdk/input": "./src/message.ts",
+    "./schema": "./src/shared/schema.ts",
+    "./sdk/input/schema": "./src/shared/schema.ts"
   },
   "dependencies": {
-    "@mini-harness/platform": "workspace:*",
-    "@mini-harness/llm": "workspace:*"
+    "@mini-harness/llm": "workspace:*",
+    "@mini-harness/platform": "workspace:*"
   }
 }

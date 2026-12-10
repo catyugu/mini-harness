@@ -7,13 +7,18 @@
     "./plugin/background": "./src/manifest.ts",
     "./plugin/background-web": "./src/server/web.ts",
     "./locale/en.json": "./locale/en.json",
-    "./work": "./src/shared/work.ts"
+    "./work": "./src/shared/work.ts",
+    "./endpoints": "./src/shared/endpoints.ts",
+    "./sdk/background/endpoints": "./src/shared/endpoints.ts",
+    "./locale/zh.json": "./locale/zh.json"
   },
   "dependencies": {
-    "@mini-harness/platform": "workspace:*",
     "@mini-harness/conversation-execution": "workspace:*",
+    "@mini-harness/llm": "workspace:*",
+    "@mini-harness/platform": "workspace:*",
     "@mini-harness/sessions": "workspace:*",
     "@mini-harness/tasks": "workspace:*",
-    "@mini-harness/tools": "workspace:*"
+    "@mini-harness/tools": "workspace:*",
+    "@mini-harness/transport": "workspace:*"
   }
 }

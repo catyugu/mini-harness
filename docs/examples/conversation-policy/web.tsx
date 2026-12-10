@@ -1,29 +1,50 @@
-import { useSyncExternalStore } from 'react';
-import { browserPluginSettings } from 'mini-harness/ui-runtime/plugin-settings';
+import { clientConfig } from 'mini-harness/ui-runtime/config';
+import { SelectField } from 'mini-harness/ui-components';
 import type { Context } from 'mini-harness/cordis';
+import type {} from 'mini-harness/locale';
+import type { SlotViewProps } from 'mini-harness/ui-slots';
+import { ConfigSchema } from './shared.ts';
 
-export const inject = ['miniSlots'];
-
+declare module 'mini-harness/ui-slots' {
+  interface LocaleNamespaceMap {
+    'example-policy': 'label' | 'readOnly' | 'standard';
+  }
+}
+export const inject = ['miniSlots', 'miniConfig', 'locale'];
 export function apply(ctx: Context) {
-  const settings = browserPluginSettings(ctx);
-  const read = () => settings.get<string>('mode');
+  ctx.locale.register('example-policy', {
+    en: { label: 'Example tool policy', readOnly: 'Read-only', standard: 'Standard' },
+    zh: { label: '示例工具策略', readOnly: '只读', standard: '标准' },
+  });
+  const form = clientConfig(ctx, ConfigSchema);
   ctx.miniSlots.register(
     'conversation.composer-policy',
-    function ExamplePolicy({ signal }) {
-      const mode = useSyncExternalStore(settings.subscribe, read);
-      return (
-        <select
-          aria-label="Example tool policy"
-          value={mode}
-          onChange={({ currentTarget }) => {
-            if (!signal.aborted) void settings.patch({ mode: currentTarget.value });
-          }}
-        >
-          <option value="read-only">Read-only</option>
-          <option value="standard">Standard</option>
-        </select>
-      );
-    },
+    ctx.miniSlots.bind(
+      (_: SlotViewProps) => ({
+        hooks: { config: form },
+        save: form.save,
+      }),
+      function Policy({ useConfig, save, t, signal, formatError }) {
+        const state = useConfig((value) => value);
+        return (
+          <SelectField
+            signal={signal}
+            name="mode"
+            label={t('label')}
+            value={state.config.mode}
+            disabled={!state.editable}
+            reason={state.reason}
+            formatError={formatError}
+            save={(mode) => save({ mode }, state.version)}
+            options={[
+              { value: 'read-only', label: t('readOnly') },
+              { value: 'standard', label: t('standard') },
+            ]}
+          />
+        );
+      },
+      'example-policy',
+    ),
     { key: 'example-tool-policy' },
   );
 }

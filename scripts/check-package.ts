@@ -17,7 +17,7 @@ import { toolRecords } from '../test/support/runs.ts';
 import {
   createFixturePaths,
   createMockProvider,
-  readModelConfiguration,
+  readProviderConfiguration,
 } from '../test/support/mock-provider.ts';
 
 const execFile = promisify(exec);
@@ -359,7 +359,7 @@ async function checkPackage() {
     const fixturePatches = parse(
       await readFile(join(paths.home, 'profiles', 'web', 'cordis.patch.yml'), 'utf8'),
     );
-    const modelConfig = readModelConfiguration(paths.home);
+    const modelConfig = readProviderConfiguration(paths.home);
     const webDump: ProfileEntry[] = parse(
       (await cli('web', '--from-default-profile', 'web', '--dump-config')).stdout,
     );
@@ -374,7 +374,16 @@ async function checkPackage() {
     await mkdir(headlessHome, { mode: 0o700 });
     await cp(join(paths.home, '.credentials.yaml'), join(headlessHome, '.credentials.yaml'));
     const headlessPatch = join(headlessHome, 'models.yml');
-    await writeFile(headlessPatch, stringify([{ id: 'model-store', config: modelConfig }]));
+    await writeFile(
+      headlessPatch,
+      stringify([
+        {
+          insert: [
+            { id: 'provider-local-mock', name: 'mini-harness/plugins/model-provider', config: modelConfig },
+          ],
+        },
+      ]),
+    );
     const headless = await cliWithHome(
       headlessHome,
       'headless',
@@ -443,7 +452,14 @@ async function checkPackage() {
     const builtins = catalog.filter(({ external }) => !external);
     assert.equal(new Set(builtins.map(({ title }) => title)).size, builtins.length);
     for (const { id, description } of builtins) assert.ok(description.trim(), id);
-    const patchLabel = (label: string) => write('/api/settings/plugins/task-notes', 'PATCH', { label });
+    const patchLabel = async (label: string) => {
+      const current = await (await get('/api/settings/plugins/task-notes?target=profile')).json();
+      return write('/api/settings/plugins/task-notes', 'PUT', {
+        target: 'profile',
+        version: current.version,
+        config: { label },
+      });
+    };
     assert.equal((await patchLabel('Progress update')).status, 200);
     const secret = 'installed-fixture-token';
     const credential = await write('/api/extensions/task-notes/credential', 'PUT', { token: secret });
@@ -508,7 +524,7 @@ async function checkPackage() {
     const { id: scopedId } = await (await write('/api/sessions', 'POST', {})).json();
     const scope = 'session:' + scopedId;
     const configure = async (patch: unknown) => {
-      const response = await write('/api/settings', 'PATCH', patch);
+      const response = await write('/api/settings', 'PATCH', { patches: patch });
       assert.equal(response.status, 200, await response.text());
     };
     assert.equal(

@@ -6,7 +6,7 @@ import test from 'node:test';
 import ts from 'typescript';
 import type { BrowserBootstrap } from '@mini-harness/transport/client-bootstrap';
 import { moduleReferences } from '../../scripts/module-references.ts';
-import { fixture } from '../support/api-fixture.ts';
+import { fixture, editConfiguration } from '../support/api-fixture.ts';
 
 test('the composed browser graph serves its runtime dependencies and excludes server code', async (t) => {
   const { app, base, request } = await fixture(t);
@@ -73,10 +73,10 @@ test('the composed browser graph serves its runtime dependencies and excludes se
   const terminalOwner = app.runtime.loader.get('terminal')?.fiber;
   assert.ok(terminalOwner);
   await app.runtime.configuration.update([{ id: 'ui-terminal', disabled: true }]);
-  const independent = await request('/settings/plugins/terminal', 'PATCH', { timeoutMs: 60000 });
+  const independent = await editConfiguration(request, 'terminal', { timeoutMs: 60000 });
   assert.equal(independent.status, 200);
-  assert.equal(independent.body.settings.terminal.config.timeoutMs, 60000);
-  assert.ok(!independent.body.ui.some(({ id }: { id: string }) => id === 'ui-terminal'));
+  assert.equal(independent.body.config.timeoutMs, 60000);
+  assert.ok(!(await request('/bootstrap')).body.ui.some(({ id }: { id: string }) => id === 'ui-terminal'));
   assert.ok(app.runtime.loader.get('terminal')?.active);
   await app.runtime.configuration.update([{ id: 'ui-terminal', disabled: false }]);
   const declaredStyle = files.styles?.[0];
@@ -143,10 +143,12 @@ test('the composed browser graph serves its runtime dependencies and excludes se
 
   assert.equal(
     (
-      await request('/settings', 'PATCH', [
-        { id: 'files', disabled: true },
-        { id: 'terminal', disabled: false },
-      ])
+      await request('/settings', 'PATCH', {
+        patches: [
+          { id: 'files', disabled: true },
+          { id: 'terminal', disabled: false },
+        ],
+      })
     ).status,
     200,
   );
@@ -167,22 +169,27 @@ test('the composed browser graph serves its runtime dependencies and excludes se
   const sheet = await fetch(base + conversationStyle);
   assert.equal(sheet.status, 200);
   assert.match(sheet.headers.get('content-type') ?? '', /^text\/css/);
-  assert.equal((await request('/settings', 'PATCH', [{ id: 'terminal', disabled: true }])).status, 200);
+  assert.equal(
+    (await request('/settings', 'PATCH', { patches: [{ id: 'terminal', disabled: true }] })).status,
+    200,
+  );
   assert.equal((await fetch(base + conversationStyle)).status, 200);
 });
 
 test('native configuration rejects a browser settings proposal before publishing or saving it', async (t) => {
   const { app, base, paths, request } = await fixture(t);
-  const agent = await request('/settings/plugins/agent', 'PATCH', { maxTurns: 64 });
+  const agent = await editConfiguration(request, 'agent', { maxTurns: 64 });
   assert.equal(agent.status, 200);
-  const saved = await request('/settings/plugins/theme', 'PATCH', { appearance: 'dark' });
+  const saved = await editConfiguration(request, 'theme', { appearance: 'dark' });
   assert.equal(saved.status, 200);
   const profileFile = join(paths.home, 'profiles', 'web', 'cordis.patch.yml');
   const previous = readFileSync(profileFile, 'utf8');
-  const rejected = await request('/settings', 'PATCH', [
-    { id: 'theme', config: { appearance: 'light' } },
-    { id: 'sending-mode', config: { messageMode: 'invalid' } },
-  ]);
+  const rejected = await request('/settings', 'PATCH', {
+    patches: [
+      { id: 'theme', config: { appearance: 'light' } },
+      { id: 'sending-mode', config: { messageMode: 'invalid' } },
+    ],
+  });
   assert.equal(rejected.status, 400);
   assert.equal(readFileSync(profileFile, 'utf8'), previous);
   assert.match(await (await fetch(base)).text(), /<html lang="en" data-theme="dark">/);
@@ -272,7 +279,7 @@ test('client export discovery never imports browser code in Node and limits exte
     assert.equal((await fetch(new URL('../local.json', base + entry.browser))).status, 404);
   }
   const standalone = published.ui.find(({ id }) => id === 'standalone')!;
-  const response = await request('/settings', 'PATCH', [{ id: 'standalone', disabled: true }]);
+  const response = await request('/settings', 'PATCH', { patches: [{ id: 'standalone', disabled: true }] });
   assert.equal(response.status, 200);
   assert.equal((await fetch(base + standalone.browser)).status, 404);
 });

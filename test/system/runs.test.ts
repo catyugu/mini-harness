@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import fs, { readFileSync, readdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { syncBuiltinESMExports } from 'node:module';
-import { fixture, waitUntil } from '../support/api-fixture.ts';
+import { fixture, waitUntil, editConfiguration } from '../support/api-fixture.ts';
 import { createMiniHarnessServer } from '../support/profile.ts';
 import type { RunEvent } from '@mini-harness/conversation-execution/stream';
 import { createFixturePaths, createMockProvider } from '../support/mock-provider.ts';
@@ -365,7 +365,7 @@ test('the configured sending mode applies when a user submission omits its mode'
     return 'Done';
   });
   try {
-    const settings = await request('/settings/plugins/sending-mode', 'PATCH', { messageMode: 'queue' });
+    const settings = await editConfiguration(request, 'sending-mode', { messageMode: 'queue' });
     assert.equal(settings.status, 200);
     const { body: session } = await request('/sessions', 'POST', {});
     const runs = '/sessions/' + session.id + '/runs';
@@ -650,7 +650,10 @@ test('uncertain catalog deletion rejects new input and lets an existing run stop
     request('/sessions/' + id + '/runs', 'POST', { message: 'New input', target: { leafId: null } });
   assert.equal((await send(deleted.id)).status, 503);
   assert.equal((await send(survivor.id)).status, 503);
-  assert.equal((await request('/sessions/' + survivor.id + '/context', 'PUT', null)).status, 503);
+  assert.equal(
+    (await request('/sessions/' + survivor.id + '/context', 'PUT', { settings: null })).status,
+    503,
+  );
   assert.throws(() => sessions.log(deleted.id), /Restart the Profile/);
   assert.throws(() => log.append({ type: 'plugin-record', namespace: 'fixture', data: null }), /closed/);
   assert.equal(readFileSync(file, 'utf8').trim().split('\n').length, 2);

@@ -9,7 +9,11 @@
     "./plugin/approval": "./src/manifest.ts",
     "./plugin/approval-web": "./src/web.ts",
     "./sdk/approval": "./src/api.ts",
-    "./locale/en.json": "./locale/en.json"
+    "./locale/en.json": "./locale/en.json",
+    "./config": "./src/shared/config.ts",
+    "./endpoints": "./src/shared/endpoints.ts",
+    "./sdk/approval/endpoints": "./src/shared/endpoints.ts",
+    "./locale/zh.json": "./locale/zh.json"
   },
   "dependencies": {
     "@mini-harness/conversation-execution": "workspace:*",

@@ -15,8 +15,8 @@ import { defineTool } from '@mini-harness/tools/api';
 import { validateRequestSnapshot } from '@mini-harness/llm/api';
 import {
   checkpointFixture,
-  readModelConfiguration,
-  writeModelConfiguration,
+  readProviderConfiguration,
+  writeProviderConfiguration,
 } from '../support/mock-provider.ts';
 import { fixture } from '../support/api-fixture.ts';
 import { conversationHistory, sendRun } from '../support/runs.ts';
@@ -122,10 +122,12 @@ test('a single user turn supports repeated token-budget compaction while tools e
   const { body: session } = await request('/sessions', 'POST', {});
   const path = '/sessions/' + session.id;
   const reply = await request(path + '/context', 'PUT', {
-    ...settings,
-    retainRatio: 0.1,
-    targetRatio: 0.38,
-    triggerRatio: 0.45,
+    settings: {
+      ...settings,
+      retainRatio: 0.1,
+      targetRatio: 0.38,
+      triggerRatio: 0.45,
+    },
   });
   assert.equal(reply.status, 200, JSON.stringify(reply.body));
   await sendRun(ctx, session.id, 'Complete the task and preserve the constraints');
@@ -193,9 +195,9 @@ test('automatic compaction preserves the pending multimodal input and accepts a 
       return 'Done';
     },
     (paths) => {
-      const models = readModelConfiguration(paths.home);
-      models.providers['local-mock'].models[0].input.push('image');
-      writeModelConfiguration(paths.home, models);
+      const models = readProviderConfiguration(paths.home);
+      models.models[0]!.input.push('image');
+      writeProviderConfiguration(paths.home, models);
     },
   );
   const ctx = app.runtime.ctx;
@@ -310,9 +312,15 @@ test('session overrides inherit defaults, reject invalid ratios and accept unstr
   const ctx = app.runtime.ctx;
   const { body: session } = await request('/sessions', 'POST', {});
   const path = '/sessions/' + session.id;
-  assert.equal((await request(path + '/context', 'PUT', { ...settings, targetRatio: 0.85 })).status, 400);
-  assert.equal((await request(path + '/context', 'PUT', { autoCompact: false })).status, 400);
-  assert.equal((await request(path + '/context', 'PUT', { ...settings, autoCompact: false })).status, 200);
+  assert.equal(
+    (await request(path + '/context', 'PUT', { settings: { ...settings, targetRatio: 0.85 } })).status,
+    400,
+  );
+  assert.equal((await request(path + '/context', 'PUT', { settings: { autoCompact: false } })).status, 400);
+  assert.equal(
+    (await request(path + '/context', 'PUT', { settings: { ...settings, autoCompact: false } })).status,
+    200,
+  );
   await app.runtime.configuration.update([{ id: 'context-management', config: { triggerRatio: 0.9 } }]);
   const { body: configured } = await request(path + '/context');
   assert.equal(configured.customized, true);
@@ -354,13 +362,13 @@ test('switching to a smaller window uses the configured summary model and segmen
     t,
     ({ messages }) => (summary(messages.at(-1)?.content) ? checkpointFixture : 'Done'),
     (paths) => {
-      const models = readModelConfiguration(paths.home);
-      const catalog = models.providers['local-mock'].models;
+      const models = readProviderConfiguration(paths.home);
+      const catalog = models.models;
       catalog.push(
-        { ...catalog[0], id: 'smaller', name: 'Smaller model', contextWindow: 9000 },
-        { ...catalog[0], id: 'summary', name: 'Summary model', contextWindow: 5500, maxTokens: 512 },
+        { ...catalog[0]!, id: 'smaller', name: 'Smaller model', contextWindow: 9000 },
+        { ...catalog[0]!, id: 'summary', name: 'Summary model', contextWindow: 5500, maxTokens: 512 },
       );
-      writeModelConfiguration(paths.home, models);
+      writeProviderConfiguration(paths.home, models);
     },
   );
   const ctx = app.runtime.ctx;
@@ -395,9 +403,9 @@ test('request recovery offloads historical images and preserves pending input an
       return 'Done';
     },
     (paths) => {
-      const models = readModelConfiguration(paths.home);
-      models.providers['local-mock'].models[0].input.push('image');
-      writeModelConfiguration(paths.home, models);
+      const models = readProviderConfiguration(paths.home);
+      models.models[0]!.input.push('image');
+      writeProviderConfiguration(paths.home, models);
     },
   );
   const ctx = app.runtime.ctx;
@@ -441,7 +449,11 @@ test('request recovery offloads historical images and preserves pending input an
   assert.equal(preparations, 6);
   const { body: plain } = await request('/sessions', 'POST', {});
   assert.equal(
-    (await request('/sessions/' + plain.id + '/context', 'PUT', { ...settings, autoCompact: false })).status,
+    (
+      await request('/sessions/' + plain.id + '/context', 'PUT', {
+        settings: { ...settings, autoCompact: false },
+      })
+    ).status,
     200,
   );
   await assert.rejects(sendRun(ctx, plain.id, 'Always overflow'), /Automatic compaction is off/);
@@ -483,7 +495,9 @@ test('unloading Context Management during a manual checkpoint releases the lane 
     ]);
     assert.equal((await compact()).status, 409);
     assert.equal(ctx.harnessConversationExecution.currentRun(session.id), undefined);
-    const disabled = await request('/settings', 'PATCH', [{ id: 'context-management', disabled: true }]);
+    const disabled = await request('/settings', 'PATCH', {
+      patches: [{ id: 'context-management', disabled: true }],
+    });
     assert.equal(disabled.status, 200, JSON.stringify(disabled.body));
     assert.deepEqual(await running, {
       status: 503,
@@ -503,10 +517,10 @@ test('manual compaction preserves message identities and reports usage without m
     ({ messages }) =>
       summary(messages.at(-1)?.content) ? withUsage(checkpointFixture, 800) : withUsage('Done', 1600),
     (paths) => {
-      const models = readModelConfiguration(paths.home);
-      const catalog = models.providers[summaryModel.provider].models;
-      catalog.push({ ...catalog[0], id: summaryModel.id, name: 'Summary' });
-      writeModelConfiguration(paths.home, models);
+      const models = readProviderConfiguration(paths.home);
+      const catalog = models.models;
+      catalog.push({ ...catalog[0]!, id: summaryModel.id, name: 'Summary' });
+      writeProviderConfiguration(paths.home, models);
     },
   );
   await app.runtime.configuration.update([

@@ -13,37 +13,32 @@ The mandatory [plugin composition contracts](code-style/plugin-composition.md) g
 | Plugin composition  | YAML Profiles and Cordis service declarations, including scoped replacements.               |
 | Runtime lifetime    | The Fiber owning a service, effect or child composition.                                    |
 
-## Dependency direction
+## Library and Feature boundaries
+
+A **Library** supplies reusable mechanics: Cordis, Loader, generic transport descriptors, projection delivery, observable/view binding and shared controls. A **Feature** owns domain semantics: conversations, provider administration, approval, workspace files or settings views. Directory names alone do not establish this boundary; imports and owned behavior do. Keep related Feature behavior cohesive rather than creating a package for each contract/provider/consumer role.
+
+| Consumer            | May depend on                                                         | Must not depend on                                                                  |
+| ------------------- | --------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| Generic Library     | Other generic libraries and explicit vocabulary contracts             | Feature implementations or business-specific fallback branches                      |
+| Host Feature        | Host services, shared schemas, Library contracts                      | Client implementation, React components or browser runtime                          |
+| Client Feature      | Shared wire schemas, Client services, Library contracts               | Host implementation, Node resources or unvalidated generic HTTP reads               |
+| React business view | Business props, injected selector hooks, localized text and callbacks | Cordis Context, service objects, direct remote calls or feature store subscriptions |
+
+The single endpoint declaration derives both Host handler input and Client result types and performs boundary validation. Public Config schemas similarly own publication/editability and the Client type. Type assertions do not manufacture a transport contract. These boundaries are checked in the existing architecture gate; a proxy, generic adapter or compatibility wrapper does not excuse a reversed dependency.
 
 ```mermaid
 flowchart TD
-  Host --> Cordis
-  PluginManager --> Host
-  PluginManager --> UIGateway
-  Agent --> LLM
-  Agent --> Tools
-  ConversationExecution --> Sessions
-  Sessions --> SessionPersistence
-  DefaultExecution --> ConversationExecution
-  DefaultExecution --> Agent
-  ConversationExecution --> Tasks
-  Subagents --> ConversationExecution
-  Background --> Tasks
-  Background --> Tools
-  Terminal --> Tools
-  Terminal --> Process
-  Terminal --> Approval
-  Approval --> Sessions
-  Background --> ConversationExecution
-  Subagents --> Sessions
-  Subagents --> Tasks
-  Conversation --> ConversationExecution
-  Conversation --> Sessions
-  Conversation --> Layout
-  Layout --> Slots
+  Client[Client Feature] --> Shared[Shared endpoint and Config schemas]
+  Host[Host Feature] --> Shared
+  Client --> Renderer[Library: Renderer and transport]
+  Host --> Runtime[Library: Cordis and domain-neutral transport]
+  View[React business view] --> Props[Injected props, hooks and commands]
+  Renderer --> Props
 ```
 
-This is a selected capability dependency map, not a complete import graph. Arrows point from consumer to provider. The [package index](packages.md) covers every source package. The framework and platform libraries provide generic mechanisms; the domain layers compose them into execution and persistent conversations; presentation and optional feature plugins consume those contracts.
+## 库与功能边界
+
+Library 提供可复用机制，Feature 拥有业务语义。库不得反向依赖业务实现；Host 不得导入 Client；Client 只通过共享契约调用 Host。组件只接收业务 props、Renderer 注入的选择器 hook、操作回调及本地化文本。服务对象即使藏在闭包、通用代理或泛型断言后，也不能跨过该边界。相关功能应保持内聚，不为形式上的角色分层创建转发包。
 
 ## Application composition
 
@@ -61,7 +56,7 @@ flowchart TD
   Browser --> Views[Layout and UI contributions]
 ```
 
-The launcher supplies paths and process controls. Host mounts the Profile Include plugin, which owns YAML declarations and reconciles its children through the Loader. The Web Gateway publishes the browser composition from the Profile and Loader state. Each browser mounts that composition in its own Context. Configuration changes reconcile a candidate before accepting it. Shutdown drains work before closing the Loader. See [composition](subsystems/composition.md) and [Cordis](cordis.md).
+The launcher supplies paths and process controls. Host mounts the Profile Include plugin, which owns YAML declarations and reconciles its children through the Loader. The Web Gateway publishes the Client roster and public configuration mirrors separately. Each browser mounts the roster in its own Context; ordinary configuration changes update the affected mirror without remounting successful Client Entries. Failed Client Entries may retry when their own mirrored configuration changes. Profile changes validate and reconcile a candidate before accepting it. Shutdown drains work before closing the Loader. See [composition](subsystems/composition.md) and [Cordis](cordis.md).
 
 ## Message execution
 
@@ -84,38 +79,59 @@ A Run is a Task with a conversation-specific lane and durable projection. Conver
 
 ## State ownership
 
-| State or resource                                                           | Owner                        |
-| --------------------------------------------------------------------------- | ---------------------------- |
-| Profile selection and launch resources                                      | Host                         |
-| Layer reconciliation and accepted YAML persistence                          | Profile Include              |
-| Entry Tree, module activation, reconciliation and scoped groups             | Cordis Loader                |
-| Service injection and Fiber effects                                         | Cordis                       |
-| Persistent resource scope bindings                                          | Profile Scopes               |
-| Plugin-private data and secrets                                             | Plugin Data                  |
-| Browser bootstrap, assets, Web listener and instance credential             | UI Gateway                   |
-| Workspace identity and canonical roots                                      | Workspaces                   |
-| Conversation identity, ownership, history, and attachments                  | Sessions                     |
-| Physical conversation storage                                               | Session Persistence provider |
-| Live task state, exclusive lanes, capacity and settlement                   | Tasks                        |
-| Run admission, settlement, replay, inbox delivery, revisions and transcript | Conversation Execution       |
-| Independent tool work, output and completion delivery                       | Background                   |
-| Child creation, cooperation, concurrency and initial Run notices            | Subagents                    |
-| Context preparation policy, token meter and derived usage statistics        | Context Management           |
-| Tool registrations and invocation contract                                  | Tools                        |
-| Provider credentials/catalog, recent application model                      | Models                       |
-| Approval mode, requests and durable grants                                  | Approval                     |
-| Conversation terminal IDs and command output                                | Terminal                     |
-| Subprocess and PTY resources                                                | Process                      |
-| HTTP registrations and projection revisions                                 | Transport                    |
-| Selected workspace and conversation IDs                                     | Selection                    |
-| Browser Session metadata and list summaries                                 | Sessions Data                |
-| Current Run history, live replay and queue projection                       | Run Projection               |
-| Drafts, sending mode and input submission                                   | Composer                     |
-| Workspace-owned open tabs and page/dialog contributions                     | UI Layout                    |
-| Slot registry, contributions and renderer lifetime                          | UI Slots                     |
-| Theme configuration and visual tokens                                       | UI Theme                     |
+| State or resource                                                            | Owner                        |
+| ---------------------------------------------------------------------------- | ---------------------------- |
+| Profile selection and launch resources                                       | Host                         |
+| Layer reconciliation and accepted YAML persistence                           | Profile Include              |
+| Entry Tree, module activation, reconciliation and scoped groups              | Cordis Loader                |
+| Service injection and Fiber effects                                          | Cordis                       |
+| Persistent resource scope bindings                                           | Profile Scopes               |
+| Plugin-private data and secrets                                              | Plugin Data                  |
+| Browser bootstrap, assets, Web listener and instance credential              | UI Gateway                   |
+| Workspace identity and canonical roots                                       | Workspaces                   |
+| Conversation identity, ownership, history, and attachments                   | Sessions                     |
+| Physical conversation storage                                                | Session Persistence provider |
+| Live task state, exclusive lanes, capacity and settlement                    | Tasks                        |
+| Run admission, settlement, replay, inbox delivery, revisions and transcript  | Conversation Execution       |
+| Independent tool work, output and completion delivery                        | Background                   |
+| Child creation, cooperation, concurrency and initial Run notices             | Subagents                    |
+| Context preparation policy, token meter and derived usage statistics         | Context Management           |
+| Tool registrations and invocation contract                                   | Tools                        |
+| Provider configuration and model contribution for one Entry                  | That Provider Entry          |
+| Provider credentials                                                         | Credential document          |
+| Native provider templates and protocol execution                             | Pi adapter                   |
+| Recent application model                                                     | Model preference             |
+| Approval mode, requests and durable grants                                   | Approval                     |
+| Conversation terminal IDs and command output                                 | Terminal                     |
+| Subprocess and PTY resources                                                 | Process                      |
+| HTTP registrations and projection revisions                                  | Transport                    |
+| Selected workspace and conversation IDs                                      | Selection                    |
+| Browser Session metadata and list summaries                                  | Sessions Data                |
+| History, branch, Run, replay, queue, errors and mutation guard for a Session | Its Client Session Model     |
+| Public Entry configuration mirror and editor projection                      | UI Runtime / Profile owner   |
+| Language preference and live dictionary selection                            | Locale / Home Config         |
+| Drafts, sending mode and input submission                                    | Composer                     |
+| Workspace-owned open tabs and page/dialog contributions                      | UI Layout                    |
+| Slot registry, contributions and renderer lifetime                           | UI Slots                     |
+| Theme configuration and visual tokens                                        | UI Theme                     |
 
-The owner exposes the authoritative contract; a derived view, historical record or transport projection is not another mutable owner.
+The owner exposes the authoritative contract; a derived view, historical record or transport projection is not another mutable owner. Client Selection holds IDs and interaction scope. `miniSessions.acquire(id, consumerSignal)` retains an identity-stable Session Model; several views can observe different Sessions at the same time. The last consumer releases that model's browser synchronization without cancelling server execution.
+
+Each model provider is also a separate Loader Entry. The model runtime owns scoped selection, and a request binding captures a fixed provider generation. Configuration replacement or removal cancels that generation's owned work. Management holds Entry references and never creates a second routing catalog.
+
+Every public configuration editor distinguishes current value, inherited value, authored override, version and editability. The Profile transaction owns validation, Loader reconciliation and atomic persistence. Locale preference uses the same editor with the Harness Home patch target; dictionaries and metadata change language live without remounting drafts.
+
+## Terminology / 术语
+
+| Term                       | Meaning / 含义                                                                                                                  |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| Entry / 条目               | One persistent plugin declaration and its Loader identity / 单个插件声明及其 Loader 身份                                        |
+| Fiber / 激活实例           | The native owner of one activation's resources / 一次激活所持资源的原生拥有者                                                   |
+| Model / 模型对象           | An authoritative domain or Client state owner, distinct from an LLM model choice / 领域或客户端状态拥有者，与大语言模型选项区分 |
+| Observable / 可观察快照    | Read-only `getSnapshot` and `subscribe` / 只读快照与订阅契约                                                                    |
+| Renderer / 渲染器          | Slot selection, hook injection, locale and view lifetime / 插槽选择、hook 注入、本地化和视图生命周期                            |
+| Config override / 配置覆盖 | The raw whole-row value authored at a selected patch layer / 指定 patch 层写入的完整原始配置值                                  |
+| Endpoint / 端点契约        | Method, path and validating input/output schemas / 方法、路径和可校验的输入输出 schema                                          |
 
 ## Extension model
 

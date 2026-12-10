@@ -34,13 +34,25 @@ These rules apply to built-in and installed plugins on both server and browser. 
 - Every mutable state, listener, timer, process, pending operation and render resource has one authoritative owner and the smallest relevant lifetime. Mutate through that owner's operations. Expose readonly snapshots, not writable internal references.
 - Use `ctx.fiber.run(work, requestSignal)` for activation-owned asynchronous work. Seal admission, cancel, await settlement, then release dependencies. A concurrent cleanup joins work already in progress. Failed setup releases acquired resources without publishing partial state. Do not create a second task or lifecycle manager.
 - Domain deletion waits for the selected resources, not the full plugin lifecycle. A plugin retains its deletion participation until its own resources settle. Browser disconnection and view replacement do not cancel independently owned server work. Durable records and external effects survive plugin unload.
-- Validate external input at the authoritative boundary and rely on internal invariants. Nullable fields and flags express domain semantics. Read accepted configuration from the Fiber rather than copying it through update listeners. Caches and projections define their source, invalidation and reconstruction.
+- Validate external input at the authoritative boundary and rely on internal invariants. Nullable fields and flags express domain semantics. Host plugins read accepted configuration from their Fiber; Client plugins use the Entry-keyed read-only Config mirror. Neither forwards defaults into a second state owner. Caches and projections define their source, invalidation and reconstruction.
 
 ## Cross-domain transactions and facts
 
 - The transaction owner defines admission, preconditions, concurrency, required participation, commit, publication and failure or recovery. Core invariants and security checks cannot depend on optional observers or incidental activation order. Use explicit required participants; do not introduce a generic application coordinator or repository layer.
 - Commands request operations; facts describe committed occurrences. Complete required state updates synchronously or await them before dependent work proceeds. Publish observations after commit, using synchronous notification by default; isolate errors where listener failures must not prevent other participants or make a committed operation appear uncommitted.
 - Runtime events are not durable records. Feature owners interpret their own record payloads and provide presentation; generic record infrastructure does not. Projections are derived views, not business authorities.
+
+## Shared protocols and independent Entries
+
+Libraries contain domain-neutral mechanisms; Features own business semantics. Host code does not import Client implementations. A shared endpoint descriptor owns both wire schemas, and a shared Config schema owns public/editable fields. Consumers derive types from those declarations instead of adding unchecked generic readers or duplicate DTOs.
+
+Independent provider identities belong to independent Loader Entries. A provider's native template is read-only input to that Entry; scoped routing stays in the existing model registry. Client Sessions likewise have stable per-ID models with reference-owned synchronization. UI selection must not own their data or mutation locks.
+
+Locale follows the same composition: a typed namespace belongs to its Feature, static metadata remains `LocalizedText`, and the preferred language is a versioned Home Config field. Keep common mechanics in Renderer and Locale, not in per-Feature forwarding hooks.
+
+### 中文约定
+
+库只拥有通用机制，功能包拥有业务语义，Host 不导入 Client。共享 endpoint 同时声明可验证的输入输出，Config schema 同时声明校验及公开、可编辑字段。独立提供方是独立 Loader 条目；独立会话是按 ID 持有的模型。选择状态不拥有业务数据。字典命名空间属于功能，静态双语元数据由 Renderer 实时解析，语言偏好通过统一 Home Config 持久化。
 
 ## Verification
 

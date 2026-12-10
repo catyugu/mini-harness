@@ -143,7 +143,35 @@ function copyBundledLicenses(inputs: Record<string, unknown>, output: string) {
   for (const directory of packages) {
     const { name } = JSON.parse(readFileSync(join(directory, 'package.json'), 'utf8'));
     const license = readdirSync(directory).find((file) => /^licen[sc]e(?:\.|$)/i.test(file));
-    if (!license) throw new Error('Missing license for bundled dependency: ' + name);
-    copyFileSync(join(directory, license), join(output, name.replace(/[^a-zA-Z0-9-]/g, '-') + '.LICENSE'));
+    let licensePath: string;
+    if (license) licensePath = join(directory, license);
+    else if (['@earendil-works/pi-ai', '@earendil-works/pi-schema'].includes(name))
+      // Pi 1.6.0 omits the repository license from its package tarballs.
+      // Source: https://github.com/earendil-works/pi/blob/v1.6.0/LICENSE
+      licensePath = 'scripts/licenses/pi.LICENSE';
+    else throw new Error('Missing license for bundled dependency: ' + name);
+    const filename = name.replace(/[^a-zA-Z0-9-]/g, '-');
+    copyFileSync(licensePath, join(output, filename + '.LICENSE'));
+    const notices = join(directory, 'THIRD_PARTY_NOTICES');
+    if (existsSync(notices)) cpSync(notices, join(output, filename + '.NOTICES'), { recursive: true });
   }
 }
+
+// The same schemas validate Host and Client JSON boundaries without another dependency.
+const contracts = await build({
+  entryPoints: {
+    typebox: 'typebox',
+    value: 'typebox/value',
+    'pi-model-schema': '@earendil-works/pi-ai/providers/model-schema',
+    'pi-compat-schema': '@earendil-works/pi-ai/providers/compat-schema',
+  },
+  outdir: 'dist/vendor/typebox',
+  bundle: true,
+  splitting: true,
+  platform: 'browser',
+  format: 'esm',
+  minify: true,
+  legalComments: 'eof',
+  metafile: true,
+});
+copyBundledLicenses(contracts.metafile.inputs, 'dist/vendor/typebox');

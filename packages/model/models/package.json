@@ -4,15 +4,20 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./plugin/model-store": "./src/manifests/store.ts",
     "./plugin/pi-adapter": "./src/manifests/pi-adapter.ts",
     "./plugin/ui-models": "./src/manifests/administration.ts",
     "./locale/en.json": "./locale/en.json",
-    "./providers": "./src/shared/providers.ts"
+    "./providers": "./src/shared/providers.ts",
+    "./plugin/model-provider": "./src/manifests/provider.ts",
+    "./endpoints": "./src/shared/endpoints.ts",
+    "./locale/zh.json": "./locale/zh.json",
+    "./sdk/models/endpoints": "./src/shared/endpoints.ts",
+    "./configuration": "./src/server/provider-settings.ts"
   },
   "dependencies": {
     "@mini-harness/llm": "workspace:*",
     "@mini-harness/platform": "workspace:*",
-    "@mini-harness/plugin-api": "workspace:*"
+    "@mini-harness/plugin-api": "workspace:*",
+    "@mini-harness/transport": "workspace:*"
   }
 }

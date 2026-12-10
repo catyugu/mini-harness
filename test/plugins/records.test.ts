@@ -16,21 +16,23 @@ test('an extension owns its authenticated routes and native branch records witho
 export const inject = ["harnessRoutes","harnessSessions"];
 
 export const apply = (ctx) => {
-    ctx.harnessRoutes.register('POST', '/api/extensions/records/entries', async ({ body }) => {
+    ctx.harnessRoutes.raw('POST', '/api/extensions/records/entries', async ({ body }) => {
       const { id, value } = await body();
       return ctx.harnessSessions.records(id, { pluginId: 'records', instanceId: 'records' }).append(value, { kind: 'progress', title: 'Progress', content: 'Browser summary' });
     });
-    ctx.harnessRoutes.register('GET', '/api/extensions/records/entries', ({ url }) => ctx.harnessSessions.records(url.searchParams.get('id'), { pluginId: 'records', instanceId: 'records' }).list());
-    ctx.harnessRoutes.register('GET', '/api/extensions/records/notes', ({ url }) => ctx.harnessSessions.records(url.searchParams.get('id'), { pluginId: 'records', instanceId: 'records' }).list().map(({ data }) => data.note));
+    ctx.harnessRoutes.raw('GET', '/api/extensions/records/entries', ({ url }) => ctx.harnessSessions.records(url.searchParams.get('id'), { pluginId: 'records', instanceId: 'records' }).list());
+    ctx.harnessRoutes.raw('GET', '/api/extensions/records/notes', ({ url }) => ctx.harnessSessions.records(url.searchParams.get('id'), { pluginId: 'records', instanceId: 'records' }).list().map(({ data }) => data.note));
   };
 `,
   );
   const toggle = (enabled: boolean) =>
-    request('/settings', 'PATCH', [
-      app.runtime.settings.plugins.some(({ id }) => id === 'records')
-        ? { id: 'records', disabled: !enabled }
-        : { insert: [{ id: 'records', name: '../../plugins/records/plugin.js', disabled: !enabled }] },
-    ]);
+    request('/settings', 'PATCH', {
+      patches: [
+        app.runtime.settings.plugins.some(({ id }) => id === 'records')
+          ? { id: 'records', disabled: !enabled }
+          : { insert: [{ id: 'records', name: '../../plugins/records/plugin.js', disabled: !enabled }] },
+      ],
+    });
   assert.equal((await toggle(true)).status, 200);
   const { body: session } = await request('/sessions', 'POST', {});
   await sendRun(app.runtime.ctx, session.id, 'Persist this conversation');

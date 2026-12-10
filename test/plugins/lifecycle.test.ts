@@ -350,13 +350,13 @@ export const apply = (ctx) => {
       ctx.effect(function* () {
         yield () => mark('app:disposed');
         const routes = ctx.harnessRoutes;
-        yield routes.register('GET', '/api/extensions/drain/wait', ({ signal }) => wait('http', signal));
-        yield routes.register('POST', '/api/extensions/drain/body', async ({ body }) => {
+        yield routes.raw('GET', '/api/extensions/drain/wait', ({ signal }) => wait('http', signal));
+        yield routes.raw('POST', '/api/extensions/drain/body', async ({ body }) => {
           mark('body:entered');
           try { return await body(); }
           finally { mark('body:drained'); }
         });
-        yield routes.register('POST', '/api/extensions/drain/disable', async ({ signal }) => {
+        yield routes.raw('POST', '/api/extensions/drain/disable', async ({ signal }) => {
           await ctx.harnessProfile.update([{ id: 'drain', disabled: true }], signal);
           return { disabled: true };
         });
@@ -375,7 +375,7 @@ export const inject = ["harnessRoutes"];
 export const apply = (ctx) => {
       ctx.effect(function* () {
         yield () => mark('scope:disposed');
-        yield ctx.harnessRoutes.register('POST', '/api/scoped-drain/wait', ({ signal }) => wait('scope', signal));
+        yield ctx.harnessRoutes.raw('POST', '/api/scoped-drain/wait', ({ signal }) => wait('scope', signal));
       });
     };
 `,
@@ -383,16 +383,18 @@ export const apply = (ctx) => {
   const session = await app.runtime.ctx.harnessSessions.create();
   const scope = `session:${session.id}` as const;
   const toggle = (active: boolean) =>
-    request('/settings', 'PATCH', [
-      app.runtime.settings.plugins.some(({ id }) => id === 'drain')
-        ? { id: 'drain', disabled: !active }
-        : { insert: [{ id: 'drain', name: '../../plugins/drain/plugin.js', disabled: !active }] },
-      scopeComposition({
-        [scope]: {
-          config: [{ id: 'scoped-drain', name: '../../plugins/scoped-drain/plugin.js', disabled: !active }],
-        },
-      }),
-    ]);
+    request('/settings', 'PATCH', {
+      patches: [
+        app.runtime.settings.plugins.some(({ id }) => id === 'drain')
+          ? { id: 'drain', disabled: !active }
+          : { insert: [{ id: 'drain', name: '../../plugins/drain/plugin.js', disabled: !active }] },
+        scopeComposition({
+          [scope]: {
+            config: [{ id: 'scoped-drain', name: '../../plugins/scoped-drain/plugin.js', disabled: !active }],
+          },
+        }),
+      ],
+    });
   assert.equal((await toggle(true)).status, 200);
   await app.runtime.ctx.harnessProfileScopes.resolve(scope);
   const current = request('/extensions/drain/wait');
@@ -499,7 +501,7 @@ test('route admission closes before the owner finishes draining its Fiber', asyn
   const owner = app.runtime.ctx.plugin({
     inject: ['harnessRoutes'],
     apply(ctx) {
-      ctx.harnessRoutes.register('GET', '/api/extensions/draining', () => 'active');
+      ctx.harnessRoutes.raw('GET', '/api/extensions/draining', () => 'active');
       void ctx.fiber
         .run(async () => {
           entered.resolve();

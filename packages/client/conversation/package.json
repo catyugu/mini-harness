@@ -5,13 +5,9 @@
   "type": "module",
   "exports": {
     "./browser/composer-api": "./src/browser/composer-api.ts",
-    "./browser/run-projection-api": "./src/browser/run-projection-api.ts",
-    "./browser/tool-record": "./src/browser/tool-record.tsx",
     "./browser/history-api": "./src/browser/history-api.tsx",
     "./plugin/conversation": "./src/manifest.ts",
     "./sdk/conversation/composer": "./src/browser/composer-api.ts",
-    "./sdk/conversation/run-projection": "./src/browser/run-projection-api.ts",
-    "./sdk/conversation/tool-record": "./src/browser/tool-record.tsx",
     "./sdk/conversation/history": "./src/browser/history-api.tsx",
     "./browser/session-data": "./src/browser/session-data/api.ts",
     "./browser/selection": "./src/browser/selection.ts",
@@ -19,17 +15,17 @@
     "./sdk/conversation/session-data": "./src/browser/session-data/api.ts",
     "./sdk/conversation/selection": "./src/browser/selection.ts",
     "./sdk/conversation/feedback": "./src/browser/feedback.ts",
-    "./browser/execution-client": "./src/browser/execution-client.ts",
-    "./sdk/conversation/execution-client": "./src/browser/execution-client.ts",
-    "./browser/composer-controls": "./src/browser/conversation/send-button.tsx",
     "./browser/queue-view": "./src/browser/conversation/queue-view.tsx",
     "./locale/en.json": "./locale/en.json",
-    "./browser/conversation-mode": "./src/browser/conversation-mode.ts",
     "./plugin/conversation/client": "./src/browser/conversation/setup.tsx",
     "./plugin/tool-presentation/client": "./src/browser/tool-record.tsx",
-    "./plugin/conversation-services/client": "./src/browser/services.ts"
+    "./plugin/conversation-services/client": "./src/browser/services.ts",
+    "./browser/tool-presentation": "./src/browser/tool-api.ts",
+    "./sdk/conversation/tool-presentation": "./src/browser/tool-api.ts",
+    "./locale/zh.json": "./locale/zh.json"
   },
   "dependencies": {
+    "react": "19.3.1",
     "@mini-harness/client-workspaces": "workspace:*",
     "@mini-harness/conversation": "workspace:*",
     "@mini-harness/conversation-execution": "workspace:*",
@@ -38,10 +34,10 @@
     "@mini-harness/plugin-api": "workspace:*",
     "@mini-harness/sessions": "workspace:*",
     "@mini-harness/ui-components": "workspace:*",
+    "@mini-harness/ui-layout": "workspace:*",
     "@mini-harness/ui-markdown": "workspace:*",
     "@mini-harness/ui-runtime": "workspace:*",
     "@mini-harness/ui-slots": "workspace:*",
-    "@mini-harness/workspaces": "workspace:*",
-    "react": "19.3.1"
+    "@mini-harness/workspaces": "workspace:*"
   }
 }

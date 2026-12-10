@@ -1,3 +1,4 @@
+import { endpoint, Type } from 'mini-harness/endpoint';
 import type { Context } from 'mini-harness/cordis';
 import type { RoutePort } from 'mini-harness/transport';
 import type { Greeting } from '../greeting-service/plugin.ts';
@@ -6,7 +7,15 @@ export const inject = ['exampleGreeting', 'harnessRoutes'];
 export function apply(ctx: Context) {
   const greeting: Greeting = ctx.exampleGreeting;
   const routes: RoutePort = ctx.harnessRoutes;
-  routes.register('GET', '/api/greeting/hello/:name', ({ params }) => ({
-    greeting: greeting.greet(params.name) + (ctx.get('exampleSuffix') ?? ''),
-  }));
+  routes.register(
+    endpoint({
+      method: 'GET',
+      path: '/api/greeting/hello/:name',
+      input: Type.Object({ name: Type.String() }),
+      output: Type.Object({ greeting: Type.String() }),
+    }),
+    ({ name }) => ({
+      greeting: greeting.greet(name) + (ctx.get('exampleSuffix') ?? ''),
+    }),
+  );
 }
