@@ -1,14 +1,10 @@
 import type { Context } from 'mini-harness/cordis';
 import { modelCandidates, resolveThinking, type ModelSelectionPolicy } from '@mini-harness/llm/selection';
 
-const defaultSelection: ModelSelectionPolicy = (ctx, item, previous) => {
-  const choices = modelCandidates(
-    item.model,
-    previous?.model,
-    ctx.get('harnessModelPreference')?.recent() ?? undefined,
-  );
+const defaultSelection: ModelSelectionPolicy = ({ models, recent }, item, previous) => {
+  const choices = modelCandidates(item.model, previous?.model, recent);
   for (const choice of choices) {
-    const binding = ctx.harnessModels.resolve(choice);
+    const binding = models.resolve(choice);
     if (!binding) continue;
     const thinking = resolveThinking(binding.capabilities, item.thinkingLevel, previous?.thinkingLevel);
     return typeof thinking === 'string' ? thinking : { binding, ...thinking };

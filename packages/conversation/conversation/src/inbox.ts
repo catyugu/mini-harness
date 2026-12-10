@@ -153,10 +153,6 @@ export class Inbox {
     this.log.append(inboxRecord(event));
   }
 
-  enqueue(item: InboxItem) {
-    this.append({ type: 'enqueue', item });
-  }
-
   has(id: string) {
     return this.state.accepted.has(id);
   }
@@ -181,10 +177,6 @@ export class Inbox {
 
   pending() {
     return [...this.state.pending.values()];
-  }
-
-  queue() {
-    return this.state.queue();
   }
 
   next(mode?: MessageMode) {

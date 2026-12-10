@@ -12,7 +12,7 @@ import assert from 'node:assert/strict';
 import { rmSync } from 'node:fs';
 import { Type } from 'typebox';
 import { randomUUID } from 'node:crypto';
-import { Inbox, type InboxItem } from '../src/inbox.ts';
+import { Inbox, inboxRecord, inboxProjection, type InboxItem } from '../src/inbox.ts';
 import { postEvent } from '../src/session-events.ts';
 import { withExecutionInput } from '../src/execution-input.ts';
 import type { Attachment } from '@mini-harness/input/message';
@@ -128,14 +128,19 @@ async function fixture(
         })),
       );
       sessions.storeAttachments(record.id, files);
-      new Inbox(log).enqueue({
-        id: randomUUID(),
-        mode: 'queue',
-        origin: { source: 'user' },
-        ...prepared,
-        ...(options.choice === undefined ? {} : { model: options.choice }),
-        ...(options.thinkingLevel === undefined ? {} : { thinkingLevel: options.thinkingLevel }),
-      });
+      log.append(
+        inboxRecord({
+          type: 'enqueue',
+          item: {
+            id: randomUUID(),
+            mode: 'queue',
+            origin: { source: 'user' },
+            ...prepared,
+            ...(options.choice === undefined ? {} : { model: options.choice }),
+            ...(options.thinkingLevel === undefined ? {} : { thinkingLevel: options.thinkingLevel }),
+          },
+        }),
+      );
       const fiber = ctx.isolate('harnessRunRecords').plugin({
         provide: ['harnessRunRecords'],
         apply(scope) {
@@ -181,15 +186,20 @@ function queueInput(
   const model = options?.model ?? projectTimeline(log).selection?.model;
   const { files, ...prepared } = prepareInput(text, attachments);
   sessions.storeAttachments(id, files);
-  new Inbox(log).enqueue({
-    id: randomUUID(),
-    mode,
-    origin: { source: 'user' },
-    ...prepared,
-    ...options,
-    ...(model ? { model } : {}),
-  });
-  return new Inbox(log).queue();
+  log.append(
+    inboxRecord({
+      type: 'enqueue',
+      item: {
+        id: randomUUID(),
+        mode,
+        origin: { source: 'user' },
+        ...prepared,
+        ...options,
+        ...(model ? { model } : {}),
+      },
+    }),
+  );
+  return inboxProjection(log).queue();
 }
 
 test('a custom tool protocol and executor can be selected independently', async (t) => {
@@ -483,7 +493,7 @@ test('identical queued text preserves each attachment identity and is delivered 
         ?.toString('base64'),
     );
   assert.deepEqual(stored, [data, data]);
-  assert.deepEqual(new Inbox(sessions.log(record.id)).queue(), []);
+  assert.deepEqual(inboxProjection(sessions.log(record.id)).queue(), []);
 });
 
 test('steered and queued inputs apply the selected model and thinking level at delivery', async (t) => {
@@ -545,16 +555,21 @@ test('steered and queued inputs apply the selected model and thinking level at d
   });
   await ready;
   const log = sessions.log(record.id);
-  new Inbox(log).enqueue({
-    id: 'stale-level',
-    mode: 'steer',
-    origin: { source: 'user' },
-    original: { userText: 'Stale instruction', attachments: [] },
-    text: 'Stale instruction',
-    images: [],
-    model: { provider: model.provider, id: 'new-model' },
-    thinkingLevel: 'high',
-  });
+  log.append(
+    inboxRecord({
+      type: 'enqueue',
+      item: {
+        id: 'stale-level',
+        mode: 'steer',
+        origin: { source: 'user' },
+        original: { userText: 'Stale instruction', attachments: [] },
+        text: 'Stale instruction',
+        images: [],
+        model: { provider: model.provider, id: 'new-model' },
+        thinkingLevel: 'high',
+      },
+    }),
+  );
   postEvent(log, { namespace: 'fixture', key: 'event', title: 'Event', text: 'Background event' });
   await queueInput(sessions, record.id, 'Actual instruction', 'steer');
   await queueInput(sessions, record.id, 'Another instruction', 'steer');
@@ -589,7 +604,9 @@ test('steered and queued inputs apply the selected model and thinking level at d
   );
   assert.deepEqual(new Inbox(log).pending(), []);
   assert.deepEqual(
-    new Inbox(log).queue().map(({ id, state }) => [id, state]),
+    inboxProjection(log)
+      .queue()
+      .map(({ id, state }) => [id, state]),
     [['stale-level', 'failed']],
   );
   assert.equal(log.entries().filter((entry) => transcriptMessage(entry)?.messageId).length, 5);

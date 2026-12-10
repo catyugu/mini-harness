@@ -258,9 +258,9 @@ async function checkPackage() {
         return { ...request, systemPrompt: request.systemPrompt.trim(), inputMeasurement: undefined };
       });
       ctx.on('runs/ended', (run) => { void run.id; });
-      const select: ModelSelectionPolicy = (scope, requested) => {
+      const select: ModelSelectionPolicy = ({ models }, requested) => {
         if (!requested.model) return 'Choose a model';
-        const binding = scope.harnessModels.resolve(requested.model);
+        const binding = models.resolve(requested.model);
         if (!binding) return 'Model unavailable';
         return { binding };
       };
@@ -528,7 +528,8 @@ async function checkPackage() {
         sequence,
         run: previous,
       }: SessionSnapshot = await (await get(path + '/history')).json();
-      assert.equal((await write(path + '/runs', 'POST', { ...body, target: { leafId } })).status, 202);
+      const accepted = await write(path + '/runs', 'POST', { ...body, target: { leafId } });
+      assert.equal(accepted.status, 202, await accepted.text());
       const stream = await fetch(origin + path + '/events?epoch=' + epoch + '&after=' + sequence, {
         headers,
         signal: AbortSignal.timeout(30000),

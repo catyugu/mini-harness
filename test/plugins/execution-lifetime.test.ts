@@ -68,7 +68,7 @@ test(
 
     await strategy;
     const { id } = await sessions.create();
-    execution.send(id, { message: 'Wait for work' });
+    execution.send(id, { message: 'Wait for work', origin: { source: 'user' } });
     const run = expectPresent(execution.currentRun(id), 'current run');
     const { input, records } = await entered;
     assert.equal(run.snapshot().state, 'waiting');
@@ -101,6 +101,7 @@ test(
     ]);
     await assert.rejects(run.result, (reason) => reason === input.task.signal.reason);
     assert.equal(run.snapshot().state, 'cancelled');
+    assert.equal(execution.result(id, run.id)?.run.cancellationReason, undefined);
     assert.equal(child.snapshot().state, 'running');
     assert.equal(
       execution.history(id).timeline.filter(({ type, id }) => type === 'record' && id === 'live').length,

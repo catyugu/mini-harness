@@ -184,7 +184,15 @@ test('a rejected image draft stays with its conversation and can be sent again',
   );
   await send.click();
   expect((await retried).postDataJSON().messageId).toBe(messageId);
-  await expect(prompt).toHaveText('');
+  await expect
+    .poll(() =>
+      prompt.evaluate((node) => {
+        const content = node.cloneNode(true) as HTMLElement;
+        content.querySelectorAll('.cm-placeholder').forEach((placeholder) => placeholder.remove());
+        return content.textContent;
+      }),
+    )
+    .toBe('');
   await expect(page.locator('.message.assistant')).toHaveCount(2);
   await expect(page.locator('.message-row.user').getByRole('img', { name: 'icon-192.png' })).toBeVisible();
   expect(mock.requests).toHaveLength(2);

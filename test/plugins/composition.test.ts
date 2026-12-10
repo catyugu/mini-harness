@@ -653,8 +653,8 @@ export const apply = (ctx) => {
         }
       };
       ctx.harnessModels.register(source, adapter);
-      ctx.provide('harnessModelSelection', (scope, requested, previous) => {
-        const binding = scope.harnessModels.resolve(
+      ctx.provide('harnessModelSelection', ({ models }, requested, previous) => {
+        const binding = models.resolve(
           requested.model ?? previous?.model ?? { provider, id: 'child-model' },
         );
         if (!binding) return 'Model unavailable';

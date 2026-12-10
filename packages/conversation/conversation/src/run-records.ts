@@ -1,20 +1,12 @@
 import { defineProjection } from '@mini-harness/sessions/projection';
-import { recordIn, type PluginEntry, type SessionEntry } from '@mini-harness/sessions/log-api';
+import { recordIn, type PluginEntry } from '@mini-harness/sessions/log-api';
 import type { SessionHistoryPosition, Sessions } from '@mini-harness/sessions/records';
 import { transcriptMessage } from './transcript.ts';
 import { isRunning, type RunInfo } from './shared/stream.ts';
 
 export const runNamespace = 'runs/history';
-export function runRecord(entry: SessionEntry) {
-  return recordIn<RunInfo>(entry, runNamespace);
-}
-
 export class RunHistory {
   private readonly records = new Map<string, PluginEntry<RunInfo>>();
-
-  constructor(records: readonly PluginEntry<RunInfo>[]) {
-    for (const record of records) this.remember(record);
-  }
 
   remember(record: PluginEntry<RunInfo>) {
     this.records.delete(record.data.id);
@@ -54,9 +46,9 @@ export const runProjection = defineProjection<
   SessionHistoryPosition
 >({
   source: 'log',
-  initial: () => new RunHistory([]),
+  initial: () => new RunHistory(),
   apply(history, entry) {
-    const record = runRecord(entry);
+    const record = recordIn<RunInfo>(entry, runNamespace);
     if (record) history.remember(record);
   },
   view: (history, position, _, ancestry) => ({

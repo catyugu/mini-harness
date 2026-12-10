@@ -717,17 +717,13 @@ export class Conversation implements ConversationPort {
       });
   }
 
-  private projectHistory(id: string, leafId?: string | null) {
+  history(id: string, leafId?: string | null) {
     this.registry.assertAvailable(id);
     const position = this.registry.historyPosition(id);
     return this.registry.inspectLog(id, (log) => {
       const runs = position && this.runHistory(id, position);
       return this.timeline.history(log, runs?.history, leafId);
     });
-  }
-
-  history(id: string, leafId?: string | null) {
-    return this.projectHistory(id, leafId);
   }
 
   private inputViews(id: string) {
@@ -752,7 +748,7 @@ export class Conversation implements ConversationPort {
 
   snapshot(id: string): SessionSnapshot {
     const active = this.activeRuns.get(id);
-    const history = this.projectHistory(id);
+    const history = this.history(id);
     const run = this.info(id);
     const { inputs, queue } = this.inputViews(id);
     const replay = this.replay(id);
@@ -768,13 +764,9 @@ export class Conversation implements ConversationPort {
     };
   }
 
-  private settlement(id: string, runId: string) {
-    const position = this.registry.historyPosition(id);
-    if (position) return this.runHistory(id, position).history.settlement(runId);
-  }
-
   result(id: string, runId: string) {
-    const run = this.settlement(id, runId);
+    const position = this.registry.historyPosition(id);
+    const run = position && this.runHistory(id, position).history.settlement(runId);
     if (!run) return;
     const answer = runAnswer(this.registry, run);
     return answer === undefined ? { run } : { run, answer };
