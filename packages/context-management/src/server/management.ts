@@ -108,7 +108,9 @@ export class ContextManagement {
     // Retention is a soft target, but an entire retained exchange must leave room for a checkpoint.
     const maximum = Math.max(
       0,
-      Math.floor((Math.min(counts.budget, totalTokens(counts) - 1) - fixed - capabilities.maxTokens) / messageScale) - 16,
+      Math.floor(
+        (Math.min(counts.budget, totalTokens(counts) - 1) - fixed - capabilities.maxTokens) / messageScale,
+      ) - 16,
     );
     const cut = Math.min(splitPoint(messages, retain, maximum), pendingInputStart(log, projection));
     if (!cut) return;
