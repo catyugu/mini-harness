@@ -18,7 +18,7 @@ For a feature-owned projection, inject `miniProjections` and register directly. 
 
 ## Startup and lifecycle
 
-[`boot.ts`](src/browser/boot.ts) accepts the launch token from the URL fragment, stores it in this tab's session storage and removes the fragment. It reads `/api/bootstrap`, reconciles browser Entries, then observes `/api/changes`. A new credential in a later URL fragment triggers reload. An expired credential stops the retry loop and asks for the current launch URL.
+[`boot.ts`](src/browser/boot.ts) accepts the launch token from the URL fragment, stores it in this tab's session storage and removes the fragment. It reads `/api/bootstrap`, reconciles browser Entries, then observes `/api/changes`. A new credential in a later URL fragment triggers reload. An expired credential stops the retry loop and asks for the address printed by `mini-harness status`. A page opened without a credential says the same and never reaches the application.
 
 [`modules.ts`](src/browser/modules.ts) uses the native Cordis `EntryTree`; dependencies are declared by browser plugins. Entry styles must load before activation. Removing an Entry disposes its fiber and stylesheet effects. Browser plugins remain responsible for attaching requests, listeners and contributions to their own lifetimes.
 

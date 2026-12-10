@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import { mkdtempSync, mkdirSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { promisify } from 'node:util';
@@ -44,6 +44,21 @@ test('--detached starts an independent, accessible server', { timeout: 50000 }, 
     assert.ok(token);
     assert.equal(state.token, undefined);
     assert.ok(!readFileSync(join(home, 'server.log'), 'utf8').includes(token));
+    const announced = /http:\/\/\S+/.exec(stdout)?.[0];
+    assert.ok(announced);
+    const reported = (await command('status')).stdout;
+    assert.ok(reported.includes(' at ' + announced), reported);
+    assert.match(reported, new RegExp('PID ' + state.pid));
+    const shell = await fetch(announced);
+    assert.equal(shell.status, 200);
+    assert.match(await shell.text(), /<div id="viewRoot">/);
+    const credentialPath = join(home, 'instance-credential.json');
+    renameSync(credentialPath, credentialPath + '.held');
+    try {
+      await assert.rejects(command('status'), { code: 1, stderr: /cannot print the Web address/ });
+    } finally {
+      renameSync(credentialPath + '.held', credentialPath);
+    }
     const response = await fetch('http://127.0.0.1:' + port + '/api/bootstrap', {
       headers: { Authorization: 'Bearer ' + token },
     });
