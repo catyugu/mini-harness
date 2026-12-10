@@ -146,7 +146,12 @@ function TextPreview({
     if (!markdown) return;
     const content = rendered.current!;
     const own = new AbortController();
-    renderMarkdown(content, body, markdownLabels(localize), resource.kind === 'workspace' ? workspaceLinkIcon : undefined);
+    renderMarkdown(
+      content,
+      body,
+      markdownLabels(localize),
+      resource.kind === 'workspace' ? workspaceLinkIcon : undefined,
+    );
     bindMarkdownNavigation(content, AbortSignal.any([signal, own.signal]), {
       open(path) {
         if (resource.kind !== 'workspace') {

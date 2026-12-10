@@ -42,11 +42,18 @@ test('renders and freezes Markdown blocks across streamed chunks', async ({ page
     const afterReset = target.textContent?.trim();
     renderMarkdown(target, 'A<br>B\n\n' + rawHtml, labels);
     const chinese = document.createElement('div');
-    renderMarkdown(chinese, '```\ncode\n```\n\n| A |\n|---|\n| B |', markdownLabels(({ zh }: { zh: string }) => zh));
+    renderMarkdown(
+      chinese,
+      '```\ncode\n```\n\n| A |\n|---|\n| B |',
+      markdownLabels(({ zh }: { zh: string }) => zh),
+    );
     return {
       preview,
       afterReset,
-      localized: { copy: chinese.querySelector('button')?.textContent, table: chinese.querySelector('.markdown-table')?.getAttribute('aria-label') },
+      localized: {
+        copy: chinese.querySelector('button')?.textContent,
+        table: chinese.querySelector('.markdown-table')?.getAttribute('aria-label'),
+      },
       finalized: {
         lineBreak: target.querySelector('p > br') !== null,
         sanitized: target.querySelector('img, .overlay') === null,

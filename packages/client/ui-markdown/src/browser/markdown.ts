@@ -23,7 +23,12 @@ export function markdownLabels(text: (value: { en: string; zh: string }) => stri
 
 export type MarkdownLabels = ReturnType<typeof markdownLabels>;
 
-export function renderMarkdown(target: HTMLElement, text: string, labels: MarkdownLabels, linkIcon?: LinkIcon) {
+export function renderMarkdown(
+  target: HTMLElement,
+  text: string,
+  labels: MarkdownLabels,
+  linkIcon?: LinkIcon,
+) {
   target.classList.add('markdown');
   // Only placeholders emitted by this parse can select formulas for rendering.
   const marker = 'math-' + crypto.getRandomValues(new Uint32Array(4)).join('-');

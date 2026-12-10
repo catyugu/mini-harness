@@ -7,7 +7,12 @@ import { bindMarkdownNavigation, workspaceLinkIcon } from '@mini-harness/workspa
 import type { PreviewResource } from '@mini-harness/client-workspaces/browser/file-preview';
 import { Icon } from '@mini-harness/ui-components';
 import type { StoredAttachment } from '@mini-harness/input/message';
-import { createStreamingMarkdown, renderMarkdown, markdownLabels, type MarkdownLabels } from '@mini-harness/ui-markdown';
+import {
+  createStreamingMarkdown,
+  renderMarkdown,
+  markdownLabels,
+  type MarkdownLabels,
+} from '@mini-harness/ui-markdown';
 import type { MessageFooterContext, MessageFooterTarget, RecordViewProps } from '../history-api.tsx';
 import type { SlotOutlet, SlotView, SlotViewProps, TranslateNS } from '@mini-harness/ui-slots/browser/api';
 import { bindSelectedSession } from './session-binding.ts';
@@ -24,7 +29,15 @@ interface Visit {
   signal: AbortSignal;
 }
 
-function MessageMarkdown({ text, labels, assistant = false }: { text: string; labels: MarkdownLabels; assistant?: boolean }) {
+function MessageMarkdown({
+  text,
+  labels,
+  assistant = false,
+}: {
+  text: string;
+  labels: MarkdownLabels;
+  assistant?: boolean;
+}) {
   const host = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     renderMarkdown(host.current!, text, labels, assistant ? workspaceLinkIcon : undefined);
@@ -32,7 +45,15 @@ function MessageMarkdown({ text, labels, assistant = false }: { text: string; la
   return <div ref={host} className={assistant ? 'message assistant' : undefined} />;
 }
 
-function LiveMarkdown({ partial, partialId, labels }: { partial: string; partialId: symbol; labels: MarkdownLabels }) {
+function LiveMarkdown({
+  partial,
+  partialId,
+  labels,
+}: {
+  partial: string;
+  partialId: symbol;
+  labels: MarkdownLabels;
+}) {
   const host = useRef<HTMLDivElement>(null);
   const stream = useRef<{
     markdown: ReturnType<typeof createStreamingMarkdown>;
@@ -422,7 +443,11 @@ export function registerHistory(ctx: Context) {
                 </div>
               )}
               {text &&
-                (notification ? <MessageMarkdown text={text} labels={labels} /> : <UserText text={text} open={openPath} />)}
+                (notification ? (
+                  <MessageMarkdown text={text} labels={labels} />
+                ) : (
+                  <UserText text={text} open={openPath} />
+                ))}
             </article>
           );
           if (notification) {
@@ -469,7 +494,9 @@ export function registerHistory(ctx: Context) {
               );
             if (entry.type === 'text')
               return <MessageMarkdown key={'text:' + entry.id} text={entry.text} labels={labels} assistant />;
-            return partialId ? <LiveMarkdown key="partial" partial={partial} partialId={partialId} labels={labels} /> : null;
+            return partialId ? (
+              <LiveMarkdown key="partial" partial={partial} partialId={partialId} labels={labels} />
+            ) : null;
           };
           return rows.map((row) => {
             const key = row.type + ':' + row.id;
