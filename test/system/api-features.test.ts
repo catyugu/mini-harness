@@ -98,7 +98,7 @@ test('GUI APIs configure providers, persist keys privately, discover Skills and 
   );
   assert.equal((await request('/settings/plugins/files', 'PATCH', {})).status, 404);
   assert.equal(
-    (await request('/bootstrap')).body.ui.find(({ id }: { id: string }) => id === 'theme')?.config.appearance,
+    (await request('/bootstrap')).body.settings.theme.config.appearance,
     'system',
   );
   const bootstrap = await request('/bootstrap');
