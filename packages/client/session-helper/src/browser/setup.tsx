@@ -67,15 +67,9 @@ const setup = (ctx: Context) => {
           const source = forkPoint(owner.target);
           if (!source) return;
           const visit = ctx.miniSessions.current.signal;
-          const operation = new AbortController();
-          const signal = AbortSignal.any([viewSignal, ctx.fiber.signal, operation.signal]);
-          try {
-            const fork = await ctx.miniSessions.acquire(owner.sessionId, signal).fork(source);
-            await ctx.miniSessions.refresh(fork.id);
-            if (!visit.aborted && !signal.aborted) ctx.miniSelection.selectConversation(fork.id);
-          } finally {
-            operation.abort();
-          }
+          const fork = await ctx.miniSessions.acquire(owner.sessionId, owner.signal).fork(source);
+          await ctx.miniSessions.refresh(fork.id);
+          if (!visit.aborted && !viewSignal.aborted) ctx.miniSelection.selectConversation(fork.id);
         },
       }),
       ({ available, signal, run, t, formatError }) =>

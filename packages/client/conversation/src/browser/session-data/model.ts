@@ -29,8 +29,6 @@ export function createSession(
     operation: undefined,
     error: undefined,
   };
-  let connection: AbortController | undefined;
-
   let frame: number | undefined;
   function publish() {
     if (frame !== undefined) cancelAnimationFrame(frame);
@@ -64,80 +62,79 @@ export function createSession(
     );
   }
 
-  function refresh(): Promise<boolean> {
-    signal.throwIfAborted();
-    connection?.abort();
-    connection = new AbortController();
-    const request = AbortSignal.any([signal, connection.signal]);
-    return new Promise((ready) => {
-      void ctx.fiber
-        .run(async () => {
-          let baseline = true;
-          let retries = 0;
-          while (!request.aborted) {
-            try {
-              if (baseline) {
-                const snapshot = await remoteCall(ctx, conversation.snapshot, { id }, request);
-                request.throwIfAborted();
-                accept(snapshot);
-                ready(true);
-                baseline = false;
-              }
-              const data = state.data;
-              if (!data) throw new Error('Session subscription requires a snapshot');
-              for await (const event of stream(
-                conversation.events,
-                { id, epoch: data.epoch, after: data.sequence },
-                request,
-                () => {
-                  request.throwIfAborted();
-                  update({ connection: 'connected', error: undefined });
-                },
-              )) {
-                request.throwIfAborted();
-                const current = state.data!;
-                if (event.epoch === current.epoch && event.sequence <= current.sequence) continue;
-                if (
-                  event.type !== 'snapshot' &&
-                  (event.epoch !== current.epoch || event.sequence !== current.sequence + 1)
-                ) {
-                  baseline = true;
-                  break;
-                }
-                accept(applySessionEvent(current, event), event);
-                retries = 0;
-              }
-              if (baseline) continue;
-              throw new RemoteError('network_error', 'Conversation event stream disconnected.', 0);
-            } catch (error) {
-              if (request.aborted) break;
-              update({ connection: 'reconnecting', error });
-              ready(false);
-              if (error instanceof RemoteError && (error.status === 401 || error.status === 404)) break;
+  const ready = new Promise<void>((resolve) => {
+    void ctx.fiber
+      .run(async () => {
+        let baseline = true;
+        let retries = 0;
+        while (!signal.aborted) {
+          try {
+            if (baseline) {
+              const snapshot = await remoteCall(ctx, conversation.snapshot, { id }, signal);
+              signal.throwIfAborted();
+              accept(snapshot);
+              resolve();
+              baseline = false;
             }
-            await wait(Math.min(5000, 500 * ++retries), request);
+            const data = state.data;
+            if (!data) throw new Error('Session subscription requires a snapshot');
+            for await (const event of stream(
+              conversation.events,
+              { id, epoch: data.epoch, after: data.sequence },
+              signal,
+              () => {
+                signal.throwIfAborted();
+                update({ connection: 'connected', error: undefined });
+              },
+            )) {
+              signal.throwIfAborted();
+              const current = state.data!;
+              if (event.epoch === current.epoch && event.sequence <= current.sequence) continue;
+              if (
+                event.type !== 'snapshot' &&
+                (event.epoch !== current.epoch || event.sequence !== current.sequence + 1)
+              ) {
+                baseline = true;
+                break;
+              }
+              accept(applySessionEvent(current, event), event);
+              retries = 0;
+            }
+            if (baseline) continue;
+            throw new RemoteError('network_error', 'Conversation event stream disconnected.', 0);
+          } catch (error) {
+            if (signal.aborted) break;
+            update({ connection: 'reconnecting', error });
+            resolve();
+            if (error instanceof RemoteError && (error.status === 401 || error.status === 404)) break;
           }
-        }, request)
-        .catch((error) => {
-          if (!request.aborted) update({ connection: 'reconnecting', error });
-        })
-        .finally(() => ready(false));
-    });
-  }
+          await wait(Math.min(5000, 500 * ++retries), signal);
+        }
+      }, signal)
+      .catch((error) => {
+        if (!signal.aborted) update({ connection: 'reconnecting', error });
+      })
+      .finally(resolve);
+  });
 
   async function mutate<T>(operation: NonNullable<SessionState['operation']>, action: () => Promise<T>) {
     signal.throwIfAborted();
     if (state.operation) throw new Error('Wait for the current conversation operation to finish.');
+    const command = new AbortController();
+    ctx.miniSessions.acquire(id, command.signal);
     update({ operation });
     try {
-      return await action();
+      return await ctx.fiber.run(action, signal);
     } finally {
       update({ operation: undefined });
+      command.abort();
     }
   }
 
   async function admit(input: Omit<RunSubmission, 'target'>, revision?: RevisionTarget) {
     return mutate(revision ? 'revise' : 'submit', async () => {
+      if (!state.data) await ready;
+      signal.throwIfAborted();
       const data = state.data;
       if (!data) throw new Error('Conversation history is not available.');
       const key = JSON.stringify([revision, input]);
@@ -161,7 +158,6 @@ export function createSession(
     signal,
     getSnapshot: () => state,
     subscribe: changes.subscribe,
-    refresh,
     submit: admit,
     async retry(options: ModelOptions = {}) {
       const data = state.data;
@@ -188,6 +184,7 @@ export function createSession(
           : remoteCall(ctx, execution.discardInput, { id, item }, signal),
       );
     },
-    fork: (sourceEntryId) => remoteCall(ctx, execution.fork, { id, sourceEntryId }, signal),
+    fork: (sourceEntryId) =>
+      mutate('fork', () => remoteCall(ctx, execution.fork, { id, sourceEntryId }, signal)),
   };
 }

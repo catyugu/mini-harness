@@ -26,6 +26,8 @@ The shared endpoint descriptor owns method, path, inputs and output schema. Feat
 
 [`boot.ts`](src/browser/boot.ts) accepts the launch token from the URL fragment, stores it in tab session storage and removes it from the URL. It reads the typed bootstrap, then observes the change feed. A new token triggers reload. An expired credential stops retries and asks for the current address printed by `mini-harness status`.
 
+`miniBrowserProfile.failures` is the observable map of Client Entry activation and publication failures. Boot owns its snapshot; management views subscribe directly instead of copying failures into their own controls.
+
 Feature plugins register their own projections directly. The calling Fiber owns registration and cancellation. A reconnect refresh reaches every registered domain; a domain invalidation refreshes only that domain. Invalidations are fetch hints, not another store. Projection failures are isolated. The internal `RemoteStore` is one reusable owner implementation, not a feature-specific forwarding service.
 
 ## Shared resource reads

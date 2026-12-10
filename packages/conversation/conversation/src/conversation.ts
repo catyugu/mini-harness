@@ -52,6 +52,13 @@ function assertHistoryPointer(value: unknown): asserts value is string | null {
     throw new DomainError('invalid_input', 'Invalid history position');
 }
 
+function pendingWork(log: SessionLogReader) {
+  return {
+    inputs: new Set(inboxProjection(log).pending.keys()),
+    events: new Set(pendingEvents(log)),
+  };
+}
+
 const runMessages = defineProjection({
   source: 'branch',
   initial: () => new Map<string, Pick<RunInfo, 'inputEntryId' | 'answerEntryId'>>(),
@@ -152,7 +159,7 @@ export class Conversation implements ConversationPort {
       recordRun(this.registry, interrupted);
       this.runEnded(interrupted);
     }
-    const pending = new Set([...new Inbox(log).pending().map(({ id }) => id), ...pendingEvents(log)]);
+    const pending = pendingWork(log);
     const policy = this.ctx.harnessProfileScopes.context(`session:${id}`).bail('runs/policy', id);
     let run: ActiveRun;
     const task = this.startTask(
@@ -235,10 +242,7 @@ export class Conversation implements ConversationPort {
       }
     } finally {
       if (ended) {
-        if (run) {
-          this.activeRuns.delete(id);
-          if (!run.writeError) this.runEnded(this.projectRun(id, run));
-        }
+        if (run && !run.writeError) this.runEnded(this.projectRun(id, run));
         const interrupted = run?.handle.signal.reason === interruptReason;
         if (!run?.writeError) queueMicrotask(() => this.wake(id, interrupted ? undefined : run?.pending));
       }
@@ -328,8 +332,18 @@ export class Conversation implements ConversationPort {
 
   private replay(id: string) {
     let replay = this.replays.get(id);
-    if (!replay) this.replays.set(id, (replay = new SessionReplay()));
+    if (replay) this.replays.delete(id);
+    else replay = new SessionReplay();
+    this.replays.set(id, replay);
+    this.trimReplays(id);
     return replay;
+  }
+
+  private trimReplays(retainId?: string) {
+    for (const [id, replay] of this.replays) {
+      if (this.replays.size <= 32) break;
+      if (id !== retainId && !replay.watched) this.replays.delete(id);
+    }
   }
 
   private publishSnapshot(id: string) {
@@ -338,7 +352,7 @@ export class Conversation implements ConversationPort {
 
   projectionChanged() {
     this.timeline = createTimelineProjection((id) => this.toolContent(id));
-    for (const [id, replay] of this.replays) {
+    for (const [id, replay] of [...this.replays]) {
       if (!replay.watched || !this.registry.get(id) || this.registry.logError(id)) continue;
       this.publishSnapshot(id);
     }
@@ -510,13 +524,18 @@ export class Conversation implements ConversationPort {
     const current = this.currentRun(id);
     if (current?.id !== runId || current.signal.aborted || terminal(current.snapshot().state)) return false;
     this.assertOpen();
-    const inbox = new Inbox(this.registry.log(id));
-    inbox.pause();
-    inbox.cancelSteering();
-    return current.cancel(stopReason);
+    let cancelled: boolean;
+    try {
+      const inbox = new Inbox(this.registry.log(id));
+      inbox.pause();
+      inbox.cancelSteering();
+    } finally {
+      cancelled = current.cancel(stopReason);
+    }
+    return cancelled;
   }
 
-  wake(id: string, previous?: ReadonlySet<string>): ReturnType<ConversationPort['wake']> {
+  wake(id: string, previous?: ActiveRun['pending']): ReturnType<ConversationPort['wake']> {
     const run = this.activeRuns.get(id);
     const active = run?.handle;
     if (this.waking.has(id) || (!active && this.laneTask(id))) return active;
@@ -529,14 +548,24 @@ export class Conversation implements ConversationPort {
       const inbox = new Inbox(log);
       const pending = inbox.pending();
       if (run) {
-        if (!inbox.paused && pending.some(({ id, mode }) => mode === 'interrupt' && !run.pending.has(id)))
+        if (
+          !inbox.paused &&
+          pending.some(({ id, mode }) => mode === 'interrupt' && !run.pending.inputs.has(id))
+        )
           run.handle.cancel(interruptReason);
         return run.handle;
       }
-      const work = [...pending.map(({ id }) => id), ...pendingEvents(log)];
-      if (inbox.paused || !work.length) return;
+      const work = pendingWork(log);
+      if (inbox.paused || (!work.inputs.size && !work.events.size)) return;
       // Retry only when the previous executor advanced pending work or new work arrived.
-      if (previous && work.length === previous.size && work.every((id) => previous.has(id))) return;
+      if (
+        previous &&
+        work.inputs.size === previous.inputs.size &&
+        work.events.size === previous.events.size &&
+        [...work.inputs].every((id) => previous.inputs.has(id)) &&
+        [...work.events].every((id) => previous.events.has(id))
+      )
+        return;
       return this.launch(id);
     } catch (error) {
       if (error instanceof DomainError && ['not_found', 'conflict', 'unavailable'].includes(error.code))
@@ -614,27 +643,19 @@ export class Conversation implements ConversationPort {
     return prepared.messageId;
   }
 
-  private withHistoryChange<T>(
-    id: string,
-    expectedLeafId: string | null,
-    apply: (log: SessionLogReader) => T,
-  ) {
+  selectBranch(id: string, { leafId, expectedLeafId }: BranchSelectionInput) {
+    assertHistoryPointer(leafId);
     this.assertIdle(id);
     assertHistoryPointer(expectedLeafId);
-    return this.registry.inspectLog(id, (log) => {
+    this.registry.inspectLog(id, (log) => {
       assertNoPendingInput(log);
       if (log.leafId !== expectedLeafId)
         throw new DomainError(
           'conflict',
           'Conversation changed; refresh before editing or selecting history',
         );
-      return apply(log);
+      branchEntries(log, leafId);
     });
-  }
-
-  selectBranch(id: string, { leafId, expectedLeafId }: BranchSelectionInput) {
-    assertHistoryPointer(leafId);
-    this.withHistoryChange(id, expectedLeafId, (log) => branchEntries(log, leafId));
     if (leafId !== expectedLeafId) this.registry.log(id).select(leafId, expectedLeafId);
   }
 
@@ -774,7 +795,17 @@ export class Conversation implements ConversationPort {
     this.registry.assertAvailable(id);
     if (!Number.isSafeInteger(after) || after < 0)
       throw new DomainError('invalid_input', 'Invalid event cursor');
-    return this.replay(id).watch(after, epoch, emit, () => ({ ...this.snapshot(id), type: 'snapshot' }), end);
+    const detach = this.replay(id).watch(
+      after,
+      epoch,
+      emit,
+      () => ({ ...this.snapshot(id), type: 'snapshot' }),
+      end,
+    );
+    return () => {
+      detach();
+      this.trimReplays();
+    };
   }
 
   cancelQueue(id: string, itemId?: string, signal?: AbortSignal) {

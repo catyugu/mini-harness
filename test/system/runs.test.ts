@@ -1,4 +1,5 @@
 import { modelMessages } from '@mini-harness/conversation/model-context';
+import { sessionEvent } from '@mini-harness/conversation/api';
 import { messageRecord } from '@mini-harness/conversation/transcript';
 import {
   toolRecords,
@@ -483,12 +484,13 @@ test('startup durably interrupts runs and delivers pending inbox messages', asyn
   }
 });
 
-test('a Session subscription spans runs and resets a missing epoch or invalid replay range', async (t) => {
-  const { app } = await fixture(t);
+test('a Session subscription spans runs and Profile refreshes, then resets after replay eviction', async (t) => {
+  const { app, request } = await fixture(t);
   const ctx = app.runtime.ctx;
   const execution = ctx.harnessConversation;
   const { id } = await ctx.harnessSessions.create();
   await sendRun(ctx, id, 'First');
+  const others = await Promise.all(Array.from({ length: 34 }, () => ctx.harnessSessions.create()));
   const events: SessionEvent[] = [];
   let mirror = execution.snapshot(id);
   let closed = false;
@@ -499,11 +501,13 @@ test('a Session subscription spans runs and resets a missing epoch or invalid re
     (event) => {
       events.push(event);
       mirror = applySessionEvent(mirror, event);
+      if (event.type === 'snapshot') for (const other of others) execution.snapshot(other.id);
     },
     () => {
       closed = true;
     },
   );
+  t.after(stop);
   const first = events[0];
   assert.ok(first?.type === 'snapshot');
   assert.ok(first.timeline.filter(isViewMessage).some(({ role }) => role === 'assistant'));
@@ -515,7 +519,22 @@ test('a Session subscription spans runs and resets a missing epoch or invalid re
     events.slice(1).map(({ sequence }) => sequence),
     events.slice(1).map((_, index) => first.sequence + index + 1),
   );
+  const refreshes = new Map<string, SessionEvent[]>();
+  for (const other of others) {
+    const snapshot = execution.snapshot(other.id);
+    const observed: SessionEvent[] = [];
+    refreshes.set(other.id, observed);
+    t.after(execution.watch(other.id, snapshot.sequence, snapshot.epoch, (event) => observed.push(event)));
+  }
+  const snapshots = events.filter(({ type }) => type === 'snapshot').length;
+  assert.equal((await editConfiguration(request, 'sending-mode', { messageMode: 'queue' })).status, 200);
+  assert.equal(events.filter(({ type }) => type === 'snapshot').length, snapshots + 1);
+  for (const observed of refreshes.values())
+    assert.equal(observed.filter(({ type }) => type === 'snapshot').length, 1);
+  assert.equal(execution.snapshot(id).epoch, first.epoch);
+  assert.deepEqual(mirror, execution.snapshot(id));
   stop();
+  assert.notEqual(execution.snapshot(id).epoch, first.epoch);
   for (const [cursor, epoch] of [
     [0, 'previous-process'],
     [Number.MAX_SAFE_INTEGER, first.epoch],
@@ -783,6 +802,129 @@ test('a settlement write failure reports a Session Log diagnostic on the live Se
   } = await request('/session-summaries?id=' + id);
   assert.equal(summary.run, undefined);
   assert.match(summary.logError, /Injected settlement failure/);
+});
+
+test('a terminal observer can start the next Run without losing its live owner', async (t) => {
+  const entered = gate();
+  const held = gate();
+  t.after(held.release);
+  const { app } = await fixture(t, async ({ messages }) => {
+    if (messages.at(-1)?.content === 'Second input') {
+      entered.release();
+      await held.promise;
+      return 'Second answer';
+    }
+    return 'First answer';
+  });
+  const { harnessSessions: sessions, harnessConversation: execution } = app.runtime.ctx;
+  const { id } = await sessions.create();
+  execution.send(id, { message: 'First input', origin: { source: 'user' } });
+  const first = expectPresent(execution.currentRun(id), 'first Run');
+  const snapshot = execution.snapshot(id);
+  let next: typeof first | undefined;
+  t.after(
+    execution.watch(id, snapshot.sequence, snapshot.epoch, (event) => {
+      if (event.type !== 'run' || event.run.id !== first.id || event.run.state !== 'completed') return;
+      execution.send(id, { message: 'Second input', origin: { source: 'user' } });
+      next = execution.currentRun(id);
+    }),
+  );
+  await first.result;
+  const second = expectPresent(next, 'Run started by the terminal observer');
+  assert.equal(execution.currentRun(id)?.id, second.id);
+  await entered.promise;
+  held.release();
+  await second.result;
+  assert.equal(execution.result(id, second.id)?.answer, 'Second answer');
+  assert.deepEqual(execution.snapshot(id).queue, []);
+});
+
+test('an Interrupt Message ID cannot alias the event Entry ID that started a Run', async (t) => {
+  const entered = gate();
+  const held = gate();
+  t.after(held.release);
+  const { app } = await fixture(t, async ({ messages }) => {
+    if (messages.at(-1)?.content === 'Event input') {
+      entered.release();
+      await held.promise;
+      return 'Event answer';
+    }
+    return 'Interrupt answer';
+  });
+  const { harnessSessions: sessions, harnessConversation: execution } = app.runtime.ctx;
+  const { id } = await sessions.create();
+  execution.postEvent(id, { namespace: 'fixture', key: 'start', title: 'Start', text: 'Event input' });
+  const first = expectPresent(execution.currentRun(id), 'event Run');
+  await entered.promise;
+  const event = expectPresent(
+    sessions
+      .log(id)
+      .branch()
+      .find((entry) => sessionEvent(entry)?.key === 'start'),
+    'event entry',
+  );
+  const messageId = execution.send(id, {
+    message: 'Interrupt input',
+    messageId: event.id,
+    mode: 'interrupt',
+    origin: { source: 'user' },
+  });
+  assert.equal(messageId, event.id);
+  assert.equal(first.signal.aborted, true);
+  await assert.rejects(first.result);
+  const second = expectPresent(execution.currentRun(id), 'interrupt Run');
+  await second.result;
+  assert.equal(execution.result(id, second.id)?.answer, 'Interrupt answer');
+  assert.deepEqual(execution.snapshot(id).queue, []);
+});
+
+test('Stop cancels its Task even when durable Inbox updates fail', async (t) => {
+  for (const failure of ['acquire', 'pause', 'cancel'] as const) {
+    await t.test(failure, async (t) => {
+      const entered = gate();
+      const held = gate();
+      t.after(held.release);
+      const { app } = await fixture(t, async () => {
+        entered.release();
+        await held.promise;
+        return 'Answer';
+      });
+      const { harnessSessions: sessions, harnessConversation: execution } = app.runtime.ctx;
+      const { id } = await sessions.create();
+      execution.send(id, { message: 'Keep working' });
+      const run = expectPresent(execution.currentRun(id), 'active Run');
+      await entered.promise;
+      execution.send(id, { message: 'Pending steering', mode: 'steer' });
+      const log = sessions.log(id);
+      const write = fs.writeSync;
+      const fault = t.mock.method(fs, 'writeSync', ((...args: Parameters<typeof write>) => {
+        const line = String(args[1]);
+        if (
+          (failure === 'acquire' && line.includes('"namespace":"fixture/stop-failure"')) ||
+          (line.includes('"namespace":"runs/inbox"') && line.includes('"type":"' + failure + '"'))
+        )
+          throw new Error('Injected Stop persistence failure');
+        return Reflect.apply(write, fs, args);
+      }) as typeof write);
+      syncBuiltinESMExports();
+      try {
+        if (failure === 'acquire')
+          assert.throws(
+            () => log.append({ type: 'plugin-record', namespace: 'fixture/stop-failure', data: null }),
+            /Could not write conversation log/,
+          );
+        assert.throws(
+          () => execution.stop(id, run.id),
+          /Could not write conversation log|before reopening its log/,
+        );
+        assert.equal(run.signal.aborted, true);
+      } finally {
+        fault.mock.restore();
+        syncBuiltinESMExports();
+      }
+      await assert.rejects(run.result);
+    });
+  }
 });
 
 test('retry continues an accepted failure without duplicating its user input', async (t) => {

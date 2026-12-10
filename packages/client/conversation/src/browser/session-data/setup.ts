@@ -46,6 +46,18 @@ export async function setupSessionData(ctx: Context) {
   function report(error: unknown) {
     if (!(error instanceof DOMException && error.name === 'AbortError')) ctx.logger.error(error);
   }
+  function getModel(id: string) {
+    ctx.fiber.signal.throwIfAborted();
+    if (!service.find(id)) throw new Error('Conversation not found');
+    let entry = models.get(id);
+    if (!entry) {
+      const controller = new AbortController();
+      const signal = AbortSignal.any([ctx.fiber.signal, controller.signal]);
+      entry = { controller, model: createSession(ctx, id, signal, commands), consumers: new Map() };
+      models.set(id, entry);
+    }
+    return entry;
+  }
   function pruneCommands() {
     for (const key of commands.keys()) {
       const id = key.slice(key.indexOf(':') + 1);
@@ -87,16 +99,7 @@ export async function setupSessionData(ctx: Context) {
     getSnapshot: sessions.getSnapshot,
     acquire(id, consumer) {
       consumer.throwIfAborted();
-      ctx.fiber.signal.throwIfAborted();
-      if (!service.find(id)) throw new Error('Conversation not found');
-      let entry = models.get(id);
-      if (!entry) {
-        const controller = new AbortController();
-        const signal = AbortSignal.any([ctx.fiber.signal, controller.signal]);
-        entry = { controller, model: createSession(ctx, id, signal, commands), consumers: new Map() };
-        models.set(id, entry);
-        void entry.model.refresh().catch(report);
-      }
+      const entry = getModel(id);
       const { consumers } = entry;
       if (!consumers.has(consumer)) {
         const dispose = () => {
@@ -111,14 +114,7 @@ export async function setupSessionData(ctx: Context) {
     find: (id) => sessions.getSnapshot().find((item) => item.id === id),
     refresh: (id) => sessions.refreshIds([id]),
     async submit(id, input, revision) {
-      const operation = new AbortController();
-      const model = service.acquire(id, AbortSignal.any([ctx.fiber.signal, operation.signal]));
-      try {
-        if (!model.getSnapshot().data) await model.refresh();
-        return await model.submit(input, revision);
-      } finally {
-        operation.abort();
-      }
+      return getModel(id).model.submit(input, revision);
     },
     attachment: (sessionId, attachmentId, signal) => attachments.acquire({ sessionId, attachmentId }, signal),
     subscribe: (listener) => sessions.subscribe(listener, ctx.fiber.signal),

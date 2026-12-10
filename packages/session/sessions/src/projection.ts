@@ -106,17 +106,23 @@ export function defineProjection<
     sequence: number,
     ancestry = new Set<string | null>([null]),
   ) {
-    const state = states.get(source)?.state ?? definition.initial();
-    for (const entry of entries) definition.apply(state, entry, source);
-    const cached = {
-      sequence,
-      leafId,
-      state,
-      view: definition.view(state, source, leafId, ancestry),
-      ancestry,
-    };
-    states.set(source, cached);
-    return cached;
+    try {
+      const state = states.get(source)?.state ?? definition.initial();
+      for (const entry of entries) definition.apply(state, entry, source);
+      const cached = {
+        sequence,
+        leafId,
+        state,
+        view: definition.view(state, source, leafId, ancestry),
+        ancestry,
+      };
+      states.set(source, cached);
+      return cached;
+    } catch (error) {
+      // A failed fold may have mutated its state without advancing the cursor.
+      states.delete(source);
+      throw error;
+    }
   }
 
   /** Adapt Sessions' native namespace index without loading unrelated transcript payloads. */

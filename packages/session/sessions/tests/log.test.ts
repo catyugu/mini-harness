@@ -172,3 +172,35 @@ test('shared projections reduce append suffixes, rebuild selected branches and r
   assert.deepEqual(read(), ['replacement']);
   assert.equal(reads, 3);
 });
+
+test('failed projection folds rebuild from committed history before retry', async (t) => {
+  const { sessions, id } = await fixture(t);
+  const log = sessions.log(id);
+  let failure: 'apply' | 'view' | undefined;
+  const read = defineProjection({
+    source: 'log',
+    initial: () => [] as string[],
+    apply(values, entry) {
+      if (entry.type !== 'plugin-record') return;
+      if (failure === 'apply' && entry.data === 'third') throw new Error('Projection apply failed');
+      values.push(String(entry.data));
+    },
+    view(values) {
+      if (failure === 'view') throw new Error('Projection view failed');
+      return [...values];
+    },
+  });
+  log.append(note('first'));
+  assert.deepEqual(read(log), ['first']);
+  log.append(note('second'));
+  log.append(note('third'));
+  failure = 'apply';
+  assert.throws(() => read(log), /Projection apply failed/);
+  failure = undefined;
+  assert.deepEqual(read(log), ['first', 'second', 'third']);
+  log.append(note('fourth'));
+  failure = 'view';
+  assert.throws(() => read(log), /Projection view failed/);
+  failure = undefined;
+  assert.deepEqual(read(log), ['first', 'second', 'third', 'fourth']);
+});

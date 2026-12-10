@@ -20,6 +20,6 @@ User-facing actions are contributed by [Conversation](../../packages/conversatio
 
 ## Client retention
 
-The Client Sessions owner keeps one identity-stable model per retained Session. It owns that Session's branch/history baseline, live Run, replay connection, queue, errors and mutation guard. `acquire(id, consumerSignal)` releases a consumer claim when its signal aborts; another active view can keep synchronization alive. Selected workspace/Session IDs belong to Selection, separately from the retained models. Server execution has its own lifetime and continues after a browser model is released.
+The [Client Sessions owner](../../packages/client/conversation/README.md) keeps one identity-stable model per retained Session. It owns that Session's branch/history baseline, live Run, replay connection, queue, errors and mutation guard. `acquire(id, consumerSignal)` releases a consumer claim when its signal aborts; another view or an initiated command keeps synchronization alive. A command retains the model and its operation lock until settlement, independently of navigation. Selected workspace/Session IDs belong to Selection, separately from the retained models. Server execution has its own lifetime and continues after a browser model is released.
 
-客户端会话模型按 ID 共享并按消费者生命周期持有。选择状态不拥有历史或操作锁，多个视图可以同时观察不同会话。最后一个消费者退出后结束浏览器同步，服务器执行保持独立生命周期。
+客户端会话模型按 ID 共享，由视图和已发起的命令共同持有。选择状态不拥有历史或操作锁，多个视图可以同时观察不同会话。最后一个视图退出且命令完成后结束浏览器同步，服务器执行保持独立生命周期。

@@ -28,7 +28,7 @@ See [transport](transport.md), [UI cookbook](../cookbook/adding-a-ui-component.m
 
 ## Client state and localization
 
-`miniSessions.acquire(id, signal)` retains one Session Model shared by consumers of that identity. It owns history, branch, replay, queue, failures and the mutation guard. Selected IDs are separate interaction state, and changing selection releases only that view's claim. Other views may keep the model alive; the last release stops browser synchronization without stopping server work.
+`miniSessions.acquire(id, signal)` retains one Session Model shared by consumers of that identity. It owns history, branch, replay, queue, failures and the mutation guard. Selected IDs are separate interaction state, and changing selection releases only that view's claim. Other views and initiated commands may keep the model alive; synchronization ends after their final release without stopping server work. See [Client Conversation](../../packages/client/conversation/README.md) for command and initial-connection ownership.
 
 Public Config mirrors have Entry identity and independent lifetime. A ConfigForm adds inherited/override/version/editability metadata to that read-only source, while Profile owns every commit. Locale uses the Home target. Feature dictionaries and bilingual static metadata are resolved by Renderer, so language changes do not recreate settings controls, dialogs or drafts.
 

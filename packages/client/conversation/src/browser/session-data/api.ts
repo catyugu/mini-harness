@@ -11,17 +11,16 @@ export interface SessionState {
   /** Stable while streamed assistant text grows; reset on a new source or baseline. */
   partialId: symbol;
   connection: 'loading' | 'connected' | 'reconnecting';
-  operation: 'submit' | 'revise' | 'retry' | 'cancel' | 'queue' | undefined;
+  operation: 'submit' | 'revise' | 'retry' | 'cancel' | 'queue' | 'fork' | undefined;
   error: unknown;
 }
 
-/** An identity-stable mirror owned by Client Sessions, independent of view selection. */
+/** An identity-stable mirror; each command retains it through settlement, independently of views. */
 export interface ClientSession {
   readonly id: string;
   readonly signal: AbortSignal;
   getSnapshot(): Readonly<SessionState>;
   subscribe(listener: () => void): () => void;
-  refresh(): Promise<boolean>;
   submit(input: Omit<RunSubmission, 'target'>, revision?: RevisionTarget): Promise<{ messageId: string }>;
   retry(options?: ModelOptions): Promise<void>;
   cancel(): Promise<void>;
@@ -43,7 +42,7 @@ export interface ClientSessions {
   readonly current: CurrentSession;
   getSnapshot(): readonly SessionSummary[];
   find(id: string | undefined): SessionSummary | undefined;
-  /** Retain one shared model until the consumer aborts. The last release stops synchronization. */
+  /** Retain one shared model until the consumer aborts. Commands also retain it until they settle. */
   acquire(id: string, consumer: AbortSignal): ClientSession;
   refresh(id: string): Promise<void>;
   submit(

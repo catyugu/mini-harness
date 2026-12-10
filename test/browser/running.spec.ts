@@ -205,6 +205,8 @@ test('the composer can queue, stop and interrupt responses without mixing their 
 }) => {
   let finish = () => {};
   let waitingForQueue = false;
+  const discardRequest = Promise.withResolvers<void>();
+  const stopReceipt = Promise.withResolvers<void>();
   const { host } = await launch({
     reply({ messages }) {
       const input = messages.at(-1)?.content;
@@ -256,9 +258,25 @@ test('the composer can queue, stop and interrupt responses without mixing their 
     await send.click();
     await expect(stop).toBeVisible();
     const discard = page.getByRole('button', { name: 'Cancel queued message: Discard this instruction' });
+    const queueRoute = '**/api/sessions/*/queue/*';
+    await page.route(queueRoute, async (route) => {
+      await discardRequest.promise;
+      await route.continue();
+    });
+    const discarding = page.waitForRequest((request) => request.method() === 'DELETE');
     await discard.click();
-    await expect(discard).toBeHidden();
+    await discarding;
+    await page.getByRole('button', { name: 'New conversation', exact: true }).click();
+    await prompt.fill('Independent draft');
+    await expect(send).toBeEnabled();
+    await page.getByRole('button', { name: 'Wait for the queue', exact: true }).click();
+    await expect(discard).toBeVisible();
     await prompt.fill('Continue');
+    await expect(send).toBeDisabled();
+    discardRequest.resolve();
+    await expect(discard).toBeHidden();
+    await expect(send).toBeEnabled();
+    await page.unroute(queueRoute);
     await send.click();
     await expect(page.getByText('Queue · Continue', { exact: true })).toBeVisible();
     const activeSubscription = subscriptions;
@@ -271,12 +289,27 @@ test('the composer can queue, stop and interrupt responses without mixing their 
     const stopped = page.getByRole('heading', { name: 'Stoppable response' });
     await expect(stopped).toBeVisible();
     await expect(answers.locator('.katex')).toHaveCount(0);
+    const stopRoute = '**/api/sessions/*/runs/*/cancel';
+    await page.route(stopRoute, async (route) => {
+      const response = await route.fetch();
+      await stopReceipt.promise;
+      await route.fulfill({ response });
+    });
     await page.getByRole('button', { name: 'Stop response' }).click();
     await expect(page.getByLabel('Latest run')).toHaveAttribute('data-state', 'cancelled');
+    await page.getByRole('button', { name: 'New conversation', exact: true }).click();
+    await expect(prompt).toHaveText('Independent draft');
+    await expect(send).toBeEnabled();
+    await page.getByRole('button', { name: 'Wait for the queue', exact: true }).click();
+    await expect(page.getByLabel('Latest run')).toHaveAttribute('data-state', 'cancelled');
+    await prompt.fill('Wait to interrupt');
+    await expect(send).toBeDisabled();
+    stopReceipt.resolve();
+    await expect(send).toBeEnabled();
+    await page.unroute(stopRoute);
     await expect(answers.locator('.katex')).toHaveCount(1);
     await expect(stopped).toHaveCount(1);
     finish();
-    await prompt.fill('Wait to interrupt');
     await page.getByRole('button', { name: 'Send', exact: true }).click();
     const interrupted = page.getByRole('heading', { name: 'Interrupted response' });
     await expect(interrupted).toBeVisible();
@@ -289,6 +322,8 @@ test('the composer can queue, stop and interrupt responses without mixing their 
     await expect(interrupted).toHaveCount(1);
     await expect(stopped).toHaveCount(1);
   } finally {
+    discardRequest.resolve();
+    stopReceipt.resolve();
     finish();
   }
 });

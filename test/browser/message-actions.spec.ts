@@ -81,10 +81,30 @@ test('editing and forking preserve the selected attachments', async ({ page, lau
   expect(JSON.stringify(mock.requests.at(-1))).toContain('image_url');
 
   await expect(user.getByRole('button', { name: 'Fork conversation here' })).toHaveCount(0);
+  const forked = Promise.withResolvers<void>();
+  const forkReceipt = Promise.withResolvers<void>();
+  const forkRoute = '**/api/sessions/*/fork';
+  await page.route(forkRoute, async (route) => {
+    const response = await route.fetch();
+    forked.resolve();
+    await forkReceipt.promise;
+    await route.fulfill({ response });
+  });
   const forkResponse = page.waitForResponse((response) => response.url().endsWith('/fork'));
-  await page.locator('.assistant-turn').getByRole('button', { name: 'Fork conversation here' }).click();
+  try {
+    await page.locator('.assistant-turn').getByRole('button', { name: 'Fork conversation here' }).click();
+    await forked.promise;
+    await page.getByRole('button', { name: 'New conversation', exact: true }).click();
+    await prompt.fill('Independent fork draft');
+  } finally {
+    forkReceipt.resolve();
+  }
   const fork = await (await forkResponse).json();
+  await page.unroute(forkRoute);
   expect(fork.ownerId).toBeNull();
+  await expect(prompt).toHaveText('Independent fork draft');
+  await expect(page.locator('#session-' + fork.id)).not.toHaveAttribute('aria-current', 'page');
+  await page.locator('#session-' + fork.id).click();
   await expect(page.locator('#session-' + fork.id)).toHaveAttribute('aria-current', 'page');
   await expect(assistant).toHaveText('Response: Revised prompt');
   await expect(thumbnail.locator('img')).toHaveJSProperty('naturalWidth', 192);
