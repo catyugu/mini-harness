@@ -53,7 +53,8 @@ test('launcher dispatches a command before it consults the instance lock', { tim
 
   // An informational command answers while the home is busy, whatever Profile name precedes it.
   const status = await run('web', 'status');
-  assert.match(status, /^mini-harness is running \(Profile web, PID \d+\)\n$/);
+  // #174 appends the instance's openable address to this line, so only the identity is asserted here.
+  assert.match(status, /^mini-harness is running \(Profile web, PID \d+\)(?: at \S+)?\n$/);
   const pid = /PID (\d+)/.exec(status)?.[1];
   assert.ok(pid);
   assert.equal(await runningPid(), pid);
