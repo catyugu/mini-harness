@@ -88,7 +88,7 @@ git -C <main checkout> push origin --delete <branch>
 2. Director decides whether it is worth solving and opens a task.
 3. Architect finds the root cause; studies DSH only when a like-for-like mechanism helps.
 4. Team agrees on change and acceptance criteria.
-5. Implementer works in an isolated branch.
+5. Implementer works in an isolated worktree.
 6. Architect reviews independently.
 7. Tester verifies the candidate independently.
 8. Director accepts, reworks, defers, or rejects.
@@ -145,7 +145,6 @@ It rejects malformed note names, missing note headers, invalid skill frontmatter
 
 ## Rules
 
-- Give every working role its own worktree. A shared checkout turns one task's install, build and uncommitted edits into another task's failure.
 - Reuse the host's existing mechanisms. The team runs on continuable child agents and host memory; do not add a second orchestration runtime to the product.
 - Keep the team small: one active task per role unless the director explicitly parallelizes.
 - Prefer deletion, merge, inlining, and ownership correction over adding a layer.
