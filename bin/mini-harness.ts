@@ -10,7 +10,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { readJson } from '@mini-harness/platform/json';
 import { readLocalSecret } from '@mini-harness/platform/local-secret';
 import { getPaths, ensurePaths } from '@mini-harness/platform/paths';
-import { lockInstance, requestInstance } from '@mini-harness/host/process';
+import { instanceHolder, lockInstance, requestInstance } from '@mini-harness/host/process';
 
 const executable = fileURLToPath(import.meta.url);
 /** The Web plugin's credential store, encrypted for the current user by `writeLocalSecret`. */
@@ -59,7 +59,7 @@ Examples:
   mini-harness web --patch ./extra.yml --port 3838
   mini-harness web --help
 
-Commands: status, stop
+Commands: status, stop (a Profile name may precede them)
 Profiles: ~/.mini-harness/profiles/<name> (or MINI_HARNESS_HOME)
 `);
 }
@@ -77,8 +77,16 @@ function parse(argv: string[]) {
     patches: string[];
     flags: string[];
     command?: 'status' | 'stop';
-  } = { detached: false, serve: false, cwd: process.cwd(), profile: 'web', patches: [], flags: [] };
-  let selected = false;
+    named: boolean;
+  } = {
+    detached: false,
+    serve: false,
+    cwd: process.cwd(),
+    profile: 'web',
+    patches: [],
+    flags: [],
+    named: false,
+  };
   const value = (index: number, option: string) => {
     const next = argv[index + 1];
     if (!next || next.startsWith('--')) throw new Error(option + ' requires a value');
@@ -89,36 +97,30 @@ function parse(argv: string[]) {
       args.flags.push(...argv.slice(i + 1));
       break;
     } else if (flag === '--profile') {
-      if (selected) throw new Error('Specify one Profile');
+      if (args.named) throw new Error('Specify one Profile');
       args.profile = value(i++, flag);
-      selected = true;
+      args.named = true;
     } else if (flag === '--from-default-profile') args.template = value(i++, flag);
     else if (flag === '--patch') args.patches.push(resolve(value(i++, flag)));
     else if (flag === '--dump-config') args.dump = 'config';
     else if (flag === '--dump-config-schema') args.dump = 'schema';
     else if (flag === '--dump-default-config') args.dump = 'default';
     else if (flag === '--version' || flag === '-V') args.version = true;
-    else if ((flag === '--help' || flag === '-h') && !selected) args.help = true;
+    else if ((flag === '--help' || flag === '-h') && !args.named) args.help = true;
     else if (flag === '--detached') args.detached = true;
     else if (flag === '--serve') args.serve = true;
     else if (flag === '--cwd') args.cwd = resolve(value(i++, flag));
-    else if (!selected && !args.flags.length && (flag === 'status' || flag === 'stop')) {
+    else if (!args.flags.length && (flag === 'status' || flag === 'stop')) {
       if (args.command) throw new Error('Specify one command');
       args.command = flag;
-    } else if (!selected && !args.command && !args.flags.length && !flag.startsWith('-')) {
+    } else if (!args.named && !args.command && !args.flags.length && !flag.startsWith('-')) {
       args.profile = flag;
-      selected = true;
+      args.named = true;
     } else args.flags.push(flag);
   }
   if (
     args.command &&
-    (selected ||
-      args.detached ||
-      args.serve ||
-      args.flags.length ||
-      args.patches.length ||
-      args.template ||
-      args.dump)
+    (args.detached || args.serve || args.flags.length || args.patches.length || args.template || args.dump)
   )
     throw new Error('Profile startup flags require the start command');
   return args;
@@ -133,7 +135,7 @@ async function detached(
   if (!allowsDetachment(profile, paths, patches))
     throw new Error('Profile ' + profile + ' does not support --detached');
   const running = await requestInstance(paths.home, 'status');
-  if (running) throw new Error('mini-harness is already running (PID ' + running.pid + ')');
+  if (running) throw new Error(instanceHolder(paths.home, running));
   const output = openSync(paths.log, 'a', 0o600);
   let child;
   try {
@@ -301,6 +303,9 @@ async function main() {
       await unlock();
     }
   }
+  // A named Profile must resolve before any command runs: an unknown or invalid Profile is a
+  // configuration error, never a statement about whether this configuration directory is in use.
+  if (args.named) ensureProfile(args.profile, paths);
   if (args.dump) {
     process.stdout.write(dumpProfile(args.profile, paths, args.patches, args.dump === 'default'));
     return;

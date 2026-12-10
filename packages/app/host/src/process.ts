@@ -4,7 +4,7 @@ import { createConnection, createServer, type Socket } from 'node:net';
 import { join } from 'node:path';
 import { readLocalSecret, writeLocalSecret } from '@mini-harness/platform/local-secret';
 
-interface InstanceStatus {
+export interface InstanceStatus {
   pid: number;
   profile: string;
   phase: 'starting' | 'running' | 'stopping';
@@ -34,6 +34,17 @@ function lockAddresses(home: string): LockAddress[] {
   const fallback = { host: '127.0.0.1', port: 49152 + (parseInt(hash.slice(0, 4), 16) % 16384) };
   if (process.platform === 'win32') return [{ path: '\\\\.\\pipe\\' + name }];
   return process.platform === 'linux' ? [{ path: '\0' + name }, fallback] : [fallback];
+}
+
+/** Names the instance that holds a home, and the home itself, in a refusal message. */
+export function instanceHolder(home: string, status: InstanceStatus) {
+  const { phase, profile, pid } = status;
+  return `mini-harness is already ${phase} (Profile ${profile}, PID ${pid}) for ${home}`;
+}
+
+async function busyMessage(home: string) {
+  const running = await requestInstance(home, 'status').catch(() => undefined);
+  return running ? instanceHolder(home, running) : `mini-harness is already running or starting for ${home}`;
 }
 
 export async function lockInstance(home: string, control?: InstanceControl): Promise<() => Promise<void>> {
@@ -89,11 +100,7 @@ export async function lockInstance(home: string, control?: InstanceControl): Pro
     } catch (error) {
       lock.removeAllListeners('error');
       const code = (error as NodeJS.ErrnoException).code;
-      if (code === 'EADDRINUSE')
-        throw Object.assign(
-          new Error('mini-harness is already running or starting for this configuration directory'),
-          { code },
-        );
+      if (code === 'EADDRINUSE') throw Object.assign(new Error(await busyMessage(home)), { code });
       if (index === addresses.length - 1 || !unavailable.includes(code ?? '')) throw error;
     }
   }
