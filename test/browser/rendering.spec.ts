@@ -4,7 +4,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { checkpointFixture } from '../support/mock-provider.ts';
 import { join } from 'node:path';
 import { addWebProfileEntries, browserTest as test } from '../support/browser.ts';
-import { writePlugin } from '../support/plugin-fixture.ts';
+import { installClientFixture, writePlugin } from '../support/plugin-fixture.ts';
 
 test('renders and freezes Markdown blocks across streamed chunks', async ({ page, launch }) => {
   const { host } = await launch();
@@ -163,13 +163,13 @@ Below display math`,
 
     `,
       );
+      installClientFixture(paths, 'bad-renderer');
       addWebProfileEntries(paths, [
         {
           insert: [
             {
               id: 'bad-renderer',
-              name: '../../plugins/bad-renderer/plugin.js',
-              browser: '../../plugins/bad-renderer/web.js',
+              name: 'bad-renderer',
             },
           ],
         },

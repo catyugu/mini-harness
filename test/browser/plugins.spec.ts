@@ -1,3 +1,4 @@
+import { installClientFixture } from '../support/plugin-fixture.ts';
 import { expect } from '@playwright/test';
 import { mkdirSync, writeFileSync, cpSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -39,8 +40,9 @@ export function apply(ctx) {
 }
 `,
       );
+      installClientFixture(paths, 'ui-example');
       addWebProfileEntries(paths, [
-        { insert: [{ id: 'ui-example', browser: '../../plugins/ui-example/web.js' }] },
+        { insert: [{ id: 'ui-example', name: 'ui-example' }] },
         { id: 'session-helper', disabled: true },
       ]);
     },
@@ -105,7 +107,7 @@ export function apply() {}
           properties: { ready: { type: 'boolean', title: 'Ready', default: false } },
         }),
       );
-      writeJson(join(folder, 'plugin.json'), { browser: 'web.js' });
+      writeJson(join(folder, 'plugin.json'), {});
       writeFileSync(
         join(folder, 'web.js'),
         `
@@ -146,9 +148,11 @@ export function apply(ctx) {
 }
 `,
       );
+      installClientFixture(paths, 'retry-ui', 'plugin.mjs');
+      installClientFixture(paths, 'retry-dependent');
       addWebProfileEntries(paths, [
-        { insert: [{ id: 'retry-ui', name: '../../plugins/retry-ui/plugin.mjs', disabled: true }] },
-        { insert: [{ id: 'retry-dependent', browser: '../../plugins/retry-dependent/web.js' }] },
+        { insert: [{ id: 'retry-ui', name: 'retry-ui', disabled: true }] },
+        { insert: [{ id: 'retry-dependent', name: 'retry-dependent' }] },
       ]);
     },
   });
@@ -215,13 +219,15 @@ export function apply(ctx) {
       cpSync(resolve('dist/docs/examples/browser-panel'), join(paths.plugins, 'browser-panel'), {
         recursive: true,
       });
+      installClientFixture(paths, 'replace-new');
+      installClientFixture(paths, 'browser-panel');
       addWebProfileEntries(paths, [
-        { insert: [{ id: 'replace-new', browser: '../../plugins/replace-new/web.js' }] },
+        { insert: [{ id: 'replace-new', name: 'replace-new' }] },
         {
           insert: [
             {
               id: 'browser-panel',
-              name: '../../plugins/browser-panel/plugin.js',
+              name: 'browser-panel',
               config: { replaceComposer: true },
             },
           ],

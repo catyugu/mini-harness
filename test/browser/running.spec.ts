@@ -1,3 +1,4 @@
+import { installClientFixture } from '../support/plugin-fixture.ts';
 import { expect } from '@playwright/test';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { parse } from 'yaml';
@@ -61,8 +62,9 @@ export function apply(ctx) {
 }
 `,
       );
+      installClientFixture(paths, 'stream-observer');
       addWebProfileEntries(paths, [
-        { insert: [{ id: 'stream-observer', browser: '../../plugins/stream-observer/web.js' }] },
+        { insert: [{ id: 'stream-observer', name: 'stream-observer' }] },
       ]);
     },
   });

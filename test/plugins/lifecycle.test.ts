@@ -4,7 +4,7 @@ import { sendRun } from '../support/runs.ts';
 import { runTool } from '@mini-harness/tools/execution';
 import { request as httpRequest } from 'node:http';
 import { fixture, waitUntil } from '../support/api-fixture.ts';
-import { writePlugin } from '../support/plugin-fixture.ts';
+import { installClientFixture, writePlugin } from '../support/plugin-fixture.ts';
 import { expectPresent } from '../support/required.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -298,6 +298,7 @@ test('an optional plugin that fails at startup reports its state without blockin
   mkdirSync(folder);
   writeFileSync(join(folder, 'plugin.js'), "export default () => { throw new Error('Startup failed'); };");
   writeFileSync(join(folder, 'web.js'), 'export default () => {};');
+  installClientFixture(paths, 'fails-to-start');
   writeFileSync(join(folder, 'plugin.json'), JSON.stringify({}));
   writeJson(join(paths.home, 'profiles', 'web', 'cordis.patch.yml'), [
     ...parse(readFileSync(join(paths.home, 'profiles', 'web', 'cordis.patch.yml'), 'utf8')),
@@ -305,8 +306,7 @@ test('an optional plugin that fails at startup reports its state without blockin
       insert: [
         {
           id: 'fails-to-start',
-          name: '../../plugins/fails-to-start/plugin.js',
-          browser: '../../plugins/fails-to-start/web.js',
+          name: 'fails-to-start',
         },
       ],
     },
