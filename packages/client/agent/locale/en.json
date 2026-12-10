@@ -1,8 +1,0 @@
-{
-  "meta": {
-    "mini-harness/plugins/agent-web": {
-      "title": "Agent configuration UI",
-      "description": "Configure agent behavior in the browser."
-    }
-  }
-}

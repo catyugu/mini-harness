@@ -4,8 +4,7 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./plugin/subagents-browser": "./src/browser/setup.tsx",
-    "./locale/en.json": "./locale/en.json"
+    "./plugin/subagents/client": "./src/browser/setup.tsx"
   },
   "dependencies": {
     "@mini-harness/client-conversation": "workspace:*",

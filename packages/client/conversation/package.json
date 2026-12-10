@@ -9,7 +9,6 @@
     "./browser/tool-record": "./src/browser/tool-record.tsx",
     "./browser/history-api": "./src/browser/history-api.tsx",
     "./plugin/conversation": "./src/manifest.ts",
-    "./plugin/tool-presentation-browser": "./src/browser/tool-record.tsx",
     "./sdk/conversation/composer": "./src/browser/composer-api.ts",
     "./sdk/conversation/run-projection": "./src/browser/run-projection-api.ts",
     "./sdk/conversation/tool-record": "./src/browser/tool-record.tsx",
@@ -26,7 +25,8 @@
     "./browser/queue-view": "./src/browser/conversation/queue-view.tsx",
     "./locale/en.json": "./locale/en.json",
     "./browser/conversation-mode": "./src/browser/conversation-mode.ts",
-    "./plugin/conversation/client": "./src/browser/conversation/setup.tsx"
+    "./plugin/conversation/client": "./src/browser/conversation/setup.tsx",
+    "./plugin/tool-presentation/client": "./src/browser/tool-record.tsx"
   },
   "dependencies": {
     "@mini-harness/client-workspaces": "workspace:*",

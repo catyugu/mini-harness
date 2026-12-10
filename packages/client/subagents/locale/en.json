@@ -1,9 +1,0 @@
-{
-  "meta": {
-    "mini-harness/plugins/subagents-browser": {
-      "title": "Subagents UI",
-      "description": "Configure and inspect child agents in the browser.",
-      "icon": "delegate"
-    }
-  }
-}

@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./plugin/questions-web": "./src/browser/setup.tsx"
+    "./plugin/questions/client": "./src/browser/setup.tsx"
   },
   "dependencies": {
     "@mini-harness/client-conversation": "workspace:*",
