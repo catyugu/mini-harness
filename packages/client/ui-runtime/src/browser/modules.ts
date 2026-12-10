@@ -40,19 +40,20 @@ export function browserModules(ctx: Context) {
   let settings: BrowserBootstrap['settings'] = {};
   return {
     settings: () => settings,
-    sync: (snapshot: BrowserBootstrap) => entries.run(async (composition) => {
-      settings = snapshot.settings;
-      const activationErrors = await composition.update(
-        snapshot.ui.map((item) => entry(item, settings[item.id]?.config ?? {})),
-      );
-      const failures = new Map<string, unknown>();
-      for (const { id } of snapshot.ui) {
-        if (activationErrors.has(id)) {
-          const error = activationErrors.get(id);
-          failures.set(id, new Error('Browser setup failed: ' + String(error), { cause: error }));
+    sync: (snapshot: BrowserBootstrap) =>
+      entries.run(async (composition) => {
+        settings = snapshot.settings;
+        const activationErrors = await composition.update(
+          snapshot.ui.map((item) => entry(item, settings[item.id]?.config ?? {})),
+        );
+        const failures = new Map<string, unknown>();
+        for (const { id } of snapshot.ui) {
+          if (activationErrors.has(id)) {
+            const error = activationErrors.get(id);
+            failures.set(id, new Error('Browser setup failed: ' + String(error), { cause: error }));
+          }
         }
-      }
-      return failures;
-    }),
+        return failures;
+      }),
   };
 }

@@ -15,7 +15,9 @@ export function browserPluginSettings(ctx: Context, module?: string) {
   const clientId = fiber.entry!.options.id;
   const owner = () => {
     if (module === undefined) return clientId;
-    const matches = Object.entries(ctx.miniBrowserProfile.settings()).filter(([, entry]) => entry.name === module);
+    const matches = Object.entries(ctx.miniBrowserProfile.settings()).filter(
+      ([, entry]) => entry.name === module,
+    );
     if (matches.length !== 1) throw new Error('Expected one active configuration owner: ' + module);
     return matches[0]![0];
   };
@@ -23,11 +25,12 @@ export function browserPluginSettings(ctx: Context, module?: string) {
   const signal = ctx.fiber.signal;
   let saves = 0;
   // Keep this editor mounted while it acknowledges its own accepted write.
-  if (module === undefined) ctx.effect(() =>
-    fiber.ctx.on('internal/update', (_candidate, next) => {
-      if (!saves) return next();
-    }),
-  );
+  if (module === undefined)
+    ctx.effect(() =>
+      fiber.ctx.on('internal/update', (_candidate, next) => {
+        if (!saves) return next();
+      }),
+    );
   const current = () => {
     if (module === undefined) return fiber.effectiveConfig as Record<string, unknown>;
     const config = ctx.miniBrowserProfile.settings()[owner()];

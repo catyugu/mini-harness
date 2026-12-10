@@ -20,7 +20,10 @@ export function setup(ctx: Context) {
   const epoch = randomUUID();
   const loader = ctx.harnessLoader;
   const changes = ctx.harnessChanges;
-  let publication: ReturnType<typeof browserPublication> = { bootstrap: { ui: [], settings: {} }, assets: new Map() };
+  let publication: ReturnType<typeof browserPublication> = {
+    bootstrap: { ui: [], settings: {} },
+    assets: new Map(),
+  };
   let queued = false;
   const signal = ctx.fiber.signal;
   function refresh(graphSettled = false) {
