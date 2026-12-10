@@ -20,7 +20,7 @@
     "@mini-harness/tools": "workspace:*",
     "@mini-harness/ui-components": "workspace:*",
     "@mini-harness/ui-runtime": "workspace:*",
-    "@mini-harness/models": "workspace:*",
+    "@mini-harness/client-models": "workspace:*",
     "react": "19.3.1"
   }
 }
