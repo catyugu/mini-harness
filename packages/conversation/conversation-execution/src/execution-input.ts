@@ -88,10 +88,6 @@ export async function withExecutionInput(
   const input: RunExecutionInput = {
     task,
     ...(revision ? { revisionParentId: revision.revision.parentId } : {}),
-    checkSteering(check) {
-      signal.throwIfAborted();
-      return !inputRestriction() && inbox.findValidSteering(task.id, check);
-    },
     async deliver({ mode, prepare = prepareUnchanged } = {}) {
       signal.throwIfAborted();
       let failure: Error | undefined;

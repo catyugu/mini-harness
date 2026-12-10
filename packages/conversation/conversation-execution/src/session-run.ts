@@ -110,6 +110,11 @@ async function runAgent(
     while (await options.deliver({ mode: 'interrupt', prepare: prepareInput })) {
       // Coalesce messages accepted during the same interruption before requesting a model turn.
     }
+  const deliverSteering = async () => {
+    let received = false;
+    while (await options.deliver({ mode: 'steer', prepare: prepareInput })) received = true;
+    return received;
+  };
   const deliverPendingEvents = () => {
     if (!pendingEvents(log).length) return false;
     signal.throwIfAborted();
@@ -119,6 +124,7 @@ async function runAgent(
     const { binding, ...settings } = selected;
     return deliverEvents(log, runId, { model: binding.model, ...settings });
   };
+  await deliverSteering();
   deliverPendingEvents();
   const audit = ctx.get('harnessModelAudit');
   const publisher = ctx.harnessRunRecords;
@@ -204,13 +210,6 @@ async function runAgent(
         },
         start(call) {
           if (signal.aborted) return { state: 'skipped', reason: 'Agent run cancelled' };
-          if (
-            options.checkSteering((item) => {
-              const selected = selection(item);
-              if (typeof selected === 'string') return selected;
-            })
-          )
-            return { state: 'skipped', reason: 'Skipped because a steering message arrived.' };
           publishTool({ type: 'progress', call });
           return undefined;
         },
@@ -278,9 +277,9 @@ async function runAgent(
       options.assistant(result, displays.length ? displays : undefined);
     },
     afterTurn: async () => {
-      const input = await options.deliver({ mode: 'steer', prepare: prepareInput });
+      const received = await deliverSteering();
       const events = deliverPendingEvents();
-      return input !== undefined || events;
+      return received || events;
     },
     prepare: prepareTurn,
   });

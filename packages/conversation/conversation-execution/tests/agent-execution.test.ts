@@ -506,8 +506,8 @@ test('steered and queued inputs apply the selected model and thinking level at d
         } else {
           if (requests.length === 2) {
             const result = request.messages.find((message) => message.role === 'toolResult');
-            assert.equal(result?.state, 'skipped');
-            assert.match(JSON.stringify(result?.content), /steering message arrived/);
+            assert.equal(result?.state, 'finished');
+            assert.ok(request.messages.some((message) => message.role === 'user' && JSON.stringify(message.content).includes('Another instruction')));
           }
           yield { type: 'done', message: answer() };
         }
@@ -520,10 +520,9 @@ test('steered and queued inputs apply the selected model and thinking level at d
     defineTool({
       name: 'first',
       access: 'always',
-      description: 'Should be skipped',
+      description: 'Finish despite steering',
       parameters: Type.Object({}),
       async execute() {
-        assert.fail('The skipped tool was executed');
         return { state: 'finished', content: [] };
       },
     }),
@@ -545,6 +544,7 @@ test('steered and queued inputs apply the selected model and thinking level at d
     thinkingLevel: 'high',
   });
   await queueInput(sessions, record.id, 'Actual instruction', 'steer');
+  await queueInput(sessions, record.id, 'Another instruction', 'steer');
   await queueInput(sessions, record.id, 'Switch to a reasoning model', 'queue', undefined, {
     model: { ...model, id: 'reasoning-model' },
     thinkingLevel: 'high',
@@ -572,14 +572,14 @@ test('steered and queued inputs apply the selected model and thinking level at d
     modelMessages(log)
       .filter((message) => message.role === 'toolResult')
       .find(({ toolCallId }) => toolCallId === 'steered-call')?.state,
-    'skipped',
+    'finished',
   );
   assert.deepEqual(new Inbox(log).pending(), []);
   assert.deepEqual(
     new Inbox(log).queue().map(({ id, state }) => [id, state]),
     [['stale-level', 'failed']],
   );
-  assert.equal(log.entries().filter((entry) => transcriptMessage(entry)?.messageId).length, 4);
+  assert.equal(log.entries().filter((entry) => transcriptMessage(entry)?.messageId).length, 5);
 });
 
 test(

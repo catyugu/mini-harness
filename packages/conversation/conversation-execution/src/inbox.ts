@@ -189,15 +189,6 @@ export class Inbox {
     if (this.state.pending.has(item.id)) this.append({ type: 'fail', id: item.id, runId, reason });
   }
 
-  findValidSteering(runId: string, check: (item: PreparedInput) => string | undefined) {
-    for (let item = this.next('steer'); item; item = this.next('steer')) {
-      const reason = check(item);
-      if (reason === undefined) return true;
-      this.fail(item, runId, reason);
-    }
-    return false;
-  }
-
   cancel(id?: string) {
     const ids = this.pending()
       .filter((item) => id === undefined || item.id === id)
