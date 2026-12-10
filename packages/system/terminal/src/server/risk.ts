@@ -3,6 +3,21 @@ import type { ShellDialect } from '../shared/dialects.ts';
 // Recognize simple literal commands for accident prevention, not containment.
 // Unsupported shell grammar is deliberately left to the shell.
 type Command = [string, ...string[]];
+
+const riskLabels = {
+  'recursive removal': '递归删除',
+  'hard reset': '硬重置',
+  'forced clean': '强制清理',
+  'forced or deleting push': '强制推送或删除远程引用',
+  'disk format': '磁盘格式化',
+  'disk operation': '磁盘操作',
+  'system operation': '系统操作',
+} as const;
+type CommandRisk = keyof typeof riskLabels;
+
+export function riskTitle(risk: CommandRisk) {
+  return { en: 'Dangerous command: ' + risk, zh: '危险命令：' + riskLabels[risk] };
+}
 function* simpleCommands(source: string, dialect: ShellDialect): Generator<Command> {
   const cmd = dialect === 'cmd';
   const powershell = dialect === 'pwsh' || dialect === 'powershell';
@@ -96,7 +111,7 @@ function options(args: string[], valueOptions: string[] = []) {
   return result;
 }
 
-function detectGit(args: string[]) {
+function detectGit(args: string[]): CommandRisk | undefined {
   let i = 0;
   for (let arg; (arg = args[i]) !== undefined; ) {
     if (['-C', '-c', '--git-dir', '--work-tree', '--namespace', '--config-env'].includes(arg)) i += 2;
@@ -141,7 +156,7 @@ function detectGit(args: string[]) {
     return 'forced or deleting push';
 }
 
-function detectPowerShell(args: string[]) {
+function detectPowerShell(args: string[]): CommandRisk | undefined {
   const index = args.findIndex((arg) => /^(?:-command|-c)$/i.test(arg));
   if (
     index < 0 ||
@@ -156,7 +171,7 @@ function detectPowerShell(args: string[]) {
       return 'recursive removal';
 }
 
-function detect([word, ...args]: Command, dialect: ShellDialect) {
+function detect([word, ...args]: Command, dialect: ShellDialect): CommandRisk | undefined {
   const powershell = dialect === 'pwsh' || dialect === 'powershell';
   const windows = dialect === 'cmd' || process.platform === 'win32';
   if (
@@ -208,7 +223,7 @@ function detect([word, ...args]: Command, dialect: ShellDialect) {
   }
 }
 
-export function dangerousCommand(command: string, dialect: ShellDialect): string | undefined {
+export function dangerousCommand(command: string, dialect: ShellDialect): CommandRisk | undefined {
   for (const words of simpleCommands(command, dialect)) {
     const risk = detect(words, dialect);
     if (risk) return risk;

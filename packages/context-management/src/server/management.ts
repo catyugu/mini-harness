@@ -121,7 +121,7 @@ export class ContextManagement {
     // checkpoint within the actual model input budget.
     const available = Math.min(counts.budget, totalTokens(counts) - 1) - retained;
     if (available <= 0) return;
-    const desired = target - fixed - retained;
+    const desired = target - retained;
     const checkpointTarget = desired > 0 ? Math.min(desired, available) : available;
     let scale: number | undefined;
     const summaryRequest: LlmRequest = {

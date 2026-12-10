@@ -1,10 +1,11 @@
+import type { LocalizedText } from '@mini-harness/plugin-api/descriptor';
 import type { ToolContext } from '@mini-harness/tools/api';
 import type { ApprovalGrant, ApprovalMode, PendingApproval } from './shared/approval.ts';
 
 export interface ApprovalRequest {
   /** Provider-owned key identifying equivalent operations. */
   key: string;
-  title: string;
+  title: LocalizedText;
   source: string;
   message: string;
 }

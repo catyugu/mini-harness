@@ -314,6 +314,7 @@ test('dangerous Shell commands start only after approval and grants match exact 
   const first = await pendingApproval(request);
   assert.equal((await request('/session-summaries?id=' + session.id)).body[0].waitingForUser, true);
   assert.equal(first.message, command);
+  assert.deepEqual(first.title, { en: 'Dangerous command: recursive removal', zh: '危险命令：递归删除' });
   assert.equal((await request('/approvals', 'POST', { id: first.id, choice: 'automatic' })).status, 400);
   await decideApproval(request, first.id, 'deny');
   assert.equal((await denied).state, 'denied');
