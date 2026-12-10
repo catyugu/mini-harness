@@ -33,16 +33,32 @@ function setup(ctx: Context) {
   const sessions = ctx.harnessSessions;
   const config = () => ctx.fiber.effectiveConfig as ApprovalConfig;
   ctx.on('internal/update', () => {});
-  ctx.on('session/initialize', (_session, records, options) => {
-    const mode = options.has('approval-mode') ? options.get('approval-mode') : config().defaultMode;
+  ctx.on('session/initialize', (session, records, options) => {
+    const requested = options.has('approval-mode');
+    const mode = options.get('approval-mode');
     options.delete('approval-mode');
-    if (mode !== 'standard' && mode !== 'automatic')
-      throw new DomainError('invalid_input', 'Choose Standard or Automatic approval');
-    if (mode === 'automatic') records.push(modeRecord(mode));
+    if (requested) {
+      if (mode !== 'standard' && mode !== 'automatic')
+        throw new DomainError('invalid_input', 'Choose Standard or Automatic approval');
+      records.push(modeRecord(mode));
+      return;
+    }
+    // A child conversation follows the approval mode of the run that created it.
+    if (session.ownerId) return;
+    if (config().defaultMode === 'automatic') records.push(modeRecord('automatic'));
   });
   const pending = new Map<string, { key: string; info: PendingApproval; settle(decision: Decision): void }>();
-  const getMode = (id: string): ApprovalMode =>
-    sessions.pluginRecords<ApprovalMode>(id, modeNamespace, { key: 'mode' })[0]?.data ?? 'standard';
+  const ownMode = (id: string): ApprovalMode | undefined =>
+    sessions.pluginRecords<ApprovalMode>(id, modeNamespace, { key: 'mode' })[0]?.data;
+  const getMode = (id: string): ApprovalMode => {
+    const own = ownMode(id);
+    if (own) return own;
+    for (const ancestor of sessions.ancestors(id)) {
+      const inherited = ownMode(ancestor.id);
+      if (inherited) return inherited;
+    }
+    return 'standard';
+  };
   const grants = (id: string): readonly string[] =>
     sessions.pluginRecords<string[]>(id, grantsNamespace, { key: 'grants' })[0]?.data ?? [];
   const save = (id: string, data: readonly string[]) =>

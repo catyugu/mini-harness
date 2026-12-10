@@ -93,6 +93,38 @@ test('Approval owns decisions, grants, expiry and cancellation without Terminal'
   assert.deepEqual((await request('/approvals')).body, []);
 });
 
+test('a child conversation follows the approval mode of the run that created it', async (t) => {
+  const { app, request } = await fixture(t);
+  const ctx = app.runtime.ctx;
+  t.after(registerApprovalTool(ctx));
+  const sessions = ctx.harnessSessions;
+  const approve = (id: string) => ctx.harnessApprovals.setMode(id, 'automatic');
+  const parent = await sessions.create();
+  const child = await sessions.create({ ownerId: parent.id });
+  const invoke = (id: string, key: string) =>
+    runTool(approvalTool(ctx, id), 'fixture', { key }, { signal: AbortSignal.timeout(5000) });
+  const asks = async (id: string, key: string) => {
+    const operation = invoke(id, key);
+    await decideApproval(request, (await pendingApproval(request)).id, 'deny');
+    assert.equal((await operation).state, 'denied');
+  };
+  await asks(child.id, 'standard-parent');
+  approve(parent.id);
+  assert.equal(ctx.harnessApprovals.getMode(child.id), 'automatic');
+  assert.equal((await invoke(child.id, 'inherited')).state, 'finished');
+  ctx.harnessApprovals.setMode(parent.id, 'standard');
+  assert.equal(ctx.harnessApprovals.getMode(child.id), 'standard');
+  await asks(child.id, 'follows-parent');
+  approve(child.id);
+  assert.equal((await invoke(child.id, 'own-mode')).state, 'finished');
+  ctx.harnessApprovals.setMode(parent.id, 'standard');
+  assert.equal((await invoke(child.id, 'own-mode-wins')).state, 'finished');
+  await app.runtime.configuration.update([{ id: 'approval', config: { defaultMode: 'automatic' } }]);
+  const stricter = await sessions.create({ ownerId: parent.id });
+  assert.equal(ctx.harnessApprovals.getMode(stricter.id), 'standard');
+  await asks(stricter.id, 'configured-default');
+});
+
 test('the configured default applies only to new conversations', async (t) => {
   const { app, request } = await fixture(t);
   const ctx = app.runtime.ctx;
