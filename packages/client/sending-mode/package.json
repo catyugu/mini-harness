@@ -9,7 +9,6 @@
   },
   "dependencies": {
     "react": "19.3.1",
-    "@mini-harness/client-conversation": "workspace:*",
     "@mini-harness/conversation-execution": "workspace:*",
     "@mini-harness/sending-mode": "workspace:*",
     "@mini-harness/ui-components": "workspace:*",

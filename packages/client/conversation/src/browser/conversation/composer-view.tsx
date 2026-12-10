@@ -118,7 +118,6 @@ export function registerComposer(ctx: Context) {
 
   const slots = ctx.miniSlots;
   const policy = slots.declare('conversation.composer-policy', 'single');
-  const delivery = slots.declare('conversation.composer-delivery', 'single');
   const primary = slots.declare('conversation.composer-primary', 'single');
   const submit = slots.declare('conversation.composer-submit', 'single');
   const tools = slots.declare('conversation.composer', 'list');
@@ -186,7 +185,7 @@ export function registerComposer(ctx: Context) {
       (_owner: SlotViewProps) => ({
         hooks: { draft: model, session: current, selection, preview },
         Attachment,
-        outlets: { policy, delivery, primary, submit, tools },
+        outlets: { policy, primary, submit, tools },
         input,
         mountEditor: (
           nodes: Parameters<typeof createComposer>[1],
@@ -227,8 +226,11 @@ export function registerComposer(ctx: Context) {
         useSelection((value) => value);
         usePreview((value) => value);
         const run = useSession((value) => value);
-        const { policy, delivery, primary, submit, tools } = outlets;
+        const { policy, primary, submit, tools } = outlets;
+        const hasInput = Boolean(draft.text.trim() || attachments.length || draft.loading);
+        const showStop = isRunning(run?.run) && !hasInput;
         const disabled =
+          !hasInput ||
           draft.loading ||
           draft.awaitingAcceptance ||
           run?.status === 'loading' ||
@@ -346,25 +348,22 @@ export function registerComposer(ctx: Context) {
                 <div id="composerPrimary" className="ui-row">
                   <Slot outlet={primary} />
                 </div>
-                <div id="composerDelivery">
-                  <Slot outlet={delivery} />
-                </div>
-                <div className="ui-row ui-fixed">
+                {showStop ? (
                   <IconButton
                     id="stop"
                     name="stop"
                     label={t('stopResponse')}
                     data-variant="primary"
-                    hidden={!isRunning(run?.run)}
                     disabled={run?.status === 'cancelling'}
                     onClick={() => {
                       if (!signal.aborted) cancel();
                     }}
                   />
+                ) : (
                   <div id="composerSubmit">
                     <Slot outlet={submit} owner={{ disabled, label: t('send') }} />
                   </div>
-                </div>
+                )}
               </div>
             </div>
           </form>

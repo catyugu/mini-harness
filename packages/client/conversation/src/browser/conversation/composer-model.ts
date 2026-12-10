@@ -130,8 +130,7 @@ export function createComposerModel(ctx: Context): ComposerModel {
       throw inputError('historyChanged');
     if (id && !history) throw inputError('historyUnavailable');
     const target = run && isRunning(run) ? { runId: run.id } : { leafId: history?.leafId ?? null };
-    const mode = ctx.bail('composer/delivery') ?? input.mode;
-    input = { ...input, ...options, ...(mode === undefined ? {} : { mode }) };
+    input = { ...input, ...options };
     const reason = ctx.bail('composer/before-send', input);
     if (reason !== undefined) throw reason;
     if (!id) {

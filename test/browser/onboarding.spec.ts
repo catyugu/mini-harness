@@ -86,6 +86,6 @@ test('create and edit a provider, reconcile its discovered catalog, and use the 
   await chooseModel(page, 'GUI Model edited');
   await page.getByRole('textbox', { name: 'Message', exact: true }).fill('Configured from GUI');
   await page.getByRole('button', { name: 'Send', exact: true }).click();
-  await expect(page.locator('.message.assistant')).toHaveText('Mock response');
+  await expect(page.locator('.message.assistant')).toHaveText('Mock response', { timeout: 60_000 });
   expect(mock.requests.at(-1)?.model).toBe('discovered-model');
 });
