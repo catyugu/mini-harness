@@ -81,7 +81,7 @@ export function mountConversationLayout(ctx: Context) {
         else if (message !== undefined) feedback = formatError(message);
         const { welcomeOutlet, historyOutlet, headerOutlet, composerOutlet, footerOutlet } = outlets;
         const busy = state?.status === 'loading' || draft.awaitingAcceptance;
-        const showWelcome = !busy && !isRunning(state?.run) && !state?.history?.timeline.some(hasContent);
+        const showWelcome = !busy && !isRunning(state?.run) && !state?.history?.timeline.some(hasContent) && !state?.queue.some(({ mode }) => mode === 'steer');
         return (
           <div className="conversation">
             <section id="welcome" className="welcome" hidden={!showWelcome}>

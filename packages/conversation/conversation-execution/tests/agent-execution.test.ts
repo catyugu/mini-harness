@@ -13,6 +13,7 @@ import { rmSync } from 'node:fs';
 import { Type } from 'typebox';
 import { randomUUID } from 'node:crypto';
 import { Inbox, type InboxItem } from '../src/inbox.ts';
+import { postEvent } from '../src/session-events.ts';
 import { withExecutionInput } from '../src/execution-input.ts';
 import type { Attachment } from '@mini-harness/input/message';
 import { recordPublisher, type RunStreamEvent } from '../src/shared/stream.ts';
@@ -507,12 +508,10 @@ test('steered and queued inputs apply the selected model and thinking level at d
           if (requests.length === 2) {
             const result = request.messages.find((message) => message.role === 'toolResult');
             assert.equal(result?.state, 'finished');
-            assert.ok(
-              request.messages.some(
-                (message) =>
-                  message.role === 'user' && JSON.stringify(message.content).includes('Another instruction'),
-              ),
-            );
+            const input = request.messages
+              .filter((message) => message.role === 'user')
+              .map((message) => message.content.flatMap((part) => part.type === 'text' ? [part.text] : []).join(''));
+            assert.deepEqual(input.slice(-3), ['Actual instruction', 'Another instruction', 'Background event']);
           }
           yield { type: 'done', message: answer() };
         }
@@ -548,6 +547,7 @@ test('steered and queued inputs apply the selected model and thinking level at d
     model: { provider: model.provider, id: 'new-model' },
     thinkingLevel: 'high',
   });
+  postEvent(log, { namespace: 'fixture', key: 'event', title: 'Event', text: 'Background event' });
   await queueInput(sessions, record.id, 'Actual instruction', 'steer');
   await queueInput(sessions, record.id, 'Another instruction', 'steer');
   await queueInput(sessions, record.id, 'Switch to a reasoning model', 'queue', undefined, {
@@ -560,7 +560,7 @@ test('steered and queued inputs apply the selected model and thinking level at d
   const queue = await queueInput(sessions, record.id, 'Cancel me', 'queue');
   new Inbox(log).cancel(
     expectPresent(
-      queue.find(({ summary }) => summary === 'Cancel me'),
+      queue.find(({ text }) => text === 'Cancel me'),
       'cancelled entry',
     ).id,
   );

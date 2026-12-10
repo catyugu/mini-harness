@@ -2,7 +2,7 @@ import { Slot } from '@mini-harness/ui-slots/browser/slot';
 import { Fragment, useCallback, useLayoutEffect, useMemo, useRef } from 'react';
 import type { Context } from 'mini-harness/cordis';
 import type { ViewMessage } from '@mini-harness/conversation-execution/message';
-import type { LiveRecord, RunTermination } from '@mini-harness/conversation-execution/stream';
+import type { LiveRecord, RunTermination, QueueEntry } from '@mini-harness/conversation-execution/stream';
 import { bindMarkdownNavigation, workspaceLinkIcon } from '@mini-harness/workspaces/navigation';
 import type { PreviewResource } from '@mini-harness/client-workspaces/browser/file-preview';
 import { Icon } from '@mini-harness/ui-components';
@@ -429,7 +429,7 @@ export function registerHistory(ctx: Context) {
               }
             : undefined;
 
-        function userMessage(message: UserMessage, visit: Visit) {
+        function userMessage(message: UserMessage | Readonly<QueueEntry>, visit: Visit) {
           const text = message.text;
           const notification = notificationLabel(message.origin, t);
           const attachments = message.attachments;
@@ -469,14 +469,22 @@ export function registerHistory(ctx: Context) {
           return (
             <div className="message-row user">
               {body}
-              <Footer
-                outlet={footerOutlet}
-                t={t}
-                visit={visit}
-                target={{ type: 'user-message', message, rawText: text }}
-              />
+              {'type' in message ? (
+                <Footer outlet={footerOutlet} t={t} visit={visit} target={{ type: 'user-message', message, rawText: text }} />
+              ) : message.state === 'failed' ? (
+                <span className="status error" role="status">{message.reason ?? t('deliveryFailed')}</span>
+              ) : null}
             </div>
           );
+        }
+
+        function steeringMessages(visit: Visit) {
+          const delivered = new Set(history?.timeline.flatMap((entry) =>
+            entry.type === 'message' && entry.role === 'user' && entry.messageId ? [entry.messageId] : [],
+          ));
+          return state?.queue
+            .filter((item) => item.mode === 'steer' && !delivered.has(item.id))
+            .map((item) => <Fragment key={'steer:' + item.id}>{userMessage(item, visit)}</Fragment>);
         }
 
         function renderRows(visit: Visit) {
@@ -577,7 +585,7 @@ export function registerHistory(ctx: Context) {
             }}
           >
             <div className="message-list ui-content-width" ref={messages}>
-              {visit && <Fragment key={visit.sessionId}>{renderRows(visit)}</Fragment>}
+              {visit && <Fragment key={visit.sessionId}>{renderRows(visit)}{steeringMessages(visit)}</Fragment>}
             </div>
           </section>
         );

@@ -80,7 +80,8 @@ export const MessageModeSchema = Type.Enum(messageModes);
 export const QueueEntrySchema = Type.Object({
   id: Type.String(),
   mode: MessageModeSchema,
-  summary: Type.String(),
+  text: Type.String(),
+  attachments: Type.Array(StoredAttachmentSchema),
   state: Type.Union([Type.Literal('pending'), Type.Literal('failed')]),
   origin: MessageOriginSchema,
   reason: Type.Optional(Type.String()),

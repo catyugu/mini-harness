@@ -382,7 +382,9 @@ export class ConversationExecution implements ConversationExecutionPort {
     const current = this.currentRun(id);
     if (current?.id !== runId || current.signal.aborted || terminal(current.snapshot().state)) return false;
     this.assertOpen();
-    new Inbox(this.registry.log(id)).pause();
+    const inbox = new Inbox(this.registry.log(id));
+    inbox.pause();
+    inbox.cancelSteering();
     return current.cancel(new DOMException('Stopped by the user', 'AbortError'));
   }
 

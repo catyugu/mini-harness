@@ -53,7 +53,8 @@ function queueEntry(item: InboxItem): QueueEntry {
     mode: item.mode,
     origin: item.origin,
     state: 'pending',
-    summary: (item.original.userText || item.original.attachments[0]?.name || item.text).slice(0, 180),
+    text: item.original.userText,
+    attachments: item.original.attachments,
   };
 }
 
@@ -189,11 +190,17 @@ export class Inbox {
     if (this.state.pending.has(item.id)) this.append({ type: 'fail', id: item.id, runId, reason });
   }
 
-  cancel(id?: string) {
-    const ids = this.pending()
-      .filter((item) => id === undefined || item.id === id)
-      .map((item) => item.id);
+  private discard(matches: (item: InboxItem) => boolean) {
+    const ids = this.pending().filter(matches).map((item) => item.id);
     if (ids.length) this.append({ type: 'cancel', ids });
+  }
+
+  cancel(id?: string) {
+    this.discard((item) => id === undefined ? item.mode !== 'steer' : item.id === id);
     return this.queue();
+  }
+
+  cancelSteering() {
+    this.discard((item) => item.mode === 'steer');
   }
 }
