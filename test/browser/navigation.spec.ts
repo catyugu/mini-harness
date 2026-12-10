@@ -1,4 +1,6 @@
 import { expect } from '@playwright/test';
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
 import { browserTest as test, openApp } from '../support/browser.ts';
 
 test('mobile navigation searches, renames and switches conversations', async ({ page, launch }) => {
@@ -123,6 +125,22 @@ test('desktop navigation remembers its width and the workspace panel adapts arou
   await expect(translatedPath).toHaveValue('/keep-this-workspace-draft');
   await expect(translatedPath).toHaveAttribute('data-draft-identity', 'retained');
   await page.keyboard.press('Escape');
+});
+
+test('the add-workspace dialog reports an empty typed directory', async ({ page, launch }) => {
+  const { host, paths } = await launch({
+    prepare(paths) {
+      mkdirSync(join(paths.home, 'empty-target'));
+    },
+  });
+  await openApp(page, host);
+  await page.getByRole('button', { name: 'Add workspace', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Add workspace' });
+  const path = dialog.getByRole('textbox', { name: 'Absolute directory path', exact: true });
+  const hint = dialog.getByText('No subdirectories', { exact: true });
+  await expect(hint).toBeVisible();
+  await path.fill(join(paths.home, 'empty-target'));
+  await expect(hint).toBeVisible();
 });
 
 test('deleting a conversation ends only the affected visit before the request', async ({ page, launch }) => {

@@ -34,8 +34,10 @@ test('editing and forking preserve the selected attachments', async ({ page, lau
   const thumbnail = user.getByRole('button', { name: 'Preview icon-192.png' });
   await prompt.fill('Original prompt');
   await page.locator('#composer input[type=file]').setInputFiles(picture);
+  await expect(page.locator('.attachment .message-image-name')).toHaveText('icon-192.png');
   await send.click();
   await expect(assistant).toHaveText('Response: Original prompt', firstAnswerTimeout);
+  await expect(thumbnail).toContainText('icon-192.png');
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
   const actions = page.locator('.assistant-turn');
   const copy = actions.getByRole('button', { name: 'Copy message', exact: true });

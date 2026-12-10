@@ -191,28 +191,40 @@
     flex: auto;
   }
 }
-.message-image-trigger {
-  display: grid;
-  place-items: center;
+.message-image {
+  display: flex;
+  flex-direction: column;
   min-width: 42px;
-  min-height: 42px;
   max-width: min(100%, 220px);
-  padding: 0;
+  overflow: hidden;
   border: 1px solid var(--border);
   border-radius: 9px;
   background: var(--surface);
+}
+button.message-image {
+  padding: 0;
   cursor: zoom-in;
 }
-.message-image-trigger img {
+button.message-image:hover {
+  box-shadow: 0 0 0 1px var(--focus);
+}
+.message-image img {
   display: block;
   width: auto;
   height: auto;
   max-width: 100%;
   max-height: 128px;
-  border-radius: inherit;
 }
-.message-image-trigger:hover {
-  box-shadow: 0 0 0 1px var(--focus);
+.message-image-name {
+  display: block;
+  max-width: 100%;
+  padding: 2px 6px;
+  overflow: hidden;
+  color: var(--muted);
+  border-top: 1px solid var(--border);
+  font-size: var(--font-caption);
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .message-attachments {
@@ -225,10 +237,6 @@
 }
 .message-attachments:last-child {
   margin-bottom: 0;
-}
-.message-attachments > img {
-  max-width: min(100%, 220px);
-  max-height: 128px;
 }
 .file-card {
   display: flex;

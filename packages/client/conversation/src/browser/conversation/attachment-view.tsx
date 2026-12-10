@@ -36,26 +36,29 @@ export function FileAttachment({
 }) {
   const label = t('previewFile', { name: file.name });
   if (imageMimeType.test(file.mimeType)) {
-    const image = (
-      <img
-        alt={error ? t('loadFileFailed', { name: file.name }) : file.name}
-        title={error}
-        src={data ? 'data:' + file.mimeType + ';base64,' + data : undefined}
-      />
+    const contents = (
+      <>
+        <img
+          alt={error ? t('loadFileFailed', { name: file.name }) : file.name}
+          title={error}
+          src={data ? 'data:' + file.mimeType + ';base64,' + data : undefined}
+        />
+        <span className="message-image-name">{file.name}</span>
+      </>
     );
     return open ? (
       <button
         type="button"
-        className="message-image-trigger"
+        className="message-image"
         title={file.name}
         aria-label={label}
         aria-haspopup={popup}
         onClick={open}
       >
-        {image}
+        {contents}
       </button>
     ) : (
-      image
+      <span className="message-image">{contents}</span>
     );
   }
   const { pdf, detail } = attachmentCardLabel(file);

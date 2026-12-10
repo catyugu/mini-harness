@@ -10,6 +10,9 @@ import { createNotifier } from '@mini-harness/ui-runtime/observable';
 type AddWorkspace = (record: WorkspaceRecord) => void;
 type PickerProps = DialogViewProps<{ path: string; onAdd: AddWorkspace }>;
 
+/** Wait for typing to settle before checking whether the path is a directory. */
+const previewDelay = 250;
+
 export function workspaceDialogs(ctx: Context, sessions: () => readonly { workspaceId: string | null }[]) {
   const { miniWorkspaces: workspaces, miniDialogs: dialogs, miniSlots: slots } = ctx;
   const signal = ctx.fiber.signal;
@@ -29,6 +32,9 @@ export function workspaceDialogs(ctx: Context, sessions: () => readonly { worksp
       status: undefined,
     };
     let browsing: AbortController | undefined;
+    let previewTimer: ReturnType<typeof setTimeout> | undefined;
+    const stopPreview = () => clearTimeout(previewTimer);
+    owner.signal.addEventListener('abort', stopPreview, { once: true });
     const { notify, subscribe } = createNotifier(owner.signal, (error) => ctx.logger.error(error));
     function update(patch: Partial<typeof state>) {
       if (owner.signal.aborted) return;
@@ -36,6 +42,7 @@ export function workspaceDialogs(ctx: Context, sessions: () => readonly { worksp
       notify();
     }
     async function browse(path: string) {
+      stopPreview();
       browsing?.abort();
       browsing = new AbortController();
       const lifetime = AbortSignal.any([browsing.signal, owner.signal]);
@@ -49,14 +56,29 @@ export function workspaceDialogs(ctx: Context, sessions: () => readonly { worksp
         if (!lifetime.aborted) update({ busy: false });
       }
     }
+    async function preview(path: string) {
+      const target = path.trim();
+      browsing?.abort();
+      if (!target) return;
+      browsing = new AbortController();
+      const lifetime = AbortSignal.any([browsing.signal, owner.signal]);
+      try {
+        const listing = await workspaces.browse(target, lifetime);
+        if (!lifetime.aborted) update({ listing });
+      } catch {
+        if (!lifetime.aborted) update({ listing: undefined });
+      }
+    }
     void browse(owner.data.path);
     return {
       getSnapshot: () => state,
       subscribe,
       browse,
       edit(path: string) {
+        stopPreview();
         browsing?.abort();
         update({ path, listing: undefined, busy: false });
+        previewTimer = setTimeout(() => void preview(path), previewDelay);
       },
       async save() {
         if (owner.signal.aborted || state.saving) return;
