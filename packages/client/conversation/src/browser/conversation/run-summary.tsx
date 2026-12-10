@@ -14,7 +14,7 @@ function statusLabel(
   if (waitingForUser) return t('waiting');
   if (state?.run?.state === 'queued') return t('queued');
   if (isRunning(state?.run))
-    return state?.records.findLast((record) => record.activity)?.activity ?? t('thinking');
+    return [...(state?.records ?? [])].reverse().find((record) => record.activity)?.activity ?? t('thinking');
   return state?.run ? t(state.run.state) : '';
 }
 

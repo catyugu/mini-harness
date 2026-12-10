@@ -22,7 +22,7 @@ import type { SessionLogPort } from '@mini-harness/sessions/log-api';
 import type { ContextSettings } from '../shared/state.ts';
 import { checkpoint, splitPoint } from './compaction.ts';
 import { validateSettings } from './config.ts';
-import { calibration, estimate, measure, messageTokens, totalTokens, type MeasuredRequest } from './meter.ts';
+import { calibration, estimate, measure, totalTokens, type MeasuredRequest } from './meter.ts';
 import { offloadImages, offloadMessage, prune } from './prune.ts';
 
 const owner = 'context-management';
@@ -102,19 +102,25 @@ export class ContextManagement {
     const retain = Math.ceil(
       (Math.min(counts.budget, counts.messages) * settings.retainRatio) / messageScale,
     );
-    const cut = Math.min(splitPoint(messages, retain), pendingInputStart(log, projection));
-    if (!cut) return;
-    const kept = messages.slice(cut);
-    const retained = Math.ceil(kept.reduce((sum, message) => sum + messageTokens(message), 0) * messageScale);
-    // The target is aspirational; the retained suffix must leave room for a smaller
-    // checkpoint within the actual model input budget.
-    const available = Math.min(counts.budget, totalTokens(counts) - 1) - fixed - retained;
-    if (available <= 0) return;
-    const desired = target - fixed - retained;
-    const checkpointTarget = desired > 0 ? Math.min(desired, available) : available;
     const binding = settings.summaryModel ? this.models.resolve(settings.summaryModel) : this.binding;
     if (!binding) throw new DomainError('invalid_input', 'Summary model is unavailable');
     const { model, capabilities } = binding;
+    // Retention is a soft target, but an entire retained exchange must leave room for a checkpoint.
+    const maximum = Math.max(
+      0,
+      Math.floor((Math.min(counts.budget, totalTokens(counts) - 1) - fixed - capabilities.maxTokens) / messageScale) - 16,
+    );
+    const cut = Math.min(splitPoint(messages, retain, maximum), pendingInputStart(log, projection));
+    if (!cut) return;
+    const kept = messages.slice(cut);
+    const suffix = await this.measureContext(log, request, kept, projectMessages);
+    const retained = totalTokens(suffix.inputMeasurement);
+    // The target is aspirational; the retained suffix must leave room for a smaller
+    // checkpoint within the actual model input budget.
+    const available = Math.min(counts.budget, totalTokens(counts) - 1) - retained;
+    if (available <= 0) return;
+    const desired = target - fixed - retained;
+    const checkpointTarget = desired > 0 ? Math.min(desired, available) : available;
     let scale: number | undefined;
     const summaryRequest: LlmRequest = {
       model,

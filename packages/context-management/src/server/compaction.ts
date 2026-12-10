@@ -19,13 +19,14 @@ const user = (content: string): NativeUserMessage => ({
 });
 
 /** Retain whole recent exchange units within the retention budget. */
-export function splitPoint(messages: NativeMessage[], retain: number) {
+export function splitPoint(messages: NativeMessage[], retain: number, maximum: number) {
   let cut = messages.length,
     kept = 0;
   while (cut > 0 && kept < retain) {
     let start = cut - 1;
     while (start > 0 && messages[start]?.role === 'toolResult') start--;
     const cost = messages.slice(start, cut).reduce((sum, message) => sum + messageTokens(message), 0);
+    if (kept + cost > maximum) break;
     cut = start;
     kept += cost;
   }

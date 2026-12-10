@@ -20,5 +20,6 @@ test('retention includes the complete latest exchange even when it exceeds the m
       timestamp: 0,
     },
   ] satisfies import('@mini-harness/llm/api').NativeMessage[];
-  assert.equal(splitPoint(messages, 10), 1);
+  assert.equal(splitPoint(messages, 10, 4000), 1);
+  assert.equal(splitPoint(messages, 10, 100), messages.length);
 });
