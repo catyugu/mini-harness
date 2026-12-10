@@ -507,7 +507,12 @@ test('steered and queued inputs apply the selected model and thinking level at d
           if (requests.length === 2) {
             const result = request.messages.find((message) => message.role === 'toolResult');
             assert.equal(result?.state, 'finished');
-            assert.ok(request.messages.some((message) => message.role === 'user' && JSON.stringify(message.content).includes('Another instruction')));
+            assert.ok(
+              request.messages.some(
+                (message) =>
+                  message.role === 'user' && JSON.stringify(message.content).includes('Another instruction'),
+              ),
+            );
           }
           yield { type: 'done', message: answer() };
         }
