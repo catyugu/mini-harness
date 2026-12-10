@@ -1,11 +1,14 @@
+/** The one instruction a browser without a live credential can act on. */
+const recovery = 'Run mini-harness status in a terminal and open the address it prints.';
+
 export class AuthenticationError extends Error {
   constructor() {
-    super('Session authorization expired. Open the current URL printed by mini-harness.');
+    super('Session authorization expired. ' + recovery);
   }
 }
 export async function api(path: string, options: RequestInit = {}) {
   const token = sessionStorage.getItem('mini-harness-token');
-  if (!token) throw new Error('Open mini-harness using the URL printed by the CLI.');
+  if (!token) throw new Error('This page was opened without the instance credential. ' + recovery);
   const headers = new Headers(options.headers);
   headers.set('Authorization', 'Bearer ' + token);
   if (options.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');

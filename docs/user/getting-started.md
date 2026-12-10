@@ -9,18 +9,18 @@ npm install -g mini-harness
 mini-harness --detached
 ```
 
-Open the URL printed by the detached command. Foreground startup (`mini-harness`) opens the browser automatically; `--no-open` keeps it closed. The server listens on `127.0.0.1`, and the browser keeps the access token in tab storage. For a source checkout, follow the [development guide](../development.md).
+Open the URL printed by the detached command. If that terminal is gone, `mini-harness status` prints the same address, credential included. Foreground startup (`mini-harness`) opens the browser automatically; `--no-open` keeps it closed. The server listens on `127.0.0.1`, and the browser keeps the access token in tab storage. For a source checkout, follow the [development guide](../development.md).
 
 Configuration and conversation data live in `~/.mini-harness`, or the directory selected by `MINI_HARNESS_HOME`. One process owns that directory at a time. The default application uses the Web [Profile](../profiles.md).
 
-| Command                               | Effect                                                              |
-| ------------------------------------- | ------------------------------------------------------------------- |
-| `mini-harness --cwd /path/to/project` | Start with a selected workspace directory                           |
-| `mini-harness --port 3838`            | Use a different Web port                                            |
-| `mini-harness --detached`             | Start independently of the current terminal                         |
-| `mini-harness status`                 | Show the running instance's phase, Profile and PID                  |
-| `mini-harness stop`                   | Stop the instance                                                   |
-| `mini-harness web --reset-token`      | Start Web with a new browser credential after stopping the instance |
+| Command                               | Effect                                                               |
+| ------------------------------------- | -------------------------------------------------------------------- |
+| `mini-harness --cwd /path/to/project` | Start with a selected workspace directory                            |
+| `mini-harness --port 3838`            | Use a different Web port                                             |
+| `mini-harness --detached`             | Start independently of the current terminal                          |
+| `mini-harness status`                 | Show the running instance's phase, Profile, PID and openable address |
+| `mini-harness stop`                   | Stop the instance                                                    |
+| `mini-harness web --reset-token`      | Start Web with a new browser credential after stopping the instance  |
 
 An open tab reconnects after restart on the same port and application home if the credential is unchanged. After rotating it, open the new launch URL. Closing the terminal does not stop a detached instance.
 

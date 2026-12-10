@@ -4,13 +4,34 @@ import { allowsDetachment, dumpProfile, ensureProfile, recreateProfile } from '@
 import { profileSchema } from '@mini-harness/cordis-include/plugin/profile-include';
 import { spawn } from 'node:child_process';
 import { openSync, closeSync, readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { readJson } from '@mini-harness/platform/json';
+import { readLocalSecret } from '@mini-harness/platform/local-secret';
 import { getPaths, ensurePaths } from '@mini-harness/platform/paths';
 import { lockInstance, requestInstance } from '@mini-harness/host/process';
 
 const executable = fileURLToPath(import.meta.url);
+/** The Web plugin's credential store, encrypted for the current user by `writeLocalSecret`. */
+const credentialFile = 'instance-credential.json';
+const credentialFormat = /^[a-f0-9]{64}$/;
+
+/**
+ * The address the Web server published under `paths.pid`, and only for the process answering now.
+ * The file names an address without a credential, so `status` adds the fragment from the store
+ * instead of a token ever being written in the clear.
+ */
+function publishedUrl(file: string, pid: number) {
+  let state: { pid?: unknown; url?: unknown };
+  try {
+    state = readJson<{ pid?: unknown; url?: unknown }>(file, {});
+  } catch {
+    return;
+  }
+  if (!state || state.pid !== pid || typeof state.url !== 'string') return;
+  return state.url;
+}
 type StartupResult = { ready: string[] } | { error: string };
 
 function help() {
@@ -292,7 +313,23 @@ async function main() {
       return;
     }
     if (args.command === 'status') {
-      console.log(`mini-harness is ${status.phase} (Profile ${status.profile}, PID ${status.pid})`);
+      const line = `mini-harness is ${status.phase} (Profile ${status.profile}, PID ${status.pid})`;
+      const url = publishedUrl(paths.pid, status.pid);
+      if (!url) {
+        console.log(line);
+        return;
+      }
+      const credential = readLocalSecret(join(paths.home, credentialFile));
+      if (!credential || !credentialFormat.test(credential)) {
+        console.log(line);
+        console.error(
+          'mini-harness cannot print the Web address: its credential is missing or unreadable. ' +
+            'Restart the instance with --reset-token to store a new one.',
+        );
+        process.exitCode = 1;
+        return;
+      }
+      console.log(line + ' at ' + url + '/#token=' + credential);
       return;
     }
     const deadline = Date.now() + 10000;
