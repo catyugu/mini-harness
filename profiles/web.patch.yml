@@ -51,7 +51,8 @@
 - insert:
     - id: files-web
       name: mini-harness/plugins/files-web
-      browserFor: files
+    - id: ui-files
+      name: mini-harness/plugins/ui-files
     - id: questions
       name: mini-harness/plugins/questions
       browser: mini-harness/plugins/questions-web

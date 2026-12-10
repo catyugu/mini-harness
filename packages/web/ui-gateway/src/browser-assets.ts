@@ -204,6 +204,12 @@ export function browserPublication(ctx: Context) {
     const owner = loader.get(id);
     if (provider.name && !owner?.active) continue;
     try {
+      const requiredRoutes = record(entry?.module?.metadata).clientRoutes;
+      if (requiredRoutes !== undefined) {
+        if (!Array.isArray(requiredRoutes) || requiredRoutes.some((route) => !Array.isArray(route) || route.length !== 2 || route.some((part) => typeof part !== 'string')))
+          throw new Error('Invalid Client route requirements');
+        if (!requiredRoutes.every(([method, path]) => ctx.harnessRoutes.has(method, path))) continue;
+      }
       const published = locateBrowser({ ...plugin, id }, entry?.module);
       if (!published) continue;
       const fields = publicConfig(owner?.module?.metadata);

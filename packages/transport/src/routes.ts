@@ -47,6 +47,7 @@ export type RouteHandler<Path extends string = string> = (
 export interface RoutePort {
   /** Owned by the calling Fiber; disposal withdraws admission and drains requests. */
   register<Path extends string>(method: string, path: Path, handler: RouteHandler<Path>): () => Promise<void>;
+  has(method: string, path: string): boolean;
   dispatch(req: IncomingMessage, res: ServerResponse, url: URL): Promise<void> | undefined;
 }
 declare module 'mini-harness/cordis' {

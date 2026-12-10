@@ -6,8 +6,8 @@
       "icon": "files"
     },
     "mini-harness/plugins/files-web": {
-      "title": "Workspace files UI",
-      "description": "Browse and manage workspace files in the browser.",
+      "title": "Workspace files API",
+      "description": "Expose workspace tree and file search routes.",
       "icon": "files"
     }
   }

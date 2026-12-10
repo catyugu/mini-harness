@@ -51,14 +51,25 @@ test('the composed browser graph serves its runtime dependencies and excludes se
   assert.deepEqual(agent?.config, { maxTurns: 128 });
   assert.deepEqual(mounted.get('theme')?.config, { appearance: 'system' });
   assert.deepEqual(mounted.get('sending-mode')?.config, { messageMode: 'interrupt' });
-  const files = mounted.get('files');
+  const files = mounted.get('ui-files');
   assert.ok(files);
   const filesProvider = app.runtime.loader.get('files')?.fiber;
   assert.ok(filesProvider);
+  const filesApi = app.runtime.loader.get('files-web')?.fiber;
+  assert.ok(filesApi);
+  await app.runtime.configuration.update([{ id: 'ui-files', disabled: true }]);
+  assert.equal(app.runtime.loader.get('files-web')?.fiber, filesApi);
+  assert.ok(app.runtime.ctx.harnessRoutes.has('GET', '/api/workspaces/:id/files/tree'));
+  assert.ok(!app.runtime.ctx.harnessGateway.bootstrap().ui.some(({ id }) => id === 'ui-files'));
+  await app.runtime.configuration.update([{ id: 'ui-files', disabled: false }]);
+  assert.ok(app.runtime.ctx.harnessGateway.bootstrap().ui.some(({ id }) => id === 'ui-files'));
   await app.runtime.configuration.update([{ id: 'files-web', disabled: true }]);
   assert.equal(app.runtime.loader.get('files')?.fiber, filesProvider);
-  assert.ok(!app.runtime.ctx.harnessGateway.bootstrap().ui.some(({ id }) => id === 'files'));
+  assert.ok(!app.runtime.ctx.harnessGateway.bootstrap().ui.some(({ id }) => id === 'ui-files'));
+  assert.ok(app.runtime.loader.get('ui-files')?.active);
+  assert.ok(!app.runtime.ctx.harnessRoutes.has('GET', '/api/workspaces/:id/files/tree'));
   await app.runtime.configuration.update([{ id: 'files-web', disabled: false }]);
+  assert.ok(app.runtime.ctx.harnessGateway.bootstrap().ui.some(({ id }) => id === 'ui-files'));
   const declaredStyle = files.styles?.[0];
   assert.ok(declaredStyle);
   assert.equal((await fetch(base + declaredStyle)).status, 200);
@@ -132,7 +143,7 @@ test('the composed browser graph serves its runtime dependencies and excludes se
   );
   const { body: changed }: { body: BrowserBootstrap } = await request('/bootstrap');
   assert.equal(
-    changed.ui.some(({ id }) => id === 'files'),
+    changed.ui.some(({ id }) => id === 'ui-files'),
     false,
   );
   assert.equal((await fetch(base + files.browser)).status, 200);
