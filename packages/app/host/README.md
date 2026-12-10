@@ -19,7 +19,7 @@ The first command inspects the effective configuration without importing plugins
 
 - [profile.ts](src/profile.ts) selects and initializes named Profile directories and provides CLI inspection. The [Profile Include](../../../vendor/cordis-include/src/index.ts) plugin owns YAML composition and persistence.
 - [application.ts](src/application.ts) creates the root Context and supplies runtime paths (`harnessState`) and launcher inputs (`harnessLaunch`). The server Loader (`harnessLoader`) owns root Entries and scoped groups. The application returns its Context and an idempotent asynchronous `close()` operation.
-- [process.ts](src/process.ts) owns the application-home instance lock and serves `status` and `stop` on a local control endpoint. It authenticates these requests using a private per-launch credential. The process controls work for any Profile.
+- [process.ts](src/process.ts) owns the application-home instance lock and serves `status` and `stop` on a local control endpoint. It authenticates these requests using a private per-launch credential. The process controls work for any Profile. A refused start names the instance that holds the home, its phase and the home itself.
 
 The root CLI owns terminal signals and detached child launch. A custom Profile can compose native plugins without the Web server or plugin-management UI; installing an npm dependency alone does not activate it.
 
