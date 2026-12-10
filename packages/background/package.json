@@ -10,14 +10,10 @@
     "./work": "./src/shared/work.ts"
   },
   "dependencies": {
-    "@mini-harness/client-conversation": "workspace:*",
     "@mini-harness/platform": "workspace:*",
     "@mini-harness/conversation-execution": "workspace:*",
     "@mini-harness/sessions": "workspace:*",
     "@mini-harness/tasks": "workspace:*",
-    "@mini-harness/tools": "workspace:*",
-    "@mini-harness/ui-components": "workspace:*",
-    "@mini-harness/ui-runtime": "workspace:*",
-    "react": "19.3.1"
+    "@mini-harness/tools": "workspace:*"
   }
 }

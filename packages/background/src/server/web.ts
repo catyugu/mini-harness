@@ -1,7 +1,7 @@
 import type { Context, Plugin } from 'mini-harness/cordis';
 
 export const metadata = {
-  browser: 'packages/background/src/browser/setup.js',
+  browser: 'packages/client/background/src/browser/setup.js',
 };
 
 export default {

@@ -3,10 +3,6 @@
     "mini-harness/plugins/agent-reasoning": {
       "title": "Agent reasoning",
       "description": "Record reasoning returned by the model in conversation history."
-    },
-    "mini-harness/plugins/agent-reasoning-browser": {
-      "title": "Agent reasoning UI",
-      "description": "Render reasoning records in the browser."
     }
   }
 }

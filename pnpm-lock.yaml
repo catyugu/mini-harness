@@ -132,15 +132,6 @@ importers:
       '@mini-harness/tools':
         specifier: workspace:*
         version: link:../../tools
-      '@mini-harness/ui-components':
-        specifier: workspace:*
-        version: link:../../client/ui-components
-      '@mini-harness/ui-runtime':
-        specifier: workspace:*
-        version: link:../../client/ui-runtime
-      react:
-        specifier: 19.3.1
-        version: 19.3.1
 
   packages/agent/prompt:
     dependencies:
@@ -186,9 +177,6 @@ importers:
 
   packages/background:
     dependencies:
-      '@mini-harness/client-conversation':
-        specifier: workspace:*
-        version: link:../client/conversation
       '@mini-harness/conversation-execution':
         specifier: workspace:*
         version: link:../conversation/conversation-execution
@@ -204,12 +192,45 @@ importers:
       '@mini-harness/tools':
         specifier: workspace:*
         version: link:../tools
+
+  packages/client/agent:
+    dependencies:
+      '@mini-harness/agent':
+        specifier: workspace:*
+        version: link:../../agent/agent
       '@mini-harness/ui-components':
         specifier: workspace:*
-        version: link:../client/ui-components
+        version: link:../ui-components
       '@mini-harness/ui-runtime':
         specifier: workspace:*
-        version: link:../client/ui-runtime
+        version: link:../ui-runtime
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
+
+  packages/client/agent-reasoning:
+    dependencies:
+      '@mini-harness/ui-components':
+        specifier: workspace:*
+        version: link:../ui-components
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
+
+  packages/client/background:
+    dependencies:
+      '@mini-harness/background':
+        specifier: workspace:*
+        version: link:../../background
+      '@mini-harness/client-conversation':
+        specifier: workspace:*
+        version: link:../conversation
+      '@mini-harness/ui-components':
+        specifier: workspace:*
+        version: link:../ui-components
+      '@mini-harness/ui-runtime':
+        specifier: workspace:*
+        version: link:../ui-runtime
       react:
         specifier: 19.3.1
         version: 19.3.1
@@ -411,12 +432,6 @@ importers:
       '@mini-harness/sessions':
         specifier: workspace:*
         version: link:../../session/sessions
-      '@mini-harness/ui-components':
-        specifier: workspace:*
-        version: link:../../client/ui-components
-      react:
-        specifier: 19.3.1
-        version: 19.3.1
 
   packages/conversation/conversation:
     dependencies:

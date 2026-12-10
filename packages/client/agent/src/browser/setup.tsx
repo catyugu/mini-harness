@@ -2,7 +2,7 @@ import './style.css';
 import type { Context } from 'mini-harness/cordis';
 import { browserPluginId, browserPluginSettings } from '@mini-harness/ui-runtime/plugin-settings';
 import { ConfigurationForm } from '@mini-harness/ui-components';
-import { turnLimit } from '../shared/limits.ts';
+import { turnLimit } from '@mini-harness/agent/limits';
 
 function registerConfiguration(ctx: Context) {
   const config = browserPluginSettings(ctx);

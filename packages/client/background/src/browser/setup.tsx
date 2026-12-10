@@ -6,7 +6,7 @@ import {
   type ToolView,
 } from '@mini-harness/client-conversation/browser/tool-record';
 import type { Context } from 'mini-harness/cordis';
-import type { Work, WorkOutput } from '../shared/work.ts';
+import type { Work, WorkOutput } from '@mini-harness/background/work';
 import { browserRequest } from '@mini-harness/ui-runtime/http';
 import { Button, Icon, usePopover, type FloatingOptions } from '@mini-harness/ui-components';
 

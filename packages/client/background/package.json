@@ -1,0 +1,13 @@
+{
+  "name": "@mini-harness/client-background",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@mini-harness/background": "workspace:*",
+    "@mini-harness/client-conversation": "workspace:*",
+    "@mini-harness/ui-components": "workspace:*",
+    "@mini-harness/ui-runtime": "workspace:*",
+    "react": "19.3.1"
+  }
+}
