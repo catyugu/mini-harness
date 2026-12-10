@@ -4,12 +4,14 @@ import { closeOnBackdrop } from './dialog.ts';
 
 export function ModalDialog({
   title,
+  closeLabel,
   close,
   className,
   bodyClassName,
   children,
 }: {
   title: string;
+  closeLabel: string;
   close(value: string): void;
   className?: string;
   bodyClassName?: string;
@@ -35,11 +37,7 @@ export function ModalDialog({
     >
       <header className="ui-dialog-header">
         <h2>{title}</h2>
-        <IconButton
-          name="close"
-          label={'Close ' + title.toLowerCase()}
-          onClick={() => ref.current!.close()}
-        />
+        <IconButton name="close" label={closeLabel} onClick={() => ref.current!.close()} />
       </header>
       <div className={bodyClassName ? 'ui-dialog-body ' + bodyClassName : 'ui-dialog-body'}>{children}</div>
     </dialog>

@@ -3,8 +3,9 @@ interface ScopedRefresh<T> {
   merge(current: T, updated: T, ids: ReadonlySet<string>): T;
 }
 
-export class RemoteStore<T> extends EventTarget {
-  private snapshot?: T;
+export class RemoteStore<T> {
+  private readonly listeners = new Set<() => void>();
+  private snapshot: T | undefined;
   private revision = -1;
   private full = false;
   private readonly dirty = new Set<string>();
@@ -13,18 +14,22 @@ export class RemoteStore<T> extends EventTarget {
   constructor(
     private readonly fetchSnapshot: () => Promise<T>,
     private readonly scoped?: ScopedRefresh<T>,
-  ) {
-    super();
-  }
+  ) {}
 
-  get = (): T => {
+  getSnapshot = (): T => {
     if (this.snapshot === undefined) throw new Error('Remote snapshot has not loaded');
     return this.snapshot;
   };
 
   subscribe = (listener: () => void, signal?: AbortSignal) => {
-    this.addEventListener('change', listener, signal === undefined ? undefined : { signal });
-    return () => this.removeEventListener('change', listener);
+    if (signal?.aborted) return () => {};
+    this.listeners.add(listener);
+    const dispose = () => {
+      this.listeners.delete(listener);
+      signal?.removeEventListener('abort', dispose);
+    };
+    signal?.addEventListener('abort', dispose, { once: true });
+    return dispose;
   };
 
   sync(revision: number, reconnect: boolean, id?: string) {
@@ -55,20 +60,30 @@ export class RemoteStore<T> extends EventTarget {
   }
 
   private async load() {
+    let next = this.snapshot;
     try {
       while (this.full || this.dirty.size) {
         const full = this.full || this.dirty.size > 100;
         const dirty = new Set(this.dirty);
         this.full = false;
         this.dirty.clear();
-        if (full) this.snapshot = await this.fetchSnapshot();
+        if (full) next = await this.fetchSnapshot();
         else {
           if (!this.scoped) throw new Error('Scoped refresh unavailable');
           const updated = await this.scoped.fetch([...dirty]);
-          if (this.snapshot === undefined) throw new Error('Missing remote snapshot for scoped update');
-          this.snapshot = this.scoped.merge(this.snapshot, updated, dirty);
+          if (next === undefined) throw new Error('Missing remote snapshot for scoped update');
+          next = this.scoped.merge(next, updated, dirty);
         }
-        if (!this.full && !this.dirty.size) this.dispatchEvent(new Event('change'));
+      }
+      if (JSON.stringify(this.snapshot) !== JSON.stringify(next)) {
+        this.snapshot = next;
+        for (const listener of this.listeners) {
+          try {
+            listener();
+          } catch (error) {
+            console.error(error);
+          }
+        }
       }
     } catch (error) {
       this.full = true;

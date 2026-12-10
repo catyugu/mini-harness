@@ -1,12 +1,17 @@
-import { ViewBoundary } from '@mini-harness/ui-slots/browser/slot';
-import { useLayoutEffect, useRef, useSyncExternalStore } from 'react';
+import { Slot } from '@mini-harness/ui-slots/browser/slot';
+import { useLayoutEffect, useRef } from 'react';
 import { Button, Icon, IconButton } from '@mini-harness/ui-components';
-import type { createRightTabs } from './right-tabs.ts';
+import type { PanelView } from './right-tabs.ts';
+import type { PropsLocale, SlotOutlet, SlotViewProps } from '@mini-harness/ui-slots/browser/api';
+import type { RightTabViewProps } from './api.ts';
+type PanelProps = Pick<PropsLocale<'layout'>, 't' | 'text'> & {
+  state: PanelView;
+  select(id?: string): void;
+  closeTab(id: string): void;
+  closePanel(): void;
+};
 
-type Tabs = ReturnType<typeof createRightTabs>;
-
-export function RightTabsHeader({ tabs }: { tabs: Tabs }) {
-  const state = useSyncExternalStore(tabs.subscribe, tabs.getSnapshot);
+export function RightTabsHeader({ state, select, closeTab, closePanel, t, text }: PanelProps) {
   const list = useRef<HTMLDivElement>(null);
   const seenFocus = useRef(state.focus);
   const active = useRef<HTMLButtonElement>(null);
@@ -15,7 +20,7 @@ export function RightTabsHeader({ tabs }: { tabs: Tabs }) {
   function reveal() {
     const current = active.current;
     const bar = list.current;
-    if (!current || !bar?.clientWidth || !tabs.panelOpen()) return;
+    if (!current || !bar?.clientWidth || !state.open) return;
     const bounds = bar.getBoundingClientRect();
     const item = current.parentElement!.getBoundingClientRect();
     if (item.left < bounds.left) bar.scrollLeft += Math.floor(item.left - bounds.left);
@@ -26,7 +31,7 @@ export function RightTabsHeader({ tabs }: { tabs: Tabs }) {
     const observer = new ResizeObserver(reveal);
     observer.observe(list.current!);
     return () => observer.disconnect();
-  }, [tabs]);
+  }, [state.open]);
   useLayoutEffect(() => {
     reveal();
     if (seenFocus.current === state.focus) return;
@@ -40,14 +45,14 @@ export function RightTabsHeader({ tabs }: { tabs: Tabs }) {
   return (
     <header>
       <span className="right-start-title" hidden={Boolean(state.active)}>
-        Start
+        {t('start')}
       </span>
       <div
         ref={list}
         id="rightTabList"
         className="right-tab-list"
         role="tablist"
-        aria-label="Workspace tabs"
+        aria-label={t('workspaceTabs')}
         onKeyDown={(event) => {
           if (!(event.target instanceof HTMLButtonElement) || event.target.role !== 'tab') return;
           const target = event.target;
@@ -70,7 +75,7 @@ export function RightTabsHeader({ tabs }: { tabs: Tabs }) {
               return;
           }
           event.preventDefault();
-          tabs.select(state.tabs[next]?.id);
+          select(state.tabs[next]?.id);
         }}
       >
         {state.tabs.map(({ id, title }, index) => {
@@ -81,20 +86,20 @@ export function RightTabsHeader({ tabs }: { tabs: Tabs }) {
                 ref={selected ? active : undefined}
                 variant="quiet"
                 id={id + '-select'}
-                title={title}
+                title={text(title)}
                 role="tab"
                 aria-selected={selected}
                 aria-controls={id}
                 tabIndex={selected || (!state.active && index === 0) ? 0 : -1}
-                onClick={() => tabs.select(id)}
+                onClick={() => select(id)}
               >
-                {title}
+                {text(title)}
               </Button>
               <IconButton
                 id={id + '-close'}
                 name="close"
-                label={'Close tab ' + title}
-                onClick={() => tabs.close(id)}
+                label={t('closeTab', { title: text(title) })}
+                onClick={() => closeTab(id)}
               />
             </div>
           );
@@ -103,23 +108,30 @@ export function RightTabsHeader({ tabs }: { tabs: Tabs }) {
       <IconButton
         id="inspectorHome"
         name="plus"
-        label="Workspace panel home"
+        label={t('panelHome')}
         hidden={!state.tabs.length}
-        onClick={() => tabs.select()}
+        onClick={() => select()}
       />
       <IconButton
         ref={close}
         id="inspectorClose"
         name="close"
-        label="Close workspace panel"
-        onClick={() => tabs.setPanel(false, true)}
+        label={t('closePanel')}
+        onClick={() => closePanel()}
       />
     </header>
   );
 }
 
-export function RightTabsBody({ tabs }: { tabs: Tabs }) {
-  const state = useSyncExternalStore(tabs.subscribe, tabs.getSnapshot);
+export function RightTabsBody({
+  state,
+  outlet,
+  t,
+  text,
+}: Pick<PropsLocale<'layout'>, 't' | 'text'> & {
+  state: PanelView;
+  outlet: SlotOutlet<SlotViewProps & Omit<RightTabViewProps<unknown>, 'signal'>>;
+}) {
   return (
     <div id="inspectorContent" className="right-content">
       <div className="right-start" hidden={Boolean(state.active)}>
@@ -129,8 +141,8 @@ export function RightTabsBody({ tabs }: { tabs: Tabs }) {
               <Button key={id} onClick={() => entry.open(state.scope!)}>
                 <Icon name={entry.icon} />
                 <span>
-                  <strong>{entry.title}</strong>
-                  <small>{entry.description}</small>
+                  <strong>{text(entry.title)}</strong>
+                  <small>{text(entry.description)}</small>
                 </span>
               </Button>
             ))}
@@ -138,7 +150,7 @@ export function RightTabsBody({ tabs }: { tabs: Tabs }) {
       </div>
       {state.scope &&
         state.tabs.map(
-          ({ id, View, data, signal }) =>
+          ({ id, type, data, signal }) =>
             signal && (
               <section
                 key={id}
@@ -148,14 +160,13 @@ export function RightTabsBody({ tabs }: { tabs: Tabs }) {
                 aria-labelledby={id + '-select'}
                 hidden={state.active !== id}
               >
-                <ViewBoundary fallback={<p role="alert">Could not display this tab.</p>}>
-                  <View
-                    data={data}
-                    scope={state.scope!}
-                    signal={signal}
-                    active={state.open && state.active === id}
-                  />
-                </ViewBoundary>
+                <Slot
+                  outlet={outlet}
+                  entryKey={type}
+                  signal={signal}
+                  owner={{ data, scope: state.scope!, active: state.open && state.active === id }}
+                  fallback={<p role="alert">{t('tabError')}</p>}
+                />
               </section>
             ),
         )}

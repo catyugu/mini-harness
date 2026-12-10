@@ -1,9 +1,10 @@
 import { Context, Service } from 'mini-harness/cordis';
-import { api, data, readEvents, wait, AuthenticationError } from './http.ts';
+import { wait, AuthenticationError } from './http.ts';
+import { call, stream } from './remote.ts';
 import { browserModules } from './modules.ts';
 import { BrowserProjections } from './projections.ts';
-import type { BrowserProfile } from '@mini-harness/transport/client-bootstrap';
-import type { ProjectionNotice } from '@mini-harness/transport/projection-notice';
+import { bootstrapEndpoint, type BrowserProfile } from '@mini-harness/transport/client-bootstrap';
+import { changesEndpoint } from '@mini-harness/transport/projection-notice';
 
 /** A hash-only navigation does not reload ESM modules. Recover by reloading with the new credential. */
 function acceptTokenFromUrl() {
@@ -15,26 +16,24 @@ function acceptTokenFromUrl() {
   return changed;
 }
 
-function showAuthenticationError(error: AuthenticationError) {
+function showAuthenticationError(error: AuthenticationError, ctx: Context) {
   const status = document.getElementById('startupStatus');
   if (!status) return;
   status.hidden = false;
-  status.textContent = error.message;
+  status.textContent = ctx.get('locale')?.formatError(error) ?? error.message;
 }
 
-async function observe(projections: BrowserProjections, signal: AbortSignal) {
+async function observe(ctx: Context, projections: BrowserProjections, signal: AbortSignal) {
   let backoff = 300;
   while (!signal.aborted) {
     try {
       const connectedAt = performance.now();
-      await readEvents<ProjectionNotice>(await api('/changes', { signal }), (event) => {
-        void projections.dispatch(event);
-      });
+      for await (const event of stream(changesEndpoint, {}, signal)) await projections.dispatch(event);
       if (performance.now() - connectedAt > 10000) backoff = 300;
     } catch (error) {
       if (signal.aborted) break;
       if (error instanceof AuthenticationError) {
-        showAuthenticationError(error);
+        showAuthenticationError(error, ctx);
         break; // A stale token will not heal through connection retries.
       }
       // Transient disconnections retry with a complete revision snapshot.
@@ -49,7 +48,7 @@ async function boot() {
   const signal = ctx.fiber.signal;
   const report = (error: Error) => ctx.emit('browser/error', error);
   const projections = new BrowserProjections((domain, error) => {
-    if (error instanceof AuthenticationError) showAuthenticationError(error);
+    if (error instanceof AuthenticationError) showAuthenticationError(error, ctx);
     else
       report(
         new Error(
@@ -61,7 +60,7 @@ async function boot() {
 
   let currentFailures = new Map<string, string>();
   const applyGraph = async (snapshot: BrowserProfile) => {
-    const failures = await modules.sync(snapshot);
+    const failures = new Map(await modules.sync(snapshot));
     for (const [id, message] of Object.entries(snapshot.errors ?? {})) {
       failures.set(id, new Error('Browser publication failed: ' + message));
     }
@@ -91,10 +90,11 @@ async function boot() {
     apply: (profile: BrowserProfile) =>
       latest && latest.epoch !== profile.epoch ? latest.applying : apply(profile),
     failure: (id: string) => currentFailures.get(id),
+    refresh,
   });
   async function refresh() {
     const epoch = latest?.epoch;
-    const profile = await data<BrowserProfile>('/bootstrap', { signal });
+    const profile = await call(bootstrapEndpoint, {}, signal);
     if (latest?.epoch !== epoch && latest?.epoch !== profile.epoch) return;
     const failures = await apply(profile);
     if (failures.size) report(new Error('Browser plugins failed: ' + [...failures.keys()].join(', ')));
@@ -103,7 +103,7 @@ async function boot() {
     await refresh();
     ctx.miniProjections.register('plugins', { sync: refresh });
     void ctx.fiber
-      .run((signal) => observe(projections, signal))
+      .run((signal) => observe(ctx, projections, signal))
       .catch((error) => {
         if (!signal.aborted) report(error);
       });

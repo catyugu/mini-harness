@@ -1,23 +1,65 @@
 import type { ComponentType } from 'react';
 import { Service } from 'mini-harness/cordis';
 import { KeyedRegistry } from '@mini-harness/ui-runtime/keyed-registry';
-import type { SlotOptions, SlotKind, SlotName, SlotOutlet, SlotView, SlotViewProps } from './api.ts';
+import type {
+  BoundProps,
+  Injection,
+  LocaleFace,
+  LocaleNamespace,
+  PropsLocale,
+  SlotMap,
+  SlotOptions,
+  SlotKind,
+  SlotName,
+  SlotOutlet,
+  SlotOwnerProps,
+  SlotView,
+  SlotViewProps,
+} from './api.ts';
+import { bindView } from './bind.tsx';
 
 type View = ComponentType<SlotViewProps>;
 
-type Entry = { View: View; order: number };
+type Entry = { View: View; key: string; order: number };
 type SlotKey = string | View;
 
 interface Outlet {
   update(entries: readonly Entry[]): void;
   kind: SlotKind;
+  outlet?: SlotOutlet;
 }
 
 export class SlotRegistry {
   private readonly owners = new Map<SlotName, Outlet>();
   private readonly entries = new Map<SlotName, KeyedRegistry<SlotKey, Entry>>();
   private nextId = 0;
-  declare(name: SlotName, kind: SlotKind): SlotOutlet {
+  private locale?: LocaleFace;
+
+  installLocale(locale: LocaleFace) {
+    Service.caller(this).effect(() => {
+      if (this.locale) throw new Error('Locale renderer is already installed');
+      this.locale = locale;
+      return () => {
+        delete this.locale;
+      };
+    });
+  }
+
+  bind<P extends object, I extends Injection, N extends LocaleNamespace>(
+    inject: (owner: P) => I,
+    View: ComponentType<P & BoundProps<I> & PropsLocale<N>>,
+    namespace: N,
+  ): ComponentType<P> {
+    const locale = this.locale;
+    if (!locale) throw new Error('A localized view requires the locale service');
+    return bindView(inject, View, { face: locale, namespace });
+  }
+
+  declare<N extends SlotName>(
+    name: N,
+    kind: SlotMap[N]['kind'],
+  ): SlotOutlet<SlotViewProps & SlotOwnerProps<N>> {
+    const caller = Service.caller(this);
     const active = new Map<Entry, { view: SlotView; lifetime: AbortController }>();
     const listeners = new Set<() => void>();
     let snapshot: readonly SlotView[] = [];
@@ -33,13 +75,19 @@ export class SlotRegistry {
           const previous = active.get(entry);
           if (previous) return previous.view;
           const lifetime = new AbortController();
-          const view = { id: this.nextId++, View: entry.View, signal: lifetime.signal };
+          const view = { id: this.nextId++, key: entry.key, View: entry.View, signal: lifetime.signal };
           active.set(entry, { view, lifetime });
           return view;
         });
         if (next.length === snapshot.length && next.every((view, index) => view === snapshot[index])) return;
         snapshot = next;
-        for (const notify of listeners) notify();
+        for (const notify of listeners) {
+          try {
+            notify();
+          } catch (error) {
+            caller.logger.error(error);
+          }
+        }
       },
     };
     Service.caller(this).effect(() => {
@@ -51,19 +99,32 @@ export class SlotRegistry {
         owner.update([]);
       };
     });
-    return {
+    const outlet = {
+      kind,
       getSnapshot: () => snapshot,
-      subscribe(listener) {
+      subscribe(listener: () => void) {
         listeners.add(listener);
         return () => listeners.delete(listener);
       },
     };
+    owner.outlet = outlet;
+    return outlet as SlotOutlet<SlotViewProps & SlotOwnerProps<N>>;
   }
 
-  register(name: SlotName, View: View, { key, order = 0, priority = 0 }: SlotOptions = {}) {
+  outlet<N extends SlotName>(name: N): SlotOutlet<SlotViewProps & SlotOwnerProps<N>> {
+    const outlet = this.owners.get(name)?.outlet;
+    if (!outlet) throw new Error('Undeclared slot: ' + name);
+    return outlet as SlotOutlet<SlotViewProps & SlotOwnerProps<N>>;
+  }
+
+  register<N extends SlotName>(
+    name: N,
+    View: ComponentType<SlotViewProps & SlotOwnerProps<N>>,
+    { key, order = 0, priority = 0 }: SlotOptions = {},
+  ) {
     if (typeof View !== 'function' && (!View || typeof View !== 'object' || !('$$typeof' in View)))
       throw new Error('Invalid slot component: ' + name);
-    return this.add(name, key ?? View, { View, order }, priority);
+    return this.add(name, key ?? (View as View), { View: View as View, key: key ?? '', order }, priority);
   }
 
   private add(name: SlotName, key: SlotKey, entry: Entry, priority: number) {
