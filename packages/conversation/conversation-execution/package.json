@@ -21,7 +21,13 @@
     "./sdk/conversation-execution": "./src/api.ts",
     "./sdk/conversation-execution/events": "./src/execution-events.ts",
     "./sdk/conversation-execution/strategy": "./src/execution-api.ts",
-    "./locale/en.json": "./locale/en.json"
+    "./locale/en.json": "./locale/en.json",
+    "./wire": "./src/shared/wire.ts",
+    "./endpoints": "./src/shared/endpoints.ts",
+    "./sdk/conversation-execution/endpoints": "./src/shared/endpoints.ts",
+    "./sdk/conversation-execution/wire": "./src/shared/wire.ts",
+    "./sdk/conversation-execution/tool-record": "./src/shared/tool-record.ts",
+    "./locale/zh.json": "./locale/zh.json"
   },
   "dependencies": {
     "@mini-harness/agent": "workspace:*",

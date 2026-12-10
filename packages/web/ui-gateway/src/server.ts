@@ -1,3 +1,4 @@
+import { shutdownEndpoint } from '@mini-harness/transport/client-bootstrap';
 import { DomainError } from '@mini-harness/platform/errors';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import {
@@ -67,6 +68,10 @@ const importMap = {
       }),
     ),
     ...reactImports,
+    typebox: '/vendor/typebox/typebox.js',
+    'typebox/value': '/vendor/typebox/value.js',
+    '@earendil-works/pi-ai/providers/model-schema': '/vendor/typebox/pi-model-schema.js',
+    '@earendil-works/pi-ai/providers/compat-schema': '/vendor/typebox/pi-compat-schema.js',
   },
 };
 
@@ -105,6 +110,10 @@ function openAsset(path: string) {
 
 export function webServer(ctx: Context, token: () => string, shutdown: () => void) {
   const routes = ctx.harnessRoutes;
+  routes.register(shutdownEndpoint, (_, { response }) => {
+    response.once('finish', shutdown);
+    return { pid: process.pid };
+  });
   const upgrades = ctx.harnessUpgrades;
   const gateway = ctx.harnessGateway;
   ctx.provide('harnessNetwork', {
@@ -203,11 +212,8 @@ export function webServer(ctx: Context, token: () => string, shutdown: () => voi
       ) {
         throw new HttpError('forbidden', 'Origin not allowed');
       }
-      if (pathname === '/api/shutdown' && req.method === 'POST') {
-        if (remote) throw new HttpError('forbidden', 'Shutdown requires local access');
-        res.once('finish', shutdown);
-        return json(res, 202, { pid: process.pid });
-      }
+      if (remote && pathname === shutdownEndpoint.path)
+        throw new HttpError('forbidden', 'Shutdown requires local access');
       const result = routes.dispatch(req, res, url);
       if (result) return await result;
       throw new HttpError('not_found', 'Not found');

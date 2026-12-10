@@ -8,7 +8,9 @@
     "./limits": "./src/shared/limits.ts",
     "./plugin/agent": "./src/manifests/agent.ts",
     "./sdk/agent": "./src/api.ts",
-    "./locale/en.json": "./locale/en.json"
+    "./locale/en.json": "./locale/en.json",
+    "./config": "./src/shared/config.ts",
+    "./locale/zh.json": "./locale/zh.json"
   },
   "dependencies": {
     "@mini-harness/llm": "workspace:*",

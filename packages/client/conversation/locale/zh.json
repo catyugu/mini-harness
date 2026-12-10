@@ -1,0 +1,8 @@
+{
+  "meta": {
+    "mini-harness/plugins/conversation": {
+      "title": "对话",
+      "description": "显示选中的对话及其操作控件。"
+    }
+  }
+}

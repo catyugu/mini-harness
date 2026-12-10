@@ -1,0 +1,8 @@
+{
+  "meta": {
+    "mini-harness/plugins/agent-prompt": {
+      "title": "提示词",
+      "description": "组合系统提示词。"
+    }
+  }
+}

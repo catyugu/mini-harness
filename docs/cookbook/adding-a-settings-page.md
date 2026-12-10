@@ -1,23 +1,29 @@
 # Add plugin settings
 
-Use the native Entry Config schema as the source of truth. Register a plugin-owned browser configuration view with `miniSettingsRegistry.registerPlugin(browserPluginId(ctx), View)` for the Plugins page, or contribute controls to a Settings section. The renderer owns all controls, layout and save behavior; the schema validates writes.
+Use one shared object schema for Host validation, public-field declaration and the Client type. Compose the view through Renderer and persist through the existing Profile owner.
 
-## 1. Define and validate configuration
+## 1. Declare public configuration
 
-The [Greeting service](../examples/greeting-service/plugin.ts) defines a prefix with `defineConfig` from `mini-harness/configuration`. [Task notes](../examples/task-notes/plugin.ts) adds a label with a default and a refinement that rejects blank strings. Native schema validation supplies the effective config before activation.
+The [Task notes shared schema](../examples/task-notes/shared.ts) wraps a TypeBox object with `publicConfigSchema` from `mini-harness/config-schema`. The Host passes that object to `defineConfig` from `mini-harness/configuration`; its optional refinement enforces semantic rules. The helper marks properties as public and editable. Annotate fields individually when only part of the Config is public or writable. Keep credentials private.
 
-Read the validated `config` argument in `apply`. Plugins that handle `internal/update` in place can read their Fiber's effective configuration when they need the current value. See [Plugin API](../../packages/plugins/plugin-api/README.md) for configuration contracts.
+Host `apply(ctx, config)` receives the validated native value. An in-place Host update handler may read `ctx.fiber.effectiveConfig`. The Client obtains a mirror of public values by Entry identity, not by receiving another Config argument.
 
-## 2. Bind a custom control
+## 2. Bind the view
 
-The [Task notes browser entry](../examples/task-notes/web.tsx) injects `miniSettingsRegistry` and imports shared controls. It obtains its identity with `browserPluginId(ctx)` and its Entry configuration with `browserPluginSettings(ctx)` from `mini-harness/ui-runtime/plugin-settings`.
+In Client setup call `clientConfig(ctx, ConfigSchema)` from `mini-harness/ui-runtime/config`. Use the explicit `entryId` and `target` arguments when editing another declared owner or Harness Home. The returned form exposes current/inherited values, authored override, version, editability and a read-only reason.
 
-Define a section with `registerSection` for your browser Entry lifetime or use an existing section ID such as `general`. Register a `SettingsContribution` with that `sectionId` and the Entry configuration directly on the registry. The contribution's `View(context)` uses `useSettingsField(context, 'label')` from `mini-harness/ui-settings/field`. The hook reads the accepted value, writes through the configuration owner, and exposes pending status and validation errors. Use primitives for controls and field layout, and the render context's signal for additional listeners.
+Declare a section with `miniSettings.registerSection({ id, title: { en, zh }, icon, order })`, or use `general`. Bind an observable form with `miniSlots.bind(() => ({ hooks: { config }, save: config.save, restore: config.restore }), View, namespace)`. The component receives `useConfig(selector)`, commands and translation helpers. Register it in `settings.section.<id>`; an Entry detail view instead uses `settings.plugin` with `key: config.id`.
 
-## 3. Enable and verify the example
+Save supplies only editable public fields and the draft's captured version through `save(config, version)`. Its `Partial<T>` input permits omitting required public read-only fields; the submitted editable subset replaces the prior one, with omitted editable fields removed before applying Config defaults. The Host preserves private and read-only source fields; restore uses `restore(version)`. `ConfigurationForm` takes the initial snapshot and renders its fields from a local draft baseline. External mirror updates preserve unsaved inputs; stale submissions conflict rather than silently adopting a newer version. Only a successful save or restore resets the form to its accepted snapshot. A one-field immediate control captures the current version at its change event. The Host validates the full candidate while preserving private fields. Restore removes the selected layer's override. Do not hardcode defaults or create another preference file, update service or write queue in the page.
 
-Build and activate Task notes using its ordinary Host package name; its `/client` export is discovered automatically. Open **Settings → Task notes** and change **Task note label**. New notes should use the accepted value without restarting the plugin. When you enter a blank label, Settings should show the validation error and keep the last accepted value. Reload to check that it persists. Disable the plugin to confirm its contribution disappears. See the [Task notes setup](../examples/task-notes/README.md).
+## 3. Verify the existing workflow
 
-The Profile composition path reconciles changes before the Host persists its user layer. A settings renderer does not own another preference file. Store service credentials with `harnessPluginSecrets`; browser entries receive their config, so secrets do not belong in those fields.
+Build and activate the [Task notes example](../examples/task-notes/README.md). Change its label, reject a blank label, reload and confirm persistence. Change language while a draft is open and verify that the draft stays mounted. Disable the Entry and confirm its contribution is withdrawn. Check narrow and desktop layouts. Use the view signal for view-specific requests; typed remote calls combine it with plugin lifetime.
 
-[Settings](../../packages/settings/README.md) documents registration and binding lifetimes. [Profiles](../profiles.md) owns layer precedence and `live` declarations; [live-settings tests](../../test/system/live-settings.test.ts) cover update behavior.
+## 中文要点
+
+表单在打开时捕获版本，外部镜像变化保留未提交输入；`save(config, version)` 与 `restore(version)` 必须使用草稿的基线版本。成功返回后才重置草稿，过期提交返回冲突。
+
+同一份 schema 同时负责 Host 校验、公开字段及客户端类型。在 setup 中创建 `clientConfig`，通过 `miniSlots.bind` 注入只读选择器 hook 和命令；组件不持有配置服务。保存提交完整可编辑字段及版本，恢复继承移除当前写入层的覆盖。设置页面不维护第二份已接受配置、不新建偏好文件，也不复制默认值。
+
+See [Settings](../../packages/settings/README.md), [Profiles](../profiles.md) and [React rules](../code-style/react.md).

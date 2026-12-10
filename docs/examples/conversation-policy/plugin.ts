@@ -1,17 +1,13 @@
+import { ConfigSchema } from './shared.ts';
 import { defineConfig } from 'mini-harness/configuration';
 import type { Context } from 'mini-harness/cordis';
 import type { StepContext } from 'mini-harness/conversation-execution/events';
 import type { NativeMessage } from 'mini-harness/llm';
 import type { ToolDefinition } from 'mini-harness/tools';
 
-export const Config = defineConfig({
-  type: 'object',
-  properties: { mode: { enum: ['read-only', 'standard'], default: 'read-only' } },
-  additionalProperties: false,
-});
+export const Config = defineConfig(ConfigSchema);
 
 export const metadata = {
-  publicConfig: ['mode'],
   title: 'Example conversation policy',
   description: 'A model-context contribution and a replaceable tool policy',
 };

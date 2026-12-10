@@ -1,27 +1,9 @@
+import { ConfigSchema } from './shared/config.ts';
 import { defineConfig } from '@mini-harness/plugin-api/configuration';
-import {
-  defaultMessageMode,
-  messageModes,
-  type MessageMode,
-} from '@mini-harness/conversation-execution/stream';
+import { type MessageMode } from '@mini-harness/conversation-execution/stream';
 import type { Context } from 'mini-harness/cordis';
-import { Type } from 'typebox';
 
-export const Config = defineConfig(
-  Type.Object(
-    {
-      messageMode: Type.Union(
-        messageModes.map((mode) => Type.Literal(mode)),
-        { default: defaultMessageMode },
-      ),
-    },
-    { additionalProperties: false },
-  ),
-);
-
-export const metadata = {
-  publicConfig: ['messageMode'],
-};
+export const Config = defineConfig(ConfigSchema);
 
 export function apply(ctx: Context) {
   ctx.on('runs/default-message-mode', () => {

@@ -1,18 +1,18 @@
 # Frontend composition
 
-The Web interface is a separate Cordis graph. Server services publish a bootstrap and change feed; [UI Runtime](../../packages/client/ui-runtime/README.md) loads browser modules and synchronizes remote projections. Browser features declare their dependencies just as server features do. The [Web Profile](../../profiles/web.yml) mounts the Agent browser view on the Agent entry. The same configuration owner serves the Web and Headless Profiles.
+The Web interface is a separate Cordis graph. Server services publish a bootstrap and change feed; [UI Runtime](../../packages/client/ui-runtime/README.md) loads browser modules and synchronizes remote projections. Browser features declare their dependencies just as server features do. The [Web Profile](../../profiles/web.patch.yml) mounts the Agent browser view on the Agent entry. The same configuration owner serves the Web and Headless Profiles.
 
-| Layer                                                          | Owner                                                              |
-| -------------------------------------------------------------- | ------------------------------------------------------------------ |
-| Visual tokens and scheme                                       | [UI Theme](../../packages/client/ui-theme/README.md)               |
-| Shared controls and icons                                      | [UI Components](../../packages/client/ui-components/README.md)     |
-| Markdown and math rendering                                    | [UI Markdown](../../packages/client/ui-markdown/README.md)         |
-| Outlet registry and renderer selection                         | [UI Slots](../../packages/client/ui-slots/README.md)               |
-| Responsive frame, pages, dialogs and workspace tabs            | [UI Layout](../../packages/client/ui-layout/README.md)             |
-| Conversation selection, drafts, history and composer contracts | [Conversation](../../packages/conversation/conversation/README.md) |
-| Configuration UI contributions                                 | [Settings](../../packages/settings/README.md)                      |
+| Layer                                                                             | Owner                                                              |
+| --------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| Visual tokens and scheme                                                          | [UI Theme](../../packages/client/ui-theme/README.md)               |
+| Shared controls and icons                                                         | [UI Components](../../packages/client/ui-components/README.md)     |
+| Markdown and math rendering                                                       | [UI Markdown](../../packages/client/ui-markdown/README.md)         |
+| Outlet registry and renderer selection                                            | [UI Slots](../../packages/client/ui-slots/README.md)               |
+| Responsive frame, pages, dialogs and workspace tabs                               | [UI Layout](../../packages/client/ui-layout/README.md)             |
+| Conversation selection, independent Session Models, drafts and composer contracts | [Conversation](../../packages/conversation/conversation/README.md) |
+| Configuration UI contributions                                                    | [Settings](../../packages/settings/README.md)                      |
 
-The Web Profile composes shared browser services separately from default views. A feature can contribute a page, replace a keyed renderer, or use the same services from its own view. A keyed renderer can replace presentation while keeping drafts, selection and the Run projection. Mounting and disposal belong to the appropriate activation or view lifetime; do not retain a removed view's signal or listeners. Shared components and tokens are optional building blocks; features supply their own React views and native CSS. Direct DOM rendering is limited to isolated renderer hosts, such as Markdown and CodeMirror, and browser APIs that require DOM access. The startup stylesheet declares the reset, theme, primitives, components and layout layers. Unlayered feature styles override these defaults regardless of activation order. Verify narrow and wide layouts.
+The Web Profile composes shared browser services separately from default views. Renderer injection provides business components with typed selectors, commands and locale; they do not hold Context or domain services. A feature can contribute a page, replace a keyed renderer, or use the same services from its own view. A keyed renderer can replace presentation while keeping drafts, selection and each independently retained Client Session Model. Mounting and disposal belong to the appropriate activation or view lifetime; do not retain a removed view's signal or listeners. Shared components and tokens are optional building blocks; features supply their own React views and native CSS. Direct DOM rendering is limited to isolated renderer hosts, such as Markdown and CodeMirror, and browser APIs that require DOM access. The startup stylesheet declares the reset, theme, primitives, components and layout layers. Unlayered feature styles override these defaults regardless of activation order. Verify narrow and wide layouts.
 
 See the [UI design rules](../code-style/ui-design.md) for visual ownership and component reuse.
 
@@ -25,3 +25,11 @@ Right Tabs owns workspace panel visibility, ordered resource descriptors and sel
 Files owns browsing, search and path completion. Git Diff contributes change views. File Preview renders workspace files, session-owned attachments and draft resources. The server selects the scoped File Access provider; the browser opens typed resources in workspace-owned tabs or media dialogs. Sessions retains original attachment bytes. The raw user text and history preserve the resource reference; presentation is a projection.
 
 See [transport](transport.md), [UI cookbook](../cookbook/adding-a-ui-component.md) and [browser examples](../examples/README.md).
+
+## Client state and localization
+
+`miniSessions.acquire(id, signal)` retains one Session Model shared by consumers of that identity. It owns history, branch, replay, queue, failures and the mutation guard. Selected IDs are separate interaction state, and changing selection releases only that view's claim. Other views may keep the model alive; the last release stops browser synchronization without stopping server work.
+
+Public Config mirrors have Entry identity and independent lifetime. A ConfigForm adds inherited/override/version/editability metadata to that read-only source, while Profile owns every commit. Locale uses the Home target. Feature dictionaries and bilingual static metadata are resolved by Renderer, so language changes do not recreate settings controls, dialogs or drafts.
+
+客户端会话模型按 ID 独立持有，选择状态只决定视图当前指向。只读配置镜像按 Entry 持有，Profile 负责提交。Renderer 统一注入选择器 hook、操作回调和本地化，业务组件不直接读取服务；语言变化与普通配置更新保持组件身份。

@@ -72,8 +72,9 @@ test(
   { timeout: 15000 },
   async (t) => {
     const forkEntered = gate();
-    const releaseFork = gate();
-    t.after(releaseFork.release);
+    // Child completion notices must arrive after the parent tool-batch assertion.
+    const releaseChildren = gate();
+    t.after(releaseChildren.release);
     let inheritedContext: { role: string; content: string }[] = [];
     let emptyContext: typeof inheritedContext = [];
     const { app } = await fixture(
@@ -95,11 +96,12 @@ test(
         if (input?.endsWith('] Continue with inherited context')) {
           inheritedContext = messages;
           forkEntered.release();
-          await releaseFork.promise;
+          await releaseChildren.promise;
           return 'Forked answer';
         }
         if (input?.endsWith('] Start with no context')) {
           emptyContext = messages;
+          await releaseChildren.promise;
           return 'Spawned answer';
         }
         return last?.role === 'tool' ? 'Batch finished' : 'Notice acknowledged';
@@ -156,7 +158,7 @@ test(
       assert.deepEqual(toolRecords(execution.history(sessionId).timeline), []);
     }
     assert.equal(execution.currentRun(fork.sessionId)?.id, fork.runId);
-    releaseFork.release();
+    releaseChildren.release();
     await waitUntil(
       () => activeRunCount(ctx),
       (count) => count === 0,

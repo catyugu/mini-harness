@@ -7,7 +7,9 @@
     "./plugin/agent-reasoning/client": "./src/browser/setup.tsx"
   },
   "dependencies": {
+    "react": "19.3.1",
+    "@mini-harness/client-conversation": "workspace:*",
     "@mini-harness/ui-components": "workspace:*",
-    "react": "19.3.1"
+    "@mini-harness/ui-slots": "workspace:*"
   }
 }

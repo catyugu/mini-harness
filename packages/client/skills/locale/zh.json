@@ -1,0 +1,9 @@
+{
+  "meta": {
+    "mini-harness/plugins/ui-skills": {
+      "title": "技能界面",
+      "description": "在浏览器中查看和管理可用技能。",
+      "icon": "skills"
+    }
+  }
+}

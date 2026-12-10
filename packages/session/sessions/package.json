@@ -17,13 +17,16 @@
     "./sdk/sessions/persistence": "./src/persistence.ts",
     "./sdk/sessions/identity": "./src/shared/identity.ts",
     "./sdk/sessions/display-record": "./src/shared/display-record.ts",
-    "./locale/en.json": "./locale/en.json"
+    "./locale/en.json": "./locale/en.json",
+    "./endpoints": "./src/shared/endpoints.ts",
+    "./sdk/sessions/endpoints": "./src/shared/endpoints.ts",
+    "./locale/zh.json": "./locale/zh.json"
   },
   "dependencies": {
     "@mini-harness/cordis-include": "workspace:*",
     "@mini-harness/platform": "workspace:*",
     "@mini-harness/plugin-api": "workspace:*",
-    "@mini-harness/workspaces": "workspace:*",
-    "@mini-harness/transport": "workspace:*"
+    "@mini-harness/transport": "workspace:*",
+    "@mini-harness/workspaces": "workspace:*"
   }
 }

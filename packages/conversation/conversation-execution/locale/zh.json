@@ -1,0 +1,20 @@
+{
+  "meta": {
+    "mini-harness/plugins/conversation-execution": {
+      "title": "对话执行",
+      "description": "协调对话运行与排队输入。"
+    },
+    "mini-harness/plugins/conversation-execution-web": {
+      "title": "对话执行 API",
+      "description": "向浏览器提供运行、队列和对话分支操作。"
+    },
+    "mini-harness/plugins/run-execution": {
+      "title": "运行执行",
+      "description": "为一次对话运行执行智能体。"
+    },
+    "mini-harness/plugins/tool-presentation": {
+      "title": "工具调用展示",
+      "description": "将工具活动与输出映射到对话记录。"
+    }
+  }
+}

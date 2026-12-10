@@ -1,9 +1,4 @@
-import type { PluginInfo } from '@mini-harness/plugin-api/descriptor';
+import type { Static } from '@mini-harness/transport/endpoint';
+import type { PluginMetadataSchema } from './endpoints.ts';
 
-export interface PluginMetadata extends Pick<PluginInfo, 'title' | 'description' | 'icon'> {
-  id: string;
-  external: boolean;
-  module?: string;
-  error?: string;
-  state: 'disabled' | 'inactive' | 'ready' | 'failed';
-}
+export type PluginMetadata = Static<typeof PluginMetadataSchema>;

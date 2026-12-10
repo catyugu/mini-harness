@@ -1,16 +1,9 @@
-import {
-  useId,
-  useImperativeHandle,
-  useMemo,
-  useRef,
-  useState,
-  useSyncExternalStore,
-  type ReactNode,
-  type Ref,
-} from 'react';
+import { useId, useImperativeHandle, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { ModelChoice } from '@mini-harness/llm/vocabulary';
 import { Button, Icon, usePopover, type FloatingOptions } from '@mini-harness/ui-components';
-import type { ModelsData } from './api.ts';
+import type { ModelPickerProps } from './api.ts';
+import type { ModelDirectory } from '@mini-harness/models/providers';
+import type { PropsLocale, SnapshotSelector } from '@mini-harness/ui-slots/browser/api';
 
 const placement: FloatingOptions = { width: 300, maxHeight: 420, align: 'end', prefer: 'above' };
 function matches(label: string, term: string) {
@@ -22,32 +15,21 @@ function matches(label: string, term: string) {
 }
 const key = ({ provider, id }: ModelChoice) => JSON.stringify([provider, id]);
 
-export interface ModelPickerHandle {
-  open(): void;
-}
-
 export function ModelPicker({
-  catalog,
+  useCatalog,
+  t,
   choice,
   select,
   clear,
   signal,
-  emptyLabel = 'Choose model',
+  emptyLabel,
   label,
   variant,
   ref,
-}: {
-  catalog: ModelsData;
-  choice: ModelChoice | null;
-  select(model: ModelChoice): void;
-  clear?(): void;
-  signal: AbortSignal;
-  emptyLabel?: string;
-  label?: string;
-  variant?: 'quiet' | 'secondary';
-  ref?: Ref<ModelPickerHandle>;
-}) {
-  const { models, providers } = useSyncExternalStore(catalog.subscribe, catalog.get);
+}: ModelPickerProps &
+  PropsLocale<'models'> & { signal: AbortSignal; useCatalog: SnapshotSelector<ModelDirectory> }) {
+  emptyLabel ??= t('chooseModel');
+  const { models, providers } = useCatalog((value) => value);
   const { trigger, panel, show, hide, isOpen } = usePopover(signal, placement);
   const [query, setQuery] = useState('');
   const [cursor, setCursor] = useState<string>();
@@ -139,7 +121,7 @@ export function ModelPicker({
         className="model-select"
         aria-haspopup="listbox"
         aria-controls={listId + '-picker'}
-        aria-label={label ?? (selected ? 'Model: ' + selected.name : emptyLabel)}
+        aria-label={label ?? (selected ? t('modelLabel', { name: selected.name }) : emptyLabel)}
         title={selected ? provider(selected.provider) + ' / ' + selected.id : ''}
         onClick={() => (isOpen() ? hide() : open())}
       >
@@ -152,11 +134,11 @@ export function ModelPicker({
           className="model-search ui-input"
           type="search"
           role="combobox"
-          aria-label="Search models"
+          aria-label={t('searchModels')}
           aria-controls={listId}
           aria-autocomplete="list"
           aria-expanded={true}
-          placeholder="Search models"
+          placeholder={t('searchModels')}
           aria-activedescendant={highlighted === undefined ? undefined : optionId(highlighted)}
           value={query}
           onChange={({ currentTarget }) => {
@@ -179,7 +161,7 @@ export function ModelPicker({
             }
           }}
         />
-        <div id={listId} className="model-results" role="listbox" aria-label="Configured models">
+        <div id={listId} className="model-results" role="listbox" aria-label={t('configuredModels')}>
           {showEmpty && control('', () => choose(), emptyLabel)}
           {[...groups].map(([id, variants]) => (
             <div key={id} role="group" aria-label={provider(id)}>
@@ -193,7 +175,7 @@ export function ModelPicker({
                   <span className="model-option-label">
                     <strong>{model.name}</strong>
                     {model.id !== model.name && <small>{model.id}</small>}
-                    <small>{model.input.includes('image') ? 'Text and images' : 'Text only'}</small>
+                    <small>{t(model.input.includes('image') ? 'textImages' : 'textOnly')}</small>
                   </span>,
                 ),
               )}
@@ -202,7 +184,7 @@ export function ModelPicker({
         </div>
         {!keys.length && (
           <p className="model-empty hint" role="status">
-            {configured.length ? 'No matching models.' : 'Configure a provider in Settings to use a model.'}
+            {t(configured.length ? 'noMatches' : 'configureProvider')}
           </p>
         )}
       </div>

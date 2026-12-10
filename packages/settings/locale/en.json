@@ -3,6 +3,10 @@
     "mini-harness/plugins/ui-settings": {
       "title": "Settings",
       "description": "Application settings"
+    },
+    "mini-harness/plugins/locale": {
+      "title": "Language",
+      "description": "Choose the interface language for this Harness Home."
     }
   }
 }

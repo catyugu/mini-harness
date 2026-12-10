@@ -1,6 +1,6 @@
 # Models
 
-Models owns model discovery, the default provider and credential store, and the recent application model. It supplies independently replaceable capabilities so an external provider can own its own configuration without depending on the Pi store.
+Models owns the Pi adapter, independently configured provider Entries and their management API. Model routing, recent selection and credentials retain their own owners. External providers contribute through the public source/adapter contract.
 
 ## Model contributions
 
@@ -18,23 +18,58 @@ export function registerProvider(ctx: Context, source: ModelSource, adapter: Llm
 }
 ```
 
-The model runtime registers each source with its adapter in a single contribution. The nearest scope wins, then higher priority. Equal-ranked matches are unavailable. `harnessModels.registerOverride` supplies transport for matching choices while retaining the winning model definition. A mutable source publishes `models/source-changed` with `catalog` for structural changes or `auth` for authentication changes. The runtime reports structural changes through `models/catalog-changed`. Model preferences revalidate on source updates and completed Profile reconciliation. Authentication changes publish `models/auth-changed` without revalidating the recent choice. The Web-only `model-admin` entry updates the browser projection when the catalog, authentication state, or recent model changes.
+The model runtime registers each source with its adapter in a single contribution. The nearest scope wins, then higher priority. Equal-ranked matches are unavailable. `harnessModels.registerOverride` supplies transport for matching choices while retaining the winning model definition. A mutable source publishes `models/source-changed` with `catalog` for structural changes or `auth` for authentication changes. The runtime reports structural changes through `models/catalog-changed`. Model preferences revalidate on source updates and completed Profile reconciliation. Authentication changes publish `models/auth-changed` without revalidating the recent choice. The Web-only `model-admin` entry updates the browser projection when the catalog, authentication state, or recent model changes and after a Profile transaction commits. Management reads wait for Loader settlement so Entry metadata and saved configuration versions agree.
 
 A source may resolve a dynamic model ID that it does not enumerate. A transport override uses an `accepts` predicate that checks the requested model without calling the aggregate catalog. See [adding a model provider](../../../docs/cookbook/adding-a-model-provider.md) for a complete extension workflow.
 
-## Built-in composition and storage
+## Provider Entries and credentials
 
-The [base Profile](../../../profiles/base.patch.yml) mounts the model runtime, provider store, Pi adapter and recent-model preference as separate entries. The runtime provides both model discovery and transport; the Pi adapter registers a single contribution from the store. The `model-admin` Web adapter provides the browser model catalog and contributes model controls and settings when their UI services are available.
+The [base Profile](../../../profiles/base.patch.yml) declares each native provider as a separate `mini-harness/plugins/model-provider` Entry. Its Config contains its stable credential `id` and optional endpoint/model overrides. The Pi adapter supplies read-only native templates; it does not register an aggregate provider source. An example custom provider is:
 
-The application Profile owns declarative provider configuration in the `model-store` Entry Config. The [store](src/server/store.ts) projects it into a live catalog. Use `apiKeyEnv` for a credential reference, not a literal key. Its `providers` object holds custom definitions and their catalogs; its optional `builtins` object holds endpoint and catalog overrides by built-in Provider ID. An omitted built-in `models` field inherits the adapter's catalog. An explicit empty array hides all of that provider's models. The store resolves persisted configuration and native definitions into the effective catalog at commit time. An edited built-in model stores its native `templateId` explicitly, independent of previous overrides and model renames. Every saved model definition contains its complete editable metadata; HTTP edits and file loading validate the same fields. Independent models use the provider connection. Optional `thinkingLevelMap`, `compat`, and `cost` use the Pi SDK's typed schemas; compatibility fields are validated against the effective API. The editor preserves these settings. When changing a custom provider's protocol, saving requires confirmation if the draft contains model `compat` or `thinkingLevelMap`. Confirming clears these two fields; cost and editable metadata remain intact. Connection fields (`api`, `baseUrl`, `headers`) remain provider-owned. Native template metadata remains adapter-owned; a missing native template makes its derived model unavailable. Built-in models continue to use their native Pi adapter and authentication.
+```yaml
+- insert:
+    - id: provider-local
+      name: mini-harness/plugins/model-provider
+      config:
+        id: local
+        name: Local API
+        api: openai-completions
+        baseUrl: http://127.0.0.1:8000/v1
+        apiKeyEnv: LOCAL_API_KEY
+        models:
+          - id: local-model
+            name: Local model
+            input: [text]
+            reasoning: false
+            contextWindow: 32768
+            maxTokens: 4096
+```
 
-**Settings → Model** uses the same editor to add and edit a provider. Custom providers have a fixed ID, an editable display name, an endpoint, a protocol and a catalog. The editor accepts an empty catalog, manual model entries, drag-and-drop reordering and explicit model capabilities. **Restore default models** replaces a built-in editor's draft with the adapter's current default catalog. Save applies it. The built-in store resolves only model IDs in the effective catalog.
+Each Entry registers its own `ModelSource` and a matching immutable provider generation with `harnessModels`. A request binding retains that generation. Replacing, disabling or removing the Entry cancels its owned requests through Cordis; a stream never resolves a newer provider halfway through a request. Scope and priority selection are owned exclusively by `harnessModels`. The management registry holds live Entry references and their explicit IDs, not another routing catalog.
 
-**Fetch available models** works from the draft when the server-advertised protocol supports discovery. The default adapter defines and validates supported protocols, labels, loaders and discovery together. Provider administration and protocol choices are exposed only while the Pi adapter is active. The server queries the configured endpoint; discovery makes no configuration changes. The draft API key takes precedence; a blank key reuses the provider's saved API key, including when testing a different endpoint or protocol. Other credential sources are used only for the saved connection. The server deduplicates Model IDs. The picker starts with the currently configured IDs selected (all when no ID has been entered). Applying the selection adds newly selected models, removes deselected listed models, and keeps manual models outside the listing and existing settings for retained models. An empty selection may produce an empty catalog. Listing metadata supplies capabilities where available, otherwise the shared defaults apply.
+Omitted native `models` inherits the Pi template; `models: []` intentionally publishes an empty catalog. An edited native derivative records `templateId`, preserving its protocol and native metadata independently of display names and reordered models. A missing template rejects activation and the Profile transaction rolls back. Independent models use the provider connection. `thinkingLevelMap`, `compat` and `cost` use Pi's actual schemas, with compatibility checked against the selected protocol.
 
-Saved keys belong to the DSH-style `.credentials.yaml` credential document (`version: 1`, `refs`, and `records`, with Pi credentials under `llm-pi-ai/<provider-id>`) and are never returned to the editor. A blank key field keeps the saved credential. Removing a built-in provider clears its saved settings and credential, returning it to its adapter defaults. Removing a custom provider deletes its definition and credential. Provider configuration edits use the Profile transaction, and credential writes use the credential document's write sequence. Online edits retain unchanged `!!js` source expressions, including expressions inside reordered model definitions. A changed scalar expression is replaced by the explicitly edited value; changing part of an expression that produces an entire object or array requires editing the expression in the local YAML file. They are separate commits: if a credential write fails after a successful config edit, the config edit remains accepted. The effective catalog is published without waiting for authentication. Local custom credentials are resolved synchronously. `list()` returns a snapshot; `available()` joins existing native authentication checks without starting new ones. Only configuration changes, native provider registration initiate checks. External file edits require reload or restart. Provider edits never wait for those checks. Replaced and removed checks are aborted, successors wait for their predecessors, and adapter/store disposal drains owned checks. Authentication results publish independently of catalog structure. Native authentication checks have a five-second per-provider deadline and must settle on abort. A failed or timed-out check is reported and leaves only that provider unconfigured until a provider change, without hiding its saved credential.
+**Settings → Model** supports custom and native providers, API keys, endpoints, protocol selection, manual model creation, capabilities, ordering and discovery. Changing a custom protocol asks before clearing incompatible model settings. **Restore default models** changes only the draft until Save. Draft discovery changes no persistent state: the entered key wins, otherwise the explicitly selected Entry's saved key can test a changed endpoint; environment and native credentials are used only for that saved connection. Retained discovered models keep their metadata, and models absent from the discovery listing remain in the draft.
 
-`harnessModelStore` is an internal capability of the default provider implementation, not an installed SDK export. Third-party providers use the public source/adapter contract and their own persistence.
+Every existing-provider edit and removal carries its `entryId` and configuration `version`. The Profile owner checks the version in the same serialized operation that validates, reconciles and writes the whole provider Config. Public model metadata is replaced as a complete value; private `apiKeyEnv` and `headers` source expressions remain untouched. Restoring inherited configuration removes this target's override and preserves the inherited raw expressions. There is no aggregate provider diff or source-rewrite service.
+
+Credentials belong to `.credentials.yaml` (`version: 1`, `refs`, `records`) under `llm-pi-ai/<provider-id>`. Keys never enter Profile Config or management responses. Blank key input preserves a saved key. Disabling or reconfiguring a provider Entry preserves its credential. Removing a native provider disables its inherited Entry and keeps the credential for re-enablement. Explicitly deleting a custom provider removes its saved credential after the Profile commit, unless another Entry still references that stable provider ID. Credential writes and Profile writes have separate durable owners; a failed credential write does not undo an already accepted Profile commit.
+
+Removed native providers remain available in **Add provider**. Management reads their disabled Profile declaration and native template without activating a model source or authentication task. Saving re-enables the same Entry and retains its stored credential, with configuration and enablement checked against one version in one Profile transaction. Disabled parent groups remain disabled.
+
+One Provider instance owns one authentication task. Activation or a committed credential change starts it; ordinary catalog reads join existing work. Replaced checks abort and drain their predecessors, and removal drains the Entry's remaining work. The native five-second deadline is per provider. Errors leave only that provider unconfigured and retain its saved credential. The Pi credential bridge serializes asynchronous updates over the shared credential document. Native templates and protocol execution have one application owner, even when provider Entries are scoped.
+
+## 提供方条目与配置
+
+每个提供方都由独立的 `model-provider` Cordis 条目管理。内置配置只声明提供方 ID，模型定义仍来自 Pi 的只读模板。自定义提供方在同一条目中声明协议、端点、凭据引用和模型目录。可单独启用、禁用、覆盖和移除任意提供方；作用域选择只由 `harnessModels` 决定。
+
+绑定一次模型请求时会固定提供方配置代次。条目被替换或停用时，Cordis 取消该条目拥有的请求，流式调用不会转向更新后的全局配置。管理接口返回明确的 `entryId` 和配置版本，保存与移除都需要提交该版本。版本冲突、配置验证失败和激活失败不会写入配置文件。
+
+省略内置提供方的 `models` 表示继承 Pi 模板，空数组表示主动清空目录。原生衍生模型通过 `templateId` 保留协议和模型元数据。界面支持端点修改、API 密钥、手工模型、发现模型、拖动排序、能力设置和恢复默认模型。发现操作只更新草稿；保存才提交完整条目配置。
+
+密钥始终由独立的 `.credentials.yaml` 文档拥有，按稳定的提供方 ID 保存。配置文件与浏览器响应不含密钥；停用或修改条目保留凭据，移除内置提供方属于停用继承条目，也保留凭据。显式删除自定义提供方时，在 Profile 提交成功后删除其已保存凭据；仍被其他条目引用的凭据会保留。私有字段中的原始表达式会保留，恢复继承配置也保留原始表达式。每个条目独立拥有有时限的认证任务，目录读取只等待已有任务，不重新触发认证检查。
+
+移除的内置提供方仍可从“添加提供方”恢复。管理界面只读取已停用的 Profile 声明和原生模板，不创建模型来源或认证任务。保存时在同一次版本校验事务中更新配置并重新启用原条目，继续使用已保存的凭据；不会启用已停用的父分组。
 
 ## Model selection and preferences
 
@@ -48,4 +83,4 @@ The optional `harnessModelPreference` tracks the recent application choice. It o
 
 [Adapter tests](tests/adapter.test.ts) cover native protocol conversion, credentials, refresh failures and cancellation. [Preference tests](../../../test/system/model-persistence.test.ts) cover scoped runs, restarts and failed writes. See [scoped providers](../../../docs/scoped-providers.md), [configuration](../../../docs/configuration.md) and the [package index](../../../docs/packages.md).
 
-The browser [`miniModels` service](src/browser/api.ts) owns the model catalog and validates Composer submissions. The [Model Picker](src/browser/model-picker-view.tsx) is a reusable view for Composer, Context settings and Subagents. Callers render the component with the catalog, current choice and selection handler. The picker previews the draft selection from the browser catalog. On delivery, the server resolves the model and thinking level in the conversation scope and records the effective selection in the transcript.
+The browser [`miniModels` service](../../client/models/src/browser/api.ts) owns the model catalog and validates Composer submissions. The Models feature owns the `models.picker` slot contribution used by Composer, Context settings and Subagents. Callers render its declared outlet with a current choice and selection callbacks; the Renderer injects the catalog. The picker previews the draft selection from the browser catalog. On delivery, the server resolves the model and thinking level in the conversation scope and records the effective selection in the transcript.

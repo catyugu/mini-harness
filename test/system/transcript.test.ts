@@ -359,7 +359,7 @@ test('fork inherits complete context, accepted tool results and original uploads
     leafId: other.id,
     heads: [leaf.id, other.id],
   });
-  assert.equal((await request(route + '/history?leafId=' + leaf.id)).body.leafId, leaf.id);
+  assert.equal((await request(route + '/branch-history?leafId=' + leaf.id)).body.leafId, leaf.id);
   assert.deepEqual(
     (
       await request(route + '/branches/select', 'POST', {

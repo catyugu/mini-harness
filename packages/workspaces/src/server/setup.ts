@@ -1,4 +1,4 @@
-import type { Context } from 'mini-harness/cordis';
+import { Service, type Context } from 'mini-harness/cordis';
 import { applicationResources } from '@mini-harness/plugin-api/scopes';
 import { DomainError } from '@mini-harness/platform/errors';
 import { WorkspaceCatalog } from './catalog.ts';
@@ -6,7 +6,7 @@ import { WorkspaceCatalog } from './catalog.ts';
 export function setup(ctx: Context) {
   const owner = applicationResources(ctx);
   const lifetime = ctx.fiber.signal;
-  const catalog = new WorkspaceCatalog(ctx.harnessState.paths, {
+  const catalog = new WorkspaceCatalog(ctx, {
     change: () => void ctx.parallel('workspaces/changed').catch((error) => ctx.logger.error(error)),
     membership(id) {
       void ctx.harnessProfileScopes.changed(`workspace:${id}`).catch((error) => ctx.logger.error(error));
@@ -24,7 +24,7 @@ export function setup(ctx: Context) {
       const key = catalog.scope(id);
       return key && { key };
     });
-    yield owner.provide('harnessWorkspaces', catalog);
+    yield owner.provide('harnessWorkspaces', Service.track(catalog));
     yield () => catalog.close();
   });
   ctx.on('harness/quiesce', () => catalog.close());

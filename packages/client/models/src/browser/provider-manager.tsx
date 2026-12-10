@@ -1,35 +1,42 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import type { Context } from 'mini-harness/cordis';
-import { data, payload } from '@mini-harness/ui-runtime/http';
+import type { TranslateNS } from '@mini-harness/ui-slots/browser/api';
+import type { ProviderActions } from './administration.tsx';
 import { Button, Icon, IconButton } from '@mini-harness/ui-components';
 import type { ProviderInfo, ProtocolInfo } from '@mini-harness/models/providers';
 import { ProviderEditor } from './provider-editor.tsx';
 
 const removable = (provider: ProviderInfo) =>
   provider.custom || provider.storedCredential || provider.endpointCustomized || provider.modelsCustomized;
-const listed = (provider: ProviderInfo) => provider.configured || removable(provider);
+const listed = (provider: ProviderInfo) => provider.enabled && (provider.configured || removable(provider));
 
-function providerStatus(provider: ProviderInfo) {
-  if (provider.configured)
-    return provider.models.length + (provider.models.length === 1 ? ' model' : ' models');
-  return provider.canSetKey ? 'API key needed' : 'Authentication required';
+function providerStatus(provider: ProviderInfo, t: TranslateNS<'providers'>) {
+  if (provider.configured) return t('modelCount', { count: provider.models.length });
+  return t(provider.canSetKey ? 'apiKeyNeeded' : 'authenticationRequired');
 }
 
 export function ProviderManager({
-  ctx,
+  actions,
+  t,
+  formatError,
   snapshot: { providers, protocols },
   signal,
 }: {
-  ctx: Context;
+  actions: ProviderActions;
+  t: TranslateNS<'providers'>;
+  formatError(error: unknown): string;
   snapshot: { providers: ProviderInfo[]; protocols: ProtocolInfo[] };
   signal: AbortSignal;
 }) {
   const [editing, setEditing] = useState<string>();
-  const [status, setStatus] = useState('');
+  const [status, setStatus] = useState<
+    { key: 'providerSaved' | 'providerRemoved'; refreshError?: unknown } | { error: unknown }
+  >();
   const [removing, setRemoving] = useState<string>();
   const root = useRef<HTMLDivElement>(null);
   const focus = useRef<string | undefined>(undefined);
-  const visible = providers.filter(listed).sort((a, b) => a.name.localeCompare(b.name));
+  const visible = providers
+    .filter((provider) => provider.entryId === editing || listed(provider))
+    .sort((a, b) => a.name.localeCompare(b.name));
 
   useLayoutEffect(() => {
     if (editing !== undefined || focus.current === undefined) return;
@@ -46,35 +53,23 @@ export function ProviderManager({
     setEditing(undefined);
   }
 
-  async function refresh(message: string) {
-    setStatus(message);
+  async function refresh(key: 'providerSaved' | 'providerRemoved') {
+    setStatus({ key });
     try {
-      await ctx.miniModels.refresh();
+      await actions.refresh();
     } catch (error) {
-      if (!signal.aborted)
-        setStatus(
-          message + ' Could not refresh models: ' + String(error instanceof Error ? error.message : error),
-        );
+      if (!signal.aborted) setStatus({ key, refreshError: error });
     }
   }
 
   async function remove(provider: ProviderInfo) {
-    if (
-      !(await ctx.miniDialogs.confirm(
-        provider.custom
-          ? 'Remove ' + provider.name + ' and its model catalog?'
-          : 'Clear saved settings and credentials for ' + provider.name + '?',
-        { title: 'Remove provider', confirmLabel: 'Remove', signal },
-      ))
-    )
-      return;
-    setRemoving(provider.id);
+    setRemoving(provider.entryId);
     try {
-      await data('/providers', payload('DELETE', { id: provider.id }));
-      await refresh('Provider removed.');
+      if (!(await actions.remove(provider, signal))) return;
+      await refresh('providerRemoved');
       root.current?.querySelector<HTMLButtonElement>('[data-add-provider]')?.focus();
     } catch (error) {
-      if (!signal.aborted) setStatus(error instanceof Error ? error.message : String(error));
+      if (!signal.aborted) setStatus({ error });
     } finally {
       setRemoving(undefined);
     }
@@ -83,15 +78,17 @@ export function ProviderManager({
   function editor(provider?: ProviderInfo) {
     return (
       <ProviderEditor
-        ctx={ctx}
+        actions={actions}
+        t={t}
+        formatError={formatError}
         provider={provider}
         available={providers.filter((item) => !listed(item))}
         protocols={protocols}
         signal={signal}
-        cancel={() => finish(provider?.id)}
-        saved={async (id, own) => {
-          await refresh('Provider saved.');
-          if (!own.aborted) finish(id);
+        cancel={() => finish(provider?.entryId)}
+        saved={async (_id, own) => {
+          await refresh('providerSaved');
+          if (!own.aborted) finish(provider?.entryId);
         }}
       />
     );
@@ -101,41 +98,39 @@ export function ProviderManager({
     <div className="model-settings" ref={root}>
       <div className="provider-list ui-stack">
         {visible.map((provider) => (
-          <article className="ui-card provider-card" key={provider.id}>
+          <article className="ui-card provider-card" key={provider.entryId}>
             <div className="provider-row ui-row">
               <div>
                 <strong>{provider.name}</strong>
-                <small className="provider-state">{providerStatus(provider)}</small>
+                <small className="provider-state">{providerStatus(provider, t)}</small>
               </div>
               <div className="ui-actions">
                 <Button
                   variant="quiet"
-                  aria-label={'Edit ' + provider.name}
-                  data-provider={provider.id}
+                  aria-label={t('editProvider', { name: provider.name })}
+                  data-provider={provider.entryId}
                   disabled={editing !== undefined || removing !== undefined}
                   onClick={() => {
-                    setStatus('');
-                    setEditing(provider.id);
+                    setStatus(undefined);
+                    setEditing(provider.entryId);
                   }}
                 >
-                  Edit
+                  {t('edit')}
                 </Button>
                 {removable(provider) && (
                   <IconButton
                     name="trash"
-                    label={'Remove ' + provider.name}
+                    label={t('removeNamed', { name: provider.name })}
                     disabled={editing !== undefined || removing !== undefined}
                     onClick={() => void remove(provider)}
                   />
                 )}
               </div>
             </div>
-            {editing === provider.id && editor(provider)}
+            {editing === provider.entryId && editor(provider)}
           </article>
         ))}
-        {!visible.length && (
-          <p className="hint">Add a provider to make its models available in the composer.</p>
-        )}
+        {!visible.length && <p className="hint">{t('emptyProviders')}</p>}
       </div>
       <div className="provider-add">
         {editing === undefined && (
@@ -144,18 +139,27 @@ export function ProviderManager({
             data-add-provider
             disabled={removing !== undefined}
             onClick={() => {
-              setStatus('');
+              setStatus(undefined);
               setEditing('');
             }}
           >
             <Icon name="plus" />
-            Add provider
+            {t('addProvider')}
           </Button>
         )}
         {editing === '' && editor()}
       </div>
       <p className="hint provider-status" role="status">
-        {status}
+        {status &&
+          ('error' in status ? (
+            formatError(status.error)
+          ) : (
+            <>
+              {t(status.key)}
+              {'refreshError' in status &&
+                ' ' + t('refreshFailed', { error: formatError(status.refreshError) })}
+            </>
+          ))}
       </p>
     </div>
   );

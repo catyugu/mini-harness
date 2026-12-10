@@ -2,6 +2,7 @@ import './style.css';
 import '../navigation/style.css';
 import '../workspace/style.css';
 import { Button, Icon } from '@mini-harness/ui-components';
+import type { SlotViewProps } from '@mini-harness/ui-slots/browser/api';
 import type { Context } from 'mini-harness/cordis';
 import { mountConversationLayout } from './view.tsx';
 import { registerComposer } from './composer-view.tsx';
@@ -22,23 +23,31 @@ const setup = (ctx: Context) => {
   }
   ctx.miniSlots.register(
     'sidebar.primary',
-    function NewConversation({ signal }) {
-      return (
-        <Button
-          className="ui-nav-action"
-          aria-label="New conversation"
-          onClick={() => {
-            if (signal.aborted) return;
-            pages.open();
-            state.clearConversation();
-            focusDraft();
-          }}
-        >
-          <Icon name="plus" />
-          <span className="ui-nav-label ui-truncate">New conversation</span>
-        </Button>
-      );
-    },
+    ctx.miniSlots.bind(
+      (_owner: SlotViewProps) => ({
+        newConversation() {
+          pages.open();
+          state.clearConversation();
+          focusDraft();
+        },
+      }),
+      function NewConversation({ signal, newConversation, t }) {
+        return (
+          <Button
+            className="ui-nav-action"
+            aria-label={t('newConversation')}
+            onClick={() => {
+              if (signal.aborted) return;
+              newConversation();
+            }}
+          >
+            <Icon name="plus" />
+            <span className="ui-nav-label ui-truncate">{t('newConversation')}</span>
+          </Button>
+        );
+      },
+      'conversation',
+    ),
     { key: 'new-conversation', order: -1 },
   );
   let active = state.activeConversation;
@@ -59,10 +68,9 @@ export default {
     'miniLayout',
     'miniPages',
     'miniHeader',
-    'miniRunProjection',
     'miniSlots',
     'miniComposer',
-    'miniMessages',
+    'locale',
     'miniWorkspaces',
     'miniDialogs',
   ],

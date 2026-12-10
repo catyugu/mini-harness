@@ -8,7 +8,11 @@
     "./plugin/terminal-web": "./src/server/web.ts",
     "./locale/en.json": "./locale/en.json",
     "./dialects": "./src/shared/dialects.ts",
-    "./limits": "./src/shared/limits.ts"
+    "./limits": "./src/shared/limits.ts",
+    "./config": "./src/shared/config.ts",
+    "./endpoints": "./src/shared/endpoints.ts",
+    "./sdk/terminal/endpoints": "./src/shared/endpoints.ts",
+    "./locale/zh.json": "./locale/zh.json"
   },
   "dependencies": {
     "@mini-harness/approval": "workspace:*",

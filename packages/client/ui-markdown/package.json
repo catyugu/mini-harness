@@ -7,7 +7,8 @@
     ".": "./src/browser/markdown.ts",
     "./plugin/ui-markdown": "./src/manifest.ts",
     "./locale/en.json": "./locale/en.json",
-    "./plugin/ui-markdown/client": "./src/browser/setup.ts"
+    "./plugin/ui-markdown/client": "./src/browser/setup.ts",
+    "./locale/zh.json": "./locale/zh.json"
   },
   "dependencies": {
     "@mini-harness/ui-components": "workspace:*"

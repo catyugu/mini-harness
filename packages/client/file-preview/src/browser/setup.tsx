@@ -1,6 +1,9 @@
 import './style.css';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { useFileRead } from '@mini-harness/client-workspaces/browser/file-views';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createResource, type Resource, type ResourceSnapshot } from '@mini-harness/ui-runtime/resource';
+import type { SlotViewProps, SnapshotSelector, TranslateNS } from '@mini-harness/ui-slots/browser/api';
+import type { RightTabViewProps } from '@mini-harness/ui-layout/browser/api';
+import { en, zh } from './locale.ts';
 import { isCanonicalWorkspacePath, normalizeWorkspacePath } from '@mini-harness/workspaces/path';
 import { renderMarkdown } from '@mini-harness/ui-markdown';
 import { actionFeedbackMs, Button, IconButton, ModalDialog } from '@mini-harness/ui-components';
@@ -9,31 +12,34 @@ import { codeExtensions, extension } from '@mini-harness/workspaces/file-type';
 import type { PreviewResource, PreviewTarget } from '@mini-harness/client-workspaces/browser/file-preview';
 import { imageMime, mediaType, type PreviewContent } from '@mini-harness/file-preview/content';
 import { blobUrl, copyFileText, downloadFile, fetchContent, nameOf } from './content.ts';
-import {
-  bindMarkdownNavigation,
-  workspaceLinkIcon,
-} from '@mini-harness/client-workspaces/browser/file-navigation';
+import { bindMarkdownNavigation, workspaceLinkIcon } from '@mini-harness/workspaces/navigation';
 import { Source } from './source.tsx';
 
-function errorText(error: unknown) {
-  return error instanceof Error ? error.message : String(error);
-}
-
 interface PreviewProps {
-  ctx: Context;
   resource: PreviewResource;
   signal: AbortSignal;
+  active: boolean;
+  useContent: SnapshotSelector<ResourceSnapshot<PreviewContent>>;
+  useFilesAvailable: SnapshotSelector<boolean>;
+  refresh(): void;
+  download(): Promise<void>;
+  copyFile(): Promise<void>;
+  browse(path: string): void;
+  openRelative(path: string): void;
+  t: TranslateNS<'preview'>;
+  formatError(error: unknown): string;
 }
 
 function FileActions({
-  ctx,
-  resource,
   signal,
+  download,
+  copyFile,
+  t,
   copy,
   report,
 }: PreviewProps & {
   copy?: boolean;
-  report(message: string): void;
+  report(message: unknown): void;
 }) {
   const [copyState, setCopyState] = useState<'idle' | 'pending' | 'copied'>('idle');
   const [downloading, setDownloading] = useState(false);
@@ -42,7 +48,7 @@ function FileActions({
   return (
     <>
       <IconButton
-        label="Download file"
+        label={t('downloadFile')}
         name="download"
         disabled={downloading}
         onClick={async () => {
@@ -50,9 +56,9 @@ function FileActions({
           setDownloading(true);
           report('');
           try {
-            await downloadFile(ctx, resource, signal);
+            await download();
           } catch (error) {
-            if (!signal.aborted) report(errorText(error));
+            if (!signal.aborted) report(error);
           } finally {
             if (!signal.aborted) setDownloading(false);
           }
@@ -60,7 +66,7 @@ function FileActions({
       />
       {copy && (
         <IconButton
-          label={copyState === 'copied' ? 'Copied' : 'Copy file'}
+          label={t(copyState === 'copied' ? 'copied' : 'copyFile')}
           name={copyState === 'copied' ? 'check' : 'copy'}
           disabled={copyState === 'pending'}
           onClick={async () => {
@@ -69,13 +75,13 @@ function FileActions({
             setCopyState('pending');
             report('');
             try {
-              await copyFileText(ctx, resource, signal);
+              await copyFile();
               if (signal.aborted) return;
               setCopyState('copied');
               timer.current = setTimeout(() => setCopyState('idle'), actionFeedbackMs);
             } catch (error) {
               if (!signal.aborted) {
-                report(errorText(error));
+                report(error);
                 setCopyState('idle');
               }
             }
@@ -119,97 +125,90 @@ function Media({
 }
 
 function TextPreview({
-  ctx,
   resource,
   signal,
-  text,
+  openRelative,
+  t,
+  content,
   showSource,
   markdown,
   report,
 }: PreviewProps & {
-  text: string;
+  content: string;
   showSource: boolean;
   markdown: boolean;
-  report(message: string): void;
+  report(message: unknown): void;
 }) {
   const rendered = useRef<HTMLDivElement>(null);
+  const body = content;
   const ext = extension(nameOf(resource));
   useLayoutEffect(() => {
     if (!markdown) return;
     const content = rendered.current!;
     const own = new AbortController();
-    renderMarkdown(content, text, resource.kind === 'workspace' ? workspaceLinkIcon : undefined);
+    renderMarkdown(content, body, resource.kind === 'workspace' ? workspaceLinkIcon : undefined);
     bindMarkdownNavigation(content, AbortSignal.any([signal, own.signal]), {
       open(path) {
         if (resource.kind !== 'workspace') {
-          report('Relative links require a workspace file.');
+          report({ en: 'Relative links require a workspace file.', zh: '相对链接需要基于工作区文件。' });
           return;
         }
-        const target = path.startsWith('/')
-          ? '.' + path
-          : resource.path.slice(0, resource.path.lastIndexOf('/') + 1) + path;
-        ctx.miniFilePreview.open({ ...resource, path: target });
+        openRelative(path);
       },
+      labels: { invalidLink: t('invalidLink'), anchorsUnsupported: t('anchorsUnsupported') },
       report,
     });
     return () => own.abort();
-  }, [ctx, markdown, report, resource, signal, text]);
+  }, [markdown, report, resource, signal, body, openRelative, t]);
   return (
     <>
       <div hidden={markdown && !showSource}>
-        <Source content={text} highlight={codeExtensions.has(ext)} />
+        <Source content={body} highlight={codeExtensions.has(ext)} notice={t('lineLimit')} />
       </div>
       {markdown && <div ref={rendered} hidden={showSource} />}
     </>
   );
 }
 
-function Sidebar(props: PreviewProps & { active: boolean }) {
-  const { ctx, resource, signal, active } = props;
+function SidebarView(props: PreviewProps) {
+  const { resource, signal, useContent, useFilesAvailable, refresh, browse, t, formatError } = props;
   const name = nameOf(resource);
-  const fetch = useCallback((request: AbortSignal) => fetchContent(ctx, resource, request), [ctx, resource]);
-  const { data, pending, error, refresh } = useFileRead(
-    ctx,
-    signal,
-    active,
-    fetch,
-    resource.kind === 'workspace' ? resource.workspaceId : undefined,
-  );
+  const { data, pending, error } = useContent((value) => value);
   const [showSource, setShowSource] = useState(false);
-  const [actionError, setActionError] = useState('');
-  const [reported, setReported] = useState<{ data: PreviewContent | undefined; message: string }>();
-  const report = useCallback((message: string) => setReported({ data, message }), [data]);
+  const [actionError, setActionError] = useState<unknown>();
+  const [reported, setReported] = useState<{ data: PreviewContent | undefined; message: unknown }>();
+  const report = useCallback((message: unknown) => setReported({ data, message }), [data]);
   const path = resource.kind === 'workspace' ? resource.path : name;
   const ext = extension(name);
   const markdown = data?.kind === 'text' && (ext === 'md' || ext === 'markdown');
-  const files = ctx.get('miniFileTree');
+  const files = useFilesAvailable((value) => value);
   let status = '';
-  if (pending) status = 'Loading file…';
-  else if (error !== undefined) status = error;
-  else if (reported && reported.data === data) status = reported.message;
-  else if (data?.kind === 'binary') status = 'Preview unavailable for this file.';
-  else if (data?.kind === 'text' && data.truncated) status = 'Preview shows the first 512 KiB.';
-  else if (data?.kind === 'directory' && !files) status = 'Workspace file browsing is unavailable.';
+  if (pending) status = t('loadingFile');
+  else if (error !== undefined) status = formatError(error);
+  else if (reported && reported.data === data) status = formatError(reported.message);
+  else if (data?.kind === 'binary') status = t('previewUnavailable');
+  else if (data?.kind === 'text' && data.truncated) status = t('byteLimit');
+  else if (data?.kind === 'directory' && !files) status = t('browseUnavailable');
   return (
     <section>
       <header className="file-preview-header">
         <span title={path}>{path}</span>
         {markdown && (
           <IconButton
-            label={showSource ? 'View rendered' : 'View source'}
+            label={t(showSource ? 'viewRendered' : 'viewSource')}
             name={showSource ? 'eye' : 'code'}
             onClick={() => setShowSource(!showSource)}
           />
         )}
         {resource.kind === 'workspace' && (
-          <IconButton label="Refresh file" name="refresh" onClick={refresh} />
+          <IconButton label={t('refreshFile')} name="refresh" onClick={refresh} />
         )}
         {data && data.kind !== 'directory' && (
           <FileActions {...props} copy={data.kind === 'text'} report={setActionError} />
         )}
       </header>
       <p className="form-error" role="status">
-        {actionError}
+        {actionError ? formatError(actionError) : null}
       </p>
       <p className="hint" role="status">
         {status}
@@ -218,19 +217,24 @@ function Sidebar(props: PreviewProps & { active: boolean }) {
         <Button
           variant="quiet"
           onClick={() => {
-            if (!signal.aborted) files.open(path, resource);
+            if (!signal.aborted) browse(path);
           }}
         >
-          Browse directory
+          {t('browseDirectory')}
         </Button>
       )}
       {data?.kind === 'bytes' && (
-        <Media {...data} name={name} signal={signal} fail={() => report('This media could not be played.')} />
+        <Media
+          {...data}
+          name={name}
+          signal={signal}
+          fail={() => report({ en: 'This media could not be played.', zh: '无法播放此媒体。' })}
+        />
       )}
       {data?.kind === 'text' && (
         <TextPreview
           {...props}
-          text={data.text}
+          content={data.text}
           showSource={showSource}
           markdown={markdown}
           report={report}
@@ -240,15 +244,14 @@ function Sidebar(props: PreviewProps & { active: boolean }) {
   );
 }
 
-function MediaDialog(props: PreviewProps & { close(): void }) {
-  const { ctx, resource, signal, close } = props;
+function MediaDialogView(props: PreviewProps & { close(): void }) {
+  const { resource, signal, close, useContent, t, formatError } = props;
   const ref = useRef<HTMLDialogElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
   const [actual, setActual] = useState(false);
   const [mediaError, setMediaError] = useState(false);
-  const [actionError, setActionError] = useState('');
-  const fetch = useCallback((request: AbortSignal) => fetchContent(ctx, resource, request), [ctx, resource]);
-  const { data, error, pending } = useFileRead(ctx, signal, true, fetch);
+  const [actionError, setActionError] = useState<unknown>();
+  const { data, error, pending } = useContent((value) => value);
   const name = nameOf(resource);
   useLayoutEffect(() => {
     const dialog = ref.current!;
@@ -261,10 +264,10 @@ function MediaDialog(props: PreviewProps & { close(): void }) {
     };
   }, []);
   let status = '';
-  if (pending) status = 'Loading preview…';
-  else if (error !== undefined) status = error;
-  else if (data?.kind !== 'bytes') status = 'This file has no media preview.';
-  else if (mediaError) status = 'This media could not be played.';
+  if (pending) status = t('loadingPreview');
+  else if (error !== undefined) status = formatError(error);
+  else if (data?.kind !== 'bytes') status = t('noMedia');
+  else if (mediaError) status = t('mediaFailed');
   return (
     <dialog
       ref={ref}
@@ -280,7 +283,7 @@ function MediaDialog(props: PreviewProps & { close(): void }) {
     >
       <div className={'file-media-viewport' + (actual ? ' actual-size' : '')}>
         <p className="form-error" role="status">
-          {actionError}
+          {actionError ? formatError(actionError) : null}
         </p>
         <div className="file-media-content">
           {status ? (
@@ -295,11 +298,11 @@ function MediaDialog(props: PreviewProps & { close(): void }) {
       <div className="file-media-controls">
         {!status && data?.kind === 'bytes' && imageMime.test(data.mimeType) && (
           <Button variant="quiet" aria-pressed={actual} onClick={() => setActual(!actual)}>
-            {actual ? 'Fit to window' : 'Actual size'}
+            {t(actual ? 'fitWindow' : 'actualSize')}
           </Button>
         )}
         <FileActions {...props} report={setActionError} />
-        <IconButton ref={closeButton} label="Close preview" name="close" onClick={close} />
+        <IconButton ref={closeButton} label={t('closePreview')} name="close" onClick={close} />
       </div>
     </dialog>
   );
@@ -312,6 +315,71 @@ function previewTarget(resource: PreviewResource, owner?: string): PreviewTarget
 }
 
 function setup(ctx: Context) {
+  ctx.locale.register('preview', { en, zh });
+  const sources = new WeakMap<AbortSignal, Resource<PreviewContent>>();
+  const filesAvailable = {
+    getSnapshot: () => Boolean(ctx.get('miniFileTree')),
+    subscribe: (notify: () => void) =>
+      ctx.on('internal/service', (name) => {
+        if (name === 'miniFileTree') notify();
+      }),
+  };
+  const injectPreview = (owner: { resource: PreviewResource; signal: AbortSignal; active: boolean }) => {
+    const { resource, signal } = owner;
+    let source = sources.get(signal);
+    if (!source) {
+      source = createResource(
+        (request) => fetchContent(ctx, resource, request),
+        signal,
+        (error) => ctx.logger.error(error),
+      );
+      sources.set(signal, source);
+      if (resource.kind === 'workspace') {
+        const refresh = source.refresh;
+        const release = ctx.miniProjections.register('files', {
+          sync(_revision, reconnect, id) {
+            if (reconnect || !id || id === resource.workspaceId) refresh();
+          },
+        });
+        window.addEventListener('focus', refresh, { signal });
+        signal.addEventListener('abort', release, { once: true });
+      }
+    }
+    source.setActive(owner.active);
+    return {
+      hooks: { content: source, filesAvailable },
+      refresh: source.refresh,
+      download: () => downloadFile(ctx, resource, signal),
+      copyFile: () => copyFileText(ctx, resource, signal),
+      browse: (path: string) => {
+        if (resource.kind === 'workspace' && !signal.aborted) ctx.get('miniFileTree')?.open(path, resource);
+      },
+      openRelative: (path: string) => {
+        if (resource.kind === 'workspace' && !signal.aborted)
+          ctx.miniFilePreview.open({
+            ...resource,
+            path: path.startsWith('/')
+              ? '.' + path
+              : resource.path.slice(0, resource.path.lastIndexOf('/') + 1) + path,
+          });
+      },
+    };
+  };
+  const Sidebar = ctx.miniSlots.bind(injectPreview, SidebarView, 'preview');
+  const MediaDialog = ctx.miniSlots.bind(
+    (owner: { resource: PreviewResource; signal: AbortSignal; active: boolean; close(): void }) =>
+      injectPreview(owner),
+    MediaDialogView,
+    'preview',
+  );
+  const TabView = ctx.miniSlots.bind(
+    (owner: RightTabViewProps<PreviewResource>) => ({
+      resource: owner.data,
+      ...injectPreview({ resource: owner.data, signal: owner.signal, active: owner.active }),
+    }),
+    SidebarView,
+    'preview',
+  );
   const lifetime = ctx.fiber.signal;
   const tab = ctx.miniTabs.register<PreviewResource>('file-preview.resource', {
     persistence: {
@@ -339,9 +407,7 @@ function setup(ctx: Context) {
       },
     },
     title: nameOf,
-    View({ data: resource, signal, active }) {
-      return <Sidebar ctx={ctx} resource={resource} signal={signal} active={active} />;
-    },
+    View: TabView,
   });
   const events = new EventTarget();
   const subscribe = (notify: () => void) => {
@@ -354,30 +420,37 @@ function setup(ctx: Context) {
     | undefined;
   const read = () => modal;
   ctx.on('layout/tab-scope-changed', () => modal?.close());
-  ctx.miniSlots.register('dialog.root', function PreviewDialog() {
-    const current = useSyncExternalStore(subscribe, read);
-    if (!current) return null;
-    if (current.kind === 'dialog')
+  const Dialog = ctx.miniSlots.bind(
+    (_owner: SlotViewProps) => ({ hooks: { modal: { getSnapshot: read, subscribe } } }),
+    function PreviewDialog({ useModal, t }) {
+      const current = useModal((value) => value);
+      if (!current) return null;
+      if (current.kind === 'dialog')
+        return (
+          <ModalDialog
+            key={current.id}
+            title={nameOf(current.resource)}
+            closeLabel={t('closePreview')}
+            className="file-preview-dialog"
+            close={current.close}
+          >
+            <Sidebar resource={current.resource} signal={current.signal} active />
+          </ModalDialog>
+        );
       return (
-        <ModalDialog
+        <MediaDialog
           key={current.id}
-          title={nameOf(current.resource)}
-          className="file-preview-dialog"
+          resource={current.resource}
+          signal={current.signal}
+          active
           close={current.close}
-        >
-          <Sidebar ctx={ctx} resource={current.resource} signal={current.signal} active />
-        </ModalDialog>
+        />
       );
-    return (
-      <MediaDialog
-        key={current.id}
-        ctx={ctx}
-        resource={current.resource}
-        signal={current.signal}
-        close={current.close}
-      />
-    );
-  });
+    },
+    'preview',
+  );
+  ctx.miniSlots.register('dialog.root', Dialog, { key: 'file-preview' });
+
   function open(resource: PreviewResource, owner?: string) {
     if (lifetime.aborted) return;
     if (resource.kind === 'workspace') {
@@ -441,7 +514,7 @@ function setup(ctx: Context) {
 }
 
 export default {
-  inject: ['miniTabs', 'miniProjections', 'miniSlots'],
+  inject: ['miniTabs', 'miniProjections', 'miniSlots', 'locale'],
   provide: ['miniFilePreview'],
   apply: setup,
 };

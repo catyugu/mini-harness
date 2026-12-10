@@ -1,61 +1,68 @@
 import type { Context } from 'mini-harness/cordis';
 import { ConfigurationForm } from '@mini-harness/ui-components';
-import { browserPluginSettings, type BrowserPluginSettings } from '@mini-harness/ui-runtime/plugin-settings';
-import { approvalTimeout, type ApprovalMode } from '@mini-harness/approval/shared';
-import { options } from './mode-options.ts';
+import { clientConfig } from '@mini-harness/ui-runtime/config';
+import { ConfigSchema } from '@mini-harness/approval/config';
+import { approvalTimeout } from '@mini-harness/approval/shared';
+import type { SlotViewProps } from '@mini-harness/ui-slots/browser/api';
+import { en, zh } from './locale.ts';
 
-declare module 'mini-harness/cordis' {
-  interface Context {
-    miniApprovalDefaults: {
-      get(): ApprovalMode;
-      subscribe(listener: () => void): () => void;
-    };
-  }
+function setup(ctx: Context) {
+  ctx.locale.register('approval-settings', { en, zh });
+  const configuration = clientConfig(ctx, ConfigSchema);
+  const View = ctx.miniSlots.bind(
+    (_owner: SlotViewProps) => ({
+      hooks: { config: configuration },
+      save: configuration.save,
+      restore: configuration.restore,
+    }),
+    function ApprovalConfiguration({ signal, useConfig, save, restore, t, formatError }) {
+      const state = useConfig((value) => value);
+      return (
+        <ConfigurationForm
+          formatError={formatError}
+          snapshot={state}
+          signal={signal}
+          disabled={!state.editable}
+          reason={state.reason}
+          restore={restore}
+          labels={{ save: t('saveConfiguration'), saved: t('saved'), restore: t('restore') }}
+          save={(data, version) =>
+            save(
+              {
+                defaultMode: data.get('defaultMode') === 'automatic' ? 'automatic' : 'standard',
+                timeoutMs: Number(data.get('timeoutMs')),
+              },
+              version,
+            )
+          }
+        >
+          {(config) => (
+            <>
+              <label className="ui-field">
+                <span>{t('defaultMode')}</span>
+                <select name="defaultMode" defaultValue={config.defaultMode}>
+                  <option value="standard">{t('standard')}</option>
+                  <option value="automatic">{t('automatic')}</option>
+                </select>
+              </label>
+              <label className="ui-field">
+                <span>{t('timeout')}</span>
+                <input
+                  type="number"
+                  name="timeoutMs"
+                  required
+                  min={approvalTimeout.minimum}
+                  max={approvalTimeout.maximum}
+                  defaultValue={config.timeoutMs}
+                />
+              </label>
+            </>
+          )}
+        </ConfigurationForm>
+      );
+    },
+    'approval-settings',
+  );
+  ctx.miniSlots.register('settings.plugin', View, { key: configuration.id });
 }
-
-function registerSettings(ctx: Context, config: BrowserPluginSettings) {
-  ctx.miniSettingsRegistry.registerPlugin(config.id, function ApprovalConfiguration({ signal }) {
-    return (
-      <ConfigurationForm
-        signal={signal}
-        save={(data) =>
-          config.patch({ defaultMode: data.get('defaultMode'), timeoutMs: Number(data.get('timeoutMs')) })
-        }
-      >
-        <label className="ui-field">
-          <span>Default approval mode</span>
-          <select name="defaultMode" defaultValue={config.get<ApprovalMode>('defaultMode')}>
-            {options.map(({ value, label }) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="ui-field">
-          <span>Approval timeout (ms)</span>
-          <input
-            type="number"
-            name="timeoutMs"
-            required
-            min={approvalTimeout.minimum}
-            max={approvalTimeout.maximum}
-            defaultValue={config.get<number>('timeoutMs')}
-          />
-        </label>
-      </ConfigurationForm>
-    );
-  });
-}
-
-export default {
-  provide: ['miniApprovalDefaults'],
-  apply(ctx: Context) {
-    const config = browserPluginSettings(ctx);
-    ctx.provide('miniApprovalDefaults', {
-      get: () => config.get<ApprovalMode>('defaultMode'),
-      subscribe: config.subscribe,
-    });
-    ctx.inject(['miniSettingsRegistry'], (settings) => registerSettings(settings, config));
-  },
-};
+export default { inject: ['miniSlots', 'miniConfig', 'locale'], apply: setup };

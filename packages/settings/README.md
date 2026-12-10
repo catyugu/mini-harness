@@ -1,38 +1,39 @@
-# Settings
+# Settings and configuration
 
-The Host plugin exposes the route for Profile edits. The Client Settings package owns the dialog and contribution registry. The Profile configuration service owns committed values, validation and reconciliation.
+The Profile service in [Cordis Include](../../vendor/cordis-include/README.md) is the sole owner of persisted configuration. This Host package exposes its editor through [typed configuration endpoints](../transport/src/shared/configuration.ts). The [composition endpoint](src/shared/endpoints.ts) applies Profile patch commands. The Client Settings plugin owns the dialog and slot declarations; public configuration delivery remains independent of that dialog.
 
-## Activation and public API
+## Configuration contract
 
-The Web bundle enables `mini-harness/plugins/ui-settings` as `settings`. Its server half injects `harnessProfile` and `harnessRoutes`. Its browser half injects `miniLayout` and `miniSlots`. See the [Web bundle](../../profiles/web.patch.yml).
+A native `Config` schema declares public fields with `x-public: true` and editable fields with `x-editable: true`. [`publicConfigSchema`](../plugins/plugin-api/src/shared/config-schema.ts) marks every property in an explicitly public object schema with both flags. Host validation and Client typing share the same schema. Private fields never enter the browser mirror.
 
-Browser plugins import [`mini-harness/ui-settings`](../client/settings/src/browser/api.ts):
+`GET /api/settings/plugins/:id` accepts `target: profile | home` and returns distinct `config`, `inherited`, `override`, `version`, `editable` and optional `reason` fields. `config` is the current evaluated public value. `inherited` is the evaluated value with this target's override removed, or `null` when no valid inherited configuration exists. `override` contains only the target's authored public source fields. A higher patch or inactive owner makes the editor read-only. Reasons retain a stable `code` and optional diagnostic `detail`; the Renderer translates them on every language change.
 
-| Service                | Contract                                                          |
-| ---------------------- | ----------------------------------------------------------------- |
-| `miniSettings`         | Open the dialog by section ID.                                    |
-| `miniSettingsRegistry` | Define sections and register controls or plugin-detail renderers. |
+`PUT` takes `version` and the complete editable public subset. Submit only editable fields, leaving required public read-only fields out of the command. Omitted editable fields are removed and Config defaults are then applied. Private and read-only source fields remain untouched. `DELETE` takes the same version and restores inheritance by removing the target override; it does not synthesize defaults. Both operations check the Entry version inside the Profile's Loader transaction. Validation, reconciliation and durable persistence share that transaction; activation or disk failures roll runtime state back. Concurrent changes to unrelated Entries do not invalidate each other's versions.
 
-`PATCH /api/settings` forwards a Profile edit and returns the accepted browser composition. UI Gateway owns the per-entry browser configuration endpoint. Plugin Manager owns the plugin catalog. See [UI Gateway](../web/ui-gateway/README.md) and [Plugin Manager](../plugins/plugins/README.md).
+`PATCH /api/settings` accepts `{ patches }` for composition edits such as enablement. It is not an alternative field editing protocol.
 
-## Contributing controls
+## Client integration
 
-Use `miniSettingsRegistry.register(owner, contribution, configuration)` directly; the calling Fiber owns the registration. `owner` is the browser Entry ID from `browserPluginId(ctx)`; `configuration` normally comes from `browserPluginSettings(ctx)`. The [Task notes example](../../docs/examples/task-notes/web.tsx) is a complete, build-checked contribution, and the [settings cookbook](../../docs/cookbook/adding-a-settings-page.md) explains its setup.
+Use `clientConfig(ctx, ConfigSchema, entryId?, target?)` from `mini-harness/ui-runtime/config` in plugin setup. The default identity is the current Client Entry; an explicit target uses the actual Host Entry ID. It returns a `ConfigForm` with `getSnapshot`, `subscribe`, `load`, `save` and `restore`. The runtime owns the read-only `miniConfig.resolve(entryId)` mirror. Saving refreshes that owner before publishing editor metadata, and retries stale reads against the newest mirrored version. Ordinary value changes update the mirror without remounting the Client graph.
 
-Define a page with `registerSection({ id, title, icon, order })`. The defining Entry owns that ID and its navigation metadata for the given lifetime. Its returned updater can change the label, icon or order while preserving the section's identity and mounted controls. Settings defines `general`.
+Pass the form to `miniSlots.bind` as an injected hook source, and pass `save`/`restore` as callbacks. Each draft captures its own baseline version. `save(config, version)` and `restore(version)` return the accepted snapshot; external mirror updates retain unsaved fields and stale submissions fail with a conflict. `ConfigurationForm` takes that snapshot and renders fields from its local draft baseline, resetting only after an accepted save or restore. React consumes `useConfig(selector)`, typed values and these commands. It does not receive the form service or Cordis context. The [Agent settings view](../client/agent/src/browser/setup.tsx) demonstrates the complete contract.
 
-Contributions reference `sectionId`, have their own owner-local ID, and optionally specify an order within the section. The registry shows a section when its definition and at least one contribution are present. Definitions and contributions can arrive in either order.
+Settings declares sections through `miniSettings.registerSection({ id, title, icon, order })`, with bilingual `LocalizedText` titles. Contributions register in `settings.section.<id>`. Per-Entry configuration views register in the keyed `settings.plugin` slot, keyed by the actual Entry ID. Cordis owns each registration and cancels its view/request lifetime on withdrawal. Failed views remain isolated by the renderer boundary.
 
-The `View` component receives `SettingsContext` with its view lifetime signal and configuration. Use `useSettingsField(context, field)` from `mini-harness/ui-settings/field` for a string setting, or read with `useSyncExternalStore(configuration.subscribe, read)` and write through `configuration.patch`. The hook reads the accepted value, exposes pending writes and errors, and does not maintain a second copy of the committed setting.
+## Language preference
 
-Use `miniSettingsRegistry.registerPlugin(browserPluginId(ctx), View)` to own the configuration area on the Entry's Plugins page. The component receives the view's abort signal and renders the whole configuration area. It owns the controls, layout and save interaction. Declare styles with the browser resources and use `browserPluginSettings(ctx)` for validated writes. The [Subagents configuration view](../subagents/src/browser/configuration.tsx) is an example.
+The `locale` Host Entry has `preference?: 'en' | 'zh'`. Its schema selects `home`, so edits persist in Harness Home's `cordis.patch.yml` and apply across Profiles. An absent preference follows supported browser languages in order. It has no separate preference file. The [Locale Client](../client/locale/README.md) owns dictionaries and live language changes.
 
-## Lifetime and configuration ownership
+## 配置与设置
 
-Section renderers mount when Settings opens and unmount when it closes. Switching sections preserves mounted controls. The view signal aborts when the dialog closes or the contribution is removed; unsaved local edits are discarded on close. Plugin-detail renderers have lifetimes tied to the displayed detail. React view failures are isolated by the view boundary.
+Profile 服务是配置文件的唯一写入者。Host 配置编辑接口返回当前生效值、继承值、当前写入目标的原始覆盖、版本和可编辑状态；客户端只镜像显式公开的字段。公开字段与可编辑字段分别由同一份 Config schema 声明，私有配置不进入浏览器。
 
-Entry identity, enablement, live updates, scoped composition and persistence are governed by [Profiles](../../docs/profiles.md). Unloading Settings removes its routes, projections, controls and dialog contributions.
+保存完整的可编辑公共字段时必须带版本，只提交可编辑字段；公开只读字段无需提交。省略的可编辑字段会被移除，然后应用 Config 默认值。Profile 在 Loader 串行事务内比较版本、验证完整配置、更新运行时并原子写盘；失败会回滚运行时。其他条目的改动不会让本条目的版本过期。恢复继承会删除当前目标的覆盖，保留继承层原有的表达式，不会写入界面硬编码的默认值。
+
+Client 在插件 setup 中创建 `clientConfig`，通过 Renderer 注入 `useConfig(selector)` 和保存、恢复回调。组件只接收业务数据。只读镜像不依赖设置窗口，普通配置修改也不会重建整个 Client 插件图。条目退出后，其配置来源与视图贡献随生命周期撤销。
+
+`locale` 条目的语言偏好保存在 Harness Home 的 `cordis.patch.yml`，可选中文和英文；未设置时按浏览器语言顺序选择。设置页、插件标题和各功能视图使用自己的中英文字典。
 
 ## Verification
 
-[Profile tests](../../test/system/profiles.test.ts) cover layer composition and persistence. [Plugin lifecycle tests](../../test/plugins/lifecycle.test.ts) cover reconciliation and rollback; [Settings browser tests](../../test/browser/settings.spec.ts) cover live updates, persistence and responsive navigation.
+Existing [Profile tests](../../test/system/profiles.test.ts), [live settings tests](../../test/system/live-settings.test.ts), [lifecycle tests](../../test/plugins/lifecycle.test.ts) and [browser settings tests](../../test/browser/settings.spec.ts) cover persistence, conflicts, reconciliation, rollback and responsive settings views.

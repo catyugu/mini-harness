@@ -1,3 +1,6 @@
+import { Service, type Context } from 'mini-harness/cordis';
+import { fileView } from '@mini-harness/file-access/api';
+import { realpath } from 'node:fs/promises';
 import { createScopeKey, type ScopeKey } from '@mini-harness/plugin-api/scopes';
 import { DomainError } from '@mini-harness/platform/errors';
 import { lstatSync, mkdirSync, readdirSync, statSync } from 'node:fs';
@@ -35,9 +38,10 @@ export class WorkspaceCatalog {
   private closing = false;
 
   constructor(
-    paths: ReturnType<typeof getPaths>,
+    private readonly ctx: Context,
     private readonly lifecycle: CatalogLifecycle,
   ) {
+    const paths = ctx.harnessState.paths;
     this.runtimeScopes = profileScopes.get(paths) ?? new Map();
     profileScopes.set(paths, this.runtimeScopes);
     this.file = join(paths.home, 'storages', 'workspace.json');
@@ -121,6 +125,25 @@ export class WorkspaceCatalog {
     const target = this.directory(root);
     if (workspaceId(target) !== id) throw new DomainError('conflict', 'Workspace directory has changed');
     return target;
+  }
+
+  async files(id: string, session: string | null, signal: AbortSignal) {
+    const caller = Service.caller(this);
+    const lifetime = AbortSignal.any([signal, caller.fiber.signal, this.ctx.fiber.signal]);
+    lifetime.throwIfAborted();
+    const workspace = this.get(id);
+    const scopes = this.ctx.harnessProfileScopes;
+    const owner = `workspace:${id}` as const;
+    const key = session ? (`session:${session}` as const) : owner;
+    if (session && !scopes.address(key).includes(owner))
+      throw new DomainError('not_found', 'Conversation not found');
+    const scope = await scopes.resolve(key, lifetime);
+    const root = this.resolveRoot(workspace.path, id);
+    const state = await realpath(this.stateRoot);
+    lifetime.throwIfAborted();
+    const access = scope.get('harnessFileAccess');
+    if (!access) throw new DomainError('unavailable', 'File access is unavailable in this scope');
+    return { files: fileView(access, root, { exclude: (path) => containsPath(state, path) }), root };
   }
 
   register(path: string, name?: string) {

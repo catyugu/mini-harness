@@ -10,11 +10,14 @@
     "./sdk/ui-slots/slot": "./src/browser/slot.tsx",
     "./sdk/ui-slots": "./src/browser/api.ts",
     "./locale/en.json": "./locale/en.json",
-    "./plugin/ui-slots/client": "./src/browser/setup.tsx"
+    "./plugin/ui-slots/client": "./src/browser/setup.tsx",
+    "./locale/zh.json": "./locale/zh.json",
+    "./browser/common": "./src/browser/common.ts"
   },
   "dependencies": {
-    "@mini-harness/ui-runtime": "workspace:*",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "@mini-harness/plugin-api": "workspace:*",
+    "@mini-harness/ui-runtime": "workspace:*"
   }
 }

@@ -78,12 +78,16 @@ const plugin: Plugin.Object = {
           if (count) return owner.fiber.run((signal) => count.call(adapter, { ...request, signal }), signal);
         },
         async stream(request, emit) {
-          await owner.fiber.run(async (signal) => {
+          const lifetime = AbortSignal.any(signals);
+          const signal = requestSignal(request);
+          await owner.fiber.run(async () => {
             for await (const event of streamAdapter(adapter, { ...request, signal })) {
-              signal.throwIfAborted();
+              lifetime.throwIfAborted();
+              // Caller cancellation may finish with a native aborted message; withdrawn bindings cannot emit.
+              if (event.type !== 'done' || event.message.stopReason !== 'aborted') signal.throwIfAborted();
               emit(event);
             }
-          }, requestSignal(request));
+          }, lifetime);
         },
       };
     }

@@ -1,4 +1,5 @@
-import { createElement, type ComponentType } from 'react';
+import type { ComponentType } from 'react';
+import type { LocalizedText } from '@mini-harness/plugin-api/descriptor';
 import { Service, type Context } from 'mini-harness/cordis';
 import type { JsonValue, RightPanelEntry, RightTab, RightTabType, RightTabViewProps } from './api.ts';
 
@@ -19,13 +20,13 @@ interface Tab extends TabIdentity {
 
 interface TabItem {
   id: string;
-  title: string;
-  View: ComponentType<RightTabViewProps<unknown>>;
+  title: LocalizedText;
+  type: string;
   data: unknown;
   signal: AbortSignal | undefined;
 }
 
-interface PanelView {
+export interface PanelView {
   scope: string | undefined;
   tabs: readonly TabItem[];
   active: string | undefined;
@@ -47,7 +48,6 @@ interface PanelTabs {
 }
 
 const prefix = 'mini-harness-panel-tabs:';
-const inspector = '$inspector';
 
 function readPanel(ownerId: string) {
   const key = prefix + ownerId;
@@ -80,7 +80,8 @@ function readPanel(ownerId: string) {
 export function createRightTabs(panelChanged: (focus: boolean) => void, ctx: Context) {
   const signal = ctx.fiber.signal;
   const states = new Map<string, PanelTabs>();
-  const types = new Map<string, RightTabType<unknown>>();
+  const types = new Map<string, Omit<RightTabType<unknown>, 'View'>>();
+  const outlet = ctx.miniSlots.declare('panel.tab', 'keyed');
   const entries = new Map<string, RightPanelEntry>();
   let scope: string | undefined;
   let emptyOpen = false;
@@ -182,7 +183,7 @@ export function createRightTabs(panelChanged: (focus: boolean) => void, ctx: Con
         return {
           id: tab.id,
           title: definition.title(data),
-          View: definition.View,
+          type: tab.type,
           data,
           signal: lifetime?.signal,
         };
@@ -192,7 +193,14 @@ export function createRightTabs(panelChanged: (focus: boolean) => void, ctx: Con
       open: panelOpen(),
       focus: snapshot.focus + Number(focus),
     };
-    for (const notify of listeners) notify();
+    panelChanged(focus);
+    for (const notify of listeners) {
+      try {
+        notify();
+      } catch (error) {
+        ctx.logger.error(error);
+      }
+    }
   }
 
   function select(id?: string) {
@@ -226,8 +234,7 @@ export function createRightTabs(panelChanged: (focus: boolean) => void, ctx: Con
     } else {
       emptyOpen = open;
     }
-    panelChanged(focus);
-    publish();
+    publish(focus);
   }
 
   function selectScope(ownerId?: string) {
@@ -238,7 +245,6 @@ export function createRightTabs(panelChanged: (focus: boolean) => void, ctx: Con
     scope = ownerId;
     if (scope) restorePanel(state(scope, open), scope);
     void ctx.parallel('layout/tab-scope-changed').catch((error) => ctx.logger.error(error));
-    panelChanged(false);
     publish();
   }
 
@@ -276,7 +282,6 @@ export function createRightTabs(panelChanged: (focus: boolean) => void, ctx: Con
       persist(ownerId, target);
     }
     if (scope === ownerId) {
-      panelChanged(true);
       publish(true);
     }
   }
@@ -312,15 +317,9 @@ export function createRightTabs(panelChanged: (focus: boolean) => void, ctx: Con
     },
     { once: true },
   );
-  types.set(inspector, {
-    title: (data) => (data as { title: string }).title,
-    View({ data, signal }) {
-      const { View } = data as { View: ComponentType<{ signal: AbortSignal }> };
-      return createElement(View, { signal });
-    },
-  });
 
   return Service.track({
+    outlet,
     subscribe,
     getSnapshot,
     select,
@@ -331,8 +330,13 @@ export function createRightTabs(panelChanged: (focus: boolean) => void, ctx: Con
     setPanel,
     register<T>(type: string, definition: RightTabType<T>) {
       if (!type || types.has(type)) throw new Error('Invalid or duplicate tab type: ' + type);
-      const owner = Service.caller(this).fiber;
-      types.set(type, definition as RightTabType<unknown>);
+      const caller = Service.caller(this);
+      const owner = caller.fiber;
+      const { View, ...metadata } = definition;
+      caller.miniSlots.register('panel.tab', View as ComponentType<RightTabViewProps<unknown>>, {
+        key: type,
+      });
+      types.set(type, metadata as Omit<RightTabType<unknown>, 'View'>);
       owner.effect(() => () => {
         types.delete(type);
         for (const [ownerId, target] of states) {
@@ -369,17 +373,6 @@ export function createRightTabs(panelChanged: (focus: boolean) => void, ctx: Con
           publish();
         };
       }, 'Panel entry: ' + id);
-    },
-    inspect(title: string, View: ComponentType<{ signal: AbortSignal }>, lifetime: AbortSignal) {
-      if (!scope) return;
-      const owner = Service.caller(this).fiber;
-      const key = String(owner.uid);
-      const signal = AbortSignal.any([owner.signal, lifetime]);
-      if (signal.aborted) return;
-      const panel = state(scope);
-      const previous = panel.tabs.find((tab) => tab.type === inspector && tab.key === key);
-      if (previous) remove(panel, previous);
-      open(inspector, { owner: scope, key, data: { title, View }, signal });
     },
   });
 }

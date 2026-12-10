@@ -47,8 +47,10 @@ test('Web runs with management disabled and persists edits to the sole user laye
     assert.ok(!app.ctx.harnessGateway.bootstrap().ui.some(({ id }) => id === 'layout'));
     const saved = parse(readFileSync(file, 'utf8'));
     assert.deepEqual(
-      saved.map(({ id }: { id: string }) => id),
-      ['conversation-title', 'model-store', 'recent-model', 'plugins', 'layout', 'file-preview'],
+      saved
+        .flatMap((row: { id?: string; insert?: { id: string }[] }) => row.insert ?? [row])
+        .map(({ id }: { id: string }) => id),
+      ['conversation-title', 'provider-local-mock', 'recent-model', 'plugins', 'layout', 'file-preview'],
     );
   } finally {
     await app.close();
@@ -431,7 +433,7 @@ test('a third-party plugin uses tools, models and subprocesses from a Profile wi
       app.ctx.harnessModels.list().some(({ provider }) => provider === 'anthropic'),
       false,
     );
-    assert.equal(app.ctx.get('harnessModelStore'), undefined);
+    assert.equal(app.ctx.get('harnessPiModels'), undefined);
     assert.deepEqual(app.ctx.harnessModels.resolve({ provider: 'adapter-one', id: 'dynamic' })?.model, {
       provider: 'adapter-one',
       id: 'dynamic',

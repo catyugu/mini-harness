@@ -2,7 +2,7 @@ import { installClientFixture } from '../support/plugin-fixture.ts';
 import { expect } from '@playwright/test';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { readModelConfiguration, writeModelConfiguration } from '../support/mock-provider.ts';
+import { readProviderConfiguration, writeProviderConfiguration } from '../support/mock-provider.ts';
 import {
   addWebProfileEntries,
   browserTest as test,
@@ -102,20 +102,22 @@ test('the model picker filters providers and restores an accepted choice after r
 }) => {
   const { host, mock } = await launch({
     prepare(paths) {
-      const models = readModelConfiguration(paths.home);
-      const first = models.providers['local-mock'].models[0];
-      models.providers['local-mock'].models.push({
+      const models = readProviderConfiguration(paths.home);
+      const first = models.models[0]!;
+      models.models.push({
         ...first,
         id: 'second-model',
         name: 'Second Model',
         reasoning: true,
       });
-      models.providers['unconfigured-fixture'] = {
-        baseUrl: models.providers['local-mock'].baseUrl,
+      writeProviderConfiguration(paths.home, {
+        id: 'unconfigured-fixture',
+        name: 'Unconfigured fixture',
+        baseUrl: models.baseUrl,
         api: 'openai-completions',
         models: [{ ...first, id: 'private-only', name: 'Private Only' }],
-      };
-      writeModelConfiguration(paths.home, models);
+      });
+      writeProviderConfiguration(paths.home, models);
     },
   });
   await page.goto(host.url + '/#token=' + host.token);
@@ -184,7 +186,7 @@ test('video attachments play in a dialog and workspace references play in the pa
   const chooser = await choosing;
   const disabled = await page.request.patch(host.url + '/api/settings', {
     headers: { Authorization: 'Bearer ' + host.token },
-    data: [{ id: 'approval', disabled: true }],
+    data: { patches: [{ id: 'approval', disabled: true }] },
   });
   expect(disabled.ok()).toBe(true);
   await expect(page.getByRole('button', { name: /^Approval:/ })).toHaveCount(0);
@@ -211,34 +213,52 @@ test('a profile can send and observe a run through a replacement conversation vi
       writeFileSync(
         join(folder, 'web.js'),
         `
-import { useState, useSyncExternalStore } from 'react';
+import { useState } from 'react';
 import { jsx, jsxs } from 'react/jsx-runtime';
 export const inject = [
-  'miniSessions', 'miniSelection', 'miniComposer', 'miniRunProjection',
+  'miniSessions', 'miniSelection', 'miniComposer', 'locale',
   'miniModels', 'miniPermissions', 'miniSendingMode', 'miniSlots',
 ];
 
 export function apply(ctx) {
-  const { miniComposer, miniRunProjection, miniModels } = ctx;
-  const subscribe = (listener) => miniRunProjection.subscribe(['history'], listener);
-  const reply = () => miniRunProjection.get().history?.timeline.findLast(
-    (entry) => entry.type === 'message' && entry.role === 'assistant',
-  )?.content[0]?.text;
-  ctx.miniSlots.register('app.body', function Replacement({ signal }) {
-    const response = useSyncExternalStore(subscribe, reply);
-    const available = useSyncExternalStore(miniModels.subscribe, miniModels.get).models.some((model) => model.configured);
+  const { miniComposer, miniModels } = ctx;
+  let session;
+  let unsubscribe;
+  const listeners = new Set();
+  const notify = () => { for (const listener of listeners) listener(); };
+  function select() {
+    unsubscribe?.();
+    const id = ctx.miniSelection.activeConversation;
+    session = id ? ctx.miniSessions.acquire(id, AbortSignal.any([ctx.fiber.signal, ctx.miniSelection.signal])) : undefined;
+    unsubscribe = session?.subscribe(notify);
+    notify();
+  }
+  ctx.on('selection/changed', select);
+  ctx.effect(() => () => { unsubscribe?.(); listeners.clear(); });
+  select();
+  const current = { getSnapshot: () => session?.getSnapshot(), subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener); } };
+  ctx.miniSlots.register('app.body', ctx.miniSlots.bind(() => ({
+    hooks: { session: current, models: miniModels },
+    async send() {
+      await ctx.miniPermissions.set('readOnly');
+      miniComposer.setText('Replacement view input');
+      await miniComposer.send();
+      return ctx.miniSendingMode.getSnapshot();
+    },
+  }), function Replacement({ signal, useSession, useModels, send }) {
+    const response = useSession(value => value?.history?.timeline.findLast(
+      entry => entry.type === 'message' && entry.role === 'assistant',
+    )?.content[0]?.text);
+    const available = useModels(value => value.models.some(model => model.configured));
     const [mode, setMode] = useState();
     return jsxs('section', { 'data-sending-mode': mode, children: [
       jsx('button', { disabled: !available, children: 'Send from replacement', onClick: async () => {
         if (signal.aborted) return;
-        await ctx.miniPermissions.set('readOnly');
-        miniComposer.setText('Replacement view input');
-        await miniComposer.send();
-        setMode(ctx.miniSendingMode.get());
+        setMode(await send());
       } }),
       jsx('output', { children: response }),
     ] });
-  });
+  }, 'common'));
 }
 `,
       );
@@ -286,20 +306,20 @@ test('unavailable conversation permissions do not appear as Normal', async ({ pa
 
   const approvalDisabled = await page.request.patch(host.url + '/api/settings', {
     headers,
-    data: [{ id: 'approval', disabled: true }],
+    data: { patches: [{ id: 'approval', disabled: true }] },
   });
   expect(approvalDisabled.ok()).toBe(true);
   await expect(page.getByRole('button', { name: /^Approval:/ })).toHaveCount(0);
   const approvalEnabled = await page.request.patch(host.url + '/api/settings', {
     headers,
-    data: [{ id: 'approval', disabled: false }],
+    data: { patches: [{ id: 'approval', disabled: false }] },
   });
   expect(approvalEnabled.ok()).toBe(true);
   await expect(page.getByRole('button', { name: 'Approval: Ask when needed' })).toBeEnabled();
 
   const disabled = await page.request.patch(host.url + '/api/settings', {
     headers,
-    data: [{ id: 'terminal', disabled: true }],
+    data: { patches: [{ id: 'terminal', disabled: true }] },
   });
   expect(disabled.ok()).toBe(true);
   await expect(page.getByRole('button', { name: 'Approval: Ask when needed' })).toBeEnabled();
@@ -332,7 +352,7 @@ test('unavailable conversation permissions do not appear as Normal', async ({ pa
   await defaultMode.selectOption('automatic');
   const saved = page.waitForResponse(
     (response) =>
-      response.request().method() === 'PATCH' && response.url().endsWith('/settings/plugins/approval'),
+      response.request().method() === 'PUT' && response.url().endsWith('/settings/plugins/approval'),
   );
   await page.getByRole('button', { name: 'Save configuration', exact: true }).click();
   expect((await saved).ok()).toBe(true);

@@ -12,7 +12,10 @@
     "./sdk/llm": "./src/api.ts",
     "./sdk/llm/vocabulary": "./src/shared/vocabulary.ts",
     "./sdk/llm/selection": "./src/shared/selection.ts",
-    "./locale/en.json": "./locale/en.json"
+    "./locale/en.json": "./locale/en.json",
+    "./schema": "./src/shared/schema.ts",
+    "./sdk/llm/schema": "./src/shared/schema.ts",
+    "./locale/zh.json": "./locale/zh.json"
   },
   "dependencies": {
     "@mini-harness/plugin-api": "workspace:*"

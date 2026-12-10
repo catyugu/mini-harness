@@ -1,0 +1,8 @@
+{
+  "meta": {
+    "mini-harness/plugins/transport-runtime": {
+      "title": "通信",
+      "description": "在服务端数据变化时通知浏览器。"
+    }
+  }
+}

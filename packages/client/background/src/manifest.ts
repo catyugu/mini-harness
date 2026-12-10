@@ -1,9 +1,3 @@
-export const metadata = {
-  clientRoutes: [
-    ['GET', '/api/sessions/:id/background'],
-    ['GET', '/api/sessions/:id/background/:work/output'],
-    ['DELETE', '/api/sessions/:id/background/:work'],
-  ],
-};
-
+import { backgroundEndpoints } from '@mini-harness/background/endpoints';
+export const metadata = { clientEndpoints: Object.values(backgroundEndpoints) };
 export function apply() {}

@@ -1,5 +1,10 @@
 import { EntryTree, pluginModule, type Context, type EntryOptions } from 'mini-harness/cordis';
-import type { BrowserBootstrap, BrowserEntry } from '@mini-harness/transport/client-bootstrap';
+import type {
+  BrowserBootstrap,
+  BrowserEntry,
+  PublicPluginConfig,
+} from '@mini-harness/transport/client-bootstrap';
+import type {} from './config.ts';
 
 function stylesheet(href: string, ctx: Context) {
   const signal = AbortSignal.any([ctx.fiber.signal, AbortSignal.timeout(8000)]);
@@ -26,11 +31,40 @@ function stylesheet(href: string, ctx: Context) {
   });
 }
 
-function entry({ id, browser, styles }: BrowserEntry, config: Record<string, unknown>): EntryOptions {
-  return { id, config, name: browser, ...(styles === undefined ? {} : { resources: styles }) };
+function entry({ id, browser, styles }: BrowserEntry): EntryOptions {
+  return { id, name: browser, ...(styles === undefined ? {} : { resources: styles }) };
 }
 
 export function browserModules(ctx: Context) {
+  const configurations = new Map<
+    string,
+    {
+      value: PublicPluginConfig | undefined;
+      listeners: Set<() => void>;
+    }
+  >();
+  ctx.provide('miniConfig', {
+    resolve(id) {
+      let source = configurations.get(id);
+      if (!source) {
+        source = { value: undefined, listeners: new Set() };
+        configurations.set(id, source);
+      }
+      const observable = source;
+      return {
+        getSnapshot: () => observable.value,
+        subscribe(listener) {
+          observable.listeners.add(listener);
+          return () => {
+            observable.listeners.delete(listener);
+            if (!observable.value && !observable.listeners.size) configurations.delete(id);
+          };
+        },
+      };
+    },
+  });
+  let roster = '';
+  let failures: ReadonlyMap<string, unknown> = new Map();
   const entries = new EntryTree(ctx, async ({ name, resources = [] }) => ({
     plugin: pluginModule(await import(name)),
     async prepare(context) {
@@ -38,19 +72,48 @@ export function browserModules(ctx: Context) {
     },
   }));
   return {
-    sync: (snapshot: BrowserBootstrap) =>
-      entries.run(async (composition) => {
-        const activationErrors = await composition.update(
-          snapshot.ui.map((item) => entry(item, snapshot.settings[item.id]?.config ?? {})),
-        );
-        const failures = new Map<string, unknown>();
+    async sync(snapshot: BrowserBootstrap) {
+      const retry = new Set<string>();
+      for (const id of new Set([...configurations.keys(), ...Object.keys(snapshot.settings)])) {
+        let source = configurations.get(id);
+        const value = snapshot.settings[id];
+        if (!source) {
+          if (failures.has(id)) retry.add(id);
+          configurations.set(id, { value, listeners: new Set() });
+          continue;
+        }
+        if (
+          source.value?.version === value?.version &&
+          JSON.stringify(source.value?.config) === JSON.stringify(value?.config)
+        )
+          continue;
+        if (failures.has(id)) retry.add(id);
+        source.value = value;
+        for (const listener of source.listeners) {
+          try {
+            listener();
+          } catch (error) {
+            ctx.logger.error(error);
+          }
+        }
+        if (!value && !source.listeners.size) configurations.delete(id);
+      }
+      const next = JSON.stringify(snapshot.ui);
+      if (roster === next && !retry.size) return failures;
+      failures = await entries.run(async (composition) => {
+        if (retry.size) await composition.update(snapshot.ui.filter(({ id }) => !retry.has(id)).map(entry));
+        const activationErrors = await composition.update(snapshot.ui.map(entry));
+        const errors = new Map<string, unknown>();
         for (const { id } of snapshot.ui) {
           if (activationErrors.has(id)) {
             const error = activationErrors.get(id);
-            failures.set(id, new Error('Browser setup failed: ' + String(error), { cause: error }));
+            errors.set(id, new Error('Browser setup failed: ' + String(error), { cause: error }));
           }
         }
-        return failures;
-      }),
+        return errors;
+      });
+      roster = next;
+      return failures;
+    },
   };
 }

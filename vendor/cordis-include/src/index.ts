@@ -24,6 +24,8 @@ import {
   type ProfileConfigurationStore,
   type ProfileConfiguration,
   type ProfileEntry,
+  type ConfigurationTarget,
+  type EntryConfiguration,
 } from './profile.ts';
 import { applyPatches, type EntryOwner, type PatchOptions } from './patch.ts';
 import { entryDocument, stringifyEntryYaml } from './yaml.ts';
@@ -191,19 +193,28 @@ function layer(file: string, optional = false): Layer {
   return { file, document: readDocument(file, optional) };
 }
 
-function readLayers(file: string, overlays: readonly string[], defaults = false) {
+function readLayers(
+  file: string,
+  overlays: readonly string[],
+  defaults = false,
+  target: ConfigurationTarget = 'profile',
+) {
   const directory = dirname(file);
   const manifest = readProfileManifest(directory);
   const bundles = manifest.bundles
     .flatMap((name) => bundleFiles(name, join(directory, 'package.json')))
     .map((path) => layer(path));
-  const user = defaults ? { file, document: entryDocument('[]') } : layer(file, true);
+  let user = defaults ? { file, document: entryDocument('[]') } : layer(file, true);
   const higher = defaults
     ? []
     : [
         layer(join(dirname(dirname(directory)), PROFILE_PATCH_FILENAME), true),
         ...overlays.map((path) => layer(resolve(path))),
       ];
+  if (target === 'home' && !defaults) {
+    bundles.push(user);
+    user = higher.shift()!;
+  }
   return { manifest, bundles, user, higher };
 }
 
@@ -400,6 +411,50 @@ function removeConfigOverrides(document: Document, target: ProfileEntry, after: 
   }
 }
 
+/** Remove only this target's configuration, preserving declarations and unrelated fields. */
+function inheritConfig(layers: Layers, current: Composition, id: string) {
+  const target = current.index.get(id);
+  if (!target || target.group) throw new DomainError('not_found', 'Plugin configuration not found: ' + id);
+  const declaration = current.index.entry(id);
+  const origin = originOf(current, declaration);
+  const own = origin.layer.file === layers.user.file;
+  removeConfigOverrides(layers.user.document, target, own ? origin.position : -1);
+  if (own) {
+    const path = [origin.position, ...declaration.path, 'config'];
+    writableNode(layers.user.document, path);
+    layers.user.document.deleteIn(path);
+  }
+}
+
+function configuration(layers: Layers, id: string): EntryConfiguration {
+  const current = compose(layers.manifest, [...layers.bundles, layers.user, ...layers.higher], () => {});
+  const row = current.index.get(id);
+  if (!row || row.group) throw new DomainError('not_found', 'Plugin configuration not found: ' + id);
+  const lower = compose(layers.manifest, [...layers.bundles, layers.user], () => {});
+  const local = lower.index.get(id);
+  const owner = local && originOf(lower, lower.index.key(id, 'config'));
+  const override = owner?.layer === layers.user && local?.config !== undefined ? local.config : null;
+  const origin = originOf(current, current.index.key(id, 'config'));
+  const editable = !layers.higher.includes(origin.layer);
+  const inheritedLayers = { ...layers, user: { ...layers.user, document: layers.user.document.clone() } };
+  if (local) inheritConfig(inheritedLayers, lower, id);
+  const inherited = compose(
+    inheritedLayers.manifest,
+    [...inheritedLayers.bundles, inheritedLayers.user],
+    () => {},
+  );
+  return {
+    config: structuredClone(row.config ?? {}),
+    inherited: structuredClone(inherited.index.get(id)?.config ?? {}),
+    override: structuredClone(override),
+    version: createHash('sha256')
+      .update(JSON.stringify([row, inherited.index.get(id), override, editable, layers.user.file]))
+      .digest('hex'),
+    editable,
+    ...(!editable ? { reason: 'A higher patch owns this configuration' } : {}),
+  };
+}
+
 function removeRows(document: Document, ids: ReadonlySet<string>, groups: ReadonlySet<string>) {
   function remove(rows: PatchOptions[], path: NodePath) {
     for (const [index, row] of [...rows.entries()].reverse()) {
@@ -471,13 +526,14 @@ function profileStore(file: string, ctx: Context, patches: readonly string[]) {
   function change(
     edit: (document: Document, current: Composition, layers: Layers) => void,
     signal?: AbortSignal,
+    target: ConfigurationTarget = 'profile',
   ) {
     assertWritable();
     const loader = ctx.harnessLoader;
     const operation = loader.run((composition) =>
       runProfileLifecycle(loader, async () => {
         signal?.throwIfAborted();
-        const layers = readLayers(file, patches);
+        const layers = readLayers(file, patches, false, target);
         const { user, manifest, bundles, higher } = layers;
         const lower = [...bundles, user];
         const all = [...lower, ...higher];
@@ -492,7 +548,8 @@ function profileStore(file: string, ctx: Context, patches: readonly string[]) {
         if (masked) assertVisible(previous, compose(manifest, lower, warn).settings, candidate);
         await composition.children(ctx, loaderEntries(candidate), () => {
           checkRequiredEntries(ctx, candidate);
-          writeAtomic(file, String(user.document));
+          signal?.throwIfAborted();
+          writeAtomic(user.file, String(user.document));
           accepted = candidate;
         });
         void ctx.parallel('profile/committed').catch((error) => ctx.logger.error(error));
@@ -526,6 +583,9 @@ function profileStore(file: string, ctx: Context, patches: readonly string[]) {
     get settings() {
       return structuredClone(accepted);
     },
+    configuration(id, target = 'profile') {
+      return configuration(readLayers(file, patches, false, target), id);
+    },
     async update(input, signal) {
       signal = callerSignal(this, signal);
       const edits = checkPatches(structuredClone(input));
@@ -537,43 +597,62 @@ function profileStore(file: string, ctx: Context, patches: readonly string[]) {
         }
       }, signal);
     },
-    async editConfig(id, edit, signal) {
+    async editConfig(id, edit, signal, options) {
       signal = callerSignal(this, signal);
-      await change((document, current, layers) => {
-        const target = current.index.get(id);
-        if (!target || target.group)
-          throw new DomainError('not_found', 'Plugin configuration not found: ' + id);
-        const previous = target.config ?? {};
-        const config = edit(structuredClone(previous));
-        if (isDeepStrictEqual(config, previous)) return;
-        const owner = current.index.key(id, 'config');
-        const origin = originOf(current, owner);
-        if (layers.higher.includes(origin.layer))
-          throw new DomainError('conflict', 'Higher patch overrides plugin: ' + id);
-        if (!owner.path.length && origin.layer === layers.user) {
-          const declaration = originOf(current, current.index.entry(id));
-          const after = declaration.layer === layers.user ? declaration.position : -1;
-          const inheritedDocument = document.clone();
-          removeConfigOverrides(inheritedDocument, target, after);
-          const inherited = compose(layers.manifest, [
-            ...layers.bundles,
-            {
-              ...layers.user,
-              document: inheritedDocument,
-            },
-          ]);
-          const base = inherited.index.get(id)?.config ?? {};
-          if (isDeepStrictEqual(config, base)) {
-            removeConfigOverrides(document, target, after);
+      await change(
+        (document, current, layers) => {
+          if (options && configuration(layers, id).version !== options.version)
+            throw new DomainError('conflict', 'Configuration changed; reload before saving');
+          if (options?.restore) {
+            const snapshot = configuration(layers, id);
+            if (!snapshot.editable) throw new DomainError('conflict', snapshot.reason!);
+            inheritConfig(layers, current, id);
             return;
           }
-        }
-        editRow(layers, current, { id, ...(target.name === undefined ? {} : { name: target.name }), config });
-      }, signal);
+          const target = current.index.get(id);
+          if (!target || target.group)
+            throw new DomainError('not_found', 'Plugin configuration not found: ' + id);
+          const previous = target.config ?? {};
+          const config = edit(structuredClone(previous));
+          if (options?.enable && target.disabled) editRow(layers, current, { id, disabled: false });
+          if (isDeepStrictEqual(config, previous)) return;
+          const owner = current.index.key(id, 'config');
+          const origin = originOf(current, owner);
+          if (layers.higher.includes(origin.layer))
+            throw new DomainError('conflict', 'Higher patch overrides plugin: ' + id);
+          if (!owner.path.length && origin.layer === layers.user) {
+            const declaration = originOf(current, current.index.entry(id));
+            const after = declaration.layer === layers.user ? declaration.position : -1;
+            const inheritedDocument = document.clone();
+            removeConfigOverrides(inheritedDocument, target, after);
+            const inherited = compose(layers.manifest, [
+              ...layers.bundles,
+              {
+                ...layers.user,
+                document: inheritedDocument,
+              },
+            ]);
+            const base = inherited.index.get(id)?.config ?? {};
+            if (isDeepStrictEqual(config, base)) {
+              removeConfigOverrides(document, target, after);
+              return;
+            }
+          }
+          editRow(layers, current, {
+            id,
+            ...(target.name === undefined ? {} : { name: target.name }),
+            config,
+          });
+        },
+        signal,
+        options?.target,
+      );
     },
-    async remove(ids, signal) {
+    async remove(ids, signal, version) {
       signal = callerSignal(this, signal);
       await change((document, current, layers) => {
+        if (version !== undefined && (ids.length !== 1 || configuration(layers, ids[0]!).version !== version))
+          throw new DomainError('conflict', 'Configuration changed; reload before removing');
         const rows = flatten(current.settings.plugins);
         const targets = rows.filter(({ id }) => ids.includes(id));
         for (const target of targets) {

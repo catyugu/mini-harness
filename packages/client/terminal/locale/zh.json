@@ -1,0 +1,9 @@
+{
+  "meta": {
+    "mini-harness/plugins/ui-terminal": {
+      "title": "终端界面",
+      "description": "在浏览器中查看持久终端并与其交互。",
+      "icon": "terminal"
+    }
+  }
+}

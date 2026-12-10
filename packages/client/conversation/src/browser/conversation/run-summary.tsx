@@ -1,17 +1,17 @@
 import { useEffect, useState } from 'react';
 import { type RunInfo, isRunning } from '@mini-harness/conversation-execution/stream';
 
-const states = {
-  queued: 'Queued',
-  running: 'Running',
-  waiting: 'Waiting',
-  completed: 'Completed',
-  failed: 'Failed',
-  cancelled: 'Cancelled',
-  interrupted: 'Interrupted. You can continue this conversation. Unconfirmed tools will not rerun.',
-};
+import type { TranslateNS } from '@mini-harness/ui-slots/browser/api';
 
-export function RunSummary({ run, waitingForUser }: { run: RunInfo | undefined; waitingForUser: boolean }) {
+export function RunSummary({
+  run,
+  waitingForUser,
+  t,
+}: {
+  run: RunInfo | undefined;
+  waitingForUser: boolean;
+  t: TranslateNS<'conversation'>;
+}) {
   const running = isRunning(run);
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
@@ -24,15 +24,18 @@ export function RunSummary({ run, waitingForUser }: { run: RunInfo | undefined; 
   const waiting = waitingForUser && running;
   const end = run.finishedAt ? Date.parse(run.finishedAt) : now;
   const seconds = Math.max(0, Math.floor((end - Date.parse(run.createdAt)) / 1000));
-  const elapsed = seconds < 60 ? seconds + ' s' : Math.floor(seconds / 60) + ' min ' + (seconds % 60) + ' s';
+  const elapsed =
+    seconds < 60
+      ? t('seconds', { count: seconds })
+      : t('minutesSeconds', { minutes: Math.floor(seconds / 60), seconds: seconds % 60 });
   return (
     <div
       id="runSummary"
       className="run-summary ui-content-width"
-      aria-label="Latest run"
+      aria-label={t('latestRun')}
       data-state={waiting ? 'waiting' : run.state}
     >
-      <span>{waiting ? 'Waiting for user' : states[run.state]}</span>
+      <span>{waiting ? t('waiting') : t(run.state)}</span>
       <time>{elapsed}</time>
     </div>
   );

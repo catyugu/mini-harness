@@ -1,32 +1,51 @@
 import './style.css';
 import type { Context } from 'mini-harness/cordis';
-import { browserPluginId, browserPluginSettings } from '@mini-harness/ui-runtime/plugin-settings';
+import { clientConfig } from '@mini-harness/ui-runtime/config';
 import { ConfigurationForm } from '@mini-harness/ui-components';
+import { ConfigSchema } from '@mini-harness/agent/config';
 import { turnLimit } from '@mini-harness/agent/limits';
+import type { SlotViewProps } from '@mini-harness/ui-slots/browser/api';
+import { en, zh } from './locale.ts';
 
 function registerConfiguration(ctx: Context) {
-  const config = browserPluginSettings(ctx);
-  ctx.miniSettingsRegistry.registerPlugin(browserPluginId(ctx), function AgentConfiguration({ signal }) {
-    return (
-      <ConfigurationForm
-        className="agent-config"
-        signal={signal}
-        save={(data) => config.patch({ maxTurns: Number(data.get('maxTurns')) })}
-      >
-        <label className="ui-field">
-          <span>Maximum turns per run</span>
-          <input
-            name="maxTurns"
-            type="number"
-            required
-            min={turnLimit.minimum}
-            max={turnLimit.maximum}
-            defaultValue={config.get<number>('maxTurns')}
-          />
-        </label>
-      </ConfigurationForm>
-    );
-  });
+  ctx.locale.register('agent', { en, zh });
+  const config = clientConfig(ctx, ConfigSchema);
+  const View = ctx.miniSlots.bind(
+    (_owner: SlotViewProps) => ({ hooks: { config }, save: config.save, restore: config.restore }),
+    function AgentConfiguration({ signal, useConfig, save, restore, t, formatError }) {
+      const snapshot = useConfig((value) => value);
+      return (
+        <ConfigurationForm
+          formatError={formatError}
+          snapshot={snapshot}
+          className="agent-config"
+          signal={signal}
+          disabled={!snapshot.editable}
+          reason={snapshot.reason}
+          restore={restore}
+          labels={{ save: t('saveConfiguration'), saved: t('saved'), restore: t('restore') }}
+          save={(data, version) => save({ maxTurns: Number(data.get('maxTurns')) }, version)}
+        >
+          {(config) => (
+            <>
+              <label className="ui-field">
+                <span>{t('maxTurns')}</span>
+                <input
+                  name="maxTurns"
+                  type="number"
+                  required
+                  min={turnLimit.minimum}
+                  max={turnLimit.maximum}
+                  defaultValue={config.maxTurns}
+                />
+              </label>
+            </>
+          )}
+        </ConfigurationForm>
+      );
+    },
+    'agent',
+  );
+  ctx.miniSlots.register('settings.plugin', View, { key: config.id });
 }
-
-export default { inject: ['miniSettingsRegistry'], apply: registerConfiguration };
+export default { inject: ['miniSlots', 'miniConfig', 'locale'], apply: registerConfiguration };

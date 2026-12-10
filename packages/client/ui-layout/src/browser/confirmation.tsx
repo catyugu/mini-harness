@@ -1,28 +1,38 @@
-import { useLayoutEffect, useSyncExternalStore } from 'react';
+import { useLayoutEffect } from 'react';
 import type { Context } from 'mini-harness/cordis';
 import { Button, ModalDialog } from '@mini-harness/ui-components';
+import type { LocalizedText } from '@mini-harness/plugin-api/descriptor';
+import type { PropsLocale, SlotViewProps } from '@mini-harness/ui-slots/browser/api';
 import type { ConfirmationOptions } from './api.ts';
 
 interface Confirmation {
   id: number;
-  title: string;
-  message: string;
-  label: string;
+  title: LocalizedText;
+  message: LocalizedText;
+  label: LocalizedText;
   finish(confirmed: boolean): void;
 }
 
-function ConfirmDialog({ request }: { request: Confirmation }) {
+function ConfirmDialog({
+  request,
+  t,
+  text,
+}: { request: Confirmation } & Pick<PropsLocale<'layout'>, 't' | 'text'>) {
   useLayoutEffect(() => () => request.finish(false), [request]);
   return (
-    <ModalDialog title={request.title} close={(value) => request.finish(value === 'confirmed')}>
+    <ModalDialog
+      title={text(request.title)}
+      closeLabel={t('close')}
+      close={(value) => request.finish(value === 'confirmed')}
+    >
       <form className="ui-confirm" method="dialog">
-        <p>{request.message}</p>
+        <p>{text(request.message)}</p>
         <div className="ui-actions">
           <Button type="submit" value="cancelled" variant="quiet" data-initial-focus>
-            Cancel
+            {t('cancel')}
           </Button>
           <Button type="submit" value="confirmed" variant="danger">
-            {request.label}
+            {text(request.label)}
           </Button>
         </div>
       </form>
@@ -44,20 +54,32 @@ export function registerConfirmations(ctx: Context) {
   const read = () => requests;
   function publish(next: readonly Confirmation[]) {
     requests = next;
-    for (const listener of listeners) listener();
+    for (const listener of listeners) {
+      try {
+        listener();
+      } catch (error) {
+        ctx.logger.error(error);
+      }
+    }
   }
-  ctx.miniSlots.register(
-    'dialog.root',
-    function Confirmations() {
-      const current = useSyncExternalStore(subscribe, read);
-      return current.map((request) => <ConfirmDialog key={request.id} request={request} />);
+  const View = ctx.miniSlots.bind(
+    (_owner: SlotViewProps) => ({ hooks: { confirmations: { getSnapshot: read, subscribe } } }),
+    function Confirmations({ useConfirmations, t, text }) {
+      return useConfirmations((value) => value).map((request) => (
+        <ConfirmDialog key={request.id} request={request} t={t} text={text} />
+      ));
     },
-    { key: 'confirmation' },
+    'layout',
   );
+  ctx.miniSlots.register('dialog.root', View, { key: 'confirmation' });
 
   return (
-    message: string,
-    { signal, title = 'Confirm deletion', confirmLabel = 'Delete' }: ConfirmationOptions,
+    message: LocalizedText,
+    {
+      signal,
+      title = { en: 'Confirm deletion', zh: '确认删除' },
+      confirmLabel = { en: 'Delete', zh: '删除' },
+    }: ConfirmationOptions,
   ) => {
     const own = AbortSignal.any([signal, lifetime]);
     if (own.aborted) return Promise.resolve(false);

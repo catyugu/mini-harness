@@ -1,0 +1,9 @@
+import { endpoint, Type } from '@mini-harness/transport/endpoint';
+export const skillEndpoints = {
+  list: endpoint({
+    method: 'GET',
+    path: '/api/workspaces/:id/skills',
+    input: Type.Object({ id: Type.String(), sessionId: Type.Optional(Type.String()) }),
+    output: Type.Array(Type.Object({ name: Type.String(), description: Type.String() })),
+  }),
+};

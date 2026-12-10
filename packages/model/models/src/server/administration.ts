@@ -1,7 +1,7 @@
 import { DomainError } from '@mini-harness/platform/errors';
 import type { Context } from 'mini-harness/cordis';
 import { providerId } from './provider-settings.ts';
-import { assertData } from '@mini-harness/plugin-api/configuration';
+import { modelEndpoints as endpoints } from '../shared/endpoints.ts';
 import type { ModelDirectory } from '../shared/providers.ts';
 
 export function setupAdministration(ctx: Context) {
@@ -11,6 +11,7 @@ export function setupAdministration(ctx: Context) {
   ctx.on('models/catalog-changed', invalidate);
   ctx.on('models/auth-changed', invalidate);
   ctx.on('models/recent-changed', invalidate);
+  ctx.on('profile/committed', invalidate);
 
   const catalog = ctx.harnessModels;
   const providerAdministration = () => ctx.get('harnessProviderAdministration');
@@ -19,30 +20,26 @@ export function setupAdministration(ctx: Context) {
     if (!store) throw new DomainError('unavailable', 'Provider administration is disabled');
     return store;
   };
-  ctx.harnessRoutes.register('GET', '/api/providers', async () => {
+  ctx.harnessRoutes.register(endpoints.providers, async () => {
     const store = providerAdministration();
     if (!store) return [];
     await store.available();
+    await ctx.harnessLoader.idle();
     return store.providers();
   });
-  ctx.harnessRoutes.register('GET', '/api/providers/:id/default-models', ({ params }) =>
-    admin().defaultModels(providerId(params.id)),
+  ctx.harnessRoutes.register(endpoints.defaults, ({ id }) => admin().defaultModels(providerId(id)));
+  ctx.harnessRoutes.register(endpoints.discover, (input, { signal }) =>
+    admin().discoverModels(input, signal),
   );
-  ctx.harnessRoutes.register('POST', '/api/providers/discovery', async ({ body, signal }) =>
-    admin().discoverModels(await body(), signal),
-  );
-  for (const method of ['PUT', 'DELETE']) {
-    ctx.harnessRoutes.register(method, '/api/providers', async ({ body, signal }) => {
-      const input: unknown = await body();
-      assertData(input);
-      signal.throwIfAborted();
-      const store = admin();
-      const id = await (method === 'PUT' ? store.saveProvider(input) : store.removeProvider(input));
-      return { id };
-    });
-  }
-  ctx.harnessRoutes.register('GET', '/api/models', async (): Promise<ModelDirectory> => {
+  ctx.harnessRoutes.register(endpoints.save, async (input, { signal }) => ({
+    id: await admin().saveProvider(input, signal),
+  }));
+  ctx.harnessRoutes.register(endpoints.remove, async (input, { signal }) => ({
+    id: await admin().removeProvider(input, signal),
+  }));
+  ctx.harnessRoutes.register(endpoints.directory, async (): Promise<ModelDirectory> => {
     const models = await catalog.available();
+    await ctx.harnessLoader.idle();
     const preference = ctx.get('harnessModelPreference')?.recent();
     const recent =
       preference &&

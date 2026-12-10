@@ -1,4 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import type { Endpoint, InputOf, OutputOf, ReadonlyData } from './shared/endpoint.ts';
 
 import { DomainError, type ErrorCode } from '@mini-harness/platform/errors';
 
@@ -38,15 +39,32 @@ export interface RouteRequest<Path extends string = string> {
   readonly request: IncomingMessage;
   readonly response: ServerResponse;
   readonly signal: AbortSignal;
-  body(max?: number): Promise<any>;
+  body(max?: number): Promise<unknown>;
 }
 export type RouteHandler<Path extends string = string> = (
   request: RouteRequest<Path>,
 ) => unknown | Promise<unknown>;
 
+export interface EndpointRequest<Output> extends RouteRequest {
+  readonly stream: {
+    readonly closed: Promise<void>;
+    start(): void;
+    send(event: ReadonlyData<Output>): void;
+    end(): void;
+  };
+}
+export type EndpointHandler<E extends Endpoint> = (
+  input: InputOf<E>,
+  request: EndpointRequest<OutputOf<E>>,
+) => E extends { readonly stream: true }
+  ? void | Promise<void>
+  : ReadonlyData<OutputOf<E>> | Promise<ReadonlyData<OutputOf<E>>>;
+
 export interface RoutePort {
   /** Owned by the calling Fiber; disposal withdraws admission and drains requests. */
-  register<Path extends string>(method: string, path: Path, handler: RouteHandler<Path>): () => Promise<void>;
+  register<E extends Endpoint>(contract: E, handler: EndpointHandler<E>): () => Promise<void>;
+  /** Raw HTTP is reserved for downloads, assets and other non-JSON protocols. */
+  raw<Path extends string>(method: string, path: Path, handler: RouteHandler<Path>): () => Promise<void>;
   has(method: string, path: string): boolean;
   dispatch(req: IncomingMessage, res: ServerResponse, url: URL): Promise<void> | undefined;
 }

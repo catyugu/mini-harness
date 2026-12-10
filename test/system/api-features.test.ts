@@ -7,16 +7,16 @@ import { createHash } from 'node:crypto';
 import { runTool } from '@mini-harness/tools/execution';
 import type { AddressInfo } from 'node:net';
 
-import { fixture } from '../support/api-fixture.ts';
+import { fixture, editConfiguration } from '../support/api-fixture.ts';
 import { fixtureProfileFile } from '../support/mock-provider.ts';
 import { parse } from 'yaml';
 
 test('GUI APIs configure providers, persist keys privately, discover Skills and scope files', async (t) => {
   const { app, paths, request, mock, finish } = await fixture(t);
   const scope = '/workspaces/' + app.runtime.ctx.harnessWorkspaces.defaultId;
-  const invalidChildModel = await request('/settings', 'PATCH', [
-    { id: 'subagents', config: { model: { provider: 'nonexistent', id: 'missing' } } },
-  ]);
+  const invalidChildModel = await request('/settings', 'PATCH', {
+    patches: [{ id: 'subagents', config: { model: { provider: 'nonexistent', id: 'missing' } } }],
+  });
   assert.equal(invalidChildModel.status, 400, JSON.stringify(invalidChildModel.body));
   assert.equal(app.runtime.settings.plugins.find(({ id }) => id === 'subagents')?.config?.model, undefined);
   writeFileSync(join(paths.cwd, 'note.md'), 'workspace note');
@@ -43,10 +43,12 @@ test('GUI APIs configure providers, persist keys privately, discover Skills and 
   assert.ok(!outer.body.some(({ name }: { name: string }) => name === basename(paths.home)));
   assert.equal(
     (
-      await request('/settings', 'PATCH', [
-        { id: 'files', disabled: true },
-        { id: 'skills', disabled: true },
-      ])
+      await request('/settings', 'PATCH', {
+        patches: [
+          { id: 'files', disabled: true },
+          { id: 'skills', disabled: true },
+        ],
+      })
     ).status,
     200,
   );
@@ -84,19 +86,19 @@ test('GUI APIs configure providers, persist keys privately, discover Skills and 
   const providers = await request('/providers');
   assert.doesNotMatch(JSON.stringify(providers.body), /gui-private-key/);
   assert.deepEqual(providers.body.find(({ id }: { id: string }) => id === connection.id).models, []);
+  const existingProvider = providers.body.find(({ id }: { id: string }) => id === connection.id);
   const save = await request('/providers', 'PUT', {
     ...connection,
+    entryId: existingProvider.entryId,
+    version: existingProvider.version,
     name: 'Edited GUI provider',
     models: [{ ...discovery.body[0], id: 'gui-model', input: ['text', 'image'] }],
   });
   assert.equal(save.status, 200, JSON.stringify(save.body));
   const model = { provider: 'gui-test', id: 'gui-model' };
-  assert.equal((await request('/settings/plugins/theme', 'PATCH', { appearance: 'lavender' })).status, 400);
-  assert.equal(
-    (await request('/settings/plugins/theme', 'PATCH', { model: { provider: '', id: '' } })).status,
-    400,
-  );
-  assert.equal((await request('/settings/plugins/files', 'PATCH', {})).status, 404);
+  assert.equal((await editConfiguration(request, 'theme', { appearance: 'lavender' })).status, 400);
+  assert.equal((await editConfiguration(request, 'theme', { model: { provider: '', id: '' } })).status, 400);
+  assert.equal((await editConfiguration(request, 'files', {})).status, 404);
   assert.equal((await request('/bootstrap')).body.settings.theme.config.appearance, 'system');
   const bootstrap = await request('/bootstrap');
   assert.equal(JSON.stringify(bootstrap.body).includes('gui-private-key'), false);
@@ -169,7 +171,21 @@ test('GUI APIs configure providers, persist keys privately, discover Skills and 
     { prepend: true },
   );
   try {
-    assert.equal((await request('/providers', 'DELETE', { id: 'gui-test' })).status, 200);
+    assert.equal(
+      (
+        await request(
+          '/providers',
+          'DELETE',
+          (() => {
+            const provider = app.runtime.ctx.harnessProviderAdministration
+              .providers()
+              .find(({ id }) => id === 'gui-test')!;
+            return { id: provider.id, entryId: provider.entryId, version: provider.version };
+          })(),
+        )
+      ).status,
+      200,
+    );
   } finally {
     failObserver();
   }
@@ -201,7 +217,7 @@ test('GUI APIs configure providers, persist keys privately, discover Skills and 
 test('a trusted gateway can forward plugin routes without an additional host allowlist', async (t) => {
   const { app } = await fixture(t);
   const ctx = app.runtime.ctx;
-  const release = ctx.harnessRoutes.register('POST', '/api/extension/ping', async ({ body }) => ({
+  const release = ctx.harnessRoutes.raw('POST', '/api/extension/ping', async ({ body }) => ({
     received: await body(),
   }));
   const signal = new AbortController();

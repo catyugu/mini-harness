@@ -6,11 +6,14 @@
   "exports": {
     "./session-data": "./src/shared/api.ts",
     "./plugin/conversation-services": "./src/manifests/session-data.ts",
-    "./locale/en.json": "./locale/en.json"
+    "./locale/en.json": "./locale/en.json",
+    "./endpoints": "./src/shared/endpoints.ts",
+    "./sdk/conversation/endpoints": "./src/shared/endpoints.ts",
+    "./locale/zh.json": "./locale/zh.json"
   },
   "dependencies": {
-    "@mini-harness/plugin-api": "workspace:*",
     "@mini-harness/conversation-execution": "workspace:*",
+    "@mini-harness/plugin-api": "workspace:*",
     "@mini-harness/sessions": "workspace:*",
     "@mini-harness/transport": "workspace:*"
   }

@@ -1,27 +1,9 @@
 import { defineConfig } from 'mini-harness/configuration';
 import type { Context } from 'mini-harness/cordis';
-import type { RoutePort } from 'mini-harness/transport';
-
+import { ConfigSchema, statusEndpoint } from './web/shared.ts';
 export const inject = ['harnessRoutes'];
-
-export const metadata = { publicConfig: ['replaceComposer'] };
-
-export const Config = defineConfig({
-  type: 'object',
-  properties: {
-    replaceComposer: {
-      type: 'boolean',
-      default: false,
-    },
-  },
-  additionalProperties: false,
-});
-
+export const Config = defineConfig(ConfigSchema);
 export function apply(ctx: Context, config: { replaceComposer: boolean }) {
-  const routes: RoutePort = ctx.harnessRoutes;
-  const id = ctx.fiber.entry?.options.id;
-  if (!id) throw new Error('Example panel requires a Profile entry');
-  routes.register('GET', '/api/extensions/' + encodeURIComponent(id) + '/status', () => ({
-    replaceComposer: config.replaceComposer,
-  }));
+  const id = ctx.fiber.entry!.options.id;
+  ctx.harnessRoutes.register(statusEndpoint(id), () => ({ replaceComposer: config.replaceComposer }));
 }

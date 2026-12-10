@@ -1,45 +1,86 @@
 import { useState, type ReactNode } from 'react';
 import { Button } from './button-view.tsx';
 
-export function ConfigurationForm({
+/** A form's baseline belongs to its draft, not to the latest remote mirror. */
+interface ConfigurationDraft<T> {
+  readonly config: Readonly<T>;
+  readonly version: string;
+}
+
+export function ConfigurationForm<T>({
   className,
   signal,
   save,
+  restore,
+  snapshot,
+  accepted,
+  disabled,
+  reason,
+  formatError,
+  labels,
   children,
 }: {
   className?: string;
   signal: AbortSignal;
-  save(data: FormData): Promise<unknown>;
-  children: ReactNode;
+  snapshot: ConfigurationDraft<T>;
+  save(data: FormData, version: string): Promise<ConfigurationDraft<T>>;
+  restore?(version: string): Promise<ConfigurationDraft<T>>;
+  accepted?(config: Readonly<T>): void;
+  disabled?: boolean;
+  reason?: unknown;
+  formatError(error: unknown): string;
+  labels: { save: string; saved: string; restore: string };
+  children(config: Readonly<T>): ReactNode;
 }) {
+  const [draft, setDraft] = useState(snapshot);
+  const [generation, setGeneration] = useState(0);
   const [saving, setSaving] = useState(false);
-  const [feedback, setFeedback] = useState<{ text: string; error?: true }>();
+  const [feedback, setFeedback] = useState<{ error?: unknown }>();
+  async function submit(operation: () => Promise<ConfigurationDraft<T>>) {
+    if (signal.aborted || saving || disabled) return;
+    setSaving(true);
+    setFeedback(undefined);
+    try {
+      const next = await operation();
+      if (!signal.aborted) {
+        setDraft(next);
+        accepted?.(next.config);
+        setGeneration((value) => value + 1);
+        setFeedback({});
+      }
+    } catch (error) {
+      if (!signal.aborted) setFeedback({ error });
+    } finally {
+      if (!signal.aborted) setSaving(false);
+    }
+  }
+  let message = feedback ? labels.saved : '';
+  if (feedback?.error) message = formatError(feedback.error);
   return (
     <form
       className={className ? 'ui-stack ' + className : 'ui-stack'}
-      onSubmit={async (event) => {
+      onSubmit={(event) => {
         event.preventDefault();
-        if (signal.aborted || saving) return;
         const data = new FormData(event.currentTarget);
-        setSaving(true);
-        setFeedback(undefined);
-        try {
-          await save(data);
-          if (!signal.aborted) setFeedback({ text: 'Saved.' });
-        } catch (error) {
-          if (!signal.aborted)
-            setFeedback({ text: error instanceof Error ? error.message : String(error), error: true });
-        } finally {
-          if (!signal.aborted) setSaving(false);
-        }
+        void submit(() => save(data, draft.version));
       }}
     >
-      {children}
-      <Button type="submit" variant="primary" disabled={saving}>
-        Save configuration
-      </Button>
+      <fieldset key={generation} className="ui-contents" disabled={saving || disabled}>
+        {children(draft.config)}
+      </fieldset>
+      <div className="ui-actions">
+        <Button type="submit" variant="primary" disabled={saving || disabled}>
+          {labels.save}
+        </Button>
+        {restore && (
+          <Button disabled={saving || disabled} onClick={() => void submit(() => restore(draft.version))}>
+            {labels.restore}
+          </Button>
+        )}
+      </div>
+      {reason ? <p className="hint">{formatError(reason)}</p> : null}
       <p className={feedback?.error ? 'hint form-error' : 'hint'} role="status" hidden={!feedback}>
-        {feedback?.text}
+        {message}
       </p>
     </form>
   );

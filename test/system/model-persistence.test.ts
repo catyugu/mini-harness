@@ -10,19 +10,19 @@ import {
   createFixturePaths,
   createMockProvider,
   fixtureProfileFile,
-  readModelConfiguration,
-  writeModelConfiguration,
+  readProviderConfiguration,
+  writeProviderConfiguration,
 } from '../support/mock-provider.ts';
 
 test('recent main model survives child overrides and a restart through the native agent', async (t) => {
   const mock = await createMockProvider();
   const { root, paths } = createFixturePaths(mock.url);
-  const config = readModelConfiguration(paths.home);
-  config.providers['local-mock'].models.push({
-    ...config.providers['local-mock'].models[0],
+  const config = readProviderConfiguration(paths.home);
+  config.models.push({
+    ...config.models[0]!,
     id: 'second-model',
   });
-  writeModelConfiguration(paths.home, config);
+  writeProviderConfiguration(paths.home, config);
   let runtime = new MiniHarnessRuntime(paths);
   t.after(async () => {
     await runtime.stop();
@@ -95,10 +95,10 @@ test('recent main model survives child overrides and a restart through the nativ
 test('a failed recent-model write does not delay accepted input or terminate execution', async (t) => {
   const mock = await createMockProvider();
   const { root, paths } = createFixturePaths(mock.url);
-  const catalog = readModelConfiguration(paths.home);
-  const models = catalog.providers['local-mock'].models;
-  models.push({ ...models[0], id: 'second-model' });
-  writeModelConfiguration(paths.home, catalog);
+  const catalog = readProviderConfiguration(paths.home);
+  const models = catalog.models;
+  models.push({ ...models[0]!, id: 'second-model' });
+  writeProviderConfiguration(paths.home, catalog);
   const runtime = new MiniHarnessRuntime(paths);
   t.after(async () => {
     await runtime.stop();
@@ -109,6 +109,9 @@ test('a failed recent-model write does not delay accepted input or terminate exe
   const context = runtime.ctx;
   const { harnessSessions: registry, harnessConversationExecution: execution } = context;
   const session = await registry.create();
+  const providerBeforeFailure = context.harnessProviderAdministration
+    .providers()
+    .find(({ id }) => id === 'local-mock')!;
   const config = fixtureProfileFile(paths.home);
   const old = config + '.original';
   renameSync(config, old);
@@ -131,12 +134,14 @@ test('a failed recent-model write does not delay accepted input or terminate exe
     assert.equal(execution.info(session.id)?.state, 'completed');
     assert.equal(mock.requests.at(-1)?.model, 'mock-model');
     await assert.rejects(
-      context.harnessModelStore.saveProvider({
+      context.harnessProviderAdministration.saveProvider({
         id: 'local-mock',
+        entryId: providerBeforeFailure.entryId,
+        version: providerBeforeFailure.version,
         name: 'Local mock',
         api: 'openai-completions',
         baseUrl: mock.url,
-        models: [models[0]],
+        models: [models[0]!],
       }),
     );
     assert.ok(context.harnessModels.resolve({ provider: 'local-mock', id: 'second-model' }));
@@ -170,13 +175,13 @@ test('explicit and stored models work without the recent-model plugin', async (t
   assert.equal(await sendRun(ctx, session.id, 'Stored'), 'Mock response');
 });
 
-test('provider administration preserves expressions through edits, model reordering and restart', async (t) => {
+test('provider Entry edits retain private source expressions and persist the ordered catalog through restart', async (t) => {
   const mock = await createMockProvider();
   const { root, paths } = createFixturePaths(mock.url);
-  const config = readModelConfiguration(paths.home);
-  const models = config.providers['local-mock'].models;
-  models.push({ ...models[0], id: 'second-model', name: 'Second Model' });
-  writeModelConfiguration(paths.home, config);
+  const config = readProviderConfiguration(paths.home);
+  const models = config.models;
+  models.push({ ...models[0]!, id: 'second-model', name: 'Second Model' });
+  writeProviderConfiguration(paths.home, config);
   const file = fixtureProfileFile(paths.home);
   const source = readFileSync(file, 'utf8')
     .replace(
@@ -203,7 +208,7 @@ test('provider administration preserves expressions through edits, model reorder
     rmSync(root, { recursive: true, force: true });
   });
   await runtime.start();
-  const store = runtime.ctx.harnessModelStore;
+  const store = runtime.ctx.harnessProviderAdministration;
   const provider = expectPresent(
     store.providers().find(({ id }) => id === 'local-mock'),
     'local mock',
@@ -211,22 +216,30 @@ test('provider administration preserves expressions through edits, model reorder
   await Promise.all([
     store.saveProvider({
       id: provider.id,
+      entryId: provider.entryId,
+      version: provider.version,
       name: 'Renamed provider',
       api: provider.api,
       baseUrl: provider.baseUrl,
       models: [...provider.models].reverse(),
     }),
-    store.saveProvider({ id: 'openai', key: 'test-credential' }),
+    store.saveProvider({
+      ...expectPresent(
+        store.providers().find(({ id }) => id === 'openai'),
+        'OpenAI',
+      ),
+      key: 'test-credential',
+    }),
   ]);
   const saved = readFileSync(file, 'utf8');
-  assert.equal((saved.match(/!!js/g) ?? []).length, 4);
+  assert.equal((saved.match(/!!js/g) ?? []).length, 2);
   assert.match(saved, /# Keep endpoint/);
   assert.doesNotMatch(saved, /local-test-only|test-credential/);
   await runtime.stop();
   runtime = new MiniHarnessRuntime(paths);
   await runtime.start();
   const reopened = expectPresent(
-    runtime.ctx.harnessModelStore.providers().find(({ id }) => id === provider.id),
+    runtime.ctx.harnessProviderAdministration.providers().find(({ id }) => id === provider.id),
     'reopened local mock',
   );
   assert.equal(reopened.name, 'Renamed provider');

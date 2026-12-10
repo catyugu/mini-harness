@@ -1,0 +1,8 @@
+{
+  "meta": {
+    "mini-harness/plugins/questions": {
+      "title": "提问",
+      "description": "允许智能体提出选择题，并在继续执行后接收回答。"
+    }
+  }
+}

@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { readModelConfiguration, writeModelConfiguration } from '../support/mock-provider.ts';
+import { readProviderConfiguration, writeProviderConfiguration } from '../support/mock-provider.ts';
 import { browserTest as test, chooseModel } from '../support/browser.ts';
 
 test('create and edit a provider, reconcile its discovered catalog, and use the saved model', async ({
@@ -9,13 +9,13 @@ test('create and edit a provider, reconcile its discovered catalog, and use the 
   const cost = { input: 1, output: 2, cacheRead: 0, cacheWrite: 0 };
   const { host, mock, paths } = await launch({
     prepare(paths) {
-      const config = readModelConfiguration(paths.home);
-      Object.assign(config.providers['local-mock'].models[0], {
+      const config = readProviderConfiguration(paths.home);
+      Object.assign(config.models[0]!, {
         compat: { requiresToolResultName: true },
         thinkingLevelMap: { high: 'high' },
         cost,
       });
-      writeModelConfiguration(paths.home, config);
+      writeProviderConfiguration(paths.home, config);
     },
   });
   await page.setViewportSize({ width: 420, height: 780 });
@@ -76,11 +76,11 @@ test('create and edit a provider, reconcile its discovered catalog, and use the 
     .getByRole('button', { name: 'Save changes' })
     .click();
   await expect(settings.getByText('Provider saved.', { exact: true })).toBeVisible();
-  const saved = readModelConfiguration(paths.home).providers['local-mock'];
+  const saved = readProviderConfiguration(paths.home);
   expect(saved.api).toBe('google-generative-ai');
-  expect(saved.models[0].cost).toEqual(cost);
-  expect(saved.models[0]).not.toHaveProperty('compat');
-  expect(saved.models[0]).not.toHaveProperty('thinkingLevelMap');
+  expect(saved.models[0]!.cost).toEqual(cost);
+  expect(saved.models[0]!).not.toHaveProperty('compat');
+  expect(saved.models[0]!).not.toHaveProperty('thinkingLevelMap');
   await page.getByRole('button', { name: 'Close settings' }).click();
   await page.setViewportSize({ width: 1440, height: 820 });
   await chooseModel(page, 'GUI Model edited');

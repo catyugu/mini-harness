@@ -16,6 +16,7 @@ function clamp(value: number, min: number, max: number) {
 export function createLayout(
   tabs: { panelOpen(): boolean; setPanel(open: boolean, focus?: boolean): void },
   signal: AbortSignal,
+  report: (error: unknown) => void,
 ) {
   const narrow = matchMedia('(max-width: 860px)');
   const viewport = window.visualViewport;
@@ -43,6 +44,9 @@ export function createLayout(
       drawer,
       desktopSidebar,
       left,
+      leftMin: sidebarMin,
+      leftMax: sidebarMax,
+      rightMin: panelMin,
       rightMax,
       floating,
       panelOpen,
@@ -55,8 +59,16 @@ export function createLayout(
   }
   let snapshot = derive();
   function publish() {
-    snapshot = derive();
-    for (const listener of listeners) listener();
+    const next = derive();
+    if (JSON.stringify(next) === JSON.stringify(snapshot)) return;
+    snapshot = next;
+    for (const listener of listeners) {
+      try {
+        listener();
+      } catch (error) {
+        report(error);
+      }
+    }
   }
 
   function closeDrawer(restore = true) {
@@ -165,9 +177,6 @@ export function createLayout(
     const save = () =>
       localStorage.setItem(left ? sidebarWidthKey : panelWidthKey, String(left ? sidebarWidth : panelWidth));
     return {
-      'aria-valuemin': min,
-      'aria-valuemax': max(),
-      'aria-valuenow': size(),
       onPointerDown(event: ReactPointerEvent<HTMLDivElement>) {
         if (event.button !== 0 || drag) return;
         event.preventDefault();

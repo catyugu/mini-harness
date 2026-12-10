@@ -1,5 +1,3 @@
-export const metadata = {
-  clientRoutes: [['GET', '/api/workspaces/:id/skills']],
-};
-
+import { skillEndpoints } from '@mini-harness/skills/endpoints';
+export const metadata = { clientEndpoints: Object.values(skillEndpoints) };
 export function apply() {}

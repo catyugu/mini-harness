@@ -228,7 +228,13 @@ test(
         /approval is pending/,
       );
     assert.equal(
-      (await request('/sessions/' + id + '/questions', 'POST', { runId: run.id, callId: 'unknown' })).status,
+      (
+        await request('/sessions/' + id + '/questions', 'POST', {
+          runId: run.id,
+          callId: 'unknown',
+          answers: [],
+        })
+      ).status,
       409,
     );
     const taskNotice = execution.send(id, {

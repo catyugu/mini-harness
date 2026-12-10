@@ -1,0 +1,19 @@
+{
+  "name": "@mini-harness/client-locale",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./api": "./src/browser/api.ts",
+    "./plugin/locale/client": "./src/browser/setup.tsx",
+    "./sdk/locale": "./src/browser/api.ts"
+  },
+  "dependencies": {
+    "react": "19.3.1",
+    "@mini-harness/plugin-api": "workspace:*",
+    "@mini-harness/settings": "workspace:*",
+    "@mini-harness/ui-components": "workspace:*",
+    "@mini-harness/ui-runtime": "workspace:*",
+    "@mini-harness/ui-slots": "workspace:*"
+  }
+}

@@ -1,46 +1,36 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { Context } from 'mini-harness/cordis';
 import { Slot } from '@mini-harness/ui-slots/browser/slot';
 import { isRunning } from '@mini-harness/conversation-execution/stream';
-import type { RunProjectionState } from '../run-projection-api.ts';
+import type { SessionState } from '../session-data/api.ts';
+import type { SlotViewProps, TranslateNS } from '@mini-harness/ui-slots/browser/api';
+import { bindSelectedSession } from './session-binding.ts';
 import { hasContent } from './timeline.ts';
 import { RunSummary } from './run-summary.tsx';
 import { QueueView } from './queue-view.tsx';
 
-function runStatus(state: RunProjectionState, waitingForUser: boolean) {
-  if (state.status === 'loading') return 'Loading conversation…';
-  if (state.status === 'cancelling') return 'Cancelling…';
-  if (waitingForUser) return isRunning(state.run) ? '' : 'Waiting for user…';
-  if (state.status === 'reconnecting') return 'Reconnecting…';
-  if (state.run?.state === 'queued') return 'Queued…';
-  const activity = [...state.records].reverse().find((record) => record.activity)?.activity;
-  return activity ?? (isRunning(state.run) ? 'Thinking…' : '');
+function runStatus(
+  state: Readonly<SessionState> | undefined,
+  waitingForUser: boolean,
+  t: TranslateNS<'conversation'>,
+) {
+  if (state?.status === 'loading') return t('loadingConversation');
+  if (state?.status === 'cancelling') return t('cancelling');
+  if (waitingForUser) return isRunning(state?.run) ? '' : t('waitingProgress');
+  if (state?.status === 'reconnecting') return t('reconnecting');
+  if (state?.run?.state === 'queued') return t('queuedProgress');
+  const activity = [...(state?.records ?? [])].reverse().find((record) => record.activity)?.activity;
+  return activity ?? (isRunning(state?.run) ? t('thinking') : '');
 }
 
 export function mountConversationLayout(ctx: Context) {
-  const {
-    miniSelection: selection,
-    miniSessions: sessions,
-    miniRunProjection: runs,
-    miniComposer: composer,
-  } = ctx;
-  const readSession = () => sessions.find(selection.activeConversation);
-  const subscribeSession = (listener: () => void) => {
-    const removeSelection = ctx.on('selection/changed', listener);
-    const removeSession = sessions.subscribe(listener, ctx.fiber.signal);
-    return () => {
-      removeSelection();
-      removeSession();
-    };
-  };
-  const subscribeRun = (listener: () => void) =>
-    runs.subscribe(
-      ['history', 'run', 'queue', 'status', 'records', 'loadError', 'connectionError'],
-      listener,
+  const { miniSelection: selection, miniSessions: sessions, miniComposer: composer } = ctx;
+  const current = bindSelectedSession(ctx);
+  const updateTitle = () =>
+    ctx.miniHeader.setTitle(
+      sessions.find(selection.activeConversation)?.title ?? { en: 'New conversation', zh: '新建对话' },
     );
-
-  const updateTitle = () => ctx.miniHeader.setTitle(readSession()?.title ?? 'New conversation');
-  ctx.effect(() => subscribeSession(updateTitle));
+  ctx.on('selection/changed', updateTitle);
+  ctx.effect(() => sessions.subscribe(updateTitle));
   updateTitle();
 
   const slots = ctx.miniSlots;
@@ -51,96 +41,114 @@ export function mountConversationLayout(ctx: Context) {
   const footerOutlet = slots.declare('conversation.composer-footer', 'list');
   const report = (error: unknown) => ctx.emit('conversation/feedback', error);
 
-  function Feedback() {
-    const [message, setMessage] = useState<unknown>();
-    useEffect(() => {
-      const listener = (error?: unknown) => setMessage(() => error);
-      const removeFeedback = ctx.on('conversation/feedback', listener);
-      const removeError = ctx.on('browser/error', listener);
-      const removeSelection = ctx.on('selection/changed', () => listener());
-      return () => {
-        removeFeedback();
-        removeError();
-        removeSelection();
-      };
-    }, []);
-    return (
-      <div
-        id="operationFeedback"
-        className={message === undefined || typeof message === 'string' ? 'status' : 'status error'}
-        role="status"
-      >
-        {message instanceof Error ? message.message : String(message ?? '')}
-      </div>
-    );
+  let feedback: unknown;
+  const feedbackListeners = new Set<() => void>();
+  function setFeedback(value?: unknown) {
+    feedback = value;
+    for (const notify of feedbackListeners) {
+      try {
+        notify();
+      } catch (error) {
+        ctx.logger.error(error);
+      }
+    }
   }
+  ctx.on('conversation/feedback', setFeedback);
+  ctx.on('browser/error', setFeedback);
+  ctx.on('selection/changed', () => setFeedback());
+  const feedbackSource = {
+    getSnapshot: () => feedback,
+    subscribe(listener: () => void) {
+      feedbackListeners.add(listener);
+      return () => feedbackListeners.delete(listener);
+    },
+  };
 
   ctx.miniSlots.register(
     'app.body',
-    function Conversation({ signal }) {
-      const state = useSyncExternalStore(subscribeRun, runs.get);
-      const awaitingAcceptance = useSyncExternalStore(
-        composer.subscribe,
-        () => composer.draft().awaitingAcceptance,
-      );
-      const attachmentError = useSyncExternalStore(
-        composer.subscribe,
-        () => composer.draft().attachmentError,
-      );
-      const submissionError = useSyncExternalStore(
-        composer.subscribe,
-        () => composer.draft().submissionError,
-      );
-      const session = useSyncExternalStore(subscribeSession, readSession);
-      const busy = state.status === 'loading' || awaitingAcceptance;
-      const showWelcome = !busy && !isRunning(state.run) && !state.history?.timeline.some(hasContent);
-      function cancel(id?: string) {
-        if (!signal.aborted) void runs.cancelQueue(id)?.catch(report);
-      }
-      return (
-        <div className="conversation">
-          <section id="welcome" className="welcome" hidden={!showWelcome}>
-            <img src="/logo.svg" width="52" height="52" alt="" />
-            <h1>What are we working on?</h1>
-            <div id="workspaceWelcome">
-              <Slot outlet={welcomeOutlet} />
+    slots.bind(
+      (_owner: SlotViewProps) => ({
+        hooks: { session: current, composer, selection, sessions, feedback: feedbackSource },
+        outlets: { welcomeOutlet, historyOutlet, headerOutlet, composerOutlet, footerOutlet },
+        cancel(id?: string) {
+          void current.current()?.cancelQueue(id).catch(report);
+        },
+      }),
+      function Conversation({
+        useSession,
+        useComposer,
+        useSelection,
+        useSessions,
+        useFeedback,
+        outlets,
+        cancel,
+        t,
+        formatError,
+      }) {
+        const state = useSession((value) => value);
+        const draft = useComposer((value) => value);
+        const selected = useSelection((value) => value.sessionId);
+        const session = useSessions((values) => values.find((item) => item.id === selected));
+        const message = useFeedback((value) => value);
+        const runError = state?.loadError ?? state?.connectionError;
+        let feedback = '';
+        if (typeof message === 'string') feedback = message;
+        else if (message !== undefined) feedback = formatError(message);
+        const { welcomeOutlet, historyOutlet, headerOutlet, composerOutlet, footerOutlet } = outlets;
+        const busy = state?.status === 'loading' || draft.awaitingAcceptance;
+        const showWelcome = !busy && !isRunning(state?.run) && !state?.history?.timeline.some(hasContent);
+        return (
+          <div className="conversation">
+            <section id="welcome" className="welcome" hidden={!showWelcome}>
+              <img src="/logo.svg" width="52" height="52" alt="" />
+              <h1>{t('welcome')}</h1>
+              <div id="workspaceWelcome">
+                <Slot outlet={welcomeOutlet} />
+              </div>
+            </section>
+            <div id="conversationHistory" hidden={showWelcome}>
+              <Slot outlet={historyOutlet} />
             </div>
-          </section>
-          <div id="conversationHistory" hidden={showWelcome}>
-            <Slot outlet={historyOutlet} />
+            <RunSummary t={t} run={state?.run} waitingForUser={session?.waitingForUser ?? false} />
+            <div className="composer-wrap ui-content-width">
+              <div id="composerHeader" className="ui-pane-list">
+                <Slot outlet={headerOutlet} />
+              </div>
+              <QueueView queue={state?.queue ?? []} cancel={cancel} t={t} />
+              <div id="status" className="status" role="status">
+                {runStatus(state, session?.waitingForUser ?? false, t)}
+              </div>
+              <div id="runError" className="status error" role="status">
+                {runError === undefined ? '' : formatError(runError)}
+              </div>
+              <div id="logError" className="status error" role="status">
+                {session?.logError}
+              </div>
+              <div
+                id="operationFeedback"
+                className={message === undefined || typeof message === 'string' ? 'status' : 'status error'}
+                role="status"
+              >
+                {feedback}
+              </div>
+              <div id="attachmentError" className="status error" role="status">
+                {draft.attachmentError === undefined ? '' : formatError(draft.attachmentError)}
+              </div>
+              <div id="submissionError" className="status error" role="status">
+                {draft.submissionError === undefined ? '' : formatError(draft.submissionError)}
+              </div>
+              <div id="composerOutlet">
+                <Slot outlet={composerOutlet} />
+              </div>
+              <div id="composerFooter">
+                <Slot outlet={footerOutlet} />
+              </div>
+            </div>
           </div>
-          <RunSummary run={state.run} waitingForUser={session?.waitingForUser ?? false} />
-          <div className="composer-wrap ui-content-width">
-            <div id="composerHeader" className="ui-pane-list">
-              <Slot outlet={headerOutlet} />
-            </div>
-            <QueueView queue={state.queue} cancel={cancel} />
-            <div id="status" className="status" role="status">
-              {runStatus(state, session?.waitingForUser ?? false)}
-            </div>
-            <div id="runError" className="status error" role="status">
-              {state.loadError ?? state.connectionError}
-            </div>
-            <div id="logError" className="status error" role="status">
-              {session?.logError}
-            </div>
-            <Feedback />
-            <div id="attachmentError" className="status error" role="status">
-              {attachmentError}
-            </div>
-            <div id="submissionError" className="status error" role="status">
-              {submissionError}
-            </div>
-            <div id="composerOutlet">
-              <Slot outlet={composerOutlet} />
-            </div>
-            <div id="composerFooter">
-              <Slot outlet={footerOutlet} />
-            </div>
-          </div>
-        </div>
-      );
-    },
+        );
+      },
+      'conversation',
+    ),
     { key: 'conversation' },
   );
 }

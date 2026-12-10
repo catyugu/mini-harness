@@ -18,7 +18,10 @@
     "./sdk/plugin-configuration": "./src/shared/plugin-configuration.ts",
     "./sdk/scopes": "./src/scopes.ts",
     "./locale/en.json": "./locale/en.json",
-    "./credentials": "./src/credentials.ts"
+    "./credentials": "./src/credentials.ts",
+    "./config-schema": "./src/shared/config-schema.ts",
+    "./sdk/config-schema": "./src/shared/config-schema.ts",
+    "./locale/zh.json": "./locale/zh.json"
   },
   "dependencies": {
     "@mini-harness/cordis-include": "workspace:*",

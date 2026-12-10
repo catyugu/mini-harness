@@ -1,0 +1,12 @@
+{
+  "meta": {
+    "mini-harness/plugins/background": {
+      "title": "后台任务",
+      "description": "独立运行支持后台执行的工具，并管理其输出。"
+    },
+    "mini-harness/plugins/background-web": {
+      "title": "后台任务 API",
+      "description": "提供后台任务、输出和取消接口。"
+    }
+  }
+}

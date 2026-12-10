@@ -3,12 +3,7 @@ import { Button, Icon, IconButton } from '@mini-harness/ui-components';
 import { type QuestionBatch, callKey, maxCustomLength } from '@mini-harness/questions/questions';
 import type { Answer } from '@mini-harness/questions/schema';
 
-export const questionStatus: Record<QuestionBatch['state'], string> = {
-  waiting: 'Awaiting an answer',
-  pending: 'Pending',
-  answered: 'Answered',
-  closed: 'Closed',
-};
+import type { TranslateNS } from '@mini-harness/ui-slots/browser/api';
 
 export interface Draft {
   page: number;
@@ -16,7 +11,17 @@ export interface Draft {
   open: boolean;
 }
 
-function Deadline({ deadline, time, received }: { deadline: number; time: number; received: number }) {
+function Deadline({
+  deadline,
+  time,
+  received,
+  t,
+}: {
+  deadline: number;
+  time: number;
+  received: number;
+  t: TranslateNS<'questions'>;
+}) {
   const [now, setNow] = useState(() => performance.now());
   useEffect(() => {
     if (!deadline) return;
@@ -26,7 +31,7 @@ function Deadline({ deadline, time, received }: { deadline: number; time: number
   const remaining = Math.max(0, Math.ceil((deadline - time - Math.max(0, now - received)) / 1000));
   return (
     <span className="ui-meta ui-fixed" role="timer" hidden={!remaining}>
-      {remaining > 0 && remaining + ' s left'}
+      {remaining > 0 && t('secondsLeft', { seconds: remaining })}
     </span>
   );
 }
@@ -36,11 +41,13 @@ function QuestionPage({
   index,
   answer,
   setAnswer,
+  t,
 }: {
   batch: QuestionBatch;
   index: number;
   answer: Answer | undefined;
   setAnswer(value: Answer | undefined): void;
+  t: TranslateNS<'questions'>;
 }) {
   const question = batch.questions[index];
   if (!question) throw new Error('Invalid question page');
@@ -49,11 +56,11 @@ function QuestionPage({
   const custom = answer?.custom;
   const customOpen = custom !== undefined;
   const input = useRef<HTMLInputElement>(null);
-  const instruction = single ? 'Select one answer' : 'Select one or more';
+  const instruction = t(single ? 'selectOne' : 'selectMany');
   return (
     <fieldset className="question-page ui-stack">
       <legend>{text}</legend>
-      <span className="ui-meta">{answer === null ? 'Skipped' : instruction}</span>
+      <span className="ui-meta">{answer === null ? t('skipped') : instruction}</span>
       {answer !== null && (
         <>
           <div className="question-options ui-stack">
@@ -77,7 +84,7 @@ function QuestionPage({
                 <span className="ui-fill">
                   <span className="ui-row ui-wrap">
                     <span>{label}</span>
-                    {recommended.includes(index) && <small className="ui-meta">Recommended</small>}
+                    {recommended.includes(index) && <small className="ui-meta">{t('recommended')}</small>}
                   </span>
                   {description && <small className="ui-meta">{description}</small>}
                 </span>
@@ -93,10 +100,10 @@ function QuestionPage({
             }}
           >
             <Icon name="plus" />
-            Add a custom answer
+            {t('addCustom')}
           </Button>
           <label className="ui-field" hidden={!customOpen}>
-            <span>Custom answer</span>
+            <span>{t('customAnswer')}</span>
             <input
               ref={input}
               type="text"
@@ -125,6 +132,8 @@ export function QuestionPane({
   signal,
   update,
   submit,
+  t,
+  formatError,
 }: {
   id: string;
   batch: QuestionBatch;
@@ -135,9 +144,11 @@ export function QuestionPane({
   signal: AbortSignal;
   update(change: Partial<Draft>): void;
   submit(answers: Answer[]): Promise<void>;
+  formatError(error: unknown): string;
+  t: TranslateNS<'questions'>;
 }) {
   const [sending, setSending] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState<unknown>();
   const { questions, state } = batch;
   const { page, answers, open } = draft;
   const current = answers[page];
@@ -146,9 +157,7 @@ export function QuestionPane({
   const complete = answers.every(
     (value) => value === null || Boolean(value && (value.options.length || value.custom?.trim())),
   );
-  const label = questions.length + (single ? ' question' : ' questions');
-  const waitingLabel = single ? ' awaiting an answer' : ' awaiting answers';
-  const title = label + (state === 'waiting' ? waitingLabel : ' to answer');
+  const title = t(state === 'waiting' ? 'waitingTitle' : 'pendingTitle', { count: questions.length });
   function setAnswer(value: Answer | undefined) {
     const next = [...answers];
     next[page] = value;
@@ -157,11 +166,11 @@ export function QuestionPane({
   async function answer(values: Answer[]) {
     if (signal.aborted || disabled) return;
     setSending(true);
-    setError('');
+    setError(undefined);
     try {
       await submit(values);
     } catch (failure) {
-      if (!signal.aborted) setError(failure instanceof Error ? failure.message : String(failure));
+      if (!signal.aborted) setError(failure);
     } finally {
       if (!signal.aborted) setSending(false);
     }
@@ -179,12 +188,17 @@ export function QuestionPane({
         <Icon name="chevron" />
         <span className="ui-row ui-fill">
           <strong className="ui-fill">{title}</strong>
-          <Deadline deadline={state === 'waiting' ? batch.deadline : 0} time={time} received={received} />
+          <Deadline
+            deadline={state === 'waiting' ? batch.deadline : 0}
+            time={time}
+            received={received}
+            t={t}
+          />
         </span>
       </summary>
       <div className="ui-stack">
         <span className="ui-meta" role="status" hidden={!blocked}>
-          Finish the approval or stop the response to submit an answer.
+          {t('blocked')}
         </span>
         <QuestionPage
           key={page + ':' + (current === null)}
@@ -192,33 +206,32 @@ export function QuestionPane({
           index={page}
           answer={current}
           setAnswer={setAnswer}
+          t={t}
         />
         <p className="hint" role="alert">
-          {error}
+          {error ? formatError(error) : null}
         </p>
         <footer className="question-footer ui-row ui-wrap">
           <div className="ui-row ui-wrap">
             <div className="question-navigation ui-row" hidden={single}>
               <IconButton
                 name={{ path: 'm15 5-7 7 7 7' }}
-                label="Previous question"
+                label={t('previousQuestion')}
                 data-size="compact"
                 disabled={page === 0}
                 onClick={() => update({ page: page - 1 })}
               />
-              <span className="ui-meta">
-                {page + 1} of {questions.length}
-              </span>
+              <span className="ui-meta">{t('page', { page: page + 1, count: questions.length })}</span>
               <IconButton
                 name="chevron"
-                label="Next question"
+                label={t('nextQuestion')}
                 data-size="compact"
                 disabled={page === questions.length - 1}
                 onClick={() => update({ page: page + 1 })}
               />
             </div>
             <Button variant="quiet" onClick={() => setAnswer(current === null ? undefined : null)}>
-              {current === null ? 'Undo skip' : 'Skip question'}
+              {t(current === null ? 'undoSkip' : 'skipQuestion')}
             </Button>
           </div>
           <div className="ui-actions">
@@ -227,13 +240,13 @@ export function QuestionPane({
               disabled={disabled}
               onClick={() => void answer(questions.map(() => null))}
             >
-              Skip all
+              {t('skipAll')}
             </Button>
             <Button
               disabled={disabled}
               onClick={() => void answer(questions.map(({ recommended }) => ({ options: recommended })))}
             >
-              Use recommended
+              {t('useRecommended')}
             </Button>
             <Button
               variant="primary"
@@ -242,7 +255,7 @@ export function QuestionPane({
                 if (answers.every((value) => value !== undefined)) void answer(answers);
               }}
             >
-              Submit
+              {t('submit')}
             </Button>
           </div>
         </footer>

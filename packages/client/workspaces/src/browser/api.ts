@@ -1,15 +1,13 @@
 import type { WorkspaceRecord } from '@mini-harness/workspaces/record';
+import type { OutputOf } from '@mini-harness/transport/endpoint';
+import type { workspaceEndpoints } from '@mini-harness/workspaces/endpoints';
 
-export interface DirectoryListing {
-  path: string;
-  parent: string | null;
-  directories: { name: string; path: string }[];
-}
+export type DirectoryListing = OutputOf<typeof workspaceEndpoints.directories>;
 
 export interface WorkspacesData {
-  get(): readonly WorkspaceRecord[];
+  getSnapshot(): readonly WorkspaceRecord[];
   find(id: string): WorkspaceRecord | undefined;
-  subscribe(listener: () => void, signal?: AbortSignal): () => void;
+  subscribe(listener: () => void): () => void;
   create(path: string): Promise<WorkspaceRecord>;
   rename(id: string, name: string): Promise<void>;
   remove(id: string): Promise<void>;

@@ -1,5 +1,6 @@
-import { fileRoute } from '@mini-harness/client-workspaces/browser/file-views';
-import { browserRequest } from '@mini-harness/ui-runtime/http';
+import { remoteCall } from '@mini-harness/ui-runtime/remote';
+import { previewEndpoints } from '@mini-harness/file-preview/endpoints';
+import { sessionEndpoints } from '@mini-harness/sessions/endpoints';
 import type { Context } from 'mini-harness/cordis';
 import { decodeText, mediaType, textLimit, type PreviewContent } from '@mini-harness/file-preview/content';
 import type { PreviewResource } from '@mini-harness/client-workspaces/browser/file-preview';
@@ -22,11 +23,23 @@ export function blobUrl(data: string, mimeType: string, signal: AbortSignal) {
 
 async function readOriginal(ctx: Context, resource: PreviewResource, signal: AbortSignal) {
   if (resource.kind === 'memory') return resource.data;
-  const path =
-    resource.kind === 'workspace'
-      ? fileRoute(resource, '/files/download', { path: resource.path })
-      : `/sessions/${encodeURIComponent(resource.sessionId)}/attachments/${encodeURIComponent(resource.id)}`;
-  return (await browserRequest<{ data: string }>(ctx, path, { signal })).data;
+  return resource.kind === 'workspace'
+    ? (
+        await remoteCall(
+          ctx,
+          previewEndpoints.download,
+          { id: resource.workspaceId, path: resource.path },
+          signal,
+        )
+      ).data
+    : (
+        await remoteCall(
+          ctx,
+          sessionEndpoints.attachment,
+          { id: resource.sessionId, attachment: resource.id },
+          signal,
+        )
+      ).data;
 }
 
 export async function fetchContent(
@@ -35,7 +48,12 @@ export async function fetchContent(
   signal: AbortSignal,
 ): Promise<PreviewContent> {
   if (resource.kind === 'workspace')
-    return browserRequest(ctx, fileRoute(resource, '/files/preview', { path: resource.path }), { signal });
+    return remoteCall(
+      ctx,
+      previewEndpoints.preview,
+      { id: resource.workspaceId, path: resource.path },
+      signal,
+    );
   const data = await readOriginal(ctx, resource, signal);
   const mimeType = mediaType(resource.name, resource.mimeType);
   if (mimeType) return { kind: 'bytes', data, mimeType };
@@ -47,12 +65,14 @@ export async function fetchContent(
 
 export async function copyFileText(ctx: Context, resource: PreviewResource, signal: AbortSignal) {
   const clipboard = navigator.clipboard;
-  if (!clipboard?.write || typeof ClipboardItem === 'undefined') throw new Error('Clipboard is unavailable.');
+  if (!clipboard?.write || typeof ClipboardItem === 'undefined')
+    throw Object.assign(new Error('Clipboard is unavailable.'), { code: 'clipboard_unavailable' });
   // Start the write in the click handler while the browser still has user activation.
   const payload = readOriginal(ctx, resource, signal).then((data) => {
     signal.throwIfAborted();
     const text = decodeText(bytes(data));
-    if (text === undefined) throw new Error('File is not UTF-8 text.');
+    if (text === undefined)
+      throw Object.assign(new Error('File is not UTF-8 text.'), { code: 'invalid_utf8' });
     return new Blob([text], { type: 'text/plain' });
   });
   await Promise.all([payload, clipboard.write([new ClipboardItem({ 'text/plain': payload })])]);

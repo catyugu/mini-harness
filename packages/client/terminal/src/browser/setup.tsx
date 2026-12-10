@@ -1,9 +1,8 @@
 import './style.css';
-import {
-  toolCard,
-  toolRecordOwner,
-  type ToolView,
-} from '@mini-harness/client-conversation/browser/tool-record';
+import type { ToolView } from '@mini-harness/client-conversation/browser/tool-presentation';
+import { toolRecordOwner } from '@mini-harness/conversation-execution/tool-record';
+import type { TranslateNS } from '@mini-harness/ui-slots/browser/api';
+import { en, zh } from './locale.ts';
 import type { Context } from 'mini-harness/cordis';
 
 function outputBlock(text: string) {
@@ -20,69 +19,69 @@ function renderOutput(tool: ToolView, format: (result: Record<string, unknown>) 
   }
 }
 
-function renderTerminalOutput(tool: ToolView) {
+function renderTerminalOutput(tool: ToolView, t: TranslateNS<'terminal'>) {
   return renderOutput(tool, ({ status, truncated, output }) => {
-    let heading = 'Terminal output';
-    if (status === 'exited') heading = 'Terminal exited';
-    else if (status === 'timeout') heading = 'No output before the wait ended';
-    return [heading, truncated ? '[Earlier output truncated]' : '', output].filter(Boolean).join('\n');
+    let heading = t('terminalOutput');
+    if (status === 'exited') heading = t('terminalExited');
+    else if (status === 'timeout') heading = t('noOutput');
+    return [heading, truncated ? t('truncated') : '', output].filter(Boolean).join('\n');
   });
 }
 
-function renderResult(tool: ToolView) {
+function renderResult(tool: ToolView, t: TranslateNS<'terminal'>) {
   if (tool.streams) return outputBlock((tool.streams.stdout ?? '') + (tool.streams.stderr ?? ''));
   return renderOutput(
     tool,
     ({ code, stdout, stderr, stdoutOverflow, stderrOverflow }) =>
-      'Exit ' +
-      code +
+      t('exit', { code: String(code) }) +
       '\n' +
       (stdout ?? '') +
-      (stdoutOverflow ? '\n[Remaining stdout: ' + stdoutOverflow + ']' : '') +
+      (stdoutOverflow ? '\n' + t('remainingStdout', { path: String(stdoutOverflow) }) : '') +
       (stderr ? '\n' + stderr : '') +
-      (stderrOverflow ? '\n[Remaining stderr: ' + stderrOverflow + ']' : ''),
+      (stderrOverflow ? '\n' + t('remainingStderr', { path: String(stderrOverflow) }) : ''),
   );
 }
 
-function renderExitCode({ details }: ToolView) {
+function renderExitCode({ details }: ToolView, t: TranslateNS<'terminal'>) {
   const code = details?.exitCode;
   if (typeof code !== 'number') return;
   return (
     <span className="tool-exit-code" data-failed={code !== 0 ? 'true' : undefined}>
-      Exit {code}
+      {t('exit', { code })}
     </span>
   );
 }
 
 function registerToolViews(ctx: Context) {
-  ctx.miniMessages.registerRecord(
-    toolRecordOwner,
-    'shell',
-    toolCard({
-      output: renderResult,
-      summary: renderExitCode,
+  ctx.locale.register('terminal', { en, zh });
+  const t = ctx.locale.bind('terminal');
+  const presentation = ctx.miniToolPresentation;
+  ctx.miniSlots.register(
+    'conversation.record',
+    presentation.renderer({
+      output: (tool) => renderResult(tool, t),
+      summary: (tool) => renderExitCode(tool, t),
     }),
+    { key: toolRecordOwner + ':shell' },
   );
-  for (const name of ['terminal_send', 'terminal_read']) {
-    ctx.miniMessages.registerRecord(toolRecordOwner, name, toolCard({ output: renderTerminalOutput }));
-  }
-  ctx.miniMessages.registerToolLabel('input:shell', ({ arguments: args }) => {
+  for (const name of ['terminal_send', 'terminal_read'])
+    ctx.miniSlots.register(
+      'conversation.record',
+      presentation.renderer({ output: (tool) => renderTerminalOutput(tool, t) }),
+      { key: toolRecordOwner + ':' + name },
+    );
+  presentation.registerLabel('input:shell', ({ arguments: args }) => {
     if (args && typeof args === 'object' && 'command' in args && typeof args.command === 'string')
       return args.command;
   });
-  ctx.miniMessages.registerToolLabel('summary:shell', ({ details }) => {
-    if (typeof details?.exitCode === 'number') return 'Exit ' + details.exitCode;
+  presentation.registerLabel('summary:shell', ({ details }) => {
+    if (typeof details?.exitCode === 'number') return t('exit', { code: details.exitCode });
   });
-  ctx.miniMessages.registerToolLabel('diagnostics:shell', ({ details }) => {
+  presentation.registerLabel('diagnostics:shell', ({ details }) => {
     const paths = [details?.stdoutOverflow, details?.stderrOverflow].filter(
       (path) => typeof path === 'string',
     );
     if (paths.length) return paths.join(' · ');
   });
 }
-
-export default {
-  apply(ctx: Context) {
-    ctx.inject(['miniMessages'], registerToolViews);
-  },
-};
+export default { inject: ['miniToolPresentation', 'miniSlots', 'locale'], apply: registerToolViews };

@@ -5,7 +5,9 @@
   "type": "module",
   "exports": {
     "./plugin/conversation-sending-mode": "./src/manifest.ts",
-    "./locale/en.json": "./locale/en.json"
+    "./locale/en.json": "./locale/en.json",
+    "./config": "./src/shared/config.ts",
+    "./locale/zh.json": "./locale/zh.json"
   },
   "dependencies": {
     "@mini-harness/conversation-execution": "workspace:*",

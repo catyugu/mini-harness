@@ -8,14 +8,16 @@
     "./plugin/ui-approval": "./src/manifest.ts",
     "./plugin/ui-approval/client": "./src/browser/setup.tsx",
     "./locale/en.json": "./locale/en.json",
-    "./plugin/approval/client": "./src/browser/configuration.tsx"
+    "./plugin/approval/client": "./src/browser/configuration.tsx",
+    "./locale/zh.json": "./locale/zh.json"
   },
   "dependencies": {
+    "react": "19.3.1",
     "@mini-harness/approval": "workspace:*",
     "@mini-harness/client-conversation": "workspace:*",
     "@mini-harness/conversation-execution": "workspace:*",
     "@mini-harness/ui-components": "workspace:*",
     "@mini-harness/ui-runtime": "workspace:*",
-    "react": "19.3.1"
+    "@mini-harness/ui-slots": "workspace:*"
   }
 }

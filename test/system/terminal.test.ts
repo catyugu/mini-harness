@@ -7,7 +7,7 @@ import { pendingApproval, decideApproval } from '../support/approval.ts';
 import { writePlugin } from '../support/plugin-fixture.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fixture, waitUntil } from '../support/api-fixture.ts';
+import { fixture, waitUntil, editConfiguration } from '../support/api-fixture.ts';
 import { existsSync, mkdirSync, truncateSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { StreamEvent } from '@mini-harness/conversation-execution/stream';
@@ -218,7 +218,7 @@ test('Shell preserves native workspace and environment', async (t) => {
     );
 
   const native = process.platform === 'win32' ? 'cmd' : 'sh';
-  const configured = await request('/settings/plugins/terminal', 'PATCH', {
+  const configured = await editConfiguration(request, 'terminal', {
     executables: { [native]: process.execPath },
   });
   assert.equal(configured.status, 200);

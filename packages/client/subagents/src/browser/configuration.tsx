@@ -1,60 +1,92 @@
 import { useState } from 'react';
-import { ModelPicker } from '@mini-harness/client-models/browser/model-picker';
+import { Slot } from '@mini-harness/ui-slots/browser/slot';
+import type { SlotViewProps } from '@mini-harness/ui-slots/browser/api';
 import type { Context } from 'mini-harness/cordis';
-import type { ModelChoice } from '@mini-harness/llm/vocabulary';
-import { browserPluginId, browserPluginSettings } from '@mini-harness/ui-runtime/plugin-settings';
+import { clientConfig } from '@mini-harness/ui-runtime/config';
 import { ConfigurationForm } from '@mini-harness/ui-components';
 import { childLimits } from '@mini-harness/subagents/limits';
+import { ConfigSchema } from '@mini-harness/subagents/config';
 
 export function registerConfiguration(ctx: Context) {
-  const configuration = browserPluginSettings(ctx);
-  const models = ctx.miniModels;
-  ctx.miniSettingsRegistry.registerPlugin(browserPluginId(ctx), function SubagentConfiguration({ signal }) {
-    const [choice, select] = useState(configuration.get<ModelChoice | null>('model'));
-    return (
-      <ConfigurationForm
-        className="subagent-config"
-        signal={signal}
-        save={(data) =>
-          configuration.patch({
-            maxDepth: Number(data.get('maxDepth')),
-            maxParallel: Number(data.get('maxParallel')),
-            model: choice,
-          })
-        }
-      >
-        <section className="ui-section">
-          <h3>Run limits</h3>
-          {Object.entries(childLimits).map(([id, { title, minimum, maximum }]) => (
-            <label key={id} className="ui-field">
-              <span>{title}</span>
-              <input
-                type="number"
-                name={id}
-                min={minimum}
-                max={maximum}
-                required
-                defaultValue={configuration.get<number>(id)}
-              />
-            </label>
-          ))}
-        </section>
-        <section className="ui-section">
-          <h3>Model selection</h3>
-          <div className="ui-field">
-            <span>Child model</span>
-            <ModelPicker
-              catalog={models}
-              choice={choice}
-              select={select}
-              clear={() => select(null)}
-              label="Child model"
-              emptyLabel="Inherit parent model"
-              signal={signal}
-            />
-          </div>
-        </section>
-      </ConfigurationForm>
-    );
-  });
+  const configuration = clientConfig(ctx, ConfigSchema);
+  const picker = ctx.miniSlots.outlet('models.picker');
+  const View = ctx.miniSlots.bind(
+    (_owner: SlotViewProps) => ({
+      hooks: { config: configuration },
+      picker,
+      save: configuration.save,
+      restore: configuration.restore,
+    }),
+    function SubagentConfiguration({ signal, useConfig, picker, save, restore, t, formatError }) {
+      const state = useConfig((value) => value);
+      const [choice, select] = useState(state.config.model);
+      const limits = [
+        ['maxDepth', childLimits.maxDepth],
+        ['maxParallel', childLimits.maxParallel],
+      ] as const;
+      return (
+        <ConfigurationForm
+          formatError={formatError}
+          snapshot={state}
+          accepted={(config) => select(config.model)}
+          className="subagent-config"
+          signal={signal}
+          disabled={!state.editable}
+          reason={state.reason}
+          restore={restore}
+          labels={{ save: t('saveConfiguration'), saved: t('saved'), restore: t('restore') }}
+          save={(data, version) =>
+            save(
+              {
+                maxDepth: Number(data.get('maxDepth')),
+                maxParallel: Number(data.get('maxParallel')),
+                model: choice,
+              },
+              version,
+            )
+          }
+        >
+          {(config) => (
+            <>
+              <section className="ui-section">
+                <h3>{t('runLimits')}</h3>
+                {limits.map(([id, { minimum, maximum }]) => (
+                  <label key={id} className="ui-field">
+                    <span>{t(id)}</span>
+                    <input
+                      type="number"
+                      name={id}
+                      min={minimum}
+                      max={maximum}
+                      required
+                      defaultValue={config[id]}
+                    />
+                  </label>
+                ))}
+              </section>
+              <section className="ui-section">
+                <h3>{t('modelSelection')}</h3>
+                <div className="ui-field">
+                  <span>{t('childModel')}</span>
+                  <Slot
+                    outlet={picker}
+                    signal={signal}
+                    owner={{
+                      choice,
+                      select,
+                      clear: () => select(null),
+                      label: t('childModel'),
+                      emptyLabel: t('inheritModel'),
+                    }}
+                  />
+                </div>
+              </section>
+            </>
+          )}
+        </ConfigurationForm>
+      );
+    },
+    'subagents',
+  );
+  ctx.miniSlots.register('settings.plugin', View, { key: configuration.id });
 }

@@ -1,0 +1,9 @@
+{
+  "meta": {
+    "mini-harness/plugins/ui-approval": {
+      "title": "审批界面",
+      "description": "审查工具请求并选择审批模式。",
+      "icon": "shield"
+    }
+  }
+}

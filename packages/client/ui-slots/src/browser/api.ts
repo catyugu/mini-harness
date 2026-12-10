@@ -1,25 +1,27 @@
 import type { ComponentType } from 'react';
+import type { en } from './common.ts';
+import type { LocalizedText } from '@mini-harness/plugin-api/descriptor';
+import type { Observable } from '@mini-harness/ui-runtime/observable';
 
-/** Plugins declare their own slot names via TypeScript module augmentation. */
+/** Plugins declare the data and composition semantics of the positions they own. */
 export interface SlotMap {
   'app.root': { kind: 'single' };
 }
 export type SlotName = keyof SlotMap & string;
-export type SlotKind = 'single' | 'list';
+export type SlotKind = 'single' | 'list' | 'keyed';
+export type SlotOwnerProps<N extends SlotName> = SlotMap[N] extends { props: infer P } ? P : object;
 export interface SlotViewProps {
   signal: AbortSignal;
 }
-
-export interface SlotView extends SlotViewProps {
+export interface SlotView<P extends object = SlotViewProps> {
   id: number;
-  View: ComponentType<SlotViewProps>;
+  key: string;
+  signal: AbortSignal;
+  View: ComponentType<P>;
 }
-
-export interface SlotOutlet {
-  subscribe(listener: () => void): () => void;
-  getSnapshot(): readonly SlotView[];
+export interface SlotOutlet<P extends object = SlotViewProps> extends Observable<readonly SlotView<P>[]> {
+  readonly kind: SlotKind;
 }
-
 export interface SlotOptions {
   key?: string;
   order?: number;
@@ -27,11 +29,65 @@ export interface SlotOptions {
   priority?: number;
 }
 
+export type SnapshotSelector<T> = <S>(select: (snapshot: T) => S) => S;
+export type ObservableSource<T> = Observable<T> | (() => Observable<T>);
+export interface Injection {
+  readonly [key: string]: unknown;
+  hooks?: Readonly<Record<string, ObservableSource<unknown>>>;
+}
+export type BoundHooks<H> = {
+  [K in keyof H & string as `use${Capitalize<K>}`]: H[K] extends ObservableSource<infer T>
+    ? SnapshotSelector<T>
+    : never;
+};
+export type BoundProps<I extends Injection> = Omit<I, 'hooks'> &
+  (I extends { hooks: infer H } ? BoundHooks<H> : object);
+
+/** Namespace owners augment this table with their dictionary key union. */
+export interface LocaleNamespaceMap {
+  common: keyof typeof en;
+}
+export type LocaleNamespace = keyof LocaleNamespaceMap & string;
+export type LocaleDictOf<N extends LocaleNamespace> = Record<LocaleNamespaceMap[N] & string, string>;
+export type Translate<K extends string = string> = (
+  key: K,
+  params?: Readonly<Record<string, string | number>>,
+) => string;
+export type TranslateNS<N extends LocaleNamespace> = Translate<
+  (LocaleNamespaceMap[N] | LocaleNamespaceMap['common']) & string
+>;
+export interface LocaleFace extends Observable<{ readonly revision: number }> {
+  bind<N extends LocaleNamespace>(namespace: N): TranslateNS<N>;
+  resolveText(text: LocalizedText): string;
+  formatError(error: unknown): string;
+}
+export interface PropsLocale<N extends LocaleNamespace> {
+  readonly localeRevision?: number;
+  t: TranslateNS<N>;
+  text(text: LocalizedText): string;
+  formatError(error: unknown): string;
+}
+
 declare module 'mini-harness/cordis' {
   interface Context {
     miniSlots: {
-      declare(name: SlotName, kind: SlotKind): SlotOutlet;
-      register(name: SlotName, view: ComponentType<SlotViewProps>, options?: SlotOptions): () => void;
+      declare<N extends SlotName>(
+        name: N,
+        kind: SlotMap[N]['kind'],
+      ): SlotOutlet<SlotViewProps & SlotOwnerProps<N>>;
+      outlet<N extends SlotName>(name: N): SlotOutlet<SlotViewProps & SlotOwnerProps<N>>;
+      register<N extends SlotName>(
+        name: N,
+        view: ComponentType<SlotViewProps & SlotOwnerProps<N>>,
+        options?: SlotOptions,
+      ): () => void;
+      /** Bind observables and localized copy; no service or source reaches a component. */
+      bind<P extends object, I extends Injection, N extends LocaleNamespace>(
+        inject: (owner: P) => I,
+        View: ComponentType<P & BoundProps<I> & PropsLocale<N>>,
+        namespace: N,
+      ): ComponentType<P>;
+      installLocale(locale: LocaleFace): void;
     };
   }
 }

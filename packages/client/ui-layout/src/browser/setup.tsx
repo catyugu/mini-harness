@@ -2,15 +2,11 @@ import './frame.css';
 import './responsive.css';
 import './panels.css';
 import { Slot, ViewBoundary } from '@mini-harness/ui-slots/browser/slot';
-import {
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useSyncExternalStore,
-  type ComponentType,
-  type CSSProperties,
-} from 'react';
+import { useLayoutEffect, useRef, type ComponentType, type CSSProperties } from 'react';
 import { Button, IconButton, ModalDialog, OverflowActions } from '@mini-harness/ui-components';
+import type { LocalizedText } from '@mini-harness/plugin-api/descriptor';
+import type { PropsLocale, SlotOutlet, SlotViewProps } from '@mini-harness/ui-slots/browser/api';
+import { en, zh } from './locale.ts';
 import { Service, type Context } from 'mini-harness/cordis';
 import type { DialogViewProps, PageContribution, PageViewProps } from './api.ts';
 import { createLayout } from './layout.ts';
@@ -30,13 +26,23 @@ const headerWidth = (space: HTMLElement) => {
 
 interface Page {
   id: string;
-  title?: string;
-  View: ComponentType<PageViewProps>;
-  signal: AbortSignal;
+  title?: LocalizedText;
 }
 
-function PageView({ page, active }: { page: Page; active: boolean }) {
-  const { View, title, signal } = page;
+function PageView({
+  page,
+  active,
+  outlet,
+  signal,
+  text,
+}: {
+  page: Page;
+  active: boolean;
+  outlet: SlotOutlet;
+  signal: AbortSignal;
+  text: PropsLocale<'layout'>['text'];
+}) {
+  const { title } = page;
   const ref = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
     if (active) {
@@ -55,14 +61,14 @@ function PageView({ page, active }: { page: Page; active: boolean }) {
         {title ? (
           <>
             <header>
-              <h1>{title}</h1>
+              <h1>{text(title)}</h1>
             </header>
             <div className="plugin-page-body">
-              <View signal={signal} />
+              <Slot outlet={outlet} entryKey={page.id} signal={signal} />
             </div>
           </>
         ) : (
-          <View signal={signal} />
+          <Slot outlet={outlet} entryKey={page.id} signal={signal} />
         )}
       </section>
     </ViewBoundary>
@@ -70,8 +76,9 @@ function PageView({ page, active }: { page: Page; active: boolean }) {
 }
 
 function setup(ctx: Context) {
+  ctx.locale.register('layout', { en, zh });
   const tabs = createRightTabs((focus): void => layout.panelChanged(focus), ctx);
-  const layout = createLayout(tabs, ctx.fiber.signal);
+  const layout = createLayout(tabs, ctx.fiber.signal, (error) => ctx.logger.error(error));
   const updates = new EventTarget();
   const slotRegistry = ctx.miniSlots;
   const sidebarPrimary = slotRegistry.declare('sidebar.primary', 'list');
@@ -82,7 +89,8 @@ function setup(ctx: Context) {
   const headerContext = slotRegistry.declare('header.context', 'list');
   const body = slotRegistry.declare('app.body', 'single');
   const dialogOutlet = slotRegistry.declare('dialog.root', 'list');
-  let title = 'New conversation';
+  const pageOutlet = slotRegistry.declare('page.body', 'keyed');
+  let title: LocalizedText = { en: 'New conversation', zh: '新对话' };
   let snapshot: { active: string | undefined; pages: readonly Page[] } = { active: undefined, pages: [] };
   const subscribe = (notify: () => void) => {
     updates.addEventListener('change', notify);
@@ -102,57 +110,60 @@ function setup(ctx: Context) {
     }
     if (id !== snapshot.active) publish({ ...snapshot, active: id });
   }
-  function registerPage(view: Omit<Page, 'signal'>) {
-    const lifetime = new AbortController();
-    const page = { ...view, signal: lifetime.signal };
+  function registerPage(caller: Context, page: Page, View: ComponentType<PageViewProps>) {
     if (snapshot.pages.some(({ id }) => id === page.id)) throw new Error('Duplicate page: ' + page.id);
+    const release = caller.miniSlots.register('page.body', View, { key: page.id });
     publish({ ...snapshot, pages: [...snapshot.pages, page] });
     return () => {
-      lifetime.abort();
+      release();
       publish({
         active: snapshot.active === page.id ? undefined : snapshot.active,
         pages: snapshot.pages.filter((item) => item !== page),
       });
     };
   }
-
   const pages = {
-    getActive: () => snapshot.active,
+    getSnapshot: () => snapshot.active,
     subscribe,
     open: selectPage,
     register(id: string, View: ComponentType<PageViewProps>) {
-      return Service.caller(this).effect(() => registerPage({ id, View }));
+      const caller = Service.caller(this);
+      return caller.effect(() => registerPage(caller, { id }, View));
     },
     contribute(id: string, { View, title, order }: PageContribution) {
       const caller = Service.caller(this);
       return caller.effect(function* () {
-        yield registerPage({ id, View, title });
-        yield caller.miniSlots.register(
-          'sidebar.actions',
-          function PageButton({ signal }) {
-            const active = useSyncExternalStore(subscribe, pages.getActive);
+        yield registerPage(caller, { id, title }, View);
+        const ButtonView = caller.miniSlots.bind(
+          (_owner: SlotViewProps) => ({ hooks: { page: pages }, title, activate: () => selectPage(id), id }),
+          function PageButton({ signal, usePage, title, activate, id, text }) {
+            const active = usePage((value) => value);
             return (
               <Button
                 variant="quiet"
                 className="ui-nav-action ui-truncate"
-                title={title}
+                title={text(title)}
                 aria-current={active === id ? 'page' : undefined}
                 onClick={() => {
-                  if (!signal.aborted) selectPage(id);
+                  if (!signal.aborted) activate();
                 }}
               >
-                {title}
+                {text(title)}
               </Button>
             );
           },
-          { key: 'page:' + id, ...(order === undefined ? {} : { order }) },
+          'layout',
         );
+        yield caller.miniSlots.register('sidebar.actions', ButtonView, {
+          key: 'page:' + id,
+          ...(order === undefined ? {} : { order }),
+        });
       });
     },
   };
   const dialogs = {
     confirm: registerConfirmations(ctx),
-    create<T>(title: string, View: ComponentType<DialogViewProps<T>>, className?: string) {
+    create<T>(title: LocalizedText, View: ComponentType<DialogViewProps<T>>, className?: string) {
       const caller = Service.caller(this);
       const registration = new AbortController();
       const events = new EventTarget();
@@ -169,27 +180,33 @@ function setup(ctx: Context) {
         request = undefined;
         events.dispatchEvent(new Event('change'));
       };
-      const release = caller.miniSlots.register('dialog.root', function Dialog({ signal }) {
-        const current = useSyncExternalStore(subscribe, read);
-        const lifetime = useMemo(
-          () => (current ? AbortSignal.any([current.lifetime.signal, signal]) : signal),
-          [current, signal],
-        );
-        if (!current) return null;
-        const dismiss = () => {
-          if (request === current) close();
-        };
-        return (
-          <ModalDialog
-            key={current.id}
-            title={title}
-            close={dismiss}
-            {...(className === undefined ? {} : { className })}
-          >
-            <View data={current.data} signal={lifetime} close={dismiss} />
-          </ModalDialog>
-        );
-      });
+      const Dialog = caller.miniSlots.bind(
+        (_owner: SlotViewProps) => ({
+          hooks: { request: { getSnapshot: read, subscribe } },
+          title,
+          dismiss: (current: NonNullable<typeof request>) => {
+            if (request === current) close();
+          },
+        }),
+        function Dialog({ useRequest, title, dismiss, t, text }) {
+          const current = useRequest((value) => value);
+          if (!current) return null;
+          return (
+            <ModalDialog
+              key={current.id}
+              title={text(title)}
+              closeLabel={t('close')}
+              close={() => dismiss(current)}
+              {...(className === undefined ? {} : { className })}
+            >
+              <View data={current.data} signal={current.lifetime.signal} close={() => dismiss(current)} />
+            </ModalDialog>
+          );
+        },
+        'layout',
+      );
+      const release = caller.miniSlots.register('dialog.root', Dialog);
+
       const dispose = caller.effect(() => () => {
         registration.abort();
         close();
@@ -219,21 +236,72 @@ function setup(ctx: Context) {
   ctx.provide('miniTabs', tabs);
   ctx.provide('miniDialogs', Service.track(dialogs));
 
-  ctx.miniSlots.register(
-    'app.root',
-    function AppFrame({ signal }) {
+  const AppFrame = ctx.miniSlots.bind(
+    (_owner: SlotViewProps) => ({
+      hooks: {
+        pages: { getSnapshot: readPages, subscribe },
+        title: { getSnapshot: readTitle, subscribe },
+        frame: layout,
+        tabs,
+      },
+      outlets: {
+        sidebarPrimary,
+        sidebarActions,
+        navigation,
+        sidebarFooter,
+        headerActions,
+        headerContext,
+        body,
+        dialogOutlet,
+        pageOutlet,
+        tabs: tabs.outlet,
+      },
+      focus: layout.focus,
+      keydown: layout.keydown,
+      sidebarHandle: layout.handle('sidebar'),
+      panelHandle: layout.handle('panel'),
+      closeDrawer: layout.closeDrawer,
+      dismiss: layout.dismiss,
+      toggleSidebar: layout.toggleSidebar,
+      togglePanel: () => tabs.setPanel(!tabs.panelOpen(), true),
+      selectTab: tabs.select,
+      closeTab: tabs.close,
+      closePanel: () => tabs.setPanel(false, true),
+    }),
+    function AppFrame({
+      signal,
+      usePages,
+      useTitle,
+      useFrame,
+      useTabs,
+      outlets,
+      focus,
+      keydown,
+      sidebarHandle,
+      panelHandle,
+      closeDrawer,
+      dismiss,
+      toggleSidebar,
+      togglePanel,
+      selectTab,
+      closeTab,
+      closePanel,
+      t,
+      text,
+    }) {
       const root = useRef<HTMLDivElement>(null);
-      const { active, pages } = useSyncExternalStore(subscribe, readPages);
-      const title = useSyncExternalStore(subscribe, readTitle);
+      const { active, pages } = usePages((value) => value);
+      const title = useTitle((value) => value);
 
-      const frame = useSyncExternalStore(layout.subscribe, layout.getSnapshot);
+      const frame = useFrame((value) => value);
+      const panel = useTabs((value) => value);
       const sidebarModal = frame.modal === 'sidebar';
       const panelModal = frame.modal === 'inspector';
-      useLayoutEffect(() => layout.focus(root.current!), [frame]);
+      useLayoutEffect(() => focus(root.current!), [frame]);
       useLayoutEffect(() => {
-        const keydown = (event: KeyboardEvent) => layout.keydown(event, root.current!);
-        document.addEventListener('keydown', keydown, { signal });
-        return () => document.removeEventListener('keydown', keydown);
+        const handleKeyDown = (event: KeyboardEvent) => keydown(event, root.current!);
+        document.addEventListener('keydown', handleKeyDown, { signal });
+        return () => document.removeEventListener('keydown', handleKeyDown);
       }, [signal]);
 
       return (
@@ -261,7 +329,7 @@ function setup(ctx: Context) {
           <aside
             id="sidebar"
             className={sidebarModal ? 'sidebar open' : 'sidebar'}
-            aria-label="Conversations"
+            aria-label={t('conversations')}
             role={sidebarModal ? 'dialog' : undefined}
             aria-modal={sidebarModal || undefined}
             inert={panelModal || (frame.mobile && !frame.drawer)}
@@ -270,11 +338,14 @@ function setup(ctx: Context) {
               id="sidebarResize"
               className="panel-resize"
               role="separator"
-              aria-label="Resize navigation sidebar"
+              aria-label={t('resizeNavigation')}
               aria-orientation="vertical"
               aria-controls="sidebar"
               hidden={frame.mobile || !frame.desktopSidebar}
-              {...layout.handle('sidebar')}
+              {...sidebarHandle}
+              aria-valuemin={frame.leftMin}
+              aria-valuemax={frame.leftMax}
+              aria-valuenow={frame.left}
               tabIndex={0}
             />
             <div className="sidebar-top">
@@ -285,55 +356,55 @@ function setup(ctx: Context) {
               <IconButton
                 id="sidebarClose"
                 name="close"
-                label="Close navigation"
+                label={t('closeNavigation')}
                 hidden={!frame.mobile}
-                onClick={() => layout.closeDrawer()}
+                onClick={() => closeDrawer()}
               />
             </div>
             <div id="sidebarPrimary">
-              <Slot outlet={sidebarPrimary} />
+              <Slot outlet={outlets.sidebarPrimary} />
             </div>
             <div id="sidebarExtensions">
-              <Slot outlet={sidebarActions} />
+              <Slot outlet={outlets.sidebarActions} />
             </div>
             <div id="navigationSlot">
-              <Slot outlet={navigation} />
+              <Slot outlet={outlets.navigation} />
             </div>
             <div className="sidebar-bottom" id="sidebarFooter">
-              <Slot outlet={sidebarFooter} />
+              <Slot outlet={outlets.sidebarFooter} />
             </div>
           </aside>
           <button
             id="overlay"
             className="overlay"
             type="button"
-            aria-label={panelModal ? 'Dismiss workspace panel' : 'Close navigation'}
+            aria-label={t(panelModal ? 'dismissPanel' : 'closeNavigation')}
             tabIndex={-1}
             hidden={!frame.modal}
-            onClick={layout.dismiss}
+            onClick={dismiss}
           />
           <main className="main" id="main" inert={frame.modal !== undefined}>
             <header className="topbar">
               <IconButton
                 id="sidebarOpen"
                 name="menu"
-                label="Toggle navigation"
+                label={t('toggleNavigation')}
                 aria-controls="sidebar"
                 aria-expanded={frame.mobile ? frame.drawer : frame.desktopSidebar}
-                onClick={layout.toggleSidebar}
+                onClick={toggleSidebar}
               />
               <div className="title-block" id="titleBlock" hidden={active !== undefined}>
-                <strong id="viewTitle">{title}</strong>
+                <strong id="viewTitle">{text(title)}</strong>
                 <div className="header-meta" id="headerMeta">
                   <div className="header-context" id="headerContext">
-                    <Slot outlet={headerContext} />
+                    <Slot outlet={outlets.headerContext} />
                   </div>
                   <Slot
-                    outlet={headerActions}
+                    outlet={outlets.headerActions}
                     place={(actions) => (
                       <OverflowActions
                         id="headerActions"
-                        label="More conversation controls"
+                        label={t('moreConversationControls')}
                         spaceFor={headerSpace}
                         available={headerWidth}
                         actions={actions}
@@ -345,27 +416,34 @@ function setup(ctx: Context) {
               <IconButton
                 id="inspectorOpen"
                 name="panel-right"
-                label="Open workspace panel"
+                label={t('openPanel')}
                 aria-controls="inspector"
                 aria-expanded={frame.panelOpen}
                 onClick={() => {
-                  if (!signal.aborted) tabs.setPanel(!tabs.panelOpen(), true);
+                  if (!signal.aborted) togglePanel();
                 }}
               />
             </header>
             <div id="bodySlot" hidden={active !== undefined}>
-              <Slot outlet={body} />
+              <Slot outlet={outlets.body} />
             </div>
             <div id="mainSlot" hidden={active === undefined}>
               {pages.map((item) => (
-                <PageView key={item.id} page={item} active={item.id === active} />
+                <PageView
+                  key={item.id}
+                  page={item}
+                  active={item.id === active}
+                  outlet={outlets.pageOutlet}
+                  signal={signal}
+                  text={text}
+                />
               ))}
             </div>
           </main>
           <aside
             id="inspector"
             className="right-panel"
-            aria-label="Workspace panel"
+            aria-label={t('workspacePanel')}
             role={panelModal ? 'dialog' : undefined}
             aria-modal={panelModal || undefined}
             inert={!frame.panelOpen}
@@ -374,28 +452,39 @@ function setup(ctx: Context) {
               id="panelResize"
               className="panel-resize"
               role="separator"
-              aria-label="Resize workspace panel"
+              aria-label={t('resizePanel')}
               aria-orientation="vertical"
               aria-controls="inspector"
               hidden={!frame.panelOpen || frame.floating}
-              {...layout.handle('panel')}
+              {...panelHandle}
+              aria-valuemin={frame.rightMin}
+              aria-valuemax={frame.rightMax}
+              aria-valuenow={frame.right}
               tabIndex={0}
             />
-            <RightTabsHeader tabs={tabs} />
-            <RightTabsBody tabs={tabs} />
+            <RightTabsHeader
+              state={panel}
+              select={selectTab}
+              closeTab={closeTab}
+              closePanel={closePanel}
+              t={t}
+              text={text}
+            />
+            <RightTabsBody state={panel} outlet={outlets.tabs} t={t} text={text} />
           </aside>
           <div id="dialogSlot">
-            <Slot outlet={dialogOutlet} />
+            <Slot outlet={outlets.dialogOutlet} />
           </div>
         </div>
       );
     },
-    { key: 'layout' },
+    'layout',
   );
+  ctx.miniSlots.register('app.root', AppFrame, { key: 'layout' });
 }
 
 export default {
-  inject: ['miniSlots'],
+  inject: ['miniSlots', 'locale'],
   provide: ['miniLayout', 'miniPages', 'miniHeader', 'miniTabs', 'miniDialogs'],
   apply: setup,
 };

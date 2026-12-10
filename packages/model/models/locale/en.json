@@ -1,16 +1,16 @@
 {
   "meta": {
-    "mini-harness/plugins/model-store": {
-      "title": "Model catalog",
-      "description": "Store model and provider definitions and credentials."
-    },
     "mini-harness/plugins/pi-adapter": {
       "title": "Pi model adapter",
-      "description": "Register model providers and protocol adapters."
+      "description": "Provide native model templates and protocol execution."
     },
     "mini-harness/plugins/ui-models": {
       "title": "Model administration",
       "description": "Configure models and provider credentials in the browser."
+    },
+    "mini-harness/plugins/model-provider": {
+      "title": "Model provider",
+      "description": "Configure one provider and register its models for this Entry."
     }
   }
 }

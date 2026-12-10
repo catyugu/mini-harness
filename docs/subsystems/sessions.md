@@ -17,3 +17,9 @@ Session deletion marks affected resources unavailable and awaits registered reso
 Forks stay readable after deletion of their source. Sessions copies the selected History path, current keyed State and referenced uploads before publication. Execution records stay in the source.
 
 User-facing actions are contributed by [Conversation](../../packages/conversation/conversation/README.md) and [Session Helper](../../packages/client/session-helper/README.md).
+
+## Client retention
+
+The Client Sessions owner keeps one identity-stable model per retained Session. It owns that Session's branch/history baseline, live Run, replay connection, queue, errors and mutation guard. `acquire(id, consumerSignal)` releases a consumer claim when its signal aborts; another active view can keep synchronization alive. Selected workspace/Session IDs belong to Selection, separately from the retained models. Server execution has its own lifetime and continues after a browser model is released.
+
+客户端会话模型按 ID 共享并按消费者生命周期持有。选择状态不拥有历史或操作锁，多个视图可以同时观察不同会话。最后一个消费者退出后结束浏览器同步，服务器执行保持独立生命周期。

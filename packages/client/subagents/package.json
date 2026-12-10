@@ -7,13 +7,12 @@
     "./plugin/subagents/client": "./src/browser/setup.tsx"
   },
   "dependencies": {
+    "react": "19.3.1",
     "@mini-harness/client-conversation": "workspace:*",
-    "@mini-harness/client-models": "workspace:*",
     "@mini-harness/conversation-execution": "workspace:*",
-    "@mini-harness/llm": "workspace:*",
     "@mini-harness/subagents": "workspace:*",
     "@mini-harness/ui-components": "workspace:*",
     "@mini-harness/ui-runtime": "workspace:*",
-    "react": "19.3.1"
+    "@mini-harness/ui-slots": "workspace:*"
   }
 }

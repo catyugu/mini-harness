@@ -3,8 +3,9 @@ import { attachmentLimits, decodedSize } from '@mini-harness/input/attachment';
 import type { ModelOptions } from '@mini-harness/llm/vocabulary';
 import type { Attachment } from '@mini-harness/input/message';
 import type { RunSubmission, RevisionTarget } from '@mini-harness/conversation-execution/api';
-import { readFailedInput } from '../execution-client.ts';
+import type { ClientSession } from '../session-data/api.ts';
 import { isRunning } from '@mini-harness/conversation-execution/stream';
+import { en, zh } from '../locale.ts';
 import type {
   Completer,
   ComposerCommand,
@@ -25,8 +26,8 @@ interface Draft {
   content: Readonly<DraftContent>;
   cursor?: { start: number; end: number };
   failedRun?: string;
-  attachmentError?: string;
-  submissionError?: string;
+  attachmentError?: unknown;
+  submissionError?: unknown;
 }
 
 interface Drafts {
@@ -35,9 +36,23 @@ interface Drafts {
   submitting?: true;
 }
 
+function inputError(key: keyof typeof en, params?: Readonly<Record<string, string | number>>) {
+  const interpolate = (template: string) =>
+    template.replace(/\{([^{}]+)\}/g, (match, name: string) => String(params?.[name] ?? match));
+  const message = { en: interpolate(en[key]), zh: interpolate(zh[key]) };
+  return Object.assign(new Error(message.en), message);
+}
+
 export function createComposerModel(ctx: Context): ComposerModel {
   const signal = ctx.fiber.signal;
-  const { miniSelection: selection, miniRunProjection: runs, miniSessions: sessions } = ctx;
+  const { miniSelection: selection, miniSessions: sessions } = ctx;
+  let selected: ClientSession | undefined;
+  function select() {
+    const id = selection.activeConversation;
+    selected = id ? sessions.acquire(id, AbortSignal.any([signal, selection.signal])) : undefined;
+  }
+  ctx.on('selection/changed', select);
+  select();
   const commands = new Map<string, ComposerCommand>(),
     completions = new Map<string, Completer>([['/', completeCommands]]);
   let nextAttachment = 0;
@@ -63,7 +78,10 @@ export function createComposerModel(ctx: Context): ComposerModel {
   }
   const entry = () => entryFor(key());
   const draft = () => entry().edit ?? entry().input;
-  const busy = () => runs.get().status === 'loading' || runs.get().mutating || entry().submitting;
+  const busy = () => {
+    const current = selected?.getSnapshot();
+    return current?.status === 'loading' || current?.mutating || entry().submitting;
+  };
   let pendingEdit: AbortController | undefined;
   function readDraft(): ComposerDraft {
     const current = draft();
@@ -87,11 +105,13 @@ export function createComposerModel(ctx: Context): ComposerModel {
     if (current === draft()) change(focus);
   }
   ctx.on('selection/changed', () => change());
-  sessions.subscribe(() => {
-    for (const id of drafts.keys()) {
-      if (!id.startsWith('workspace:') && !sessions.find(id)) drafts.delete(id);
-    }
-  }, signal);
+  ctx.effect(() =>
+    sessions.subscribe(() => {
+      for (const id of drafts.keys()) {
+        if (!id.startsWith('workspace:') && !sessions.find(id)) drafts.delete(id);
+      }
+    }),
+  );
   function clearAccepted(owner: Drafts, current: Draft, submitted: Readonly<DraftContent>) {
     if (current.content === submitted) {
       if (owner.edit === current) delete owner.edit;
@@ -103,17 +123,19 @@ export function createComposerModel(ctx: Context): ComposerModel {
     let id = selection.activeConversation;
     const visit = selection.signal;
     const workspace = selection.selectedWorkspace;
-    const { run, history } = runs.get();
+    const view = selected?.getSnapshot();
+    const run = view?.run;
+    const history = view?.history;
     if (revision && !history?.timeline.some(({ id }) => id === revision.sourceEntryId))
-      throw new Error('History changed; copy your edits or cancel editing.');
-    if (id && !history) throw new Error('Conversation history is unavailable.');
+      throw inputError('historyChanged');
+    if (id && !history) throw inputError('historyUnavailable');
     const target = run && isRunning(run) ? { runId: run.id } : { leafId: history?.leafId ?? null };
     const mode = ctx.bail('composer/delivery') ?? input.mode;
     input = { ...input, ...options, ...(mode === undefined ? {} : { mode }) };
     const reason = ctx.bail('composer/before-send', input);
-    if (reason !== undefined) throw new Error(reason);
+    if (reason !== undefined) throw reason;
     if (!id) {
-      if (!workspace) throw new Error('Add a workspace before starting a conversation.');
+      if (!workspace) throw inputError('workspaceRequired');
       const origin = 'workspace:' + workspace;
       const owner = entryFor(origin);
       const options: Record<string, unknown> = Object.create(null);
@@ -128,8 +150,14 @@ export function createComposerModel(ctx: Context): ComposerModel {
         change();
       }
     }
-    if (revision) return runs.revise(id, { ...input, ...revision });
-    await runs.submit(id, { ...input, target });
+    const operation = new AbortController();
+    const session = sessions.acquire(id, AbortSignal.any([signal, operation.signal]));
+    try {
+      if (revision) return await session.revise({ ...input, ...revision });
+      await session.submit({ ...input, target });
+    } finally {
+      operation.abort();
+    }
   }
 
   async function withSubmission(owner: Drafts, current: Draft, work: () => Promise<void>) {
@@ -141,7 +169,7 @@ export function createComposerModel(ctx: Context): ComposerModel {
       await work();
     } catch (error) {
       if (submitted === current.content && !(error instanceof DOMException && error.name === 'AbortError'))
-        current.submissionError = error instanceof Error ? error.message : String(error);
+        current.submissionError = error;
     } finally {
       delete owner.submitting;
       if (entry() === owner) change();
@@ -174,7 +202,7 @@ export function createComposerModel(ctx: Context): ComposerModel {
         .filter((command) => names(command).some((key) => key.toLowerCase().startsWith(prefix)))
         .map((command) => ({
           label: '/' + command.name,
-          group: command.group ?? 'Plugin',
+          group: command.group ?? { en: 'Plugin', zh: '插件' },
           description: command.description,
           run(complete) {
             if (signal.aborted) return;
@@ -213,7 +241,7 @@ export function createComposerModel(ctx: Context): ComposerModel {
   }
 
   return {
-    draft: () => snapshot,
+    getSnapshot: () => snapshot,
     subscribe: (listener) => ctx.on('composer/changed', listener),
     setOptions(options) {
       const current = draft();
@@ -247,7 +275,7 @@ export function createComposerModel(ctx: Context): ComposerModel {
         current.content.attachments.length + current.content.loading + incoming.length >
         attachmentLimits.count
       ) {
-        current.attachmentError = 'Attach at most eight files';
+        current.attachmentError = inputError('attachmentCount');
         change();
         return;
       }
@@ -256,15 +284,15 @@ export function createComposerModel(ctx: Context): ComposerModel {
       try {
         const added = await Promise.all(
           incoming.map(async (file) => {
-            if (file.size > attachmentLimits.fileBytes) throw new Error('Files: up to 6 MiB each');
+            if (file.size > attachmentLimits.fileBytes) throw inputError('fileSize');
             const data = await new Promise<string>((resolve, reject) => {
               const reader = new FileReader();
               reader.onload = () => {
                 const result = reader.result;
-                if (typeof result !== 'string') reject(new Error('Could not read ' + file.name));
+                if (typeof result !== 'string') reject(inputError('fileReadFailed', { name: file.name }));
                 else resolve(result.slice(result.indexOf(',') + 1));
               };
-              reader.onerror = () => reject(new Error('Could not read ' + file.name));
+              reader.onerror = () => reject(inputError('fileReadFailed', { name: file.name }));
               reader.readAsDataURL(file);
             });
             signal.throwIfAborted();
@@ -275,11 +303,11 @@ export function createComposerModel(ctx: Context): ComposerModel {
         if (
           attachments.reduce((total, file) => total + decodedSize(file.data), 0) > attachmentLimits.totalBytes
         )
-          throw new Error('Attachments exceed 12 MiB per message');
+          throw inputError('attachmentSize');
         current.content = { ...current.content, attachments: Object.freeze(attachments) };
         delete current.submissionError;
       } catch (error) {
-        current.attachmentError = error instanceof Error ? error.message : String(error);
+        current.attachmentError = error;
       } finally {
         current.content = { ...current.content, loading: current.content.loading - incoming.length };
         if (!signal.aborted && current === draft()) change();
@@ -301,9 +329,9 @@ export function createComposerModel(ctx: Context): ComposerModel {
     async beginEdit({ sessionId, message, expectedLeafId }, caller) {
       if (selection.activeConversation !== sessionId) return;
       function assertEditable() {
-        if (busy()) throw new Error('Wait for the current operation to finish.');
-        if (!runs.get().history?.timeline.some(({ id }) => id === message.id))
-          throw new Error('Conversation changed; refresh before editing.');
+        if (busy()) throw inputError('waitOperation');
+        if (!selected?.getSnapshot().history?.timeline.some(({ id }) => id === message.id))
+          throw inputError('changedBeforeEdit');
       }
       assertEditable();
       pendingEdit?.abort();
@@ -361,9 +389,10 @@ export function createComposerModel(ctx: Context): ComposerModel {
     },
     send,
     async retry() {
-      const id = selection.activeConversation;
-      const { run, history } = runs.get();
-      if (!id || !history || run?.state !== 'failed' || busy()) return;
+      const session = selected;
+      if (!session) return;
+      const { run, history } = session.getSnapshot();
+      if (!history || run?.state !== 'failed' || busy()) return;
       const owner = entry();
       const current = draft();
       if (current.failedRun === run.id) return send();
@@ -372,14 +401,14 @@ export function createComposerModel(ctx: Context): ComposerModel {
       const submitted = current.content;
       await withSubmission(owner, current, async () => {
         if (run.inputEntryId !== null) {
-          await runs.retry(id, run.id, history.leafId);
+          await session.retry(run.id, history.leafId);
           return;
         }
-        const input = await readFailedInput(ctx, id, run.id, visit);
+        const input = await session.retryInput(run.id, visit);
         if (visit.aborted) return;
-        const state = runs.get();
+        const state = session.getSnapshot();
         if (state.mutating || state.history?.leafId !== history.leafId || state.run?.id !== run.id) return;
-        if (!input) throw new Error('This run did not accept a message. Check the draft and send it again.');
+        if (!input) throw inputError('notAccepted');
         const { missing, ...submission } = input;
         if (missing.length) {
           if (submitted !== current.content) return;
@@ -405,7 +434,7 @@ export function createComposerModel(ctx: Context): ComposerModel {
               true,
             );
           }
-          current.submissionError = 'Reattach ' + missing.join(', ') + ' before sending this message again.';
+          current.submissionError = inputError('reattach', { names: missing.join(', ') });
           return;
         }
         await submit(submission, current.content.options);

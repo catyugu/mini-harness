@@ -1,13 +1,4 @@
-import type { QueueEntry, RunProjection, RunSummary } from '@mini-harness/conversation-execution/stream';
-import type { SessionRecord } from '@mini-harness/sessions/identity';
+import type { Static } from '@mini-harness/transport/endpoint';
+import type { SessionSummarySchema } from './endpoints.ts';
 
-export interface SessionSummary extends SessionRecord {
-  updatedAt: string;
-  waitingForUser: boolean;
-  logError?: string;
-  run?: RunSummary;
-}
-
-export interface RunSnapshot extends RunProjection {
-  queue: QueueEntry[];
-}
+export type SessionSummary = Static<typeof SessionSummarySchema>;

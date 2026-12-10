@@ -1,4 +1,5 @@
 import type { ComponentType } from 'react';
+import type { LocalizedText } from '@mini-harness/plugin-api/descriptor';
 
 export interface RightTab<T> {
   owner: string;
@@ -17,7 +18,7 @@ export interface RightTabViewProps<T> {
 }
 
 export interface RightTabType<T> {
-  title(data: T): string;
+  title(data: T): LocalizedText;
   /** Opt in to restoration. Return undefined for transient or invalid resources. */
   persistence?: {
     save(data: T): JsonValue | undefined;
@@ -27,9 +28,9 @@ export interface RightTabType<T> {
 }
 
 export interface RightPanelEntry {
-  title: string;
+  title: LocalizedText;
   icon: string;
-  description: string;
+  description: LocalizedText;
   order?: number;
   open(scope: string): void;
 }
@@ -38,7 +39,6 @@ export interface RightPanelEntry {
 export interface RightTabsPort {
   register<T>(type: string, definition: RightTabType<T>): { open(tab: RightTab<T>): void };
   contribute(id: string, entry: RightPanelEntry): void;
-  inspect(title: string, View: ComponentType<{ signal: AbortSignal }>, signal: AbortSignal): void;
 }
 
 export interface PageViewProps {
@@ -46,15 +46,15 @@ export interface PageViewProps {
 }
 
 export interface PageContribution {
-  title: string;
+  title: LocalizedText;
   View: ComponentType<PageViewProps>;
   order?: number;
 }
 
 export interface ConfirmationOptions {
   signal: AbortSignal;
-  title?: string;
-  confirmLabel?: string;
+  title?: LocalizedText;
+  confirmLabel?: LocalizedText;
 }
 
 export interface DialogViewProps<T> {
@@ -69,9 +69,9 @@ declare module 'mini-harness/cordis' {
   }
   interface Context {
     miniLayout: { closeDrawer(restore?: boolean): void };
-    miniHeader: { setTitle(title: string): void };
+    miniHeader: { setTitle(title: LocalizedText): void };
     miniPages: {
-      getActive(): string | undefined;
+      getSnapshot(): string | undefined;
       subscribe(listener: () => void): () => void;
       open(id?: string): void;
       register(id: string, View: ComponentType<PageViewProps>): () => void;
@@ -82,9 +82,9 @@ declare module 'mini-harness/cordis' {
       prune(owners: ReadonlySet<string>): void;
     };
     miniDialogs: {
-      confirm(message: string, options: ConfirmationOptions): Promise<boolean>;
+      confirm(message: LocalizedText, options: ConfirmationOptions): Promise<boolean>;
       create<T>(
-        title: string,
+        title: LocalizedText,
         View: ComponentType<DialogViewProps<T>>,
         className?: string,
       ): {
@@ -106,5 +106,7 @@ declare module '@mini-harness/ui-slots/browser/api' {
     'header.context': { kind: 'list' };
     'app.body': { kind: 'single' };
     'dialog.root': { kind: 'list' };
+    'page.body': { kind: 'keyed' };
+    'panel.tab': { kind: 'keyed'; props: Omit<RightTabViewProps<unknown>, 'signal'> };
   }
 }

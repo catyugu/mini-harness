@@ -1,11 +1,13 @@
-import { fileRoute } from '@mini-harness/client-workspaces/browser/file-views';
+import { fileEndpoints } from '@mini-harness/files/endpoints';
+import { remoteCall } from '@mini-harness/ui-runtime/remote';
 import type { Suggestion } from '@mini-harness/client-conversation/browser/composer-api';
-import { browserRequest, wait } from '@mini-harness/ui-runtime/http';
+import { wait } from '@mini-harness/ui-runtime/http';
 import type { Context } from 'mini-harness/cordis';
-import { readDirectory } from './tree.tsx';
+import { readDirectory } from './data.ts';
 
 export function fileCompletion(ctx: Context) {
   const selection = ctx.miniSelection;
+  const t = ctx.locale.bind('files');
   return ctx.miniComposer.completion('@', async ({ query, signal, show, replace }) => {
     const selected = selection.scope();
     if (!selected) return;
@@ -16,12 +18,15 @@ export function fileCompletion(ctx: Context) {
     if (query) {
       await wait(120, signal);
       if (signal.aborted) return;
-      const paths = await browserRequest<string[]>(ctx, fileRoute(scope, '/files/search', { q: query }), {
+      const paths = await remoteCall(
+        ctx,
+        fileEndpoints.search,
+        { id: workspaceId, ...(sessionId === undefined ? {} : { sessionId }), q: query },
         signal,
-      });
+      );
       show(
         paths.map((path) => ({ label: path, icon: 'file', run: () => reference(path) })),
-        'No matching files.',
+        t('noMatching'),
       );
       return;
     }
@@ -57,7 +62,7 @@ export function fileCompletion(ctx: Context) {
           ? [
               row,
               {
-                label: 'Reference ' + entry.name + '/',
+                label: t('reference', { name: entry.name }),
                 icon: 'folder',
                 depth: depth + 1,
                 run: () => reference(entry.path + '/'),
@@ -66,7 +71,7 @@ export function fileCompletion(ctx: Context) {
             ]
           : [row];
       });
-    const draw = () => show(options('.'), 'This directory is empty.');
+    const draw = () => show(options('.'), t('emptyCompletion'));
     const expand = async (path: string) => {
       loading.add(path);
       try {

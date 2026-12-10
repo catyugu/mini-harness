@@ -4,13 +4,16 @@
   "private": true,
   "type": "module",
   "dependencies": {
+    "react": "19.3.1",
     "@mini-harness/client-workspaces": "workspace:*",
     "@mini-harness/file-preview": "workspace:*",
+    "@mini-harness/sessions": "workspace:*",
     "@mini-harness/ui-components": "workspace:*",
+    "@mini-harness/ui-layout": "workspace:*",
     "@mini-harness/ui-markdown": "workspace:*",
     "@mini-harness/ui-runtime": "workspace:*",
-    "@mini-harness/workspaces": "workspace:*",
-    "react": "19.3.1"
+    "@mini-harness/ui-slots": "workspace:*",
+    "@mini-harness/workspaces": "workspace:*"
   },
   "exports": {
     "./plugin/file-preview/client": "./src/browser/setup.tsx"

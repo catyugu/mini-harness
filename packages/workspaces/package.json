@@ -7,12 +7,16 @@
     "./api": "./src/server/api.ts",
     "./record": "./src/shared/record.ts",
     "./path": "./src/shared/path.ts",
-    "./file-scope": "./src/server/file-scope.ts",
     "./plugin/workspaces": "./src/manifests/workspaces.ts",
     "./plugin/workspaces-web": "./src/server/web.ts",
     "./sdk/workspaces": "./src/server/api.ts",
     "./file-type": "./src/shared/file-type.ts",
-    "./locale/en.json": "./locale/en.json"
+    "./locale/en.json": "./locale/en.json",
+    "./endpoints": "./src/shared/endpoints.ts",
+    "./sdk/workspaces/endpoints": "./src/shared/endpoints.ts",
+    "./locale/zh.json": "./locale/zh.json",
+    "./navigation": "./src/shared/navigation.ts",
+    "./sdk/workspaces/navigation": "./src/shared/navigation.ts"
   },
   "dependencies": {
     "@mini-harness/file-access": "workspace:*",

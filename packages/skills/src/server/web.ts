@@ -1,3 +1,4 @@
+import { skillEndpoints as endpoints } from '../shared/endpoints.ts';
 import type { Context, Plugin } from 'mini-harness/cordis';
 import { DomainError } from '@mini-harness/platform/errors';
 import type { RoutePort } from '@mini-harness/transport/routes';
@@ -10,9 +11,8 @@ export default {
 function setupRoutes(ctx: Context) {
   const routes: RoutePort = ctx.harnessRoutes;
   const { harnessSkills: skills, harnessWorkspaces: workspaces, harnessSessions: sessions } = ctx;
-  routes.register('GET', '/api/workspaces/:id/skills', async ({ params, url, signal }) => {
-    const workspace = workspaces.get(params.id);
-    const sessionId = url.searchParams.get('sessionId');
+  routes.register(endpoints.list, async ({ id, sessionId }, { signal }) => {
+    const workspace = workspaces.get(id);
     if (sessionId) {
       if (sessions.get(sessionId)?.workspaceId !== workspace.id)
         throw new DomainError('not_found', 'Conversation not found');

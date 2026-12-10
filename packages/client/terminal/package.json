@@ -4,16 +4,19 @@
   "private": true,
   "type": "module",
   "dependencies": {
+    "react": "19.3.1",
     "@mini-harness/client-conversation": "workspace:*",
+    "@mini-harness/conversation-execution": "workspace:*",
     "@mini-harness/terminal": "workspace:*",
     "@mini-harness/ui-components": "workspace:*",
     "@mini-harness/ui-runtime": "workspace:*",
-    "react": "19.3.1"
+    "@mini-harness/ui-slots": "workspace:*"
   },
   "exports": {
     "./plugin/ui-terminal": "./src/manifest.ts",
     "./plugin/ui-terminal/client": "./src/browser/setup.tsx",
     "./locale/en.json": "./locale/en.json",
-    "./plugin/terminal/client": "./src/browser/configuration.tsx"
+    "./plugin/terminal/client": "./src/browser/configuration.tsx",
+    "./locale/zh.json": "./locale/zh.json"
   }
 }

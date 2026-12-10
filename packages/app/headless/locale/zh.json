@@ -1,0 +1,8 @@
+{
+  "meta": {
+    "mini-harness/plugins/headless": {
+      "title": "命令行模式",
+      "description": "从命令行执行一次提示词。"
+    }
+  }
+}

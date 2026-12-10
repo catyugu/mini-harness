@@ -2,7 +2,7 @@ import { modelMessages, storedMessage } from '@mini-harness/conversation-executi
 import type { ConversationExecutionPort } from '@mini-harness/conversation-execution/api';
 import { latestRequestSettings } from '@mini-harness/conversation-execution/model-requests';
 import type { Context, Plugin } from 'mini-harness/cordis';
-import { modelRetry, type RequestPreparation } from '@mini-harness/conversation-execution/execution-events';
+import type { RequestPreparation } from '@mini-harness/conversation-execution/execution-events';
 import type { ModelRequestSnapshot } from '@mini-harness/llm/api';
 import { prepareModelMessages } from '@mini-harness/llm/selection';
 import type { SessionLogPort } from '@mini-harness/sessions/log-api';
@@ -14,9 +14,7 @@ import { Config, validateSettings } from './config.ts';
 import { configuration, ContextManagement } from './management.ts';
 import { Statistics } from './statistics.ts';
 
-export const metadata = {
-  publicConfig: ['autoCompact', 'triggerRatio', 'targetRatio', 'retainRatio', 'summaryModel'],
-};
+export const metadata = {};
 
 function setup(ctx: Context) {
   const sessions = ctx.harnessSessions;
@@ -38,7 +36,7 @@ function setup(ctx: Context) {
     const { signal: _, ...prepared } = await new ContextManagement(
       models,
       step.binding,
-      modelRetry(step.context, step.sessionId),
+      execution.retryPolicy(step.context, step.sessionId),
       step.context.get('harnessModelAudit')?.request,
     ).prepare(
       log,
@@ -72,7 +70,7 @@ function setup(ctx: Context) {
       const manager = new ContextManagement(
         models,
         binding,
-        modelRetry(scoped, id),
+        execution.retryPolicy(scoped, id),
         scoped.get('harnessModelAudit')?.request,
       );
       const projectMessages = async (messages: ModelRequestSnapshot['messages']) =>

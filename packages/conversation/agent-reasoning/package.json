@@ -5,7 +5,8 @@
   "type": "module",
   "exports": {
     "./plugin/agent-reasoning": "./src/server.ts",
-    "./locale/en.json": "./locale/en.json"
+    "./locale/en.json": "./locale/en.json",
+    "./locale/zh.json": "./locale/zh.json"
   },
   "dependencies": {
     "@mini-harness/agent": "workspace:*",

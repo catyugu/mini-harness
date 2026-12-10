@@ -1,9 +1,3 @@
-export const metadata = {
-  clientRoutes: [
-    ['POST', '/api/sessions/:id/compact'],
-    ['GET', '/api/sessions/:id/context'],
-    ['PUT', '/api/sessions/:id/context'],
-  ],
-};
-
+import { contextEndpoints } from '@mini-harness/context-management/endpoints';
+export const metadata = { clientEndpoints: Object.values(contextEndpoints) };
 export function apply() {}

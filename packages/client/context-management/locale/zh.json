@@ -1,0 +1,8 @@
+{
+  "meta": {
+    "mini-harness/plugins/ui-context-management": {
+      "title": "上下文管理界面",
+      "description": "在浏览器中查看上下文统计并控制压缩。"
+    }
+  }
+}

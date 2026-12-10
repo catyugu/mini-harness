@@ -1,0 +1,8 @@
+{
+  "meta": {
+    "mini-harness/plugins/conversation-services": {
+      "title": "对话服务",
+      "description": "向浏览器提供对话历史、状态和更新。"
+    }
+  }
+}

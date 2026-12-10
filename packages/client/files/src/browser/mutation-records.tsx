@@ -1,8 +1,6 @@
-import {
-  toolCard,
-  toolRecordOwner,
-  type ToolView,
-} from '@mini-harness/client-conversation/browser/tool-record';
+import type { ToolView } from '@mini-harness/client-conversation/browser/tool-presentation';
+import { toolRecordOwner } from '@mini-harness/conversation-execution/tool-record';
+import type { TranslateNS } from '@mini-harness/ui-slots/browser/api';
 import { DiffBlock, type DiffPart } from '@mini-harness/ui-components';
 import type { Context } from 'mini-harness/cordis';
 
@@ -53,7 +51,7 @@ function replacement(before: string, after: string): DiffPart[] {
   return parts;
 }
 
-function editInput({ arguments: args }: ToolView) {
+function editInput({ arguments: args }: ToolView, t: TranslateNS<'files'>) {
   const { edits } = recordedArgs(args);
   if (!Array.isArray(edits)) return;
   const parts: DiffPart[] = [];
@@ -68,7 +66,7 @@ function editInput({ arguments: args }: ToolView) {
     parts.push(...change);
     remaining -= oldText.length + newText.length;
     if (remaining < 0) {
-      parts.push({ tone: 'muted', text: '… Edit preview truncated.' });
+      parts.push({ tone: 'muted', text: t('truncatedEdit') });
       break;
     }
   }
@@ -76,17 +74,21 @@ function editInput({ arguments: args }: ToolView) {
 }
 
 export function registerMutationRecords(ctx: Context) {
-  for (const [name, input] of Object.entries({ write: writeInput, edit: editInput })) {
-    ctx.miniMessages.registerRecord(
-      toolRecordOwner,
-      name,
-      toolCard({
+  const t = ctx.locale.bind('files');
+  for (const [name, input] of Object.entries({
+    write: writeInput,
+    edit: (tool: ToolView) => editInput(tool, t),
+  })) {
+    ctx.miniSlots.register(
+      'conversation.record',
+      ctx.miniToolPresentation.renderer({
         summary: fileSummary,
         input: (tool) => {
           if (tool.state === 'running') return null;
           if (tool.state === 'finished') return input(tool);
         },
       }),
+      { key: toolRecordOwner + ':' + name },
     );
   }
 }

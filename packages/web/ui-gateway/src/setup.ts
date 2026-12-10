@@ -1,11 +1,11 @@
 import { randomUUID } from 'node:crypto';
+import { profileEntries } from '@mini-harness/plugin-api/configuration';
 import { isDeepStrictEqual } from 'node:util';
-import { DomainError } from '@mini-harness/platform/errors';
-import { assertData } from '@mini-harness/plugin-api/configuration';
 import type { BrowserProfile } from '@mini-harness/transport/client-bootstrap';
 import type { Context, Fiber } from 'mini-harness/cordis';
-import { eventStream } from '@mini-harness/transport/http';
-import { browserPublication, publicConfig, type Asset } from './browser-assets.ts';
+import { bootstrapEndpoint } from '@mini-harness/transport/client-bootstrap';
+import { changesEndpoint } from '@mini-harness/transport/projection-notice';
+import { browserPublication, type Asset } from './browser-assets.ts';
 
 declare module 'mini-harness/cordis' {
   interface Context {
@@ -35,7 +35,11 @@ export function setup(ctx: Context) {
   }
   function refreshAfterStatus(fiber: Fiber) {
     const id = fiber.entry?.options.id;
-    if (id === undefined || !ctx.harnessProfile.settings.plugins.some((option) => option.id === id)) return;
+    if (
+      id === undefined ||
+      !profileEntries(ctx.harnessProfile.settings.plugins).some((option) => option.id === id)
+    )
+      return;
     if (queued || loader.reconciling) return;
     queued = true;
     queueMicrotask(() => {
@@ -51,29 +55,11 @@ export function setup(ctx: Context) {
   const bootstrap = (): BrowserProfile =>
     structuredClone({ ...publication.bootstrap, epoch, revision: changes.snapshot().revisions.plugins ?? 0 });
   ctx.provide('harnessGateway', { bootstrap, asset: (pathname) => publication.assets.get(pathname) });
-  ctx.harnessRoutes.register('GET', '/api/bootstrap', bootstrap);
-  ctx.harnessRoutes.register('PATCH', '/api/settings/plugins/:id', async ({ body, params, signal }) => {
-    const { id } = params;
-    if (!Object.hasOwn(publication.bootstrap.settings, id) || !loader.get(id)?.active)
-      throw new DomainError('not_found', 'Plugin settings are unavailable');
-    const config: unknown = await body();
-    assertData(config);
-    const fields = publicConfig(loader.get(id)?.module?.metadata);
-    if (
-      !config ||
-      typeof config !== 'object' ||
-      Array.isArray(config) ||
-      Object.keys(config).some((key) => !fields.includes(key))
-    )
-      throw new DomainError('invalid_input', 'Only public plugin settings can be edited here');
-    await ctx.harnessProfile.editConfig(id, (current) => ({ ...current, ...config }), signal);
-    return bootstrap();
-  });
-  ctx.harnessRoutes.register('GET', '/api/changes', ({ response }) => {
-    const { send, closed } = eventStream(response);
-    response.once('close', changes.subscribe(send));
-    send(changes.snapshot());
-    return closed;
+  ctx.harnessRoutes.register(bootstrapEndpoint, bootstrap);
+  ctx.harnessRoutes.register(changesEndpoint, (_, { stream, response }) => {
+    response.once('close', changes.subscribe(stream.send));
+    stream.send(changes.snapshot());
+    return stream.closed;
   });
   refresh();
 }

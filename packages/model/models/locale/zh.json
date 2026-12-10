@@ -1,0 +1,16 @@
+{
+  "meta": {
+    "mini-harness/plugins/model-provider": {
+      "title": "模型提供方",
+      "description": "配置一个提供方，并为此插件条目注册其模型。"
+    },
+    "mini-harness/plugins/pi-adapter": {
+      "title": "Pi 模型适配器",
+      "description": "提供原生模型模板和协议执行。"
+    },
+    "mini-harness/plugins/ui-models": {
+      "title": "模型管理",
+      "description": "在浏览器中配置模型和提供方凭据。"
+    }
+  }
+}

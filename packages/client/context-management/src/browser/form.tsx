@@ -1,56 +1,65 @@
 import { useState } from 'react';
-import { ModelPicker } from '@mini-harness/client-models/browser/model-picker';
-import type { Context } from 'mini-harness/cordis';
+import { Slot } from '@mini-harness/ui-slots/browser/slot';
+import type { ModelPickerProps } from '@mini-harness/client-models/browser/api';
+import type { SlotOutlet, SlotViewProps, Translate } from '@mini-harness/ui-slots/browser/api';
 import { Button } from '@mini-harness/ui-components';
 import { ratioIssue, type ContextSettings } from '@mini-harness/context-management/state';
+import { en, zh } from './locale.ts';
 
-const ratios = [
-  ['triggerRatio', 'Trigger threshold (%)'],
-  ['targetRatio', 'Target threshold (%)'],
-  ['retainRatio', 'Retain ratio (%)'],
-] as const;
+const ratios = ['triggerRatio', 'targetRatio', 'retainRatio'] as const;
 
 export function ContextSettingsForm({
-  models,
+  picker,
+  t,
+  disabled = false,
+  reason,
+  formatError,
   initial,
   signal,
   write,
   restore,
   canRestore = true,
 }: {
-  models: Context['miniModels'];
+  picker: SlotOutlet<SlotViewProps & ModelPickerProps>;
+  t: Translate<keyof typeof import('./locale.ts').en | 'apply' | 'restore'>;
+  disabled?: boolean;
+  reason?: unknown;
+  formatError(error: unknown): string;
   initial: ContextSettings;
   signal: AbortSignal;
-  write(value: ContextSettings): Promise<void>;
-  restore(): Promise<ContextSettings>;
+  write(value: ContextSettings): Promise<Readonly<ContextSettings>>;
+  restore(): Promise<Readonly<ContextSettings>>;
   canRestore?: boolean;
 }) {
   const [draft, setDraft] = useState(initial);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  async function submit(operation: () => Promise<void>) {
-    if (signal.aborted || busy) return;
+  const [error, setError] = useState<unknown>();
+  async function submit(operation: () => Promise<Readonly<ContextSettings>>) {
+    if (signal.aborted || busy || disabled) return;
     setBusy(true);
-    setError('');
+    setError(undefined);
     try {
-      await operation();
+      const accepted = await operation();
+      if (!signal.aborted) {
+        setDraft(accepted);
+      }
     } catch (failure) {
-      if (!signal.aborted) setError(failure instanceof Error ? failure.message : String(failure));
+      if (!signal.aborted) setError(failure);
     } finally {
       if (!signal.aborted) setBusy(false);
     }
   }
   return (
     <section className="context-settings">
-      <h4>Compaction</h4>
-      <fieldset className="context-fields" disabled={busy}>
+      <h4>{t('compaction')}</h4>
+      <fieldset className="context-fields" disabled={busy || disabled}>
         <label className="ui-field ui-field-compact">
-          <span>Auto compaction</span>
+          <span>{t('autoCompact')}</span>
           <input
             type="checkbox"
             role="switch"
-            name="Auto compaction"
-            aria-label="Auto compaction"
+            name="autoCompact"
+            aria-label={t('autoCompact')}
             className="toggle"
             checked={draft.autoCompact}
             onChange={({ currentTarget }) => {
@@ -59,12 +68,12 @@ export function ContextSettingsForm({
             }}
           />
         </label>
-        {ratios.map(([key, label]) => (
+        {ratios.map((key) => (
           <label key={key} className="ui-field ui-field-compact">
-            <span>{label}</span>
+            <span>{t(key)}</span>
             <input
               type="number"
-              aria-label={label}
+              aria-label={t(key)}
               min={0.1}
               max={99.9}
               step="0.1"
@@ -76,15 +85,17 @@ export function ContextSettingsForm({
           </label>
         ))}
         <div className="ui-field ui-field-compact">
-          <span>Summary model</span>
-          <ModelPicker
-            catalog={models}
-            choice={draft.summaryModel}
-            label="Summary model"
-            emptyLabel="Current model"
+          <span>{t('summaryModel')}</span>
+          <Slot
+            outlet={picker}
             signal={signal}
-            select={(summaryModel) => setDraft({ ...draft, summaryModel })}
-            clear={() => setDraft({ ...draft, summaryModel: null })}
+            owner={{
+              choice: draft.summaryModel,
+              label: t('summaryModel'),
+              emptyLabel: t('currentModel'),
+              select: (summaryModel) => setDraft({ ...draft, summaryModel }),
+              clear: () => setDraft({ ...draft, summaryModel: null }),
+            }}
           />
         </div>
         <div className="context-actions ui-stack">
@@ -93,28 +104,21 @@ export function ContextSettingsForm({
             onClick={() =>
               void submit(async () => {
                 const issue = ratioIssue(draft);
-                if (issue) throw new Error(issue);
-                await write(draft);
+                if (issue) throw { en: en.ratioIssue, zh: zh.ratioIssue };
+                return write(draft);
               })
             }
           >
-            Apply
+            {t('apply')}
           </Button>
-          <Button
-            disabled={!canRestore}
-            onClick={() =>
-              void submit(async () => {
-                const defaults = await restore();
-                if (!signal.aborted) setDraft(defaults);
-              })
-            }
-          >
-            Restore Default
+          <Button disabled={!canRestore} onClick={() => void submit(restore)}>
+            {t('restore')}
           </Button>
         </div>
       </fieldset>
+      {reason ? <p className="hint">{formatError(reason)}</p> : null}
       <p className="hint form-error" role="alert" hidden={!error}>
-        {error}
+        {error ? formatError(error) : null}
       </p>
     </section>
   );

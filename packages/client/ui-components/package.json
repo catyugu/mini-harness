@@ -8,10 +8,11 @@
     "./plugin/ui-components": "./src/manifest.ts",
     "./sdk/ui-components": "./src/browser/index.ts",
     "./locale/en.json": "./locale/en.json",
-    "./plugin/ui-components/client": "./src/browser/setup.ts"
+    "./plugin/ui-components/client": "./src/browser/setup.ts",
+    "./locale/zh.json": "./locale/zh.json"
   },
   "dependencies": {
-    "@mini-harness/plugin-api": "workspace:*",
-    "react": "19.3.1"
+    "react": "19.3.1",
+    "@mini-harness/plugin-api": "workspace:*"
   }
 }

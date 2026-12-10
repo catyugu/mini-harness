@@ -2,6 +2,7 @@
 // da0d9842537f4ce472691d53ad9467eaa5a0b0a8, packages/credentials/credentials-local/src/index.ts.
 // See THIRD_PARTY_NOTICES.md.
 import { readFileSync, lstatSync } from 'node:fs';
+import { isDeepStrictEqual } from 'node:util';
 import { Document, isMap, isScalar, parseDocument } from 'yaml';
 import { writeAtomic } from '@mini-harness/platform/json';
 import { writableNode } from '@mini-harness/platform/yaml';
@@ -100,6 +101,7 @@ function decode(document: Document) {
 /** Owns the shared credential document, independently of declarative Profile configuration. */
 export class CredentialDocument {
   private snapshot: ReturnType<typeof decode>;
+  private readonly listeners = new Set<(key: string) => void>();
 
   constructor(private readonly filename: string) {
     this.snapshot = this.load().data;
@@ -135,10 +137,17 @@ export class CredentialDocument {
     return structuredClone(this.snapshot.records.get(recordKey(key)));
   }
 
+  subscribe(listener: (key: string) => void) {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+
   write(key: string, record: CredentialRecord | undefined) {
     recordKey(key);
     const { document, data } = this.load();
-    if (record === undefined && !data.records.has(key)) {
+    if (isDeepStrictEqual(data.records.get(key), record)) {
       this.snapshot = data;
       return;
     }
@@ -157,5 +166,6 @@ export class CredentialDocument {
     const next = decode(document);
     writeAtomic(this.filename, document.toString());
     this.snapshot = next;
+    for (const listener of this.listeners) listener(key);
   }
 }

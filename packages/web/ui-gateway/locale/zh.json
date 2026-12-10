@@ -1,0 +1,16 @@
+{
+  "meta": {
+    "mini-harness/plugins/web-authentication": {
+      "title": "浏览器身份验证",
+      "description": "签发和管理浏览器访问凭证。"
+    },
+    "mini-harness/plugins/web-gateway": {
+      "title": "浏览器网关",
+      "description": "发布浏览器插件、启动数据和状态投影。"
+    },
+    "mini-harness/plugins/web-server": {
+      "title": "Web 服务",
+      "description": "提供浏览器资源并处理应用 HTTP 请求。"
+    }
+  }
+}

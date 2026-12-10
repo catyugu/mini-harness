@@ -16,9 +16,9 @@ See [Profiles](../../../docs/profiles.md) for editing an existing Entry and laye
 
 ## Browser behavior and ownership
 
-The host plugin supplies the initial color scheme to the Web listener. [`setup.ts`](src/browser/setup.ts) applies `data-theme` to the document root and subscribes to accepted updates. The [stylesheet](src/browser/style.css) defines the tokens and system-color-scheme behavior. There is no separate theme service or public SDK module. Tokens include semantic colors, typography, spacing, control and icon sizes, shadows and motion. Native CSS layers are ordered by the startup stylesheet; unlayered custom styles can override these defaults.
+The host plugin supplies the initial color scheme to the Web listener. [`setup.tsx`](src/browser/setup.tsx) applies `data-theme` to the document root and subscribes to accepted updates. The [stylesheet](src/browser/style.css) defines the tokens and system-color-scheme behavior. There is no separate theme service or public SDK module. Tokens include semantic colors, typography, spacing, control and icon sizes, shadows and motion. Native CSS layers are ordered by the startup stylesheet; unlayered custom styles can override these defaults.
 
-When `miniSettingsRegistry` is available, Theme contributes a selector to General and binds it to the same Entry configuration. Theme activation and changes also work without Settings. Unloading Theme releases the subscription, removes the document attribute and removes its Entry-owned stylesheet; the optional Settings contribution follows its injected lifetime.
+When `miniSettings` is available, Theme registers a bound selector in `settings.section.general` and reads the same typed Entry mirror. Theme activation and changes also work without Settings. Unloading Theme releases the subscription, removes the document attribute and removes its Entry-owned stylesheet; the optional Settings contribution follows its injected lifetime.
 
 ## Design foundation
 

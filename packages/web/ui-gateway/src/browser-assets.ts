@@ -1,3 +1,4 @@
+import { Type, Check } from '@mini-harness/transport/endpoint';
 import { createHash } from 'node:crypto';
 import { lstatSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { basename, dirname, extname, isAbsolute, join, relative, sep } from 'node:path';
@@ -5,6 +6,8 @@ import { fileURLToPath } from 'node:url';
 import { readPluginPackage, resolveModule } from '@mini-harness/platform/modules';
 import type { BrowserBootstrap } from '@mini-harness/transport/client-bootstrap';
 import type { Context, EntryOptions, LoadedModule } from 'mini-harness/cordis';
+import { configurationFields } from '@mini-harness/plugin-api/config-schema';
+import { profileEntries } from '@mini-harness/plugin-api/configuration';
 
 export interface Asset {
   path: string;
@@ -172,39 +175,34 @@ function locateBrowser(options: EntryOptions, loaded: LoadedModule) {
   );
 }
 
-export function publicConfig(metadata: unknown): readonly string[] {
-  const value = record(metadata).publicConfig;
-  return Array.isArray(value) ? value.filter((field): field is string => typeof field === 'string') : [];
-}
-
 export function browserPublication(ctx: Context) {
   const ui: BrowserBootstrap['ui'] = [];
   const errors: [string, string][] = [];
   const assets = new Map<string, Asset>();
   const loader = ctx.harnessLoader;
   const settings = new Map<string, BrowserBootstrap['settings'][string]>();
-  for (const { id } of ctx.harnessProfile.settings.plugins) {
+  for (const { id, declaration } of profileEntries(ctx.harnessProfile.settings.plugins)) {
     const entry = loader.get(id);
     if (!entry?.active || !entry.module) continue;
     try {
-      const fields = publicConfig(entry.module.metadata);
+      const schema = entry.module.plugin.Config;
+      const jsonSchema = schema && 'jsonSchema' in schema ? schema.jsonSchema : undefined;
+      const fields = configurationFields(jsonSchema);
+      const target = record(jsonSchema)['x-config-target'] === 'home' ? 'home' : 'profile';
       if (entry.module.plugin.Config && fields.length) {
         const config = Object.fromEntries(
           Object.entries(record(entry.fiber?.effectiveConfig)).filter(([key]) => fields.includes(key)),
         );
-        settings.set(id, { config: JSON.parse(JSON.stringify(config)) });
+        settings.set(id, {
+          config: JSON.parse(JSON.stringify(config)),
+          version: ctx.harnessProfile.configuration(declaration.id, target).version,
+        });
       }
-      const requiredRoutes = record(entry?.module?.metadata).clientRoutes;
+      const requiredRoutes = record(entry.module.metadata).clientEndpoints;
       if (requiredRoutes !== undefined) {
-        if (
-          !Array.isArray(requiredRoutes) ||
-          requiredRoutes.some(
-            (route) =>
-              !Array.isArray(route) || route.length !== 2 || route.some((part) => typeof part !== 'string'),
-          )
-        )
-          throw new Error('Invalid Client route requirements');
-        if (!requiredRoutes.every(([method, path]) => ctx.harnessRoutes.has(method, path))) continue;
+        const routeList = Type.Array(Type.Object({ method: Type.String(), path: Type.String() }));
+        if (!Check(routeList, requiredRoutes)) throw new Error('Invalid Client endpoint requirements');
+        if (!requiredRoutes.every(({ method, path }) => ctx.harnessRoutes.has(method, path))) continue;
       }
       const published = locateBrowser(entry.options, entry.module);
       if (!published) continue;

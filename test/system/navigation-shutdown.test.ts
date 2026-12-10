@@ -5,17 +5,13 @@ import { fixture } from '../support/api-fixture.ts';
 test('HTTP shutdown cancels active requests and closes projection streams', { timeout: 15000 }, async (t) => {
   const { app, base, headers } = await fixture(t);
   const entered = Promise.withResolvers<void>();
-  const release = app.runtime.ctx.harnessRoutes.register(
-    'GET',
-    '/api/fixture-pending',
-    async ({ signal }) => {
-      const cancelled = new Promise<void>((resolve) =>
-        signal.addEventListener('abort', () => resolve(), { once: true }),
-      );
-      entered.resolve();
-      await cancelled;
-    },
-  );
+  const release = app.runtime.ctx.harnessRoutes.raw('GET', '/api/fixture-pending', async ({ signal }) => {
+    const cancelled = new Promise<void>((resolve) =>
+      signal.addEventListener('abort', () => resolve(), { once: true }),
+    );
+    entered.resolve();
+    await cancelled;
+  });
   t.after(release);
   const response = await fetch(base + '/api/changes', { headers });
   assert.equal(response.status, 200);

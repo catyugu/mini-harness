@@ -1,5 +1,5 @@
 import { installClientFixture } from '../support/plugin-fixture.ts';
-import { fixture } from '../support/api-fixture.ts';
+import { fixture, editConfiguration } from '../support/api-fixture.ts';
 import { expectPresent } from '../support/required.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -152,16 +152,14 @@ test(
     const files = {
       'server/entry.mjs': `
 export const inject = ["harnessRoutes"];
-export const metadata = { publicConfig: ['greeting'] };
 import { defineConfig } from 'mini-harness/configuration';
-export const Config = defineConfig({ type: 'object', properties: { greeting: { type: 'string' } } });
+export const Config = defineConfig({ type: 'object', properties: { greeting: { type: 'string', 'x-public': true, 'x-editable': true } } });
 import { label } from 'mini-setup-helper';
-export const apply = (ctx) => { ctx.harnessRoutes.register('GET', '/api/extensions/npm-plugin/label', () => label); };
+export const apply = (ctx) => { ctx.harnessRoutes.raw('GET', '/api/extensions/npm-plugin/label', () => label); };
 `,
       'server/standalone.mjs': `
 import { defineConfig } from 'mini-harness/configuration';
-export const Config = defineConfig({ type: 'object', properties: { label: { type: 'string' } } });
-export const metadata = { publicConfig: ['label'] };
+export const Config = defineConfig({ type: 'object', properties: { label: { type: 'string', 'x-public': true, 'x-editable': true } } });
 export function apply() {}
 `,
       'plugin.json': JSON.stringify({ browserDirectory: 'web' }),
@@ -225,7 +223,7 @@ export function apply() {}
     assert.equal(metadata.state, 'disabled');
     assert.equal(metadata.title, 'Fixture plugin');
     assert.equal(metadata.description, 'Static package text');
-    const response = await request('/settings', 'PATCH', [{ id: id, disabled: false }]);
+    const response = await request('/settings', 'PATCH', { patches: [{ id: id, disabled: false }] });
     assert.equal(response.status, 200, await response.text());
     assert.equal(await (await request('/extensions/' + id + '/label')).json(), 'From dependency');
     const bootstrap = await (await request('/bootstrap')).json();
@@ -241,17 +239,24 @@ export function apply() {}
       await (await asset(entry.browser.replace(/main\.js$/, 'chunks/feature.mjs'))).text(),
       files['web/chunks/feature.mjs'],
     );
-    assert.equal((await request('/settings', 'PATCH', [{ id: id, disabled: true }])).status, 200);
+    assert.equal(
+      (await request('/settings', 'PATCH', { patches: [{ id: id, disabled: true }] })).status,
+      200,
+    );
     assert.equal((await asset(entry.browser)).status, 404);
     assert.equal((await asset(entry.styles[0])).status, 404);
     const standalone = 'npm-client';
     assert.equal(
       (
-        await request('/settings', 'PATCH', [
-          {
-            insert: [{ id: standalone, name: name + '/standalone', config: { label: 'independent client' } }],
-          },
-        ])
+        await request('/settings', 'PATCH', {
+          patches: [
+            {
+              insert: [
+                { id: standalone, name: name + '/standalone', config: { label: 'independent client' } },
+              ],
+            },
+          ],
+        })
       ).status,
       200,
     );
@@ -290,7 +295,7 @@ test('local modules mount and unmount without a separate installer', async (t) =
     `
 export const inject = ['harnessRoutes'];
 export function apply(ctx, config) {
-  ctx.harnessRoutes.register('POST', '/api/extensions/local-module/echo', async ({ body }) => ({ echo: await body() }));
+  ctx.harnessRoutes.raw('POST', '/api/extensions/local-module/echo', async ({ body }) => ({ echo: await body() }));
   if (config.fail) throw new Error('Setup failed after registering a route');
 }
 `,
@@ -302,16 +307,18 @@ export function apply(ctx, config) {
   assert.equal((await request(route, 'POST', { value: 1 })).status, 404);
   assert.equal(
     (
-      await request('/settings', 'PATCH', [
-        {
-          insert: [
-            {
-              id,
-              name: 'local-module',
-            },
-          ],
-        },
-      ])
+      await request('/settings', 'PATCH', {
+        patches: [
+          {
+            insert: [
+              {
+                id,
+                name: 'local-module',
+              },
+            ],
+          },
+        ],
+      })
     ).status,
     200,
   );
@@ -320,11 +327,11 @@ export function apply(ctx, config) {
   ).browser;
   assert.equal((await fetch(base + browser)).status, 200);
   assert.deepEqual((await request(route, 'POST', { value: 1 })).body, { echo: { value: 1 } });
-  const failure = await request('/settings', 'PATCH', [{ id: id, config: { fail: true } }]);
+  const failure = await request('/settings', 'PATCH', { patches: [{ id: id, config: { fail: true } }] });
   assert.equal(failure.status, 400);
   assert.match(failure.body.error, /Setup failed after registering a route/);
   assert.deepEqual((await request(route, 'POST', { value: 2 })).body, { echo: { value: 2 } });
-  assert.equal((await request('/settings', 'PATCH', [{ id: id, disabled: true }])).status, 200);
+  assert.equal((await request('/settings', 'PATCH', { patches: [{ id: id, disabled: true }] })).status, 200);
   assert.equal((await request(route, 'POST', { value: 2 })).status, 404);
   assert.equal((await fetch(base + browser)).status, 404);
   assert.ok(existsSync(folder));
@@ -337,14 +344,14 @@ test('browser entries receive and edit only their public configuration', async (
   writeFileSync(join(folder, 'web.js'), 'export default () => {}');
   writeFileSync(
     join(folder, 'plugin.js'),
-    "import { defineConfig } from 'mini-harness/configuration';\nimport { readFileSync } from 'node:fs';\nexport const metadata = { publicConfig: ['label'] };\nexport const Config = defineConfig(JSON.parse(readFileSync(new URL('./schema.json', import.meta.url), 'utf8')));\nexport function apply() {}\n",
+    "import { defineConfig } from 'mini-harness/configuration';\nimport { readFileSync } from 'node:fs';\nexport const Config = defineConfig(JSON.parse(readFileSync(new URL('./schema.json', import.meta.url), 'utf8')));\nexport function apply() {}\n",
   );
   writeFileSync(
     join(folder, 'schema.json'),
     JSON.stringify({
       type: 'object',
       properties: {
-        label: { type: 'string', default: 'Visible' },
+        label: { type: 'string', default: 'Visible', 'x-public': true, 'x-editable': true },
         detail: { type: 'string', default: 'Original' },
       },
     }),
@@ -353,38 +360,34 @@ test('browser entries receive and edit only their public configuration', async (
   installClientFixture(paths, 'config-visibility');
   assert.equal(
     (
-      await request('/settings', 'PATCH', [
-        {
-          insert: [
-            {
-              id: 'config-visibility',
-              name: 'config-visibility',
-            },
-          ],
-        },
-      ])
+      await request('/settings', 'PATCH', {
+        patches: [
+          {
+            insert: [
+              {
+                id: 'config-visibility',
+                name: 'config-visibility',
+              },
+            ],
+          },
+        ],
+      })
     ).status,
     200,
   );
   const entry = async () => (await request('/bootstrap')).body.settings['config-visibility'];
   assert.deepEqual((await entry()).config, { label: 'Visible' });
   assert.equal((await request('/settings')).status, 404);
-  const update = await request('/settings', 'PATCH', [
-    { id: 'config-visibility', config: { detail: 'Host-only data' } },
-  ]);
+  const update = await request('/settings', 'PATCH', {
+    patches: [{ id: 'config-visibility', config: { detail: 'Host-only data' } }],
+  });
   assert.equal(update.status, 200);
   assert.doesNotMatch(JSON.stringify(update.body), /Host-only data/);
   assert.deepEqual(update.body.settings['config-visibility']?.config, {
     label: 'Visible',
   });
   assert.deepEqual((await entry()).config, { label: 'Visible' });
-  assert.equal(
-    (await request('/settings/plugins/config-visibility', 'PATCH', { detail: 'Updated' })).status,
-    400,
-  );
-  assert.equal(
-    (await request('/settings/plugins/config-visibility', 'PATCH', { label: 'Updated' })).status,
-    200,
-  );
+  assert.equal((await editConfiguration(request, 'config-visibility', { detail: 'Updated' })).status, 400);
+  assert.equal((await editConfiguration(request, 'config-visibility', { label: 'Updated' })).status, 200);
   assert.deepEqual((await entry()).config, { label: 'Updated' });
 });

@@ -1,17 +1,17 @@
 import { expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { readModelConfiguration, writeModelConfiguration } from '../support/mock-provider.ts';
+import { readProviderConfiguration, writeProviderConfiguration } from '../support/mock-provider.ts';
 import { browserTest as test, chooseModel } from '../support/browser.ts';
 import { expectPresent } from '../support/required.ts';
 
 const picture = resolve('packages/web/ui-gateway/src/assets/icon-192.png');
 
 function addVisionModel({ home }: { home: string }) {
-  const config = readModelConfiguration(home);
-  const models = config.providers['local-mock'].models;
-  models.push({ ...models[0], id: 'vision-model', input: ['text', 'image'] });
-  writeModelConfiguration(home, config);
+  const config = readProviderConfiguration(home);
+  const models = config.models;
+  models.push({ ...models[0]!, id: 'vision-model', input: ['text', 'image'] });
+  writeProviderConfiguration(home, config);
 }
 
 test('editing and forking preserve the selected attachments', async ({ page, launch }) => {

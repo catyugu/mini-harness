@@ -42,16 +42,36 @@ test('live Markdown survives reconnection and history remounting, then finalizes
       writeFileSync(
         join(folder, 'web.js'),
         `
-import { useSyncExternalStore } from 'react';
 import { jsx } from 'react/jsx-runtime';
-export const inject = ['miniRunProjection', 'miniSlots'];
+export const inject = ['miniSessions', 'miniSelection', 'miniSlots', 'locale'];
 export function apply(ctx) {
-  const runs = ctx.miniRunProjection;
-  const subscribe = (listener) => runs.subscribe(['partial'], listener);
-  const partial = () => runs.get().partial;
-  const remove = ctx.miniSlots.register('conversation.history', function History() {
-    return jsx('div', { 'aria-label': 'Replacement history', children: useSyncExternalStore(subscribe, partial) });
-  }, { key: 'history', priority: 1 });
+  let session;
+  let retained;
+  const retention = new AbortController();
+  window.addEventListener('release-retained-session', () => retention.abort(), { once: true, signal: ctx.fiber.signal });
+  let unsubscribe;
+  const listeners = new Set();
+  const notify = () => { for (const listener of listeners) listener(); };
+  function select() {
+    unsubscribe?.();
+    const id = ctx.miniSelection.activeConversation;
+    session = id ? ctx.miniSessions.acquire(id, AbortSignal.any([ctx.fiber.signal, ctx.miniSelection.signal])) : undefined;
+    if (session && !retained) {
+      retained = ctx.miniSessions.acquire(id, AbortSignal.any([ctx.fiber.signal, retention.signal]));
+      document.body.dataset.sharedSession = String(retained === session);
+      document.body.dataset.retainedSession = 'active';
+      retained.signal.addEventListener('abort', () => { document.body.dataset.retainedSession = 'released'; }, { once: true });
+    }
+    unsubscribe = session?.subscribe(notify);
+    notify();
+  }
+  ctx.on('selection/changed', select);
+  ctx.effect(() => () => { unsubscribe?.(); listeners.clear(); });
+  select();
+  const current = { getSnapshot: () => session?.getSnapshot(), subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener); } };
+  const remove = ctx.miniSlots.register('conversation.history', ctx.miniSlots.bind(() => ({ hooks: { session: current } }), function History({ useSession }) {
+    return jsx('div', { 'aria-label': 'Replacement history', children: useSession(value => value?.partial) });
+  }, 'common'), { key: 'history', priority: 1 });
   window.addEventListener('restore-history', remove, { once: true, signal: ctx.fiber.signal });
   window.addEventListener('replace-composer', () => {
     const restore = ctx.miniSlots.register('conversation.composer-view', function Composer() {
@@ -112,6 +132,10 @@ export function apply(ctx) {
     await prompt.fill('Second conversation');
     await send.click();
     await expect(answers).toHaveText('Independent reply');
+    await expect(page.locator('body')).toHaveAttribute('data-shared-session', 'true');
+    await expect(page.locator('body')).toHaveAttribute('data-retained-session', 'active');
+    await page.evaluate(() => window.dispatchEvent(new Event('release-retained-session')));
+    await expect(page.locator('body')).toHaveAttribute('data-retained-session', 'released');
     await page.getByRole('button', { name: 'Keep working', exact: true }).click();
     await expect(heading).toBeVisible();
     await expect(page.getByRole('button', { name: 'Stop response' })).toBeVisible();
@@ -228,9 +252,14 @@ test('an open tab recovers credentials and reconnects to the same instance after
   await composer.fill('Before restart');
   await send.click();
   await expect(answers).toHaveText('Mock response');
-  const changeTheme = await page.request.patch(host.url + '/api/settings/plugins/theme', {
+  const themeConfig = await (
+    await page.request.get(host.url + '/api/settings/plugins/theme?target=profile', {
+      headers: { Authorization: 'Bearer ' + host.token },
+    })
+  ).json();
+  const changeTheme = await page.request.put(host.url + '/api/settings/plugins/theme', {
     headers: { Authorization: 'Bearer ' + host.token },
-    data: { appearance: 'light' },
+    data: { target: 'profile', version: themeConfig.version, config: { appearance: 'light' } },
   });
   expect(changeTheme.ok()).toBe(true);
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');

@@ -1,10 +1,8 @@
 import { extension } from '@mini-harness/workspaces/file-type';
+import type { Static } from '@mini-harness/transport/endpoint';
+import type { PreviewContentSchema } from './endpoints.ts';
 
-export type PreviewContent =
-  | { kind: 'text'; text: string; truncated: boolean }
-  | { kind: 'bytes'; data: string; mimeType: string }
-  | { kind: 'binary' }
-  | { kind: 'directory' };
+export type PreviewContent = Static<typeof PreviewContentSchema>;
 
 export const textLimit = 512 * 1024;
 export const workspaceReadLimit = 16 * 1024 * 1024;

@@ -11,7 +11,7 @@ npm install -g mini-harness
 mini-harness --detached
 ```
 
-Configure a model in Settings → Model, register a workspace and start a conversation. The detached command prints the local URL. See the [user guide](docs/user/getting-started.md) for installation, process controls, tools, skills, permissions and conversation management.
+Configure a provider in Settings → Model, register a workspace and start a conversation. Each provider is an independently managed plugin Entry. Settings → General offers English and Chinese; the language preference is shared through the Harness Home patch. The detached command prints the local URL. See the [user guide](docs/user/getting-started.md) for installation, process controls, tools, skills, permissions and conversation management.
 
 ## Documentation
 

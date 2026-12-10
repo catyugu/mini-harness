@@ -1,0 +1,12 @@
+{
+  "meta": {
+    "mini-harness/plugins/tool-policy": {
+      "title": "工具访问",
+      "description": "限制需要正常访问权限的工具。"
+    },
+    "mini-harness/plugins/tool-policy-web": {
+      "title": "工具访问 API",
+      "description": "提供对话的有效工具访问权限和权限更新接口。"
+    }
+  }
+}

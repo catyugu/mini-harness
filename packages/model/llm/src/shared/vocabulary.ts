@@ -1,18 +1,16 @@
+import type { Static, TObject } from 'typebox';
+import type {
+  ModelChoiceSchema,
+  ModelSelectionSchema,
+  ModelOptionsProperties,
+  ResolvedModelOptionsSchema,
+  ModelSummarySchema,
+} from './schema.ts';
+
 /** Unresolved input selection; omitting the ID selects the provider's first visible model. */
-export interface ModelSelection {
-  provider: string;
-  id?: string;
-}
-
-export interface ModelOptions {
-  model?: ModelSelection;
-  thinkingLevel?: ThinkingLevel | null;
-}
-
-export interface ResolvedModelOptions {
-  model: ModelChoice;
-  thinkingLevel?: ThinkingLevel;
-}
+export type ModelSelection = Static<typeof ModelSelectionSchema>;
+export type ModelOptions = Static<TObject<typeof ModelOptionsProperties>>;
+export type ResolvedModelOptions = Static<typeof ResolvedModelOptionsSchema>;
 
 export interface ImagePart {
   readonly type: 'image';
@@ -20,10 +18,7 @@ export interface ImagePart {
   readonly data: string;
 }
 
-export interface ModelChoice {
-  provider: string;
-  id: string;
-}
+export type ModelChoice = Static<typeof ModelChoiceSchema>;
 export interface ToolSchema {
   name: string;
   description: string;
@@ -38,12 +33,7 @@ export function isThinkingLevel(value: unknown): value is ThinkingLevel {
 
 export const toolNamePattern = /^[a-zA-Z0-9_-]{1,64}$/;
 
-export interface ModelSummary extends ModelChoice {
-  name: string;
-  configured: boolean;
-  thinkingLevels: ThinkingLevel[];
-  input: readonly ('text' | 'image')[];
-}
+export type ModelSummary = Omit<Static<typeof ModelSummarySchema>, 'input'> & Pick<ProviderModel, 'input'>;
 
 export interface ProviderModel {
   id: string;

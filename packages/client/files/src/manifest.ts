@@ -1,8 +1,3 @@
-export const metadata = {
-  clientRoutes: [
-    ['GET', '/api/workspaces/:id/files/tree'],
-    ['GET', '/api/workspaces/:id/files/search'],
-  ],
-};
-
+import { fileEndpoints } from '@mini-harness/files/endpoints';
+export const metadata = { clientEndpoints: Object.values(fileEndpoints) };
 export function apply() {}

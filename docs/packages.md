@@ -4,10 +4,10 @@ The source tree keeps related private packages together at any workspace depth. 
 
 ## Composition and platform
 
-- [host](../packages/app/host/README.md): Profile loading and persistence, Loader setup, and process lifecycle.
+- [host](../packages/app/host/README.md): Profile selection, Loader setup and process lifecycle; vendored Include owns persistence.
 - [plugin-api](../packages/plugins/plugin-api/README.md): Configuration and scope contracts, resource scope bindings, and plugin data and secrets.
 - [plugins](../packages/plugins/plugins/README.md): Optional Web plugin catalog and controls for configured entries.
-- [settings](../packages/settings/README.md): Settings views, configuration contributions and forwarding edits to the Profile.
+- [settings](../packages/settings/README.md): Host configuration-editor routes and Locale Config; Client Settings owns dialog composition.
 - [platform](../packages/platform/README.md): Generic OS, path, JSON and secret-storage helpers.
 
 ## Execution
@@ -49,7 +49,9 @@ The source tree keeps related private packages together at any workspace depth. 
 
 Browser implementations live in `packages/client/`. Host domain packages own business state, configuration and API contracts; Host API adapters expose services and projections through Transport. Client packages consume those contracts and own browser interaction state, views and contributions. Host packages must not import Client packages. The architecture test enforces this dependency direction.
 
-Client entries may be composed independently of API entries: a Client declares the HTTP routes it requires, and the gateway uses the active route registry to determine availability. Disabling such a Client does not stop the domain service or its API.
+Client entries may be composed independently of API entries: their Host face declares shared endpoint descriptors in `metadata.clientEndpoints`, and Gateway checks those descriptors against active registrations. Disabling the Client does not stop the domain service or API.
+
+The Library/Feature rules in [Architecture](architecture.md#library-and-feature-boundaries) apply within packages as well as across them. Generic Runtime, Renderer and transport modules cannot import Feature implementations. Shared schemas are browser-safe vocabulary owned by the relevant contract; do not duplicate DTOs or use unchecked generics for remote data.
 
 ## UI infrastructure
 
@@ -60,16 +62,21 @@ Client entries may be composed independently of API entries: a Client declares t
 - [ui-layout](../packages/client/ui-layout/README.md): Responsive frame, pages, tabs and dialogs.
 - [ui-components](../packages/client/ui-components/README.md): Shared native controls and icons.
 - [ui-markdown](../packages/client/ui-markdown/README.md): Safe Markdown, math and streaming rendering.
+- [locale](../packages/client/locale/README.md): Typed English/Chinese namespaces, live metadata translation and the Home language preference.
 - [ui-theme](../packages/client/ui-theme/README.md): Visual tokens and appearance.
 
 ## Interaction features
 
 - [questions](../packages/questions/README.md) provides timed Agent questions and late answers via the Inbox.
 
-- [conversation](../packages/conversation/conversation/README.md): Conversation views, browser projections, composer and navigation.
+- [conversation](../packages/conversation/conversation/README.md): Conversation views, ID selection, identity-stable Client Session Models, composer and navigation.
 - [sending-mode](../packages/conversation/sending-mode/README.md): Default and per-conversation delivery modes.
 - [conversation-title](../packages/conversation/conversation-title/README.md): Independent deterministic and model-generated title plugins.
 - [input](../packages/conversation/input/README.md): Message and attachment preparation.
 - [file-preview](../packages/files/file-preview/README.md): Typed resource preview and downloads.
 - [git-diff](../packages/git-diff/README.md): Workspace Git status and diffs.
 - [session-helper](../packages/client/session-helper/README.md): Copy, revision and assistant-turn fork actions.
+
+## 包边界说明
+
+源码中的工作区包按职责组织，发布时仍组合为单个 npm 包。库提供通用机制，功能包负责业务状态和行为。Host 与 Client 通过共享 endpoint 和 Config schema 通信，Host 不加载浏览器实现。会话模型、提供方条目与配置持久化各有单一拥有者，不增加只转发默认值、缓存副本或订阅的中间服务。
