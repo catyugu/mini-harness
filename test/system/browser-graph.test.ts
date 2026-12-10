@@ -198,22 +198,28 @@ test('native configuration rejects a browser settings proposal before publishing
   });
 });
 
-test('browser publication is independent of server activation and limits external assets to the declared output', async (t) => {
+test('client export discovery never imports browser code in Node and limits external assets to the declared output', async (t) => {
   const { app, base, request } = await fixture(t, undefined, (paths) => {
     const profile = join(paths.home, 'profiles', 'web');
-    const plugin = join(profile, 'asset-fixture');
+    const plugin = join(profile, 'node_modules', 'asset-fixture');
     const output = join(plugin, 'web');
     mkdirSync(output, { recursive: true });
     writeFileSync(join(plugin, 'paired.mjs'), 'export function apply() {}');
+    writeFileSync(join(plugin, 'package.json'), JSON.stringify({
+      name: 'asset-fixture', type: 'module', exports: {
+        '.': './paired.mjs', './client': './web/paired.mjs',
+        './standalone': './paired.mjs', './standalone/client': './web/standalone.mjs',
+        './invalid': './server.mjs', './invalid/client': './web/missing.mjs',
+      },
+    }));
     writeFileSync(
       join(plugin, 'server.mjs'),
-      "export const metadata = { browser: '../wrong.mjs' }; export function apply() {}",
+      'export function apply() {}',
     );
     writeFileSync(join(plugin, 'local.json'), JSON.stringify({ private: true }));
     writeFileSync(
       join(plugin, 'plugin.json'),
       JSON.stringify({
-        browser: 'web/paired.mjs',
         browserDirectory: 'web',
         browserStyles: ['web/style.css'],
       }),
@@ -232,9 +238,9 @@ test('browser publication is independent of server activation and limits externa
         ...parse(readFileSync(file, 'utf8')),
         {
           insert: [
-            { id: 'standalone', browser: './asset-fixture/web/standalone.mjs' },
-            { id: 'paired', name: './asset-fixture/paired.mjs' },
-            { id: 'invalid-assets', name: './asset-fixture/server.mjs' },
+            { id: 'standalone', name: 'asset-fixture/standalone' },
+            { id: 'paired', name: 'asset-fixture' },
+            { id: 'invalid-assets', name: 'asset-fixture/invalid' },
             { id: 'metadata-free', name: './metadata-free.mjs' },
           ],
         },
@@ -245,7 +251,7 @@ test('browser publication is independent of server activation and limits externa
   assert.ok(app.runtime.loader.get('invalid-assets')?.active);
   assert.ok(app.runtime.loader.get('metadata-free')?.active);
   assert.equal(published.errors?.['metadata-free'], undefined);
-  assert.equal(app.runtime.loader.get('standalone'), undefined);
+  assert.ok(app.runtime.loader.get('standalone')?.active);
   assert.ok(published.errors?.['invalid-assets']);
   assert.equal(
     published.ui.some(({ id }) => id === 'invalid-assets'),

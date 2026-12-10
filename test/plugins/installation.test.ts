@@ -1,3 +1,4 @@
+import { installClientFixture } from '../support/plugin-fixture.ts';
 import { fixture } from '../support/api-fixture.ts';
 import { expectPresent } from '../support/required.ts';
 import test from 'node:test';
@@ -115,9 +116,13 @@ test(
         exports = {};
         if (files['server/entry.mjs']) exports['.'] = './server/entry.mjs';
         if (files['web/main.js']) exports['./client'] = './web/main.js';
+        if (files['server/standalone.mjs']) {
+          exports['./standalone'] = './server/standalone.mjs';
+          exports['./standalone/client'] = './web/main.js';
+          exports['./standalone/locale/en.json'] = './locale/en.json';
+        }
         if (files['locale/en.json']) {
           exports['./locale/en.json'] = './locale/en.json';
-          if (files['web/main.js']) exports['./client/locale/en.json'] = './locale/en.json';
         }
       }
       const manifest = {
@@ -148,14 +153,22 @@ test(
       'server/entry.mjs': `
 export const inject = ["harnessRoutes"];
 export const metadata = { publicConfig: ['greeting'] };
+import { defineConfig } from 'mini-harness/configuration';
+export const Config = defineConfig({ type: 'object', properties: { greeting: { type: 'string' } } });
 import { label } from 'mini-setup-helper';
 export const apply = (ctx) => { ctx.harnessRoutes.register('GET', '/api/extensions/npm-plugin/label', () => label); };
+`,
+      'server/standalone.mjs': `
+import { defineConfig } from 'mini-harness/configuration';
+export const Config = defineConfig({ type: 'object', properties: { label: { type: 'string' } } });
+export const metadata = { publicConfig: ['label'] };
+export function apply() {}
 `,
       'plugin.json': JSON.stringify({ browserDirectory: 'web' }),
       'locale/en.json': JSON.stringify({
         meta: {
           [name]: { title: 'Fixture plugin', description: 'Static package text' },
-          [name + '/client']: { title: 'Fixture client' },
+          [name + '/standalone']: { title: 'Fixture client' },
         },
       }),
       'web/main.js': "export const inject = ['miniPages']; export function apply() {}",
@@ -189,7 +202,6 @@ export const apply = (ctx) => { ctx.harnessRoutes.register('GET', '/api/extensio
           {
             id,
             name: name,
-            browser: name + '/client',
             disabled: true,
             config: { greeting: 'preserved' },
           },
@@ -218,7 +230,7 @@ export const apply = (ctx) => { ctx.harnessRoutes.register('GET', '/api/extensio
     assert.equal(await (await request('/extensions/' + id + '/label')).json(), 'From dependency');
     const bootstrap = await (await request('/bootstrap')).json();
     const entry = bootstrap.ui.find((entry: { id: string }) => entry.id === id);
-    assert.deepEqual(entry.config, { greeting: 'preserved' });
+    assert.deepEqual(bootstrap.settings[id].config, { greeting: 'preserved' });
     const asset = (path: string) => fetch('http://127.0.0.1:' + port + path);
     assert.equal(await (await asset(entry.browser)).text(), files['web/main.js']);
     const css = await asset(entry.styles[0]);
@@ -237,7 +249,7 @@ export const apply = (ctx) => { ctx.harnessRoutes.register('GET', '/api/extensio
       (
         await request('/settings', 'PATCH', [
           {
-            insert: [{ id: standalone, browser: name + '/client', config: { label: 'independent client' } }],
+            insert: [{ id: standalone, name: name + '/standalone', config: { label: 'independent client' } }],
           },
         ])
       ).status,
@@ -247,10 +259,9 @@ export const apply = (ctx) => { ctx.harnessRoutes.register('GET', '/api/extensio
       (plugin: { id: string }) => plugin.id === standalone,
     );
     assert.equal(clientMetadata.title, 'Fixture client');
-    const independent = (await (await request('/bootstrap')).json()).ui.find(
-      (item: { id: string }) => item.id === standalone,
-    );
-    assert.deepEqual(independent.config, { label: 'independent client' });
+    const independentProfile = await (await request('/bootstrap')).json();
+    const independent = independentProfile.ui.find((item: { id: string }) => item.id === standalone);
+    assert.deepEqual(independentProfile.settings[standalone].config, { label: 'independent client' });
     assert.equal((await asset(independent.browser)).status, 200);
     assert.equal((await request('/extensions/' + id + '/label')).status, 404);
     await app.close();
@@ -285,6 +296,7 @@ export function apply(ctx, config) {
 `,
   );
   writeFileSync(join(folder, 'web.js'), 'export function apply() {}');
+  installClientFixture(paths, 'local-module');
   const route = '/extensions/local-module/echo';
   const id = 'local-module';
   assert.equal((await request(route, 'POST', { value: 1 })).status, 404);
@@ -295,8 +307,7 @@ export function apply(ctx, config) {
           insert: [
             {
               id,
-              name: '../../plugins/local-module/plugin.js',
-              browser: '../../plugins/local-module/web.js',
+              name: 'local-module',
             },
           ],
         },
@@ -339,6 +350,7 @@ test('browser entries receive and edit only their public configuration', async (
     }),
   );
   writeJson(join(folder, 'plugin.json'), {});
+  installClientFixture(paths, 'config-visibility');
   assert.equal(
     (
       await request('/settings', 'PATCH', [
@@ -346,8 +358,7 @@ test('browser entries receive and edit only their public configuration', async (
           insert: [
             {
               id: 'config-visibility',
-              name: '../../plugins/config-visibility/plugin.js',
-              browser: '../../plugins/config-visibility/web.js',
+              name: 'config-visibility',
             },
           ],
         },
@@ -356,7 +367,7 @@ test('browser entries receive and edit only their public configuration', async (
     200,
   );
   const entry = async () =>
-    (await request('/bootstrap')).body.ui.find(({ id }: { id: string }) => id === 'config-visibility');
+    (await request('/bootstrap')).body.settings['config-visibility'];
   assert.deepEqual((await entry()).config, { label: 'Visible' });
   assert.equal((await request('/settings')).status, 404);
   const update = await request('/settings', 'PATCH', [
@@ -364,7 +375,7 @@ test('browser entries receive and edit only their public configuration', async (
   ]);
   assert.equal(update.status, 200);
   assert.doesNotMatch(JSON.stringify(update.body), /Host-only data/);
-  assert.deepEqual(update.body.ui.find(({ id }: { id: string }) => id === 'config-visibility')?.config, {
+  assert.deepEqual(update.body.settings['config-visibility']?.config, {
     label: 'Visible',
   });
   assert.deepEqual((await entry()).config, { label: 'Visible' });
