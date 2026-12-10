@@ -11,6 +11,7 @@ mini-harness is a minimal agent harness composed from Cordis plugins. The worksp
 - Follow the mandatory [plugin composition contracts](docs/code-style/plugin-composition.md) for service, contribution, lifecycle and domain ownership changes.
 - Keep tests at their owning layer and use [module imports](docs/code-style/module-imports.md) and [test conventions](docs/code-style/testing.md) without exporting private implementations.
 - Follow [documentation rules](docs/AGENTS.md) when changing any documented behavior.
+- For maintenance work, load the [maintenance team skill](.agents/skills/mini-harness-team/SKILL.md).
 
 ## Changes
 
