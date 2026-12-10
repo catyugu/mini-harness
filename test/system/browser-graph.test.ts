@@ -33,7 +33,14 @@ test('the composed browser graph serves its runtime dependencies and excludes se
     mounted.get('core:markdown')?.styles?.map((path) => path.split('/').at(-1)),
     ['style.css', 'katex.min.css'],
   );
-  for (const id of ['core:slots', 'core:components', 'core:markdown', 'layout', 'conversation', 'session-helper']) {
+  for (const id of [
+    'core:slots',
+    'core:components',
+    'core:markdown',
+    'layout',
+    'conversation',
+    'session-helper',
+  ]) {
     assert.ok(app.runtime.loader.get(id)?.active, id);
     assert.ok(mounted.has(id), id);
   }
