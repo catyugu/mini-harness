@@ -990,6 +990,8 @@ importers:
         specifier: workspace:*
         version: link:../tools
 
+  packages/system/process: {}
+
   packages/system/terminal:
     dependencies:
       '@mini-harness/approval':
@@ -1034,6 +1036,8 @@ importers:
       '@mini-harness/transport':
         specifier: workspace:*
         version: link:../../../transport
+
+  packages/tasks: {}
 
   packages/tools:
     dependencies:
