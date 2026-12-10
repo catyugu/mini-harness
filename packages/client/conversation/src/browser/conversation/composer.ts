@@ -38,7 +38,7 @@ export function createComposer(
     state: state.create(model.getSnapshot().text, model.cursor()),
   });
   const prompt = editor.contentDOM;
-  let visit = selection.signal;
+  let visit = ctx.miniSessions.current.signal;
   const text = () => editor.state.doc.toString();
   let completion: AbortController | undefined;
   prompt.addEventListener(
@@ -97,8 +97,8 @@ export function createComposer(
     const value = model.getSnapshot().text;
     const before = text();
     const cursor = Math.min(model.cursor(), value.length);
-    if (visit !== selection.signal) {
-      visit = selection.signal;
+    if (visit !== ctx.miniSessions.current.signal) {
+      visit = ctx.miniSessions.current.signal;
       hide();
       editor.setState(state.create(value, cursor));
     } else if (before !== value) {

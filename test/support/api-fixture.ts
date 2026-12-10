@@ -52,7 +52,7 @@ export async function fixture(
   };
   const finish = (id: string) =>
     waitUntil(
-      () => request('/sessions/' + id + '/runs'),
+      () => request('/sessions/' + id + '/history'),
       ({ body }) => ['completed', 'failed', 'cancelled'].includes(body.run?.state),
     );
   return { mock, paths, root, app: server, request, finish, base, headers };

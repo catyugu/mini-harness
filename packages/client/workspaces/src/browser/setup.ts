@@ -5,7 +5,7 @@ import type { WorkspacesData } from './api.ts';
 import { RemoteStore } from '@mini-harness/ui-runtime/remote-store';
 
 const setup = async (ctx: Context) => {
-  const store = new RemoteStore(() => remoteCall(ctx, endpoints.list, {}));
+  const store = new RemoteStore(ctx.fiber.signal, () => remoteCall(ctx, endpoints.list, {}));
   await store.refresh();
   ctx.miniProjections.register('workspaces', store);
   const workspaces: WorkspacesData = {

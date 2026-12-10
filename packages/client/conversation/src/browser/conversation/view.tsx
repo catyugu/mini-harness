@@ -1,30 +1,15 @@
 import type { Context } from 'mini-harness/cordis';
 import { Slot } from '@mini-harness/ui-slots/browser/slot';
-import { isRunning } from '@mini-harness/conversation-execution/stream';
-import type { SessionState } from '../session-data/api.ts';
-import type { SlotViewProps, TranslateNS } from '@mini-harness/ui-slots/browser/api';
-import { bindSelectedSession } from './session-binding.ts';
+import { isRunning } from '@mini-harness/conversation/stream';
+import type { SlotViewProps } from '@mini-harness/ui-slots/browser/api';
 import { hasContent } from './timeline.ts';
 import { RunSummary } from './run-summary.tsx';
 import { QueueView } from './queue-view.tsx';
-
-function runStatus(
-  state: Readonly<SessionState> | undefined,
-  waitingForUser: boolean,
-  t: TranslateNS<'conversation'>,
-) {
-  if (state?.status === 'loading') return t('loadingConversation');
-  if (state?.status === 'cancelling') return t('cancelling');
-  if (waitingForUser) return isRunning(state?.run) ? '' : t('waitingProgress');
-  if (state?.status === 'reconnecting') return t('reconnecting');
-  if (state?.run?.state === 'queued') return t('queuedProgress');
-  const activity = [...(state?.records ?? [])].reverse().find((record) => record.activity)?.activity;
-  return activity ?? (isRunning(state?.run) ? t('thinking') : '');
-}
+import { createNotifier } from '@mini-harness/ui-runtime/observable';
 
 export function mountConversationLayout(ctx: Context) {
   const { miniSelection: selection, miniSessions: sessions, miniComposer: composer } = ctx;
-  const current = bindSelectedSession(ctx);
+  const current = ctx.miniSessions.current;
   const updateTitle = () =>
     ctx.miniHeader.setTitle(
       sessions.find(selection.activeConversation)?.title ?? { en: 'New conversation', zh: '新建对话' },
@@ -42,61 +27,47 @@ export function mountConversationLayout(ctx: Context) {
   const report = (error: unknown) => ctx.emit('conversation/feedback', error);
 
   let feedback: unknown;
-  const feedbackListeners = new Set<() => void>();
+  const feedbackChanges = createNotifier(ctx.fiber.signal, (error) => ctx.logger.error(error));
   function setFeedback(value?: unknown) {
     feedback = value;
-    for (const notify of feedbackListeners) {
-      try {
-        notify();
-      } catch (error) {
-        ctx.logger.error(error);
-      }
-    }
+    feedbackChanges.notify();
   }
   ctx.on('conversation/feedback', setFeedback);
   ctx.on('browser/error', setFeedback);
   ctx.on('selection/changed', () => setFeedback());
   const feedbackSource = {
     getSnapshot: () => feedback,
-    subscribe(listener: () => void) {
-      feedbackListeners.add(listener);
-      return () => feedbackListeners.delete(listener);
-    },
+    subscribe: feedbackChanges.subscribe,
   };
 
   ctx.miniSlots.register(
     'app.body',
     slots.bind(
-      (_owner: SlotViewProps) => ({
-        hooks: { session: current, composer, selection, sessions, feedback: feedbackSource },
+      (owner: SlotViewProps) => ({
+        hooks: { session: current, composer, feedback: feedbackSource },
         outlets: { welcomeOutlet, historyOutlet, headerOutlet, composerOutlet, footerOutlet },
         cancel(id?: string) {
-          void current.current()?.cancelQueue(id).catch(report);
+          const visit = current.signal;
+          void current
+            .current()
+            ?.cancelQueue(id)
+            .catch((error) => {
+              if (!owner.signal.aborted && !visit.aborted) report(error);
+            });
         },
       }),
-      function Conversation({
-        useSession,
-        useComposer,
-        useSelection,
-        useSessions,
-        useFeedback,
-        outlets,
-        cancel,
-        t,
-        formatError,
-      }) {
+      function Conversation({ useSession, useComposer, useFeedback, outlets, cancel, t, formatError }) {
         const state = useSession((value) => value);
         const draft = useComposer((value) => value);
-        const selected = useSelection((value) => value.sessionId);
-        const session = useSessions((values) => values.find((item) => item.id === selected));
+        const session = state?.data?.summary;
         const message = useFeedback((value) => value);
-        const runError = state?.loadError ?? state?.connectionError;
+        const runError = state?.error;
         let feedback = '';
         if (typeof message === 'string') feedback = message;
         else if (message !== undefined) feedback = formatError(message);
         const { welcomeOutlet, historyOutlet, headerOutlet, composerOutlet, footerOutlet } = outlets;
-        const busy = state?.status === 'loading' || draft.awaitingAcceptance;
-        const showWelcome = !busy && !isRunning(state?.run) && !state?.history?.timeline.some(hasContent);
+        const busy = state?.connection === 'loading' || draft.awaitingAcceptance;
+        const showWelcome = !busy && !isRunning(state?.data?.run) && !state?.data?.timeline.some(hasContent);
         return (
           <div className="conversation">
             <section id="welcome" className="welcome" hidden={!showWelcome}>
@@ -109,15 +80,12 @@ export function mountConversationLayout(ctx: Context) {
             <div id="conversationHistory" hidden={showWelcome}>
               <Slot outlet={historyOutlet} />
             </div>
-            <RunSummary t={t} run={state?.run} waitingForUser={session?.waitingForUser ?? false} />
+            <RunSummary t={t} state={state} waitingForUser={session?.waitingForUser ?? false} />
             <div className="composer-wrap ui-content-width">
               <div id="composerHeader" className="ui-pane-list">
                 <Slot outlet={headerOutlet} />
               </div>
-              <QueueView queue={state?.queue ?? []} cancel={cancel} t={t} />
-              <div id="status" className="status" role="status">
-                {runStatus(state, session?.waitingForUser ?? false, t)}
-              </div>
+              <QueueView queue={state?.data?.queue ?? []} cancel={cancel} t={t} />
               <div id="runError" className="status error" role="status">
                 {runError === undefined ? '' : formatError(runError)}
               </div>
@@ -149,6 +117,15 @@ export function mountConversationLayout(ctx: Context) {
       },
       'conversation',
     ),
-    { key: 'conversation' },
+    {
+      key: 'conversation',
+      children: [
+        'workspace.welcome',
+        'conversation.history',
+        'conversation.composer-header',
+        'conversation.composer-view',
+        'conversation.composer-footer',
+      ],
+    },
   );
 }

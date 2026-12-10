@@ -1,3 +1,5 @@
+import type { LocalizedText } from '@mini-harness/plugin-api/descriptor';
+
 export const approvalChoices = ['deny', 'session', 'once'] as const;
 export type ApprovalChoice = (typeof approvalChoices)[number];
 export type ApprovalMode = 'standard' | 'automatic';
@@ -11,7 +13,7 @@ export type ApprovalGrant = 'explicit' | 'automatic';
 export interface PendingApproval {
   id: string;
   sessionId: string;
-  title: string;
+  title: LocalizedText;
   source: string;
   message: string;
 }

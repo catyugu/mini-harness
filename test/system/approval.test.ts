@@ -204,7 +204,7 @@ test(
     writeFileSync(join(paths.cwd, 'steering.txt'), 'The read tool ran.');
     const ctx = app.runtime.ctx;
     const { id } = await ctx.harnessSessions.create();
-    const execution = ctx.harnessConversationExecution;
+    const execution = ctx.harnessConversation;
     execution.send(id, { message: 'Hold this Run', origin: { source: 'user' } });
     const run = expectPresent(execution.currentRun(id), 'held Run');
     await entered;
@@ -248,11 +248,18 @@ test(
       mode: 'steer',
     });
     const pluginNotice = execution.send(id, { message: 'Plugin finished' });
-    const pendingIds = [queued, taskNotice, agentNotice, pluginNotice];
-    assert.deepEqual(
-      execution.queue(id).map(({ id }) => id),
-      pendingIds,
-    );
+    const assertPending = () => {
+      const snapshot = execution.snapshot(id);
+      assert.deepEqual(
+        snapshot.timeline.filter((entry) => entry.type === 'input').map(({ id }) => id),
+        [queued, agentNotice],
+      );
+      assert.deepEqual(
+        snapshot.queue.map(({ id }) => id),
+        [taskNotice, pluginNotice],
+      );
+    };
+    assertPending();
 
     release();
     const records = await waitUntil(
@@ -261,19 +268,28 @@ test(
     );
     assert.equal(records.find(({ content }) => content.name === 'read')?.content.state, 'finished');
     await decideApproval(request, pending[0].id, 'deny');
-    assert.deepEqual(
-      execution.queue(id).map(({ id }) => id),
-      pendingIds,
-    );
+    assertPending();
     assert.equal(mock.requests.length, 1);
     await decideApproval(request, pending[1].id, 'deny');
     await Promise.all(approvals);
     await run.result;
     await waitUntil(
-      () => execution.queue(id),
+      () => execution.snapshot(id).queue,
       (queue) => queue.length === 0,
     );
     await execution.currentRun(id)?.result;
+    assert.deepEqual(
+      execution
+        .history(id)
+        .timeline.flatMap((entry) => (entry.type === 'message' && entry.role === 'user' ? [entry.text] : [])),
+      [
+        'Hold this Run',
+        'Preaccepted inbox reply',
+        'Child agent finished',
+        'Background task finished',
+        'Plugin finished',
+      ],
+    );
     const messages = JSON.stringify(mock.requests.at(-1)?.messages);
     for (const text of [
       'Preaccepted inbox reply',
@@ -290,19 +306,19 @@ test('an internal interrupt takes effect once approval clears', { timeout: 15000
     messages.at(-1)?.content === 'Request approval' ? { tool: 'approval_fixture', args: {} } : 'Continued',
   );
   t.after(registerApprovalTool(app.runtime.ctx));
-  const { harnessSessions: sessions, harnessConversationExecution: execution } = app.runtime.ctx;
+  const { harnessSessions: sessions, harnessConversation: execution } = app.runtime.ctx;
   const { id } = await sessions.create();
   execution.send(id, { message: 'Request approval', origin: { source: 'user' } });
   const run = expectPresent(execution.currentRun(id), 'approval Run');
   const approval = await pendingApproval(request);
   const messageId = execution.send(id, { message: 'Interrupt after approval', mode: 'interrupt' });
   assert.equal(run.signal.aborted, false);
-  assert.equal(execution.queue(id)[0]?.id, messageId);
+  assert.equal(execution.snapshot(id).queue[0]?.id, messageId);
   await decideApproval(request, approval.id, 'deny');
   await assert.rejects(run.result, /Interrupted by a new message/);
   await waitUntil(
     () => execution.info(id),
     (next) => next?.id !== run.id && next?.state === 'completed',
   );
-  assert.deepEqual(execution.queue(id), []);
+  assert.deepEqual(execution.snapshot(id).queue, []);
 });

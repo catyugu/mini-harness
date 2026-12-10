@@ -1,4 +1,5 @@
 import type { KeyboardEvent as ReactKeyEvent, PointerEvent as ReactPointerEvent } from 'react';
+import { createNotifier } from '@mini-harness/ui-runtime/observable';
 
 const sidebarStateKey = 'mini-harness-sidebar';
 const sidebarWidthKey = 'mini-harness-sidebar-width';
@@ -27,7 +28,7 @@ export function createLayout(
   let drag: { side: 'sidebar' | 'panel'; id: number; start: number; width: number } | undefined;
   let panelTrigger: HTMLElement | undefined;
   let requestedFocus: HTMLElement | string | undefined;
-  const listeners = new Set<() => void>();
+  const { subscribe, notify } = createNotifier(signal, report);
 
   function derive() {
     const mobile = narrow.matches;
@@ -62,13 +63,7 @@ export function createLayout(
     const next = derive();
     if (JSON.stringify(next) === JSON.stringify(snapshot)) return;
     snapshot = next;
-    for (const listener of listeners) {
-      try {
-        listener();
-      } catch (error) {
-        report(error);
-      }
-    }
+    notify();
   }
 
   function closeDrawer(restore = true) {
@@ -215,12 +210,7 @@ export function createLayout(
   window.addEventListener('resize', resize, { signal });
   return {
     getSnapshot: () => snapshot,
-    subscribe(listener: () => void) {
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-      };
-    },
+    subscribe,
     closeDrawer,
     panelChanged,
     toggleSidebar,

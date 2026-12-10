@@ -5,7 +5,7 @@ export const provide = ['taskNotes'];
 export const inject = [
   'harnessSessions',
   'harnessTasks',
-  'harnessConversationExecution',
+  'harnessConversation',
   'harnessPluginData',
   'harnessPluginSecrets',
   'harnessPrompt',
@@ -16,7 +16,7 @@ export const inject = [
 ];
 import { HttpError } from 'mini-harness/transport';
 import type { Sessions, SessionRecords } from 'mini-harness/sessions';
-import type { ConversationExecutionPort } from 'mini-harness/conversation-execution';
+import type { ConversationPort } from 'mini-harness/conversation';
 import type { PluginData, PluginSecrets } from 'mini-harness/plugin-data';
 import type { PromptPort } from 'mini-harness/agent/prompt';
 import type { ToolDefinition } from 'mini-harness/tools';
@@ -30,7 +30,7 @@ declare module 'mini-harness/cordis' {
 export const Config = defineConfig(ConfigSchema);
 export function apply(ctx: Context) {
   const sessions: Sessions = ctx.harnessSessions;
-  const execution: ConversationExecutionPort = ctx.harnessConversationExecution;
+  const execution: ConversationPort = ctx.harnessConversation;
   const followUps = new Map<string, () => boolean>();
   const data: PluginData = ctx.harnessPluginData;
   const secrets: PluginSecrets = ctx.harnessPluginSecrets;

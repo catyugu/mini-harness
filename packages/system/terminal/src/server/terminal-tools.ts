@@ -79,7 +79,7 @@ export function registerTerminalTools(ctx: Context, shells: Shells, maxOutputByt
         id,
         {
           key: 'terminal/open',
-          title: 'Interactive terminal',
+          title: { en: 'Interactive terminal', zh: '交互式终端' },
           source: dialect.file + ' · ' + cwd,
           message:
             'Allow interactive programs? A session grant covers pending and future terminals here and in later forks.',

@@ -10,8 +10,9 @@ export default {
   provide: ['miniSessions', 'miniSelection', 'miniComposer'],
   async apply(ctx: Context) {
     ctx.locale.register('conversation', { en, zh });
-    await setupSessionData(ctx);
+    const followSelection = await setupSessionData(ctx);
     ctx.provide('miniSelection', new Selection(ctx));
+    followSelection();
     ctx.provide('miniComposer', Service.track(createComposerModel(ctx)));
     ctx.inject(['miniTabs'], syncWorkspaceTabs);
   },

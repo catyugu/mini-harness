@@ -104,6 +104,25 @@ test('desktop navigation remembers its width and the workspace panel adapts arou
   await page.setViewportSize({ width: 1440, height: 900 });
   await expect(panelHandle).toHaveAttribute('aria-valuenow', '400');
   await expect(sidebar).toHaveCSS('width', '300px');
+
+  await page.getByRole('button', { name: 'Add workspace', exact: true }).click();
+  const path = page.getByRole('textbox', { name: 'Absolute directory path', exact: true });
+  await path.fill('/keep-this-workspace-draft');
+  await path.evaluate((node) => {
+    node.dataset.draftIdentity = 'retained';
+  });
+  const headers = { Authorization: 'Bearer ' + host.token };
+  const configurationUrl = host.url + '/api/settings/plugins/locale';
+  const configuration = await (await page.request.get(configurationUrl + '?target=home', { headers })).json();
+  const update = await page.request.put(configurationUrl, {
+    headers,
+    data: { target: 'home', version: configuration.version, config: { preference: 'zh' } },
+  });
+  expect(update.ok()).toBe(true);
+  const translatedPath = page.getByRole('textbox', { name: '目录的绝对路径', exact: true });
+  await expect(translatedPath).toHaveValue('/keep-this-workspace-draft');
+  await expect(translatedPath).toHaveAttribute('data-draft-identity', 'retained');
+  await page.keyboard.press('Escape');
 });
 
 test('deleting a conversation ends only the affected visit before the request', async ({ page, launch }) => {

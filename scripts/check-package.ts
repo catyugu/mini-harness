@@ -14,7 +14,8 @@ import type { ProfileEntry } from '@mini-harness/plugin-api/configuration';
 import type { PluginMetadata } from '@mini-harness/plugins/metadata';
 import { parseNpmPackResult } from './npm-pack.ts';
 import { workspaceExport, workspacePackages } from './workspace.ts';
-import { toolRecords } from '../test/support/runs.ts';
+import { readEventsUntil, toolRecords } from '../test/support/runs.ts';
+import { isRunning, type SessionSnapshot } from '@mini-harness/conversation/stream';
 import {
   createFixturePaths,
   createMockProvider,
@@ -207,8 +208,8 @@ async function checkPackage() {
       import type { Sessions } from 'mini-harness/sessions';
       import type { UpgradeHandler } from 'mini-harness/transport';
       import type { ProcessPort } from 'mini-harness/process';
-      import type { ConversationExecutionPort } from 'mini-harness/conversation-execution';
-      import type { InputContext } from 'mini-harness/conversation-execution/events';
+      import type { ConversationPort } from 'mini-harness/conversation';
+      import type { InputContext } from 'mini-harness/conversation/events';
       import type { ModelSelectionPolicy } from 'mini-harness/llm/selection';
       import type { ComponentType } from 'react';
       import type { SlotViewProps } from 'mini-harness/ui-slots';
@@ -239,7 +240,7 @@ async function checkPackage() {
       void scopes.changed('example:resource');
       const processes: ProcessPort = ctx.harnessProcess;
       processes.startTerminal?.({ file: 'sh', cwd: '.' });
-      const execution: ConversationExecutionPort = ctx.harnessConversationExecution;
+      const execution: ConversationPort = ctx.harnessConversation;
       const messageId: string = execution.send('session', { message: 'Hello' });
       execution.stop('session', 'run');
       // @ts-expect-error Stopping a conversation requires the run ID.
@@ -257,9 +258,9 @@ async function checkPackage() {
         return { ...request, systemPrompt: request.systemPrompt.trim(), inputMeasurement: undefined };
       });
       ctx.on('runs/ended', (run) => { void run.id; });
-      const select: ModelSelectionPolicy = (scope, requested) => {
+      const select: ModelSelectionPolicy = ({ models }, requested) => {
         if (!requested.model) return 'Choose a model';
-        const binding = scope.harnessModels.resolve(requested.model);
+        const binding = models.resolve(requested.model);
         if (!binding) return 'Model unavailable';
         return { binding };
       };
@@ -378,7 +379,7 @@ async function checkPackage() {
       (await cli('headless', '--from-default-profile', 'headless', '--dump-config')).stdout,
     );
     assert.ok(headlessDump.some(({ name }) => name === 'mini-harness/plugins/headless'));
-    assert.ok(headlessDump.some(({ name }) => name === 'mini-harness/plugins/conversation-execution'));
+    assert.ok(headlessDump.some(({ name }) => name === 'mini-harness/plugins/conversation-runtime'));
     assert.ok(headlessDump.every(({ id }) => id !== 'core:web-server'));
     const headlessHome = join(work, 'headless-home');
     await mkdir(headlessHome, { mode: 0o700 });
@@ -521,17 +522,32 @@ async function checkPackage() {
       body: { message: string; model?: { provider: string; id: string } },
     ) => {
       const path = '/api/sessions/' + sessionId;
-      const { leafId } = await (await get(path + '/history')).json();
-      assert.equal((await write(path + '/runs', 'POST', { ...body, target: { leafId } })).status, 202);
-      const { run } = await (await get(path + '/runs')).json();
-      const stream = await get(path + '/events?run=' + run.id);
+      const {
+        leafId,
+        epoch,
+        sequence,
+        run: previous,
+      }: SessionSnapshot = await (await get(path + '/history')).json();
+      const accepted = await write(path + '/runs', 'POST', { ...body, target: { leafId } });
+      assert.equal(accepted.status, 202, await accepted.text());
+      const stream = await fetch(origin + path + '/events?epoch=' + epoch + '&after=' + sequence, {
+        headers,
+        signal: AbortSignal.timeout(30000),
+      });
       assert.equal(stream.status, 200);
-      return stream.text();
+      const events = await readEventsUntil(
+        stream,
+        (event) => event.type === 'run' && event.run.id !== previous?.id && !isRunning(event.run),
+      );
+      const result = events.at(-1);
+      assert.ok(result?.type === 'run');
+      assert.equal(result.run.state, 'completed', result.run.error);
+      return JSON.stringify(events);
     };
     const { id: sessionId } = await (await write('/api/sessions', 'POST', {})).json();
     assert.match(await runIn(sessionId, { message: 'Pack smoke test' }), /Mock response/);
     const conversation: {
-      timeline: import('@mini-harness/conversation-execution/stream').RunHistoryEntry[];
+      timeline: import('@mini-harness/conversation/stream').RunHistoryEntry[];
     } = await (await get('/api/sessions/' + sessionId + '/history')).json();
     assert.deepEqual(
       conversation.timeline.flatMap((entry) =>

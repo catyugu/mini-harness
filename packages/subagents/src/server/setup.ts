@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { Context } from 'mini-harness/cordis';
-import { isRunning } from '@mini-harness/conversation-execution/api';
-import { transcriptSelection } from '@mini-harness/conversation-execution/model-context';
+import { isRunning } from '@mini-harness/conversation/api';
+import { transcriptSelection } from '@mini-harness/conversation/model-context';
 import type { ModelChoice, ModelSelection } from '@mini-harness/llm/vocabulary';
 import { DomainError } from '@mini-harness/platform/errors';
 import type { SessionOrigin, SessionRecord } from '@mini-harness/sessions/identity';
@@ -58,7 +58,7 @@ function childTitle(task: string) {
 }
 
 export function setup(ctx: Context) {
-  const { harnessSessions: sessions, harnessConversationExecution: execution } = ctx;
+  const { harnessSessions: sessions, harnessConversation: execution } = ctx;
   const policy = () => ctx.fiber.effectiveConfig as SubagentPolicy;
   const pool = new TaskPool(policy().maxParallel);
   ctx.on('runs/policy', (id) => {

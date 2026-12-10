@@ -3,12 +3,8 @@ import assert from 'node:assert/strict';
 import { fixture, waitUntil } from '../support/api-fixture.ts';
 import { expectPresent } from '../support/required.ts';
 import { sendRun, toolRecords } from '../support/runs.ts';
-import { storedMessage } from '@mini-harness/conversation-execution/model-context';
-import {
-  isUserRecord,
-  messageRecord,
-  transcriptMessage,
-} from '@mini-harness/conversation-execution/transcript';
+import { storedMessage } from '@mini-harness/conversation/model-context';
+import { isUserRecord, messageRecord, transcriptMessage } from '@mini-harness/conversation/transcript';
 
 const tool = 'ask_user_question';
 const questions = [
@@ -33,7 +29,7 @@ test('a read-only root can answer a waiting tool while ordinary input remains av
   const ctx = app.runtime.ctx;
   const { id } = await ctx.harnessSessions.create();
   const child = await ctx.harnessSessions.create({ ownerId: id });
-  const execution = ctx.harnessConversationExecution;
+  const execution = ctx.harnessConversation;
   ctx.harnessConversationPermissions.set(id, 'readOnly');
   assert.ok(!ctx.harnessTools.list({ resourceId: child.id }).some(({ name }) => name === tool));
   const path = '/sessions/' + id + '/questions';
@@ -51,8 +47,13 @@ test('a read-only root can answer a waiting tool while ordinary input remains av
   for (const mode of ['queue', 'steer'] as const)
     execution.send(id, { message: mode + ' follow-up', mode, origin: { source: 'user' } });
   assert.deepEqual(
-    execution.queue(id).map(({ mode }) => mode),
-    ['queue', 'steer'],
+    execution.snapshot(id).queue.map(({ mode }) => mode),
+    ['queue'],
+  );
+  assert.ok(
+    execution
+      .snapshot(id)
+      .timeline.some((entry) => entry.type === 'input' && entry.text === 'steer follow-up'),
   );
   assert.equal((await request(path)).body.batches[0].state, 'waiting');
   const valid = { runId: batch.runId, callId: batch.callId, answers: [{ options: [1] }, null] };
@@ -110,7 +111,7 @@ test('interrupt replaces the Run while a question is waiting', { timeout: 10000 
   const { app, request, mock } = await fixture(t, reply);
   const ctx = app.runtime.ctx;
   const { id } = await ctx.harnessSessions.create();
-  const execution = ctx.harnessConversationExecution;
+  const execution = ctx.harnessConversation;
   const path = '/sessions/' + id + '/questions';
   execution.send(id, { message: 'Ask', origin: { source: 'user' } });
   const run = expectPresent(execution.currentRun(id), 'question Run');
@@ -136,7 +137,7 @@ test(
     await app.runtime.configuration.update([{ id: 'questions', config: { waitSeconds: 1 } }]);
     const ctx = app.runtime.ctx;
     const sessions = ctx.harnessSessions;
-    const execution = ctx.harnessConversationExecution;
+    const execution = ctx.harnessConversation;
     const { id } = await sessions.create();
     const path = '/sessions/' + id + '/questions';
     execution.send(id, { message: 'Ask', origin: { source: 'user' } });
@@ -180,7 +181,7 @@ test(
     assert.equal((await request(path, 'POST', valid)).status, 200);
     assert.equal((await request(path)).body.batches[0].state, 'answered');
     assert.equal((await request(path, 'POST', valid)).status, 409);
-    assert.deepEqual(execution.queue(id), []);
+    assert.deepEqual(execution.snapshot(id).queue, []);
     execution.stop(id, stopped.id);
     await assert.rejects(stopped.result);
     assert.deepEqual(
@@ -202,7 +203,7 @@ test(
     const getState = async () => (await (await fetch(url, { headers })).json()).batches[0].state;
     assert.equal(await getState(), 'pending');
     assert.equal((await fetch(url, { method: 'POST', headers, body: JSON.stringify(valid) })).status, 200);
-    const restartedExecution = restarted.harnessConversationExecution;
+    const restartedExecution = restarted.harnessConversation;
     await restartedExecution.currentRun(id)?.result;
     const answeredLeaf = expectPresent(
       restarted.harnessSessions.historyPosition(id)?.leafId,

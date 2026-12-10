@@ -6,12 +6,12 @@
   "exports": {
     "./api": "./src/index.ts",
     "./plugin/model-audit": "./src/index.ts",
-    "./sdk/conversation-execution/model-audit": "./src/index.ts",
+    "./sdk/conversation/model-audit": "./src/index.ts",
     "./locale/en.json": "./locale/en.json",
     "./locale/zh.json": "./locale/zh.json"
   },
   "dependencies": {
-    "@mini-harness/conversation-execution": "workspace:*",
+    "@mini-harness/conversation": "workspace:*",
     "@mini-harness/llm": "workspace:*",
     "@mini-harness/sessions": "workspace:*"
   }

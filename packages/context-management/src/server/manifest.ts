@@ -1,30 +1,28 @@
-import { modelMessages, storedMessage } from '@mini-harness/conversation-execution/model-context';
-import type { ConversationExecutionPort } from '@mini-harness/conversation-execution/api';
-import { latestRequestSettings } from '@mini-harness/conversation-execution/model-requests';
+import { modelMessages, storedMessage } from '@mini-harness/conversation/model-context';
+import type { ConversationPort } from '@mini-harness/conversation/api';
+import { latestRequestSettings } from '@mini-harness/conversation/model-requests';
 import type { Context, Plugin } from 'mini-harness/cordis';
-import type { RequestPreparation } from '@mini-harness/conversation-execution/execution-events';
+import type { RequestPreparation } from '@mini-harness/conversation/execution-events';
 import type { ModelRequestSnapshot } from '@mini-harness/llm/api';
 import { prepareModelMessages } from '@mini-harness/llm/selection';
-import type { SessionLogPort } from '@mini-harness/sessions/log-api';
 import { defineTool } from '@mini-harness/tools/api';
 import { DomainError } from '@mini-harness/platform/errors';
 import { Type } from 'typebox';
 import type { ContextSettings, ContextState } from '../shared/state.ts';
 import { Config, validateSettings } from './config.ts';
 import { configuration, ContextManagement } from './management.ts';
-import { Statistics } from './statistics.ts';
+import { statistics } from './statistics.ts';
 
 export const metadata = {};
 
 function setup(ctx: Context) {
   const sessions = ctx.harnessSessions;
-  const execution: ConversationExecutionPort = ctx.harnessConversationExecution;
+  const execution: ConversationPort = ctx.harnessConversation;
   const defaults = () => ctx.fiber.effectiveConfig as ContextSettings;
   ctx.on('internal/update', () => {});
   const namespace = 'context-management/settings';
   const key = 'settings';
   const settings = (id: string) => sessions.pluginRecords(id, namespace, { key })[0]?.data;
-  const statistics = new WeakMap<Pick<SessionLogPort, 'entries' | 'entry'>, Statistics>();
   const prepare = async (
     request: ModelRequestSnapshot,
     step: RequestPreparation,
@@ -104,14 +102,9 @@ function setup(ctx: Context) {
 
   function inspect(id: string) {
     return sessions.inspectLog(id, (log): ContextState => {
-      let entry = statistics.get(log);
-      if (!entry) {
-        entry = new Statistics(log);
-        statistics.set(log, entry);
-      }
       return {
         ...configuration(settings(id), defaults()),
-        ...entry.read(log.leafId),
+        ...statistics(log),
       };
     });
   }
@@ -197,7 +190,7 @@ function setup(ctx: Context) {
 
 const plugin: Plugin.Object = {
   Config,
-  inject: ['harnessSessions', 'harnessModels', 'harnessTools', 'harnessConversationExecution'],
+  inject: ['harnessSessions', 'harnessModels', 'harnessTools', 'harnessConversation'],
   provide: ['harnessContextManagement'],
   apply: setup,
 };

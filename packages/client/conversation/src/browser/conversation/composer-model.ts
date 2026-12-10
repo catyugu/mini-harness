@@ -2,9 +2,7 @@ import { Service, type Context } from 'mini-harness/cordis';
 import { attachmentLimits, decodedSize } from '@mini-harness/input/attachment';
 import type { ModelOptions } from '@mini-harness/llm/vocabulary';
 import type { Attachment } from '@mini-harness/input/message';
-import type { RunSubmission, RevisionTarget } from '@mini-harness/conversation-execution/api';
-import type { ClientSession } from '../session-data/api.ts';
-import { isRunning } from '@mini-harness/conversation-execution/stream';
+import type { RunSubmission, RevisionTarget } from '@mini-harness/conversation/api';
 import { en, zh } from '../locale.ts';
 import type {
   Completer,
@@ -25,7 +23,6 @@ interface DraftContent {
 interface Draft {
   content: Readonly<DraftContent>;
   cursor?: { start: number; end: number };
-  failedRun?: string;
   attachmentError?: unknown;
   submissionError?: unknown;
 }
@@ -46,13 +43,7 @@ function inputError(key: keyof typeof en, params?: Readonly<Record<string, strin
 export function createComposerModel(ctx: Context): ComposerModel {
   const signal = ctx.fiber.signal;
   const { miniSelection: selection, miniSessions: sessions } = ctx;
-  let selected: ClientSession | undefined;
-  function select() {
-    const id = selection.activeConversation;
-    selected = id ? sessions.acquire(id, AbortSignal.any([signal, selection.signal])) : undefined;
-  }
-  ctx.on('selection/changed', select);
-  select();
+  const selected = sessions.current;
   const commands = new Map<string, ComposerCommand>(),
     completions = new Map<string, Completer>([['/', completeCommands]]);
   let nextAttachment = 0;
@@ -79,8 +70,8 @@ export function createComposerModel(ctx: Context): ComposerModel {
   const entry = () => entryFor(key());
   const draft = () => entry().edit ?? entry().input;
   const busy = () => {
-    const current = selected?.getSnapshot();
-    return current?.status === 'loading' || current?.mutating || entry().submitting;
+    const current = selected.getSnapshot();
+    return Boolean(current && !current.data) || current?.operation || entry().submitting;
   };
   let pendingEdit: AbortController | undefined;
   function readDraft(): ComposerDraft {
@@ -100,7 +91,6 @@ export function createComposerModel(ctx: Context): ComposerModel {
   }
   function edit(current: Draft, patch: Partial<DraftContent>, focus = false) {
     current.content = { ...current.content, ...patch };
-    delete current.failedRun;
     delete current.submissionError;
     if (current === draft()) change(focus);
   }
@@ -119,45 +109,24 @@ export function createComposerModel(ctx: Context): ComposerModel {
     }
     if (entry() === owner) change();
   }
-  async function submit(input: RunSubmission, options: ModelOptions, revision?: RevisionTarget) {
-    let id = selection.activeConversation;
-    const visit = selection.signal;
+  async function submit(
+    input: Omit<RunSubmission, 'target'>,
+    options: ModelOptions,
+    revision?: RevisionTarget,
+  ) {
+    const id = selection.activeConversation;
+    input = { ...input, ...options };
+    if (id) return sessions.submit(id, input, revision);
     const workspace = selection.selectedWorkspace;
-    const view = selected?.getSnapshot();
-    const run = view?.run;
-    const history = view?.history;
-    if (revision && !history?.timeline.some(({ id }) => id === revision.sourceEntryId))
-      throw inputError('historyChanged');
-    if (id && !history) throw inputError('historyUnavailable');
-    const target = run && isRunning(run) ? { runId: run.id } : { leafId: history?.leafId ?? null };
-    const mode = ctx.bail('composer/delivery') ?? input.mode;
-    input = { ...input, ...options, ...(mode === undefined ? {} : { mode }) };
-    const reason = ctx.bail('composer/before-send', input);
-    if (reason !== undefined) throw reason;
-    if (!id) {
-      if (!workspace) throw inputError('workspaceRequired');
-      const origin = 'workspace:' + workspace;
-      const owner = entryFor(origin);
-      const options: Record<string, unknown> = Object.create(null);
-      ctx.emit('conversation/draft-options', workspace, options);
-      id = (await sessions.create(workspace, options)).id;
-      void ctx.parallel('conversation/created', workspace, options).catch((error) => ctx.logger.error(error));
-      drafts.set(id, owner);
-      drafts.delete(origin);
-      if (!visit.aborted) {
-        selection.selectConversation(id);
-      } else if (key() === origin) {
-        change();
-      }
-    }
-    const operation = new AbortController();
-    const session = sessions.acquire(id, AbortSignal.any([signal, operation.signal]));
-    try {
-      if (revision) return await session.revise({ ...input, ...revision });
-      await session.submit({ ...input, target });
-    } finally {
-      operation.abort();
-    }
+    if (!workspace) throw inputError('workspaceRequired');
+    const visit = sessions.current.signal;
+    const origin = 'workspace:' + workspace;
+    const owner = entryFor(origin);
+    const created = await sessions.create(workspace, input);
+    drafts.set(created.id, owner);
+    drafts.delete(origin);
+    if (!visit.aborted) selection.selectConversation(created.id);
+    else if (key() === origin) change();
   }
 
   async function withSubmission(owner: Drafts, current: Draft, work: () => Promise<void>) {
@@ -234,9 +203,8 @@ export function createComposerModel(ctx: Context): ComposerModel {
     if (!text.trim() && !attachments.length) return;
     const input = { message: text, attachments };
     await withSubmission(owner, current, async () => {
-      const run = await submit(input, submitted.options, revision);
-      if (!run || run.inputEntryId !== null) clearAccepted(owner, current, submitted);
-      else if (submitted === current.content && run.state === 'failed') current.failedRun = run.id;
+      await submit(input, submitted.options, revision);
+      clearAccepted(owner, current, submitted);
     });
   }
 
@@ -330,20 +298,20 @@ export function createComposerModel(ctx: Context): ComposerModel {
       if (selection.activeConversation !== sessionId) return;
       function assertEditable() {
         if (busy()) throw inputError('waitOperation');
-        if (!selected?.getSnapshot().history?.timeline.some(({ id }) => id === message.id))
+        if (!selected.getSnapshot()?.data?.timeline.some(({ id }) => id === message.id))
           throw inputError('changedBeforeEdit');
       }
       assertEditable();
       pendingEdit?.abort();
       const controller = new AbortController();
       pendingEdit = controller;
-      const request = AbortSignal.any([signal, caller, selection.signal, controller.signal]);
+      const request = AbortSignal.any([signal, caller, ctx.miniSessions.current.signal, controller.signal]);
       try {
         const attachments = await Promise.all(
           message.attachments.map(async ({ id, name, mimeType }) => ({
             name,
             mimeType,
-            data: await sessions.readAttachment(sessionId, id, request),
+            data: await sessions.attachment(sessionId, id, request).read(),
           })),
         );
         if (request.aborted) return;
@@ -388,57 +356,5 @@ export function createComposerModel(ctx: Context): ComposerModel {
       });
     },
     send,
-    async retry() {
-      const session = selected;
-      if (!session) return;
-      const { run, history } = session.getSnapshot();
-      if (!history || run?.state !== 'failed' || busy()) return;
-      const owner = entry();
-      const current = draft();
-      if (current.failedRun === run.id) return send();
-      if (!run.retryable) return;
-      const visit = selection.signal;
-      const submitted = current.content;
-      await withSubmission(owner, current, async () => {
-        if (run.inputEntryId !== null) {
-          await session.retry(run.id, history.leafId);
-          return;
-        }
-        const input = await session.retryInput(run.id, visit);
-        if (visit.aborted) return;
-        const state = session.getSnapshot();
-        if (state.mutating || state.history?.leafId !== history.leafId || state.run?.id !== run.id) return;
-        if (!input) throw inputError('notAccepted');
-        const { missing, ...submission } = input;
-        if (missing.length) {
-          if (submitted !== current.content) return;
-          if (
-            current === draft() &&
-            !submitted.text &&
-            !submitted.attachments.length &&
-            !submitted.revision
-          ) {
-            edit(
-              current,
-              {
-                text: submission.message,
-                attachments: Object.freeze(submission.attachments.map(identify)),
-                options: Object.freeze({
-                  ...(submission.model === undefined ? {} : { model: submission.model }),
-                  ...(submission.thinkingLevel === undefined
-                    ? {}
-                    : { thinkingLevel: submission.thinkingLevel }),
-                  ...submitted.options,
-                }),
-              },
-              true,
-            );
-          }
-          current.submissionError = inputError('reattach', { names: missing.join(', ') });
-          return;
-        }
-        await submit(submission, current.content.options);
-      });
-    },
   };
 }

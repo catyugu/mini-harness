@@ -2,6 +2,7 @@ import './configuration.css';
 import type { Context } from 'mini-harness/cordis';
 import { clientConfig } from '@mini-harness/ui-runtime/config';
 import { remoteCall } from '@mini-harness/ui-runtime/remote';
+import { createNotifier } from '@mini-harness/ui-runtime/observable';
 import { ConfigurationForm } from '@mini-harness/ui-components';
 import { ConfigSchema } from '@mini-harness/terminal/config';
 import { terminalEndpoints } from '@mini-harness/terminal/endpoints';
@@ -14,25 +15,14 @@ function registerConfiguration(ctx: Context) {
   ctx.locale.register('terminal-settings', { en, zh });
   const configuration = clientConfig(ctx, ConfigSchema);
   let status: { shells?: ShellInfo[]; error?: unknown } = {};
-  const listeners = new Set<() => void>();
+  const notifications = createNotifier(ctx.fiber.signal, (error) => ctx.logger.error(error));
   const dialects = {
     getSnapshot: () => status,
-    subscribe(listener: () => void) {
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-      };
-    },
+    subscribe: notifications.subscribe,
   };
   const publish = (value: typeof status) => {
     status = value;
-    for (const listener of listeners) {
-      try {
-        listener();
-      } catch (error) {
-        ctx.logger.error(error);
-      }
-    }
+    notifications.notify();
   };
   void remoteCall(ctx, terminalEndpoints.dialects, {})
     .then((shells) => publish({ shells }))

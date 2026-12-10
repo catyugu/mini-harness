@@ -5,6 +5,7 @@ These rules apply to built-in and installed plugins on both server and browser. 
 ## Services and behavior
 
 - Declare required services with `inject` and supplied services with `provide`. Let Cordis control activation. Use `ctx.get()` only for optional or runtime-selected capabilities; reject missing required providers at admission. Never poll for injection, import another plugin's private implementation or silently fall back to a parent provider.
+- Resolve services from the injected scope. Feature plugins must not read `Context.root`; only the low-level scope implementation establishes application resource routing. Do not cache a mutable `current` service as a substitute for a Session/Entry identity.
 - Service contracts expose domain operations and readonly state. Provider, contract and consumer are roles, not a requirement for separate packages or forwarding services. Built-in and external plugins use the same contracts.
 
 | Interaction                                                 | Mechanism                       |
@@ -23,8 +24,20 @@ These rules apply to built-in and installed plugins on both server and browser. 
 - The semantic owner declares typed, namespaced extension points with explicit selection, scope, conflict, error and cancellation semantics where applicable. Do not turn a required transaction into a broadcast or add hooks without a demonstrated need.
 - `emit` does not await promises. `parallel` invokes independent listeners and aggregates failures. `serial` and `bail` stop on a value other than `false`, `null` or `undefined`. Waterfall listeners may invoke their continuation at most once. Do not build another event bus or middleware framework.
 
+Capabilities have an explicit owner; these roles do not imply additional packages:
+
+| Role                   | Existing owners                                                                  | Extension contract                                                |
+| ---------------------- | -------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| Core services          | Sessions, Tasks, Conversation                                                    | Identity, durable facts, admission and lifecycle                  |
+| Replaceable capability | LLM, Session persistence, Tools/Tool Executor, Run Strategy, file/process access | Injected service provided by an independent Loader entry          |
+| Composition point      | Agent Prompt/instructions/skills, Slots, plugin records                          | Owner registration with identity, ordering and withdrawal         |
+| Independent feature    | Approval, Context Management, Subagents, Tool Policy                             | Private resource state and operations; shared lifetime mechanisms |
+
+A service needs either domain ownership or a real replacement/composition boundary. Remove a service whose only purpose is forwarding to another owner. Remote endpoints belong to those same capabilities, not to the page that happens to display them.
+
 ## Contributions and scope
 
+- A slot has one declaration owner and explicit child outlets. Contributions provide data and action callbacks; do not pass business Components or `ReactNode` across plugin contracts. Revoking a contribution prevents new mounting; mounted views still complete their own disposal.
 - Domain registries own contribution identity, selection, ordering and conflicts. Bind ordinary registrations directly to the caller with native effects; do not wrap an already-owned registration in another effect. Use an explicitly owned effect when the resource must settle before registration withdrawal.
 - A contribution to another Fiber disappears when either activation ends. Pass the contributor explicitly when caller tracing identifies only the target. Early removal must revoke admission and be safe with ordinary disposal. Do not cache stale bindings or introduce a universal registry.
 - Application, workspace, session, run and view lifetimes are distinct. Use Cordis Context and isolation; the domain owner defines resource ancestry. Service inheritance is not contribution selection, and scope routing is not authorization.

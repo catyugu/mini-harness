@@ -4,19 +4,25 @@ Cordis owns services and plugin resources. Renderer owns Slot composition, obser
 
 Use `miniSlots.bind(inject, View, namespace)` in plugin setup. Its `hooks` sources have only `getSnapshot` and `subscribe`; each becomes a typed `useName(selector)` hook. `t` uses the feature namespace with common fallback, and `text` resolves static `LocalizedText`. Components invoke commands passed as callbacks. Keep browser/network validation in the typed endpoint client and domain owners.
 
-| Prefer                                          | Avoid                                                                   |
-| ----------------------------------------------- | ----------------------------------------------------------------------- |
-| Injected `useSession(value => value.history)`   | Direct `useSyncExternalStore` or a service read in a business component |
-| One actual schema deriving a remote result type | `call<T>()`, `read<T>()` or assertions that invent boundary types       |
-| Local state for an unfinished draft/disclosure  | An Effect copying accepted shared state into a second owner             |
-| An explicit Session or Entry ID                 | A mutable globally selected projection reused by independent views      |
-| Stable contribution and resource keys           | Labels, array positions or a new key on every render                    |
-| A callback performing a user action             | A flag watched by an Effect to trigger an owner command                 |
-| `t('key')` and `text(metadata)`                 | English text as a translation key or translated text cached in state    |
+| Prefer                                               | Avoid                                                                   |
+| ---------------------------------------------------- | ----------------------------------------------------------------------- |
+| Injected `useSession(value => value.data?.timeline)` | Direct `useSyncExternalStore` or a service read in a business component |
+| One actual schema deriving a remote result type      | `call<T>()`, `read<T>()` or assertions that invent boundary types       |
+| Local state for an unfinished draft/disclosure       | An Effect copying accepted shared state into a second owner             |
+| An explicit Session or Entry ID                      | A mutable globally selected projection reused by independent views      |
+| Stable contribution and resource keys                | Labels, array positions or a new key on every render                    |
+| A callback performing a user action                  | A flag watched by an Effect to trigger an owner command                 |
+| `t('key')` and `text(metadata)`                      | English text as a translation key or translated text cached in state    |
 
-Use named function components and the automatic JSX runtime. Import Hooks and types from `react`. UI Slots alone owns `createRoot` and the generic external-store subscription hook. A plain Slot renderer may receive its declared outlet; business views receive injected views and selector hooks. Do not mount another root, use a portal, move React-managed nodes between containers or build a second subscription adapter in a Feature. Native popovers and dialogs stay in their own DOM tree.
+Use named function components and the automatic JSX runtime. Import Hooks and types from `react`. UI Slots alone owns `createRoot` and the generic external-store subscription hook. A Slot renderer receives its declared outlet; business views receive data, action callbacks and selector hooks. Cross-plugin composition uses declared child outlets rather than business Components or `ReactNode` props. Do not mount another root, use a portal, move React-managed nodes between containers or build a second subscription adapter in a Feature. Native popovers and dialogs stay in their own DOM tree.
+
+Renderer invokes `bind` injection after React commits the view. Abandoned renders must not acquire resources or start network work. Selector subscriptions expose the selected snapshot, preserving its identity when unrelated fields change; reading the complete source and selecting after subscription does not provide this guarantee.
+
+Use the existing resource provider for shared per-identity asynchronous data. Acquisition owns a reference, view cancellation releases that reference, and final disposal cancels and drains pending work. `miniSessions.current` binds one visit; plugins follow its identity into their own providers instead of duplicating selection subscriptions. Independent views can acquire other sessions explicitly.
 
 Keep rendering pure and call Hooks unconditionally. Subscribe to the smallest useful snapshot part. A stable key defines an editing or resource lifetime; it must not change for a language update or an unrelated configuration change. Effects attach and release view-local imperative controls, not shared network connections or business tasks. Use component lifetime signals for view work and domain lifetime signals for independently owned work.
+
+Conversation assembly retains unchanged prefixes and updates affected nodes/groups; record owners declare grouping participation alongside rendering. Coalesce streaming publication without dropping the ordered session deltas. Do not rebuild the complete history on each token. Markdown owns its locale binding and DOM lifecycle; callers supply text and view lifetime.
 
 A re-render counter is not domain state. Keep real protocol sequence numbers and concurrency versions only at their owner. Memoization may avoid measured work or retain a required identity, but correctness must not depend on its cache. Use standard controls, CSS and nearby domain styling; see [UI design](ui-design.md).
 

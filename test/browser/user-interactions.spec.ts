@@ -70,6 +70,7 @@ test('mobile approvals replace the composer and retain message, attachment and q
 
       const deny = page.getByRole('button', { name: 'Deny', exact: true });
       await expect(deny).toBeVisible();
+      await expect(page.locator('.session-indicator[data-state=waiting]')).toHaveCount(1);
       await expect(prompt).toHaveCount(0);
       await expect(page.getByRole('button', { name: 'Stop response' })).toBeVisible();
       await expect(panes.first().getByRole('button', { name: 'Submit', exact: true })).toBeDisabled();

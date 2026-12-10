@@ -37,7 +37,7 @@ A disconnected HTTP client stops waiting for removal; the catalog still owns set
 
 File-facing features call `harnessWorkspaces.files` on the current Workspace provider: it verifies a requested session belongs to the workspace, prepares the selected resource scope, resolves the current File Access provider and excludes private harness state. [File Access](../files/file-access/README.md) owns that view; individual features own their content limits and presentation.
 
-The shared [file preview capability](../../client/workspaces/src/browser/file-preview.ts) and [file link navigation](../../client/workspaces/src/browser/file-navigation.ts) let conversation views and file browsers use a replaceable preview provider without importing its implementation. The provider owns presentation selection.
+The [File Preview capability](../files/file-preview/src/shared/preview.ts) and Workspaces' [file link navigation](src/shared/navigation.ts) let conversation views and file browsers use a replaceable preview provider without importing its implementation. File Preview owns its resource descriptors and presentation selection.
 
 Browser file views use [workspace-relative paths](src/shared/path.ts). The canonical form uses slash-separated components, removes redundant separators and dot segments, and represents the root as `.`. Unmatched parent components are retained for File Access to resolve; case, backslashes, and percent escapes are not rewritten. This is lexical identity, not physical file identity: symbolic links, hard links and filesystem-specific case aliases are not merged. Native absolute paths are outside the browser resource contract. Each file-view plugin normalizes its paths before opening tabs and rejects noncanonical stored paths on restoration.
 

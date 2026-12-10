@@ -1,6 +1,6 @@
 import { scopeComposition, scopeDeclarations } from '../support/profile.ts';
 import { conversationHistory, sendRun } from '../support/runs.ts';
-import { isViewMessage } from '@mini-harness/conversation-execution/message';
+import { isViewMessage } from '@mini-harness/conversation/message';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -45,7 +45,7 @@ test('appearance, parallelism and child defaults update without interrupting a r
   assert.equal(runtime.settings.plugins.find(({ id }) => id === 'theme')?.config?.appearance, 'dark');
   assert.strictEqual(runtime.ctx.harnessSessions.log(item.id), original);
   assert.equal(runtime.settings.plugins.find(({ id }) => id === 'subagents')?.config?.maxParallel, 2);
-  assert.equal(Boolean(runtime.ctx.harnessConversationExecution.currentRun(item.id)), true);
+  assert.equal(Boolean(runtime.ctx.harnessConversation.currentRun(item.id)), true);
   await assert.rejects(
     runtime.configuration.editConfig('subagents', (current) => ({
       ...current,
@@ -64,7 +64,7 @@ test('appearance, parallelism and child defaults update without interrupting a r
   assert.equal(runtime.settings.plugins.find(({ id }) => id === 'subagents')?.config?.maxParallel, 2);
   await runtime.configuration.update([{ id: 'files', disabled: true }]);
   assert.equal(runtime.settings.plugins.find(({ id }) => id === 'files')?.disabled, true);
-  assert.equal(Boolean(runtime.ctx.harnessConversationExecution.currentRun(item.id)), true);
+  assert.equal(Boolean(runtime.ctx.harnessConversation.currentRun(item.id)), true);
   release();
   assert.equal(await pending, 'Done');
   const [firstMessage] = conversationHistory(runtime.ctx, item.id).timeline.filter(isViewMessage);
@@ -152,7 +152,7 @@ test(
     try {
       await entered;
       targetRun = sendRun(runtime.ctx, target.id, 'Wait for the new composition');
-      assert.equal(runtime.ctx.harnessConversationExecution.info(target.id)?.state, 'queued');
+      assert.equal(runtime.ctx.harnessConversation.info(target.id)?.state, 'queued');
       sibling = sendRun(runtime.ctx, other.id, 'Unaffected workspace');
       deletion = runtime.ctx.harnessSessions.delete([obsolete.id]);
     } finally {

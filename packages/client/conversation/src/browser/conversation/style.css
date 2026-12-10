@@ -555,8 +555,11 @@ button.file-card:hover {
   min-width: 0;
 }
 
-#composerPolicy:empty,
-#composerDelivery:empty,
-#composerDelivery:has(> [hidden]) {
+#composerPolicy:empty {
   display: none;
+}
+
+.conversation-result-receipt {
+  display: block;
+  height: 1px;
 }

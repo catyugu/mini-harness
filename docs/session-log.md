@@ -28,10 +28,10 @@ native event, a monotonically increasing `seq`, a stable hexadecimal `id`, a
 hexadecimal characters and are scoped to the session. The parent references an earlier
 history node in the same log or is null. Unsupported catalog and log versions are rejected before recovery can modify them.
 
-The [model request ledger](../packages/conversation/conversation-execution/README.md) uses the `runs/model-requests` namespace. A `model-request` entry stores request settings, purpose and `taskId` before streaming. A manual compaction has a Task ID even when it runs outside a Conversation Run. Its parent identifies the active branch snapshot. Each `model-attempt` entry references its request ID and stores timing and provider usage when available. The optional Model Audit plugin stores replay data separately in `runs/model-audit`. Its `messagesPatch` splices only changed messages into the request's branch snapshot, including transforms and compaction inputs.
+The [model request ledger](../packages/conversation/conversation/README.md) uses the `runs/model-requests` namespace. A `model-request` entry stores request settings, purpose and `taskId` before streaming. A manual compaction has a Task ID even when it runs outside a Conversation Run. Its parent identifies the active branch snapshot. Each `model-attempt` entry references its request ID and stores timing and provider usage when available. The optional Model Audit plugin stores replay data separately in `runs/model-audit`. Its `messagesPatch` splices only changed messages into the request's branch snapshot, including transforms and compaction inputs.
 A content-addressed `tool-schema` record stores each distinct advertised tool list once
 per conversation. Model requests refer to its SHA-256 hash via `toolSchema`.
-`requestSnapshot(log, id)` from `mini-harness/conversation-execution/model-audit` reconstructs the validated exact model-visible
+`requestSnapshot(log, id)` from `mini-harness/conversation/model-audit` reconstructs the validated exact model-visible
 input for audit and retry. The session ID comes from the log header.
 
 An `executor-response` diagnostic preserves the original model response when an executor translates it into the native protocol.
@@ -52,7 +52,7 @@ an unacknowledged partial write. Writable recovery truncates it after the comple
 been verified; read-only inspection validates and ignores the incomplete tail without modifying the file. Invalid complete lines, invalid checksums, unknown events and
 invalid ancestry stop loading without rewriting the history.
 
-Conversation Execution uses `runs/history` to track admission and settlement, with the Run ID as the record key and the latest record as its current state. All inputs, including a new conversation's initial input, enter the same durable Inbox. Startup settles interrupted Runs and admits remaining unpaused pending input. Plugins recover their own execution records. A model projection supplies a cancelled result for any tool call whose result is absent at the selected history position. It does not mutate the branch or retry an unknown outcome.
+Conversation uses `runs/history` to track admission and settlement, with the Run ID as the record key and the latest record as its current state. All inputs, including a new conversation's initial input, enter the same durable Inbox. Startup settles interrupted Runs and admits remaining unpaused pending input. Plugins recover their own execution records. A model projection supplies a cancelled result for any tool call whose result is absent at the selected history position. It does not mutate the branch or retry an unknown outcome.
 
 ## Conversation branches and projections
 
@@ -69,16 +69,16 @@ The event stream has one append sequence and a selected leaf. A branch is the pa
 
 Session metadata belongs to the catalog rather than the log. Record categories express ownership and inheritance, not their physical storage format.
 
-Only history nodes can serve as anchors. Selection checks the expected leaf and writes a durable event when the selected position changes. Replay restores that selection in sequence order. A revision atomically appends the complete edited user message and its attachments at the original message's parent. Both operations require an idle session, the expected leaf and an empty pending Inbox. A revision checks the Inbox again before committing its prepared input. Each path remains available through the same conversation log.
+Only history nodes can serve as anchors. Selection checks the expected leaf and writes a durable event when the selected position changes. Replay restores that selection in sequence order. A revision atomically appends the complete edited user message and its attachments at the original message's parent. Branch selection requires an idle session, the expected leaf and an empty pending Inbox. Revision admission persists its own input and target, then cancels any current Run and waits for its cleanup. Delivery rechecks the branch and rejects unrelated pending inputs before committing the replacement. Each path remains available through the same conversation log.
 
 The read projection exposes:
 
 - `timeline`: the selected branch's visible messages and display records, plus applicable run terminations, with stable identities and presentation metadata.
 - `entries`: effective model messages paired with their source entry IDs after applying branch replacements. A checkpoint uses its replacement record's ID.
 - `selection` and `leafId`: the selected branch's resolved model settings and identity.
-- `run`: the current Task state or the latest settlement on the selected path. A settled attempt with no accepted input is visible only at the history node referenced by its settlement.
+- `run`: the current Task state or the latest settlement on the selected path. A settled attempt with no delivered input is visible only at the history node referenced by its settlement.
 
-Conversation Execution exposes pending and failed deliveries through `harnessConversationExecution.queue()`.
+Conversation exposes pending and failed deliveries through the `queue` field of `harnessConversation.snapshot()`.
 
 A context splice record applies one or more ordered replacements to the parent branch's effective model messages as one durable write. A splice can preserve source identities for one-for-one edits. Full history continues to use the original records. A branch-scoped record can carry plugin-owned display descriptors, independently of its domain fields. Each descriptor selects its own content or a source path within the event. Context Management uses this mechanism to display a committed summary without storing it twice. The effective context is updated incrementally as the branch advances and can be read without building the display timeline.
 
@@ -101,7 +101,7 @@ Sessions journals the destination identity before creating storage, validates th
 
 ## Durable inbox
 
-Conversation Execution commits accepted messages as execution records with a stable message ID and mode. Origin metadata identifies user input, agent and plugin messages, and task notifications. It can record the sender Session and Task. Consuming a message commits the model-visible record with the same message ID, so replay can reconstruct pending messages and conversation history together.
+Conversation commits accepted messages as execution records with a stable message ID and mode. Origin metadata identifies user input, agent and plugin messages, and task notifications. It can record the sender Session and Task. Consuming a message commits the model-visible record with the same message ID, so replay can reconstruct pending messages and conversation history together.
 
 A durable pause persists Stop across restarts. The next user message clears the pause in the same acceptance record. Unpaused pending messages can start a new Run after settlement or startup. Cancelling a pending message writes an explicit acknowledgement and leaves its identity available for idempotency checks.
 

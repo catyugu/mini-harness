@@ -3,3 +3,31 @@ export interface Observable<T> {
   getSnapshot(): T;
   subscribe(listener: () => void): () => void;
 }
+
+/** Notification only: the feature keeps its state, while each subscription owns its lifetime. */
+export function createNotifier(owner: AbortSignal, report: (error: unknown) => void = console.error) {
+  const listeners = new Set<() => void>();
+  return {
+    subscribe(listener: () => void, consumer: AbortSignal = owner) {
+      const signal = consumer === owner ? owner : AbortSignal.any([owner, consumer]);
+      if (signal.aborted) return () => {};
+      const callback = () => listener();
+      const dispose = () => {
+        listeners.delete(callback);
+        signal.removeEventListener('abort', dispose);
+      };
+      listeners.add(callback);
+      signal.addEventListener('abort', dispose, { once: true });
+      return dispose;
+    },
+    notify() {
+      for (const listener of listeners) {
+        try {
+          listener();
+        } catch (error) {
+          report(error);
+        }
+      }
+    },
+  };
+}

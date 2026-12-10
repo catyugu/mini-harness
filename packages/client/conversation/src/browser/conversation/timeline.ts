@@ -1,5 +1,8 @@
-import type { LiveRecord, RunHistoryEntry } from '@mini-harness/conversation-execution/stream';
-import type { MessageContent, ViewMessage } from '@mini-harness/conversation-execution/message';
+import type { InputMessage, LiveRecord, RunHistoryEntry } from '@mini-harness/conversation/stream';
+import type { MessageContent, ViewMessage } from '@mini-harness/conversation/message';
+import { createNotifier, type Observable } from '@mini-harness/ui-runtime/observable';
+import type { RecordPlacement } from '../history-api.tsx';
+import type { SessionState } from '../session-data/api.ts';
 
 export const textOf = (content: MessageContent = []) =>
   content
@@ -7,14 +10,14 @@ export const textOf = (content: MessageContent = []) =>
     .map(({ text }) => text)
     .join('\n');
 
-export function hasContent(entry: RunHistoryEntry) {
+export function hasContent(entry: RunHistoryEntry | InputMessage) {
   if (entry.type !== 'message') return true;
   if (entry.role === 'user') return Boolean(entry.text || entry.attachments.length);
   return entry.content.some((part) => part.type === 'text' && Boolean(part.text));
 }
 
 export type TurnPart = { type: 'text'; id: string; text: string } | { type: 'partial' } | LiveRecord;
-
+type AssistantMessage = Extract<ViewMessage, { role: 'assistant' }>;
 interface Turn {
   type: 'turn';
   id: string;
@@ -23,72 +26,140 @@ interface Turn {
   reply: TurnPart[];
   messages?: [AssistantMessage, ...AssistantMessage[]];
 }
+export type HistoryRow = Exclude<RunHistoryEntry, { role: 'assistant' }> | InputMessage | Turn;
 
-type AssistantMessage = Extract<ViewMessage, { role: 'assistant' }>;
-
+function clone(turn: Turn | undefined): Turn | undefined {
+  return (
+    turn && {
+      ...turn,
+      execution: [...turn.execution],
+      reply: [...turn.reply],
+      ...(turn.messages ? { messages: [...turn.messages] } : {}),
+    }
+  );
+}
 function appendRecord(turn: Turn, record: LiveRecord) {
   turn.execution.push(...turn.reply, record);
   turn.reply = [];
 }
 
-type HistoryRow = Exclude<RunHistoryEntry, { role: 'assistant' }> | Turn;
-
-export function groupHistory(
-  entries: readonly RunHistoryEntry[],
-  runId: string | undefined,
-  hasPartial: boolean,
-  records: readonly LiveRecord[],
-): HistoryRow[] {
-  const rows: HistoryRow[] = [];
-  let boundary: string | undefined;
+/** Immutable completed groups survive streaming updates; only the open tail is assembled again. */
+export function createTimeline(
+  session: Observable<Readonly<SessionState> | undefined>,
+  renderers: Observable<readonly { key: string; metadata?: RecordPlacement }[]>,
+  signal: AbortSignal,
+) {
+  signal.throwIfAborted();
+  let rows: readonly HistoryRow[] = [];
+  let prefix: HistoryRow[] = [];
   let turn: Turn | undefined;
-  function finish() {
-    if (turn && (turn.execution.length || turn.reply.length)) rows.push(turn);
-    turn = undefined;
-  }
-
-  function response(runId?: string): Turn {
-    if (turn?.runId !== runId) finish();
-    return (turn ??= {
-      type: 'turn',
-      id: JSON.stringify([boundary, runId]),
-      runId,
-      execution: [],
-      reply: [],
-    });
-  }
-
-  for (const entry of entries) {
-    if (entry.type === 'record' && entry.runId) {
-      appendRecord(response(entry.runId), entry);
-      continue;
+  let boundary: string | undefined;
+  let processed = 0;
+  let last: RunHistoryEntry | undefined;
+  let previous: Readonly<SessionState>['data'];
+  let definitions: readonly { key: string; metadata?: RecordPlacement }[] = [];
+  const { notify, subscribe } = createNotifier(signal);
+  function update() {
+    const data = session.getSnapshot()?.data;
+    const views = renderers.getSnapshot();
+    const placementChanged = views !== definitions;
+    definitions = views;
+    if (
+      !placementChanged &&
+      data?.timeline === previous?.timeline &&
+      data?.records === previous?.records &&
+      Boolean(data?.partial) === Boolean(previous?.partial) &&
+      data?.run?.id === previous?.run?.id
+    )
+      return;
+    const entries = data?.timeline ?? [];
+    let count = entries.length;
+    while (entries[count - 1]?.type === 'input') count--;
+    if (placementChanged || count < processed || (processed && entries[processed - 1] !== last)) {
+      prefix = [];
+      turn = undefined;
+      boundary = undefined;
+      processed = 0;
+    } else turn = clone(turn);
+    function finish(target: HistoryRow[]) {
+      if (turn && (turn.execution.length || turn.reply.length)) target.push(turn);
+      turn = undefined;
     }
-    if (entry.type !== 'message' || entry.role === 'user') {
-      finish();
-      boundary = entry.id;
-      if (hasContent(entry)) rows.push(entry);
-      continue;
+    function response(target: HistoryRow[], runId?: string): Turn {
+      if (turn?.runId !== runId) finish(target);
+      return (turn ??= {
+        type: 'turn',
+        id: JSON.stringify([boundary, runId]),
+        runId,
+        execution: [],
+        reply: [],
+      });
     }
-    const current = response(entry.runId);
-    if (current.messages) current.messages.push(entry);
-    else current.messages = [entry];
-    const parts = current.reply;
-    const blocks = entry.content;
-    let adjacent = true;
-    for (const [index, block] of blocks.entries()) {
-      const id = entry.id + ':' + index;
-      if (block.type === 'text' && block.text) {
-        const previous = parts.at(-1);
-        if (adjacent && previous?.type === 'text') previous.text += (index === 0 ? '\n\n' : '') + block.text;
-        else parts.push({ type: 'text', id, text: block.text });
-        adjacent = true;
+    function grouped(record: LiveRecord) {
+      const view =
+        views.find((view) => view.key === record.plugin + ':' + record.kind) ??
+        views.find((view) => view.key === record.plugin + ':*');
+      return view?.metadata?.placement !== 'standalone';
+    }
+    for (; processed < count; processed++) {
+      const entry = entries[processed]!;
+      if (entry.type === 'record' && entry.runId && grouped(entry)) {
+        appendRecord(response(prefix, entry.runId), entry);
+      } else if (entry.type !== 'message' || entry.role === 'user') {
+        finish(prefix);
+        boundary = entry.id;
+        if (hasContent(entry)) prefix.push(entry);
       } else {
-        adjacent = false;
+        const current = response(prefix, entry.runId);
+        if (current.messages) current.messages.push(entry);
+        else current.messages = [entry];
+        let adjacent = true;
+        for (const [index, block] of entry.content.entries()) {
+          if (block.type === 'text' && block.text) {
+            const previous = current.reply.at(-1);
+            if (adjacent && previous?.type === 'text')
+              current.reply[current.reply.length - 1] = {
+                ...previous,
+                text: previous.text + (index === 0 ? '\n\n' : '') + block.text,
+              };
+            else current.reply.push({ type: 'text', id: entry.id + ':' + index, text: block.text });
+            adjacent = true;
+          } else adjacent = false;
+        }
       }
     }
+    const committed = entries[count - 1];
+    last = committed?.type === 'input' ? undefined : committed;
+    const active = turn;
+    turn = clone(active);
+    const tail: HistoryRow[] = [];
+    for (const record of data?.records ?? []) {
+      if (grouped(record)) appendRecord(response(tail, data?.run?.id), record);
+      else {
+        finish(tail);
+        tail.push(record);
+      }
+    }
+    if (data?.partial) response(tail, data.run?.id).reply.push({ type: 'partial' });
+    finish(tail);
+    turn = active;
+    rows = [...prefix, ...tail, ...entries.slice(count).filter((entry) => entry.type === 'input')];
+    previous = data;
+    notify();
   }
-  for (const entry of records) appendRecord(response(runId), entry);
-  if (hasPartial) response(runId).reply.push({ type: 'partial' });
-  finish();
-  return rows;
+  update();
+  const stopSession = session.subscribe(update);
+  const stopRenderers = renderers.subscribe(update);
+  signal.addEventListener(
+    'abort',
+    () => {
+      stopSession();
+      stopRenderers();
+    },
+    { once: true },
+  );
+  return {
+    getSnapshot: () => rows,
+    subscribe,
+  };
 }

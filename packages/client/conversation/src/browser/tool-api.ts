@@ -1,5 +1,5 @@
 import type { ComponentType, ReactNode } from 'react';
-import type { ToolDisplay } from '@mini-harness/conversation-execution/tool-record';
+import type { ToolDisplay } from '@mini-harness/conversation/tool-record';
 import type { RecordViewProps } from './history-api.tsx';
 
 export type ToolView = ToolDisplay & { streams?: Readonly<Record<string, string>> };

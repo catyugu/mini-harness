@@ -2,41 +2,13 @@ import { Slot } from '@mini-harness/ui-slots/browser/slot';
 import { useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from 'react';
 import { Icon, IconButton, OverflowActions } from '@mini-harness/ui-components';
 import type { SlotViewProps, TranslateNS, PropsLocale } from '@mini-harness/ui-slots/browser/api';
-import { bindSelectedSession } from './session-binding.ts';
 import type { Context } from 'mini-harness/cordis';
 import { createComposer, emptySuggestions, type Suggestions } from './composer.ts';
-import { isRunning } from '@mini-harness/conversation-execution/stream';
+import { isRunning } from '@mini-harness/conversation/stream';
 import { decodedSize } from '@mini-harness/input/attachment';
-import type { PreviewResource } from '@mini-harness/client-workspaces/browser/file-preview';
+import type { PreviewResource } from '@mini-harness/file-preview/preview';
 import type { DraftAttachment } from '../composer-api.ts';
 import { FileAttachment } from './attachment-view.tsx';
-
-function DraftFile({
-  file,
-  open,
-  popup,
-  remove,
-  t,
-}: {
-  file: DraftAttachment;
-  open: (() => void) | undefined;
-  popup: 'dialog' | undefined;
-  remove(): void;
-  t: TranslateNS<'conversation'>;
-}) {
-  return (
-    <div className="attachment">
-      <FileAttachment
-        file={{ ...file, size: decodedSize(file.data) }}
-        data={file.data}
-        open={open}
-        popup={popup}
-        t={t}
-      />
-      <IconButton name="close" label={t('removeFile', { name: file.name })} onClick={remove} />
-    </div>
-  );
-}
 
 function SuggestionList({
   state: { entries, selected, emptyText, error },
@@ -106,19 +78,15 @@ function SuggestionList({
 
 export function registerComposer(ctx: Context) {
   const { miniComposer: model, miniSelection: selection } = ctx;
-  const current = bindSelectedSession(ctx);
-  const preview = {
-    getSnapshot: () => Boolean(ctx.get('miniFilePreview')),
-    subscribe: (listener: () => void) =>
-      ctx.on('internal/service', (name) => {
-        if (name === 'miniFilePreview') listener();
-      }),
-  };
+  const current = ctx.miniSessions.current;
+  const previewChanged = (listener: () => void) =>
+    ctx.on('internal/service', (name) => {
+      if (name === 'miniFilePreview') listener();
+    });
   const report = (error: unknown) => ctx.emit('conversation/feedback', error);
 
   const slots = ctx.miniSlots;
   const policy = slots.declare('conversation.composer-policy', 'single');
-  const delivery = slots.declare('conversation.composer-delivery', 'single');
   const primary = slots.declare('conversation.composer-primary', 'single');
   const submit = slots.declare('conversation.composer-submit', 'single');
   const tools = slots.declare('conversation.composer', 'list');
@@ -160,33 +128,53 @@ export function registerComposer(ctx: Context) {
     run: openAttachments,
   });
   const Attachment = slots.bind(
-    (owner: { file: DraftAttachment; index: number; signal: AbortSignal }) => {
+    (owner: { file: DraftAttachment; index: number; signal: AbortSignal }, viewSignal) => {
       const resource: PreviewResource = {
         ...owner.file,
         kind: 'memory',
         key: 'draft:' + owner.file.key,
         size: decodedSize(owner.file.data),
-        signal: owner.signal,
+        signal: viewSignal,
       };
       const workspaceId = selection.selectedWorkspace;
-      const preview = ctx.get('miniFilePreview');
       return {
-        popup: preview?.target(resource, workspaceId).kind === 'tab' ? undefined : ('dialog' as const),
-        open: preview ? () => preview.open(resource, workspaceId) : undefined,
+        hooks: {
+          target: {
+            getSnapshot: () => ctx.get('miniFilePreview')?.target(resource, workspaceId).kind,
+            subscribe: previewChanged,
+          },
+        },
+        open: () => {
+          if (!owner.signal.aborted) ctx.get('miniFilePreview')?.open(resource, workspaceId);
+        },
         remove: () => model.removeAttachment(owner.index),
       };
     },
-    DraftFile,
+    function DraftFile({ file, useTarget, open, remove, t }) {
+      const target = useTarget((value) => value);
+      return (
+        <div className="attachment">
+          <FileAttachment
+            file={{ ...file, size: decodedSize(file.data) }}
+            data={file.data}
+            open={target ? open : undefined}
+            popup={target && target !== 'tab' ? 'dialog' : undefined}
+            t={t}
+          />
+          <IconButton name="close" label={t('removeFile', { name: file.name })} onClick={remove} />
+        </div>
+      );
+    },
     'conversation',
   );
 
   ctx.miniSlots.register(
     'conversation.composer-view',
     slots.bind(
-      (_owner: SlotViewProps) => ({
-        hooks: { draft: model, session: current, selection, preview },
+      (owner: SlotViewProps) => ({
+        hooks: { draft: model, session: current, selection },
         Attachment,
-        outlets: { policy, delivery, primary, submit, tools },
+        outlets: { policy, primary, submit, tools },
         input,
         mountEditor: (
           nodes: Parameters<typeof createComposer>[1],
@@ -197,17 +185,22 @@ export function registerComposer(ctx: Context) {
         addFiles: (files: File[]) => model.addFiles(files),
         cancelEdit: () => model.cancelEdit(),
         cancel: () => {
-          void current.current()?.cancel().catch(report);
+          const visit = current.signal;
+          void current
+            .current()
+            ?.cancel()
+            .catch((error) => {
+              if (!owner.signal.aborted && !visit.aborted) report(error);
+            });
         },
         report,
-        visit: () => selection.signal,
+        visit: () => ctx.miniSessions.current.signal,
       }),
       function Composer({
         signal,
         useDraft,
         useSession,
         useSelection,
-        usePreview,
         Attachment,
         outlets,
         input,
@@ -225,15 +218,17 @@ export function registerComposer(ctx: Context) {
         const draft = useDraft((value) => value);
         const { attachments, revision } = draft;
         useSelection((value) => value);
-        usePreview((value) => value);
         const run = useSession((value) => value);
-        const { policy, delivery, primary, submit, tools } = outlets;
+        const { policy, primary, submit, tools } = outlets;
+        const hasInput = Boolean(draft.text.trim() || attachments.length || draft.loading);
+        const showStop = isRunning(run?.data?.run) && !hasInput;
         const disabled =
+          !hasInput ||
           draft.loading ||
           draft.awaitingAcceptance ||
-          run?.status === 'loading' ||
-          Boolean(run?.mutating) ||
-          Boolean(revision && !run?.history?.timeline.some(({ id }) => id === revision.sourceEntryId));
+          Boolean(run && !run.data) ||
+          Boolean(run?.operation) ||
+          Boolean(revision && !run?.data?.timeline.some(({ id }) => id === revision.sourceEntryId));
         const form = useRef<HTMLFormElement>(null);
         const suggestions = useRef<HTMLDivElement>(null);
         const [suggestionState, setSuggestions] = useState(emptySuggestions);
@@ -260,7 +255,7 @@ export function registerComposer(ctx: Context) {
 
         const label =
           revision &&
-          (!run?.history?.timeline.some(({ id }) => id === revision.sourceEntryId)
+          (!run?.data?.timeline.some(({ id }) => id === revision.sourceEntryId)
             ? t('historyChanged')
             : t('editing'));
         return (
@@ -346,25 +341,22 @@ export function registerComposer(ctx: Context) {
                 <div id="composerPrimary" className="ui-row">
                   <Slot outlet={primary} />
                 </div>
-                <div id="composerDelivery">
-                  <Slot outlet={delivery} />
-                </div>
-                <div className="ui-row ui-fixed">
+                {showStop ? (
                   <IconButton
                     id="stop"
                     name="stop"
                     label={t('stopResponse')}
                     data-variant="primary"
-                    hidden={!isRunning(run?.run)}
-                    disabled={run?.status === 'cancelling'}
+                    disabled={run?.operation === 'cancel'}
                     onClick={() => {
                       if (!signal.aborted) cancel();
                     }}
                   />
+                ) : (
                   <div id="composerSubmit">
                     <Slot outlet={submit} owner={{ disabled, label: t('send') }} />
                   </div>
-                </div>
+                )}
               </div>
             </div>
           </form>
@@ -372,6 +364,14 @@ export function registerComposer(ctx: Context) {
       },
       'conversation',
     ),
-    { key: 'composer' },
+    {
+      key: 'composer',
+      children: [
+        'conversation.composer-policy',
+        'conversation.composer-primary',
+        'conversation.composer-submit',
+        'conversation.composer',
+      ],
+    },
   );
 }

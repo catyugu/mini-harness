@@ -1,12 +1,12 @@
 import './style.css';
 import { useEffect, useLayoutEffect, useState } from 'react';
 import type { ToolView } from '@mini-harness/client-conversation/browser/tool-presentation';
-import { toolRecordOwner } from '@mini-harness/conversation-execution/tool-record';
+import { toolRecordOwner } from '@mini-harness/conversation/tool-record';
 import type { SlotViewProps, TranslateNS } from '@mini-harness/ui-slots/browser/api';
 import { en, zh } from './locale.ts';
 import { registerConfiguration } from './configuration.tsx';
 import type { Context } from 'mini-harness/cordis';
-import { isRunning, type RunSummary } from '@mini-harness/conversation-execution/stream';
+import { isRunning, type RunSummary } from '@mini-harness/conversation/stream';
 import { Icon, usePopover, type FloatingOptions } from '@mini-harness/ui-components';
 
 function runStatus(run: RunSummary | undefined, waitingForUser: boolean, t: TranslateNS<'subagents'>) {

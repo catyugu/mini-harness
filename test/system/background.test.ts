@@ -1,4 +1,4 @@
-import { sessionEvent } from '@mini-harness/conversation-execution/api';
+import { sessionEvent } from '@mini-harness/conversation/api';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs, { rmSync } from 'node:fs';
@@ -19,7 +19,7 @@ test('Background recovers unfinished work and delivers only missed durable repor
     await mock.close();
     rmSync(root, { recursive: true, force: true });
   });
-  const { harnessSessions: sessions, harnessConversationExecution: execution } = app.runtime.ctx;
+  const { harnessSessions: sessions, harnessConversation: execution } = app.runtime.ctx;
   const { id } = await sessions.create();
   seedInboxPause(sessions.log(id));
   const text = 'x'.repeat(1024 * 1024);
@@ -65,7 +65,7 @@ test('Background recovers unfinished work and delivers only missed durable repor
   for (let restart = 0; restart < 2; restart++) {
     await app.close();
     app = await createMiniHarnessServer(paths);
-    const { harnessSessions, harnessTasks, harnessConversationExecution } = app.runtime.ctx;
+    const { harnessSessions, harnessTasks, harnessConversation } = app.runtime.ctx;
     assert.deepEqual(harnessTasks.list(), []);
     if (restart === 1) {
       const control = expectPresent(
@@ -99,7 +99,7 @@ test('Background recovers unfinished work and delivers only missed durable repor
         syncBuiltinESMExports();
       }
     }
-    assert.deepEqual(harnessConversationExecution.queue(id), []);
+    assert.deepEqual(harnessConversation.snapshot(id).queue, []);
     assert.deepEqual(
       harnessSessions.inspectLog(id, (log) =>
         log.branch().flatMap((entry) => sessionEvent(entry)?.key ?? []),
@@ -144,7 +144,7 @@ test('Background can wait and cancel independently with Subagents disabled', asy
     },
   });
   const { id } = await ctx.harnessSessions.create();
-  const { harnessConversationExecution: execution } = ctx;
+  const { harnessConversation: execution } = ctx;
   const stopped = assert.rejects(sendRun(ctx, id, 'Start work'), /Stopped by the user/);
   const route = '/sessions/' + id + '/background';
   let workId: string;
@@ -174,7 +174,7 @@ test('Background can wait and cancel independently with Subagents disabled', asy
   assert.ok(part?.type === 'text');
   assert.equal(JSON.parse(part.text).state, 'cancelled');
   assert.equal(
-    ctx.harnessConversationExecution.hasEvent(id, { namespace: 'background', key: workId + ':settled' }),
+    ctx.harnessConversation.hasEvent(id, { namespace: 'background', key: workId + ':settled' }),
     true,
   );
 });

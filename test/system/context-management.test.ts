@@ -1,13 +1,13 @@
 import { prepareInput } from '@mini-harness/input/prepare';
-import { messageRecord, transcriptMessage } from '@mini-harness/conversation-execution/transcript';
+import { messageRecord, transcriptMessage } from '@mini-harness/conversation/transcript';
 import {
   contextSplice,
   modelContext,
   modelMessages,
   storedMessage,
-} from '@mini-harness/conversation-execution/model-context';
+} from '@mini-harness/conversation/model-context';
 import { modelAuditEntries, requestSnapshot } from '@mini-harness/model-audit/api';
-import { modelRecord } from '@mini-harness/conversation-execution/model-requests';
+import { modelRecord } from '@mini-harness/conversation/model-requests';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Type } from 'typebox';
@@ -21,7 +21,7 @@ import {
 import { fixture } from '../support/api-fixture.ts';
 import { conversationHistory, sendRun } from '../support/runs.ts';
 import { createMiniHarnessServer } from '../support/profile.ts';
-import { isViewMessage } from '@mini-harness/conversation-execution/message';
+import { isViewMessage } from '@mini-harness/conversation/message';
 import type { SessionLogPort } from '@mini-harness/sessions/log-api';
 import type { InputTokenCounts } from '@mini-harness/llm/api';
 
@@ -162,7 +162,7 @@ test('a single user turn supports repeated token-budget compaction while tools e
   assert.ok(state.occupancy.total < state.occupancy.window);
   assert.deepEqual(Object.values(state.assistantUsage), [state.usage]);
 
-  const execution = ctx.harnessConversationExecution;
+  const execution = ctx.harnessConversation;
   const run = execution.info(session.id);
   assert.ok(run);
   const checkpointGroups = (id: string) =>
@@ -338,7 +338,8 @@ test('session overrides inherit defaults, reject invalid ratios and accept unstr
     (entry) => entry.type === 'model-request' && entry.purpose === 'summary',
   );
   assert.ok(checkpoint);
-  assert.equal(requestSnapshot(sessionLog, checkpoint.id).maxTokens, 1024);
+  const summaryLimit = requestSnapshot(sessionLog, checkpoint.id).maxTokens;
+  assert.ok(summaryLimit && summaryLimit > 0 && summaryLimit <= 1024);
   const compactedContext = modelContext(sessionLog);
   assert.ok(sessionLog.entries().some((entry) => modelRecord(entry)?.type === 'model-attempt'));
   await app.close();
@@ -383,6 +384,16 @@ test('switching to a smaller window uses the configured summary model and segmen
   assert.equal((await request(endpoint, 'PUT', { settings: { ...settings, summaryModel } })).status, 200);
   for (let index = 0; index < 3; index++)
     await sendRun(ctx, session.id, 'Document ' + index + '\n' + 'Prior context. '.repeat(750));
+  t.after(
+    ctx.on('runs/project-messages', (messages) => [
+      {
+        role: 'user',
+        content: [{ type: 'text', text: 'Projected instructions. '.repeat(300) }],
+        timestamp: 0,
+      },
+      ...messages,
+    ]),
+  );
   const model = { provider: 'local-mock', id: 'smaller' };
   await sendRun(ctx, session.id, 'Continue under the original constraints', undefined, { model });
   assert.equal(mock.requests.at(-1)?.model, model.id);
@@ -391,6 +402,12 @@ test('switching to a smaller window uses the configured summary model and segmen
   assert.equal(state.occupancy.window, 9000);
   assert.equal(state.occupancy.model.id, model.id);
   assert.ok(state.occupancy.total < state.occupancy.budget);
+  assertPaired(ctx.harnessSessions.log(session.id), mock);
+  for (const entry of modelAuditEntries(ctx.harnessSessions.log(session.id))) {
+    if (entry.type !== 'model-request') continue;
+    const measured = requestSnapshot(ctx.harnessSessions.log(session.id), entry.id).inputMeasurement;
+    assert.ok(measured && totalTokens(measured) <= measured.budget);
+  }
 });
 
 test('request recovery offloads historical images and preserves pending input and prepared parameters', async (t) => {
@@ -502,7 +519,7 @@ test('unloading Context Management during a manual checkpoint releases the lane 
       running.then((result) => assert.fail('Compaction ended before unload: ' + JSON.stringify(result))),
     ]);
     assert.equal((await compact()).status, 409);
-    assert.equal(ctx.harnessConversationExecution.currentRun(session.id), undefined);
+    assert.equal(ctx.harnessConversation.currentRun(session.id), undefined);
     const disabled = await request('/settings', 'PATCH', {
       patches: [{ id: 'context-management', disabled: true }],
     });

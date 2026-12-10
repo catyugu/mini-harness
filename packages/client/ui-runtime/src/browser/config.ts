@@ -7,7 +7,7 @@ import type { ConfigSnapshot, ConfigTarget } from '@mini-harness/transport/confi
 import { readConfig, writeConfig, restoreConfig } from '@mini-harness/transport/configuration';
 import { remoteCall } from './remote.ts';
 import { RemoteError } from './http.ts';
-import type { Observable } from './observable.ts';
+import { createNotifier, type Observable } from './observable.ts';
 
 export function browserPluginId(ctx: Context) {
   return pluginEntryFiber(ctx).entry!.options.id;
@@ -42,7 +42,7 @@ export function clientConfig<S extends TObject>(
 ): ConfigForm<Static<S>> {
   const editableSchema = Type.Partial(schema);
   const source = ctx.miniConfig.resolve(id);
-  const listeners = new Set<() => void>();
+  const { subscribe, notify } = createNotifier(ctx.fiber.signal, (error) => ctx.logger.error(error));
   const initial = source.getSnapshot();
   if (!initial || !Check(schema, initial.config)) throw new RemoteError('owner_unavailable', id, 404);
   let snapshot: ConfigSnapshotView<Static<S>> = {
@@ -54,15 +54,6 @@ export function clientConfig<S extends TObject>(
     reason: { code: 'loading_config' },
   };
   let loading: Promise<void> | undefined;
-  const notify = () => {
-    for (const listener of listeners) {
-      try {
-        listener();
-      } catch (error) {
-        ctx.logger.error(error);
-      }
-    }
-  };
   const accept = (value: ConfigSnapshot): ConfigSnapshotView<Static<S>> => {
     if (!Check(schema, value.config))
       throw new RemoteError('invalid_response', 'Invalid configuration: ' + id, 500);
@@ -127,19 +118,11 @@ export function clientConfig<S extends TObject>(
       void load().catch(failed);
     }),
   );
-  ctx.effect(() => () => {
-    listeners.clear();
-  });
   void load().catch(failed);
   return {
     id,
     getSnapshot: () => snapshot,
-    subscribe(listener) {
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-      };
-    },
+    subscribe,
     load,
     async save(config, version) {
       if (!Check(editableSchema, config))

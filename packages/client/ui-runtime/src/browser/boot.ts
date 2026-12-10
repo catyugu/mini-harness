@@ -5,6 +5,7 @@ import { browserModules } from './modules.ts';
 import { BrowserProjections } from './projections.ts';
 import { bootstrapEndpoint, type BrowserProfile } from '@mini-harness/transport/client-bootstrap';
 import { changesEndpoint } from '@mini-harness/transport/projection-notice';
+import { createNotifier } from './observable.ts';
 
 /** A hash-only navigation does not reload ESM modules. Recover by reloading with the new credential. */
 function acceptTokenFromUrl() {
@@ -59,6 +60,7 @@ async function boot() {
   const modules = browserModules(ctx);
 
   let currentFailures = new Map<string, string>();
+  const failureChanges = createNotifier(signal, (error) => ctx.logger.error(error));
   const applyGraph = async (snapshot: BrowserProfile) => {
     const failures = new Map(await modules.sync(snapshot));
     for (const [id, message] of Object.entries(snapshot.errors ?? {})) {
@@ -70,9 +72,11 @@ async function boot() {
     const changed =
       nextFailures.size !== currentFailures.size ||
       [...nextFailures].some(([id, message]) => currentFailures.get(id) !== message);
-    if (changed) for (const [id, error] of failures) console.warn('Browser plugin ' + id, error);
-    currentFailures = nextFailures;
-    if (changed) void ctx.parallel('browser/plugin-failures').catch((error) => ctx.logger.error(error));
+    if (changed) {
+      currentFailures = nextFailures;
+      for (const [id, error] of failures) console.warn('Browser plugin ' + id, error);
+      failureChanges.notify();
+    }
     return failures;
   };
   ctx.provide('miniProjections', Service.track(projections));
@@ -89,7 +93,7 @@ async function boot() {
   ctx.provide('miniBrowserProfile', {
     apply: (profile: BrowserProfile) =>
       latest && latest.epoch !== profile.epoch ? latest.applying : apply(profile),
-    failure: (id: string) => currentFailures.get(id),
+    failures: { getSnapshot: () => currentFailures, subscribe: failureChanges.subscribe },
     refresh,
   });
   async function refresh() {

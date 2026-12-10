@@ -1,7 +1,7 @@
 import { parseArgs } from 'node:util';
 import { addAbortSignal } from 'node:stream';
 import type { Context } from 'mini-harness/cordis';
-import type { ConversationExecutionPort, RunSubmission } from '@mini-harness/conversation-execution/api';
+import type { ConversationPort, RunSubmission } from '@mini-harness/conversation/api';
 import type { Paths } from '@mini-harness/platform/runtime-paths';
 import { waitFor } from '@mini-harness/platform/wait';
 import type { LaunchOptions } from '@mini-harness/plugin-api/profile';
@@ -31,17 +31,11 @@ type HeadlessContext = Context & {
   harnessState: { paths: Paths };
   harnessWorkspaces: WorkspacePort;
   harnessSessions: Sessions;
-  harnessConversationExecution: ConversationExecutionPort;
+  harnessConversation: ConversationPort;
 };
 
 export default {
-  inject: [
-    'harnessLaunch',
-    'harnessState',
-    'harnessWorkspaces',
-    'harnessSessions',
-    'harnessConversationExecution',
-  ],
+  inject: ['harnessLaunch', 'harnessState', 'harnessWorkspaces', 'harnessSessions', 'harnessConversation'],
   apply(ctx: HeadlessContext) {
     const launch = ctx.harnessLaunch;
     if (!launch.interactive) return;
@@ -65,7 +59,7 @@ export default {
           const message = await readPrompt(values.prompt, launch.signal);
           const { id: workspaceId } = ctx.harnessWorkspaces.register(ctx.harnessState.paths.cwd);
           const { id: sessionId } = await ctx.harnessSessions.create({ workspaceId });
-          const execution = ctx.harnessConversationExecution;
+          const execution = ctx.harnessConversation;
           execution.send(sessionId, { message, ...(model ? { model } : {}), origin: { source: 'user' } });
           const task = execution.currentRun(sessionId);
           if (!task) throw new Error('No run started after submitting the prompt');

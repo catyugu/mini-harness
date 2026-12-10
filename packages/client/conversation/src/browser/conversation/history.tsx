@@ -1,21 +1,26 @@
 import { Slot } from '@mini-harness/ui-slots/browser/slot';
 import { Fragment, useCallback, useLayoutEffect, useMemo, useRef } from 'react';
 import type { Context } from 'mini-harness/cordis';
-import type { ViewMessage } from '@mini-harness/conversation-execution/message';
-import type { LiveRecord, RunTermination } from '@mini-harness/conversation-execution/stream';
+import type { ViewMessage } from '@mini-harness/conversation/message';
+import type { LiveRecord, RunTermination, InputMessage } from '@mini-harness/conversation/stream';
 import { bindMarkdownNavigation, workspaceLinkIcon } from '@mini-harness/workspaces/navigation';
-import type { PreviewResource } from '@mini-harness/client-workspaces/browser/file-preview';
+import type { PreviewResource } from '@mini-harness/file-preview/preview';
 import { Icon } from '@mini-harness/ui-components';
 import type { StoredAttachment } from '@mini-harness/input/message';
-import { createStreamingMarkdown, renderMarkdown } from '@mini-harness/ui-markdown';
-import type { MessageFooterContext, MessageFooterTarget, RecordViewProps } from '../history-api.tsx';
+import type { MountMarkdown, MarkdownRenderer } from '@mini-harness/ui-markdown';
+import type {
+  MessageFooterContext,
+  MessageFooterTarget,
+  RecordViewProps,
+  RecordPlacement,
+} from '../history-api.tsx';
 import type { SlotOutlet, SlotView, SlotViewProps, TranslateNS } from '@mini-harness/ui-slots/browser/api';
-import { bindSelectedSession } from './session-binding.ts';
 import { imageMimeType } from '@mini-harness/input/attachment';
 import { FileAttachment } from './attachment-view.tsx';
 import { references } from './file-references.ts';
 import { notificationLabel } from './notification.ts';
-import { groupHistory, type TurnPart } from './timeline.ts';
+import { terminalResult } from '../session-data/receipts.ts';
+import { createTimeline, type TurnPart } from './timeline.ts';
 
 interface Visit {
   workspaceId: string | undefined;
@@ -24,42 +29,23 @@ interface Visit {
   signal: AbortSignal;
 }
 
-function MessageMarkdown({ text, assistant = false }: { text: string; assistant?: boolean }) {
+function MessageMarkdown({
+  text,
+  mountMarkdown,
+  assistant = false,
+}: {
+  text: string;
+  mountMarkdown: MountMarkdown;
+  assistant?: boolean;
+}) {
   const host = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    renderMarkdown(host.current!, text, assistant ? workspaceLinkIcon : undefined);
-  }, [text, assistant]);
+    const lifetime = new AbortController();
+    const renderer = mountMarkdown(host.current!, lifetime.signal, assistant ? workspaceLinkIcon : undefined);
+    renderer.render(text);
+    return () => lifetime.abort();
+  }, [text, mountMarkdown, assistant]);
   return <div ref={host} className={assistant ? 'message assistant' : undefined} />;
-}
-
-function LiveMarkdown({ partial, partialId }: { partial: string; partialId: symbol }) {
-  const host = useRef<HTMLDivElement>(null);
-  const stream = useRef<{
-    markdown: ReturnType<typeof createStreamingMarkdown>;
-    turn?: symbol;
-    offset: number;
-  }>(null);
-  useLayoutEffect(() => {
-    if (!host.current) return;
-    const markdown = createStreamingMarkdown(host.current, workspaceLinkIcon);
-    stream.current = { markdown, offset: 0 };
-    return () => {
-      markdown.reset();
-      stream.current = null;
-    };
-  }, []);
-  useLayoutEffect(() => {
-    const value = stream.current;
-    if (!value) return;
-    if (value.turn !== partialId) {
-      value.markdown.reset();
-      value.turn = partialId;
-      value.offset = 0;
-    }
-    value.markdown.append(partial.slice(value.offset));
-    value.offset = partial.length;
-  }, [partial, partialId]);
-  return <div ref={host} className="message assistant" />;
 }
 
 function Footer({
@@ -102,29 +88,32 @@ function RecordView({
   views,
   record,
   visit,
+  mountMarkdown,
 }: {
-  outlet: SlotOutlet<RecordViewProps>;
-  views: readonly SlotView<RecordViewProps>[];
+  outlet: SlotOutlet<RecordViewProps, RecordPlacement>;
+  views: readonly SlotView<RecordViewProps, RecordPlacement>[];
   record: LiveRecord;
   visit: Visit;
+  mountMarkdown: MountMarkdown;
 }) {
   const exact = record.plugin + ':' + record.kind;
   const wildcard = record.plugin + ':*';
   const key = views.some((view) => view.key === exact) ? exact : wildcard;
   const available = views.some((view) => view.key === key);
+  const content = typeof record.content === 'string' ? record.content : JSON.stringify(record.content);
   const fallback =
-    record.kind === 'event' ? (
+    record.content === undefined ? (
+      <p className="hint">{record.title}</p>
+    ) : (
       <details className="ui-record ui-disclosure">
         <summary>
           <Icon name="chevron" />
           <span className="ui-record-label">{record.title}</span>
         </summary>
         <div className="ui-record-body">
-          <MessageMarkdown text={String(record.content ?? '')} />
+          <MessageMarkdown text={content} mountMarkdown={mountMarkdown} />
         </div>
       </details>
-    ) : (
-      <p className="hint">{record.title}</p>
     );
   return (
     <div className="conversation-record" data-conversation-record={record.id}>
@@ -155,8 +144,7 @@ function Termination({
   const seconds = (Date.parse(run.finishedAt ?? '') - Date.parse(run.createdAt)) / 1000;
   let title = seconds >= 1 ? t('runCancelledAfter', { seconds: Math.round(seconds) }) : t('runCancelled');
   if (run.state === 'failed') title = t('runFailed') + (run.error ? ': ' + run.error : '');
-  else if (run.state === 'interrupted' || run.error === 'Interrupted by a new message')
-    title = t('runInterrupted');
+  else if (run.state === 'interrupted' || run.cancellationReason === 'interrupt') title = t('runInterrupted');
   return (
     <div className="run-termination" data-state={run.state}>
       <div className={run.state === 'failed' ? 'message error' : 'hint'}>{title}</div>
@@ -201,16 +189,44 @@ function UserText({ text, open }: { text: string; open(path: string): void }) {
 
 export function registerHistory(ctx: Context) {
   const { miniSelection: selection, miniComposer: composer, miniSessions: sessions, miniSlots: slots } = ctx;
-  const current = bindSelectedSession(ctx);
+  const current = ctx.miniSessions.current;
   const footerOutlet = slots.declare('conversation.message-footer', 'list');
   const recordOutlet = slots.declare('conversation.record', 'keyed');
-  const preview = {
-    getSnapshot: () => Boolean(ctx.get('miniFilePreview')),
-    subscribe: (listener: () => void) =>
-      ctx.on('internal/service', (name) => {
-        if (name === 'miniFilePreview') listener();
-      }),
-  };
+  const LiveMarkdown = slots.bind(
+    (_owner: SlotViewProps) => ({ hooks: { session: current }, mountMarkdown: ctx.miniMarkdown.mount }),
+    function LiveMarkdown({ useSession, mountMarkdown }) {
+      const partial = useSession((value) => value?.data?.partial) ?? '';
+      const partialId = useSession((value) => value?.partialId);
+      const host = useRef<HTMLDivElement>(null);
+      const stream = useRef<{ markdown: MarkdownRenderer; turn?: symbol; offset: number }>(null);
+      useLayoutEffect(() => {
+        const lifetime = new AbortController();
+        const markdown = mountMarkdown(host.current!, lifetime.signal, workspaceLinkIcon);
+        stream.current = { markdown, offset: 0 };
+        return () => {
+          lifetime.abort();
+          stream.current = null;
+        };
+      }, [mountMarkdown]);
+      useLayoutEffect(() => {
+        const value = stream.current;
+        if (!value || !partialId) return;
+        if (value.turn !== partialId || partial.length < value.offset) {
+          value.markdown.reset();
+          value.turn = partialId;
+          value.offset = 0;
+        }
+        value.markdown.append(partial.slice(value.offset));
+        value.offset = partial.length;
+      }, [partial, partialId, mountMarkdown]);
+      return <div ref={host} className="message assistant" />;
+    },
+    'conversation',
+  );
+  const previewChanged = (listener: () => void) =>
+    ctx.on('internal/service', (name) => {
+      if (name === 'miniFilePreview') listener();
+    });
   const t = ctx.locale.bind('conversation');
   const report = (message: unknown) => ctx.emit('conversation/feedback', message);
   const openPath = (path: string) => {
@@ -223,49 +239,8 @@ export function registerHistory(ctx: Context) {
     if (workspaceId && preview) preview.open({ kind: 'workspace', workspaceId, path });
     else report(t('previewUnavailable'));
   };
-  type ImageState = { data?: string; error?: unknown };
-  const images = new WeakMap<
-    AbortSignal,
-    Map<string, { getSnapshot(): ImageState; subscribe(listener: () => void): () => void }>
-  >();
-  function attachment(file: StoredAttachment, visit: Visit, signal: AbortSignal) {
-    let owned = images.get(signal);
-    if (!owned) {
-      owned = new Map();
-      images.set(signal, owned);
-    }
-    const key = visit.sessionId + ':' + file.id;
-    const existing = owned.get(key);
-    if (existing) return existing;
-    let value: ImageState = {};
-    const listeners = new Set<() => void>();
-    const publish = (next: ImageState) => {
-      if (signal.aborted) return;
-      value = next;
-      for (const listener of listeners) {
-        try {
-          listener();
-        } catch (error) {
-          ctx.logger.error(error);
-        }
-      }
-    };
-    const source = {
-      getSnapshot: () => value,
-      subscribe(listener: () => void) {
-        listeners.add(listener);
-        return () => listeners.delete(listener);
-      },
-    };
-    owned.set(key, source);
-    if (imageMimeType.test(file.mimeType))
-      void sessions.readAttachment(visit.sessionId, file.id, signal).then(
-        (data) => publish({ data }),
-        (error) => publish({ error }),
-      );
-    signal.addEventListener('abort', () => listeners.clear(), { once: true });
-    return source;
-  }
+  const noImage: { data?: string; error?: unknown; pending: boolean } = { pending: false };
+  const emptyImage = { getSnapshot: () => noImage, subscribe: (_listener: () => void) => () => {} };
   const StoredFile = slots.bind(
     (owner: { file: StoredAttachment; visit: Visit; signal: AbortSignal }) => {
       const { file, visit, signal } = owner;
@@ -276,26 +251,31 @@ export function registerHistory(ctx: Context) {
         name: file.name,
         mimeType: file.mimeType,
       };
-      const preview = ctx.get('miniFilePreview');
       return {
-        hooks: { image: attachment(file, visit, signal) },
-        popup: preview?.target(resource, visit.workspaceId).kind === 'tab' ? undefined : ('dialog' as const),
-        open: preview
-          ? () => {
-              if (!signal.aborted) preview.open(resource, visit.workspaceId);
-            }
-          : undefined,
+        hooks: {
+          image: imageMimeType.test(file.mimeType)
+            ? sessions.attachment(visit.sessionId, file.id, signal)
+            : emptyImage,
+          target: {
+            getSnapshot: () => ctx.get('miniFilePreview')?.target(resource, visit.workspaceId).kind,
+            subscribe: previewChanged,
+          },
+        },
+        open: () => {
+          if (!signal.aborted) ctx.get('miniFilePreview')?.open(resource, visit.workspaceId);
+        },
       };
     },
-    function StoredFile({ file, useImage, popup, open, t, formatError }) {
+    function StoredFile({ file, useImage, useTarget, open, t, formatError }) {
       const image = useImage((value) => value);
+      const target = useTarget((value) => value);
       return (
         <FileAttachment
           file={file}
           data={image.data}
           error={image.error === undefined ? undefined : formatError(image.error)}
-          popup={popup}
-          open={open}
+          popup={target && target !== 'tab' ? 'dialog' : undefined}
+          open={target ? open : undefined}
           t={t}
         />
       );
@@ -306,50 +286,65 @@ export function registerHistory(ctx: Context) {
   slots.register(
     'conversation.history',
     slots.bind(
-      (_owner: SlotViewProps) => ({
-        hooks: { session: current, selection, composer, sessions, recordViews: recordOutlet, preview },
+      (owner: SlotViewProps) => ({
+        hooks: {
+          session: current,
+          rows: createTimeline(current, recordOutlet, owner.signal),
+          selection,
+          composer,
+          sessions,
+          recordViews: recordOutlet,
+        },
+        mountMarkdown: ctx.miniMarkdown.mount,
         footerOutlet,
         recordOutlet,
         StoredFile,
         openPath,
         report,
-        retry: () => composer.retry(),
-        visitSignal: () => selection.signal,
+        markViewed: (id: string, result: string) => sessions.markViewed(id, result),
+        retry() {
+          const visit = current.signal;
+          void current
+            .current()
+            ?.retry(composer.getSnapshot().options)
+            .catch((error) => {
+              if (!owner.signal.aborted && !visit.aborted) report(error);
+            });
+        },
+        visitSignal: () => ctx.miniSessions.current.signal,
       }),
       function History({
         signal,
         useSession,
+        useRows,
+        mountMarkdown,
         useSelection,
         useComposer,
         useSessions,
         useRecordViews,
-        usePreview,
         footerOutlet,
         recordOutlet,
         StoredFile,
         openPath,
         report,
+        markViewed,
         retry,
         visitSignal: readVisit,
         t,
         localeRevision,
       }) {
-        const state = useSession((value) => value);
-        const { history, run, records = [], partial = '', partialId } = state ?? {};
-        const timeline = history?.timeline;
-        const rows = useMemo(
-          () => (timeline ? groupHistory(timeline, run?.id, Boolean(partial), records) : []),
-          [timeline, run?.id, Boolean(partial), records],
-        );
+        const run = useSession((value) => value?.data?.run);
+        const leafId = useSession((value) => value?.data?.leafId);
+        const rows = useRows((value) => value);
         const selected = useSelection((value) => value);
         const visitSignal = readVisit();
-        const visitLifetime = useMemo(() => AbortSignal.any([signal, visitSignal]), [signal, visitSignal]);
         const sending = useComposer((value) => value.awaitingAcceptance);
         const sessions = useSessions((value) => value);
         const recordViews = useRecordViews((value) => value);
-        usePreview((value) => value);
         const viewport = useRef<HTMLElement>(null);
         const messages = useRef<HTMLDivElement>(null);
+        const resultEnd = useRef<HTMLSpanElement>(null);
+        const result = terminalResult(run);
         const following = useRef(true);
         const followedOffset = useRef<number>(undefined);
         const scroll = useCallback(() => {
@@ -394,17 +389,60 @@ export function registerHistory(ctx: Context) {
         }, [sending, scroll]);
 
         const sessionId = selected.sessionId;
-        const visit =
-          sessionId && history
-            ? {
-                workspaceId: selected.workspaceId,
-                sessionId,
-                leafId: history.leafId,
-                signal: visitLifetime,
-              }
-            : undefined;
+        const visit = useMemo(
+          () =>
+            sessionId && leafId !== undefined
+              ? {
+                  workspaceId: selected.workspaceId,
+                  sessionId,
+                  leafId,
+                  signal: visitSignal,
+                }
+              : undefined,
+          [sessionId, selected.workspaceId, leafId, visitSignal],
+        );
 
-        function userMessage(message: UserMessage, visit: Visit) {
+        useLayoutEffect(() => {
+          const target = resultEnd.current;
+          const root = viewport.current;
+          if (!target || !root || !sessionId || !result) return;
+          let visible = false;
+          const acknowledge = () => {
+            if (
+              !visible ||
+              document.visibilityState !== 'visible' ||
+              !root.clientHeight ||
+              signal.aborted ||
+              visitSignal.aborted
+            )
+              return;
+            const bounds = target.getBoundingClientRect();
+            const front = document.elementFromPoint(
+              bounds.x + bounds.width / 2,
+              bounds.y + bounds.height / 2,
+            );
+            if (front && target.contains(front)) markViewed(sessionId, result);
+          };
+          const observer = new IntersectionObserver(
+            ([entry]) => {
+              visible = Boolean(entry?.isIntersecting);
+              acknowledge();
+            },
+            { root },
+          );
+          observer.observe(target);
+          document.addEventListener('visibilitychange', acknowledge);
+          document.addEventListener('close', acknowledge, true);
+          document.addEventListener('toggle', acknowledge, true);
+          return () => {
+            observer.disconnect();
+            document.removeEventListener('visibilitychange', acknowledge);
+            document.removeEventListener('close', acknowledge, true);
+            document.removeEventListener('toggle', acknowledge, true);
+          };
+        }, [sessionId, result, signal, visitSignal]);
+
+        function userMessage(message: UserMessage | InputMessage, visit: Visit) {
           const text = message.text;
           const notification = notificationLabel(message.origin, t);
           const attachments = message.attachments;
@@ -418,7 +456,11 @@ export function registerHistory(ctx: Context) {
                 </div>
               )}
               {text &&
-                (notification ? <MessageMarkdown text={text} /> : <UserText text={text} open={openPath} />)}
+                (notification ? (
+                  <MessageMarkdown text={text} mountMarkdown={mountMarkdown} />
+                ) : (
+                  <UserText text={text} open={openPath} />
+                ))}
             </article>
           );
           if (notification) {
@@ -437,15 +479,27 @@ export function registerHistory(ctx: Context) {
               </details>
             );
           }
-          return (
-            <div className="message-row user">
-              {body}
+          let footer;
+          if (message.type === 'message') {
+            footer = (
               <Footer
                 outlet={footerOutlet}
                 t={t}
                 visit={visit}
                 target={{ type: 'user-message', message, rawText: text }}
               />
+            );
+          } else if (message.state === 'failed') {
+            footer = (
+              <span className="status error" role="status">
+                {message.reason ?? t('deliveryFailed')}
+              </span>
+            );
+          }
+          return (
+            <div className="message-row user">
+              {body}
+              {footer}
             </div>
           );
         }
@@ -460,14 +514,24 @@ export function registerHistory(ctx: Context) {
                   views={recordViews}
                   record={entry}
                   visit={visit}
+                  mountMarkdown={mountMarkdown}
                 />
               );
             if (entry.type === 'text')
-              return <MessageMarkdown key={'text:' + entry.id} text={entry.text} assistant />;
-            return partialId ? <LiveMarkdown key="partial" partial={partial} partialId={partialId} /> : null;
+              return (
+                <MessageMarkdown
+                  key={'text:' + entry.id}
+                  text={entry.text}
+                  mountMarkdown={mountMarkdown}
+                  assistant
+                />
+              );
+            return <LiveMarkdown key="partial" signal={visit.signal} />;
           };
           return rows.map((row) => {
-            const key = row.type + ':' + row.id;
+            let key = row.type + ':' + row.id;
+            if (row.type === 'input') key = 'user:' + row.id;
+            else if (row.type === 'message' && row.messageId) key = 'user:' + row.messageId;
             switch (row.type) {
               case 'record':
                 return (
@@ -477,6 +541,7 @@ export function registerHistory(ctx: Context) {
                     views={recordViews}
                     record={row}
                     visit={visit}
+                    mountMarkdown={mountMarkdown}
                   />
                 );
               case 'termination':
@@ -494,6 +559,7 @@ export function registerHistory(ctx: Context) {
                     }
                   />
                 );
+              case 'input':
               case 'message':
                 return <Fragment key={key}>{userMessage(row, visit)}</Fragment>;
               case 'turn': {
@@ -544,13 +610,20 @@ export function registerHistory(ctx: Context) {
             }}
           >
             <div className="message-list ui-content-width" ref={messages}>
-              {visit && <Fragment key={visit.sessionId}>{renderRows(visit)}</Fragment>}
+              {visit && (
+                <Fragment key={visit.sessionId}>
+                  {renderRows(visit)}
+                  {result && (
+                    <span ref={resultEnd} className="conversation-result-receipt" aria-hidden="true" />
+                  )}
+                </Fragment>
+              )}
             </div>
           </section>
         );
       },
       'conversation',
     ),
-    { key: 'history' },
+    { key: 'history', children: ['conversation.record', 'conversation.message-footer'] },
   );
 }

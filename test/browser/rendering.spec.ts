@@ -10,9 +10,19 @@ test('renders and freezes Markdown blocks across streamed chunks', async ({ page
   const { host } = await launch();
   await page.goto(host.url);
   const result = await page.evaluate(async (moduleUrl) => {
-    const { createStreamingMarkdown, renderMarkdown } = await import(moduleUrl);
+    const { createMarkdownRenderer } = await import(moduleUrl);
     const target = document.createElement('div');
-    const stream = createStreamingMarkdown(target);
+    let language: 'en' | 'zh' = 'en';
+    const changes = new Set<() => void>();
+    const locale = {
+      resolveText: (value: { en: string; zh: string }) => value[language],
+      subscribe: (notify: () => void) => {
+        changes.add(notify);
+        return () => changes.delete(notify);
+      },
+    };
+    const lifetime = new AbortController();
+    const stream = createMarkdownRenderer(target, locale, lifetime.signal);
     const rawHtml = '<p class="overlay">Literal &amp; text</p><img src="missing">';
     stream.append('# Heading\r');
     const heading = target.firstElementChild;
@@ -39,14 +49,28 @@ test('renders and freezes Markdown blocks across streamed chunks', async ({ page
     stream.reset();
     stream.append('A new stream');
     const afterReset = target.textContent?.trim();
-    renderMarkdown(target, 'A<br>B\n\n' + rawHtml);
-    return {
+    stream.render('A<br>B\n\n' + rawHtml);
+    const chinese = document.createElement('div');
+    const translated = createMarkdownRenderer(chinese, locale, lifetime.signal);
+    translated.render('```\ncode\n```\n\n| A |\n|---|\n| B |');
+    language = 'zh';
+    for (const notify of changes) notify();
+    const result = {
       preview,
       afterReset,
+      localized: {
+        copy: chinese.querySelector('button')?.textContent,
+        table: chinese.querySelector('.markdown-table')?.getAttribute('aria-label'),
+      },
       finalized: {
         lineBreak: target.querySelector('p > br') !== null,
         sanitized: target.querySelector('img, .overlay') === null,
       },
+    };
+    lifetime.abort();
+    return {
+      ...result,
+      disposed: target.childElementCount === 0 && chinese.childElementCount === 0 && changes.size === 0,
     };
   }, '/packages/client/ui-markdown/src/browser/markdown.js');
   expect(result).toEqual({
@@ -64,7 +88,201 @@ test('renders and freezes Markdown blocks across streamed chunks', async ({ page
       sanitized: true,
     },
     afterReset: 'A new stream',
+    localized: { copy: '复制', table: 'Markdown 表格' },
     finalized: { lineBreak: true, sanitized: true },
+    disposed: true,
+  });
+});
+
+test('binds committed views, selects snapshots and inherits child slot lifetimes', async ({
+  page,
+  launch,
+}) => {
+  const { host } = await launch();
+  await page.goto(host.url);
+  const result = await page.evaluate(
+    async ({ binding, slots }) => {
+      const { createElement, StrictMode, Suspense, useState } = await import('react');
+      const { createRoot } = await import('react-dom/client');
+      const { bindView } = await import(binding);
+      const { Slot } = await import(slots);
+      const container = document.createElement('div');
+      document.body.append(container);
+      const root = createRoot(container);
+      const settle = () =>
+        new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+      const notifications = new Set<() => void>();
+      let snapshot = { selected: { text: 'Initial' }, unrelated: 0 };
+      const source = {
+        getSnapshot: () => snapshot,
+        subscribe(notify: () => void) {
+          notifications.add(notify);
+          return () => {
+            notifications.delete(notify);
+          };
+        },
+      };
+      const acquired: AbortSignal[] = [];
+      const leases = new Map<string, number>();
+      const localeSnapshot = { revision: 0 };
+      let renders = 0;
+      let paired = true;
+      let viewSignal: AbortSignal | undefined;
+      let injectedViewSignal: AbortSignal | undefined;
+      const Bound = bindView(
+        ({ signal, resource }: { signal: AbortSignal; resource: string }, view: AbortSignal) => {
+          injectedViewSignal = view;
+          acquired.push(signal);
+          leases.set(resource, (leases.get(resource) ?? 0) + 1);
+          signal.addEventListener('abort', () => leases.set(resource, leases.get(resource)! - 1), {
+            once: true,
+          });
+          return { hooks: { status: source }, bindingResource: resource };
+        },
+        ({
+          signal,
+          resource,
+          bindingResource,
+          useStatus,
+        }: {
+          signal: AbortSignal;
+          resource: string;
+          bindingResource: string;
+          useStatus: <T>(select: (value: typeof snapshot) => T) => T;
+        }) => {
+          renders++;
+          paired &&= resource === bindingResource;
+          viewSignal = signal;
+          const [local, setLocal] = useState(0);
+          return createElement(
+            'span',
+            { 'data-local': local, onClick: () => setLocal(local + 1) },
+            useStatus((value) => value.selected).text,
+          );
+        },
+        {
+          namespace: 'common',
+          face: {
+            getSnapshot: () => localeSnapshot,
+            subscribe: () => () => {},
+            bind: () => (key: string) => key,
+            resolveText: (value: string) => value,
+            formatError: String,
+          },
+        },
+      );
+      function Pending(): never {
+        throw new Promise(() => {});
+      }
+      const lifetime = new AbortController();
+      root.render(
+        createElement(
+          Suspense,
+          { fallback: null },
+          createElement(Bound, { signal: lifetime.signal, resource: 'A' }),
+          createElement(Pending),
+        ),
+      );
+      await settle();
+      const abandonedAcquisitions = acquired.length;
+      root.render(
+        createElement(StrictMode, null, createElement(Bound, { signal: lifetime.signal, resource: 'A' })),
+      );
+      await settle();
+      const committedRenders = renders;
+      snapshot = { ...snapshot, unrelated: 1 };
+      for (const notify of notifications) notify();
+      await settle();
+      const unrelatedRenders = renders - committedRenders;
+      snapshot = { ...snapshot, selected: { text: 'Changed' } };
+      for (const notify of notifications) notify();
+      await settle();
+      const selectedText = container.textContent;
+      container.querySelector('span')!.click();
+      await settle();
+      const beforeReplacement = viewSignal;
+      root.render(
+        createElement(StrictMode, null, createElement(Bound, { signal: lifetime.signal, resource: 'B' })),
+      );
+      await settle();
+      const replacement = {
+        leases: Object.fromEntries(leases),
+        local: container.querySelector('span')!.dataset.local,
+        stableView: viewSignal === beforeReplacement && injectedViewSignal === viewSignal,
+        paired,
+      };
+
+      const ancestor = new AbortController();
+      let descendant: AbortSignal | undefined;
+      const childViews = [
+        {
+          id: 2,
+          key: 'child',
+          signal: new AbortController().signal,
+          children: [],
+          View: ({ signal }: { signal: AbortSignal }) => {
+            descendant = signal;
+            return null;
+          },
+        },
+      ];
+      const child = {
+        name: 'dialog.root',
+        kind: 'list',
+        getSnapshot: () => childViews,
+        subscribe: () => () => {},
+      };
+      const parentViews = [
+        {
+          id: 1,
+          key: 'parent',
+          signal: ancestor.signal,
+          children: ['dialog.root'],
+          View: () => createElement(Slot, { outlet: child }),
+        },
+      ];
+      root.render(
+        createElement(
+          StrictMode,
+          null,
+          createElement(Slot, {
+            outlet: {
+              name: 'app.root',
+              kind: 'single',
+              getSnapshot: () => parentViews,
+              subscribe: () => () => {},
+            },
+          }),
+        ),
+      );
+      await settle();
+      ancestor.abort();
+      const childRevoked = descendant?.aborted;
+      root.unmount();
+      container.remove();
+      return {
+        abandonedAcquisitions,
+        unrelatedRenders,
+        selectedText,
+        replacement,
+        childRevoked,
+        subscriptions: notifications.size,
+        released: acquired.length > 0 && acquired.every((signal) => signal.aborted),
+      };
+    },
+    {
+      binding: '/packages/client/ui-slots/src/browser/bind.js',
+      slots: '/packages/client/ui-slots/src/browser/slot.js',
+    },
+  );
+  expect(result).toEqual({
+    abandonedAcquisitions: 0,
+    unrelatedRenders: 0,
+    selectedText: 'Changed',
+    replacement: { leases: { A: 0, B: 1 }, local: '1', stableView: true, paired: true },
+    childRevoked: true,
+    subscriptions: 0,
+    released: true,
   });
 });
 
@@ -140,7 +358,7 @@ Below display math`,
         `
     import { useEffect, useState } from "react";
     import { jsx } from "react/jsx-runtime";
-    import { toolRecordOwner } from "mini-harness/conversation-execution/tool-record";
+    import { toolRecordOwner } from "mini-harness/conversation/tool-record";
     export const inject = ["miniToolPresentation", "miniSlots"];
 
     function BrokenOutput() {

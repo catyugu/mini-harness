@@ -1,7 +1,9 @@
-import { Fragment } from 'react';
+import { Fragment, type ComponentType, type ReactNode } from 'react';
+import type { Context } from 'mini-harness/cordis';
+import type { ResourceProvider } from '@mini-harness/ui-runtime/resource';
 import { Button, Icon, IconButton } from '@mini-harness/ui-components';
 import type { TranslateNS } from '@mini-harness/ui-slots/browser/api';
-import type { FileEntry, TreeSnapshot } from './data.ts';
+import type { FileEntry, DirectoryResource } from './data.ts';
 
 const base = (path: string) => path.split('/').at(-1) ?? '';
 const extension = (path: string) => (base(path).split('.').at(-1) ?? '').toLowerCase();
@@ -40,65 +42,87 @@ function fileIcon(path: string) {
   return 'file';
 }
 
-interface TreeProps {
-  tree: TreeSnapshot;
+interface DirectoryProps extends DirectoryResource {
+  active: boolean;
+  signal: AbortSignal;
+  expanded: ReadonlySet<string>;
   preview(path: string): void;
   canPreview: boolean;
   toggle(path: string, open: boolean): void;
-  t: TranslateNS<'files'>;
-  formatError(error: unknown): string;
 }
 
-function TreeRows({ entries, ...props }: TreeProps & { entries: readonly FileEntry[] }) {
-  const { tree, preview, canPreview, toggle, t, formatError } = props;
-  return (
-    <div className="file-tree">
-      {entries.map((entry) => {
-        if (!entry.directory)
-          return (
-            <button
-              key={entry.path}
-              type="button"
-              className="file-entry"
-              title={entry.path}
-              disabled={!canPreview}
-              onClick={() => preview(entry.path)}
-            >
-              <Icon name={fileIcon(entry.path)} />
-              <span>{entry.name}</span>
-            </button>
-          );
-        const open = tree.expanded.has(entry.path);
-        const branch = tree.branches.get(entry.path);
-        return (
-          <details
-            key={entry.path}
-            open={open}
-            onToggle={({ currentTarget }) => {
-              if (currentTarget.open !== open) toggle(entry.path, currentTarget.open);
-            }}
-          >
-            <summary title={entry.path}>
-              <Icon name="chevron" />
-              <Icon name={open ? 'folder-open' : 'folder'} />
-              <span>{entry.name}</span>
-            </summary>
-            {branch?.error !== undefined && (
-              <p className="hint" role="status">
-                {formatError(branch.error)}
-              </p>
-            )}
-            {branch?.data && <TreeRows entries={branch.data} {...props} />}
-          </details>
-        );
-      })}
-      {!entries.length && (
-        <p className="hint" role="status">
-          {t('empty')}
-        </p>
-      )}
-    </div>
+export function bindDirectoryRows(
+  ctx: Context,
+  directories: ResourceProvider<DirectoryResource, FileEntry[]>,
+) {
+  const Rows: ComponentType<DirectoryProps> = ctx.miniSlots.bind(
+    (owner: DirectoryProps) => {
+      const resource = directories.acquire(
+        { workspaceId: owner.workspaceId, path: owner.path },
+        owner.signal,
+      );
+      resource.setActive(owner.active);
+      return { hooks: { entries: resource } };
+    },
+    function DirectoryRows({ useEntries, t, formatError, ...owner }) {
+      const { data, error, pending } = useEntries((value) => value);
+      const { expanded, preview, canPreview, toggle } = owner;
+      return (
+        <div className="file-tree" aria-busy={pending || undefined}>
+          {error !== undefined && (
+            <p className="hint" role="status">
+              {formatError(error)}
+            </p>
+          )}
+          {!data && error === undefined && (
+            <p className="hint" role="status">
+              {t('loadingFiles')}
+            </p>
+          )}
+          {data?.map((entry) => {
+            if (!entry.directory)
+              return (
+                <button
+                  key={entry.path}
+                  type="button"
+                  className="file-entry"
+                  title={entry.path}
+                  disabled={!canPreview}
+                  onClick={() => preview(entry.path)}
+                >
+                  <Icon name={fileIcon(entry.path)} />
+                  <span>{entry.name}</span>
+                </button>
+              );
+            const open = expanded.has(entry.path);
+            return (
+              <details
+                key={entry.path}
+                open={open}
+                onToggle={({ currentTarget }) => {
+                  if (currentTarget.open !== open) toggle(entry.path, currentTarget.open);
+                }}
+              >
+                <summary title={entry.path}>
+                  <Icon name="chevron" />
+                  <Icon name={open ? 'folder-open' : 'folder'} />
+                  <span>{entry.name}</span>
+                </summary>
+                {open && <Rows {...owner} path={entry.path} />}
+              </details>
+            );
+          })}
+          {data?.length === 0 && (
+            <p className="hint" role="status">
+              {t('empty')}
+            </p>
+          )}
+        </div>
+      );
+    },
+    'files',
   );
+  return Rows;
 }
 
 export function FileTree({
@@ -106,16 +130,17 @@ export function FileTree({
   name,
   open,
   refresh,
-  ...props
-}: TreeProps & {
+  children,
+  t,
+}: {
   path: string;
   name: string;
   open(path: string): void;
   refresh(): void;
+  children: ReactNode;
+  t: TranslateNS<'files'>;
 }) {
-  const { tree, t, formatError } = props;
   const crumbs = path === '.' ? [] : path.split('/');
-  const emptyMessage = tree.root.error === undefined ? t('loadingFiles') : formatError(tree.root.error);
   return (
     <section>
       <div className="file-toolbar">
@@ -145,15 +170,7 @@ export function FileTree({
         </nav>
         <IconButton name="refresh" label={t('refreshFiles')} onClick={refresh} />
       </div>
-      <div aria-busy={tree.root.pending || undefined}>
-        {tree.root.data ? (
-          <TreeRows entries={tree.root.data} {...props} />
-        ) : (
-          <p className="hint" role="status">
-            {emptyMessage}
-          </p>
-        )}
-      </div>
+      {children}
     </section>
   );
 }

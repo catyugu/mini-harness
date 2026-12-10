@@ -1,7 +1,4 @@
 export const en = {
-  chooseConfigured: 'Choose a configured model before sending.',
-  imageUnsupported:
-    'The selected model does not support image input. Choose an image-capable model and retry.',
   chooseModel: 'Choose model',
   searchModels: 'Search models',
   configuredModels: 'Configured models',
@@ -18,12 +15,9 @@ export const en = {
   high: 'High',
   xhigh: 'Extra high',
   max: 'Max',
-  modelCommand: 'Choose a configured model',
   pickerUnavailable: 'Model picker is unavailable.',
 } as const;
 export const zh: Record<keyof typeof en, string> = {
-  chooseConfigured: '发送前请选择已配置的模型。',
-  imageUnsupported: '所选模型不支持图像输入。请选择支持图像的模型后重试。',
   chooseModel: '选择模型',
   searchModels: '搜索模型',
   configuredModels: '已配置的模型',
@@ -40,7 +34,6 @@ export const zh: Record<keyof typeof en, string> = {
   high: '高',
   xhigh: '很高',
   max: '最高',
-  modelCommand: '选择已配置的模型',
   pickerUnavailable: '模型选择器不可用。',
 };
 declare module '@mini-harness/ui-slots/browser/api' {

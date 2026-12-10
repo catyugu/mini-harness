@@ -11,8 +11,7 @@
     "./plugin/model-provider": "./src/manifests/provider.ts",
     "./endpoints": "./src/shared/endpoints.ts",
     "./locale/zh.json": "./locale/zh.json",
-    "./sdk/models/endpoints": "./src/shared/endpoints.ts",
-    "./configuration": "./src/server/provider-settings.ts"
+    "./sdk/models/endpoints": "./src/shared/endpoints.ts"
   },
   "dependencies": {
     "@mini-harness/llm": "workspace:*",

@@ -8,6 +8,7 @@ import type { PluginMetadata } from '@mini-harness/plugins/metadata';
 import { pluginEndpoints } from '@mini-harness/plugins/endpoints';
 import { patchSettings } from '@mini-harness/settings/endpoints';
 import { RemoteStore } from '@mini-harness/ui-runtime/remote-store';
+import { createNotifier } from '@mini-harness/ui-runtime/observable';
 import { Button, Icon } from '@mini-harness/ui-components';
 import { en, zh } from './locale.ts';
 
@@ -15,7 +16,6 @@ const optional = (item: PluginMetadata) => !item.id.startsWith('core:');
 interface ControlState {
   pending?: { id: string; enabled: boolean };
   visit: number;
-  failures: Record<string, string>;
 }
 type Outcome = { kind: 'savedServer' | 'failedToStart' | 'error'; error: unknown } | null;
 function outcomeText(value: Outcome, t: TranslateNS<'plugins'>, formatError: (error: unknown) => string) {
@@ -64,43 +64,19 @@ function Toggle({
 const setup = async (ctx: Context) => {
   ctx.locale.register('plugins', { en, zh });
   const { miniPages: pages, miniSettings: settings, miniBrowserProfile: browserProfile } = ctx;
-  const plugins = new RemoteStore(() => remoteCall(ctx, pluginEndpoints.list, {}));
+  const plugins = new RemoteStore(ctx.fiber.signal, () => remoteCall(ctx, pluginEndpoints.list, {}));
   await plugins.refresh();
   ctx.miniProjections.register('plugins', plugins);
-  const listeners = new Set<() => void>();
-  let state: ControlState = { visit: 0, failures: {} };
+  const notifications = createNotifier(ctx.fiber.signal, (error) => ctx.logger.error(error));
+  let state: ControlState = { visit: 0 };
   const controls = {
     getSnapshot: () => state,
-    subscribe(listener: () => void) {
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-      };
-    },
+    subscribe: notifications.subscribe,
   };
   function publish(next: ControlState) {
     state = next;
-    for (const listener of listeners) {
-      try {
-        listener();
-      } catch (error) {
-        ctx.logger.error(error);
-      }
-    }
+    notifications.notify();
   }
-  function failures() {
-    publish({
-      ...state,
-      failures: Object.fromEntries(
-        plugins.getSnapshot().flatMap(({ id }) => {
-          const failure = browserProfile.failure(id);
-          return failure ? [[id, failure]] : [];
-        }),
-      ),
-    });
-  }
-  ctx.on('browser/plugin-failures', failures);
-  ctx.effect(() => plugins.subscribe(failures));
   async function setEnabled(id: string, enabled: boolean, signal: AbortSignal): Promise<Outcome> {
     if (state.pending) return null;
     publish({ ...state, pending: { id, enabled } });
@@ -129,7 +105,8 @@ const setup = async (ctx: Context) => {
         return { kind: 'savedServer', error };
       }
       const error =
-        browserProfile.failure(id) ?? plugins.getSnapshot().find((plugin) => plugin.id === id)?.error;
+        browserProfile.failures.getSnapshot().get(id) ??
+        plugins.getSnapshot().find((plugin) => plugin.id === id)?.error;
       return enabled && error ? { kind: 'failedToStart', error } : null;
     } catch (error) {
       return { kind: 'error', error };
@@ -200,12 +177,17 @@ const setup = async (ctx: Context) => {
     <Slot outlet={configuration} entryKey={id} signal={signal} />
   );
   const Catalog = ctx.miniSlots.bind(
-    (_owner: SlotViewProps) => ({ hooks: { plugins, controls, configuration }, setEnabled, Configuration }),
+    (_owner: SlotViewProps) => ({
+      hooks: { plugins, controls, configuration, failures: browserProfile.failures },
+      setEnabled,
+      Configuration,
+    }),
     function Catalog({
       signal,
       usePlugins,
       useControls,
       useConfiguration,
+      useFailures,
       setEnabled,
       Configuration,
       t,
@@ -213,7 +195,8 @@ const setup = async (ctx: Context) => {
       formatError,
     }) {
       const snapshot = usePlugins((value) => value);
-      const { pending, failures } = useControls((value) => value);
+      const { pending } = useControls((value) => value);
+      const failures = useFailures((value) => value);
       const views = useConfiguration((value) => value);
       const [detail, setDetail] = useState<string>();
       const [status, setStatus] = useState<Outcome>(null);
@@ -270,7 +253,7 @@ const setup = async (ctx: Context) => {
                   <h1>{text(entry.title)}</h1>
                   <p className="hint">{text(entry.description)}</p>
                 </header>
-                <p className="hint">{failures[entry.id] ?? entry.error}</p>
+                <p className="hint">{failures.get(entry.id) ?? entry.error}</p>
                 <Configuration key={entry.id} id={entry.id} signal={signal} />
               </section>
             ) : (
@@ -279,7 +262,7 @@ const setup = async (ctx: Context) => {
                   <h2>{t(group.id)}</h2>
                   {!group.items.length && <p className="hint">{t('empty')}</p>}
                   {group.items.map((plugin) => {
-                    const description = failures[plugin.id] ?? plugin.error ?? text(plugin.description);
+                    const description = failures.get(plugin.id) ?? plugin.error ?? text(plugin.description);
                     return (
                       <article className="catalog-row" key={plugin.id}>
                         <button
@@ -322,6 +305,7 @@ const setup = async (ctx: Context) => {
       );
     },
     'plugins',
+    ['settings.plugin'],
   );
   const ButtonView = ctx.miniSlots.bind(
     (_owner: SlotViewProps) => ({

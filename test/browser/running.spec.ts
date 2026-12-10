@@ -5,7 +5,12 @@ import { parse } from 'yaml';
 import { join } from 'node:path';
 import { writeJson } from '@mini-harness/platform/json';
 import type { ProfileEntry } from '@mini-harness/plugin-api/configuration';
-import { addWebProfileEntries, browserTest as test, startIsolatedHost } from '../support/browser.ts';
+import {
+  addWebProfileEntries,
+  browserTest as test,
+  settingsSection,
+  startIsolatedHost,
+} from '../support/browser.ts';
 
 test('live Markdown survives reconnection and history remounting, then finalizes from source', async ({
   page,
@@ -45,32 +50,23 @@ test('live Markdown survives reconnection and history remounting, then finalizes
 import { jsx } from 'react/jsx-runtime';
 export const inject = ['miniSessions', 'miniSelection', 'miniSlots', 'locale'];
 export function apply(ctx) {
-  let session;
+  const current = ctx.miniSessions.current;
   let retained;
   const retention = new AbortController();
   window.addEventListener('release-retained-session', () => retention.abort(), { once: true, signal: ctx.fiber.signal });
-  let unsubscribe;
-  const listeners = new Set();
-  const notify = () => { for (const listener of listeners) listener(); };
-  function select() {
-    unsubscribe?.();
-    const id = ctx.miniSelection.activeConversation;
-    session = id ? ctx.miniSessions.acquire(id, AbortSignal.any([ctx.fiber.signal, ctx.miniSelection.signal])) : undefined;
+  const retain = () => {
+    const session = current.current();
     if (session && !retained) {
-      retained = ctx.miniSessions.acquire(id, AbortSignal.any([ctx.fiber.signal, retention.signal]));
+      retained = ctx.miniSessions.acquire(session.id, AbortSignal.any([ctx.fiber.signal, retention.signal]));
       document.body.dataset.sharedSession = String(retained === session);
       document.body.dataset.retainedSession = 'active';
       retained.signal.addEventListener('abort', () => { document.body.dataset.retainedSession = 'released'; }, { once: true });
     }
-    unsubscribe = session?.subscribe(notify);
-    notify();
-  }
-  ctx.on('selection/changed', select);
-  ctx.effect(() => () => { unsubscribe?.(); listeners.clear(); });
-  select();
-  const current = { getSnapshot: () => session?.getSnapshot(), subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener); } };
+  };
+  ctx.effect(() => current.identity.subscribe(retain));
+  retain();
   const remove = ctx.miniSlots.register('conversation.history', ctx.miniSlots.bind(() => ({ hooks: { session: current } }), function History({ useSession }) {
-    return jsx('div', { 'aria-label': 'Replacement history', children: useSession(value => value?.partial) });
+    return jsx('div', { 'aria-label': 'Replacement history', children: useSession(value => value?.data?.partial) });
   }, 'common'), { key: 'history', priority: 1 });
   window.addEventListener('restore-history', remove, { once: true, signal: ctx.fiber.signal });
   window.addEventListener('replace-composer', () => {
@@ -96,12 +92,43 @@ export function apply(ctx) {
     const replacement = page.getByLabel('Replacement history');
     await expect(replacement).toHaveText(opening);
     let connections = 0;
-    await page.route(/\/api\/sessions\/[^/]+\/events\?/, (route) =>
-      ++connections === 1 ? route.abort('connectionreset') : route.continue(),
-    );
+    let baselines = 0;
+    let disconnectIdle = false;
+    page.on('request', (request) => {
+      if (/\/api\/sessions\/[^/]+\/history$/.test(request.url())) baselines++;
+    });
+    await page.route(/\/api\/sessions\/[^/]+\/events\?/, async (route) => {
+      connections++;
+      if (disconnectIdle) {
+        disconnectIdle = false;
+        return route.abort('connectionreset');
+      }
+      if (connections === 1) return route.abort('connectionreset');
+      if (connections === 2) {
+        const id = new URL(route.request().url()).pathname.split('/').at(-2);
+        const response = await page.request.get(host.url + '/api/sessions/' + id + '/history', {
+          headers: { Authorization: 'Bearer ' + host.token },
+        });
+        const baseline = await response.json();
+        return route.fulfill({
+          status: 200,
+          contentType: 'application/x-ndjson',
+          body:
+            JSON.stringify({
+              type: 'delta',
+              epoch: baseline.epoch,
+              sequence: baseline.sequence + 2,
+              text: 'MUST NOT APPEAR',
+            }) + '\n',
+        });
+      }
+      return route.continue();
+    });
     await page.reload();
     await expect(replacement).toHaveText(opening);
-    await expect.poll(() => connections).toBeGreaterThan(1);
+    await expect.poll(() => connections).toBeGreaterThan(2);
+    await expect.poll(() => baselines).toBeGreaterThan(1);
+    await expect(replacement).not.toContainText('MUST NOT APPEAR');
     await page.evaluate(() => window.dispatchEvent(new Event('restore-history')));
     const heading = history.getByRole('heading', { name: 'Beginning of the response' });
     const answers = history.locator('.message.assistant');
@@ -157,6 +184,16 @@ export function apply(ctx) {
     await send.click();
     await expect(formula).toHaveCount(2);
     expect(await answers.last().innerHTML()).toBe(finalHtml);
+    await expect(page.getByLabel('Latest run')).toHaveAttribute('data-state', 'completed');
+    const beforeReconnect = connections;
+    const beforeBaseline = baselines;
+    await page.getByRole('button', { name: 'New conversation', exact: true }).click();
+    disconnectIdle = true;
+    await page.getByRole('button', { name: 'Keep working', exact: true }).click();
+    await expect.poll(() => connections).toBeGreaterThan(beforeReconnect + 1);
+    await expect(page.getByLabel('Latest run')).toContainText('Completed');
+    await expect(page.locator('#runError')).toBeEmpty();
+    expect(baselines).toBe(beforeBaseline + 1);
   } finally {
     finish();
   }
@@ -168,6 +205,8 @@ test('the composer can queue, stop and interrupt responses without mixing their 
 }) => {
   let finish = () => {};
   let waitingForQueue = false;
+  const discardRequest = Promise.withResolvers<void>();
+  const stopReceipt = Promise.withResolvers<void>();
   const { host } = await launch({
     reply({ messages }) {
       const input = messages.at(-1)?.content;
@@ -188,51 +227,115 @@ test('the composer can queue, stop and interrupt responses without mixing their 
     },
   });
   try {
+    let subscriptions = 0;
+    page.on('request', (request) => {
+      const url = new URL(request.url());
+      if (/\/api\/sessions\/[^/]+\/events$/.test(url.pathname)) {
+        subscriptions++;
+        expect(url.searchParams.has('run')).toBe(false);
+      }
+    });
     await page.goto(host.url + '/#token=' + host.token);
     const prompt = page.getByRole('textbox', { name: 'Message', exact: true });
-    const mode = page.getByRole('button', { name: /^Message sending mode:/ });
+    const setMode = async (value: 'queue' | 'interrupt') => {
+      await page.getByRole('button', { name: 'Settings', exact: true }).click();
+      await settingsSection(page, 'General').click();
+      const mode = page.getByRole('combobox', { name: 'Message sending mode' });
+      await mode.selectOption(value);
+      await expect(mode).toBeEnabled();
+      await page.getByRole('button', { name: 'Close settings' }).click();
+    };
+    const stop = page.getByRole('button', { name: 'Stop response' });
     const answers = page.locator('.message.assistant');
     await prompt.fill('Wait for the queue');
     await page.getByRole('button', { name: 'Send', exact: true }).click();
     await expect.poll(() => waitingForQueue).toBe(true);
-    await mode.click();
-    await page.getByRole('option', { name: 'Queue', exact: true }).click();
-    const send = page.getByRole('button', { name: 'Send with Queue', exact: true });
+    await expect(stop).toBeVisible();
+    await setMode('queue');
+    const send = page.getByRole('button', { name: 'Send', exact: true });
     await prompt.fill('Discard this instruction');
+    await expect(stop).toHaveCount(0);
     await send.click();
+    await expect(stop).toBeVisible();
     const discard = page.getByRole('button', { name: 'Cancel queued message: Discard this instruction' });
+    const queueRoute = '**/api/sessions/*/queue/*';
+    await page.route(queueRoute, async (route) => {
+      await discardRequest.promise;
+      await route.continue();
+    });
+    const discarding = page.waitForRequest((request) => request.method() === 'DELETE');
     await discard.click();
-    await expect(discard).toBeHidden();
+    await discarding;
+    await page.getByRole('button', { name: 'New conversation', exact: true }).click();
+    await prompt.fill('Independent draft');
+    await expect(send).toBeEnabled();
+    await page.getByRole('button', { name: 'Wait for the queue', exact: true }).click();
+    await expect(discard).toBeVisible();
     await prompt.fill('Continue');
+    await expect(send).toBeDisabled();
+    discardRequest.resolve();
+    await expect(discard).toBeHidden();
+    await expect(send).toBeEnabled();
+    await page.unroute(queueRoute);
     await send.click();
     await expect(page.getByText('Queue · Continue', { exact: true })).toBeVisible();
+    const activeSubscription = subscriptions;
     finish();
     await expect(answers).toHaveText(['First reply', 'Queue delivered']);
-    await expect(mode).toBeHidden();
+    expect(subscriptions).toBe(activeSubscription);
+    await expect(page.getByRole('button', { name: /^Message sending mode:/ })).toHaveCount(0);
     await prompt.fill('Wait for Stop');
     await page.getByRole('button', { name: 'Send', exact: true }).click();
     const stopped = page.getByRole('heading', { name: 'Stoppable response' });
     await expect(stopped).toBeVisible();
     await expect(answers.locator('.katex')).toHaveCount(0);
+    const stopRoute = '**/api/sessions/*/runs/*/cancel';
+    await page.route(stopRoute, async (route) => {
+      const response = await route.fetch();
+      expect(response.ok()).toBe(true);
+      await stopReceipt.promise;
+      await route.fulfill({ status: 503, json: { error: 'Old conversation stop receipt failed' } });
+    });
     await page.getByRole('button', { name: 'Stop response' }).click();
     await expect(page.getByLabel('Latest run')).toHaveAttribute('data-state', 'cancelled');
+    await page.getByRole('button', { name: 'New conversation', exact: true }).click();
+    await expect(prompt).toHaveText('Independent draft');
+    await expect(send).toBeEnabled();
+    await page.getByRole('button', { name: 'Wait for the queue', exact: true }).click();
+    await expect(page.getByLabel('Latest run')).toHaveAttribute('data-state', 'cancelled');
+    await prompt.fill('Wait to interrupt');
+    await expect(send).toBeDisabled();
+    const released = page.waitForEvent('requestfailed', (request) =>
+      /\/api\/sessions\/[^/]+\/events\?/.test(request.url()),
+    );
+    await page.getByRole('button', { name: 'New conversation', exact: true }).click();
+    await expect(prompt).toHaveText('Independent draft');
+    stopReceipt.resolve();
+    await released;
+    await page.unroute(stopRoute);
+    await expect(
+      page.getByRole('status').filter({ hasText: 'Old conversation stop receipt failed' }),
+    ).toBeHidden();
+    await page.getByRole('button', { name: 'Wait for the queue', exact: true }).click();
+    await expect(prompt).toHaveText('Wait to interrupt');
+    await expect(send).toBeEnabled();
     await expect(answers.locator('.katex')).toHaveCount(1);
     await expect(stopped).toHaveCount(1);
     finish();
-    await prompt.fill('Wait to interrupt');
     await page.getByRole('button', { name: 'Send', exact: true }).click();
     const interrupted = page.getByRole('heading', { name: 'Interrupted response' });
     await expect(interrupted).toBeVisible();
-    await mode.click();
-    await page.getByRole('option', { name: 'Interrupt', exact: true }).click();
+    await setMode('interrupt');
     await prompt.fill('New reply');
-    await page.getByRole('button', { name: 'Send with Interrupt' }).click();
+    await page.getByRole('button', { name: 'Send', exact: true }).click();
     await expect(page.getByText('Run interrupted', { exact: true })).toBeVisible();
     await expect(answers).toHaveCount(5);
     await expect(answers.last()).toHaveText('New reply after interruption');
     await expect(interrupted).toHaveCount(1);
     await expect(stopped).toHaveCount(1);
   } finally {
+    discardRequest.resolve();
+    stopReceipt.resolve();
     finish();
   }
 });
@@ -281,5 +384,125 @@ test('an open tab recovers credentials and reconnects to the same instance after
   } finally {
     await page.close();
     await restarted.stop();
+  }
+});
+
+test('accepted steering is visible once in history and clearing the queue preserves it', async ({
+  page,
+  launch,
+}) => {
+  const held = Promise.withResolvers<void>();
+  const { host, mock } = await launch({
+    reply({ messages }) {
+      if (messages.at(-1)?.content !== 'Start steering') return 'Steering delivered';
+      return (async function* () {
+        yield 'Working';
+        await held.promise;
+      })();
+    },
+  });
+  try {
+    await page.goto(host.url + '/#token=' + host.token);
+    const prompt = page.getByRole('textbox', { name: 'Message', exact: true });
+    const send = page.getByRole('button', { name: 'Send', exact: true });
+    const stop = page.getByRole('button', { name: 'Stop response' });
+    const mode = async (value: 'steer' | 'queue') => {
+      await page.getByRole('button', { name: 'Settings', exact: true }).click();
+      await settingsSection(page, 'General').click();
+      const setting = page.getByRole('combobox', { name: 'Message sending mode' });
+      await setting.selectOption(value);
+      await expect(setting).toBeEnabled();
+      await page.getByRole('button', { name: 'Close settings' }).click();
+    };
+    await prompt.fill('Start steering');
+    await send.click();
+    await expect(page.locator('.message.assistant')).toHaveText('Working');
+    await mode('steer');
+    for (const text of ['First steer', 'Second steer']) {
+      await prompt.fill(text);
+      await expect(stop).toHaveCount(0);
+      await send.click();
+      await expect(page.locator('.message.user').filter({ hasText: text })).toHaveCount(1);
+    }
+    await expect(page.locator('#queuedMessages')).toBeHidden();
+    await prompt.press('Enter');
+    await expect(stop).toBeVisible();
+    await expect(page.getByLabel('Latest run')).toHaveAttribute('data-state', 'running');
+    await mode('queue');
+    for (const text of ['Discard first', 'Discard second']) {
+      await prompt.fill(text);
+      await send.click();
+    }
+    await page.getByRole('button', { name: 'Clear queue', exact: true }).click();
+    await expect(page.locator('#queuedMessages')).toBeHidden();
+    await expect(page.locator('.message.user')).toHaveText(['Start steering', 'First steer', 'Second steer']);
+    held.resolve();
+    await expect(page.getByLabel('Latest run')).toHaveAttribute('data-state', 'completed');
+    await expect(page.locator('.message.user')).toHaveText(['Start steering', 'First steer', 'Second steer']);
+    const messages = mock.requests.at(-1)?.messages;
+    expect(JSON.stringify(messages)).toContain('First steer');
+    expect(JSON.stringify(messages)).toContain('Second steer');
+    expect(JSON.stringify(messages)).not.toContain('Discard first');
+  } finally {
+    held.resolve();
+  }
+});
+
+test('terminal indicators acknowledge visible results, persist receipts, and ignore cancellation', async ({
+  page,
+  launch,
+}) => {
+  let finish = () => {};
+  const { host } = await launch({
+    reply({ messages }) {
+      const input = messages.at(-1)?.content;
+      return (async function* () {
+        yield 'Working on ' + input;
+        await new Promise<void>((resolve) => {
+          finish = resolve;
+        });
+        if (input === 'Fail unseen') throw new Error('Provider failed');
+        yield '\nDone';
+      })();
+    },
+  });
+  try {
+    await page.setViewportSize({ width: 1440, height: 760 });
+    await page.goto(host.url + '/#token=' + host.token);
+    const prompt = page.getByRole('textbox', { name: 'Message', exact: true });
+    const send = page.getByRole('button', { name: 'Send', exact: true });
+    await prompt.fill('Complete unseen');
+    await send.click();
+    const session = page.getByRole('button', { name: 'Complete unseen', exact: true });
+    const indicator = session.locator('..').locator('.session-indicator');
+    await expect(indicator).toHaveAttribute('data-state', 'running');
+    await expect(page.locator('.message.assistant')).toContainText('Working on Complete unseen');
+    await page.getByRole('button', { name: 'Settings', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Close settings' })).toBeVisible();
+    finish();
+    await expect(indicator).toHaveAttribute('data-state', 'completed');
+    await page.getByRole('button', { name: 'Close settings' }).click();
+    await expect(indicator).toHaveCount(0);
+    await page.reload();
+    await expect(session).toBeVisible();
+    await expect(indicator).toHaveCount(0);
+    await prompt.fill('Fail unseen');
+    await send.click();
+    await expect(page.locator('.message.assistant').last()).toContainText('Working on Fail unseen');
+    await page.getByRole('button', { name: 'New conversation', exact: true }).click();
+    finish();
+    await expect(indicator).toHaveAttribute('data-state', 'failed');
+    await session.click();
+    await expect(page.locator('.run-termination[data-state=failed]')).toBeVisible();
+    await expect(indicator).toHaveCount(0);
+    await prompt.fill('Stop this');
+    await send.click();
+    await expect(page.locator('.message.assistant').last()).toContainText('Working on Stop this');
+    await page.getByRole('button', { name: 'Stop response' }).click();
+    await expect(page.getByLabel('Latest run')).toHaveAttribute('data-state', 'cancelled');
+    await page.getByRole('button', { name: 'New conversation', exact: true }).click();
+    await expect(indicator).toHaveCount(0);
+  } finally {
+    finish();
   }
 });

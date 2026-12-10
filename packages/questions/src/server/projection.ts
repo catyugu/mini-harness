@@ -1,7 +1,9 @@
-import { transcriptMessage } from '@mini-harness/conversation-execution/transcript';
-import { toolRecord } from '@mini-harness/conversation-execution/tool-journal';
+import { defineProjection } from '@mini-harness/sessions/projection';
+import type { SessionLogReader } from '@mini-harness/sessions/log-api';
+import { transcriptMessage } from '@mini-harness/conversation/transcript';
+import { toolRecord } from '@mini-harness/conversation/tool-journal';
 import { recordIn, type SessionEntry } from '@mini-harness/sessions/log-api';
-import { sessionEvent, type RunInfo } from '@mini-harness/conversation-execution/api';
+import { sessionEvent, type RunInfo } from '@mini-harness/conversation/api';
 import type { NativeAssistantMessage, ToolCallPart } from '@mini-harness/llm/api';
 import { callKey, type QuestionBatch, toolName } from '../shared/questions.ts';
 import { readQuestions } from '../shared/schema.ts';
@@ -34,53 +36,59 @@ export function questionRecord(entry: SessionEntry): ReturnType<typeof transcrip
     return { runId: journal.runId, message: journal.result };
 }
 
-export function projectQuestions(
-  branch: readonly SessionEntry[],
-  runs: readonly RunInfo[],
-  activeRun: string | undefined,
-  deadlineFor: (key: string) => number | undefined,
-) {
-  const batches = new Map<string, QuestionBatch>();
-  const settlements = new Map(runs.map(({ id, state }) => [id, state]));
-  for (const entry of branch) {
+interface ProjectedQuestion {
+  batch: QuestionBatch;
+  finished?: boolean;
+}
+
+const questions = defineProjection({
+  source: 'branch',
+  initial: () => new Map<string, ProjectedQuestion>(),
+  apply(batches, entry) {
     const event = sessionEvent(entry);
-    if (event?.namespace === 'questions') {
-      const batch = batches.get(event.key);
-      if (batch) batches.set(event.key, { ...batch, state: 'answered', reply: event.text });
-      continue;
-    }
     const answer = questionAnswer(entry);
-    if (answer) {
-      const key = callKey(answer);
-      const batch = batches.get(key);
-      if (batch) batches.set(key, { ...batch, state: 'answered', reply: answer.reply });
-      continue;
+    if (event?.namespace === 'questions' || answer) {
+      const key = answer ? callKey(answer) : event!.key;
+      const value = batches.get(key);
+      if (value) value.batch = { ...value.batch, state: 'answered', reply: answer?.reply ?? event!.text };
+      return;
     }
     const record = questionRecord(entry);
-    if (!record) continue;
+    if (!record) return;
     const { message, runId } = record;
     if (message.role === 'assistant') {
-      const state = settlements.get(runId) === 'interrupted' ? 'pending' : 'closed';
       for (const part of message.content) {
         if (!isQuestionCall(part)) continue;
         const questions = readQuestions(part.arguments);
         if (!questions) continue;
         const call = { runId, callId: part.id, questions };
-        const key = callKey(call);
-        const deadline = activeRun === runId ? deadlineFor(key) : undefined;
-        batches.set(
-          key,
-          deadline === undefined ? { ...call, state } : { ...call, state: 'waiting', deadline },
-        );
+        batches.set(callKey(call), { batch: { ...call, state: 'closed' } });
       }
     } else if (message.role === 'toolResult') {
-      const key = callKey({ runId, callId: message.toolCallId });
-      const batch = batches.get(key);
-      if (!batch || batch.state === 'answered') continue;
-      const pending = message.state === 'finished' && (settlements.has(runId) || activeRun === runId);
-      batches.set(key, { ...batch, state: pending ? 'pending' : 'closed' });
+      const value = batches.get(callKey({ runId, callId: message.toolCallId }));
+      if (value) value.finished = message.state === 'finished';
     }
-  }
+  },
+  view: (batches) => batches,
+});
 
-  return [...batches.values()];
+export function projectQuestions(
+  log: SessionLogReader,
+  runs: readonly RunInfo[],
+  activeRun: string | undefined,
+  deadlineFor: (key: string) => number | undefined,
+) {
+  const settlements = new Map(runs.map(({ id, state }) => [id, state]));
+  return [...questions(log)].map(([key, { batch, finished }]): QuestionBatch => {
+    if (batch.state === 'answered') return batch;
+    const { runId } = batch;
+    if (finished !== undefined)
+      return {
+        ...batch,
+        state: finished && (settlements.has(runId) || activeRun === runId) ? 'pending' : 'closed',
+      };
+    const deadline = activeRun === runId ? deadlineFor(key) : undefined;
+    if (deadline !== undefined) return { ...batch, state: 'waiting', deadline };
+    return { ...batch, state: settlements.get(runId) === 'interrupted' ? 'pending' : 'closed' };
+  });
 }

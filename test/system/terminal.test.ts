@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { fixture, waitUntil, editConfiguration } from '../support/api-fixture.ts';
 import { existsSync, mkdirSync, truncateSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { StreamEvent } from '@mini-harness/conversation-execution/stream';
+import type { StreamEvent } from '@mini-harness/conversation/stream';
 import { realpath } from 'node:fs/promises';
 
 type Request = Awaited<ReturnType<typeof fixture>>['request'];
@@ -264,7 +264,7 @@ test('foreground Shell streams live output and commits one final result', async 
   const { app, paths, request } = await fixture(t, ({ messages }) =>
     messages.at(-1)?.role === 'tool' ? 'Done' : { tool: 'shell', args: { command, timeoutMs: 15000 } },
   );
-  const { harnessConversationExecution: runs, harnessSessions: sessions } = app.runtime.ctx;
+  const { harnessConversation: runs, harnessSessions: sessions } = app.runtime.ctx;
   const { id } = await sessions.create();
   const events: StreamEvent[] = [];
   const work = sendRun(app.runtime.ctx, id, 'Stream shell output', (event) => events.push(event));
@@ -314,6 +314,7 @@ test('dangerous Shell commands start only after approval and grants match exact 
   const first = await pendingApproval(request);
   assert.equal((await request('/session-summaries?id=' + session.id)).body[0].waitingForUser, true);
   assert.equal(first.message, command);
+  assert.deepEqual(first.title, { en: 'Dangerous command: recursive removal', zh: '危险命令：递归删除' });
   assert.equal((await request('/approvals', 'POST', { id: first.id, choice: 'automatic' })).status, 400);
   await decideApproval(request, first.id, 'deny');
   assert.equal((await denied).state, 'denied');

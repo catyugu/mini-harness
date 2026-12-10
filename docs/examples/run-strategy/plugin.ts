@@ -1,6 +1,6 @@
 import type { Context } from 'mini-harness/cordis';
 import type { Sessions } from 'mini-harness/sessions';
-import type { RunExecution } from 'mini-harness/conversation-execution/strategy';
+import type { RunExecution } from 'mini-harness/conversation/strategy';
 
 export const inject = ['harnessSessions'];
 export const provide = ['harnessRunExecution'];
@@ -10,8 +10,14 @@ export function apply(ctx: Context) {
   ctx.provide('harnessRunExecution', {
     provider: ctx,
     async execute(scope, sessionId, input) {
-      const item = await input.deliver();
-      if (!item) return;
+      let text = '';
+      const received = await input.advance({
+        prepare: async (item) => {
+          text = item.text;
+          return { content: [{ type: 'text', text }, ...item.images] };
+        },
+      });
+      if (!received) return;
       input.task.signal.throwIfAborted();
       const owner = { pluginId: 'run-strategy', instanceId: 'run-strategy' };
       const records = scope.get('harnessRunRecords');
@@ -27,7 +33,7 @@ export function apply(ctx: Context) {
       });
       records.append(id, 'text', 'Preparing echo');
       sessions.records(sessionId, owner).append({}, { id, kind: 'status', title: 'Echo complete' });
-      const answer = 'Scoped echo: ' + item.text;
+      const answer = 'Scoped echo: ' + text;
       input.assistant({
         role: 'assistant',
         content: [{ type: 'text', text: answer }],

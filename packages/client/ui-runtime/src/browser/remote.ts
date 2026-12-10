@@ -41,12 +41,14 @@ export async function* stream<E extends Endpoint>(
   contract: E,
   input: InputOf<E>,
   signal?: AbortSignal,
+  onOpen?: () => void,
 ): AsyncIterable<OutputOf<E>> {
   const response = await request(contract, input, signal);
   if (!response.body) throw new InvalidResponse('Missing response stream: ' + contract.path);
   const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
   let buffer = '';
   try {
+    onOpen?.();
     for (;;) {
       const { value, done } = await reader.read();
       if (done) break;

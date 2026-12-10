@@ -1,7 +1,8 @@
-import { modelRecord } from '@mini-harness/conversation-execution/model-requests';
-import { contextSplice, storedMessage } from '@mini-harness/conversation-execution/model-context';
+import { modelRecord } from '@mini-harness/conversation/model-requests';
+import { contextSplice, storedMessage } from '@mini-harness/conversation/model-context';
 import type { ModelAttemptMetrics, NativeUsage } from '@mini-harness/llm/api';
-import type { SessionEntry, SessionLogPort } from '@mini-harness/sessions/log-api';
+import type { SessionEntry, SessionLogReader } from '@mini-harness/sessions/log-api';
+import { defineProjection } from '@mini-harness/sessions/projection';
 import type { ContextOccupancy, ContextState, TokenTotals } from '../shared/state.ts';
 
 type Observation = { id: string; parentId: string | null } & (
@@ -41,7 +42,7 @@ function occupancy(
   return { ...measured, model, total: measured.system + measured.tools + measured.messages };
 }
 
-function observe(log: StatisticsLog, entry: SessionEntry): Observation | undefined {
+function observe(log: SessionLogReader, entry: SessionEntry): Observation | undefined {
   const { id, parentId } = entry;
   const record = modelRecord(entry);
   if (record?.type === 'model-attempt') {
@@ -168,47 +169,12 @@ class BranchStatistics {
   }
 }
 
-type StatisticsLog = Pick<SessionLogPort, 'entries' | 'entry'>;
-
-export class Statistics {
-  private cursor = 0;
-  private readonly observations: Observation[] = [];
-  private aggregate = new BranchStatistics();
-  private leaf: string | null = null;
-
-  constructor(private readonly log: StatisticsLog) {}
-
-  read(leaf: string | null) {
-    const cursor = this.cursor;
-    let start = this.observations.length;
-    for (const entry of this.log.entries(cursor)) {
-      this.cursor = entry.seq;
-      const observation = observe(this.log, entry);
-      if (observation) this.observations.push(observation);
-    }
-    const ancestry = new Set<string | null>();
-    let ancestor = leaf;
-    while (ancestor !== this.leaf && ancestor !== null) {
-      const link = this.log.entry(ancestor)!;
-      if (link.seq <= cursor) break;
-      ancestry.add(ancestor);
-      ancestor = link.parentId;
-    }
-    if (ancestor !== this.leaf) {
-      // Revisions can select any earlier prefix. Only this case replays previous observations.
-      this.aggregate = new BranchStatistics();
-      start = 0;
-      ancestry.clear();
-      for (ancestor = leaf; ancestor !== null; ancestor = this.log.entry(ancestor)!.parentId)
-        ancestry.add(ancestor);
-    }
-    ancestry.add(ancestor);
-    for (const observation of this.observations.slice(start)) {
-      const operational = observation.type === 'model-attempt' || observation.type === 'model-request';
-      if (ancestry.has(operational ? observation.parentId : observation.id))
-        this.aggregate.append(observation);
-    }
-    this.leaf = leaf;
-    return this.aggregate.read();
-  }
-}
+export const statistics = defineProjection({
+  source: 'branch-log',
+  initial: () => new BranchStatistics(),
+  apply(aggregate, entry, log) {
+    const observation = observe(log, entry);
+    if (observation) aggregate.append(observation);
+  },
+  view: (aggregate) => aggregate.read(),
+});

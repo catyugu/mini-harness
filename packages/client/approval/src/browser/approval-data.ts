@@ -21,7 +21,7 @@ declare module 'mini-harness/cordis' {
 }
 
 export async function setupApprovalData(ctx: Context) {
-  const store = new RemoteStore(() => remoteCall(ctx, approvalEndpoints.list, {}));
+  const store = new RemoteStore(ctx.fiber.signal, () => remoteCall(ctx, approvalEndpoints.list, {}));
   await store.refresh();
   ctx.miniProjections.register('approvals', store);
   const defaults = ctx.miniConfig.resolve('approval');

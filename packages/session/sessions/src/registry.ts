@@ -16,7 +16,7 @@ import {
   storeAttachments,
   deleteAttachments,
 } from './attachments.ts';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import type { WorkspacePort } from '@mini-harness/workspaces/api';
 import type {
   PluginRecordQuery,
@@ -47,7 +47,7 @@ export class SessionRegistry implements Sessions {
   private readonly deleting = new Set<string>();
   private readonly resources = new Set<SessionResources>();
   private readonly deletions = new Set<Promise<string[]>>();
-  private readonly logs = new Map<string, SessionLog>();
+  private readonly histories = new Map<string, SessionHistory>();
   private readonly runtimeScopes = new Map<string, ScopeKey>();
   private readonly indexes = new Map<string, HistoryIndex>();
   private readonly logErrors = new Map<string, string>();
@@ -184,13 +184,14 @@ export class SessionRegistry implements Sessions {
 
   dispose() {
     this.closing = true;
-    for (const log of this.logs.values()) log.close();
-    this.logs.clear();
+    for (const history of this.histories.values()) if (history instanceof SessionLog) history.close();
+    this.histories.clear();
   }
 
   private newSession(
     { ownerId = null, title, workspaceId }: SessionCreation,
     origin: SessionOrigin | null,
+    id: string = randomUUID(),
   ): SessionRecord {
     this.assertOpen();
     this.assertCatalogValid();
@@ -210,7 +211,7 @@ export class SessionRegistry implements Sessions {
       workspaces.resolveRoot(workspace.path, workspace.id);
     }
     return {
-      id: randomUUID(),
+      id,
       title: title?.slice(0, 140) || 'New conversation',
       titleSource: title ? 'manual' : 'auto',
       workspaceId: targetWorkspace,
@@ -239,13 +240,28 @@ export class SessionRegistry implements Sessions {
   ) {
     return this.transactResources(async () => {
       await this.cleanResources();
+      let id: string | undefined;
+      if (initial.key !== undefined) {
+        if (typeof initial.key !== 'string' || !initial.key || initial.key.length > 256)
+          throw new DomainError('invalid_input', 'Invalid Session initialization key');
+        const hash = createHash('sha256').update(initial.key).digest('hex').slice(0, 32);
+        id = [
+          hash.slice(0, 8),
+          hash.slice(8, 12),
+          hash.slice(12, 16),
+          hash.slice(16, 20),
+          hash.slice(20),
+        ].join('-');
+        if (this.get(id)) return this.assertAvailable(id);
+      }
       const source = origin === null ? undefined : this.assertAvailable(origin.sessionId);
       let creation = input;
       if (source) {
         const { title = `Branch · ${source.title}`.slice(0, 140) } = input;
         creation = { ...input, title, workspaceId: source.workspaceId };
       }
-      const session = Object.freeze(this.newSession(creation, origin));
+      const session = Object.freeze(this.newSession(creation, origin, id));
+      initial.validate?.(session);
       const history = new SessionHistory(session.id);
       if (origin !== null) {
         this.inspectLog(origin.sessionId, (log) => {
@@ -385,6 +401,7 @@ export class SessionRegistry implements Sessions {
   }
 
   private fault(id: string, error: unknown) {
+    this.histories.delete(id);
     const detail = error instanceof Error ? error.message : String(error);
     if (this.logErrors.get(id) === detail) return;
     this.logErrors.set(id, detail);
@@ -418,7 +435,7 @@ export class SessionRegistry implements Sessions {
   }
 
   private readEntry(id: string, entryId: string, index: HistoryIndex) {
-    const log = this.logs.get(id);
+    const log = this.histories.get(id);
     if (log) return log.entry(entryId);
     const seq = index.entries.get(entryId)?.seq;
     if (seq === undefined) return;
@@ -454,7 +471,11 @@ export class SessionRegistry implements Sessions {
             !query?.keyPrefix || key.startsWith(query.keyPrefix) ? [entryId] : [],
           );
     const limit = query && 'limit' in query ? query.limit : undefined;
-    const selected = candidates.slice(limit === undefined ? 0 : Math.max(0, candidates.length - limit));
+    const after = query && 'after' in query ? (query.after ?? 0) : 0;
+    const ordered = candidates
+      .filter((entryId) => index.entries.get(entryId)!.seq > after)
+      .sort((left, right) => index.entries.get(left)!.seq - index.entries.get(right)!.seq);
+    const selected = ordered.slice(limit === undefined ? 0 : Math.max(0, ordered.length - limit));
     return selected.map((entryId) => {
       const entry = recordIn<Data>(this.readEntry(id, entryId, index), namespace);
       if (!entry) throw new Error('Invalid indexed plugin record');
@@ -463,12 +484,8 @@ export class SessionRegistry implements Sessions {
   }
 
   log(id: string): SessionLogPort {
-    const existing = this.logs.get(id);
-    if (existing) {
-      this.logs.delete(id);
-      this.logs.set(id, existing);
-      return existing;
-    }
+    const existing = this.histories.get(id);
+    if (existing instanceof SessionLog) return this.rememberHistory(id, existing);
     const record = this.assertAvailable(id);
     if (this.logErrors.has(id) && this.busy(id))
       throw new DomainError('unavailable', 'The conversation must finish before reopening its log');
@@ -480,28 +497,34 @@ export class SessionRegistry implements Sessions {
           this.persistence,
           (commit) => this.notify(id, commit),
           (error) => {
-            this.logs.delete(id);
+            this.histories.delete(id);
             this.indexes.delete(id);
             this.fault(id, error);
           },
           (record) => this.ctx.bail('session/display-group', id, record),
         ),
     );
-    this.logs.set(id, log);
     this.indexes.set(id, log.index);
     if (this.logErrors.delete(id)) this.notify(id);
-    for (const [key, candidate] of this.logs) {
-      if (this.logs.size <= 32) break;
+    return this.rememberHistory(id, log);
+  }
+
+  private rememberHistory<History extends SessionHistory>(id: string, history: History): History {
+    this.histories.delete(id);
+    this.histories.set(id, history);
+    for (const [key, candidate] of this.histories) {
+      if (this.histories.size <= 32) break;
       if (key === id || this.busy(key)) continue;
-      candidate.close();
-      this.logs.delete(key);
+      if (candidate instanceof SessionLog) candidate.close();
+      this.histories.delete(key);
     }
-    return log;
+    return history;
   }
 
   inspectLog<T>(id: string, read: (log: SessionLogReader) => T): T {
     this.assertLogReadable(id);
-    return read(this.logs.get(id) ?? this.readHistory(this.assertAvailable(id)));
+    const history = this.histories.get(id) ?? this.readHistory(this.assertAvailable(id));
+    return read(this.rememberHistory(id, history));
   }
 
   records<Data = unknown>(id: string, owner: RecordOwner): SessionRecords<Data> {
@@ -637,8 +660,9 @@ export class SessionRegistry implements Sessions {
       attachmentDirectory(this.paths.home, record.id);
     }
     for (const id of all) {
-      this.logs.get(id)?.close();
-      this.logs.delete(id);
+      const history = this.histories.get(id);
+      if (history instanceof SessionLog) history.close();
+      this.histories.delete(id);
     }
     this.commit({
       version: this.state.version,

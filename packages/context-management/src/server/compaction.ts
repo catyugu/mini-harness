@@ -18,7 +18,37 @@ const user = (content: string): NativeUserMessage => ({
   timestamp: Date.now(),
 });
 
-/** Retain whole recent exchange units within the retention budget. */
+export const checkpointMessage = (text: string) => user(title + text);
+
+/** Leave input room for the previous checkpoint and new transcript as well as the next output. */
+export async function checkpointOutputLimit(
+  request: LlmRequest,
+  binding: ModelBinding,
+  calibrate: () => number,
+) {
+  const { inputMeasurement } = await measure(
+    {
+      ...request,
+      maxTokens: 1,
+      messages: prepareModelMessages(binding.capabilities, [checkpointMessage(''), user(instruction)]),
+    },
+    binding,
+    calibrate,
+  );
+  return Math.min(
+    request.maxTokens ?? binding.capabilities.maxTokens,
+    Math.floor((inputMeasurement.budget - totalTokens(inputMeasurement)) / 3),
+  );
+}
+
+/** A call and all of its tool results are one indivisible exchange. */
+export function nextExchange(messages: NativeMessage[], start: number) {
+  let end = start + 1;
+  while (end < messages.length && messages[end]?.role === 'toolResult') end++;
+  return end;
+}
+
+/** Retention is a preference; the fully projected request determines what fits. */
 export function splitPoint(messages: NativeMessage[], retain: number) {
   let cut = messages.length,
     kept = 0;
@@ -89,7 +119,7 @@ export async function checkpoint(
     if (answer.stopReason === 'toolUse' || answer.content.some(({ type }) => type === 'toolCall'))
       throw new DomainError('unavailable', 'Summary model returned a tool call instead of a checkpoint');
     if (!summary) throw new DomainError('unavailable', 'Summary model returned no checkpoint text');
-    return user(title + summary);
+    return checkpointMessage(summary);
   }
   const whole = await assemble(messages);
   if (totalTokens(whole.inputMeasurement) <= whole.inputMeasurement.budget) return summarize(whole);
@@ -99,11 +129,15 @@ export async function checkpoint(
     const prefix = prior ? [prior] : [];
     const overhead = (await assemble(prefix)).inputMeasurement;
     const scale = overhead.estimated ? calibrate() : 1;
-    const length = tokenPrefix(text.slice(from), (overhead.budget - totalTokens(overhead)) / scale - 4);
+    let length = tokenPrefix(text.slice(from), (overhead.budget - totalTokens(overhead)) / scale - 4);
     if (!length) throw new DomainError('unavailable', 'Summary model has too little input capacity');
-    const outgoing = await assemble([...prefix, user(text.slice(from, from + length))]);
-    if (totalTokens(outgoing.inputMeasurement) > outgoing.inputMeasurement.budget)
-      throw new DomainError('unavailable', 'Summary segment exceeds model input capacity');
+    let outgoing = await assemble([...prefix, user(text.slice(from, from + length))]);
+    while (totalTokens(outgoing.inputMeasurement) > outgoing.inputMeasurement.budget) {
+      length = Math.floor(length / 2);
+      if (length && /[\uD800-\uDBFF]/.test(text[from + length - 1]!)) length--;
+      if (!length) throw new DomainError('unavailable', 'Summary model has too little input capacity');
+      outgoing = await assemble([...prefix, user(text.slice(from, from + length))]);
+    }
     prior = await summarize(outgoing);
     from += length;
   }

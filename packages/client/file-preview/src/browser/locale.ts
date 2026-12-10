@@ -1,7 +1,6 @@
 export const en = {
   downloadFile: 'Download file',
   copyFile: 'Copy file',
-  relativeWorkspace: 'Relative links require a workspace file.',
   loadingFile: 'Loading file…',
   previewUnavailable: 'Preview unavailable for this file.',
   byteLimit: 'Preview shows the first 512 KiB.',
@@ -23,7 +22,6 @@ export const en = {
 export const zh: Record<keyof typeof en, string> = {
   downloadFile: '下载文件',
   copyFile: '复制文件',
-  relativeWorkspace: '相对链接需要基于工作区文件。',
   loadingFile: '正在加载文件…',
   previewUnavailable: '此文件无法预览。',
   byteLimit: '预览仅显示前 512 KiB。',

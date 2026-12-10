@@ -3,7 +3,7 @@ import type { Context } from 'mini-harness/cordis';
 import { Type } from 'typebox';
 import { createShellRunner } from './command.ts';
 import type {} from '@mini-harness/approval/api';
-import { dangerousCommand } from './risk.ts';
+import { dangerousCommand, riskTitle } from './risk.ts';
 import { discoverShells, shellArgument, shellEnvironment } from './dialects.ts';
 import { registerTerminalTools } from './terminal-tools.ts';
 import type { ShellDialect, ShellInfo, ShellSetting } from '../shared/dialects.ts';
@@ -96,7 +96,7 @@ export function setup(ctx: Context) {
               {
                 key: JSON.stringify(['shell', dialect.id, dialect.file, cwd, args.command]),
                 source: dialect.file + ' · ' + cwd,
-                title: 'Dangerous command: ' + risk,
+                title: riskTitle(risk),
                 message: args.command,
               },
               invocation,

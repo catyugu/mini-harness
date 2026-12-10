@@ -1,10 +1,10 @@
 import { scopeComposition } from '../support/profile.ts';
-import { modelRecord } from '@mini-harness/conversation-execution/model-requests';
-import { toolRecord } from '@mini-harness/conversation-execution/tool-journal';
-import { modelContext, modelMessages } from '@mini-harness/conversation-execution/model-context';
+import { modelRecord } from '@mini-harness/conversation/model-requests';
+import { toolRecord } from '@mini-harness/conversation/tool-journal';
+import { modelContext, modelMessages } from '@mini-harness/conversation/model-context';
 import { modelAuditEntries, requestSnapshot } from '@mini-harness/model-audit/api';
-import { conversationHistory, sendRun, seedInbox, toolRecords } from '../support/runs.ts';
-import { isViewMessage } from '@mini-harness/conversation-execution/message';
+import { conversationHistory, sendRun, seedInbox, toolRecords, readEventsUntil } from '../support/runs.ts';
+import { isViewMessage } from '@mini-harness/conversation/message';
 import { expectPresent } from '../support/required.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -12,7 +12,7 @@ import { appendFileSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fixture, waitUntil } from '../support/api-fixture.ts';
 import { defineTool } from '@mini-harness/tools/api';
-import type { StreamEvent } from '@mini-harness/conversation-execution/stream';
+import type { StreamEvent } from '@mini-harness/conversation/stream';
 
 import { writePlugin } from '../support/plugin-fixture.ts';
 
@@ -153,7 +153,7 @@ export const apply = (ctx) => {
   seedInbox(log, { id: 'blocked', mode: 'queue', text: 'Blocked', images: [] });
   seedInbox(log, { id: 'recovered', mode: 'queue', text: 'Recovered', images: [] });
   await sendRun(ctx, session.id, 'Manual', undefined, { mode: 'queue' });
-  await ctx.harnessConversationExecution.currentRun(session.id)?.result;
+  await ctx.harnessConversation.currentRun(session.id)?.result;
   assert.deepEqual(readFileSync(trace, 'utf8').trimEnd().split('\n'), [
     'prepare Blocked',
     'prepare Recovered',
@@ -161,10 +161,10 @@ export const apply = (ctx) => {
     'prepare Manual',
     'model Manual[z][a]',
   ]);
-  assert.ok(ctx.harnessConversationExecution.queue(session.id).every(({ state }) => state === 'failed'));
+  assert.ok(ctx.harnessConversation.snapshot(session.id).queue.every(({ state }) => state === 'failed'));
   assert.match(
     expectPresent(
-      ctx.harnessConversationExecution.queue(session.id).find(({ id }) => id === 'blocked'),
+      ctx.harnessConversation.snapshot(session.id).queue.find(({ id }) => id === 'blocked'),
       'rejected queue item',
     ).reason ?? '',
     /fixture input denied/,
@@ -177,12 +177,12 @@ export const apply = (ctx) => {
     ['Recovered', 'Manual'],
   );
 
-  const edit = await ctx.harnessConversationExecution.reviseAndStart(session.id, {
+  ctx.harnessConversation.revise(session.id, {
     sourceEntryId: expectPresent(messages.at(-1)?.id, 'edited message'),
     expectedLeafId: conversationHistory(app.runtime.ctx, session.id).leafId,
     message: 'Edited',
   });
-  await ctx.harnessConversationExecution.currentRun(edit.sessionId)?.result;
+  await ctx.harnessConversation.currentRun(session.id)?.result;
   assert.match(readFileSync(trace, 'utf8'), /prepare Edited\nmodel Edited\[z\]\[a\]\n$/);
   const before = mock.requests.length;
   await assert.rejects(sendRun(ctx, session.id, 'Blocked'), /fixture input denied/);
@@ -274,9 +274,11 @@ export const apply = (ctx) => {
   const visible = await request('/sessions/' + session.id + '/history');
   assert.match(JSON.stringify(visible.body.timeline), /Display value/);
   assert.doesNotMatch(JSON.stringify(log), /Display value/);
-  const run = expectPresent(app.runtime.ctx.harnessConversationExecution.info(session.id), 'completed run');
-  const replay = await fetch(base + '/api/sessions/' + session.id + '/events?run=' + run.id, { headers });
-  assert.match(await replay.text(), /Display value/);
+  const replay = await fetch(base + '/api/sessions/' + session.id + '/events', { headers });
+  assert.match(
+    JSON.stringify(await readEventsUntil(replay, (event) => event.type === 'snapshot')),
+    /Display value/,
+  );
   const requests = modelAuditEntries(sessionLog).filter((entry) => entry.type === 'model-request');
   assert.equal(requests.length, 2);
   const [first, second] = requests;
@@ -316,6 +318,15 @@ export const apply = (ctx) => {
   assert.ok(execution && accepted);
   assert.equal(accepted.executionId, execution.id);
   assert.ok(JSON.stringify(accepted).length < JSON.stringify(execution).length);
+  const projectionEvents: StreamEvent[] = [];
+  const baseline = app.runtime.ctx.harnessConversation.snapshot(session.id);
+  const detachProjection = app.runtime.ctx.harnessConversation.watch(
+    session.id,
+    baseline.sequence,
+    baseline.epoch,
+    (event) => projectionEvents.push(event),
+  );
+  t.after(detachProjection);
   const removed = await request('/settings', 'PATCH', {
     patches: [
       { id: 'transport', disabled: true },
@@ -323,6 +334,15 @@ export const apply = (ctx) => {
     ],
   });
   assert.equal(removed.status, 200);
+  const reset = projectionEvents.find((event) => event.type === 'snapshot');
+  assert.ok(reset?.type === 'snapshot');
+  assert.match(JSON.stringify(reset.timeline), /Value transformed/);
+  assert.doesNotMatch(JSON.stringify(reset.timeline), /Display value/);
+  assert.doesNotMatch(
+    JSON.stringify(app.runtime.ctx.harnessConversation.history(session.id)),
+    /Display value/,
+  );
+  detachProjection();
   assert.equal(await sendRun(app.runtime.ctx, session.id, 'Restore the built-in LLM'), 'Mock response');
 });
 
@@ -362,7 +382,7 @@ test('foreground tool records preserve replay and detail boundaries when present
   const work = sendRun(ctx, id, 'Preview a result', (event) => events.push(event));
   try {
     await waitUntil(
-      () => ctx.harnessConversationExecution.snapshot(id).records,
+      () => ctx.harnessConversation.snapshot(id).records,
       (records) => records.some(({ content }) => JSON.stringify(content).includes('Progress')),
     );
     const active = (await request('/sessions/' + id + '/history')).body;

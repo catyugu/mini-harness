@@ -1,7 +1,7 @@
 import type { Plugin } from 'mini-harness/cordis';
 import type { StandardSchemaV1 } from '@standard-schema/spec';
 import { entryAddress } from '@mini-harness/plugin-api/entry-address';
-import type { AcceptedInput } from '@mini-harness/input/message';
+import type { DeliveredInput } from '@mini-harness/input/message';
 import type { ModelChoice } from '@mini-harness/llm/vocabulary';
 
 interface Config {
@@ -39,7 +39,7 @@ export default {
       published = model;
       return ctx.parallel('models/recent-changed').catch((error) => ctx.logger.warn(String(error)));
     });
-    ctx.on('runs/input-accepted', ({ source, requestedModel, model }: AcceptedInput) => {
+    ctx.on('conversation/input-delivered', ({ source, requestedModel, model }: DeliveredInput) => {
       if (source !== 'user' || !requestedModel || !model || !ctx.harnessModels.resolve(model)) return;
       return ctx.harnessProfile
         .editConfig(path.at(-1)!, (raw) => ({ ...raw, model }))

@@ -1,3 +1,3 @@
 # Sending mode
 
-Owns the default and per-conversation delivery mode and contributes its settings and composer controls. The browser service is independent of the default view.
+Owns the global user-message delivery mode and contributes its settings control. New submissions use the current configuration; accepted inputs retain their original mode.

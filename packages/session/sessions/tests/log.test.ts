@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Context } from 'mini-harness/cordis';
 import { sessionPaths, MemorySessionPersistence } from '../../../../test/support/session-persistence.ts';
-import { displayRecords } from '../src/projection.ts';
+import type { SessionHistoryPosition } from '../src/records.ts';
+import { branchEntries, defineProjection, displayRecords } from '../src/projection.ts';
 import { SessionRegistry } from '../src/registry.ts';
 import type { SessionLogReader } from '../src/log-api.ts';
 
@@ -104,4 +105,102 @@ test('display records resolve explicitly selected content on the committed branc
       },
     ],
   );
+});
+
+test('shared projections reduce append suffixes, rebuild selected branches and reuse native indexes', async (t) => {
+  const { sessions, id, reopen } = await fixture(t);
+  const log = sessions.log(id);
+  let applied = 0;
+  const reduce = defineProjection({
+    source: 'branch-log',
+    initial: () => [] as string[],
+    apply(values, entry) {
+      applied++;
+      if (entry.type === 'plugin-record') values.push(String(entry.data));
+    },
+    view: (values) => [...values],
+  });
+  const first = log.append(note('first'));
+  log.append({ ...note('first operation'), category: 'execution' });
+  assert.deepEqual(reduce(log), ['first', 'first operation']);
+  assert.equal(applied, 2);
+  assert.strictEqual(reduce(log), reduce(log));
+  assert.equal(applied, 2);
+  const second = log.append(note('second'));
+  log.append({ ...note('second operation'), category: 'execution' });
+  assert.deepEqual(reduce(log), ['first', 'first operation', 'second', 'second operation']);
+  assert.equal(applied, 4);
+  log.select(first.id, second.id);
+  assert.deepEqual(reduce(log), ['first', 'first operation']);
+  const other = log.append(note('other'));
+  log.append({ ...note('other operation'), category: 'execution' });
+  assert.deepEqual(reduce(log), ['first', 'first operation', 'other', 'other operation']);
+  assert.deepEqual([...branchEntries(log).keys()], [first.id, other.id]);
+  assert.deepEqual(reduce(log, second.id), ['first', 'first operation', 'second', 'second operation']);
+  const inspected = reopen();
+  assert.deepEqual(
+    inspected.inspectLog(id, (reader) => reduce(reader)),
+    reduce(log),
+  );
+  const reduced = applied;
+  inspected.inspectLog(id, (reader) => reduce(reader));
+  assert.equal(applied, reduced, 'Read-only inspection preserves the projection source identity');
+
+  let reads = 0;
+  const indexed = defineProjection<Map<string, string>, string[], SessionHistoryPosition>({
+    source: 'log',
+    initial: () => new Map(),
+    apply(values, entry) {
+      if (entry.type === 'plugin-record') values.set(entry.key!, String(entry.data));
+    },
+    view: (values) => [...values.values()],
+  });
+  const restored = reopen();
+  const read = () =>
+    indexed.indexed(restored.historyPosition(id)!, (after) => {
+      reads++;
+      return restored.pluginRecords(id, 'indexed', { after });
+    });
+  assert.deepEqual(read(), []);
+  assert.deepEqual(read(), []);
+  assert.equal(reads, 1);
+  const writer = restored.log(id);
+  writer.append({ ...note('indexed value'), namespace: 'indexed', category: 'execution', key: 'latest' });
+  assert.deepEqual(read(), ['indexed value']);
+  assert.equal(reads, 2);
+  writer.append({ ...note('replacement'), namespace: 'indexed', category: 'execution', key: 'latest' });
+  assert.deepEqual(read(), ['replacement']);
+  assert.equal(reads, 3);
+});
+
+test('failed projection folds rebuild from committed history before retry', async (t) => {
+  const { sessions, id } = await fixture(t);
+  const log = sessions.log(id);
+  let failure: 'apply' | 'view' | undefined;
+  const read = defineProjection({
+    source: 'log',
+    initial: () => [] as string[],
+    apply(values, entry) {
+      if (entry.type !== 'plugin-record') return;
+      if (failure === 'apply' && entry.data === 'third') throw new Error('Projection apply failed');
+      values.push(String(entry.data));
+    },
+    view(values) {
+      if (failure === 'view') throw new Error('Projection view failed');
+      return [...values];
+    },
+  });
+  log.append(note('first'));
+  assert.deepEqual(read(log), ['first']);
+  log.append(note('second'));
+  log.append(note('third'));
+  failure = 'apply';
+  assert.throws(() => read(log), /Projection apply failed/);
+  failure = undefined;
+  assert.deepEqual(read(log), ['first', 'second', 'third']);
+  log.append(note('fourth'));
+  failure = 'view';
+  assert.throws(() => read(log), /Projection view failed/);
+  failure = undefined;
+  assert.deepEqual(read(log), ['first', 'second', 'third', 'fourth']);
 });

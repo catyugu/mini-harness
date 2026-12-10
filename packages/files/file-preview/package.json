@@ -9,7 +9,9 @@
     "./content": "./src/shared/content.ts",
     "./endpoints": "./src/shared/endpoints.ts",
     "./sdk/file-preview/endpoints": "./src/shared/endpoints.ts",
-    "./locale/zh.json": "./locale/zh.json"
+    "./locale/zh.json": "./locale/zh.json",
+    "./preview": "./src/shared/preview.ts",
+    "./sdk/file-preview": "./src/shared/preview.ts"
   },
   "dependencies": {
     "@mini-harness/file-access": "workspace:*",

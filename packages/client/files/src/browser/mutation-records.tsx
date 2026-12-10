@@ -1,5 +1,5 @@
 import type { ToolView } from '@mini-harness/client-conversation/browser/tool-presentation';
-import { toolRecordOwner } from '@mini-harness/conversation-execution/tool-record';
+import { toolRecordOwner } from '@mini-harness/conversation/tool-record';
 import type { TranslateNS } from '@mini-harness/ui-slots/browser/api';
 import { DiffBlock, type DiffPart } from '@mini-harness/ui-components';
 import type { Context } from 'mini-harness/cordis';

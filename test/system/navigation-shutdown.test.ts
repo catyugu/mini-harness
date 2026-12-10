@@ -51,7 +51,7 @@ test(
   async (t) => {
     const entered = Promise.withResolvers<void>();
     const release = Promise.withResolvers<void>();
-    const { app, request, base, headers, finish } = await fixture(t, async () => {
+    const { app, request, base, headers } = await fixture(t, async () => {
       entered.resolve();
       await release.promise;
       return 'Finished';
@@ -60,9 +60,9 @@ test(
       const { id } = await app.runtime.ctx.harnessSessions.create();
       await request('/sessions/' + id + '/runs', 'POST', { message: 'Wait', target: { leafId: null } });
       await entered.promise;
-      const run = app.runtime.ctx.harnessConversationExecution.info(id);
+      const run = app.runtime.ctx.harnessConversation.info(id);
       assert.ok(run);
-      const response = await fetch(base + '/api/sessions/' + id + '/events?run=' + run.id, { headers });
+      const response = await fetch(base + '/api/sessions/' + id + '/events', { headers });
       assert.equal(response.status, 200);
       assert.ok(response.body);
       const reader = response.body.getReader();
@@ -70,12 +70,13 @@ test(
         assert.equal((await reader.read()).done, false);
         await app.runtime.configuration.update([{ id: 'conversation-services', disabled: true }]);
         while (!(await reader.read()).done) {}
-        assert.equal(app.runtime.ctx.harnessConversationExecution.info(id)?.state, 'running');
+        assert.equal(app.runtime.ctx.harnessConversation.info(id)?.state, 'running');
       } finally {
         await reader.cancel();
       }
       release.resolve();
-      assert.equal((await finish(id)).body.run.state, 'completed');
+      await app.runtime.ctx.harnessConversation.currentRun(id)?.result;
+      assert.equal(app.runtime.ctx.harnessConversation.info(id)?.state, 'completed');
     } finally {
       release.resolve();
     }

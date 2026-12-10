@@ -1,5 +1,5 @@
 import { endpoint, Type } from '@mini-harness/transport/endpoint';
-import { TaskStateSchema } from '@mini-harness/conversation-execution/wire';
+import { TaskStateSchema } from '@mini-harness/conversation/wire';
 import { TextPartSchema } from '@mini-harness/llm/schema';
 const content = Type.Array(
   Type.Union([

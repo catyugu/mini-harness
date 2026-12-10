@@ -213,48 +213,31 @@ test('a profile can send and observe a run through a replacement conversation vi
       writeFileSync(
         join(folder, 'web.js'),
         `
-import { useState } from 'react';
 import { jsx, jsxs } from 'react/jsx-runtime';
 export const inject = [
   'miniSessions', 'miniSelection', 'miniComposer', 'locale',
-  'miniModels', 'miniPermissions', 'miniSendingMode', 'miniSlots',
+  'miniModels', 'miniPermissions', 'miniSlots',
 ];
 
 export function apply(ctx) {
   const { miniComposer, miniModels } = ctx;
-  let session;
-  let unsubscribe;
-  const listeners = new Set();
-  const notify = () => { for (const listener of listeners) listener(); };
-  function select() {
-    unsubscribe?.();
-    const id = ctx.miniSelection.activeConversation;
-    session = id ? ctx.miniSessions.acquire(id, AbortSignal.any([ctx.fiber.signal, ctx.miniSelection.signal])) : undefined;
-    unsubscribe = session?.subscribe(notify);
-    notify();
-  }
-  ctx.on('selection/changed', select);
-  ctx.effect(() => () => { unsubscribe?.(); listeners.clear(); });
-  select();
-  const current = { getSnapshot: () => session?.getSnapshot(), subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener); } };
+  const current = ctx.miniSessions.current;
   ctx.miniSlots.register('app.body', ctx.miniSlots.bind(() => ({
     hooks: { session: current, models: miniModels },
     async send() {
       await ctx.miniPermissions.set('readOnly');
       miniComposer.setText('Replacement view input');
       await miniComposer.send();
-      return ctx.miniSendingMode.getSnapshot();
     },
   }), function Replacement({ signal, useSession, useModels, send }) {
-    const response = useSession(value => value?.history?.timeline.findLast(
+    const response = useSession(value => value?.data?.timeline.findLast(
       entry => entry.type === 'message' && entry.role === 'assistant',
     )?.content[0]?.text);
     const available = useModels(value => value.models.some(model => model.configured));
-    const [mode, setMode] = useState();
-    return jsxs('section', { 'data-sending-mode': mode, children: [
+    return jsxs('section', { children: [
       jsx('button', { disabled: !available, children: 'Send from replacement', onClick: async () => {
         if (signal.aborted) return;
-        setMode(await send());
+        await send();
       } }),
       jsx('output', { children: response }),
     ] });
@@ -271,16 +254,17 @@ export function apply(ctx) {
   });
   await page.goto(host.url + '/#token=' + host.token);
   const session = page.waitForResponse(
-    (response) => response.request().method() === 'POST' && response.url().endsWith('/sessions'),
+    (response) => response.request().method() === 'POST' && response.url().endsWith('/conversations'),
   );
   await page.getByRole('button', { name: 'Send from replacement' }).click();
-  const { id } = await (await session).json();
+  const {
+    session: { id },
+  } = await (await session).json();
   const permission = await page.request.get(host.url + '/api/sessions/' + id + '/permissions', {
     headers: { Authorization: 'Bearer ' + host.token },
   });
   expect(await permission.json()).toBe('readOnly');
   await expect(page.getByRole('status').filter({ hasText: 'Mock response' })).toBeVisible();
-  await expect(page.locator('[data-sending-mode]')).toHaveAttribute('data-sending-mode', 'interrupt');
 });
 
 test('unavailable conversation permissions do not appear as Normal', async ({ page, launch }) => {
@@ -337,6 +321,7 @@ test('unavailable conversation permissions do not appear as Normal', async ({ pa
     resolve();
   }
   await expect(page.getByRole('button', { name: 'Tool access: Read-only' })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Tool access: Read-only' })).toHaveText('');
   await page.unroute(permission);
   await page.route(permission, (route) =>
     route.fulfill({ status: 503, json: { error: 'Permission read failed' } }),

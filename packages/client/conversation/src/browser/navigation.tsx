@@ -3,7 +3,7 @@ import type { SessionSearchResult } from '@mini-harness/sessions/identity';
 import type { SlotViewProps, TranslateNS } from '@mini-harness/ui-slots/browser/api';
 import type { DialogViewProps } from '@mini-harness/ui-layout/browser/api';
 import type { Context } from 'mini-harness/cordis';
-import type { SessionSummary } from '@mini-harness/conversation/session-data';
+import type { SessionSummary } from '@mini-harness/conversation/stream';
 import type { WorkspaceRecord } from '@mini-harness/workspaces/record';
 import type { ClientSessions } from './session-data/api.ts';
 import { Button, Icon, IconButton, usePopover, type FloatingOptions } from '@mini-harness/ui-components';
@@ -11,6 +11,7 @@ import { en, zh } from './locale.ts';
 import { workspaceDialogs } from './workspace/dialogs.tsx';
 import { sessionHierarchy, workspaceTree } from './navigation-tree.ts';
 import { SessionTree, type SessionTreeOptions } from './sessions.tsx';
+import { createNotifier } from '@mini-harness/ui-runtime/observable';
 
 const collapseKey = 'mini-harness-collapsed-workspaces';
 const menuPlacement: FloatingOptions = {};
@@ -183,31 +184,18 @@ export function sessionNavigation(ctx: Context) {
     let value: ReadonlyMap<string, SessionSearchResult> = new Map();
     let request: AbortController | undefined;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const listeners = new Set<() => void>();
-    const notify = () => {
-      for (const listener of listeners) {
-        try {
-          listener();
-        } catch (error) {
-          ctx.logger.error(error);
-        }
-      }
-    };
+    const { notify, subscribe } = createNotifier(signal, (error) => ctx.logger.error(error));
     signal.addEventListener(
       'abort',
       () => {
         clearTimeout(timer);
         request?.abort();
-        listeners.clear();
       },
       { once: true },
     );
     return {
       getSnapshot: () => value,
-      subscribe(listener: () => void) {
-        listeners.add(listener);
-        return () => listeners.delete(listener);
-      },
+      subscribe,
       search(text: string) {
         clearTimeout(timer);
         request?.abort();
@@ -243,7 +231,13 @@ export function sessionNavigation(ctx: Context) {
           searches.set(owner.signal, search);
         }
         return {
-          hooks: { sessions: sessionStore, workspaces: workspaceStore, selection: state, matches: search },
+          hooks: {
+            sessions: sessionStore,
+            receipts: sessionStore.receipts,
+            workspaces: workspaceStore,
+            selection: state,
+            matches: search,
+          },
           search: search.search,
           selectWorkspace,
           report,
@@ -283,6 +277,7 @@ export function sessionNavigation(ctx: Context) {
       function Navigation({
         signal,
         useSessions,
+        useReceipts,
         useWorkspaces,
         useSelection,
         useMatches,
@@ -301,6 +296,7 @@ export function sessionNavigation(ctx: Context) {
         t,
       }) {
         const sessions = useSessions((value) => value);
+        const receipts = useReceipts((value) => value);
         const workspaces = useWorkspaces((value) => value);
         const selectedLocation = useSelection((value) => value);
         const visit = selectedLocation.sessionId;
@@ -390,6 +386,7 @@ export function sessionNavigation(ctx: Context) {
 
         const sessionOptions: SessionTreeOptions = {
           active: selectedLocation.sessionId,
+          receipts,
           expanded,
           selected,
           selecting: Boolean(selection),

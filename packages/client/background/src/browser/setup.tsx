@@ -1,12 +1,14 @@
 import './style.css';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ToolView, ToolLabel } from '@mini-harness/client-conversation/browser/tool-presentation';
-import { toolRecordOwner } from '@mini-harness/conversation-execution/tool-record';
+import { toolRecordOwner } from '@mini-harness/conversation/tool-record';
 import type { SlotViewProps, TranslateNS } from '@mini-harness/ui-slots/browser/api';
 import { en, zh } from './locale.ts';
 import type { Context } from 'mini-harness/cordis';
 import type { Work } from '@mini-harness/background/work';
 import { remoteCall } from '@mini-harness/ui-runtime/remote';
+import { createResourceProvider } from '@mini-harness/ui-runtime/resource';
+import { createNotifier } from '@mini-harness/ui-runtime/observable';
 import { backgroundEndpoints } from '@mini-harness/background/endpoints';
 import { Button, Icon, usePopover, type FloatingOptions } from '@mini-harness/ui-components';
 
@@ -71,49 +73,35 @@ function setup(ctx: Context) {
   const t = ctx.locale.bind('background');
   const { miniSlots: slots, miniToolPresentation: presentation } = ctx;
   const selection = ctx.miniSelection;
+  const current = ctx.miniSessions.current.identity;
   const report = (error: unknown) => ctx.emit('conversation/feedback', error);
   const signal = ctx.fiber.signal;
-  const events = new EventTarget();
-  type Snapshot = {
-    active: string | undefined;
-    tasks: readonly Work[];
-    notice: unknown;
-    request?: { id: string };
+  const notifications = createNotifier(signal, (error) => ctx.logger.error(error));
+  let requested: { sessionId: string; id: string } | undefined;
+  const request = (next: typeof requested) => {
+    requested = next;
+    notifications.notify();
   };
-  let snapshot: Snapshot = { active: undefined, tasks: [], notice: undefined };
-  let refreshRequest: AbortController | undefined;
-  const read = () => snapshot;
-  const publish = (next: Snapshot) => {
-    snapshot = next;
-    events.dispatchEvent(new Event('change'));
-  };
-  const subscribe = (listener: () => void) => {
-    events.addEventListener('change', listener);
-    return () => events.removeEventListener('change', listener);
-  };
-  const source = { getSnapshot: read, subscribe };
+  const requests = { getSnapshot: () => requested, subscribe: notifications.subscribe };
+  ctx.effect(() => current.subscribe(() => request(undefined)));
 
-  async function refresh() {
-    const active = selection.activeConversation;
-    refreshRequest?.abort();
-    if (active !== snapshot.active) publish({ active, tasks: [], notice: undefined });
-    if (!active) return;
-    refreshRequest = new AbortController();
-    const request = AbortSignal.any([signal, selection.signal, refreshRequest.signal]);
-    try {
-      const tasks = await remoteCall(ctx, backgroundEndpoints.list, { id: active }, request);
-      if (!request.aborted) publish({ ...snapshot, tasks, notice: undefined });
-    } catch (error) {
-      if (!request.aborted) publish({ ...snapshot, notice: error });
-    }
-  }
+  const resources = createResourceProvider(
+    {
+      key: (id: string) => id,
+      load: async (id, signal) => ({
+        id,
+        tasks: await remoteCall(ctx, backgroundEndpoints.list, { id }, signal),
+      }),
+    },
+    ctx.fiber,
+    (error) => ctx.logger.error(error),
+  );
+  const resource = resources.follow(current, signal);
+
   ctx.miniProjections.register('background', {
     sync(_revision, reconnect, id) {
-      if (!id || reconnect || id === snapshot.active) return refresh();
+      return resources.invalidate((key) => reconnect || !id || key === id);
     },
-  });
-  ctx.on('selection/changed', () => {
-    if (selection.activeConversation !== snapshot.active) void refresh();
   });
 
   type OutputProps = { task: Work; sessionId: string; signal: AbortSignal };
@@ -123,28 +111,18 @@ function setup(ctx: Context) {
       truncated: false,
       error: undefined,
     };
-    const listeners = new Set<() => void>();
+    const notifications = createNotifier(signal, (error) => ctx.logger.error(error));
     let cursor = 0;
     let wanted = 0;
     let active = false;
     function update(next: typeof content) {
       if (signal.aborted) return;
       content = next;
-      for (const notify of listeners) {
-        try {
-          notify();
-        } catch (error) {
-          ctx.logger.error(error);
-        }
-      }
+      notifications.notify();
     }
-    signal.addEventListener('abort', () => listeners.clear(), { once: true });
     return {
       getSnapshot: () => content,
-      subscribe(listener: () => void) {
-        listeners.add(listener);
-        return () => listeners.delete(listener);
-      },
+      subscribe: notifications.subscribe,
       async load(next: number) {
         wanted = next;
         if (active || signal.aborted || cursor >= wanted) return;
@@ -177,11 +155,11 @@ function setup(ctx: Context) {
   }
   const outputs = new WeakMap<AbortSignal, ReturnType<typeof createOutput>>();
   const Output = slots.bind(
-    (owner: OutputProps) => {
-      let output = outputs.get(owner.signal);
+    (owner: OutputProps, viewSignal) => {
+      let output = outputs.get(viewSignal);
       if (!output) {
-        output = createOutput(owner);
-        outputs.set(owner.signal, output);
+        output = createOutput({ ...owner, signal: viewSignal });
+        outputs.set(viewSignal, output);
       }
       void output.load(owner.task.outputCursor);
       return {
@@ -256,16 +234,11 @@ function setup(ctx: Context) {
   );
 
   const TaskRow = slots.bind(
-    (owner: OutputProps & { now: number; expanded: boolean; toggle(): void }) => ({
+    (owner: OutputProps & { now: number; expanded: boolean; toggle(): void }, viewSignal) => ({
       hooks: { labels: presentation },
       Output,
       cancel: () =>
-        remoteCall(
-          ctx,
-          backgroundEndpoints.cancel,
-          { id: owner.sessionId, work: owner.task.id },
-          owner.signal,
-        ),
+        remoteCall(ctx, backgroundEndpoints.cancel, { id: owner.sessionId, work: owner.task.id }, viewSignal),
       report,
     }),
     function TaskRow({
@@ -342,10 +315,12 @@ function setup(ctx: Context) {
   slots.register(
     'header.actions',
     slots.bind(
-      (_owner: SlotViewProps) => ({ hooks: { data: source }, TaskRow, refresh }),
-      function TasksButton({ signal, useData, TaskRow, refresh, t, formatError }) {
-        const data = useData((value) => value);
-        const { active, tasks, notice, request } = data;
+      (_owner: SlotViewProps) => ({ hooks: { data: resource, current, request: requests }, TaskRow }),
+      function TasksButton({ signal, useData, useCurrent, useRequest, TaskRow, t, formatError }) {
+        const active = useCurrent((value) => value);
+        const { data, error: notice } = useData((value) => value);
+        const tasks = data && data.id === active ? data.tasks : [];
+        const request = useRequest((value) => (value?.sessionId === active ? value : undefined));
         const { trigger, panel, show, hide } = usePopover(signal, placement);
         const [expanded, setExpanded] = useState<string>();
         const [finishedOpen, setFinishedOpen] = useState<boolean>();
@@ -382,7 +357,7 @@ function setup(ctx: Context) {
           active &&
           items.map((task) => (
             <TaskRow
-              key={task.id}
+              key={active + ':' + task.id}
               task={task}
               sessionId={active}
               signal={signal}
@@ -421,7 +396,6 @@ function setup(ctx: Context) {
                 setOpen(visible);
                 if (visible) {
                   setNow(Date.now());
-                  void refresh();
                 } else setExpanded(undefined);
               }}
             >
@@ -476,18 +450,23 @@ function setup(ctx: Context) {
 
   const Receipt = slots.bind(
     (owner: { taskId: string; sessionId: string; signal: AbortSignal }) => ({
-      hooks: { data: source, labels: presentation },
+      hooks: { data: resource, labels: presentation },
       async inspect() {
         if (owner.signal.aborted) return;
         if (selection.activeConversation !== owner.sessionId) selection.selectConversation(owner.sessionId);
-        await refresh();
-        if (!owner.signal.aborted) publish({ ...snapshot, request: { id: owner.taskId } });
+        try {
+          await resource.refresh();
+          if (!owner.signal.aborted && current.getSnapshot() === owner.sessionId)
+            request({ sessionId: owner.sessionId, id: owner.taskId });
+        } catch (error) {
+          if (!owner.signal.aborted) report(error);
+        }
       },
     }),
     function Receipt({ taskId, sessionId, useData, useLabels, inspect, t }) {
-      const { tasks, active } = useData((value) => value);
+      const data = useData((value) => value.data);
       const labels = useLabels((value) => value);
-      const task = active === sessionId ? tasks.find(({ id }) => id === taskId) : undefined;
+      const task = data?.id === sessionId ? data.tasks.find(({ id }) => id === taskId) : undefined;
       return (
         <div className="task-receipt">
           <span>{task ? label(labels, task) + ' · ' + statusLabel(labels, task, t) : t('accepted')}</span>
@@ -511,10 +490,9 @@ function setup(ctx: Context) {
     }),
     { key: toolRecordOwner + ':start_background' },
   );
-  void refresh();
 }
 
 export default {
-  inject: ['miniSelection', 'miniSlots', 'miniProjections', 'miniToolPresentation', 'locale'],
+  inject: ['miniSelection', 'miniSessions', 'miniSlots', 'miniProjections', 'miniToolPresentation', 'locale'],
   apply: setup,
 };

@@ -1,6 +1,6 @@
 # Agent
 
-Agent executes the native model-and-tool turn loop. The caller supplies a signal, model input and tool capabilities; Agent returns the final native assistant message. [Conversation Execution](../../conversation/conversation-execution/README.md) adds conversation admission, persistence, model selection and replay.
+Agent executes the native model-and-tool turn loop. The caller supplies a signal, model input and tool capabilities; Agent returns the final native assistant message. [Conversation](../../conversation/conversation/README.md) adds conversation admission, persistence, model selection and replay.
 
 ## Public API and usage
 
@@ -29,7 +29,7 @@ export function respond(ctx: Context, request: ModelRequestSnapshot, signal: Abo
 }
 ```
 
-Await the returned Promise for the assistant message. `prepare(turn)` supplies the request, selected model binding, executor and tool map for each turn. The returned turn may supply a `recover(request, failure)` callback to repair the last attempted `ModelRequestSnapshot` without preparing a new turn. The failure context carries the signal. For multi-turn work the caller retains assistant messages from `onEvent` and tool results from `execution.deliver`, then prepares the next request from that context. `afterTurn` can request another turn after accepting new input. Use Conversation Execution when the work belongs to a persisted conversation.
+Await the returned Promise for the assistant message. `prepare(turn)` supplies the request, selected model binding, executor and tool map for each turn. The returned turn may supply a `recover(request, failure)` callback to repair the last attempted `ModelRequestSnapshot` without preparing a new turn. The failure context carries the signal. For multi-turn work the caller retains assistant messages from `onEvent` and tool results from `execution.deliver`, then prepares the next request from that context. `afterTurn` can request another turn after accepting new input. Use Conversation when the work belongs to a persisted conversation.
 
 The executor presents tool schemas, interprets the assistant response and delivers tool results. Agent rejects duplicate call IDs, unmatched results and omitted results before another model turn. Executor implementations and reusable execution helpers belong to [Tools](../../tools/README.md).
 
@@ -41,8 +41,8 @@ The executor presents tool schemas, interprets the assistant response and delive
 
 The base Profile mounts separate `agent`, `prompt` and `prompt-defaults` entries. [Agent configuration](src/manifests/agent.ts) bounds a run's model steps. The Web Profile attaches the Agent browser view to the Agent entry. [Context Management](../../context-management/README.md) prepares and repairs persistent conversation requests.
 
-The caller's signal owns cancellation. `AgentTurn.onRequest` observes request versions and their attempts through the [LLM request lifecycle](../../model/llm/README.md#native-protocol). `onEvent` reports assistant starts, text and thinking deltas, and assistant messages. Replacement Agent implementations emit an `assistant` event for each completed assistant message, including the final answer. Conversation Execution persists the messages delivered by that event. The optional Agent Reasoning plugin publishes reasoning for conversation-bound runs. Model errors, invalid tool protocol and exhausting the turn limit reject the run. Transient retry applies before streamed output. A normalized context-limit error can invoke the caller’s recovery callback to replace the request for the same step.
+The caller's signal owns cancellation. `AgentTurn.onRequest` observes request versions and their attempts through the [LLM request lifecycle](../../model/llm/README.md#native-protocol). `onEvent` reports assistant starts, text and thinking deltas, and assistant messages. Replacement Agent implementations emit an `assistant` event for each completed assistant message, including the final answer. Conversation persists the messages delivered by that event. The optional Agent Reasoning plugin publishes reasoning for conversation-bound runs. Model errors, invalid tool protocol and exhausting the turn limit reject the run. Transient retry applies before streamed output. A normalized context-limit error can invoke the caller’s recovery callback to replace the request for the same step.
 
 ## Verification
 
-[Execution tests](../../conversation/conversation-execution/tests/agent-execution.test.ts) cover alternate executors, tool identity, cancellation, retry boundaries and background receipts. See [model provider development](../../../docs/cookbook/adding-a-model-provider.md) and the [package index](../../../docs/packages.md).
+[Execution tests](../../conversation/conversation/tests/agent-execution.test.ts) cover alternate executors, tool identity, cancellation, retry boundaries and background receipts. See [model provider development](../../../docs/cookbook/adding-a-model-provider.md) and the [package index](../../../docs/packages.md).

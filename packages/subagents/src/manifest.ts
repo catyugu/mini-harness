@@ -8,7 +8,7 @@ const Config = defineConfig(ConfigSchema);
 
 const plugin: Plugin.Object = {
   Config,
-  inject: ['harnessTools', 'harnessSessions', 'harnessModels', 'harnessConversationExecution'],
+  inject: ['harnessTools', 'harnessSessions', 'harnessModels', 'harnessConversation'],
   apply: setup,
 };
 

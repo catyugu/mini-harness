@@ -1,7 +1,7 @@
 import { questionEndpoints as endpoints } from '../shared/endpoints.ts';
 import type { InputOf } from '@mini-harness/transport/endpoint';
 import type { Context } from 'mini-harness/cordis';
-import { sessionEvent } from '@mini-harness/conversation-execution/api';
+import { sessionEvent } from '@mini-harness/conversation/api';
 import type {} from '@mini-harness/transport/routes';
 import { DomainError } from '@mini-harness/platform/errors';
 import { defineTool, type ToolResult } from '@mini-harness/tools/api';
@@ -41,7 +41,7 @@ export function setupQuestions(ctx: Context) {
   ctx.on('internal/update', () => {});
   const {
     harnessSessions: sessions,
-    harnessConversationExecution: execution,
+    harnessConversation: execution,
     harnessChanges: changes,
     harnessRoutes: routes,
   } = ctx;
@@ -122,7 +122,7 @@ export function setupQuestions(ctx: Context) {
   function batches(id: string) {
     return sessions.inspectLog(id, (log) =>
       projectQuestions(
-        log.branch(),
+        log,
         execution.settlements(id),
         execution.currentRun(id)?.id,
         (key) => waiting.get(key)?.deadline,

@@ -3,14 +3,18 @@ import { remoteCall } from '@mini-harness/ui-runtime/remote';
 import { sessionEndpoints } from '@mini-harness/sessions/endpoints';
 import { conversationEndpoints } from '@mini-harness/conversation/endpoints';
 import type { Context } from 'mini-harness/cordis';
-import type { SessionSummary } from '@mini-harness/conversation/session-data';
+import type { SessionSummary } from '@mini-harness/conversation/stream';
 import type { ClientSessions } from './api.ts';
 import { createSession } from './model.ts';
+import { selectedSession } from './current.ts';
+import { createReceipts, terminalResult } from './receipts.ts';
+import { createResourceProvider } from '@mini-harness/ui-runtime/resource';
 import { RemoteStore } from '@mini-harness/ui-runtime/remote-store';
 
 export async function setupSessionData(ctx: Context) {
   const byRecent = (a: SessionSummary, b: SessionSummary) => b.updatedAt.localeCompare(a.updatedAt);
   const sessions = new RemoteStore(
+    ctx.fiber.signal,
     async () => (await remoteCall(ctx, conversationEndpoints.summaries, {})).sort(byRecent),
     {
       fetch: (ids) => remoteCall(ctx, conversationEndpoints.summaries, { id: [...ids] }),
@@ -20,6 +24,7 @@ export async function setupSessionData(ctx: Context) {
   );
   await sessions.refresh();
   ctx.miniProjections.register('sessions', sessions);
+  const commands = new Map<string, { key: string; messageId: string }>();
   const models = new Map<
     string,
     {
@@ -41,46 +46,60 @@ export async function setupSessionData(ctx: Context) {
   function report(error: unknown) {
     if (!(error instanceof DOMException && error.name === 'AbortError')) ctx.logger.error(error);
   }
-  sessions.subscribe(() => {
-    for (const [id, { model }] of models) {
-      const summary = sessions.getSnapshot().find((item) => item.id === id);
-      if (!summary) release(id);
-      else if (summary.run?.id !== model.session.getSnapshot().run?.id)
-        void model.session.refresh().catch(report);
+  function getModel(id: string) {
+    ctx.fiber.signal.throwIfAborted();
+    if (!service.find(id)) throw new Error('Conversation not found');
+    let entry = models.get(id);
+    if (!entry) {
+      const controller = new AbortController();
+      const signal = AbortSignal.any([ctx.fiber.signal, controller.signal]);
+      entry = { controller, model: createSession(ctx, id, signal, commands), consumers: new Map() };
+      models.set(id, entry);
     }
+    return entry;
+  }
+  function pruneCommands() {
+    for (const key of commands.keys()) {
+      const id = key.slice(key.indexOf(':') + 1);
+      const exists = key.startsWith('session:') ? service.find(id) : ctx.miniWorkspaces.find(id);
+      if (!exists) commands.delete(key);
+    }
+  }
+  sessions.subscribe(() => {
+    for (const id of models.keys()) if (!service.find(id)) release(id);
+    pruneCommands();
   }, ctx.fiber.signal);
-  ctx.miniProjections.register('conversation-records', {
-    async sync(_revision, reconnect, changedId) {
-      await Promise.all(
-        [...models]
-          .filter(([id]) => reconnect || !changedId || changedId === id)
-          .map(([, { model }]) => model.syncRecords()),
-      );
+  ctx.effect(() => ctx.miniWorkspaces.subscribe(pruneCommands));
+  const attachments = createResourceProvider(
+    {
+      key: ({ sessionId, attachmentId }: { sessionId: string; attachmentId: string }) =>
+        JSON.stringify([sessionId, attachmentId]),
+      load: async ({ sessionId, attachmentId }, signal) => {
+        const { data } = await remoteCall(
+          ctx,
+          sessionEndpoints.attachment,
+          { id: sessionId, attachment: attachmentId },
+          signal,
+        );
+        return data;
+      },
     },
-  });
-  ctx.miniProjections.register('queue', {
-    async sync(_revision, reconnect, changedId) {
-      await Promise.all(
-        [...models]
-          .filter(([id]) => reconnect || !changedId || changedId === id)
-          .map(([, { model }]) => model.refreshQueue()),
-      );
-    },
-  });
+    ctx.fiber,
+    report,
+  );
+
+  const selection = selectedSession(ctx);
+  const receipts = createReceipts(ctx);
   const service: ClientSessions = {
+    receipts,
+    markViewed(id, result) {
+      if (terminalResult(models.get(id)?.model.getSnapshot().data?.run) === result) receipts.mark(id, result);
+    },
+    current: selection.current,
     getSnapshot: sessions.getSnapshot,
     acquire(id, consumer) {
       consumer.throwIfAborted();
-      ctx.fiber.signal.throwIfAborted();
-      if (!service.find(id)) throw new Error('Conversation not found');
-      let entry = models.get(id);
-      if (!entry) {
-        const controller = new AbortController();
-        const signal = AbortSignal.any([ctx.fiber.signal, controller.signal]);
-        entry = { controller, model: createSession(ctx, id, signal), consumers: new Map() };
-        models.set(id, entry);
-        void entry.model.session.refresh().catch(report);
-      }
+      const entry = getModel(id);
       const { consumers } = entry;
       if (!consumers.has(consumer)) {
         const dispose = () => {
@@ -90,27 +109,35 @@ export async function setupSessionData(ctx: Context) {
         consumers.set(consumer, dispose);
         consumer.addEventListener('abort', dispose, { once: true });
       }
-      return entry.model.session;
+      return entry.model;
     },
     find: (id) => sessions.getSnapshot().find((item) => item.id === id),
     refresh: (id) => sessions.refreshIds([id]),
-    async readAttachment(sessionId, attachmentId, signal) {
-      const { data } = await remoteCall(
-        ctx,
-        sessionEndpoints.attachment,
-        { id: sessionId, attachment: attachmentId },
-        signal,
-      );
-      return data;
+    async submit(id, input, revision) {
+      return getModel(id).model.submit(input, revision);
     },
+    attachment: (sessionId, attachmentId, signal) => attachments.acquire({ sessionId, attachmentId }, signal),
     subscribe: (listener) => sessions.subscribe(listener, ctx.fiber.signal),
-    async create(workspace, options) {
-      const record = await remoteCall(ctx, sessionEndpoints.workspaceCreate, {
-        id: workspace,
-        ...(options === undefined ? {} : { options }),
+    async create(workspaceId, input) {
+      const options: Record<string, unknown> = Object.create(null);
+      ctx.emit('conversation/draft-options', workspaceId, options);
+      const key = JSON.stringify([options, input]);
+      const commandKey = 'workspace:' + workspaceId;
+      let request = commands.get(commandKey);
+      if (request?.key !== key) {
+        request = { key, messageId: input.messageId ?? crypto.randomUUID() };
+        commands.set(commandKey, request);
+      }
+      const { session } = await remoteCall(ctx, conversationEndpoints.create, {
+        workspaceId,
+        options,
+        ...input,
+        messageId: request.messageId,
       });
-      await sessions.refreshIds([record.id]);
-      return record;
+      if (commands.get(commandKey) === request) commands.delete(commandKey);
+      sessions.accept([session], [session.id]);
+      void ctx.parallel('conversation/created', workspaceId, options).catch(report);
+      return session;
     },
     async rename(id, title) {
       await remoteCall(ctx, sessionEndpoints.rename, { id, title });
@@ -130,4 +157,5 @@ export async function setupSessionData(ctx: Context) {
     },
   };
   ctx.provide('miniSessions', service);
+  return selection.start;
 }

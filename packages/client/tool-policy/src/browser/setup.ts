@@ -4,6 +4,8 @@ import type { Context } from 'mini-harness/cordis';
 import type { ConversationPermission, EffectivePermission } from '@mini-harness/tool-policy/permissions';
 import { permissionEndpoints } from '@mini-harness/tool-policy/endpoints';
 import { remoteCall } from '@mini-harness/ui-runtime/remote';
+import { createResourceProvider } from '@mini-harness/ui-runtime/resource';
+import { createNotifier } from '@mini-harness/ui-runtime/observable';
 import { en, zh } from './locale.ts';
 
 export interface PermissionsData {
@@ -21,48 +23,26 @@ function setup(ctx: Context) {
   ctx.locale.register('permissions', { en, zh });
   const selection = ctx.miniSelection;
   const drafts = new Map<string, ConversationPermission>();
-  const listeners = new Set<() => void>();
-  let current: EffectivePermission | undefined;
-  let reading: AbortController | undefined;
-  const publish = () => {
-    for (const listener of listeners) {
-      try {
-        listener();
-      } catch (error) {
-        ctx.logger.error(error);
-      }
-    }
-  };
+  const { subscribe, notify: publish } = createNotifier(ctx.fiber.signal, (error) => ctx.logger.error(error));
+  const provider = createResourceProvider(
+    {
+      key: (id: string) => id,
+      load: (id, signal) => remoteCall(ctx, permissionEndpoints.read, { id }, signal),
+    },
+    ctx.fiber,
+    (error) => ctx.logger.error(error),
+  );
+  const resource = provider.follow(ctx.miniSessions.current.identity, ctx.fiber.signal);
+  ctx.effect(() => resource.subscribe(publish));
+  ctx.effect(() => selection.subscribe(publish));
+
   const getSnapshot = () =>
-    selection.activeConversation ? current : (drafts.get(selection.selectedWorkspace ?? '') ?? 'normal');
-  async function refresh() {
-    reading?.abort();
-    const id = selection.activeConversation;
-    if (!id) return;
-    reading = new AbortController();
-    const signal = AbortSignal.any([ctx.fiber.signal, selection.signal, reading.signal]);
-    try {
-      const mode = await remoteCall(ctx, permissionEndpoints.read, { id }, signal);
-      if (!signal.aborted) {
-        current = mode;
-        publish();
-      }
-    } catch (error) {
-      if (!signal.aborted) {
-        current = undefined;
-        publish();
-        ctx.emit('conversation/feedback', error);
-      }
-    }
-  }
-  ctx.on('selection/changed', () => {
-    current = undefined;
-    publish();
-    void refresh();
-  });
+    selection.activeConversation
+      ? resource.getSnapshot().data
+      : (drafts.get(selection.selectedWorkspace ?? '') ?? 'normal');
   ctx.miniProjections.register('conversation-permissions', {
     sync(_revision, reconnect, id) {
-      if (reconnect || !id || selection.activeConversation === id) return refresh();
+      return provider.invalidate((key) => reconnect || !id || key === id);
     },
   });
   ctx.on('conversation/draft-options', (workspace, options) => {
@@ -74,34 +54,23 @@ function setup(ctx: Context) {
   });
   ctx.provide('miniPermissions', {
     getSnapshot,
-    subscribe(listener) {
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-      };
-    },
+    subscribe,
     async set(mode) {
       const id = selection.activeConversation;
       if (id) {
         if (getSnapshot() === undefined) throw new Error(ctx.locale.bind('permissions')('modeUnavailable'));
-        const visit = selection.signal;
-        const accepted = await remoteCall(ctx, permissionEndpoints.write, { id, mode }, visit);
-        if (!visit.aborted) {
-          reading?.abort();
-          current = accepted;
-          publish();
-        }
+        await remoteCall(ctx, permissionEndpoints.write, { id, mode });
+        await provider.invalidate((key) => key === id);
       } else if (selection.selectedWorkspace) {
         drafts.set(selection.selectedWorkspace, mode);
         publish();
       }
     },
   });
-  void refresh();
   ctx.inject(['miniSlots'], registerPermissionsView);
 }
 export default {
-  inject: ['miniSelection', 'miniProjections', 'locale'],
+  inject: ['miniSelection', 'miniSessions', 'miniProjections', 'locale'],
   provide: ['miniPermissions'],
   apply: setup,
 };

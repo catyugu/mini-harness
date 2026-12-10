@@ -207,8 +207,8 @@
         id: zai-coding-cn
     - id: model-selection
       name: mini-harness/plugins/model-selection
-    - id: conversation-execution
-      name: mini-harness/plugins/conversation-execution
+    - id: conversation-runtime
+      name: mini-harness/plugins/conversation-runtime
     - id: run-execution
       name: mini-harness/plugins/run-execution
     - id: model-audit

@@ -2,12 +2,13 @@ import { Service, type Context } from 'mini-harness/cordis';
 import type { ReactNode } from 'react';
 import type { ToolLabel, ToolParts, ToolView } from './tool-api.ts';
 import type { TranslateNS } from '@mini-harness/ui-slots/browser/api';
-import { toolRecordOwner, type ToolDisplay } from '@mini-harness/conversation-execution/tool-record';
+import { toolRecordOwner, type ToolDisplay } from '@mini-harness/conversation/tool-record';
 import { Icon } from '@mini-harness/ui-components';
 import { ViewBoundary } from '@mini-harness/ui-slots/browser/slot';
 import { imageMimeType } from '@mini-harness/input/attachment';
 import type { RecordViewProps } from './history-api.tsx';
 import { textOf } from './conversation/timeline.ts';
+import { createNotifier } from '@mini-harness/ui-runtime/observable';
 
 type Renderer = (tool: ToolView, context: RecordViewProps) => ReactNode;
 
@@ -116,22 +117,13 @@ declare module '@mini-harness/ui-slots/browser/api' {
 
 class ToolPresentation {
   private labels: ReadonlyMap<string, ToolLabel> = new Map();
-  private readonly listeners = new Set<() => void>();
+  private readonly changes: ReturnType<typeof createNotifier>;
+  readonly subscribe: ReturnType<typeof createNotifier>['subscribe'];
   getSnapshot = () => this.labels;
-  subscribe = (listener: () => void) => {
-    this.listeners.add(listener);
-    return () => this.listeners.delete(listener);
-  };
-  private changed() {
-    for (const listener of this.listeners) {
-      try {
-        listener();
-      } catch (error) {
-        this.ctx.logger.error(error);
-      }
-    }
+  constructor(private readonly ctx: Context) {
+    this.changes = createNotifier(ctx.fiber.signal, (error) => ctx.logger.error(error));
+    this.subscribe = this.changes.subscribe;
   }
-  constructor(private readonly ctx: Context) {}
   renderer(parts: ToolParts = {}) {
     return this.ctx.miniSlots.bind((_owner: RecordViewProps) => ({ parts }), ToolCard, 'tools');
   }
@@ -139,12 +131,12 @@ class ToolPresentation {
     return Service.caller(this).effect(() => {
       if (this.labels.has(kind)) throw new Error('Duplicate tool label: ' + kind);
       this.labels = new Map(this.labels).set(kind, label);
-      this.changed();
+      this.changes.notify();
       return () => {
         const next = new Map(this.labels);
         next.delete(kind);
         this.labels = next;
-        this.changed();
+        this.changes.notify();
       };
     });
   }

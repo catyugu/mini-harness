@@ -81,10 +81,30 @@ test('editing and forking preserve the selected attachments', async ({ page, lau
   expect(JSON.stringify(mock.requests.at(-1))).toContain('image_url');
 
   await expect(user.getByRole('button', { name: 'Fork conversation here' })).toHaveCount(0);
+  const forked = Promise.withResolvers<void>();
+  const forkReceipt = Promise.withResolvers<void>();
+  const forkRoute = '**/api/sessions/*/fork';
+  await page.route(forkRoute, async (route) => {
+    const response = await route.fetch();
+    forked.resolve();
+    await forkReceipt.promise;
+    await route.fulfill({ response });
+  });
   const forkResponse = page.waitForResponse((response) => response.url().endsWith('/fork'));
-  await page.locator('.assistant-turn').getByRole('button', { name: 'Fork conversation here' }).click();
+  try {
+    await page.locator('.assistant-turn').getByRole('button', { name: 'Fork conversation here' }).click();
+    await forked.promise;
+    await page.getByRole('button', { name: 'New conversation', exact: true }).click();
+    await prompt.fill('Independent fork draft');
+  } finally {
+    forkReceipt.resolve();
+  }
   const fork = await (await forkResponse).json();
+  await page.unroute(forkRoute);
   expect(fork.ownerId).toBeNull();
+  await expect(prompt).toHaveText('Independent fork draft');
+  await expect(page.locator('#session-' + fork.id)).not.toHaveAttribute('aria-current', 'page');
+  await page.locator('#session-' + fork.id).click();
   await expect(page.locator('#session-' + fork.id)).toHaveAttribute('aria-current', 'page');
   await expect(assistant).toHaveText('Response: Revised prompt');
   await expect(thumbnail.locator('img')).toHaveJSProperty('naturalWidth', 192);
@@ -149,15 +169,66 @@ test('a rejected image draft stays with its conversation and can be sent again',
   await expect(error).toBeVisible();
   await expect(prompt).toHaveText('Read the picture');
   await expect(attachment).toBeVisible();
+  const accepted = Promise.withResolvers<{ status: number; messageId: string }>();
+  const loseReceipt = Promise.withResolvers<void>();
+  const dropped = Promise.withResolvers<void>();
+  const released = page.waitForEvent('requestfailed', (request) =>
+    /\/api\/sessions\/[^/]+\/events\?/.test(request.url()),
+  );
+  await page.route(runs, async (route) => {
+    const response = await route.fetch();
+    accepted.resolve({ status: response.status(), messageId: route.request().postDataJSON().messageId });
+    await loseReceipt.promise;
+    await route.abort('connectionreset');
+    dropped.resolve();
+  });
+  let messageId: string;
+  try {
+    await send.click();
+    const receipt = await accepted.promise;
+    expect(receipt.status).toBe(202);
+    messageId = receipt.messageId;
+    await page.getByRole('button', { name: 'New conversation', exact: true }).click();
+  } finally {
+    loseReceipt.resolve();
+  }
+  await dropped.promise;
+  await released;
+  await page.unroute(runs);
+  await expect(prompt).toHaveText('Independent draft');
+  await page.getByRole('button', { name: 'Original conversation', exact: true }).click();
+  await expect(prompt).toHaveText('Read the picture');
+  await expect(attachment).toBeVisible();
+  const retried = page.waitForRequest(
+    (request) => request.method() === 'POST' && request.url().endsWith('/runs'),
+  );
   await send.click();
+  expect((await retried).postDataJSON().messageId).toBe(messageId);
+  await expect
+    .poll(() =>
+      prompt.evaluate((node) => {
+        const content = node.cloneNode(true) as HTMLElement;
+        content.querySelectorAll('.cm-placeholder').forEach((placeholder) => placeholder.remove());
+        return content.textContent;
+      }),
+    )
+    .toBe('');
   await expect(page.locator('.message.assistant')).toHaveCount(2);
   await expect(page.locator('.message-row.user').getByRole('img', { name: 'icon-192.png' })).toBeVisible();
+  expect(mock.requests).toHaveLength(2);
   expect(mock.requests.at(-1)?.model).toBe('vision-model');
   expect(JSON.stringify(mock.requests.at(-1))).toContain('image_url');
 });
 
 test('unbound draft and stored attachments open the same preview dialog', async ({ page, launch }) => {
   const { host } = await launch();
+  async function enablePreview(enabled: boolean) {
+    const response = await page.request.patch(host.url + '/api/settings', {
+      headers: { Authorization: 'Bearer ' + host.token },
+      data: { patches: [{ id: 'file-preview', disabled: !enabled }] },
+    });
+    expect(response.ok()).toBe(true);
+  }
   const created = await page.request.post(host.url + '/api/sessions', {
     headers: { Authorization: 'Bearer ' + host.token },
     data: { workspaceId: null },
@@ -173,8 +244,23 @@ test('unbound draft and stored attachments open the same preview dialog', async 
   await page.getByRole('button', { name: 'Preview note.txt' }).click();
   await expect(preview.getByText('Preview this note')).toBeVisible();
   await page.keyboard.press('Escape');
+  await enablePreview(false);
+  await expect(page.getByRole('button', { name: 'Preview note.txt' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Remove note.txt' })).toBeVisible();
+  await enablePreview(true);
+  await page.getByRole('button', { name: 'Preview note.txt' }).click();
+  await expect(preview.getByText('Preview this note')).toBeVisible();
+  await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Send', exact: true }).click();
   await expect(page.locator('.message.assistant')).toHaveText('Mock response');
+  await page.locator('.message-row.user').getByRole('button', { name: 'Preview note.txt' }).click();
+  await expect(preview.getByText('Preview this note')).toBeVisible();
+  await enablePreview(false);
+  await expect(preview).toHaveCount(0);
+  await expect(
+    page.locator('.message-row.user').getByRole('button', { name: 'Preview note.txt' }),
+  ).toHaveCount(0);
+  await enablePreview(true);
   await page.locator('.message-row.user').getByRole('button', { name: 'Preview note.txt' }).click();
   await expect(preview.getByText('Preview this note')).toBeVisible();
 });

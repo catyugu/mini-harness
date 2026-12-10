@@ -88,5 +88,5 @@ export function registerConfiguration(ctx: Context) {
     },
     'subagents',
   );
-  ctx.miniSlots.register('settings.plugin', View, { key: configuration.id });
+  ctx.miniSlots.register('settings.plugin', View, { key: configuration.id, children: ['models.picker'] });
 }

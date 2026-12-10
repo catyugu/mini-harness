@@ -12,6 +12,7 @@ test('child conversations can be opened, exported and deleted with their parent'
   page,
   launch,
 }) => {
+  let leafRequests = 0;
   const { host, paths } = await launch({
     reply: ({ messages }) => {
       const last = expectPresent(messages.at(-1), 'model message');
@@ -20,6 +21,7 @@ test('child conversations can be opened, exported and deleted with their parent'
       if (task === 'Parent task') return { tool: 'spawn', args: { task: 'Child task' } };
       if (task === 'Child task')
         return { tool: 'spawn', args: { task: 'Leaf task', provider: 'missing-provider' } };
+      if (task === 'Leaf task') leafRequests++;
       if (last.content.includes('Child run ')) return 'Child report received';
       return 'Leaf result';
     },
@@ -57,9 +59,18 @@ test('child conversations can be opened, exported and deleted with their parent'
   const history = page.getByRole('region', { name: 'Messages' });
   await expect(history.getByText(/^Run failed/)).toBeVisible();
   await chooseModel(page, 'local-mock mock-model');
+  const draft = page.getByRole('textbox', { name: 'Message', exact: true });
+  await draft.fill('Unsent leaf draft');
   await history.getByRole('button', { name: 'Retry', exact: true }).click();
+  const instruction = history.locator('.async-message').filter({
+    has: page.getByText('Leaf task', { exact: true }),
+  });
+  await expect(instruction).toHaveCount(1);
+  await instruction.locator('summary').click();
   await expect(history.getByText('Leaf task', { exact: true })).toBeVisible();
   await expect(history.locator('.message.assistant')).toHaveText('Leaf result');
+  await expect(draft).toHaveText('Unsent leaf draft');
+  expect(leafRequests).toBe(1);
 
   await page.getByRole('button', { name: 'Select conversations' }).click();
   await page.getByRole('checkbox', { name: 'Select Parent task', exact: true }).check();

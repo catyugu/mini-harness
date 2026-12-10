@@ -21,7 +21,7 @@ The source tree keeps related private packages together at any workspace depth. 
 - [tool-policy](../packages/conversation/tool-policy/README.md): Conversation tool access.
 - [headless](../packages/app/headless/README.md): One-prompt CLI application using the base execution services.
 - [context-management](../packages/context-management/README.md): Context budget, pruning, checkpoints and usage projections.
-- [conversation-execution](../packages/conversation/conversation-execution/README.md): Conversation run submission and replay.
+- [conversation](../packages/conversation/conversation/README.md): Input admission, delivery scheduling, transcript, queries and Session synchronization; independently replaceable Run Strategy.
 - [llm](../packages/model/llm/README.md): Native model protocol and adapter selection.
 - [models](../packages/model/models/README.md): Model catalog and provider data.
 - [model-selection](../packages/model/model-selection/README.md): Default model selection policy.
@@ -69,8 +69,8 @@ The Library/Feature rules in [Architecture](architecture.md#library-and-feature-
 
 - [questions](../packages/questions/README.md) provides timed Agent questions and late answers via the Inbox.
 
-- [conversation](../packages/conversation/conversation/README.md): Conversation views, ID selection, identity-stable Client Session Models, composer and navigation.
-- [sending-mode](../packages/conversation/sending-mode/README.md): Default and per-conversation delivery modes.
+- [client-conversation](../packages/client/conversation/README.md): Conversation views, ID selection, identity-stable Client Session Models, drafts and navigation.
+- [sending-mode](../packages/conversation/sending-mode/README.md): Global default delivery mode for newly accepted user messages.
 - [conversation-title](../packages/conversation/conversation-title/README.md): Independent deterministic and model-generated title plugins.
 - [input](../packages/conversation/input/README.md): Message and attachment preparation.
 - [file-preview](../packages/files/file-preview/README.md): Typed resource preview and downloads.

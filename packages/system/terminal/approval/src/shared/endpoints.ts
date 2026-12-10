@@ -10,7 +10,10 @@ export const approvalEndpoints = {
       Type.Object({
         id: Type.String(),
         sessionId: Type.String(),
-        title: Type.String(),
+        title: Type.Union([
+          Type.String(),
+          Type.Object({ en: Type.String(), zh: Type.Optional(Type.String()) }),
+        ]),
         source: Type.String(),
         message: Type.String(),
       }),

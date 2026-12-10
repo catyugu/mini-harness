@@ -1,8 +1,8 @@
 import type { LocalizedText } from '@mini-harness/plugin-api/descriptor';
-import type { ViewMessage } from '@mini-harness/conversation-execution/message';
+import type { ViewMessage } from '@mini-harness/conversation/message';
 import type { Attachment } from '@mini-harness/input/message';
 import type { ModelOptions } from '@mini-harness/llm/vocabulary';
-import type { MessageMode, RevisionTarget, RunSubmission } from '@mini-harness/conversation-execution/api';
+import type { RevisionTarget } from '@mini-harness/conversation/api';
 
 export interface ComposerCommand {
   name: string;
@@ -64,7 +64,6 @@ export interface ComposerModel {
   cancelEdit(): void;
   /** Submission and attachment failures are published on the originating draft. */
   send(): Promise<void>;
-  retry(): Promise<void>;
   isCommand(): boolean;
   completer(trigger: string): Completer | undefined;
   command(command: ComposerCommand): () => void;
@@ -78,11 +77,6 @@ declare module 'mini-harness/cordis' {
   interface Events {
     'conversation/draft-options'(workspaceId: string, options: Record<string, unknown>): void;
     'conversation/created'(workspaceId: string, options: Readonly<Record<string, unknown>>): void;
-    /** Select a delivery policy without modifying the input. */
-    'composer/delivery'(): MessageMode | undefined;
-    /** Return a reason to reject input before it is submitted. */
-    'composer/before-send'(input: Readonly<RunSubmission>): LocalizedText | undefined;
-    'composer/delivery-changed'(): void;
     'composer/changed'(focus: boolean): void;
     'composer/completions-changed'(): void;
     'composer/focus'(): void;
@@ -93,7 +87,6 @@ declare module '@mini-harness/ui-slots/browser/api' {
   interface SlotMap {
     'conversation.composer': { kind: 'list' };
     'conversation.composer-policy': { kind: 'single' };
-    'conversation.composer-delivery': { kind: 'single' };
     'conversation.composer-submit': { kind: 'single'; props: { disabled: boolean; label: string } };
     'conversation.composer-primary': { kind: 'single' };
     'conversation.composer-header': { kind: 'list' };

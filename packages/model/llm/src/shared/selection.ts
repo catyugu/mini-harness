@@ -1,5 +1,4 @@
-import type { Context } from 'mini-harness/cordis';
-import type { ModelBinding, NativeMessage } from '../api.ts';
+import type { ModelBinding, ModelCatalogPort, NativeMessage } from '../api.ts';
 import {
   isThinkingLevel,
   type ModelChoice,
@@ -10,9 +9,9 @@ import {
   type ThinkingLevel,
 } from './vocabulary.ts';
 
-/** Return the selected binding and effective options, or a reason why selection is unavailable. */
+/** Pure choice over supplied catalog capabilities and preferences, independent of the caller's DI context. */
 export type ModelSelectionPolicy = (
-  scope: Context,
+  sources: { models: Pick<ModelCatalogPort, 'list' | 'resolve'>; recent: ModelChoice | undefined },
   requested: ModelOptions,
   previous: ResolvedModelOptions | undefined,
 ) => { binding: ModelBinding; thinkingLevel?: ThinkingLevel } | string;
