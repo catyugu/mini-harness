@@ -59,10 +59,28 @@ Instances of one role share the host's project memory. The director decides how 
 ### Implementer
 
 - Read the task, owning package README, relevant contracts, and current code/tests before editing.
-- Branch from `main`, one focused task per branch. Make the smallest correct change; delete replaced code, tests, config, and docs in the same change.
+- Branch from `main` in its own worktree, one focused task per branch. Make the smallest correct change; delete replaced code, tests, config, and docs in the same change.
 - Update owning documentation. Run focused checks, then the required gates; record commands and exit codes.
 - Re-examine the result for a reduction opportunity, but propose a separate task instead of expanding scope silently.
 - Hand off to the architect with evidence. Never self-accept.
+
+## Worktrees
+
+Every working role owns a worktree, so two tasks never share a checkout, an install, a build, or uncommitted edits:
+
+```sh
+git -C <main checkout> worktree add ../<repository>-<task> -b <branch> main
+```
+
+Run the install, the build and the gates inside that worktree. The main checkout stays on `main` and belongs to the director. A read-only role takes its own worktree too: a build under test must not share files with a build in progress.
+
+When the change is merged, remove the worktree and delete the branch:
+
+```sh
+git -C <main checkout> worktree remove --force ../<repository>-<task>
+git -C <main checkout> branch -D <branch>
+git -C <main checkout> push origin --delete <branch>
+```
 
 ## Closed loop
 
@@ -127,6 +145,7 @@ It rejects malformed note names, missing note headers, invalid skill frontmatter
 
 ## Rules
 
+- Give every working role its own worktree. A shared checkout turns one task's install, build and uncommitted edits into another task's failure.
 - Reuse the host's existing mechanisms. The team runs on continuable child agents and host memory; do not add a second orchestration runtime to the product.
 - Keep the team small: one active task per role unless the director explicitly parallelizes.
 - Prefer deletion, merge, inlining, and ownership correction over adding a layer.
