@@ -1,10 +1,24 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button, IconButton } from '@mini-harness/ui-components';
 import type { Context } from 'mini-harness/cordis';
 import type { CurrentSession } from '@mini-harness/client-conversation/browser/session-data';
 import { approvalChoices, type ApprovalChoice, type PendingApproval } from '@mini-harness/approval/shared';
 import { isRunning } from '@mini-harness/conversation/stream';
 import type { SlotViewProps, PropsLocale, TranslateNS } from '@mini-harness/ui-slots/browser/api';
+
+function ApprovalExpiry({ expiresAt, t }: { expiresAt: number; t: TranslateNS<'approval'> }) {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  const seconds = Math.max(0, Math.ceil((expiresAt - now) / 1000));
+  return (
+    <small className="ui-meta approval-expiry" role="timer">
+      {t('expiresIn', { seconds })}
+    </small>
+  );
+}
 
 function ApprovalCard({
   approval,
@@ -25,6 +39,7 @@ function ApprovalCard({
       <header className="approval-heading">
         <strong>{text(approval.title)}</strong>
         <small className="ui-meta">{approval.source}</small>
+        <ApprovalExpiry expiresAt={approval.expiresAt} t={t} />
       </header>
       <pre className="code-block">{approval.message}</pre>
       <div className="approval-actions">

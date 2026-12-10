@@ -1,6 +1,25 @@
 import { expect } from '@playwright/test';
 import { addWebProfileEntries, browserTest as test, openApp } from '../support/browser.ts';
 
+test('the approval card counts down to its published deadline', async ({ page, launch }) => {
+  const { host } = await launch({
+    reply: ({ messages }) =>
+      messages.at(-1)?.content === 'Request approval' ? { tool: 'terminal_open', args: {} } : 'Continued',
+    prepare(paths) {
+      addWebProfileEntries(paths, [{ id: 'approval', config: { timeoutMs: 10000 } }]);
+    },
+  });
+  await openApp(page, host);
+  await page.getByRole('textbox', { name: 'Message', exact: true }).fill('Request approval');
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  const countdown = page.getByRole('timer');
+  await expect(countdown).toHaveText(/^Expires in \d+ s$/);
+  const initial = Number(/^Expires in (\d+) s$/.exec((await countdown.textContent())?.trim() ?? '')?.[1]);
+  await expect(countdown).toHaveText(new RegExp(`^Expires in ${initial - 1} s$`), { timeout: 3000 });
+  await page.getByRole('button', { name: 'Deny', exact: true }).click();
+  await expect(countdown).toHaveCount(0);
+});
+
 test('mobile approvals replace the composer and retain message, attachment and question drafts', async ({
   page,
   launch,

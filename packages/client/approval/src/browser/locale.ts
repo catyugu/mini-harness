@@ -10,6 +10,7 @@ export const en = {
   stopResponse: 'Stop response',
   saveConfiguration: 'Save configuration',
   saved: 'Saved.',
+  expiresIn: 'Expires in {seconds} s',
 } as const;
 export const zh: Record<keyof typeof en, string> = {
   defaultMode: '默认审批模式',
@@ -23,6 +24,7 @@ export const zh: Record<keyof typeof en, string> = {
   stopResponse: '停止回复',
   saveConfiguration: '保存配置',
   saved: '已保存。',
+  expiresIn: '{seconds} 秒后过期',
 };
 declare module '@mini-harness/ui-slots/browser/api' {
   interface LocaleNamespaceMap {

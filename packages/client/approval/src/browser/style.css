@@ -18,6 +18,11 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+.approval-expiry {
+  margin-left: auto;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
 .approval-card pre {
   margin: 0;
   max-height: 100px;

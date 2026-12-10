@@ -16,6 +16,7 @@ export const approvalEndpoints = {
         ]),
         source: Type.String(),
         message: Type.String(),
+        expiresAt: Type.Integer({ minimum: 0 }),
       }),
     ),
   }),

@@ -16,6 +16,8 @@ export interface PendingApproval {
   title: LocalizedText;
   source: string;
   message: string;
+  /** Epoch milliseconds when the request expires and is denied. */
+  expiresAt: number;
 }
 
 export const approvalTimeout = { minimum: 1, maximum: 86400000, default: 30000 };

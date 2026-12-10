@@ -113,7 +113,9 @@ function setup(ctx: Context) {
 
       return new Promise((resolve, reject) => {
         const { key, title, source, message } = request;
-        const info: PendingApproval = { id: randomUUID(), sessionId, title, source, message };
+        const timeoutMs = config().timeoutMs;
+        const expiresAt = Date.now() + timeoutMs;
+        const info: PendingApproval = { id: randomUUID(), sessionId, title, source, message, expiresAt };
         function settle(decision: Decision) {
           pending.delete(info.id);
           clearTimeout(timer);
@@ -121,7 +123,10 @@ function setup(ctx: Context) {
           try {
             if (decision === 'cancelled') throw new DOMException('Operation cancelled', 'AbortError');
             if (decision === 'deny') throw new ToolDenied('Execution denied by user');
-            if (decision === 'expired') throw new ToolDenied('User approval expired');
+            if (decision === 'expired')
+              throw new ToolDenied(
+                'The user did not approve the command in time. Do not retry this command; ask the user before running it again.',
+              );
             validate();
             if (decision === 'session') save(sessionId, [...grants(sessionId), key]);
             try {
@@ -142,7 +147,7 @@ function setup(ctx: Context) {
           changed(sessionId);
         }
         const abort = () => finish('cancelled');
-        const timer = setTimeout(() => finish('expired'), config().timeoutMs);
+        const timer = setTimeout(() => finish('expired'), expiresAt - Date.now());
         timer.unref();
         signal.addEventListener('abort', abort, { once: true });
         pending.set(info.id, { key, info, settle });

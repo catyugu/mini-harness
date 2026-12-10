@@ -62,6 +62,9 @@ test('Approval owns decisions, grants, expiry and cancellation without Terminal'
   };
   const denied = invoke();
   const pending = await pendingApproval(request);
+  assert.equal(typeof pending.expiresAt, 'number');
+  assert.ok(pending.expiresAt > Date.now());
+  assert.ok(pending.expiresAt <= Date.now() + 30_000);
   assert.equal((await request('/approvals', 'POST', { id: pending.id, choice: 'automatic' })).status, 400);
   await decideApproval(request, pending.id, 'deny');
   assert.equal((await denied).state, 'denied');
@@ -95,7 +98,10 @@ test('Approval owns decisions, grants, expiry and cancellation without Terminal'
   t.mock.timers.tick(1);
   assert.equal((await expired).state, 'denied');
   t.mock.timers.reset();
-  assert.match(JSON.stringify((await expired).content), /approval expired/i);
+  const expiredContent = JSON.stringify((await expired).content);
+  assert.match(expiredContent, /did not approve the command in time/);
+  assert.match(expiredContent, /do not retry this command/i);
+  assert.match(expiredContent, /ask the user before running it again/i);
   assert.deepEqual((await request('/approvals')).body, []);
 });
 
