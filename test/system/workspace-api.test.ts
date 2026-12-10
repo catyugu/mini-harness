@@ -31,7 +31,10 @@ test('workspace registration, session navigation and scoped tools leave an activ
       ? 'Written'
       : { tool: 'write', args: { path: 'isolated.txt', content: 'second workspace' } };
   });
-  const first = '/workspaces/' + app.runtime.ctx.harnessWorkspaces.defaultId;
+  const workspaces = app.runtime.ctx.harnessWorkspaces;
+  const firstId = expectPresent(workspaces.defaultId, 'default workspace');
+  const firstWorkspace = workspaces.get(firstId);
+  const first = '/workspaces/' + firstId;
   await assert.rejects(
     app.runtime.ctx.harnessSessions.create({ workspaceId: 'f'.repeat(32) }),
     /Workspace not found/,
@@ -45,7 +48,7 @@ test('workspace registration, session navigation and scoped tools leave an activ
     join(projectSkill, 'SKILL.md'),
     '---\nname: second-project\ndescription: A workspace Skill\n---\n\nUse this workspace.',
   );
-  const cwd = realpathSync.native(paths.cwd);
+  const defaultPath = realpathSync.native(firstWorkspace.path);
   const { body: session } = await request(first + '/sessions', 'POST');
   await request('/sessions/' + session.id + '/runs', 'POST', {
     message: 'Keep working',
@@ -61,7 +64,7 @@ test('workspace registration, session navigation and scoped tools leave an activ
       directories.body.directories.some(({ path }: { path: string }) => path === realpathSync.native(next)),
     );
     assert.ok(
-      !directories.body.directories.some(
+      directories.body.directories.some(
         ({ path }: { path: string }) => path === realpathSync.native(paths.home),
       ),
     );
@@ -113,7 +116,7 @@ test('workspace registration, session navigation and scoped tools leave an activ
       });
       assert.equal((await finish(other.id)).body.run.state, 'completed');
       assert.equal(readFileSync(join(next, 'isolated.txt'), 'utf8'), 'second workspace');
-      assert.equal(existsSync(join(paths.cwd, 'isolated.txt')), false);
+      assert.equal(existsSync(join(defaultPath, 'isolated.txt')), false);
       const { body: history } = await request('/sessions/' + other.id + '/history');
       const write = expectPresent(
         toolRecords(history.timeline).find(({ kind }) => kind === 'write'),
@@ -139,8 +142,11 @@ test('workspace registration, session navigation and scoped tools leave an activ
       assert.ok(removal.body.deleted.includes(session.id));
       assert.equal((await request(first + '/files/tree')).status, 404);
       assert.equal((await request('/sessions/' + session.id)).status, 404);
-      assert.ok(existsSync(paths.cwd), 'Delete never removes user workspace files');
-      assert.equal((await request('/workspaces', 'POST', { path: cwd })).body.id, session.workspaceId);
+      assert.ok(existsSync(defaultPath), 'Delete never removes user workspace files');
+      assert.equal(
+        (await request('/workspaces', 'POST', { path: defaultPath })).body.id,
+        session.workspaceId,
+      );
       assert.deepEqual((await request(first + '/sessions')).body, []);
     } finally {
       await events.cancel();

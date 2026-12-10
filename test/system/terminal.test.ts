@@ -36,6 +36,11 @@ function terminalNames(ctx: Context, id: string) {
     .sort();
 }
 
+function workspaceRoot(ctx: Context) {
+  const workspaces = ctx.harnessWorkspaces;
+  return workspaces.get(expectPresent(workspaces.defaultId, 'default workspace')).path;
+}
+
 async function terminalResult(ctx: Context, id: string, name: string, args: Record<string, unknown> = {}) {
   const result = await runTool(tool(ctx, id, name), name, args);
   assert.equal(result.state, 'finished', JSON.stringify(result.content));
@@ -81,10 +86,10 @@ async function shellCatalog(request: Request) {
 }
 
 test('Approval can be disabled and re-enabled independently of Terminal', async (t) => {
-  const { app, paths, request } = await fixture(t);
+  const { app, request } = await fixture(t);
   const ctx = app.runtime.ctx;
   const { id } = await ctx.harnessSessions.create();
-  const target = join(paths.cwd, 'approval-disabled-target');
+  const target = join(workspaceRoot(ctx), 'approval-disabled-target');
   const command =
     process.platform === 'win32' ? 'rmdir /s /q approval-disabled-target' : 'rm -rf approval-disabled-target';
   mkdirSync(target);
@@ -145,7 +150,7 @@ test('PowerShell progress records never reach the agent as command output', { ti
 });
 
 test('Shell delivers XML and HTML payloads unchanged', { timeout: 30000 }, async (t) => {
-  const { app, paths, request } = await fixture(t);
+  const { app, request } = await fixture(t);
   const ctx = app.runtime.ctx;
   const { id } = await ctx.harnessSessions.create();
   ctx.harnessApprovals.setMode(id, 'automatic');
@@ -155,7 +160,7 @@ test('Shell delivers XML and HTML payloads unchanged', { timeout: 30000 }, async
     '  <body><p>5 &lt; 6 &amp; 7</p><script>if (1 < 2) {}</script></body>',
     '</html>',
   ].join('\n');
-  writeFileSync(join(paths.cwd, 'page.html'), document);
+  writeFileSync(join(workspaceRoot(ctx), 'page.html'), document);
   const shell = tool(ctx, id, 'shell');
   const dialects = await shellCatalog(request);
   const powerShell = dialects.find(
@@ -182,19 +187,23 @@ test('Shell preserves native workspace and environment', async (t) => {
   });
   const { id } = await ctx.harnessSessions.create();
   const { id: unbound } = await ctx.harnessSessions.create({ workspaceId: null });
-  for (const sessionId of [id, unbound]) {
+  const root = workspaceRoot(ctx);
+  for (const [sessionId, expected] of [
+    [id, root],
+    [unbound, paths.cwd],
+  ] as const) {
     const result = await runTool(tool(ctx, sessionId, 'shell'), 'native-environment', {
       command: 'node -e "console.log(JSON.stringify([process.cwd(), process.env.MINI_HARNESS_TEST_ENV]))"',
     });
     assert.equal(result.state, 'finished');
     const [cwd, value] = JSON.parse(toolJson(result).stdout);
-    assert.equal(await realpath(cwd), await realpath(paths.cwd));
+    assert.equal(await realpath(cwd), await realpath(expected));
     assert.equal(value, 'native-environment');
   }
   const shell = tool(ctx, id, 'shell');
   if (process.platform === 'win32') {
     const name = '中文日本語.txt';
-    writeFileSync(join(paths.cwd, name), '');
+    writeFileSync(join(root, name), '');
     const native = await runTool(shell, 'native-unicode', { command: 'chcp && where ' + name });
     assert.equal(native.state, 'finished');
     assert.match(toolJson(native).stdout, /65001/);
@@ -261,14 +270,15 @@ test('independent shell calls use one task, retain output channels and do not du
 test('foreground Shell streams live output and commits one final result', async (t) => {
   const command =
     "node -e \"console.log('live-shell-output');const timer=setInterval(()=>{if(require('node:fs').existsSync('release-shell-test')){clearInterval(timer);console.error('final-shell-output')}},20)\"";
-  const { app, paths, request } = await fixture(t, ({ messages }) =>
+  const { app, request } = await fixture(t, ({ messages }) =>
     messages.at(-1)?.role === 'tool' ? 'Done' : { tool: 'shell', args: { command, timeoutMs: 15000 } },
   );
   const { harnessConversation: runs, harnessSessions: sessions } = app.runtime.ctx;
   const { id } = await sessions.create();
+  const root = workspaceRoot(app.runtime.ctx);
   const events: StreamEvent[] = [];
   const work = sendRun(app.runtime.ctx, id, 'Stream shell output', (event) => events.push(event));
-  const release = () => writeFileSync(join(paths.cwd, 'release-shell-test'), '');
+  const release = () => writeFileSync(join(root, 'release-shell-test'), '');
   try {
     await waitUntil(
       () => runs.snapshot(id).records,
@@ -300,11 +310,11 @@ test('foreground Shell streams live output and commits one final result', async 
 });
 
 test('dangerous Shell commands start only after approval and grants match exact commands', async (t) => {
-  const { app, paths, request } = await fixture(t);
+  const { app, request } = await fixture(t);
   const ctx = app.runtime.ctx;
   const session = await ctx.harnessSessions.create();
   const shell = tool(ctx, session.id, 'shell');
-  const target = join(paths.cwd, 'approval-target');
+  const target = join(workspaceRoot(ctx), 'approval-target');
   mkdirSync(target);
   const command = process.platform === 'win32' ? 'rmdir /s /q approval-target' : 'rm -rf approval-target';
   const run = (value = command) =>
@@ -394,9 +404,10 @@ test(
       return JSON.parse(result.text);
     };
     assert.deepEqual(terminalNames(ctx, id), ['terminal_list', 'terminal_open']);
+    const root = workspaceRoot(ctx);
     const terminal = await run('Open a terminal');
     assert.equal(terminal.status, 'running');
-    assert.equal(await realpath(terminal.cwd), await realpath(paths.cwd));
+    assert.equal(await realpath(terminal.cwd), await realpath(root));
     assert.deepEqual(await run('List terminals'), [
       { id: terminal.id, shell: terminal.shell, cwd: terminal.cwd, status: 'running' },
     ]);
@@ -439,7 +450,7 @@ test(
       revision = observation.revision;
     };
     const windows = process.platform === 'win32';
-    writeFileSync(join(paths.cwd, 'terminal-cwd-test'), '');
+    writeFileSync(join(root, 'terminal-cwd-test'), '');
     const shellPrompt = (output: string) =>
       windows
         ? output.toLowerCase().includes((terminal.cwd + '>').toLowerCase())

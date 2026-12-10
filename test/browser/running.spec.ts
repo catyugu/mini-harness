@@ -41,7 +41,9 @@ test('live Markdown survives reconnection and history remounting, then finalizes
       })();
     },
     prepare(paths) {
-      writeFileSync(join(paths.cwd, 'stream.txt'), 'Preview during generation');
+      const cwd = join(paths.home, 'default-workspace');
+      mkdirSync(cwd, { recursive: true });
+      writeFileSync(join(cwd, 'stream.txt'), 'Preview during generation');
       const folder = join(paths.plugins, 'stream-observer');
       mkdirSync(folder);
       writeFileSync(

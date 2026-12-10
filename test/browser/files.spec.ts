@@ -28,7 +28,8 @@ test('workspace previews follow relative links and restore canonical tabs', asyn
     page.evaluate(async () => (await navigator.clipboard.readText()).replaceAll('\r\n', '\n'));
   const { host, paths } = await launch({
     prepare(paths) {
-      const { cwd } = paths;
+      const cwd = join(paths.home, 'default-workspace');
+      mkdirSync(cwd, { recursive: true });
       addWebProfileEntries(paths, [{ id: 'conversation', disabled: true }]);
       mkdirSync(join(cwd, 'docs'));
       writeFileSync(join(cwd, 'docs', 'guide.md'), '\uFEFF' + guideText);
@@ -36,6 +37,7 @@ test('workspace previews follow relative links and restore canonical tabs', asyn
       writeFileSync(join(cwd, 'other.txt'), 'Parent content');
     },
   });
+  const workspace = join(paths.home, 'default-workspace');
   await page.goto(host.url + '/#token=' + host.token);
   await page.getByRole('button', { name: 'Open workspace panel' }).click();
   const panel = page.getByRole('complementary', { name: 'Workspace panel' });
@@ -50,7 +52,7 @@ test('workspace previews follow relative links and restore canonical tabs', asyn
   await expect(preview.getByRole('checkbox', { checked: false })).toBeDisabled();
   await expect(preview.locator('.katex')).toHaveCount(2);
   const updatedText = guideText + '\n\nUpdated after opening.';
-  writeFileSync(join(paths.cwd, 'docs', 'guide.md'), '\uFEFF' + updatedText);
+  writeFileSync(join(workspace, 'docs', 'guide.md'), '\uFEFF' + updatedText);
   await preview.getByRole('button', { name: 'Copy file' }).click();
   await expect(preview.getByRole('button', { name: 'Copied', exact: true })).toBeVisible();
   expect(await clipboardText()).toBe(updatedText);
@@ -139,7 +141,9 @@ test('file tool cards replay mutations and refresh workspace views', async ({ pa
         };
       return { tool: 'write', args: { path: 'update.js', content: written } };
     },
-    prepare({ cwd }) {
+    prepare(paths) {
+      const cwd = join(paths.home, 'default-workspace');
+      mkdirSync(cwd, { recursive: true });
       writeFileSync(join(cwd, 'update.js'), 'const updated = 1;\n');
       for (const file of files) writeFileSync(join(cwd, file), `Content of ${file}\n`);
       execFileSync('git', ['init', '--quiet'], { cwd });
