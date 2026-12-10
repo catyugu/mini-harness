@@ -27,7 +27,11 @@ export function prepareInboxSubmission(
   { origin, messageId }: ReturnType<typeof submissionIdentity>,
   revision?: InboxItem['revision'],
 ): PreparedSubmission {
-  const { files, ...prepared } = prepareSubmission(input);
+  const options = prepareModelOptions(input);
+  const { files, ...prepared } = {
+    ...prepareInput(input.message, input.attachments),
+    ...options,
+  };
   return {
     messageId,
     record: inboxRecord({
@@ -35,17 +39,6 @@ export function prepareInboxSubmission(
       item: { ...prepared, id: messageId, mode, origin, ...(revision ? { revision } : {}) },
     }),
     attachments: files,
-  };
-}
-
-function prepareSubmission(
-  input: Pick<RunSubmission, 'message' | 'attachments' | 'model' | 'thinkingLevel'>,
-) {
-  const options = prepareModelOptions(input);
-  const { message, attachments } = input;
-  return {
-    ...prepareInput(message, attachments),
-    ...options,
   };
 }
 

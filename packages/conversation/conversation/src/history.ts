@@ -1,12 +1,11 @@
 import { freezeJson } from '@mini-harness/platform/json';
-import { eventDelivery } from './session-events.ts';
+import { transcriptSelection } from './model-context.ts';
 import { storedMessage, toolCall } from './tool-journal.ts';
 import { displayMessage } from './message-view.ts';
 import { runTermination } from './shared/stream.ts';
 import type { HistoryEntry } from './shared/message.ts';
 import { transcriptMessage } from './transcript.ts';
 import { defineProjection, displayRecords } from '@mini-harness/sessions/projection';
-import type { ResolvedModelOptions } from '@mini-harness/llm/vocabulary';
 import { projectToolResult, type ToolContentProjection } from './tool-projection.ts';
 import type { SessionEntry, SessionLogReader } from '@mini-harness/sessions/log-api';
 import type { RunHistoryEntry } from './shared/stream.ts';
@@ -15,7 +14,6 @@ import type { RunHistory } from './run-records.ts';
 
 interface TimelineState {
   rows: { seq: number; entries: HistoryEntry[] }[];
-  selection?: ResolvedModelOptions;
 }
 
 export function createTimelineProjection(content?: (sessionId: string) => ToolContentProjection) {
@@ -26,23 +24,24 @@ export function createTimelineProjection(content?: (sessionId: string) => ToolCo
     source: 'branch',
     initial: () => ({ rows: [] }),
     apply(state, entry, log) {
-      const projected = projectEntry(log, entry, content?.(log.sessionId));
-      freezeJson(projected.entries);
-      state.rows.push({ seq: entry.seq, entries: projected.entries });
-      if (projected.selection) state.selection = projected.selection;
+      const entries = projectEntry(log, entry, content?.(log.sessionId));
+      freezeJson(entries);
+      state.rows.push({ seq: entry.seq, entries });
     },
     view: (state, _log, _leaf, ancestry) => ({ state, ancestry }),
   });
   return {
     entry(log: SessionLogReader, entry: SessionEntry) {
       const { state } = read(log, entry.id);
+      const selection = transcriptSelection(log, entry.id);
       return {
         entries: state.rows.at(-1)!.entries,
-        ...(state.selection ? { selection: state.selection } : {}),
+        ...(selection ? { selection } : {}),
       };
     },
     history(log: SessionLogReader, runs?: RunHistory, leafId = log.leafId) {
       const { state, ancestry } = read(log, leafId);
+      const selection = transcriptSelection(log, leafId);
       const settlements = runs?.settlements({ leafId, contains: (id) => ancestry.has(id) }) ?? [];
       const timeline: RunHistoryEntry[] = [];
       let index = 0;
@@ -57,7 +56,7 @@ export function createTimelineProjection(content?: (sessionId: string) => ToolCo
         timeline.push(...row.entries);
       }
       advance(Infinity);
-      return { timeline, leafId, ...(state.selection ? { selection: state.selection } : {}) };
+      return { timeline, leafId, ...(selection ? { selection } : {}) };
     },
   };
 }
@@ -88,6 +87,5 @@ function projectEntry(
         runId,
       });
   }
-  const selection = data?.selection ?? eventDelivery(entry)?.selection;
-  return { entries, ...(selection ? { selection } : {}) };
+  return entries;
 }
