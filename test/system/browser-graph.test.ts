@@ -205,17 +205,22 @@ test('client export discovery never imports browser code in Node and limits exte
     const output = join(plugin, 'web');
     mkdirSync(output, { recursive: true });
     writeFileSync(join(plugin, 'paired.mjs'), 'export function apply() {}');
-    writeFileSync(join(plugin, 'package.json'), JSON.stringify({
-      name: 'asset-fixture', type: 'module', exports: {
-        '.': './paired.mjs', './client': './web/paired.mjs',
-        './standalone': './paired.mjs', './standalone/client': './web/standalone.mjs',
-        './invalid': './server.mjs', './invalid/client': './web/missing.mjs',
-      },
-    }));
     writeFileSync(
-      join(plugin, 'server.mjs'),
-      'export function apply() {}',
+      join(plugin, 'package.json'),
+      JSON.stringify({
+        name: 'asset-fixture',
+        type: 'module',
+        exports: {
+          '.': './paired.mjs',
+          './client': './web/paired.mjs',
+          './standalone': './paired.mjs',
+          './standalone/client': './web/standalone.mjs',
+          './invalid': './server.mjs',
+          './invalid/client': './web/missing.mjs',
+        },
+      }),
     );
+    writeFileSync(join(plugin, 'server.mjs'), 'export function apply() {}');
     writeFileSync(join(plugin, 'local.json'), JSON.stringify({ private: true }));
     writeFileSync(
       join(plugin, 'plugin.json'),

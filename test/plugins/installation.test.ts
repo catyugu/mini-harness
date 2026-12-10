@@ -366,8 +366,7 @@ test('browser entries receive and edit only their public configuration', async (
     ).status,
     200,
   );
-  const entry = async () =>
-    (await request('/bootstrap')).body.settings['config-visibility'];
+  const entry = async () => (await request('/bootstrap')).body.settings['config-visibility'];
   assert.deepEqual((await entry()).config, { label: 'Visible' });
   assert.equal((await request('/settings')).status, 404);
   const update = await request('/settings', 'PATCH', [
