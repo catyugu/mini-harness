@@ -1,7 +1,7 @@
 import { useLayoutEffect, useState, useSyncExternalStore } from 'react';
 import type { Context } from 'mini-harness/cordis';
 import { Icon, usePopover, type FloatingOptions } from '@mini-harness/ui-components';
-import type { ConversationPermission, EffectivePermission } from '../shared/permissions.ts';
+import type { ConversationPermission, EffectivePermission } from '@mini-harness/tool-policy/permissions';
 
 const placement: FloatingOptions = { width: 290, prefer: 'above' };
 const labels: Record<EffectivePermission, string> = {

@@ -7,7 +7,7 @@ import { actionFeedbackMs, Button, IconButton, ModalDialog } from '@mini-harness
 import type { Context } from 'mini-harness/cordis';
 import { codeExtensions, extension } from '@mini-harness/workspaces/file-type';
 import type { PreviewResource, PreviewTarget } from '@mini-harness/client-workspaces/browser/file-preview';
-import { imageMime, mediaType, type PreviewContent } from '../shared/content.ts';
+import { imageMime, mediaType, type PreviewContent } from '@mini-harness/file-preview/content';
 import { blobUrl, copyFileText, downloadFile, fetchContent, nameOf } from './content.ts';
 import {
   bindMarkdownNavigation,

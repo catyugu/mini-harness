@@ -2,7 +2,7 @@ import type { Plugin } from 'mini-harness/cordis';
 import { setup } from './server/setup.ts';
 
 export const metadata = {
-  browser: 'packages/plugins/plugins/src/browser/setup.js',
+  browser: 'packages/client/plugins/src/browser/setup.js',
 };
 
 const plugin: Plugin.Object = {

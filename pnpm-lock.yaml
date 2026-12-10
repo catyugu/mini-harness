@@ -307,6 +307,30 @@ importers:
         specifier: 19.3.1
         version: 19.3.1
 
+  packages/client/file-preview:
+    dependencies:
+      '@mini-harness/client-workspaces':
+        specifier: workspace:*
+        version: link:../workspaces
+      '@mini-harness/file-preview':
+        specifier: workspace:*
+        version: link:../../files/file-preview
+      '@mini-harness/ui-components':
+        specifier: workspace:*
+        version: link:../ui-components
+      '@mini-harness/ui-markdown':
+        specifier: workspace:*
+        version: link:../ui-markdown
+      '@mini-harness/ui-runtime':
+        specifier: workspace:*
+        version: link:../ui-runtime
+      '@mini-harness/workspaces':
+        specifier: workspace:*
+        version: link:../../workspaces
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
+
   packages/client/files:
     dependencies:
       '@mini-harness/client-conversation':
@@ -360,6 +384,27 @@ importers:
       '@mini-harness/ui-runtime':
         specifier: workspace:*
         version: link:../ui-runtime
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
+
+  packages/client/plugins:
+    dependencies:
+      '@mini-harness/plugins':
+        specifier: workspace:*
+        version: link:../../plugins/plugins
+      '@mini-harness/transport':
+        specifier: workspace:*
+        version: link:../../transport
+      '@mini-harness/ui-components':
+        specifier: workspace:*
+        version: link:../ui-components
+      '@mini-harness/ui-runtime':
+        specifier: workspace:*
+        version: link:../ui-runtime
+      '@mini-harness/ui-slots':
+        specifier: workspace:*
+        version: link:../ui-slots
       react:
         specifier: 19.3.1
         version: 19.3.1
@@ -426,6 +471,21 @@ importers:
       '@mini-harness/ui-runtime':
         specifier: workspace:*
         version: link:../ui-runtime
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
+
+  packages/client/tool-policy:
+    dependencies:
+      '@mini-harness/client-conversation':
+        specifier: workspace:*
+        version: link:../conversation
+      '@mini-harness/tool-policy':
+        specifier: workspace:*
+        version: link:../../conversation/tool-policy
+      '@mini-harness/ui-components':
+        specifier: workspace:*
+        version: link:../ui-components
       react:
         specifier: 19.3.1
         version: 19.3.1
@@ -630,21 +690,12 @@ importers:
 
   packages/conversation/tool-policy:
     dependencies:
-      '@mini-harness/client-conversation':
-        specifier: workspace:*
-        version: link:../../client/conversation
       '@mini-harness/sessions':
         specifier: workspace:*
         version: link:../../session/sessions
       '@mini-harness/transport':
         specifier: workspace:*
         version: link:../../transport
-      '@mini-harness/ui-components':
-        specifier: workspace:*
-        version: link:../../client/ui-components
-      react:
-        specifier: 19.3.1
-        version: 19.3.1
 
   packages/files/file-access:
     dependencies:
@@ -654,9 +705,6 @@ importers:
 
   packages/files/file-preview:
     dependencies:
-      '@mini-harness/client-workspaces':
-        specifier: workspace:*
-        version: link:../../client/workspaces
       '@mini-harness/file-access':
         specifier: workspace:*
         version: link:../file-access
@@ -666,21 +714,9 @@ importers:
       '@mini-harness/prompt':
         specifier: workspace:*
         version: link:../../agent/prompt
-      '@mini-harness/ui-components':
-        specifier: workspace:*
-        version: link:../../client/ui-components
-      '@mini-harness/ui-markdown':
-        specifier: workspace:*
-        version: link:../../client/ui-markdown
-      '@mini-harness/ui-runtime':
-        specifier: workspace:*
-        version: link:../../client/ui-runtime
       '@mini-harness/workspaces':
         specifier: workspace:*
         version: link:../../workspaces
-      react:
-        specifier: 19.3.1
-        version: 19.3.1
 
   packages/files/files:
     dependencies:
@@ -773,18 +809,6 @@ importers:
       '@mini-harness/transport':
         specifier: workspace:*
         version: link:../../transport
-      '@mini-harness/ui-components':
-        specifier: workspace:*
-        version: link:../../client/ui-components
-      '@mini-harness/ui-runtime':
-        specifier: workspace:*
-        version: link:../../client/ui-runtime
-      '@mini-harness/ui-slots':
-        specifier: workspace:*
-        version: link:../../client/ui-slots
-      react:
-        specifier: 19.3.1
-        version: 19.3.1
 
   packages/questions:
     dependencies:
