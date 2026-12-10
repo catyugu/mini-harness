@@ -292,8 +292,9 @@ test('the composer can queue, stop and interrupt responses without mixing their 
     const stopRoute = '**/api/sessions/*/runs/*/cancel';
     await page.route(stopRoute, async (route) => {
       const response = await route.fetch();
+      expect(response.ok()).toBe(true);
       await stopReceipt.promise;
-      await route.fulfill({ response });
+      await route.fulfill({ status: 503, json: { error: 'Old conversation stop receipt failed' } });
     });
     await page.getByRole('button', { name: 'Stop response' }).click();
     await expect(page.getByLabel('Latest run')).toHaveAttribute('data-state', 'cancelled');
@@ -304,9 +305,20 @@ test('the composer can queue, stop and interrupt responses without mixing their 
     await expect(page.getByLabel('Latest run')).toHaveAttribute('data-state', 'cancelled');
     await prompt.fill('Wait to interrupt');
     await expect(send).toBeDisabled();
+    const released = page.waitForEvent('requestfailed', (request) =>
+      /\/api\/sessions\/[^/]+\/events\?/.test(request.url()),
+    );
+    await page.getByRole('button', { name: 'New conversation', exact: true }).click();
+    await expect(prompt).toHaveText('Independent draft');
     stopReceipt.resolve();
-    await expect(send).toBeEnabled();
+    await released;
     await page.unroute(stopRoute);
+    await expect(
+      page.getByRole('status').filter({ hasText: 'Old conversation stop receipt failed' }),
+    ).toBeHidden();
+    await page.getByRole('button', { name: 'Wait for the queue', exact: true }).click();
+    await expect(prompt).toHaveText('Wait to interrupt');
+    await expect(send).toBeEnabled();
     await expect(answers.locator('.katex')).toHaveCount(1);
     await expect(stopped).toHaveCount(1);
     finish();

@@ -171,7 +171,7 @@ export function registerComposer(ctx: Context) {
   ctx.miniSlots.register(
     'conversation.composer-view',
     slots.bind(
-      (_owner: SlotViewProps) => ({
+      (owner: SlotViewProps) => ({
         hooks: { draft: model, session: current, selection },
         Attachment,
         outlets: { policy, primary, submit, tools },
@@ -185,7 +185,13 @@ export function registerComposer(ctx: Context) {
         addFiles: (files: File[]) => model.addFiles(files),
         cancelEdit: () => model.cancelEdit(),
         cancel: () => {
-          void current.current()?.cancel().catch(report);
+          const visit = current.signal;
+          void current
+            .current()
+            ?.cancel()
+            .catch((error) => {
+              if (!owner.signal.aborted && !visit.aborted) report(error);
+            });
         },
         report,
         visit: () => ctx.miniSessions.current.signal,

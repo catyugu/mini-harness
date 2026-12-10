@@ -56,7 +56,7 @@ export function approvalView(ctx: Context) {
   const current: CurrentSession = ctx.miniSessions.current;
   const report = (error: unknown) => ctx.emit('conversation/feedback', error);
   return ctx.miniSlots.bind(
-    (_owner: SlotViewProps) => ({
+    (owner: SlotViewProps) => ({
       hooks: { selection, approvals, session: current },
       decide: async (approval: PendingApproval, choice: ApprovalChoice) => {
         if (selection.activeConversation !== approval.sessionId) return;
@@ -67,7 +67,13 @@ export function approvalView(ctx: Context) {
         }
       },
       cancel: () => {
-        void current.current()?.cancel().catch(report);
+        const visit = current.signal;
+        void current
+          .current()
+          ?.cancel()
+          .catch((error) => {
+            if (!owner.signal.aborted && !visit.aborted) report(error);
+          });
       },
     }),
     function Approvals({ signal, useSelection, useApprovals, useSession, decide, cancel, t, text }) {

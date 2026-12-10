@@ -43,11 +43,17 @@ export function mountConversationLayout(ctx: Context) {
   ctx.miniSlots.register(
     'app.body',
     slots.bind(
-      (_owner: SlotViewProps) => ({
+      (owner: SlotViewProps) => ({
         hooks: { session: current, composer, feedback: feedbackSource },
         outlets: { welcomeOutlet, historyOutlet, headerOutlet, composerOutlet, footerOutlet },
         cancel(id?: string) {
-          void current.current()?.cancelQueue(id).catch(report);
+          const visit = current.signal;
+          void current
+            .current()
+            ?.cancelQueue(id)
+            .catch((error) => {
+              if (!owner.signal.aborted && !visit.aborted) report(error);
+            });
         },
       }),
       function Conversation({ useSession, useComposer, useFeedback, outlets, cancel, t, formatError }) {

@@ -14,6 +14,8 @@ Each model opens one snapshot and ordered delta connection. Submission joins its
 
 The Session model owns submission targets and concurrency for submit, revise, retry, cancel, queue removal and fork. Accepted Message IDs remain available for idempotent retries after a lost response, including after model release. The service creates a new Session and first input through the server initialization command.
 
+Command completion does not take a departed view back to its source Session. Feedback is limited to the originating visit, so a delayed failure cannot appear in another conversation.
+
 [`miniComposer`](src/browser/composer-api.ts) owns text, attachments, cursor, model options and per-target drafts. It clears only the submitted draft after acceptance; later edits and other drafts survive an outstanding request. Preparation and submission errors belong to that originating draft. Editing loads original attachments under the action's lifetime. Delivery mode belongs to Sending Mode's Config, and input admission and model validation belong to the server.
 
 ## Views and extensions
