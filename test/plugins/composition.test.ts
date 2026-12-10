@@ -2,6 +2,7 @@ import { scopeComposition, scopeDeclarations } from '../support/profile.ts';
 import { toolRecords, conversationHistory, sendRun } from '../support/runs.ts';
 import { runTool } from '@mini-harness/tools/execution';
 import { expectPresent } from '../support/required.ts';
+import { Context } from 'mini-harness/cordis';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -29,6 +30,8 @@ test('configured scopes share application resource owners', async (t) => {
     ['sessions', 'harnessSessions'],
     ['workspaces', 'harnessWorkspaces'],
   ] as const) {
+    const slot = expectPresent(root[Context.isolate][service], service + ' application slot');
+    const owner = expectPresent(root.reflect.store[slot], service + ' application owner').uid;
     await assert.rejects(
       app.runtime.configuration.update([
         scopeComposition({
@@ -40,7 +43,12 @@ test('configured scopes share application resource owners', async (t) => {
       ]),
       /has been registered/,
     );
-    assert.equal(root.harnessProfileScopes.context(address).get(service), root.get(service));
+    const scoped = root.harnessProfileScopes.context(address);
+    const scopedSlot = expectPresent(scoped[Context.isolate][service], service + ' scoped slot');
+    // Tracked services wrap each caller; the provision identity identifies the shared owner.
+    assert.equal(scopedSlot, slot, service + ' must resolve the application slot');
+    assert.equal(root.reflect.store[slot]?.uid, owner, service + ' must retain its owner after rejection');
+    assert.equal(scoped.reflect.store[scopedSlot]?.uid, owner, service + ' must share the original owner');
   }
   assert.equal(root.harnessSessions.get(session.id)?.workspaceId, workspace);
 });

@@ -24,7 +24,7 @@ Provider definitions and the recent model are ordinary Entry configuration in th
 
 Public and editable fields are separate Config-schema annotations. A Client editor reads evaluated current and inherited values, the target's raw override, its version and editability. The Profile owner checks that version inside Loader serialization, validates and reconciles the candidate, then atomically writes the selected Profile or Home patch. A higher-priority owner rejects an edit. Restore removes the selected override, including preserved raw expressions, rather than submitting defaults from UI code. Other Entries retain their versions and Client identities.
 
-The `locale` Entry persists `preference: en | zh` in Harness Home's `cordis.patch.yml`; when absent, supported browser languages are tried in order. Every native or custom model provider is a separate `model-provider` Entry. Its stable provider ID addresses credentials, and its Loader Entry ID addresses configuration. Disabling or removing one provider does not remove credentials or rewrite another provider.
+The `locale` Entry persists `preference: en | zh` in Harness Home's `cordis.patch.yml`; when absent, supported browser languages are tried in order. Every native or custom model provider is a separate `model-provider` Entry. Its stable provider ID addresses credentials, and its Loader Entry ID addresses configuration. Disabling or reconfiguring one provider keeps its credentials and does not rewrite another provider. Native removal disables the inherited Entry; explicit custom deletion also removes a saved credential when no other Entry references that provider ID.
 
 ## 配置拥有者
 

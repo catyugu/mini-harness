@@ -116,8 +116,8 @@ export async function startIsolatedHost(
   throw new Error('mini-harness did not start: ' + output);
 }
 
-export const settingsSection = (page: Page, name: string) =>
-  page.getByRole('navigation', { name: 'Settings sections' }).getByRole('button', { name, exact: true });
+export const settingsSection = (page: Page, name: string, navigation = 'Settings sections') =>
+  page.getByRole('navigation', { name: navigation, exact: true }).getByRole('button', { name, exact: true });
 export const modelButton = (page: Page) => page.getByRole('button', { name: /^(Choose model|Model: )/ });
 export const modelSearch = (page: Page) => page.getByRole('combobox', { name: 'Search models' });
 export const suggestions = (page: Page) => page.getByRole('listbox', { name: 'Input suggestions' });

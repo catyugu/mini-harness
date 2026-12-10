@@ -44,6 +44,9 @@ export function createLayout(
       drawer,
       desktopSidebar,
       left,
+      leftMin: sidebarMin,
+      leftMax: sidebarMax,
+      rightMin: panelMin,
       rightMax,
       floating,
       panelOpen,
@@ -174,9 +177,6 @@ export function createLayout(
     const save = () =>
       localStorage.setItem(left ? sidebarWidthKey : panelWidthKey, String(left ? sidebarWidth : panelWidth));
     return {
-      'aria-valuemin': min,
-      'aria-valuemax': max(),
-      'aria-valuenow': size(),
       onPointerDown(event: ReactPointerEvent<HTMLDivElement>) {
         if (event.button !== 0 || drag) return;
         event.preventDefault();

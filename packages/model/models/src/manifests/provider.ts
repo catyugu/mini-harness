@@ -21,7 +21,7 @@ const Config: StandardSchemaV1<unknown, ProviderConfig> = {
 
 export default {
   Config,
-  inject: ['harnessPiModels', 'harnessModels', 'harnessProviderAdministration'],
+  inject: ['harnessPiModels', 'harnessModels', 'harnessProviderAdministration', 'harnessCredentials'],
   apply(ctx, config) {
     const pi = ctx.harnessPiModels;
     const catalog = pi.create(config);

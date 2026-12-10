@@ -63,7 +63,9 @@ export class LocaleRuntime implements LocaleService {
     else if (error instanceof Error) detail = error.message;
     else if (typeof error === 'string') detail = error;
     const key = code ? errorKeys[code] : undefined;
-    const message = this.bind('common')(key ?? 'errorUnexpected');
+    const translate = this.bind('common');
+    if (!key) return detail ? translate('actionFailed', { message: detail }) : translate('errorUnexpected');
+    const message = translate(key);
     return detail ? message + '\n' + detail : message;
   }
 

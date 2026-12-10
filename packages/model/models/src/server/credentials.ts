@@ -35,12 +35,15 @@ export class PiCredentials {
         this.document.write(credentialPrefix + id, toRecord(next));
         return structuredClone(next);
       }),
-    delete: (id, options) =>
-      this.enqueue(() => {
-        options?.signal?.throwIfAborted();
-        this.document.write(credentialPrefix + id, undefined);
-      }),
+    delete: (id, options) => this.remove(id, options?.signal),
   };
+  remove(id: string, signal?: AbortSignal, retained = () => false) {
+    return this.enqueue(() => {
+      signal?.throwIfAborted();
+      // Evaluate references at the serialized write, after preceding credential operations settle.
+      if (!retained()) this.document.write(credentialPrefix + id, undefined);
+    });
+  }
   private enqueue<T>(work: () => T | Promise<T>) {
     const pending = this.writes.then(work);
     this.writes = pending.catch(() => {});

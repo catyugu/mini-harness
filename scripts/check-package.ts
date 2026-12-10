@@ -275,10 +275,19 @@ async function checkPackage() {
       // @ts-expect-error The contribution must be a React component.
       ctx.miniSlots.register('sidebar.primary', 'example', { key: 'example' });
       const tabs: RightTabsPort = ctx.miniTabs;
-      ctx.on('layout/tab-scope-changed', () => tabs.inspect('Preview', () => null, ctx.fiber.signal));
+      const preview = tabs.register('example.preview', {
+        title: (name: string) => ({ en: name }),
+        View: ({ data, signal }) => {
+          const name: string = data;
+          signal.throwIfAborted();
+          return null;
+        },
+      });
+      ctx.on('layout/tab-scope-changed', () =>
+        preview.open({ owner: 'session', key: 'preview', data: 'Preview', signal: ctx.fiber.signal }));
       const composer: ComposerModel = ctx.miniComposer;
       // @ts-expect-error The draft snapshot cannot be edited directly.
-      composer.draft().text = 'Replace this';
+      composer.getSnapshot().text = 'Replace this';
     `,
     );
     const tsc = resolve('node_modules/typescript/bin/tsc');

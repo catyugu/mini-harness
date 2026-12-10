@@ -1,6 +1,6 @@
 import { DomainError } from '@mini-harness/platform/errors';
 import { entryAddress } from '@mini-harness/plugin-api/entry-address';
-import type { ProfileEntry } from '@mini-harness/plugin-api/configuration';
+import { profileEntries, type ProfileEntry } from '@mini-harness/plugin-api/configuration';
 import { isJsExpr, type Context } from 'mini-harness/cordis';
 import type { CatalogProvider, ProviderAdministrationPort } from './provider-api.ts';
 import type { PiModels } from './pi-adapter.ts';
@@ -179,7 +179,21 @@ export class ProviderAdministration implements ProviderAdministrationPort {
     if (!values) throw invalid('Invalid provider removal');
     const current = this.entry(values);
     await this.ctx.harnessProfile.remove([current.id], signal, current.version);
-    // Credentials are independent of Entry enablement and survive reconfiguration or removal.
+    const id = current.catalog.id;
+    if (!this.pi.templates.has(id))
+      await this.pi.credentials.remove(
+        id,
+        signal,
+        () =>
+          [...this.entries.values()].some(({ provider }) => provider.catalog.id === id) ||
+          profileEntries(this.ctx.harnessProfile.settings.plugins).some(({ declaration }) => {
+            if (declaration.id === current.id || declaration.name !== 'mini-harness/plugins/model-provider')
+              return false;
+            const config = record(declaration.config);
+            return config?.id === id || isJsExpr(declaration.config) || isJsExpr(config?.id);
+          }),
+      );
+    // Native removal disables an inherited Entry; custom deletion also removes an unshared credential.
     return current.catalog.id;
   }
   async discoverModels(input: unknown, signal: AbortSignal) {

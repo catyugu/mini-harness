@@ -41,7 +41,7 @@ export const en = {
   chooseWorkspace: 'Choose a workspace first.',
   openCompact: 'Open a conversation to compact it.',
   nothingCompact: 'Nothing to compact.',
-  checkpoint: 'Context checkpoint',
+  checkpoint: 'Context compacted',
 } as const;
 export const zh: Record<keyof typeof en, string> = {
   compaction: '上下文压缩',
@@ -86,7 +86,7 @@ export const zh: Record<keyof typeof en, string> = {
   chooseWorkspace: '请先选择工作区。',
   openCompact: '请先打开要压缩的对话。',
   nothingCompact: '没有需要压缩的内容。',
-  checkpoint: '上下文检查点',
+  checkpoint: '上下文已压缩',
 };
 declare module '@mini-harness/ui-slots/browser/api' {
   interface LocaleNamespaceMap {

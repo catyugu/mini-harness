@@ -15,6 +15,7 @@ import {
 } from '@mini-harness/llm/api';
 import type { RecordPresentation } from '@mini-harness/sessions/display-record';
 import { recordModelRequests } from './model-requests.ts';
+import { retryPolicy } from './retry-policy.ts';
 import { applyTransforms, recoverRequest } from './transforms.ts';
 import type { PreparedInput, RunExecutionInput } from './execution-api.ts';
 import { prepareModelMessages, resolveThinking, imageInputError } from '@mini-harness/llm/selection';
@@ -26,7 +27,6 @@ export async function executeSession(
   input: RunExecutionInput,
 ) {
   const required = [
-    'harnessConversationExecution',
     'harnessModels',
     'harnessModelSelection',
     'harnessAgent',
@@ -258,7 +258,7 @@ async function runAgent(
   };
   await agent.run({
     signal,
-    retry: ctx.harnessConversationExecution.retryPolicy(ctx, id),
+    retry: retryPolicy(ctx, id),
     onEvent: (event) => {
       const displays: RecordPresentation[] = [];
       for (const { callback } of ctx.events.listeners('runs/agent-event', target)) {

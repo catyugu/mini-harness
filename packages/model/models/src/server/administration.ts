@@ -11,6 +11,7 @@ export function setupAdministration(ctx: Context) {
   ctx.on('models/catalog-changed', invalidate);
   ctx.on('models/auth-changed', invalidate);
   ctx.on('models/recent-changed', invalidate);
+  ctx.on('profile/committed', invalidate);
 
   const catalog = ctx.harnessModels;
   const providerAdministration = () => ctx.get('harnessProviderAdministration');
@@ -23,6 +24,7 @@ export function setupAdministration(ctx: Context) {
     const store = providerAdministration();
     if (!store) return [];
     await store.available();
+    await ctx.harnessLoader.idle();
     return store.providers();
   });
   ctx.harnessRoutes.register(endpoints.defaults, ({ id }) => admin().defaultModels(providerId(id)));
@@ -37,6 +39,7 @@ export function setupAdministration(ctx: Context) {
   }));
   ctx.harnessRoutes.register(endpoints.directory, async (): Promise<ModelDirectory> => {
     const models = await catalog.available();
+    await ctx.harnessLoader.idle();
     const preference = ctx.get('harnessModelPreference')?.recent();
     const recent =
       preference &&

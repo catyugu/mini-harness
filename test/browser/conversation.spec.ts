@@ -354,6 +354,6 @@ test('unavailable conversation permissions do not appear as Normal', async ({ pa
     (response) =>
       response.request().method() === 'PUT' && response.url().endsWith('/settings/plugins/approval'),
   );
-  await page.getByRole('button', { name: 'Apply', exact: true }).click();
+  await page.getByRole('button', { name: 'Save configuration', exact: true }).click();
   expect((await saved).ok()).toBe(true);
 });

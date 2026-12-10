@@ -25,11 +25,12 @@ export function createProviderActions(ctx: Context) {
         },
       ),
     async remove(provider: ProviderInfo, signal: AbortSignal) {
+      const confirmation = provider.custom ? 'removeCustomConfirmation' : 'removeConfirmation';
       if (
         !(await ctx.miniDialogs.confirm(
           {
-            en: en.removeConfirmation.replace('{name}', provider.name),
-            zh: zh.removeConfirmation.replace('{name}', provider.name),
+            en: en[confirmation].replace('{name}', provider.name),
+            zh: zh[confirmation].replace('{name}', provider.name),
           },
           {
             title: { en: en.removeProvider, zh: zh.removeProvider },

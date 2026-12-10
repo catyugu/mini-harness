@@ -7,7 +7,7 @@ import type { MessageFooterContext } from 'mini-harness/conversation/history';
 import type { SlotViewProps, PropsLocale } from 'mini-harness/ui-slots';
 import { browserPluginId } from 'mini-harness/ui-runtime/config';
 import { remoteCall } from 'mini-harness/ui-runtime/remote';
-import { statusEndpoint } from './shared.ts';
+import { statusEndpoint } from './web/shared.ts';
 import { replaceComposer } from './web/composer.tsx';
 
 declare module 'mini-harness/ui-slots' {

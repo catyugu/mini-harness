@@ -89,14 +89,14 @@ export function apply(ctx) {
   const input = page.getByRole('textbox', { name: 'Display name' });
   await input.fill('Keep this draft');
   await page.getByRole('button', { name: 'Translate section' }).click();
-  await expect(settingsSection(page, '示例设置')).toHaveAttribute('aria-current', 'page');
+  await expect(settingsSection(page, '示例设置', '设置分类')).toHaveAttribute('aria-current', 'page');
   await expect(page.getByRole('textbox', { name: '显示名称' })).toHaveValue('Keep this draft');
   await page.getByRole('button', { name: '关闭设置' }).click();
   await page.getByRole('button', { name: '浏览插件' }).click();
   await page.getByRole('switch', { name: 'Ui Example', exact: true }).uncheck();
   await expect(page.getByRole('button', { name: '打开示例设置' })).toHaveCount(0);
   await page.getByRole('button', { name: '设置', exact: true }).click();
-  await expect(settingsSection(page, '示例设置')).toHaveCount(0);
+  await expect(settingsSection(page, '示例设置', '设置分类')).toHaveCount(0);
 });
 
 test('a failed browser plugin reports the saved state and can be retried', async ({ page, launch }) => {

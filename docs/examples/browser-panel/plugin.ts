@@ -1,6 +1,6 @@
 import { defineConfig } from 'mini-harness/configuration';
 import type { Context } from 'mini-harness/cordis';
-import { ConfigSchema, statusEndpoint } from './shared.ts';
+import { ConfigSchema, statusEndpoint } from './web/shared.ts';
 export const inject = ['harnessRoutes'];
 export const Config = defineConfig(ConfigSchema);
 export function apply(ctx: Context, config: { replaceComposer: boolean }) {

@@ -207,10 +207,12 @@ test('automatic compaction preserves the pending multimodal input and accepts a 
   assert.equal(
     (
       await request(endpoint, 'PUT', {
-        ...settings,
-        triggerRatio: 0.15,
-        targetRatio,
-        retainRatio: 0.02,
+        settings: {
+          ...settings,
+          triggerRatio: 0.15,
+          targetRatio,
+          retainRatio: 0.02,
+        },
       })
     ).status,
     200,
@@ -348,7 +350,10 @@ test('session overrides inherit defaults, reject invalid ratios and accept unstr
     const headers = { Authorization: 'Bearer ' + restored.token, 'Content-Type': 'application/json' };
     const persisted = await (await fetch(url, { headers })).json();
     assert.deepEqual(persisted.settings, { ...settings, autoCompact: false });
-    assert.equal((await fetch(url, { method: 'PUT', headers, body: 'null' })).status, 200);
+    assert.equal(
+      (await fetch(url, { method: 'PUT', headers, body: JSON.stringify({ settings: null }) })).status,
+      200,
+    );
     const inherited = await (await fetch(url, { headers })).json();
     assert.equal(inherited.customized, false);
     assert.equal(inherited.settings.triggerRatio, 0.9);
@@ -375,7 +380,7 @@ test('switching to a smaller window uses the configured summary model and segmen
   const { body: session } = await request('/sessions', 'POST', {});
   const endpoint = '/sessions/' + session.id + '/context';
   const summaryModel = { provider: 'local-mock', id: 'summary' };
-  assert.equal((await request(endpoint, 'PUT', { ...settings, summaryModel })).status, 200);
+  assert.equal((await request(endpoint, 'PUT', { settings: { ...settings, summaryModel } })).status, 200);
   for (let index = 0; index < 3; index++)
     await sendRun(ctx, session.id, 'Document ' + index + '\n' + 'Prior context. '.repeat(750));
   const model = { provider: 'local-mock', id: 'smaller' };
@@ -427,7 +432,10 @@ test('request recovery offloads historical images and preserves pending input an
   for (const overflow of ['image', 'context']) {
     const { body: session } = await request('/sessions', 'POST', {});
     const endpoint = '/sessions/' + session.id + '/context';
-    assert.equal((await request(endpoint, 'PUT', { ...settings, autoCompact: false })).status, 200);
+    assert.equal(
+      (await request(endpoint, 'PUT', { settings: { ...settings, autoCompact: false } })).status,
+      200,
+    );
     for (const text of ['First image', 'Second image', overflow])
       await sendRun(ctx, session.id, text, undefined, { attachments: [attachment] });
     const log = ctx.harnessSessions.log(session.id);

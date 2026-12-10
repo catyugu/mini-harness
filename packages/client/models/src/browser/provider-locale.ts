@@ -5,6 +5,8 @@ export const en = {
   authenticationRequired: 'Authentication required',
   refreshFailed: 'Could not refresh models: {error}',
   removeConfirmation: 'Remove {name} and its model catalog? The saved credential is kept.',
+  removeCustomConfirmation:
+    'Delete {name} and its model catalog? The saved credential is removed unless another provider Entry uses it.',
   removeProvider: 'Remove provider',
   providerRemoved: 'Provider removed.',
   providerSaved: 'Provider saved.',
@@ -64,6 +66,8 @@ export const zh: Record<keyof typeof en, string> = {
   authenticationRequired: '需要身份验证',
   refreshFailed: '无法刷新模型：{error}',
   removeConfirmation: '删除 {name} 及其模型目录？已保存的凭据会保留。',
+  removeCustomConfirmation:
+    '删除 {name} 及其模型目录？若没有其他提供方条目使用该凭据，已保存的凭据也会删除。',
   removeProvider: '删除提供方',
   providerRemoved: '已删除提供方。',
   providerSaved: '已保存提供方。',

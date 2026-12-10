@@ -343,6 +343,9 @@ function setup(ctx: Context) {
               aria-controls="sidebar"
               hidden={frame.mobile || !frame.desktopSidebar}
               {...sidebarHandle}
+              aria-valuemin={frame.leftMin}
+              aria-valuemax={frame.leftMax}
+              aria-valuenow={frame.left}
               tabIndex={0}
             />
             <div className="sidebar-top">
@@ -454,6 +457,9 @@ function setup(ctx: Context) {
               aria-controls="inspector"
               hidden={!frame.panelOpen || frame.floating}
               {...panelHandle}
+              aria-valuemin={frame.rightMin}
+              aria-valuemax={frame.rightMax}
+              aria-valuenow={frame.right}
               tabIndex={0}
             />
             <RightTabsHeader
