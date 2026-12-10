@@ -1,6 +1,6 @@
 # Plugin SDK and packaging
 
-Expose compiled JavaScript files in your npm package's `exports`. Declare a server plugin with `name` and a browser plugin with `browser` in `cordis.patch.yml`. Both forms accept a default Cordis plugin export or named `apply`, `inject`, `provide` and `Config` exports. Review plugins before enabling them because they run trusted JavaScript with the application's permissions. See the [security model](../SECURITY.md).
+Expose compiled JavaScript files in your npm package's `exports`. Declare every plugin with its ordinary Host export in `name` in `cordis.patch.yml`. Its optional Client face is discovered from the same specifier followed by `/client`. Each face accepts a default Cordis plugin export or named `apply`, `inject` and `provide` exports; the Host owns the native `Config` schema. Review plugins before enabling them because they run trusted JavaScript with the application's permissions. See the [security model](../SECURITY.md).
 
 ## React browser runtime
 
@@ -16,9 +16,11 @@ The installed `mini-harness` manifest defines the public SDK. The build collects
 
 ### Browser entries
 
-A paired entry may select its browser module explicitly or get its companion from the active server module's `metadata.browser` or `plugin.json`. Set `browser: false` to suppress its publication. Server modules name the configuration fields they expose and let the browser edit in `metadata.publicConfig`. Browser-only entries receive their YAML configuration. Keep credentials in `harnessPluginSecrets`.
+A plugin package exports its Host module at `.` (or an ordinary subpath such as `./editor`) and its Client module at `./client` (or `./editor/client`). A Client-only plugin exports an empty Host `apply`. Node never imports the Client module. Declare the ordinary Host name in the Profile; a local module loaded by direct file path is Host-only.
 
-A browser-only entry declares `browser` directly and runs wholly in the browser. For editable settings, declare one `name` that exports the native `Config` and metadata for its browser module and styles. Keep the host module, browser module and styles in the same plugin package. The host validates Profile edits and the browser receives the accepted configuration. See the [Example panel cookbook](cookbook/adding-a-ui-component.md) and [UI Theme](../packages/client/ui-theme/README.md).
+The Host owns configuration validation and persistence. A native `Config` may expose explicitly allowlisted fields through `metadata.publicConfig`. The accepted public values are projected separately from the Client roster; Client faces of the same Entry receive those values as their configuration. A separate Client settings renderer may use the public configuration of an active domain plugin through the existing settings editor. Never include secrets in public fields.
+
+Independent API adapters register routes through Transport. A Client Host face may declare `metadata.clientRoutes` as an array of HTTP method/path pairs; the Gateway publishes the Client only while those routes are registered, independently of the API provider's Entry ID.
 
 Export an optional JSON dictionary at `<plugin specifier>/locale/en.json` to supply catalog display fields without loading the plugin. For example, a package root exports `"./locale/en.json": "./locale/en.json"`; a plugin at `./editor` exports `"./editor/locale/en.json": "./locale/en.json"`. The dictionary contains `{ "meta": { "example-package/editor": { "title": "Editor", "description": "Edit files", "icon": "files" } } }`. Key each metadata entry by its public plugin specifier, not its Profile entry ID. Each built-in workspace package owns one flat `locale/` directory and exports its language files under `./locale/`. The build exposes the same dictionaries at the logical resource names of its plugin entries. Related entries share the package locale file, but each has its own metadata. Independently replaceable business plugins belong in separate workspace packages under their domain directory. Missing entries or fields use the title derived from the Profile entry ID and an empty description; entries declared by direct file path have no exported locale. Invalid dictionaries produce a catalog diagnostic without changing activation. `plugin.json` is reserved for browser resource declarations.
 

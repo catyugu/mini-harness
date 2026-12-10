@@ -16,7 +16,7 @@ Define a section with `registerSection` for your browser Entry lifetime or use a
 
 ## 3. Enable and verify the example
 
-Build and activate Task notes with its `module` and `browser` entries paired under one ID. Open **Settings → Task notes** and change **Task note label**. New notes should use the accepted value without restarting the plugin. When you enter a blank label, Settings should show the validation error and keep the last accepted value. Reload to check that it persists. Disable the plugin to confirm its contribution disappears. See the [Task notes setup](../examples/task-notes/README.md).
+Build and activate Task notes using its ordinary Host package name; its `/client` export is discovered automatically. Open **Settings → Task notes** and change **Task note label**. New notes should use the accepted value without restarting the plugin. When you enter a blank label, Settings should show the validation error and keep the last accepted value. Reload to check that it persists. Disable the plugin to confirm its contribution disappears. See the [Task notes setup](../examples/task-notes/README.md).
 
 The Profile composition path reconciles changes before the Host persists its user layer. A settings renderer does not own another preference file. Store service credentials with `harnessPluginSecrets`; browser entries receive their config, so secrets do not belong in those fields.
 

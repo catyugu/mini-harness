@@ -50,7 +50,7 @@ Patches apply in this order: the manifest's bundles, the selected Profile's `cor
     - id: local-worker
       name: ./plugins/worker.mjs
     - id: indicator
-      browser: '@example/indicator/client'
+      name: '@example/indicator'
 - id: greeting
   name: '@example/greeting'
   config:
@@ -70,8 +70,6 @@ Patches apply in this order: the manifest's bundles, the selected Profile's `cor
 | `isolate`    | Mapping of service names to `true` (fresh slot) or a named shared slot |
 | `intercept`  | Cordis service interception options                                    |
 | `required`   | Require the server Entry to be active                                  |
-| `browser`    | Browser module specifier or `false` to suppress publication            |
-| `browserFor` | Publish a browser companion under another server Entry ID              |
 
 A group owns the lifetime of its child Entries.
 
@@ -97,7 +95,7 @@ A group owns the lifetime of its child Entries.
 
 Trusted local YAML also supports the DSH `!!js` scalar tag. The loader evaluates expressions in the plugin's context; do not put untrusted values in expressions. HTTP settings accept data only.
 
-See [Scoped providers](scoped-providers.md) for resource-bound groups and [Plugin SDK](plugins.md) for browser companions.
+See [Scoped providers](scoped-providers.md) for resource-bound groups and [Plugin SDK](plugins.md) for Client exports.
 
 ## Install and update packages
 
