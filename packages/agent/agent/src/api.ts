@@ -1,13 +1,12 @@
 import type { ModelFailure, ModelRequestLifecycle } from '@mini-harness/llm/request';
 import type { ModelRequestSnapshot, ModelBinding, NativeAssistantMessage } from '@mini-harness/llm/api';
 import type { ResolvedTool } from '@mini-harness/tools/api';
-import type { ToolExecution, ToolExecutor, ToolProtocol } from '@mini-harness/tools/execution';
+import type { ToolExecution, ToolExecutor } from '@mini-harness/tools/execution';
 
 export interface AgentTurn {
   binding: ModelBinding;
   request: ModelRequestSnapshot;
   executeTools: ToolExecutor;
-  protocol?: ToolProtocol;
   tools: ReadonlyMap<string, ResolvedTool>;
   execution: Omit<ToolExecution, 'signal'>;
   /** Observe each request version and its attempts for this turn. */
@@ -27,7 +26,7 @@ export type AgentEvent =
       type: 'assistant';
       message: NativeAssistantMessage;
       diagnostic?: {
-        code: 'executor-response' | 'invalid-tool-calls';
+        code: 'invalid-tool-calls';
         message: NativeAssistantMessage;
       };
     };

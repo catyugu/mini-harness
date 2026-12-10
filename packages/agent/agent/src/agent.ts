@@ -1,4 +1,3 @@
-import { isDeepStrictEqual } from 'node:util';
 import { assistantFailed, validateNativeMessage, type ToolCallPart } from '@mini-harness/llm/api';
 import type { AgentEvent, AgentPort, AgentRun } from './api.ts';
 import { requestModel } from '@mini-harness/llm/request';
@@ -34,14 +33,9 @@ export class AgentLoop implements AgentPort {
           },
         },
       );
-      const { request, protocol, executeTools, execution } = step;
+      const { executeTools, execution } = step;
       let result = original;
       let diagnostic: Extract<AgentEvent, { type: 'assistant' }>['diagnostic'];
-      if (protocol && !assistantFailed(original)) {
-        result = protocol.interpret(original, { model: request.model, turn, signal });
-        if (!isDeepStrictEqual(result, original))
-          diagnostic = { code: 'executor-response', message: original };
-      }
       const calls = result.content.filter((part): part is ToolCallPart => part.type === 'toolCall');
       for (const { id } of calls) {
         if (typeof id !== 'string' || !id || id.length > 256 || knownCalls.has(id)) {

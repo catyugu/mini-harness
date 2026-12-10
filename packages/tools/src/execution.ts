@@ -3,20 +3,7 @@ import { type ResolvedTool, type ToolInvocation, type ToolUpdate } from './api.t
 import { runBatch } from './batch.ts';
 import { invokeTool, prepareTool, type PreparedTool } from './invocation.ts';
 export { runTool } from './invocation.ts';
-import type {
-  LlmRequest,
-  NativeAssistantMessage,
-  NativeToolMessage,
-  ToolCallPart,
-  ToolResultState,
-} from '@mini-harness/llm/api';
-import type { ToolSchema } from '@mini-harness/llm/vocabulary';
-
-export interface ToolTurn {
-  readonly model: LlmRequest['model'];
-  readonly turn: number;
-  readonly signal: AbortSignal;
-}
+import type { NativeToolMessage, ToolCallPart, ToolResultState } from '@mini-harness/llm/api';
 
 export interface ToolExecution {
   readonly signal: AbortSignal;
@@ -27,15 +14,6 @@ export interface ToolExecution {
   update?(call: ToolCallPart, result: ToolUpdate): void;
   write?(call: ToolCallPart, text: string, channel: string): void;
   deliver(result: NativeToolMessage, signal: AbortSignal): Promise<void>;
-}
-
-export interface ToolProtocol {
-  present(
-    systemPrompt: string,
-    tools: readonly ToolSchema[],
-    context: ToolTurn,
-  ): Pick<LlmRequest, 'systemPrompt' | 'tools'>;
-  interpret(message: NativeAssistantMessage, context: ToolTurn): NativeAssistantMessage;
 }
 
 export type ToolExecutor = (
@@ -139,7 +117,6 @@ async function executeTool(
 declare module 'mini-harness/cordis' {
   interface Context {
     harnessToolExecutor: ToolExecutor;
-    harnessToolProtocol: ToolProtocol;
   }
 }
 
