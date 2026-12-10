@@ -2,6 +2,7 @@ import type { SessionEvent } from './session-events.ts';
 export { sessionEvent } from './session-events.ts';
 export type { SessionEvent } from './session-events.ts';
 import type { ModelOptions } from '@mini-harness/llm/vocabulary';
+import type { ModelFailure } from '@mini-harness/llm/request';
 import type { Attachment, MessageOrigin } from '@mini-harness/input/message';
 import type { PluginRecord } from '@mini-harness/sessions/log-api';
 import type { HashedBytes } from '@mini-harness/platform/content-address';
@@ -63,6 +64,8 @@ export interface PreparedSubmission {
 type RunPolicy = Pick<TaskOptions, 'pool'>;
 
 export interface ConversationExecutionPort {
+  /** Bind model retries to the execution scope and its lifetime. */
+  retryPolicy(scope: Context, sessionId: string): (failure: ModelFailure) => Promise<number | undefined>;
   /** Live Task handle, available after the admitted Run launches. */
   currentRun(id: string): TaskHandle<void> | undefined;
   /** Live Run or latest settlement on the selected branch. */

@@ -11,7 +11,7 @@ const option = Type.Object(
   },
   strict,
 );
-const question = Type.Object(
+export const question = Type.Object(
   {
     text: Type.String({ minLength: 1, maxLength: 2000 }),
     selection: Type.Union([Type.Literal('single'), Type.Literal('multiple')]),
@@ -37,7 +37,7 @@ const selection = Type.Object(
   },
   strict,
 );
-const answers = Type.Array(Type.Union([Type.Null(), selection]), { maxItems: 12 });
+export const answers = Type.Array(Type.Union([Type.Null(), selection]), { maxItems: 12 });
 
 export type Question = Static<typeof question>;
 /** Null means the user explicitly skipped this question. */

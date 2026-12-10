@@ -1,3 +1,4 @@
+import { contextEndpoints as endpoints } from '../shared/endpoints.ts';
 import type { Context, Plugin } from 'mini-harness/cordis';
 import type { RoutePort } from '@mini-harness/transport/routes';
 
@@ -14,12 +15,10 @@ function setupRoutes(ctx: Context) {
   ctx.on('session/changed', ({ id, commit }) => {
     if (commit) changes.invalidate('context-management', id);
   });
-  routes.register('POST', '/api/sessions/:id/compact', async ({ params }) => ({
-    compacted: await context.compact(params.id),
-  }));
-  routes.register('GET', '/api/sessions/:id/context', ({ params }) => context.inspect(params.id));
-  routes.register('PUT', '/api/sessions/:id/context', async ({ params, body }) => {
-    context.configure(params.id, await body());
-    return { ok: true };
+  routes.register(endpoints.compact, async ({ id }) => ({ compacted: await context.compact(id) }));
+  routes.register(endpoints.read, ({ id }) => context.inspect(id));
+  routes.register(endpoints.write, ({ id, settings }) => {
+    context.configure(id, settings);
+    return { ok: true as const };
   });
 }

@@ -4,13 +4,7 @@ import { recordToolExecution } from './tool-journal.ts';
 import { FiberState, type Context, type Plugin } from 'mini-harness/cordis';
 import { scopeTarget } from '@mini-harness/plugin-api/scopes';
 import type { AgentTurn } from '@mini-harness/agent/api';
-import {
-  modelRetry,
-  type InputContext,
-  type StepContext,
-  type RequestPreparation,
-  type ToolActivity,
-} from './execution-events.ts';
+import type { InputContext, StepContext, RequestPreparation, ToolActivity } from './execution-events.ts';
 import { DomainError } from '@mini-harness/platform/errors';
 import type { Sessions } from '@mini-harness/sessions/records';
 import {
@@ -32,6 +26,7 @@ export async function executeSession(
   input: RunExecutionInput,
 ) {
   const required = [
+    'harnessConversationExecution',
     'harnessModels',
     'harnessModelSelection',
     'harnessAgent',
@@ -263,7 +258,7 @@ async function runAgent(
   };
   await agent.run({
     signal,
-    retry: modelRetry(ctx, id),
+    retry: ctx.harnessConversationExecution.retryPolicy(ctx, id),
     onEvent: (event) => {
       const displays: RecordPresentation[] = [];
       for (const { callback } of ctx.events.listeners('runs/agent-event', target)) {

@@ -1,0 +1,61 @@
+import { endpoint, Type } from '@mini-harness/transport/endpoint';
+import { TaskStateSchema } from '@mini-harness/conversation-execution/wire';
+import { TextPartSchema } from '@mini-harness/llm/schema';
+const content = Type.Array(
+  Type.Union([
+    TextPartSchema,
+    Type.Object({ type: Type.Literal('image'), data: Type.String(), mimeType: Type.String() }),
+  ]),
+);
+export const WorkSchema = Type.Object({
+  id: Type.String(),
+  tool: Type.String(),
+  name: Type.String(),
+  arguments: Type.Record(Type.String(), Type.Unknown()),
+  state: TaskStateSchema,
+  createdAt: Type.String(),
+  startedAt: Type.Optional(Type.String()),
+  finishedAt: Type.Optional(Type.String()),
+  cancellationRequested: Type.Boolean(),
+  outputCursor: Type.Number(),
+  error: Type.Optional(Type.String()),
+  progress: Type.Optional(Type.Object({ content: Type.Optional(content) })),
+  result: Type.Optional(
+    Type.Object({
+      content: Type.Array(Type.String()),
+      toolState: Type.Enum(['finished', 'error', 'skipped', 'denied', 'cancelled']),
+      details: Type.Optional(Type.Record(Type.String(), Type.Unknown())),
+    }),
+  ),
+});
+export const WorkOutputSchema = Type.Object({
+  cursor: Type.Number(),
+  truncated: Type.Boolean(),
+  chunks: Type.Array(
+    Type.Object({ start: Type.Number(), end: Type.Number(), channel: Type.String(), text: Type.String() }),
+  ),
+});
+export const backgroundEndpoints = {
+  list: endpoint({
+    method: 'GET',
+    path: '/api/sessions/:id/background',
+    input: Type.Object({ id: Type.String() }),
+    output: Type.Array(WorkSchema),
+  }),
+  output: endpoint({
+    method: 'GET',
+    path: '/api/sessions/:id/background/:work/output',
+    input: Type.Object({
+      id: Type.String(),
+      work: Type.String(),
+      after: Type.Optional(Type.Integer({ minimum: 0 })),
+    }),
+    output: WorkOutputSchema,
+  }),
+  cancel: endpoint({
+    method: 'DELETE',
+    path: '/api/sessions/:id/background/:work',
+    input: Type.Object({ id: Type.String(), work: Type.String() }),
+    output: Type.Object({ cancelled: Type.Boolean() }),
+  }),
+};

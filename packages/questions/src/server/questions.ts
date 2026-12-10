@@ -1,3 +1,5 @@
+import { questionEndpoints as endpoints } from '../shared/endpoints.ts';
+import type { InputOf } from '@mini-harness/transport/endpoint';
 import type { Context } from 'mini-harness/cordis';
 import { sessionEvent } from '@mini-harness/conversation-execution/api';
 import type {} from '@mini-harness/transport/routes';
@@ -128,13 +130,11 @@ export function setupQuestions(ctx: Context) {
     );
   }
 
-  function answer(id: string, input: unknown) {
+  function answer(id: string, input: Omit<InputOf<typeof endpoints.answer>, 'id'>) {
     sessions.assertAvailable(id);
     const restriction = execution.inputRestriction(id);
     if (restriction) throw new DomainError('conflict', restriction);
-    const { runId, callId, answers } = (input ?? {}) as Record<string, unknown>;
-    if (typeof runId !== 'string' || typeof callId !== 'string')
-      throw new DomainError('invalid_input', 'Choose a question to answer');
+    const { runId, callId, answers } = input;
     const key = callKey({ runId, callId });
     const batch = batches(id).find((batch) => callKey(batch) === key);
     if (batch?.state !== 'pending' && batch?.state !== 'waiting')
@@ -160,7 +160,7 @@ export function setupQuestions(ctx: Context) {
     execution.postEvent(id, { namespace: 'questions', key, title, text: reply });
   }
 
-  routes.register('GET', '/api/sessions/:id/questions', ({ params: { id } }): QuestionsSnapshot => {
+  routes.register(endpoints.read, ({ id }): QuestionsSnapshot => {
     sessions.assertAvailable(id);
     return {
       batches: batches(id),
@@ -168,8 +168,8 @@ export function setupQuestions(ctx: Context) {
       time: Date.now(),
     };
   });
-  routes.register('POST', '/api/sessions/:id/questions', async ({ params: { id }, body }) => {
-    answer(id, await body());
-    return { ok: true };
+  routes.register(endpoints.answer, ({ id, ...input }) => {
+    answer(id, input);
+    return { ok: true as const };
   });
 }

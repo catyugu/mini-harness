@@ -1,10 +1,11 @@
 import { Service } from 'mini-harness/cordis';
 import { METHODS, type IncomingMessage, type ServerResponse } from 'node:http';
 import { RequestWork } from './request-work.ts';
-import { HttpError, HttpReply, type RouteHandler, type RoutePort } from './routes.ts';
-import { json } from './http.ts';
+import { HttpError, HttpReply, type EndpointHandler, type RouteHandler, type RoutePort } from './routes.ts';
+import { eventStream, json } from './http.ts';
+import { Check, queryInput, type Endpoint } from './shared/endpoint.ts';
 
-function requestBody(req: IncomingMessage, signal: AbortSignal, max = 1024 * 1024): Promise<any> {
+function requestBody(req: IncomingMessage, signal: AbortSignal, max = 1024 * 1024): Promise<unknown> {
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = [];
     let size = 0;
@@ -62,7 +63,36 @@ export class RouteRegistry implements RoutePort {
 
   constructor(private readonly work: RequestWork) {}
 
-  register<Path extends string>(method: string, path: Path, handler: RouteHandler<Path>) {
+  register<E extends Endpoint>(contract: E, handler: EndpointHandler<E>) {
+    return this.raw(contract.method, contract.path, async (request) => {
+      const fields =
+        contract.method === 'GET'
+          ? queryInput(contract, request.url.searchParams)
+          : await request.body(contract.maxBody);
+      if (!fields || typeof fields !== 'object' || Array.isArray(fields))
+        throw new HttpError('invalid_input', 'Expected a request object');
+      const input = { ...fields, ...request.params };
+      if (!Check<E['input']>(contract.input, input))
+        throw new HttpError('invalid_input', 'Invalid request: ' + contract.path);
+      const wire = eventStream(request.response);
+      const output = await handler(input, {
+        ...request,
+        stream: {
+          ...wire,
+          send(event) {
+            if (!Check(contract.output, event)) throw new Error('Invalid stream response: ' + contract.path);
+            wire.send(event);
+          },
+          end: () => request.response.end(),
+        },
+      });
+      if (contract.stream) return;
+      if (!Check(contract.output, output)) throw new Error('Invalid response: ' + contract.path);
+      return new HttpReply(contract.status ?? 200, output);
+    });
+  }
+
+  raw<Path extends string>(method: string, path: Path, handler: RouteHandler<Path>) {
     const caller = Service.caller(this);
     return caller.effect(() => {
       this.admission.signal.throwIfAborted();

@@ -1,17 +1,10 @@
-import { Type } from 'typebox';
+import { ConfigSchema } from './shared/config.ts';
 import type { Plugin } from 'mini-harness/cordis';
 import { defineConfig } from '@mini-harness/plugin-api/configuration';
-import { waitSeconds } from './shared/questions.ts';
 import { setupQuestions } from './server/questions.ts';
 
-export const metadata = {
-  publicConfig: ['waitSeconds'],
-};
-
 export default {
-  Config: defineConfig(
-    Type.Object({ waitSeconds: Type.Integer(waitSeconds) }, { additionalProperties: false }),
-  ),
+  Config: defineConfig(ConfigSchema),
   inject: [
     'harnessSessions',
     'harnessConversationExecution',

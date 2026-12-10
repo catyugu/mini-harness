@@ -1,25 +1,20 @@
 import { scopeTarget } from '@mini-harness/plugin-api/scopes';
 import type { Context } from 'mini-harness/cordis';
 import { searchSessions } from './search.ts';
-import type { RunSnapshot, SessionSummary } from '../shared/api.ts';
-import { eventStream } from '@mini-harness/transport/http';
-import { HttpError } from '@mini-harness/transport/routes';
+import type { SessionSummary } from '../shared/api.ts';
+import { conversationEndpoints as endpoints } from '../shared/endpoints.ts';
 import { isRunning } from '@mini-harness/conversation-execution/stream';
 
 export function setupSessionData(ctx: Context) {
   const { harnessSessions: sessions, harnessConversationExecution: execution, harnessChanges: changes } = ctx;
   changes.register('sessions');
   ctx.on('conversation/waiting-for-user-changed', (id) => changes.invalidate('sessions', id));
-  ctx.harnessRoutes.register('GET', '/api/sessions/search', ({ url, signal }) => {
-    const query = (url.searchParams.get('q') ?? '').trim();
-    if (query.length > 120) throw new HttpError('invalid_input', 'Search query is too long');
-    return searchSessions(sessions, query, signal);
-  });
+  ctx.harnessRoutes.register(endpoints.search, ({ q }, { signal }) =>
+    searchSessions(sessions, q.trim(), signal),
+  );
   ctx.on('session/changed', ({ id }) => changes.invalidate('sessions', id));
   ctx.on('conversation/execution-changed', (id) => changes.invalidate('sessions', id));
-  ctx.harnessRoutes.register('GET', '/api/session-summaries', ({ url }): SessionSummary[] => {
-    const ids = url.searchParams.getAll('id');
-    if (ids.length > 100) throw new HttpError('invalid_input', 'Invalid conversation selection');
+  ctx.harnessRoutes.register(endpoints.summaries, ({ id: ids = [] }): SessionSummary[] => {
     const records = ids.length ? [...new Set(ids)].flatMap((id) => sessions.get(id) ?? []) : sessions.list();
     return records.map((record) => {
       const info = execution.info(record.id);
@@ -52,26 +47,22 @@ export function setup(ctx: Context) {
     if (commit && commit.leafId !== commit.previousLeafId) changes.invalidate('conversation-records', id);
   });
 
-  ctx.harnessRoutes.register('GET', '/api/sessions/:id/history', ({ params: { id }, url }) => {
-    const leafId = url.searchParams.get('leafId');
-    if (leafId !== null) return execution.history(id, leafId || null);
-    return { ...execution.snapshot(id), queue: execution.queue(id) } satisfies RunSnapshot;
-  });
-
-  ctx.harnessRoutes.register('GET', '/api/sessions/:id/events', ({ params: { id }, url, response }) => {
+  ctx.harnessRoutes.register(endpoints.snapshot, ({ id }) => ({
+    ...execution.snapshot(id),
+    queue: execution.queue(id),
+  }));
+  ctx.harnessRoutes.register(endpoints.history, ({ id, leafId }) => execution.history(id, leafId || null));
+  ctx.harnessRoutes.register(endpoints.events, ({ id, run, after = 0 }, { stream, response }) => {
     sessions.assertAvailable(id);
-    const runId = url.searchParams.get('run');
-    if (!runId) throw new HttpError('invalid_input', 'Run ID is required');
-    const stream = eventStream(response);
     const detach = execution.watch(
       id,
-      runId,
-      Number(url.searchParams.get('after') ?? 0),
+      run,
+      after,
       (event) => {
         stream.send(event);
-        if ((event.type === 'run' || event.type === 'snapshot') && !isRunning(event.run)) response.end();
+        if ((event.type === 'run' || event.type === 'snapshot') && !isRunning(event.run)) stream.end();
       },
-      () => response.end(),
+      stream.end,
     );
     response.once('close', detach);
     stream.start();

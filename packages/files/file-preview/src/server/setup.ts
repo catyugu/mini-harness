@@ -1,4 +1,5 @@
-import { workspaceFiles } from '@mini-harness/workspaces/file-scope';
+import { previewEndpoints as endpoints } from '../shared/endpoints.ts';
+import type {} from '@mini-harness/workspaces/api';
 import type { PromptSection } from '@mini-harness/prompt/api';
 import type { Context } from 'mini-harness/cordis';
 import { workspaceOriginal, workspacePreview } from './preview.ts';
@@ -15,14 +16,12 @@ export function setup(ctx: Context) {
     };
     prompt.harnessPrompt.register(workspaceLinks);
   });
-  routes.register('GET', '/api/workspaces/:id/files/preview', async ({ params, url, signal }) => {
-    const { files } = await workspaceFiles(ctx, params.id, url.searchParams.get('sessionId'), signal);
-    const path = url.searchParams.get('path') ?? '.';
+  routes.register(endpoints.preview, async ({ id, sessionId, path = '.' }, { signal }) => {
+    const { files } = await ctx.harnessWorkspaces.files(id, sessionId ?? null, signal);
     return workspacePreview(files, path, signal);
   });
-  routes.register('GET', '/api/workspaces/:id/files/download', async ({ params, url, signal }) => {
-    const { files } = await workspaceFiles(ctx, params.id, url.searchParams.get('sessionId'), signal);
-    const path = url.searchParams.get('path') ?? '.';
+  routes.register(endpoints.download, async ({ id, sessionId, path = '.' }, { signal }) => {
+    const { files } = await ctx.harnessWorkspaces.files(id, sessionId ?? null, signal);
     return workspaceOriginal(files, path, signal);
   });
 }

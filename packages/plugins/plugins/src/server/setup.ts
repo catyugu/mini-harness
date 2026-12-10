@@ -1,10 +1,12 @@
+import { pluginEndpoints as endpoints, PluginMetadataSchema } from '../shared/endpoints.ts';
+import { Type, Check } from '@mini-harness/transport/endpoint';
 import { Context } from 'mini-harness/cordis';
 import { readFileSync } from 'node:fs';
 import { isAbsolute } from 'node:path';
 import { resolveModule } from '@mini-harness/platform/modules';
 import { fileURLToPath } from 'node:url';
 import type { PluginInfo } from '@mini-harness/plugin-api/descriptor';
-import type { ProfileEntry } from '@mini-harness/plugin-api/configuration';
+import { profileEntries, type ProfileEntry } from '@mini-harness/plugin-api/configuration';
 import { entryAddress } from '@mini-harness/plugin-api/entry-address';
 import type { PluginMetadata } from '../shared/metadata.ts';
 
@@ -17,34 +19,48 @@ function presentation(declaration: ProfileEntry): PluginInfo & { metadataError?:
   const specifier = name;
   if (!specifier || specifier.startsWith('.') || isAbsolute(specifier) || specifier.includes(':'))
     return fallback;
+  const moduleName = specifier;
   try {
-    let url: string;
-    try {
-      url = resolveModule(specifier + '/locale/en.json', source);
-    } catch (error) {
-      if (
-        ['ERR_PACKAGE_PATH_NOT_EXPORTED', 'ERR_MODULE_NOT_FOUND'].includes(
-          (error as NodeJS.ErrnoException).code ?? '',
+    function readLocale(locale: string) {
+      let url: string;
+      try {
+        url = resolveModule(moduleName + '/locale/' + locale + '.json', source);
+      } catch (error) {
+        if (
+          ['ERR_PACKAGE_PATH_NOT_EXPORTED', 'ERR_MODULE_NOT_FOUND'].includes(
+            (error as NodeJS.ErrnoException).code ?? '',
+          )
         )
-      )
-        return fallback;
-      throw error;
+          return;
+        throw error;
+      }
+      const path = fileURLToPath(url);
+      const resource: unknown = JSON.parse(readFileSync(path, 'utf8'));
+      const schema = Type.Object({
+        meta: Type.Optional(
+          Type.Record(
+            Type.String(),
+            Type.Object({
+              title: Type.Optional(Type.String({ minLength: 1 })),
+              description: Type.Optional(Type.String()),
+              icon: PluginMetadataSchema.properties.icon,
+            }),
+          ),
+        ),
+      });
+      if (!Check(schema, resource)) throw new Error('Invalid plugin locale metadata: ' + path);
+      return resource.meta?.[moduleName];
     }
-    const path = fileURLToPath(url);
-    const { meta } = JSON.parse(readFileSync(path, 'utf8')) as {
-      meta?: Record<string, Partial<PluginInfo>>;
+    const english = readLocale('en');
+    if (!english) return fallback;
+    const chinese = readLocale('zh');
+    const title = english.title ?? fallback.title;
+    const description = english.description ?? fallback.description;
+    return {
+      title: chinese?.title ? { en: title, zh: chinese.title } : title,
+      description: chinese?.description ? { en: description, zh: chinese.description } : description,
+      ...(english.icon === undefined ? {} : { icon: english.icon }),
     };
-    if (meta === undefined) return fallback;
-    if (!meta || typeof meta !== 'object' || Array.isArray(meta))
-      throw new Error('Invalid plugin locale metadata: ' + path);
-    if (!Object.hasOwn(meta, specifier)) return fallback;
-    const info = meta[specifier];
-    if (!info || typeof info !== 'object' || Array.isArray(info))
-      throw new Error('Invalid plugin locale metadata: ' + path);
-    const { title = fallback.title, description = fallback.description, icon } = info;
-    if (typeof title !== 'string' || !title.trim() || typeof description !== 'string')
-      throw new Error('Invalid plugin locale display text: ' + path);
-    return { title, description, ...(icon === undefined ? {} : { icon }) };
   } catch (error) {
     return { ...fallback, metadataError: 'Plugin locale: ' + String(error) };
   }
@@ -55,7 +71,7 @@ export function setup(ctx: Context) {
   const profile = ctx.harnessProfile;
   const gateway = ctx.harnessGateway;
 
-  ctx.harnessRoutes.register('GET', '/api/plugins/diagnostics', () =>
+  ctx.harnessRoutes.register(endpoints.diagnostics, () =>
     [...loader.values()].flatMap(({ active, options, fiber }) => {
       if (!active || !fiber || options.id.startsWith('@') || options.name === 'cordis:group') return [];
       return [
@@ -74,10 +90,10 @@ export function setup(ctx: Context) {
       ];
     }),
   );
-  ctx.harnessRoutes.register('GET', '/api/plugins', (): PluginMetadata[] => {
+  ctx.harnessRoutes.register(endpoints.list, (): PluginMetadata[] => {
     const { errors } = gateway.bootstrap();
-    return profile.settings.plugins.map((declaration) => {
-      const { id, name: module } = declaration;
+    return profileEntries(profile.settings.plugins).map(({ id, declaration }) => {
+      const { name: module } = declaration;
       const entry = loader.get(id);
       const disabled = entry ? entry.disabled : declaration.disabled === true;
       const error = entry?.error !== undefined ? String(entry.error) : errors?.[id];

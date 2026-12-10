@@ -1,3 +1,4 @@
+import { permissionEndpoints as endpoints } from './shared/endpoints.ts';
 import type { Context, Plugin } from 'mini-harness/cordis';
 import { HttpError, type RoutePort } from '@mini-harness/transport/routes';
 import type { ConversationPermissions } from './shared/permissions.ts';
@@ -11,20 +12,16 @@ function setupRoutes(ctx: Context) {
   const routes: RoutePort = ctx.harnessRoutes;
   const permissions: ConversationPermissions = ctx.harnessConversationPermissions;
   const { harnessChanges: changes, harnessSessions: sessions } = ctx;
-  const path = '/api/sessions/:id/permissions';
   changes.register('conversation-permissions');
   ctx.on('conversation/permission-changed', (id) => changes.invalidate('conversation-permissions', id));
-  routes.register('GET', path, ({ params }) => {
-    sessions.assertAvailable(params.id);
-    return permissions.effective(params.id);
+  routes.register(endpoints.read, ({ id }) => {
+    sessions.assertAvailable(id);
+    return permissions.effective(id);
   });
-  routes.register('PATCH', path, async ({ params, body }) => {
-    const permission: unknown = (await body())?.mode;
-    if (permission !== 'normal' && permission !== 'readOnly')
-      throw new HttpError('invalid_input', 'Choose Normal or Read-only tool access');
-    if (permission === 'normal' && permissions.effective(params.id) === 'inheritedReadOnly')
+  routes.register(endpoints.write, ({ id, mode }) => {
+    if (mode === 'normal' && permissions.effective(id) === 'inheritedReadOnly')
       throw new HttpError('conflict', 'Tool access is restricted by a parent conversation');
-    permissions.set(params.id, permission);
-    return permissions.effective(params.id);
+    permissions.set(id, mode);
+    return permissions.effective(id);
   });
 }

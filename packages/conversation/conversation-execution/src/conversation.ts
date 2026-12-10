@@ -1,6 +1,7 @@
 import { eventDelivery, hasEvent, pendingEvents, postEvent, type SessionEvent } from './session-events.ts';
 import type { Context } from 'mini-harness/cordis';
 import { DomainError } from '@mini-harness/platform/errors';
+import type { ModelFailure } from '@mini-harness/llm/request';
 import { freezeJson } from '@mini-harness/platform/json';
 import type { SessionCommit, SessionHistoryPosition, Sessions } from '@mini-harness/sessions/records';
 import { tagScope, scopeTarget } from '@mini-harness/plugin-api/scopes';
@@ -41,6 +42,19 @@ export class ConversationExecution implements ConversationExecutionPort {
     private readonly ctx: Context,
     private readonly registry: Sessions,
   ) {}
+
+  retryPolicy(scope: Context, sessionId: string) {
+    return async (failure: ModelFailure) => {
+      const { signal: callerSignal, ...input } = failure;
+      const signal = AbortSignal.any([callerSignal, scope.fiber.signal, this.ctx.fiber.signal]);
+      signal.throwIfAborted();
+      for (const { context, callback } of scope.events.listeners('runs/model-retry', scopeTarget(scope))) {
+        const retry = await context.fiber.run((signal) => callback({ ...input, sessionId, signal }), signal);
+        signal.throwIfAborted();
+        if (retry !== undefined) return retry;
+      }
+    };
+  }
 
   private changed(id: string) {
     void this.ctx

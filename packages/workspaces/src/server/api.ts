@@ -1,3 +1,4 @@
+import type { FileView } from '@mini-harness/file-access/api';
 import type { ScopeKey } from '@mini-harness/plugin-api/scopes';
 import type { WorkspaceRecord } from '../shared/record.ts';
 
@@ -7,6 +8,8 @@ export interface WorkspacePort {
   get(id: string): WorkspaceRecord;
   scope(id: string): ScopeKey | undefined;
   resolveRoot(root: string, id: string): string;
+  /** Resolve file access inside the selected workspace/session scope for this caller. */
+  files(id: string, session: string | null, signal: AbortSignal): Promise<{ files: FileView; root: string }>;
   register(path: string, name?: string): WorkspaceRecord;
   rename(id: string, name: string): WorkspaceRecord;
   reorder(ids: string[]): WorkspaceRecord[];

@@ -1,5 +1,4 @@
 import type { Context } from 'mini-harness/cordis';
-import { scopeTarget } from '@mini-harness/plugin-api/scopes';
 import type { AgentEvent } from '@mini-harness/agent/api';
 import type { ModelFailure } from '@mini-harness/llm/request';
 import type { RecordPresentation, RecordPublisher } from '@mini-harness/sessions/display-record';
@@ -94,15 +93,4 @@ declare module 'mini-harness/cordis' {
     /** Select the default mode of a user submission without an explicit mode. */
     'runs/default-message-mode'(this: Context): MessageMode | undefined;
   }
-}
-
-/** Dispatch the same scoped retry policy for every model execution. */
-export function modelRetry(ctx: Context, sessionId: string) {
-  return async (failure: ModelFailure) => {
-    const { signal, ...input } = failure;
-    for (const { context, callback } of ctx.events.listeners('runs/model-retry', scopeTarget(ctx))) {
-      const retry = await context.fiber.run((signal) => callback({ ...input, sessionId, signal }), signal);
-      if (retry !== undefined) return retry;
-    }
-  };
 }

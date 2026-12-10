@@ -1,6 +1,6 @@
+import { ConfigSchema } from './shared/config.ts';
 import { randomUUID } from 'node:crypto';
 import type { Context, Plugin } from 'mini-harness/cordis';
-import { Type } from 'typebox';
 import { defineConfig } from '@mini-harness/plugin-api/configuration';
 import { DomainError } from '@mini-harness/platform/errors';
 import { ToolDenied } from '@mini-harness/tools/api';
@@ -9,7 +9,6 @@ import type { PluginRecord } from '@mini-harness/sessions/records';
 import type { ApprovalService } from './api.ts';
 import {
   approvalChoices,
-  approvalTimeout,
   type ApprovalChoice,
   type ApprovalConfig,
   type ApprovalMode,
@@ -26,8 +25,6 @@ const modeRecord = (data: ApprovalMode): PluginRecord<ApprovalMode> => ({
   category: 'state',
   data,
 });
-
-export const metadata = { publicConfig: ['defaultMode', 'timeoutMs'] };
 
 function setup(ctx: Context) {
   const sessions = ctx.harnessSessions;
@@ -172,17 +169,7 @@ function setup(ctx: Context) {
 }
 
 export default {
-  Config: defineConfig(
-    Type.Object(
-      {
-        defaultMode: Type.Union([Type.Literal('standard'), Type.Literal('automatic')], {
-          default: 'standard',
-        }),
-        timeoutMs: Type.Integer(approvalTimeout),
-      },
-      { additionalProperties: false },
-    ),
-  ),
+  Config: defineConfig(ConfigSchema),
   inject: ['harnessSessions'],
   provide: ['harnessApprovals'],
   apply: setup,

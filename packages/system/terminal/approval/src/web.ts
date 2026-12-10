@@ -1,5 +1,5 @@
 import type { Context, Plugin } from 'mini-harness/cordis';
-import { DomainError } from '@mini-harness/platform/errors';
+import { approvalEndpoints as endpoints } from './shared/endpoints.ts';
 import type {} from '@mini-harness/transport/routes';
 
 function setup(ctx: Context) {
@@ -13,23 +13,17 @@ function setup(ctx: Context) {
   changes.register('approval-mode');
   ctx.on('approval/changed', (id) => changes.invalidate('approvals', id));
   ctx.on('approval/mode-changed', (id) => changes.invalidate('approval-mode', id));
-  routes.register('GET', '/api/approvals', approvals.list);
-  routes.register('POST', '/api/approvals', async ({ body }) => {
-    const input = (await body()) as { id?: unknown; choice?: unknown } | null;
-    if (typeof input?.id !== 'string') throw new DomainError('invalid_input', 'Choose an approval decision');
-    approvals.decide(input.id, input.choice);
-    return { ok: true };
+  routes.register(endpoints.list, approvals.list);
+  routes.register(endpoints.decide, ({ id, choice }) => {
+    approvals.decide(id, choice);
+    return { ok: true as const };
   });
-  const path = '/api/sessions/:id/approval-mode';
-  routes.register('GET', path, ({ params }) => {
-    sessions.assertAvailable(params.id);
-    return approvals.getMode(params.id);
+  routes.register(endpoints.readMode, ({ id }) => {
+    sessions.assertAvailable(id);
+    return approvals.getMode(id);
   });
-  routes.register('PATCH', path, async ({ params, body }) => {
-    const mode: unknown = (await body())?.mode;
-    if (mode !== 'standard' && mode !== 'automatic')
-      throw new DomainError('invalid_input', 'Choose Standard or Automatic approval');
-    approvals.setMode(params.id, mode);
+  routes.register(endpoints.writeMode, ({ id, mode }) => {
+    approvals.setMode(id, mode);
     return mode;
   });
 }
