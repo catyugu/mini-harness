@@ -18,7 +18,7 @@ import { withExecutionInput } from '../src/execution-input.ts';
 import type { Attachment } from '@mini-harness/input/message';
 import { recordPublisher, type RunStreamEvent } from '../src/shared/stream.ts';
 import { executeSession } from '../src/session-run.ts';
-import { executeTools, type ToolExecutor, type ToolProtocol } from '@mini-harness/tools/execution';
+import { executeTools, type ToolExecutor } from '@mini-harness/tools/execution';
 import type { SessionChange, Sessions } from '@mini-harness/sessions/records';
 import { startTestProfile } from '../../../../test/support/profile.ts';
 import { defineTool } from '@mini-harness/tools/api';
@@ -51,7 +51,6 @@ async function fixture(
   llm: Pick<LlmAdapter, 'stream'>,
   retryModel?: () => Promise<number>,
   thinkingLevels: (id: string) => ThinkingLevel[] | undefined = () => undefined,
-  protocol?: ToolProtocol,
   executor: ToolExecutor = executeTools,
 ) {
   const { root, paths } = createFixturePaths('http://127.0.0.1:1/v1');
@@ -100,7 +99,6 @@ async function fixture(
   });
   ctx.provide('harnessModelPreference', { recent: () => model });
   ctx.provide('harnessToolExecutor', executor);
-  if (protocol) ctx.provide('harnessToolProtocol', protocol);
   ctx.provide('harnessPrompt', { build: async () => 'Fixture', register: () => () => {} });
   if (retryModel) ctx.on('runs/model-retry', retryModel);
   const record = await sessions.create();
@@ -202,29 +200,21 @@ function queueInput(
   return inboxProjection(log).queue();
 }
 
-test('a custom tool protocol and executor can be selected independently', async (t) => {
+test('a custom tool executor delivers the result and the registered tool never executes', async (t) => {
   let requests = 0,
     executions = 0;
   const { agent, ctx, tools, record, sessions } = await fixture(
     t,
     {
-      async *stream(request) {
-        assert.match(request.systemPrompt, /custom protocol/);
-        assert.equal(request.tools, undefined);
-        yield { type: 'done', message: requests++ === 0 ? answer('call change') : answer() };
+      async *stream() {
+        yield {
+          type: 'done',
+          message: requests++ === 0 ? toolsAnswer(call('custom-call', 'change')) : answer(),
+        };
       },
     },
     undefined,
     undefined,
-    {
-      present: (systemPrompt, tools) => ({
-        systemPrompt: systemPrompt + ' custom protocol: ' + tools.map((tool) => tool.name).join(', '),
-      }),
-      interpret: (message) =>
-        message.content.some((part) => part.type === 'text' && part.text === 'call change')
-          ? toolsAnswer(call('custom-call', 'change'))
-          : message,
-    },
     async (calls, _tools, execution) => {
       for (const call of calls) {
         await execution.deliver(
@@ -258,11 +248,11 @@ test('a custom tool protocol and executor can be selected independently', async 
   });
   assert.equal(executions, 0);
   assert.equal(requests, 2);
-  assert.ok(
-    modelMessages(sessions.log(record.id)).some(
-      (message) => message.role === 'toolResult' && message.toolCallId === 'custom-call',
-    ),
+  const delivered = modelMessages(sessions.log(record.id)).find(
+    (message) => message.role === 'toolResult' && message.toolCallId === 'custom-call',
   );
+  assert.ok(delivered?.role === 'toolResult');
+  assert.deepEqual(delivered.content, [{ type: 'text', text: 'changed externally' }]);
 });
 
 test('duplicate tool call identities fail before executing any side effect', async (t) => {
@@ -749,50 +739,37 @@ test('request recovery composes with prepared parameters and repeatable message 
   let requests = 0;
   let preparations = 0;
   let recoveries = 0;
-  let presentations = 0;
   let projections = 0;
-  const { agent, ctx, record } = await fixture(
-    t,
-    {
-      async *stream(request) {
-        requests++;
-        assert.equal(request.maxTokens, 512);
-        assert.equal(
-          request.systemPrompt,
-          requests === 1 ? 'Fixture [presented] [prepared]' : 'Fixture [presented] [prepared] [repair]',
-        );
-        assert.deepEqual(
-          request.messages.flatMap((message) =>
-            message.content.filter((part) => part.type === 'text').map((part) => part.text),
-          ),
-          requests === 3 ? ['Rebuilt', 'Temporary context'] : ['Recover', 'Temporary context'],
-        );
-        if (requests < 3) {
-          yield {
-            type: 'done',
-            message: {
-              ...answer(),
-              content: [],
-              stopReason: 'error',
-              errorMessage: 'Context limit',
-              errorKind: 'context-overflow',
-            },
-          };
-        } else {
-          yield { type: 'done', message: answer() };
-        }
-      },
+  const { agent, ctx, record } = await fixture(t, {
+    async *stream(request) {
+      requests++;
+      assert.equal(request.maxTokens, 512);
+      assert.equal(
+        request.systemPrompt,
+        requests === 1 ? 'Fixture [prepared]' : 'Fixture [prepared] [repair]',
+      );
+      assert.deepEqual(
+        request.messages.flatMap((message) =>
+          message.content.filter((part) => part.type === 'text').map((part) => part.text),
+        ),
+        requests === 3 ? ['Rebuilt', 'Temporary context'] : ['Recover', 'Temporary context'],
+      );
+      if (requests < 3) {
+        yield {
+          type: 'done',
+          message: {
+            ...answer(),
+            content: [],
+            stopReason: 'error',
+            errorMessage: 'Context limit',
+            errorKind: 'context-overflow',
+          },
+        };
+      } else {
+        yield { type: 'done', message: answer() };
+      }
     },
-    undefined,
-    undefined,
-    {
-      interpret: (message) => message,
-      present(systemPrompt, tools) {
-        presentations++;
-        return { systemPrompt: systemPrompt + ' [presented]', tools: [...tools] };
-      },
-    },
-  );
+  });
   ctx.on('runs/project-messages', (messages) => {
     projections++;
     return [
@@ -824,8 +801,8 @@ test('request recovery composes with prepared parameters and repeatable message 
     'Done',
   );
   assert.deepEqual(
-    { requests, preparations, recoveries, presentations, projections },
-    { requests: 3, preparations: 1, recoveries: 2, presentations: 1, projections: 2 },
+    { requests, preparations, recoveries, projections },
+    { requests: 3, preparations: 1, recoveries: 2, projections: 2 },
   );
   const entries = ctx.harnessSessions.log(record.id).entries();
   const ledger = entries.map(modelRecord);

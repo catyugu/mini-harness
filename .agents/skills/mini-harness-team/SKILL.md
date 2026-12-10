@@ -74,6 +74,8 @@ git -C <main checkout> worktree add ../<repository>-<task> -b <branch> main
 
 Run the install, the build and the gates inside that worktree. The main checkout stays on `main` and belongs to the director. A read-only role takes its own worktree too: a build under test must not share files with a build in progress.
 
+Keep scratch files inside the worktree or under a name unique to the task. Roles share one temporary directory, so a fixed file name such as `$env:TEMP\pr-body.md` reaches another task's file; a pull request body once shipped the wrong content that way.
+
 When the change is merged, remove the worktree and delete the branch:
 
 ```sh
@@ -126,6 +128,8 @@ Measure before and after with:
 ```sh
 node .agents/skills/mini-harness-team/scripts/complexity.mjs
 ```
+
+The script counts non-blank source lines; the repository's own architecture gate counts every line and reports a larger absolute number for the same commit. Say which definition a figure comes from, and do not compare one against the other.
 
 Report the delta in the task and pull request. Do not commit a baseline snapshot. For an architecture-only refactor require net reduction in production lines; moving code, compressing formatting, generating code, adding a dependency, or deleting necessary tests does not count. For a fix or approved feature, state why the increment is necessary, the simpler alternative rejected, and what existing complexity was removed.
 

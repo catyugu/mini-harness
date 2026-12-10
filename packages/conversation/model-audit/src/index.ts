@@ -26,7 +26,7 @@ interface AuditedRequest {
 
 interface ModelDiagnostic {
   type: 'diagnostic';
-  code: 'invalid-tool-calls' | 'executor-response';
+  code: 'invalid-tool-calls';
   message: NativeMessage;
 }
 

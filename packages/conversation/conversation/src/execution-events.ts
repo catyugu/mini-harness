@@ -10,13 +10,16 @@ import type {
   NativeMessage,
   ModelRequestSnapshot,
   ModelBinding,
+  LlmRequest,
   ToolCallPart,
 } from '@mini-harness/llm/api';
 
-import type { ToolTurn } from '@mini-harness/tools/execution';
 import type { MessageMode } from './shared/stream.ts';
 
-export interface StepContext extends ToolTurn {
+export interface StepContext {
+  readonly model: LlmRequest['model'];
+  readonly turn: number;
+  readonly signal: AbortSignal;
   readonly sessionId: string;
   readonly cwd: string;
 }

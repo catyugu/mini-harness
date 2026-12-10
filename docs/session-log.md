@@ -34,8 +34,6 @@ per conversation. Model requests refer to its SHA-256 hash via `toolSchema`.
 `requestSnapshot(log, id)` from `mini-harness/conversation/model-audit` reconstructs the validated exact model-visible
 input for audit and retry. The session ID comes from the log header.
 
-An `executor-response` diagnostic preserves the original model response when an executor translates it into the native protocol.
-
 The tool journal records a completed side effect as a history record before transforming the result. Acceptance appends a history record referencing that execution and stores only a reversible JSON splice if the content differs. Both records belong to the branch, so a fork retains the original result and the accepted representation without rewriting either. Chat and model projections expose only accepted content. Tool schemas and model request diagnostics are execution records, not inherited history.
 
 ## Appending and recovering

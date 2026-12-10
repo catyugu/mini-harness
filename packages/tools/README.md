@@ -15,7 +15,7 @@ Tool execution uses the providing Cordis Fiber. Registration uses the caller’s
 
 `ToolContext` provides the call ID, cancellation signal, progress updates and an output writer. An execution environment can also supply a whole-task wait function or a background report function. A tool that supports independent execution declares the `background` tag. [Background](../background/README.md) owns independent admission and result projection.
 
-An executor presents the system prompt and tool schemas once per turn. It does not transform conversation messages; a plugin can contribute message projection through the scoped Agent hook.
+An executor delivers tool results and does not build the model request or transform conversation messages. Conversation owns the system prompt, tool schemas and message projection, with scoped hooks for request preparation and projection.
 
 `ToolExecution` supplies cancellation, admission and result delivery. The default executor runs concurrency-safe calls in bounded groups, with serial calls acting as barriers. It drains started calls before returning. Tool failures and skipped calls close the model protocol through tool results.
 

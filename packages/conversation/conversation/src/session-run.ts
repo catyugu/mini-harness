@@ -73,7 +73,6 @@ async function runAgent(
     emit,
   } = options;
   const { harnessModels: models, harnessAgent: agent, harnessToolExecutor: executeTools } = ctx;
-  const protocol = ctx.get('harnessToolProtocol');
   signal.throwIfAborted();
   const log = sessions.log(id);
   const selection = (item: PreparedInput, leafId = log.leafId) =>
@@ -168,7 +167,8 @@ async function runAgent(
     const request = await applyTransforms(
       ctx.events.listeners('runs/prepare-request', target),
       {
-        ...(protocol ? protocol.present(systemPrompt, schemas, step) : { systemPrompt, tools: schemas }),
+        systemPrompt,
+        tools: schemas,
         model,
         messages,
         ...(thinkingLevel === undefined ? {} : { thinkingLevel }),
@@ -199,7 +199,6 @@ async function runAgent(
           failure,
         }),
       executeTools,
-      ...(protocol ? { protocol } : {}),
       tools: advertisedTools,
       execution: {
         executionId: runId,

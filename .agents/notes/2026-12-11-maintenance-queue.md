@@ -3,37 +3,29 @@
 Status: active
 Date: 2026-12-11
 
-## Queue
+## Delivered
 
-1. Create the default workspace under the application home (`fix/default-workspace`).
-2. Raise test and CI throughput.
-3. Remove the `harnessToolProtocol` service.
+- Default workspace under the application home: a fresh home registers `<application home>/default-workspace`, `--cwd` no longer registers a workspace, and file views no longer exclude the harness's own state.
+- Test and CI throughput: Node suites 211.8 s to 109.2 s, browser suite 424 s to 130 s, continuous-integration critical path 387 s to 242 s. Virtual time replaced four real waits, one build now feeds every job, and working roles take their own worktree.
+- Removed the `harnessToolProtocol` extension point: production source 34,687 to 34,661 non-blank lines, and 36,588 to 36,560 by the repository's own all-lines gate.
 
-One change per branch and pull request. Throughput comes first because every later change pays its gates, and because the removal is easier to verify on a tree whose suites already run fast. The overlap is small: the removal deletes one test file's protocol fixtures and nothing the throughput work would otherwise migrate.
+## Next
 
-## 2. Raise test and CI throughput
+UI and UX defects found by a real-use test, deferred as not urgent:
 
-Measure before changing anything: per-file wall time for the Node suites, per-spec wall time for the browser suites, and the duration of each continuous-integration job. Fix what the numbers rank, in this order of suspicion:
+- An approval prompt shows only elapsed time, denies automatically after 30 s, and the agent then retries the same destructive command. Decided: show the remaining time, and treat expiry as a hard stop that the model must not retry.
+- Single newlines in assistant output collapse into one paragraph. Decided: enable GFM line breaks.
+- The Settings dialog does not trap keyboard focus.
+- Four statistics buttons have accessible names that omit their visible values.
+- An image attachment chip shows only a thumbnail, so several images cannot be told apart.
+- The add-workspace dialog loses its empty hint once a path is typed.
 
-- Browser suites run one worker while every launch already takes an isolated application home and a free port.
-- Node suites cap concurrency low on Windows; the isolation of the suites decides how far that can rise.
-- Every integration job repeats the same build, and the OS and Node matrix repeats the same suites.
-- Suites that need the same fixture start a fresh application instead of sharing one.
-- Real waits that exist only to let time pass become mock timers.
+## Later
 
-Acceptance: each gate reports a before and after wall-clock time, no behavior loses coverage, and continuous integration stays green.
-
-## 3. Remove `harnessToolProtocol`
-
-`harnessToolProtocol` has no production implementation. Only a test provides one, so every execution path pays for an extension point that no user can reach.
-
-It also asks the wrong layer to solve the problem. Conversation builds the model request and Agent loops over the response; how a model expresses and parses tool calls belongs to the LLM adapter. The repository already has three overlapping mechanisms for the same needs: `runs/prepare-request`, the LLM adapter, and the replaceable `harnessToolExecutor`.
-
-Delete the `ToolProtocol` interface, the `harnessToolProtocol` service declaration and lookup, `AgentTurn.protocol`, the `present()` and `interpret()` branches, the `executor-response` diagnostic, and its documentation. Fold the remaining `ToolTurn` fields into Conversation's `StepContext`. Keep `invalid-tool-calls`, tool-call identity validation, `harnessToolExecutor`, the LLM adapter, and the request Transform.
-
-Third-party tools use `harnessTools.register()` like every built-in plugin; no replacement interface is needed.
-
-Acceptance: no reference to `harnessToolProtocol` or `ToolProtocol` remains, the agent-execution tests keep their executor-replacement coverage, `pnpm run check` stays green and production lines go down.
+- A jump-to-latest control in long conversations, and opening a reloaded conversation at its newest message.
+- Form fields without `id` or `name`, and password fields without `autocomplete`.
+- A filter for the built-in plugin list, today one long mixed scroll.
+- Make the complexity measurement agree with the repository's own gate, or delete the duplicate.
 
 ## Merging
 
