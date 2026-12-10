@@ -3,7 +3,7 @@ import { DomainError } from '@mini-harness/platform/errors';
 import type { RoutePort } from '@mini-harness/transport/routes';
 
 export const metadata = {
-  browser: 'packages/skills/src/browser/setup.js',
+  browser: 'packages/client/skills/src/browser/setup.js',
 };
 
 export default {

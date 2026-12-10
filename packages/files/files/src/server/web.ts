@@ -3,7 +3,7 @@ import type { RoutePort } from '@mini-harness/transport/routes';
 import { workspaceFiles } from '@mini-harness/workspaces/file-scope';
 
 export const metadata = {
-  browser: 'packages/files/files/src/browser/setup.js',
+  browser: 'packages/client/files/src/browser/setup.js',
 };
 
 export default {

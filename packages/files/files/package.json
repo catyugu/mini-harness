@@ -9,16 +9,11 @@
     "./locale/en.json": "./locale/en.json"
   },
   "dependencies": {
-    "@mini-harness/client-conversation": "workspace:*",
-    "@mini-harness/client-workspaces": "workspace:*",
     "@mini-harness/file-access": "workspace:*",
     "@mini-harness/platform": "workspace:*",
     "@mini-harness/sessions": "workspace:*",
     "@mini-harness/tools": "workspace:*",
     "@mini-harness/transport": "workspace:*",
-    "@mini-harness/ui-components": "workspace:*",
-    "@mini-harness/ui-runtime": "workspace:*",
-    "@mini-harness/workspaces": "workspace:*",
-    "react": "19.3.1"
+    "@mini-harness/workspaces": "workspace:*"
   }
 }
