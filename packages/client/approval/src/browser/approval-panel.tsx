@@ -89,7 +89,14 @@ export function approvalView(ctx: Context) {
         <section className="approval-composer ui-stack">
           <div className="approval-list ui-stack" hidden={!pending.length}>
             {pending.map((approval) => (
-              <ApprovalCard key={approval.id} approval={approval} signal={signal} decide={decide} t={t} text={text} />
+              <ApprovalCard
+                key={approval.id}
+                approval={approval}
+                signal={signal}
+                decide={decide}
+                t={t}
+                text={text}
+              />
             ))}
           </div>
           {run && isRunning(run.run) && (
