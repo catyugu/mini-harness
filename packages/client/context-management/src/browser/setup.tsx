@@ -12,14 +12,11 @@ import type { Context } from 'mini-harness/cordis';
 import type { ComposerCommand } from '@mini-harness/client-conversation/browser/composer-api';
 import type { RunProjection } from '@mini-harness/client-conversation/browser/run-projection-api';
 import type {} from '@mini-harness/ui-slots/browser/api';
-import type { SettingsContribution } from '@mini-harness/client-settings/browser/api';
 import type { BrowserProjection } from '@mini-harness/ui-runtime/projection-api';
 import { Icon, IconButton, usePopover, type FloatingOptions } from '@mini-harness/ui-components';
 import { renderMarkdown } from '@mini-harness/ui-markdown';
 import { browserRequest, payload } from '@mini-harness/ui-runtime/http';
-import { browserPluginSettings } from '@mini-harness/ui-runtime/plugin-settings';
 import {
-  defaultContextSettings,
   type ContextSettings,
   type ContextState,
   type TokenTotals,
@@ -406,8 +403,6 @@ function mountStats(ctx: Context, defaults: () => ContextSettings) {
 }
 
 function setup(ctx: Context) {
-  const configuration = browserPluginSettings(ctx, 'mini-harness/plugins/context-management');
-  const read = () => configuration.read<ContextSettings>();
   ctx.inject(['miniMessages'], (history) => {
     history.miniMessages.registerRecord('context-management', 'checkpoint', function Checkpoint({ record }) {
       const body = useRef<HTMLDivElement>(null);
@@ -427,37 +422,10 @@ function setup(ctx: Context) {
       );
     });
   });
-  ctx.inject(['miniRunProjection', 'miniModels', 'miniSlots', 'miniProjections', 'miniSelection'], (stats) =>
-    mountStats(stats, read),
+  ctx.inject(
+    ['miniRunProjection', 'miniModels', 'miniSlots', 'miniProjections', 'miniSelection', 'miniContextDefaults'],
+    (stats) => mountStats(stats, () => stats.miniContextDefaults()),
   );
-  ctx.inject(['miniSettingsRegistry', 'miniModels'], (settings) => {
-    settings.miniSettingsRegistry.registerSection({
-      id: 'context',
-      title: 'Context',
-      icon: 'file-text',
-      order: 40,
-    });
-    const contribution: SettingsContribution = {
-      id: 'context-management',
-      sectionId: 'context',
-      order: 10,
-      View({ signal }) {
-        return (
-          <ContextSettingsForm
-            models={settings.miniModels}
-            initial={read()}
-            signal={signal}
-            write={(value) => configuration.patch({ ...value })}
-            restore={async () => {
-              await configuration.patch({ ...defaultContextSettings });
-              return read();
-            }}
-          />
-        );
-      },
-    };
-    settings.miniSettingsRegistry.register(configuration.id, contribution, configuration);
-  });
 }
 
 export default { inject: [], apply: setup };

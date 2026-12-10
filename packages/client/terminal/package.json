@@ -13,6 +13,7 @@
   "exports": {
     "./plugin/ui-terminal": "./src/manifest.ts",
     "./plugin/ui-terminal/client": "./src/browser/setup.tsx",
-    "./locale/en.json": "./locale/en.json"
+    "./locale/en.json": "./locale/en.json",
+    "./plugin/terminal/client": "./src/browser/configuration.tsx"
   }
 }

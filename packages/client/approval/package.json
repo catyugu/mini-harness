@@ -7,7 +7,8 @@
     "./sdk/approval/browser": "./src/browser/approval-data.ts",
     "./plugin/ui-approval": "./src/manifest.ts",
     "./plugin/ui-approval/client": "./src/browser/setup.tsx",
-    "./locale/en.json": "./locale/en.json"
+    "./locale/en.json": "./locale/en.json",
+    "./plugin/approval/client": "./src/browser/configuration.tsx"
   },
   "dependencies": {
     "@mini-harness/approval": "workspace:*",

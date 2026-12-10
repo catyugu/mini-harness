@@ -17,6 +17,7 @@
   "exports": {
     "./plugin/ui-context-management": "./src/manifest.ts",
     "./plugin/ui-context-management/client": "./src/browser/setup.tsx",
-    "./locale/en.json": "./locale/en.json"
+    "./locale/en.json": "./locale/en.json",
+    "./plugin/context-management/client": "./src/browser/configuration.tsx"
   }
 }
