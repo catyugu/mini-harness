@@ -144,10 +144,7 @@ function RecordView({
           <span className="ui-record-label">{record.title}</span>
         </summary>
         <div className="ui-record-body">
-          <MessageMarkdown
-            text={content}
-            mountMarkdown={mountMarkdown}
-          />
+          <MessageMarkdown text={content} mountMarkdown={mountMarkdown} />
         </div>
       </details>
     );
