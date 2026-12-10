@@ -1,45 +1,51 @@
 import './style.css';
 import './foundation.css';
-import { SettingsSelect } from '@mini-harness/client-settings/browser/configuration-field';
-import { browserPluginId, browserPluginSettings } from '@mini-harness/ui-runtime/plugin-settings';
+import { SelectField } from '@mini-harness/ui-components';
+import { clientConfig } from '@mini-harness/ui-runtime/config';
+import { ConfigSchema } from '../shared/config.ts';
+import type { SlotViewProps } from '@mini-harness/ui-slots/browser/api';
 import type { Context } from 'mini-harness/cordis';
+import { en, zh } from './locale.ts';
 
-const setup = (ctx: Context) => {
-  const apply = (theme: string) => {
-    document.documentElement.dataset.theme = theme;
+function setup(ctx: Context) {
+  ctx.locale.register('theme', { en, zh });
+  const configuration = clientConfig(ctx, ConfigSchema);
+  const sync = () => {
+    document.documentElement.dataset.theme = configuration.getSnapshot().config.appearance;
   };
-  type ThemeConfig = { appearance: string };
-  apply((ctx.fiber.effectiveConfig as ThemeConfig).appearance);
-  ctx.on('internal/update', ({ appearance }: ThemeConfig) => apply(appearance));
-  const configuration = browserPluginSettings(ctx);
-  ctx.inject(['miniSettingsRegistry'], (settings) => {
-    settings.miniSettingsRegistry.register(
-      browserPluginId(ctx),
-      {
-        id: 'theme',
-        sectionId: 'general',
-        order: -10,
-        View(context) {
-          return (
-            <SettingsSelect
-              context={context}
-              field="appearance"
-              label="Theme"
-              options={[
-                { label: 'System', value: 'system' },
-                { label: 'Light', value: 'light' },
-                { label: 'Dark', value: 'dark' },
-              ]}
-            />
-          );
-        },
-      },
-      configuration,
-    );
-  });
-  return () => {
+  sync();
+  ctx.effect(() => configuration.subscribe(sync));
+  ctx.effect(() => () => {
     delete document.documentElement.dataset.theme;
-  };
-};
-
-export default { inject: [], provide: [], apply: setup };
+  });
+  const View = ctx.miniSlots.bind(
+    (_owner: SlotViewProps) => ({
+      hooks: { config: configuration },
+      save: (appearance: 'system' | 'light' | 'dark', version: string) =>
+        configuration.save({ appearance }, version),
+    }),
+    function Theme({ signal, useConfig, save, t, formatError }) {
+      const state = useConfig((value) => value);
+      return (
+        <SelectField
+          formatError={formatError}
+          signal={signal}
+          name="appearance"
+          value={state.config.appearance}
+          save={(appearance) => save(appearance, state.version)}
+          label={t('theme')}
+          options={[
+            { label: t('system'), value: 'system' },
+            { label: t('light'), value: 'light' },
+            { label: t('dark'), value: 'dark' },
+          ]}
+          disabled={!state.editable}
+          reason={state.reason}
+        />
+      );
+    },
+    'theme',
+  );
+  ctx.miniSlots.register('settings.section.general', View, { key: configuration.id, order: -10 });
+}
+export default { inject: ['miniSlots', 'miniConfig', 'locale'], apply: setup };

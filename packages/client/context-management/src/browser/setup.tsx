@@ -1,22 +1,22 @@
 import './style.css';
 import './form.css';
-import {
-  Fragment,
-  useLayoutEffect,
-  useRef,
-  useState,
-  useSyncExternalStore,
-  type CSSProperties,
-  type ReactNode,
-} from 'react';
+import { Fragment, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { Context } from 'mini-harness/cordis';
 import type { ComposerCommand } from '@mini-harness/client-conversation/browser/composer-api';
-import type { RunProjection } from '@mini-harness/client-conversation/browser/run-projection-api';
-import type {} from '@mini-harness/ui-slots/browser/api';
+import type { ClientSession } from '@mini-harness/client-conversation/browser/session-data';
+import type {
+  MessageFooterContext,
+  RecordViewProps,
+} from '@mini-harness/client-conversation/browser/history-api';
+import type { SlotViewProps, TranslateNS } from '@mini-harness/ui-slots/browser/api';
 import type { BrowserProjection } from '@mini-harness/ui-runtime/projection-api';
 import { Icon, IconButton, usePopover, type FloatingOptions } from '@mini-harness/ui-components';
 import { renderMarkdown } from '@mini-harness/ui-markdown';
-import { browserRequest, payload } from '@mini-harness/ui-runtime/http';
+import { remoteCall } from '@mini-harness/ui-runtime/remote';
+import { contextEndpoints } from '@mini-harness/context-management/endpoints';
+import { Check } from 'typebox/value';
+import { ConfigSchema } from '@mini-harness/context-management/config';
+import { en, zh } from './locale.ts';
 import {
   type ContextSettings,
   type ContextState,
@@ -88,19 +88,22 @@ function Statistic({
   );
 }
 
-function usageRows(usage?: TokenTotals): [string, string | undefined][] {
-  if (!usage) return [['Usage', 'Unavailable']];
+function usageRows(
+  usage: TokenTotals | undefined,
+  t: TranslateNS<'context'>,
+): [string, string | undefined][] {
+  if (!usage) return [[t('usage'), t('unavailable')]];
   return [
-    ['Total usage', tokens(totalInput(usage) + usage.output)],
-    ['Uncached input', tokens(usage.input)],
-    ['Cache read', tokens(usage.cacheRead)],
-    ['Cache write', usage.cacheWrite === undefined ? undefined : tokens(usage.cacheWrite)],
-    ['Output', tokens(usage.output)],
-    ['Input cache hit rate', cache(usage)],
+    [t('totalUsage'), tokens(totalInput(usage) + usage.output)],
+    [t('uncachedInput'), tokens(usage.input)],
+    [t('cacheRead'), tokens(usage.cacheRead)],
+    [t('cacheWrite'), usage.cacheWrite === undefined ? undefined : tokens(usage.cacheWrite)],
+    [t('output'), tokens(usage.output)],
+    [t('cacheHit'), cache(usage)],
   ];
 }
 
-function ContextOccupancy({ value }: { value: ContextState['occupancy'] }) {
+function ContextOccupancy({ value, t }: { value: ContextState['occupancy']; t: TranslateNS<'context'> }) {
   const estimate = value?.estimated ? '~' : '';
   const show = (count: number) => estimate + tokens(count);
   return (
@@ -117,13 +120,13 @@ function ContextOccupancy({ value }: { value: ContextState['occupancy'] }) {
       </div>
       <DefinitionList
         rows={[
-          ['Last measured input', value ? show(value.total) : 'Unavailable'],
-          ['Model window', value ? tokens(value.window) : undefined],
-          ['System prompt', value ? show(value.system) : undefined],
-          ['Tool schemas', value ? show(value.tools) : undefined],
-          ['Messages', value ? show(value.messages) : undefined],
-          ['Input budget', value ? tokens(value.budget) : undefined],
-          ['Input budget used', value ? estimate + percent(value.total / value.budget) : undefined],
+          [t('lastInput'), value ? show(value.total) : t('unavailable')],
+          [t('modelWindow'), value ? tokens(value.window) : undefined],
+          [t('systemPrompt'), value ? show(value.system) : undefined],
+          [t('toolSchemas'), value ? show(value.tools) : undefined],
+          [t('messages'), value ? show(value.messages) : undefined],
+          [t('inputBudget'), value ? tokens(value.budget) : undefined],
+          [t('budgetUsed'), value ? estimate + percent(value.total / value.budget) : undefined],
         ]}
       />
     </>
@@ -132,13 +135,24 @@ function ContextOccupancy({ value }: { value: ContextState['occupancy'] }) {
 
 function mountStats(ctx: Context, defaults: () => ContextSettings) {
   const selection = ctx.miniSelection;
-  const runs: RunProjection = ctx.miniRunProjection;
+  let session: ClientSession | undefined;
+  const attach = () => {
+    session = selection.activeConversation
+      ? ctx.miniSessions.acquire(
+          selection.activeConversation,
+          AbortSignal.any([selection.signal, ctx.fiber.signal]),
+        )
+      : undefined;
+  };
+  ctx.on('selection/changed', attach);
+  attach();
+  const empty = { getSnapshot: () => undefined, subscribe: (_listener: () => void) => () => {} };
+  const t = ctx.locale.bind('context');
   const signal = ctx.fiber.signal;
   const updates = new EventTarget();
   const drafts = new Map<string, ContextSettings>();
   const workspace = () => selection.selectedWorkspace;
   let state: ContextState | undefined;
-  const path = (id: string) => '/sessions/' + encodeURIComponent(id) + '/context';
   const publish = () => updates.dispatchEvent(new Event('change'));
   const subscribe = (listener: () => void) => {
     updates.addEventListener('change', listener);
@@ -146,9 +160,6 @@ function mountStats(ctx: Context, defaults: () => ContextSettings) {
   };
   const readState = () => state;
   const active = () => selection.activeConversation;
-  const subscribeSelection = (listener: () => void) => ctx.on('selection/changed', listener);
-  const subscribeRun = (listener: () => void) => runs.subscribe(['status'], listener);
-  const subscribeComposer = (listener: () => void) => ctx.on('composer/changed', listener);
   const readDraft = () => {
     const key = workspace();
     return key ? drafts.get(key) : undefined;
@@ -168,7 +179,7 @@ function mountStats(ctx: Context, defaults: () => ContextSettings) {
         while (queued && !request.aborted) {
           queued = false;
           try {
-            const data = await browserRequest<ContextState>(ctx, path(id), { signal: request });
+            const data = await remoteCall(ctx, contextEndpoints.read, { id }, request);
             if (request.aborted) return;
             state = data;
             publish();
@@ -208,37 +219,36 @@ function mountStats(ctx: Context, defaults: () => ContextSettings) {
     const id = active();
     if (!id) {
       const key = workspace();
-      if (!key) throw new Error('Choose a workspace first.');
+      if (!key) throw new Error(t('chooseWorkspace'));
       if (values) drafts.set(key, values);
       else drafts.delete(key);
       publish();
-      return;
+      return currentSettings();
     }
     const visit = selection.signal;
     try {
-      await browserRequest(ctx, path(id), { ...payload('PUT', values), signal: visit });
+      await remoteCall(ctx, contextEndpoints.write, { id, settings: values }, visit);
     } catch (error) {
       if (!visit.aborted && !signal.aborted) throw error;
     }
     if (!visit.aborted && !signal.aborted) await refresh();
+    visit.throwIfAborted();
+    signal.throwIfAborted();
+    return currentSettings();
   };
 
-  ctx.miniSlots.register(
-    'conversation.composer-footer',
-    function ConversationStatistics({ signal }) {
-      const state = useSyncExternalStore(subscribe, readState);
-      const id = useSyncExternalStore(subscribeSelection, active);
+  const source = { getSnapshot: readState, subscribe };
+  const Statistics = ctx.miniSlots.bind(
+    (_owner: SlotViewProps) => ({ hooks: { state: source, selection } }),
+    function ConversationStatistics({ signal, useState, useSelection, t }) {
+      const state = useState((value) => value);
+      const id = useSelection((value) => value.sessionId);
       if (!id) return null;
       const turns = state?.turns ?? 0;
       const steps = state?.steps ?? 0;
       const { modelMs, toolMs, ttftMs, tokensPerSecond, occupancy, usage: totals } = state ?? {};
       const ratio = occupancy ? occupancy.total / occupancy.window : undefined;
-      const run =
-        turns +
-        (turns === 1 ? ' turn' : ' turns') +
-        ' · ' +
-        steps +
-        (steps === 1 ? ' model step' : ' model steps');
+      const run = t('runSummary', { turns, steps });
       const runInfo = (
         <>
           {run}
@@ -248,7 +258,10 @@ function mountStats(ctx: Context, defaults: () => ContextSettings) {
         </>
       );
       const usage = totals
-        ? short.format(totalInput(totals) + totals.output) + ' tok · Cache ' + cache(totals)
+        ? t('cacheCaption', {
+            tokens: short.format(totalInput(totals) + totals.output),
+            cache: cache(totals),
+          })
         : '— tok';
       const estimate = occupancy?.estimated ? '~' : '';
       const window = (
@@ -262,72 +275,96 @@ function mountStats(ctx: Context, defaults: () => ContextSettings) {
               } as CSSProperties
             }
           />
-          <span>{ratio === undefined ? '—' : 'Last ' + estimate + percent(ratio)}</span>
+          <span>{ratio === undefined ? '—' : t('lastRatio', { ratio: estimate + percent(ratio) })}</span>
         </>
       );
       return (
         <div
           className="context-status"
-          aria-label="Conversation statistics"
+          aria-label={t('statistics')}
           style={{ visibility: state ? undefined : 'hidden' }}
         >
-          <Statistic label="Run statistics" caption={runInfo} signal={signal}>
+          <Statistic label={t('runStatistics')} caption={runInfo} signal={signal}>
             <DefinitionList
               rows={[
-                ['Turns', String(turns)],
-                ['Model steps', String(steps)],
-                ['Model time', modelMs === undefined ? undefined : seconds(modelMs)],
-                ['Tool time', toolMs === undefined ? undefined : seconds(toolMs)],
-                ['Average time to first token', ttftMs === undefined ? undefined : seconds(ttftMs)],
+                [t('turns'), String(turns)],
+                [t('steps'), String(steps)],
+                [t('modelTime'), modelMs === undefined ? undefined : seconds(modelMs)],
+                [t('toolTime'), toolMs === undefined ? undefined : seconds(toolMs)],
+                [t('firstToken'), ttftMs === undefined ? undefined : seconds(ttftMs)],
                 [
-                  'Output speed',
+                  t('outputSpeed'),
                   tokensPerSecond === undefined ? undefined : number.format(tokensPerSecond) + ' tok/s',
                 ],
               ]}
             />
           </Statistic>
-          <Statistic label="Token usage" caption={usage} signal={signal}>
-            <DefinitionList rows={usageRows(totals)} />
+          <Statistic label={t('tokenUsage')} caption={usage} signal={signal}>
+            <DefinitionList rows={usageRows(totals, t)} />
           </Statistic>
-          <Statistic
-            label="Context usage"
-            title="Last measured input / model window"
-            caption={window}
-            signal={signal}
-          >
-            <ContextOccupancy value={occupancy} />
+          <Statistic label={t('contextUsage')} title={t('lastWindow')} caption={window} signal={signal}>
+            <ContextOccupancy value={occupancy} t={t} />
           </Statistic>
         </div>
       );
     },
-    { key: 'conversation-statistics' },
+    'context',
   );
+  ctx.miniSlots.register('conversation.composer-footer', Statistics, { key: 'conversation-statistics' });
 
   const compactConversation = async () => {
     const sessionId = active();
-    if (!sessionId) throw new Error('Open a conversation to compact it.');
+    if (!sessionId) throw new Error(t('openCompact'));
     const visit = selection.signal;
-    const { compacted } = await browserRequest<{ compacted: boolean }>(
-      ctx,
-      '/sessions/' + encodeURIComponent(sessionId) + '/compact',
-      { method: 'POST' },
-    );
-    if (!compacted && !visit.aborted) ctx.emit('conversation/feedback', 'Nothing to compact.');
+    const { compacted } = await remoteCall(ctx, contextEndpoints.compact, { id: sessionId }, visit);
+    if (!compacted && !visit.aborted) ctx.emit('conversation/feedback', t('nothingCompact'));
   };
 
-  ctx.miniSlots.register(
-    'conversation.composer',
-    function ContextSettingsButton({ signal }) {
-      const state = useSyncExternalStore(subscribe, readState);
-      const draft = useSyncExternalStore(subscribe, readDraft);
-      const visit = useSyncExternalStore(subscribeSelection, () => selection.signal);
-      const status = useSyncExternalStore(subscribeRun, () => runs.get().status);
-      const submitting = useSyncExternalStore(subscribeComposer, () =>
-        Boolean(ctx.get('miniComposer')?.draft().awaitingAcceptance),
-      );
+  const picker = ctx.miniSlots.outlet('models.picker');
+  const ButtonView = ctx.miniSlots.bind(
+    (_owner: SlotViewProps) => ({
+      hooks: {
+        state: source,
+        draft: { getSnapshot: readDraft, subscribe },
+        selection,
+        session: () => session ?? empty,
+        composer: ctx.miniComposer,
+        defaults: {
+          getSnapshot: defaults,
+          subscribe: (listener: () => void) =>
+            ctx.miniConfig.resolve('context-management').subscribe(listener),
+        },
+      },
+      picker,
+      write,
+      restore: async () => {
+        await write(null);
+        return currentSettings();
+      },
+    }),
+    function ContextSettingsButton({
+      signal,
+      useState: useContext,
+      useDraft,
+      useSelection,
+      useSession,
+      useComposer,
+      useDefaults,
+      picker,
+      write,
+      restore,
+      t,
+      formatError,
+    }) {
+      const state = useContext((value) => value);
+      const draft = useDraft((value) => value);
+      const visit = useSelection((value) => value);
+      const status = useSession((value) => value?.status);
+      const submitting = useComposer((value) => value.awaitingAcceptance);
+      const defaults = useDefaults((value) => value);
       const { trigger, panel, isOpen, hide, show } = usePopover(signal, settingsPlacement);
       const [open, setOpen] = useState(false);
-      const id = active();
+      const id = visit.sessionId;
       useLayoutEffect(hide, [visit]);
       const disabled = Boolean(id && !state) || status === 'loading' || submitting;
       return (
@@ -335,7 +372,7 @@ function mountStats(ctx: Context, defaults: () => ContextSettings) {
           <IconButton
             ref={trigger}
             name="settings"
-            label="Context settings"
+            label={t('contextSettings')}
             disabled={disabled}
             onClick={() => (isOpen() ? hide() : show())}
           />
@@ -344,59 +381,57 @@ function mountStats(ctx: Context, defaults: () => ContextSettings) {
             className="ui-popover context-details"
             popover="auto"
             role="dialog"
-            aria-label="Context settings"
+            aria-label={t('contextSettings')}
             onToggle={({ currentTarget }) => setOpen(currentTarget.matches(':popover-open'))}
           >
             {open && (
               <ContextSettingsForm
-                models={ctx.miniModels}
-                initial={currentSettings()}
+                formatError={formatError}
+                picker={picker}
+                t={t}
+                initial={state?.settings ?? draft ?? defaults}
                 signal={signal}
                 write={write}
                 canRestore={Boolean(id ? state?.customized : draft)}
-                restore={async () => {
-                  await write(null);
-                  return currentSettings();
-                }}
+                restore={restore}
               />
             )}
           </div>
         </div>
       );
     },
-    { key: 'context-settings', order: 10 },
+    'context',
   );
+  ctx.miniSlots.register('conversation.composer', ButtonView, { key: 'context-settings', order: 10 });
 
-  ctx.inject(['miniMessages'], (history) => {
-    history.miniMessages.registerFooterItem({
-      id: 'token-usage',
-      order: 0,
-      View({ sessionId, target, signal }) {
-        const total = useSyncExternalStore(subscribe, () =>
-          target.type === 'assistant-turn' && sessionId === active()
-            ? state?.assistantUsage[target.messages[0].id]
-            : undefined,
-        );
-        return (
-          total && (
-            <Statistic
-              className="turn-usage"
-              label="Turn token usage"
-              signal={signal}
-              caption={short.format(totalInput(total) + total.output) + ' tok'}
-            >
-              <DefinitionList rows={usageRows(total)} />
-            </Statistic>
-          )
-        );
-      },
-    });
-  });
+  const Footer = ctx.miniSlots.bind(
+    (_owner: MessageFooterContext) => ({ hooks: { state: source, selection } }),
+    function UsageFooter({ sessionId, target, signal, useState, useSelection, t }) {
+      const active = useSelection((value) => value.sessionId);
+      const total = useState((state) =>
+        target.type === 'assistant-turn' && sessionId === active
+          ? state?.assistantUsage[target.messages[0].id]
+          : undefined,
+      );
+      return total ? (
+        <Statistic
+          className="turn-usage"
+          label={t('turnUsage')}
+          signal={signal}
+          caption={short.format(totalInput(total) + total.output) + ' tok'}
+        >
+          <DefinitionList rows={usageRows(total, t)} />
+        </Statistic>
+      ) : null;
+    },
+    'context',
+  );
+  ctx.miniSlots.register('conversation.message-footer', Footer, { key: 'token-usage', order: 0 });
   ctx.inject(['miniComposer'], (composer) => {
     const compact: ComposerCommand = {
       name: 'compact',
-      group: 'Conversation',
-      description: 'Summarize earlier messages to free context',
+      group: { en: 'Conversation', zh: '对话' },
+      description: { en: 'Summarize earlier messages to free context', zh: '总结较早的消息以释放上下文' },
       run: compactConversation,
     };
     composer.miniComposer.command(compact);
@@ -404,8 +439,10 @@ function mountStats(ctx: Context, defaults: () => ContextSettings) {
 }
 
 function setup(ctx: Context) {
-  ctx.inject(['miniMessages'], (history) => {
-    history.miniMessages.registerRecord('context-management', 'checkpoint', function Checkpoint({ record }) {
+  ctx.locale.register('context', { en, zh });
+  const Checkpoint = ctx.miniSlots.bind(
+    (_owner: RecordViewProps) => ({}),
+    function Checkpoint({ record, t }) {
       const body = useRef<HTMLDivElement>(null);
       const content = record.content;
       if (typeof content !== 'string') throw new Error('Invalid checkpoint summary');
@@ -416,24 +453,25 @@ function setup(ctx: Context) {
         <details className="ui-record ui-disclosure">
           <summary>
             <Icon name="chevron" />
-            <span className="ui-record-label">{record.title}</span>
+            <span className="ui-record-label">{t('checkpoint')}</span>
           </summary>
           <div className="ui-record-body" ref={body} />
         </details>
       );
-    });
-  });
+    },
+    'context',
+  );
+  ctx.miniSlots.register('conversation.record', Checkpoint, { key: 'context-management:checkpoint' });
   ctx.inject(
-    [
-      'miniRunProjection',
-      'miniModels',
-      'miniSlots',
-      'miniProjections',
-      'miniSelection',
-      'miniContextDefaults',
-    ],
-    (stats) => mountStats(stats, () => stats.miniContextDefaults()),
+    ['miniSessions', 'miniModels', 'miniProjections', 'miniSelection', 'miniComposer', 'miniConfig'],
+    (stats) => {
+      const config = stats.miniConfig.resolve('context-management');
+      mountStats(stats, () => {
+        const value = config.getSnapshot()?.config;
+        if (!Check(ConfigSchema, value)) throw new Error('Context configuration is unavailable');
+        return value;
+      });
+    },
   );
 }
-
-export default { inject: [], apply: setup };
+export default { inject: ['miniSlots', 'locale'], apply: setup };

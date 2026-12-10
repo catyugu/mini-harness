@@ -1,32 +1,7 @@
-import { Fragment, useCallback, useEffect, useState } from 'react';
-import {
-  fileRoute,
-  useFileRead,
-  type WorkspaceView,
-} from '@mini-harness/client-workspaces/browser/file-views';
-import { browserRequest } from '@mini-harness/ui-runtime/http';
+import { Fragment } from 'react';
 import { Button, Icon, IconButton } from '@mini-harness/ui-components';
-import type { Context } from 'mini-harness/cordis';
-
-interface FileEntry {
-  name: string;
-  directory: boolean;
-}
-
-export async function readDirectory(ctx: Context, scope: WorkspaceView, path: string, signal?: AbortSignal) {
-  const entries = await browserRequest<FileEntry[]>(
-    ctx,
-    fileRoute(scope, '/files/tree', { path }),
-    signal === undefined ? {} : { signal },
-  );
-  return entries
-    .sort((a, b) => Number(b.directory) - Number(a.directory))
-    .map(({ name, directory }) => ({
-      name,
-      directory,
-      path: path === '.' ? name : path + '/' + name,
-    }));
-}
+import type { TranslateNS } from '@mini-harness/ui-slots/browser/api';
+import type { FileEntry, TreeSnapshot } from './data.ts';
 
 const base = (path: string) => path.split('/').at(-1) ?? '';
 const extension = (path: string) => (base(path).split('.').at(-1) ?? '').toLowerCase();
@@ -65,131 +40,86 @@ function fileIcon(path: string) {
   return 'file';
 }
 
-type Entry = Awaited<ReturnType<typeof readDirectory>>[number];
-type Tree = {
-  expanded: Set<string>;
-  signal: AbortSignal;
-  read(path: string, signal: AbortSignal): Promise<Entry[]>;
+interface TreeProps {
+  tree: TreeSnapshot;
   preview(path: string): void;
   canPreview: boolean;
-  root: readonly Entry[];
-};
+  toggle(path: string, open: boolean): void;
+  t: TranslateNS<'files'>;
+  formatError(error: unknown): string;
+}
 
-function TreeRows({ entries, tree }: { entries: readonly Entry[]; tree: Tree }) {
+function TreeRows({ entries, ...props }: TreeProps & { entries: readonly FileEntry[] }) {
+  const { tree, preview, canPreview, toggle, t, formatError } = props;
   return (
     <div className="file-tree">
-      {entries.map((entry) =>
-        entry.directory ? (
-          <Directory key={entry.path} entry={entry} tree={tree} />
-        ) : (
-          <button
+      {entries.map((entry) => {
+        if (!entry.directory)
+          return (
+            <button
+              key={entry.path}
+              type="button"
+              className="file-entry"
+              title={entry.path}
+              disabled={!canPreview}
+              onClick={() => preview(entry.path)}
+            >
+              <Icon name={fileIcon(entry.path)} />
+              <span>{entry.name}</span>
+            </button>
+          );
+        const open = tree.expanded.has(entry.path);
+        const branch = tree.branches.get(entry.path);
+        return (
+          <details
             key={entry.path}
-            type="button"
-            className="file-entry"
-            title={entry.path}
-            disabled={!tree.canPreview}
-            onClick={() => tree.preview(entry.path)}
+            open={open}
+            onToggle={({ currentTarget }) => {
+              if (currentTarget.open !== open) toggle(entry.path, currentTarget.open);
+            }}
           >
-            <Icon name={fileIcon(entry.path)} />
-            <span>{entry.name}</span>
-          </button>
-        ),
-      )}
+            <summary title={entry.path}>
+              <Icon name="chevron" />
+              <Icon name={open ? 'folder-open' : 'folder'} />
+              <span>{entry.name}</span>
+            </summary>
+            {branch?.error !== undefined && (
+              <p className="hint" role="status">
+                {formatError(branch.error)}
+              </p>
+            )}
+            {branch?.data && <TreeRows entries={branch.data} {...props} />}
+          </details>
+        );
+      })}
       {!entries.length && (
         <p className="hint" role="status">
-          Empty directory
+          {t('empty')}
         </p>
       )}
     </div>
   );
 }
 
-function Directory({ entry, tree }: { entry: Entry; tree: Tree }) {
-  const [open, setOpen] = useState(tree.expanded.has(entry.path));
-  const [branch, setBranch] = useState<{ root: readonly Entry[]; entries: Entry[] }>();
-  const [error, setError] = useState('');
-  useEffect(() => {
-    if (!open || branch?.root === tree.root) return;
-    const lifetime = new AbortController();
-    const signal = AbortSignal.any([tree.signal, lifetime.signal]);
-    void tree
-      .read(entry.path, signal)
-      .then((entries) => {
-        if (!signal.aborted) {
-          setBranch({ root: tree.root, entries });
-          setError('');
-        }
-      })
-      .catch((error) => {
-        if (!signal.aborted) setError(error instanceof Error ? error.message : String(error));
-      });
-    return () => lifetime.abort();
-  }, [open, branch?.root, entry.path, tree.root, tree.signal, tree.read]);
-  return (
-    <details
-      open={open}
-      onToggle={({ currentTarget }) => {
-        const changed = currentTarget.open;
-        if (changed) tree.expanded.add(entry.path);
-        else tree.expanded.delete(entry.path);
-        setOpen(changed);
-      }}
-    >
-      <summary title={entry.path}>
-        <Icon name="chevron" />
-        <Icon name={open ? 'folder-open' : 'folder'} />
-        <span>{entry.name}</span>
-      </summary>
-      {error && (
-        <p className="hint" role="status">
-          {error}
-        </p>
-      )}
-      {branch && <TreeRows entries={branch.entries} tree={tree} />}
-    </details>
-  );
-}
-
 export function FileTree({
-  ctx,
-  workspaceId,
   path,
-  signal,
-  expanded,
-  active,
+  name,
   open,
-}: {
-  ctx: Context;
-  workspaceId: string;
+  refresh,
+  ...props
+}: TreeProps & {
   path: string;
-  signal: AbortSignal;
-  expanded: Set<string>;
-  active: boolean;
+  name: string;
   open(path: string): void;
+  refresh(): void;
 }) {
-  const read = useCallback(
-    (path: string, signal: AbortSignal) => readDirectory(ctx, { workspaceId }, path, signal),
-    [ctx, workspaceId],
-  );
-  const fetch = useCallback((signal: AbortSignal) => read(path, signal), [read, path]);
-  const listing = useFileRead(ctx, signal, active, fetch, workspaceId);
-  const preview = ctx.get('miniFilePreview');
-  const tree: Tree | undefined = listing.data && {
-    expanded,
-    signal,
-    read,
-    canPreview: Boolean(preview),
-    root: listing.data,
-    preview(path) {
-      if (!signal.aborted) ctx.get('miniFilePreview')?.open({ kind: 'workspace', workspaceId, path });
-    },
-  };
-  const name = ctx.miniWorkspaces.find(workspaceId)?.name ?? 'Workspace';
+  const { tree, t, formatError } = props;
   const crumbs = path === '.' ? [] : path.split('/');
+  const emptyMessage = tree.root.error === undefined ? t('loadingFiles') : formatError(tree.root.error);
   return (
     <section>
       <div className="file-toolbar">
-        <nav className="file-breadcrumbs" aria-label="File path">
+        <nav className="file-breadcrumbs" aria-label={t('filePath')}>
           <Button
             variant="quiet"
             aria-current={path === '.' ? 'location' : undefined}
@@ -213,14 +143,14 @@ export function FileTree({
             );
           })}
         </nav>
-        <IconButton name="refresh" label="Refresh files" onClick={listing.refresh} />
+        <IconButton name="refresh" label={t('refreshFiles')} onClick={refresh} />
       </div>
-      <div aria-busy={listing.pending || undefined}>
-        {tree ? (
-          <TreeRows entries={tree.root} tree={tree} />
+      <div aria-busy={tree.root.pending || undefined}>
+        {tree.root.data ? (
+          <TreeRows entries={tree.root.data} {...props} />
         ) : (
           <p className="hint" role="status">
-            {listing.error ?? 'Loading files…'}
+            {emptyMessage}
           </p>
         )}
       </div>

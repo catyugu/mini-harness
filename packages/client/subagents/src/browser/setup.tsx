@@ -1,27 +1,26 @@
 import './style.css';
-import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from 'react';
-import {
-  toolCard,
-  toolRecordOwner,
-  type ToolView,
-} from '@mini-harness/client-conversation/browser/tool-record';
+import { useEffect, useLayoutEffect, useState } from 'react';
+import type { ToolView } from '@mini-harness/client-conversation/browser/tool-presentation';
+import { toolRecordOwner } from '@mini-harness/conversation-execution/tool-record';
+import type { SlotViewProps, TranslateNS } from '@mini-harness/ui-slots/browser/api';
+import { en, zh } from './locale.ts';
 import { registerConfiguration } from './configuration.tsx';
 import type { Context } from 'mini-harness/cordis';
 import { isRunning, type RunSummary } from '@mini-harness/conversation-execution/stream';
 import { Icon, usePopover, type FloatingOptions } from '@mini-harness/ui-components';
 
-function runStatus(run: RunSummary | undefined, waitingForUser: boolean) {
-  if (waitingForUser) return 'Waiting for user';
-  if (run) return run.state.charAt(0).toUpperCase() + run.state.slice(1);
-  return 'Idle';
+function runStatus(run: RunSummary | undefined, waitingForUser: boolean, t: TranslateNS<'subagents'>) {
+  return t(waitingForUser ? 'waiting' : (run?.state ?? 'idle'));
 }
 
-function duration(run: RunSummary, now: number) {
+function duration(run: RunSummary, now: number, t: TranslateNS<'subagents'>) {
   const seconds = Math.max(
     0,
     Math.floor(((run.finishedAt ? Date.parse(run.finishedAt) : now) - Date.parse(run.createdAt)) / 1000),
   );
-  return seconds < 60 ? seconds + ' s' : Math.floor(seconds / 60) + ' min ' + (seconds % 60) + ' s';
+  return seconds < 60
+    ? t('seconds', { count: seconds })
+    : t('minutesSeconds', { minutes: Math.floor(seconds / 60), seconds: seconds % 60 });
 }
 
 function childReceipt({ details }: ToolView) {
@@ -30,50 +29,49 @@ function childReceipt({ details }: ToolView) {
   if (typeof sessionId === 'string' && typeof runId === 'string') return { sessionId, runId };
 }
 
-function childToolCard({ miniSessions: sessions, miniSelection: selection }: Context) {
-  function Receipt({
-    sessionId,
-    runId,
-    ownerId,
-    signal,
-  }: {
-    sessionId: string;
-    runId: string;
-    ownerId: string;
-    signal: AbortSignal;
-  }) {
-    const read = () => {
-      const child = sessions.find(sessionId);
-      return child?.ownerId === ownerId ? child : undefined;
-    };
-    const child = useSyncExternalStore((listener) => sessions.subscribe(listener, signal), read);
-    return (
-      <div>
-        <span className="subagent-receipt">
-          {child
-            ? child.title + ' · ' + runStatus(child.run, child.waitingForUser)
-            : `Session ${sessionId} · Run ${runId}`}
-        </span>
-        {child && (
-          <button
-            type="button"
-            className="link-button"
-            onClick={() => {
-              if (!signal.aborted && read()) selection.selectConversation(sessionId);
-            }}
-          >
-            <Icon name="chevron" /> Open child conversation
-          </button>
-        )}
-      </div>
-    );
-  }
-  return toolCard({
+function childToolCard(ctx: Context) {
+  const { miniSessions: sessions, miniSelection: selection } = ctx;
+  const Receipt = ctx.miniSlots.bind(
+    (_owner: SlotViewProps & { sessionId: string; runId: string; ownerId: string }) => ({
+      hooks: { sessions },
+      open: (id: string, owner: string) => {
+        if (sessions.find(id)?.ownerId === owner) selection.selectConversation(id);
+      },
+    }),
+    function Receipt({ sessionId, runId, ownerId, signal, useSessions, open, t }) {
+      const child = useSessions((entries) =>
+        entries.find((item) => item.id === sessionId && item.ownerId === ownerId),
+      );
+      return (
+        <div>
+          <span className="subagent-receipt">
+            {child
+              ? child.title + ' · ' + runStatus(child.run, child.waitingForUser, t)
+              : t('receipt', { sessionId, runId })}
+          </span>
+          {child && (
+            <button
+              type="button"
+              className="link-button"
+              onClick={() => {
+                if (!signal.aborted) open(sessionId, ownerId);
+              }}
+            >
+              <Icon name="chevron" />
+              {t('openChild')}
+            </button>
+          )}
+        </div>
+      );
+    },
+    'subagents',
+  );
+  return ctx.miniToolPresentation.renderer({
     output(tool, { sessionId, signal }) {
       const receipt = childReceipt(tool);
       if (receipt) return <Receipt {...receipt} ownerId={sessionId} signal={signal} />;
     },
-    status: (tool) => (childReceipt(tool) ? 'Accepted' : undefined),
+    status: (tool) => (childReceipt(tool) ? ctx.locale.bind('subagents')('accepted') : undefined),
   });
 }
 
@@ -87,27 +85,27 @@ function tone(run: RunSummary | undefined, waiting: boolean) {
 }
 
 const setup = (ctx: Context) => {
-  ctx.inject(['miniSettingsRegistry', 'miniModels'], registerConfiguration);
+  ctx.locale.register('subagents', { en, zh });
+  ctx.inject(['miniConfig', 'miniModels'], registerConfiguration);
   const { miniSessions: sessions, miniSelection: selection } = ctx;
-  const subscribeSessions = (listener: () => void) => sessions.subscribe(listener, ctx.fiber.signal);
-  const subscribeSelection = (listener: () => void) => ctx.on('selection/changed', listener);
-  const activeSession = () => selection.activeConversation;
-
-  ctx.miniSlots.register(
-    'header.context',
-    function Ancestors({ signal }) {
-      useSyncExternalStore(subscribeSessions, sessions.get);
-      const selected = useSyncExternalStore(subscribeSelection, activeSession);
+  const hooks = { sessions, selection };
+  const select = (id: string) => selection.selectConversation(id);
+  const Ancestors = ctx.miniSlots.bind(
+    (_owner: SlotViewProps) => ({ hooks, select }),
+    function Ancestors({ signal, useSessions, useSelection, select, t }) {
+      const entries = useSessions((value) => value);
+      const selected = useSelection((value) => value.sessionId);
+      const find = (id: string | undefined) => entries.find((item) => item.id === id);
       const parents = [];
-      for (let id = sessions.find(selected)?.ownerId; id; ) {
-        const parent = sessions.find(id);
+      for (let id = find(selected)?.ownerId; id; ) {
+        const parent = find(id);
         if (!parent) break;
         parents.unshift(parent);
         id = parent.ownerId;
       }
       if (!parents.length) return null;
       return (
-        <nav className="parent-conversations" aria-label="Parent conversations">
+        <nav className="parent-conversations" aria-label={t('parents')}>
           {parents.map(({ id, title }) => (
             <span key={id}>
               <button
@@ -115,7 +113,7 @@ const setup = (ctx: Context) => {
                 className="link-button"
                 title={title}
                 onClick={() => {
-                  if (!signal.aborted) selection.selectConversation(id);
+                  if (!signal.aborted) select(id);
                 }}
               >
                 {title}
@@ -126,14 +124,15 @@ const setup = (ctx: Context) => {
         </nav>
       );
     },
-    { key: 'parent-conversations' },
+    'subagents',
   );
+  ctx.miniSlots.register('header.context', Ancestors, { key: 'parent-conversations' });
 
-  ctx.miniSlots.register(
-    'header.actions',
-    function Subagents({ signal }) {
-      const entries = useSyncExternalStore(subscribeSessions, sessions.get);
-      const selected = useSyncExternalStore(subscribeSelection, activeSession);
+  const View = ctx.miniSlots.bind(
+    (_owner: SlotViewProps) => ({ hooks, select }),
+    function Subagents({ signal, useSessions, useSelection, select, t }) {
+      const entries = useSessions((value) => value);
+      const selected = useSelection((value) => value.sessionId);
       const children = selected ? entries.filter(({ ownerId }) => ownerId === selected) : [];
       const waiting = children.filter(({ waitingForUser }) => waitingForUser).length;
       const running = children.filter(({ run, waitingForUser }) => !waitingForUser && isRunning(run)).length;
@@ -155,23 +154,14 @@ const setup = (ctx: Context) => {
             ref={trigger}
             type="button"
             className="link-button ui-disclosure-trigger"
-            aria-label="Subagents"
+            aria-label={t('subagents')}
             aria-expanded={false}
             aria-controls="subagentTasks"
             popoverTarget="subagentTasks"
             data-tone={summaryTone}
-            title={
-              running +
-              ' running · ' +
-              waiting +
-              ' waiting · ' +
-              (children.length - running - waiting) +
-              ' idle or finished'
-            }
+            title={t('summary', { running, waiting, finished: children.length - running - waiting })}
           >
-            <span>
-              {children.length} {children.length === 1 ? 'subagent' : 'subagents'}
-            </span>
+            <span>{t('count', { count: children.length })}</span>
             <Icon name="chevron" />
           </button>
           <div
@@ -180,7 +170,7 @@ const setup = (ctx: Context) => {
             className="ui-popover subagent-list"
             popover="auto"
             role="region"
-            aria-label="Subagents"
+            aria-label={t('subagents')}
             onToggle={({ currentTarget }) => {
               const visible = currentTarget.matches(':popover-open');
               if (visible) setNow(Date.now());
@@ -193,13 +183,13 @@ const setup = (ctx: Context) => {
                 type="button"
                 className="subagent-row"
                 title={title}
-                aria-label={'Open conversation: ' + title}
+                aria-label={t('openConversation', { title })}
                 data-child-session={id}
                 data-state={waitingForUser ? 'waiting-for-user' : (run?.state ?? 'idle')}
                 onClick={() => {
                   if (signal.aborted) return;
                   hide();
-                  selection.selectConversation(id);
+                  select(id);
                 }}
               >
                 <span
@@ -208,8 +198,8 @@ const setup = (ctx: Context) => {
                   data-tone={tone(run, waitingForUser)}
                 />
                 <span className="subagent-title ui-truncate">{title}</span>
-                <span className="subagent-status ui-meta">{runStatus(run, waitingForUser)}</span>
-                <time>{run && duration(run, now)}</time>
+                <span className="subagent-status ui-meta">{runStatus(run, waitingForUser, t)}</span>
+                <time>{run && duration(run, now, t)}</time>
                 <Icon name="chevron" />
               </button>
             ))}
@@ -217,15 +207,16 @@ const setup = (ctx: Context) => {
         </div>
       );
     },
-    { key: 'subagents' },
+    'subagents',
   );
+  ctx.miniSlots.register('header.actions', View, { key: 'subagents' });
   const renderChildTool = childToolCard(ctx);
   for (const name of ['spawn', 'fork']) {
-    ctx.miniMessages.registerRecord(toolRecordOwner, name, renderChildTool);
+    ctx.miniSlots.register('conversation.record', renderChildTool, { key: toolRecordOwner + ':' + name });
   }
 };
 export default {
-  inject: ['miniSelection', 'miniSessions', 'miniMessages', 'miniSlots'],
+  inject: ['miniSelection', 'miniSessions', 'miniToolPresentation', 'miniSlots', 'locale'],
   provide: [],
   apply: setup,
 };

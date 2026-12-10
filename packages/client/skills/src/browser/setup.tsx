@@ -1,10 +1,12 @@
-import { useSyncExternalStore } from 'react';
-import { browserRequest } from '@mini-harness/ui-runtime/http';
+import { remoteCall } from '@mini-harness/ui-runtime/remote';
+import { skillEndpoints } from '@mini-harness/skills/endpoints';
+import type { SlotViewProps } from '@mini-harness/ui-slots/browser/api';
+import { en, zh } from './locale.ts';
 import type { Context } from 'mini-harness/cordis';
-import { workspaceRoute } from '@mini-harness/client-workspaces/browser/route';
 import { IconButton } from '@mini-harness/ui-components';
 
 const setup = (ctx: Context) => {
+  ctx.locale.register('skills', { en, zh });
   const signal = ctx.fiber.signal;
   const selection = ctx.miniSelection;
   let request: AbortController | undefined;
@@ -21,11 +23,11 @@ const setup = (ctx: Context) => {
     if (!scope || refresh.aborted) return;
     const { workspaceId, sessionId } = scope;
     try {
-      const query = sessionId ? '?' + new URLSearchParams({ sessionId }) : '';
-      const skills = await browserRequest<{ name: string; description: string }[]>(
+      const skills = await remoteCall(
         ctx,
-        workspaceRoute(workspaceId, '/skills') + query,
-        { signal: refresh },
+        skillEndpoints.list,
+        { id: workspaceId, ...(sessionId ? { sessionId } : {}) },
+        refresh,
       );
       if (refresh.aborted) return;
       for (const skill of skills)
@@ -34,7 +36,7 @@ const setup = (ctx: Context) => {
             name: 'skill:' + skill.name,
             aliases: [skill.name],
             description: skill.description,
-            group: 'Skill',
+            group: { en: 'Skill', zh: '技能' },
           }),
         );
     } catch (error) {
@@ -43,31 +45,35 @@ const setup = (ctx: Context) => {
     if (!refresh.aborted) onReady?.();
   }
 
-  const subscribeSelection = (listener: () => void) => ctx.on('selection/changed', listener);
-  const hasWorkspace = () => selection.scope() !== undefined;
-  ctx.miniSlots.register(
-    'conversation.composer',
-    function SkillPicker({ signal }) {
-      const available = useSyncExternalStore(subscribeSelection, hasWorkspace);
+  const View = ctx.miniSlots.bind(
+    (_owner: SlotViewProps) => ({
+      hooks: { selection },
+      choose: () => {
+        void update(() => ctx.miniComposer.insert('/skill:'));
+      },
+    }),
+    function SkillPicker({ signal, useSelection, choose, t }) {
+      const available = useSelection((value) => Boolean(value.workspaceId));
       return (
         <IconButton
           name="skills"
-          label="Choose skill"
+          label={t('chooseSkill')}
           hidden={!available}
           onClick={() => {
-            if (!signal.aborted) void update(() => ctx.miniComposer.insert('/skill:'));
+            if (!signal.aborted) choose();
           }}
         />
       );
     },
-    { key: 'skills' },
+    'skills',
   );
+  ctx.miniSlots.register('conversation.composer', View, { key: 'skills' });
   ctx.miniProjections.register('plugins', { sync: () => update() });
   ctx.on('selection/changed', () => void update());
   void update();
 };
 export default {
-  inject: ['miniSelection', 'miniProjections', 'miniComposer', 'miniSlots'],
+  inject: ['miniSelection', 'miniProjections', 'miniComposer', 'miniSlots', 'locale'],
   provide: [],
   apply: setup,
 };

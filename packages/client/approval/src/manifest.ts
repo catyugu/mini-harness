@@ -1,10 +1,3 @@
-export const metadata = {
-  clientRoutes: [
-    ['GET', '/api/approvals'],
-    ['POST', '/api/approvals'],
-    ['GET', '/api/sessions/:id/approval-mode'],
-    ['PATCH', '/api/sessions/:id/approval-mode'],
-  ],
-};
-
+import { approvalEndpoints } from '@mini-harness/approval/endpoints';
+export const metadata = { clientEndpoints: Object.values(approvalEndpoints) };
 export function apply() {}

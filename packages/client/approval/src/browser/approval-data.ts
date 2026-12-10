@@ -1,15 +1,15 @@
-import { browserRequest, payload } from '@mini-harness/ui-runtime/http';
+import { remoteCall } from '@mini-harness/ui-runtime/remote';
+import { approvalEndpoints } from '@mini-harness/approval/endpoints';
 import type { Context } from 'mini-harness/cordis';
-import type { ApprovalChoice, ApprovalMode, PendingApproval } from '@mini-harness/approval/shared';
+import type { ApprovalChoice, PendingApproval } from '@mini-harness/approval/shared';
 import { RemoteStore } from '@mini-harness/ui-runtime/remote-store';
-import {
-  conversationMode,
-  type ConversationMode,
-} from '@mini-harness/client-conversation/browser/conversation-mode';
+import { Check } from 'typebox/value';
+import { ConfigSchema } from '@mini-harness/approval/config';
+import { createApprovalMode, type ApprovalModeModel } from './mode.ts';
 
 export interface ApprovalsData {
-  get(): readonly PendingApproval[];
-  mode: ConversationMode<ApprovalMode>;
+  getSnapshot(): readonly PendingApproval[];
+  mode: ApprovalModeModel;
   subscribe(listener: () => void, signal?: AbortSignal): () => void;
   decide(id: string, choice: ApprovalChoice): Promise<void>;
 }
@@ -21,18 +21,22 @@ declare module 'mini-harness/cordis' {
 }
 
 export async function setupApprovalData(ctx: Context) {
-  const store = new RemoteStore(() => browserRequest<PendingApproval[]>(ctx, '/approvals'));
+  const store = new RemoteStore(() => remoteCall(ctx, approvalEndpoints.list, {}));
   await store.refresh();
   ctx.miniProjections.register('approvals', store);
-  const defaults = ctx.miniApprovalDefaults;
-  const mode = conversationMode<ApprovalMode>(ctx, 'approval-mode', 'approval-mode', defaults.get);
+  const defaults = ctx.miniConfig.resolve('approval');
+  const mode = createApprovalMode(ctx, () => {
+    const config = defaults.getSnapshot()?.config;
+    if (!Check(ConfigSchema, config)) throw new Error('Approval configuration is unavailable');
+    return config.defaultMode;
+  });
   ctx.effect(() => defaults.subscribe(mode.refreshDraft));
   ctx.provide('miniApprovals', {
     mode,
-    get: store.get,
+    getSnapshot: store.getSnapshot,
     subscribe: store.subscribe,
     async decide(id, choice) {
-      await browserRequest(ctx, '/approvals', payload('POST', { id, choice }));
+      await remoteCall(ctx, approvalEndpoints.decide, { id, choice });
     },
   });
 }

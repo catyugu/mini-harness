@@ -24,11 +24,18 @@ function highlightLine(text: string) {
   return parts;
 }
 
-export const Source = memo(function Source({ content, highlight }: { content: string; highlight: boolean }) {
+export const Source = memo(function Source({
+  content,
+  highlight,
+  notice,
+}: {
+  content: string;
+  highlight: boolean;
+  notice: string;
+}) {
   const lines = content.split('\n');
   const shown = lines.slice(0, 5000);
   const truncated = lines.length > shown.length;
-  const notice = '… Preview shows the first 5,000 lines.';
   const code = (
     <pre className="file-preview code-block" aria-hidden={highlight || undefined}>
       {shown.map((text, index) => (

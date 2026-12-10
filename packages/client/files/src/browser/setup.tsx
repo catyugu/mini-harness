@@ -3,30 +3,79 @@ import type { WorkspaceView } from '@mini-harness/client-workspaces/browser/file
 import { isCanonicalWorkspacePath, normalizeWorkspacePath } from '@mini-harness/workspaces/path';
 import type { Context } from 'mini-harness/cordis';
 import { fileCompletion } from './completion.ts';
+import type { RightTabViewProps } from '@mini-harness/ui-layout/browser/api';
+import { createTree, type Directory } from './data.ts';
+import { en, zh } from './locale.ts';
 import { FileTree } from './tree.tsx';
 import { registerMutationRecords } from './mutation-records.tsx';
 
 function setup(ctx: Context) {
-  type Directory = { path: string; expanded: Set<string> };
+  ctx.locale.register('files', { en, zh });
+  const models = new WeakMap<AbortSignal, ReturnType<typeof createTree>>();
+  const preview = {
+    getSnapshot: () => Boolean(ctx.get('miniFilePreview')),
+    subscribe: (listener: () => void) =>
+      ctx.on('internal/service', (name) => {
+        if (name === 'miniFilePreview') listener();
+      }),
+  };
   const tab = ctx.miniTabs.register<Directory>('files.directory', {
     persistence: {
       save: ({ path }) => path,
       restore: (data) => (isCanonicalWorkspacePath(data) ? { path: data, expanded: new Set() } : undefined),
     },
-    title: ({ path }) => (path === '.' ? 'Files' : (path.split('/').at(-1) ?? path)),
-    View({ data: { path, expanded }, scope, signal, active }) {
-      return (
-        <FileTree
-          ctx={ctx}
-          workspaceId={scope}
-          path={path}
-          signal={signal}
-          expanded={expanded}
-          active={active}
-          open={(path) => open(path, { workspaceId: scope })}
-        />
-      );
-    },
+    title: ({ path }) => (path === '.' ? { en: 'Files', zh: '文件' } : (path.split('/').at(-1) ?? path)),
+    View: ctx.miniSlots.bind(
+      (owner: RightTabViewProps<Directory>) => {
+        let model = models.get(owner.signal);
+        if (!model) {
+          model = createTree(ctx, owner.data, owner.scope, owner.signal);
+          models.set(owner.signal, model);
+        }
+        model.setActive(owner.active);
+        return {
+          hooks: { tree: model, workspaces: ctx.miniWorkspaces, preview },
+          refresh: model.refresh,
+          toggle: model.toggle,
+          open: (path: string) => open(path, { workspaceId: owner.scope }),
+          preview: (path: string) => {
+            if (!owner.signal.aborted)
+              ctx.get('miniFilePreview')?.open({ kind: 'workspace', workspaceId: owner.scope, path });
+          },
+        };
+      },
+      function DirectoryView({
+        data: { path },
+        scope,
+        useTree,
+        useWorkspaces,
+        usePreview,
+        refresh,
+        toggle,
+        open,
+        preview,
+        t,
+        formatError,
+      }) {
+        const name =
+          useWorkspaces((values) => values.find((item) => item.id === scope)?.name) ?? t('workspace');
+        return (
+          <FileTree
+            path={path}
+            tree={useTree((value) => value)}
+            name={name}
+            canPreview={usePreview((value) => value)}
+            refresh={refresh}
+            toggle={toggle}
+            open={open}
+            preview={preview}
+            t={t}
+            formatError={formatError}
+          />
+        );
+      },
+      'files',
+    ),
   });
   function open(path: string, { workspaceId }: WorkspaceView) {
     path = normalizeWorkspacePath(path);
@@ -34,17 +83,25 @@ function setup(ctx: Context) {
   }
   ctx.provide('miniFileTree', { open });
   ctx.miniTabs.contribute('files', {
-    title: 'Workspace files',
+    title: { en: en.workspaceFiles, zh: zh.workspaceFiles },
     icon: 'files',
-    description: 'Browse files and folders.',
+    description: { en: en.browse, zh: zh.browse },
     open: (workspaceId) => open('.', { workspaceId }),
   });
   fileCompletion(ctx);
-  ctx.inject(['miniMessages'], registerMutationRecords);
+  ctx.inject(['miniToolPresentation', 'miniSlots'], registerMutationRecords);
 }
 
 export default {
-  inject: ['miniSelection', 'miniWorkspaces', 'miniProjections', 'miniTabs', 'miniComposer'],
+  inject: [
+    'miniSelection',
+    'miniWorkspaces',
+    'miniProjections',
+    'miniTabs',
+    'miniComposer',
+    'miniSlots',
+    'locale',
+  ],
   provide: ['miniFileTree'],
   apply: setup,
 };

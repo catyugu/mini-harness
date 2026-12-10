@@ -1,112 +1,141 @@
 import './configuration.css';
-import { useEffect, useState } from 'react';
 import type { Context } from 'mini-harness/cordis';
-import { browserPluginSettings } from '@mini-harness/ui-runtime/plugin-settings';
-import { browserRequest } from '@mini-harness/ui-runtime/http';
+import { clientConfig } from '@mini-harness/ui-runtime/config';
+import { remoteCall } from '@mini-harness/ui-runtime/remote';
 import { ConfigurationForm } from '@mini-harness/ui-components';
-import {
-  defaultShell,
-  type ShellDialect,
-  type ShellInfo,
-  type ShellSetting,
-} from '@mini-harness/terminal/dialects';
+import { ConfigSchema } from '@mini-harness/terminal/config';
+import { terminalEndpoints } from '@mini-harness/terminal/endpoints';
+import { defaultShell, type ShellInfo } from '@mini-harness/terminal/dialects';
 import { shellLimits } from '@mini-harness/terminal/limits';
+import type { SlotViewProps } from '@mini-harness/ui-slots/browser/api';
+import { en, zh } from './locale.ts';
 
 function registerConfiguration(ctx: Context) {
-  const configuration = browserPluginSettings(ctx);
-  ctx.miniSettingsRegistry.registerPlugin(configuration.id, function TerminalConfiguration({ signal }) {
-    const [data, setData] = useState<{ shells?: ShellInfo[]; error?: string }>({});
-    useEffect(() => {
-      const lifetime = new AbortController();
-      const own = AbortSignal.any([signal, lifetime.signal]);
-      void browserRequest<ShellInfo[]>(ctx, '/shell/dialects', { signal: own })
-        .then((shells) => {
-          if (!own.aborted) setData({ shells });
-        })
-        .catch((error) => {
-          if (!own.aborted) setData({ error: String(error) });
-        });
-      return () => lifetime.abort();
-    }, [signal]);
-    const { shells, error } = data;
-    if (!shells)
+  ctx.locale.register('terminal-settings', { en, zh });
+  const configuration = clientConfig(ctx, ConfigSchema);
+  let status: { shells?: ShellInfo[]; error?: unknown } = {};
+  const listeners = new Set<() => void>();
+  const dialects = {
+    getSnapshot: () => status,
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+  };
+  const publish = (value: typeof status) => {
+    status = value;
+    for (const listener of listeners) {
+      try {
+        listener();
+      } catch (error) {
+        ctx.logger.error(error);
+      }
+    }
+  };
+  void remoteCall(ctx, terminalEndpoints.dialects, {})
+    .then((shells) => publish({ shells }))
+    .catch((error: unknown) => {
+      if (!ctx.fiber.signal.aborted) publish({ error });
+    });
+  const View = ctx.miniSlots.bind(
+    (_owner: SlotViewProps) => ({
+      hooks: { config: configuration, dialects },
+      save: configuration.save,
+      restore: configuration.restore,
+    }),
+    function TerminalConfiguration({ signal, useConfig, useDialects, save, restore, t, formatError }) {
+      const state = useConfig((value) => value);
+      const { shells, error } = useDialects((value) => value);
+      if (!shells)
+        return (
+          <p className="hint" role="status">
+            {error ? formatError(error) : t('loadingInterpreters')}
+          </p>
+        );
+      const limits = [
+        ['timeoutMs', shellLimits.timeoutMs],
+        ['maxOutputBytes', shellLimits.maxOutputBytes],
+      ] as const;
       return (
-        <p className="hint" role="status">
-          {error ?? 'Loading interpreters…'}
-        </p>
+        <ConfigurationForm
+          formatError={formatError}
+          snapshot={state}
+          className="shell-config"
+          signal={signal}
+          disabled={!state.editable}
+          reason={state.reason}
+          restore={restore}
+          labels={{ save: t('saveConfiguration'), saved: t('saved'), restore: t('restore') }}
+          save={(data, version) =>
+            save(
+              {
+                shell: shells.find(({ id }) => id === data.get('shell'))?.id ?? defaultShell,
+                executables: Object.fromEntries(
+                  shells.map(({ id }) => [id, String(data.get(id)).trim()]).filter(([, path]) => path),
+                ),
+                timeoutMs: Number(data.get('timeoutMs')),
+                maxOutputBytes: Number(data.get('maxOutputBytes')),
+              },
+              version,
+            )
+          }
+        >
+          {(config) => (
+            <>
+              <p className="hint">{t('permissions')}</p>
+              <label className="ui-field">
+                <span>{t('defaultInterpreter')}</span>
+                <select name="shell" defaultValue={config.shell}>
+                  <option value={defaultShell}>{t('platformDefault')}</option>
+                  {shells.map(({ id, title, executable }) => (
+                    <option key={id} value={id}>
+                      {title}
+                      {!executable && t('unavailableSuffix')}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <div className="ui-stack">
+                {shells.map(({ id, title, executable }) => (
+                  <label key={id} className="ui-field">
+                    <span>
+                      <strong>{title}</strong>
+                      <small>{t(executable ? 'detectedExecutable' : 'notFound')}</small>
+                    </span>
+                    <input
+                      type="text"
+                      name={id}
+                      defaultValue={config.executables?.[id] ?? ''}
+                      placeholder={executable ?? t('notFound')}
+                    />
+                  </label>
+                ))}
+              </div>
+              {limits.map(([key, { minimum, maximum }]) => (
+                <label key={key} className="ui-field">
+                  <span>
+                    <strong>{t(key)}</strong>
+                    <small>{t(key === 'timeoutMs' ? 'timeoutDescription' : 'outputDescription')}</small>
+                  </span>
+                  <input
+                    type="number"
+                    name={key}
+                    required
+                    min={minimum}
+                    max={maximum}
+                    defaultValue={config[key]}
+                  />
+                </label>
+              ))}
+            </>
+          )}
+        </ConfigurationForm>
       );
-    const configured = configuration.get<Partial<Record<ShellDialect, string>>>('executables');
-    const limits = Object.entries(shellLimits);
-    return (
-      <ConfigurationForm
-        className="shell-config"
-        signal={signal}
-        save={(data) =>
-          configuration.patch({
-            shell: data.get('shell'),
-            executables: Object.fromEntries(
-              shells.map(({ id }) => [id, String(data.get(id)).trim()]).filter(([, path]) => path),
-            ),
-            ...Object.fromEntries(limits.map(([key]) => [key, Number(data.get(key))])),
-          })
-        }
-      >
-        <p className="hint">
-          Commands run with your user permissions. Dangerous commands follow the Approval policy when enabled.
-          This is not a sandbox.
-        </p>
-        <label className="ui-field">
-          <span>Default interpreter</span>
-          <select name="shell" defaultValue={configuration.get<ShellSetting>('shell')}>
-            <option value={defaultShell}>Platform default</option>
-            {shells.map(({ id, title, executable }) => (
-              <option key={id} value={id}>
-                {title}
-                {!executable && ' (unavailable)'}
-              </option>
-            ))}
-          </select>
-        </label>
-        <div className="ui-stack">
-          {shells.map(({ id, title, executable }) => (
-            <label key={id} className="ui-field">
-              <span>
-                <strong>{title}</strong>
-                <small>
-                  {executable ? 'Detected executable, or type a path to use instead' : 'Not found'}
-                </small>
-              </span>
-              <input
-                type="text"
-                name={id}
-                defaultValue={configured?.[id] ?? ''}
-                placeholder={executable ?? 'Not found'}
-              />
-            </label>
-          ))}
-        </div>
-        {limits.map(([key, { title, description, minimum, maximum }]) => (
-          <label key={key} className="ui-field">
-            <span>
-              <strong>{title}</strong>
-              <small>{description}</small>
-            </span>
-            <input
-              type="number"
-              name={key}
-              required
-              min={minimum}
-              max={maximum}
-              defaultValue={configuration.get<number>(key)}
-            />
-          </label>
-        ))}
-      </ConfigurationForm>
-    );
-  });
+    },
+    'terminal-settings',
+  );
+  ctx.miniSlots.register('settings.plugin', View, { key: configuration.id });
 }
-
-export default {
-  inject: ['miniSettingsRegistry'],
-  apply: registerConfiguration,
-};
+export default { inject: ['miniSlots', 'miniConfig', 'locale'], apply: registerConfiguration };
