@@ -1,0 +1,9 @@
+{
+  "meta": {
+    "mini-harness/plugins/ui-files": {
+      "title": "工作区文件界面",
+      "description": "在浏览器中浏览和管理工作区文件。",
+      "icon": "files"
+    }
+  }
+}

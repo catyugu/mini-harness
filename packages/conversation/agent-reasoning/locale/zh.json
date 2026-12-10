@@ -1,0 +1,8 @@
+{
+  "meta": {
+    "mini-harness/plugins/agent-reasoning": {
+      "title": "智能体推理",
+      "description": "将模型返回的推理内容记录到对话历史。"
+    }
+  }
+}

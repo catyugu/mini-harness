@@ -1,0 +1,9 @@
+{
+  "meta": {
+    "mini-harness/plugins/git-diff": {
+      "title": "Git 更改",
+      "description": "查看已暂存、未暂存和未跟踪的文件。",
+      "icon": "list-checks"
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "meta": {
+    "mini-harness/plugins/sessions": {
+      "title": "会话",
+      "description": "管理会话身份与持久历史。"
+    },
+    "mini-harness/plugins/sessions-web": {
+      "title": "会话界面",
+      "description": "向浏览器提供会话管理与历史。"
+    }
+  }
+}

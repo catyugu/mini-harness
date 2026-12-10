@@ -1,0 +1,8 @@
+{
+  "meta": {
+    "mini-harness/plugins/conversation-sending-mode": {
+      "title": "发送方式",
+      "description": "选择在对话运行期间如何送达输入。"
+    }
+  }
+}

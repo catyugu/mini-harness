@@ -1,0 +1,14 @@
+{
+  "meta": {
+    "mini-harness/plugins/terminal": {
+      "title": "终端",
+      "description": "以主机用户权限运行命令和持久交互式终端。",
+      "icon": "terminal"
+    },
+    "mini-harness/plugins/terminal-web": {
+      "title": "终端 API",
+      "description": "提供可用 Shell 解释器的查询接口。",
+      "icon": "terminal"
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "meta": {
+    "mini-harness/plugins/context-management": {
+      "title": "上下文管理",
+      "description": "准备模型上下文、压缩历史并跟踪对话用量。"
+    },
+    "mini-harness/plugins/context-management-web": {
+      "title": "上下文管理 API",
+      "description": "提供上下文查看、配置和压缩接口。"
+    }
+  }
+}

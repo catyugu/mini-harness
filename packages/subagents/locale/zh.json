@@ -1,0 +1,9 @@
+{
+  "meta": {
+    "mini-harness/plugins/subagents": {
+      "title": "子智能体",
+      "description": "创建子智能体，并在会话归属树中协作。",
+      "icon": "delegate"
+    }
+  }
+}

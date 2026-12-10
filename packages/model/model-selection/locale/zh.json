@@ -1,0 +1,8 @@
+{
+  "meta": {
+    "mini-harness/plugins/model-selection": {
+      "title": "模型选择",
+      "description": "为对话输入选择模型和思考级别。"
+    }
+  }
+}

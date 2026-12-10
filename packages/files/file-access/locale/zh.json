@@ -1,0 +1,8 @@
+{
+  "meta": {
+    "mini-harness/plugins/file-access": {
+      "title": "文件访问",
+      "description": "使用原生文件操作或打开目录视图。"
+    }
+  }
+}

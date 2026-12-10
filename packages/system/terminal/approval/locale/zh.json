@@ -1,0 +1,14 @@
+{
+  "meta": {
+    "mini-harness/plugins/approval": {
+      "title": "审批",
+      "description": "确认危险命令和交互式终端请求。关闭此插件将取消审批提示。",
+      "icon": "shield"
+    },
+    "mini-harness/plugins/approval-web": {
+      "title": "审批 API",
+      "description": "提供待审批请求、审批决定与对话审批模式。",
+      "icon": "shield"
+    }
+  }
+}

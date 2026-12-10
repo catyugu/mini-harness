@@ -1,0 +1,8 @@
+{
+  "meta": {
+    "mini-harness/plugins/ui-workspaces": {
+      "title": "工作区界面",
+      "description": "在浏览器中导航和管理工作区。"
+    }
+  }
+}

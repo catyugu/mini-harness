@@ -1,0 +1,8 @@
+{
+  "meta": {
+    "mini-harness/plugins/ui-background": {
+      "title": "后台任务界面",
+      "description": "在浏览器中查看和管理后台任务。"
+    }
+  }
+}
