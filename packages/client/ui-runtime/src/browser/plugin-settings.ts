@@ -39,7 +39,9 @@ export function browserPluginSettings(ctx: Context, module?: string) {
   };
   return {
     id,
-    read: current,
+    read<T>(): T {
+      return current() as T;
+    },
     get<T>(key: string): T {
       return current()[key] as T;
     },

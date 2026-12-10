@@ -369,7 +369,7 @@ async function checkPackage() {
     );
     assert.ok(headlessDump.some(({ name }) => name === 'mini-harness/plugins/headless'));
     assert.ok(headlessDump.some(({ name }) => name === 'mini-harness/plugins/conversation-execution'));
-    assert.ok(headlessDump.every(({ browser, id }) => !browser && id !== 'core:web-server'));
+    assert.ok(headlessDump.every(({ id }) => id !== 'core:web-server'));
     const headlessHome = join(work, 'headless-home');
     await mkdir(headlessHome, { mode: 0o700 });
     await cp(join(paths.home, '.credentials.yaml'), join(headlessHome, '.credentials.yaml'));

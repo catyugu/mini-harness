@@ -407,7 +407,7 @@ function mountStats(ctx: Context, defaults: () => ContextSettings) {
 
 function setup(ctx: Context) {
   const configuration = browserPluginSettings(ctx, 'mini-harness/plugins/context-management');
-  const read = () => configuration.read() as ContextSettings;
+  const read = () => configuration.read<ContextSettings>();
   ctx.inject(['miniMessages'], (history) => {
     history.miniMessages.registerRecord('context-management', 'checkpoint', function Checkpoint({ record }) {
       const body = useRef<HTMLDivElement>(null);
