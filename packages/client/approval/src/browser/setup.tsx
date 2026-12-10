@@ -5,7 +5,7 @@ import { ChoicePicker, ConfigurationForm, Icon } from '@mini-harness/ui-componen
 import { browserPluginId, browserPluginSettings } from '@mini-harness/ui-runtime/plugin-settings';
 import { approvalView } from './approval-panel.tsx';
 import { setupApprovalData } from './approval-data.ts';
-import { approvalTimeout, type ApprovalMode } from '../shared/approval.ts';
+import { approvalTimeout, type ApprovalMode } from '@mini-harness/approval/shared';
 
 const options: { value: ApprovalMode; label: string }[] = [
   { value: 'standard', label: 'Ask when needed' },

@@ -1,7 +1,7 @@
 import { useState, useSyncExternalStore } from 'react';
 import { Button, IconButton } from '@mini-harness/ui-components';
 import type { Context } from 'mini-harness/cordis';
-import { approvalChoices, type PendingApproval } from '../shared/approval.ts';
+import { approvalChoices, type PendingApproval } from '@mini-harness/approval/shared';
 import { isRunning } from '@mini-harness/conversation-execution/stream';
 
 const choiceLabels = {

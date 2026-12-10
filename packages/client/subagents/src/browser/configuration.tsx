@@ -4,7 +4,7 @@ import type { Context } from 'mini-harness/cordis';
 import type { ModelChoice } from '@mini-harness/llm/vocabulary';
 import { browserPluginId, browserPluginSettings } from '@mini-harness/ui-runtime/plugin-settings';
 import { ConfigurationForm } from '@mini-harness/ui-components';
-import { childLimits } from '../shared/limits.ts';
+import { childLimits } from '@mini-harness/subagents/limits';
 
 export function registerConfiguration(ctx: Context) {
   const configuration = browserPluginSettings(ctx);

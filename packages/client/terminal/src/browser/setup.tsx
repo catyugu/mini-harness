@@ -9,8 +9,8 @@ import type { Context } from 'mini-harness/cordis';
 import { browserPluginId, browserPluginSettings } from '@mini-harness/ui-runtime/plugin-settings';
 import { ConfigurationForm } from '@mini-harness/ui-components';
 import { browserRequest } from '@mini-harness/ui-runtime/http';
-import { defaultShell, type ShellDialect, type ShellInfo, type ShellSetting } from '../shared/dialects.ts';
-import { shellLimits } from '../shared/limits.ts';
+import { defaultShell, type ShellDialect, type ShellInfo, type ShellSetting } from '@mini-harness/terminal/dialects';
+import { shellLimits } from '@mini-harness/terminal/limits';
 
 function registerConfiguration(ctx: Context) {
   const configuration = browserPluginSettings(ctx);
