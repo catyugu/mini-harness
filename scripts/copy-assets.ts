@@ -113,7 +113,10 @@ for (const font of readdirSync(join(katex, 'fonts'))) {
   if (font.endsWith('.woff2')) copyFileSync(join(katex, 'fonts', font), join(fonts, font));
 }
 
-const { target: conversation } = workspaceExport(workspace, '@mini-harness/conversation/plugin/conversation');
+const { target: conversation } = workspaceExport(
+  workspace,
+  '@mini-harness/client-conversation/plugin/conversation',
+);
 const editorEntry = join(dirname(conversation), 'editor-vendor.ts');
 const editor = await build({
   entryPoints: [editorEntry],

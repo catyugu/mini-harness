@@ -5,7 +5,7 @@ import type { ConversationPermission, EffectivePermission } from '../shared/perm
 import {
   conversationMode,
   type ConversationMode,
-} from '@mini-harness/conversation/browser/conversation-mode';
+} from '@mini-harness/client-conversation/browser/conversation-mode';
 
 export type PermissionsData = ConversationMode<ConversationPermission, EffectivePermission>;
 

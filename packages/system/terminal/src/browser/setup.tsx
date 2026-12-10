@@ -1,6 +1,10 @@
 import './style.css';
 import { useEffect, useState } from 'react';
-import { toolCard, toolRecordOwner, type ToolView } from '@mini-harness/conversation/browser/tool-record';
+import {
+  toolCard,
+  toolRecordOwner,
+  type ToolView,
+} from '@mini-harness/client-conversation/browser/tool-record';
 import type { Context } from 'mini-harness/cordis';
 import { browserPluginId, browserPluginSettings } from '@mini-harness/ui-runtime/plugin-settings';
 import { ConfigurationForm } from '@mini-harness/ui-components';

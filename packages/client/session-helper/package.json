@@ -8,6 +8,6 @@
     "./locale/en.json": "./locale/en.json"
   },
   "dependencies": {
-    "@mini-harness/conversation": "workspace:*"
+    "@mini-harness/client-conversation": "workspace:*"
   }
 }

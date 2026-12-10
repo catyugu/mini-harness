@@ -1,7 +1,7 @@
 import { setupSessionData, setup as setupReplay } from '../server/setup.ts';
 
 export const metadata = {
-  browser: 'packages/conversation/conversation/src/browser/services.js',
+  browser: 'packages/client/conversation/src/browser/services.js',
 };
 
 export default {

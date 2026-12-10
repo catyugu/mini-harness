@@ -1,5 +1,5 @@
 import { fileRoute } from '@mini-harness/client-workspaces/browser/file-views';
-import type { Suggestion } from '@mini-harness/conversation/browser/composer-api';
+import type { Suggestion } from '@mini-harness/client-conversation/browser/composer-api';
 import { browserRequest, wait } from '@mini-harness/ui-runtime/http';
 import type { Context } from 'mini-harness/cordis';
 import { readDirectory } from './tree.tsx';

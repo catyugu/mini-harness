@@ -1,6 +1,10 @@
 import './style.css';
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { toolCard, toolRecordOwner, type ToolView } from '@mini-harness/conversation/browser/tool-record';
+import {
+  toolCard,
+  toolRecordOwner,
+  type ToolView,
+} from '@mini-harness/client-conversation/browser/tool-record';
 import type { Context } from 'mini-harness/cordis';
 import type { Work, WorkOutput } from '../shared/work.ts';
 import { browserRequest } from '@mini-harness/ui-runtime/http';

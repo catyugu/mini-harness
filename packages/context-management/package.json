@@ -10,7 +10,7 @@
     "./state": "./src/shared/state.ts"
   },
   "dependencies": {
-    "@mini-harness/conversation": "workspace:*",
+    "@mini-harness/client-conversation": "workspace:*",
     "@mini-harness/llm": "workspace:*",
     "@mini-harness/models": "workspace:*",
     "@mini-harness/platform": "workspace:*",

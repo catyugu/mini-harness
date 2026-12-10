@@ -5,7 +5,7 @@ import { RemoteStore } from '@mini-harness/ui-runtime/remote-store';
 import {
   conversationMode,
   type ConversationMode,
-} from '@mini-harness/conversation/browser/conversation-mode';
+} from '@mini-harness/client-conversation/browser/conversation-mode';
 
 export interface ApprovalsData {
   get(): readonly PendingApproval[];

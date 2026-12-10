@@ -1,4 +1,8 @@
-import { toolCard, toolRecordOwner, type ToolView } from '@mini-harness/conversation/browser/tool-record';
+import {
+  toolCard,
+  toolRecordOwner,
+  type ToolView,
+} from '@mini-harness/client-conversation/browser/tool-record';
 import { DiffBlock, type DiffPart } from '@mini-harness/ui-components';
 import type { Context } from 'mini-harness/cordis';
 

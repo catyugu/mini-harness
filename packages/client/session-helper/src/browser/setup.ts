@@ -1,5 +1,8 @@
-import { forkConversation } from '@mini-harness/conversation/browser/execution-client';
-import { actionControl, type MessageFooterTarget } from '@mini-harness/conversation/browser/history-api';
+import { forkConversation } from '@mini-harness/client-conversation/browser/execution-client';
+import {
+  actionControl,
+  type MessageFooterTarget,
+} from '@mini-harness/client-conversation/browser/history-api';
 import type { Context } from 'mini-harness/cordis';
 
 const setup = (ctx: Context) => {

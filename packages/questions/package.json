@@ -11,7 +11,7 @@
     "./schema": "./src/shared/schema.ts"
   },
   "dependencies": {
-    "@mini-harness/conversation": "workspace:*",
+    "@mini-harness/client-conversation": "workspace:*",
     "@mini-harness/conversation-execution": "workspace:*",
     "@mini-harness/llm": "workspace:*",
     "@mini-harness/platform": "workspace:*",

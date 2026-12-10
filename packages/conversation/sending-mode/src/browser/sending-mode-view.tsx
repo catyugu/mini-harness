@@ -4,8 +4,8 @@ import { browserPluginId, browserPluginSettings } from '@mini-harness/ui-runtime
 import { messageModes, isRunning } from '@mini-harness/conversation-execution/stream';
 import { ChoicePicker } from '@mini-harness/ui-components';
 import type { Context } from 'mini-harness/cordis';
-import { modeLabel } from '@mini-harness/conversation/browser/queue-view';
-import { SendButton } from '@mini-harness/conversation/browser/composer-controls';
+import { modeLabel } from '@mini-harness/client-conversation/browser/queue-view';
+import { SendButton } from '@mini-harness/client-conversation/browser/composer-controls';
 
 export function registerSendingModeView(ctx: Context) {
   const { miniSendingMode: mode, miniRunProjection: runs, miniComposer: model } = ctx;

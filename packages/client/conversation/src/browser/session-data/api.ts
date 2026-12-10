@@ -1,4 +1,4 @@
-import type { SessionSummary } from '../../shared/api.ts';
+import type { SessionSummary } from '@mini-harness/conversation/session-data';
 import type { SessionRecord, SessionSearchResult } from '@mini-harness/sessions/identity';
 
 export interface SessionsData {

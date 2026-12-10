@@ -9,8 +9,8 @@
     "./locale/en.json": "./locale/en.json"
   },
   "dependencies": {
+    "@mini-harness/client-conversation": "workspace:*",
     "@mini-harness/client-workspaces": "workspace:*",
-    "@mini-harness/conversation": "workspace:*",
     "@mini-harness/file-access": "workspace:*",
     "@mini-harness/platform": "workspace:*",
     "@mini-harness/sessions": "workspace:*",

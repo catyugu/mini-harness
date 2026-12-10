@@ -10,7 +10,7 @@
   },
   "dependencies": {
     "@mini-harness/settings": "workspace:*",
-    "@mini-harness/conversation": "workspace:*",
+    "@mini-harness/client-conversation": "workspace:*",
     "@mini-harness/conversation-execution": "workspace:*",
     "@mini-harness/plugin-api": "workspace:*",
     "@mini-harness/ui-components": "workspace:*",

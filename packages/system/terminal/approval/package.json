@@ -13,7 +13,7 @@
     "./locale/en.json": "./locale/en.json"
   },
   "dependencies": {
-    "@mini-harness/conversation": "workspace:*",
+    "@mini-harness/client-conversation": "workspace:*",
     "@mini-harness/conversation-execution": "workspace:*",
     "@mini-harness/platform": "workspace:*",
     "@mini-harness/plugin-api": "workspace:*",

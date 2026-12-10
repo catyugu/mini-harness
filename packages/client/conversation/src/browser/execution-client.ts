@@ -10,7 +10,7 @@ import type {
 import type { QueueEntry, RunHistory, RunInfo } from '@mini-harness/conversation-execution/stream';
 
 import type { SessionRecord } from '@mini-harness/sessions/identity';
-import type { RunSnapshot } from '../shared/api.ts';
+import type { RunSnapshot } from '@mini-harness/conversation/session-data';
 
 const path = (id: string) => '/sessions/' + encodeURIComponent(id);
 
