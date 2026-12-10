@@ -206,7 +206,13 @@ export function browserPublication(ctx: Context) {
     try {
       const requiredRoutes = record(entry?.module?.metadata).clientRoutes;
       if (requiredRoutes !== undefined) {
-        if (!Array.isArray(requiredRoutes) || requiredRoutes.some((route) => !Array.isArray(route) || route.length !== 2 || route.some((part) => typeof part !== 'string')))
+        if (
+          !Array.isArray(requiredRoutes) ||
+          requiredRoutes.some(
+            (route) =>
+              !Array.isArray(route) || route.length !== 2 || route.some((part) => typeof part !== 'string'),
+          )
+        )
           throw new Error('Invalid Client route requirements');
         if (!requiredRoutes.every(([method, path]) => ctx.harnessRoutes.has(method, path))) continue;
       }
