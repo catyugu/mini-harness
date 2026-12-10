@@ -339,8 +339,8 @@ async function checkPackage() {
       const directory = join(examples, id);
       let exports: string | Record<string, string> = './plugin.js';
       if (id === 'model-provider') exports = { '.': './plugin.js', './transport': './transport.js' };
-      else if (id === 'browser-panel') exports = { '.': './plugin.js', './browser': './web.js' };
-      else if (id === 'workbench') exports = { './browser': './web.js' };
+      else if (id === 'browser-panel' || id === 'workbench' || id === 'conversation-policy')
+        exports = { '.': './plugin.js', './client': './web.js' };
       await writeFile(
         join(directory, 'package.json'),
         JSON.stringify({
@@ -416,11 +416,10 @@ async function checkPackage() {
         {
           insert: [
             { id: persistence, name: './' + persistence + '.js' },
-            { id: 'task-notes', name: pluginPack.name, browser: pluginPack.name + '/browser' },
+            { id: 'task-notes', name: pluginPack.name },
             ...additional.map(({ id, name }) => {
               if (id === 'browser-panel')
-                return { id, name, browser: name + '/browser', config: { replaceComposer: true } };
-              if (id === 'workbench') return { id, browser: name + '/browser', disabled: true };
+                return { id, name, config: { replaceComposer: true } };
               return { id, name, disabled: true };
             }),
           ],
@@ -466,7 +465,8 @@ async function checkPackage() {
     assert.equal((await get(layout.browser)).status, 200);
     assert.equal((await get(layout.styles[0])).status, 200);
     const notes = bootstrap.ui.find(({ id }) => id === 'task-notes');
-    assert.equal(notes?.config?.label, 'Progress update');
+    assert.ok(notes);
+    assert.equal(bootstrap.settings['task-notes']?.config.label, 'Progress update');
     const panel = bootstrap.ui.find(({ id }) => id === 'browser-panel');
     assert.ok(panel?.browser);
     assert.equal((await get('/')).status, 200);

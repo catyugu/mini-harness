@@ -70,6 +70,15 @@ test('the composed browser graph serves its runtime dependencies and excludes se
   assert.ok(!app.runtime.ctx.harnessRoutes.has('GET', '/api/workspaces/:id/files/tree'));
   await app.runtime.configuration.update([{ id: 'files-web', disabled: false }]);
   assert.ok(app.runtime.ctx.harnessGateway.bootstrap().ui.some(({ id }) => id === 'ui-files'));
+  const terminalOwner = app.runtime.loader.get('terminal')?.fiber;
+  assert.ok(terminalOwner);
+  await app.runtime.configuration.update([{ id: 'ui-terminal', disabled: true }]);
+  const independent = await request('/settings/plugins/terminal', 'PATCH', { timeoutMs: 60000 });
+  assert.equal(independent.status, 200);
+  assert.equal(independent.body.settings.terminal.config.timeoutMs, 60000);
+  assert.ok(!independent.body.ui.some(({ id }: { id: string }) => id === 'ui-terminal'));
+  assert.ok(app.runtime.loader.get('terminal')?.active);
+  await app.runtime.configuration.update([{ id: 'ui-terminal', disabled: false }]);
   const declaredStyle = files.styles?.[0];
   assert.ok(declaredStyle);
   assert.equal((await fetch(base + declaredStyle)).status, 200);
@@ -148,7 +157,7 @@ test('the composed browser graph serves its runtime dependencies and excludes se
   );
   assert.equal((await fetch(base + files.browser)).status, 200);
   assert.equal((await fetch(base + declaredStyle)).status, 404);
-  const terminal = changed.ui.find(({ id }) => id === 'terminal');
+  const terminal = changed.ui.find(({ id }) => id === 'ui-terminal');
   assert.ok(terminal);
   assert.equal((await fetch(base + terminal.browser)).status, 200);
   const conversation = changed.ui.find(({ id }) => id === 'conversation');

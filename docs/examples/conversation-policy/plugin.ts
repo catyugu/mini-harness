@@ -14,7 +14,6 @@ export const metadata = {
   publicConfig: ['mode'],
   title: 'Example conversation policy',
   description: 'A model-context contribution and a replaceable tool policy',
-  browser: 'web.js',
 };
 
 export const provide = ['harnessToolPolicy'];
