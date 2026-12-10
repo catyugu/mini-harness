@@ -5,7 +5,12 @@ import { parse } from 'yaml';
 import { join } from 'node:path';
 import { writeJson } from '@mini-harness/platform/json';
 import type { ProfileEntry } from '@mini-harness/plugin-api/configuration';
-import { addWebProfileEntries, browserTest as test, settingsSection, startIsolatedHost } from '../support/browser.ts';
+import {
+  addWebProfileEntries,
+  browserTest as test,
+  settingsSection,
+  startIsolatedHost,
+} from '../support/browser.ts';
 
 test('live Markdown survives reconnection and history remounting, then finalizes from source', async ({
   page,
