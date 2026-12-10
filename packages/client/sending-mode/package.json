@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./sdk/conversation/sending-mode": "./src/browser/setup.ts"
+    "./sdk/conversation/sending-mode": "./src/browser/setup.ts",
+    "./plugin/conversation-sending-mode/client": "./src/browser/setup.ts"
   },
   "dependencies": {
     "@mini-harness/client-conversation": "workspace:*",

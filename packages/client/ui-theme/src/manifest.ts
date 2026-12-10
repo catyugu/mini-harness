@@ -15,7 +15,6 @@ export const Config = defineConfig(
 
 export const metadata = {
   publicConfig: ['appearance'],
-  browser: 'packages/client/ui-theme/src/browser/setup.js',
 };
 
 export function apply(ctx: Context) {

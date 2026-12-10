@@ -7,7 +7,8 @@
     "./browser/configuration-field": "./src/browser/configuration-field.tsx",
     "./sdk/ui-settings/field": "./src/browser/configuration-field.tsx",
     "./browser/api": "./src/browser/api.ts",
-    "./sdk/ui-settings": "./src/browser/api.ts"
+    "./sdk/ui-settings": "./src/browser/api.ts",
+    "./plugin/ui-settings/client": "./src/browser/setup.tsx"
   },
   "dependencies": {
     "@mini-harness/ui-slots": "workspace:*",

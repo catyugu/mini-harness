@@ -21,7 +21,6 @@ export const Config = defineConfig(
 
 export const metadata = {
   publicConfig: ['messageMode'],
-  browser: 'packages/client/sending-mode/src/browser/setup.js',
 };
 
 export function apply(ctx: Context) {

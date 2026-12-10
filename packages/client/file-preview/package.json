@@ -11,5 +11,8 @@
     "@mini-harness/ui-runtime": "workspace:*",
     "@mini-harness/workspaces": "workspace:*",
     "react": "19.3.1"
+  },
+  "exports": {
+    "./plugin/file-preview/client": "./src/browser/setup.tsx"
   }
 }
