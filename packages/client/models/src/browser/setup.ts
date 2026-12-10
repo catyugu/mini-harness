@@ -9,7 +9,7 @@ import { registerModelControls } from './composer.tsx';
 import { registerModelSettings } from './administration.tsx';
 
 const setup = async (ctx: Context) => {
-  const state = new RemoteStore(() => remoteCall(ctx, modelEndpoints.directory, {}));
+  const state = new RemoteStore(ctx.fiber.signal, () => remoteCall(ctx, modelEndpoints.directory, {}));
   ctx.miniProjections.register('models', state);
   await state.refresh();
   const catalog = {

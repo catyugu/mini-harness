@@ -2,6 +2,7 @@ import type { ApprovalMode } from '@mini-harness/approval/shared';
 import type { Context } from 'mini-harness/cordis';
 import { remoteCall } from '@mini-harness/ui-runtime/remote';
 import { createResourceProvider } from '@mini-harness/ui-runtime/resource';
+import { createNotifier } from '@mini-harness/ui-runtime/observable';
 import { approvalEndpoints } from '@mini-harness/approval/endpoints';
 
 export interface ApprovalModeModel {
@@ -17,7 +18,7 @@ export function createApprovalMode(
 ): ApprovalModeModel & { refreshDraft(): void } {
   const selection = ctx.miniSelection;
   const drafts = new Map<string, ApprovalMode>();
-  const listeners = new Set<() => void>();
+  const { subscribe, notify: changed } = createNotifier(ctx.fiber.signal, (error) => ctx.logger.error(error));
   const provider = createResourceProvider(
     {
       key: (id: string) => id,
@@ -27,15 +28,6 @@ export function createApprovalMode(
     (error) => ctx.logger.error(error),
   );
   const resource = provider.follow(ctx.miniSessions.current.identity, ctx.fiber.signal);
-  const changed = () => {
-    for (const listener of listeners) {
-      try {
-        listener();
-      } catch (error) {
-        ctx.logger.error(error);
-      }
-    }
-  };
   ctx.effect(() => resource.subscribe(changed));
   ctx.effect(() => selection.subscribe(changed));
 
@@ -56,12 +48,7 @@ export function createApprovalMode(
       selection.activeConversation
         ? resource.getSnapshot().data
         : (drafts.get(selection.selectedWorkspace ?? '') ?? initial()),
-    subscribe(listener) {
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-      };
-    },
+    subscribe,
     async set(mode) {
       const id = selection.activeConversation;
       if (id) {

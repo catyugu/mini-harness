@@ -5,6 +5,7 @@ import type { ConversationPermission, EffectivePermission } from '@mini-harness/
 import { permissionEndpoints } from '@mini-harness/tool-policy/endpoints';
 import { remoteCall } from '@mini-harness/ui-runtime/remote';
 import { createResourceProvider } from '@mini-harness/ui-runtime/resource';
+import { createNotifier } from '@mini-harness/ui-runtime/observable';
 import { en, zh } from './locale.ts';
 
 export interface PermissionsData {
@@ -22,7 +23,7 @@ function setup(ctx: Context) {
   ctx.locale.register('permissions', { en, zh });
   const selection = ctx.miniSelection;
   const drafts = new Map<string, ConversationPermission>();
-  const listeners = new Set<() => void>();
+  const { subscribe, notify: publish } = createNotifier(ctx.fiber.signal, (error) => ctx.logger.error(error));
   const provider = createResourceProvider(
     {
       key: (id: string) => id,
@@ -32,15 +33,6 @@ function setup(ctx: Context) {
     (error) => ctx.logger.error(error),
   );
   const resource = provider.follow(ctx.miniSessions.current.identity, ctx.fiber.signal);
-  const publish = () => {
-    for (const listener of listeners) {
-      try {
-        listener();
-      } catch (error) {
-        ctx.logger.error(error);
-      }
-    }
-  };
   ctx.effect(() => resource.subscribe(publish));
   ctx.effect(() => selection.subscribe(publish));
 
@@ -62,12 +54,7 @@ function setup(ctx: Context) {
   });
   ctx.provide('miniPermissions', {
     getSnapshot,
-    subscribe(listener) {
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-      };
-    },
+    subscribe,
     async set(mode) {
       const id = selection.activeConversation;
       if (id) {

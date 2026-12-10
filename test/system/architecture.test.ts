@@ -332,8 +332,15 @@ test('public exports, capability ownership and architectural review signals', (c
     string,
     { declares: Set<string>; provides: Set<string>; injects: Set<string>; optional: Set<string> }
   >();
-  const reviews: { file: string; assertions: number; nullable: number; detached: number; catches: number }[] =
-    [];
+  const reviews: {
+    file: string;
+    assertions: number;
+    nullable: number;
+    detached: number;
+    catches: number;
+    listeners: number;
+    timers: number;
+  }[] = [];
   let lines = 0;
   function capability(name: string) {
     let item = capabilities.get(name);
@@ -353,7 +360,15 @@ test('public exports, capability ownership and architectural review signals', (c
     for (const { literal } of moduleReferences(source)) consumers.add(literal.text);
     if (!path.startsWith('packages/')) continue;
     lines += text.split('\n').length - 1;
-    const review = { file: path, assertions: 0, nullable: 0, detached: 0, catches: 0 };
+    const review = {
+      file: path,
+      assertions: 0,
+      nullable: 0,
+      detached: 0,
+      catches: 0,
+      listeners: 0,
+      timers: 0,
+    };
     function dependencies(kind: 'inject' | 'provide', node: ts.Node | undefined) {
       if (!node || !ts.isArrayLiteralExpression(node)) return;
       for (const value of node.elements) {
@@ -439,10 +454,25 @@ test('public exports, capability ownership and architectural review signals', (c
         review.nullable++;
       if (ts.isVoidExpression(node)) review.detached++;
       if (ts.isCatchClause(node)) review.catches++;
+      if (ts.isCallExpression(node)) {
+        let name = '';
+        if (ts.isPropertyAccessExpression(node.expression)) name = node.expression.name.text;
+        else if (ts.isIdentifier(node.expression)) name = node.expression.text;
+        if (['addEventListener', 'on', 'once', 'subscribe'].includes(name)) review.listeners++;
+        if (['setTimeout', 'setInterval', 'requestAnimationFrame'].includes(name)) review.timers++;
+      }
       ts.forEachChild(node, (child) => visit(child, functionDepth));
     }
     visit(source);
-    if (review.assertions || review.nullable || review.detached || review.catches) reviews.push(review);
+    if (
+      review.assertions ||
+      review.nullable ||
+      review.detached ||
+      review.catches ||
+      review.listeners ||
+      review.timers
+    )
+      reviews.push(review);
   }
   for (const { name, directory, exports: entries = {} } of features) {
     const published = new Set(

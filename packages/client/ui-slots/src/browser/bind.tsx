@@ -4,6 +4,7 @@ import {
   useContext,
   useLayoutEffect,
   useMemo,
+  useRef,
   useState,
   useSyncExternalStore,
   type ComponentType,
@@ -48,7 +49,7 @@ export function bindSnapshot<T>(source: ObservableSource<T>): SnapshotSelector<T
 
 /** Acquire injected business resources only after a view commits. */
 export function bindView<P extends object, I extends Injection, N extends LocaleNamespace>(
-  inject: (props: P) => I,
+  inject: (props: P, viewSignal: AbortSignal) => I,
   View: ComponentType<P & BoundProps<I> & PropsLocale<N>>,
   locale: { face: LocaleFace; namespace: N },
   children?: SlotChildren,
@@ -62,9 +63,23 @@ export function bindView<P extends object, I extends Injection, N extends Locale
     const parent = 'signal' in owner && owner.signal instanceof AbortSignal ? owner.signal : undefined;
     const inherited = useContext(ChildSlots)?.signal;
     const signal = useViewSignal(parent, inherited);
-    const [bound, setBound] = useState<{ injection: I; signal: AbortSignal }>();
+    type Binding = { owner: P; injection: I; signal: AbortSignal; lifetime: AbortController };
+    const [bound, setBound] = useState<Binding>();
+    const committed = useRef<Binding>(undefined);
     useLayoutEffect(() => {
-      if (signal && !signal.aborted) setBound({ injection: inject({ ...owner, signal }), signal });
+      if (!signal || signal.aborted) return;
+      const lifetime = new AbortController();
+      const previous = committed.current;
+      try {
+        const injection = inject({ ...owner, signal: AbortSignal.any([signal, lifetime.signal]) }, signal);
+        committed.current = { owner, injection, signal, lifetime };
+        setBound(committed.current);
+      } catch (error) {
+        lifetime.abort();
+        throw error;
+      } finally {
+        previous?.lifetime.abort();
+      }
     }, [owner, signal]);
     const snapshot = useSyncExternalStore(subscribe, read);
     const composition = useMemo(
@@ -74,7 +89,7 @@ export function bindView<P extends object, I extends Injection, N extends Locale
     if (!bound || bound.signal !== signal) return null;
     const { hooks = {}, ...values } = bound.injection;
     const props: Record<string, unknown> = {
-      ...owner,
+      ...bound.owner,
       signal: bound.signal,
       ...values,
       t: translate,

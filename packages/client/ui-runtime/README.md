@@ -8,11 +8,13 @@ Starts the browser Cordis graph and connects typed remote calls, public configur
 | ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `mini-harness/ui-runtime/remote`      | `remoteCall(ctx, endpoint, input, signal?)` combines plugin/caller cancellation and validates the declared response. `call` and `stream` support explicit caller lifetimes. |
 | `mini-harness/ui-runtime/config`      | `browserPluginId` and schema-derived `clientConfig` for an explicit Host Entry and Profile/Home target.                                                                     |
-| `mini-harness/ui-runtime/observable`  | The plain `getSnapshot` / `subscribe` read contract used by Renderer injection.                                                                                             |
+| `mini-harness/ui-runtime/observable`  | The plain `getSnapshot` / `subscribe` read contract and scoped callback notifications used by Renderer injection.                                                           |
 | `mini-harness/ui-runtime/projections` | Register feature-owned projections with `miniProjections`.                                                                                                                  |
 | `mini-harness/ui-runtime/resource`    | `createResourceProvider` shares asynchronous resource reads by typed identity within the owning plugin.                                                                     |
 
 The shared endpoint descriptor owns method, path, inputs and output schema. Features pass data and signals; the transport validates wire responses. The lower-level HTTP primitive remains for specialized streaming/file transfers.
+
+`createNotifier(ownerSignal, report?)` supplies only `subscribe(listener, consumerSignal?)` and `notify()`. The feature still owns its snapshot and decides when it changes. Each subscription has an independent disposer, even when the same callback subscribes twice. Owner or consumer cancellation removes that subscription; one callback's exception is reported without skipping the remaining subscribers. The helper does not store values or register a global event channel.
 
 ## Configuration and graph lifetime
 

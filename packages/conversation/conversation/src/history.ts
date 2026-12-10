@@ -1,24 +1,20 @@
 import { freezeJson } from '@mini-harness/platform/json';
 import { eventDelivery } from './session-events.ts';
-import { storedMessage } from './tool-journal.ts';
+import { storedMessage, toolCall } from './tool-journal.ts';
 import { displayMessage } from './message-view.ts';
 import { runTermination } from './shared/stream.ts';
 import type { HistoryEntry } from './shared/message.ts';
 import { transcriptMessage } from './transcript.ts';
 import { defineProjection, displayRecords } from '@mini-harness/sessions/projection';
 import type { ResolvedModelOptions } from '@mini-harness/llm/vocabulary';
-import type { NativeToolMessage } from '@mini-harness/llm/api';
 import { projectToolResult, type ToolContentProjection } from './tool-projection.ts';
 import type { SessionEntry, SessionLogReader } from '@mini-harness/sessions/log-api';
 import type { RunHistoryEntry } from './shared/stream.ts';
 
 import type { RunHistory } from './run-records.ts';
 
-const callKey = (runId: string, callId: string) => JSON.stringify([runId, callId]);
-
 interface TimelineState {
   rows: { seq: number; entries: HistoryEntry[] }[];
-  calls: Map<string, unknown>;
   selection?: ResolvedModelOptions;
 }
 
@@ -28,19 +24,12 @@ export function createTimelineProjection(content?: (sessionId: string) => ToolCo
     { state: TimelineState; ancestry: ReadonlySet<string | null> }
   >({
     source: 'branch',
-    initial: () => ({ rows: [], calls: new Map() }),
+    initial: () => ({ rows: [] }),
     apply(state, entry, log) {
-      const projected = projectEntry(log, entry, content?.(log.sessionId), (message, runId) =>
-        state.calls.get(callKey(runId, message.toolCallId)),
-      );
+      const projected = projectEntry(log, entry, content?.(log.sessionId));
       freezeJson(projected.entries);
       state.rows.push({ seq: entry.seq, entries: projected.entries });
       if (projected.selection) state.selection = projected.selection;
-      for (const item of projected.entries) {
-        if (item.type === 'message' && item.role === 'assistant')
-          for (const part of item.content)
-            if (part.type === 'toolCall') state.calls.set(callKey(item.runId, part.id), part.arguments);
-      }
     },
     view: (state, _log, _leaf, ancestry) => ({ state, ancestry }),
   });
@@ -78,7 +67,6 @@ function projectEntry(
   log: SessionLogReader,
   entry: SessionEntry,
   projectContent: ToolContentProjection | undefined,
-  toolArguments: (message: NativeToolMessage, owner: string) => unknown,
 ) {
   const data = transcriptMessage(entry);
   const stored = data ?? storedMessage(log, entry);
@@ -91,7 +79,12 @@ function projectEntry(
     if (message.role !== 'toolResult') entries.push(displayMessage(entry, message, runId));
     else
       entries.push({
-        ...projectToolResult(runId, message, toolArguments(message, runId), projectContent),
+        ...projectToolResult(
+          runId,
+          message,
+          toolCall(log, runId, message.toolCallId, entry.id)?.arguments,
+          projectContent,
+        ),
         runId,
       });
   }

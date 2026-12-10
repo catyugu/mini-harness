@@ -15,6 +15,7 @@ import type { Answer } from '@mini-harness/questions/schema';
 import { en, zh } from './locale.ts';
 import { clientConfig } from '@mini-harness/ui-runtime/config';
 import { createResourceProvider } from '@mini-harness/ui-runtime/resource';
+import { createNotifier } from '@mini-harness/ui-runtime/observable';
 import { toolName, waitSeconds } from '@mini-harness/questions/questions';
 import { QuestionPane, type Draft } from './pane.tsx';
 
@@ -95,12 +96,9 @@ function setup(ctx: Context) {
   ctx.inject(['miniConfig'], registerSettings);
 
   const paneId = (recordId: string) => 'question-pane-' + encodeURIComponent(recordId);
-  const updates = new EventTarget();
-  const publishDraft = () => updates.dispatchEvent(new Event('change'));
-  const subscribeDrafts = (listener: () => void) => {
-    updates.addEventListener('change', listener);
-    return () => updates.removeEventListener('change', listener);
-  };
+  const { subscribe: subscribeDrafts, notify: publishDraft } = createNotifier(signal, (error) =>
+    ctx.logger.error(error),
+  );
   const current = () => selection.activeConversation;
   function updateDraft(id: string, key: string, change: Partial<Draft>) {
     if (current() !== id) return;

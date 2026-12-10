@@ -1,4 +1,4 @@
-import { branchEntries } from '@mini-harness/sessions/projection';
+import { branchEntries, defineProjection } from '@mini-harness/sessions/projection';
 import { freezeJson } from '@mini-harness/platform/json';
 import { validateNativeMessage, type NativeMessage, type NativeToolMessage } from '@mini-harness/llm/api';
 import { transcriptMessage } from './transcript.ts';
@@ -23,6 +23,30 @@ export function toolRecord(entry: SessionEntry | undefined) {
   if (data.type === 'execution' && (typeof data.runId !== 'string' || !data.runId))
     throw new Error('Invalid tool execution run ID');
   return { ...data, id, parentId };
+}
+
+const callKey = (runId: string, callId: string) => JSON.stringify([runId, callId]);
+const calls = defineProjection({
+  source: 'branch',
+  initial: () =>
+    new Map<string, Readonly<{ parentId: string | null; arguments: Readonly<Record<string, unknown>> }>>(),
+  apply(state, entry) {
+    const record = transcriptMessage(entry);
+    if (record?.message.role !== 'assistant') return;
+    for (const part of record.message.content) {
+      if (part.type === 'toolCall')
+        state.set(
+          callKey(record.runId, part.id),
+          Object.freeze({ parentId: entry.parentId, arguments: part.arguments }),
+        );
+    }
+  },
+  view: (state) => state,
+});
+
+/** Selected-branch call metadata is shared by domain queries and presentation. */
+export function toolCall(log: SessionLogReader, runId: string, callId: string, leafId = log.leafId) {
+  return calls(log, leafId).get(callKey(runId, callId));
 }
 
 export function recordToolExecution(log: SessionLogPort, runId: string, result: NativeToolMessage) {

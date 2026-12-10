@@ -3,6 +3,7 @@ import type { Context } from 'mini-harness/cordis';
 import { Button, ModalDialog } from '@mini-harness/ui-components';
 import type { LocalizedText } from '@mini-harness/plugin-api/descriptor';
 import type { PropsLocale, SlotViewProps } from '@mini-harness/ui-slots/browser/api';
+import { createNotifier } from '@mini-harness/ui-runtime/observable';
 import type { ConfirmationOptions } from './api.ts';
 
 interface Confirmation {
@@ -44,23 +45,11 @@ export function registerConfirmations(ctx: Context) {
   const lifetime = ctx.fiber.signal;
   let requests: readonly Confirmation[] = [];
   let nextId = 0;
-  const listeners = new Set<() => void>();
-  const subscribe = (listener: () => void) => {
-    listeners.add(listener);
-    return () => {
-      listeners.delete(listener);
-    };
-  };
+  const { subscribe, notify } = createNotifier(lifetime, (error) => ctx.logger.error(error));
   const read = () => requests;
   function publish(next: readonly Confirmation[]) {
     requests = next;
-    for (const listener of listeners) {
-      try {
-        listener();
-      } catch (error) {
-        ctx.logger.error(error);
-      }
-    }
+    notify();
   }
   const View = ctx.miniSlots.bind(
     (_owner: SlotViewProps) => ({ hooks: { confirmations: { getSnapshot: read, subscribe } } }),

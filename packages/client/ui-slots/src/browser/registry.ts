@@ -48,7 +48,7 @@ export class SlotRegistry {
   }
 
   bind<P extends object, I extends Injection, N extends LocaleNamespace>(
-    inject: (owner: P) => I,
+    inject: (owner: P, viewSignal: AbortSignal) => I,
     View: ComponentType<P & BoundProps<I> & PropsLocale<N>>,
     namespace: N,
     children?: SlotChildren,

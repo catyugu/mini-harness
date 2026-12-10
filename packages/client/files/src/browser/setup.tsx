@@ -6,10 +6,10 @@ import { isCanonicalWorkspacePath, normalizeWorkspacePath } from '@mini-harness/
 import type { Context } from 'mini-harness/cordis';
 import { fileCompletion } from './completion.ts';
 import type { RightTabViewProps } from '@mini-harness/ui-layout/browser/api';
-import { createTree, readDirectory, type Directory, type DirectoryResource } from './data.ts';
+import { createExpansion, readDirectory, type Directory, type DirectoryResource } from './data.ts';
 import { createResourceProvider } from '@mini-harness/ui-runtime/resource';
 import { en, zh } from './locale.ts';
-import { FileTree } from './tree.tsx';
+import { bindDirectoryRows, FileTree } from './tree.tsx';
 import { registerMutationRecords } from './mutation-records.tsx';
 
 function setup(ctx: Context) {
@@ -36,7 +36,8 @@ function setup(ctx: Context) {
     },
     { signal: ctx.fiber.signal },
   );
-  const models = new WeakMap<AbortSignal, ReturnType<typeof createTree>>();
+  const expansions = new WeakMap<AbortSignal, ReturnType<typeof createExpansion>>();
+  const Rows = bindDirectoryRows(ctx, directories);
   const preview = {
     getSnapshot: () => Boolean(ctx.get('miniFilePreview')),
     subscribe: (listener: () => void) =>
@@ -51,17 +52,24 @@ function setup(ctx: Context) {
     },
     title: ({ path }) => (path === '.' ? { en: 'Files', zh: '文件' } : (path.split('/').at(-1) ?? path)),
     View: ctx.miniSlots.bind(
-      (owner: RightTabViewProps<Directory>) => {
-        let model = models.get(owner.signal);
-        if (!model) {
-          model = createTree(ctx, directories, owner.data, owner.scope, owner.signal);
-          models.set(owner.signal, model);
+      (owner: RightTabViewProps<Directory>, viewSignal) => {
+        let expanded = expansions.get(viewSignal);
+        if (!expanded) {
+          expanded = createExpansion(ctx, owner.data, viewSignal);
+          expansions.set(viewSignal, expanded);
         }
-        model.setActive(owner.active);
         return {
-          hooks: { tree: model, workspaces: ctx.miniWorkspaces, preview },
-          refresh: model.refresh,
-          toggle: model.toggle,
+          hooks: { expanded, workspaces: ctx.miniWorkspaces, preview },
+          Rows,
+          refresh: () =>
+            directories.invalidate(
+              ({ workspaceId, path }) =>
+                workspaceId === owner.scope &&
+                (owner.data.path === '.' ||
+                  path === owner.data.path ||
+                  path.startsWith(owner.data.path + '/')),
+            ),
+          toggle: expanded.toggle,
           open: (path: string) => open(path, { workspaceId: owner.scope }),
           preview: (path: string) => {
             if (!owner.signal.aborted)
@@ -72,31 +80,33 @@ function setup(ctx: Context) {
       function DirectoryView({
         data: { path },
         scope,
-        useTree,
+        active,
+        signal,
+        useExpanded,
         useWorkspaces,
         usePreview,
+        Rows,
         refresh,
         toggle,
         open,
         preview,
         t,
-        formatError,
       }) {
         const name =
           useWorkspaces((values) => values.find((item) => item.id === scope)?.name) ?? t('workspace');
         return (
-          <FileTree
-            path={path}
-            tree={useTree((value) => value)}
-            name={name}
-            canPreview={usePreview((value) => value)}
-            refresh={refresh}
-            toggle={toggle}
-            open={open}
-            preview={preview}
-            t={t}
-            formatError={formatError}
-          />
+          <FileTree path={path} name={name} refresh={refresh} open={open} t={t}>
+            <Rows
+              path={path}
+              workspaceId={scope}
+              active={active}
+              signal={signal}
+              expanded={useExpanded((value) => value)}
+              canPreview={usePreview((value) => value)}
+              toggle={toggle}
+              preview={preview}
+            />
+          </FileTree>
         );
       },
       'files',

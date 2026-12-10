@@ -5,6 +5,7 @@ import type { SlotViewProps } from '@mini-harness/ui-slots/browser/api';
 import { hasContent } from './timeline.ts';
 import { RunSummary } from './run-summary.tsx';
 import { QueueView } from './queue-view.tsx';
+import { createNotifier } from '@mini-harness/ui-runtime/observable';
 
 export function mountConversationLayout(ctx: Context) {
   const { miniSelection: selection, miniSessions: sessions, miniComposer: composer } = ctx;
@@ -26,26 +27,17 @@ export function mountConversationLayout(ctx: Context) {
   const report = (error: unknown) => ctx.emit('conversation/feedback', error);
 
   let feedback: unknown;
-  const feedbackListeners = new Set<() => void>();
+  const feedbackChanges = createNotifier(ctx.fiber.signal, (error) => ctx.logger.error(error));
   function setFeedback(value?: unknown) {
     feedback = value;
-    for (const notify of feedbackListeners) {
-      try {
-        notify();
-      } catch (error) {
-        ctx.logger.error(error);
-      }
-    }
+    feedbackChanges.notify();
   }
   ctx.on('conversation/feedback', setFeedback);
   ctx.on('browser/error', setFeedback);
   ctx.on('selection/changed', () => setFeedback());
   const feedbackSource = {
     getSnapshot: () => feedback,
-    subscribe(listener: () => void) {
-      feedbackListeners.add(listener);
-      return () => feedbackListeners.delete(listener);
-    },
+    subscribe: feedbackChanges.subscribe,
   };
 
   ctx.miniSlots.register(

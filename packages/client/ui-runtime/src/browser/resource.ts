@@ -1,5 +1,5 @@
 import type { Fiber } from 'mini-harness/cordis';
-import type { Observable } from './observable.ts';
+import { createNotifier, type Observable } from './observable.ts';
 
 export interface ResourceSnapshot<T> {
   data?: T;
@@ -26,18 +26,6 @@ function reading<T>(task: Promise<T>, signal: AbortSignal): Promise<T> {
   });
 }
 
-function subscribe(listeners: Set<() => void>, listener: () => void, signal: AbortSignal) {
-  if (signal.aborted) return () => {};
-  const release = () => {
-    listeners.delete(callback);
-    signal.removeEventListener('abort', release);
-  };
-  const callback = () => listener();
-  listeners.add(callback);
-  signal.addEventListener('abort', release, { once: true });
-  return release;
-}
-
 /** Provider instances belong to one plugin activation and its authorization context. */
 export function createResourceProvider<D, T>(
   definition: {
@@ -48,27 +36,18 @@ export function createResourceProvider<D, T>(
   report: (error: unknown) => void = console.error,
 ): ResourceProvider<D, T> {
   const activation = owner.signal;
-  const notify = (listeners: Set<() => void>) => {
-    for (const listener of listeners) {
-      try {
-        listener();
-      } catch (error) {
-        report(error);
-      }
-    }
-  };
   function resource(descriptor: D) {
     const lifetime = new AbortController();
     const signal = AbortSignal.any([activation, lifetime.signal]);
     const consumers = new Map<AbortSignal, { active: boolean; lease: Resource<T> }>();
-    const listeners = new Set<() => void>();
+    const notifications = createNotifier(signal, report);
     let snapshot: ResourceSnapshot<T> = { pending: true };
     let active = false;
     let request: AbortController | undefined;
     let current = Promise.resolve();
     const publish = (next: ResourceSnapshot<T>) => {
       snapshot = next;
-      notify(listeners);
+      notifications.notify();
     };
     const refresh = () => {
       if (!active || signal.aborted) return current;
@@ -109,7 +88,7 @@ export function createResourceProvider<D, T>(
           active: true,
           lease: {
             getSnapshot: () => snapshot,
-            subscribe: (listener: () => void) => subscribe(listeners, listener, scope),
+            subscribe: (listener: () => void) => notifications.subscribe(listener, scope),
             async read() {
               scope.throwIfAborted();
               let task;
@@ -167,7 +146,7 @@ export function createResourceProvider<D, T>(
     follow(descriptors, signal) {
       const consumer = AbortSignal.any([activation, signal]);
       consumer.throwIfAborted();
-      const listeners = new Set<() => void>();
+      const notifications = createNotifier(consumer, report);
       let selection: AbortController | undefined;
       let current: Resource<T> | undefined;
       let key: string | undefined;
@@ -187,9 +166,9 @@ export function createResourceProvider<D, T>(
           selection = new AbortController();
           current = provider.acquire(descriptor, AbortSignal.any([consumer, selection.signal]));
           current.setActive(active);
-          current.subscribe(() => notify(listeners));
+          current.subscribe(notifications.notify);
         }
-        notify(listeners);
+        notifications.notify();
       };
       sync();
       const unfollow = descriptors.subscribe(sync);
@@ -203,7 +182,7 @@ export function createResourceProvider<D, T>(
       );
       return {
         getSnapshot: () => current?.getSnapshot() ?? empty,
-        subscribe: (listener) => subscribe(listeners, listener, consumer),
+        subscribe: notifications.subscribe,
         async read() {
           consumer.throwIfAborted();
           return current?.read();

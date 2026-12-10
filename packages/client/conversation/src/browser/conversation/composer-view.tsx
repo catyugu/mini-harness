@@ -10,33 +10,6 @@ import type { PreviewResource } from '@mini-harness/file-preview/preview';
 import type { DraftAttachment } from '../composer-api.ts';
 import { FileAttachment } from './attachment-view.tsx';
 
-function DraftFile({
-  file,
-  open,
-  popup,
-  remove,
-  t,
-}: {
-  file: DraftAttachment;
-  open: (() => void) | undefined;
-  popup: 'dialog' | undefined;
-  remove(): void;
-  t: TranslateNS<'conversation'>;
-}) {
-  return (
-    <div className="attachment">
-      <FileAttachment
-        file={{ ...file, size: decodedSize(file.data) }}
-        data={file.data}
-        open={open}
-        popup={popup}
-        t={t}
-      />
-      <IconButton name="close" label={t('removeFile', { name: file.name })} onClick={remove} />
-    </div>
-  );
-}
-
 function SuggestionList({
   state: { entries, selected, emptyText, error },
   host,
@@ -106,13 +79,10 @@ function SuggestionList({
 export function registerComposer(ctx: Context) {
   const { miniComposer: model, miniSelection: selection } = ctx;
   const current = ctx.miniSessions.current;
-  const preview = {
-    getSnapshot: () => Boolean(ctx.get('miniFilePreview')),
-    subscribe: (listener: () => void) =>
-      ctx.on('internal/service', (name) => {
-        if (name === 'miniFilePreview') listener();
-      }),
-  };
+  const previewChanged = (listener: () => void) =>
+    ctx.on('internal/service', (name) => {
+      if (name === 'miniFilePreview') listener();
+    });
   const report = (error: unknown) => ctx.emit('conversation/feedback', error);
 
   const slots = ctx.miniSlots;
@@ -158,23 +128,43 @@ export function registerComposer(ctx: Context) {
     run: openAttachments,
   });
   const Attachment = slots.bind(
-    (owner: { file: DraftAttachment; index: number; signal: AbortSignal }) => {
+    (owner: { file: DraftAttachment; index: number; signal: AbortSignal }, viewSignal) => {
       const resource: PreviewResource = {
         ...owner.file,
         kind: 'memory',
         key: 'draft:' + owner.file.key,
         size: decodedSize(owner.file.data),
-        signal: owner.signal,
+        signal: viewSignal,
       };
       const workspaceId = selection.selectedWorkspace;
-      const preview = ctx.get('miniFilePreview');
       return {
-        popup: preview?.target(resource, workspaceId).kind === 'tab' ? undefined : ('dialog' as const),
-        open: preview ? () => preview.open(resource, workspaceId) : undefined,
+        hooks: {
+          target: {
+            getSnapshot: () => ctx.get('miniFilePreview')?.target(resource, workspaceId).kind,
+            subscribe: previewChanged,
+          },
+        },
+        open: () => {
+          if (!owner.signal.aborted) ctx.get('miniFilePreview')?.open(resource, workspaceId);
+        },
         remove: () => model.removeAttachment(owner.index),
       };
     },
-    DraftFile,
+    function DraftFile({ file, useTarget, open, remove, t }) {
+      const target = useTarget((value) => value);
+      return (
+        <div className="attachment">
+          <FileAttachment
+            file={{ ...file, size: decodedSize(file.data) }}
+            data={file.data}
+            open={target ? open : undefined}
+            popup={target && target !== 'tab' ? 'dialog' : undefined}
+            t={t}
+          />
+          <IconButton name="close" label={t('removeFile', { name: file.name })} onClick={remove} />
+        </div>
+      );
+    },
     'conversation',
   );
 
@@ -182,7 +172,7 @@ export function registerComposer(ctx: Context) {
     'conversation.composer-view',
     slots.bind(
       (_owner: SlotViewProps) => ({
-        hooks: { draft: model, session: current, selection, preview },
+        hooks: { draft: model, session: current, selection },
         Attachment,
         outlets: { policy, primary, submit, tools },
         input,
@@ -205,7 +195,6 @@ export function registerComposer(ctx: Context) {
         useDraft,
         useSession,
         useSelection,
-        usePreview,
         Attachment,
         outlets,
         input,
@@ -223,7 +212,6 @@ export function registerComposer(ctx: Context) {
         const draft = useDraft((value) => value);
         const { attachments, revision } = draft;
         useSelection((value) => value);
-        usePreview((value) => value);
         const run = useSession((value) => value);
         const { policy, primary, submit, tools } = outlets;
         const hasInput = Boolean(draft.text.trim() || attachments.length || draft.loading);

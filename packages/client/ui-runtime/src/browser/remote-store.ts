@@ -1,10 +1,12 @@
+import { createNotifier } from './observable.ts';
+
 interface ScopedRefresh<T> {
   fetch(ids: string[]): Promise<T>;
   merge(current: T, updated: T, ids: ReadonlySet<string>): T;
 }
 
 export class RemoteStore<T> {
-  private readonly listeners = new Set<() => void>();
+  private readonly notifications: ReturnType<typeof createNotifier>;
   private snapshot: T | undefined;
   private revision = -1;
   private generation = 0;
@@ -13,25 +15,19 @@ export class RemoteStore<T> {
   private pending?: Promise<void>;
 
   constructor(
+    signal: AbortSignal,
     private readonly fetchSnapshot: () => Promise<T>,
     private readonly scoped?: ScopedRefresh<T>,
-  ) {}
+  ) {
+    this.notifications = createNotifier(signal);
+  }
 
   getSnapshot = (): T => {
     if (this.snapshot === undefined) throw new Error('Remote snapshot has not loaded');
     return this.snapshot;
   };
 
-  subscribe = (listener: () => void, signal?: AbortSignal) => {
-    if (signal?.aborted) return () => {};
-    this.listeners.add(listener);
-    const dispose = () => {
-      this.listeners.delete(listener);
-      signal?.removeEventListener('abort', dispose);
-    };
-    signal?.addEventListener('abort', dispose, { once: true });
-    return dispose;
-  };
+  subscribe = (listener: () => void, signal?: AbortSignal) => this.notifications.subscribe(listener, signal);
 
   sync(revision: number, reconnect: boolean, id?: string) {
     if (!reconnect && revision <= this.revision) return this.pending;
@@ -63,13 +59,7 @@ export class RemoteStore<T> {
   private publish(next: T) {
     if (JSON.stringify(this.snapshot) === JSON.stringify(next)) return;
     this.snapshot = next;
-    for (const listener of this.listeners) {
-      try {
-        listener();
-      } catch (error) {
-        console.error(error);
-      }
-    }
+    this.notifications.notify();
   }
 
   private schedule() {

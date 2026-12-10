@@ -28,6 +28,7 @@ import {
   type InputMessage,
 } from './shared/stream.ts';
 import { ActiveRun, SessionReplay } from './events.ts';
+import { toolCall } from './tool-journal.ts';
 import { createTimelineProjection } from './history.ts';
 import { projectTool, type ToolContentProjection } from './tool-projection.ts';
 import { recordRun, runAnswer, runProjection, runNamespace } from './run-records.ts';
@@ -641,17 +642,8 @@ export class Conversation implements ConversationPort {
     if (this.currentRun(id)?.id !== runId)
       throw new DomainError('not_found', 'Tool call not found in active conversation history');
     return this.registry.inspectLog(id, (log) => {
-      for (let entryId = log.leafId; entryId !== null; ) {
-        const entry = log.entry(entryId)!;
-        const message = transcriptMessage(entry);
-        if (
-          message?.runId === runId &&
-          message.message.role === 'assistant' &&
-          message.message.content.some((part) => part.type === 'toolCall' && part.id === callId)
-        )
-          return entry.parentId;
-        entryId = entry.parentId;
-      }
+      const call = toolCall(log, runId, callId);
+      if (call) return call.parentId;
       throw new DomainError('not_found', 'Tool call not found in active conversation history');
     });
   }

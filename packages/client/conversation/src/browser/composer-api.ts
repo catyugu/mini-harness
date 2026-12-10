@@ -64,7 +64,6 @@ export interface ComposerModel {
   cancelEdit(): void;
   /** Submission and attachment failures are published on the originating draft. */
   send(): Promise<void>;
-  retry(): Promise<void>;
   isCommand(): boolean;
   completer(trigger: string): Completer | undefined;
   command(command: ComposerCommand): () => void;

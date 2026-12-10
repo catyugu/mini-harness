@@ -1,5 +1,6 @@
 import type { RunInfo } from '@mini-harness/conversation/stream';
 import type { Context } from 'mini-harness/cordis';
+import { createNotifier } from '@mini-harness/ui-runtime/observable';
 
 export function terminalResult(run?: Pick<RunInfo, 'id' | 'state'>): string | undefined {
   return run && (run.state === 'completed' || run.state === 'failed' || run.state === 'interrupted')
@@ -23,16 +24,7 @@ export function createReceipts(ctx: Context) {
     return new Map<string, string>();
   }
   let values = read();
-  const listeners = new Set<() => void>();
-  function notify() {
-    for (const listener of listeners) {
-      try {
-        listener();
-      } catch (error) {
-        ctx.logger.error(error);
-      }
-    }
-  }
+  const { notify, subscribe } = createNotifier(ctx.fiber.signal, (error) => ctx.logger.error(error));
   const changed = (event: StorageEvent) => {
     if (event.key === key) {
       values = read();
@@ -42,12 +34,7 @@ export function createReceipts(ctx: Context) {
   window.addEventListener('storage', changed, { signal: ctx.fiber.signal });
   return {
     getSnapshot: (): ReadonlyMap<string, string> => values,
-    subscribe(listener: () => void) {
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-      };
-    },
+    subscribe,
     mark(id: string, result: string) {
       if (values.get(id) === result) return;
       values = new Map(values).set(id, result);

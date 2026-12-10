@@ -85,6 +85,7 @@ test('accepted command results survive an older catalog request and admission do
   let held = false;
   let authoritative = ['accepted'];
   const store = new RemoteStore(
+    new AbortController().signal,
     async () =>
       held
         ? new Promise<string[]>((resolve) => {

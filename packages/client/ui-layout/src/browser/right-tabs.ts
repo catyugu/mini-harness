@@ -1,6 +1,7 @@
 import type { ComponentType } from 'react';
 import type { LocalizedText } from '@mini-harness/plugin-api/descriptor';
 import { Service, type Context } from 'mini-harness/cordis';
+import { createNotifier } from '@mini-harness/ui-runtime/observable';
 import type { JsonValue, RightPanelEntry, RightTab, RightTabType, RightTabViewProps } from './api.ts';
 
 interface TabIdentity {
@@ -86,7 +87,7 @@ export function createRightTabs(panelChanged: (focus: boolean) => void, ctx: Con
   let scope: string | undefined;
   let emptyOpen = false;
   let nextId = 0;
-  const listeners = new Set<() => void>();
+  const { subscribe, notify } = createNotifier(signal, (error) => ctx.logger.error(error));
   let snapshot: PanelView = {
     scope: undefined,
     tabs: [],
@@ -94,10 +95,6 @@ export function createRightTabs(panelChanged: (focus: boolean) => void, ctx: Con
     entries: [],
     open: false,
     focus: 0,
-  };
-  const subscribe = (listener: () => void) => {
-    listeners.add(listener);
-    return () => listeners.delete(listener);
   };
   const getSnapshot = () => snapshot;
   const nextTabId = () => 'right-tab-' + ++nextId;
@@ -194,13 +191,7 @@ export function createRightTabs(panelChanged: (focus: boolean) => void, ctx: Con
       focus: snapshot.focus + Number(focus),
     };
     panelChanged(focus);
-    for (const notify of listeners) {
-      try {
-        notify();
-      } catch (error) {
-        ctx.logger.error(error);
-      }
-    }
+    notify();
   }
 
   function select(id?: string) {

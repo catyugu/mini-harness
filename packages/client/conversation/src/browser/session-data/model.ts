@@ -12,6 +12,7 @@ import { conversationEndpoints as conversation } from '@mini-harness/conversatio
 import type { RevisionTarget, RunSubmission } from '@mini-harness/conversation/api';
 import type { ModelOptions } from '@mini-harness/llm/vocabulary';
 import type { ClientSession, SessionState } from './api.ts';
+import { createNotifier } from '@mini-harness/ui-runtime/observable';
 
 export function createSession(
   ctx: Context,
@@ -20,7 +21,7 @@ export function createSession(
   commands: Map<string, { key: string; messageId: string }>,
 ): ClientSession {
   const commandKey = 'session:' + id;
-  const listeners = new Set<() => void>();
+  const changes = createNotifier(signal, (error) => ctx.logger.error(error));
   let state: SessionState = {
     data: undefined,
     partialId: Symbol(),
@@ -34,13 +35,7 @@ export function createSession(
   function publish() {
     if (frame !== undefined) cancelAnimationFrame(frame);
     frame = undefined;
-    for (const listener of listeners) {
-      try {
-        listener();
-      } catch (error) {
-        ctx.logger.error(error);
-      }
-    }
+    changes.notify();
   }
   function update(patch: Partial<SessionState>, streaming = false) {
     if (signal.aborted) return;
@@ -52,7 +47,6 @@ export function createSession(
     'abort',
     () => {
       if (frame !== undefined) cancelAnimationFrame(frame);
-      listeners.clear();
     },
     { once: true },
   );
@@ -166,17 +160,13 @@ export function createSession(
     id,
     signal,
     getSnapshot: () => state,
-    subscribe(listener) {
-      signal.throwIfAborted();
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
+    subscribe: changes.subscribe,
     refresh,
     submit: admit,
     async retry(options: ModelOptions = {}) {
       const data = state.data;
       const run = data?.run;
-      if (!data || !run || run.state !== 'failed' || !run.retryable) return;
+      if (!data || !run || run.state !== 'failed' || !run.retryable || state.operation === 'retry') return;
       await mutate('retry', () =>
         remoteCall(
           ctx,

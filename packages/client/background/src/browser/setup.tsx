@@ -8,6 +8,7 @@ import type { Context } from 'mini-harness/cordis';
 import type { Work } from '@mini-harness/background/work';
 import { remoteCall } from '@mini-harness/ui-runtime/remote';
 import { createResourceProvider } from '@mini-harness/ui-runtime/resource';
+import { createNotifier } from '@mini-harness/ui-runtime/observable';
 import { backgroundEndpoints } from '@mini-harness/background/endpoints';
 import { Button, Icon, usePopover, type FloatingOptions } from '@mini-harness/ui-components';
 
@@ -75,17 +76,13 @@ function setup(ctx: Context) {
   const current = ctx.miniSessions.current.identity;
   const report = (error: unknown) => ctx.emit('conversation/feedback', error);
   const signal = ctx.fiber.signal;
-  const events = new EventTarget();
+  const notifications = createNotifier(signal, (error) => ctx.logger.error(error));
   let requested: { sessionId: string; id: string } | undefined;
   const request = (next: typeof requested) => {
     requested = next;
-    events.dispatchEvent(new Event('change'));
+    notifications.notify();
   };
-  const subscribe = (listener: () => void) => {
-    events.addEventListener('change', listener);
-    return () => events.removeEventListener('change', listener);
-  };
-  const requests = { getSnapshot: () => requested, subscribe };
+  const requests = { getSnapshot: () => requested, subscribe: notifications.subscribe };
   ctx.effect(() => current.subscribe(() => request(undefined)));
 
   const resources = createResourceProvider(
@@ -114,28 +111,18 @@ function setup(ctx: Context) {
       truncated: false,
       error: undefined,
     };
-    const listeners = new Set<() => void>();
+    const notifications = createNotifier(signal, (error) => ctx.logger.error(error));
     let cursor = 0;
     let wanted = 0;
     let active = false;
     function update(next: typeof content) {
       if (signal.aborted) return;
       content = next;
-      for (const notify of listeners) {
-        try {
-          notify();
-        } catch (error) {
-          ctx.logger.error(error);
-        }
-      }
+      notifications.notify();
     }
-    signal.addEventListener('abort', () => listeners.clear(), { once: true });
     return {
       getSnapshot: () => content,
-      subscribe(listener: () => void) {
-        listeners.add(listener);
-        return () => listeners.delete(listener);
-      },
+      subscribe: notifications.subscribe,
       async load(next: number) {
         wanted = next;
         if (active || signal.aborted || cursor >= wanted) return;
@@ -168,11 +155,11 @@ function setup(ctx: Context) {
   }
   const outputs = new WeakMap<AbortSignal, ReturnType<typeof createOutput>>();
   const Output = slots.bind(
-    (owner: OutputProps) => {
-      let output = outputs.get(owner.signal);
+    (owner: OutputProps, viewSignal) => {
+      let output = outputs.get(viewSignal);
       if (!output) {
-        output = createOutput(owner);
-        outputs.set(owner.signal, output);
+        output = createOutput({ ...owner, signal: viewSignal });
+        outputs.set(viewSignal, output);
       }
       void output.load(owner.task.outputCursor);
       return {
@@ -247,16 +234,11 @@ function setup(ctx: Context) {
   );
 
   const TaskRow = slots.bind(
-    (owner: OutputProps & { now: number; expanded: boolean; toggle(): void }) => ({
+    (owner: OutputProps & { now: number; expanded: boolean; toggle(): void }, viewSignal) => ({
       hooks: { labels: presentation },
       Output,
       cancel: () =>
-        remoteCall(
-          ctx,
-          backgroundEndpoints.cancel,
-          { id: owner.sessionId, work: owner.task.id },
-          owner.signal,
-        ),
+        remoteCall(ctx, backgroundEndpoints.cancel, { id: owner.sessionId, work: owner.task.id }, viewSignal),
       report,
     }),
     function TaskRow({

@@ -1,18 +1,18 @@
 import type { Context } from 'mini-harness/cordis';
+import { createNotifier } from '@mini-harness/ui-runtime/observable';
 import type { SettingsGroup, SettingsSection } from './api.ts';
 
 /** Sections own metadata and render locations; the Slot registry owns every view. */
 export class SettingsSections {
   private readonly groups = new Map<string, SettingsGroup>();
-  private readonly listeners = new Set<() => void>();
+  private readonly notifications: ReturnType<typeof createNotifier>;
   private snapshot: readonly SettingsGroup[] = [];
 
-  constructor(private readonly ctx: Context) {}
+  constructor(ctx: Context) {
+    this.notifications = createNotifier(ctx.fiber.signal, (error) => ctx.logger.error(error));
+  }
   getSnapshot = () => this.snapshot;
-  subscribe = (notify: () => void) => {
-    this.listeners.add(notify);
-    return () => this.listeners.delete(notify);
-  };
+  subscribe = (notify: () => void) => this.notifications.subscribe(notify);
 
   registerSection(caller: Context, section: SettingsSection) {
     caller.effect(() => {
@@ -33,12 +33,6 @@ export class SettingsSections {
     this.snapshot = [...this.groups.values()]
       .filter(({ outlet }) => outlet.getSnapshot().length > 0)
       .sort((a, b) => (a.section.order ?? 100) - (b.section.order ?? 100));
-    for (const notify of this.listeners) {
-      try {
-        notify();
-      } catch (error) {
-        this.ctx.logger.error(error);
-      }
-    }
+    this.notifications.notify();
   }
 }

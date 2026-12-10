@@ -102,7 +102,7 @@ test('binds committed views, selects snapshots and inherits child slot lifetimes
   await page.goto(host.url);
   const result = await page.evaluate(
     async ({ binding, slots }) => {
-      const { createElement, StrictMode, Suspense } = await import('react');
+      const { createElement, StrictMode, Suspense, useState } = await import('react');
       const { createRoot } = await import('react-dom/client');
       const { bindView } = await import(binding);
       const { Slot } = await import(slots);
@@ -123,16 +123,42 @@ test('binds committed views, selects snapshots and inherits child slot lifetimes
         },
       };
       const acquired: AbortSignal[] = [];
+      const leases = new Map<string, number>();
       const localeSnapshot = { revision: 0 };
       let renders = 0;
+      let paired = true;
+      let viewSignal: AbortSignal | undefined;
+      let injectedViewSignal: AbortSignal | undefined;
       const Bound = bindView(
-        ({ signal }: { signal: AbortSignal }) => {
+        ({ signal, resource }: { signal: AbortSignal; resource: string }, view: AbortSignal) => {
+          injectedViewSignal = view;
           acquired.push(signal);
-          return { hooks: { status: source } };
+          leases.set(resource, (leases.get(resource) ?? 0) + 1);
+          signal.addEventListener('abort', () => leases.set(resource, leases.get(resource)! - 1), {
+            once: true,
+          });
+          return { hooks: { status: source }, bindingResource: resource };
         },
-        ({ useStatus }: { useStatus: <T>(select: (value: typeof snapshot) => T) => T }) => {
+        ({
+          signal,
+          resource,
+          bindingResource,
+          useStatus,
+        }: {
+          signal: AbortSignal;
+          resource: string;
+          bindingResource: string;
+          useStatus: <T>(select: (value: typeof snapshot) => T) => T;
+        }) => {
           renders++;
-          return createElement('span', null, useStatus((value) => value.selected).text);
+          paired &&= resource === bindingResource;
+          viewSignal = signal;
+          const [local, setLocal] = useState(0);
+          return createElement(
+            'span',
+            { 'data-local': local, onClick: () => setLocal(local + 1) },
+            useStatus((value) => value.selected).text,
+          );
         },
         {
           namespace: 'common',
@@ -153,13 +179,15 @@ test('binds committed views, selects snapshots and inherits child slot lifetimes
         createElement(
           Suspense,
           { fallback: null },
-          createElement(Bound, { signal: lifetime.signal }),
+          createElement(Bound, { signal: lifetime.signal, resource: 'A' }),
           createElement(Pending),
         ),
       );
       await settle();
       const abandonedAcquisitions = acquired.length;
-      root.render(createElement(StrictMode, null, createElement(Bound, { signal: lifetime.signal })));
+      root.render(
+        createElement(StrictMode, null, createElement(Bound, { signal: lifetime.signal, resource: 'A' })),
+      );
       await settle();
       const committedRenders = renders;
       snapshot = { ...snapshot, unrelated: 1 };
@@ -170,6 +198,19 @@ test('binds committed views, selects snapshots and inherits child slot lifetimes
       for (const notify of notifications) notify();
       await settle();
       const selectedText = container.textContent;
+      container.querySelector('span')!.click();
+      await settle();
+      const beforeReplacement = viewSignal;
+      root.render(
+        createElement(StrictMode, null, createElement(Bound, { signal: lifetime.signal, resource: 'B' })),
+      );
+      await settle();
+      const replacement = {
+        leases: Object.fromEntries(leases),
+        local: container.querySelector('span')!.dataset.local,
+        stableView: viewSignal === beforeReplacement && injectedViewSignal === viewSignal,
+        paired,
+      };
 
       const ancestor = new AbortController();
       let descendant: AbortSignal | undefined;
@@ -223,6 +264,7 @@ test('binds committed views, selects snapshots and inherits child slot lifetimes
         abandonedAcquisitions,
         unrelatedRenders,
         selectedText,
+        replacement,
         childRevoked,
         subscriptions: notifications.size,
         released: acquired.length > 0 && acquired.every((signal) => signal.aborted),
@@ -237,6 +279,7 @@ test('binds committed views, selects snapshots and inherits child slot lifetimes
     abandonedAcquisitions: 0,
     unrelatedRenders: 0,
     selectedText: 'Changed',
+    replacement: { leases: { A: 0, B: 1 }, local: '1', stableView: true, paired: true },
     childRevoked: true,
     subscriptions: 0,
     released: true,

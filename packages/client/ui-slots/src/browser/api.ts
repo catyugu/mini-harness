@@ -89,9 +89,9 @@ declare module 'mini-harness/cordis' {
         view: ComponentType<SlotViewProps & SlotOwnerProps<N>>,
         options?: SlotOptions<N>,
       ): () => void;
-      /** Bind observables and localized copy; no service or source reaches a component. */
+      /** Bindings own injected resources; the second argument supplies the stable view lifetime. */
       bind<P extends object, I extends Injection, N extends LocaleNamespace>(
-        inject: (owner: P) => I,
+        inject: (owner: P, viewSignal: AbortSignal) => I,
         View: ComponentType<P & BoundProps<I> & PropsLocale<N>>,
         namespace: N,
         children?: SlotChildren,

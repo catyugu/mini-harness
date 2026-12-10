@@ -223,13 +223,10 @@ export function registerHistory(ctx: Context) {
     },
     'conversation',
   );
-  const preview = {
-    getSnapshot: () => Boolean(ctx.get('miniFilePreview')),
-    subscribe: (listener: () => void) =>
-      ctx.on('internal/service', (name) => {
-        if (name === 'miniFilePreview') listener();
-      }),
-  };
+  const previewChanged = (listener: () => void) =>
+    ctx.on('internal/service', (name) => {
+      if (name === 'miniFilePreview') listener();
+    });
   const t = ctx.locale.bind('conversation');
   const report = (message: unknown) => ctx.emit('conversation/feedback', message);
   const openPath = (path: string) => {
@@ -254,30 +251,31 @@ export function registerHistory(ctx: Context) {
         name: file.name,
         mimeType: file.mimeType,
       };
-      const preview = ctx.get('miniFilePreview');
       return {
         hooks: {
           image: imageMimeType.test(file.mimeType)
             ? sessions.attachment(visit.sessionId, file.id, signal)
             : emptyImage,
+          target: {
+            getSnapshot: () => ctx.get('miniFilePreview')?.target(resource, visit.workspaceId).kind,
+            subscribe: previewChanged,
+          },
         },
-        popup: preview?.target(resource, visit.workspaceId).kind === 'tab' ? undefined : ('dialog' as const),
-        open: preview
-          ? () => {
-              if (!signal.aborted) preview.open(resource, visit.workspaceId);
-            }
-          : undefined,
+        open: () => {
+          if (!signal.aborted) ctx.get('miniFilePreview')?.open(resource, visit.workspaceId);
+        },
       };
     },
-    function StoredFile({ file, useImage, popup, open, t, formatError }) {
+    function StoredFile({ file, useImage, useTarget, open, t, formatError }) {
       const image = useImage((value) => value);
+      const target = useTarget((value) => value);
       return (
         <FileAttachment
           file={file}
           data={image.data}
           error={image.error === undefined ? undefined : formatError(image.error)}
-          popup={popup}
-          open={open}
+          popup={target && target !== 'tab' ? 'dialog' : undefined}
+          open={target ? open : undefined}
           t={t}
         />
       );
@@ -296,7 +294,6 @@ export function registerHistory(ctx: Context) {
           composer,
           sessions,
           recordViews: recordOutlet,
-          preview,
         },
         mountMarkdown: ctx.miniMarkdown.mount,
         footerOutlet,
@@ -305,7 +302,15 @@ export function registerHistory(ctx: Context) {
         openPath,
         report,
         markViewed: (id: string, result: string) => sessions.markViewed(id, result),
-        retry: () => composer.retry(),
+        retry() {
+          const visit = current.signal;
+          void current
+            .current()
+            ?.retry(composer.getSnapshot().options)
+            .catch((error) => {
+              if (!owner.signal.aborted && !visit.aborted) report(error);
+            });
+        },
         visitSignal: () => ctx.miniSessions.current.signal,
       }),
       function History({
@@ -317,7 +322,6 @@ export function registerHistory(ctx: Context) {
         useComposer,
         useSessions,
         useRecordViews,
-        usePreview,
         footerOutlet,
         recordOutlet,
         StoredFile,
@@ -337,7 +341,6 @@ export function registerHistory(ctx: Context) {
         const sending = useComposer((value) => value.awaitingAcceptance);
         const sessions = useSessions((value) => value);
         const recordViews = useRecordViews((value) => value);
-        usePreview((value) => value);
         const viewport = useRef<HTMLElement>(null);
         const messages = useRef<HTMLDivElement>(null);
         const resultEnd = useRef<HTMLSpanElement>(null);

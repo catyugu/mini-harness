@@ -34,12 +34,12 @@ const setup = (ctx: Context) => {
   slots.register(
     'conversation.message-footer',
     slots.bind(
-      (owner: MessageFooterContext) => ({
+      (owner: MessageFooterContext, viewSignal) => ({
         async run() {
           if (owner.target.type !== 'user-message') return;
           await ctx.miniComposer.beginEdit(
             { sessionId: owner.sessionId, message: owner.target.message, expectedLeafId: owner.leafId },
-            owner.signal,
+            viewSignal,
           );
         },
       }),
@@ -61,14 +61,14 @@ const setup = (ctx: Context) => {
   slots.register(
     'conversation.message-footer',
     slots.bind(
-      (owner: MessageFooterContext) => ({
+      (owner: MessageFooterContext, viewSignal) => ({
         available: forkPoint(owner.target) !== undefined,
         async run() {
           const source = forkPoint(owner.target);
           if (!source) return;
           const visit = ctx.miniSessions.current.signal;
           const operation = new AbortController();
-          const signal = AbortSignal.any([owner.signal, ctx.fiber.signal, operation.signal]);
+          const signal = AbortSignal.any([viewSignal, ctx.fiber.signal, operation.signal]);
           try {
             const fork = await ctx.miniSessions.acquire(owner.sessionId, signal).fork(source);
             await ctx.miniSessions.refresh(fork.id);

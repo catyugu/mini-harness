@@ -4,6 +4,7 @@ import { useLayoutEffect, useRef } from 'react';
 import { Service, type Context } from 'mini-harness/cordis';
 import { Button, closeOnBackdrop, Icon, IconButton } from '@mini-harness/ui-components';
 import type { SlotViewProps } from '@mini-harness/ui-slots/browser/api';
+import { createNotifier } from '@mini-harness/ui-runtime/observable';
 import { SettingsSections } from './registry.ts';
 import type { SettingsSection } from './api.ts';
 import { en, zh } from './locale.ts';
@@ -18,24 +19,15 @@ function setup(ctx: Context) {
   ctx.locale.register('settings', { en, zh });
   const sections = new SettingsSections(ctx);
   const plugins = ctx.miniSlots.declare('settings.plugin', 'keyed');
-  const listeners = new Set<() => void>();
+  const { subscribe, notify } = createNotifier(ctx.fiber.signal, (error) => ctx.logger.error(error));
   let state: DialogState | undefined;
   const source = {
     getSnapshot: () => state,
-    subscribe(notify: () => void) {
-      listeners.add(notify);
-      return () => listeners.delete(notify);
-    },
+    subscribe,
   };
   function update(next?: DialogState) {
     state = next;
-    for (const notify of listeners) {
-      try {
-        notify();
-      } catch (error) {
-        ctx.logger.error(error);
-      }
-    }
+    notify();
   }
   function open(id?: string) {
     const selected = sections.getSnapshot().some(({ section }) => section.id === id) ? id : undefined;

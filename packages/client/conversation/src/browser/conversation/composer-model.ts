@@ -356,11 +356,5 @@ export function createComposerModel(ctx: Context): ComposerModel {
       });
     },
     send,
-    async retry() {
-      const session = selected.current();
-      const current = draft();
-      if (session && !busy())
-        await withSubmission(entry(), current, () => session.retry(current.content.options));
-    },
   };
 }

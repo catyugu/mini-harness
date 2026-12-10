@@ -2,6 +2,37 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Context } from 'mini-harness/cordis';
 import { createResourceProvider } from '../src/browser/resource.ts';
+import { createNotifier } from '../src/browser/observable.ts';
+
+test('observable callbacks dispose independently, isolate errors and stop with their owner', () => {
+  const owner = new AbortController(),
+    consumer = new AbortController();
+  const errors: unknown[] = [];
+  const notifications = createNotifier(owner.signal, (error) => errors.push(error));
+  let calls = 0;
+  const callback = () => calls++;
+  const dispose = notifications.subscribe(callback);
+  const failure = new Error('Observer failed');
+  notifications.subscribe(() => {
+    throw failure;
+  });
+  notifications.subscribe(callback, consumer.signal);
+  notifications.notify();
+  assert.equal(calls, 2);
+  dispose();
+  notifications.notify();
+  assert.equal(calls, 3);
+  consumer.abort();
+  notifications.notify();
+  assert.equal(calls, 3);
+  assert.deepEqual(errors, [failure, failure, failure]);
+  owner.abort();
+  notifications.subscribe(callback);
+  notifications.notify();
+  assert.equal(calls, 3);
+  assert.equal(errors.length, 3);
+});
+
 function deferred<T>() {
   let resolve!: (value: T) => void;
   const promise = new Promise<T>((accept) => {

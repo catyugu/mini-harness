@@ -11,6 +11,7 @@ import type { SlotViewProps, TranslateNS } from '@mini-harness/ui-slots/browser/
 import { Icon, IconButton, usePopover, type FloatingOptions } from '@mini-harness/ui-components';
 import { remoteCall } from '@mini-harness/ui-runtime/remote';
 import { createResourceProvider } from '@mini-harness/ui-runtime/resource';
+import { createNotifier } from '@mini-harness/ui-runtime/observable';
 import type { MountMarkdown } from '@mini-harness/ui-markdown';
 import { contextEndpoints } from '@mini-harness/context-management/endpoints';
 import { Check } from 'typebox/value';
@@ -138,22 +139,7 @@ function mountStats(ctx: Context, defaults: () => ContextSettings) {
   const t = ctx.locale.bind('context');
   const signal = ctx.fiber.signal;
   const drafts = new Map<string, ContextSettings>();
-  const listeners = new Set<() => void>();
-  const publish = () => {
-    for (const listener of listeners) {
-      try {
-        listener();
-      } catch (error) {
-        ctx.logger.error(error);
-      }
-    }
-  };
-  const subscribe = (listener: () => void) => {
-    listeners.add(listener);
-    return () => {
-      listeners.delete(listener);
-    };
-  };
+  const { subscribe, notify: publish } = createNotifier(signal, (error) => ctx.logger.error(error));
   const resources = createResourceProvider(
     {
       key: (id: string) => id,

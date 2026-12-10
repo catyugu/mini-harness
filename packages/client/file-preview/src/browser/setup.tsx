@@ -1,6 +1,7 @@
 import './style.css';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createResourceProvider, type ResourceSnapshot } from '@mini-harness/ui-runtime/resource';
+import { createNotifier } from '@mini-harness/ui-runtime/observable';
 import type { SlotViewProps, SnapshotSelector, PropsLocale } from '@mini-harness/ui-slots/browser/api';
 import type { RightTabViewProps } from '@mini-harness/ui-layout/browser/api';
 import { en, zh } from './locale.ts';
@@ -432,11 +433,7 @@ function setup(ctx: Context) {
     title: nameOf,
     View: TabView,
   });
-  const events = new EventTarget();
-  const subscribe = (notify: () => void) => {
-    events.addEventListener('change', notify);
-    return () => events.removeEventListener('change', notify);
-  };
+  const { subscribe, notify } = createNotifier(lifetime, (error) => ctx.logger.error(error));
   let nextId = 0;
   let modal:
     | { id: number; resource: PreviewResource; kind: 'media' | 'dialog'; signal: AbortSignal; close(): void }
@@ -515,11 +512,11 @@ function setup(ctx: Context) {
       () => {
         if (modal !== request) return;
         modal = undefined;
-        events.dispatchEvent(new Event('change'));
+        notify();
       },
       { once: true },
     );
-    events.dispatchEvent(new Event('change'));
+    notify();
   }
   ctx.provide('miniFilePreview', { target: previewTarget, open });
 }

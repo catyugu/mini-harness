@@ -11,6 +11,7 @@ import { en, zh } from './locale.ts';
 import { workspaceDialogs } from './workspace/dialogs.tsx';
 import { sessionHierarchy, workspaceTree } from './navigation-tree.ts';
 import { SessionTree, type SessionTreeOptions } from './sessions.tsx';
+import { createNotifier } from '@mini-harness/ui-runtime/observable';
 
 const collapseKey = 'mini-harness-collapsed-workspaces';
 const menuPlacement: FloatingOptions = {};
@@ -183,31 +184,18 @@ export function sessionNavigation(ctx: Context) {
     let value: ReadonlyMap<string, SessionSearchResult> = new Map();
     let request: AbortController | undefined;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const listeners = new Set<() => void>();
-    const notify = () => {
-      for (const listener of listeners) {
-        try {
-          listener();
-        } catch (error) {
-          ctx.logger.error(error);
-        }
-      }
-    };
+    const { notify, subscribe } = createNotifier(signal, (error) => ctx.logger.error(error));
     signal.addEventListener(
       'abort',
       () => {
         clearTimeout(timer);
         request?.abort();
-        listeners.clear();
       },
       { once: true },
     );
     return {
       getSnapshot: () => value,
-      subscribe(listener: () => void) {
-        listeners.add(listener);
-        return () => listeners.delete(listener);
-      },
+      subscribe,
       search(text: string) {
         clearTimeout(timer);
         request?.abort();

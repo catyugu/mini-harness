@@ -14,6 +14,7 @@ import { RemoteStore } from '@mini-harness/ui-runtime/remote-store';
 export async function setupSessionData(ctx: Context) {
   const byRecent = (a: SessionSummary, b: SessionSummary) => b.updatedAt.localeCompare(a.updatedAt);
   const sessions = new RemoteStore(
+    ctx.fiber.signal,
     async () => (await remoteCall(ctx, conversationEndpoints.summaries, {})).sort(byRecent),
     {
       fetch: (ids) => remoteCall(ctx, conversationEndpoints.summaries, { id: [...ids] }),

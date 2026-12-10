@@ -32,15 +32,15 @@ See [UI Layout](../ui-layout/README.md) for application outlets and the [registr
 
 ## Binding observables and locale
 
-Use `miniSlots.bind(inject, View, namespace)` during plugin setup. After React commits a mounted view, `inject` supplies business callbacks and `hooks` sources implementing `getSnapshot` / `subscribe`. It receives the mounted lifetime signal for acquiring resources from their owning provider. Suspended or abandoned renders acquire nothing; injection failure and StrictMode cleanup revoke any acquired resources. Ordinary owner-prop updates reuse the lifetime while updating injected actions.
+Use `miniSlots.bind(inject, View, namespace)` during plugin setup. After React commits a mounted view, `inject(owner, viewSignal)` supplies business callbacks and `hooks` sources implementing `getSnapshot` / `subscribe`. `owner.signal` belongs to that committed binding: acquire descriptor-dependent resources with this signal. A replacement binding acquires its resources before releasing the previous binding, so the same resource remains shared across ordinary prop changes. Rendered props and injected actions always come from the same committed binding. Suspended or abandoned renders acquire nothing; injection failure, replacement and unmount revoke the corresponding resources.
 
-The React key or supplied parent signal must change when a view's resource identity changes. A tab uses workspace plus its canonical resource key; a dialog uses its own opening identity. Updating an active flag or streamed content keeps that identity and lifetime. A model following a changing selection uses `ResourceProvider.follow` to replace its lease without remounting the view.
+The second argument, `viewSignal`, remains stable across owner-prop updates and is also the signal passed to the React view and inherited by child outlets. Use it for state whose identity is the entire view, such as a tab's expansion intent or one task's incremental output cursor; the React key or parent signal must represent that identity. Updating an active flag or streamed content retains local UI state. StrictMode cleanup still revokes the old mounted lifetime. A model following a changing selection uses `ResourceProvider.follow` to replace its lease without remounting the view.
 
 The Renderer turns each source into a typed `useName(selector)` hook, owns the underlying subscription and injects the namespace's `t` plus `text(LocalizedText)`. The wrapped component receives no Context or source service. Namespaces augment `LocaleNamespaceMap`, so unavailable translation keys are type errors.
 
 Each subscription compares the selected snapshot with `Object.is`, so updating an unrelated source field does not rerender a consumer whose selected value retains identity. The renderer also caches a selector result for an unchanged source snapshot, including object results. Select an existing stable part of a source rather than allocating a new object to represent an unchanged value. Locale invalidation re-renders text without replacing Slot instances or losing local drafts. The generic Slot component is the only outlet renderer; Feature code must not create another hook bridge, subscription adapter or root.
 
-The existing [rendering scenarios](../../../test/browser/rendering.spec.ts) verify commit-only acquisition, selected-snapshot updates, inherited child revocation and cleanup, alongside Markdown rendering.
+The existing [rendering scenarios](../../../test/browser/rendering.spec.ts) verify commit-only acquisition, prop-driven resource replacement without remounting UI state, selected-snapshot updates, inherited child revocation and cleanup, alongside Markdown rendering.
 
 ## 渲染器职责
 

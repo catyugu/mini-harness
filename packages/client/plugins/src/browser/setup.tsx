@@ -8,6 +8,7 @@ import type { PluginMetadata } from '@mini-harness/plugins/metadata';
 import { pluginEndpoints } from '@mini-harness/plugins/endpoints';
 import { patchSettings } from '@mini-harness/settings/endpoints';
 import { RemoteStore } from '@mini-harness/ui-runtime/remote-store';
+import { createNotifier } from '@mini-harness/ui-runtime/observable';
 import { Button, Icon } from '@mini-harness/ui-components';
 import { en, zh } from './locale.ts';
 
@@ -64,29 +65,18 @@ function Toggle({
 const setup = async (ctx: Context) => {
   ctx.locale.register('plugins', { en, zh });
   const { miniPages: pages, miniSettings: settings, miniBrowserProfile: browserProfile } = ctx;
-  const plugins = new RemoteStore(() => remoteCall(ctx, pluginEndpoints.list, {}));
+  const plugins = new RemoteStore(ctx.fiber.signal, () => remoteCall(ctx, pluginEndpoints.list, {}));
   await plugins.refresh();
   ctx.miniProjections.register('plugins', plugins);
-  const listeners = new Set<() => void>();
+  const notifications = createNotifier(ctx.fiber.signal, (error) => ctx.logger.error(error));
   let state: ControlState = { visit: 0, failures: {} };
   const controls = {
     getSnapshot: () => state,
-    subscribe(listener: () => void) {
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-      };
-    },
+    subscribe: notifications.subscribe,
   };
   function publish(next: ControlState) {
     state = next;
-    for (const listener of listeners) {
-      try {
-        listener();
-      } catch (error) {
-        ctx.logger.error(error);
-      }
-    }
+    notifications.notify();
   }
   function failures() {
     publish({

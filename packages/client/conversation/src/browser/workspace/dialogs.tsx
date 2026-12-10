@@ -5,6 +5,7 @@ import type { DirectoryListing } from '@mini-harness/client-workspaces/browser/a
 import type { DialogViewProps } from '@mini-harness/ui-layout/browser/api';
 import { Button, Icon } from '@mini-harness/ui-components';
 import { en, zh } from '../locale.ts';
+import { createNotifier } from '@mini-harness/ui-runtime/observable';
 
 type AddWorkspace = (record: WorkspaceRecord) => void;
 type PickerProps = DialogViewProps<{ path: string; onAdd: AddWorkspace }>;
@@ -28,17 +29,11 @@ export function workspaceDialogs(ctx: Context, sessions: () => readonly { worksp
       status: undefined,
     };
     let browsing: AbortController | undefined;
-    const listeners = new Set<() => void>();
+    const { notify, subscribe } = createNotifier(owner.signal, (error) => ctx.logger.error(error));
     function update(patch: Partial<typeof state>) {
       if (owner.signal.aborted) return;
       state = { ...state, ...patch };
-      for (const notify of listeners) {
-        try {
-          notify();
-        } catch (error) {
-          ctx.logger.error(error);
-        }
-      }
+      notify();
     }
     async function browse(path: string) {
       browsing?.abort();
@@ -54,21 +49,10 @@ export function workspaceDialogs(ctx: Context, sessions: () => readonly { worksp
         if (!lifetime.aborted) update({ busy: false });
       }
     }
-    owner.signal.addEventListener(
-      'abort',
-      () => {
-        browsing?.abort();
-        listeners.clear();
-      },
-      { once: true },
-    );
     void browse(owner.data.path);
     return {
       getSnapshot: () => state,
-      subscribe(listener: () => void) {
-        listeners.add(listener);
-        return () => listeners.delete(listener);
-      },
+      subscribe,
       browse,
       edit(path: string) {
         browsing?.abort();
@@ -95,11 +79,11 @@ export function workspaceDialogs(ctx: Context, sessions: () => readonly { worksp
   const picker = dialogs.create<{ path: string; onAdd: AddWorkspace }>(
     { en: en.addWorkspace, zh: zh.addWorkspace },
     slots.bind(
-      (owner: PickerProps) => {
-        let model = models.get(owner.signal);
+      (owner: PickerProps, viewSignal) => {
+        let model = models.get(viewSignal);
         if (!model) {
-          model = createPicker(owner);
-          models.set(owner.signal, model);
+          model = createPicker({ ...owner, signal: viewSignal });
+          models.set(viewSignal, model);
         }
         return { hooks: { picker: model }, browse: model.browse, edit: model.edit, save: model.save };
       },

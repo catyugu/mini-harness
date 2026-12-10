@@ -1,6 +1,6 @@
 import type { InputMessage, LiveRecord, RunHistoryEntry } from '@mini-harness/conversation/stream';
 import type { MessageContent, ViewMessage } from '@mini-harness/conversation/message';
-import type { Observable } from '@mini-harness/ui-runtime/observable';
+import { createNotifier, type Observable } from '@mini-harness/ui-runtime/observable';
 import type { RecordPlacement } from '../history-api.tsx';
 import type { SessionState } from '../session-data/api.ts';
 
@@ -58,7 +58,7 @@ export function createTimeline(
   let last: RunHistoryEntry | undefined;
   let previous: Readonly<SessionState>['data'];
   let definitions: readonly { key: string; metadata?: RecordPlacement }[] = [];
-  const listeners = new Set<() => void>();
+  const { notify, subscribe } = createNotifier(signal);
   function update() {
     const data = session.getSnapshot()?.data;
     const views = renderers.getSnapshot();
@@ -145,7 +145,7 @@ export function createTimeline(
     turn = active;
     rows = [...prefix, ...tail, ...entries.slice(count).filter((entry) => entry.type === 'input')];
     previous = data;
-    for (const listener of listeners) listener();
+    notify();
   }
   update();
   const stopSession = session.subscribe(update);
@@ -155,17 +155,11 @@ export function createTimeline(
     () => {
       stopSession();
       stopRenderers();
-      listeners.clear();
     },
     { once: true },
   );
   return {
     getSnapshot: () => rows,
-    subscribe(listener: () => void) {
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-      };
-    },
+    subscribe,
   };
 }

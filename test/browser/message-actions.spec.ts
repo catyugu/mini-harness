@@ -202,6 +202,13 @@ test('a rejected image draft stays with its conversation and can be sent again',
 
 test('unbound draft and stored attachments open the same preview dialog', async ({ page, launch }) => {
   const { host } = await launch();
+  async function enablePreview(enabled: boolean) {
+    const response = await page.request.patch(host.url + '/api/settings', {
+      headers: { Authorization: 'Bearer ' + host.token },
+      data: { patches: [{ id: 'file-preview', disabled: !enabled }] },
+    });
+    expect(response.ok()).toBe(true);
+  }
   const created = await page.request.post(host.url + '/api/sessions', {
     headers: { Authorization: 'Bearer ' + host.token },
     data: { workspaceId: null },
@@ -217,8 +224,23 @@ test('unbound draft and stored attachments open the same preview dialog', async 
   await page.getByRole('button', { name: 'Preview note.txt' }).click();
   await expect(preview.getByText('Preview this note')).toBeVisible();
   await page.keyboard.press('Escape');
+  await enablePreview(false);
+  await expect(page.getByRole('button', { name: 'Preview note.txt' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Remove note.txt' })).toBeVisible();
+  await enablePreview(true);
+  await page.getByRole('button', { name: 'Preview note.txt' }).click();
+  await expect(preview.getByText('Preview this note')).toBeVisible();
+  await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Send', exact: true }).click();
   await expect(page.locator('.message.assistant')).toHaveText('Mock response');
+  await page.locator('.message-row.user').getByRole('button', { name: 'Preview note.txt' }).click();
+  await expect(preview.getByText('Preview this note')).toBeVisible();
+  await enablePreview(false);
+  await expect(preview).toHaveCount(0);
+  await expect(
+    page.locator('.message-row.user').getByRole('button', { name: 'Preview note.txt' }),
+  ).toHaveCount(0);
+  await enablePreview(true);
   await page.locator('.message-row.user').getByRole('button', { name: 'Preview note.txt' }).click();
   await expect(preview.getByText('Preview this note')).toBeVisible();
 });
