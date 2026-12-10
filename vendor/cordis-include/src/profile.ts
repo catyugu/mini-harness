@@ -44,9 +44,6 @@ export interface ProfileConfigurationStore {
 export type ProfileEntry = Partial<Omit<EntryOptions, 'id' | 'resources' | 'placement'>> & {
   id: string;
   required?: boolean;
-  browser?: string | false;
-  browserFor?: string;
-  browserSource?: string;
 };
 
 export interface ProfileConfiguration {

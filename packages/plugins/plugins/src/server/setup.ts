@@ -9,18 +9,18 @@ import { entryAddress } from '@mini-harness/plugin-api/entry-address';
 import type { PluginMetadata } from '../shared/metadata.ts';
 
 function presentation(declaration: ProfileEntry): PluginInfo & { metadataError?: string } {
-  const { id, name, browser, source, browserSource } = declaration;
+  const { id, name, source } = declaration;
   const fallback = {
     title: id.replace(/(^|[-:])(\w)/g, (_, prefix, letter) => (prefix ? ' ' : '') + letter.toUpperCase()),
     description: '',
   };
-  const specifier = name ?? browser;
+  const specifier = name;
   if (!specifier || specifier.startsWith('.') || isAbsolute(specifier) || specifier.includes(':'))
     return fallback;
   try {
     let url: string;
     try {
-      url = resolveModule(specifier + '/locale/en.json', name ? source : browserSource);
+      url = resolveModule(specifier + '/locale/en.json', source);
     } catch (error) {
       if (
         ['ERR_PACKAGE_PATH_NOT_EXPORTED', 'ERR_MODULE_NOT_FOUND'].includes(
@@ -75,10 +75,9 @@ export function setup(ctx: Context) {
     }),
   );
   ctx.harnessRoutes.register('GET', '/api/plugins', (): PluginMetadata[] => {
-    const { ui, errors } = gateway.bootstrap();
-    const published = new Set(ui.map(({ id }) => id));
+    const { errors } = gateway.bootstrap();
     return profile.settings.plugins.map((declaration) => {
-      const { id, name: module, browser } = declaration;
+      const { id, name: module } = declaration;
       const entry = loader.get(id);
       const disabled = entry ? entry.disabled : declaration.disabled === true;
       const error = entry?.error !== undefined ? String(entry.error) : errors?.[id];
@@ -87,7 +86,7 @@ export function setup(ctx: Context) {
       let state: PluginMetadata['state'] = 'inactive';
       if (disabled) state = 'disabled';
       else if (error) state = 'failed';
-      else if (entry?.active || published.has(id)) state = 'ready';
+      else if (entry?.active) state = 'ready';
       return {
         id,
         title,
@@ -95,7 +94,7 @@ export function setup(ctx: Context) {
         ...(icon === undefined ? {} : { icon }),
         ...(module === undefined ? {} : { module }),
         ...(diagnostic === undefined ? {} : { error: diagnostic }),
-        external: !(module || browser || '').startsWith('mini-harness/plugins/'),
+        external: !(module || '').startsWith('mini-harness/plugins/'),
         state,
       };
     });

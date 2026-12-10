@@ -89,8 +89,6 @@ const fields = new Set([
   'isolate',
   'intercept',
   'required',
-  'browser',
-  'browserFor',
 ]);
 
 function checkEntry(value: unknown, patch = false) {
@@ -99,12 +97,12 @@ function checkEntry(value: unknown, patch = false) {
     if (!fields.has(key) && !(patch && key === 'insert'))
       throw invalid('Invalid Profile entry field: ' + key);
   }
-  const { id, name, group, config, disabled, inject, isolate, intercept, browser, browserFor, required } =
+  const { id, name, group, config, disabled, inject, isolate, intercept, required } =
     value;
   if (id != null && (typeof id !== 'string' || !id || id.includes('/')))
     throw invalid('Invalid Profile entry ID');
   if (name != null && (typeof name !== 'string' || !name)) throw invalid('Invalid Profile plugin name');
-  if (!patch && !name && !browser) throw invalid('Profile entry requires a plugin name or browser module');
+  if (!patch && !name) throw invalid('Profile entry requires a plugin name');
   if (group != null && typeof group !== 'boolean') throw invalid('Invalid group option');
   if (disabled != null && typeof disabled !== 'boolean' && !isJsExpr(disabled))
     throw invalid('Invalid disabled option');
@@ -120,9 +118,6 @@ function checkEntry(value: unknown, patch = false) {
   )
     throw invalid('Invalid isolate option');
   if (intercept != null && !mapping(intercept)) throw invalid('Invalid intercept option');
-  if (browser !== undefined && browser !== false && typeof browser !== 'string')
-    throw invalid('Invalid browser module');
-  if (browserFor !== undefined && typeof browserFor !== 'string') throw invalid('Invalid browser companion');
   if (required !== undefined && typeof required !== 'boolean') throw invalid('Invalid required option');
   if (group && !patch && !Array.isArray(config)) throw invalid('Group configuration must be an entry list');
   if (group && Array.isArray(config)) for (const row of config) checkEntry(row);
@@ -180,7 +175,6 @@ function identifyEntries(
         ...row,
         id,
         ...(row.name ? { source: file } : {}),
-        ...(row.browser === undefined ? {} : { browserSource: file }),
         ...(row.group && Array.isArray(row.config)
           ? { config: declare(row.config, [...address, 'config']) }
           : {}),
@@ -214,11 +208,8 @@ function readLayers(file: string, overlays: readonly string[], defaults = false)
   return { manifest, bundles, user, higher };
 }
 
-function declared({ file, document }: Layer): PatchOptions[] {
-  return checkPatches(document.toJS()).map((row) => ({
-    ...row,
-    ...(row.browser === undefined ? {} : { browserSource: file }),
-  }));
+function declared({ document }: Layer): PatchOptions[] {
+  return checkPatches(document.toJS());
 }
 
 function flatten(entries: readonly ProfileEntry[]): ProfileEntry[] {
@@ -251,57 +242,36 @@ function compose(
   for (const row of flatten(plugins)) {
     if (!row.id || ids.has(row.id)) throw invalid('Duplicate Profile entry ID: ' + row.id);
     ids.add(row.id);
-    if (!row.name && !row.browser)
-      throw invalid('Profile entry requires a plugin name or browser module: ' + row.id);
+    if (!row.name)
+      throw invalid('Profile entry requires a plugin name: ' + row.id);
     if (row.group && (!row.name || !Array.isArray(row.config)))
       throw invalid('Group configuration must be an entry list: ' + row.id);
-  }
-  const byId = new Map(plugins.map((plugin) => [plugin.id, plugin]));
-  const targets = new Set<string>();
-  for (const plugin of plugins) {
-    if (plugin.required && !plugin.name)
-      throw invalid('Required plugin must have a server module: ' + plugin.id);
-    if (plugin.browserFor) {
-      const target = byId.get(plugin.browserFor);
-      if (
-        !target?.name ||
-        target.id === plugin.id ||
-        target.browserFor ||
-        target.browser ||
-        targets.has(target.id)
-      )
-        throw invalid('Invalid browser companion target: ' + plugin.browserFor);
-      targets.add(target.id);
-    }
   }
   const { detached } = manifest;
   const settings: ProfileConfiguration = { plugins, ...(detached === undefined ? {} : { detached }) };
   return { settings, index, origins };
 }
 
-function serverEntry(entry: ProfileEntry, prefix = ''): EntryOptions {
+function loaderEntry(entry: ProfileEntry, prefix = ''): EntryOptions {
   const {
     id: localId,
     name,
     config,
     required: _required,
-    browser: _browser,
-    browserFor: _browserFor,
-    browserSource: _browserSource,
     ...options
   } = entry;
   const id = prefix + localId;
-  if (!name) throw invalid('Server entry requires a name: ' + id);
+  if (!name) throw invalid('Loader entry requires a name: ' + id);
   return {
     ...options,
     id,
     name,
-    config: entry.group ? config.map((child: ProfileEntry) => serverEntry(child, id + '/')) : config,
+    config: entry.group ? config.map((child: ProfileEntry) => loaderEntry(child, id + '/')) : config,
   };
 }
 
-function serverEntries(settings: ProfileConfiguration): EntryOptions[] {
-  return settings.plugins.filter(({ name }) => name).map((entry) => serverEntry(entry));
+function loaderEntries(settings: ProfileConfiguration): EntryOptions[] {
+  return settings.plugins.map((entry) => loaderEntry(entry));
 }
 
 function checkRequiredEntries(ctx: Context, { plugins }: ProfileConfiguration) {
@@ -319,14 +289,13 @@ function checkRequiredEntries(ctx: Context, { plugins }: ProfileConfiguration) {
 }
 
 function exportEntry(entry: ProfileEntry): Record<string, unknown> {
-  const { source, browserSource, id, name, config, ...rest } = entry;
+  const { source, id, name, config, ...rest } = entry;
   const printable = (name: string, from?: string) =>
     name.startsWith('./') || name.startsWith('../') ? fileURLToPath(resolveModule(name, from)) : name;
   return {
     id,
     ...rest,
     ...(name ? { name: printable(name, source) } : {}),
-    ...(rest.browser ? { browser: printable(rest.browser, browserSource) } : {}),
     ...(config === undefined ? {} : { config: rest.group ? config.map(exportEntry) : config }),
   };
 }
@@ -529,7 +498,7 @@ function profileStore(file: string, ctx: Context, patches: readonly string[]) {
         if (String(user.document) === before) return;
         const candidate = compose(manifest, all, warn).settings;
         if (masked) assertVisible(previous, compose(manifest, lower, warn).settings, candidate);
-        await composition.children(ctx, serverEntries(candidate), () => {
+        await composition.children(ctx, loaderEntries(candidate), () => {
           checkRequiredEntries(ctx, candidate);
           writeAtomic(file, String(user.document));
           accepted = candidate;
@@ -652,7 +621,7 @@ export default {
     loader.compose(ctx, (_, composition) =>
       runProfileLifecycle(loader, async () => {
         const settings = profile.settings;
-        const errors = await composition.children(ctx, serverEntries(settings));
+        const errors = await composition.children(ctx, loaderEntries(settings));
         for (const [id, error] of errors) ctx.logger.error('Plugin %s: %s', id, error);
         checkRequiredEntries(ctx, settings);
       }),
