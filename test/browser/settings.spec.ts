@@ -97,6 +97,20 @@ test('settings apply theme and context defaults and restore them after reload', 
   await expect(threshold).toHaveValue('85');
 });
 
+test('the settings dialog wraps keyboard focus at both ends', async ({ page, launch }) => {
+  const { host } = await launch();
+  await openApp(page, host);
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Settings' });
+  const close = dialog.getByRole('button', { name: 'Close settings' });
+  await close.focus();
+  await page.keyboard.press('Shift+Tab');
+  await expect(close).not.toBeFocused();
+  expect(await dialog.evaluate((node) => node.contains(document.activeElement))).toBe(true);
+  await page.keyboard.press('Tab');
+  await expect(close).toBeFocused();
+});
+
 test('primary settings actions preserve their colors on hover in both themes', async ({ page, launch }) => {
   const { host } = await launch();
   await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });

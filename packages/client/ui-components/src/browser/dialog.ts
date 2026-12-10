@@ -1,4 +1,35 @@
-export function closeOnBackdrop(dialog: HTMLDialogElement) {
+const focusable = [
+  'a[href]',
+  'button:not([disabled])',
+  'input:not([disabled])',
+  'select:not([disabled])',
+  'textarea:not([disabled])',
+  'summary',
+  '[contenteditable]:not([contenteditable="false"])',
+  '[tabindex]:not([tabindex="-1"])',
+].join(', ');
+
+function trapFocus(dialog: HTMLDialogElement) {
+  dialog.addEventListener('keydown', (event) => {
+    if (event.key !== 'Tab') return;
+    const controls = [...dialog.querySelectorAll<HTMLElement>(focusable)].filter(
+      (element) => !element.closest('[inert]') && element.getClientRects().length > 0,
+    );
+    if (!controls.length) return;
+    const first = controls[0]!;
+    const last = controls.at(-1)!;
+    const current = document.activeElement;
+    let target: HTMLElement | undefined;
+    if (!dialog.contains(current) || current === dialog) target = event.shiftKey ? last : first;
+    else if (event.shiftKey && current === first) target = last;
+    else if (!event.shiftKey && current === last) target = first;
+    if (!target) return;
+    event.preventDefault();
+    target.focus();
+  });
+}
+
+function closeOnBackdrop(dialog: HTMLDialogElement) {
   let startedOutside = false;
   const outside = (event: MouseEvent) => {
     const bounds = dialog.getBoundingClientRect();
@@ -16,4 +47,10 @@ export function closeOnBackdrop(dialog: HTMLDialogElement) {
   dialog.addEventListener('click', (event) => {
     if (startedOutside && outside(event)) dialog.close();
   });
+}
+
+/** Behavior shared by every modal dialog: backdrop dismissal and a contained Tab cycle. */
+export function activateModalDialog(dialog: HTMLDialogElement) {
+  closeOnBackdrop(dialog);
+  trapFocus(dialog);
 }
