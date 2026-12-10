@@ -1,13 +1,13 @@
 import { DomainError } from '@mini-harness/platform/errors';
 import { basename, dirname, matchesGlob, relative, resolve, sep } from 'node:path';
-import type { RootedFileAccess } from '@mini-harness/file-access/api';
+import type { FileView } from '@mini-harness/file-access/api';
 import { RE2 } from 're2-wasm';
 import ignore from 'ignore';
 
 const readLimit = 16 * 1024 * 1024;
 
 export async function readLimited(
-  files: Pick<RootedFileAccess, 'chunks'>,
+  files: Pick<FileView, 'chunks'>,
   path: string,
   limit = readLimit,
   signal?: AbortSignal,
@@ -39,7 +39,7 @@ function samePath(a: string, b: string) {
 export class FileSearch {
   constructor(
     private readonly cwd: string,
-    private readonly files: RootedFileAccess,
+    private readonly files: FileView,
   ) {}
 
   private async *walk(root: string, signal?: AbortSignal) {
@@ -57,9 +57,15 @@ export class FileSearch {
     const rootInfo = await this.files.stat(root);
     if (!rootInfo.isDirectory()) throw new Error('Search root must be a directory');
     const ancestors: string[] = [];
-    for (let dir = root; !samePath(dir, resolve(this.cwd)); ) {
-      dir = dirname(dir);
-      ancestors.unshift(dir);
+    // Inherit ignore rules from the working directory down to the search root.
+    for (let dir = root; !samePath(dir, resolve(this.cwd)); dir = dirname(dir)) {
+      const parent = dirname(dir);
+      if (samePath(parent, dir)) {
+        // The working directory is not an ancestor; its rules do not apply here.
+        ancestors.length = 0;
+        break;
+      }
+      ancestors.unshift(parent);
     }
     let inherited: Rules[] = [];
     for (const dir of ancestors) inherited = await withRules(dir, inherited);

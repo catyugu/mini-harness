@@ -1,4 +1,4 @@
-import { rootedFileAccess } from '@mini-harness/file-access/api';
+import { fileView } from '@mini-harness/file-access/api';
 import { containsPath } from '@mini-harness/platform/paths';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -9,7 +9,7 @@ import { execFileSync } from 'node:child_process';
 import { GitInspection } from '../src/server/git.ts';
 
 import { fixture } from '../../../test/support/api-fixture.ts';
-test('Git inspection includes staged, unstaged and untracked files and rejects out-of-scope files', async (t) => {
+test('Git inspection includes staged, unstaged and untracked files and rejects excluded files', async (t) => {
   const { paths, root, app } = await fixture(t);
   const access = app.runtime.ctx.harnessFileAccess;
   const git = (...args: string[]) => execFileSync('git', args, { cwd: paths.cwd, encoding: 'utf8' });
@@ -26,7 +26,7 @@ test('Git inspection includes staged, unstaged and untracked files and rejects o
   const cwd = realpathSync.native(paths.cwd);
   const inspection = new GitInspection(
     cwd,
-    rootedFileAccess(access, cwd, { exclude: (path) => containsPath(paths.home, path) }),
+    fileView(access, cwd, { exclude: (path) => containsPath(paths.home, path) }),
   );
   const changes = await inspection.changes();
   assert.equal(
@@ -45,7 +45,7 @@ test('Git inspection includes staged, unstaged and untracked files and rejects o
     (
       await new GitInspection(
         alias,
-        rootedFileAccess(access, cwd, { exclude: (path) => containsPath(paths.home, path) }),
+        fileView(access, cwd, { exclude: (path) => containsPath(paths.home, path) }),
       ).changes()
     ).available,
     true,
@@ -60,7 +60,7 @@ test('Git inspection includes staged, unstaged and untracked files and rejects o
   assert.equal(bounded.truncated, true);
   assert.match(bounded.content, /\+modified change/);
   assert.ok(Buffer.byteLength(bounded.content) < 2 * 1024 * 1024);
-  await assert.rejects(inspection.diff('../home/profiles/web/cordis.yml'));
+  await assert.rejects(inspection.diff('../home/.credentials.yaml'));
   const nestedState = join(cwd, 'private');
   mkdirSync(nestedState);
   writeFileSync(join(nestedState, 'secret.txt'), 'private contents');
@@ -70,7 +70,7 @@ test('Git inspection includes staged, unstaged and untracked files and rejects o
   await assert.rejects(
     new GitInspection(
       cwd,
-      rootedFileAccess(access, cwd, { exclude: (path) => containsPath(nestedState, path) }),
+      fileView(access, cwd, { exclude: (path) => containsPath(nestedState, path) }),
     ).diff('private/secret.txt'),
   );
   if (process.platform !== 'win32') {
@@ -78,6 +78,6 @@ test('Git inspection includes staged, unstaged and untracked files and rejects o
     writeFileSync(outside, 'outside');
     symlinkSync(outside, join(paths.cwd, 'link.txt'));
     git('add', '--', 'link.txt');
-    await assert.rejects(inspection.diff('link.txt'));
+    assert.match((await inspection.diff('link.txt')).content, /outside/);
   }
 });

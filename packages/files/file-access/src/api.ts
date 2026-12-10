@@ -4,7 +4,7 @@ import type { Stats, BigIntStats } from 'node:fs';
 import type { FileReader } from './reader.ts';
 
 export { explicitFileReader, FileTypeError, type FileReader } from './reader.ts';
-export { rootedFileAccess } from './root.ts';
+export { fileView } from './view.ts';
 
 /** The filesystem operations used by the reader and workspace views. */
 export interface FileAccessPort extends Pick<typeof fs, 'opendir' | 'mkdir' | 'link' | 'rename' | 'unlink'> {
@@ -15,7 +15,8 @@ export interface FileAccessPort extends Pick<typeof fs, 'opendir' | 'mkdir' | 'l
   open(path: string, flags: string | number, mode?: number): Promise<fs.FileHandle>;
 }
 
-export interface RootedFileAccess extends FileReader {
+/** A filesystem view with a base directory for relative paths and consumer-selected exclusions. */
+export interface FileView extends FileReader {
   validatePath(path: string): Promise<void>;
   access(path: string): Promise<void>;
   readFile(path: string): Promise<Buffer>;

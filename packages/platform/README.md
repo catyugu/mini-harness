@@ -19,7 +19,7 @@ For example, an internal persistence owner uses `writeJson` after validating its
 
 The default application directory is `~/.mini-harness`; `MINI_HARNESS_HOME` changes it. Per-workspace path derivation is a storage-location mechanism. [Workspaces](../workspaces/README.md) owns canonical workspace identities, and [Sessions](../session/sessions/README.md) owns conversation storage and recovery.
 
-Atomic file replacement does not provide a multi-file transaction, a domain lock or session-log durability. Those guarantees belong to the caller. Native filesystem access has the host process's permissions; consumers that accept relative file paths use [File Access](../files/file-access/README.md) for a confined view. Process creation and lifetime belong to [Process](../system/process/README.md).
+Atomic file replacement does not provide a multi-file transaction, a domain lock or session-log durability. Those guarantees belong to the caller. Native filesystem access has the host process's permissions; consumers that accept relative file paths use [File Access](../files/file-access/README.md) for a base-directory view with exclusions. Process creation and lifetime belong to [Process](../system/process/README.md).
 
 ## Testing
 

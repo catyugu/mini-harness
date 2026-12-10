@@ -1,16 +1,16 @@
-import { explicitFileReader, rootedFileAccess } from '@mini-harness/file-access/api';
+import { explicitFileReader, fileView } from '@mini-harness/file-access/api';
 import { containsPath } from '@mini-harness/platform/paths';
 import { ToolDenied, type ToolDefinition } from '@mini-harness/tools/api';
 import test from 'node:test';
 import { fileTools } from '../src/server/tools.ts';
 import assert from 'node:assert/strict';
 
-import { mkdirSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { fixture } from '../../../../test/support/api-fixture.ts';
 
-test('explicit reads use native paths while searches and writes use the workspace view', async (t) => {
+test('explicit reads use native paths while searches and writes use the view with exclusions', async (t) => {
   const { app, root: directory } = await fixture(t);
   const root = realpathSync.native(directory);
   const cwd = join(root, 'project');
@@ -23,12 +23,12 @@ test('explicit reads use native paths while searches and writes use the workspac
   writeFileSync(join(cwd, '.gitignore'), 'hidden.txt\n');
   writeFileSync(join(cwd, 'hidden.txt'), 'marked text');
   const access = app.runtime.ctx.harnessFileAccess;
-  const workspace = rootedFileAccess(access, cwd, {
+  const workspace = fileView(access, cwd, {
     exclude: (path) => containsPath(state, path),
   });
   const binding = {
     cwd,
-    access: () => ({ rooted: workspace, explicit: explicitFileReader(access, cwd) }),
+    access: () => ({ view: workspace, explicit: explicitFileReader(access, cwd) }),
     changed() {},
   };
   const execute = (name: keyof typeof fileTools, value: object, assertAllowed = () => {}) => {
@@ -85,9 +85,24 @@ test('explicit reads use native paths while searches and writes use the workspac
   ]);
   for (const path of ['../private/secret.txt', 'state/secret.txt']) {
     assert.match(JSON.stringify(await execute('read', { path })), /secret text/);
-    await assert.rejects(execute('write', { path, content: 'changed' }), /permitted root/);
   }
-  await assert.rejects(execute('write', { path: 'linked/secret.txt', content: 'changed' }));
-  await assert.rejects(execute('grep', { path: 'linked/secret.txt', pattern: 'secret' }));
-  await assert.rejects(execute('find', { path: privateDir, pattern: '*.txt' }));
+  await execute('write', { path: '../private/secret.txt', content: 'changed outside' });
+  assert.equal(readFileSync(join(privateDir, 'secret.txt'), 'utf8'), 'changed outside');
+  await execute('write', { path: 'linked/secret.txt', content: 'through the link' });
+  assert.equal(readFileSync(join(privateDir, 'secret.txt'), 'utf8'), 'through the link');
+  assert.match(
+    JSON.stringify(await execute('grep', { path: 'linked/secret.txt', pattern: 'through' })),
+    /through the link/,
+  );
+  assert.deepEqual((await execute('find', { path: privateDir, pattern: '*.txt' })).content, [
+    { type: 'text', text: '../private/secret.txt' },
+  ]);
+  for (const name of ['write', 'edit'] as const) {
+    const value =
+      name === 'write'
+        ? { path: 'state/secret.txt', content: 'changed' }
+        : { path: 'state/secret.txt', edits: [{ oldText: 'secret', newText: 'changed' }] };
+    await assert.rejects(execute(name, value), { message: /excluded from this view/ });
+  }
+  assert.equal(readFileSync(join(state, 'secret.txt'), 'utf8'), 'secret text');
 });
