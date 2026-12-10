@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./client-bootstrap": "./src/shared/client-bootstrap.ts",
     "./http": "./src/http.ts",
     "./projection-api": "./src/projection-api.ts",
     "./projection-notice": "./src/shared/projection-notice.ts",

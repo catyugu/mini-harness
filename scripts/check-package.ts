@@ -456,7 +456,7 @@ async function checkPackage() {
       ready: true,
       credential: true,
     });
-    const bootstrap: import('@mini-harness/ui-runtime/bootstrap').BrowserBootstrap = await (
+    const bootstrap: import('@mini-harness/transport/client-bootstrap').BrowserBootstrap = await (
       await get('/api/bootstrap')
     ).json();
     assert.doesNotMatch(JSON.stringify(bootstrap), new RegExp(secret));

@@ -6,11 +6,11 @@ Publishes the browser composition derived from the Profile and its active server
 
 The [Web Profile](../../../profiles/web.patch.yml) enables the Gateway as `core:ui`. The [manifest](src/manifest.ts) injects the Profile, Loader, routes and revision notifications.
 
-| Endpoint                          | Response                                                                                                                   |
-| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `GET /api/bootstrap`              | The browser entries and any per-entry publication errors in the [bootstrap format](../ui-runtime/src/shared/bootstrap.ts). |
-| `GET /api/changes`                | Newline-delimited JSON beginning with a revision snapshot and followed by projection change notices.                       |
-| `PATCH /api/settings/plugins/:id` | Apply a patch to the public configuration of a published Entry with a native host `Config`.                                |
+| Endpoint                          | Response                                                                                                                                    |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/bootstrap`              | The browser entries and any per-entry publication errors in Transport's [bootstrap format](../../transport/src/shared/client-bootstrap.ts). |
+| `GET /api/changes`                | Newline-delimited JSON beginning with a revision snapshot and followed by projection change notices.                                        |
+| `PATCH /api/settings/plugins/:id` | Apply a patch to the public configuration of a published Entry with a native host `Config`.                                                 |
 
 The Web listener uses `harnessGateway.asset(pathname)` to look up published plugin resources. If Cordis reactivates the listener during a Profile transaction, it reopens the active port without rotating the credential. Transport handles response framing, heartbeats and slow clients.
 

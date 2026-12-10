@@ -12,6 +12,7 @@
     "@mini-harness/ui-slots": "workspace:*",
     "@mini-harness/platform": "workspace:*",
     "@mini-harness/plugin-api": "workspace:*",
+    "@mini-harness/transport": "workspace:*",
     "@mini-harness/ui-components": "workspace:*",
     "@mini-harness/ui-runtime": "workspace:*",
     "react": "19.3.1"

@@ -2,7 +2,7 @@ import { Context, Service } from 'mini-harness/cordis';
 import { api, data, readEvents, wait, AuthenticationError } from './http.ts';
 import { browserModules } from './modules.ts';
 import { BrowserProjections } from './projections.ts';
-import type { BrowserProfile } from '../shared/bootstrap.ts';
+import type { BrowserProfile } from '@mini-harness/transport/client-bootstrap';
 import type { ProjectionNotice } from '@mini-harness/transport/projection-notice';
 
 /** A hash-only navigation does not reload ESM modules. Recover by reloading with the new credential. */

@@ -52,7 +52,7 @@
     "@mini-harness/sessions": "workspace:*",
     "@mini-harness/tasks": "workspace:*",
     "@mini-harness/tools": "workspace:*",
-    "@mini-harness/ui-runtime": "workspace:*",
+    "@mini-harness/transport": "workspace:*",
     "@playwright/test": "1.56.0",
     "@types/node": "^22.15.0",
     "dompurify": "3.4.18",

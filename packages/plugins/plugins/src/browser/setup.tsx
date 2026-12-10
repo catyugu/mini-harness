@@ -4,7 +4,7 @@ import { useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from
 import { browserRequest, payload } from '@mini-harness/ui-runtime/http';
 import { browserPluginId, browserPluginSettings } from '@mini-harness/ui-runtime/plugin-settings';
 import type { Context } from 'mini-harness/cordis';
-import type { BrowserProfile } from '@mini-harness/ui-runtime/bootstrap';
+import type { BrowserProfile } from '@mini-harness/transport/client-bootstrap';
 import type { PluginMetadata } from '../shared/metadata.ts';
 import { RemoteStore } from '@mini-harness/ui-runtime/remote-store';
 import { Button, Icon } from '@mini-harness/ui-components';

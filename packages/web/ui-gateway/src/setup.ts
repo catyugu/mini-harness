@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { DomainError } from '@mini-harness/platform/errors';
 import { assertData } from '@mini-harness/plugin-api/configuration';
-import type { BrowserProfile } from '@mini-harness/ui-runtime/bootstrap';
+import type { BrowserProfile } from '@mini-harness/transport/client-bootstrap';
 import type { Context, Fiber } from 'mini-harness/cordis';
 import { eventStream } from '@mini-harness/transport/http';
 import { browserPublication, publicConfig, type Asset } from './browser-assets.ts';

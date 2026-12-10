@@ -4,7 +4,7 @@ import { basename, dirname, extname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readPluginPackage, resolveModule } from '@mini-harness/platform/modules';
 import type { ProfileEntry } from '@mini-harness/plugin-api/configuration';
-import type { BrowserBootstrap } from '@mini-harness/ui-runtime/bootstrap';
+import type { BrowserBootstrap } from '@mini-harness/transport/client-bootstrap';
 import type { Context, LoadedModule } from 'mini-harness/cordis';
 
 export interface Asset {
