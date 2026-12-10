@@ -20,7 +20,8 @@
       name: mini-harness/plugins/ui-layout
     - id: workspace-web
       name: mini-harness/plugins/workspaces-web
-      browserFor: workspace
+    - id: ui-workspaces
+      name: mini-harness/plugins/ui-workspaces
     - id: sessions-web
       name: mini-harness/plugins/sessions-web
     - id: conversation-services
@@ -29,7 +30,8 @@
       name: mini-harness/plugins/conversation-execution-web
     - id: tool-policy-web
       name: mini-harness/plugins/tool-policy-web
-      browserFor: tool-policy
+    - id: ui-tool-policy
+      name: mini-harness/plugins/ui-tool-policy
     - id: approval-web
       name: mini-harness/plugins/approval-web
       browserFor: approval
@@ -45,7 +47,8 @@
       browserFor: context-management
     - id: background-web
       name: mini-harness/plugins/background-web
-      browserFor: background
+    - id: ui-background
+      name: mini-harness/plugins/ui-background
 - id: subagents
   browser: mini-harness/plugins/subagents-browser
 - insert:
@@ -61,7 +64,8 @@
       browserFor: terminal
     - id: skills-web
       name: mini-harness/plugins/skills-web
-      browserFor: skills
+    - id: ui-skills
+      name: mini-harness/plugins/ui-skills
     - id: settings
       name: mini-harness/plugins/ui-settings
     - id: model-admin

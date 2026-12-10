@@ -4,7 +4,10 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./sdk/conversation/permissions": "./src/browser/setup.ts"
+    "./sdk/conversation/permissions": "./src/browser/setup.ts",
+    "./plugin/ui-tool-policy": "./src/manifest.ts",
+    "./plugin/ui-tool-policy/client": "./src/browser/setup.ts",
+    "./locale/en.json": "./locale/en.json"
   },
   "dependencies": {
     "@mini-harness/client-conversation": "workspace:*",

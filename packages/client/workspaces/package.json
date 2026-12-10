@@ -10,7 +10,10 @@
     "./browser/file-views": "./src/browser/file-views.ts",
     "./browser/route": "./src/browser/route.ts",
     "./sdk/file-preview": "./src/browser/file-preview.ts",
-    "./sdk/workspaces/browser": "./src/browser/api.ts"
+    "./sdk/workspaces/browser": "./src/browser/api.ts",
+    "./plugin/ui-workspaces": "./src/manifest.ts",
+    "./plugin/ui-workspaces/client": "./src/browser/setup.ts",
+    "./locale/en.json": "./locale/en.json"
   },
   "dependencies": {
     "@mini-harness/ui-runtime": "workspace:*",

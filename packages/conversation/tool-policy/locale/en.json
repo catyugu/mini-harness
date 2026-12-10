@@ -5,8 +5,8 @@
       "description": "Restrict tools that require normal access"
     },
     "mini-harness/plugins/tool-policy-web": {
-      "title": "Tool access UI",
-      "description": "Expose conversation tool policy controls to the browser."
+      "title": "Tool access API",
+      "description": "Expose effective conversation tool access and permission updates."
     }
   }
 }

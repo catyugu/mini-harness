@@ -5,8 +5,8 @@
       "description": "Run eligible tools independently and manage their output."
     },
     "mini-harness/plugins/background-web": {
-      "title": "Background work UI",
-      "description": "Inspect and manage background work in the browser."
+      "title": "Background work API",
+      "description": "Expose independent work, output and cancellation."
     }
   }
 }
