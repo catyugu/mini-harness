@@ -11,6 +11,7 @@ import { dirname, join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { parse, stringify } from 'yaml';
 import type { ProfileEntry } from '@mini-harness/plugin-api/configuration';
+import type { PluginMetadata } from '@mini-harness/plugins/metadata';
 import { parseNpmPackResult } from './npm-pack.ts';
 import { workspaceExport, workspacePackages } from './workspace.ts';
 import { toolRecords } from '../test/support/runs.ts';
@@ -454,13 +455,32 @@ async function checkPackage() {
     const get = (path: string) => fetch(origin + path, { headers });
     const write = (path: string, method: string, body: unknown) =>
       fetch(origin + path, { method, headers, body: JSON.stringify(body) });
-    const catalog: { id: string; title: string; description: string; external: boolean }[] = await (
-      await get('/api/plugins')
-    ).json();
+    const catalog: PluginMetadata[] = await (await get('/api/plugins')).json();
     assert.equal(catalog.find(({ id }) => id === 'task-notes')?.title, 'Task notes');
     const builtins = catalog.filter(({ external }) => !external);
-    assert.equal(new Set(builtins.map(({ title }) => title)).size, builtins.length);
-    for (const { id, description } of builtins) assert.ok(description.trim(), id);
+    const modules = new Map<string, PluginMetadata>();
+    for (const plugin of builtins) {
+      assert.ok(plugin.module, plugin.id + ' must identify its native module');
+      const previous = modules.get(plugin.module);
+      if (previous) {
+        assert.deepEqual(plugin.title, previous.title, plugin.module + ' instances share title metadata');
+        assert.deepEqual(
+          plugin.description,
+          previous.description,
+          plugin.module + ' instances share description metadata',
+        );
+      } else modules.set(plugin.module, plugin);
+    }
+    for (const language of ['en', 'zh'] as const) {
+      const text = (value: PluginMetadata['title']) =>
+        typeof value === 'string' ? value : (value[language] ?? value.en);
+      const titles = [...modules.values()].map(({ title }) => text(title));
+      assert.equal(new Set(titles).size, modules.size, language + ' native module titles must be distinct');
+      for (const { id, title, description } of modules.values()) {
+        assert.ok(text(title).trim(), language + ' title: ' + id);
+        assert.ok(text(description).trim(), language + ' description: ' + id);
+      }
+    }
     const patchLabel = async (label: string) => {
       const current = await (await get('/api/settings/plugins/task-notes?target=profile')).json();
       return write('/api/settings/plugins/task-notes', 'PUT', {
