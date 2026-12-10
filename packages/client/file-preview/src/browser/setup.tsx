@@ -1,11 +1,11 @@
 import './style.css';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createResource, type Resource, type ResourceSnapshot } from '@mini-harness/ui-runtime/resource';
-import type { SlotViewProps, SnapshotSelector, TranslateNS } from '@mini-harness/ui-slots/browser/api';
+import type { SlotViewProps, SnapshotSelector, PropsLocale } from '@mini-harness/ui-slots/browser/api';
 import type { RightTabViewProps } from '@mini-harness/ui-layout/browser/api';
 import { en, zh } from './locale.ts';
 import { isCanonicalWorkspacePath, normalizeWorkspacePath } from '@mini-harness/workspaces/path';
-import { renderMarkdown } from '@mini-harness/ui-markdown';
+import { renderMarkdown, markdownLabels } from '@mini-harness/ui-markdown';
 import { actionFeedbackMs, Button, IconButton, ModalDialog } from '@mini-harness/ui-components';
 import type { Context } from 'mini-harness/cordis';
 import { codeExtensions, extension } from '@mini-harness/workspaces/file-type';
@@ -15,7 +15,7 @@ import { blobUrl, copyFileText, downloadFile, fetchContent, nameOf } from './con
 import { bindMarkdownNavigation, workspaceLinkIcon } from '@mini-harness/workspaces/navigation';
 import { Source } from './source.tsx';
 
-interface PreviewProps {
+interface PreviewProps extends PropsLocale<'preview'> {
   resource: PreviewResource;
   signal: AbortSignal;
   active: boolean;
@@ -26,8 +26,6 @@ interface PreviewProps {
   copyFile(): Promise<void>;
   browse(path: string): void;
   openRelative(path: string): void;
-  t: TranslateNS<'preview'>;
-  formatError(error: unknown): string;
 }
 
 function FileActions({
@@ -129,6 +127,8 @@ function TextPreview({
   signal,
   openRelative,
   t,
+  text: localize,
+  localeRevision,
   content,
   showSource,
   markdown,
@@ -146,7 +146,7 @@ function TextPreview({
     if (!markdown) return;
     const content = rendered.current!;
     const own = new AbortController();
-    renderMarkdown(content, body, resource.kind === 'workspace' ? workspaceLinkIcon : undefined);
+    renderMarkdown(content, body, markdownLabels(localize), resource.kind === 'workspace' ? workspaceLinkIcon : undefined);
     bindMarkdownNavigation(content, AbortSignal.any([signal, own.signal]), {
       open(path) {
         if (resource.kind !== 'workspace') {
@@ -159,7 +159,7 @@ function TextPreview({
       report,
     });
     return () => own.abort();
-  }, [markdown, report, resource, signal, body, openRelative, t]);
+  }, [markdown, report, resource, signal, body, openRelative, t, localize, localeRevision]);
   return (
     <>
       <div hidden={markdown && !showSource}>

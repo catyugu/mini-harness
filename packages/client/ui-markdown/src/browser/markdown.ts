@@ -11,7 +11,19 @@ const inlineMath =
 
 type LinkIcon = (href: string) => Parameters<typeof icon>[0] | undefined;
 
-export function renderMarkdown(target: HTMLElement, text: string, linkIcon?: LinkIcon) {
+export function markdownLabels(text: (value: { en: string; zh: string }) => string) {
+  return {
+    table: text({ en: 'Markdown table', zh: 'Markdown 表格' }),
+    code: text({ en: 'Code', zh: '代码' }),
+    copy: text({ en: 'Copy', zh: '复制' }),
+    copied: text({ en: 'Copied', zh: '已复制' }),
+    copyUnavailable: text({ en: 'Copy unavailable', zh: '无法复制' }),
+  };
+}
+
+export type MarkdownLabels = ReturnType<typeof markdownLabels>;
+
+export function renderMarkdown(target: HTMLElement, text: string, labels: MarkdownLabels, linkIcon?: LinkIcon) {
   target.classList.add('markdown');
   // Only placeholders emitted by this parse can select formulas for rendering.
   const marker = 'math-' + crypto.getRandomValues(new Uint32Array(4)).join('-');
@@ -58,7 +70,7 @@ export function renderMarkdown(target: HTMLElement, text: string, linkIcon?: Lin
       },
     ],
   });
-  const fragment = markdownFragment(parser.parser(parser.lexer(text)), linkIcon);
+  const fragment = markdownFragment(parser.parser(parser.lexer(text)), labels, linkIcon);
   for (const placeholder of fragment.querySelectorAll(`[title^="${marker}-"]`)) {
     const formula = formulas.get(placeholder.getAttribute('title') ?? '');
     if (!formula) continue;
@@ -103,7 +115,7 @@ function isContent(token: Token) {
   return token.type !== 'space' && token.type !== 'def';
 }
 
-export function createStreamingMarkdown(target: HTMLElement, linkIcon?: LinkIcon) {
+export function createStreamingMarkdown(target: HTMLElement, labels: MarkdownLabels, linkIcon?: LinkIcon) {
   target.classList.add('markdown');
   let tail = '';
   let trailingCR = false;
@@ -134,7 +146,7 @@ export function createStreamingMarkdown(target: HTMLElement, linkIcon?: LinkIcon
           matched++;
           return;
         }
-        const block = markdownFragment(html, linkIcon);
+        const block = markdownFragment(html, labels, linkIcon);
         next.push({ html, nodes: [...block.childNodes] });
         fragment.append(block);
       }
@@ -174,7 +186,7 @@ export function createStreamingMarkdown(target: HTMLElement, linkIcon?: LinkIcon
   };
 }
 
-function markdownFragment(html: string, linkIcon?: LinkIcon) {
+function markdownFragment(html: string, labels: MarkdownLabels, linkIcon?: LinkIcon) {
   const fragment = purify.sanitize(html, {
     RETURN_DOM_FRAGMENT: true,
     ALLOWED_TAGS: [
@@ -243,7 +255,7 @@ function markdownFragment(html: string, linkIcon?: LinkIcon) {
     wrapper.className = 'markdown-table';
     wrapper.tabIndex = 0;
     wrapper.setAttribute('role', 'region');
-    wrapper.setAttribute('aria-label', 'Markdown table');
+    wrapper.setAttribute('aria-label', labels.table);
     table.replaceWith(wrapper);
     wrapper.append(table);
   }
@@ -259,23 +271,23 @@ function markdownFragment(html: string, linkIcon?: LinkIcon) {
     header.className = 'code-header';
     const language = [...code.classList].find((name) => name.startsWith('language-'));
     const label = document.createElement('span');
-    label.textContent = language?.slice(9) || 'Code';
+    label.textContent = language?.slice(9) || labels.code;
     const copy = document.createElement('button');
     copy.type = 'button';
-    copy.textContent = 'Copy';
+    copy.textContent = labels.copy;
     let timer: number | undefined;
     copy.onclick = async () => {
       clearTimeout(timer);
-      copy.textContent = 'Copy';
+      copy.textContent = labels.copy;
       copy.disabled = true;
       try {
         await navigator.clipboard.writeText(code.textContent ?? '');
-        copy.textContent = 'Copied';
+        copy.textContent = labels.copied;
         timer = window.setTimeout(() => {
-          copy.textContent = 'Copy';
+          copy.textContent = labels.copy;
         }, actionFeedbackMs);
       } catch {
-        copy.textContent = 'Copy unavailable';
+        copy.textContent = labels.copyUnavailable;
       } finally {
         copy.disabled = false;
       }

@@ -10,9 +10,10 @@ test('renders and freezes Markdown blocks across streamed chunks', async ({ page
   const { host } = await launch();
   await page.goto(host.url);
   const result = await page.evaluate(async (moduleUrl) => {
-    const { createStreamingMarkdown, renderMarkdown } = await import(moduleUrl);
+    const { createStreamingMarkdown, renderMarkdown, markdownLabels } = await import(moduleUrl);
     const target = document.createElement('div');
-    const stream = createStreamingMarkdown(target);
+    const labels = markdownLabels(({ en }: { en: string }) => en);
+    const stream = createStreamingMarkdown(target, labels);
     const rawHtml = '<p class="overlay">Literal &amp; text</p><img src="missing">';
     stream.append('# Heading\r');
     const heading = target.firstElementChild;
@@ -39,10 +40,13 @@ test('renders and freezes Markdown blocks across streamed chunks', async ({ page
     stream.reset();
     stream.append('A new stream');
     const afterReset = target.textContent?.trim();
-    renderMarkdown(target, 'A<br>B\n\n' + rawHtml);
+    renderMarkdown(target, 'A<br>B\n\n' + rawHtml, labels);
+    const chinese = document.createElement('div');
+    renderMarkdown(chinese, '```\ncode\n```\n\n| A |\n|---|\n| B |', markdownLabels(({ zh }: { zh: string }) => zh));
     return {
       preview,
       afterReset,
+      localized: { copy: chinese.querySelector('button')?.textContent, table: chinese.querySelector('.markdown-table')?.getAttribute('aria-label') },
       finalized: {
         lineBreak: target.querySelector('p > br') !== null,
         sanitized: target.querySelector('img, .overlay') === null,
@@ -64,6 +68,7 @@ test('renders and freezes Markdown blocks across streamed chunks', async ({ page
       sanitized: true,
     },
     afterReset: 'A new stream',
+    localized: { copy: '复制', table: 'Markdown 表格' },
     finalized: { lineBreak: true, sanitized: true },
   });
 });

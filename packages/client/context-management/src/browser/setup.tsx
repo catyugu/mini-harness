@@ -11,7 +11,7 @@ import type {
 import type { SlotViewProps, TranslateNS } from '@mini-harness/ui-slots/browser/api';
 import type { BrowserProjection } from '@mini-harness/ui-runtime/projection-api';
 import { Icon, IconButton, usePopover, type FloatingOptions } from '@mini-harness/ui-components';
-import { renderMarkdown } from '@mini-harness/ui-markdown';
+import { renderMarkdown, markdownLabels } from '@mini-harness/ui-markdown';
 import { remoteCall } from '@mini-harness/ui-runtime/remote';
 import { contextEndpoints } from '@mini-harness/context-management/endpoints';
 import { Check } from 'typebox/value';
@@ -442,13 +442,13 @@ function setup(ctx: Context) {
   ctx.locale.register('context', { en, zh });
   const Checkpoint = ctx.miniSlots.bind(
     (_owner: RecordViewProps) => ({}),
-    function Checkpoint({ record, t }) {
+    function Checkpoint({ record, t, text, localeRevision }) {
       const body = useRef<HTMLDivElement>(null);
       const content = record.content;
       if (typeof content !== 'string') throw new Error('Invalid checkpoint summary');
       useLayoutEffect(() => {
-        renderMarkdown(body.current!, content);
-      }, [content]);
+        renderMarkdown(body.current!, content, markdownLabels(text));
+      }, [content, text, localeRevision]);
       return (
         <details className="ui-record ui-disclosure">
           <summary>
