@@ -1,26 +1,11 @@
 import type { Context } from 'mini-harness/cordis';
 import { Slot } from '@mini-harness/ui-slots/browser/slot';
 import { isRunning } from '@mini-harness/conversation-execution/stream';
-import type { SessionState } from '../session-data/api.ts';
-import type { SlotViewProps, TranslateNS } from '@mini-harness/ui-slots/browser/api';
+import type { SlotViewProps } from '@mini-harness/ui-slots/browser/api';
 import { bindSelectedSession } from './session-binding.ts';
 import { hasContent } from './timeline.ts';
 import { RunSummary } from './run-summary.tsx';
 import { QueueView } from './queue-view.tsx';
-
-function runStatus(
-  state: Readonly<SessionState> | undefined,
-  waitingForUser: boolean,
-  t: TranslateNS<'conversation'>,
-) {
-  if (state?.status === 'loading') return t('loadingConversation');
-  if (state?.status === 'cancelling') return t('cancelling');
-  if (waitingForUser) return isRunning(state?.run) ? '' : t('waitingProgress');
-  if (state?.status === 'reconnecting') return t('reconnecting');
-  if (state?.run?.state === 'queued') return t('queuedProgress');
-  const activity = [...(state?.records ?? [])].reverse().find((record) => record.activity)?.activity;
-  return activity ?? (isRunning(state?.run) ? t('thinking') : '');
-}
 
 export function mountConversationLayout(ctx: Context) {
   const { miniSelection: selection, miniSessions: sessions, miniComposer: composer } = ctx;
@@ -109,15 +94,12 @@ export function mountConversationLayout(ctx: Context) {
             <div id="conversationHistory" hidden={showWelcome}>
               <Slot outlet={historyOutlet} />
             </div>
-            <RunSummary t={t} run={state?.run} waitingForUser={session?.waitingForUser ?? false} />
+            <RunSummary t={t} state={state} waitingForUser={session?.waitingForUser ?? false} />
             <div className="composer-wrap ui-content-width">
               <div id="composerHeader" className="ui-pane-list">
                 <Slot outlet={headerOutlet} />
               </div>
               <QueueView queue={state?.queue ?? []} cancel={cancel} t={t} />
-              <div id="status" className="status" role="status">
-                {runStatus(state, session?.waitingForUser ?? false, t)}
-              </div>
               <div id="runError" className="status error" role="status">
                 {runError === undefined ? '' : formatError(runError)}
               </div>

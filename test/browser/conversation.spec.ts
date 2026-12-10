@@ -213,11 +213,10 @@ test('a profile can send and observe a run through a replacement conversation vi
       writeFileSync(
         join(folder, 'web.js'),
         `
-import { useState } from 'react';
 import { jsx, jsxs } from 'react/jsx-runtime';
 export const inject = [
   'miniSessions', 'miniSelection', 'miniComposer', 'locale',
-  'miniModels', 'miniPermissions', 'miniSendingMode', 'miniSlots',
+  'miniModels', 'miniPermissions', 'miniSlots',
 ];
 
 export function apply(ctx) {
@@ -243,18 +242,16 @@ export function apply(ctx) {
       await ctx.miniPermissions.set('readOnly');
       miniComposer.setText('Replacement view input');
       await miniComposer.send();
-      return ctx.miniSendingMode.getSnapshot();
     },
   }), function Replacement({ signal, useSession, useModels, send }) {
     const response = useSession(value => value?.history?.timeline.findLast(
       entry => entry.type === 'message' && entry.role === 'assistant',
     )?.content[0]?.text);
     const available = useModels(value => value.models.some(model => model.configured));
-    const [mode, setMode] = useState();
-    return jsxs('section', { 'data-sending-mode': mode, children: [
+    return jsxs('section', { children: [
       jsx('button', { disabled: !available, children: 'Send from replacement', onClick: async () => {
         if (signal.aborted) return;
-        setMode(await send());
+        await send();
       } }),
       jsx('output', { children: response }),
     ] });
@@ -280,7 +277,6 @@ export function apply(ctx) {
   });
   expect(await permission.json()).toBe('readOnly');
   await expect(page.getByRole('status').filter({ hasText: 'Mock response' })).toBeVisible();
-  await expect(page.locator('[data-sending-mode]')).toHaveAttribute('data-sending-mode', 'interrupt');
 });
 
 test('unavailable conversation permissions do not appear as Normal', async ({ page, launch }) => {
@@ -337,6 +333,7 @@ test('unavailable conversation permissions do not appear as Normal', async ({ pa
     resolve();
   }
   await expect(page.getByRole('button', { name: 'Tool access: Read-only' })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Tool access: Read-only' })).toHaveText('');
   await page.unroute(permission);
   await page.route(permission, (route) =>
     route.fulfill({ status: 503, json: { error: 'Permission read failed' } }),

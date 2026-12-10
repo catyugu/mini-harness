@@ -5,7 +5,7 @@ import { parse } from 'yaml';
 import { join } from 'node:path';
 import { writeJson } from '@mini-harness/platform/json';
 import type { ProfileEntry } from '@mini-harness/plugin-api/configuration';
-import { addWebProfileEntries, browserTest as test, startIsolatedHost } from '../support/browser.ts';
+import { addWebProfileEntries, browserTest as test, settingsSection, startIsolatedHost } from '../support/browser.ts';
 
 test('live Markdown survives reconnection and history remounting, then finalizes from source', async ({
   page,
@@ -190,16 +190,26 @@ test('the composer can queue, stop and interrupt responses without mixing their 
   try {
     await page.goto(host.url + '/#token=' + host.token);
     const prompt = page.getByRole('textbox', { name: 'Message', exact: true });
-    const mode = page.getByRole('button', { name: /^Message sending mode:/ });
+    const setMode = async (value: 'queue' | 'interrupt') => {
+      await page.getByRole('button', { name: 'Settings', exact: true }).click();
+      await settingsSection(page, 'General').click();
+      const mode = page.getByRole('combobox', { name: 'Message sending mode' });
+      await mode.selectOption(value);
+      await expect(mode).toBeEnabled();
+      await page.getByRole('button', { name: 'Close settings' }).click();
+    };
+    const stop = page.getByRole('button', { name: 'Stop response' });
     const answers = page.locator('.message.assistant');
     await prompt.fill('Wait for the queue');
     await page.getByRole('button', { name: 'Send', exact: true }).click();
     await expect.poll(() => waitingForQueue).toBe(true);
-    await mode.click();
-    await page.getByRole('option', { name: 'Queue', exact: true }).click();
-    const send = page.getByRole('button', { name: 'Send with Queue', exact: true });
+    await expect(stop).toBeVisible();
+    await setMode('queue');
+    const send = page.getByRole('button', { name: 'Send', exact: true });
     await prompt.fill('Discard this instruction');
+    await expect(stop).toHaveCount(0);
     await send.click();
+    await expect(stop).toBeVisible();
     const discard = page.getByRole('button', { name: 'Cancel queued message: Discard this instruction' });
     await discard.click();
     await expect(discard).toBeHidden();
@@ -208,7 +218,7 @@ test('the composer can queue, stop and interrupt responses without mixing their 
     await expect(page.getByText('Queue · Continue', { exact: true })).toBeVisible();
     finish();
     await expect(answers).toHaveText(['First reply', 'Queue delivered']);
-    await expect(mode).toBeHidden();
+    await expect(page.getByRole('button', { name: /^Message sending mode:/ })).toHaveCount(0);
     await prompt.fill('Wait for Stop');
     await page.getByRole('button', { name: 'Send', exact: true }).click();
     const stopped = page.getByRole('heading', { name: 'Stoppable response' });
@@ -223,10 +233,9 @@ test('the composer can queue, stop and interrupt responses without mixing their 
     await page.getByRole('button', { name: 'Send', exact: true }).click();
     const interrupted = page.getByRole('heading', { name: 'Interrupted response' });
     await expect(interrupted).toBeVisible();
-    await mode.click();
-    await page.getByRole('option', { name: 'Interrupt', exact: true }).click();
+    await setMode('interrupt');
     await prompt.fill('New reply');
-    await page.getByRole('button', { name: 'Send with Interrupt' }).click();
+    await page.getByRole('button', { name: 'Send', exact: true }).click();
     await expect(page.getByText('Run interrupted', { exact: true })).toBeVisible();
     await expect(answers).toHaveCount(5);
     await expect(answers.last()).toHaveText('New reply after interruption');

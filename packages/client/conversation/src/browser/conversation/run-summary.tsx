@@ -1,17 +1,33 @@
 import { useEffect, useState } from 'react';
-import { type RunInfo, isRunning } from '@mini-harness/conversation-execution/stream';
-
+import { isRunning } from '@mini-harness/conversation-execution/stream';
+import type { SessionState } from '../session-data/api.ts';
 import type { TranslateNS } from '@mini-harness/ui-slots/browser/api';
 
+function statusLabel(
+  state: Readonly<SessionState> | undefined,
+  waitingForUser: boolean,
+  t: TranslateNS<'conversation'>,
+) {
+  if (state?.status === 'loading') return t('loadingConversation');
+  if (state?.status === 'cancelling') return t('cancelling');
+  if (state?.status === 'reconnecting') return t('reconnecting');
+  if (waitingForUser) return t('waiting');
+  if (state?.run?.state === 'queued') return t('queued');
+  if (isRunning(state?.run))
+    return state?.records.findLast((record) => record.activity)?.activity ?? t('thinking');
+  return state?.run ? t(state.run.state) : '';
+}
+
 export function RunSummary({
-  run,
+  state,
   waitingForUser,
   t,
 }: {
-  run: RunInfo | undefined;
+  state: Readonly<SessionState> | undefined;
   waitingForUser: boolean;
   t: TranslateNS<'conversation'>;
 }) {
+  const run = state?.run;
   const running = isRunning(run);
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
@@ -19,11 +35,11 @@ export function RunSummary({
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(timer);
   }, [running]);
-  if (!run) return null;
+  const label = statusLabel(state, waitingForUser, t);
+  if (!label) return null;
 
-  const waiting = waitingForUser && running;
-  const end = run.finishedAt ? Date.parse(run.finishedAt) : now;
-  const seconds = Math.max(0, Math.floor((end - Date.parse(run.createdAt)) / 1000));
+  const end = run?.finishedAt ? Date.parse(run.finishedAt) : now;
+  const seconds = run ? Math.max(0, Math.floor((end - Date.parse(run.createdAt)) / 1000)) : 0;
   const elapsed =
     seconds < 60
       ? t('seconds', { count: seconds })
@@ -33,10 +49,10 @@ export function RunSummary({
       id="runSummary"
       className="run-summary ui-content-width"
       aria-label={t('latestRun')}
-      data-state={waiting ? 'waiting' : run.state}
+      data-state={waitingForUser ? 'waiting' : run?.state}
     >
-      <span>{waiting ? t('waiting') : t(run.state)}</span>
-      <time>{elapsed}</time>
+      <span>{label}</span>
+      {run && <time>{elapsed}</time>}
     </div>
   );
 }

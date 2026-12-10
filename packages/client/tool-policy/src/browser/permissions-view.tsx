@@ -1,6 +1,6 @@
 import { useLayoutEffect, useState } from 'react';
 import type { Context } from 'mini-harness/cordis';
-import { Icon, usePopover, type FloatingOptions } from '@mini-harness/ui-components';
+import { IconButton, usePopover, type FloatingOptions } from '@mini-harness/ui-components';
 import type { ConversationPermission } from '@mini-harness/tool-policy/permissions';
 import type { SlotViewProps } from '@mini-harness/ui-slots/browser/api';
 
@@ -28,15 +28,14 @@ export function registerPermissionsView(ctx: Context) {
       }, [current]);
       return (
         <div>
-          <button
+          <IconButton
             id="permissionSelect"
-            className="permission-select"
-            type="button"
+            name={current === 'normal' ? 'unlock' : 'lock'}
             ref={trigger}
             aria-haspopup="listbox"
             aria-expanded={false}
             aria-controls="permissionResults"
-            aria-label={t('accessLabel', { label })}
+            label={t('accessLabel', { label })}
             title={inherited ? t('inheritedLabel') : t('accessLabel', { label })}
             disabled={saving || current === undefined}
             onClick={() => {
@@ -46,11 +45,7 @@ export function registerPermissionsView(ctx: Context) {
                 panel.current?.querySelector<HTMLButtonElement>('[aria-selected="true"]')?.focus();
               }
             }}
-          >
-            <Icon name={current === 'normal' ? 'unlock' : 'lock'} />
-            {label}
-            <Icon name="chevron" />
-          </button>
+          />
           <div id="permissionPicker" className="ui-popover permission-picker" ref={panel} popover="auto">
             <div id="permissionResults" role="listbox" aria-label={t('toolAccess')}>
               {current !== undefined &&

@@ -7,7 +7,7 @@ Composes the conversation screen, navigation, editing drafts and user-visible hi
 - `conversation-services`: session catalog, identity-stable Client Session Models, ID selection and composer state, with independent workspace-tab synchronization.
 - `conversation`: default frame, history, composer, attachments and navigation.
 
-[Sending Mode](../sending-mode/README.md) supplies delivery strategy and controls.
+[Sending Mode](../sending-mode/README.md) supplies the global delivery setting.
 
 The `conversation-execution-web` adapter serves execution commands. The `tool-policy-web` adapter serves permissions and publishes its browser service and default picker. The shared services remain available without the conversation view.
 
@@ -15,7 +15,7 @@ The `conversation-execution-web` adapter serves execution commands. The `tool-po
 
 A Session model reads a history baseline, follows ordered replay and reconciles history at settlement. Cancel targets its displayed Run. Submit, revise, retry and branch selection serialize against that model's state and send the expected leaf or Run identity; the Host rejects stale targets. List summaries hint that a retained model should refresh, without becoming a second history store. Recovery clears the corresponding model error, and reusing another Session does not overwrite its state.
 
-**Default sending mode** edits `sending-mode.config.messageMode` in the [web Profile](../../../profiles/web.patch.yml). A conversation can override the default while a Run is active. Plugins contribute workspace draft options through `conversation/draft-options`. Composer sends them with the creation request, and Sessions publishes the conversation after the owning plugins validate and persist its initial state. The `composer/before-send` hook receives the proposed input and can return a rejection reason. Composer publishes attachment and submission failures on the originating draft through its existing subscription. Draft attachment keys identify an attachment for its lifetime. Draft snapshots reuse immutable options, attachments, and revision metadata until those values change; view subscriptions can select these fields independently.
+**Message sending mode** edits `sending-mode.config.messageMode` in the [web Profile](../../../profiles/web.patch.yml). Changes apply to newly accepted user messages in every conversation. Plugins contribute workspace draft options through `conversation/draft-options`. Composer sends them with the creation request, and Sessions publishes the conversation after the owning plugins validate and persist its initial state. The `composer/before-send` hook receives the proposed input and can return a rejection reason. Composer publishes attachment and submission failures on the originating draft through its existing subscription. Draft attachment keys identify an attachment for its lifetime. Draft snapshots reuse immutable options, attachments, and revision metadata until those values change; view subscriptions can select these fields independently.
 
 Confirmed single and bulk deletion leave any selected conversation in the affected ownership tree before the delete request. Leaving ends its visit, and the affected conversations cannot be opened while the deletion is pending.
 
@@ -28,7 +28,6 @@ Confirmed single and bulk deletion leave any selected conversation in the affect
 | [`mini-harness/conversation/history`](../../client/conversation/src/browser/history-api.tsx)          | Typed history, record and message-footer Slot owner props.                                |
 | [`mini-harness/conversation/selection`](../../client/conversation/src/browser/selection.ts)           | `miniSelection` owns selected IDs and interaction scope.                                  |
 | [`mini-harness/conversation/permissions`](../../client/tool-policy/src/browser/setup.ts)              | Permission commands and read-only state; unavailable permissions cannot be edited.        |
-| [`mini-harness/conversation/sending-mode`](../../client/sending-mode/src/browser/setup.ts)            | Delivery mode and the typed default Config mirror.                                        |
 | [`mini-harness/conversation/tool-presentation`](../../client/conversation/src/browser/tool-api.ts)    | Tool-card presentation and labels over typed record props.                                |
 | [`mini-harness/conversation/feedback`](../../client/conversation/src/browser/feedback.ts)             | Frame feedback for the current view lifetime.                                             |
 
@@ -62,7 +61,7 @@ The [Tool Presentation plugin](../conversation-execution/README.md#record-public
 
 See [frontend composition](../../../docs/subsystems/frontend.md), [session coordination](../../../docs/subsystems/sessions.md), and the [UI component cookbook](../../../docs/cookbook/adding-a-ui-component.md).
 
-Models writes typed options into the current draft. The tool access, approval and sending mode services own their state and submission hooks, independently of their replaceable UI contributions. Revision receipts report committed input identity directly, without a history scan.
+Models writes typed options into the current draft. The tool access and approval services own their state and submission hooks, independently of their replaceable UI contributions. Revision receipts report committed input identity directly, without a history scan.
 
 ## 独立会话模型与视图
 
