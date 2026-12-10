@@ -26,7 +26,8 @@
     "./locale/en.json": "./locale/en.json",
     "./browser/conversation-mode": "./src/browser/conversation-mode.ts",
     "./plugin/conversation/client": "./src/browser/conversation/setup.tsx",
-    "./plugin/tool-presentation/client": "./src/browser/tool-record.tsx"
+    "./plugin/tool-presentation/client": "./src/browser/tool-record.tsx",
+    "./plugin/conversation-services/client": "./src/browser/services.ts"
   },
   "dependencies": {
     "@mini-harness/client-workspaces": "workspace:*",

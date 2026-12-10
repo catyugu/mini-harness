@@ -7,7 +7,8 @@
     "./browser/api": "./src/browser/api.ts",
     "./browser/model-picker": "./src/browser/model-picker-view.tsx",
     "./sdk/models/browser": "./src/browser/api.ts",
-    "./sdk/models/model-picker": "./src/browser/model-picker-view.tsx"
+    "./sdk/models/model-picker": "./src/browser/model-picker-view.tsx",
+    "./plugin/ui-models/client": "./src/browser/setup.ts"
   },
   "dependencies": {
     "@mini-harness/llm": "workspace:*",
