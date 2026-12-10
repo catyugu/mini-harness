@@ -2,7 +2,7 @@ import { DomainError } from '@mini-harness/platform/errors';
 import type { Context } from 'mini-harness/cordis';
 import { providerId } from './provider-settings.ts';
 import { assertData } from '@mini-harness/plugin-api/configuration';
-import type { ModelDirectory } from '../shared/pi-provider.ts';
+import type { ModelDirectory } from '../shared/providers.ts';
 
 export function setupAdministration(ctx: Context) {
   const changes = ctx.harnessChanges;

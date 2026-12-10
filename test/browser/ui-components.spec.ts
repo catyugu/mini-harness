@@ -1,3 +1,4 @@
+import { installClientFixture } from '../support/plugin-fixture.ts';
 import { expect } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -51,9 +52,8 @@ export function apply(ctx) {
 
 `,
       );
-      addWebProfileEntries(paths, [
-        { insert: [{ id: 'primitive-fixture', browser: '../../plugins/primitive-fixture/web.js' }] },
-      ]);
+      installClientFixture(paths, 'primitive-fixture');
+      addWebProfileEntries(paths, [{ insert: [{ id: 'primitive-fixture', name: 'primitive-fixture' }] }]);
     },
   });
   await page.goto(host.url + '/#token=' + host.token);

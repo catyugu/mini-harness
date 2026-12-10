@@ -5,8 +5,8 @@
       "description": "Prepare model context, compact history and track conversation usage"
     },
     "mini-harness/plugins/context-management-web": {
-      "title": "Context management UI",
-      "description": "Expose context statistics and compaction controls to the browser."
+      "title": "Context management API",
+      "description": "Expose context inspection, configuration and compaction."
     }
   }
 }

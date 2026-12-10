@@ -5,16 +5,13 @@
   "type": "module",
   "exports": {
     "./plugin/file-preview": "./src/manifest.ts",
-    "./locale/en.json": "./locale/en.json"
+    "./locale/en.json": "./locale/en.json",
+    "./content": "./src/shared/content.ts"
   },
   "dependencies": {
     "@mini-harness/file-access": "workspace:*",
     "@mini-harness/platform": "workspace:*",
-    "@mini-harness/ui-components": "workspace:*",
-    "@mini-harness/ui-markdown": "workspace:*",
-    "@mini-harness/ui-runtime": "workspace:*",
     "@mini-harness/workspaces": "workspace:*",
-    "@mini-harness/prompt": "workspace:*",
-    "react": "19.3.1"
+    "@mini-harness/prompt": "workspace:*"
   }
 }

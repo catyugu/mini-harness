@@ -6,19 +6,17 @@
   "exports": {
     "./plugin/terminal": "./src/manifest.ts",
     "./plugin/terminal-web": "./src/server/web.ts",
-    "./locale/en.json": "./locale/en.json"
+    "./locale/en.json": "./locale/en.json",
+    "./dialects": "./src/shared/dialects.ts",
+    "./limits": "./src/shared/limits.ts"
   },
   "dependencies": {
     "@mini-harness/approval": "workspace:*",
-    "@mini-harness/conversation": "workspace:*",
     "@mini-harness/platform": "workspace:*",
     "@mini-harness/plugin-api": "workspace:*",
     "@mini-harness/process": "workspace:*",
     "@mini-harness/tool-policy": "workspace:*",
     "@mini-harness/tools": "workspace:*",
-    "@mini-harness/transport": "workspace:*",
-    "@mini-harness/ui-components": "workspace:*",
-    "@mini-harness/ui-runtime": "workspace:*",
-    "react": "19.3.1"
+    "@mini-harness/transport": "workspace:*"
   }
 }

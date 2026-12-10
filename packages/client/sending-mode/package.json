@@ -1,0 +1,18 @@
+{
+  "name": "@mini-harness/client-sending-mode",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./sdk/conversation/sending-mode": "./src/browser/setup.ts",
+    "./plugin/conversation-sending-mode/client": "./src/browser/setup.ts"
+  },
+  "dependencies": {
+    "@mini-harness/client-conversation": "workspace:*",
+    "@mini-harness/conversation-execution": "workspace:*",
+    "@mini-harness/ui-components": "workspace:*",
+    "@mini-harness/ui-runtime": "workspace:*",
+    "react": "19.3.1",
+    "@mini-harness/client-settings": "workspace:*"
+  }
+}

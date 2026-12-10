@@ -45,16 +45,22 @@ The source tree keeps related private packages together at any workspace depth. 
   - [approval](../packages/system/terminal/approval/README.md): Optional Terminal approval requests, decisions and grants.
 - [skills](../packages/skills/README.md): Skill discovery, loading and prompt contributions.
 
+## Client layer
+
+Browser implementations live in `packages/client/`. Host domain packages own business state, configuration and API contracts; Host API adapters expose services and projections through Transport. Client packages consume those contracts and own browser interaction state, views and contributions. Host packages must not import Client packages. The architecture test enforces this dependency direction.
+
+Client entries may be composed independently of API entries: a Client declares the HTTP routes it requires, and the gateway uses the active route registry to determine availability. Disabling such a Client does not stop the domain service or its API.
+
 ## UI infrastructure
 
 - [transport](../packages/transport/README.md): HTTP registration and projection revision transport.
 - [ui-gateway](../packages/web/ui-gateway/README.md): Browser bootstrap and change feed.
-- [ui-runtime](../packages/web/ui-runtime/README.md): Browser Cordis graph and projection client.
-- [ui-slots](../packages/ui/ui-slots/README.md): Outlets, ordered contributions and renderer lifetimes.
-- [ui-layout](../packages/ui/ui-layout/README.md): Responsive frame, pages, tabs and dialogs.
-- [ui-components](../packages/ui/ui-components/README.md): Shared native controls and icons.
-- [ui-markdown](../packages/ui/ui-markdown/README.md): Safe Markdown, math and streaming rendering.
-- [ui-theme](../packages/ui/ui-theme/README.md): Visual tokens and appearance.
+- [ui-runtime](../packages/client/ui-runtime/README.md): Browser Cordis graph and projection client.
+- [ui-slots](../packages/client/ui-slots/README.md): Outlets, ordered contributions and renderer lifetimes.
+- [ui-layout](../packages/client/ui-layout/README.md): Responsive frame, pages, tabs and dialogs.
+- [ui-components](../packages/client/ui-components/README.md): Shared native controls and icons.
+- [ui-markdown](../packages/client/ui-markdown/README.md): Safe Markdown, math and streaming rendering.
+- [ui-theme](../packages/client/ui-theme/README.md): Visual tokens and appearance.
 
 ## Interaction features
 
@@ -66,4 +72,4 @@ The source tree keeps related private packages together at any workspace depth. 
 - [input](../packages/conversation/input/README.md): Message and attachment preparation.
 - [file-preview](../packages/files/file-preview/README.md): Typed resource preview and downloads.
 - [git-diff](../packages/git-diff/README.md): Workspace Git status and diffs.
-- [session-helper](../packages/conversation/session-helper/README.md): Copy, revision and assistant-turn fork actions.
+- [session-helper](../packages/client/session-helper/README.md): Copy, revision and assistant-turn fork actions.

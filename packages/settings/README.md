@@ -1,12 +1,12 @@
 # Settings
 
-Provides the Settings dialog, contribution registry and the route for Profile edits. The Profile configuration service owns committed values, validation and reconciliation.
+The Host plugin exposes the route for Profile edits. The Client Settings package owns the dialog and contribution registry. The Profile configuration service owns committed values, validation and reconciliation.
 
 ## Activation and public API
 
 The Web bundle enables `mini-harness/plugins/ui-settings` as `settings`. Its server half injects `harnessProfile` and `harnessRoutes`. Its browser half injects `miniLayout` and `miniSlots`. See the [Web bundle](../../profiles/web.patch.yml).
 
-Browser plugins import [`mini-harness/ui-settings`](src/browser/api.ts):
+Browser plugins import [`mini-harness/ui-settings`](../client/settings/src/browser/api.ts):
 
 | Service                | Contract                                                          |
 | ---------------------- | ----------------------------------------------------------------- |

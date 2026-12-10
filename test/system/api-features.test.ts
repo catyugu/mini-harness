@@ -97,10 +97,7 @@ test('GUI APIs configure providers, persist keys privately, discover Skills and 
     400,
   );
   assert.equal((await request('/settings/plugins/files', 'PATCH', {})).status, 404);
-  assert.equal(
-    (await request('/bootstrap')).body.ui.find(({ id }: { id: string }) => id === 'theme')?.config.appearance,
-    'system',
-  );
+  assert.equal((await request('/bootstrap')).body.settings.theme.config.appearance, 'system');
   const bootstrap = await request('/bootstrap');
   assert.equal(JSON.stringify(bootstrap.body).includes('gui-private-key'), false);
   assert.ok(readFileSync(join(paths.home, '.credentials.yaml'), 'utf8').includes('gui-private-key'));

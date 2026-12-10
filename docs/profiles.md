@@ -50,7 +50,7 @@ Patches apply in this order: the manifest's bundles, the selected Profile's `cor
     - id: local-worker
       name: ./plugins/worker.mjs
     - id: indicator
-      browser: '@example/indicator/client'
+      name: '@example/indicator'
 - id: greeting
   name: '@example/greeting'
   config:
@@ -59,19 +59,17 @@ Patches apply in this order: the manifest's bundles, the selected Profile's `cor
 
 `insert` appends Entries at the root or inside the group identified by `id`. An override identifies an existing Entry by its unique ID. A supplied `name` must match the target's declared module specifier; a mismatch skips the patch. A supplied `config` replaces the whole previous value, not just its fields. Omit it to inherit, or use `config: {}` for native plugin defaults. Remove the local declaration or override to inherit the lower layer; disable an inherited Entry rather than inventing a removal marker.
 
-| Entry field  | Meaning                                                                |
-| ------------ | ---------------------------------------------------------------------- |
-| `id`         | Unique Entry identity; specify it explicitly for reliable addressing   |
-| `name`       | Server Cordis plugin specifier                                         |
-| `group`      | Treat `config` as child Entries                                        |
-| `config`     | Native Cordis configuration                                            |
-| `disabled`   | Keep the declaration without loading the Entry                         |
-| `inject`     | Additional Cordis service dependencies                                 |
-| `isolate`    | Mapping of service names to `true` (fresh slot) or a named shared slot |
-| `intercept`  | Cordis service interception options                                    |
-| `required`   | Require the server Entry to be active                                  |
-| `browser`    | Browser module specifier or `false` to suppress publication            |
-| `browserFor` | Publish a browser companion under another server Entry ID              |
+| Entry field | Meaning                                                                |
+| ----------- | ---------------------------------------------------------------------- |
+| `id`        | Unique Entry identity; specify it explicitly for reliable addressing   |
+| `name`      | Server Cordis plugin specifier                                         |
+| `group`     | Treat `config` as child Entries                                        |
+| `config`    | Native Cordis configuration                                            |
+| `disabled`  | Keep the declaration without loading the Entry                         |
+| `inject`    | Additional Cordis service dependencies                                 |
+| `isolate`   | Mapping of service names to `true` (fresh slot) or a named shared slot |
+| `intercept` | Cordis service interception options                                    |
+| `required`  | Require the server Entry to be active                                  |
 
 A group owns the lifetime of its child Entries.
 
@@ -97,7 +95,7 @@ A group owns the lifetime of its child Entries.
 
 Trusted local YAML also supports the DSH `!!js` scalar tag. The loader evaluates expressions in the plugin's context; do not put untrusted values in expressions. HTTP settings accept data only.
 
-See [Scoped providers](scoped-providers.md) for resource-bound groups and [Plugin SDK](plugins.md) for browser companions.
+See [Scoped providers](scoped-providers.md) for resource-bound groups and [Plugin SDK](plugins.md) for Client exports.
 
 ## Install and update packages
 

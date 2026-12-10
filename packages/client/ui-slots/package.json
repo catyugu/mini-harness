@@ -1,0 +1,20 @@
+{
+  "name": "@mini-harness/ui-slots",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./browser/api": "./src/browser/api.ts",
+    "./plugin/ui-slots": "./src/manifest.ts",
+    "./browser/slot": "./src/browser/slot.tsx",
+    "./sdk/ui-slots/slot": "./src/browser/slot.tsx",
+    "./sdk/ui-slots": "./src/browser/api.ts",
+    "./locale/en.json": "./locale/en.json",
+    "./plugin/ui-slots/client": "./src/browser/setup.tsx"
+  },
+  "dependencies": {
+    "@mini-harness/ui-runtime": "workspace:*",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  }
+}

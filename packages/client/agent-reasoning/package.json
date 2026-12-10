@@ -1,0 +1,13 @@
+{
+  "name": "@mini-harness/client-agent-reasoning",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./plugin/agent-reasoning/client": "./src/browser/setup.tsx"
+  },
+  "dependencies": {
+    "@mini-harness/ui-components": "workspace:*",
+    "react": "19.3.1"
+  }
+}

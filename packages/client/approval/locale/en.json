@@ -1,0 +1,9 @@
+{
+  "meta": {
+    "mini-harness/plugins/ui-approval": {
+      "title": "Approval UI",
+      "description": "Review tool requests and choose an approval mode.",
+      "icon": "shield"
+    }
+  }
+}

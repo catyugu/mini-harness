@@ -9,18 +9,19 @@
       config:
         port: 3837
     - id: core:slots
-      browser: mini-harness/plugins/ui-slots
+      name: mini-harness/plugins/ui-slots
     - id: theme
       name: mini-harness/plugins/ui-theme
     - id: core:components
-      browser: mini-harness/plugins/ui-components
+      name: mini-harness/plugins/ui-components
     - id: core:markdown
-      browser: mini-harness/plugins/ui-markdown
+      name: mini-harness/plugins/ui-markdown
     - id: layout
-      browser: mini-harness/plugins/ui-layout
+      name: mini-harness/plugins/ui-layout
     - id: workspace-web
       name: mini-harness/plugins/workspaces-web
-      browserFor: workspace
+    - id: ui-workspaces
+      name: mini-harness/plugins/ui-workspaces
     - id: sessions-web
       name: mini-harness/plugins/sessions-web
     - id: conversation-services
@@ -29,38 +30,36 @@
       name: mini-harness/plugins/conversation-execution-web
     - id: tool-policy-web
       name: mini-harness/plugins/tool-policy-web
-      browserFor: tool-policy
+    - id: ui-tool-policy
+      name: mini-harness/plugins/ui-tool-policy
     - id: approval-web
       name: mini-harness/plugins/approval-web
-      browserFor: approval
-- id: tool-presentation
-  browser: mini-harness/plugins/tool-presentation-browser
-- id: agent-reasoning
-  browser: mini-harness/plugins/agent-reasoning-browser
-- id: agent
-  browser: mini-harness/plugins/agent-web
+    - id: ui-approval
+      name: mini-harness/plugins/ui-approval
 - insert:
     - id: context-management-web
       name: mini-harness/plugins/context-management-web
-      browserFor: context-management
+    - id: ui-context-management
+      name: mini-harness/plugins/ui-context-management
     - id: background-web
       name: mini-harness/plugins/background-web
-      browserFor: background
-- id: subagents
-  browser: mini-harness/plugins/subagents-browser
+    - id: ui-background
+      name: mini-harness/plugins/ui-background
 - insert:
     - id: files-web
       name: mini-harness/plugins/files-web
-      browserFor: files
+    - id: ui-files
+      name: mini-harness/plugins/ui-files
     - id: questions
       name: mini-harness/plugins/questions
-      browser: mini-harness/plugins/questions-web
     - id: terminal-web
       name: mini-harness/plugins/terminal-web
-      browserFor: terminal
+    - id: ui-terminal
+      name: mini-harness/plugins/ui-terminal
     - id: skills-web
       name: mini-harness/plugins/skills-web
-      browserFor: skills
+    - id: ui-skills
+      name: mini-harness/plugins/ui-skills
     - id: settings
       name: mini-harness/plugins/ui-settings
     - id: model-admin
@@ -74,8 +73,8 @@
     - id: git-diff
       name: mini-harness/plugins/git-diff
     - id: conversation
-      browser: mini-harness/plugins/conversation
+      name: mini-harness/plugins/conversation
     - id: sending-mode
       name: mini-harness/plugins/conversation-sending-mode
     - id: session-helper
-      browser: mini-harness/plugins/session-helper
+      name: mini-harness/plugins/session-helper

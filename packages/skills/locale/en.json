@@ -6,8 +6,8 @@
       "icon": "skills"
     },
     "mini-harness/plugins/skills-web": {
-      "title": "Skills UI",
-      "description": "Expose available skills and skill controls to the browser.",
+      "title": "Skills API",
+      "description": "Expose skills available in a workspace.",
       "icon": "skills"
     }
   }

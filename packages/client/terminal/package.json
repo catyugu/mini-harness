@@ -1,0 +1,19 @@
+{
+  "name": "@mini-harness/client-terminal",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@mini-harness/client-conversation": "workspace:*",
+    "@mini-harness/terminal": "workspace:*",
+    "@mini-harness/ui-components": "workspace:*",
+    "@mini-harness/ui-runtime": "workspace:*",
+    "react": "19.3.1"
+  },
+  "exports": {
+    "./plugin/ui-terminal": "./src/manifest.ts",
+    "./plugin/ui-terminal/client": "./src/browser/setup.tsx",
+    "./locale/en.json": "./locale/en.json",
+    "./plugin/terminal/client": "./src/browser/configuration.tsx"
+  }
+}

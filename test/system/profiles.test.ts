@@ -37,8 +37,8 @@ test('Web runs with management disabled and persists edits to the sole user laye
       /Required plugin core:web-server is inactive/,
     );
     assert.ok(app.ctx.get('harnessWeb'));
-    assert.ok(app.ctx.harnessGateway.bootstrap().ui.some(({ id }) => id === 'files'));
-    assert.equal(loader.get('layout'), undefined);
+    assert.ok(app.ctx.harnessGateway.bootstrap().ui.some(({ id }) => id === 'ui-files'));
+    assert.ok(loader.get('layout')?.active);
     assert.ok(app.ctx.harnessGateway.bootstrap().ui.some(({ id }) => id === 'layout'));
     await profile.update([
       { id: 'layout', disabled: true },

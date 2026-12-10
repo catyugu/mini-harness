@@ -1,14 +1,14 @@
 # Frontend composition
 
-The Web interface is a separate Cordis graph. Server services publish a bootstrap and change feed; [UI Runtime](../../packages/web/ui-runtime/README.md) loads browser modules and synchronizes remote projections. Browser features declare their dependencies just as server features do. The [Web Profile](../../profiles/web.yml) mounts the Agent browser view on the Agent entry. The same configuration owner serves the Web and Headless Profiles.
+The Web interface is a separate Cordis graph. Server services publish a bootstrap and change feed; [UI Runtime](../../packages/client/ui-runtime/README.md) loads browser modules and synchronizes remote projections. Browser features declare their dependencies just as server features do. The [Web Profile](../../profiles/web.yml) mounts the Agent browser view on the Agent entry. The same configuration owner serves the Web and Headless Profiles.
 
 | Layer                                                          | Owner                                                              |
 | -------------------------------------------------------------- | ------------------------------------------------------------------ |
-| Visual tokens and scheme                                       | [UI Theme](../../packages/ui/ui-theme/README.md)                   |
-| Shared controls and icons                                      | [UI Components](../../packages/ui/ui-components/README.md)         |
-| Markdown and math rendering                                    | [UI Markdown](../../packages/ui/ui-markdown/README.md)             |
-| Outlet registry and renderer selection                         | [UI Slots](../../packages/ui/ui-slots/README.md)                   |
-| Responsive frame, pages, dialogs and workspace tabs            | [UI Layout](../../packages/ui/ui-layout/README.md)                 |
+| Visual tokens and scheme                                       | [UI Theme](../../packages/client/ui-theme/README.md)               |
+| Shared controls and icons                                      | [UI Components](../../packages/client/ui-components/README.md)     |
+| Markdown and math rendering                                    | [UI Markdown](../../packages/client/ui-markdown/README.md)         |
+| Outlet registry and renderer selection                         | [UI Slots](../../packages/client/ui-slots/README.md)               |
+| Responsive frame, pages, dialogs and workspace tabs            | [UI Layout](../../packages/client/ui-layout/README.md)             |
 | Conversation selection, drafts, history and composer contracts | [Conversation](../../packages/conversation/conversation/README.md) |
 | Configuration UI contributions                                 | [Settings](../../packages/settings/README.md)                      |
 

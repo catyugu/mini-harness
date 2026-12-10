@@ -4,7 +4,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 import ts from 'typescript';
-import type { BrowserBootstrap } from '@mini-harness/ui-runtime/bootstrap';
+import type { BrowserBootstrap } from '@mini-harness/transport/client-bootstrap';
 import { moduleReferences } from '../../scripts/module-references.ts';
 import { fixture } from '../support/api-fixture.ts';
 
@@ -33,28 +33,61 @@ test('the composed browser graph serves its runtime dependencies and excludes se
     mounted.get('core:markdown')?.styles?.map((path) => path.split('/').at(-1)),
     ['style.css', 'katex.min.css'],
   );
+  for (const id of [
+    'core:slots',
+    'core:components',
+    'core:markdown',
+    'layout',
+    'conversation',
+    'session-helper',
+  ]) {
+    assert.ok(app.runtime.loader.get(id)?.active, id);
+    assert.ok(mounted.has(id), id);
+  }
   assert.ok(app.runtime.loader.get('theme')?.active);
   assert.ok(app.runtime.loader.get('sending-mode')?.active);
   const agent = mounted.get('agent');
   assert.match(agent?.browser ?? '', /^\/packages\//);
-  assert.deepEqual(agent?.config, { maxTurns: 128 });
-  assert.deepEqual(mounted.get('theme')?.config, { appearance: 'system' });
-  assert.deepEqual(mounted.get('sending-mode')?.config, { messageMode: 'interrupt' });
-  const files = mounted.get('files');
+  assert.deepEqual(snapshot.settings.agent?.config, { maxTurns: 128 });
+  assert.deepEqual(snapshot.settings.theme?.config, { appearance: 'system' });
+  assert.deepEqual(snapshot.settings['sending-mode']?.config, { messageMode: 'interrupt' });
+  const files = mounted.get('ui-files');
   assert.ok(files);
   const filesProvider = app.runtime.loader.get('files')?.fiber;
   assert.ok(filesProvider);
+  const filesApi = app.runtime.loader.get('files-web')?.fiber;
+  assert.ok(filesApi);
+  await app.runtime.configuration.update([{ id: 'ui-files', disabled: true }]);
+  assert.equal(app.runtime.loader.get('files-web')?.fiber, filesApi);
+  assert.ok(app.runtime.ctx.harnessRoutes.has('GET', '/api/workspaces/:id/files/tree'));
+  assert.ok(!app.runtime.ctx.harnessGateway.bootstrap().ui.some(({ id }) => id === 'ui-files'));
+  await app.runtime.configuration.update([{ id: 'ui-files', disabled: false }]);
+  assert.ok(app.runtime.ctx.harnessGateway.bootstrap().ui.some(({ id }) => id === 'ui-files'));
   await app.runtime.configuration.update([{ id: 'files-web', disabled: true }]);
   assert.equal(app.runtime.loader.get('files')?.fiber, filesProvider);
-  assert.ok(!app.runtime.ctx.harnessGateway.bootstrap().ui.some(({ id }) => id === 'files'));
+  assert.ok(!app.runtime.ctx.harnessGateway.bootstrap().ui.some(({ id }) => id === 'ui-files'));
+  assert.ok(app.runtime.loader.get('ui-files')?.active);
+  assert.ok(!app.runtime.ctx.harnessRoutes.has('GET', '/api/workspaces/:id/files/tree'));
   await app.runtime.configuration.update([{ id: 'files-web', disabled: false }]);
+  assert.ok(app.runtime.ctx.harnessGateway.bootstrap().ui.some(({ id }) => id === 'ui-files'));
+  const terminalOwner = app.runtime.loader.get('terminal')?.fiber;
+  assert.ok(terminalOwner);
+  await app.runtime.configuration.update([{ id: 'ui-terminal', disabled: true }]);
+  const independent = await request('/settings/plugins/terminal', 'PATCH', { timeoutMs: 60000 });
+  assert.equal(independent.status, 200);
+  assert.equal(independent.body.settings.terminal.config.timeoutMs, 60000);
+  assert.ok(!independent.body.ui.some(({ id }: { id: string }) => id === 'ui-terminal'));
+  assert.ok(app.runtime.loader.get('terminal')?.active);
+  await app.runtime.configuration.update([{ id: 'ui-terminal', disabled: false }]);
   const declaredStyle = files.styles?.[0];
   assert.ok(declaredStyle);
   assert.equal((await fetch(base + declaredStyle)).status, 200);
 
   for (const asset of [
     '/packages/app/host/src/application.js',
-    '/packages/ui/ui-theme/src/manifest.js',
+    '/packages/client/ui-theme/src/manifest.js',
+    '/packages/client/conversation/src/manifest.js',
+    '/packages/client/ui-layout/src/manifest.js',
     '/packages/conversation/sending-mode/src/manifest.js',
     '/packages/platform/src/local-secret.js',
     '/packages/conversation/input/src/prepare.js',
@@ -119,12 +152,12 @@ test('the composed browser graph serves its runtime dependencies and excludes se
   );
   const { body: changed }: { body: BrowserBootstrap } = await request('/bootstrap');
   assert.equal(
-    changed.ui.some(({ id }) => id === 'files'),
+    changed.ui.some(({ id }) => id === 'ui-files'),
     false,
   );
   assert.equal((await fetch(base + files.browser)).status, 200);
   assert.equal((await fetch(base + declaredStyle)).status, 404);
-  const terminal = changed.ui.find(({ id }) => id === 'terminal');
+  const terminal = changed.ui.find(({ id }) => id === 'ui-terminal');
   assert.ok(terminal);
   assert.equal((await fetch(base + terminal.browser)).status, 200);
   const conversation = changed.ui.find(({ id }) => id === 'conversation');
@@ -155,9 +188,9 @@ test('native configuration rejects a browser settings proposal before publishing
   assert.match(await (await fetch(base)).text(), /<html lang="en" data-theme="dark">/);
   const { body: published }: { body: BrowserBootstrap } = await request('/bootstrap');
   assert.equal(published.errors, undefined);
-  assert.deepEqual(published.ui.find(({ id }) => id === 'agent')?.config, { maxTurns: 64 });
-  assert.deepEqual(published.ui.find(({ id }) => id === 'theme')?.config, { appearance: 'dark' });
-  assert.deepEqual(published.ui.find(({ id }) => id === 'sending-mode')?.config, {
+  assert.deepEqual(published.settings.agent?.config, { maxTurns: 64 });
+  assert.deepEqual(published.settings.theme?.config, { appearance: 'dark' });
+  assert.deepEqual(published.settings['sending-mode']?.config, {
     messageMode: 'interrupt',
   });
   assert.deepEqual(app.runtime.settings.plugins.find(({ id }) => id === 'theme')?.config, {
@@ -165,22 +198,33 @@ test('native configuration rejects a browser settings proposal before publishing
   });
 });
 
-test('browser publication is independent of server activation and limits external assets to the declared output', async (t) => {
+test('client export discovery never imports browser code in Node and limits external assets to the declared output', async (t) => {
   const { app, base, request } = await fixture(t, undefined, (paths) => {
     const profile = join(paths.home, 'profiles', 'web');
-    const plugin = join(profile, 'asset-fixture');
+    const plugin = join(profile, 'node_modules', 'asset-fixture');
     const output = join(plugin, 'web');
     mkdirSync(output, { recursive: true });
     writeFileSync(join(plugin, 'paired.mjs'), 'export function apply() {}');
     writeFileSync(
-      join(plugin, 'server.mjs'),
-      "export const metadata = { browser: '../wrong.mjs' }; export function apply() {}",
+      join(plugin, 'package.json'),
+      JSON.stringify({
+        name: 'asset-fixture',
+        type: 'module',
+        exports: {
+          '.': './paired.mjs',
+          './client': './web/paired.mjs',
+          './standalone': './paired.mjs',
+          './standalone/client': './web/standalone.mjs',
+          './invalid': './server.mjs',
+          './invalid/client': './web/missing.mjs',
+        },
+      }),
     );
+    writeFileSync(join(plugin, 'server.mjs'), 'export function apply() {}');
     writeFileSync(join(plugin, 'local.json'), JSON.stringify({ private: true }));
     writeFileSync(
       join(plugin, 'plugin.json'),
       JSON.stringify({
-        browser: 'web/paired.mjs',
         browserDirectory: 'web',
         browserStyles: ['web/style.css'],
       }),
@@ -199,9 +243,9 @@ test('browser publication is independent of server activation and limits externa
         ...parse(readFileSync(file, 'utf8')),
         {
           insert: [
-            { id: 'standalone', browser: './asset-fixture/web/standalone.mjs' },
-            { id: 'paired', name: './asset-fixture/paired.mjs' },
-            { id: 'invalid-assets', name: './asset-fixture/server.mjs' },
+            { id: 'standalone', name: 'asset-fixture/standalone' },
+            { id: 'paired', name: 'asset-fixture' },
+            { id: 'invalid-assets', name: 'asset-fixture/invalid' },
             { id: 'metadata-free', name: './metadata-free.mjs' },
           ],
         },
@@ -212,7 +256,7 @@ test('browser publication is independent of server activation and limits externa
   assert.ok(app.runtime.loader.get('invalid-assets')?.active);
   assert.ok(app.runtime.loader.get('metadata-free')?.active);
   assert.equal(published.errors?.['metadata-free'], undefined);
-  assert.equal(app.runtime.loader.get('standalone'), undefined);
+  assert.ok(app.runtime.loader.get('standalone')?.active);
   assert.ok(published.errors?.['invalid-assets']);
   assert.equal(
     published.ui.some(({ id }) => id === 'invalid-assets'),

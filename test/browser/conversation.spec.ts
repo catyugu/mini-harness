@@ -1,3 +1,4 @@
+import { installClientFixture } from '../support/plugin-fixture.ts';
 import { expect } from '@playwright/test';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -241,9 +242,10 @@ export function apply(ctx) {
 }
 `,
       );
+      installClientFixture(paths, 'simple-conversation');
       addWebProfileEntries(paths, [
         { id: 'conversation', disabled: true },
-        { insert: [{ id: 'simple-conversation', browser: '../../plugins/simple-conversation/web.js' }] },
+        { insert: [{ id: 'simple-conversation', name: 'simple-conversation' }] },
       ]);
     },
   });

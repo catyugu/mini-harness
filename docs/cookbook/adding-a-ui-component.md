@@ -4,29 +4,29 @@ The browser runs its own Cordis graph. Start with the build-checked [Example pan
 
 ## 1. Choose the owning extension point
 
-Use [UI Layout](../../packages/ui/ui-layout/README.md) for pages, dialogs and workspace tabs; [Conversation](../../packages/conversation/conversation/README.md) for message actions, history renderers and composer state; and [UI Slots](../../packages/ui/ui-slots/README.md) for a declared outlet. The [frontend reference](../subsystems/frontend.md) maps these owners.
+Use [UI Layout](../../packages/client/ui-layout/README.md) for pages, dialogs and workspace tabs; [Conversation](../../packages/conversation/conversation/README.md) for message actions, history renderers and composer state; and [UI Slots](../../packages/client/ui-slots/README.md) for a declared outlet. The [frontend reference](../subsystems/frontend.md) maps these owners.
 
 The example injects only the services it uses, imports controls from `mini-harness/ui-components`, and registers contributions inside `ctx.effect`. Its page and dialog live with the browser plugin. A slot component receives a signal for its selected instance. Subscribe to the owning service and bind view resources to the component lifetime.
 
 ## 2. Publish the browser entry
 
-Build the repository and add the panel's host module to your example Profile. The host exports the native `Config` that validates `replaceComposer`. The plugin's metadata points to the browser module. See the [example Profile setup](creating-a-plugin.md) and the [panel's host module](../examples/browser-panel/plugin.ts).
+Build the repository, then package the compiled panel with a package manifest that exports `.` as `./plugin.js` and `./client` as `./web.js`. Install it in the example Profile using the plugin CLI. The Host exports the native `Config` that validates `replaceComposer`.
 
 ```yaml
-plugins:
-  - id: example-panel
-    module: /absolute/path/to/mini-harness/dist/docs/examples/browser-panel/plugin.js
-    config:
-      replaceComposer: false
+- insert:
+    - id: example-panel
+      name: mini-harness-example-panel
+      config:
+        replaceComposer: false
 ```
 
-The panel's `plugin.json` declares the `web.js` browser entry and the `web/` public build directory so the browser can import the composer renderer. Use dedicated browser output and browser-safe SDK imports. See [SDK packaging](../plugins.md).
+The panel's `plugin.json` declares its public `web/` build directory so the Client can import the composer renderer. Use dedicated browser output and browser-safe SDK imports. See [SDK packaging](../plugins.md).
 
 ## 3. Exercise the contributions
 
 Open **Example panel** in the sidebar and use **Preview** to open its dialog. Open **Settings → Browser panel** for its informational category. On an assistant turn, **Use message in draft** inserts the raw turn text through the existing composer model.
 
-Set `replaceComposer: true` to select the example's renderer for `conversation.composer-view`. It uses the same `composer` key at a higher priority, so it replaces that contribution. Type a draft, switch conversations, and remove the example: the standard renderer returns with controller/draft state intact. [UI Slots](../../packages/ui/ui-slots/README.md) owns priority, conflict and disposal rules.
+Set `replaceComposer: true` to select the example's renderer for `conversation.composer-view`. It uses the same `composer` key at a higher priority, so it replaces that contribution. Type a draft, switch conversations, and remove the example: the standard renderer returns with controller/draft state intact. [UI Slots](../../packages/client/ui-slots/README.md) owns priority, conflict and disposal rules.
 
 ## 4. Check layout and disposal
 

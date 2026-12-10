@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { DomainError } from '@mini-harness/platform/errors';
 import { assertData } from '@mini-harness/plugin-api/configuration';
-import type { BrowserProfile } from '@mini-harness/ui-runtime/bootstrap';
+import type { BrowserProfile } from '@mini-harness/transport/client-bootstrap';
 import type { Context, Fiber } from 'mini-harness/cordis';
 import { eventStream } from '@mini-harness/transport/http';
 import { browserPublication, publicConfig, type Asset } from './browser-assets.ts';
@@ -20,7 +20,10 @@ export function setup(ctx: Context) {
   const epoch = randomUUID();
   const loader = ctx.harnessLoader;
   const changes = ctx.harnessChanges;
-  let publication: ReturnType<typeof browserPublication> = { bootstrap: { ui: [] }, assets: new Map() };
+  let publication: ReturnType<typeof browserPublication> = {
+    bootstrap: { ui: [], settings: {} },
+    assets: new Map(),
+  };
   let queued = false;
   const signal = ctx.fiber.signal;
   function refresh(graphSettled = false) {
@@ -51,7 +54,7 @@ export function setup(ctx: Context) {
   ctx.harnessRoutes.register('GET', '/api/bootstrap', bootstrap);
   ctx.harnessRoutes.register('PATCH', '/api/settings/plugins/:id', async ({ body, params, signal }) => {
     const { id } = params;
-    if (!publication.bootstrap.ui.some((entry) => entry.id === id) || !loader.get(id)?.module?.plugin.Config)
+    if (!Object.hasOwn(publication.bootstrap.settings, id) || !loader.get(id)?.active)
       throw new DomainError('not_found', 'Plugin settings are unavailable');
     const config: unknown = await body();
     assertData(config);

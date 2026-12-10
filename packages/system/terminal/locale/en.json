@@ -6,8 +6,8 @@
       "icon": "terminal"
     },
     "mini-harness/plugins/terminal-web": {
-      "title": "Terminal UI",
-      "description": "Inspect and interact with persistent terminals in the browser.",
+      "title": "Terminal API",
+      "description": "Expose available shell interpreters.",
       "icon": "terminal"
     }
   }

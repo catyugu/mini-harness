@@ -1,0 +1,15 @@
+{
+  "name": "@mini-harness/ui-markdown",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/browser/markdown.ts",
+    "./plugin/ui-markdown": "./src/manifest.ts",
+    "./locale/en.json": "./locale/en.json",
+    "./plugin/ui-markdown/client": "./src/browser/setup.ts"
+  },
+  "dependencies": {
+    "@mini-harness/ui-components": "workspace:*"
+  }
+}

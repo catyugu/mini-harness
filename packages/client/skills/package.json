@@ -1,0 +1,17 @@
+{
+  "name": "@mini-harness/client-skills",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@mini-harness/client-workspaces": "workspace:*",
+    "@mini-harness/ui-components": "workspace:*",
+    "@mini-harness/ui-runtime": "workspace:*",
+    "react": "19.3.1"
+  },
+  "exports": {
+    "./plugin/ui-skills": "./src/manifest.ts",
+    "./plugin/ui-skills/client": "./src/browser/setup.tsx",
+    "./locale/en.json": "./locale/en.json"
+  }
+}

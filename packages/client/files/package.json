@@ -1,0 +1,19 @@
+{
+  "name": "@mini-harness/client-files",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@mini-harness/client-conversation": "workspace:*",
+    "@mini-harness/client-workspaces": "workspace:*",
+    "@mini-harness/ui-components": "workspace:*",
+    "@mini-harness/ui-runtime": "workspace:*",
+    "@mini-harness/workspaces": "workspace:*",
+    "react": "19.3.1"
+  },
+  "exports": {
+    "./plugin/ui-files": "./src/manifest.ts",
+    "./plugin/ui-files/client": "./src/browser/setup.tsx",
+    "./locale/en.json": "./locale/en.json"
+  }
+}

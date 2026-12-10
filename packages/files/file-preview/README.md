@@ -6,7 +6,7 @@ Previews and downloads workspace files and conversation attachments. It owns pre
 
 The [web Profile](../../../profiles/web.yml) enables `mini-harness/plugins/file-preview` as `file-preview`. It has no configuration. The server injects Routes, Workspaces, Profile Scopes and File Access; the browser injects `miniTabs`, `miniSlots` and `miniProjections`, with file-tree navigation used when available. When the Prompt service is active, File Preview contributes guidance for linking to workspace files in assistant replies.
 
-Browser plugins import [`mini-harness/file-preview`](../../workspaces/src/browser/file-preview.ts) and inject `miniFilePreview`. `open(resource, owner?)` takes a typed resource and an optional workspace for its tab:
+Browser plugins import [`mini-harness/file-preview`](../../client/workspaces/src/browser/file-preview.ts) and inject `miniFilePreview`. `open(resource, owner?)` takes a typed resource and an optional workspace for its tab:
 
 | Resource     | Identity and content owner                                                      |
 | ------------ | ------------------------------------------------------------------------------- |

@@ -6,23 +6,16 @@
   "exports": {
     "./plugin/context-management": "./src/server/manifest.ts",
     "./plugin/context-management-web": "./src/server/web.ts",
-    "./locale/en.json": "./locale/en.json"
+    "./locale/en.json": "./locale/en.json",
+    "./state": "./src/shared/state.ts"
   },
   "dependencies": {
-    "@mini-harness/conversation": "workspace:*",
     "@mini-harness/llm": "workspace:*",
-    "@mini-harness/models": "workspace:*",
     "@mini-harness/platform": "workspace:*",
     "@mini-harness/plugin-api": "workspace:*",
     "@mini-harness/conversation-execution": "workspace:*",
     "@mini-harness/sessions": "workspace:*",
-    "@mini-harness/settings": "workspace:*",
     "@mini-harness/tools": "workspace:*",
-    "@mini-harness/transport": "workspace:*",
-    "@mini-harness/ui-components": "workspace:*",
-    "@mini-harness/ui-markdown": "workspace:*",
-    "@mini-harness/ui-runtime": "workspace:*",
-    "@mini-harness/ui-slots": "workspace:*",
-    "react": "19.3.1"
+    "@mini-harness/transport": "workspace:*"
   }
 }

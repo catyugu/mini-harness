@@ -1,0 +1,18 @@
+{
+  "name": "@mini-harness/ui-layout",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./browser/api": "./src/browser/api.ts",
+    "./plugin/ui-layout": "./src/manifest.ts",
+    "./sdk/ui-layout": "./src/browser/api.ts",
+    "./locale/en.json": "./locale/en.json",
+    "./plugin/ui-layout/client": "./src/browser/setup.tsx"
+  },
+  "dependencies": {
+    "@mini-harness/ui-components": "workspace:*",
+    "@mini-harness/ui-slots": "workspace:*",
+    "react": "19.3.1"
+  }
+}

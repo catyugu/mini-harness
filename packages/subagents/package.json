@@ -5,21 +5,16 @@
   "type": "module",
   "exports": {
     "./plugin/subagents": "./src/manifest.ts",
-    "./plugin/subagents-browser": "./src/browser/setup.tsx",
-    "./locale/en.json": "./locale/en.json"
+    "./locale/en.json": "./locale/en.json",
+    "./limits": "./src/shared/limits.ts"
   },
   "dependencies": {
-    "@mini-harness/conversation": "workspace:*",
     "@mini-harness/llm": "workspace:*",
     "@mini-harness/platform": "workspace:*",
     "@mini-harness/plugin-api": "workspace:*",
     "@mini-harness/conversation-execution": "workspace:*",
     "@mini-harness/sessions": "workspace:*",
     "@mini-harness/tasks": "workspace:*",
-    "@mini-harness/tools": "workspace:*",
-    "@mini-harness/ui-components": "workspace:*",
-    "@mini-harness/ui-runtime": "workspace:*",
-    "@mini-harness/models": "workspace:*",
-    "react": "19.3.1"
+    "@mini-harness/tools": "workspace:*"
   }
 }

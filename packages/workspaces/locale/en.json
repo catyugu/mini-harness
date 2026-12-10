@@ -5,8 +5,8 @@
       "description": "Workspace identity and registry"
     },
     "mini-harness/plugins/workspaces-web": {
-      "title": "Workspace UI",
-      "description": "Expose workspace navigation and management to the browser."
+      "title": "Workspace API",
+      "description": "Expose workspace catalog and directory operations."
     }
   }
 }

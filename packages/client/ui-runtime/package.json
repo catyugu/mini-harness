@@ -1,0 +1,21 @@
+{
+  "name": "@mini-harness/ui-runtime",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./graph-api": "./src/browser/graph-api.ts",
+    "./http": "./src/browser/http.ts",
+    "./projection-api": "./src/browser/projection-api.ts",
+    "./remote-store": "./src/browser/remote-store.ts",
+    "./plugin-settings": "./src/browser/plugin-settings.ts",
+    "./keyed-registry": "./src/browser/keyed-registry.ts",
+    "./sdk/ui-runtime/http": "./src/browser/http.ts",
+    "./sdk/ui-runtime/plugin-settings": "./src/browser/plugin-settings.ts",
+    "./sdk/ui-runtime/projections": "./src/browser/projection-api.ts"
+  },
+  "dependencies": {
+    "@mini-harness/plugin-api": "workspace:*",
+    "@mini-harness/transport": "workspace:*"
+  }
+}

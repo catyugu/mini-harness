@@ -1,0 +1,20 @@
+{
+  "name": "@mini-harness/client-models",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./browser/api": "./src/browser/api.ts",
+    "./browser/model-picker": "./src/browser/model-picker-view.tsx",
+    "./sdk/models/browser": "./src/browser/api.ts",
+    "./sdk/models/model-picker": "./src/browser/model-picker-view.tsx",
+    "./plugin/ui-models/client": "./src/browser/setup.ts"
+  },
+  "dependencies": {
+    "@mini-harness/llm": "workspace:*",
+    "@mini-harness/models": "workspace:*",
+    "@mini-harness/ui-components": "workspace:*",
+    "@mini-harness/ui-runtime": "workspace:*",
+    "react": "19.3.1"
+  }
+}

@@ -2,8 +2,6 @@ import type { Context, Plugin } from 'mini-harness/cordis';
 import { DomainError } from '@mini-harness/platform/errors';
 import type {} from '@mini-harness/transport/routes';
 
-export const metadata = { browser: 'packages/system/terminal/approval/src/browser/setup.js' };
-
 function setup(ctx: Context) {
   const {
     harnessRoutes: routes,

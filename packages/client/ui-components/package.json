@@ -1,0 +1,17 @@
+{
+  "name": "@mini-harness/ui-components",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/browser/index.ts",
+    "./plugin/ui-components": "./src/manifest.ts",
+    "./sdk/ui-components": "./src/browser/index.ts",
+    "./locale/en.json": "./locale/en.json",
+    "./plugin/ui-components/client": "./src/browser/setup.ts"
+  },
+  "dependencies": {
+    "@mini-harness/plugin-api": "workspace:*",
+    "react": "19.3.1"
+  }
+}

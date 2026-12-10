@@ -1,0 +1,9 @@
+{
+  "meta": {
+    "mini-harness/plugins/ui-files": {
+      "title": "Workspace files UI",
+      "description": "Browse and manage workspace files in the browser.",
+      "icon": "files"
+    }
+  }
+}

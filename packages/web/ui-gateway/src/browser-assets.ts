@@ -1,11 +1,10 @@
 import { createHash } from 'node:crypto';
 import { lstatSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
-import { basename, dirname, extname, join, relative, sep } from 'node:path';
+import { basename, dirname, extname, isAbsolute, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readPluginPackage, resolveModule } from '@mini-harness/platform/modules';
-import type { ProfileEntry } from '@mini-harness/plugin-api/configuration';
-import type { BrowserBootstrap } from '@mini-harness/ui-runtime/bootstrap';
-import type { Context, LoadedModule } from 'mini-harness/cordis';
+import type { BrowserBootstrap } from '@mini-harness/transport/client-bootstrap';
+import type { Context, EntryOptions, LoadedModule } from 'mini-harness/cordis';
 
 export interface Asset {
   path: string;
@@ -145,29 +144,32 @@ function stylesheetPaths(value: unknown): string[] | undefined {
   return value;
 }
 
-function locateBrowser(plugin: ProfileEntry, loaded: LoadedModule | undefined) {
-  const { id, browser, browserSource } = plugin;
-  const explicit = typeof browser === 'string';
-  const source = explicit ? resolveModule(browser, browserSource) : loaded?.url;
-  if (!source) return;
-  if (!source.startsWith('file:')) {
-    if (explicit || record(loaded?.metadata).browser !== undefined)
-      throw new Error('Browser assets require a local file');
-    return;
+function clientExport({ name, source }: EntryOptions) {
+  if (name.startsWith('.') || isAbsolute(name) || name.includes(':')) return;
+  try {
+    return resolveModule(name + '/client', source);
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    if (code !== 'ERR_PACKAGE_PATH_NOT_EXPORTED' && code !== 'ERR_MODULE_NOT_FOUND') throw error;
   }
-  const path = localPath(source);
+}
+
+function locateBrowser(options: EntryOptions, loaded: LoadedModule) {
+  const client = clientExport(options);
+  if (!client) return;
+  if (!client.startsWith('file:')) throw new Error('Client assets require a local file');
+  const path = localPath(client);
   const packagePath = relativePath(distribution, path);
-  const compiled = packagePath.startsWith('packages/');
-  const { root, metadata: staticMetadata } = compiled
-    ? { root: distribution, metadata: {} }
-    : readPluginPackage(path);
-  const metadata = { ...staticMetadata, ...record(loaded?.metadata) };
-  const entry = explicit ? relativePath(root, path) : metadata.browser;
-  if (entry === undefined && metadata.browserDirectory === undefined && metadata.browserStyles === undefined)
-    return;
-  if (typeof entry !== 'string') throw new Error('Expected a browser entry for its declared assets');
-  if (compiled) return compiledAssets(entry);
-  return readBrowserAssets(id, root, entry, metadata, stylesheetPaths(metadata.browserStyles));
+  if (packagePath.startsWith('packages/')) return compiledAssets(packagePath);
+  const { root, metadata: staticMetadata } = readPluginPackage(path);
+  const metadata = { ...staticMetadata, ...record(loaded.metadata) };
+  return readBrowserAssets(
+    options.id,
+    root,
+    relativePath(root, path),
+    metadata,
+    stylesheetPaths(metadata.browserStyles),
+  );
 }
 
 export function publicConfig(metadata: unknown): readonly string[] {
@@ -179,41 +181,40 @@ export function browserPublication(ctx: Context) {
   const ui: BrowserBootstrap['ui'] = [];
   const errors: [string, string][] = [];
   const assets = new Map<string, Asset>();
-  const plugins = ctx.harnessProfile.settings.plugins;
-  const byId = new Map(plugins.map((plugin) => [plugin.id, plugin]));
-  const paired = new Set(plugins.map(({ browserFor }) => browserFor));
   const loader = ctx.harnessLoader;
-  for (const plugin of plugins) {
-    const id = plugin.browserFor ?? plugin.id;
-    if (plugin.disabled === true || plugin.browser === false || paired.has(plugin.id)) continue;
-    const provider = byId.get(id)!;
-    if (provider.disabled === true || provider.browser === false) continue;
-    const entry = loader.get(plugin.id);
-    if (plugin.name && !entry?.active) continue;
-    const owner = loader.get(id);
-    if (provider.name && !owner?.active) continue;
+  const settings = new Map<string, BrowserBootstrap['settings'][string]>();
+  for (const { id } of ctx.harnessProfile.settings.plugins) {
+    const entry = loader.get(id);
+    if (!entry?.active || !entry.module) continue;
     try {
-      const published = locateBrowser({ ...plugin, id }, entry?.module);
-      if (!published) continue;
-      const fields = publicConfig(owner?.module?.metadata);
-      const config = owner
-        ? Object.fromEntries(
-            Object.entries(record(owner.fiber?.effectiveConfig)).filter(([key]) => fields.includes(key)),
+      const fields = publicConfig(entry.module.metadata);
+      if (entry.module.plugin.Config && fields.length) {
+        const config = Object.fromEntries(
+          Object.entries(record(entry.fiber?.effectiveConfig)).filter(([key]) => fields.includes(key)),
+        );
+        settings.set(id, { config: JSON.parse(JSON.stringify(config)) });
+      }
+      const requiredRoutes = record(entry?.module?.metadata).clientRoutes;
+      if (requiredRoutes !== undefined) {
+        if (
+          !Array.isArray(requiredRoutes) ||
+          requiredRoutes.some(
+            (route) =>
+              !Array.isArray(route) || route.length !== 2 || route.some((part) => typeof part !== 'string'),
           )
-        : record(plugin.config);
-      const wireConfig = JSON.parse(JSON.stringify(config)) as BrowserBootstrap['ui'][number]['config'];
-      ui.push({
-        id,
-        browser: published.browser,
-        styles: published.styles,
-        config: wireConfig,
-      });
+        )
+          throw new Error('Invalid Client route requirements');
+        if (!requiredRoutes.every(([method, path]) => ctx.harnessRoutes.has(method, path))) continue;
+      }
+      const published = locateBrowser(entry.options, entry.module);
+      if (!published) continue;
+      ui.push({ id, browser: published.browser, styles: published.styles });
       for (const [url, asset] of published.assets) assets.set(url, asset);
     } catch (error) {
       errors.push([id, error instanceof Error ? error.message : String(error)]);
     }
   }
-  const bootstrap: BrowserBootstrap = { ui };
+  const bootstrap: BrowserBootstrap = { ui, settings: Object.fromEntries(settings) };
   if (errors.length) bootstrap.errors = Object.fromEntries(errors);
   return { bootstrap, assets };
 }

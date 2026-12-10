@@ -27,6 +27,8 @@ export function apply(ctx: Context) {
 
 The [greeting route example](../../docs/examples/greeting-route/plugin.ts) shows a route consuming another plugin's service.
 
+The internal [`client-bootstrap` contract](src/shared/client-bootstrap.ts) is the wire format a browser host reads from `GET /api/bootstrap`: the published browser entries, their per-entry publication errors and the epoch/revision a browser reconciles. It is a type-only contract with no implementation; [UI Gateway](../web/ui-gateway/README.md) produces it and [UI Runtime](../client/ui-runtime/README.md) consumes it.
+
 ## Routes, errors and cancellation
 
 Routes match an HTTP method and literal or named-parameter path. Duplicate method/path registrations are rejected; literal paths take precedence over parameterized paths. Parameters are URL-decoded, and malformed encoding is rejected.
