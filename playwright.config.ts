@@ -16,7 +16,4 @@ export default defineConfig({
   reporter: 'list',
   // Each test boots an isolated application, so Playwright can schedule them concurrently.
   workers: 4,
-  // A first model answer includes the application boot and stream setup; five seconds is the
-  // default and is too tight for a machine running several isolated applications at once.
-  expect: { timeout: 15000 },
 });

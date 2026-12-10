@@ -10,6 +10,7 @@ import {
   browserTest as test,
   settingsSection,
   startIsolatedHost,
+  openApp,
 } from '../support/browser.ts';
 
 test('live Markdown survives reconnection and history remounting, then finalizes from source', async ({
@@ -86,7 +87,7 @@ export function apply(ctx) {
   });
   try {
     await page.clock.install();
-    await page.goto(host.url + '/#token=' + host.token);
+    await openApp(page, host);
     const prompt = page.getByRole('textbox', { name: 'Message', exact: true });
     const send = page.getByRole('button', { name: 'Send', exact: true });
     const history = page.getByRole('region', { name: 'Messages' });
@@ -243,7 +244,7 @@ test('the composer can queue, stop and interrupt responses without mixing their 
         expect(url.searchParams.has('run')).toBe(false);
       }
     });
-    await page.goto(host.url + '/#token=' + host.token);
+    await openApp(page, host);
     const prompt = page.getByRole('textbox', { name: 'Message', exact: true });
     const setMode = async (value: 'queue' | 'interrupt') => {
       await page.getByRole('button', { name: 'Settings', exact: true }).click();
@@ -353,7 +354,7 @@ test('an open tab recovers credentials and reconnects to the same instance after
   launch,
 }) => {
   const { host, paths } = await launch();
-  await page.goto(host.url + '/#token=' + host.token);
+  await openApp(page, host);
   const composer = page.getByRole('textbox', { name: 'Message' });
   const send = page.getByRole('button', { name: 'Send', exact: true });
   const answers = page.locator('.message.assistant');
@@ -410,7 +411,7 @@ test('accepted steering is visible once in history and clearing the queue preser
     },
   });
   try {
-    await page.goto(host.url + '/#token=' + host.token);
+    await openApp(page, host);
     const prompt = page.getByRole('textbox', { name: 'Message', exact: true });
     const send = page.getByRole('button', { name: 'Send', exact: true });
     const stop = page.getByRole('button', { name: 'Stop response' });
@@ -476,7 +477,7 @@ test('terminal indicators acknowledge visible results, persist receipts, and ign
   });
   try {
     await page.setViewportSize({ width: 1440, height: 760 });
-    await page.goto(host.url + '/#token=' + host.token);
+    await openApp(page, host);
     const prompt = page.getByRole('textbox', { name: 'Message', exact: true });
     const send = page.getByRole('button', { name: 'Send', exact: true });
     await prompt.fill('Complete unseen');

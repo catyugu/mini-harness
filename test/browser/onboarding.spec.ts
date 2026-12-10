@@ -1,6 +1,6 @@
 import { expect } from '@playwright/test';
 import { readProviderConfiguration, writeProviderConfiguration } from '../support/mock-provider.ts';
-import { browserTest as test, chooseModel } from '../support/browser.ts';
+import { browserTest as test, chooseModel, openApp } from '../support/browser.ts';
 
 test('create and edit a provider, reconcile its discovered catalog, and use the saved model', async ({
   page,
@@ -20,7 +20,7 @@ test('create and edit a provider, reconcile its discovered catalog, and use the 
   });
   await page.setViewportSize({ width: 420, height: 780 });
   await page.emulateMedia({ colorScheme: 'dark' });
-  await page.goto(host.url + '/#token=' + host.token);
+  await openApp(page, host);
   await page.getByRole('button', { name: 'Toggle navigation' }).click();
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   const settings = page.getByRole('dialog', { name: 'Settings' });

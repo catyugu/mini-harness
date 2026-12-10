@@ -2,7 +2,7 @@ import { expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { readProviderConfiguration, writeProviderConfiguration } from '../support/mock-provider.ts';
-import { browserTest as test, chooseModel } from '../support/browser.ts';
+import { browserTest as test, chooseModel, firstAnswerTimeout, openApp } from '../support/browser.ts';
 import { expectPresent } from '../support/required.ts';
 
 const picture = resolve('packages/web/ui-gateway/src/assets/icon-192.png');
@@ -25,7 +25,7 @@ test('editing and forking preserve the selected attachments', async ({ page, lau
         ?.content.split('\n\n')[0],
   });
   await page.clock.install();
-  await page.goto(host.url + '/#token=' + host.token);
+  await openApp(page, host);
   await chooseModel(page, 'vision-model');
   const prompt = page.getByRole('textbox', { name: 'Message', exact: true });
   const send = page.getByRole('button', { name: 'Send', exact: true });
@@ -35,7 +35,7 @@ test('editing and forking preserve the selected attachments', async ({ page, lau
   await prompt.fill('Original prompt');
   await page.locator('#composer input[type=file]').setInputFiles(picture);
   await send.click();
-  await expect(assistant).toHaveText('Response: Original prompt');
+  await expect(assistant).toHaveText('Response: Original prompt', firstAnswerTimeout);
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
   const actions = page.locator('.assistant-turn');
   const copy = actions.getByRole('button', { name: 'Copy message', exact: true });
@@ -126,7 +126,7 @@ test('editing and forking preserve the selected attachments', async ({ page, lau
 
 test('a rejected image draft stays with its conversation and can be sent again', async ({ page, launch }) => {
   const { host, mock } = await launch({ prepare: addVisionModel });
-  await page.goto(host.url + '/#token=' + host.token);
+  await openApp(page, host);
   const prompt = page.getByRole('textbox', { name: 'Message', exact: true });
   const send = page.getByRole('button', { name: 'Send', exact: true });
   await prompt.fill('Original conversation');
@@ -241,7 +241,7 @@ test('unbound draft and stored attachments open the same preview dialog', async 
   });
   expect(created.status()).toBe(201);
   const { id } = await created.json();
-  await page.goto(host.url + '/#token=' + host.token);
+  await openApp(page, host);
   await expect(page.locator('#session-' + id)).toHaveAttribute('aria-current', 'page');
   await page
     .locator('#composer input[type=file]')

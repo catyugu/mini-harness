@@ -4,6 +4,7 @@ import {
   expectInViewport,
   readWebProfile,
   settingsSection,
+  openApp,
 } from '../support/browser.ts';
 
 test('settings apply theme and context defaults and restore them after reload', async ({ page, launch }) => {
@@ -11,7 +12,7 @@ test('settings apply theme and context defaults and restore them after reload', 
   const viewport = { width: 320, height: 568 };
   await page.setViewportSize(viewport);
   await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
-  await page.goto(host.url + '/#token=' + host.token);
+  await openApp(page, host);
   const dialog = page.getByRole('dialog', { name: 'Settings' });
   const theme = dialog.getByRole('combobox', { name: 'Theme', exact: true });
   const openSettings = async () => {
@@ -21,23 +22,6 @@ test('settings apply theme and context defaults and restore them after reload', 
 
   await openSettings();
   await expectInViewport(dialog, viewport);
-  await settingsSection(page, 'Context').click();
-  const applyButton = dialog.getByRole('button', { name: 'Apply', exact: true });
-  await expect(applyButton).toBeEnabled();
-  for (const colorScheme of ['light', 'dark'] as const) {
-    await page.emulateMedia({ colorScheme });
-    await expect(page.locator('html')).toHaveCSS('color-scheme', colorScheme);
-    await page.mouse.move(0, 0);
-    const { backgroundColor, color } = await applyButton.evaluate((node) => {
-      const style = getComputedStyle(node);
-      return { backgroundColor: style.backgroundColor, color: style.color };
-    });
-    await applyButton.hover();
-    await expect(applyButton).toHaveCSS('background-color', backgroundColor);
-    await expect(applyButton).toHaveCSS('color', color);
-  }
-  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
-  await dialog.getByRole('button', { name: 'All settings' }).click();
   await settingsSection(page, 'General').click();
   await expect(page.locator('html')).toHaveCSS('color-scheme', 'dark');
   await theme.selectOption('light');
@@ -111,4 +95,26 @@ test('settings apply theme and context defaults and restore them after reload', 
   await openSettings();
   await settingsSection(page, 'Context').click();
   await expect(threshold).toHaveValue('85');
+});
+
+test('primary settings actions preserve their colors on hover in both themes', async ({ page, launch }) => {
+  const { host } = await launch();
+  await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
+  await openApp(page, host);
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await settingsSection(page, 'Context').click();
+  const apply = page.getByRole('button', { name: 'Apply', exact: true });
+  await expect(apply).toBeEnabled();
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme });
+    await expect(page.locator('html')).toHaveCSS('color-scheme', colorScheme);
+    await page.mouse.move(0, 0);
+    const { backgroundColor, color } = await apply.evaluate((node) => {
+      const style = getComputedStyle(node);
+      return { backgroundColor: style.backgroundColor, color: style.color };
+    });
+    await apply.hover();
+    await expect(apply).toHaveCSS('background-color', backgroundColor);
+    await expect(apply).toHaveCSS('color', color);
+  }
 });
