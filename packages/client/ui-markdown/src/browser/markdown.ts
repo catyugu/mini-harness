@@ -25,6 +25,7 @@ type MarkdownLabels = ReturnType<typeof markdownLabels>;
 
 const gfm = new Marked({
   gfm: true,
+  breaks: true,
   renderer: {
     html({ text, block }) {
       const escaped = text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
@@ -91,6 +92,7 @@ export function createMarkdownRenderer(
     }
     const parser = new Marked({
       gfm: true,
+      breaks: true,
       extensions: [
         {
           name: 'blockMath',

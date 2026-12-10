@@ -49,6 +49,16 @@ test('renders and freezes Markdown blocks across streamed chunks', async ({ page
     stream.reset();
     stream.append('A new stream');
     const afterReset = target.textContent?.trim();
+    stream.render(
+      'First line\nSecond line\n\n- Item\n\n| A |\n|---|\n| B |\n\n```js\nconst a = 1;\n```\n\nInline $x$ math',
+    );
+    const structured = {
+      lineBreak: target.querySelector('p > br') !== null,
+      list: target.querySelectorAll('ul > li').length,
+      table: target.querySelector('.markdown-table table td')?.textContent,
+      code: target.querySelector('pre code')?.textContent?.trim(),
+      math: target.querySelector('.katex') !== null,
+    };
     stream.render('A<br>B\n\n' + rawHtml);
     const chinese = document.createElement('div');
     const translated = createMarkdownRenderer(chinese, locale, lifetime.signal);
@@ -58,6 +68,7 @@ test('renders and freezes Markdown blocks across streamed chunks', async ({ page
     const result = {
       preview,
       afterReset,
+      structured,
       localized: {
         copy: chinese.querySelector('button')?.textContent,
         table: chinese.querySelector('.markdown-table')?.getAttribute('aria-label'),
@@ -88,6 +99,13 @@ test('renders and freezes Markdown blocks across streamed chunks', async ({ page
       sanitized: true,
     },
     afterReset: 'A new stream',
+    structured: {
+      lineBreak: true,
+      list: 1,
+      table: 'B',
+      code: 'const a = 1;',
+      math: true,
+    },
     localized: { copy: '复制', table: 'Markdown 表格' },
     finalized: { lineBreak: true, sanitized: true },
     disposed: true,
