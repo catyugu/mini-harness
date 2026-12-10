@@ -10,8 +10,9 @@ const windows = process.platform === 'win32';
 const utf8 =
   '[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false); $OutputEncoding = [Console]::OutputEncoding';
 const cmdUtf8 = 'chcp 65001>nul';
+const noProgress = "$ProgressPreference = 'SilentlyContinue'";
 const powerShellSource = 'MINI_HARNESS_POWERSHELL_COMMAND';
-const psCommand = `${utf8}; $source = $env:${powerShellSource}; Remove-Item Env:${powerShellSource}; & ([ScriptBlock]::Create($source)); if (-not $?) { exit 1 }`;
+const psCommand = `${utf8}; ${noProgress}; $source = $env:${powerShellSource}; Remove-Item Env:${powerShellSource}; & ([ScriptBlock]::Create($source)); if (-not $?) { exit 1 }`;
 const encodedPowerShell = Buffer.from(psCommand, 'utf16le').toString('base64');
 
 interface ShellDefinition {

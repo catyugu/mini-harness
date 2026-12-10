@@ -2,7 +2,7 @@ import { dirname, resolve } from 'node:path';
 import { TextDecoder } from 'node:util';
 import { Type } from 'typebox';
 import { defineTool, type ToolDefinition, type ToolResult } from '@mini-harness/tools/api';
-import { FileTypeError, type FileReader, type RootedFileAccess } from '@mini-harness/file-access/api';
+import { FileTypeError, type FileReader, type FileView } from '@mini-harness/file-access/api';
 import { DomainError } from '@mini-harness/platform/errors';
 import { detectImageMimeType } from '@mini-harness/platform/media';
 import { FileSearch, readLimited } from './search.ts';
@@ -30,7 +30,7 @@ function textFile(bytes: Buffer) {
 
 interface FileToolBinding {
   cwd: string;
-  access(): { rooted: RootedFileAccess; explicit: FileReader };
+  access(): { view: FileView; explicit: FileReader };
   changed(): void;
 }
 
@@ -97,14 +97,15 @@ export const fileTools = {
       name: 'write',
       access: 'normal',
       label: 'Write',
-      description: 'Create or replace a UTF-8 file inside the working directory. Creates parent directories.',
-      metadata: { guidance: ['Write files inside the working directory'] },
+      description:
+        'Create or replace a UTF-8 file by absolute or working-directory-relative path. Creates parent directories.',
+      metadata: { guidance: ['Write files by absolute or working-directory-relative path'] },
       parameters: Type.Object(
         { path: pathSchema, content: Type.String({ maxLength: 2 * 1024 * 1024 }) },
         { additionalProperties: false },
       ),
       async execute({ path, content }, { signal, assertAllowed }) {
-        const files = access().rooted;
+        const files = access().view;
         assertAllowed();
         try {
           await files.mkdir(dirname(resolve(cwd, path)));
@@ -122,7 +123,7 @@ export const fileTools = {
       access: 'normal',
       label: 'Edit',
       description:
-        'Apply exact text replacements to a file inside the working directory. Each oldText must occur exactly once. All edits are validated before writing.',
+        'Apply exact text replacements to a UTF-8 file by absolute or working-directory-relative path. Each oldText must occur exactly once. All edits are validated before writing.',
       metadata: { guidance: ['Edit files with exact text replacements'] },
       parameters: Type.Object(
         {
@@ -141,7 +142,7 @@ export const fileTools = {
         { additionalProperties: false },
       ),
       async execute({ path, edits }, { signal, assertAllowed }) {
-        const files = access().rooted;
+        const files = access().view;
         signal.throwIfAborted();
         let text = textFile(await readLimited(files, path, undefined, signal));
         for (const { oldText, newText } of edits) {
@@ -186,7 +187,7 @@ export const fileTools = {
       access: 'always',
       label: 'Find',
       description:
-        'Find paths relative to the working directory matching a glob. Directories end with /. Respects .gitignore and skips links.',
+        'Find paths matching a glob below an absolute or working-directory-relative path. Directories end with /. Respects .gitignore and skips links.',
       metadata: { guidance: ['Find files by glob'] },
       parameters: Type.Object(
         {
@@ -197,7 +198,7 @@ export const fileTools = {
         { additionalProperties: false },
       ),
       async execute({ pattern, path = '.', limit = 1000 }, { signal }) {
-        const files = access().rooted;
+        const files = access().view;
         signal.throwIfAborted();
         const matches = await new FileSearch(cwd, files).find(pattern, path, limit, signal);
         signal.throwIfAborted();
@@ -210,8 +211,8 @@ export const fileTools = {
       access: 'always',
       label: 'Search',
       description:
-        'Search text files inside the working directory with a literal or RE2 pattern. Respects .gitignore and skips links.',
-      metadata: { guidance: ['Search text files inside the working directory'] },
+        'Search text files below an absolute or working-directory-relative path with a literal or RE2 pattern. Respects .gitignore and skips links.',
+      metadata: { guidance: ['Search text files below the working directory'] },
       parameters: Type.Object(
         {
           pattern: Type.String({ minLength: 1, maxLength: 4096 }),
@@ -225,7 +226,7 @@ export const fileTools = {
         { additionalProperties: false },
       ),
       async execute(input, { signal }) {
-        const files = access().rooted;
+        const files = access().view;
         signal.throwIfAborted();
         const { matches, limited } = await new FileSearch(cwd, files).grep(input, signal);
         return textResult(

@@ -1,4 +1,4 @@
-import { explicitFileReader, rootedFileAccess, type RootedFileAccess } from '@mini-harness/file-access/api';
+import { explicitFileReader, fileView, type FileView } from '@mini-harness/file-access/api';
 import { DomainError } from '@mini-harness/platform/errors';
 import type { Sessions } from '@mini-harness/sessions/records';
 import { resolve } from 'node:path';
@@ -23,7 +23,7 @@ export function setup(ctx: Context) {
             const files = caller.get('harnessFileAccess');
             if (!files) throw new DomainError('unavailable', 'File access is unavailable');
             return {
-              rooted: rootedFileAccess(files, cwd, { exclude: (path) => containsPath(state, path) }),
+              view: fileView(files, cwd, { exclude: (path) => containsPath(state, path) }),
               explicit: explicitFileReader(files, cwd),
             };
           },
@@ -46,13 +46,13 @@ export function setup(ctx: Context) {
 
 interface WorkspaceFiles {
   root: string;
-  files: RootedFileAccess;
+  files: FileView;
 }
 
 declare module 'mini-harness/cordis' {
   interface Context {
     harnessFiles: {
-      tree(workspace: WorkspaceFiles, path: string): ReturnType<RootedFileAccess['entries']>;
+      tree(workspace: WorkspaceFiles, path: string): ReturnType<FileView['entries']>;
       search(
         workspace: WorkspaceFiles,
         query: string,

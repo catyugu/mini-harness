@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, dirname, basename } from 'node:path';
 import { createServer } from 'node:http';
 import { createHash } from 'node:crypto';
 import { runTool } from '@mini-harness/tools/execution';
@@ -33,14 +33,14 @@ test('GUI APIs configure providers, persist keys privately, discover Skills and 
   assert.equal(
     (
       await request(
-        scope +
-          '/files/preview?path=' +
-          encodeURIComponent(join(paths.home, 'profiles', 'web', 'cordis.patch.yml')),
+        scope + '/files/preview?path=' + encodeURIComponent(join(paths.home, '.credentials.yaml')),
       )
     ).status,
     403,
   );
-  assert.equal((await request(scope + '/files/tree?path=..')).status, 403);
+  const outer = await request(scope + '/files/tree?path=' + encodeURIComponent(dirname(paths.cwd)));
+  assert.equal(outer.status, 200, JSON.stringify(outer.body));
+  assert.ok(!outer.body.some(({ name }: { name: string }) => name === basename(paths.home)));
   assert.equal(
     (
       await request('/settings', 'PATCH', [

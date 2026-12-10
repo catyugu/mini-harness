@@ -44,6 +44,19 @@ async function capture(
   }
 }
 
+const clixml = /#< CLIXML\r?\n<Objs [^>]*>[\s\S]*?<\/Objs>\r?\n?/g;
+
+/**
+ * PowerShell serialises records from non-primary streams (progress, warning,
+ * information) as a CLIXML block when its output is redirected. The launch
+ * preamble silences progress records; drop any block that still arrives so it
+ * never reaches the agent as command output. The marker is never part of an
+ * ordinary XML or HTML payload.
+ */
+function stripClixml(text: string) {
+  return text.replace(clixml, '');
+}
+
 export function createShellRunner(maxOutputBytes: number, legacyEncoding = systemAnsiEncoding()) {
   return async function runShellCommand(
     execution: ProcessPort,
@@ -82,8 +95,8 @@ export function createShellRunner(maxOutputBytes: number, legacyEncoding = syste
       return {
         ...status,
         reason,
-        stdout: stdout.text,
-        stderr: stderr.text,
+        stdout: stripClixml(stdout.text),
+        stderr: stripClixml(stderr.text),
         stdoutOverflow: stdout.overflow,
         stderrOverflow: stderr.overflow,
         truncated: Boolean(stdout.overflow || stderr.overflow),

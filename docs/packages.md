@@ -39,7 +39,7 @@ The source tree keeps related private packages together at any workspace depth. 
 ## System capabilities
 
 - [process](../packages/system/process/README.md): Subprocess and native PTY lifetimes.
-- [file-access](../packages/files/file-access/README.md): Native and workspace directory access.
+- [file-access](../packages/files/file-access/README.md): Native filesystem access and a base-directory view.
 - [files](../packages/files/files/README.md): Workspace file tools and browsing.
 - [terminal](../packages/system/terminal/README.md): Native command construction, timeout and output, persistent terminals.
   - [approval](../packages/system/terminal/approval/README.md): Optional Terminal approval requests, decisions and grants.

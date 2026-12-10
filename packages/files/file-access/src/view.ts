@@ -1,9 +1,8 @@
 import { DomainError } from '@mini-harness/platform/errors';
-import { containsPath } from '@mini-harness/platform/paths';
 import { randomUUID } from 'node:crypto';
 import { constants } from 'node:fs';
-import { basename, dirname, relative, resolve, sep } from 'node:path';
-import type { FileAccessPort, RootedFileAccess } from './api.ts';
+import { basename, dirname, parse, resolve } from 'node:path';
+import type { FileAccessPort, FileView } from './api.ts';
 import {
   checkType,
   directoryEntries,
@@ -26,35 +25,41 @@ function checkName(name: string) {
   }
 }
 
-const denied = () => new DomainError('forbidden', 'Path is outside the permitted root');
+/** Reject the names a caller wrote; the caller's own navigation components are not names. */
+function checkComponents(path: string) {
+  for (const name of path.slice(parse(path).root.length).split(/[\\/]/))
+    if (name && name !== '.' && name !== '..') checkName(name);
+}
+
+const excluded = () => new DomainError('forbidden', 'Path is excluded from this view');
 const missing = (error: unknown) => (error as NodeJS.ErrnoException).code === 'ENOENT';
 
-/** A workspace view, not an operating-system security boundary. */
-class RootedFiles implements RootedFileAccess {
+/** A view over one provider: relative paths use the base directory, absolute paths are accepted. */
+class Files implements FileView {
   constructor(
     private readonly files: FileAccessPort,
-    private readonly cwd: string,
+    private readonly root: string,
     private readonly exclude?: (absolutePath: string) => boolean,
   ) {}
 
-  private check(root: string, path: string) {
-    if (!containsPath(root, path) || this.exclude?.(path)) throw denied();
+  private check(path: string) {
+    if (this.exclude?.(path)) throw excluded();
     return path;
   }
 
   private async location(path: string, allowMissing = false): Promise<string> {
-    const root = resolve(this.cwd);
-    const requested = this.check(root, resolve(root, path));
-    relative(root, requested).split(sep).filter(Boolean).forEach(checkName);
-    const physicalRoot = await this.files.realpath(root);
+    const root = resolve(this.root);
+    checkComponents(path);
+    const requested = this.check(resolve(root, path));
     const locate = async (target: string): Promise<string> => {
       try {
-        return this.check(physicalRoot, await this.files.realpath(target));
+        return this.check(await this.files.realpath(target));
       } catch (error) {
         if ((error as NodeJS.ErrnoException).code === 'ENOTDIR') throw new FileTypeError('not-directory');
-        if (!missing(error) || target === root) throw error;
-        const parent = await locate(dirname(target));
-        const info = await this.files.stat(parent).catch((error: unknown) => {
+        const parent = dirname(target);
+        if (!missing(error) || parent === target) throw error;
+        const resolved = await locate(parent);
+        const info = await this.files.stat(resolved).catch((error: unknown) => {
           if (!missing(error)) throw error;
           return undefined;
         });
@@ -68,7 +73,7 @@ class RootedFiles implements RootedFileAccess {
           })
         )
           throw error;
-        return this.check(physicalRoot, resolve(parent, basename(target)));
+        return this.check(resolve(resolved, basename(target)));
       }
     };
     return locate(requested);
@@ -158,7 +163,7 @@ class RootedFiles implements RootedFileAccess {
     return info;
   }
 
-  async entries(path: string = this.cwd, signal?: AbortSignal) {
+  async entries(path: string = this.root, signal?: AbortSignal) {
     const dir = await this.location(path);
     return directoryEntries(
       await this.files.opendir(dir),
@@ -168,10 +173,10 @@ class RootedFiles implements RootedFileAccess {
   }
 }
 
-export function rootedFileAccess(
+export function fileView(
   files: FileAccessPort,
   root: string,
   options?: { exclude?: (absolutePath: string) => boolean },
-): RootedFileAccess {
-  return new RootedFiles(files, resolve(root), options?.exclude);
+): FileView {
+  return new Files(files, resolve(root), options?.exclude);
 }

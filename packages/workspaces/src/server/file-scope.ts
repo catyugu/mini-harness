@@ -1,4 +1,4 @@
-import { rootedFileAccess, type RootedFileAccess } from '@mini-harness/file-access/api';
+import { fileView, type FileView } from '@mini-harness/file-access/api';
 import { realpath } from 'node:fs/promises';
 import { containsPath } from '@mini-harness/platform/paths';
 import { DomainError } from '@mini-harness/platform/errors';
@@ -22,7 +22,7 @@ export async function workspaceFiles(
   const state = await realpath(ctx.harnessState.paths.home);
   const access = scope.get('harnessFileAccess');
   if (!access) throw new DomainError('unavailable', 'File access is unavailable in this scope');
-  const files: RootedFileAccess = rootedFileAccess(access, root, {
+  const files: FileView = fileView(access, root, {
     exclude: (path) => containsPath(state, path),
   });
   return { files, root };

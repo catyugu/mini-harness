@@ -35,7 +35,7 @@ A disconnected HTTP client stops waiting for removal; the catalog still owns set
 
 ## File views
 
-File-facing features share the internal [workspace file resolver](src/server/file-scope.ts): it verifies a requested session belongs to the workspace, prepares the selected resource scope, resolves the current File Access provider and excludes private harness state. [File Access](../files/file-access/README.md) owns directory confinement; individual features own their content limits and presentation.
+File-facing features share the internal [workspace file resolver](src/server/file-scope.ts): it verifies a requested session belongs to the workspace, prepares the selected resource scope, resolves the current File Access provider and excludes private harness state. [File Access](../files/file-access/README.md) owns that view; individual features own their content limits and presentation.
 
 The shared [file preview capability](src/browser/file-preview.ts) and [file link navigation](src/browser/file-navigation.ts) let conversation views and file browsers use a replaceable preview provider without importing its implementation. The provider owns presentation selection.
 

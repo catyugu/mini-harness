@@ -1,4 +1,4 @@
-import type { RootedFileAccess } from '@mini-harness/file-access/api';
+import type { FileView } from '@mini-harness/file-access/api';
 import { DomainError } from '@mini-harness/platform/errors';
 import {
   decodeText,
@@ -8,7 +8,7 @@ import {
   type PreviewContent,
 } from '../shared/content.ts';
 
-async function readPrefix(files: RootedFileAccess, path: string, limit: number, signal: AbortSignal) {
+async function readPrefix(files: FileView, path: string, limit: number, signal: AbortSignal) {
   const chunks: Uint8Array[] = [];
   let remaining = limit;
   let truncated = false;
@@ -25,7 +25,7 @@ async function readPrefix(files: RootedFileAccess, path: string, limit: number, 
 }
 
 export async function workspacePreview(
-  files: RootedFileAccess,
+  files: FileView,
   path: string,
   signal: AbortSignal,
 ): Promise<PreviewContent> {
@@ -42,7 +42,7 @@ export async function workspacePreview(
   return text === undefined ? { kind: 'binary' } : { kind: 'text', text, truncated };
 }
 
-export async function workspaceOriginal(files: RootedFileAccess, path: string, signal: AbortSignal) {
+export async function workspaceOriginal(files: FileView, path: string, signal: AbortSignal) {
   const { bytes, truncated } = await readPrefix(files, path, workspaceReadLimit, signal);
   if (truncated) throw new DomainError('invalid_input', 'File exceeds the 16 MiB read limit.');
   return { data: bytes.toString('base64') };
