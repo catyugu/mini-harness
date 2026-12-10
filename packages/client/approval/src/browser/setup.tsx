@@ -57,7 +57,7 @@ export function registerApprovals(ctx: Context) {
 }
 
 export default {
-  inject: ['miniSelection', 'miniProjections'],
+  inject: ['miniSelection', 'miniProjections', 'miniApprovalDefaults'],
   provide: ['miniApprovals'],
   async apply(ctx: Context) {
     await setupApprovalData(ctx);

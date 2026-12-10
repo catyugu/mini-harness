@@ -1,11 +1,19 @@
 import type { Context } from 'mini-harness/cordis';
 import { ConfigurationForm } from '@mini-harness/ui-components';
-import { browserPluginSettings } from '@mini-harness/ui-runtime/plugin-settings';
+import { browserPluginSettings, type BrowserPluginSettings } from '@mini-harness/ui-runtime/plugin-settings';
 import { approvalTimeout, type ApprovalMode } from '@mini-harness/approval/shared';
 import { options } from './mode-options.ts';
 
-function registerSettings(ctx: Context) {
-  const config = browserPluginSettings(ctx);
+declare module 'mini-harness/cordis' {
+  interface Context {
+    miniApprovalDefaults: {
+      get(): ApprovalMode;
+      subscribe(listener: () => void): () => void;
+    };
+  }
+}
+
+function registerSettings(ctx: Context, config: BrowserPluginSettings) {
   ctx.miniSettingsRegistry.registerPlugin(config.id, function ApprovalConfiguration({ signal }) {
     return (
       <ConfigurationForm
@@ -40,4 +48,14 @@ function registerSettings(ctx: Context) {
   });
 }
 
-export default { inject: ['miniSettingsRegistry'], apply: registerSettings };
+export default {
+  provide: ['miniApprovalDefaults'],
+  apply(ctx: Context) {
+    const config = browserPluginSettings(ctx);
+    ctx.provide('miniApprovalDefaults', {
+      get: () => config.get<ApprovalMode>('defaultMode'),
+      subscribe: config.subscribe,
+    });
+    ctx.inject(['miniSettingsRegistry'], (settings) => registerSettings(settings, config));
+  },
+};
