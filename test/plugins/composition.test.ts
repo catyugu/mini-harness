@@ -512,7 +512,10 @@ test('native file and shell tools use scoped file and process services without c
     if (last.content.startsWith('read')) return { tool: 'read', args: { path: 'note.txt' } };
     return { tool: 'shell', args: { command: 'requested command' } };
   });
-  writeFileSync(join(paths.cwd, 'note.txt'), 'application file');
+  const applicationWorkspace = app.runtime.ctx.harnessWorkspaces.get(
+    expectPresent(app.runtime.ctx.harnessWorkspaces.defaultId, 'default workspace'),
+  ).path;
+  writeFileSync(join(applicationWorkspace, 'note.txt'), 'application file');
   writeFileSync(join(paths.home, 'scoped.txt'), 'scoped file');
   writePlugin(
     paths.plugins,

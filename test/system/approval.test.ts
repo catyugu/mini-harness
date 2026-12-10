@@ -193,7 +193,7 @@ test(
     t.after(() => release());
     const controller = new AbortController();
     t.after(() => controller.abort());
-    const { app, request, paths, mock } = await fixture(t, async ({ messages }) => {
+    const { app, request, mock } = await fixture(t, async ({ messages }) => {
       if (messages.at(-1)?.content === 'Hold this Run') {
         requestStarted();
         await releaseModel;
@@ -201,9 +201,12 @@ test(
       }
       return 'Continued';
     });
-    writeFileSync(join(paths.cwd, 'steering.txt'), 'The read tool ran.');
     const ctx = app.runtime.ctx;
     const { id } = await ctx.harnessSessions.create();
+    const workspace = ctx.harnessWorkspaces.get(
+      expectPresent(ctx.harnessWorkspaces.defaultId, 'default workspace'),
+    ).path;
+    writeFileSync(join(workspace, 'steering.txt'), 'The read tool ran.');
     const execution = ctx.harnessConversation;
     execution.send(id, { message: 'Hold this Run', origin: { source: 'user' } });
     const run = expectPresent(execution.currentRun(id), 'held Run');

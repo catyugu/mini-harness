@@ -334,10 +334,12 @@ Below display math`,
       ].join('\n\n');
     },
     prepare(paths) {
-      writeFileSync(join(paths.cwd, 'x'.repeat(160) + '.txt'), 'Wide listing');
-      writeFileSync(join(paths.cwd, 'sample.txt'), 'A second tool result');
-      mkdirSync(join(paths.cwd, 'docs'));
-      writeFileSync(join(paths.cwd, 'docs', 'Sample File.txt'), 'Assistant link preview');
+      const cwd = join(paths.home, 'default-workspace');
+      mkdirSync(cwd, { recursive: true });
+      writeFileSync(join(cwd, 'x'.repeat(160) + '.txt'), 'Wide listing');
+      writeFileSync(join(cwd, 'sample.txt'), 'A second tool result');
+      mkdirSync(join(cwd, 'docs'));
+      writeFileSync(join(cwd, 'docs', 'Sample File.txt'), 'Assistant link preview');
       const folder = writePlugin(
         paths.plugins,
         'bad-renderer',

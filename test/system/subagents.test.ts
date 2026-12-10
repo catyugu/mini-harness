@@ -77,6 +77,7 @@ test(
     t.after(releaseChildren.release);
     let inheritedContext: { role: string; content: string }[] = [];
     let emptyContext: typeof inheritedContext = [];
+    let siblingPath = '';
     const { app } = await fixture(
       t,
       async ({ messages }) => {
@@ -87,7 +88,7 @@ test(
           return {
             text: 'Active batch assistant text',
             tools: [
-              { tool: 'read', args: { path: '../outside.txt' } },
+              { tool: 'read', args: { path: siblingPath } },
               { tool: 'fork', args: { task: 'Continue with inherited context' } },
               { tool: 'spawn', args: { task: 'Start with no context' } },
             ],
@@ -106,7 +107,10 @@ test(
         }
         return last?.role === 'tool' ? 'Batch finished' : 'Notice acknowledged';
       },
-      (paths) => writeFileSync(join(paths.cwd, '..', 'outside.txt'), 'Sibling read result'),
+      (paths) => {
+        siblingPath = join(paths.cwd, '..', 'outside.txt');
+        writeFileSync(siblingPath, 'Sibling read result');
+      },
     );
     const ctx = app.runtime.ctx;
     const { harnessSessions: sessions, harnessConversation: execution } = ctx;

@@ -18,7 +18,9 @@ test('workspace references and uploaded files stay with their conversation draft
 }) => {
   const { host, mock } = await launch({
     prepare(paths) {
-      writeFileSync(join(paths.cwd, 'notes.md'), '# Notes\nTask details');
+      const workspace = join(paths.home, 'default-workspace');
+      mkdirSync(workspace, { recursive: true });
+      writeFileSync(join(workspace, 'notes.md'), '# Notes\nTask details');
       const skill = join(paths.home, 'skills', 'review');
       mkdirSync(skill, { recursive: true });
       writeFileSync(
@@ -155,7 +157,9 @@ test('video attachments play in a dialog and workspace references play in the pa
 }) => {
   const video = readFileSync(new URL('../fixtures/preview.webm', import.meta.url));
   const { host } = await launch({
-    prepare({ cwd }) {
+    prepare(paths) {
+      const cwd = join(paths.home, 'default-workspace');
+      mkdirSync(cwd, { recursive: true });
       writeFileSync(join(cwd, 'clip.webm'), video);
     },
   });

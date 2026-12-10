@@ -15,7 +15,7 @@ export function registerProject(ctx: Context, absolutePath: string) {
 }
 ```
 
-Registration canonicalizes an existing absolute directory, reuses its identity if already registered, and persists a new catalog record otherwise. The configuration directory and its descendants cannot be workspace roots. `get` reports a missing workspace; `resolveRoot` verifies that a root still resolves to the registered identity. Consumers should call `assertAvailable` before starting work that must not race workspace removal.
+Registration canonicalizes an existing absolute directory, reuses its identity if already registered, and persists a new catalog record otherwise. `get` reports a missing workspace; `resolveRoot` verifies that a root still resolves to the registered identity. Consumers should call `assertAvailable` before starting work that must not race workspace removal.
 
 The [server API](src/server/api.ts) also exposes listing, renaming, complete-order replacement, browsing and removal participation. `reorder` requires every currently registered ID exactly once. `remove` reserves the workspace and calls its current `harnessWorkspaceSessionRemoval` provider before updating the catalog.
 
@@ -25,7 +25,7 @@ The base bundle loads `mini-harness/plugins/workspaces` as `workspace`. The `wor
 
 The adapter maps committed catalog changes to the `workspaces` projection and workspace file changes to the `files` projection. Membership changes also notify Profile scope composition. Plugins that need to offer workspace-scoped configuration can use the domain's `workspace:<id>` address instead of maintaining another identity table.
 
-There is no plugin-specific Config schema. The registry persists its domain unit at `storages/workspace.json` under the application home, following the DSH single-unit storage layout (unit identity, global order, and keyed workspace records). It is domain data, not plugin configuration. Sessions retain ownership of conversation membership. On first creation it registers the startup working directory; later starts preserve the saved catalog. `defaultId` prefers the startup directory if registered, then the first saved workspace.
+There is no plugin-specific Config schema. The registry persists its domain unit at `storages/workspace.json` under the application home, following the DSH single-unit storage layout (unit identity, global order, and keyed workspace records). It is domain data, not plugin configuration. Sessions retain ownership of conversation membership. When no workspace is registered it creates and registers `<application home>/default-workspace`; later starts preserve the saved catalog. `defaultId` is the first saved workspace.
 
 ## Removal and lifetime
 
@@ -35,7 +35,7 @@ A disconnected HTTP client stops waiting for removal; the catalog still owns set
 
 ## File views
 
-File-facing features call `harnessWorkspaces.files` on the current Workspace provider: it verifies a requested session belongs to the workspace, prepares the selected resource scope, resolves the current File Access provider and excludes private harness state. [File Access](../files/file-access/README.md) owns that view; individual features own their content limits and presentation.
+File-facing features call `harnessWorkspaces.files` on the current Workspace provider: it verifies a requested session belongs to the workspace, prepares the selected resource scope and resolves the current File Access provider. [File Access](../files/file-access/README.md) owns that view; individual features own their content limits and presentation.
 
 The [File Preview capability](../files/file-preview/src/shared/preview.ts) and Workspaces' [file link navigation](src/shared/navigation.ts) let conversation views and file browsers use a replaceable preview provider without importing its implementation. File Preview owns its resource descriptors and presentation selection.
 

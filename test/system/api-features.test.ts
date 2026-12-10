@@ -13,13 +13,16 @@ import { parse } from 'yaml';
 
 test('GUI APIs configure providers, persist keys privately, discover Skills and scope files', async (t) => {
   const { app, paths, request, mock, finish } = await fixture(t);
-  const scope = '/workspaces/' + app.runtime.ctx.harnessWorkspaces.defaultId;
+  const workspaces = app.runtime.ctx.harnessWorkspaces;
+  const defaultId = workspaces.defaultId!;
+  const scope = '/workspaces/' + defaultId;
+  const defaultPath = workspaces.get(defaultId).path;
   const invalidChildModel = await request('/settings', 'PATCH', {
     patches: [{ id: 'subagents', config: { model: { provider: 'nonexistent', id: 'missing' } } }],
   });
   assert.equal(invalidChildModel.status, 400, JSON.stringify(invalidChildModel.body));
   assert.equal(app.runtime.settings.plugins.find(({ id }) => id === 'subagents')?.config?.model, undefined);
-  writeFileSync(join(paths.cwd, 'note.md'), 'workspace note');
+  writeFileSync(join(defaultPath, 'note.md'), 'workspace note');
   mkdirSync(join(paths.home, 'skills', 'verify'), { recursive: true });
   writeFileSync(
     join(paths.home, 'skills', 'verify', 'SKILL.md'),
@@ -30,17 +33,17 @@ test('GUI APIs configure providers, persist keys privately, discover Skills and 
   assert.equal(search.status, 200, JSON.stringify(search.body));
   assert.ok(search.body.includes('note.md'));
   assert.equal((await request(scope + '/files/preview?path=note.md')).body.text, 'workspace note');
-  assert.equal(
-    (
-      await request(
-        scope + '/files/preview?path=' + encodeURIComponent(join(paths.home, '.credentials.yaml')),
-      )
-    ).status,
-    403,
+  assert.ok(
+    (await request(scope + '/files/tree')).body.some(({ name }: { name: string }) => name === 'note.md'),
   );
+  const credentials = await request(
+    scope + '/files/preview?path=' + encodeURIComponent(join(paths.home, '.credentials.yaml')),
+  );
+  assert.equal(credentials.status, 200, JSON.stringify(credentials.body));
+  assert.match(credentials.body.text, /refs/);
   const outer = await request(scope + '/files/tree?path=' + encodeURIComponent(dirname(paths.cwd)));
   assert.equal(outer.status, 200, JSON.stringify(outer.body));
-  assert.ok(!outer.body.some(({ name }: { name: string }) => name === basename(paths.home)));
+  assert.ok(outer.body.some(({ name }: { name: string }) => name === basename(paths.home)));
   assert.equal(
     (
       await request('/settings', 'PATCH', {

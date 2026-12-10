@@ -1,16 +1,18 @@
 import { Service, type Context } from 'mini-harness/cordis';
 import { fileView } from '@mini-harness/file-access/api';
-import { realpath } from 'node:fs/promises';
 import { createScopeKey, type ScopeKey } from '@mini-harness/plugin-api/scopes';
 import { DomainError } from '@mini-harness/platform/errors';
 import { lstatSync, mkdirSync, readdirSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { readJson, writeJson } from '@mini-harness/platform/json';
-import { type getPaths, containsPath } from '@mini-harness/platform/paths';
+import { type getPaths } from '@mini-harness/platform/paths';
 
 import type { WorkspaceRecord } from '../shared/record.ts';
 import { canonicalWorkspacePath, workspaceId } from './identity.ts';
+
+const defaultWorkspaceName = 'default-workspace';
+
 interface CatalogState {
   unit: { name: 'workspace'; version: 1 };
   global: { workspaceIds: string[] };
@@ -33,7 +35,6 @@ export class WorkspaceCatalog {
   private readonly stateRoot: string;
   private records: WorkspaceRecord[];
   private readonly runtimeScopes: Map<string, ScopeKey>;
-  private readonly startupId: string;
   private readonly removing = new Map<string, Promise<{ removed: string; deleted: string[] }>>();
   private closing = false;
 
@@ -47,12 +48,9 @@ export class WorkspaceCatalog {
     this.file = join(paths.home, 'storages', 'workspace.json');
     mkdirSync(paths.home, { recursive: true, mode: 0o700 });
     this.stateRoot = canonicalWorkspacePath(paths.home);
-    const cwd = this.directory(paths.cwd);
-    this.startupId = workspaceId(cwd);
     const saved = readJson<CatalogState | null>(this.file, null);
     if (saved === null) {
-      this.records = [{ id: this.startupId, path: cwd, name: basename(cwd) || cwd }];
-      this.persist(this.records);
+      this.records = [];
     } else {
       const ids = saved.global?.workspaceIds;
       const table = saved.tables?.workspaces;
@@ -71,6 +69,12 @@ export class WorkspaceCatalog {
         if (!Object.hasOwn(table, id) || !record) throw new Error('Invalid workspace storage unit');
         return { ...record, id };
       });
+    }
+    if (this.records.length === 0) {
+      const root = join(this.stateRoot, defaultWorkspaceName);
+      mkdirSync(root, { recursive: true, mode: 0o700 });
+      this.records = [{ id: workspaceId(root), path: root, name: defaultWorkspaceName }];
+      this.persist(this.records);
     }
   }
 
@@ -95,13 +99,13 @@ export class WorkspaceCatalog {
     if (typeof path !== 'string' || !isAbsolute(path))
       throw new DomainError('invalid_input', 'Enter an absolute directory path');
     const target = canonicalWorkspacePath(path);
-    if (!statSync(target).isDirectory() || containsPath(this.stateRoot, target))
-      throw new DomainError('invalid_input', 'Select a directory outside mini-harness configuration');
+    if (!statSync(target).isDirectory())
+      throw new DomainError('invalid_input', 'Select an existing directory');
     return target;
   }
 
   get defaultId() {
-    return this.records.find(({ id }) => id === this.startupId)?.id ?? this.records[0]?.id;
+    return this.records[0]?.id;
   }
 
   list() {
@@ -139,11 +143,10 @@ export class WorkspaceCatalog {
       throw new DomainError('not_found', 'Conversation not found');
     const scope = await scopes.resolve(key, lifetime);
     const root = this.resolveRoot(workspace.path, id);
-    const state = await realpath(this.stateRoot);
     lifetime.throwIfAborted();
     const access = scope.get('harnessFileAccess');
     if (!access) throw new DomainError('unavailable', 'File access is unavailable in this scope');
-    return { files: fileView(access, root, { exclude: (path) => containsPath(state, path) }), root };
+    return { files: fileView(access, root), root };
   }
 
   register(path: string, name?: string) {
@@ -214,7 +217,7 @@ export class WorkspaceCatalog {
     const directories = readdirSync(target, { withFileTypes: true })
       .flatMap((entry) => {
         const child = resolve(target, entry.name);
-        if (!entry.isDirectory() || containsPath(this.stateRoot, child)) return [];
+        if (!entry.isDirectory()) return [];
         try {
           if (lstatSync(child).isSymbolicLink() || relative(child, canonicalWorkspacePath(child))) return [];
           return [{ name: entry.name, path: child }];

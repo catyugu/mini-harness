@@ -5,12 +5,9 @@ import { resolve } from 'node:path';
 import type { Context } from 'mini-harness/cordis';
 import { fileTools } from './tools.ts';
 import { FileSearch } from './search.ts';
-import { containsPath } from '@mini-harness/platform/paths';
-import { realpathSync } from 'node:fs';
 
 export function setup(ctx: Context) {
   const sessions: Sessions = ctx.harnessSessions;
-  const state = realpathSync.native(ctx.harnessState.paths.home);
 
   for (const [name, bind] of Object.entries(fileTools)) {
     ctx.harnessTools.register({
@@ -22,10 +19,7 @@ export function setup(ctx: Context) {
           access() {
             const files = caller.get('harnessFileAccess');
             if (!files) throw new DomainError('unavailable', 'File access is unavailable');
-            return {
-              view: fileView(files, cwd, { exclude: (path) => containsPath(state, path) }),
-              explicit: explicitFileReader(files, cwd),
-            };
+            return { view: fileView(files, cwd), explicit: explicitFileReader(files, cwd) };
           },
           changed: () => {
             const workspaceId = sessions.get(id)?.workspaceId;

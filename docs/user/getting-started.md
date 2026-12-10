@@ -15,7 +15,7 @@ Configuration and conversation data live in `~/.mini-harness`, or the directory 
 
 | Command                               | Effect                                                               |
 | ------------------------------------- | -------------------------------------------------------------------- |
-| `mini-harness --cwd /path/to/project` | Start with a selected workspace directory                            |
+| `mini-harness --cwd /path/to/project` | Use a working directory for unbound conversations and tools          |
 | `mini-harness --port 3838`            | Use a different Web port                                             |
 | `mini-harness --detached`             | Start independently of the current terminal                          |
 | `mini-harness status`                 | Show the running instance's phase, Profile, PID and openable address |
@@ -33,6 +33,8 @@ To run one prompt without a browser, use `mini-harness headless --prompt 'Summar
 Open **Settings → Model** to add a built-in provider or a custom API endpoint. Add models manually or use **Fetch available models** before saving. For built-in providers, **Restore default models** restores the adapter catalog when you save. Credential status reports local configuration; the provider validates access when a request is made. Choose a configured model under the message input. Sending a main conversation message remembers the actual model across navigation and restarts; child agents keep their own selected or inherited model.
 
 Use **Workspaces** in the sidebar to register local directories. You can browse or start conversations in one workspace while conversations elsewhere keep running. Removing a workspace permanently deletes its conversation trees and histories while preserving the project directory and files.
+
+When no workspace is registered, mini-harness creates and registers `<application home>/default-workspace` as the first workspace; add other directories or remove it in the sidebar. Later starts keep the saved workspace list. `--cwd` does not add a workspace: it selects the working directory for conversations without one.
 
 The workspace panel has separate **Workspace files** and **Git changes** entries. Browse folders, preview resources, inspect changes and open paths written by the current turn. Each workspace keeps its panel visibility, tabs and selected tab across conversation switches and browser reloads. Draft attachment previews last until the current page unloads.
 

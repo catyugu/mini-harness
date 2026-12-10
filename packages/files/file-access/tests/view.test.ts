@@ -4,17 +4,14 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'nod
 import * as fs from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { containsPath } from '@mini-harness/platform/paths';
 import { fileView } from '../src/api.ts';
 
 test('failed or superseded atomic writes preserve the existing file and remove the temporary file', async (t) => {
   const root = realpathSync.native(mkdtempSync(join(tmpdir(), 'mini-harness-atomic-')));
   t.after(() => rmSync(root, { recursive: true, force: true }));
-  const state = join(root, 'state');
-  mkdirSync(state);
   const file = join(root, 'edit.txt');
   writeFileSync(file, 'original');
-  const view = fileView(fs, root, { exclude: (path) => containsPath(state, path) });
+  const view = fileView(fs, root);
   const cancelled = new AbortController();
   cancelled.abort();
   await assert.rejects(view.writeFile('edit.txt', 'replacement', false, cancelled.signal), {
@@ -58,16 +55,14 @@ test('file views write binary data and stream past workspace preview limits', as
   assert.deepEqual(Buffer.concat(chunks), content);
 });
 
-test('absolute paths outside the base directory are accepted while excluded paths stay denied', async (t) => {
+test('absolute paths outside the base directory are accepted', async (t) => {
   const root = realpathSync.native(mkdtempSync(join(tmpdir(), 'mini-harness-view-')));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const base = join(root, 'workspace');
   const elsewhere = join(root, 'elsewhere');
-  const state = join(base, 'state');
-  for (const dir of [base, elsewhere, state]) mkdirSync(dir);
+  for (const dir of [base, elsewhere]) mkdirSync(dir);
   writeFileSync(join(elsewhere, 'note.txt'), 'outside text');
-  writeFileSync(join(state, 'secret.txt'), 'secret text');
-  const view = fileView(fs, base, { exclude: (path) => containsPath(state, path) });
+  const view = fileView(fs, base);
   assert.equal((await view.readFile(join(elsewhere, 'note.txt'))).toString(), 'outside text');
   assert.equal((await view.readFile('../elsewhere/note.txt')).toString(), 'outside text');
   await view.writeFile(join(elsewhere, 'created.txt'), 'created outside');
@@ -79,7 +74,4 @@ test('absolute paths outside the base directory are accepted while excluded path
     { name: 'note.txt', directory: false },
   ]);
   assert.deepEqual(await view.entries(), []);
-  await assert.rejects(view.readFile(join(state, 'secret.txt')), { code: 'forbidden' });
-  await assert.rejects(view.writeFile(join(state, 'secret.txt'), 'changed'), { code: 'forbidden' });
-  await assert.rejects(view.readFile('../workspace/state/secret.txt'), { code: 'forbidden' });
 });

@@ -31,7 +31,6 @@ function checkComponents(path: string) {
     if (name && name !== '.' && name !== '..') checkName(name);
 }
 
-const excluded = () => new DomainError('forbidden', 'Path is excluded from this view');
 const missing = (error: unknown) => (error as NodeJS.ErrnoException).code === 'ENOENT';
 
 /** A view over one provider: relative paths use the base directory, absolute paths are accepted. */
@@ -39,21 +38,15 @@ class Files implements FileView {
   constructor(
     private readonly files: FileAccessPort,
     private readonly root: string,
-    private readonly exclude?: (absolutePath: string) => boolean,
   ) {}
-
-  private check(path: string) {
-    if (this.exclude?.(path)) throw excluded();
-    return path;
-  }
 
   private async location(path: string, allowMissing = false): Promise<string> {
     const root = resolve(this.root);
     checkComponents(path);
-    const requested = this.check(resolve(root, path));
+    const requested = resolve(root, path);
     const locate = async (target: string): Promise<string> => {
       try {
-        return this.check(await this.files.realpath(target));
+        return await this.files.realpath(target);
       } catch (error) {
         if ((error as NodeJS.ErrnoException).code === 'ENOTDIR') throw new FileTypeError('not-directory');
         const parent = dirname(target);
@@ -73,7 +66,7 @@ class Files implements FileView {
           })
         )
           throw error;
-        return this.check(resolve(resolved, basename(target)));
+        return resolve(resolved, basename(target));
       }
     };
     return locate(requested);
@@ -165,18 +158,10 @@ class Files implements FileView {
 
   async entries(path: string = this.root, signal?: AbortSignal) {
     const dir = await this.location(path);
-    return directoryEntries(
-      await this.files.opendir(dir),
-      (name) => Boolean(this.exclude?.(resolve(dir, name))),
-      signal,
-    );
+    return directoryEntries(await this.files.opendir(dir), signal);
   }
 }
 
-export function fileView(
-  files: FileAccessPort,
-  root: string,
-  options?: { exclude?: (absolutePath: string) => boolean },
-): FileView {
-  return new Files(files, resolve(root), options?.exclude);
+export function fileView(files: FileAccessPort, root: string): FileView {
+  return new Files(files, resolve(root));
 }
