@@ -1,9 +1,10 @@
 import type { Context } from 'mini-harness/cordis';
 import type { ScopeKey } from './scopes.ts';
 import { Check } from 'typebox/value';
+import type { Static, TSchema } from 'typebox';
 import type { StandardSchemaV1 } from '@standard-schema/spec';
 
-import type { ScopeAddress } from '@mini-harness/cordis-include/profile';
+import type { ScopeAddress, ProfileEntry } from '@mini-harness/cordis-include/profile';
 
 /** A domain's binding from persistent composition to a runtime identity. */
 export interface ScopeBinding {
@@ -37,10 +38,10 @@ declare module 'mini-harness/cordis' {
 export type { ProfileConfiguration, ProfileEntry, ScopeAddress } from '@mini-harness/cordis-include/profile';
 
 /** A synchronous native Cordis configuration schema backed by JSON Schema. */
-export function defineConfig(
-  schema: Record<string, any>,
-  refine?: (config: Readonly<Record<string, unknown>>) => string | undefined,
-): StandardSchemaV1<unknown, Record<string, unknown>> & { jsonSchema: Record<string, any> } {
+export function defineConfig<S extends TSchema>(
+  schema: S,
+  refine?: (config: Readonly<Static<S>>) => string | undefined,
+): StandardSchemaV1<unknown, Static<S>> & { jsonSchema: S } {
   return {
     jsonSchema: schema,
     '~standard': {
@@ -55,7 +56,7 @@ export function defineConfig(
           Array.isArray(candidate)
         )
           return { issues: [{ message: 'Invalid configuration' }] };
-        const config = candidate as Record<string, unknown>;
+        const config = candidate as Static<S>;
         const issue = refine?.(config);
         return issue ? { issues: [{ message: issue }] } : { value: config };
       },
@@ -86,3 +87,14 @@ function configDefaults(schema: Record<string, any>, value: any): any {
 }
 
 export { assertData } from '@mini-harness/cordis-include/profile';
+
+/** Root composition entries with their Loader identities, excluding dynamic scope instances. */
+export function profileEntries(
+  entries: readonly ProfileEntry[],
+  prefix = '',
+): { id: string; declaration: ProfileEntry }[] {
+  return entries.flatMap((declaration) => {
+    const id = prefix + declaration.id;
+    return [{ id, declaration }, ...(declaration.group ? profileEntries(declaration.config, id + '/') : [])];
+  });
+}

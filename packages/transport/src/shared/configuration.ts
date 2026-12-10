@@ -1,0 +1,47 @@
+import { Type, type Static } from 'typebox';
+import { endpoint } from './endpoint.ts';
+
+const fields = Type.Record(Type.String(), Type.Unknown());
+export const ConfigSnapshotSchema = Type.Object(
+  {
+    config: fields,
+    inherited: Type.Union([fields, Type.Null()]),
+    override: Type.Union([fields, Type.Null()]),
+    version: Type.String(),
+    editable: Type.Boolean(),
+    reason: Type.Optional(
+      Type.Object(
+        { code: Type.String(), detail: Type.Optional(Type.String()) },
+        { additionalProperties: false },
+      ),
+    ),
+  },
+  { additionalProperties: false },
+);
+export type ConfigSnapshot = Static<typeof ConfigSnapshotSchema>;
+export const ConfigTargetSchema = Type.Union([Type.Literal('profile'), Type.Literal('home')]);
+export type ConfigTarget = Static<typeof ConfigTargetSchema>;
+
+const owner = { id: Type.String(), target: ConfigTargetSchema };
+export const readConfig = endpoint({
+  method: 'GET',
+  path: '/api/settings/plugins/:id',
+  input: Type.Object(owner),
+  output: ConfigSnapshotSchema,
+});
+export const writeConfig = endpoint({
+  method: 'PUT',
+  path: '/api/settings/plugins/:id',
+  input: Type.Object({
+    ...owner,
+    version: Type.String(),
+    config: Type.Record(Type.String(), Type.Unknown()),
+  }),
+  output: ConfigSnapshotSchema,
+});
+export const restoreConfig = endpoint({
+  method: 'DELETE',
+  path: '/api/settings/plugins/:id',
+  input: Type.Object({ ...owner, version: Type.String() }),
+  output: ConfigSnapshotSchema,
+});

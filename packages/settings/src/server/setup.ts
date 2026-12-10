@@ -1,9 +1,19 @@
 import type { Context } from 'mini-harness/cordis';
 import { assertData } from '@mini-harness/plugin-api/configuration';
+import { readConfig, writeConfig, restoreConfig } from '@mini-harness/transport/configuration';
+import { patchSettings } from '../shared/endpoints.ts';
+import { readConfiguration, saveConfiguration } from './configuration.ts';
 
 export function setup(ctx: Context) {
-  ctx.harnessRoutes.register('PATCH', '/api/settings', async ({ body, signal }) => {
-    const patches = await body();
+  const routes = ctx.harnessRoutes;
+  routes.register(readConfig, ({ id, target }) => readConfiguration(ctx, id, target));
+  routes.register(writeConfig, ({ id, target, version, config }, { signal }) =>
+    saveConfiguration(ctx, id, version, config, target, signal),
+  );
+  routes.register(restoreConfig, ({ id, target, version }, { signal }) =>
+    saveConfiguration(ctx, id, version, null, target, signal),
+  );
+  routes.register(patchSettings, async ({ patches }, { signal }) => {
     assertData(patches);
     await ctx.harnessProfile.update(patches, signal);
     return ctx.harnessGateway.bootstrap();

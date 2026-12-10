@@ -29,15 +29,37 @@ export async function runProfileLifecycle<T>(loader: EntryTree, work: () => Prom
   }
 }
 
+export type ConfigurationTarget = 'profile' | 'home';
+
+/** Raw source values; evaluation belongs to the Entry's Config pipeline. */
+export interface EntryConfiguration {
+  config: unknown;
+  inherited: unknown;
+  override: unknown | null;
+  version: string;
+  editable: boolean;
+  reason?: string;
+}
+
+export interface ConfigurationEdit {
+  target?: ConfigurationTarget;
+  version: string;
+  restore?: boolean;
+  /** Activate this Entry in the same checked configuration transaction. */
+  enable?: true;
+}
+
 export interface ProfileConfigurationStore {
   readonly settings: ProfileConfiguration;
   assertWritable(): void;
+  configuration(id: string, target?: ConfigurationTarget): EntryConfiguration;
   update(patches: unknown, signal?: AbortSignal): Promise<void>;
-  remove(ids: readonly string[], signal?: AbortSignal): Promise<void>;
+  remove(ids: readonly string[], signal?: AbortSignal, version?: string): Promise<void>;
   editConfig(
     id: string,
     edit: (current: Record<string, unknown>) => Record<string, unknown>,
     signal?: AbortSignal,
+    options?: ConfigurationEdit,
   ): Promise<void>;
 }
 
