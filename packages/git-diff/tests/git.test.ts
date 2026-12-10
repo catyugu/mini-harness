@@ -78,6 +78,10 @@ test('Git inspection includes staged, unstaged and untracked files and rejects e
     writeFileSync(outside, 'outside');
     symlinkSync(outside, join(paths.cwd, 'link.txt'));
     git('add', '--', 'link.txt');
-    assert.match((await inspection.diff('link.txt')).content, /outside/);
+    // The target is outside the workspace and not excluded, so git reports the link it staged.
+    assert.match((await inspection.diff('link.txt')).content, /link\.txt/);
+    symlinkSync(join(paths.home, '.credentials.yaml'), join(paths.cwd, 'state-link.txt'));
+    git('add', '--', 'state-link.txt');
+    await assert.rejects(inspection.diff('state-link.txt'));
   }
 });
