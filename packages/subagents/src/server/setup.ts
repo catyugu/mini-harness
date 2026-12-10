@@ -9,6 +9,7 @@ import type { SessionInitialization } from '@mini-harness/sessions/records';
 import { TaskPool } from '@mini-harness/tasks/api';
 import { defineTool, type ToolContext } from '@mini-harness/tools/api';
 import { Type, type Static } from 'typebox';
+import { trajectoryLimits, trajectorySteps } from './trajectory.ts';
 
 interface SubagentPolicy {
   maxDepth: number;
@@ -239,16 +240,34 @@ export function setup(ctx: Context) {
         access: 'normal',
         label: 'Subagent',
         description:
-          'Inspect or wait up to 60 seconds for a run in your ownership tree. Stop only an active run of a direct child. By default selects the current run or the latest settlement on the selected branch.',
+          'Inspect or wait up to 60 seconds for a run in your ownership tree. Stop only an active run of a direct child. By default selects the current run or the latest settlement on the selected branch. Trajectory returns the last steps of a direct child without changing it: each step is input, text, reasoning, tool-call or tool-result, and every text or argument is clipped.',
         parameters: Type.Object({
-          action: Type.Union([Type.Literal('status'), Type.Literal('wait'), Type.Literal('stop')]),
+          action: Type.Union([
+            Type.Literal('status'),
+            Type.Literal('wait'),
+            Type.Literal('stop'),
+            Type.Literal('trajectory'),
+          ]),
           sessionId: Type.String({ minLength: 1, maxLength: 128 }),
           runId: Type.Optional(Type.String({ minLength: 1, maxLength: 128 })),
+          steps: Type.Optional(Type.Integer({ minimum: 1, maximum: trajectoryLimits.maxSteps })),
         }),
         isConcurrencySafe: ({ action }) => action !== 'wait',
-        async execute({ action, sessionId, runId }, { signal, waitFor }) {
+        async execute({ action, sessionId, runId, steps }, { signal, waitFor }) {
           const { ownerId, title } = targetInTree(id, sessionId);
           const identity = { sessionId, title };
+          if (action === 'trajectory') {
+            if (ownerId !== id)
+              throw new DomainError('invalid_input', 'Only a direct child trajectory can be read');
+            const projection = execution.snapshot(sessionId);
+            const trajectory = trajectorySteps(projection, steps ?? trajectoryLimits.steps);
+            if (!trajectory.length) throw new DomainError('not_found', 'The child has no recorded steps');
+            return response({
+              ...identity,
+              ...(projection.run ? { run: { id: projection.run.id, state: projection.run.state } } : {}),
+              steps: trajectory,
+            });
+          }
           const current = execution.info(sessionId);
           const selected = runId ?? current?.id;
           const pending = isRunning(current) && current?.id === selected ? current : undefined;
