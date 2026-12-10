@@ -15,7 +15,9 @@ mini-harness is a minimal local Web agent harness, distributed as one npm packag
 - Not in scope: a hosted or multi-tenant service, a feature race with larger harnesses, compatibility layers for internal convenience, maintenance machinery inside the shipped application, or abstraction for requirements that do not exist.
 - Quality: one authoritative owner per shared state; Host does not import Client; lower layers do not interpret business concepts; a refactor without a new requirement removes production code; tests verify real behavior, not coverage; user-visible changes carry real before/after evidence.
 
-Ask the user before adding or changing a user-visible feature or interaction, changing architecture direction or product positioning, accepting an unavoidable complexity increase, relaxing a quality gate, expanding team permissions or budget, merging to main, publishing, or replacing the version in normal use. Everything else in an accepted task is delegated.
+Ask the user before adding or changing a user-visible feature or interaction, changing architecture direction or product positioning, accepting an unavoidable complexity increase, relaxing a quality gate, expanding team permissions or budget, publishing, or replacing the version in normal use. Everything else in an accepted task is delegated.
+
+Merging is not a separate ask: the director merges once the recorded approvals are satisfied and continuous integration is green on the final commit.
 
 ## Roles
 
@@ -34,7 +36,7 @@ Instances of one role share the host's project memory. The director decides how 
 - Require evidence before opening a task. A hunch stays an investigation.
 - Assign roles and keep concurrency proportional to the work.
 - Read the architect's review and the tester's evidence, then accept, rework, defer, or reject. Do not average opinions; they answer different questions.
-- Prepare approval records and release decisions. Never implement, never self-verify, never merge without approval.
+- Prepare approval records and release decisions. Never implement, never self-verify. Merge only when the recorded approvals are satisfied and continuous integration is green on the final commit.
 - Delete team machinery that stops paying for itself.
 
 ### Tester
