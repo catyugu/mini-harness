@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button, Icon, IconButton } from '@mini-harness/ui-components';
-import { type QuestionBatch, callKey, maxCustomLength } from '../shared/questions.ts';
-import type { Answer } from '../shared/schema.ts';
+import { type QuestionBatch, callKey, maxCustomLength } from '@mini-harness/questions/questions';
+import type { Answer } from '@mini-harness/questions/schema';
 
 export const questionStatus: Record<QuestionBatch['state'], string> = {
   waiting: 'Awaiting an answer',

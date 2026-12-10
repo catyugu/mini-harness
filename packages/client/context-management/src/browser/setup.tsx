@@ -23,7 +23,7 @@ import {
   type ContextSettings,
   type ContextState,
   type TokenTotals,
-} from '../shared/state.ts';
+} from '@mini-harness/context-management/state';
 import { ContextSettingsForm } from './form.tsx';
 
 const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });

@@ -1,0 +1,17 @@
+{
+  "name": "@mini-harness/client-context-management",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@mini-harness/client-conversation": "workspace:*",
+    "@mini-harness/client-models": "workspace:*",
+    "@mini-harness/context-management": "workspace:*",
+    "@mini-harness/settings": "workspace:*",
+    "@mini-harness/ui-components": "workspace:*",
+    "@mini-harness/ui-markdown": "workspace:*",
+    "@mini-harness/ui-runtime": "workspace:*",
+    "@mini-harness/ui-slots": "workspace:*",
+    "react": "19.3.1"
+  }
+}

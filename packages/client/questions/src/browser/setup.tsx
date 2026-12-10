@@ -11,7 +11,7 @@ import type {} from '@mini-harness/settings/browser/api';
 import { browserRequest, payload } from '@mini-harness/ui-runtime/http';
 import { browserPluginId, browserPluginSettings } from '@mini-harness/ui-runtime/plugin-settings';
 import { RemoteStore } from '@mini-harness/ui-runtime/remote-store';
-import { type QuestionsSnapshot, toolName, waitSeconds } from '../shared/questions.ts';
+import { type QuestionsSnapshot, toolName, waitSeconds } from '@mini-harness/questions/questions';
 import { QuestionPane, questionStatus, type Draft } from './pane.tsx';
 
 function registerSettings(ctx: Context) {
