@@ -74,12 +74,11 @@ function Statistic({
         ref={trigger}
         type="button"
         className="context-statistic link-button"
-        aria-label={label}
         title={title}
         aria-haspopup="dialog"
         onClick={() => (isOpen() ? hide() : show())}
       >
-        {caption}
+        <span className="context-statistic-label">{label}</span> {caption}
       </button>
       <div ref={panel} className="ui-popover context-details" popover="auto" role="dialog" aria-label={label}>
         {children}

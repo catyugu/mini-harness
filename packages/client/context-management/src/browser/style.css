@@ -12,6 +12,7 @@
   display: none;
 }
 .context-statistic {
+  position: relative;
   font-size: var(--font-caption);
   line-height: var(--line-ui);
   color: var(--muted);
@@ -20,6 +21,13 @@
   gap: 0.25rem;
   align-items: center;
   white-space: nowrap;
+}
+.context-statistic-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 .context-status .context-statistic:focus-visible {
   outline-offset: -2px;

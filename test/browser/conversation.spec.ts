@@ -273,6 +273,30 @@ export function apply(ctx) {
   await expect(page.getByRole('status').filter({ hasText: 'Mock response' })).toBeVisible();
 });
 
+test('statistics include their visible captions in their accessible names', async ({ page, launch }) => {
+  const { host } = await launch({
+    reply: () => ({
+      text: 'Measured response',
+      usage: {
+        prompt_tokens: 1200,
+        completion_tokens: 20,
+        total_tokens: 1220,
+        prompt_tokens_details: { cached_tokens: 80 },
+      },
+    }),
+  });
+  await openApp(page, host);
+  await page.getByRole('textbox', { name: 'Message', exact: true }).fill('Measure usage');
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect(page.locator('.message.assistant')).toHaveText('Measured response');
+  await expect(page.getByRole('button', { name: /^Run statistics \d+ turns/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Token usage .+ tok/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Context usage / })).toBeVisible();
+  const turnUsage = page.locator('.message-footer .context-statistic');
+  await expect(turnUsage).toHaveCount(1);
+  await expect(turnUsage).toHaveAccessibleName(/^Turn token usage .+ tok$/);
+});
+
 test('unavailable conversation permissions do not appear as Normal', async ({ page, launch }) => {
   const { host } = await launch();
   await openApp(page, host);
