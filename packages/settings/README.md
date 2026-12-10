@@ -8,7 +8,7 @@ A native `Config` schema declares public fields with `x-public: true` and editab
 
 `GET /api/settings/plugins/:id` accepts `target: profile | home` and returns distinct `config`, `inherited`, `override`, `version`, `editable` and optional `reason` fields. `config` is the current evaluated public value. `inherited` is the evaluated value with this target's override removed, or `null` when no valid inherited configuration exists. `override` contains only the target's authored public source fields. A higher patch or inactive owner makes the editor read-only. Reasons retain a stable `code` and optional diagnostic `detail`; the Renderer translates them on every language change.
 
-`PUT` takes `version` and the complete editable public subset. Private source fields remain untouched. `DELETE` takes the same version and restores inheritance by removing the target override; it does not synthesize defaults. Both operations check the Entry version inside the Profile's Loader transaction. Validation, reconciliation and durable persistence share that transaction; activation or disk failures roll runtime state back. Concurrent changes to unrelated Entries do not invalidate each other's versions.
+`PUT` takes `version` and the complete editable public subset. Submit only editable fields, leaving required public read-only fields out of the command. Omitted editable fields are removed and Config defaults are then applied. Private and read-only source fields remain untouched. `DELETE` takes the same version and restores inheritance by removing the target override; it does not synthesize defaults. Both operations check the Entry version inside the Profile's Loader transaction. Validation, reconciliation and durable persistence share that transaction; activation or disk failures roll runtime state back. Concurrent changes to unrelated Entries do not invalidate each other's versions.
 
 `PATCH /api/settings` accepts `{ patches }` for composition edits such as enablement. It is not an alternative field editing protocol.
 
@@ -28,7 +28,7 @@ The `locale` Host Entry has `preference?: 'en' | 'zh'`. Its schema selects `home
 
 Profile 服务是配置文件的唯一写入者。Host 配置编辑接口返回当前生效值、继承值、当前写入目标的原始覆盖、版本和可编辑状态；客户端只镜像显式公开的字段。公开字段与可编辑字段分别由同一份 Config schema 声明，私有配置不进入浏览器。
 
-保存完整的可编辑公共字段时必须带版本。Profile 在 Loader 串行事务内比较版本、验证完整配置、更新运行时并原子写盘；失败会回滚运行时。其他条目的改动不会让本条目的版本过期。恢复继承会删除当前目标的覆盖，保留继承层原有的表达式，不会写入界面硬编码的默认值。
+保存完整的可编辑公共字段时必须带版本，只提交可编辑字段；公开只读字段无需提交。省略的可编辑字段会被移除，然后应用 Config 默认值。Profile 在 Loader 串行事务内比较版本、验证完整配置、更新运行时并原子写盘；失败会回滚运行时。其他条目的改动不会让本条目的版本过期。恢复继承会删除当前目标的覆盖，保留继承层原有的表达式，不会写入界面硬编码的默认值。
 
 Client 在插件 setup 中创建 `clientConfig`，通过 Renderer 注入 `useConfig(selector)` 和保存、恢复回调。组件只接收业务数据。只读镜像不依赖设置窗口，普通配置修改也不会重建整个 Client 插件图。条目退出后，其配置来源与视图贡献随生命周期撤销。
 

@@ -1,5 +1,5 @@
 import type { Context } from 'mini-harness/cordis';
-import type { Static, TObject } from 'typebox';
+import { Type, type Static, type TObject } from 'typebox';
 import { Check } from 'typebox/value';
 import { pluginEntryFiber } from '@mini-harness/plugin-api/plugin-configuration';
 import type { PublicPluginConfig } from '@mini-harness/transport/client-bootstrap';
@@ -20,7 +20,7 @@ export interface ConfigSnapshotView<T> extends Omit<ConfigSnapshot, 'config' | '
 export interface ConfigForm<T> extends Observable<ConfigSnapshotView<T>> {
   readonly id: string;
   load(): Promise<void>;
-  save(config: T, version: string): Promise<ConfigSnapshotView<T>>;
+  save(config: Partial<T>, version: string): Promise<ConfigSnapshotView<T>>;
   restore(version: string): Promise<ConfigSnapshotView<T>>;
 }
 
@@ -40,6 +40,7 @@ export function clientConfig<S extends TObject>(
   id = browserPluginId(ctx),
   target: ConfigTarget = 'profile',
 ): ConfigForm<Static<S>> {
+  const editableSchema = Type.Partial(schema);
   const source = ctx.miniConfig.resolve(id);
   const listeners = new Set<() => void>();
   const initial = source.getSnapshot();
@@ -141,7 +142,8 @@ export function clientConfig<S extends TObject>(
     },
     load,
     async save(config, version) {
-      if (!Check(schema, config)) throw new RemoteError('invalid_input', 'Invalid configuration: ' + id, 400);
+      if (!Check(editableSchema, config))
+        throw new RemoteError('invalid_input', 'Invalid configuration: ' + id, 400);
       await loading;
       if (!snapshot.editable)
         throw new RemoteError(snapshot.reason?.code ?? 'readonly', snapshot.reason?.detail ?? '', 409);

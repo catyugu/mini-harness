@@ -1,4 +1,4 @@
-import { Service } from 'mini-harness/cordis';
+import { Service, type Context } from 'mini-harness/cordis';
 import { fileView } from '@mini-harness/file-access/api';
 import { realpath } from 'node:fs/promises';
 import { createScopeKey, type ScopeKey } from '@mini-harness/plugin-api/scopes';
@@ -38,10 +38,10 @@ export class WorkspaceCatalog {
   private closing = false;
 
   constructor(
-    paths: ReturnType<typeof getPaths>,
+    private readonly ctx: Context,
     private readonly lifecycle: CatalogLifecycle,
-    private readonly lifetime: AbortSignal,
   ) {
+    const paths = ctx.harnessState.paths;
     this.runtimeScopes = profileScopes.get(paths) ?? new Map();
     profileScopes.set(paths, this.runtimeScopes);
     this.file = join(paths.home, 'storages', 'workspace.json');
@@ -129,10 +129,10 @@ export class WorkspaceCatalog {
 
   async files(id: string, session: string | null, signal: AbortSignal) {
     const caller = Service.caller(this);
-    const lifetime = AbortSignal.any([signal, caller.fiber.signal, this.lifetime]);
+    const lifetime = AbortSignal.any([signal, caller.fiber.signal, this.ctx.fiber.signal]);
     lifetime.throwIfAborted();
     const workspace = this.get(id);
-    const scopes = caller.harnessProfileScopes;
+    const scopes = this.ctx.harnessProfileScopes;
     const owner = `workspace:${id}` as const;
     const key = session ? (`session:${session}` as const) : owner;
     if (session && !scopes.address(key).includes(owner))

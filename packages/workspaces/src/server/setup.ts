@@ -6,23 +6,19 @@ import { WorkspaceCatalog } from './catalog.ts';
 export function setup(ctx: Context) {
   const owner = applicationResources(ctx);
   const lifetime = ctx.fiber.signal;
-  const catalog = new WorkspaceCatalog(
-    ctx.harnessState.paths,
-    {
-      change: () => void ctx.parallel('workspaces/changed').catch((error) => ctx.logger.error(error)),
-      membership(id) {
-        void ctx.harnessProfileScopes.changed(`workspace:${id}`).catch((error) => ctx.logger.error(error));
-      },
-      deleteSessions: (id) => {
-        const remove = ctx.get('harnessWorkspaceSessionRemoval');
-        if (!remove) throw new DomainError('unavailable', 'Session removal authority is unavailable');
-        return remove(id);
-      },
-      forgetScope: (id) => ctx.harnessProfileScopes.forget([`workspace:${id}`], lifetime),
-      assertRemovable: () => ctx.harnessProfile.assertWritable(),
+  const catalog = new WorkspaceCatalog(ctx, {
+    change: () => void ctx.parallel('workspaces/changed').catch((error) => ctx.logger.error(error)),
+    membership(id) {
+      void ctx.harnessProfileScopes.changed(`workspace:${id}`).catch((error) => ctx.logger.error(error));
     },
-    lifetime,
-  );
+    deleteSessions: (id) => {
+      const remove = ctx.get('harnessWorkspaceSessionRemoval');
+      if (!remove) throw new DomainError('unavailable', 'Session removal authority is unavailable');
+      return remove(id);
+    },
+    forgetScope: (id) => ctx.harnessProfileScopes.forget([`workspace:${id}`], lifetime),
+    assertRemovable: () => ctx.harnessProfile.assertWritable(),
+  });
   ctx.effect(function* () {
     yield ctx.harnessProfileScopes.register(owner, 'workspace', (id) => {
       const key = catalog.scope(id);

@@ -49,8 +49,9 @@ export class Provider implements ModelSource {
         const deadline = AbortSignal.any([signal, AbortSignal.timeout(5000)]);
         let configured = false;
         try {
-          configured = await authStatus.call(this.catalog, deadline);
+          const authenticated = await authStatus.call(this.catalog, deadline);
           deadline.throwIfAborted();
+          configured = authenticated;
         } catch (error) {
           if (!signal.aborted)
             this.report(
