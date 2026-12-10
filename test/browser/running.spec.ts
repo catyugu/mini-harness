@@ -85,6 +85,7 @@ export function apply(ctx) {
     },
   });
   try {
+    await page.clock.install();
     await page.goto(host.url + '/#token=' + host.token);
     const prompt = page.getByRole('textbox', { name: 'Message', exact: true });
     const send = page.getByRole('button', { name: 'Send', exact: true });
@@ -148,10 +149,15 @@ export function apply(ctx) {
       .toBe(true);
     await expect(reference).toHaveCount(0);
     await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+    await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
     await answers.getByRole('button', { name: 'Copy', exact: true }).click();
     await expect(answers.getByRole('button', { name: 'Copied', exact: true })).toBeVisible();
     expect(await page.evaluate(async () => (await navigator.clipboard.readText()).trimEnd())).toBe(code);
+    await page.clock.fastForward(1499);
+    await expect(answers.getByRole('button', { name: 'Copied', exact: true })).toBeVisible();
+    await page.clock.fastForward(1);
     await expect(answers.getByRole('button', { name: 'Copy', exact: true })).toBeVisible();
+    await page.clock.resume();
     await history.getByRole('link', { name: 'Live file' }).click();
     await expect(
       page.getByRole('complementary', { name: 'Workspace panel' }).getByText('Preview during generation'),

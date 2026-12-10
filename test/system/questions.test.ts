@@ -134,14 +134,26 @@ test(
   { timeout: 20000 },
   async (t) => {
     const { app, request } = await fixture(t, reply);
-    await app.runtime.configuration.update([{ id: 'questions', config: { waitSeconds: 1 } }]);
+    await app.runtime.configuration.update([{ id: 'questions', config: { waitSeconds: 20 } }]);
     const ctx = app.runtime.ctx;
     const sessions = ctx.harnessSessions;
     const execution = ctx.harnessConversation;
     const { id } = await sessions.create();
     const path = '/sessions/' + id + '/questions';
+    t.mock.timers.enable({ apis: ['setTimeout'], now: 0 });
     execution.send(id, { message: 'Ask', origin: { source: 'user' } });
-    await expectPresent(execution.currentRun(id), 'question Run').result;
+    const questionRun = expectPresent(execution.currentRun(id), 'question Run');
+    let waiting = false;
+    for (let attempt = 0; attempt < 300 && !waiting; attempt++) {
+      waiting = (await request(path)).body.batches[0]?.state === 'waiting';
+      if (!waiting) await new Promise((done) => setImmediate(done));
+    }
+    assert.ok(waiting, 'the question tool reports that it is waiting for the user');
+    t.mock.timers.tick(19_999);
+    assert.equal((await request(path)).body.batches[0].state, 'waiting');
+    t.mock.timers.tick(1);
+    await questionRun.result;
+    t.mock.timers.reset();
     const {
       body: {
         batches: [pending],

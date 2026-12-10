@@ -24,6 +24,7 @@ test('editing and forking preserve the selected attachments', async ({ page, lau
         .at(-1)
         ?.content.split('\n\n')[0],
   });
+  await page.clock.install();
   await page.goto(host.url + '/#token=' + host.token);
   await chooseModel(page, 'vision-model');
   const prompt = page.getByRole('textbox', { name: 'Message', exact: true });
@@ -39,12 +40,17 @@ test('editing and forking preserve the selected attachments', async ({ page, lau
   const actions = page.locator('.assistant-turn');
   const copy = actions.getByRole('button', { name: 'Copy message', exact: true });
   const originalIcon = expectPresent(await copy.locator('svg path').getAttribute('d'), 'Copy icon');
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
   await copy.click();
   const copied = actions.getByRole('button', { name: 'Copied', exact: true });
   await expect(copied).toHaveAttribute('title', 'Copied');
   await expect(copied.locator('svg path')).not.toHaveAttribute('d', originalIcon);
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('Response: Original prompt');
+  await page.clock.fastForward(1499);
+  await expect(copied).toHaveAttribute('title', 'Copied');
+  await page.clock.fastForward(1);
   await expect(copy.locator('svg path')).toHaveAttribute('d', originalIcon);
+  await page.clock.resume();
   await page.evaluate(() =>
     Object.defineProperty(navigator.clipboard, 'writeText', {
       configurable: true,

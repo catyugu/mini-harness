@@ -26,6 +26,15 @@ Tests protect observable contracts and meaningful failure modes. Prefer a small 
 - Implement substantial provider and plugin fixtures in type-checked modules. Use inline source strings only for small activation wrappers or source-loading behavior. Diagnose installation, startup, request handling and teardown separately before changing a timeout.
 - Keep performance experiments out of regression tests. Do not preserve ad hoc benchmarks without a maintained measurement purpose.
 
+## Time
+
+A time-dependent behavior that virtual time can verify must not be tested with a fixed real wait.
+
+- Node suites use `node:test` mock timers: `t.mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: 0 })`, then `t.mock.timers.tick(ms)` or `setTime()`. Verify the boundary itself, for example nothing fires at 59_999 ms and the task fires at 60_000 ms.
+- Browser suites use `page.clock`, installed before the first navigation. `fastForward` skips a span and runs the timers that fall at its end; `runFor` fires every timer inside the span; `pauseAt`, `setFixedTime` and `resume` cover the remaining cases. `page.clock` changes only the browser: the host process keeps its own clock.
+
+Keep real time where the behavior depends on real execution: subprocesses, shell and PTY output, network transport, and file-system events. Do not fake those clocks and do not shrink their timeouts.
+
 Follow [module imports](module-imports.md) in test code as well as production code. See [Development](../development.md) for verification commands.
 
 ## Architectural review in existing checks
