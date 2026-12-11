@@ -54,7 +54,8 @@ export function openModal(dialog: HTMLDialogElement) {
   dialog.addEventListener(
     'keydown',
     (event) => {
-      if (event.target instanceof Element && event.target.closest('dialog') === dialog) trapTab(event, dialog);
+      if (event.target instanceof Element && event.target.closest('dialog') === dialog)
+        trapTab(event, dialog);
     },
     { signal },
   );

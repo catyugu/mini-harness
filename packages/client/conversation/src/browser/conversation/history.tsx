@@ -378,7 +378,10 @@ export function registerHistory(ctx: Context) {
           const parent = viewport.current!;
           const resize = new ResizeObserver(() => {
             if (following) scroll();
-            else if (parent.clientHeight && parent.scrollHeight - parent.clientHeight - parent.scrollTop <= 24)
+            else if (
+              parent.clientHeight &&
+              parent.scrollHeight - parent.clientHeight - parent.scrollTop <= 24
+            )
               returnToBottom();
           });
           resize.observe(parent);
