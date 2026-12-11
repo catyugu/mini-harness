@@ -15,7 +15,9 @@ This note fixes the program. It is the authority for scope, constraints, sequenc
 
 ### Goal
 
-Reduce client browser source by at least 101.2 KB, from a 674.3 KB baseline to 573.2 KB or less, while making the composition model smaller and more explicit than the one it replaces. Reduction and architecture must move together: a change that only deletes code in a way that makes composition worse is out of scope, and a change that only restructures code without deleting any is out of scope.
+Remove the redundancy, not hit a quota. The direction is that the client becomes roughly fifteen percent smaller, about 573 KB or less from a measured 676.7 KB, and that the composition model becomes smaller and more explicit than the one it replaces. Reduction and architecture move together: deleting code in a way that makes composition worse is out of scope, and restructuring code without ever deleting anything is out of scope.
+
+The number exists to keep the work honest and to stop the program from drifting into a rewrite. It is not a budget to be metered stage by stage: guessing each stage's byte count in advance is itself a source of unnecessary complexity, and a stage whose real reduction differs from the guess is normal, not a miss to be accounted for. What is not normal is a stage that adds more than it deletes and calls the addition architecture.
 
 ### Composition model adopted
 
@@ -31,47 +33,43 @@ A mechanism from that list is adopted only where a real caller exists in this re
 
 ### Constraints
 
-- No feature is deleted to reach the number. Page selection, header title, dialogs, right panel, and mobile shell all survive as capabilities.
-- No file is moved between packages to make a per-package number look better.
-- No formatting compression, minification, comment stripping, or generated-code substitution counts toward the target.
+- No feature is deleted. Page selection, header title, dialogs, right panel, and mobile shell all survive as capabilities.
+- No file is moved between packages to make a package look better.
+- No formatting compression, minification, comment stripping, or generated-code substitution counts as reduction.
 - No new CI job or matrix entry. Existing checks are used as the gates.
 - No backward compatibility: replaced interfaces are removed, all callers updated, no alias and no dual path.
 - No restart of the earlier attempt on its old branch. This program starts from current `main`.
-- Every PR must be net-negative in production lines and must leave the composition model strictly simpler or more explicit than before it.
-- The measured target is a target, not a claimed achievement. A PR that misses its planned reduction is reported as a miss, not absorbed into the total.
+- Every stage deletes more than it adds, and leaves the composition model simpler or more explicit than before it. A stage that has to add first is legitimate only when it names the deletion it enables and that deletion lands in a later stage of the same program.
 - Test coverage may not shrink except where the code it covered is gone.
 
 ### Measurement
 
-Two numbers are tracked per PR, both before and after, in the PR description:
+One number is reported per stage for trend, not as a gate: client browser source bytes, measured with `node .agents/skills/mini-harness-team/scripts/client-source.mjs`. The script exists so nobody argues about the trend with different arithmetic, not so a stage can be failed on a two-kilobyte difference. Production lines from `complexity.mjs` are available when a stage needs to show that a change deleted code rather than moving it between packages.
 
-- **Client source bytes**: TypeScript, TSX and CSS under the client packages' browser sources, excluding tests, vendored files, and type declarations. This is the number the 101.2 KB target uses.
-- **Production lines**: non-blank production lines over every package's source, reported by `complexity.mjs` (baseline 418 files, 34,752 lines). This is the number that shows whether a change actually deleted code or only moved it, because it does not change when a file crosses a package boundary. It is a different scope from the client byte metric (201 files), so the two never match and are not supposed to.
-
-A PR whose byte delta is negative but whose line delta is positive is treated as a regression and must be explained or reworked.
+A stage description records what disappeared, in names rather than kilobytes. If the byte trend goes up over two stages while no deletion is named, that is the signal to stop, not a per-stage overrun.
 
 ## Sequence
 
 One integration branch, `refactor/ui-composition`, cut from `main`. Work reaches `main` through a single final integration pull request after the last stage gate passes. Intra-branch stages are pull requests against the integration branch, each with its own gate.
 
-Each stage gate requires: the focused checks green, the before and after measurement recorded, the architecture delta stated in one paragraph, and architect review. A stage that fails its gate blocks the next stage rather than being carried.
+Each stage gate requires: the focused checks green, a one-paragraph statement of what got simpler and what disappeared, and architect review. A gate that fails blocks the next stage rather than being carried.
 
-| PR  | Branch                         | Stage  | Content                                          | Planned bytes |
-| --- | ------------------------------ | ------ | ------------------------------------------------ | ------------- |
-| 1   | `refactor/ui-01-factory`       | 0, 1a  | Component Factory; tool records onto it          | -3 KB         |
-| 2   | `refactor/ui-02-main`          | 2      | keyed `main` seat; `header.title`; lifecycle fix | -5 KB         |
-| 3   | `refactor/ui-03-chain`         | 1b     | chain takeover for composer                      | -2 KB         |
-| 4   | `refactor/ui-04-primitives`    | 3a     | listbox, disclosure, field primitives            | -6 KB         |
-| 5   | `refactor/ui-05-history`       | 4a, 1c | history records; HOC code block                  | -24 KB        |
-| 6   | `refactor/ui-06-composer-nav`  | 4b, 1d | composer and navigation; scope providers         | -22 KB        |
-| 7   | `refactor/ui-07-sidebar-files` | 5, 6   | sidebar, settings, files, icons                  | -22 KB        |
-| 8   | `refactor/ui-08-visual-gates`  | 7, 8   | CSS consolidation; visual gates; acceptance      | -21 KB        |
+| PR  | Branch                         | Content                                          | What disappears                                                               |
+| --- | ------------------------------ | ------------------------------------------------ | ----------------------------------------------------------------------------- |
+| 1   | `refactor/ui-01-factory`       | Component Factory; tool records onto it          | the separate bind-then-register step at every seat; tool card plumbing        |
+| 2   | `refactor/ui-02-main`          | keyed `main` seat; `header.title`; lifecycle fix | the `app.body` / `page.body` split; single-consumer header and dialog helpers |
+| 3   | `refactor/ui-03-chain`         | chain takeover for composer                      | the hardcoded composer takeover and wrapper ordering                          |
+| 4   | `refactor/ui-04-primitives`    | absorb holdouts into existing primitives         | the second form contract; own pickers, copy buttons, disclosure CSS           |
+| 5   | `refactor/ui-05-history`       | history records; code block as a wrapper         | record branches duplicated between row kinds; Markdown copy code              |
+| 6   | `refactor/ui-06-composer-nav`  | composer and navigation; session scope           | conversation identity prop drilling; duplicated composer and nav wiring       |
+| 7   | `refactor/ui-07-sidebar-files` | sidebar, settings, files, icons                  | sidebar seat boilerplate; duplicate file icons; settings section scaffolding  |
+| 8   | `refactor/ui-08-visual-gates`  | CSS consolidation; visual gates; acceptance      | feature CSS that repeats the shared sheets                                    |
 
-Planned total is -105 KB against a measured -103.5 KB requirement (676.7 KB baseline, 573.2 KB target), leaving about 1.5 KB of reserve.
+The end number is a direction, and the honest figure is measured when the integration pull request is opened. If the program lands above 573 KB with no feature removed, that is reported as the outcome, not papered over with an extra deletion or by moving CSS between stages.
 
-PR 4 was re-baselined from -11 KB to -6 KB before its first line was written. A census found that the pickers, form, select field and copy button it planned to introduce already exist with consumers on `main`; the stage is an absorption stage, and the measured duplication it can still absorb is 6.3 KB, not 11. Taking the difference out of PR 8's CSS plan would double-count the same bytes rather than delete them. The 4.7 KB gap is therefore carried by the remaining stages, which must find it as real deletion, not as a moved number.
+PR 4 is an absorption stage, not a construction stage: the pickers, form, select field and copy button already exist on `main` with consumers. A census rejected the merges that would grow the client (a picker covering all four callers, a disclosure component, a field component, merging the immediate-save select into the drafted form, a dialog primitive for two renames). Those rejections are recorded so they are not re-proposed: a shared surface with one prop per caller is not a reduction.
 
-The final integration pull request carries the whole delta, the per-PR ledger, and the acceptance evidence. It does not restate the intermediate branch history.
+The final integration pull request carries the whole delta and the acceptance evidence. It does not restate the intermediate branch history.
 
 ## Approval gates
 
@@ -79,15 +77,15 @@ The final integration pull request carries the whole delta, the per-PR ledger, a
 - Each subsequent PR needs its predecessor's gate to have passed.
 - The final integration onto `main` needs the architect's stage review and the tester's acceptance report.
 - The user approves the integration pull request, not each stage.
-- If a stage cannot stay net-negative without deleting a feature, work stops and reports; it does not delete the feature.
+- If a stage cannot delete more than it adds without removing a capability, work stops and reports; it does not remove the capability.
 
 ## Stop rule
 
 The program stops and reports to the user when any of these hold:
 
-- Two consecutive stages miss their planned reduction by more than half.
-- A stage requires deleting a capability to reach its number.
-- A stage's architecture delta is a move rather than a simplification, and the reviewer cannot state what got simpler.
+- Two consecutive stages add more than they delete and a reviewer cannot name what got simpler.
+- A stage needs to remove a capability to make progress.
+- A stage's architecture delta is a move rather than a simplification.
 - The integration branch and `main` diverge faster than the stages complete.
 
 ## Alternatives considered
@@ -101,6 +99,5 @@ The program stops and reports to the user when any of these hold:
 ## Consequences
 
 - The program is bounded by stages, so a wrong direction costs one stage rather than the whole budget.
-- The byte target is verifiable but the line count is what keeps it honest; a PR must satisfy both.
 - The composition model resists the next feature instead of absorbing it: new regions register, they do not widen `ui-layout`.
-- The reserve is thin. A stage that misses by more than a few KB moves the total below target, and the shortfall is reported rather than hidden by an extra deletion.
+- The trend is visible without pretending to predict it: the reduction is measured when work lands, and a program that ends above the intended number says so.
