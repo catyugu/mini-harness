@@ -703,6 +703,30 @@ importers:
         specifier: 19.3.1
         version: 19.3.1
 
+  packages/client/ui-extension-hosts:
+    dependencies:
+      '@mini-harness/client-conversation':
+        specifier: workspace:*
+        version: link:../conversation
+      '@mini-harness/plugin-api':
+        specifier: workspace:*
+        version: link:../../plugins/plugin-api
+      '@mini-harness/ui-components':
+        specifier: workspace:*
+        version: link:../ui-components
+      '@mini-harness/ui-layout':
+        specifier: workspace:*
+        version: link:../ui-layout
+      '@mini-harness/ui-runtime':
+        specifier: workspace:*
+        version: link:../ui-runtime
+      '@mini-harness/ui-slots':
+        specifier: workspace:*
+        version: link:../ui-slots
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
+
   packages/client/ui-layout:
     dependencies:
       '@mini-harness/plugin-api':

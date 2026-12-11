@@ -47,6 +47,8 @@ The source tree keeps related private packages together at any workspace depth. 
 
 ## Client layer
 
+- [ui-extension-hosts](../packages/client/ui-extension-hosts/README.md): Optional controlled connection, review, file-action and Session hosts for third-party composition.
+
 Browser implementations live in `packages/client/`. Host domain packages own business state, configuration and API contracts; Host API adapters expose services and projections through Transport. Client packages consume those contracts and own browser interaction state, views and contributions. Host packages must not import Client packages. The architecture test enforces this dependency direction.
 
 Client entries may be composed independently of API entries: their Host face declares shared endpoint descriptors in `metadata.clientEndpoints`, and Gateway checks those descriptors against active registrations. Disabling the Client does not stop the domain service or API.

@@ -9,6 +9,7 @@ export interface ContextMenuTargetMap {
   url: { url: string };
   image: { url: string; name?: string };
   tab: { workspaceId: string; id: string };
+  'review-file': { target: ChangesTarget; file: ReviewFile };
 }
 export type ContextMenuTarget = {
   [K in keyof ContextMenuTargetMap]: { kind: K; value: ContextMenuTargetMap[K] };
@@ -51,7 +52,12 @@ export interface RemoteConnectionProps {
   close(): void;
 }
 export interface ConnectorAccountProps {
-  account: { id: string; label: LocalizedText; status: LocalizedText; state: 'ready' | 'pending' | 'error' | 'off' };
+  account: {
+    id: string;
+    label: LocalizedText;
+    status: LocalizedText;
+    state: 'ready' | 'pending' | 'error' | 'off';
+  };
   presentation: 'section' | 'status';
   actions: readonly MenuAction[];
 }
@@ -109,11 +115,11 @@ export interface ChangesTarget {
 }
 export interface ReviewFile {
   path: string;
-  status: string;
+  status: LocalizedText;
   beforePath?: string;
   digest?: string;
-  /** A provider may report a file without a text diff, for example a binary. */
-  patch?: string;
+  /** The provider parses its diff once; a binary file may have no text lines. */
+  lines?: readonly { side: 'L' | 'R'; line: number; code: string; change: 'added' | 'removed' | 'context' }[];
 }
 export interface LineSelection {
   path: string;
@@ -167,28 +173,55 @@ export interface CordisRunProps {
 declare module '@mini-harness/ui-slots/browser/api' {
   interface SlotMap {
     'contextMenu.icon': { kind: 'keyed'; scope: 'root'; props: { icon: ContextMenuIcon } };
-    'contextMenu.content': { kind: 'keyed'; scope: 'root'; props: { target: ContextMenuTarget; dismiss(): void } };
+    'contextMenu.content': {
+      kind: 'keyed';
+      scope: 'root';
+      props: { target: ContextMenuTarget; dismiss(): void };
+    };
     'settings.remoteConnection.content': { kind: 'single'; scope: 'root'; props: RemoteConnectionProps };
     'settings.remoteConnection.extensions': { kind: 'list'; scope: 'root'; props: RemoteConnectionProps };
     'connectors.actions': { kind: 'list'; scope: 'root'; props: ConnectorsNavigation };
     'connectors.custom': { kind: 'single'; scope: 'root'; props: ConnectorsNavigation };
     'conversation.session.panel.activity.icon': { kind: 'keyed'; scope: 'session' };
     'conversation.session.panel.section': {
-      kind: 'list'; scope: 'session'; props: SessionPanelSectionProps; metadata: { label: LocalizedText };
+      kind: 'list';
+      scope: 'session';
+      props: SessionPanelSectionProps;
+      metadata: { label: LocalizedText };
     };
     'conversation.session.panel.section.actions': { kind: 'keyed'; scope: 'session' };
-    'conversation.session.panel.environment.row': { kind: 'list'; scope: 'session'; props: SessionPanelSectionProps };
+    'conversation.session.panel.environment.row': {
+      kind: 'list';
+      scope: 'session';
+      props: SessionPanelSectionProps;
+    };
     'deliverables.file.actions': { kind: 'list'; scope: 'session'; props: FileActionProps };
     'deliverables.review.file.actions': { kind: 'list'; scope: 'session'; props: FileActionProps };
     'forge.review.conversation': { kind: 'single'; scope: 'session'; props: ReviewConversationProps };
-    'forge.changes.toolbar': { kind: 'list'; scope: 'session'; props: { target: ChangesTarget; form: 'bar' | 'menu'; close(): void } };
-    'forge.changes.file.menu': { kind: 'list'; scope: 'session'; props: { target: ChangesTarget; file: ReviewFile; dismiss(): void } };
-    'forge.diff.line.annotation': { kind: 'keyed'; scope: 'session'; props: { target: ChangesTarget; path: string; annotation: LineAnnotation } };
+    'forge.changes.toolbar': {
+      kind: 'list';
+      scope: 'session';
+      props: { target: ChangesTarget; form: 'bar' | 'menu'; close(): void };
+    };
+    'forge.changes.file.menu': {
+      kind: 'list';
+      scope: 'session';
+      props: { target: ChangesTarget; file: ReviewFile; dismiss(): void };
+    };
+    'forge.diff.line.annotation': {
+      kind: 'keyed';
+      scope: 'session';
+      props: { target: ChangesTarget; path: string; annotation: LineAnnotation };
+    };
     'forge.diff.comment.actions': { kind: 'list'; scope: 'session'; props: CommentActionsProps };
     'forge.change-request.card.actions': { kind: 'list'; scope: 'session'; props: ChangeRequestProps };
     'sidechat.conversation': { kind: 'single'; scope: 'session'; props: ConversationContext };
     'sidebar.chat.conversation': { kind: 'single'; scope: 'session'; props: ConversationContext };
-    'tool.view.cordis': { kind: 'keyed'; scope: 'session'; props: Pick<CordisRunProps, 'pluginId' | 'packageId' | 'pluginRunId'> };
+    'tool.view.cordis': {
+      kind: 'keyed';
+      scope: 'session';
+      props: Pick<CordisRunProps, 'pluginId' | 'packageId' | 'pluginRunId'>;
+    };
   }
   interface SlotFactoryMap {
     'contextMenu.button': { scope: 'root'; props: ContextMenuButtonProps };
