@@ -1,8 +1,8 @@
-import './form.css';
 import { useRef } from 'react';
 import type { Context } from 'mini-harness/cordis';
 import { clientConfig } from '@mini-harness/ui-runtime/config';
 import { ConfigSchema } from '@mini-harness/context-management/config';
+import type { Observable } from '@mini-harness/ui-runtime/observable';
 import type { SlotViewProps } from '@mini-harness/ui-slots/browser/api';
 import { ContextSettingsForm } from './form.tsx';
 import { en, zh } from './locale.ts';
@@ -10,15 +10,9 @@ import { en, zh } from './locale.ts';
 function setup(ctx: Context) {
   ctx.locale.register('context-settings', { en, zh });
   const configuration = clientConfig(ctx, ConfigSchema);
-  ctx.miniSettings.registerSection({
-    id: 'context',
-    title: { en: 'Context', zh: '上下文' },
-    icon: 'file-text',
-    order: 40,
-  });
   const Picker = ctx.miniSlots.factory('models.picker');
   const View = ctx.miniSlots.bind(
-    (_owner: SlotViewProps) => ({
+    (_owner: Observable<SlotViewProps<'root'>>) => ({
       hooks: { config: configuration },
       Picker,
       write: configuration.save,
@@ -52,9 +46,10 @@ function setup(ctx: Context) {
     },
     'context-settings',
   );
-  ctx.miniSlots.register('settings.section.context', View, {
-    key: configuration.id,
-    order: 10,
+  ctx.miniSlots.register('settings.section', View, {
+    id: 'context',
+    order: 40,
+    metadata: { title: { en: 'Context', zh: '上下文' }, icon: 'file-text' },
   });
 }
-export default { inject: ['miniSettings', 'miniSlots', 'miniModels', 'miniConfig', 'locale'], apply: setup };
+export default { inject: ['miniSlots', 'miniConfig', 'locale'], apply: setup };

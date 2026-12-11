@@ -1,18 +1,14 @@
 import './style.css';
-import './form.css';
-import { Fragment, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { Fragment, useState, type CSSProperties, type ReactNode } from 'react';
 import type { Context } from 'mini-harness/cordis';
-import type { ComposerCommand } from '@mini-harness/client-conversation/browser/composer-api';
-import type {
-  MessageFooterContext,
-  RecordViewProps,
-} from '@mini-harness/client-conversation/browser/history-api';
-import type { SlotViewProps, TranslateNS } from '@mini-harness/ui-slots/browser/api';
-import { Icon, IconButton, usePopover, type FloatingOptions } from '@mini-harness/ui-components';
+import type { ComposerViewProps } from '@mini-harness/client-conversation/browser/composer-api';
+import type { RecordViewProps } from '@mini-harness/client-conversation/browser/history-api';
+import type { SlotViewProps, SlotProps, TranslateNS } from '@mini-harness/ui-slots/browser/api';
+import { DisclosureRow, IconButton, usePopover, type FloatingOptions } from '@mini-harness/ui-components';
+import type {} from '@mini-harness/ui-markdown';
 import { remoteCall } from '@mini-harness/ui-runtime/remote';
 import { createResourceProvider } from '@mini-harness/ui-runtime/resource';
-import { createNotifier } from '@mini-harness/ui-runtime/observable';
-import type { MountMarkdown } from '@mini-harness/ui-markdown';
+import { createNotifier, type Observable } from '@mini-harness/ui-runtime/observable';
 import { contextEndpoints } from '@mini-harness/context-management/endpoints';
 import { Check } from 'typebox/value';
 import { ConfigSchema } from '@mini-harness/context-management/config';
@@ -133,13 +129,19 @@ function ContextOccupancy({ value, t }: { value: ContextState['occupancy']; t: T
   );
 }
 
-function mountStats(ctx: Context, defaults: () => ContextSettings) {
-  const selection = ctx.miniSelection;
-  const current = ctx.miniSessions.current;
+function mountStats(ctx: Context) {
   const t = ctx.locale.bind('context');
-  const signal = ctx.fiber.signal;
   const drafts = new Map<string, ContextSettings>();
-  const { subscribe, notify: publish } = createNotifier(signal, (error) => ctx.logger.error(error));
+  const { subscribe, notify: publish } = createNotifier(ctx.fiber.signal, (error) => ctx.logger.error(error));
+  const config = ctx.miniConfig.resolve('context-management');
+  const defaults = {
+    getSnapshot() {
+      const value = config.getSnapshot()?.config;
+      if (!Check(ConfigSchema, value)) throw new Error('Context configuration is unavailable');
+      return value;
+    },
+    subscribe: config.subscribe,
+  };
   const resources = createResourceProvider(
     {
       key: (id: string) => id,
@@ -148,14 +150,24 @@ function mountStats(ctx: Context, defaults: () => ContextSettings) {
     ctx.fiber,
     (error) => ctx.logger.error(error),
   );
-  const resource = resources.follow(current.identity, signal);
-  ctx.effect(() => resource.subscribe(publish));
-  ctx.effect(() => selection.subscribe(publish));
-
-  const workspace = () => selection.selectedWorkspace;
-  const active = () => current.identity.getSnapshot();
-  const readDraft = () => drafts.get(workspace() ?? '');
-  const currentSettings = () => resource.getSnapshot().data?.settings ?? readDraft() ?? defaults();
+  function context(owner: Observable<SlotViewProps>, signal: AbortSignal) {
+    const resource = resources.follow(
+      {
+        getSnapshot: () => {
+          const { scope } = owner.getSnapshot();
+          return scope.kind === 'session' ? scope.sessionId : undefined;
+        },
+        subscribe: owner.subscribe,
+      },
+      signal,
+    );
+    return {
+      getSnapshot: () => resource.getSnapshot().data,
+      subscribe: resource.subscribe,
+      read: resource.read,
+      refresh: resource.refresh,
+    };
+  }
   ctx.on('conversation/draft-options', (workspaceId, options) => {
     const settings = drafts.get(workspaceId);
     if (settings) options.context = settings;
@@ -169,28 +181,13 @@ function mountStats(ctx: Context, defaults: () => ContextSettings) {
     },
   });
 
-  const write = async (values: ContextSettings | null) => {
-    const id = active();
-    if (!id) {
-      const key = workspace();
-      if (!key) throw new Error(t('chooseWorkspace'));
-      if (values) drafts.set(key, values);
-      else drafts.delete(key);
-      publish();
-      return currentSettings();
-    }
-    await remoteCall(ctx, contextEndpoints.write, { id, settings: values });
-    await resources.invalidate((key) => key === id);
-    return currentSettings();
-  };
-
-  const source = { getSnapshot: () => resource.getSnapshot().data, subscribe };
   const Statistics = ctx.miniSlots.bind(
-    (_owner: SlotViewProps) => ({ hooks: { state: source, selection } }),
-    function ConversationStatistics({ signal, useState, useSelection, t }) {
+    (owner: Observable<SlotProps<'conversation.composer.dock'>>, signal) => ({
+      hooks: { state: context(owner, signal) },
+    }),
+    function ConversationStatistics({ signal, scope, useState, t }) {
       const state = useState((value) => value);
-      const id = useSelection((value) => value.sessionId);
-      if (!id) return null;
+      if (scope.kind !== 'session') return null;
       const turns = state?.turns ?? 0;
       const steps = state?.steps ?? 0;
       const { modelMs, toolMs, ttftMs, tokensPerSecond, occupancy, usage: totals } = state ?? {};
@@ -257,44 +254,60 @@ function mountStats(ctx: Context, defaults: () => ContextSettings) {
     },
     'context',
   );
-  ctx.miniSlots.register('conversation.composer-footer', Statistics, { key: 'conversation-statistics' });
+  ctx.miniSlots.register('conversation.composer.dock', Statistics, { id: 'context-statistics' });
 
   const compactConversation = async () => {
-    const sessionId = active();
+    const form =
+      document.activeElement?.closest<HTMLFormElement>('form.composer') ??
+      Array.from(document.querySelectorAll<HTMLFormElement>('form.composer')).find((form) =>
+        form.checkVisibility(),
+      );
+    const sessionId = form?.dataset.sessionId;
     if (!sessionId) throw new Error(t('openCompact'));
-    const visit = ctx.miniSessions.current.signal;
-    const { compacted } = await remoteCall(ctx, contextEndpoints.compact, { id: sessionId }, visit);
-    if (!compacted && !visit.aborted) ctx.emit('conversation/feedback', t('nothingCompact'));
+    const { compacted } = await remoteCall(
+      ctx,
+      contextEndpoints.compact,
+      { id: sessionId },
+      ctx.fiber.signal,
+    );
+    if (!compacted && !ctx.fiber.signal.aborted) ctx.emit('conversation/feedback', t('nothingCompact'));
   };
 
-  const Picker = ctx.miniSlots.factory('models.picker');
   const ButtonView = ctx.miniSlots.bind(
-    (_owner: SlotViewProps) => ({
-      hooks: {
-        state: source,
-        draft: { getSnapshot: readDraft, subscribe },
-        selection,
-        session: current,
-        composer: ctx.miniComposer,
-        defaults: {
-          getSnapshot: defaults,
-          subscribe: (listener: () => void) =>
-            ctx.miniConfig.resolve('context-management').subscribe(listener),
+    (owner: Observable<ComposerViewProps>, signal) => {
+      const state = context(owner, signal);
+      const { scope, workspaceId } = owner.getSnapshot();
+      const readDraft = () => drafts.get(owner.getSnapshot().workspaceId ?? '');
+      const write = async (values: ContextSettings | null) => {
+        const { scope, workspaceId } = owner.getSnapshot();
+        if (scope.kind === 'root') {
+          if (!workspaceId) throw new Error(t('chooseWorkspace'));
+          if (values) drafts.set(workspaceId, values);
+          else drafts.delete(workspaceId);
+          publish();
+          return readDraft() ?? defaults.getSnapshot();
+        }
+        await remoteCall(ctx, contextEndpoints.write, { id: scope.sessionId, settings: values }, signal);
+        await state.refresh();
+        return (await state.read())!.settings;
+      };
+      return {
+        hooks: {
+          state,
+          draft: { getSnapshot: readDraft, subscribe },
+          composer: ctx.miniComposer.forScope(scope, signal, workspaceId),
+          defaults,
         },
-      },
-      Picker,
-      write,
-      restore: async () => {
-        await write(null);
-        return currentSettings();
-      },
-    }),
+        Picker: ctx.miniSlots.factory('models.picker'),
+        write,
+        restore: () => write(null),
+      };
+    },
     function ContextSettingsButton({
       signal,
+      scope,
       useState: useContext,
       useDraft,
-      useSelection,
-      useSession,
       useComposer,
       useDefaults,
       Picker,
@@ -305,15 +318,11 @@ function mountStats(ctx: Context, defaults: () => ContextSettings) {
     }) {
       const state = useContext((value) => value);
       const draft = useDraft((value) => value);
-      const visit = useSelection((value) => value);
-      const status = useSession((value) => value?.connection);
       const submitting = useComposer((value) => value.awaitingAcceptance);
       const defaults = useDefaults((value) => value);
       const { trigger, panel, isOpen, hide, show } = usePopover(signal, settingsPlacement);
       const [open, setOpen] = useState(false);
-      const id = visit.sessionId;
-      useLayoutEffect(hide, [visit]);
-      const disabled = Boolean(id && !state) || status === 'loading' || submitting;
+      const disabled = (scope.kind === 'session' && !state) || submitting;
       return (
         <div>
           <IconButton
@@ -339,7 +348,7 @@ function mountStats(ctx: Context, defaults: () => ContextSettings) {
                 initial={state?.settings ?? draft ?? defaults}
                 signal={signal}
                 write={write}
-                canRestore={Boolean(id ? state?.customized : draft)}
+                canRestore={Boolean(scope.kind === 'session' ? state?.customized : draft)}
                 restore={restore}
               />
             )}
@@ -349,19 +358,18 @@ function mountStats(ctx: Context, defaults: () => ContextSettings) {
     },
     'context',
   );
-  ctx.miniSlots.register('conversation.composer', ButtonView, {
-    key: 'context-settings',
+  ctx.miniSlots.register('conversation.input.left', ButtonView, {
+    id: 'context-settings',
     order: 10,
   });
 
   const Footer = ctx.miniSlots.bind(
-    (_owner: MessageFooterContext) => ({ hooks: { state: source, selection } }),
-    function UsageFooter({ sessionId, target, signal, useState, useSelection, t }) {
-      const active = useSelection((value) => value.sessionId);
+    (owner: Observable<SlotProps<'conversation.chat.turnTail'>>, signal) => ({
+      hooks: { state: context(owner, signal) },
+    }),
+    function UsageFooter({ target, signal, useState, t }) {
       const total = useState((state) =>
-        target.type === 'assistant-turn' && sessionId === active
-          ? state?.assistantUsage[target.messages[0].id]
-          : undefined,
+        target.type === 'assistant-turn' ? state?.assistantUsage[target.messages[0].id] : undefined,
       );
       return total ? (
         <Statistic
@@ -376,41 +384,29 @@ function mountStats(ctx: Context, defaults: () => ContextSettings) {
     },
     'context',
   );
-  ctx.miniSlots.register('conversation.message-footer', Footer, { key: 'token-usage', order: 0 });
-  ctx.inject(['miniComposer'], (composer) => {
-    const compact: ComposerCommand = {
-      name: 'compact',
-      group: { en: 'Conversation', zh: '对话' },
-      description: { en: 'Summarize earlier messages to free context', zh: '总结较早的消息以释放上下文' },
-      run: compactConversation,
-    };
-    composer.miniComposer.command(compact);
+  ctx.miniSlots.register('conversation.chat.turnTail', Footer, { id: 'token-usage', order: 0 });
+  ctx.miniComposer.command({
+    name: 'compact',
+    group: { en: 'Conversation', zh: '对话' },
+    description: { en: 'Summarize earlier messages to free context', zh: '总结较早的消息以释放上下文' },
+    run: compactConversation,
   });
 }
 
 function setup(ctx: Context) {
   ctx.locale.register('context', { en, zh });
   const Checkpoint = ctx.miniSlots.bind(
-    (_owner: RecordViewProps): { mountMarkdown: MountMarkdown } => ({
-      mountMarkdown: ctx.miniMarkdown.mount,
-    }),
-    function Checkpoint({ record, t, mountMarkdown }) {
-      const body = useRef<HTMLDivElement>(null);
+    (_owner: Observable<RecordViewProps>) => ({ Markdown: ctx.miniMarkdown.View }),
+    function Checkpoint({ record, t, Markdown }) {
       const content = record.content;
       if (typeof content !== 'string') throw new Error('Invalid checkpoint summary');
-      useLayoutEffect(() => {
-        const lifetime = new AbortController();
-        mountMarkdown(body.current!, lifetime.signal).render(content);
-        return () => lifetime.abort();
-      }, [content, mountMarkdown]);
       return (
-        <details className="ui-record ui-disclosure">
-          <summary>
-            <Icon name="chevron" />
-            <span className="ui-record-label">{t('checkpoint')}</span>
-          </summary>
-          <div className="ui-record-body" ref={body} />
-        </details>
+        <DisclosureRow
+          className="ui-record"
+          title={<span className="ui-record-label">{t('checkpoint')}</span>}
+        >
+          <Markdown className="ui-record-body" text={content} />
+        </DisclosureRow>
       );
     },
     'context',
@@ -419,16 +415,6 @@ function setup(ctx: Context) {
     key: 'context-management:checkpoint',
     metadata: { placement: 'standalone' },
   });
-  ctx.inject(
-    ['miniSessions', 'miniModels', 'miniProjections', 'miniSelection', 'miniComposer', 'miniConfig'],
-    (stats) => {
-      const config = stats.miniConfig.resolve('context-management');
-      mountStats(stats, () => {
-        const value = config.getSnapshot()?.config;
-        if (!Check(ConfigSchema, value)) throw new Error('Context configuration is unavailable');
-        return value;
-      });
-    },
-  );
+  ctx.inject(['miniProjections', 'miniComposer', 'miniConfig'], mountStats);
 }
 export default { inject: ['miniSlots', 'miniMarkdown', 'locale'], apply: setup };

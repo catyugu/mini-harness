@@ -1,7 +1,7 @@
 import { useState, type ComponentType } from 'react';
 import type { ModelPickerProps } from '@mini-harness/client-models/browser/api';
 import type { OccurrenceProps, Translate } from '@mini-harness/ui-slots/browser/api';
-import { Button, Field } from '@mini-harness/ui-components';
+import { Button, Field, PanelHeader } from '@mini-harness/ui-components';
 import { ratioIssue, type ContextSettings } from '@mini-harness/context-management/state';
 import { en, zh } from './locale.ts';
 
@@ -49,9 +49,9 @@ export function ContextSettingsForm({
     }
   }
   return (
-    <section className="context-settings">
-      <h4>{t('compaction')}</h4>
-      <fieldset className="context-fields" disabled={busy || disabled}>
+    <section className="ui-stack">
+      <PanelHeader title={t('compaction')} />
+      <fieldset className="ui-contents" disabled={busy || disabled}>
         <Field layout="compact" label={t('autoCompact')}>
           <input
             type="checkbox"
@@ -93,7 +93,7 @@ export function ContextSettingsForm({
             clear={() => setDraft({ ...draft, summaryModel: null })}
           />
         </div>
-        <div className="context-actions ui-stack">
+        <div className="ui-actions">
           <Button
             variant="primary"
             onClick={() =>

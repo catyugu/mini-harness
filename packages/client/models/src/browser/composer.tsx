@@ -19,7 +19,11 @@ export function registerModelControls(ctx: Context) {
     group: { en: 'Conversation', zh: '对话' },
     description: { en: 'Choose a configured model', zh: '选择已配置的模型' },
     run() {
-      const form = document.activeElement?.closest('form') ?? document.querySelector('form.composer');
+      const form =
+        document.activeElement?.closest<HTMLFormElement>('form.composer') ??
+        Array.from(document.querySelectorAll<HTMLFormElement>('form.composer')).find((form) =>
+          form.checkVisibility(),
+        );
       const button = form?.querySelector<HTMLButtonElement>('[data-model-trigger]');
       if (!button?.checkVisibility({ visibilityProperty: true }) || button.matches(':disabled'))
         throw new Error(ctx.locale.bind('models')('pickerUnavailable'));

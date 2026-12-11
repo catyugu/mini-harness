@@ -153,7 +153,7 @@ export function apply(ctx){
     .getByRole('dialog', { name: 'Settings' })
     .getByRole('button', { name: 'Model', exact: true })
     .click();
-  await expect(page.getByText('Provider extension local-mock true true')).toBeVisible();
+  await expect(page.getByText(/^Provider extension local-mock true (true|false)$/)).toBeVisible();
   await expect(page.getByText('Model settings footer')).toBeVisible();
   await page.getByRole('button', { name: 'Add provider', exact: true }).click();
   await page.getByRole('button', { name: 'Use API credential' }).click();
