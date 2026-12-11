@@ -107,6 +107,70 @@ test('a read-only root can answer a waiting tool while ordinary input remains av
   assert.deepEqual((await request(path)).body.batches, before);
 });
 
+test('two questions in one turn wait together and answer independently', { timeout: 60000 }, async (t) => {
+  const call = (text: string) => ({
+    tool,
+    args: {
+      questions: [
+        {
+          text,
+          selection: 'single',
+          options: [{ label: 'Whole project' }, { label: 'Current module' }],
+          recommended: [1],
+        },
+      ],
+    },
+  });
+  const { app, request } = await fixture(t, ({ messages }) =>
+    messages.at(-1)?.content === 'Ask twice'
+      ? { tools: [call('First batch'), call('Second batch')] }
+      : 'Continued',
+  );
+  const ctx = app.runtime.ctx;
+  const { id } = await ctx.harnessSessions.create();
+  const execution = ctx.harnessConversation;
+  const path = '/sessions/' + id + '/questions';
+  execution.send(id, { message: 'Ask twice', origin: { source: 'user' } });
+  const run = expectPresent(execution.currentRun(id), 'question Run');
+  const batches = (
+    await waitUntil(
+      () => request(path),
+      ({ body }) => body.batches.filter(({ state }: { state: string }) => state === 'waiting').length === 2,
+    )
+  ).body.batches;
+  assert.equal(batches.length, 2);
+  const [first, second] = batches;
+  assert.notEqual(first.callId, second.callId);
+  assert.equal(typeof first.deadline, 'number');
+  assert.equal(typeof second.deadline, 'number');
+  const answer = (batch: { runId: string; callId: string }) =>
+    request(path, 'POST', { runId: batch.runId, callId: batch.callId, answers: [{ options: [1] }] });
+  assert.equal((await answer(first)).status, 200);
+  const afterFirst = (await request(path)).body.batches;
+  assert.deepEqual(
+    afterFirst.map(({ callId, state }: { callId: string; state: string }) => ({ callId, state })),
+    [
+      { callId: first.callId, state: 'answered' },
+      { callId: second.callId, state: 'waiting' },
+    ],
+  );
+  assert.equal(afterFirst[1].deadline, second.deadline);
+  assert.equal((await answer(second)).status, 200);
+  await run.result;
+  assert.deepEqual(
+    toolRecords(execution.history(id).timeline)
+      .flatMap(({ content }) => {
+        const part = content.content?.[0];
+        return part?.type === 'text' ? [part.text] : [];
+      })
+      .sort(),
+    [
+      'Answers to your questions\n\nFirst batch\n- Current module',
+      'Answers to your questions\n\nSecond batch\n- Current module',
+    ],
+  );
+});
+
 test('interrupt replaces the Run while a question is waiting', { timeout: 10000 }, async (t) => {
   const { app, request, mock } = await fixture(t, reply);
   const ctx = app.runtime.ctx;
@@ -213,7 +277,7 @@ test(
     const restarted = app.runtime.ctx;
     const web = restarted.harnessWeb;
     const url = 'http://127.0.0.1:' + (await web.listen(0)) + '/api' + path;
-    const headers = { Authorization: 'Bearer ' + web.token, 'Content-Type': 'application/json' };
+    const headers = { Authorization: 'Bearer ' + (await web.token()), 'Content-Type': 'application/json' };
     const getState = async () => (await (await fetch(url, { headers })).json()).batches[0].state;
     assert.equal(await getState(), 'pending');
     assert.equal((await fetch(url, { method: 'POST', headers, body: JSON.stringify(valid) })).status, 200);
