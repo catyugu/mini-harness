@@ -101,18 +101,20 @@ export function approvalHeader(ctx: Context) {
       const draft = useComposer((value) => value);
       const hasInput = Boolean(draft.text.trim() || draft.attachments.length || draft.loading);
       return (
-        <div className="approval-list ui-stack" hidden={!pending.length}>
-          {pending.map((approval) => (
-            <ApprovalCard
-              key={approval.id}
-              approval={approval}
-              signal={signal}
-              decide={decide}
-              t={t}
-              text={text}
-            />
-          ))}
-          {run && isRunning(run.data?.run) && hasInput && (
+        <>
+          <div className="approval-list ui-stack" hidden={!pending.length}>
+            {pending.map((approval) => (
+              <ApprovalCard
+                key={approval.id}
+                approval={approval}
+                signal={signal}
+                decide={decide}
+                t={t}
+                text={text}
+              />
+            ))}
+          </div>
+          {pending.length > 0 && run && isRunning(run.data?.run) && hasInput && (
             <div className="ui-row approval-actions">
               <IconButton
                 name="stop"
@@ -122,7 +124,7 @@ export function approvalHeader(ctx: Context) {
               />
             </div>
           )}
-        </div>
+        </>
       );
     },
     'approval',
