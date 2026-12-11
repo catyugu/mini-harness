@@ -23,13 +23,13 @@ The number exists to keep the work honest and to stop the program from drifting 
 
 The target model is the one DSH already proves out, adapted to what mini-harness actually consumes:
 
-- **Component Factory** replaces per-region registration helpers. One factory declaration produces the registered component, its props type, and its outlet.
+- **Component Factory** replaces per-region registration helpers. One factory declaration produces the registered component, its props type, and its outlet. _Rejected on inspection_: `bind` also serves child components that are never registered, so a combined call would add a second registration path instead of replacing one, and the only factory-shaped glue in the client already lives in the tool presentation service. That stage became a smaller ownership fix instead.
 - **Chain hooks** replace hardcoded takeovers and wrapper ordering, so a later registration does not require editing the earlier one.
 - **HOC wrappers** carry cross-cutting presentation instead of repeating it per view.
 - **Keyed and list seats** replace dedicated single-purpose outlets where the same shape already exists.
 - **Scope providers** for `session` and `session-maybe` replace prop drilling of conversation identity.
 
-A mechanism from that list is adopted only where a real caller exists in this repository. Adopting it with no consumer is not architecture improvement, it is a second unused abstraction.
+A mechanism from that list is adopted only where it deletes more than it adds. Adopting it with no consumer is not architecture improvement, it is a second unused abstraction. Each remaining mechanism is judged against the code its stage reaches, not in advance.
 
 ### Constraints
 
@@ -56,7 +56,7 @@ Each stage gate requires: the focused checks green, a one-paragraph statement of
 
 | PR  | Branch                         | Content                                          | What disappears                                                               |
 | --- | ------------------------------ | ------------------------------------------------ | ----------------------------------------------------------------------------- |
-| 1   | `refactor/ui-01-factory`       | Component Factory; tool records onto it          | the separate bind-then-register step at every seat; tool card plumbing        |
+| 1   | `refactor/ui-01-records`       | tool record registration; record key owned once  | per-plugin record key composition; the renderer-then-register two-step        |
 | 2   | `refactor/ui-02-main`          | keyed `main` seat; `header.title`; lifecycle fix | the `app.body` / `page.body` split; single-consumer header and dialog helpers |
 | 3   | `refactor/ui-03-chain`         | chain takeover for composer                      | the hardcoded composer takeover and wrapper ordering                          |
 | 4   | `refactor/ui-04-primitives`    | absorb holdouts into existing primitives         | the second form contract; own pickers, copy buttons, disclosure CSS           |
