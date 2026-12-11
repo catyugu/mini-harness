@@ -505,6 +505,47 @@ button.file-card:hover {
   min-height: 0;
   flex-direction: column;
 }
+.conversation-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-block-size: 0;
+}
+.conversation-body[data-hero='true'] {
+  justify-content: center;
+}
+.conversation-history[data-empty='true'] {
+  flex: 0;
+}
+.conversation-chat {
+  --conversation-aside-gutter: max(16px, calc((100% - var(--content-width, 960px)) / 2));
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-block-size: 0;
+  flex-direction: column;
+}
+.conversation-chat-aside {
+  position: relative;
+  block-size: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+.conversation-chat-aside > * {
+  pointer-events: auto;
+}
+.conversation-text-interaction {
+  position: absolute;
+  z-index: 3;
+  inset-inline-start: clamp(0px, var(--interaction-x), max(0px, calc(100% - 280px)));
+  inset-block-start: max(0px, var(--interaction-y));
+  max-inline-size: min(280px, 100%);
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
 .conversation-to-bottom.icon-button {
   position: absolute;
   inset-inline-end: max(16px, calc((100% - var(--content-width, 960px)) / 2));
@@ -603,6 +644,31 @@ button.file-card:hover {
   margin: 0;
   font-size: var(--font-body);
   font-weight: 500;
+}
+.conversation-session-header {
+  flex: 1;
+  min-inline-size: 0;
+}
+.conversation-view-navigation,
+.conversation-view-tabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-inline-size: 0;
+}
+.conversation-view-tabs {
+  flex: 1;
+  overflow-x: auto;
+}
+.conversation-view-tabs [aria-selected='true'] {
+  background: var(--hover);
+  color: var(--ink);
+}
+.conversation-view-menu [aria-current='page'] {
+  color: var(--focus);
+}
+.composer[data-activity-expanded='true'] .composer-secondary {
+  flex: 1;
 }
 .conversation-width-controls {
   position: absolute;

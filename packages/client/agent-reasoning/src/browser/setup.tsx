@@ -1,6 +1,7 @@
-import './style.css';
 import type { Context } from 'mini-harness/cordis';
 import type { Observable } from '@mini-harness/ui-runtime/observable';
+import { DisclosureRow } from '@mini-harness/ui-components';
+import { Slot } from '@mini-harness/ui-slots/browser/slot';
 import type { RecordViewProps } from '@mini-harness/client-conversation/browser/history-api';
 import { en, zh } from './locale.ts';
 
@@ -11,22 +12,33 @@ function setup(ctx: Context) {
   slots.register(
     'conversation.record',
     slots.bind(
-      (_owner: Observable<RecordViewProps>) => ({ Content }),
+      (_owner: Observable<RecordViewProps>) => ({}),
       'reasoning',
-    )(({ record, sessionId, Content, t }) => (
-      <Content title={t('reasoning')} record={record} sessionId={sessionId} />
-    )),
-    { key: 'agent-reasoning:reasoning', metadata: { placement: 'turn' } },
-  );
-  slots.register(
-    'conversation.chat.reasoning.body',
-    ({ record }) => {
-      const text = Array.isArray(record.content)
+    )(function ReasoningRecord({ record, t }) {
+      const rawSource = Array.isArray(record.content)
         ? record.content
             .flatMap((part) => (part.type === 'thinking' && !part.redacted ? [part.thinking] : []))
             .join('\n')
         : (record.streams?.text ?? '');
-      return <p className="ui-record-body">{text}</p>;
+      return (
+        <DisclosureRow className="assistant-reasoning ui-record" title={t('reasoning')}>
+          <Slot
+            name="conversation.chat.reasoning.body"
+            owner={{ rawSource, source: rawSource, running: !Array.isArray(record.content) }}
+          />
+        </DisclosureRow>
+      );
+    }),
+    {
+      key: 'agent-reasoning:reasoning',
+      metadata: { placement: 'turn' },
+      children: { 'conversation.chat.reasoning.body': { kind: 'single', scope: 'session' } },
+    },
+  );
+  slots.register(
+    'conversation.chat.reasoning.body',
+    function ReasoningBody({ source, running }) {
+      return <Content source={source} running={running} />;
     },
     {},
   );

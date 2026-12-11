@@ -42,7 +42,7 @@ declare module '@mini-harness/ui-slots/browser/api' {
     'conversation.input.model': {
       kind: 'single';
       scope: 'session-maybe';
-      props: import('@mini-harness/client-conversation/browser/composer-api').ComposerContext;
+      props: import('@mini-harness/client-conversation/browser/composer-api').InputControlContext;
     };
     'conversation.input.model.options': { kind: 'list'; scope: 'session-maybe'; props: ModelMenuOptions };
     'conversation.input.model.pane': { kind: 'keyed'; scope: 'session-maybe'; props: ModelMenuControls };

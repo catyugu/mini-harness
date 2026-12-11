@@ -53,6 +53,7 @@ export function promptState(
   );
 
   const localization = new Compartment();
+  const interaction = new Compartment();
   const localized = (labels: { message: string }) => [
     EditorView.contentAttributes.of({
       id: ids.prompt,
@@ -69,6 +70,7 @@ export function promptState(
     keymap.of([...historyKeymap, ...defaultKeymap]),
     EditorView.lineWrapping,
     widgets,
+    interaction.of([]),
     localization.of(localized(currentLabels)),
     EditorView.cspNonce.of(
       document.querySelector('meta[name="editor-style"]')?.getAttribute('content') ?? '',
@@ -84,6 +86,13 @@ export function promptState(
     }),
   ];
   return {
+    lock(disabled: boolean) {
+      return interaction.reconfigure([
+        EditorState.readOnly.of(disabled),
+        EditorView.editable.of(!disabled),
+        EditorView.contentAttributes.of({ 'aria-disabled': String(disabled) }),
+      ]);
+    },
     localize(labels: { message: string }) {
       currentLabels = labels;
       return localization.reconfigure(localized(labels));

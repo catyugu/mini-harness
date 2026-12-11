@@ -36,17 +36,20 @@ export function registerModelControls(ctx: Context) {
       },
       Picker: ctx.miniSlots.factory('models.picker'),
       select(next: ModelChoice) {
+        if (owner.getSnapshot().locked) return;
         const options = model.getSnapshot().options;
         if (options.model?.provider !== next.provider || options.model?.id !== next.id)
           model.setOptions({ ...options, model: next });
       },
       think(thinkingLevel: ThinkingLevel | null) {
+        if (owner.getSnapshot().locked) return;
         const options = model.getSnapshot().options;
         if (options.thinkingLevel !== thinkingLevel) model.setOptions({ ...options, thinkingLevel });
       },
     };
   }, 'models')(function ModelControls({
     signal,
+    locked,
     useComposer,
     useCatalog,
     useSession,
@@ -66,11 +69,12 @@ export function registerModelControls(ctx: Context) {
     ];
     return (
       <div className="model-controls ui-row">
-        <Picker name="model" choice={choice ?? null} select={select} variant="quiet" />
+        <Picker name="model" choice={choice ?? null} select={select} variant="quiet" disabled={locked} />
         {levels.length > 1 && (
           <Select
             label={t('thinking')}
             signal={signal}
+            disabled={locked}
             variant="quiet"
             options={[
               { value: null, label: t('default') },

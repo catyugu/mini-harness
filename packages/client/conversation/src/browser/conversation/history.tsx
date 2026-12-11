@@ -1,13 +1,13 @@
 import { Slot } from '@mini-harness/ui-slots/browser/slot';
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import type { Context } from 'mini-harness/cordis';
 import type { RunTermination } from '@mini-harness/conversation/stream';
 import { bindMarkdownNavigation, workspaceLinkIcon } from '@mini-harness/workspaces/navigation';
 import type { PreviewResource } from '@mini-harness/file-preview/preview';
-import { DisclosureRow, FileTypeIcon, IconButton } from '@mini-harness/ui-components';
+import { DisclosureRow, IconButton } from '@mini-harness/ui-components';
 import type { StoredAttachment } from '@mini-harness/input/message';
 import type { MarkdownFenceProps } from '@mini-harness/ui-markdown';
-import type { HistoryVisit, RecordViewProps, MessageFooterTarget, TextNode } from '../history-api.tsx';
+import type { HistoryVisit, RecordViewProps, MessageFooterTarget } from '../history-api.tsx';
 import type {
   FactoryViewProps,
   SlotProps,
@@ -17,7 +17,8 @@ import type {
 import type { Observable } from '@mini-harness/ui-runtime/observable';
 import { imageMimeType } from '@mini-harness/input/attachment';
 import { FileAttachment } from './attachment-view.tsx';
-import { references } from './file-references.ts';
+import { registerUserText } from './user-text.tsx';
+import { useTextInteraction } from './text-interaction.ts';
 import { notificationLabel } from './notification.ts';
 import { terminalResult } from '../session-data/receipts.ts';
 import { createTimeline, type TurnPart } from './timeline.ts';
@@ -220,93 +221,12 @@ export function registerHistory(ctx: Context) {
   );
   slots.registerFactory(
     'conversation.chat.reasoning.content',
-    ({ title, record, sessionId }: FactoryViewProps<'conversation.chat.reasoning.content'>) => (
-      <DisclosureRow
-        className="assistant-reasoning ui-record"
-        title={<span className="ui-record-label">{title}</span>}
-      >
-        <Slot
-          name="conversation.chat.reasoning.body"
-          scope={{ kind: 'session', sessionId }}
-          owner={{ record, sessionId }}
-        />
-      </DisclosureRow>
-    ),
-    {
-      scope: 'root',
-      slots: {},
-      children: { 'conversation.chat.reasoning.body': { kind: 'single', scope: 'session' } },
+    function ReasoningContent({ source, running }) {
+      return <MarkdownView text={source} streaming={running} className="ui-record-body" />;
     },
+    { scope: 'root', slots: {} },
   );
-  slots.registerFactory(
-    'conversation.user.text',
-    ({ source, workspaceId }: FactoryViewProps<'conversation.user.text'>) => {
-      const node = (key: string, props: TextNode) => (
-        <Slot
-          key={key}
-          name="conversation.user.text.node"
-          entryKey={props.path === undefined ? 'text' : 'file'}
-          owner={props}
-          fallback={
-            <Slot
-              name="conversation.chat.text-interaction"
-              entryKey={props.path === undefined ? 'text' : 'file'}
-              owner={props}
-              fallback={props.source}
-            />
-          }
-        />
-      );
-      let offset = 0;
-      const parts = references(source).flatMap(({ start, end, path }) => {
-        const before = source.slice(offset, start);
-        offset = end;
-        return [
-          node(start + ':text', { source: before, workspaceId }),
-          node(start + ':file', { source: path, path, workspaceId }),
-        ];
-      });
-      return (
-        <div className="user-text">
-          {parts}
-          {node('tail', { source: source.slice(offset), workspaceId })}
-        </div>
-      );
-    },
-    {
-      scope: 'session',
-      slots: {},
-      children: {
-        'conversation.user.text.node': { kind: 'keyed', scope: 'session' },
-        'conversation.chat.text-interaction': { kind: 'keyed', scope: 'session' },
-      },
-    },
-  );
-  slots.register('conversation.chat.text-interaction', ({ source }) => <>{source}</>, { key: 'text' });
-  slots.register(
-    'conversation.chat.text-interaction',
-    slots.bind(
-      (owner: Observable<TextNode & SlotViewProps<'session'>>) => ({
-        open: () => {
-          const value = owner.getSnapshot();
-          if (value.path) openPath(value.scope.sessionId, value.workspaceId, value.path);
-        },
-      }),
-      'conversation',
-    )(({ source, path, open }) => (
-      <button
-        type="button"
-        className="file-reference"
-        title={path}
-        onMouseDown={(event) => event.preventDefault()}
-        onClick={open}
-      >
-        <FileTypeIcon path={path ?? source} />
-        {source}
-      </button>
-    )),
-    { key: 'file' },
-  );
+  registerUserText(ctx, openPath);
   const UserText = slots.factory('conversation.user.text');
   slots.registerFactory(
     'conversation.chat.user.content',
@@ -319,7 +239,7 @@ export function registerHistory(ctx: Context) {
     )(({ message, visit, UserText, Markdown, t }) => {
       const notification = notificationLabel(message.origin, t);
       const command = /^\/([\w:-]+)(?:\s|$)/.exec(message.text)?.[1];
-      const text = <UserText source={message.text} workspaceId={visit.workspaceId} />;
+      const text = <UserText source={message.text} workspaceId={visit.workspaceId} interactive />;
       return (
         <>
           <Slot name="conversation.chat.user.before" owner={{ message, visit }} />
@@ -537,12 +457,7 @@ export function registerHistory(ctx: Context) {
         </div>
       );
     }
-    return (
-      <>
-        {content}
-        <Slot name="conversation.chat.aside" owner={{ row, visit, retryable }} />
-      </>
-    );
+    return <div data-text-interaction-source="">{content}</div>;
   });
   slots.register(
     'conversation.chat.flow',
@@ -555,6 +470,7 @@ export function registerHistory(ctx: Context) {
           rows: createTimeline(session, slots.outlet('conversation.record'), signal),
           composer,
           sessions,
+          interactions: slots.outlet('conversation.chat.text-interaction'),
         },
         Node,
         report: (error: unknown) => report(error, session.id),
@@ -569,6 +485,7 @@ export function registerHistory(ctx: Context) {
       useRows,
       useComposer,
       useSessions,
+      useInteractions,
       Node,
       openPath,
       report,
@@ -584,6 +501,16 @@ export function registerHistory(ctx: Context) {
         (entries) => entries.find(({ id }) => id === scope.sessionId)?.workspaceId ?? undefined,
       );
       const sessionId = scope.sessionId;
+      const frame = useRef<HTMLDivElement>(null);
+      const surface = useRef<HTMLDivElement>(null);
+      const interaction = useTextInteraction(
+        frame,
+        surface,
+        useInteractions((value) => value),
+        sessionId,
+        signal,
+        report,
+      );
       const viewport = useRef<HTMLElement>(null);
       const messages = useRef<HTMLDivElement>(null);
       const resultEnd = useRef<HTMLSpanElement>(null);
@@ -670,7 +597,10 @@ export function registerHistory(ctx: Context) {
         };
       }, [sessionId, result, signal]);
       return (
-        <>
+        <div className="conversation-chat" ref={frame}>
+          <div className="conversation-chat-aside">
+            <Slot name="conversation.chat.aside" />
+          </div>
           <section
             className="messages"
             aria-label={t('messages')}
@@ -718,7 +648,27 @@ export function registerHistory(ctx: Context) {
               onClick={returnToBottom}
             />
           )}
-        </>
+          {interaction.active && interaction.owner && (
+            <div
+              ref={surface}
+              className="conversation-text-interaction"
+              role="dialog"
+              aria-label={t('textActions')}
+              style={
+                {
+                  '--interaction-x': interaction.active.x + 'px',
+                  '--interaction-y': interaction.active.y + 'px',
+                } as CSSProperties
+              }
+            >
+              <Slot
+                name="conversation.chat.text-interaction"
+                entryKey={interaction.active.entry.key!}
+                owner={interaction.owner}
+              />
+            </div>
+          )}
+        </div>
       );
     }),
     {
@@ -729,6 +679,7 @@ export function registerHistory(ctx: Context) {
         'conversation.chat.assistant-actions': { kind: 'list', scope: 'session' },
         'conversation.chat.turnTail': { kind: 'list', scope: 'session' },
         'conversation.chat.aside': { kind: 'single', scope: 'session' },
+        'conversation.chat.text-interaction': { kind: 'keyed', scope: 'session' },
       },
     },
   );

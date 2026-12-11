@@ -44,9 +44,11 @@ export function createComposer(
   const prompt = editor.contentDOM;
   const text = () => editor.state.doc.toString();
   let completion: AbortController | undefined;
+  let locked = false;
   prompt.addEventListener(
     'paste',
     (event) => {
+      if (locked) return;
       const images = [...(event.clipboardData?.files ?? [])];
       if (images.length) {
         event.preventDefault();
@@ -125,6 +127,10 @@ export function createComposer(
   }
 
   function refresh(force = false) {
+    if (locked) {
+      hide();
+      return;
+    }
     const match = currentToken();
     if (
       !force &&
@@ -154,7 +160,7 @@ export function createComposer(
             if (!controller.signal.aborted) show(entries, emptyText);
           },
           replace: (value, mode) => {
-            if (controller.signal.aborted) return;
+            if (controller.signal.aborted || locked) return;
             const insert = value + (value && !mode && !/^\s/.test(text().slice(match.end)) ? ' ' : '');
             hide();
             editor.focus();
@@ -187,6 +193,7 @@ export function createComposer(
   ) {
     if (
       !prompt.contains(event.target as Node) ||
+      locked ||
       event.defaultPrevented ||
       event.nativeEvent.isComposing ||
       editor.composing ||
@@ -244,6 +251,12 @@ export function createComposer(
   );
   refresh();
   return {
+    setLocked(value: boolean) {
+      if (locked === value) return;
+      locked = value;
+      editor.dispatch({ effects: state.lock(value) });
+      if (locked) hide();
+    },
     keydown,
     updateSuggestions(selected: number) {
       if (selected < 0) prompt.removeAttribute('aria-activedescendant');

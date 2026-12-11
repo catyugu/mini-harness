@@ -583,3 +583,157 @@ test('keeps process cards open when parallel tools finish out of order', async (
   }
   await expect(page.getByText('Parallel checks complete', { exact: true })).toBeVisible();
 });
+
+test('native conversation composition preserves navigation, text gestures and resident composer owners', async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  const bundle = buildSync({
+    entryPoints: ['packages/client/conversation/tests/semantics.fixture.tsx'],
+    define: { 'import.meta.url': JSON.stringify('http://fixture.test/conversation.js') },
+    outfile: 'conversation-fixture.js',
+    bundle: true,
+    platform: 'browser',
+    format: 'iife',
+    write: false,
+  });
+  await page.setViewportSize({ width: 1500, height: 1000 });
+  await page.setContent('<div id="viewRoot"></div>');
+  for (const file of bundle.outputFiles) {
+    if (file.path.endsWith('.css')) await page.addStyleTag({ content: file.text });
+    else await page.addScriptTag({ content: file.text });
+  }
+  await page.addStyleTag({
+    content: `
+    :root { --space:8px; --ink:#222; --muted:#666; --surface:white; --border:#ddd; --hover:#eee; --focus:#2764cf; --font-body:14px; --font-meta:12px; --font-caption:12px; --line-body:1.5; --line-ui:1.3; --content-width:960px; --control-touch:40px; }
+    [hidden] { display:none !important; } body { font:14px sans-serif; }
+    .fixture-conversations { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; }
+    .fixture-conversation { display:flex; height:400px; min-width:0; position:relative; }
+    .conversation { display:flex; flex:1; flex-direction:column; min-height:0; min-width:0; }
+    .fixture-conversation[aria-label=root] { height:270px; max-width:650px; }
+  `,
+  });
+  const first = page.getByRole('region', { name: 'one', exact: true });
+  const second = page.getByRole('region', { name: 'two', exact: true });
+  const empty = page.getByRole('region', { name: 'empty', exact: true });
+  const root = page.getByRole('region', { name: 'root', exact: true });
+  await expect(first.getByRole('complementary', { name: 'Aside one' })).toBeVisible();
+  await expect(empty.getByRole('complementary', { name: 'Aside empty' })).toHaveCount(1);
+  expect(await page.evaluate(() => window.conversationSemantics.stats().asides)).toEqual([
+    'one',
+    'two',
+    'empty',
+  ]);
+  const asideBefore = await first.getByRole('complementary').boundingBox();
+  await first.getByRole('region', { name: 'Messages', exact: true }).evaluate((element) => {
+    element.scrollTop = 0;
+  });
+  expect((await first.getByRole('complementary').boundingBox())?.y).toBe(asideBefore?.y);
+  await first.getByRole('tab', { name: 'Alpha', exact: true }).click();
+  await first.getByRole('button', { name: 'Focus beta' }).click();
+  await expect(first.getByText('Beta one')).toBeVisible();
+  await expect(first.getByText('one', { exact: true }).last()).toBeVisible();
+  await expect(second.getByRole('region', { name: 'Messages', exact: true })).toBeVisible();
+  await first.getByRole('button', { name: 'Acknowledge focus' }).click();
+  await expect(first.getByText('No focus', { exact: true })).toBeVisible();
+  await first.getByRole('button', { name: 'Conversation views', exact: true }).click();
+  await first.getByRole('button', { name: 'Unpin Alpha', exact: true }).click();
+  await expect(second.getByRole('tab', { name: 'Alpha', exact: true })).toHaveCount(0);
+  await first.getByRole('menuitem', { name: 'Chat', exact: true }).click();
+  await expect(first.getByRole('menu')).toHaveCount(0);
+  await expect(first.getByRole('region', { name: 'Messages', exact: true })).toBeVisible();
+  await first.getByRole('tab', { name: 'Beta', exact: true }).click();
+  await page.evaluate(() => window.conversationSemantics.removeBeta());
+  await expect(first.getByRole('region', { name: 'Messages', exact: true })).toBeVisible();
+  await expect(first.getByRole('tab', { name: 'Beta', exact: true })).toHaveCount(0);
+  await expect(first.locator('[data-mention]')).toHaveCount(16);
+  await expect(page.getByRole('region', { name: 'pure', exact: true })).toContainText(
+    'Readonly alicefallback',
+  );
+  await page.evaluate(() => {
+    const source = document.querySelector('[aria-label="one"] .user-text')!.firstChild!;
+    const range = document.createRange();
+    range.setStart(source, 0);
+    range.setEnd(source, 5);
+    const selection = document.getSelection()!;
+    selection.removeAllRanges();
+    selection.addRange(range);
+  });
+  await expect(first.getByRole('dialog', { name: 'Text actions' })).toBeVisible();
+  await expect(second.getByRole('dialog', { name: 'Text actions' })).toHaveCount(0);
+  await first.getByRole('button', { name: 'Quote selection' }).click();
+  expect(await page.evaluate(() => window.conversationSemantics.stats().quote)).toBe('one:Hello');
+  const contextPrevented = await second
+    .locator('[data-text-interaction-source]')
+    .first()
+    .evaluate((element) => {
+      const event = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+      element.dispatchEvent(event);
+      return event.defaultPrevented;
+    });
+  expect(contextPrevented).toBe(true);
+  await expect(second.getByRole('dialog', { name: 'Text actions' })).toBeVisible();
+  await page.evaluate(() => window.conversationSemantics.removeInteraction());
+  await expect(second.getByRole('dialog', { name: 'Text actions' })).toHaveCount(0);
+  expect(
+    await second
+      .locator('[data-text-interaction-source]')
+      .first()
+      .evaluate((element) => {
+        const event = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+        element.dispatchEvent(event);
+        return event.defaultPrevented;
+      }),
+  ).toBe(false);
+  await page.evaluate(() => window.conversationSemantics.removeMention());
+  await expect(first.locator('[data-mention]')).toHaveCount(0);
+  await expect(first.locator('.user-text').first()).toContainText('Hello @alice');
+  await page.evaluate(() => window.conversationSemantics.reasoning('Updated root reasoning'));
+  await expect(page.getByRole('region', { name: 'pure', exact: true })).toContainText(
+    'Updated root reasoning',
+  );
+  const editor = await empty.getByRole('textbox', { name: 'Message', exact: true }).elementHandle();
+  const frame = await empty.locator('[data-frame]').elementHandle();
+  await empty.getByRole('textbox', { name: 'Message', exact: true }).fill('First message');
+  await empty.getByRole('button', { name: 'Expand activity' }).click();
+  await expect(empty.getByRole('button', { name: 'Send', exact: true })).toBeEnabled();
+  await expect(empty.getByRole('button', { name: 'Fixture model', exact: true })).toBeHidden();
+  await page.evaluate(() => window.conversationSemantics.removeActivity());
+  await expect(empty.getByRole('button', { name: 'Fixture model', exact: true })).toBeVisible();
+  await empty.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect(empty.locator('.message.user')).toContainText('First message');
+  expect(
+    await editor!.evaluate(
+      (element) => element === document.querySelector('[aria-label="empty"] .cm-content'),
+    ),
+  ).toBe(true);
+  expect(
+    await frame!.evaluate(
+      (element) => element === document.querySelector('[aria-label="empty"] [data-frame]'),
+    ),
+  ).toBe(true);
+  await root.getByRole('textbox', { name: 'Message', exact: true }).fill('Workspace A draft');
+  const before = await page.evaluate(() => window.conversationSemantics.stats());
+  await page.evaluate(() => window.conversationSemantics.workspace('B'));
+  await expect(root.getByRole('textbox', { name: 'Message', exact: true })).toHaveText('');
+  await root.getByRole('textbox', { name: 'Message', exact: true }).fill('Workspace B draft');
+  await page.evaluate(() => window.conversationSemantics.workspace('A'));
+  await expect(root.getByRole('textbox', { name: 'Message', exact: true })).toHaveText('Workspace A draft');
+  const after = await page.evaluate(() => window.conversationSemantics.stats());
+  expect(after.released.filter((id) => id === 'workspace:A')).toHaveLength(
+    before.acquired.filter((id) => id === 'workspace:A').length,
+  );
+  expect(after.released.filter((id) => id === 'two')).toEqual(before.released.filter((id) => id === 'two'));
+  await page.evaluate(() => window.conversationSemantics.mode('blocked'));
+  await expect(root.locator('.cm-content')).toHaveAttribute('contenteditable', 'false');
+  await expect(root.getByRole('button', { name: 'Fixture model' })).toBeEnabled();
+  await expect(root.getByRole('button', { name: 'Send', exact: true })).toBeDisabled();
+  await page.evaluate(() => window.conversationSemantics.mode('disabled'));
+  await expect(root.getByRole('button', { name: 'Fixture model' })).toBeDisabled();
+  await page.evaluate(() => window.conversationSemantics.dispose());
+  const disposed = await page.evaluate(() => window.conversationSemantics.stats());
+  expect([...disposed.acquired].sort()).toEqual([...disposed.released].sort());
+  expect(disposed.frames).toBe(disposed.frameReleases);
+  expect(errors).toEqual([]);
+});

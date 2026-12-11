@@ -18,6 +18,7 @@ export function registerPermissionsView(ctx: Context) {
     return {
       hooks: { permissions },
       async select(mode: ConversationPermission) {
+        if (owner.getSnapshot().locked) return;
         const { scope, workspaceId } = owner.getSnapshot();
         const identity = composerIdentity(scope, workspaceId);
         try {
@@ -27,7 +28,7 @@ export function registerPermissionsView(ctx: Context) {
         }
       },
     };
-  }, 'permissions')(function ToolAccess({ signal, usePermissions, select, t }) {
+  }, 'permissions')(function ToolAccess({ signal, locked, usePermissions, select, t }) {
     const current = usePermissions((value) => value);
     const [saving, setSaving] = useState(false);
     const inherited = current === 'inheritedReadOnly';
@@ -44,7 +45,7 @@ export function registerPermissionsView(ctx: Context) {
           label={t('accessLabel', { label })}
           value={mode}
           variant="quiet"
-          disabled={current === undefined}
+          disabled={locked || current === undefined}
           busy={saving}
           options={choices.map((value) => {
             let description: 'useEnabled' | 'hideTools' | 'restricted' = descriptions[value];

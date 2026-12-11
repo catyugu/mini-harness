@@ -1,6 +1,6 @@
 import { Slot } from '@mini-harness/ui-slots/browser/slot';
 import { useId, useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from 'react';
-import { Icon, IconButton, OverflowActions, FileTypeIcon } from '@mini-harness/ui-components';
+import { Icon, IconButton, OverflowActions, FileTypeIcon, Button } from '@mini-harness/ui-components';
 import type {
   FactoryViewProps,
   SlotProps,
@@ -14,7 +14,7 @@ import { decodedSize } from '@mini-harness/input/attachment';
 import type { PreviewResource } from '@mini-harness/file-preview/preview';
 import type { Observable } from '@mini-harness/ui-runtime/observable';
 import { emptySession } from './view.tsx';
-import type { ComposerViewProps, DraftAttachment } from '../composer-api.ts';
+import { composerIdentity, type ComposerViewProps, type DraftAttachment } from '../composer-api.ts';
 import { FileAttachment } from './attachment-view.tsx';
 
 function SuggestionList({
@@ -92,7 +92,12 @@ export function registerComposer(ctx: Context) {
       if (name === 'miniFilePreview') listener();
     });
   const Attachment = slots.bind(
-    (owner: Observable<ComposerViewProps & { file: DraftAttachment; index: number }>, signal) => {
+    (
+      owner: Observable<
+        SlotProps<'conversation.input.attachments'> & { file: DraftAttachment; index: number }
+      >,
+      signal,
+    ) => {
       const { file, workspaceId, scope } = owner.getSnapshot();
       const model = ctx.miniComposer.forScope(scope, signal, workspaceId);
       const resource: PreviewResource = {
@@ -112,11 +117,14 @@ export function registerComposer(ctx: Context) {
         open: () => {
           if (!signal.aborted) ctx.get('miniFilePreview')?.open(resource, workspaceId);
         },
-        remove: () => model.removeAttachment(owner.getSnapshot().index),
+        remove: () => {
+          const current = owner.getSnapshot();
+          if (!current.locked) model.removeAttachment(current.index);
+        },
       };
     },
     'conversation',
-  )(({ file, useTarget, open, remove, t }) => {
+  )(({ file, locked, useTarget, open, remove, t }) => {
     const target = useTarget((value) => value);
     return (
       <div className="attachment">
@@ -127,16 +135,21 @@ export function registerComposer(ctx: Context) {
           popup={target && target !== 'tab' ? 'dialog' : undefined}
           t={t}
         />
-        <IconButton name="close" label={t('removeFile', { name: file.name })} onClick={remove} />
+        <IconButton
+          name="close"
+          label={t('removeFile', { name: file.name })}
+          disabled={locked}
+          onClick={remove}
+        />
       </div>
     );
   });
   slots.register(
     'conversation.input.attachments',
-    slots.bind((owner: Observable<ComposerViewProps>, signal) => {
+    slots.bind((owner: Observable<SlotProps<'conversation.input.attachments'>>, signal) => {
       const { scope, workspaceId } = owner.getSnapshot();
       return { hooks: { draft: ctx.miniComposer.forScope(scope, signal, workspaceId) }, Attachment };
-    }, 'conversation')(({ workspaceId, scope, signal, useDraft, Attachment }) => {
+    }, 'conversation')(({ workspaceId, scope, signal, locked, useDraft, Attachment }) => {
       const files = useDraft((draft) => draft.attachments);
       return (
         <div className="attachments" hidden={!files.length}>
@@ -146,6 +159,7 @@ export function registerComposer(ctx: Context) {
               file={file}
               index={index}
               workspaceId={workspaceId}
+              locked={locked}
               scope={scope}
               signal={signal}
             />
@@ -168,10 +182,11 @@ export function registerComposer(ctx: Context) {
   slots.register(
     'conversation.input.left',
     slots.bind(
-      (_owner: Observable<ComposerViewProps>) => ({}),
+      (_owner: Observable<SlotProps<'conversation.input.left'>>) => ({}),
       'conversation',
-    )(({ t }) => (
+    )(({ locked, t }) => (
       <IconButton
+        disabled={locked}
         name="attach"
         label={t('attachFiles')}
         onClick={({ currentTarget }) => {
@@ -203,9 +218,21 @@ export function registerComposer(ctx: Context) {
   );
   slots.registerFactory(
     'conversation.composer.input',
-    ({ workspaceId }: FactoryViewProps<'conversation.composer.input'>) => (
-      <Slot name="conversation.composer.bar" owner={{ workspaceId }} />
-    ),
+    function Input({
+      workspaceId,
+      scope,
+      disabled,
+      blocked,
+      onRequestWorkspace,
+    }: FactoryViewProps<'conversation.composer.input'>) {
+      return (
+        <Slot
+          key={composerIdentity(scope, workspaceId)}
+          name="conversation.composer.bar"
+          owner={{ workspaceId, disabled, blocked, onRequestWorkspace }}
+        />
+      );
+    },
     {
       scope: 'session-maybe',
       slots: {},
@@ -213,39 +240,19 @@ export function registerComposer(ctx: Context) {
     },
   );
   const Input = slots.factory('conversation.composer.input');
-  slots.register('conversation.composer', ({ workspaceId }) => <Input workspaceId={workspaceId} />, {
-    id: 'input',
-    priority: -100,
-    select: () => true as const,
-  });
   slots.register(
-    'conversation.input.activity',
-    slots.bind((owner: Observable<SlotProps<'conversation.input.activity'>>, signal) => {
-      const { scope } = owner.getSnapshot();
-      const session = scope.kind === 'session' ? sessions.acquire(scope.sessionId, signal) : undefined;
-      return {
-        hooks: { session: session ?? emptySession },
-        cancel: () => {
-          void session?.cancel().catch((error) => {
-            if (!signal.aborted) ctx.emit('conversation/feedback', error, session.id);
-          });
-        },
-      };
-    }, 'conversation')(({ showStop, disabled, useSession, cancel, t }) => {
-      const operation = useSession((value) => value?.operation);
-      return showStop ? (
-        <IconButton
-          name="stop"
-          label={t('stopResponse')}
-          data-variant="primary"
-          disabled={operation === 'cancel'}
-          onClick={cancel}
+    'conversation.composer',
+    function DefaultInput({ workspaceId, disabled, blocked, onRequestWorkspace }) {
+      return (
+        <Input
+          workspaceId={workspaceId}
+          disabled={disabled}
+          blocked={blocked}
+          onRequestWorkspace={onRequestWorkspace}
         />
-      ) : (
-        <Slot name="conversation.input.submit" owner={{ disabled, label: t('send') }} />
       );
-    }),
-    { children: { 'conversation.input.submit': { kind: 'single', scope: 'session-maybe' } } },
+    },
+    { id: 'input', priority: -100, select: () => true as const },
   );
   slots.register(
     'conversation.composer.bar',
@@ -254,7 +261,16 @@ export function registerComposer(ctx: Context) {
       const model = ctx.miniComposer.forScope(scope, signal, workspaceId);
       const session = scope.kind === 'session' ? sessions.acquire(scope.sessionId, signal) : undefined;
       return {
-        hooks: { draft: model, session: session ?? emptySession },
+        hooks: {
+          draft: model,
+          session: session ?? emptySession,
+          activity: slots.outlet('conversation.input.activity'),
+        },
+        cancel: () => {
+          void session?.cancel().catch((error) => {
+            if (!signal.aborted) ctx.emit('conversation/feedback', error, model.identity);
+          });
+        },
         mountEditor: (
           nodes: Parameters<typeof createComposer>[1],
           update: Parameters<typeof createComposer>[2],
@@ -267,9 +283,14 @@ export function registerComposer(ctx: Context) {
     }, 'conversation')(function Composer({
       scope,
       workspaceId,
+      disabled: ownerDisabled = false,
+      blocked,
+      onRequestWorkspace,
       signal,
       useDraft,
       useSession,
+      useActivity,
+      cancel,
       mountEditor,
       send,
       addFiles,
@@ -283,7 +304,9 @@ export function registerComposer(ctx: Context) {
       const { attachments, revision } = draft;
       const hasInput = Boolean(draft.text.trim() || attachments.length || draft.loading);
       const showStop = isRunning(run?.data?.run) && !hasInput;
-      const disabled =
+      const locked = ownerDisabled || blocked !== undefined;
+      const cannotSend =
+        locked ||
         !hasInput ||
         draft.loading ||
         draft.awaitingAcceptance ||
@@ -297,6 +320,13 @@ export function registerComposer(ctx: Context) {
       const controller = useRef<ReturnType<typeof createComposer>>(null);
       const [suggestionState, setSuggestions] = useState(emptySuggestions);
       const [dragging, setDragging] = useState(false);
+      const activity = useActivity((entries) => entries[0]);
+      const [expandedBy, setExpandedBy] = useState<number>();
+      const expanded = activity !== undefined && expandedBy === activity.id;
+      function setActivity(active: boolean) {
+        if (!activity || activity.signal.aborted) return;
+        setExpandedBy(active ? activity.id : undefined);
+      }
       useLayoutEffect(() => {
         const lifetime = new AbortController();
         controller.current = mountEditor(
@@ -310,6 +340,9 @@ export function registerComposer(ctx: Context) {
         };
       }, [signal]);
       useLayoutEffect(() => {
+        controller.current?.setLocked(locked);
+      }, [locked, signal]);
+      useLayoutEffect(() => {
         controller.current?.updateSuggestions(suggestionState.selected);
       }, [suggestionState]);
       const label =
@@ -317,24 +350,28 @@ export function registerComposer(ctx: Context) {
         (!run?.data?.timeline.some(({ id }) => id === revision.sourceEntryId)
           ? t('historyChanged')
           : t('editing'));
-      const owner = { workspaceId };
+      const owner = { workspaceId, locked };
       return (
         <form
           data-session-id={scope.kind === 'session' ? scope.sessionId : undefined}
           data-workspace-id={workspaceId}
           className={dragging ? 'composer dragging' : 'composer'}
+          data-activity-expanded={expanded}
+          aria-disabled={ownerDisabled}
           ref={form}
           onKeyDownCapture={(event) => controller.current?.keydown(event, suggestionState)}
           onSubmit={(event) => {
             event.preventDefault();
-            if (!signal.aborted) void send(event.currentTarget);
+            if (!signal.aborted && !cannotSend) void send(event.currentTarget);
           }}
           onDragOver={(event) => {
+            if (locked) return;
             event.preventDefault();
             setDragging(true);
           }}
           onDragLeave={() => setDragging(false)}
           onDrop={(event) => {
+            if (locked) return;
             event.preventDefault();
             setDragging(false);
             if (!signal.aborted) void addFiles([...event.dataTransfer.files]);
@@ -355,10 +392,11 @@ export function registerComposer(ctx: Context) {
           <input
             type="file"
             name="attachments"
+            disabled={locked}
             multiple
             hidden
             onInput={({ currentTarget }) => {
-              void addFiles([...(currentTarget.files ?? [])]);
+              if (!locked) void addFiles([...(currentTarget.files ?? [])]);
               currentTarget.value = '';
             }}
           />
@@ -377,13 +415,23 @@ export function registerComposer(ctx: Context) {
               )
             }
           />
+          {blocked && (
+            <p className="hint" role="status">
+              {blocked.reason}
+            </p>
+          )}
+          {onRequestWorkspace && (
+            <Button variant="quiet" onClick={onRequestWorkspace}>
+              {t('chooseWorkspace')}
+            </Button>
+          )}
           <div className="composer-editor">
             <div ref={editorHost} />
             {!draft.text && <Slot name="conversation.input.placeholder" owner={owner} />}
             <Slot name="conversation.input.overlay" owner={owner} />
           </div>
           <div className="composer-footer ui-row">
-            <div className="ui-row ui-fill">
+            <div className="ui-row ui-fill" hidden={expanded}>
               <div className="composer-permission">
                 <Slot name="conversation.input.permission" owner={owner} />
               </div>
@@ -401,12 +449,23 @@ export function registerComposer(ctx: Context) {
               />
             </div>
             <div className="composer-secondary ui-row">
-              <div className="ui-row">
+              <div className="ui-row" hidden={expanded}>
                 {scope.kind === 'session' && <Slot name="conversation.input.plan" owner={owner} />}
-                <Slot name="conversation.input.model" owner={owner} />
+                <Slot name="conversation.input.model" owner={{ workspaceId, locked: ownerDisabled }} />
                 <Slot name="conversation.input.right" owner={owner} />
               </div>
-              <Slot name="conversation.input.activity" owner={{ ...owner, showStop, disabled }} />
+              <Slot name="conversation.input.activity" owner={{ ...owner, onActiveChange: setActivity }} />
+              {showStop ? (
+                <IconButton
+                  name="stop"
+                  label={t('stopResponse')}
+                  data-variant="primary"
+                  disabled={ownerDisabled || run?.operation === 'cancel'}
+                  onClick={cancel}
+                />
+              ) : (
+                <Slot name="conversation.input.submit" owner={{ disabled: cannotSend, label: t('send') }} />
+              )}
             </div>
           </div>
         </form>
@@ -420,6 +479,7 @@ export function registerComposer(ctx: Context) {
         'conversation.input.left': { kind: 'list', scope: 'session-maybe' },
         'conversation.input.right': { kind: 'list', scope: 'session-maybe' },
         'conversation.input.activity': { kind: 'single', scope: 'session-maybe' },
+        'conversation.input.submit': { kind: 'single', scope: 'session-maybe' },
         'conversation.input.placeholder': { kind: 'chain', scope: 'session-maybe' },
         'conversation.input.plan': { kind: 'single', scope: 'session' },
         'conversation.input.permission': { kind: 'single', scope: 'session-maybe' },

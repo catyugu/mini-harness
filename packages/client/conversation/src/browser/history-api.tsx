@@ -59,9 +59,63 @@ export interface MessageImages {
 export interface TextContent {
   source: string;
   workspaceId: string | undefined;
+  /** Controlled nodes bypass matching. Invalid ranges fall back to the original source. */
+  nodes?: readonly UserTextNode[];
+  interactive?: boolean;
+  ellipsis?: boolean;
 }
-export interface TextNode extends TextContent {
-  path?: string;
+/** Business plugins augment this map; payloads remain data, never components or services. */
+export interface UserTextDataMap {
+  text: { text: string };
+  file: { path: string };
+}
+type JsonPayload<T> = T extends string | number | boolean | null
+  ? T
+  : T extends readonly unknown[]
+    ? { readonly [K in keyof T]: JsonPayload<T[K]> }
+    : T extends object
+      ? { readonly [K in keyof T]: JsonPayload<T[K]> }
+      : never;
+export type UserTextNode<K extends keyof UserTextDataMap = keyof UserTextDataMap> = {
+  [Id in K]: {
+    readonly id: Id;
+    /** UTF-16 source offsets, start inclusive and end exclusive. */
+    readonly start: number;
+    readonly end: number;
+    readonly data: JsonPayload<UserTextDataMap[Id]>;
+  };
+}[K];
+export interface UserTextNodeContext {
+  readonly raw: string;
+  readonly workspaceId: string | undefined;
+  readonly interactive: boolean;
+}
+export interface UserTextRule {
+  /** Pure synchronous matcher. Return the next own-kind node at or after from. */
+  match?(source: string, from: number): UserTextNode | undefined;
+}
+export interface TextInteractionRequest {
+  readonly sessionId: string;
+  readonly trigger: 'selection' | 'contextmenu';
+  readonly hasSelection: boolean;
+  readText(): string | null;
+  /** Only effective during synchronous admission of this browser event. */
+  preventDefault(): void;
+  /** Claim this gesture for the calling entry's surface, synchronously. */
+  open(): void;
+}
+export interface TextInteractionSurface {
+  readonly trigger: TextInteractionRequest['trigger'];
+  dismiss(): void;
+  readText(): string | null;
+  clearSelection(): void;
+}
+export interface ReasoningContent {
+  source: string;
+  running: boolean;
+}
+export interface ReasoningBody extends ReasoningContent {
+  rawSource: string;
 }
 
 declare module '@mini-harness/ui-slots/browser/api' {
@@ -71,15 +125,26 @@ declare module '@mini-harness/ui-slots/browser/api' {
     'conversation.chat.user.images': { kind: 'single'; scope: 'session'; props: MessageImages };
     'conversation.chat.message.images': { kind: 'single'; scope: 'session'; props: MessageImages };
     'conversation.chat.commandview': { kind: 'keyed'; scope: 'session'; props: UserContent };
-    'conversation.chat.reasoning.body': { kind: 'single'; scope: 'session'; props: RecordContext };
-    'conversation.chat.text-interaction': { kind: 'keyed'; scope: 'session'; props: TextNode };
+    'conversation.chat.reasoning.body': { kind: 'single'; scope: 'session'; props: ReasoningBody };
+    'conversation.chat.text-interaction': {
+      kind: 'keyed';
+      scope: 'session';
+      props: TextInteractionSurface;
+      metadata: { onInteraction(request: TextInteractionRequest): void };
+    };
     'conversation.chat.markdown.fence': {
       kind: 'hoc';
       scope: 'session';
       props: Omit<MarkdownFenceProps, 'children'>;
     };
-    'conversation.chat.aside': { kind: 'single'; scope: 'session'; props: HistoryNode };
-    'conversation.user.text.node': { kind: 'keyed'; scope: 'session'; props: TextNode };
+    'conversation.chat.aside': { kind: 'single'; scope: 'session' };
+    'conversation.user.text.node': {
+      kind: 'keyed';
+      scope: 'session';
+      props: UserTextNodeContext;
+      keyProps: { [K in keyof UserTextDataMap]: UserTextNode<K> };
+      metadata: UserTextRule;
+    };
     'conversation.trajectory.images': {
       kind: 'single';
       scope: 'session';
@@ -114,7 +179,7 @@ declare module '@mini-harness/ui-slots/browser/api' {
       props: Omit<MarkdownProps, 'text' | 'Fence'> & { source: string };
     };
     'conversation.chat.user.content': { scope: 'session'; props: UserContent };
-    'conversation.chat.reasoning.content': { scope: 'root'; props: RecordContext & { title: string } };
+    'conversation.chat.reasoning.content': { scope: 'root'; props: ReasoningContent };
     'conversation.user.text': { scope: 'session'; props: TextContent };
     'conversation.images.content': {
       scope: 'root';

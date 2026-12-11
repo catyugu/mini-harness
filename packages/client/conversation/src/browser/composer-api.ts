@@ -95,7 +95,17 @@ export interface ComposerService extends ComposerModel {
 export interface ComposerContext {
   workspaceId: string | undefined;
 }
-export type ComposerViewProps = ComposerContext & SlotViewProps<'session-maybe'>;
+export interface ComposerBarContext extends ComposerContext {
+  /** Lock message actions and model selection while retaining the resident editor. */
+  disabled?: boolean | undefined;
+  /** Refuse message input while keeping model selection available. */
+  blocked?: { readonly reason: string } | undefined;
+  onRequestWorkspace?: (() => void) | undefined;
+}
+export interface InputControlContext extends ComposerContext {
+  locked: boolean;
+}
+export type ComposerViewProps = ComposerBarContext & SlotViewProps<'session-maybe'>;
 
 declare module 'mini-harness/cordis' {
   interface Context {
@@ -112,25 +122,25 @@ declare module 'mini-harness/cordis' {
 
 declare module '@mini-harness/ui-slots/browser/api' {
   interface SlotFactoryMap {
-    'conversation.composer.input': { scope: 'session-maybe'; props: ComposerContext };
+    'conversation.composer.input': { scope: 'session-maybe'; props: ComposerBarContext };
   }
   interface SlotMap {
-    'conversation.composer': { kind: 'chain'; scope: 'session-maybe'; props: ComposerContext };
-    'conversation.composer.bar': { kind: 'single'; scope: 'session-maybe'; props: ComposerContext };
+    'conversation.composer': { kind: 'chain'; scope: 'session-maybe'; props: ComposerBarContext };
+    'conversation.composer.bar': { kind: 'single'; scope: 'session-maybe'; props: ComposerBarContext };
     'conversation.composer.dock': { kind: 'list'; scope: 'session-maybe'; props: ComposerContext };
     'conversation.input.dock': { kind: 'list'; scope: 'session-maybe'; props: ComposerContext };
     'conversation.input.overlay': { kind: 'list'; scope: 'session-maybe'; props: ComposerContext };
-    'conversation.input.left': { kind: 'list'; scope: 'session-maybe'; props: ComposerContext };
-    'conversation.input.right': { kind: 'list'; scope: 'session-maybe'; props: ComposerContext };
+    'conversation.input.left': { kind: 'list'; scope: 'session-maybe'; props: InputControlContext };
+    'conversation.input.right': { kind: 'list'; scope: 'session-maybe'; props: InputControlContext };
     'conversation.input.activity': {
       kind: 'single';
       scope: 'session-maybe';
-      props: ComposerContext & { showStop: boolean; disabled: boolean };
+      props: InputControlContext & { onActiveChange(active: boolean): void };
     };
     'conversation.input.placeholder': { kind: 'chain'; scope: 'session-maybe'; props: ComposerContext };
-    'conversation.input.attachments': { kind: 'single'; scope: 'session-maybe'; props: ComposerContext };
-    'conversation.input.plan': { kind: 'single'; scope: 'session'; props: ComposerContext };
-    'conversation.input.permission': { kind: 'single'; scope: 'session-maybe'; props: ComposerContext };
+    'conversation.input.attachments': { kind: 'single'; scope: 'session-maybe'; props: InputControlContext };
+    'conversation.input.plan': { kind: 'single'; scope: 'session'; props: InputControlContext };
+    'conversation.input.permission': { kind: 'single'; scope: 'session-maybe'; props: InputControlContext };
     'conversation.input.submit': {
       kind: 'single';
       scope: 'session-maybe';

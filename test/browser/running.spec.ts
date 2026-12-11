@@ -106,14 +106,14 @@ export function apply(ctx) {
   };
   ctx.effect(() => current.identity.subscribe(retain));
   retain();
-  const remove = ctx.miniSlots.register('conversation.history', ctx.miniSlots.bind(() => ({ hooks: { session: current } }), 'common')(function History({ useSession }) {
+  const remove = ctx.miniSlots.register('conversation.chat.flow', ctx.miniSlots.bind((owner, signal) => ({ hooks: { session: ctx.miniSessions.acquire(owner.getSnapshot().scope.sessionId, signal) } }), 'common')(function History({ useSession }) {
     return jsx('div', { 'aria-label': 'Replacement history', children: useSession(value => value?.data?.partial) });
-  }), { key: 'history', priority: 1 });
+  }), { priority: 1 });
   window.addEventListener('restore-history', remove, { once: true, signal: ctx.fiber.signal });
   window.addEventListener('replace-composer', () => {
-    const restore = ctx.miniSlots.register('conversation.composer-view', function Composer() {
+    const restore = ctx.miniSlots.register('conversation.composer.bar', function Composer() {
       return jsx('div', { children: 'Replacement composer' });
-    }, { key: 'composer', priority: 1 });
+    }, { priority: 1 });
     window.addEventListener('restore-composer', restore, { once: true, signal: ctx.fiber.signal });
   }, { signal: ctx.fiber.signal });
 }
