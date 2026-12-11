@@ -12,6 +12,8 @@
     "@mini-harness/ui-slots": "workspace:*"
   },
   "exports": {
+    "./browser/api": "./src/browser/api.ts",
+    "./sdk/ui-plugins": "./src/browser/api.ts",
     "./plugin/ui-plugins/client": "./src/browser/setup.tsx"
   }
 }
