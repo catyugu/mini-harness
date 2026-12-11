@@ -10,18 +10,38 @@ type State = { status: 'running' } | { status: 'exited'; exit: ProcessExit } | {
 export interface TerminalCallbacks {
   filesChanged(): void;
   released(terminal: Terminal): void;
+  /** Called when closing gave up waiting for the process to report exit. */
+  stalled(terminal: Terminal): void;
   failed(terminal: Terminal, error: unknown): void;
+}
+
+/** A PTY that never reports exit must not keep a closing terminal, and its process, alive. */
+const closeTimeoutMs = 5000;
+
+/** Resolves true when the work has not settled within the bound. */
+async function timedOut(work: Promise<unknown>, ms: number) {
+  let timer: NodeJS.Timeout | undefined;
+  const deadline = new Promise<boolean>((resolve) => {
+    timer = setTimeout(() => resolve(true), ms);
+  });
+  try {
+    return await Promise.race([work.then(() => false), deadline]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export class Terminal {
   readonly id = randomUUID();
-  /** Settles after the process stopped and its remaining output was parsed or discarded. */
+  /** Settles after the process stopped, or closing abandoned it, and its remaining output was parsed or discarded. */
   readonly drained: Promise<void>;
   private state: State = { status: 'running' };
   private readonly output: TerminalOutput;
   private readonly watchers = new Set<() => void>();
   private readonly providerReleased: () => void;
   private closed?: Promise<void>;
+  private abandoned = false;
+  private readonly abandonSignal = Promise.withResolvers<void>();
 
   constructor(
     readonly sessionId: string,
@@ -82,35 +102,53 @@ export class Terminal {
     this.notify();
     try {
       if (status === 'running') this.child.terminate();
-      await this.drained;
-      await this.child.finished;
+      if (await timedOut(Promise.all([this.drained, this.child.finished]), closeTimeoutMs)) {
+        this.callbacks.stalled(this);
+        this.abandon();
+      }
     } finally {
       this.output.dispose();
     }
   }
 
+  /** Stop draining after the process ignored termination, so a closed terminal releases its callbacks. */
+  private abandon() {
+    this.abandoned = true;
+    this.abandonSignal.resolve();
+    this.child.output.destroy();
+  }
+
   private async settle() {
-    const [process] = await Promise.allSettled([
-      this.child.finished.catch((error) => {
-        if (this.status !== 'closing') this.callbacks.released(this);
-        throw error;
-      }),
+    const [result] = await Promise.allSettled([
+      Promise.race([
+        this.child.finished.catch((error) => {
+          if (this.status !== 'closing') this.callbacks.released(this);
+          throw error;
+        }),
+        this.abandonSignal.promise,
+      ]),
       this.consume().catch((error) => this.callbacks.failed(this, error)),
     ]);
-    if (this.status === 'running' && process.status === 'fulfilled')
-      this.state = { status: 'exited', exit: process.value };
+    // An abandoned drain has no exit status to record.
+    if (this.status === 'running' && result.status === 'fulfilled' && result.value !== undefined)
+      this.state = { status: 'exited', exit: result.value };
     this.notify();
     this.callbacks.filesChanged();
   }
 
   private async consume() {
-    for await (const chunk of this.child.output) {
-      // A closing terminal discards its screen, so remaining output is drained
-      // rather than parsed.
-      if (this.state.status === 'closing') continue;
-      await this.output.append(String(chunk));
-      this.notify();
-      this.callbacks.filesChanged();
+    try {
+      for await (const chunk of this.child.output) {
+        // A closing terminal discards its screen, so remaining output is drained
+        // rather than parsed.
+        if (this.state.status === 'closing') continue;
+        await this.output.append(String(chunk));
+        this.notify();
+        this.callbacks.filesChanged();
+      }
+    } catch (error) {
+      // Closing destroys the stream it gave up draining, so its premature close is expected.
+      if (!this.abandoned) throw error;
     }
   }
 
