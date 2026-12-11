@@ -59,6 +59,13 @@ function Footer({
   target: MessageFooterTarget;
   t: TranslateNS<'conversation'>;
 }) {
+  // A re-render with the same target value must not replace the binding that owns its signal.
+  const identity = target.type === 'user-message' ? target.message : target.messages;
+  const stableTarget = useMemo(() => target, [target.type, identity, target.rawText]);
+  const owner = useMemo(
+    () => ({ sessionId: visit.sessionId, leafId: visit.leafId, target: stableTarget }),
+    [visit.sessionId, visit.leafId, stableTarget],
+  );
   const message =
     target.type === 'user-message' ? target.message : target.messages.reduce((_, message) => message);
   const date = new Date(message.timestamp);
@@ -74,11 +81,7 @@ function Footer({
             minute: '2-digit',
           })}
       </time>
-      <Slot
-        outlet={outlet}
-        owner={{ sessionId: visit.sessionId, leafId: visit.leafId, target }}
-        signal={visit.signal}
-      />
+      <Slot outlet={outlet} owner={owner} signal={visit.signal} />
     </div>
   );
 }
@@ -100,6 +103,8 @@ function RecordView({
   const wildcard = record.plugin + ':*';
   const key = views.some((view) => view.key === exact) ? exact : wildcard;
   const available = views.some((view) => view.key === key);
+  // Keep the binding stable while the record itself retains its identity.
+  const owner = useMemo(() => ({ record, sessionId: visit.sessionId }), [record, visit.sessionId]);
   const content = typeof record.content === 'string' ? record.content : JSON.stringify(record.content);
   const fallback =
     record.content === undefined ? (
@@ -118,13 +123,7 @@ function RecordView({
   return (
     <div className="conversation-record" data-conversation-record={record.id}>
       {available ? (
-        <Slot
-          outlet={outlet}
-          entryKey={key}
-          owner={{ record, sessionId: visit.sessionId }}
-          signal={visit.signal}
-          fallback={fallback}
-        />
+        <Slot outlet={outlet} entryKey={key} owner={owner} signal={visit.signal} fallback={fallback} />
       ) : (
         fallback
       )}

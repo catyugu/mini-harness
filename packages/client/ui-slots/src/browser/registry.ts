@@ -131,8 +131,10 @@ export class SlotRegistry {
   register<N extends SlotName>(
     name: N,
     View: ComponentType<SlotViewProps & SlotOwnerProps<N>>,
-    { key, order = 0, priority = 0, children = [], metadata }: SlotOptions<N> = {},
+    ...options: SlotMap[N]['kind'] extends 'keyed' ? [options: SlotOptions<N>] : [options?: SlotOptions<N>]
   ) {
+    const option = options[0];
+    const key = option?.key;
     if (typeof View !== 'function' && (!View || typeof View !== 'object' || !('$$typeof' in View)))
       throw new Error('Invalid slot component: ' + name);
     return this.add(
@@ -141,11 +143,11 @@ export class SlotRegistry {
       {
         View: View as View,
         key: key ?? '',
-        order,
-        children,
-        ...(metadata === undefined ? {} : { metadata }),
+        order: option?.order ?? 0,
+        children: option?.children ?? [],
+        ...(option?.metadata === undefined ? {} : { metadata: option.metadata }),
       },
-      priority,
+      option?.priority ?? 0,
     );
   }
 

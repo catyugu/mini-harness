@@ -1,14 +1,15 @@
 import './frame.css';
 import './responsive.css';
 import './panels.css';
-import { Slot, ViewBoundary } from '@mini-harness/ui-slots/browser/slot';
+import { Slot } from '@mini-harness/ui-slots/browser/slot';
 import { useLayoutEffect, useRef, type ComponentType, type CSSProperties } from 'react';
 import { Button, IconButton, ModalDialog, OverflowActions } from '@mini-harness/ui-components';
 import type { LocalizedText } from '@mini-harness/plugin-api/descriptor';
-import type { PropsLocale, SlotOutlet, SlotViewProps } from '@mini-harness/ui-slots/browser/api';
+import type { PropsLocale, SlotViewProps } from '@mini-harness/ui-slots/browser/api';
 import { en, zh } from './locale.ts';
 import { Service, type Context } from 'mini-harness/cordis';
 import type { DialogViewProps, PageContribution, PageViewProps } from './api.ts';
+import { MAIN_CONVERSATION_KEY } from './api.ts';
 import { createLayout } from './layout.ts';
 import { registerConfirmations } from './confirmation.tsx';
 import { createRightTabs } from './right-tabs.ts';
@@ -29,52 +30,6 @@ interface Page {
   title?: LocalizedText;
 }
 
-function PageView({
-  page,
-  active,
-  outlet,
-  signal,
-  text,
-}: {
-  page: Page;
-  active: boolean;
-  outlet: SlotOutlet;
-  signal: AbortSignal;
-  text: PropsLocale<'layout'>['text'];
-}) {
-  const { title } = page;
-  const ref = useRef<HTMLElement>(null);
-  useLayoutEffect(() => {
-    if (active) {
-      if (title) ref.current?.focus();
-      else ref.current?.querySelector<HTMLElement>('[tabindex="-1"]')?.focus();
-    }
-  }, [active, title]);
-  return (
-    <ViewBoundary>
-      <section
-        className={title ? 'plugin-page ui-content-width' : 'ui-contents'}
-        tabIndex={title ? -1 : undefined}
-        ref={ref}
-        hidden={!active}
-      >
-        {title ? (
-          <>
-            <header>
-              <h1>{text(title)}</h1>
-            </header>
-            <div className="plugin-page-body">
-              <Slot outlet={outlet} entryKey={page.id} signal={signal} />
-            </div>
-          </>
-        ) : (
-          <Slot outlet={outlet} entryKey={page.id} signal={signal} />
-        )}
-      </section>
-    </ViewBoundary>
-  );
-}
-
 function setup(ctx: Context) {
   ctx.locale.register('layout', { en, zh });
   const tabs = createRightTabs((focus): void => layout.panelChanged(focus), ctx);
@@ -87,17 +42,15 @@ function setup(ctx: Context) {
   const sidebarFooter = slotRegistry.declare('sidebar.footer', 'list');
   const headerActions = slotRegistry.declare('header.actions', 'list');
   const headerContext = slotRegistry.declare('header.context', 'list');
-  const body = slotRegistry.declare('app.body', 'single');
+  const headerTitle = slotRegistry.declare('header.title', 'single');
+  const mainOutlet = slotRegistry.declare('main', 'keyed');
   const dialogOutlet = slotRegistry.declare('dialog.root', 'list');
-  const pageOutlet = slotRegistry.declare('page.body', 'keyed');
-  let title: LocalizedText = { en: 'New conversation', zh: '新对话' };
   let snapshot: { active: string | undefined; pages: readonly Page[] } = { active: undefined, pages: [] };
   const subscribe = (notify: () => void) => {
     updates.addEventListener('change', notify);
     return () => updates.removeEventListener('change', notify);
   };
   const readPages = () => snapshot;
-  const readTitle = () => title;
   function publish(next: typeof snapshot) {
     snapshot = next;
     updates.dispatchEvent(new Event('change'));
@@ -112,7 +65,44 @@ function setup(ctx: Context) {
   }
   function registerPage(caller: Context, page: Page, View: ComponentType<PageViewProps>) {
     if (snapshot.pages.some(({ id }) => id === page.id)) throw new Error('Duplicate page: ' + page.id);
-    const release = caller.miniSlots.register('page.body', View, { key: page.id });
+    const { title } = page;
+    const PageView = caller.miniSlots.bind(
+      (_owner: SlotViewProps) => ({}),
+      function PageView({
+        signal,
+        active,
+        text,
+      }: SlotViewProps & PropsLocale<'layout'> & { active?: boolean }) {
+        const ref = useRef<HTMLElement>(null);
+        useLayoutEffect(() => {
+          if (!active) return;
+          if (title) ref.current?.focus();
+          else ref.current?.querySelector<HTMLElement>('[tabindex="-1"]')?.focus();
+        }, [active, title]);
+        return (
+          <section
+            className={title ? 'plugin-page ui-content-width' : 'ui-contents'}
+            tabIndex={title ? -1 : undefined}
+            ref={ref}
+          >
+            {title ? (
+              <>
+                <header>
+                  <h1>{text(title)}</h1>
+                </header>
+                <div className="plugin-page-body">
+                  <View signal={signal} />
+                </div>
+              </>
+            ) : (
+              <View signal={signal} />
+            )}
+          </section>
+        );
+      },
+      'layout',
+    );
+    const release = caller.miniSlots.register('main', PageView, { key: page.id });
     publish({ ...snapshot, pages: [...snapshot.pages, page] });
     return () => {
       release();
@@ -123,6 +113,7 @@ function setup(ctx: Context) {
     };
   }
   const pages = {
+    mainKey: MAIN_CONVERSATION_KEY,
     getSnapshot: () => snapshot.active,
     subscribe,
     open: selectPage,
@@ -226,13 +217,6 @@ function setup(ctx: Context) {
   };
   ctx.provide('miniLayout', { closeDrawer: layout.closeDrawer });
   ctx.provide('miniPages', Service.track(pages));
-  ctx.provide('miniHeader', {
-    setTitle(next) {
-      if (title === next) return;
-      title = next;
-      updates.dispatchEvent(new Event('change'));
-    },
-  });
   ctx.provide('miniTabs', tabs);
   ctx.provide('miniDialogs', Service.track(dialogs));
 
@@ -240,7 +224,7 @@ function setup(ctx: Context) {
     (_owner: SlotViewProps) => ({
       hooks: {
         pages: { getSnapshot: readPages, subscribe },
-        title: { getSnapshot: readTitle, subscribe },
+        title: headerTitle,
         frame: layout,
         tabs,
       },
@@ -249,11 +233,11 @@ function setup(ctx: Context) {
         sidebarActions,
         navigation,
         sidebarFooter,
+        headerTitle,
         headerActions,
         headerContext,
-        body,
+        mainOutlet,
         dialogOutlet,
-        pageOutlet,
         tabs: tabs.outlet,
       },
       focus: layout.focus,
@@ -290,9 +274,9 @@ function setup(ctx: Context) {
       text,
     }) {
       const root = useRef<HTMLDivElement>(null);
-      const { active, pages } = usePages((value) => value);
-      const title = useTitle((value) => value);
-
+      const active = usePages((value) => value.active);
+      const pages = usePages((value) => value.pages);
+      const hasTitle = useTitle((views) => views.length > 0);
       const frame = useFrame((value) => value);
       const panel = useTabs((value) => value);
       const sidebarModal = frame.modal === 'sidebar';
@@ -394,7 +378,7 @@ function setup(ctx: Context) {
                 onClick={toggleSidebar}
               />
               <div className="title-block" id="titleBlock" hidden={active !== undefined}>
-                <strong id="viewTitle">{text(title)}</strong>
+                {hasTitle && <Slot outlet={outlets.headerTitle} />}
                 <div className="header-meta" id="headerMeta">
                   <div className="header-context" id="headerContext">
                     <Slot outlet={outlets.headerContext} />
@@ -424,19 +408,18 @@ function setup(ctx: Context) {
                 }}
               />
             </header>
-            <div id="bodySlot" hidden={active !== undefined}>
-              <Slot outlet={outlets.body} />
-            </div>
-            <div id="mainSlot" hidden={active === undefined}>
-              {pages.map((item) => (
-                <PageView
-                  key={item.id}
-                  page={item}
-                  active={item.id === active}
-                  outlet={outlets.pageOutlet}
-                  signal={signal}
-                  text={text}
-                />
+            <div id="mainSlot" data-page={active === undefined ? undefined : ''}>
+              <div className="main-layer" hidden={active !== undefined}>
+                <Slot outlet={outlets.mainOutlet} entryKey={MAIN_CONVERSATION_KEY} />
+              </div>
+              {pages.map((page) => (
+                <div className="main-layer" key={page.id} hidden={active !== page.id}>
+                  <Slot
+                    outlet={outlets.mainOutlet}
+                    entryKey={page.id}
+                    owner={{ active: active === page.id }}
+                  />
+                </div>
               ))}
             </div>
           </main>
@@ -487,11 +470,11 @@ function setup(ctx: Context) {
       'sidebar.actions',
       'sidebar.navigation',
       'sidebar.footer',
+      'header.title',
       'header.actions',
       'header.context',
-      'app.body',
+      'main',
       'dialog.root',
-      'page.body',
       'panel.tab',
     ],
   });
@@ -499,6 +482,6 @@ function setup(ctx: Context) {
 
 export default {
   inject: ['miniSlots', 'locale'],
-  provide: ['miniLayout', 'miniPages', 'miniHeader', 'miniTabs', 'miniDialogs'],
+  provide: ['miniLayout', 'miniPages', 'miniTabs', 'miniDialogs'],
   apply: setup,
 };

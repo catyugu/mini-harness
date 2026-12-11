@@ -15,7 +15,6 @@ import { en, zh } from './locale.ts';
 const optional = (item: PluginMetadata) => !item.id.startsWith('core:');
 interface ControlState {
   pending?: { id: string; enabled: boolean };
-  visit: number;
 }
 type Outcome = { kind: 'savedServer' | 'failedToStart' | 'error'; error: unknown } | null;
 function outcomeText(value: Outcome, t: TranslateNS<'plugins'>, formatError: (error: unknown) => string) {
@@ -68,7 +67,7 @@ const setup = async (ctx: Context) => {
   await plugins.refresh();
   ctx.miniProjections.register('plugins', plugins);
   const notifications = createNotifier(ctx.fiber.signal, (error) => ctx.logger.error(error));
-  let state: ControlState = { visit: 0 };
+  let state: ControlState = {};
   const controls = {
     getSnapshot: () => state,
     subscribe: notifications.subscribe,
@@ -310,10 +309,7 @@ const setup = async (ctx: Context) => {
   const ButtonView = ctx.miniSlots.bind(
     (_owner: SlotViewProps) => ({
       hooks: { pages },
-      open() {
-        publish({ ...state, visit: state.visit + 1 });
-        pages.open('plugins');
-      },
+      open: () => pages.open('plugins'),
     }),
     function PluginsButton({ signal, usePages, open, t }) {
       const selected = usePages((value) => value);
@@ -336,17 +332,7 @@ const setup = async (ctx: Context) => {
     'plugins',
   );
   ctx.miniSlots.register('sidebar.actions', ButtonView, { key: 'plugins', order: -10 });
-  pages.register(
-    'plugins',
-    ctx.miniSlots.bind(
-      (_owner: SlotViewProps) => ({ hooks: { controls }, Catalog }),
-      function PluginsPage({ signal, useControls, Catalog }) {
-        const visit = useControls((value) => value.visit);
-        return <Catalog key={visit} signal={signal} />;
-      },
-      'plugins',
-    ),
-  );
+  pages.register('plugins', Catalog);
   settings.registerSection({
     id: 'built-in-plugins',
     title: { en: 'Built-in plugins', zh: '内置插件' },

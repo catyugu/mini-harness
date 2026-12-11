@@ -10,15 +10,26 @@ import { createNotifier } from '@mini-harness/ui-runtime/observable';
 export function mountConversationLayout(ctx: Context) {
   const { miniSelection: selection, miniSessions: sessions, miniComposer: composer } = ctx;
   const current = ctx.miniSessions.current;
-  const updateTitle = () =>
-    ctx.miniHeader.setTitle(
-      sessions.find(selection.activeConversation)?.title ?? { en: 'New conversation', zh: '新建对话' },
-    );
-  ctx.on('selection/changed', updateTitle);
-  ctx.effect(() => sessions.subscribe(updateTitle));
-  updateTitle();
+  const titleChanges = createNotifier(ctx.fiber.signal, (error) => ctx.logger.error(error));
+  const titleSource = {
+    getSnapshot: () => sessions.find(selection.activeConversation)?.title,
+    subscribe: titleChanges.subscribe,
+  };
+  ctx.on('selection/changed', () => titleChanges.notify());
+  ctx.effect(() => sessions.subscribe(() => titleChanges.notify()));
 
   const slots = ctx.miniSlots;
+  slots.register(
+    'header.title',
+    slots.bind(
+      (_owner: SlotViewProps) => ({ hooks: { title: titleSource } }),
+      function Title({ useTitle, t }) {
+        const title = useTitle((value) => value);
+        return <strong id="viewTitle">{title ?? t('newConversation')}</strong>;
+      },
+      'conversation',
+    ),
+  );
   const welcomeOutlet = slots.declare('workspace.welcome', 'single');
   const historyOutlet = slots.declare('conversation.history', 'single');
   const headerOutlet = slots.declare('conversation.composer-header', 'list');
@@ -41,7 +52,7 @@ export function mountConversationLayout(ctx: Context) {
   };
 
   ctx.miniSlots.register(
-    'app.body',
+    'main',
     slots.bind(
       (owner: SlotViewProps) => ({
         hooks: { session: current, composer, feedback: feedbackSource },
@@ -118,7 +129,7 @@ export function mountConversationLayout(ctx: Context) {
       'conversation',
     ),
     {
-      key: 'conversation',
+      key: ctx.miniPages.mainKey,
       children: [
         'workspace.welcome',
         'conversation.history',

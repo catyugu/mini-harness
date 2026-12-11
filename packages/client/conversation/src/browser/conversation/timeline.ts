@@ -34,9 +34,14 @@ function clone(turn: Turn | undefined): Turn | undefined {
       ...turn,
       execution: [...turn.execution],
       reply: [...turn.reply],
-      ...(turn.messages ? { messages: [...turn.messages] } : {}),
     }
   );
+}
+function appendMessage(
+  messages: NonNullable<Turn['messages']>,
+  entry: AssistantMessage,
+): NonNullable<Turn['messages']> {
+  return [...messages, entry];
 }
 function appendRecord(turn: Turn, record: LiveRecord) {
   turn.execution.push(...turn.reply, record);
@@ -111,8 +116,7 @@ export function createTimeline(
         if (hasContent(entry)) prefix.push(entry);
       } else {
         const current = response(prefix, entry.runId);
-        if (current.messages) current.messages.push(entry);
-        else current.messages = [entry];
+        current.messages = current.messages ? appendMessage(current.messages, entry) : [entry];
         let adjacent = true;
         for (const [index, block] of entry.content.entries()) {
           if (block.type === 'text' && block.text) {

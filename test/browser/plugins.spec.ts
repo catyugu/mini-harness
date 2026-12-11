@@ -299,3 +299,35 @@ export function apply(ctx) {
   await page.evaluate(() => window.dispatchEvent(new Event('slot-test')));
   await expect(page.locator('body')).toHaveAttribute('data-slot-events', '1');
 });
+
+test('the plugins page keeps its selected plugin and draft while hidden', async ({ page, launch }) => {
+  const { host } = await launch();
+  await openApp(page, host);
+  const prompt = page.getByRole('textbox', { name: 'Message', exact: true });
+  const editor = page.locator('#promptEditor');
+  await prompt.fill('First conversation');
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect(page.locator('.message.assistant')).toHaveText('Mock response');
+  await prompt.fill('Composer draft across pages');
+  const browse = page.getByRole('button', { name: 'Browse plugins', exact: true });
+  await browse.click();
+  await page.locator('button[data-plugin-row="agent"]').click();
+  const turns = page.locator('input[name="maxTurns"]');
+  await expect(turns).toBeVisible();
+  await turns.fill('25');
+  await expect(page.locator('.conversation')).toHaveCount(1);
+  await expect(page.locator('.conversation')).toBeHidden();
+  await expect(editor).toHaveText('Composer draft across pages');
+  await page
+    .getByRole('navigation', { name: 'Conversation tree' })
+    .getByRole('button', { name: 'First conversation', exact: true })
+    .click();
+  await expect(page.locator('.conversation')).toBeVisible();
+  await expect(page.locator('#pluginCatalog')).toHaveCount(1);
+  await expect(page.locator('#pluginCatalog')).toBeHidden();
+  await expect(prompt).toHaveText('Composer draft across pages');
+  await browse.click();
+  await expect(page.getByRole('button', { name: 'All plugins', exact: true })).toBeVisible();
+  await expect(turns).toHaveValue('25');
+  await expect(page.locator('.catalog-status')).toHaveText('');
+});
