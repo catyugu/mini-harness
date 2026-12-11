@@ -20,7 +20,7 @@ Command completion does not take a departed view back to its source Session. Fee
 
 ## Views and extensions
 
-Renderer binds services after commit and injects snapshot selectors, commands and localized text into React views. React owns local interaction state, while the Session and Composer services own business state. The [history contract](src/browser/history-api.tsx) declares the replaceable history renderer, plugin-owned record renderers and message-footer actions. The Composer contract declares command/completion contributions and composition slots. [Session Helper](../session-helper/README.md) implements copy, edit and fork through those public contracts.
+Renderer binds services after commit and injects snapshot selectors, commands and localized text into React views. React owns local interaction state, while the Session and Composer services own business state. The [history contract](src/browser/history-api.tsx) declares the replaceable history renderer, plugin-owned record views and message-footer actions. A tool plugin registers its card through `miniToolPresentation.register(kind, parts?)`: the conversation package owns the record key, the registration is owned by the calling plugin's fiber and released when that plugin is disposed, and the caller must inject `miniSlots` because the port resolves it through the caller context. The Composer contract declares command/completion contributions and composition slots. [Session Helper](../session-helper/README.md) implements copy, edit and fork through those public contracts.
 
 Markdown owns its rendering and localization. Plugins own the content and presentation of their records. Conversation provides timeline placement and ordering without interpreting their private payloads.
 
