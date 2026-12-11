@@ -267,7 +267,7 @@ function mountStats(ctx: Context, defaults: () => ContextSettings) {
     if (!compacted && !visit.aborted) ctx.emit('conversation/feedback', t('nothingCompact'));
   };
 
-  const picker = ctx.miniSlots.outlet('models.picker');
+  const Picker = ctx.miniSlots.factory('models.picker');
   const ButtonView = ctx.miniSlots.bind(
     (_owner: SlotViewProps) => ({
       hooks: {
@@ -282,7 +282,7 @@ function mountStats(ctx: Context, defaults: () => ContextSettings) {
             ctx.miniConfig.resolve('context-management').subscribe(listener),
         },
       },
-      picker,
+      Picker,
       write,
       restore: async () => {
         await write(null);
@@ -297,7 +297,7 @@ function mountStats(ctx: Context, defaults: () => ContextSettings) {
       useSession,
       useComposer,
       useDefaults,
-      picker,
+      Picker,
       write,
       restore,
       t,
@@ -334,7 +334,7 @@ function mountStats(ctx: Context, defaults: () => ContextSettings) {
             {open && (
               <ContextSettingsForm
                 formatError={formatError}
-                picker={picker}
+                Picker={Picker}
                 t={t}
                 initial={state?.settings ?? draft ?? defaults}
                 signal={signal}
@@ -352,7 +352,6 @@ function mountStats(ctx: Context, defaults: () => ContextSettings) {
   ctx.miniSlots.register('conversation.composer', ButtonView, {
     key: 'context-settings',
     order: 10,
-    children: ['models.picker'],
   });
 
   const Footer = ctx.miniSlots.bind(

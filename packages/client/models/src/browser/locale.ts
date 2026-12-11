@@ -1,4 +1,6 @@
 export const en = {
+  modelOptions: 'Model options',
+  backToModels: 'Back to models',
   chooseModel: 'Choose model',
   searchModels: 'Search models',
   configuredModels: 'Configured models',
@@ -18,6 +20,8 @@ export const en = {
   pickerUnavailable: 'Model picker is unavailable.',
 } as const;
 export const zh: Record<keyof typeof en, string> = {
+  modelOptions: '模型选项',
+  backToModels: '返回模型',
   chooseModel: '选择模型',
   searchModels: '搜索模型',
   configuredModels: '已配置的模型',

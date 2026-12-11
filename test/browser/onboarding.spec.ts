@@ -1,6 +1,9 @@
 import { expect } from '@playwright/test';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { installClientFixture } from '../support/plugin-fixture.ts';
 import { readProviderConfiguration, writeProviderConfiguration } from '../support/mock-provider.ts';
-import { browserTest as test, chooseModel, openApp } from '../support/browser.ts';
+import { browserTest as test, chooseModel, openApp, addWebProfileEntries } from '../support/browser.ts';
 
 test('create and edit a provider, reconcile its discovered catalog, and use the saved model', async ({
   page,
@@ -69,7 +72,8 @@ test('create and edit a provider, reconcile its discovered catalog, and use the 
   await editor.getByRole('button', { name: 'Cancel', exact: true }).click();
   await settings.getByRole('button', { name: 'Edit local-mock', exact: true }).click();
   const native = settings.getByRole('form', { name: 'Edit local-mock' });
-  await native.getByLabel('API protocol').selectOption('google-generative-ai');
+  await native.getByRole('combobox', { name: 'API protocol' }).click();
+  await page.getByRole('option', { name: 'Google Generative AI', exact: true }).click();
   await native.getByRole('button', { name: 'Save changes' }).click();
   await page
     .getByRole('dialog', { name: 'Change API protocol' })
@@ -88,4 +92,70 @@ test('create and edit a provider, reconcile its discovered catalog, and use the 
   await page.getByRole('button', { name: 'Send', exact: true }).click();
   await expect(page.locator('.message.assistant')).toHaveText('Mock response', { timeout: 60_000 });
   expect(mock.requests.at(-1)?.model).toBe('discovered-model');
+});
+
+test('model factories and provider extension slots mount in their actual owners', async ({
+  page,
+  launch,
+}) => {
+  const { host } = await launch({
+    prepare(paths) {
+      const folder = join(paths.plugins, 'models-fixture');
+      mkdirSync(folder);
+      writeFileSync(
+        join(folder, 'web.js'),
+        `
+import {jsx,jsxs} from 'react/jsx-runtime';
+import {useState} from 'react';
+export const inject=['miniSlots','miniModels'];
+export function apply(ctx){
+ const Picker=ctx.miniSlots.factory('models.picker');
+ function Instance({name}){const [choice,select]=useState(null);return jsx(Picker,{label:name,emptyLabel:name,choice,select});}
+ ctx.miniSlots.register('shell.overlay',()=>jsxs('section',{'aria-label':'Independent pickers',style:{position:'fixed',top:60,left:20,zIndex:5},children:[jsx(Instance,{name:'First picker'}),jsx(Instance,{name:'Second picker'})]}),{id:'model-fixtures'});
+ ctx.miniSlots.register('conversation.input.model.options',({openPane})=>jsx('button',{type:'button',role:'menuitem','data-model-menu-pane':'fixture',onClick:()=>openPane({key:'fixture',title:'Model detail fixture'}),children:'Open model detail'}),{id:'fixture-options'});
+ ctx.miniSlots.register('conversation.input.model.pane',({reportFailure})=>jsxs('div',{children:[jsx('input',{'aria-label':'Pane draft',autoFocus:true}),jsx('button',{type:'button',onClick:()=>reportFailure('Selection fixture failure'),children:'Report failure'})]}),{key:'fixture'});
+ ctx.miniSlots.register('conversation.input.model.label',({model,placement})=>jsx('span',{children:placement+' '+model.name}),{});
+ ctx.miniSlots.register('settings.models.provider-card',({provider,configured,keyConfigured})=>jsx('p',{children:'Provider extension '+provider.id+' '+configured+' '+keyConfigured}),{key:'local-mock'});
+ ctx.miniSlots.register('settings.models.sign-in',({useApiKey})=>jsx('button',{type:'button',onClick:useApiKey,children:'Use API credential'}),{});
+ ctx.miniSlots.register('settings.models.footer',()=>jsx('p',{children:'Model settings footer'}),{id:'fixture-footer'});
+}`,
+      );
+      installClientFixture(paths, 'models-fixture');
+      addWebProfileEntries(paths, [{ insert: [{ id: 'models-fixture', name: 'models-fixture' }] }]);
+    },
+  });
+  await openApp(page, host);
+  const first = page.getByRole('button', { name: 'First picker', exact: true });
+  const second = page.getByRole('button', { name: 'Second picker', exact: true });
+  await first.click();
+  await page.getByRole('menuitem', { name: 'Open model detail' }).click();
+  await expect(page.getByRole('textbox', { name: 'Pane draft' })).toBeFocused();
+  await page.getByRole('textbox', { name: 'Pane draft' }).fill('Owned by first');
+  await page.getByRole('button', { name: 'Report failure' }).click();
+  await expect(page.getByRole('alert')).toContainText('Selection fixture failure');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('menuitem', { name: 'Open model detail' })).toBeFocused();
+  await page.getByRole('combobox', { name: 'Search models' }).focus();
+  await page.keyboard.press('End');
+  await page.keyboard.press('Home');
+  await page.keyboard.press('Enter');
+  await expect(first).toContainText('trigger Mock Model');
+  await expect(second).toHaveText('Second picker');
+  await second.click();
+  await expect(page.getByRole('combobox', { name: 'Search models' })).toHaveValue('');
+  await page.getByRole('menuitem', { name: 'Open model detail' }).click();
+  await expect(page.getByRole('textbox', { name: 'Pane draft' })).toHaveValue('');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await expect(second).toBeFocused();
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await page
+    .getByRole('dialog', { name: 'Settings' })
+    .getByRole('button', { name: 'Model', exact: true })
+    .click();
+  await expect(page.getByText('Provider extension local-mock true true')).toBeVisible();
+  await expect(page.getByText('Model settings footer')).toBeVisible();
+  await page.getByRole('button', { name: 'Add provider', exact: true }).click();
+  await page.getByRole('button', { name: 'Use API credential' }).click();
+  await expect(page.getByRole('form', { name: 'Add provider' })).toBeVisible();
 });

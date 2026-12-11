@@ -1,4 +1,9 @@
 @layer theme {
+  :root:lang(zh) {
+    --font-sans:
+      'Microsoft YaHei UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', system-ui, sans-serif;
+    --line-ui: 1.5;
+  }
   :root {
     color-scheme: light;
     --font-sans: Inter, system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;

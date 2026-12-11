@@ -1,9 +1,12 @@
 import { useLayoutEffect, useRef } from 'react';
 import { bindPopover, type FloatingOptions } from './popover.ts';
 
-export function usePopover(signal: AbortSignal, options: FloatingOptions) {
+export function usePopover<P extends HTMLElement = HTMLDivElement>(
+  signal: AbortSignal,
+  options: FloatingOptions,
+) {
   const trigger = useRef<HTMLButtonElement>(null);
-  const panel = useRef<HTMLDivElement>(null);
+  const panel = useRef<P>(null);
   const reveal = useRef<() => void>(null);
   useLayoutEffect(() => {
     const lifetime = new AbortController();

@@ -1,13 +1,16 @@
 import { useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import type { TranslateNS } from '@mini-harness/ui-slots/browser/api';
+import { Slot } from '@mini-harness/ui-slots/browser/slot';
+import type { ProviderOutlets } from './api.ts';
 import type { ProviderActions } from './administration.tsx';
-import { Button, Icon } from '@mini-harness/ui-components';
+import { Button, DisclosureRow, Field, Select } from '@mini-harness/ui-components';
 import type { ProtocolInfo, ProviderInfo, ProviderModelDefinition } from '@mini-harness/models/providers';
 import { CatalogEditor, DiscoveryDialog, type CatalogDraft } from './catalog-editor.tsx';
 import { en, zh } from './provider-locale.ts';
 
 interface EditorProps {
   actions: ProviderActions;
+  outlets: ProviderOutlets;
   t: TranslateNS<'providers'>;
   formatError(error: unknown): string;
   provider: ProviderInfo | undefined;
@@ -57,25 +60,21 @@ export function ProviderEditor({
               </label>
             </fieldset>
             {!custom && (
-              <label className="ui-field">
-                {t('provider')}
-                <select
+              <Field label={t('provider')}>
+                <Select
                   autoFocus
+                  signal={props.signal}
+                  label={t('provider')}
                   value={selected?.entryId ?? ''}
-                  onChange={(event) =>
-                    select(choices.find(({ entryId }) => entryId === event.currentTarget.value))
-                  }
-                >
-                  <option value="">{t('chooseProvider')}</option>
-                  {[...choices]
-                    .sort((a, b) => a.name.localeCompare(b.name))
-                    .map((item) => (
-                      <option key={item.entryId} value={item.entryId}>
-                        {item.name}
-                      </option>
-                    ))}
-                </select>
-              </label>
+                  onChange={(value) => select(choices.find(({ entryId }) => entryId === value))}
+                  options={[
+                    { value: '', label: t('chooseProvider') },
+                    ...[...choices]
+                      .sort((a, b) => a.name.localeCompare(b.name))
+                      .map(({ entryId, name }) => ({ value: entryId, label: name })),
+                  ]}
+                />
+              </Field>
             )}
           </>
         )
@@ -86,6 +85,7 @@ export function ProviderEditor({
 
 function EditorForm({
   actions,
+  outlets,
   t,
   formatError,
   provider,
@@ -237,8 +237,7 @@ function EditorForm({
 
   const body = (
     <div className="provider-options-body ui-stack">
-      <label className="ui-field">
-        {t('apiEndpoint')}
+      <Field label={t('apiEndpoint')}>
         <input
           name="endpoint"
           type="url"
@@ -247,18 +246,17 @@ function EditorForm({
           value={endpoint}
           onChange={(event) => setEndpoint(event.currentTarget.value)}
         />
-      </label>
+      </Field>
       {custom && (
-        <label className="ui-field">
-          {t('apiProtocol')}
-          <select required value={api} onChange={(event) => setApi(event.currentTarget.value)}>
-            {protocols.map((protocol) => (
-              <option key={protocol.api} value={protocol.api}>
-                {protocol.label}
-              </option>
-            ))}
-          </select>
-        </label>
+        <Field label={t('apiProtocol')}>
+          <Select<string>
+            signal={signal}
+            label={t('apiProtocol')}
+            value={api}
+            onChange={setApi}
+            options={protocols.map(({ api, label }) => ({ value: api, label }))}
+          />
+        </Field>
       )}
       <CatalogEditor
         t={t}
@@ -305,8 +303,7 @@ function EditorForm({
             <div className="provider-fields ui-stack">
               {custom && (
                 <>
-                  <label className="ui-field">
-                    {t('providerId')}
+                  <Field label={t('providerId')}>
                     <input
                       name="id"
                       placeholder="my-provider"
@@ -315,44 +312,49 @@ function EditorForm({
                       defaultValue={selected?.id}
                       readOnly={!!selected}
                     />
-                  </label>
-                  <label className="ui-field">
-                    {t('displayName')}
+                  </Field>
+                  <Field label={t('displayName')}>
                     <input
                       name="name"
                       maxLength={160}
                       placeholder={t('providerNamePlaceholder')}
                       defaultValue={selected?.name}
                     />
-                  </label>
+                  </Field>
                 </>
               )}
               {(custom || selected?.canSetKey) && (
-                <label className="ui-field">
-                  {t('apiKey')}
+                <Field label={t('apiKey')}>
                   <input
                     name="key"
                     type="password"
                     autoComplete="new-password"
                     placeholder={t(selected?.storedCredential ? 'keepSavedKey' : 'enterApiKey')}
                   />
-                </label>
+                </Field>
+              )}
+              {!provider && selected && (
+                <Slot
+                  outlet={outlets['provider-card']}
+                  entryKey={selected.id}
+                  owner={{
+                    provider: selected,
+                    configured: selected.configured,
+                    keyConfigured: selected.storedCredential,
+                  }}
+                />
               )}
               {custom ? (
                 body
               ) : (
-                <details
-                  className="ui-disclosure"
+                <DisclosureRow
+                  title={t('customSettings')}
                   onInvalid={(event) => {
                     event.currentTarget.open = true;
                   }}
                 >
-                  <summary>
-                    <Icon name="chevron" />
-                    {t('customSettings')}
-                  </summary>
                   {body}
-                </details>
+                </DisclosureRow>
               )}
             </div>
           )}
@@ -364,7 +366,7 @@ function EditorForm({
           <Button variant="quiet" disabled={pending === 'save'} onClick={cancel}>
             {t('cancel')}
           </Button>
-          <Button variant="primary" type="submit" disabled={busy || (!custom && !selected)}>
+          <Button variant="primary" type="submit" disabled={busy || !api || (!custom && !selected)}>
             {t(provider ? 'saveChanges' : 'createProvider')}
           </Button>
         </footer>

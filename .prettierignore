@@ -9,3 +9,4 @@ vendor/cordis/
 vendor/cordis-loader/src/
 vendor/cosmokit/src/
 LICENSE
+packages/client/ui-components/src/browser/symbols/

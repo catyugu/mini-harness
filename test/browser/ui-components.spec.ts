@@ -17,7 +17,7 @@ test('overflow preserves controls and follows an anchor moved by container layou
         `
 import { jsx, jsxs } from 'react/jsx-runtime';
 import { useRef, useState } from 'react';
-import { Button, OverflowActions, usePopover } from 'mini-harness/ui-components';
+import { Button, Field, FileTypeIcon, OverflowActions, Select, usePopover } from 'mini-harness/ui-components';
 export const inject = ['miniSlots'];
 const placement = { prefer: 'above' };
 function Details({ signal }) {
@@ -37,7 +37,7 @@ function Details({ signal }) {
   ] });
 }
 export function apply(ctx) {
-  ctx.miniSlots.register('dialog.root', function Fixture({ signal }) {
+  ctx.miniSlots.register('shell.overlay', function Fixture({ signal }) {
     return jsx('section', {
       'aria-label': 'Action fixture',
       style: { position: 'fixed', top: '50px', left: '16px', width: '560px', zIndex: 5 },
@@ -47,7 +47,21 @@ export function apply(ctx) {
         jsx(Details, { signal }, 'details'),
       ] }),
     });
-  });
+  }, {id:'fixture-actions'});
+  ctx.miniSlots.register('shell.overlay', function SelectionFixture({signal}) {
+    const [saved,setSaved] = useState('');
+    return jsxs('form', { 'aria-label':'Selection fixture', style:{position:'fixed',top:'240px',left:'16px',width:'280px',zIndex:5},
+      onSubmit(event){event.preventDefault();setSaved(String(new FormData(event.currentTarget).get('fruit')));},
+      children:[
+        jsx(Field,{label:'Fruit',children:jsx(Select,{signal,label:'Fruit',name:'fruit',defaultValue:'alpha',options:[
+          {value:'alpha',label:'Alpha'},{value:'beta',label:'Beta',disabled:true},{value:'gamma',label:'Gamma'},{value:'delta',label:'Delta'},
+        ]})}),
+        jsx(Button,{type:'submit',children:'Read selection'}),jsx('output',{'aria-label':'Saved selection',children:saved}),
+        jsx('div',{children:['C:/work/PACKAGE.JSON','package.json','src/types.d.ts','unknown','constructor','__proto__'].map(path=>
+          jsx('span',{'data-icon-path':path,children:jsx(FileTypeIcon,{path})},path))}),
+      ]
+    });
+  },{id:'fixture-selection'});
 }
 
 `,
@@ -97,4 +111,42 @@ export function apply(ctx) {
   await expect(more).toBeHidden();
   await expect(details).toBeFocused();
   await expect(draft).toHaveValue('Unsaved input');
+  const select = page.getByRole('combobox', { name: 'Fruit' });
+  await select.focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(page.getByRole('option', { name: 'Alpha' })).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(page.getByRole('option', { name: 'Gamma' })).toBeFocused();
+  await page.keyboard.press('End');
+  await expect(page.getByRole('option', { name: 'Delta' })).toBeFocused();
+  await page.keyboard.press('Home');
+  await expect(page.getByRole('option', { name: 'Alpha' })).toBeFocused();
+  await page.keyboard.press('g');
+  await expect(page.getByRole('option', { name: 'Gamma' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(select).toBeFocused();
+  await page.getByRole('button', { name: 'Read selection' }).click();
+  await expect(page.getByLabel('Saved selection')).toHaveText('gamma');
+  await select.click();
+  await page.keyboard.press('Escape');
+  await expect(select).toBeFocused();
+  await select.click();
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('button', { name: 'Read selection' })).toBeFocused();
+  await expect(page.getByRole('listbox', { name: 'Fruit' })).toBeHidden();
+  const icons = page.locator('[data-icon-path] img');
+  await expect
+    .poll(() =>
+      icons.evaluateAll((nodes) =>
+        nodes.every(
+          (node) => (node as HTMLImageElement).complete && (node as HTMLImageElement).naturalWidth > 0,
+        ),
+      ),
+    )
+    .toBe(true);
+  const sources = await icons.evaluateAll((nodes) => nodes.map((node) => node.getAttribute('src')));
+  expect(sources[0]).toBe(sources[1]);
+  expect(sources[2]).toContain('ts-types.svg');
+  expect(sources[3]).toBe(sources[4]);
+  expect(sources[4]).toBe(sources[5]);
 });

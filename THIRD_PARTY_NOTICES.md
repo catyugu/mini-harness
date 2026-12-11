@@ -8,6 +8,8 @@ Copyright (c) 2026 DeepSeek
 
 The folder, settings, disclosure triangle, new-chat and ellipsis icon contours in `packages/client/ui-components/src/browser/icons.ts` are adapted from the DeepSeek Harness icon artwork (MIT), without its product branding.
 
+File and directory icons use the Symbols icon theme, version 0.0.25, pinned to commit `a405d32cca082d838ad7739b6d0044dea9dbbb79` of [miguelsolorio/vscode-symbols](https://github.com/miguelsolorio/vscode-symbols). The original manifest, 371 SVG files and MIT license are preserved under [the bundled Symbols directory](packages/client/ui-components/src/browser/symbols/). The browser adapter reads the upstream filename, extension and folder associations directly; it does not run the VS Code extension. The assets and notice are included in the npm package.
+
 The Pi model transport package (`@earendil-works/pi-ai`) is distributed under the MIT License. Copyright notices and licenses from Pi and its transitive dependencies remain in their respective npm packages. The shared Cordis runtime is based on the DeepSeek Harness fork of Cordis (MIT), including a small set of Cosmokit helpers (MIT). Its source origins and changes are recorded in [vendor/cordis](vendor/cordis/README.md), with the original notices at [Cordis LICENSE](vendor/cordis/LICENSE), [Cordis Loader LICENSE](vendor/cordis-loader/LICENSE), and [Cosmokit LICENSE](vendor/cosmokit/LICENSE).
 
 No bundled DeepSeek commercial integrations or branding assets are used in mini-harness. When importing upstream source code into this repository, preserve its required copyright notices and license text. Installing mini-harness with npm also installs standard third-party runtime dependencies subject to their own licenses.

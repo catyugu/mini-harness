@@ -60,14 +60,9 @@
     }
   }
 
-  .ui-field > select:focus-visible,
-  select.ui-input:focus-visible {
-    border-color: var(--focus);
-  }
-
   .ui-field {
     display: grid;
-    gap: 5px;
+    gap: var(--space-1);
     min-width: 0;
     font-size: var(--font-ui);
     line-height: var(--line-ui);
@@ -89,8 +84,12 @@
   .ui-field-wide {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
   }
+  .ui-field-label,
   .ui-field > :first-child :where(strong, small) {
     display: block;
+  }
+  .ui-field strong {
+    font-weight: 400;
   }
   .ui-field > :first-child small {
     color: var(--muted);
@@ -101,7 +100,7 @@
       grid-template-columns: minmax(0, 1fr);
     }
   }
-  .ui-field > :is(input:not([type='checkbox'], [type='radio']), select, textarea),
+  .ui-field > :is(input:not([type='checkbox'], [type='radio'], [type='hidden']), textarea),
   .ui-input {
     width: 100%;
     min-width: 0;
@@ -140,7 +139,7 @@
   }
 
   @media (max-width: 860px) {
-    .ui-field > :is(input:not([type='checkbox'], [type='radio']), select, textarea),
+    .ui-field > :is(input:not([type='checkbox'], [type='radio'], [type='hidden']), textarea),
     .ui-input {
       min-height: var(--control-touch);
       font-size: 16px;

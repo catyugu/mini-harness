@@ -16,21 +16,21 @@ function setup(ctx: Context) {
     icon: 'file-text',
     order: 40,
   });
-  const picker = ctx.miniSlots.outlet('models.picker');
+  const Picker = ctx.miniSlots.factory('models.picker');
   const View = ctx.miniSlots.bind(
     (_owner: SlotViewProps) => ({
       hooks: { config: configuration },
-      picker,
+      Picker,
       write: configuration.save,
       restore: configuration.restore,
     }),
-    function ContextConfiguration({ signal, useConfig, picker, write, restore, t, formatError }) {
+    function ContextConfiguration({ signal, useConfig, Picker, write, restore, t, formatError }) {
       const state = useConfig((value) => value);
       const version = useRef(state.version);
       return (
         <ContextSettingsForm
           formatError={formatError}
-          picker={picker}
+          Picker={Picker}
           initial={state.config}
           signal={signal}
           write={async (config) => {
@@ -55,7 +55,6 @@ function setup(ctx: Context) {
   ctx.miniSlots.register('settings.section.context', View, {
     key: configuration.id,
     order: 10,
-    children: ['models.picker'],
   });
 }
 export default { inject: ['miniSettings', 'miniSlots', 'miniModels', 'miniConfig', 'locale'], apply: setup };

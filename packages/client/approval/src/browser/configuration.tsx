@@ -1,8 +1,9 @@
 import type { Context } from 'mini-harness/cordis';
-import { ConfigurationForm } from '@mini-harness/ui-components';
+import { ConfigurationForm, Field, Select } from '@mini-harness/ui-components';
 import { clientConfig } from '@mini-harness/ui-runtime/config';
 import { ConfigSchema } from '@mini-harness/approval/config';
 import { approvalTimeout } from '@mini-harness/approval/shared';
+import type { Observable } from '@mini-harness/ui-runtime/observable';
 import type { SlotViewProps } from '@mini-harness/ui-slots/browser/api';
 import { en, zh } from './locale.ts';
 
@@ -10,7 +11,7 @@ function setup(ctx: Context) {
   ctx.locale.register('approval-settings', { en, zh });
   const configuration = clientConfig(ctx, ConfigSchema);
   const View = ctx.miniSlots.bind(
-    (_owner: SlotViewProps) => ({
+    (_owner: Observable<SlotViewProps>) => ({
       hooks: { config: configuration },
       save: configuration.save,
       restore: configuration.restore,
@@ -38,15 +39,16 @@ function setup(ctx: Context) {
         >
           {(config) => (
             <>
-              <label className="ui-field">
-                <span>{t('defaultMode')}</span>
-                <select name="defaultMode" defaultValue={config.defaultMode}>
-                  <option value="standard">{t('standard')}</option>
-                  <option value="automatic">{t('automatic')}</option>
-                </select>
-              </label>
-              <label className="ui-field">
-                <span>{t('timeout')}</span>
+              <Field label={t('defaultMode')}>
+                <Select
+                  signal={signal}
+                  label={t('defaultMode')}
+                  name="defaultMode"
+                  defaultValue={config.defaultMode}
+                  options={(['standard', 'automatic'] as const).map((value) => ({ value, label: t(value) }))}
+                />
+              </Field>
+              <Field label={t('timeout')}>
                 <input
                   type="number"
                   name="timeoutMs"
@@ -55,7 +57,7 @@ function setup(ctx: Context) {
                   max={approvalTimeout.maximum}
                   defaultValue={config.timeoutMs}
                 />
-              </label>
+              </Field>
             </>
           )}
         </ConfigurationForm>
@@ -63,6 +65,6 @@ function setup(ctx: Context) {
     },
     'approval-settings',
   );
-  ctx.miniSlots.register('settings.plugin', View, { key: configuration.id });
+  ctx.miniSlots.register('plugins.row.config', View, { key: configuration.id });
 }
 export default { inject: ['miniSlots', 'miniConfig', 'locale'], apply: setup };

@@ -19,7 +19,7 @@ const setup = async (ctx: Context) => {
   };
   registerModelPicker(ctx, catalog);
   ctx.provide('miniModels', catalog);
-  ctx.inject(['miniComposer', 'miniSessions', 'miniSelection', 'miniSlots', 'locale'], registerModelControls);
+  ctx.inject(['miniComposer', 'miniSessions', 'miniSlots', 'locale'], registerModelControls);
   ctx.inject(['miniSettings', 'miniSlots', 'miniDialogs', 'locale'], registerModelSettings);
 };
 

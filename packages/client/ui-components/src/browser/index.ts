@@ -1,12 +1,16 @@
 export { Button, actionFeedbackMs } from './button-view.tsx';
 export { Icon, IconButton } from './icon-view.tsx';
 export { ConfigurationForm } from './config-form.tsx';
-export { ChoicePicker } from './choice-view.tsx';
+export { Select, optionIndex } from './select.tsx';
+export { Field } from './field.tsx';
+export { DisclosureRow } from './disclosure-row.tsx';
+export { PanelHeader } from './panel-header.tsx';
+export { FileTypeIcon } from './file-type-icon.tsx';
 export { usePopover } from './use-popover.ts';
 export { openModal, trapTab } from './dialog.ts';
 export { ModalDialog } from './dialog-view.tsx';
 export { DiffBlock, type DiffPart } from './code.tsx';
-export { positionFloating, bindPopover, type FloatingOptions } from './popover.ts';
+export { bindPopover, type FloatingOptions } from './popover.ts';
 export { OverflowActions } from './overflow-view.tsx';
 export { icon } from './icons.ts';
 export { SelectField } from './select-field.tsx';

@@ -2,9 +2,15 @@
   .ui-popover {
     position: fixed;
     inset: auto;
-    margin: 0;
+    margin: 6px 0;
+    position-try-fallbacks:
+      flip-block,
+      flip-inline,
+      flip-block flip-inline;
+    position-visibility: anchors-visible;
+    width: var(--popover-width, max-content);
     max-width: calc(100vw - 16px);
-    max-height: min(65dvh, 520px);
+    max-height: min(var(--popover-height, 520px), calc(100dvh - 16px));
     box-sizing: border-box;
     overflow: auto;
     overscroll-behavior: contain;

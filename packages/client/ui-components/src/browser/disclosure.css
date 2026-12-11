@@ -1,4 +1,27 @@
 @layer components {
+  .ui-panel-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: var(--space);
+    font-size: var(--font-ui);
+  }
+  .ui-panel-header > div:first-child {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+  .ui-panel-header h3 {
+    margin: 0;
+    font: inherit;
+    font-weight: 600;
+  }
+  .ui-panel-header small {
+    display: block;
+    color: var(--muted);
+    font-size: var(--font-meta);
+  }
+
   .ui-card {
     min-width: 0;
     border: 1px solid var(--border);

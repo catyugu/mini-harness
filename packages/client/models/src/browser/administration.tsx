@@ -3,6 +3,7 @@ import { remoteCall } from '@mini-harness/ui-runtime/remote';
 import type { InputOf } from '@mini-harness/transport/endpoint';
 import { modelEndpoints } from '@mini-harness/models/endpoints';
 import type { ProviderInfo } from '@mini-harness/models/providers';
+import type { Observable } from '@mini-harness/ui-runtime/observable';
 import type { SlotViewProps } from '@mini-harness/ui-slots/browser/api';
 import { ProviderManager } from './provider-manager.tsx';
 import { en, zh } from './provider-locale.ts';
@@ -55,14 +56,22 @@ export type ProviderActions = ReturnType<typeof createProviderActions>;
 export function registerModelSettings(ctx: Context) {
   ctx.locale.register('providers', { en, zh });
   const { miniSettings: settings, miniModels: models } = ctx;
-  settings.registerSection({ id: 'model', title: { en: 'Model', zh: '模型' }, icon: 'model', order: 20 });
   const View = ctx.miniSlots.bind(
-    (_owner: SlotViewProps) => ({ hooks: { models }, actions: createProviderActions(ctx) }),
-    function ModelsSettings({ signal, useModels, actions, t, formatError }) {
+    (_owner: Observable<SlotViewProps<'root'>>) => ({
+      hooks: { models },
+      actions: createProviderActions(ctx),
+      outlets: {
+        'provider-card': ctx.miniSlots.outlet('settings.models.provider-card'),
+        'sign-in': ctx.miniSlots.outlet('settings.models.sign-in'),
+        footer: ctx.miniSlots.outlet('settings.models.footer'),
+      },
+    }),
+    function ModelsSettings({ signal, useModels, actions, outlets, t, formatError }) {
       const snapshot = useModels((value) => value);
       return snapshot.canManageProviders ? (
         <ProviderManager
           actions={actions}
+          outlets={outlets}
           snapshot={snapshot}
           signal={signal}
           t={t}
@@ -74,6 +83,15 @@ export function registerModelSettings(ctx: Context) {
     },
     'providers',
   );
-  ctx.miniSlots.register('settings.section.model', View, { key: 'providers' });
-  if (!models.getSnapshot().models.some((model) => model.configured)) settings.open('model');
+  ctx.miniSlots.register('settings.section', View, {
+    id: 'models',
+    order: 20,
+    metadata: { title: { en: 'Model', zh: '模型' }, icon: 'model' },
+    children: {
+      'settings.models.provider-card': { kind: 'keyed', scope: 'root' },
+      'settings.models.sign-in': { kind: 'single', scope: 'root' },
+      'settings.models.footer': { kind: 'list', scope: 'root' },
+    },
+  });
+  if (!models.getSnapshot().models.some((model) => model.configured)) settings.open('models');
 }

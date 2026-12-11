@@ -1,1 +1,2 @@
 * text=auto eol=lf
+packages/client/ui-components/src/browser/symbols/** -text

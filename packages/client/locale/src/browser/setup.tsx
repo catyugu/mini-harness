@@ -2,6 +2,7 @@ import { Service, type Context } from 'mini-harness/cordis';
 import { clientConfig } from '@mini-harness/ui-runtime/config';
 import { LocaleConfigSchema } from '@mini-harness/settings/config';
 import { SelectField } from '@mini-harness/ui-components';
+import type { Observable } from '@mini-harness/ui-runtime/observable';
 import type { SlotViewProps } from '@mini-harness/ui-slots/browser/api';
 import { LocaleRuntime } from './runtime.ts';
 import { en, zh } from '@mini-harness/ui-slots/browser/common';
@@ -24,7 +25,7 @@ function setup(ctx: Context) {
     .then(sync)
     .catch((error: unknown) => ctx.logger.error(error));
   const Language = ctx.miniSlots.bind(
-    (_owner: SlotViewProps) => ({
+    (_owner: Observable<SlotViewProps>) => ({
       hooks: { locale, config: configuration },
       select: (value: 'en' | 'zh') => locale.setLocale(value),
     }),
@@ -50,6 +51,6 @@ function setup(ctx: Context) {
     },
     'common',
   );
-  ctx.miniSlots.register('settings.section.general', Language, { key: 'locale', order: -20 });
+  ctx.miniSlots.register('settings.general.group.display.item', Language, { id: 'locale', order: -20 });
 }
 export default { inject: ['miniSlots', 'miniConfig'], provide: ['locale'], apply: setup };

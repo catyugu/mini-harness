@@ -1,8 +1,10 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { TranslateNS } from '@mini-harness/ui-slots/browser/api';
 import type { ProviderActions } from './administration.tsx';
-import { Button, Icon, IconButton } from '@mini-harness/ui-components';
+import { Button, Icon, IconButton, PanelHeader } from '@mini-harness/ui-components';
 import type { ProviderInfo, ProtocolInfo } from '@mini-harness/models/providers';
+import { Slot } from '@mini-harness/ui-slots/browser/slot';
+import type { ProviderOutlets } from './api.ts';
 import { ProviderEditor } from './provider-editor.tsx';
 
 const removable = (provider: ProviderInfo) =>
@@ -16,18 +18,21 @@ function providerStatus(provider: ProviderInfo, t: TranslateNS<'providers'>) {
 
 export function ProviderManager({
   actions,
+  outlets,
   t,
   formatError,
   snapshot: { providers, protocols },
   signal,
 }: {
   actions: ProviderActions;
+  outlets: ProviderOutlets;
   t: TranslateNS<'providers'>;
   formatError(error: unknown): string;
   snapshot: { providers: ProviderInfo[]; protocols: ProtocolInfo[] };
   signal: AbortSignal;
 }) {
   const [editing, setEditing] = useState<string>();
+  const [apiKey, useApiKey] = useState(false);
   const [status, setStatus] = useState<
     { key: 'providerSaved' | 'providerRemoved'; refreshError?: unknown } | { error: unknown }
   >();
@@ -51,6 +56,7 @@ export function ProviderManager({
   function finish(id = '') {
     focus.current = id;
     setEditing(undefined);
+    useApiKey(false);
   }
 
   async function refresh(key: 'providerSaved' | 'providerRemoved') {
@@ -76,9 +82,10 @@ export function ProviderManager({
   }
 
   function editor(provider?: ProviderInfo) {
-    return (
+    const form = (
       <ProviderEditor
         actions={actions}
+        outlets={outlets}
         t={t}
         formatError={formatError}
         provider={provider}
@@ -92,6 +99,22 @@ export function ProviderManager({
         }}
       />
     );
+    return provider || apiKey ? (
+      form
+    ) : (
+      <Slot
+        outlet={outlets['sign-in']}
+        fallback={form}
+        owner={{
+          useApiKey: () => useApiKey(true),
+          complete: () => {
+            void refresh('providerSaved').then(() => {
+              if (!signal.aborted) finish();
+            });
+          },
+        }}
+      />
+    );
   }
 
   return (
@@ -99,34 +122,40 @@ export function ProviderManager({
       <div className="provider-list ui-stack">
         {visible.map((provider) => (
           <article className="ui-card provider-card" key={provider.entryId}>
-            <div className="provider-row ui-row">
-              <div>
-                <strong>{provider.name}</strong>
-                <small className="provider-state">{providerStatus(provider, t)}</small>
-              </div>
-              <div className="ui-actions">
-                <Button
-                  variant="quiet"
-                  aria-label={t('editProvider', { name: provider.name })}
-                  data-provider={provider.entryId}
-                  disabled={editing !== undefined || removing !== undefined}
-                  onClick={() => {
-                    setStatus(undefined);
-                    setEditing(provider.entryId);
-                  }}
-                >
-                  {t('edit')}
-                </Button>
-                {removable(provider) && (
-                  <IconButton
-                    name="trash"
-                    label={t('removeNamed', { name: provider.name })}
+            <PanelHeader
+              className="provider-row"
+              title={provider.name}
+              description={providerStatus(provider, t)}
+              actions={
+                <>
+                  <Button
+                    variant="quiet"
+                    aria-label={t('editProvider', { name: provider.name })}
+                    data-provider={provider.entryId}
                     disabled={editing !== undefined || removing !== undefined}
-                    onClick={() => void remove(provider)}
-                  />
-                )}
-              </div>
-            </div>
+                    onClick={() => {
+                      setStatus(undefined);
+                      setEditing(provider.entryId);
+                    }}
+                  >
+                    {t('edit')}
+                  </Button>
+                  {removable(provider) && (
+                    <IconButton
+                      name="trash"
+                      label={t('removeNamed', { name: provider.name })}
+                      disabled={editing !== undefined || removing !== undefined}
+                      onClick={() => void remove(provider)}
+                    />
+                  )}
+                </>
+              }
+            />
+            <Slot
+              outlet={outlets['provider-card']}
+              entryKey={provider.id}
+              owner={{ provider, configured: provider.configured, keyConfigured: provider.storedCredential }}
+            />
             {editing === provider.entryId && editor(provider)}
           </article>
         ))}
@@ -149,6 +178,7 @@ export function ProviderManager({
         )}
         {editing === '' && editor()}
       </div>
+      <Slot outlet={outlets.footer} />
       <p className="hint provider-status" role="status">
         {status &&
           ('error' in status ? (

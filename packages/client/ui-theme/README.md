@@ -18,7 +18,7 @@ See [Profiles](../../../docs/profiles.md) for editing an existing Entry and laye
 
 The host plugin supplies the initial color scheme to the Web listener. [`setup.tsx`](src/browser/setup.tsx) applies `data-theme` to the document root and subscribes to accepted updates. The [stylesheet](src/browser/style.css) defines the tokens and system-color-scheme behavior. There is no separate theme service or public SDK module. Tokens include semantic colors, typography, spacing, control and icon sizes, shadows and motion. Native CSS layers are ordered by the startup stylesheet; unlayered custom styles can override these defaults.
 
-When `miniSettings` is available, Theme registers a bound selector in `settings.section.general` and reads the same typed Entry mirror. Theme activation and changes also work without Settings. Unloading Theme releases the subscription, removes the document attribute and removes its Entry-owned stylesheet; the optional Settings contribution follows its injected lifetime.
+When `miniSettings` is available, Theme registers a bound selector in `settings.general.group.display.item` and reads the same typed Entry mirror. Theme activation and changes also work without Settings. Unloading Theme releases the subscription, removes the document attribute and removes its Entry-owned stylesheet; the optional Settings contribution follows its injected lifetime.
 
 ## Design foundation
 
@@ -26,7 +26,7 @@ When `miniSettings` is available, Theme registers a bound selector in `settings.
 
 ## Typography
 
-Use `--font-body` and `--line-body` for readable prose, `--font-ui` and `--line-ui` for controls and navigation, `--font-meta` for secondary information, `--font-caption` for timestamps and compact annotations, and `--font-code` with `--font-mono` for code. The default title scale is `--font-title`, `--font-heading`, and `--font-section`. These are shared defaults; contributed views may override them locally. Text sizing is independent of control and icon sizing.
+Use `--font-body` and `--line-body` for readable prose, `--font-ui` and `--line-ui` for controls and navigation, `--font-meta` for secondary information, `--font-caption` for timestamps and compact annotations, and `--font-code` with `--font-mono` for code. The default title scale is `--font-title`, `--font-heading`, and `--font-section`. These are shared defaults; contributed views may override them locally. Text sizing is independent of control and icon sizing. Locale owns `html.lang`; the theme uses `:lang(zh)` to prefer installed Chinese UI fonts (`Microsoft YaHei UI`, `PingFang SC`, `Noto Sans CJK SC`, `Microsoft YaHei`) and a 1.5 control line height. Labels use normal weight, headings use their explicit hierarchy, and code retains the monospace stack. No downloaded font or second language state is introduced. The existing settings browser scenario records computed typography and the actual rendered platform font through Chromium's font diagnostics, including Windows CI.
 
 ## Verification
 

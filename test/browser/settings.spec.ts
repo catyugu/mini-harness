@@ -31,7 +31,8 @@ test('settings apply theme and context defaults and restore them after reload', 
   await expect(close).toBeFocused();
   await settingsSection(page, 'General').click();
   await expect(page.locator('html')).toHaveCSS('color-scheme', 'dark');
-  await theme.selectOption('light');
+  await theme.click();
+  await page.getByRole('option', { name: 'Light', exact: true }).click();
   await expect(page.locator('html')).toHaveCSS('color-scheme', 'light');
   await expect(theme).toBeEnabled();
   await dialog.getByRole('button', { name: 'All settings' }).click();
@@ -113,7 +114,8 @@ test('primary settings actions preserve their colors on hover in both themes', a
   await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
   await openApp(page, host);
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
-  await page.getByRole('combobox', { name: 'Language', exact: true }).selectOption('zh');
+  await page.getByRole('combobox', { name: 'Language', exact: true }).click();
+  await page.getByRole('option', { name: '中文', exact: true }).click();
   await expect(page.locator('html')).toHaveAttribute('lang', 'zh-CN');
   const languageLabel = page.getByText('语言', { exact: true }).filter({ visible: true });
   const computed = await languageLabel.evaluate((node) => {
@@ -142,7 +144,10 @@ test('primary settings actions preserve their colors on hover in both themes', a
   );
   await cdp.detach();
   await languageLabel.evaluate((node) => node.removeAttribute('data-font-sample'));
-  await page.getByRole('combobox', { name: '语言', exact: true }).selectOption('en');
+  expect(computed.fontWeight).toBe('400');
+  expect(computed.fontSize).toBe('13px');
+  await page.getByRole('combobox', { name: '语言', exact: true }).click();
+  await page.getByRole('option', { name: 'English', exact: true }).click();
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   await settingsSection(page, 'Context').click();
   const apply = page.getByRole('button', { name: 'Apply', exact: true });

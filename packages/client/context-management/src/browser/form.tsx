@@ -1,15 +1,14 @@
-import { useState } from 'react';
-import { Slot } from '@mini-harness/ui-slots/browser/slot';
+import { useState, type ComponentType } from 'react';
 import type { ModelPickerProps } from '@mini-harness/client-models/browser/api';
-import type { SlotOutlet, SlotViewProps, Translate } from '@mini-harness/ui-slots/browser/api';
-import { Button } from '@mini-harness/ui-components';
+import type { OccurrenceProps, Translate } from '@mini-harness/ui-slots/browser/api';
+import { Button, Field } from '@mini-harness/ui-components';
 import { ratioIssue, type ContextSettings } from '@mini-harness/context-management/state';
 import { en, zh } from './locale.ts';
 
 const ratios = ['triggerRatio', 'targetRatio', 'retainRatio'] as const;
 
 export function ContextSettingsForm({
-  picker,
+  Picker,
   t,
   disabled = false,
   reason,
@@ -20,7 +19,7 @@ export function ContextSettingsForm({
   restore,
   canRestore = true,
 }: {
-  picker: SlotOutlet<SlotViewProps & ModelPickerProps>;
+  Picker: ComponentType<ModelPickerProps & OccurrenceProps>;
   t: Translate<keyof typeof import('./locale.ts').en | 'apply' | 'restore'>;
   disabled?: boolean;
   reason?: unknown;
@@ -53,8 +52,7 @@ export function ContextSettingsForm({
     <section className="context-settings">
       <h4>{t('compaction')}</h4>
       <fieldset className="context-fields" disabled={busy || disabled}>
-        <label className="ui-field ui-field-compact">
-          <span>{t('autoCompact')}</span>
+        <Field layout="compact" label={t('autoCompact')}>
           <input
             type="checkbox"
             role="switch"
@@ -67,10 +65,9 @@ export function ContextSettingsForm({
               setDraft({ ...draft, autoCompact: checked });
             }}
           />
-        </label>
+        </Field>
         {ratios.map((key) => (
-          <label key={key} className="ui-field ui-field-compact">
-            <span>{t(key)}</span>
+          <Field key={key} layout="compact" label={t(key)}>
             <input
               type="number"
               aria-label={t(key)}
@@ -82,20 +79,18 @@ export function ContextSettingsForm({
                 setDraft({ ...draft, [key]: currentTarget.valueAsNumber / 100 })
               }
             />
-          </label>
+          </Field>
         ))}
         <div className="ui-field ui-field-compact">
           <span>{t('summaryModel')}</span>
-          <Slot
-            outlet={picker}
+          <Picker
             signal={signal}
-            owner={{
-              choice: draft.summaryModel,
-              label: t('summaryModel'),
-              emptyLabel: t('currentModel'),
-              select: (summaryModel) => setDraft({ ...draft, summaryModel }),
-              clear: () => setDraft({ ...draft, summaryModel: null }),
-            }}
+            disabled={busy || disabled}
+            choice={draft.summaryModel}
+            label={t('summaryModel')}
+            emptyLabel={t('currentModel')}
+            select={(summaryModel) => setDraft({ ...draft, summaryModel })}
+            clear={() => setDraft({ ...draft, summaryModel: null })}
           />
         </div>
         <div className="context-actions ui-stack">

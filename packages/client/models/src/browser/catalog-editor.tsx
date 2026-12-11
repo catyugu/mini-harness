@@ -1,6 +1,6 @@
 import type { TranslateNS } from '@mini-harness/ui-slots/browser/api';
 import { useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
-import { Button, Icon, IconButton, ModalDialog } from '@mini-harness/ui-components';
+import { Button, Field, Icon, IconButton, ModalDialog, PanelHeader } from '@mini-harness/ui-components';
 import { maxModelTokens, modelDefaults, type ProviderModelDefinition } from '@mini-harness/models/providers';
 
 interface Row {
@@ -110,10 +110,7 @@ export function CatalogEditor({
 
   return (
     <section className="model-catalog-editor ui-stack">
-      <div className="model-catalog-heading ui-row ui-wrap">
-        <h3>{t('modelCatalog')}</h3>
-        <div className="ui-actions">{actions}</div>
-      </div>
+      <PanelHeader title={t('modelCatalog')} actions={actions} />
       <div
         className="model-catalog-rows ui-stack"
         ref={root}
@@ -218,8 +215,7 @@ function ModelRow({
               ['maxTokens', 'maxOutputTokens'],
             ] as const
           ).map(([field, label]) => (
-            <label className="ui-field" key={field}>
-              {t(label)}
+            <Field key={field} label={t(label)}>
               <input
                 type="number"
                 min={1}
@@ -228,7 +224,7 @@ function ModelRow({
                 value={Number.isNaN(model[field]) ? '' : model[field]}
                 onChange={(event) => change({ [field]: event.currentTarget.valueAsNumber })}
               />
-            </label>
+            </Field>
           ))}
         </div>
         <div className="model-catalog-capabilities ui-row ui-wrap">
@@ -250,8 +246,7 @@ function ModelRow({
             </label>
           ))}
         </div>
-        <label className="ui-field ui-field-compact">
-          {t('reasoning')}
+        <Field layout="compact" label={t('reasoning')}>
           <input
             className="toggle"
             role="switch"
@@ -259,7 +254,7 @@ function ModelRow({
             checked={model.reasoning}
             onChange={(event) => change({ reasoning: event.currentTarget.checked })}
           />
-        </label>
+        </Field>
       </div>
     </div>
   );
@@ -296,8 +291,7 @@ export function DiscoveryDialog({
   }
   return (
     <ModalDialog title={t('selectModels')} closeLabel={t('close')} close={cancel} bodyClassName="ui-stack">
-      <label className="ui-field">
-        {t('searchModels')}
+      <Field label={t('searchModels')}>
         <input
           type="search"
           autoComplete="off"
@@ -305,7 +299,7 @@ export function DiscoveryDialog({
           value={query}
           onChange={(event) => setQuery(event.currentTarget.value)}
         />
-      </label>
+      </Field>
       <label className="discovery-all">
         <input
           type="checkbox"
