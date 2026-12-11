@@ -23,11 +23,13 @@ The number exists to keep the work honest and to stop the program from drifting 
 
 The target model is the one DSH already proves out, adapted to what mini-harness actually consumes:
 
+Mechanisms are adopted per real consumer; a mechanism with no consumer today is not built.
+
 - **Component Factory** replaces per-region registration helpers. One factory declaration produces the registered component, its props type, and its outlet. _Rejected on inspection_: `bind` also serves child components that are never registered, so a combined call would add a second registration path instead of replacing one, and the only factory-shaped glue in the client already lives in the tool presentation service. That stage became a smaller ownership fix instead.
-- **Chain hooks** replace hardcoded takeovers and wrapper ordering, so a later registration does not require editing the earlier one.
-- **HOC wrappers** carry cross-cutting presentation instead of repeating it per view.
+- **Chain hooks** apply only where a takeover already exists; today that is the approval panel replacing `conversation.composer-view`, handled in stage 3. No general chain mechanism is built ahead of a consumer.
+- **HOC wrappers** are not adopted. `bindView` already applies injection, locale and lifecycle to every registered view, and the client has no `withX` wrapper, so a second wrapping layer would duplicate it.
 - **Keyed and list seats** replace dedicated single-purpose outlets where the same shape already exists.
-- **Scope providers** for `session` and `session-maybe` replace prop drilling of conversation identity.
+- **Scope providers** for `session` and `session-maybe` arrive with the conversation view migration in stage 6, when the identity props it passes today disappear; no provider is built before that consumer moves.
 
 A mechanism from that list is adopted only where it deletes more than it adds. Adopting it with no consumer is not architecture improvement, it is a second unused abstraction. Each remaining mechanism is judged against the code its stage reaches, not in advance.
 
