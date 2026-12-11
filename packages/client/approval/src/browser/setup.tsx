@@ -44,7 +44,7 @@ function registerApprovals(ctx: Context) {
   const render = () => {
     const pending = approvals
       .getSnapshot()
-      .some(({ sessionId }) => sessionId === selection.activeConversation);
+      .approvals.some(({ sessionId }) => sessionId === selection.activeConversation);
     if (pending && !remove)
       remove = ctx.miniSlots.register('conversation.composer-view', View, { key: 'composer', priority: 1 });
     else if (!pending && remove) {

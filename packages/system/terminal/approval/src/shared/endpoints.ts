@@ -6,19 +6,22 @@ export const approvalEndpoints = {
     method: 'GET',
     path: '/api/approvals',
     input: Type.Object({}),
-    output: Type.Array(
-      Type.Object({
-        id: Type.String(),
-        sessionId: Type.String(),
-        title: Type.Union([
-          Type.String(),
-          Type.Object({ en: Type.String(), zh: Type.Optional(Type.String()) }),
-        ]),
-        source: Type.String(),
-        message: Type.String(),
-        expiresAt: Type.Integer({ minimum: 0 }),
-      }),
-    ),
+    output: Type.Object({
+      approvals: Type.Array(
+        Type.Object({
+          id: Type.String(),
+          sessionId: Type.String(),
+          title: Type.Union([
+            Type.String(),
+            Type.Object({ en: Type.String(), zh: Type.Optional(Type.String()) }),
+          ]),
+          source: Type.String(),
+          message: Type.String(),
+          expiresAt: Type.Integer({ minimum: 0 }),
+        }),
+      ),
+      time: Type.Integer({ minimum: 0 }),
+    }),
   }),
   decide: endpoint({
     method: 'POST',

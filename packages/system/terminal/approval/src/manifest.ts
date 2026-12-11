@@ -125,7 +125,7 @@ function setup(ctx: Context) {
             if (decision === 'deny') throw new ToolDenied('Execution denied by user');
             if (decision === 'expired')
               throw new ToolDenied(
-                'The user did not approve the command in time. Do not retry this command; ask the user before running it again.',
+                'The user did not approve the command in time. The command did not run; do not retry it. Stop and ask the user what to do next.',
               );
             validate();
             if (decision === 'session') save(sessionId, [...grants(sessionId), key]);

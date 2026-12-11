@@ -90,7 +90,7 @@ test('Approval owns decisions, grants, expiry and cancellation without Terminal'
   ctx.harnessConversationPermissions.set(id, 'normal');
   ctx.harnessApprovals.setMode(id, 'standard');
   await app.runtime.configuration.update([{ id: 'approval', config: { timeoutMs: 50 } }]);
-  t.mock.timers.enable({ apis: ['setTimeout'], now: 0 });
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 0 });
   const expired = invoke(id, 'expired-operation');
   await new Promise((done) => setImmediate(done));
   t.mock.timers.tick(49);
@@ -100,9 +100,10 @@ test('Approval owns decisions, grants, expiry and cancellation without Terminal'
   t.mock.timers.reset();
   const expiredContent = JSON.stringify((await expired).content);
   assert.match(expiredContent, /did not approve the command in time/);
-  assert.match(expiredContent, /do not retry this command/i);
-  assert.match(expiredContent, /ask the user before running it again/i);
-  assert.deepEqual((await request('/approvals')).body, []);
+  assert.match(expiredContent, /did not run/);
+  assert.match(expiredContent, /do not retry it/i);
+  assert.match(expiredContent, /ask the user what to do next/i);
+  assert.deepEqual((await request('/approvals')).body.approvals, []);
 });
 
 test('a child conversation follows the approval mode of the run that created it', async (t) => {
@@ -233,10 +234,11 @@ test(
       runTool(approvalTool(ctx, id), callId, {}, { signal: controller.signal }),
     );
     for (const approval of approvals) void approval.catch(() => {});
-    const { body: pending } = await waitUntil(
+    const { body: approvalsBody } = await waitUntil(
       () => request('/approvals'),
-      ({ body }) => body.length === 2,
+      ({ body }) => body.approvals.length === 2,
     );
+    const pending = approvalsBody.approvals;
     for (const mode of ['queue', 'steer', 'interrupt'] as const)
       assert.throws(
         () => execution.send(id, { message: 'Rejected input', mode, origin: { source: 'user' } }),

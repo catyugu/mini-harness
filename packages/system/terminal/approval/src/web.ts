@@ -13,7 +13,7 @@ function setup(ctx: Context) {
   changes.register('approval-mode');
   ctx.on('approval/changed', (id) => changes.invalidate('approvals', id));
   ctx.on('approval/mode-changed', (id) => changes.invalidate('approval-mode', id));
-  routes.register(endpoints.list, approvals.list);
+  routes.register(endpoints.list, () => ({ approvals: approvals.list(), time: Date.now() }));
   routes.register(endpoints.decide, ({ id, choice }) => {
     approvals.decide(id, choice);
     return { ok: true as const };

@@ -1,23 +1,56 @@
 import { expect } from '@playwright/test';
 import { addWebProfileEntries, browserTest as test, openApp } from '../support/browser.ts';
 
-test('the approval card counts down to its published deadline', async ({ page, launch }) => {
+test('the approval card counts down from the configured deadline', async ({ page, launch }) => {
   const { host } = await launch({
     reply: ({ messages }) =>
       messages.at(-1)?.content === 'Request approval' ? { tool: 'terminal_open', args: {} } : 'Continued',
     prepare(paths) {
-      addWebProfileEntries(paths, [{ id: 'approval', config: { timeoutMs: 10000 } }]);
+      addWebProfileEntries(paths, [{ id: 'approval', config: { timeoutMs: 120000 } }]);
     },
   });
+  await page.clock.install();
   await openApp(page, host);
+  await page.clock.pauseAt(new Date(Date.now() + 60_000));
   await page.getByRole('textbox', { name: 'Message', exact: true }).fill('Request approval');
   await page.getByRole('button', { name: 'Send', exact: true }).click();
   const countdown = page.getByRole('timer');
-  await expect(countdown).toHaveText(/^Expires in \d+ s$/);
-  const initial = Number(/^Expires in (\d+) s$/.exec((await countdown.textContent())?.trim() ?? '')?.[1]);
-  await expect(countdown).toHaveText(new RegExp(`^Expires in ${initial - 1} s$`), { timeout: 3000 });
+  await expect(countdown).toHaveText('Expires in 120 s', { timeout: 20000 });
+  await page.clock.fastForward(1000);
+  await expect(countdown).toHaveText('Expires in 119 s', { timeout: 10000 });
+  const refreshed = Promise.withResolvers<void>();
+  const continued = Promise.withResolvers<void>();
+  await page.route('**/api/approvals', async (route) => {
+    if (route.request().method() !== 'GET') return route.continue();
+    await refreshed.promise;
+    await route.continue();
+    continued.resolve();
+  });
   await page.getByRole('button', { name: 'Deny', exact: true }).click();
   await expect(countdown).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Deny', exact: true })).toHaveCount(0);
+  refreshed.resolve();
+  await continued.promise;
+  await page.unroute('**/api/approvals');
+});
+
+test('an elapsed approval stops showing before the server refresh', async ({ page, launch }) => {
+  const { host } = await launch({
+    reply: ({ messages }) =>
+      messages.at(-1)?.content === 'Request approval' ? { tool: 'terminal_open', args: {} } : 'Continued',
+    prepare(paths) {
+      addWebProfileEntries(paths, [{ id: 'approval', config: { timeoutMs: 120000 } }]);
+    },
+  });
+  await page.clock.install();
+  await openApp(page, host);
+  await page.clock.pauseAt(new Date(Date.now() + 60_000));
+  await page.getByRole('textbox', { name: 'Message', exact: true }).fill('Request approval');
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect(page.getByRole('timer')).toHaveText('Expires in 120 s', { timeout: 20000 });
+  await page.clock.fastForward(120000);
+  await expect(page.getByRole('timer')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Deny', exact: true })).toHaveCount(0);
 });
 
 test('mobile approvals replace the composer and retain message, attachment and question drafts', async ({

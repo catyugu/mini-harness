@@ -6,40 +6,53 @@ import { approvalChoices, type ApprovalChoice, type PendingApproval } from '@min
 import { isRunning } from '@mini-harness/conversation/stream';
 import type { SlotViewProps, PropsLocale, TranslateNS } from '@mini-harness/ui-slots/browser/api';
 
-function ApprovalExpiry({ expiresAt, t }: { expiresAt: number; t: TranslateNS<'approval'> }) {
-  const [now, setNow] = useState(Date.now);
+/** Count from the server deadline using the browser's monotonic clock, so clock skew cannot move it. */
+function remainingSeconds(expiresAt: number, time: number, received: number, now: number) {
+  return Math.max(0, Math.ceil((expiresAt - time - Math.max(0, now - received)) / 1000));
+}
+
+function useCountdown(expiresAt: number, time: number, received: number) {
+  const [now, setNow] = useState(() => performance.now());
   useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    const timer = window.setInterval(() => setNow(performance.now()), 1000);
     return () => clearInterval(timer);
   }, []);
-  const seconds = Math.max(0, Math.ceil((expiresAt - now) / 1000));
-  return (
-    <small className="ui-meta approval-expiry" role="timer">
-      {t('expiresIn', { seconds })}
-    </small>
-  );
+  return remainingSeconds(expiresAt, time, received, now);
 }
 
 function ApprovalCard({
   approval,
+  time,
+  received,
   signal,
   decide,
+  expire,
   t,
   text,
 }: {
   approval: PendingApproval;
+  time: number;
+  received: number;
   signal: AbortSignal;
   decide(approval: PendingApproval, choice: ApprovalChoice): Promise<void>;
+  expire(id: string): void;
   t: TranslateNS<'approval'>;
   text: PropsLocale<'approval'>['text'];
 }) {
   const [sending, setSending] = useState(false);
+  const seconds = useCountdown(approval.expiresAt, time, received);
+  useEffect(() => {
+    if (seconds === 0) expire(approval.id);
+  }, [approval.id, seconds, expire]);
+  if (seconds === 0) return null;
   return (
     <section className="approval-card ui-card ui-stack">
       <header className="approval-heading">
         <strong>{text(approval.title)}</strong>
         <small className="ui-meta">{approval.source}</small>
-        <ApprovalExpiry expiresAt={approval.expiresAt} t={t} />
+        <small className="ui-meta approval-expiry" role="timer">
+          {t('expiresIn', { seconds })}
+        </small>
       </header>
       <pre className="code-block">{approval.message}</pre>
       <div className="approval-actions">
@@ -81,6 +94,7 @@ export function approvalView(ctx: Context) {
           if (selection.activeConversation === approval.sessionId) report(error);
         }
       },
+      expire: (id: string) => approvals.expire(id),
       cancel: () => {
         const visit = current.signal;
         void current
@@ -91,9 +105,10 @@ export function approvalView(ctx: Context) {
           });
       },
     }),
-    function Approvals({ signal, useSelection, useApprovals, useSession, decide, cancel, t, text }) {
+    function Approvals({ signal, useSelection, useApprovals, useSession, decide, expire, cancel, t, text }) {
       const active = useSelection((value) => value.sessionId);
-      const pending = useApprovals((value) => value.filter(({ sessionId }) => sessionId === active));
+      const snapshot = useApprovals((value) => value);
+      const pending = snapshot.approvals.filter(({ sessionId }) => sessionId === active);
       const run = useSession((value) => value);
       return (
         <section className="approval-composer ui-stack">
@@ -102,8 +117,11 @@ export function approvalView(ctx: Context) {
               <ApprovalCard
                 key={approval.id}
                 approval={approval}
+                time={snapshot.time}
+                received={snapshot.received}
                 signal={signal}
                 decide={decide}
+                expire={expire}
                 t={t}
                 text={text}
               />
