@@ -15,7 +15,7 @@ export interface Option {
   content?: ReactNode;
   disabled?: boolean;
   className?: string;
-  style?: CSSProperties;
+  style?: CSSProperties | undefined;
   ariaLabel?: string;
   group?: { id: string; label: ReactNode };
 }
@@ -35,6 +35,7 @@ type OptionListProps = Rows & {
   label: string;
   role?: 'listbox' | 'menu' | 'presentation';
   className?: string;
+  hidden?: boolean;
   focus: 'direct' | 'active-descendant';
   autoFocus?: boolean;
   active?: string;
@@ -43,7 +44,6 @@ type OptionListProps = Rows & {
   onActiveChange?(id: string): void;
   onDismiss?(): void;
   activateOnTab?: boolean;
-  activateOnEnter?: boolean;
   ref?: Ref<OptionListHandle>;
 };
 const rowSelector =
@@ -55,6 +55,7 @@ export function OptionList({
   label,
   role = 'listbox',
   className = '',
+  hidden,
   focus,
   active,
   initial,
@@ -63,7 +64,6 @@ export function OptionList({
   onActiveChange,
   onDismiss,
   activateOnTab = false,
-  activateOnEnter = true,
   ref,
   ...rows
 }: OptionListProps) {
@@ -108,10 +108,7 @@ export function OptionList({
       onDismiss?.();
       return true;
     }
-    if (
-      (event.key === 'Enter' && activateOnEnter) ||
-      (event.key === 'Tab' && activateOnTab && !event.shiftKey)
-    ) {
+    if (event.key === 'Enter' || (event.key === 'Tab' && activateOnTab && !event.shiftKey)) {
       if (!item) return false;
       event.preventDefault();
       if (rows.items && item.dataset.optionId !== undefined)
@@ -178,6 +175,7 @@ export function OptionList({
   return (
     <div
       id={id}
+      hidden={hidden}
       ref={host}
       role={role}
       aria-label={role === 'presentation' ? undefined : label}

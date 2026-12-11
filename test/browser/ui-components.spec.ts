@@ -53,7 +53,7 @@ export function apply(ctx) {
     return jsxs('form', { 'aria-label':'Selection fixture', style:{position:'fixed',top:'240px',left:'16px',width:'280px',zIndex:5},
       onSubmit(event){event.preventDefault();setSaved(String(new FormData(event.currentTarget).get('fruit')));},
       children:[
-        jsx(Field,{label:'Fruit',children:jsx(Select,{signal,label:'Fruit',name:'fruit',defaultValue:'alpha',options:[
+        jsx(Field,{label:'Fruit',description:'Choose a fruit for this form.',children:jsx(Select,{signal,label:'Fruit',name:'fruit',defaultValue:'alpha',options:[
           {value:'alpha',label:'Alpha'},{value:'beta',label:'Beta',disabled:true},{value:'gamma',label:'Gamma'},{value:'delta',label:'Delta'},
         ]})}),
         jsx(Button,{type:'submit',children:'Read selection'}),jsx('output',{'aria-label':'Saved selection',children:saved}),
@@ -111,7 +111,8 @@ export function apply(ctx) {
   await expect(more).toBeHidden();
   await expect(details).toBeFocused();
   await expect(draft).toHaveValue('Unsaved input');
-  const select = page.getByRole('combobox', { name: 'Fruit' });
+  const select = page.getByRole('combobox', { name: 'Fruit', exact: true });
+  await expect(select).toHaveAccessibleDescription('Choose a fruit for this form.');
   await select.focus();
   await page.keyboard.press('ArrowDown');
   await expect(page.getByRole('option', { name: 'Alpha' })).toBeFocused();

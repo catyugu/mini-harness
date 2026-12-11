@@ -784,3 +784,65 @@ test('native conversation composition preserves navigation, text gestures and re
   expect(disposed.frames).toBe(disposed.frameReleases);
   expect(errors).toEqual([]);
 });
+
+test('controlled approval cards isolate request replacement and caller decisions', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  const bundle = buildSync({
+    entryPoints: ['packages/client/approval/tests/card.fixture.tsx'],
+    define: { 'import.meta.url': JSON.stringify('http://fixture.test/approval.js') },
+    outfile: 'approval-fixture.js',
+    bundle: true,
+    platform: 'browser',
+    format: 'iife',
+    write: false,
+  });
+  await page.setContent('<div id="viewRoot"></div>');
+  for (const file of bundle.outputFiles) {
+    if (file.path.endsWith('.css')) await page.addStyleTag({ content: file.text });
+    else await page.addScriptTag({ content: file.text });
+  }
+  await page.addStyleTag({ path: 'packages/client/approval/src/browser/style.css' });
+  const allow = page.getByRole('button', { name: 'Allow caller request', exact: true });
+  const persistent = page.getByRole('button', { name: 'Always allow', exact: true });
+  await expect(page.getByText('caller-session:tool-first')).toBeVisible();
+  await expect(persistent).toBeEnabled();
+  await allow.evaluate((button: HTMLButtonElement) => {
+    button.click();
+    button.click();
+  });
+  expect(await page.evaluate(() => window.approvalCard.calls())).toEqual(['first:allow']);
+  await expect(allow).toBeDisabled();
+  await page.evaluate(() => window.approvalCard.request('second', false, true));
+  await expect(page.getByRole('heading', { name: 'Request second' })).toBeVisible();
+  await expect(persistent).toHaveCount(0);
+  await page.evaluate(() => window.approvalCard.settle('first', 'Old request failed'));
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await expect(allow).toBeEnabled();
+  await allow.click();
+  await page.evaluate(() => window.approvalCard.settle('second', 'Retry this request'));
+  await expect(page.getByRole('alert')).toHaveText('Retry this request');
+  await expect(allow).toBeEnabled();
+  await allow.click();
+  await page.evaluate(() => window.approvalCard.settle('second'));
+  await expect(allow).toBeDisabled();
+  await page.evaluate(() => window.approvalCard.request('third', true, false));
+  await expect(allow).toBeDisabled();
+  await page.evaluate(() => window.approvalCard.request('third', true, true));
+  await persistent.click();
+  await page.evaluate(() => window.approvalCard.settle('third'));
+  await page.evaluate(() => window.approvalCard.request('fourth', false, true));
+  const body = page.locator('.approval-card [tabindex="0"]');
+  await body.focus();
+  await body.press('Escape');
+  expect(await page.evaluate(() => window.approvalCard.calls())).toEqual([
+    'first:allow',
+    'second:allow',
+    'second:allow',
+    'third:always',
+    'fourth:reject',
+  ]);
+  await page.evaluate(() => window.approvalCard.dispose());
+  await expect(page.locator('#viewRoot')).toBeEmpty();
+  expect(errors).toEqual([]);
+});

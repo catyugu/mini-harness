@@ -9,10 +9,10 @@ import { ProviderEditor } from './provider-editor.tsx';
 
 const removable = (provider: ProviderInfo) =>
   provider.custom || provider.storedCredential || provider.endpointCustomized || provider.modelsCustomized;
-const listed = (provider: ProviderInfo) => provider.enabled && (provider.configured || removable(provider));
+const listed = (provider: ProviderInfo) => provider.enabled && (provider.ready || removable(provider));
 
 function providerStatus(provider: ProviderInfo, t: TranslateNS<'providers'>) {
-  if (provider.configured) return t('modelCount', { count: provider.models.length });
+  if (provider.ready) return t('modelCount', { count: provider.models.length });
   return t(provider.canSetKey ? 'apiKeyNeeded' : 'authenticationRequired');
 }
 
@@ -150,8 +150,8 @@ export function ProviderManager({
             />
             <Slot
               name="settings.models.provider-card"
-              entryKey={provider.id}
-              owner={{ provider, configured: provider.configured, keyConfigured: provider.storedCredential }}
+              entryKey={provider.adapter}
+              owner={{ provider, configured: provider.configured, keyConfigured: provider.keyConfigured }}
             />
             {editing === provider.entryId && editor(provider)}
           </article>

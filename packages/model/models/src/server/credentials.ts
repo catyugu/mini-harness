@@ -49,8 +49,14 @@ export class PiCredentials {
     this.writes = pending.catch(() => {});
     return pending;
   }
-  async key(provider: CatalogProvider) {
+  async key(provider: CatalogProvider, signal: AbortSignal) {
     const stored = await this.store.read(provider.id);
+    // The API-key resolver checks its own ambient source; an OAuth grant is not an API key.
+    if (provider.discoveryKey) {
+      const credential = stored?.type === 'api_key' ? stored : undefined;
+      return provider.discoveryKey(credential, signal);
+    }
+    signal.throwIfAborted();
     return (
       (stored?.type === 'api_key' ? stored.key : undefined) ??
       (provider.apiKeyEnv ? this.document.resolve(provider.apiKeyEnv) : undefined)

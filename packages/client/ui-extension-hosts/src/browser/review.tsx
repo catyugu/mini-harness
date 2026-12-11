@@ -1,13 +1,55 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Context } from 'mini-harness/cordis';
 import type { Observable } from '@mini-harness/ui-runtime/observable';
 import type { FactoryViewProps, PropsLocale, SlotViewProps } from '@mini-harness/ui-slots/browser/api';
 import { Slot } from '@mini-harness/ui-slots/browser/slot';
-import { Button, DisclosureRow, Field, FileTypeIcon, PanelHeader, Select } from '@mini-harness/ui-components';
+import {
+  Button,
+  DisclosureRow,
+  Field,
+  FileTypeIcon,
+  IconButton,
+  Menu as PopupMenu,
+  PanelHeader,
+  Select,
+} from '@mini-harness/ui-components';
 import type { ChangesTarget, LineAnnotation, LineSelection, ReviewFile, ReviewProps } from './api.ts';
 
 const keepToolbar = () => {};
 const requestState = { open: 'requestOpen', closed: 'requestClosed', merged: 'requestMerged' } as const;
+
+function Toolbar({ target, signal, label }: { target: ChangesTarget; signal: AbortSignal; label: string }) {
+  const root = useRef<HTMLDivElement>(null);
+  const [narrow, setNarrow] = useState<boolean>();
+  useEffect(() => {
+    // Width chooses the contribution contract. CSS hiding would mount both owners.
+    const observer = new ResizeObserver(([entry]) => setNarrow(entry!.contentRect.width < 480));
+    observer.observe(root.current!);
+    return () => observer.disconnect();
+  }, []);
+  return (
+    <div ref={root} className="ui-actions">
+      {narrow === false && (
+        <Slot
+          name="forge.changes.toolbar"
+          signal={signal}
+          owner={{ target, form: 'bar', close: keepToolbar }}
+        />
+      )}
+      {narrow && (
+        <PopupMenu
+          signal={signal}
+          label={label}
+          trigger={(trigger) => <IconButton {...trigger} name="ellipsis" label={label} />}
+        >
+          {({ signal, close }) => (
+            <Slot name="forge.changes.toolbar" signal={signal} owner={{ target, form: 'menu', close }} />
+          )}
+        </PopupMenu>
+      )}
+    </div>
+  );
+}
 
 function matchesLine(annotation: LineAnnotation, file: ReviewFile, side: 'L' | 'R', line: number) {
   if (annotation.digest !== undefined && annotation.digest !== file.digest) return false;
@@ -54,7 +96,7 @@ function CommentForm({
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string>();
   const pending = useRef<symbol>(undefined);
-  useEffect(
+  useLayoutEffect(
     () => () => {
       pending.current = undefined;
     },
@@ -67,7 +109,9 @@ function CommentForm({
     setBusy(true);
     setFailure(undefined);
     void Promise.resolve()
-      .then(() => deliver(draft))
+      .then(() => {
+        if (pending.current === operation && !signal.aborted) return deliver(draft);
+      })
       .then(
         (error) => {
           if (pending.current !== operation || signal.aborted) return;
@@ -143,11 +187,18 @@ export function registerReview(ctx: Context) {
   );
   slots.register(
     'forge.review.conversation',
-    function ReviewConversation({ headline, workspaceId, scope, signal }) {
+    function ReviewConversation({ headline, workspaceId, onWorkspaceSelected, scope, signal }) {
       return (
         <section className="ui-extension-chat">
           <h4>{headline}</h4>
-          <Conversation workspaceId={workspaceId} scope={scope} signal={signal} hideChrome view="chat" />
+          <Conversation
+            workspaceId={workspaceId}
+            onWorkspaceSelected={onWorkspaceSelected}
+            scope={scope}
+            signal={signal}
+            hideChrome
+            view="chat"
+          />
         </section>
       );
     },
@@ -203,9 +254,7 @@ export function registerReview(ctx: Context) {
           )}
           {view === 'changes' && (
             <>
-              <div className="ui-actions">
-                <Slot name="forge.changes.toolbar" owner={{ target, form: 'bar', close: keepToolbar }} />
-              </div>
+              <Toolbar target={target} signal={signal} label={t('changeActions')} />
               {files.map((file) => {
                 const entries = annotations[file.path] ?? [];
                 const unmatched = entries.filter(
@@ -278,7 +327,15 @@ export function registerReview(ctx: Context) {
               })}
               {selection && (
                 <CommentForm
-                  key={JSON.stringify(selection)}
+                  key={JSON.stringify([
+                    scope.sessionId,
+                    source.kind,
+                    source.kind === 'change' ? source.url : '',
+                    selection.path,
+                    selection.side,
+                    selection.startLine,
+                    selection.endLine,
+                  ])}
                   {...props}
                   target={target}
                   selection={selection}

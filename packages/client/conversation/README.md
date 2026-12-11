@@ -20,6 +20,8 @@ Command completion does not take a departed view back to its source Session. `co
 
 Callback commands receive one `ComposerCommandContext`: the originating scoped `composer`, `scope`, `workspaceId`, lifetime `signal` and `source` form. A view passes its own form to `model.send(form)` and `model.completer(trigger, form)`; callback commands never discover another occurrence through the selected session or document queries. Plain-message submission may omit the form; a callback command reports a localized error without a source. Native named form controls are the public UI invokers: `attachments` is the file input and Models contributes its `model` trigger. A replacement composer can supply these controls, and plugins can document additional names. Domain commands such as `/compact` use the explicit scope and ignore the form.
 
+Completion rows, option IDs, enabled traversal, scrolling and keyboard handling use the shared `OptionList`. The existing Suggestions snapshot remains the sole owner of the list and selected item. Composer decides whether Enter executes a command or delegates to the current completion.
+
 ## Views and extensions
 
 Renderer binds services after commit and injects snapshot selectors, commands and localized text into React views. React owns local interaction state, while the Session and Composer services own business state. The [history contract](src/browser/history-api.tsx) declares the replaceable history renderer, plugin-owned record renderers and message-footer actions. The Composer contract declares command/completion contributions and composition slots. [Session Helper](../session-helper/README.md) implements copy, edit and fork through those public contracts.

@@ -6,13 +6,13 @@ This browser plugin presents the shared model directory and provider configurati
 
 The factory owns these extension positions:
 
-| Slot                               | Kind           | Owner data                                                                           |
-| ---------------------------------- | -------------- | ------------------------------------------------------------------------------------ |
-| `conversation.input.model.options` | list           | `locked`, `dismiss`, `reportFailure`, `openPane({key,title})`                        |
-| `conversation.input.model.pane`    | keyed          | `locked`, `dismiss`, `reportFailure`                                                 |
-| `conversation.input.model.label`   | single, inline | provider identity/name, exact model, `placement` (`trigger` or `option`), `selected` |
+| Slot                               | Kind           | Owner data                                                                                   |
+| ---------------------------------- | -------------- | -------------------------------------------------------------------------------------------- |
+| `conversation.input.model.options` | list           | `locked`, `dismiss`, `reportFailure`, `openPane({key,title})`                                |
+| `conversation.input.model.pane`    | keyed          | `locked`, `dismiss`, `reportFailure`                                                         |
+| `conversation.input.model.label`   | single, inline | provider identity/name, exact model, `placement` (`trigger`, `menu` or `option`), `selected` |
 
-Their scope is `session-maybe`, so the same factory works for an existing conversation, an empty workspace draft and a root settings form. Model labels stay noninteractive. Option contributions render keyboard reachable menu items and identify their pane button with `data-model-menu-pane`; a pane can provide an autofocus control. Escape returns to its originating menu item before a subsequent Escape dismisses the picker. Failure feedback belongs to that picker occurrence.
+Their scope is `session-maybe`, so the same factory works for an existing conversation, an empty workspace draft and a root settings form. Model labels stay noninteractive. The shared popup opening owns the option and pane contributions' signal; closed pickers mount neither. Option contributions render keyboard reachable menu items. A pane can provide an autofocus control; otherwise its section receives focus. Escape or Shift+Tab from the first focus target returns to the originating menu item before a subsequent Escape dismisses the picker. Failure feedback belongs to the picker occurrence and remains visible when reported after its menu closes. Composer controls consume the originating draft's `locked` input contract; they do not infer a second lock from global selection.
 
 The `settings.section` contribution with ID `models` owns:
 
@@ -22,6 +22,6 @@ The `settings.section` contribution with ID `models` owns:
 | `settings.models.sign-in`       | single | `complete`, `useApiKey`                 |
 | `settings.models.footer`        | list   | none                                    |
 
-Provider-card keys are provider route IDs. Mini-harness has no separate adapter namespace; both saved provider rows and a selected add-provider draft expose the same route key. The optional sign-in choice is mounted before the credential editor; its fallback opens that editor directly, and it contains no bundled commercial login integration. The footer follows the add controls. Registration metadata supplies the settings navigation label and icon; there is no parallel section registry.
+Provider-card keys are the backend's actual adapter family, so several configured routes share the same card contribution. `configured` means an accepted provider configuration exists; `keyConfigured` means an API key resolves for that connection, independently of stored OAuth credentials or authentication readiness. The directory uses the separate `ready` fact to display availability. The optional sign-in choice is mounted before the credential editor; its fallback opens that editor directly, and it contains no bundled commercial login integration. The footer follows the add controls. Registration metadata supplies the settings navigation label and icon; there is no parallel section registry.
 
 The provider editor uses shared `Field`, `Select`, `DisclosureRow`, `PanelHeader`, buttons and dialogs. Drag hit testing remains local to the catalog because pointer coordinates determine an actual insertion point. Browser tests cover provider save/discovery/protocol changes, actual extension mounts, picker independence and keyboard pane navigation.

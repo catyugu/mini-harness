@@ -164,7 +164,7 @@ function EditorForm({
       !provider &&
       selected &&
       selected.enabled &&
-      !selected.configured &&
+      !selected.ready &&
       !key &&
       !endpoint.trim() &&
       definitions === undefined
@@ -327,18 +327,18 @@ function EditorForm({
                     name="key"
                     type="password"
                     autoComplete="new-password"
-                    placeholder={t(selected?.storedCredential ? 'keepSavedKey' : 'enterApiKey')}
+                    placeholder={t(selected?.keyConfigured ? 'keepSavedKey' : 'enterApiKey')}
                   />
                 </Field>
               )}
               {!provider && selected && (
                 <Slot
                   name="settings.models.provider-card"
-                  entryKey={selected.id}
+                  entryKey={selected.adapter}
                   owner={{
                     provider: selected,
                     configured: selected.configured,
-                    keyConfigured: selected.storedCredential,
+                    keyConfigured: selected.keyConfigured,
                   }}
                 />
               )}

@@ -34,7 +34,7 @@ export interface ModelMenuOptions extends ModelMenuControls {
 export interface ModelLabelOwner {
   provider: Pick<import('@mini-harness/models/providers').ProviderInfo, 'id' | 'name'>;
   model: import('@mini-harness/llm/vocabulary').ModelSummary;
-  placement: 'trigger' | 'option';
+  placement: 'trigger' | 'menu' | 'option';
   selected: boolean;
 }
 declare module '@mini-harness/ui-slots/browser/api' {

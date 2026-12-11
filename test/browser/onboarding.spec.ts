@@ -107,19 +107,29 @@ test('model factories and provider extension slots mount in their actual owners'
         `
 import {jsx,jsxs} from 'react/jsx-runtime';
 import {useState} from 'react';
-export const inject=['miniSlots','miniModels'];
+export const inject=['miniSlots','miniModels','locale'];
 export function apply(ctx){
  const Picker=ctx.miniSlots.factory('models.picker');
+ let live=0; document.body.dataset.modelMenuBindings='0';
+ const lease=(_owner,signal)=>{document.body.dataset.modelMenuBindings=String(++live);signal.addEventListener('abort',()=>document.body.dataset.modelMenuBindings=String(--live),{once:true});return {};};
  function Instance({name}){const [choice,select]=useState(null);return jsx(Picker,{label:name,emptyLabel:name,choice,select});}
  ctx.miniSlots.register('shell.overlay',()=>jsxs('section',{'aria-label':'Independent pickers',style:{position:'fixed',top:60,left:20,zIndex:5},children:[jsx(Instance,{name:'First picker'}),jsx(Instance,{name:'Second picker'})]}),{id:'model-fixtures'});
- ctx.miniSlots.register('conversation.input.model.options',({openPane})=>jsx('button',{type:'button',role:'menuitem','data-model-menu-pane':'fixture',onClick:()=>openPane({key:'fixture',title:'Model detail fixture'}),children:'Open model detail'}),{id:'fixture-options'});
+ ctx.miniSlots.register('conversation.input.model.options',ctx.miniSlots.bind(lease,'common')(({openPane})=>jsxs('div',{children:[jsx('button',{type:'button',role:'menuitem',onClick:()=>openPane({key:'fixture',title:'Model detail fixture'}),children:'Open model detail'}),jsx('button',{type:'button',role:'menuitem',onClick:()=>openPane({key:'plain',title:'Plain model detail'}),children:'Open plain detail'})]})),{id:'fixture-options'});
  ctx.miniSlots.register('conversation.input.model.pane',({reportFailure})=>jsxs('div',{children:[jsx('input',{'aria-label':'Pane draft',autoFocus:true}),jsx('button',{type:'button',onClick:()=>reportFailure('Selection fixture failure'),children:'Report failure'})]}),{key:'fixture'});
+ ctx.miniSlots.register('conversation.input.model.pane',({dismiss,reportFailure})=>jsx('button',{type:'button',onClick:()=>{dismiss();Promise.resolve().then(()=>reportFailure('Failure after dismissal'));},children:'Finish outside'}),{key:'plain'});
  ctx.miniSlots.register('conversation.input.model.label',({model,placement})=>jsx('span',{children:placement+' '+model.name}),{});
- ctx.miniSlots.register('settings.models.provider-card',({provider,configured,keyConfigured})=>jsx('p',{children:'Provider extension '+provider.id+' '+configured+' '+keyConfigured}),{key:'local-mock'});
+ ctx.miniSlots.register('settings.models.provider-card',({provider,configured,keyConfigured})=>jsx('p',{children:'Provider extension '+provider.id+' '+configured+' '+keyConfigured}),{key:'llm-pi-ai'});
  ctx.miniSlots.register('settings.models.sign-in',({useApiKey})=>jsx('button',{type:'button',onClick:useApiKey,children:'Use API credential'}),{});
  ctx.miniSlots.register('settings.models.footer',()=>jsx('p',{children:'Model settings footer'}),{id:'fixture-footer'});
 }`,
       );
+      const provider = readProviderConfiguration(paths.home);
+      writeProviderConfiguration(paths.home, {
+        ...provider,
+        id: 'unkeyed-route',
+        name: 'Unkeyed route',
+        apiKeyEnv: 'MISSING_FIXTURE_KEY',
+      });
       installClientFixture(paths, 'models-fixture');
       addWebProfileEntries(paths, [{ insert: [{ id: 'models-fixture', name: 'models-fixture' }] }]);
     },
@@ -127,7 +137,9 @@ export function apply(ctx){
   await openApp(page, host);
   const first = page.getByRole('button', { name: 'First picker', exact: true });
   const second = page.getByRole('button', { name: 'Second picker', exact: true });
+  await expect(page.locator('body')).toHaveAttribute('data-model-menu-bindings', '0');
   await first.click();
+  await expect(page.locator('body')).toHaveAttribute('data-model-menu-bindings', '1');
   await page.getByRole('menuitem', { name: 'Open model detail' }).click();
   await expect(page.getByRole('textbox', { name: 'Pane draft' })).toBeFocused();
   await page.getByRole('textbox', { name: 'Pane draft' }).fill('Owned by first');
@@ -140,6 +152,18 @@ export function apply(ctx){
   await page.keyboard.press('Home');
   await page.keyboard.press('Enter');
   await expect(first).toContainText('trigger Mock Model');
+  await expect(page.locator('body')).toHaveAttribute('data-model-menu-bindings', '0');
+  await first.click();
+  await expect(page.getByText('menu Mock Model', { exact: true })).toBeVisible();
+  await page.getByRole('menuitem', { name: 'Open plain detail' }).click();
+  await expect(page.getByRole('dialog', { name: 'Plain model detail', exact: true })).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(page.getByRole('menuitem', { name: 'Open plain detail' })).toBeFocused();
+  await page.getByRole('menuitem', { name: 'Open plain detail' }).click();
+  await page.getByRole('button', { name: 'Finish outside' }).click();
+  await expect(first).toBeFocused();
+  await expect(page.getByRole('alert')).toHaveText('Failure after dismissal');
+  await expect(page.locator('body')).toHaveAttribute('data-model-menu-bindings', '0');
   await expect(second).toHaveText('Second picker');
   await second.click();
   await expect(page.getByRole('combobox', { name: 'Search models' })).toHaveValue('');
@@ -153,7 +177,8 @@ export function apply(ctx){
     .getByRole('dialog', { name: 'Settings' })
     .getByRole('button', { name: 'Model', exact: true })
     .click();
-  await expect(page.getByText(/^Provider extension local-mock true (true|false)$/)).toBeVisible();
+  await expect(page.getByText('Provider extension local-mock true true', { exact: true })).toBeVisible();
+  await expect(page.getByText('Provider extension unkeyed-route true false', { exact: true })).toBeVisible();
   await expect(page.getByText('Model settings footer')).toBeVisible();
   await page.getByRole('button', { name: 'Add provider', exact: true }).click();
   await page.getByRole('button', { name: 'Use API credential' }).click();

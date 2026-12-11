@@ -110,6 +110,7 @@ export function Menu(props: PopupProps) {
         <OptionList
           label={props.label}
           role="presentation"
+          className="ui-menu"
           focus="direct"
           initial={opening.edge}
           onDismiss={opening.close}

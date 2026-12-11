@@ -83,25 +83,30 @@ export class ProviderAdministration implements ProviderAdministrationPort {
     const disabled = [...this.disabled()].find((entry) => entry.entryId === entryId);
     return disabled && { ...disabled, enabled: false };
   }
-  providers() {
+  async providers(signal = AbortSignal.timeout(5000)) {
+    const request = AbortSignal.any([signal, AbortSignal.timeout(5000)]);
     const active = [...this.entries].map(([entryId, { id, provider }]) =>
       provider.info(
         entryId,
         this.ctx.harnessProfile.configuration(id).version,
         this.pi.templates.get(provider.catalog.id),
+        request,
       ),
     );
-    return [
+    const result = await Promise.all([
       ...active,
-      ...[...this.disabled()].map(({ id, entryId, config, catalog }) => ({
+      ...[...this.disabled()].map(async ({ id, entryId, config, catalog }) => ({
         ...providerDetails(catalog, config, this.pi.templates.get(catalog.id)),
         entryId,
         version: this.ctx.harnessProfile.configuration(id).version,
         enabled: false,
-        configured: false,
+        ready: false,
+        keyConfigured: Boolean(await this.pi.credentials.key(catalog, request)),
         storedCredential: this.pi.credentials.stored(catalog.id) !== undefined,
       })),
-    ];
+    ]);
+    request.throwIfAborted();
+    return result;
   }
   defaultModels(id: string) {
     const native = this.pi.templates.get(id);
@@ -212,7 +217,7 @@ export class ProviderAdministration implements ProviderAdministrationPort {
         key =
           (provider.discoveryKey
             ? await provider.discoveryKey(stored, signal)
-            : await this.pi.credentials.key(provider)) ?? '';
+            : await this.pi.credentials.key(provider, signal)) ?? '';
     }
     return discover({ api, baseUrl }, key, signal);
   }

@@ -762,7 +762,7 @@ export function apply(ctx) {
     `
 export const inject = ['harnessProviderAdministration'];
 export async function apply(ctx) {
-  const provider = ctx.harnessProviderAdministration.providers().find(({ id }) => id === 'local-mock');
+  const provider = (await ctx.harnessProviderAdministration.providers()).find(({ id }) => id === 'local-mock');
   await ctx.harnessProviderAdministration.removeProvider(provider);
   throw new Error('Rejected graph');
 }

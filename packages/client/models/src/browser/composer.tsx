@@ -67,12 +67,14 @@ export function registerModelControls(ctx: Context) {
       'off',
       ...(choice?.thinkingLevels ?? []).filter((level) => level !== 'off'),
     ];
+    const currentThinking = thinking && levels.includes(thinking) ? thinking : null;
     return (
       <div className="model-controls ui-row">
         <Picker name="model" choice={choice ?? null} select={select} variant="quiet" disabled={locked} />
         {levels.length > 1 && (
           <Select
             label={t('thinking')}
+            aria-label={t('thinking') + ': ' + t(currentThinking ?? 'default')}
             signal={signal}
             disabled={locked}
             variant="quiet"
@@ -80,7 +82,7 @@ export function registerModelControls(ctx: Context) {
               { value: null, label: t('default') },
               ...levels.map((value) => ({ value, label: t(value) })),
             ]}
-            value={thinking && levels.includes(thinking) ? thinking : null}
+            value={currentThinking}
             onChange={think}
           />
         )}

@@ -169,7 +169,7 @@ test('workspace references and uploaded files stay with their conversation draft
   await suggestions(page).getByRole('option', { name: 'notes.md', exact: true }).click();
   await draft.getByRole('button', { name: 'notes.md', exact: true }).click();
   const panel = page.getByRole('complementary', { name: 'Workspace panel' });
-  await expect(panel.getByRole('heading', { name: 'Notes' })).toBeVisible();
+  await expect(panel.getByRole('heading', { name: 'Notes', exact: true })).toBeVisible();
   await panel.getByRole('button', { name: 'Close workspace panel' }).click();
 
   await draft.fill('Read this /skill:review /file');

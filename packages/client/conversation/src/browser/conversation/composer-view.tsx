@@ -1,6 +1,14 @@
 import { Slot } from '@mini-harness/ui-slots/browser/slot';
 import { useId, useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from 'react';
-import { Icon, IconButton, OverflowActions, FileTypeIcon, Button } from '@mini-harness/ui-components';
+import {
+  Icon,
+  IconButton,
+  OverflowActions,
+  OptionList,
+  type OptionListHandle,
+  FileTypeIcon,
+  Button,
+} from '@mini-harness/ui-components';
 import type {
   FactoryViewProps,
   SlotProps,
@@ -23,47 +31,47 @@ function SuggestionList({
   state: { entries, selected, emptyText, error },
   host,
   highlight,
+  dismiss,
   t,
   text,
   formatError,
 }: {
   id: string;
   state: Suggestions;
-  host: RefObject<HTMLDivElement | null>;
+  host: RefObject<OptionListHandle | null>;
   highlight(index: number): void;
+  dismiss(): void;
   t: TranslateNS<'conversation'>;
   text: PropsLocale<'conversation'>['text'];
   formatError: PropsLocale<'conversation'>['formatError'];
 }) {
   const notice = error === undefined ? emptyText : formatError(error);
   return (
-    <div
+    <OptionList
       id={id}
+      label={t('inputSuggestions')}
       className="suggestions"
-      role="listbox"
-      aria-label={t('inputSuggestions')}
-      ref={host}
       hidden={!entries.length && !notice}
-    >
-      {entries.map((entry, index) => {
-        const action = entry.expanded ? t('collapseFolder') : t('expandFolder');
-        return (
-          <button
-            type="button"
-            tabIndex={-1}
-            key={index}
-            id={id + '-option-' + index}
-            className={entry.file ? 'ui-option reference-option' : 'ui-option'}
-            role="option"
-            aria-selected={index === selected}
-            aria-label={entry.expanded === undefined ? undefined : entry.label + action}
-            style={
-              entry.file ? ({ '--file-depth': Math.min(entry.depth ?? 0, 8) } as CSSProperties) : undefined
-            }
-            onMouseDown={(event) => event.preventDefault()}
-            onPointerMove={() => highlight(index)}
-            onClick={() => entry.run()}
-          >
+      ref={host}
+      focus="active-descendant"
+      active={String(selected)}
+      selected={String(selected)}
+      onActiveChange={(id) => highlight(Number(id))}
+      onSelect={(id, { tab }) => entries[Number(id)]?.run(tab)}
+      onDismiss={dismiss}
+      activateOnTab
+      items={entries.map((entry, index) => ({
+        id: String(index),
+        label: entry.label,
+        ariaLabel: entry.file
+          ? entry.label
+          : [entry.label, entry.group && text(entry.group), entry.description && text(entry.description)]
+              .filter(Boolean)
+              .join(' '),
+        className: entry.file ? 'reference-option' : '',
+        style: entry.file ? ({ '--file-depth': Math.min(entry.depth ?? 0, 8) } as CSSProperties) : undefined,
+        content: (
+          <>
             {entry.expanded !== undefined && (
               <Icon
                 name="chevron"
@@ -74,15 +82,16 @@ function SuggestionList({
             <strong>{entry.label}</strong>
             {entry.group && <small className="suggestion-group">{text(entry.group)}</small>}
             {entry.description && <small className="suggestion-description">{text(entry.description)}</small>}
-          </button>
-        );
-      })}
+          </>
+        ),
+      }))}
+    >
       {!entries.length && notice && (
         <p className="suggestions-empty hint" role="status">
           {notice}
         </p>
       )}
-    </div>
+    </OptionList>
   );
 }
 
@@ -316,7 +325,7 @@ export function registerComposer(ctx: Context) {
         Boolean(revision && !run?.data?.timeline.some(({ id }) => id === revision.sourceEntryId));
       const suggestionId = useId();
       const form = useRef<HTMLFormElement>(null),
-        suggestions = useRef<HTMLDivElement>(null),
+        suggestions = useRef<OptionListHandle>(null),
         editorHost = useRef<HTMLDivElement>(null);
       const controller = useRef<ReturnType<typeof createComposer>>(null);
       const [suggestionState, setSuggestions] = useState(emptySuggestions);
@@ -331,7 +340,7 @@ export function registerComposer(ctx: Context) {
       useLayoutEffect(() => {
         const lifetime = new AbortController();
         controller.current = mountEditor(
-          { form: form.current!, suggestions: suggestions.current!, host: editorHost.current! },
+          { form: form.current!, suggestions: suggestions.current!.element, host: editorHost.current! },
           setSuggestions,
           AbortSignal.any([signal, lifetime.signal]),
         );
@@ -360,7 +369,9 @@ export function registerComposer(ctx: Context) {
           data-activity-expanded={expanded}
           aria-disabled={ownerDisabled}
           ref={form}
-          onKeyDownCapture={(event) => controller.current?.keydown(event, suggestionState)}
+          onKeyDownCapture={(event) =>
+            controller.current?.keydown(event, suggestionState, suggestions.current)
+          }
           onSubmit={(event) => {
             event.preventDefault();
             if (!signal.aborted && !cannotSend) void send(event.currentTarget);
@@ -410,6 +421,7 @@ export function registerComposer(ctx: Context) {
             formatError={formatError}
             state={suggestionState}
             host={suggestions}
+            dismiss={() => controller.current?.dismissSuggestions()}
             highlight={(selected) =>
               setSuggestions((previous) =>
                 previous.selected === selected ? previous : { ...previous, selected },

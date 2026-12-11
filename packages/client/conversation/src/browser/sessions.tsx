@@ -1,7 +1,7 @@
 import type { SessionSearchResult } from '@mini-harness/sessions/identity';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Slot } from '@mini-harness/ui-slots/browser/slot';
-import { Button, IconButton, usePopover } from '@mini-harness/ui-components';
+import { Button, IconButton, Menu, Popup } from '@mini-harness/ui-components';
 import type { TranslateNS } from '@mini-harness/ui-slots/browser/api';
 import type { SessionSummary } from '@mini-harness/conversation/stream';
 import { isRunning } from '@mini-harness/conversation/stream';
@@ -145,47 +145,59 @@ export function SessionTree({
   );
 }
 
-const placement = {};
 function SessionMenu({ options, row }: { options: SessionTreeOptions; row: SessionRowProps }) {
-  const menu = usePopover(options.signal, placement);
+  const label = options.t('actionsFor', { name: row.title });
   return (
-    <>
-      <IconButton
-        ref={menu.trigger}
-        name="ellipsis"
-        label={options.t('actionsFor', { name: row.title })}
-        aria-haspopup="menu"
-        onClick={() => menu.show()}
-      />
-      <div ref={menu.panel} className="ui-popover workspace-menu" popover="auto" role="menu">
-        <Slot name="sidebar.workspaces.session.menu.item" owner={{ ...row, dismiss: menu.hide }} />
-      </div>
-    </>
+    <Menu
+      signal={options.signal}
+      label={label}
+      className="workspace-menu"
+      trigger={(props) => <IconButton {...props} name="ellipsis" label={label} />}
+    >
+      {({ signal, close }) => (
+        <Slot
+          name="sidebar.workspaces.session.menu.item"
+          signal={signal}
+          owner={{ ...row, dismiss: close }}
+        />
+      )}
+    </Menu>
   );
 }
 function SessionHover({ options, item }: { options: SessionTreeOptions; item: SessionSummary }) {
-  const card = usePopover(options.signal, placement);
+  const anchor = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
+  const label = options.t('sessionDetails');
   return (
     <>
       <IconButton
-        ref={card.trigger}
+        ref={anchor}
         name="eye"
-        label={options.t('sessionDetails')}
-        onPointerEnter={() => card.show()}
-        onPointerLeave={() => card.hide()}
-        onFocus={() => card.show()}
-        onBlur={() => card.hide()}
-        onClick={() => card.show()}
+        label={label}
+        aria-expanded={open}
+        onPointerEnter={() => setOpen(true)}
+        onPointerLeave={() => setOpen(false)}
+        onFocus={() => setOpen(true)}
+        onBlur={() => setOpen(false)}
+        onClick={() => setOpen(!open)}
       />
-      <div
-        ref={card.panel}
-        className="ui-popover session-hover"
-        popover="manual"
-        onToggle={({ currentTarget }) => setOpen(currentTarget.matches(':popover-open'))}
+      <Popup
+        signal={options.signal}
+        anchorRef={anchor}
+        open={open}
+        onClose={() => setOpen(false)}
+        label={label}
+        role="region"
+        className="session-hover"
       >
-        {open && <Slot name="sidebar.session.row.hover" owner={{ sessionId: item.id, summary: item }} />}
-      </div>
+        {({ signal }) => (
+          <Slot
+            name="sidebar.session.row.hover"
+            signal={signal}
+            owner={{ sessionId: item.id, summary: item }}
+          />
+        )}
+      </Popup>
     </>
   );
 }

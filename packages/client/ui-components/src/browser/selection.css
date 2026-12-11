@@ -41,6 +41,22 @@
   .ui-option[aria-selected='true'] {
     background: var(--hover);
   }
+  .ui-menu {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    min-inline-size: 180px;
+  }
+  .ui-menu [role^='menuitem'] {
+    justify-content: flex-start;
+    text-align: start;
+  }
+  .ui-option-group {
+    margin: 12px 10px 5px;
+    font-size: var(--font-caption);
+    line-height: 1.4;
+    color: var(--muted);
+  }
   .ui-select {
     display: inline-flex;
     min-inline-size: 0;
@@ -109,7 +125,7 @@
     margin-inline-start: auto;
     color: var(--focus);
   }
-  .ui-option.highlighted {
+  .ui-option[data-active] {
     background: var(--hover);
   }
   .file-type-icon {

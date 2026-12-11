@@ -8,7 +8,7 @@ import { credentialPrefix, type PiCredentials } from './credentials.ts';
 
 /** One Entry owns one catalog generation and one bounded authentication task. */
 export class Provider implements ModelSource {
-  private configured = false;
+  private ready = false;
   private readonly lifetime = new AbortController();
   private check: { controller: AbortController; work: Promise<void> } | undefined;
   private readonly unsubscribe: () => void;
@@ -32,14 +32,14 @@ export class Provider implements ModelSource {
     const authStatus = this.catalog.authStatus;
     if (!authStatus) {
       const stored = this.credentials.stored(this.catalog.id);
-      this.configured = Boolean(
+      this.ready = Boolean(
         (stored?.type === 'api_key' ? stored.key : undefined) ??
           (this.catalog.apiKeyEnv ? this.credentials.document.resolve(this.catalog.apiKeyEnv) : undefined),
       );
       this.changed();
       return;
     }
-    this.configured = false;
+    this.ready = false;
     const controller = new AbortController();
     const signal = AbortSignal.any([controller.signal, this.lifetime.signal]);
     const work = Promise.resolve()
@@ -64,7 +64,7 @@ export class Provider implements ModelSource {
             );
         }
         if (!signal.aborted) {
-          this.configured = configured;
+          this.ready = configured;
           this.changed();
         }
       })
@@ -80,7 +80,7 @@ export class Provider implements ModelSource {
       id: model.id,
       name: model.name,
       input: model.input,
-      configured: this.configured,
+      configured: this.ready,
       thinkingLevels: getSupportedThinkingLevels(model),
     }));
   }
@@ -101,13 +101,22 @@ export class Provider implements ModelSource {
       }
     );
   }
-  info(entryId: string, version: string, native?: CatalogProvider): ProviderInfo {
+  async info(
+    entryId: string,
+    version: string,
+    native?: CatalogProvider,
+    signal = this.lifetime.signal,
+  ): Promise<ProviderInfo> {
+    const request = AbortSignal.any([signal, this.lifetime.signal]);
+    const keyConfigured = Boolean(await this.credentials.key(this.catalog, request));
+    request.throwIfAborted();
     return {
       ...providerDetails(this.catalog, this.config, native),
       entryId,
       version,
       enabled: true,
-      configured: this.configured,
+      ready: this.ready,
+      keyConfigured,
       storedCredential: this.credentials.stored(this.catalog.id) !== undefined,
     };
   }
@@ -124,6 +133,8 @@ export function providerDetails(catalog: CatalogProvider, config: ProviderConfig
   return {
     id,
     name,
+    adapter: 'llm-pi-ai',
+    configured: true,
     canSetKey,
     baseUrl,
     api,

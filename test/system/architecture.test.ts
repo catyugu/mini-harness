@@ -188,10 +188,8 @@ test('workspace dependencies are acyclic and browser imports are browser-safe', 
       }
       if (area === 'browser' || area === 'shared') browserFiles.add(file.replace(/\.d\.ts$/, '.ts'));
       if (area === 'browser' && !file.endsWith('.d.ts')) browserRoots.push(file);
-      for (const {
-        literal: { text: specifier },
-        typeOnly,
-      } of references(file)) {
+      for (const { literal, typeOnly } of references(file)) {
+        const specifier = literal.text;
         const reason = file + ' ' + (typeOnly ? 'references ' : 'loads ') + specifier;
         if (specifier.startsWith('.')) {
           const target = resolve(dirname(file), specifier);
@@ -199,6 +197,24 @@ test('workspace dependencies are acyclic and browser imports are browser-safe', 
           if (specifier.endsWith('.css')) {
             assert.equal(area, 'browser', reason);
             assert.ok(existsSync(join(root, 'dist', relative(root, target))), reason);
+          } else if (specifier.endsWith('.json')) {
+            assert.equal(area, 'browser', reason);
+            assert.ok(target.startsWith(join(directory, 'src', 'browser') + sep), reason);
+            assert.ok(
+              !typeOnly &&
+                ts.isImportDeclaration(literal.parent) &&
+                literal.parent.attributes?.token === ts.SyntaxKind.WithKeyword &&
+                literal.parent.attributes.elements.some(
+                  ({ name, value }) =>
+                    name.text === 'type' && ts.isStringLiteral(value) && value.text === 'json',
+                ),
+              'Browser JSON asset requires a JSON import attribute: ' + reason,
+            );
+            const content = readFileSync(target);
+            assert.doesNotThrow(() => JSON.parse(content.toString('utf8')), reason);
+            const asset = join(root, 'dist', relative(root, target));
+            assert.ok(existsSync(asset), reason);
+            assert.deepEqual(readFileSync(asset), content, reason);
           } else if (!typeOnly) imports.push(target);
           continue;
         }

@@ -20,12 +20,12 @@ export function setupAdministration(ctx: Context) {
     if (!store) throw new DomainError('unavailable', 'Provider administration is disabled');
     return store;
   };
-  ctx.harnessRoutes.register(endpoints.providers, async () => {
+  ctx.harnessRoutes.register(endpoints.providers, async (_input, { signal }) => {
     const store = providerAdministration();
     if (!store) return [];
     await store.available();
     await ctx.harnessLoader.idle();
-    return store.providers();
+    return store.providers(signal);
   });
   ctx.harnessRoutes.register(endpoints.defaults, ({ id }) => admin().defaultModels(providerId(id)));
   ctx.harnessRoutes.register(endpoints.discover, (input, { signal }) =>
@@ -37,7 +37,7 @@ export function setupAdministration(ctx: Context) {
   ctx.harnessRoutes.register(endpoints.remove, async (input, { signal }) => ({
     id: await admin().removeProvider(input, signal),
   }));
-  ctx.harnessRoutes.register(endpoints.directory, async (): Promise<ModelDirectory> => {
+  ctx.harnessRoutes.register(endpoints.directory, async (_input, { signal }): Promise<ModelDirectory> => {
     const models = await catalog.available();
     await ctx.harnessLoader.idle();
     const preference = ctx.get('harnessModelPreference')?.recent();
@@ -47,7 +47,7 @@ export function setupAdministration(ctx: Context) {
     const providerAdmin = providerAdministration();
     return {
       models,
-      providers: providerAdmin?.providers() ?? [],
+      providers: (await providerAdmin?.providers(signal)) ?? [],
       recent: recent ? preference : null,
       canManageProviders: Boolean(providerAdmin),
       protocols: providerAdmin?.protocols() ?? [],

@@ -168,17 +168,21 @@ fieldset:disabled .model-catalog-drag {
   display: flex;
   flex-direction: column;
 }
+.model-menu:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-height: 0;
+}
+.model-current {
+  padding: var(--space-1) var(--space);
+  color: var(--muted);
+}
 .model-results {
   min-height: 0;
   overflow: auto;
   overscroll-behavior: contain;
   padding-top: 4px;
-}
-.model-provider {
-  margin: 12px 10px 5px;
-  font-size: var(--font-caption);
-  line-height: 1.4;
-  color: var(--muted);
 }
 .model-option-label {
   display: grid;

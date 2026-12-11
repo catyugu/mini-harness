@@ -2,7 +2,7 @@ import type { Context } from 'mini-harness/cordis';
 import type { Dispatch, SetStateAction, KeyboardEvent } from 'react';
 import { promptState } from './prompt-editor.ts';
 import { EditorView } from './editor-vendor.ts';
-import { optionIndex } from '@mini-harness/ui-components';
+import { optionId, type OptionListHandle } from '@mini-harness/ui-components';
 import type { ComposerModel, Suggestion } from '../composer-api.ts';
 import type { ViewScope } from '@mini-harness/ui-slots/browser/api';
 
@@ -189,7 +189,8 @@ export function createComposer(
   prompt.addEventListener('click', () => refresh(), { signal });
   function keydown(
     event: KeyboardEvent<HTMLFormElement>,
-    { entries, selected, emptyText, error }: Suggestions,
+    { entries, emptyText, error }: Suggestions,
+    options: OptionListHandle | null,
   ) {
     if (
       !prompt.contains(event.target as Node) ||
@@ -200,24 +201,13 @@ export function createComposer(
       event.keyCode === 229
     )
       return;
-    const selectedEntry = entries[selected];
-    if (event.key === 'Escape' && (entries.length || emptyText || error !== undefined)) {
-      event.preventDefault();
-      event.stopPropagation();
-      hide();
-    } else if (entries.length && optionIndex(event.key, selected, entries.length) !== undefined) {
-      event.preventDefault();
-      const index = optionIndex(event.key, selected, entries.length)!;
-      setSuggestions((previous) => ({ ...previous, selected: index }));
-      suggestions.children.item(index)?.scrollIntoView({ block: 'nearest' });
-    } else if (
-      !event.shiftKey &&
-      selectedEntry &&
-      (event.key === 'Tab' || (event.key === 'Enter' && !model.isCommand()))
-    ) {
-      event.preventDefault();
-      selectedEntry.run(event.key === 'Tab');
-    } else if (!event.shiftKey && event.key === 'Enter') {
+    if (
+      (entries.length || emptyText || error !== undefined) &&
+      !(event.key === 'Enter' && model.isCommand()) &&
+      options?.keydown(event.nativeEvent)
+    )
+      return;
+    if (!event.shiftKey && event.key === 'Enter') {
       event.preventDefault();
       form.requestSubmit();
     }
@@ -258,9 +248,10 @@ export function createComposer(
       if (locked) hide();
     },
     keydown,
+    dismissSuggestions: hide,
     updateSuggestions(selected: number) {
       if (selected < 0) prompt.removeAttribute('aria-activedescendant');
-      else prompt.setAttribute('aria-activedescendant', suggestions.id + '-option-' + selected);
+      else prompt.setAttribute('aria-activedescendant', optionId(suggestions.id, selected));
     },
   };
 }

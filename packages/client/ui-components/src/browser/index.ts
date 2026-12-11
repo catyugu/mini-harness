@@ -1,7 +1,7 @@
 export { Button, actionFeedbackMs } from './button-view.tsx';
 export { Icon, IconButton } from './icon-view.tsx';
 export { ConfigurationForm } from './config-form.tsx';
-export { Select, optionIndex } from './select.tsx';
+export { Select } from './select.tsx';
 export { Field } from './field.tsx';
 export { DisclosureRow } from './disclosure-row.tsx';
 export { PanelHeader } from './panel-header.tsx';

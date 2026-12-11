@@ -109,9 +109,9 @@ test('a failed recent-model write does not delay accepted input or terminate exe
   const context = runtime.ctx;
   const { harnessSessions: registry, harnessConversation: execution } = context;
   const session = await registry.create();
-  const providerBeforeFailure = context.harnessProviderAdministration
-    .providers()
-    .find(({ id }) => id === 'local-mock')!;
+  const providerBeforeFailure = (await context.harnessProviderAdministration.providers()).find(
+    ({ id }) => id === 'local-mock',
+  )!;
   const config = fixtureProfileFile(paths.home);
   const old = config + '.original';
   renameSync(config, old);
@@ -210,7 +210,7 @@ test('provider Entry edits retain private source expressions and persist the ord
   await runtime.start();
   const store = runtime.ctx.harnessProviderAdministration;
   const provider = expectPresent(
-    store.providers().find(({ id }) => id === 'local-mock'),
+    (await store.providers()).find(({ id }) => id === 'local-mock'),
     'local mock',
   );
   await Promise.all([
@@ -225,7 +225,7 @@ test('provider Entry edits retain private source expressions and persist the ord
     }),
     store.saveProvider({
       ...expectPresent(
-        store.providers().find(({ id }) => id === 'openai'),
+        (await store.providers()).find(({ id }) => id === 'openai'),
         'OpenAI',
       ),
       key: 'test-credential',
@@ -239,7 +239,7 @@ test('provider Entry edits retain private source expressions and persist the ord
   runtime = new MiniHarnessRuntime(paths);
   await runtime.start();
   const reopened = expectPresent(
-    runtime.ctx.harnessProviderAdministration.providers().find(({ id }) => id === provider.id),
+    (await runtime.ctx.harnessProviderAdministration.providers()).find(({ id }) => id === provider.id),
     'reopened local mock',
   );
   assert.equal(reopened.name, 'Renamed provider');

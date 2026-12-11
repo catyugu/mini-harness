@@ -192,7 +192,7 @@ export class PiLlm implements LlmAdapter {
             apiKey: {
               name: provider.id + ' API key',
               async resolve() {
-                const key = await pi.credentials.key(provider);
+                const key = await pi.credentials.key(provider, request.signal);
                 return key ? { auth: { apiKey: key } } : undefined;
               },
             },

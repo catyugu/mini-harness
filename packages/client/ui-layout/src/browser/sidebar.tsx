@@ -3,10 +3,8 @@ import type { Context } from 'mini-harness/cordis';
 import type { Observable } from '@mini-harness/ui-runtime/observable';
 import type { FactoryViewProps, SlotProps } from '@mini-harness/ui-slots/browser/api';
 import { Slot } from '@mini-harness/ui-slots/browser/slot';
-import { Button, IconButton, usePopover } from '@mini-harness/ui-components';
+import { Button, IconButton, Menu } from '@mini-harness/ui-components';
 import type { createLayout } from './layout.ts';
-
-const placement = {};
 
 export function registerSidebar(ctx: Context, layout: ReturnType<typeof createLayout>) {
   const { miniSlots: slots, miniPages: pages } = ctx;
@@ -65,7 +63,6 @@ export function registerSidebar(ctx: Context, layout: ReturnType<typeof createLa
     const hasSession = useSession((value) => value.length > 0);
     const hasActions = useActions((value) => value.length > 0);
     const [unpinned, setUnpinned] = useState<ReadonlySet<string>>(new Set());
-    const menu = usePopover(signal, placement);
     const entries = panels.map(({ identity, metadata }) => ({
       id: identity,
       title: metadata.title,
@@ -115,34 +112,32 @@ export function registerSidebar(ctx: Context, layout: ReturnType<typeof createLa
                 <Trailing id={identity} wide={wide} active={page === identity} />
               </Button>
             ))}
-          <>
-            <IconButton
-              ref={menu.trigger}
-              hidden={!hasActions}
-              name="ellipsis"
+          {hasActions && (
+            <Menu
+              signal={signal}
               label={t('panelActions')}
-              aria-haspopup="menu"
-              onClick={() => menu.show()}
-            />
-            <div ref={menu.panel} popover="auto" role="menu" className="ui-popover">
-              <Slot
-                name="sidebar.panellist.actions"
-                owner={{
-                  entries,
-                  open,
-                  setPinned: (id, pinned) => {
-                    setUnpinned((previous) => {
-                      const next = new Set(previous);
-                      if (pinned) next.delete(id);
-                      else next.add(id);
-                      return next;
-                    });
-                  },
-                  dismiss: menu.hide,
-                }}
-              />
-            </div>
-          </>
+              trigger={(props) => <IconButton {...props} name="ellipsis" label={t('panelActions')} />}
+            >
+              {({ signal, close }) => (
+                <Slot
+                  name="sidebar.panellist.actions"
+                  signal={signal}
+                  owner={{
+                    entries,
+                    open,
+                    dismiss: close,
+                    setPinned: (id, pinned) =>
+                      setUnpinned((previous) => {
+                        const next = new Set(previous);
+                        if (pinned) next.delete(id);
+                        else next.add(id);
+                        return next;
+                      }),
+                  }}
+                />
+              )}
+            </Menu>
+          )}
         </div>
         <div id="navigationSlot">
           <Slot name="sidebar.workspaces" owner={{ wide, expandSidebar: expand }} />

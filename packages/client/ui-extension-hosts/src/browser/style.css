@@ -16,18 +16,6 @@
     margin: 0;
     overflow-wrap: anywhere;
   }
-  .ui-extension-menu {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-1);
-    min-inline-size: 180px;
-  }
-  .ui-extension-menu:not(:popover-open) {
-    display: none;
-  }
-  .ui-extension-menu > button {
-    justify-content: start;
-  }
   .ui-extension-section:has(> .ui-extension-section-content:empty),
   .ui-extension-stack > .ui-actions:empty {
     display: none;

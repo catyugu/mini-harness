@@ -46,10 +46,11 @@ export function bindPopover(
     )
       close();
   });
-  availability.observe(trigger, {
-    attributes: true,
-    attributeFilter: ['inert', 'hidden', 'style', 'disabled'],
-  });
+  for (let owner: HTMLElement | null = trigger; owner; owner = owner.parentElement)
+    availability.observe(owner, {
+      attributes: true,
+      attributeFilter: ['inert', 'hidden', 'style', 'class', 'disabled'],
+    });
   signal.addEventListener(
     'abort',
     () => {

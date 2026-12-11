@@ -8,7 +8,7 @@ const desk = `
 import { useEffect, useRef, useState } from 'react';
 import { jsx, jsxs } from 'react/jsx-runtime';
 import { Button, Icon, PanelHeader } from 'mini-harness/ui-components';
-export const inject = ['miniSlots', 'miniSessions', 'miniWorkspaces', 'miniComposer', 'miniSettings'];
+export const inject = ['miniSlots', 'miniSessions', 'miniWorkspaces', 'miniComposer', 'miniSettings', 'locale'];
 export function apply(ctx) {
   const factories = Object.fromEntries([
     'contextMenu.button', 'connector.account', 'settings.remoteConnection', 'connectors.content',
@@ -27,8 +27,10 @@ export function apply(ctx) {
     const [receipt, setReceipt] = useState('');
     const [account, setAccount] = useState('Disconnected');
     const [changed, setChanged] = useState(false);
+    const [source, setSource] = useState({kind:'local'});
+    const comment = useRef();
     const pending = useRef();
-    useEffect(() => () => pending.current?.(), []);
+    useEffect(() => () => { pending.current?.(); comment.current?.(); }, []);
     const action = async (kind, application) => {
       setReceipt(label + ':' + kind + ':' + (application ?? 'default'));
       return { kind: kind === 'open' ? 'opened' : 'revealed' };
@@ -52,12 +54,14 @@ export function apply(ctx) {
       jsx(File, { scope, path: file.path, presentation: 'delivery', actionUrl: 'review-desk:' + sessionId + ':delivery', available: true, pending: false, onAction: action }),
       jsx(File, { scope, path: file.path, presentation: 'review', actionUrl: 'review-desk:' + sessionId + ':review', available: true, pending: false, onAction: action }),
       jsx('output', { 'aria-label': label + ' file receipt', children: receipt }),
-      jsx(Review, { scope, workspaceId, headline: label + ' change request', onWorkspaceSelected() {}, source: { kind: 'local' }, files: [file],
+      jsx(Button,{onClick:()=>setSource({kind:'change',url:'https://review.example/replacement'}),children:label+' replace review source'}),
+      jsx(Button,{onClick:()=>comment.current?.(),children:label+' finish old comment'}),
+      jsx(Review, { scope, workspaceId, headline: label + ' change request', onWorkspaceSelected() {}, source, files: [file],
         annotations: { [file.path]: [
           { key: 'line', source: 'review-notes', place: { side: 'R', startLine: 1, endLine: 1 }, version: 1, digest: label },
           { key: 'file', source: 'review-checks', place: 'file', version: 2 },
         ] }, request: { url: 'https://review.example/change/17', ref: { provider: 'fixture', repository: 'review', number: 17 }, headSha: label + '-head', state: 'open' },
-        selection, onSelect, addToInput: async body => append(sessionId, workspaceId, body) }),
+        selection, onSelect, addToInput: async body => { if(body==='Pending A') { await new Promise(resolve=>comment.current=resolve); return; } append(sessionId, workspaceId, body); } }),
       jsx(Run, { scope, pluginId: 'review-customizations', packageId: 'review-customizations', pluginRunId: sessionId + ':review', title: label + ' check', status: 'Complete' }),
       jsx(Sidechat, { scope, workspaceId }),
     ] });
@@ -106,7 +110,7 @@ export function apply(ctx) {
 const customizations = `
 import { jsx, jsxs } from 'react/jsx-runtime';
 import { Button } from 'mini-harness/ui-components';
-export const inject = ['miniSlots'];
+export const inject = ['miniSlots', 'locale'];
 export function apply(ctx) {
   const slots = ctx.miniSlots;
   const Content = slots.factory('conversation.content');
@@ -150,7 +154,7 @@ export function apply(ctx) {
   slots.register('conversation.session.panel.environment.row', ({ scope }) => stamp('conversation.session.panel.environment.row', scope), { id: 'review-environment' });
   for (const name of ['deliverables.file.actions', 'deliverables.review.file.actions']) slots.register(name, ({ scope, onAction }) => jsx(Button, {
     onClick: () => onAction('open', 'fixture-editor'), children: stamp(name, scope, 'Open in editor') }), { id: 'review-editor' });
-  slots.register('forge.changes.toolbar', ({ scope, target, form }) => stamp('forge.changes.toolbar', scope, target.sessionId + ':' + form), { id: 'review-toolbar' });
+  slots.register('forge.changes.toolbar', ({ scope, target, form, close }) => jsx(Button,{role:form==='menu'?'menuitem':undefined,onClick:close,children:stamp('forge.changes.toolbar',scope,target.sessionId+':'+form)}), { id: 'review-toolbar' });
   slots.register('forge.changes.file.menu', ({ scope, file, dismiss }) => jsx(Button, { role: 'menuitem', onClick: dismiss,
     children: stamp('forge.changes.file.menu', scope, file.path) }), { id: 'review-file' });
   for (const key of ['review-notes', 'review-checks']) slots.register('forge.diff.line.annotation', ({ scope, path, annotation }) => stamp('forge.diff.line.annotation', scope, key + ':' + path + ':' + annotation.version), { key });
@@ -274,6 +278,15 @@ test('installed review plugins compose optional hosts, retain real session scope
   await first.getByRole('menuitem', { name: /forge.changes.file.menu First.ts/ }).click();
   await expect(first.locator('[data-extension-slot="forge.diff.line.annotation"]')).toHaveCount(2);
   await first.getByRole('button', { name: 'Line 1', exact: true }).click();
+  await first.getByRole('textbox', { name: 'Comment', exact: true }).fill('Pending A');
+  await first.getByRole('button', { name: 'Add to input', exact: true }).click();
+  await expect(first.getByRole('textbox', { name: 'Comment', exact: true })).toBeDisabled();
+  await first.getByRole('button', { name: 'First replace review source' }).click();
+  await expect(first.getByRole('textbox', { name: 'Comment', exact: true })).toHaveValue('');
+  await first.getByRole('textbox', { name: 'Comment', exact: true }).fill('Owned by target B');
+  await first.getByRole('button', { name: 'First finish old comment' }).click();
+  await expect(first.getByRole('textbox', { name: 'Comment', exact: true })).toHaveValue('Owned by target B');
+  await expect(first.getByRole('textbox', { name: 'Comment', exact: true })).toBeEnabled();
   await first.getByRole('textbox', { name: 'Comment', exact: true }).fill('reject');
   await first.getByRole('button', { name: /forge.diff.comment.actions .*Post comment/ }).click();
   await expect(first.getByRole('alert')).toHaveText('Add review details');
@@ -281,6 +294,29 @@ test('installed review plugins compose optional hosts, retain real session scope
   await first.getByRole('button', { name: 'Add to input', exact: true }).click();
   await expect(first.getByRole('textbox', { name: 'Message', exact: true })).toHaveText('Approved line');
   await expect(second.getByRole('textbox', { name: 'Message', exact: true })).toHaveText('');
+  await first.evaluate((node) => {
+    node.style.width = '300px';
+  });
+  const actions = first.getByRole('button', { name: 'Change actions', exact: true });
+  await expect(actions).toBeVisible();
+  await expect(first.locator('[data-extension-slot="forge.changes.toolbar"]')).toHaveCount(0);
+  await actions.focus();
+  await page.keyboard.press('ArrowDown');
+  const toolbarAction = first.getByRole('menuitem', { name: /forge.changes.toolbar .*:menu/ });
+  await expect(toolbarAction).toBeFocused();
+  await expect(first.locator('[data-extension-slot="forge.changes.toolbar"]')).toHaveCount(1);
+  await page.keyboard.press('Enter');
+  await expect(actions).toBeFocused();
+  await expect(first.locator('[data-extension-slot="forge.changes.toolbar"]')).toHaveCount(0);
+  await page.setViewportSize({ width: 390, height: 780 });
+  await actions.click();
+  await expect(toolbarAction).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(actions).toBeFocused();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await first.evaluate((node) => {
+    node.style.removeProperty('width');
+  });
   await first.getByRole('combobox', { name: 'View', exact: true }).click();
   await first.getByRole('option', { name: 'Conversation', exact: true }).click();
   await expect(first.locator('[data-extension-slot="forge.review.conversation"]')).toBeVisible();
@@ -306,11 +342,11 @@ test('installed review plugins compose optional hosts, retain real session scope
   await page.getByRole('button', { name: 'Show first review', exact: true }).click();
   await expect(page.locator('body')).toHaveAttribute('data-extension-bindings', '2');
   await expect(first.getByRole('textbox', { name: 'Message', exact: true })).toHaveText('Approved line');
-  await page
+  const sessionRow = page
     .locator('.session-row')
-    .filter({ has: page.locator('[id="session-' + firstId + '"]') })
-    .getByRole('button', { name: /^Actions for/ })
-    .click();
+    .filter({ has: page.locator('[id="session-' + firstId + '"]') });
+  await sessionRow.hover();
+  await sessionRow.getByRole('button', { name: /^Actions for/ }).click();
   await page.getByRole('menuitem', { name: 'Open conversation beside', exact: true }).click();
   await expect(
     page.locator('[data-sidebar-chat] [data-extension-slot="sidebar.chat.conversation"]'),

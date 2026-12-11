@@ -179,10 +179,10 @@ test('GUI APIs configure providers, persist keys privately, discover Skills and 
         await request(
           '/providers',
           'DELETE',
-          (() => {
-            const provider = app.runtime.ctx.harnessProviderAdministration
-              .providers()
-              .find(({ id }) => id === 'gui-test')!;
+          await (async () => {
+            const provider = (await app.runtime.ctx.harnessProviderAdministration.providers()).find(
+              ({ id }) => id === 'gui-test',
+            )!;
             return { id: provider.id, entryId: provider.entryId, version: provider.version };
           })(),
         )

@@ -7,15 +7,7 @@ import type { SessionSummary } from '@mini-harness/conversation/stream';
 import type { WorkspaceRecord } from '@mini-harness/workspaces/record';
 import type { ClientSessions } from './session-data/api.ts';
 import type { ConversationFeedbackTarget } from './feedback.ts';
-import {
-  Button,
-  Icon,
-  IconButton,
-  FileTypeIcon,
-  Field,
-  usePopover,
-  type FloatingOptions,
-} from '@mini-harness/ui-components';
+import { Button, Icon, IconButton, FileTypeIcon, Field, Menu } from '@mini-harness/ui-components';
 import { en, zh } from './locale.ts';
 import { workspaceDialogs } from './workspace/dialogs.tsx';
 import { Slot } from '@mini-harness/ui-slots/browser/slot';
@@ -25,7 +17,6 @@ import { SessionTree, type SessionTreeOptions } from './sessions.tsx';
 import { createNotifier, type Observable } from '@mini-harness/ui-runtime/observable';
 
 const collapseKey = 'mini-harness-collapsed-workspaces';
-const menuPlacement: FloatingOptions = {};
 
 function WorkspaceActions({
   record,
@@ -42,67 +33,56 @@ function WorkspaceActions({
   signal: AbortSignal;
   create(): void;
 }) {
-  const anchor = usePopover(signal, menuPlacement);
-  const rename = useRef<HTMLButtonElement>(null);
   return (
     <div className="workspace-actions">
-      <IconButton
-        id={'workspace-more-' + record.id}
-        ref={anchor.trigger}
-        className="workspace-more"
-        label={t('actionsFor', { name: record.name })}
-        name="ellipsis"
-        aria-haspopup="menu"
-        aria-expanded={false}
-        onClick={() => {
-          if (anchor.isOpen()) anchor.hide();
-          else {
-            anchor.show();
-            rename.current?.focus({ preventScroll: true });
-          }
-        }}
-      />
+      <Menu
+        signal={signal}
+        label={t('workspaceActions')}
+        className="workspace-menu"
+        trigger={(props) => (
+          <IconButton
+            {...props}
+            id={'workspace-more-' + record.id}
+            className="workspace-more"
+            label={t('actionsFor', { name: record.name })}
+            name="ellipsis"
+          />
+        )}
+      >
+        {({ close }) => (
+          <>
+            <Button
+              variant="quiet"
+              role="menuitem"
+              onClick={() => {
+                close();
+                if (!signal.aborted) renameWorkspace(record);
+              }}
+            >
+              <Icon name="edit" />
+              {t('rename')}
+            </Button>
+            <Button
+              variant="quiet"
+              role="menuitem"
+              data-danger="true"
+              onClick={() => {
+                close();
+                if (!signal.aborted) void removeWorkspace(record);
+              }}
+            >
+              <Icon name="trash" />
+              {t('deleteWorkspace')}
+            </Button>
+          </>
+        )}
+      </Menu>
       <IconButton
         id={'workspace-new-' + record.id}
         label={t('newIn', { name: record.name })}
         name="new-chat"
-        onClick={() => {
-          anchor.hide();
-          create();
-        }}
+        onClick={create}
       />
-      <div
-        ref={anchor.panel}
-        className="ui-popover workspace-menu"
-        popover="auto"
-        role="menu"
-        aria-label={t('workspaceActions')}
-      >
-        <Button
-          ref={rename}
-          variant="quiet"
-          role="menuitem"
-          onClick={() => {
-            anchor.hide();
-            if (!signal.aborted) renameWorkspace(record);
-          }}
-        >
-          <Icon name="edit" />
-          {t('rename')}
-        </Button>
-        <Button
-          variant="quiet"
-          role="menuitem"
-          data-danger="true"
-          onClick={() => {
-            anchor.hide();
-            if (!signal.aborted) void removeWorkspace(record);
-          }}
-        >
-          <Icon name="trash" />
-          {t('deleteWorkspace')}
-        </Button>
-      </div>
     </div>
   );
 }

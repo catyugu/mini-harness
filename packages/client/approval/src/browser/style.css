@@ -12,7 +12,8 @@
   margin-inline-start: auto;
   white-space: nowrap;
 }
-.approval-card pre {
+.approval-card pre,
+.approval-description {
   margin: 0;
   max-height: 100px;
   white-space: pre-wrap;

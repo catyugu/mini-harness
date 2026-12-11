@@ -1,150 +1,97 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useState } from 'react';
 import type { Context } from 'mini-harness/cordis';
 import type { Observable } from '@mini-harness/ui-runtime/observable';
-import type { FactoryViewProps } from '@mini-harness/ui-slots/browser/api';
+import type { FactoryViewProps, PropsLocale } from '@mini-harness/ui-slots/browser/api';
 import { Slot } from '@mini-harness/ui-slots/browser/slot';
-import { Button, Icon, IconButton, optionIndex, usePopover } from '@mini-harness/ui-components';
+import { Button, Icon, IconButton, Menu, type PopupOpening } from '@mini-harness/ui-components';
 import type { ContextMenuButtonProps, MenuAction } from './api.ts';
 
 const placement = { align: 'end' } as const;
 
+function Contents({
+  target,
+  actions,
+  signal,
+  close,
+  text,
+  formatError,
+}: ContextMenuButtonProps & PopupOpening & PropsLocale<'extension-hosts'>) {
+  const [captured] = useState({ target, actions });
+  const [pending, setPending] = useState(false);
+  const [failure, setFailure] = useState<unknown>();
+  async function run(action: MenuAction) {
+    if (pending || action.disabled || signal.aborted) return;
+    setPending(true);
+    try {
+      await action.run(signal);
+      if (!signal.aborted) close();
+    } catch (error) {
+      if (!signal.aborted) setFailure(error);
+    } finally {
+      if (!signal.aborted) setPending(false);
+    }
+  }
+  return (
+    <>
+      {captured.actions.map((action) => (
+        <Button
+          key={action.id}
+          role="menuitem"
+          variant={action.danger ? 'danger' : 'quiet'}
+          disabled={pending || action.disabled}
+          onClick={() => void run(action)}
+        >
+          {action.icon && (
+            <Slot
+              name="contextMenu.icon"
+              signal={signal}
+              entryKey={action.icon.key}
+              owner={{ icon: action.icon }}
+              fallback={<Icon name={action.icon.fallback ?? 'plugin'} />}
+            />
+          )}
+          {text(action.label)}
+        </Button>
+      ))}
+      <Slot
+        name="contextMenu.content"
+        signal={signal}
+        entryKey={captured.target.kind}
+        owner={{ target: captured.target, dismiss: close }}
+      />
+      {failure !== undefined && <p role="alert">{formatError(failure)}</p>}
+    </>
+  );
+}
+
 export function registerContextMenu(ctx: Context) {
-  const Menu = ctx.miniSlots.bind(
+  const View = ctx.miniSlots.bind(
     (_owner: Observable<FactoryViewProps<'contextMenu.button'>>) => ({
       hooks: { contents: ctx.miniSlots.outlet('contextMenu.content') },
     }),
     'extension-hosts',
-  )(function ContextMenu({ target, label, actions, signal, useContents, text, formatError }) {
-    const popup = usePopover(signal, placement);
-    const id = useId();
-    const [captured, setCaptured] = useState<
-      Pick<ContextMenuButtonProps, 'target' | 'actions'> & { signal: AbortSignal }
-    >();
-    const [pending, setPending] = useState(false);
-    const [failure, setFailure] = useState<unknown>();
-    const opening = useRef<AbortController>(undefined);
+  )(function ContextMenu(props) {
+    const { target, label, actions, signal, useContents, text } = props;
     const custom = useContents((entries) => entries.some((entry) => entry.key === target.kind));
-    function open() {
-      opening.current?.abort();
-      opening.current = new AbortController();
-      setCaptured({ target, actions, signal: opening.current.signal });
-      setPending(false);
-      setFailure(undefined);
-      popup.show();
-    }
-    function dismiss() {
-      opening.current?.abort();
-      popup.hide();
-      popup.trigger.current?.focus();
-    }
-    useEffect(() => {
-      if (captured)
-        popup.panel.current?.querySelector<HTMLElement>('[role="menuitem"]:not(:disabled)')?.focus();
-    }, [captured]);
-    useEffect(() => () => opening.current?.abort(), []);
-    async function run(action: MenuAction, openingSignal: AbortSignal) {
-      const request = AbortSignal.any([signal, openingSignal]);
-      if (pending || request.aborted) return;
-      setPending(true);
-      try {
-        await action.run(request);
-        if (!request.aborted) dismiss();
-      } catch (error) {
-        if (!request.aborted) setFailure(error);
-      } finally {
-        if (!request.aborted) setPending(false);
-      }
-    }
     return (
-      <>
-        <IconButton
-          ref={popup.trigger}
-          name="ellipsis"
-          label={text(label)}
-          aria-haspopup="menu"
-          aria-controls={id}
-          disabled={!custom && actions.length === 0}
-          onClick={() => {
-            if (popup.isOpen()) dismiss();
-            else open();
-          }}
-          onContextMenu={(event) => {
-            event.preventDefault();
-            open();
-          }}
-          onKeyDown={(event) => {
-            if (
-              event.key !== 'ArrowDown' &&
-              event.key !== 'ContextMenu' &&
-              !(event.shiftKey && event.key === 'F10')
-            )
-              return;
-            event.preventDefault();
-            open();
-          }}
-        />
-        <div
-          ref={popup.panel}
-          id={id}
-          className="ui-popover ui-extension-menu"
-          popover="auto"
-          role="menu"
-          aria-label={text(label)}
-          onToggle={(event) => {
-            if (event.currentTarget.matches(':popover-open')) return;
-            opening.current?.abort();
-            setCaptured(undefined);
-            setPending(false);
-          }}
-          onKeyDown={(event) => {
-            if (event.key === 'Tab') {
-              popup.hide();
-              return;
-            }
-            const items = [
-              ...event.currentTarget.querySelectorAll<HTMLElement>('[role="menuitem"]:not(:disabled)'),
-            ];
-            const current = items.findIndex((item) => item === document.activeElement);
-            const next = optionIndex(event.key, current, items.length);
-            if (next === undefined) return;
-            event.preventDefault();
-            items[next]?.focus();
-          }}
-        >
-          {captured?.actions.map((action) => (
-            <Button
-              key={action.id}
-              role="menuitem"
-              variant={action.danger ? 'danger' : 'quiet'}
-              disabled={pending || action.disabled}
-              onClick={() => void run(action, captured.signal)}
-            >
-              {action.icon && (
-                <Slot
-                  name="contextMenu.icon"
-                  signal={captured.signal}
-                  entryKey={action.icon.key}
-                  owner={{ icon: action.icon }}
-                  fallback={<Icon name={action.icon.fallback ?? 'plugin'} />}
-                />
-              )}
-              {text(action.label)}
-            </Button>
-          ))}
-          {captured && (
-            <Slot
-              name="contextMenu.content"
-              signal={captured.signal}
-              entryKey={captured.target.kind}
-              owner={{ target: captured.target, dismiss }}
-            />
-          )}
-          {failure !== undefined && <p role="alert">{formatError(failure)}</p>}
-        </div>
-      </>
+      <Menu
+        signal={signal}
+        label={text(label)}
+        placement={placement}
+        trigger={(trigger) => (
+          <IconButton
+            {...trigger}
+            name="ellipsis"
+            label={text(label)}
+            disabled={!custom && actions.length === 0}
+          />
+        )}
+      >
+        {(opening) => <Contents {...props} {...opening} />}
+      </Menu>
     );
   });
-  ctx.miniSlots.registerFactory('contextMenu.button', Menu, {
+  ctx.miniSlots.registerFactory('contextMenu.button', View, {
     scope: 'root',
     slots: {},
     children: {

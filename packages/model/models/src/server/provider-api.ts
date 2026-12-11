@@ -25,7 +25,7 @@ export interface ProviderAdministrationPort {
   register(owner: Context, provider: Provider): void;
   available(): Promise<ModelSummary[]>;
   protocols(): ProtocolInfo[];
-  providers(): ProviderInfo[];
+  providers(signal?: AbortSignal): Promise<ProviderInfo[]>;
   defaultModels(id: string): ProviderModelDefinition[];
   saveProvider(input: unknown, signal?: AbortSignal): Promise<string>;
   removeProvider(input: unknown, signal?: AbortSignal): Promise<string>;
