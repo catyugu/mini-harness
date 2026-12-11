@@ -13,7 +13,7 @@ In both APIs, supplying `env` replaces the inherited environment. On exit, `fini
 
 ## Lifetime and termination
 
-The base Profile mounts the provider as `process`. Its Fiber aborts and drains owned processes on unload. Caller signals can shorten resource lifetime. Ordinary process cancellation terminates its process group on POSIX or uses Windows tree termination. Windows terminal termination closes the pseudoconsole, which ends the jobs attached to it.
+The base Profile mounts the provider as `process`. Its Fiber aborts and drains owned processes on unload. Caller signals can shorten resource lifetime. Ordinary process cancellation terminates its process group on POSIX or uses Windows tree termination. Windows terminal termination kills the shell's process tree and then closes the pseudoconsole. The order matters: a job that `start /b` detached stays attached to the pseudoconsole after its shell dies, keeps that pseudoconsole open and therefore hides the terminal's exit.
 
 On POSIX, ending a terminal lists the shell's descendants, signals them from the leaves up and then terminates the shell. The listing is required because job control puts every job in its own process group and the kernel signals only the foreground group when the session leader exits, so a background job would otherwise outlive its terminal. The listing is a snapshot: a job that detaches, is reparented or starts during the sweep survives, and a host without `ps` loses only the shell. Terminal termination is therefore best-effort cleanup of what a terminal started, not containment.
 
@@ -23,4 +23,4 @@ The shipped provider always supplies PTY through its required `@lydell/node-pty`
 
 ## Windows ConPTY release
 
-With the bundled `conpty.dll`, node-pty 1.2.0-beta.18 reports terminal exit before it releases its input socket and conout worker thread, and those handles keep the Node.js event loop alive. [`conpty.ts`](src/conpty.ts) releases them through the agent's private fields, which the pinned dependency makes stable. Delete that module, and the `useConptyDll` option it serves, once an upstream release disposes those handles on exit.
+With the bundled `conpty.dll`, node-pty 1.2.0-beta.18 reports terminal exit before it releases its input socket and conout worker thread, and those handles keep the Node.js event loop alive. [`conpty.ts`](src/conpty.ts) releases them through the agent's private fields, which the pinned dependency makes stable. Both waits are bounded, so a handle the worker never closes stops blocking provider unload instead of holding it open forever. Delete that module, and the `useConptyDll` option it serves, once an upstream release disposes those handles on exit.

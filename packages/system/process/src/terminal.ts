@@ -19,6 +19,14 @@ function kill(pid: number) {
   }
 }
 
+/** A killed shell leaves its jobs holding the pseudoconsole open, so the tree goes first. */
+async function killTree(pid: number) {
+  await exec('taskkill.exe', ['/pid', String(pid), '/T', '/F'], {
+    timeout: 5000,
+    windowsHide: true,
+  }).catch(() => undefined);
+}
+
 // Shell job control puts background jobs in separate groups.
 async function terminateDescendants(pid: number) {
   const { stdout } = await exec('ps', ['-ax', '-o', 'pid=', '-o', 'ppid='], { timeout: 2000 });
@@ -87,6 +95,9 @@ export function startTerminal(command: ProcessLaunch, signal: AbortSignal) {
   async function stop() {
     pty.resume();
     if (windows) {
+      // The shell must not die first: taskkill then finds no tree, and the surviving
+      // jobs keep the pseudoconsole open so node-pty never reports exit.
+      await killTree(pty.pid);
       pty.kill();
     } else {
       await terminateDescendants(pty.pid).catch(() => undefined);

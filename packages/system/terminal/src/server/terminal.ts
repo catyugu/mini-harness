@@ -10,7 +10,25 @@ type State = { status: 'running' } | { status: 'exited'; exit: ProcessExit } | {
 export interface TerminalCallbacks {
   filesChanged(): void;
   released(terminal: Terminal): void;
+  /** Called when closing gave up waiting for the process to report exit. */
+  stalled(terminal: Terminal): void;
   failed(terminal: Terminal, error: unknown): void;
+}
+
+/** A PTY that never reports exit must not keep a closing terminal, and its process, alive. */
+const closeTimeoutMs = 5000;
+
+/** Resolves true when the work has not settled within the bound. */
+async function timedOut(work: Promise<unknown>, ms: number) {
+  let timer: NodeJS.Timeout | undefined;
+  const deadline = new Promise<boolean>((resolve) => {
+    timer = setTimeout(() => resolve(true), ms);
+  });
+  try {
+    return await Promise.race([work.then(() => false), deadline]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export class Terminal {
@@ -82,8 +100,11 @@ export class Terminal {
     this.notify();
     try {
       if (status === 'running') this.child.terminate();
-      await this.drained;
-      await this.child.finished;
+      if (await timedOut(Promise.all([this.drained, this.child.finished]), closeTimeoutMs)) {
+        this.callbacks.stalled(this);
+        // Stop consuming a stream whose process ignored the termination request.
+        this.child.output.destroy();
+      }
     } finally {
       this.output.dispose();
     }

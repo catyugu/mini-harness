@@ -53,17 +53,26 @@ class FakeTerminal implements RunningTerminal {
 function create() {
   const child = new FakeTerminal();
   const failures: unknown[] = [];
+  const stalls: Terminal[] = [];
   const retired = Promise.withResolvers<void>();
   const callbacks: TerminalCallbacks = {
     filesChanged() {},
     released: (terminal) => retired.resolve(terminal.close()),
+    stalled: (terminal) => stalls.push(terminal),
     failed(terminal, error) {
       failures.push(error);
       callbacks.released(terminal);
     },
   };
   const terminal = new Terminal('session', 'pwsh', 'E:\\psrl', 'explicit', child, 64000, callbacks);
-  return { child, terminal, failures, retired: retired.promise, signal: new AbortController().signal };
+  return {
+    child,
+    terminal,
+    failures,
+    stalls,
+    retired: retired.promise,
+    signal: new AbortController().signal,
+  };
 }
 
 function failureFixture(t: TestContext) {
@@ -130,5 +139,19 @@ test('a terminal that cannot release its process still releases the screen', asy
   await read;
   await close;
   assert.deepEqual(failures, []);
+  assert.equal(dispose.mock.callCount(), 1);
+});
+
+test('a close stops waiting for a process that never exits', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const { child, terminal, stalls } = create();
+  const dispose = t.mock.method(TerminalOutput.prototype, 'dispose');
+  // A hung PTY accepts the termination request and never reports its exit.
+  t.mock.method(child, 'terminate', () => {});
+  const closing = terminal.close();
+  t.mock.timers.tick(5000);
+  await closing;
+  assert.equal(stalls.length, 1);
+  assert.equal(child.output.destroyed, true);
   assert.equal(dispose.mock.callCount(), 1);
 });
