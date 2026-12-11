@@ -1,3 +1,14 @@
+.settings-notice-row {
+  position: relative;
+  height: 0;
+}
+.settings-notice {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  z-index: 1;
+}
+
 .settings-panel {
   inset: 0;
   margin: auto;

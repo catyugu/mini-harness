@@ -1,6 +1,10 @@
 import { expect } from '@playwright/test';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { installClientFixture } from '../support/plugin-fixture.ts';
 import {
   browserTest as test,
+  addWebProfileEntries,
   expectInViewport,
   readWebProfile,
   settingsSection,
@@ -164,4 +168,44 @@ test('primary settings actions preserve their colors on hover in both themes', a
     await expect(apply).toHaveCSS('background-color', backgroundColor);
     await expect(apply).toHaveCSS('color', color);
   }
+});
+
+test('settings notice floats above the wide launcher and hides in the rail', async ({ page, launch }) => {
+  const { host } = await launch({
+    prepare(paths) {
+      const folder = join(paths.plugins, 'settings-notice');
+      mkdirSync(folder);
+      writeFileSync(
+        join(folder, 'web.js'),
+        `import { jsx } from 'react/jsx-runtime';
+         export const inject = ['miniSlots'];
+         export function apply(ctx) {
+           ctx.miniSlots.register('settings.notice', ({ openSettings }) =>
+             jsx('button', { 'data-settings-notice': '', onClick: () => openSettings(),
+               children: 'A full width settings notice' }), {});
+         }`,
+      );
+      installClientFixture(paths, 'settings-notice');
+      addWebProfileEntries(paths, [{ insert: [{ id: 'settings-notice', name: 'settings-notice' }] }]);
+    },
+  });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openApp(page, host);
+  const notice = page.locator('[data-settings-notice]');
+  const row = page.locator('.settings-notice-row');
+  await expect(notice).toBeVisible();
+  await expect(row).toHaveCSS('height', '0px');
+  const geometry = await row.evaluate((node) => {
+    const row = node.getBoundingClientRect();
+    const content = node.firstElementChild!.getBoundingClientRect();
+    return { width: row.width, contentWidth: content.width, top: row.top, bottom: content.bottom };
+  });
+  expect(geometry.contentWidth).toBe(geometry.width);
+  expect(geometry.bottom).toBe(geometry.top);
+  await page.getByRole('button', { name: 'Toggle navigation', exact: true }).click();
+  await expect(notice).toBeHidden();
+  await page.getByRole('button', { name: 'Toggle navigation', exact: true }).click();
+  await expect(notice).toBeVisible();
+  await notice.click();
+  await expect(page.getByRole('dialog', { name: 'Settings' })).toBeVisible();
 });

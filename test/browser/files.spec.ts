@@ -250,19 +250,30 @@ test('document and Office extensions retain real resources and isolate file-tree
   launch,
 }) => {
   const raw = Buffer.from([0, 1, 2, 255]);
+  const fixture = (name: string) => readFileSync(new URL('../fixtures/' + name, import.meta.url));
+  const original = fixture('preview.docx'),
+    updated = fixture('preview-updated.docx');
+  const workbook = fixture('preview.xlsx'),
+    presentation = fixture('preview.pptx');
+  const pdf = fixture('preview.pdf'),
+    updatedPdf = fixture('preview-updated.pdf');
   const { host, paths } = await launch({
     prepare(paths) {
       const cwd = join(paths.home, 'default-workspace', 'docs');
       mkdirSync(cwd, { recursive: true });
-      for (const name of [
-        'native.docx',
-        'book.xlsx',
-        'slides.pptx',
-        'raw.pdf',
-        'unknown.bin',
-        'custom.special',
-      ])
+      for (const name of ['unknown.bin', 'custom.special', 'archive.tar.special'])
         writeFileSync(join(cwd, name), raw);
+      for (const [name, data] of [
+        ['native.docx', original],
+        ['native.docx.pdf', pdf],
+        ['next.docx', updated],
+        ['next.docx.pdf', updatedPdf],
+        ['book.xlsx', workbook],
+        ['slides.pptx', presentation],
+        ['slides.pptx.pdf', pdf],
+        ['raw.pdf', pdf],
+      ] as const)
+        writeFileSync(join(cwd, name), data);
       writeFileSync(join(cwd, 'plain.txt'), 'A preview survives an unavailable navigator.');
       const folder = join(paths.plugins, 'file-views');
       mkdirSync(folder);
@@ -308,37 +319,175 @@ test('document and Office extensions retain real resources and isolate file-tree
     await panel.getByRole('button', { name, exact: true }).click();
     return panel.getByRole('tabpanel', { name, exact: true });
   };
+  const example = async (name: string) => {
+    const details = page
+      .locator('details')
+      .filter({ has: page.getByText('More document examples', { exact: true }) });
+    await details.locator('summary').click();
+    await details.getByRole('button', { name, exact: true }).click();
+    await details.locator('summary').click();
+  };
+  const events = page.locator('output[aria-label="Preview events"]');
+  const expectPdf = async (view: Locator, expected: Buffer) => {
+    await expect(view.getByText('PDF Office: application/pdf, %PDF-1.7', { exact: true })).toBeVisible();
+    const download = page.waitForEvent('download');
+    await view.getByRole('link', { name: 'Download converted PDF' }).click();
+    const saved = await download;
+    expect(saved.suggestedFilename()).toBe('converted.pdf');
+    expect(readFileSync(await saved.path())).toEqual(expected);
+  };
+  const expectOriginal = async (view: Locator, expected: Buffer) => {
+    await expect(view.getByRole('status', { name: 'Original byte count' })).toHaveText(
+      String(expected.length),
+    );
+    await expect(
+      view.getByText('Native Office: ' + [...expected.subarray(0, 8)].join(','), { exact: true }),
+    ).toBeVisible();
+  };
   const doc = await open('native.docx');
-  await expect(doc.getByText('Native Office: 0,1,2,255', { exact: true })).toBeVisible();
+  await expectOriginal(doc, original);
   await expect(doc.getByRole('button', { name: 'Browse document parent' })).toHaveAttribute(
     'title',
     /docs[\/]native\.docx$/,
   );
   await doc.getByRole('button', { name: 'Keep native callback' }).click();
-  writeFileSync(join(paths.home, 'default-workspace', 'docs', 'native.docx'), Buffer.from([0, 4, 5]));
+  writeFileSync(join(paths.home, 'default-workspace', 'docs', 'native.docx'), updated);
+  writeFileSync(join(paths.home, 'default-workspace', 'docs', 'native.docx.pdf'), updatedPdf);
   await doc.getByRole('button', { name: 'Reload native Office' }).click();
-  await expect(doc.getByText('Native Office: 0,4,5', { exact: true })).toBeVisible();
+  await expectOriginal(doc, updated);
   await page.getByRole('button', { name: 'Report stale failure' }).click();
-  await expect(doc.getByText('Native Office: 0,4,5', { exact: true })).toBeVisible();
+  await expectOriginal(doc, updated);
   await doc.getByRole('button', { name: 'Use Office fallback' }).click();
-  await expect(doc.getByText('PDF Office: 0,4,5', { exact: true })).toBeVisible();
+  await expectPdf(doc, updatedPdf);
+  await expect(doc.getByRole('button', { name: 'Reload native Office' })).toBeVisible();
+  const download = page.waitForEvent('download');
+  await doc.getByRole('button', { name: 'Download file' }).click();
+  expect(readFileSync(await (await download).path())).toEqual(updated);
+  await example('Disable PDF conversion');
+  await expect(doc.getByText('Preview unavailable for this file.', { exact: true })).toBeVisible();
+  await expect(doc.getByRole('button', { name: 'Reload native Office' })).toBeVisible();
+  await example('Enable PDF conversion');
+  await expectPdf(doc, updatedPdf);
   await doc.getByRole('button', { name: 'Refresh file' }).click();
-  await expect(doc.getByText('Native Office: 0,4,5', { exact: true })).toBeVisible();
+  await expectOriginal(doc, updated);
   await page.getByRole('button', { name: 'Unload native viewer' }).click();
-  await expect(doc.getByText('PDF Office: 0,4,5', { exact: true })).toBeVisible();
+  await expectPdf(doc, updatedPdf);
+  await expect(doc.getByRole('button', { name: 'Reload native Office' })).toBeVisible();
   await page.getByRole('button', { name: 'Restore native viewer' }).click();
-  await expect(doc.getByText('Native Office: 0,4,5', { exact: true })).toBeVisible();
+  await expectOriginal(doc, updated);
   const book = await open('book.xlsx');
   await book.getByRole('button', { name: 'Use Office fallback' }).click();
-  await expect(book.getByText('Spreadsheet Office: 0,1,2,255', { exact: true })).toBeVisible();
+  await expect(book.getByRole('status', { name: 'Original byte count' })).toHaveText(String(workbook.length));
+  await expect(book.getByRole('region', { name: 'Spreadsheet Office' })).toBeVisible();
   const slides = await open('slides.pptx');
   await slides.getByRole('button', { name: 'Use Office fallback' }).click();
-  await expect(slides.getByText('PDF Office: 0,1,2,255', { exact: true })).toBeVisible();
-  await expect((await open('raw.pdf')).getByText('PDF Office: 0,1,2,255', { exact: true })).toBeVisible();
+  await expectPdf(slides, pdf);
+  await expectPdf(await open('raw.pdf'), pdf);
   const custom = await open('custom.special');
   await expect(custom.getByText('Custom document: 0,1,2,255', { exact: true })).toBeVisible();
-  await custom.getByRole('button', { name: 'Reload custom document' }).click();
+  const choice = custom.getByRole('combobox', { name: 'Document viewer' });
+  const customBody = custom.getByRole('region', { name: 'Custom document' });
+  const customAction = custom.getByRole('button', { name: 'Reload fixture.hex' });
+  await expect(customBody).toHaveAttribute('data-renderer', 'fixture.hex');
+  await expect(customAction).toHaveAttribute(
+    'data-revision',
+    (await customBody.getAttribute('data-revision')) ?? '',
+  );
+  await customAction.click();
   await expect(custom.getByText('Custom document: 0,1,2,255', { exact: true })).toBeVisible();
+  await choice.click();
+  await custom.getByRole('option', { name: 'Alternate document', exact: true }).click();
+  await expect(custom.getByRole('region', { name: 'Alternate document' })).toHaveAttribute(
+    'data-renderer',
+    'fixture.text',
+  );
+  await expect(custom.getByRole('button', { name: 'Reload fixture.text' })).toBeVisible();
+  await choice.click();
+  await custom.getByRole('option', { name: 'Hex inspector', exact: true }).click();
+  await example('Unload custom viewer');
+  await expect(custom.getByRole('region', { name: 'Alternate document' })).toBeVisible();
+  await example('Restore custom viewer');
+  await expect(customBody).toBeVisible();
+  const compound = await open('archive.tar.special');
+  await expect(compound.getByRole('region', { name: 'Compound document' })).toHaveAttribute(
+    'data-renderer',
+    'fixture.compound',
+  );
+  await expect(compound.getByRole('button', { name: 'Reload fixture.compound' })).toBeVisible();
+
+  await example('Open memory one');
+  const firstMemory = panel.getByRole('tabpanel', { name: 'memory-one.special', exact: true });
+  const firstBody = firstMemory.getByRole('region', { name: 'Custom document' });
+  await expect(firstBody).toContainText('Custom document: 111,110,101');
+  const memoryRecord = await firstBody.getAttribute('data-record');
+  expect(memoryRecord).toBeTruthy();
+  const memoryRevision = await firstBody.getAttribute('data-revision');
+  const navigation = Number(await firstBody.getAttribute('data-navigation'));
+  await example('Open memory two');
+  const secondMemory = panel.getByRole('tabpanel', { name: 'memory-two.special', exact: true });
+  const secondBody = secondMemory.getByRole('region', { name: 'Custom document' });
+  await expect(secondBody).toContainText('Custom document: 115,101,99,111,110,100');
+  await expect(secondBody).toHaveAttribute('data-record', memoryRecord!);
+  await expect(secondBody).toHaveAttribute('data-navigation', String(navigation + 1));
+  await expect(secondBody).not.toHaveAttribute('data-revision', memoryRevision!);
+  await expect(firstMemory).toHaveCount(0);
+  await expect(events).toContainText('view-ended:' + memoryRecord);
+  await expect(events).not.toContainText('record-ended:' + memoryRecord);
+  await panel.getByRole('button', { name: 'Close tab memory-two.special', exact: true }).click();
+  await expect(events).toContainText('record-ended:' + memoryRecord);
+
+  await panel.getByRole('tab', { name: 'native.docx', exact: true }).click();
+  await panel.getByRole('button', { name: 'Close tab native.docx', exact: true }).click();
+  writeFileSync(join(paths.home, 'default-workspace', 'docs', 'native.docx'), original);
+  writeFileSync(join(paths.home, 'default-workspace', 'docs', 'native.docx.pdf'), pdf);
+  await page.getByRole('button', { name: 'Unload native viewer' }).click();
+  await example('Hold next conversion');
+  await example('Open fixed Office');
+  const fixed = panel.getByRole('tabpanel', { name: 'Replaceable document', exact: true });
+  await expect(fixed.getByText('Loading preview…', { exact: true })).toBeVisible();
+  await expect(events).toContainText(/held:\d+/);
+  const held = (await events.textContent())!.match(/held:(\d+)/)![1]!;
+  const fixedRecord = await fixed
+    .getByRole('button', { name: 'Browse document parent' })
+    .getAttribute('data-record');
+  expect(fixedRecord).toBeTruthy();
+  await expect(fixed.getByRole('button', { name: 'Reload native Office' })).toBeVisible();
+  await example('Replace fixed Office');
+  await expectPdf(fixed, updatedPdf);
+  await expect(events).toContainText('released:' + held);
+  await expect(fixed.getByRole('button', { name: 'Browse document parent' })).toHaveAttribute(
+    'data-record',
+    fixedRecord!,
+  );
+  await expect(fixed.getByRole('status', { name: 'Document record' })).toHaveText(fixedRecord + ':2');
+  await example('Release conversions');
+  await expect(events).toContainText('completed:' + held + ':true');
+  await expectPdf(fixed, updatedPdf);
+  await expect(events).not.toContainText('record-ended:' + fixedRecord);
+  const replacementRevision = await fixed.getByRole('status', { name: 'Action revision' }).textContent();
+  await example('Replace fixed Office');
+  await expect(fixed.getByRole('status', { name: 'Document record' })).toHaveText(fixedRecord + ':3');
+  await expect(fixed.getByRole('status', { name: 'Action revision' })).not.toHaveText(replacementRevision!);
+  await expectPdf(fixed, updatedPdf);
+  await fixed.getByRole('button', { name: 'Close document record' }).click();
+  await expect(fixed).toHaveCount(0);
+  await expect(events).toContainText('record-ended:' + fixedRecord);
+  await page.getByRole('button', { name: 'Restore native viewer' }).click();
+  await open('native.docx');
+  await expectOriginal(doc, original);
+  const suspendedRecord = await doc
+    .getByRole('region', { name: 'Native Office' })
+    .getAttribute('data-record');
+  await patchSettings(host, [{ id: 'file-preview', disabled: true }]);
+  await expect(doc).toHaveCount(0);
+  await expect(events).toContainText('record-ended:' + suspendedRecord);
+  await patchSettings(host, [{ id: 'file-preview', disabled: false }]);
+  await expectOriginal(doc, original);
+  await expect(doc.getByRole('region', { name: 'Native Office' })).toHaveAttribute(
+    'data-record',
+    suspendedRecord!,
+  );
+
   const unknown = await open('unknown.bin');
   await expect(unknown.getByRole('button', { name: 'Browse document parent' })).toHaveCount(2);
   await panel.getByRole('button', { name: 'Workspace panel home', exact: true }).click();
@@ -366,7 +515,12 @@ test('document and Office extensions retain real resources and isolate file-tree
   await patchSettings(host, [{ id: 'ui-files', disabled: true }]);
   await expect(plain.getByRole('button', { name: 'Show file navigator' })).toHaveCount(0);
   await expect(plain).toContainText('A preview survives an unavailable navigator.');
+  await panel.getByRole('tab', { name: 'custom.special', exact: true }).click();
+  await expect(customBody).toBeVisible();
+  await expect(custom.getByRole('button', { name: 'Show file navigator' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Unload native viewer' })).toBeVisible();
   await patchSettings(host, [{ id: 'ui-files', disabled: false }]);
+  await panel.getByRole('tab', { name: 'plain.txt', exact: true }).click();
   await expect(plain.getByRole('button', { name: 'Show file navigator' })).toBeVisible();
   await expect(plain).toContainText('A preview survives an unavailable navigator.');
   const authorization = { Authorization: 'Bearer ' + host.token };

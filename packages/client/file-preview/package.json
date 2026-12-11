@@ -15,7 +15,8 @@
     "@mini-harness/client-conversation": "workspace:*",
     "@mini-harness/files": "workspace:*",
     "@mini-harness/client-files": "workspace:*",
-    "@mini-harness/client-workspaces": "workspace:*"
+    "@mini-harness/client-workspaces": "workspace:*",
+    "@mini-harness/plugin-api": "workspace:*"
   },
   "exports": {
     "./plugin/file-preview/client": "./src/browser/setup.tsx",

@@ -1,5 +1,5 @@
 import './style.css';
-import { useCallback, useLayoutEffect, useRef, useState, type ComponentType } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ComponentType } from 'react';
 import type { Context } from 'mini-harness/cordis';
 import { createResourceProvider } from '@mini-harness/ui-runtime/resource';
 import { createNotifier, type Observable } from '@mini-harness/ui-runtime/observable';
@@ -8,6 +8,7 @@ import type {
   SlotProps,
   SlotViewProps,
   PropsLocale,
+  SlotView,
 } from '@mini-harness/ui-slots/browser/api';
 import { Slot } from '@mini-harness/ui-slots/browser/slot';
 import type { RightTabViewProps } from '@mini-harness/ui-layout/browser/api';
@@ -19,6 +20,7 @@ import {
   IconButton,
   ModalDialog,
   PanelHeader,
+  Select,
 } from '@mini-harness/ui-components';
 import { codeExtensions, extension } from '@mini-harness/workspaces/file-type';
 import type { PreviewResource, PreviewTarget } from '@mini-harness/file-preview/preview';
@@ -29,7 +31,14 @@ import type {} from '@mini-harness/files/tree';
 import { imageMime, mediaType, type PreviewContent } from '@mini-harness/file-preview/content';
 import { blobUrl, bytes, copyFileText, downloadFile, fetchContent, nameOf, readOriginal } from './content.ts';
 import { bindMarkdownNavigation, workspaceLinkIcon } from '@mini-harness/workspaces/navigation';
-import type { DocumentBodyOwner, DocumentPreviewInput } from './api.ts';
+import type {
+  DocumentBodyOwner,
+  DocumentPathOwner,
+  DocumentPreviewInput,
+  DocumentRenderer,
+  DocumentRevision,
+  OfficePdfContent,
+} from './api.ts';
 import { Source } from './source.tsx';
 import { en, zh } from './locale.ts';
 
@@ -169,11 +178,26 @@ function previewTarget(resource: PreviewResource, owner?: string): PreviewTarget
   if (owner) return { kind: 'tab', owner };
   return { kind: 'dialog' };
 }
+function Unavailable({
+  pathOwner,
+  t,
+}: Pick<PropsLocale<'preview'>, 't'> & { pathOwner: DocumentPathOwner | undefined }) {
+  return (
+    <>
+      <p className="hint" role="status">
+        {t('previewUnavailable')}
+      </p>
+      {pathOwner && <Slot name="sidebar.right.tab.document.unpreviewable" owner={pathOwner} />}
+    </>
+  );
+}
 function setup(ctx: Context) {
   ctx.locale.register('preview', { en, zh });
   const slots = ctx.miniSlots;
   const memoryScopes = new WeakMap<AbortSignal, number>();
   let nextMemoryScope = 0;
+  const memoryRevisions = new WeakMap<PreviewResource, number>();
+  let nextRevision = 0;
   function identity(resource: PreviewResource) {
     if (resource.kind === 'workspace')
       return JSON.stringify([resource.kind, resource.workspaceId, resource.path]);
@@ -186,9 +210,14 @@ function setup(ctx: Context) {
     }
     return JSON.stringify([resource.kind, scope, resource.key]);
   }
+  function sourceIdentity(resource: PreviewResource) {
+    if (resource.kind !== 'memory') return identity(resource);
+    if (!memoryRevisions.has(resource)) memoryRevisions.set(resource, ++nextRevision);
+    return identity(resource) + ':' + memoryRevisions.get(resource);
+  }
   const sources = createResourceProvider(
     {
-      key: identity,
+      key: sourceIdentity,
       load: (resource: PreviewResource, signal: AbortSignal) => fetchContent(ctx, resource, signal),
     },
     ctx.fiber,
@@ -227,28 +256,107 @@ function setup(ctx: Context) {
         if (name === 'miniFileTree') notify();
       }),
   };
+  const renderers = slots.outlet('sidebar.right.tab.document');
   function injectPreview(owner: Observable<DocumentPreviewInput>, signal: AbortSignal) {
     const source = sources.follow(
       { getSnapshot: () => owner.getSnapshot().resource, subscribe: owner.subscribe },
       signal,
     );
     const entry = { owner, resources: Array<PreviewResource>() };
-    let current = identity(owner.getSnapshot().resource);
-    const activate = () => {
-      const next = identity(owner.getSnapshot().resource);
+    const notifications = createNotifier(signal, (error) => ctx.logger.error(error));
+    let current = sourceIdentity(owner.getSnapshot().resource);
+    let content = source.getSnapshot().data;
+    let pending = source.getSnapshot().pending;
+    let navigation = owner.getSnapshot().tab?.navigation.revision;
+    let record = owner.getSnapshot().tab?.recordSignal;
+    let generation = new AbortController();
+    const revision = (): DocumentRevision => ({
+      id: ++nextRevision,
+      signal: AbortSignal.any([signal, generation.signal, ...(record ? [record] : [])]),
+    });
+    type Renderer = SlotView<SlotProps<'sidebar.right.tab.document'>, DocumentRenderer>;
+    let preferred: string | null | undefined;
+    let document: {
+      revision: DocumentRevision;
+      renderer: Renderer | undefined;
+      candidates: readonly Renderer[];
+    } = { revision: revision(), renderer: undefined, candidates: [] };
+    let commandsRecord: AbortSignal | undefined;
+    let releaseCommands: (() => void) | undefined;
+    const sync = () => {
+      const input = owner.getSnapshot();
+      const next = sourceIdentity(input.resource);
+      const snapshot = source.getSnapshot();
+      const filename = nameOf(input.resource).toLowerCase();
+      const candidates = renderers
+        .getSnapshot()
+        .map((renderer) => ({
+          renderer,
+          length: Math.max(
+            0,
+            ...renderer.metadata.extensions.map((extension) => {
+              const suffix = extension.toLowerCase().replace(/^\./, '');
+              return suffix && filename.endsWith('.' + suffix) ? suffix.length : 0;
+            }),
+          ),
+        }))
+        .filter(({ length }) => length > 0)
+        .sort((a, b) => b.renderer.priority - a.renderer.priority || b.length - a.length)
+        .map(({ renderer }) => renderer);
+      const renderer =
+        preferred === null
+          ? undefined
+          : (candidates.find((view) => view.identity === preferred) ?? candidates[0]);
+      const changed =
+        next !== current ||
+        content !== snapshot.data ||
+        pending !== snapshot.pending ||
+        navigation !== input.tab?.navigation.revision ||
+        record !== input.tab?.recordSignal ||
+        renderer !== document.renderer;
       if (next !== current) {
         entry.resources = [];
         current = next;
       }
-      source.setActive(owner.getSnapshot().active);
+      content = snapshot.data;
+      pending = snapshot.pending;
+      navigation = input.tab?.navigation.revision;
+      record = input.tab?.recordSignal;
+      if (
+        changed ||
+        candidates.length !== document.candidates.length ||
+        candidates.some((view, index) => view !== document.candidates[index])
+      ) {
+        if (changed) {
+          generation.abort();
+          generation = new AbortController();
+        }
+        document = { candidates, renderer, revision: changed ? revision() : document.revision };
+        notifications.notify();
+      }
+      source.setActive(input.active);
+      if (record !== commandsRecord) {
+        commandsRecord = record;
+        releaseCommands?.();
+        releaseCommands = input.tab?.actions.bindCommands(
+          {
+            refresh: () => {
+              void source.refresh();
+            },
+          },
+          signal,
+        );
+      }
     };
-    activate();
-    const release = owner.subscribe(activate);
+    sync();
+    const releases = [owner.subscribe(sync), source.subscribe(sync), renderers.subscribe(sync)];
     dependencies.set(signal, entry);
     signal.addEventListener(
       'abort',
       () => {
-        release();
+        releases.forEach((release) => release());
+        releaseCommands?.();
+        generation.abort();
         dependencies.delete(signal);
       },
       { once: true },
@@ -258,20 +366,32 @@ function setup(ctx: Context) {
         entry.resources = [...entry.resources, resource];
     };
     return {
-      hooks: { content: source, filesAvailable, workspaces: ctx.miniWorkspaces },
+      hooks: {
+        content: source,
+        filesAvailable,
+        workspaces: ctx.miniWorkspaces,
+        document: { getSnapshot: () => document, subscribe: notifications.subscribe },
+      },
       Markdown: ctx.miniMarkdown.View,
       reload: source.refresh,
       address: () => identity(owner.getSnapshot().resource),
-      isCurrent: (content: PreviewContent) => !signal.aborted && source.getSnapshot().data === content,
+      selectRenderer(key: string | null) {
+        preferred = key;
+        sync();
+      },
       download: () => downloadFile(ctx, owner.getSnapshot().resource, signal),
       copyFile: () => copyFileText(ctx, owner.getSnapshot().resource, signal),
       addResource,
       setResources: (resources: readonly PreviewResource[]) => {
         if (!signal.aborted) entry.resources = [...resources];
       },
-      async read(consumer: AbortSignal, resource = owner.getSnapshot().resource) {
+      async readOriginal(consumer: AbortSignal, resource = owner.getSnapshot().resource) {
+        consumer.throwIfAborted();
         addResource(resource);
-        return bytes(await readOriginal(ctx, resource, AbortSignal.any([signal, consumer])));
+        const reading = AbortSignal.any([signal, consumer]);
+        const data = await readOriginal(ctx, resource, reading);
+        reading.throwIfAborted();
+        return bytes(data);
       },
       browse(path: string) {
         const { resource } = owner.getSnapshot();
@@ -293,6 +413,96 @@ function setup(ctx: Context) {
       },
     };
   }
+  const conversionIds = new WeakMap<object, number>();
+  const pdfs = createResourceProvider(
+    {
+      key({
+        body,
+        converter,
+      }: {
+        body: DocumentBodyOwner;
+        converter: Context['miniOfficeConversion'] | undefined;
+      }) {
+        if (converter && !conversionIds.has(converter)) conversionIds.set(converter, ++nextRevision);
+        return body.revision.id + ':' + (converter ? conversionIds.get(converter) : 'pdf');
+      },
+      async load({ body, converter }, consumer): Promise<OfficePdfContent> {
+        const signal = AbortSignal.any([consumer, body.revision.signal]);
+        signal.throwIfAborted();
+        const result =
+          extension(nameOf(body.resource)) === 'pdf'
+            ? { data: await body.readOriginal(signal), mimeType: 'application/pdf' as const }
+            : await converter!.convert(body, signal);
+        signal.throwIfAborted();
+        return result;
+      },
+    },
+    ctx.fiber,
+    (error) => ctx.logger.error(error),
+  );
+  const PdfFallback = slots.bind(
+    (
+      owner: Observable<
+        SlotViewProps<'session-maybe'> & {
+          body: DocumentBodyOwner;
+          pathOwner: DocumentPathOwner | undefined;
+        }
+      >,
+      signal,
+    ) => ({
+      hooks: {
+        pdf: pdfs.follow(
+          {
+            getSnapshot() {
+              const { body } = owner.getSnapshot();
+              const converter = ctx.get('miniOfficeConversion');
+              return extension(nameOf(body.resource)) === 'pdf' || converter
+                ? { body, converter }
+                : undefined;
+            },
+            subscribe(notify) {
+              const release = owner.subscribe(notify);
+              const service = ctx.on('internal/service', (name) => {
+                if (name === 'miniOfficeConversion') notify();
+              });
+              return () => {
+                release();
+                service();
+              };
+            },
+          },
+          signal,
+        ),
+      },
+    }),
+    'preview',
+  )(({ body, pathOwner, usePdf, t, formatError }) => {
+    const { data, pending, error } = usePdf((value) => value);
+    if (pending)
+      return (
+        <p className="hint" role="status">
+          {t('loadingPreview')}
+        </p>
+      );
+    if (error !== undefined)
+      return (
+        <p className="form-error" role="status">
+          {formatError(error)}
+        </p>
+      );
+    const fallback = <Unavailable pathOwner={pathOwner} t={t} />;
+    return data ? (
+      <Slot
+        name="sidebar.right.tab.document.office.pdf"
+        entryKey="office"
+        owner={{ ...body, content: { kind: 'bytes', ...data } }}
+        signal={body.revision.signal}
+        fallback={fallback}
+      />
+    ) : (
+      fallback
+    );
+  });
   slots.registerFactory(
     'sidebar.document.preview',
     slots.bind((owner: Observable<FactoryViewProps<'sidebar.document.preview'>>, signal) => {
@@ -307,23 +517,26 @@ function setup(ctx: Context) {
       const {
         resource,
         active,
+        tab,
         signal,
         pane = 'right',
         useContent,
         useFilesAvailable,
         useWorkspaces,
         useNative,
+        useDocument,
         Navigator,
         Toggle,
         reload,
         browse,
         openFile,
-        read,
+        readOriginal,
         addResource,
         setResources,
         address,
-        isCurrent,
+        selectRenderer,
         t,
+        text,
         formatError,
       } = props;
       const { data, pending, error } = useContent((value) => value);
@@ -331,16 +544,22 @@ function setup(ctx: Context) {
       const workspace = useWorkspaces((values) =>
         resource.kind === 'workspace' ? values.find((item) => item.id === resource.workspaceId) : undefined,
       );
-      const nativeAvailable = useNative((entries) => entries.length > 0);
+      const nativeEntry = useNative((entries) => entries[0]);
+      const { revision, renderer, candidates } = useDocument((value) => value);
+      const content = useMemo(
+        () => (data?.kind === 'bytes' ? { ...data, data: bytes(data.data) } : data),
+        [data],
+      );
       const [showSource, setShowSource] = useState(false);
       const [wrap, setWrap] = useState(false);
       const [actionError, setActionError] = useState<unknown>();
       const [reported, setReported] = useState<{ data: PreviewContent | undefined; message: unknown }>();
       const report = useCallback((message: unknown) => setReported({ data, message }), [data]);
-      const [unavailable, setUnavailable] = useState<PreviewContent>();
+      const [unavailable, setUnavailable] = useState<number>();
       const nativeUnavailable = useCallback(() => {
-        if (data && isCurrent(data)) setUnavailable(data);
-      }, [data, isCurrent]);
+        if (!revision.signal.aborted && nativeEntry && !nativeEntry.signal.aborted)
+          setUnavailable(revision.id);
+      }, [revision, nativeEntry]);
       const shared = useRef<HTMLDivElement>(null);
       const scroll = useRef<{ node: HTMLElement | null; top: number }>({ node: null, top: 0 });
       const retainScroll = useCallback(() => {
@@ -366,13 +585,17 @@ function setup(ctx: Context) {
       const ext = extension(name);
       const markdown = ext === 'md' || ext === 'markdown';
       const office = /^(?:docx?|xlsx?|pptx?|odt|ods|odp|rtf|pdf)$/.test(ext);
-      const native = /^(?:docx|xlsx|pptx)$/.test(ext) && nativeAvailable && unavailable !== data;
+      const nativeFormat = /^(?:docx|xlsx|pptx)$/.test(ext);
+      const native = nativeFormat && nativeEntry && unavailable !== revision.id;
       let pathOwner;
       if (resource.kind === 'workspace' && workspace) {
         pathOwner = {
           resource,
           workspaceId: resource.workspaceId,
           absolutePath: workspace.path.replace(/[\\/]$/, '') + '/' + resource.path,
+          tab,
+          revision,
+          rendererId: renderer?.identity,
         };
       }
       let status = '';
@@ -381,24 +604,21 @@ function setup(ctx: Context) {
       else if (reported?.data === data) status = formatError(reported?.message);
       else if (data?.kind === 'text' && data.truncated) status = t('byteLimit');
       else if (data?.kind === 'directory' && !files) status = t('browseUnavailable');
-      const unavailableView = (
-        <>
-          <p className="hint" role="status">
-            {t('previewUnavailable')}
-          </p>
-          {pathOwner && <Slot name="sidebar.right.tab.document.unpreviewable" owner={pathOwner} />}
-        </>
-      );
+      const unavailableView = <Unavailable pathOwner={pathOwner} t={t} />;
       let body: DocumentBodyOwner | undefined;
-      if (data)
+      if (content && !pending)
         body = {
           resource,
           resourceAddress: address(),
-          content: data,
+          content,
+          revision,
+          rendererId: renderer?.identity,
+          tab,
           active,
           wrap,
           scrollportRef,
-          read: (consumer, dependency = resource) => read(consumer, dependency),
+          readOriginal: (consumer, dependency = resource) =>
+            readOriginal(AbortSignal.any([consumer, revision.signal]), dependency),
           reload,
           addResource,
           setResources,
@@ -406,12 +626,7 @@ function setup(ctx: Context) {
       let fallback = unavailableView;
       if (body && office) {
         let converted = (
-          <Slot
-            name="sidebar.right.tab.document.office.pdf"
-            entryKey="office"
-            owner={body}
-            fallback={unavailableView}
-          />
+          <PdfFallback body={body} pathOwner={pathOwner} scope={props.scope} signal={revision.signal} />
         );
         if (/^(?:xls|xlsx|ods)$/.test(ext))
           converted = (
@@ -419,6 +634,7 @@ function setup(ctx: Context) {
               name="sidebar.right.tab.document.office.spreadsheet"
               entryKey="office"
               owner={body}
+              signal={revision.signal}
               fallback={unavailableView}
             />
           );
@@ -428,6 +644,7 @@ function setup(ctx: Context) {
             <Slot
               name="sidebar.right.tab.document.office.native"
               owner={{ ...body, onNativeUnavailable: nativeUnavailable }}
+              signal={revision.signal}
               fallback={converted}
             />
           );
@@ -457,16 +674,35 @@ function setup(ctx: Context) {
             }
             actions={
               <>
-                {body && (
+                {candidates.length > 0 && (
+                  <Select
+                    label={t('documentViewer')}
+                    signal={signal}
+                    variant="quiet"
+                    value={renderer?.identity ?? null}
+                    onChange={selectRenderer}
+                    options={[
+                      { value: null, label: t('defaultViewer') },
+                      ...candidates.map((view) => ({
+                        value: view.identity,
+                        label: text(view.metadata.title),
+                      })),
+                    ]}
+                  />
+                )}
+                {body && renderer && (
                   <Slot
                     name="sidebar.right.tab.document.action"
-                    entryKey={ext || data?.kind || ''}
+                    entryKey={renderer.identity}
                     owner={body}
-                    fallback={
-                      native ? (
-                        <Slot name="sidebar.right.tab.document.office.native.action" owner={body} />
-                      ) : null
-                    }
+                    signal={revision.signal}
+                  />
+                )}
+                {body && nativeFormat && (
+                  <Slot
+                    name="sidebar.right.tab.document.office.native.action"
+                    owner={body}
+                    signal={revision.signal}
                   />
                 )}
                 {data?.kind === 'text' && markdown && (
@@ -512,14 +748,18 @@ function setup(ctx: Context) {
               />
             )}
             <div ref={shared} className="document-body" data-wrap={wrap || undefined}>
-              {body && (
-                <Slot
-                  name="sidebar.right.tab.document"
-                  entryKey={ext || body.content.kind}
-                  owner={body}
-                  fallback={fallback}
-                />
-              )}
+              {body &&
+                (renderer ? (
+                  <Slot
+                    name="sidebar.right.tab.document"
+                    entryKey={renderer.identity}
+                    owner={body}
+                    signal={revision.signal}
+                    fallback={fallback}
+                  />
+                ) : (
+                  fallback
+                ))}
             </div>
           </div>
         </section>
@@ -610,8 +850,8 @@ function setup(ctx: Context) {
     },
     title: nameOf,
   });
-  const TabView = ({ data, workspaceId, active }: RightTabViewProps<PreviewResource>) => (
-    <Preview resource={data} workspaceId={workspaceId} active={active} />
+  const TabView = ({ signal: _signal, scope: _scope, ...tab }: RightTabViewProps<PreviewResource>) => (
+    <Preview resource={tab.data} tab={tab} active={tab.active} />
   );
   const TabTitle = ({ data }: RightTabViewProps<PreviewResource>) => (
     <>

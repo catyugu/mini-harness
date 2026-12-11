@@ -372,6 +372,9 @@ importers:
       '@mini-harness/files':
         specifier: workspace:*
         version: link:../../files/files
+      '@mini-harness/plugin-api':
+        specifier: workspace:*
+        version: link:../../plugins/plugin-api
       '@mini-harness/ui-components':
         specifier: workspace:*
         version: link:../ui-components

@@ -20,6 +20,8 @@ export const en = {
   anchorsUnsupported: 'Document anchors are not supported.',
   relativeNeedsWorkspace: 'Relative links require a workspace file.',
   wrapLines: 'Wrap lines',
+  documentViewer: 'Document viewer',
+  defaultViewer: 'Default preview',
 } as const;
 export const zh: Record<keyof typeof en, string> = {
   downloadFile: '下载文件',
@@ -43,6 +45,8 @@ export const zh: Record<keyof typeof en, string> = {
   anchorsUnsupported: '不支持文档内锚点。',
   relativeNeedsWorkspace: '相对链接需要基于工作区文件。',
   wrapLines: '自动换行',
+  documentViewer: '文档查看器',
+  defaultViewer: '默认预览',
 };
 declare module '@mini-harness/ui-slots/browser/api' {
   interface LocaleNamespaceMap {

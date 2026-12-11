@@ -68,7 +68,11 @@ function setup(ctx: Context) {
     const settingsOpen = useState((value) => value.dialog !== undefined);
     return (
       <>
-        <Slot name="settings.notice" owner={{ openSettings }} />
+        <div className="settings-notice-row" hidden={!wide}>
+          <div className="settings-notice">
+            <Slot name="settings.notice" owner={{ openSettings }} />
+          </div>
+        </div>
         <Slot name="settings.launcher.notifications" owner={{ active: !settingsOpen, openSettings }} />
         <Slot name="settings.launcher" owner={{ wide, settingsOpen, openSettings, openOnboarding }} />
         <Button
