@@ -52,6 +52,10 @@ Run from the repository root.
 - Approval timeout and denial do not terminate the run. The model sees a result that says the operation was not executed and must not be retried; the server still makes the decision.
 - Do not store absolute paths, usernames, host names, ports, tokens, or installed locations in the repository.
 
+## Active program
+
+The UI composition reduction program is running. Its goal, constraints, stage sequence and stop rule are fixed in [the charter](../../../notes/2026-12-11-ui-composition-reduction-charter.md). Read that note before touching a client UI package; it overrides a locally convenient reduction.
+
 ## Open decisions
 
 - Cross-boundary time semantics: choose the shared basis and migrate Approval, RunSummary, Subagents, Background, and Questions.
