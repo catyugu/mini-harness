@@ -182,29 +182,28 @@ export function registerRightbar(ctx: Context, tabs: ReturnType<typeof createRig
       closeTab: tabs.close,
       closePanel: () => tabs.setPanel(false, true),
     }),
-    function Rightbar({ signal, useTabs, useMenu, select, closeTab, closePanel, t, text }) {
-      const state = useTabs((value) => value);
-      const hasMenu = useMenu((value) => value.length > 0);
-      return (
-        <>
-          <RightTabsHeader
-            state={state}
-            select={select}
-            closeTab={closeTab}
-            closePanel={closePanel}
-            hasMenu={hasMenu}
-            signal={signal}
-            t={t}
-            text={text}
-          />
-          {state.workspaceId && (
-            <Slot name="rightbar.session" scope={state.scope} owner={{ workspaceId: state.workspaceId }} />
-          )}
-        </>
-      );
-    },
     'layout',
-  );
+  )(function Rightbar({ signal, useTabs, useMenu, select, closeTab, closePanel, t, text }) {
+    const state = useTabs((value) => value);
+    const hasMenu = useMenu((value) => value.length > 0);
+    return (
+      <>
+        <RightTabsHeader
+          state={state}
+          select={select}
+          closeTab={closeTab}
+          closePanel={closePanel}
+          hasMenu={hasMenu}
+          signal={signal}
+          t={t}
+          text={text}
+        />
+        {state.workspaceId && (
+          <Slot name="rightbar.session" scope={state.scope} owner={{ workspaceId: state.workspaceId }} />
+        )}
+      </>
+    );
+  });
   slots.register('rightbar', Rightbar, {
     children: {
       'rightbar.session': { kind: 'single', scope: 'session-maybe' },
@@ -220,88 +219,87 @@ export function registerRightbar(ctx: Context, tabs: ReturnType<typeof createRig
         actions: slots.outlet('sidebar.right.tab.guide.actions'),
       },
     }),
-    function RightbarSession({ signal, useTabs, useEntries, useActions, workspaceId, t }) {
-      const state = useTabs((value) => value);
-      const providers = useEntries((value) => value);
-      const hasActions = useActions((value) => value.length > 0);
-      const [unpinned, setUnpinned] = useState<ReadonlySet<string>>(new Set());
-      function open(id: string) {
-        if (!signal.aborted) providers.find((entry) => entry.key === id)?.metadata.open(workspaceId);
-      }
-      const cards = providers.map(({ key, metadata }) => ({
-        id: key!,
-        title: metadata.title,
-        pinned: !unpinned.has(key!),
-      }));
-      return (
-        <div id="inspectorContent" className="right-content">
-          <div className="right-start" hidden={Boolean(state.active)}>
-            <Slot
-              name="sidebar.right.tab.guide"
-              owner={{ workspaceId }}
-              fallback={
-                <>
-                  <div className="right-start-menu">
-                    {providers
-                      .filter(({ key }) => !unpinned.has(key!))
-                      .map(({ key }) => (
-                        <Slot
-                          key={key}
-                          name="sidebar.right.tab.guide.entry"
-                          entryKey={key!}
-                          owner={{ workspaceId, open: () => open(key!) }}
-                        />
-                      ))}
-                  </div>
-                  {hasActions && (
-                    <GuideActions
-                      signal={signal}
-                      label={t('panelActions')}
-                      owner={{
-                        workspaceId,
-                        entries: cards,
-                        open,
-                        setPinned: (id, pinned) => {
-                          setUnpinned((previous) => {
-                            const next = new Set(previous);
-                            if (pinned) next.delete(id);
-                            else next.add(id);
-                            return next;
-                          });
-                        },
-                      }}
-                    />
-                  )}
-                </>
-              }
-            />
-          </div>
-          {state.tabs.map(
-            ({ id, type, data, signal }) =>
-              signal && (
-                <section
-                  key={id}
-                  id={id}
-                  className="right-tab-content"
-                  role="tabpanel"
-                  aria-labelledby={id + '-select'}
-                  hidden={state.active !== id}
-                >
-                  <Slot
-                    name="sidebar.right.pane.tab"
-                    entryKey={type}
-                    signal={signal}
-                    owner={{ data, workspaceId, active: state.open && state.active === id }}
-                    fallback={<p role="alert">{t('tabError')}</p>}
-                  />
-                </section>
-              ),
-          )}
-        </div>
-      );
-    },
     'layout',
-  );
+  )(function RightbarSession({ signal, useTabs, useEntries, useActions, workspaceId, t }) {
+    const state = useTabs((value) => value);
+    const providers = useEntries((value) => value);
+    const hasActions = useActions((value) => value.length > 0);
+    const [unpinned, setUnpinned] = useState<ReadonlySet<string>>(new Set());
+    function open(id: string) {
+      if (!signal.aborted) providers.find((entry) => entry.key === id)?.metadata.open(workspaceId);
+    }
+    const cards = providers.map(({ key, metadata }) => ({
+      id: key!,
+      title: metadata.title,
+      pinned: !unpinned.has(key!),
+    }));
+    return (
+      <div id="inspectorContent" className="right-content">
+        <div className="right-start" hidden={Boolean(state.active)}>
+          <Slot
+            name="sidebar.right.tab.guide"
+            owner={{ workspaceId }}
+            fallback={
+              <>
+                <div className="right-start-menu">
+                  {providers
+                    .filter(({ key }) => !unpinned.has(key!))
+                    .map(({ key }) => (
+                      <Slot
+                        key={key}
+                        name="sidebar.right.tab.guide.entry"
+                        entryKey={key!}
+                        owner={{ workspaceId, open: () => open(key!) }}
+                      />
+                    ))}
+                </div>
+                {hasActions && (
+                  <GuideActions
+                    signal={signal}
+                    label={t('panelActions')}
+                    owner={{
+                      workspaceId,
+                      entries: cards,
+                      open,
+                      setPinned: (id, pinned) => {
+                        setUnpinned((previous) => {
+                          const next = new Set(previous);
+                          if (pinned) next.delete(id);
+                          else next.add(id);
+                          return next;
+                        });
+                      },
+                    }}
+                  />
+                )}
+              </>
+            }
+          />
+        </div>
+        {state.tabs.map(
+          ({ id, type, data, signal }) =>
+            signal && (
+              <section
+                key={id}
+                id={id}
+                className="right-tab-content"
+                role="tabpanel"
+                aria-labelledby={id + '-select'}
+                hidden={state.active !== id}
+              >
+                <Slot
+                  name="sidebar.right.pane.tab"
+                  entryKey={type}
+                  signal={signal}
+                  owner={{ data, workspaceId, active: state.open && state.active === id }}
+                  fallback={<p role="alert">{t('tabError')}</p>}
+                />
+              </section>
+            ),
+        )}
+      </div>
+    );
+  });
   slots.register('rightbar.session', Session, {
     children: {
       'sidebar.right.pane.tab': { kind: 'keyed', scope: 'session-maybe' },
