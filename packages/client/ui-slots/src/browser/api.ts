@@ -28,14 +28,13 @@ export interface SlotOutlet<P extends object = SlotViewProps, M = never>
   readonly name: SlotName;
   readonly kind: SlotKind;
 }
-export interface SlotOptions<N extends SlotName = SlotName> {
+export type SlotOptions<N extends SlotName = SlotName> = {
   children?: SlotChildren;
   metadata?: SlotMetadata<N>;
-  key?: string;
   order?: number;
   /** Higher priority wins for the same key. Equal priorities conflict. */
   priority?: number;
-}
+} & (SlotMap[N]['kind'] extends 'keyed' ? { key: string } : { key?: string });
 
 export type SnapshotSelector<T> = <S>(select: (snapshot: T) => S) => S;
 export type ObservableSource<T> = Observable<T> | (() => Observable<T>);

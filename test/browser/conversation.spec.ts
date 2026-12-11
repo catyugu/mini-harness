@@ -15,6 +15,10 @@ import {
   patchSettings,
 } from '../support/browser.ts';
 
+declare global {
+  var __disposeReplacementTitle: (() => void) | undefined;
+}
+
 test('workspace references and uploaded files stay with their conversation draft', async ({
   page,
   launch,
@@ -219,12 +223,16 @@ test('a profile can send and observe a run through a replacement conversation vi
 import { jsx, jsxs } from 'react/jsx-runtime';
 export const inject = [
   'miniSessions', 'miniSelection', 'miniComposer', 'locale',
-  'miniModels', 'miniPermissions', 'miniSlots',
+  'miniModels', 'miniPermissions', 'miniSlots', 'miniPages',
 ];
 
 export function apply(ctx) {
   const { miniComposer, miniModels } = ctx;
   const current = ctx.miniSessions.current;
+  globalThis.__disposeReplacementTitle = ctx.miniSlots.register('header.title',
+    function ReplacementTitle() {
+      return jsx('strong', { id: 'viewTitle', children: 'Replacement conversation' });
+    });
   ctx.miniSlots.register('main', ctx.miniSlots.bind(() => ({
     hooks: { session: current, models: miniModels },
     async send() {
@@ -244,7 +252,7 @@ export function apply(ctx) {
       } }),
       jsx('output', { children: response }),
     ] });
-  }, 'common'));
+  }, 'common'), { key: ctx.miniPages.mainKey });
 }
 `,
       );
@@ -256,6 +264,7 @@ export function apply(ctx) {
     },
   });
   await openApp(page, host);
+  await expect(page.locator('#viewTitle')).toHaveText('Replacement conversation');
   const session = page.waitForResponse(
     (response) => response.request().method() === 'POST' && response.url().endsWith('/conversations'),
   );
@@ -268,6 +277,8 @@ export function apply(ctx) {
   });
   expect(await permission.json()).toBe('readOnly');
   await expect(page.getByRole('status').filter({ hasText: 'Mock response' })).toBeVisible();
+  await page.evaluate(() => globalThis.__disposeReplacementTitle?.());
+  await expect(page.locator('#viewTitle')).toHaveCount(0);
 });
 
 test('unavailable conversation permissions do not appear as Normal', async ({ page, launch }) => {

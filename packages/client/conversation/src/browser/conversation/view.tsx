@@ -29,7 +29,6 @@ export function mountConversationLayout(ctx: Context) {
       },
       'conversation',
     ),
-    { key: 'conversation' },
   );
   const welcomeOutlet = slots.declare('workspace.welcome', 'single');
   const historyOutlet = slots.declare('conversation.history', 'single');
@@ -130,6 +129,7 @@ export function mountConversationLayout(ctx: Context) {
       'conversation',
     ),
     {
+      key: ctx.miniPages.mainKey,
       children: [
         'workspace.welcome',
         'conversation.history',

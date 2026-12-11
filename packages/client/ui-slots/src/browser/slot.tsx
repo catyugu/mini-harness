@@ -70,7 +70,7 @@ export function Slot<P extends object = SlotViewProps>({
   if (children && !children.includes(outlet.name)) throw new Error('Undeclared child slot: ' + outlet.name);
   const views = useSyncExternalStore(outlet.subscribe, outlet.getSnapshot);
   const items = views
-    .filter((view) => outlet.kind !== 'keyed' || view.key === entryKey)
+    .filter((view) => outlet.kind !== 'keyed' || view.key === (entryKey ?? ''))
     .map((view) => (
       <ViewBoundary key={view.id} fallback={fallback}>
         <MountedView

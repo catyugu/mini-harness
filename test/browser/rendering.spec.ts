@@ -296,24 +296,54 @@ test('binds committed views, selects snapshots and inherits child slot lifetimes
 });
 
 test('keeps bound record and message-footer views across History re-renders', async ({ page, launch }) => {
+  let streamTool = () => {};
+  let returnTool = () => {};
+  let releaseModel = () => {};
+  const modelReleased = new Promise<void>((resolve) => {
+    releaseModel = () => resolve();
+  });
+  let modelSteps = 0;
   const { host } = await launch({
-    reply: ({ messages }) => {
+    reply: async ({ messages }) => {
       const last = messages.at(-1);
       if (last?.role === 'user') return { tool: 'ls', args: { path: '.' }, text: 'Checking the workspace.' };
+      if (last?.role === 'tool' && modelSteps++ === 0)
+        return { tool: 'await_probe', args: {}, text: 'Waiting for the probe.' };
+      await modelReleased;
       return 'Probe complete';
     },
-    prepare(paths) {
+    prepare(paths, root) {
+      const streamPath = join(root, 'probe-stream');
+      const returnPath = join(root, 'probe-return');
+      streamTool = () => writeFileSync(streamPath, '');
+      returnTool = () => writeFileSync(returnPath, '');
       const folder = writePlugin(
         paths.plugins,
         'binding-probe',
         {},
         `
-        export const inject = ['harnessSessions'];
+        import { existsSync } from 'node:fs';
+        import { setTimeout } from 'node:timers/promises';
+        export const inject = ['harnessSessions', 'harnessTools'];
         export const apply = (ctx) => {
-          ctx.on('runs/tool-result', async (_content, { sessionId }) => {
+          ctx.on('runs/tool-result', async (_content, { sessionId, tool }) => {
+            if (tool !== 'ls') return;
             await ctx.harnessSessions.records(sessionId, {
               pluginId: 'binding-probe', instanceId: 'binding-probe',
             }).append({}, { kind: 'progress', title: 'Probe record' });
+          });
+          ctx.harnessTools.register({
+            name: 'await_probe',
+            access: 'always',
+            description: 'Stream one line, then wait for the browser test to release this call.',
+            parameters: { type: 'object', properties: {} },
+            isConcurrencySafe: () => true,
+            async execute(_args, { signal, write }) {
+              while (!existsSync(${JSON.stringify(streamPath)})) await setTimeout(10, undefined, { signal });
+              write('streamed probe output', 'output');
+              while (!existsSync(${JSON.stringify(returnPath)})) await setTimeout(10, undefined, { signal });
+              return { state: 'finished', content: [{ type: 'text', text: 'released' }] };
+            },
           });
         };
         `,
@@ -363,8 +393,18 @@ test('keeps bound record and message-footer views across History re-renders', as
   await footers.first().click();
   await expect(record).toHaveText('record:1');
   await expect(footers.first()).toHaveText('footer:1');
+  await expect(page.getByText('await probe', { exact: true })).toBeVisible();
   const probeStats = () => page.evaluate(() => globalThis.__bindingProbe);
-  const before = await probeStats();
+  const beforeTimelineUpdate = await probeStats();
+  streamTool();
+  await expect(page.getByText('streamed probe output', { exact: true })).toBeAttached();
+  await expect(record).toHaveText('record:1');
+  await expect(footers.first()).toHaveText('footer:1');
+  expect(await probeStats()).toEqual(beforeTimelineUpdate);
+  returnTool();
+  releaseModel();
+  await expect(page.getByText('Probe complete', { exact: true })).toBeVisible();
+  const beforeRename = await probeStats();
   await page.getByRole('button', { name: 'Probe binding', exact: true }).hover();
   await page.getByRole('button', { name: 'Rename Probe binding' }).click();
   await page.getByRole('textbox', { name: 'Title', exact: true }).fill('Renamed probe');
@@ -372,7 +412,7 @@ test('keeps bound record and message-footer views across History re-renders', as
   await expect(page.locator('#viewTitle')).toHaveText('Renamed probe');
   await expect(record).toHaveText('record:1');
   await expect(footers.first()).toHaveText('footer:1');
-  expect(await probeStats()).toEqual(before);
+  expect(await probeStats()).toEqual(beforeRename);
 });
 
 test('renders Markdown, tool output and checkpoint records in history', async ({ page, launch }) => {

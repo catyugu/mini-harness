@@ -18,7 +18,9 @@ export function apply(ctx: Context) {
 }
 ```
 
-Use `miniSlots.declare(name, kind)` to obtain the outlet snapshot and render it with `Slot` from `mini-harness/ui-slots/slot`. Use TypeScript module augmentation of `SlotMap` to declare feature outlets. A `single` outlet selects one key, a `list` outlet renders its ordered keys, and a `keyed` outlet selects the requested business key. The declaration owns kind and owner-prop types.
+Use `miniSlots.declare(name, kind)` to obtain the outlet snapshot and render it with `Slot` from `mini-harness/ui-slots/slot`. Use TypeScript module augmentation of `SlotMap` to declare feature outlets. A `single` outlet selects one key, a `list` outlet renders its ordered keys, and a `keyed` outlet selects the requested business key. A keyed registration declares its key; a registration without a key is stored under the empty string, so a keyed outlet selects that default contribution by passing `''`; this is a key value, not a second selection mode. The declaration owns kind and owner-prop types.
+
+Keyed outlets serve two composition patterns. A renderer-type lookup binds a record or tab kind to the view that renders it, so every occurrence of that kind shares one key and the occurrence identity stays in owner props. An active-instance selection binds one view per page and selects it with the active key. Replacing a key's contribution is a new instance: it remounts and drops local view state. A selected key with no contribution, or one whose registration was revoked, renders nothing unless the call site passes `fallback`; record views do.
 
 The caller's Fiber owns both the declaration and each registration. A contribution may arrive before its outlet. Removing the outlet revokes its selected instances and preserves active registrations for a future outlet owner. Removing a registration restores the next eligible alternative. Higher priority wins for a key. Equal priorities for that key conflict. Order sorts selected contributions independently of priority.
 

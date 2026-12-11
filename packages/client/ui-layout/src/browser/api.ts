@@ -45,6 +45,9 @@ export interface PageViewProps {
   signal: AbortSignal;
 }
 
+/** The `main` key rendered when no page is open; the conversation contribution registers under it. */
+export const MAIN_CONVERSATION_KEY = '';
+
 export interface PageContribution {
   title: LocalizedText;
   View: ComponentType<PageViewProps>;
@@ -70,6 +73,8 @@ declare module 'mini-harness/cordis' {
   interface Context {
     miniLayout: { closeDrawer(restore?: boolean): void };
     miniPages: {
+      /** Key of the conversation contribution in the `main` seat, selected when no page is open. */
+      readonly mainKey: string;
       getSnapshot(): string | undefined;
       subscribe(listener: () => void): () => void;
       open(id?: string): void;

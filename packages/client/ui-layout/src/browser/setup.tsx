@@ -9,6 +9,7 @@ import type { PropsLocale, SlotViewProps } from '@mini-harness/ui-slots/browser/
 import { en, zh } from './locale.ts';
 import { Service, type Context } from 'mini-harness/cordis';
 import type { DialogViewProps, PageContribution, PageViewProps } from './api.ts';
+import { MAIN_CONVERSATION_KEY } from './api.ts';
 import { createLayout } from './layout.ts';
 import { registerConfirmations } from './confirmation.tsx';
 import { createRightTabs } from './right-tabs.ts';
@@ -107,6 +108,7 @@ function setup(ctx: Context) {
     };
   }
   const pages = {
+    mainKey: MAIN_CONVERSATION_KEY,
     getSnapshot: () => snapshot.active,
     subscribe,
     open: selectPage,
@@ -217,6 +219,7 @@ function setup(ctx: Context) {
     (_owner: SlotViewProps) => ({
       hooks: {
         pages: { getSnapshot: readPages, subscribe },
+        title: headerTitle,
         frame: layout,
         tabs,
       },
@@ -247,6 +250,7 @@ function setup(ctx: Context) {
     function AppFrame({
       signal,
       usePages,
+      useTitle,
       useFrame,
       useTabs,
       outlets,
@@ -266,6 +270,7 @@ function setup(ctx: Context) {
     }) {
       const root = useRef<HTMLDivElement>(null);
       const active = usePages((value) => value.active);
+      const hasTitle = useTitle((views) => views.length > 0);
       const frame = useFrame((value) => value);
       const panel = useTabs((value) => value);
       const sidebarModal = frame.modal === 'sidebar';
@@ -367,7 +372,7 @@ function setup(ctx: Context) {
                 onClick={toggleSidebar}
               />
               <div className="title-block" id="titleBlock" hidden={active !== undefined}>
-                <Slot outlet={outlets.headerTitle} />
+                {hasTitle && <Slot outlet={outlets.headerTitle} />}
                 <div className="header-meta" id="headerMeta">
                   <div className="header-context" id="headerContext">
                     <Slot outlet={outlets.headerContext} />
@@ -398,7 +403,7 @@ function setup(ctx: Context) {
               />
             </header>
             <div id="mainSlot" data-page={active === undefined ? undefined : ''}>
-              <Slot outlet={outlets.mainOutlet} entryKey={active ?? ''} />
+              <Slot outlet={outlets.mainOutlet} entryKey={active ?? MAIN_CONVERSATION_KEY} />
             </div>
           </main>
           <aside
