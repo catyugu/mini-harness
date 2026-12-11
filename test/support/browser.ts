@@ -133,15 +133,23 @@ export async function startIsolatedHost(
   }
 }
 
-/** Absorb one-time startup before the test's own waits, so default assertion windows stay short. */
-export async function openApp(page: Page, host: { url: string; token: string }) {
+/** Document load precedes asynchronous plugin admission; keep that startup outside behavior assertions. */
+async function navigateApp(page: Page, navigate: () => Promise<unknown>) {
   const changes = page.waitForResponse(
     (response) => new URL(response.url()).pathname === '/api/changes' && response.ok(),
     { timeout: 20000 },
   );
-  await page.goto(host.url + '/#token=' + host.token);
+  await navigate();
   await changes;
   await expect(page.locator('#viewRoot > *')).not.toHaveCount(0, { timeout: 20000 });
+}
+
+export function openApp(page: Page, host: { url: string; token: string }) {
+  return navigateApp(page, () => page.goto(host.url + '/#token=' + host.token));
+}
+
+export function reloadApp(page: Page) {
+  return navigateApp(page, () => page.reload());
 }
 
 /**

@@ -3,7 +3,13 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { installClientFixture } from '../support/plugin-fixture.ts';
-import { addWebProfileEntries, browserTest as test, openApp, patchSettings } from '../support/browser.ts';
+import {
+  addWebProfileEntries,
+  browserTest as test,
+  openApp,
+  patchSettings,
+  reloadApp,
+} from '../support/browser.ts';
 
 test('workspace previews follow relative links and restore canonical tabs', async ({ page, launch }) => {
   const guideText = [
@@ -106,7 +112,7 @@ test('workspace previews follow relative links and restore canonical tabs', asyn
   const parent = panel.getByRole('tab', { name: 'other.txt', exact: true });
   await expect(parent).toHaveCount(1);
   await expect(parent).toHaveAttribute('aria-selected', 'true');
-  await page.reload();
+  await reloadApp(page);
   await expect(parent).toHaveAttribute('aria-selected', 'true');
   await expect(panel.getByText('Parent content', { exact: true })).toBeVisible();
 });
