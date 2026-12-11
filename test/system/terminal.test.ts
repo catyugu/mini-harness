@@ -10,6 +10,7 @@ import assert from 'node:assert/strict';
 import { fixture, waitUntil, editConfiguration } from '../support/api-fixture.ts';
 import { existsSync, mkdirSync, truncateSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { spawnSync } from 'node:child_process';
 import type { StreamEvent } from '@mini-harness/conversation/stream';
 import { realpath } from 'node:fs/promises';
 
@@ -83,6 +84,20 @@ async function shellCatalog(request: Request) {
   const { body, status } = await request('/shell/dialects');
   assert.equal(status, 200);
   return body as { id: string; executable?: string }[];
+}
+
+/** Teardown must not wait for a job that a failing case left behind. */
+function killJobs(pids: Iterable<number>) {
+  const taskkill = join(process.env.SystemRoot ?? '', 'System32', 'taskkill.exe');
+  for (const pid of pids) {
+    try {
+      if (process.platform === 'win32')
+        spawnSync(taskkill, ['/pid', String(pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true });
+      else process.kill(pid, 'SIGKILL');
+    } catch {
+      // The job already exited.
+    }
+  }
 }
 
 test('Approval can be disabled and re-enabled independently of Terminal', async (t) => {
@@ -631,6 +646,9 @@ test(
   'installed shell dialects render Unicode and a log fault closes the terminal and its jobs',
   { timeout: 35000 },
   async (t) => {
+    const jobs = new Set<number>();
+    // Registered before the fixture so a failing case kills its jobs before the server drains them.
+    t.after(() => killJobs(jobs));
     const { app, paths, request } = await fixture(t);
     const ctx = app.runtime.ctx;
     const sessions = ctx.harnessSessions;
@@ -667,7 +685,15 @@ test(
     await call('terminal_send', { id: terminal.id, input: command + '\r', timeoutMs: 0 });
     const marks = /JOB-BACK:(\d+)/;
     const front = /JOB-FRONT:(\d+)/;
-    const { output: running } = await read(terminal.id, (output) => marks.test(output) && front.test(output));
+    // Track each pid as soon as its mark appears, so a read that fails midway still kills both.
+    const track = (output: string) => {
+      const back = marks.exec(output)?.[1];
+      const fore = front.exec(output)?.[1];
+      if (back) jobs.add(Number(back));
+      if (fore) jobs.add(Number(fore));
+      return back !== undefined && fore !== undefined;
+    };
+    const { output: running } = await read(terminal.id, track);
     const pids = [Number(marks.exec(running)?.[1]), Number(front.exec(running)?.[1])];
     const opening = tool(ctx, id, 'terminal_open');
     const log = sessions.log(id);

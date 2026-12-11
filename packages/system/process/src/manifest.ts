@@ -21,8 +21,12 @@ const plugin: Plugin.Object = {
         return child;
       },
       startTerminal(command, signal) {
-        const { terminal, released } = startTerminal(command, lifetime(signal));
-        own(terminal.finished, released);
+        const { terminal, abandoned } = startTerminal(command, lifetime(signal), (message) =>
+          ctx.logger.warn('%s', message),
+        );
+        // An exit that never arrives must not hold provider unload open; a failed
+        // termination rejects `finished` and releases the drain the same way.
+        own(Promise.race([terminal.finished, abandoned]));
         return terminal;
       },
     };

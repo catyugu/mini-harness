@@ -113,6 +113,8 @@ export function manageTerminals(ctx: Context, maxOutputBytes: number) {
       const terminal = new Terminal(id, shell, command.cwd, access, child, maxOutputBytes, {
         filesChanged: () => filesChanged(id),
         released: retire,
+        stalled: (terminal) =>
+          ctx.logger.warn('Terminal %s did not report exit and was closed without draining', terminal.id),
         failed(terminal, error) {
           ctx.logger.error(error);
           retire(terminal);
