@@ -68,12 +68,17 @@ function setup(ctx: Context) {
     const { title } = page;
     const PageView = caller.miniSlots.bind(
       (_owner: SlotViewProps) => ({}),
-      function PageView({ signal, text }: SlotViewProps & PropsLocale<'layout'>) {
+      function PageView({
+        signal,
+        active,
+        text,
+      }: SlotViewProps & PropsLocale<'layout'> & { active?: boolean }) {
         const ref = useRef<HTMLElement>(null);
         useLayoutEffect(() => {
+          if (!active) return;
           if (title) ref.current?.focus();
           else ref.current?.querySelector<HTMLElement>('[tabindex="-1"]')?.focus();
-        }, []);
+        }, [active, title]);
         return (
           <section
             className={title ? 'plugin-page ui-content-width' : 'ui-contents'}
@@ -270,6 +275,7 @@ function setup(ctx: Context) {
     }) {
       const root = useRef<HTMLDivElement>(null);
       const active = usePages((value) => value.active);
+      const pages = usePages((value) => value.pages);
       const hasTitle = useTitle((views) => views.length > 0);
       const frame = useFrame((value) => value);
       const panel = useTabs((value) => value);
@@ -403,7 +409,18 @@ function setup(ctx: Context) {
               />
             </header>
             <div id="mainSlot" data-page={active === undefined ? undefined : ''}>
-              <Slot outlet={outlets.mainOutlet} entryKey={active ?? MAIN_CONVERSATION_KEY} />
+              <div className="main-layer" hidden={active !== undefined}>
+                <Slot outlet={outlets.mainOutlet} entryKey={MAIN_CONVERSATION_KEY} />
+              </div>
+              {pages.map((page) => (
+                <div className="main-layer" key={page.id} hidden={active !== page.id}>
+                  <Slot
+                    outlet={outlets.mainOutlet}
+                    entryKey={page.id}
+                    owner={{ active: active === page.id }}
+                  />
+                </div>
+              ))}
             </div>
           </main>
           <aside

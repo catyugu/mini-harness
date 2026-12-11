@@ -15,8 +15,6 @@ import { en, zh } from './locale.ts';
 const optional = (item: PluginMetadata) => !item.id.startsWith('core:');
 interface ControlState {
   pending?: { id: string; enabled: boolean };
-  detail?: string | undefined;
-  status?: Outcome | undefined;
 }
 type Outcome = { kind: 'savedServer' | 'failedToStart' | 'error'; error: unknown } | null;
 function outcomeText(value: Outcome, t: TranslateNS<'plugins'>, formatError: (error: unknown) => string) {
@@ -196,9 +194,11 @@ const setup = async (ctx: Context) => {
       formatError,
     }) {
       const snapshot = usePlugins((value) => value);
-      const { pending, detail, status } = useControls((value) => value);
+      const { pending } = useControls((value) => value);
       const failures = useFailures((value) => value);
       const views = useConfiguration((value) => value);
+      const [detail, setDetail] = useState<string>();
+      const [status, setStatus] = useState<Outcome>(null);
       const entry = snapshot.find(({ id }) => id === detail);
       const back = useRef<HTMLButtonElement>(null);
       const previous = useRef<string>(undefined);
@@ -231,7 +231,7 @@ const setup = async (ctx: Context) => {
             <p className="hint">{t('introduction')}</p>
           </header>
           <p className="hint catalog-status" role="status">
-            {outcomeText(status ?? null, t, formatError)}
+            {outcomeText(status, t, formatError)}
           </p>
           <div className="catalog-content" ref={content}>
             {entry ? (
@@ -240,7 +240,7 @@ const setup = async (ctx: Context) => {
                   ref={back}
                   variant="quiet"
                   className="catalog-back"
-                  onClick={() => publish({ ...state, detail: undefined })}
+                  onClick={() => setDetail(undefined)}
                 >
                   <Icon name="chevron" />
                   {t('allPlugins')}
@@ -271,7 +271,8 @@ const setup = async (ctx: Context) => {
                           aria-label={t('pluginSettings', { name: text(plugin.title) })}
                           disabled={Boolean(pending)}
                           onClick={() => {
-                            publish({ ...state, detail: plugin.id, status: undefined });
+                            setStatus(null);
+                            setDetail(plugin.id);
                           }}
                         >
                           <span className="plugin-symbol">
@@ -289,7 +290,7 @@ const setup = async (ctx: Context) => {
                             signal={signal}
                             pending={pending}
                             setEnabled={setEnabled}
-                            outcome={(message) => publish({ ...state, status: message })}
+                            outcome={setStatus}
                           />
                         )}
                       </article>
