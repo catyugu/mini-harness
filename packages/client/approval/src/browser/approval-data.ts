@@ -7,8 +7,13 @@ import { Check } from 'typebox/value';
 import { ConfigSchema } from '@mini-harness/approval/config';
 import { createApprovalMode, type ApprovalModeModel } from './mode.ts';
 
+/** A pending approval with its deadline translated into the browser's monotonic clock. */
+export interface ApprovalView extends PendingApproval {
+  deadline: number;
+}
+
 export interface ApprovalsData {
-  getSnapshot(): readonly PendingApproval[];
+  getSnapshot(): readonly ApprovalView[];
   mode: ApprovalModeModel;
   subscribe(listener: () => void, signal?: AbortSignal): () => void;
   decide(id: string, choice: ApprovalChoice): Promise<void>;
@@ -21,7 +26,11 @@ declare module 'mini-harness/cordis' {
 }
 
 export async function setupApprovalData(ctx: Context) {
-  const store = new RemoteStore(ctx.fiber.signal, () => remoteCall(ctx, approvalEndpoints.list, {}));
+  const store = new RemoteStore(ctx.fiber.signal, async () => {
+    const approvals = await remoteCall(ctx, approvalEndpoints.list, {});
+    const received = performance.now();
+    return approvals.map((approval) => ({ ...approval, deadline: received + approval.remainingMs }));
+  });
   await store.refresh();
   ctx.miniProjections.register('approvals', store);
   const defaults = ctx.miniConfig.resolve('approval');

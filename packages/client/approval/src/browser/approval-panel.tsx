@@ -3,6 +3,7 @@ import { Button, IconButton } from '@mini-harness/ui-components';
 import type { Context } from 'mini-harness/cordis';
 import type { CurrentSession } from '@mini-harness/client-conversation/browser/session-data';
 import { approvalChoices, type ApprovalChoice, type PendingApproval } from '@mini-harness/approval/shared';
+import type { ApprovalView } from './approval-data.ts';
 import { isRunning } from '@mini-harness/conversation/stream';
 import type { SlotViewProps, PropsLocale, TranslateNS } from '@mini-harness/ui-slots/browser/api';
 
@@ -13,19 +14,19 @@ function ApprovalCard({
   t,
   text,
 }: {
-  approval: PendingApproval;
+  approval: ApprovalView;
   signal: AbortSignal;
   decide(approval: PendingApproval, choice: ApprovalChoice): Promise<void>;
   t: TranslateNS<'approval'>;
   text: PropsLocale<'approval'>['text'];
 }) {
   const [sending, setSending] = useState(false);
-  const [now, setNow] = useState(Date.now);
+  const [now, setNow] = useState(() => performance.now());
   useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 250);
+    const timer = setInterval(() => setNow(performance.now()), 250);
     return () => clearInterval(timer);
   }, []);
-  const remaining = Math.max(0, Math.ceil((approval.expiresAt - now) / 1000));
+  const remaining = Math.max(0, Math.ceil((approval.deadline - now) / 1000));
   return (
     <section className="approval-card ui-card ui-stack">
       <header className="approval-heading">
