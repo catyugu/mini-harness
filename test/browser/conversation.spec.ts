@@ -65,7 +65,7 @@ test('workspace references and uploaded files stay with their conversation draft
 
   await draft.fill('Keep this draft');
   await page.getByRole('button', { name: 'New conversation', exact: true }).click();
-  await expect(draft.locator('.cm-placeholder')).toBeVisible();
+  await expect(page.locator('.composer-placeholder')).toBeVisible();
   await page
     .getByRole('navigation', { name: 'Conversation tree' })
     .getByRole('button', { name: /^Read this \/skill:review$/, exact: true })
@@ -198,7 +198,9 @@ test('video attachments play in a dialog and workspace references play in the pa
   await expect(card).toBeVisible();
 
   await page.getByRole('textbox', { name: 'Message', exact: true }).fill('Watch @"clip.webm"');
-  const reference = page.locator('#prompt').getByRole('button', { name: 'clip.webm', exact: true });
+  const reference = page
+    .getByRole('textbox', { name: 'Message', exact: true })
+    .getByRole('button', { name: 'clip.webm', exact: true });
   await reference.click();
   const panel = page.getByRole('dialog', { name: 'Workspace panel' });
   await expect(panel.locator('video[controls]')).toBeVisible();
@@ -225,7 +227,7 @@ export const inject = [
 export function apply(ctx) {
   const { miniComposer, miniModels } = ctx;
   const current = ctx.miniSessions.current;
-  ctx.miniSlots.register('app.body', ctx.miniSlots.bind(() => ({
+  ctx.miniSlots.register('main', ctx.miniSlots.bind(() => ({
     hooks: { session: current, models: miniModels },
     async send() {
       await ctx.miniPermissions.set('readOnly');
@@ -244,7 +246,7 @@ export function apply(ctx) {
       } }),
       jsx('output', { children: response }),
     ] });
-  }, 'common'));
+  }, 'common'), { key: 'conversation' });
 }
 `,
       );

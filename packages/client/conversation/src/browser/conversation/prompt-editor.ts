@@ -7,7 +7,6 @@ import {
   history,
   historyKeymap,
   keymap,
-  placeholder,
   ViewPlugin,
   WidgetType,
 } from './editor-vendor.ts';
@@ -16,7 +15,8 @@ import { referenceButton, references } from './file-references.ts';
 export function promptState(
   open: (path: string) => void,
   change: (value: string, start: number, end: number, composing: boolean) => void,
-  labels: { placeholder: string; message: string },
+  labels: { message: string },
+  ids: { prompt: string; suggestions: string },
 ) {
   class FileReference extends WidgetType {
     constructor(readonly path: string) {
@@ -53,12 +53,11 @@ export function promptState(
   );
 
   const localization = new Compartment();
-  const localized = (labels: { placeholder: string; message: string }) => [
-    placeholder(labels.placeholder),
+  const localized = (labels: { message: string }) => [
     EditorView.contentAttributes.of({
-      id: 'prompt',
+      id: ids.prompt,
       'aria-label': labels.message,
-      'aria-controls': 'suggestions',
+      'aria-controls': ids.suggestions,
       'aria-autocomplete': 'list',
       'aria-multiline': 'true',
       spellcheck: 'true',
@@ -85,7 +84,7 @@ export function promptState(
     }),
   ];
   return {
-    localize(labels: { placeholder: string; message: string }) {
+    localize(labels: { message: string }) {
       currentLabels = labels;
       return localization.reconfigure(localized(labels));
     },

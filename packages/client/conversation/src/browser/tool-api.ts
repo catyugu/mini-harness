@@ -23,7 +23,14 @@ declare module '@mini-harness/ui-slots/browser/api' {
     'tool.call.card': {
       scope: 'session';
       props: RecordContext;
-      slots: { title: ToolPart; status: ToolPart; summary: ToolPart; input: ToolPart; output: ToolPart; action: ToolPart };
+      slots: {
+        title: ToolPart;
+        status: ToolPart;
+        summary: ToolPart;
+        input: ToolPart;
+        output: ToolPart;
+        action: ToolPart;
+      };
     };
   }
 }

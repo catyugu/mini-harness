@@ -1,4 +1,8 @@
 export const en = {
+  chooseWorkspace: 'Choose workspace',
+  sessionDetails: 'Conversation details',
+  narrowView: 'Use comfortable width',
+  wideView: 'Use full width',
   invalidLink: 'Invalid file link.',
   anchorsUnsupported: 'File link anchors are not supported.',
   message: 'Message',
@@ -93,6 +97,10 @@ export const en = {
   openToExport: 'Open a conversation to export it.',
 } as const;
 export const zh: Record<keyof typeof en, string> = {
+  chooseWorkspace: '选择工作区',
+  sessionDetails: '对话详情',
+  narrowView: '使用舒适宽度',
+  wideView: '使用完整宽度',
   invalidLink: '文件链接无效。',
   anchorsUnsupported: '暂不支持文件链接中的锚点。',
   message: '消息',

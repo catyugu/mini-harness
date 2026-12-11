@@ -1,9 +1,10 @@
 import './style.css';
 import type { Context } from 'mini-harness/cordis';
 import { clientConfig } from '@mini-harness/ui-runtime/config';
-import { ConfigurationForm } from '@mini-harness/ui-components';
+import { ConfigurationForm, Field } from '@mini-harness/ui-components';
 import { ConfigSchema } from '@mini-harness/agent/config';
 import { turnLimit } from '@mini-harness/agent/limits';
+import type { Observable } from '@mini-harness/ui-runtime/observable';
 import type { SlotViewProps } from '@mini-harness/ui-slots/browser/api';
 import { en, zh } from './locale.ts';
 
@@ -11,7 +12,11 @@ function registerConfiguration(ctx: Context) {
   ctx.locale.register('agent', { en, zh });
   const config = clientConfig(ctx, ConfigSchema);
   const View = ctx.miniSlots.bind(
-    (_owner: SlotViewProps) => ({ hooks: { config }, save: config.save, restore: config.restore }),
+    (_owner: Observable<SlotViewProps<'root'>>) => ({
+      hooks: { config },
+      save: config.save,
+      restore: config.restore,
+    }),
     function AgentConfiguration({ signal, useConfig, save, restore, t, formatError }) {
       const snapshot = useConfig((value) => value);
       return (
@@ -28,8 +33,7 @@ function registerConfiguration(ctx: Context) {
         >
           {(config) => (
             <>
-              <label className="ui-field">
-                <span>{t('maxTurns')}</span>
+              <Field label={t('maxTurns')}>
                 <input
                   name="maxTurns"
                   type="number"
@@ -38,7 +42,7 @@ function registerConfiguration(ctx: Context) {
                   max={turnLimit.maximum}
                   defaultValue={config.maxTurns}
                 />
-              </label>
+              </Field>
             </>
           )}
         </ConfigurationForm>
@@ -46,6 +50,6 @@ function registerConfiguration(ctx: Context) {
     },
     'agent',
   );
-  ctx.miniSlots.register('settings.plugin', View, { key: config.id });
+  ctx.miniSlots.register('plugins.row.config', View, { key: config.id });
 }
 export default { inject: ['miniSlots', 'miniConfig', 'locale'], apply: registerConfiguration };

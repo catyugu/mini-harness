@@ -6,14 +6,29 @@ const strict = { additionalProperties: false };
 const index = Type.Integer({ minimum: 0 });
 const option = Type.Object(
   {
-    label: Type.String({ minLength: 1, maxLength: 300 }),
-    description: Type.Optional(Type.String({ maxLength: 1000 })),
+    label: Type.String({
+      minLength: 1,
+      maxLength: 300,
+      description:
+        'Write the option label in the language explicitly requested by the user, or the language of their current conversation.',
+    }),
+    description: Type.Optional(
+      Type.String({
+        maxLength: 1000,
+        description: 'Explain the option in the same language as the question and its label.',
+      }),
+    ),
   },
   strict,
 );
 export const question = Type.Object(
   {
-    text: Type.String({ minLength: 1, maxLength: 2000 }),
+    text: Type.String({
+      minLength: 1,
+      maxLength: 2000,
+      description:
+        'Ask the question in the language explicitly requested by the user, or the language of their current conversation. Do not infer a language from tool identifiers.',
+    }),
     selection: Type.Union([Type.Literal('single'), Type.Literal('multiple')]),
     options: Type.Array(option, { minItems: 1, maxItems: 12 }),
     recommended: Type.Array(index, {

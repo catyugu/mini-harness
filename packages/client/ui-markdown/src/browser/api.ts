@@ -1,21 +1,22 @@
+import type { ComponentType, ReactNode } from 'react';
 import type { icon } from '@mini-harness/ui-components';
 
 export type MarkdownLinkIcon = (href: string) => Parameters<typeof icon>[0] | undefined;
-
-export interface MarkdownRenderer {
-  render(text: string): void;
-  append(text: string): void;
-  reset(): void;
+export interface MarkdownFenceProps {
+  code: string;
+  language: string;
+  children: ReactNode;
 }
-
-export type MountMarkdown = (
-  target: HTMLElement,
-  signal: AbortSignal,
-  linkIcon?: MarkdownLinkIcon,
-) => MarkdownRenderer;
-
+export interface MarkdownProps {
+  text: string;
+  streaming?: boolean;
+  revision?: symbol;
+  linkIcon?: MarkdownLinkIcon;
+  className?: string;
+  Fence?: ComponentType<MarkdownFenceProps>;
+}
 declare module 'mini-harness/cordis' {
   interface Context {
-    miniMarkdown: { mount: MountMarkdown };
+    miniMarkdown: { View: ComponentType<MarkdownProps> };
   }
 }

@@ -2,7 +2,8 @@ import type { Context } from 'mini-harness/cordis';
 import type { Dispatch, SetStateAction, KeyboardEvent } from 'react';
 import { promptState } from './prompt-editor.ts';
 import { EditorView } from './editor-vendor.ts';
-import type { Suggestion } from '../composer-api.ts';
+import { optionIndex } from '@mini-harness/ui-components';
+import type { ComposerModel, Suggestion } from '../composer-api.ts';
 
 export interface Suggestions {
   entries: readonly Suggestion[];
@@ -18,13 +19,13 @@ export function createComposer(
   { form, suggestions, host }: { form: HTMLFormElement; suggestions: HTMLDivElement; host: HTMLElement },
   setSuggestions: Dispatch<SetStateAction<Suggestions>>,
   signal: AbortSignal,
+  model: ComposerModel,
+  workspaceId: string | undefined,
 ) {
-  const { miniComposer: model, miniSelection: selection } = ctx;
   const t = ctx.locale.bind('conversation');
-  const labels = () => ({ placeholder: t('promptPlaceholder'), message: t('message') });
+  const labels = () => ({ message: t('message') });
   const state = promptState(
     (path) => {
-      const workspaceId = selection.selectedWorkspace;
       if (workspaceId) ctx.get('miniFilePreview')?.open({ kind: 'workspace', workspaceId, path }, 'sidebar');
     },
     (text, start, end, composing) => {
@@ -32,13 +33,13 @@ export function createComposer(
       if (!composing) refresh();
     },
     labels(),
+    { prompt: suggestions.id + '-input', suggestions: suggestions.id },
   );
   const editor = new EditorView({
     parent: host,
     state: state.create(model.getSnapshot().text, model.cursor()),
   });
   const prompt = editor.contentDOM;
-  let visit = ctx.miniSessions.current.signal;
   const text = () => editor.state.doc.toString();
   let completion: AbortController | undefined;
   prompt.addEventListener(
@@ -97,11 +98,7 @@ export function createComposer(
     const value = model.getSnapshot().text;
     const before = text();
     const cursor = Math.min(model.cursor(), value.length);
-    if (visit !== ctx.miniSessions.current.signal) {
-      visit = ctx.miniSessions.current.signal;
-      hide();
-      editor.setState(state.create(value, cursor));
-    } else if (before !== value) {
+    if (before !== value) {
       hide();
       let from = 0;
       while (from < before.length && from < value.length && before[from] === value[from]) from++;
@@ -124,8 +121,6 @@ export function createComposer(
     if (focus) editor.focus();
     refresh();
   }
-
-  const position = () => positionSuggestions(form, suggestions);
 
   function refresh(force = false) {
     const match = currentToken();
@@ -150,6 +145,7 @@ export function createComposer(
       .then(() =>
         provider({
           query: match.query,
+          ...(workspaceId === undefined ? {} : { workspaceId }),
           signal: controller.signal,
           show: (entries, emptyText) => {
             if (!controller.signal.aborted) show(entries, emptyText);
@@ -173,10 +169,6 @@ export function createComposer(
       });
   }
 
-  const resize = new ResizeObserver(position);
-  resize.observe(form);
-  window.addEventListener('resize', position, { signal });
-  window.visualViewport?.addEventListener('resize', position, { signal });
   prompt.addEventListener(
     'compositionend',
     () =>
@@ -203,9 +195,9 @@ export function createComposer(
       event.preventDefault();
       event.stopPropagation();
       hide();
-    } else if (entries.length && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
+    } else if (entries.length && optionIndex(event.key, selected, entries.length) !== undefined) {
       event.preventDefault();
-      const index = (selected + (event.key === 'ArrowDown' ? 1 : -1) + entries.length) % entries.length;
+      const index = optionIndex(event.key, selected, entries.length)!;
       setSuggestions((previous) => ({ ...previous, selected: index }));
       suggestions.children.item(index)?.scrollIntoView({ block: 'nearest' });
     } else if (
@@ -232,15 +224,16 @@ export function createComposer(
       editor.dispatch({ effects: state.localize(labels()) });
       refresh(true);
     }),
-    ctx.on('composer/changed', sync),
+    ctx.on('composer/changed', (focus, identity) => sync(focus && identity === model.identity)),
     ctx.on('composer/completions-changed', () => refresh(true)),
-    ctx.on('composer/focus', () => editor.focus()),
+    ctx.on('composer/focus', () => {
+      if (ctx.miniComposer.identity === model.identity) editor.focus();
+    }),
   ];
   signal.addEventListener(
     'abort',
     () => {
       completion?.abort();
-      resize.disconnect();
       subscriptions.forEach((dispose) => dispose());
       editor.destroy();
     },
@@ -251,18 +244,7 @@ export function createComposer(
     keydown,
     updateSuggestions(selected: number) {
       if (selected < 0) prompt.removeAttribute('aria-activedescendant');
-      else prompt.setAttribute('aria-activedescendant', 'input-option-' + selected);
-      position();
+      else prompt.setAttribute('aria-activedescendant', suggestions.id + '-option-' + selected);
     },
   };
-}
-
-function positionSuggestions(form: HTMLFormElement, suggestions: HTMLDivElement) {
-  if (suggestions.hidden) return;
-  const bounds = form.getBoundingClientRect();
-  const above = Math.max(0, bounds.top - 14);
-  const below = Math.max(0, (window.visualViewport?.height ?? innerHeight) - bounds.bottom - 14);
-  const openBelow = below > above && above < 230;
-  suggestions.classList.toggle('suggestions-below', openBelow);
-  suggestions.style.maxHeight = Math.min(285, openBelow ? below : above) + 'px';
 }

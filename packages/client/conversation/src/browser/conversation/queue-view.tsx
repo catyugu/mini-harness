@@ -1,4 +1,4 @@
-import { Button } from '@mini-harness/ui-components';
+import { Button, FileTypeIcon } from '@mini-harness/ui-components';
 import type { QueueEntry } from '@mini-harness/conversation/stream';
 import { notificationLabel } from './notification.ts';
 
@@ -21,6 +21,7 @@ export function QueueView({
         return (
           <div className="queue-item" key={item.id}>
             <span>
+              {item.attachments[0] && !item.text && <FileTypeIcon path={item.attachments[0].name} />}
               {t(item.mode)} · {summary}
             </span>
             {item.state === 'failed' && <span role="status">{item.reason ?? t('deliveryFailed')}</span>}

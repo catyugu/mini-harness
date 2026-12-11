@@ -69,15 +69,17 @@ export interface ComposerModel {
   send(): Promise<void>;
   isCommand(): boolean;
   completer(trigger: string): Completer | undefined;
-  command(command: ComposerCommand): () => void;
-  completion(trigger: string, complete: Completer): () => void;
 }
 
 export interface ComposerService extends ComposerModel {
+  command(command: ComposerCommand): () => void;
+  completion(trigger: string, complete: Completer): () => void;
   forScope(scope: ViewScope, signal: AbortSignal, workspaceId?: string): ComposerModel;
 }
 
-export interface ComposerContext { workspaceId: string | undefined }
+export interface ComposerContext {
+  workspaceId: string | undefined;
+}
 export type ComposerViewProps = ComposerContext & SlotViewProps<'session-maybe'>;
 
 declare module 'mini-harness/cordis' {
@@ -102,11 +104,19 @@ declare module '@mini-harness/ui-slots/browser/api' {
     'conversation.input.overlay': { kind: 'list'; scope: 'session-maybe'; props: ComposerContext };
     'conversation.input.left': { kind: 'list'; scope: 'session-maybe'; props: ComposerContext };
     'conversation.input.right': { kind: 'list'; scope: 'session-maybe'; props: ComposerContext };
-    'conversation.input.activity': { kind: 'single'; scope: 'session-maybe'; props: ComposerContext & { showStop: boolean; disabled: boolean } };
+    'conversation.input.activity': {
+      kind: 'single';
+      scope: 'session-maybe';
+      props: ComposerContext & { showStop: boolean; disabled: boolean };
+    };
     'conversation.input.placeholder': { kind: 'chain'; scope: 'session-maybe'; props: ComposerContext };
     'conversation.input.attachments': { kind: 'single'; scope: 'session-maybe'; props: ComposerContext };
     'conversation.input.plan': { kind: 'single'; scope: 'session'; props: ComposerContext };
     'conversation.input.permission': { kind: 'single'; scope: 'session-maybe'; props: ComposerContext };
-    'conversation.input.submit': { kind: 'single'; scope: 'session-maybe'; props: { disabled: boolean; label: string } };
+    'conversation.input.submit': {
+      kind: 'single';
+      scope: 'session-maybe';
+      props: { disabled: boolean; label: string };
+    };
   }
 }

@@ -26,7 +26,7 @@ The panel's `plugin.json` declares its public `web/` build directory so the Clie
 
 Open **Example panel** in the sidebar and use **Preview** to open its dialog. Open **Settings → Browser panel** for its informational category. On an assistant turn, **Use message in draft** inserts the raw turn text through the existing composer model.
 
-Set `replaceComposer: true` to select the example's renderer for `conversation.composer-view`. It uses the same `composer` key at a higher priority, so it replaces that contribution. Type a draft, switch conversations, and remove the example: the standard renderer returns with controller/draft state intact. [UI Slots](../../packages/client/ui-slots/README.md) owns priority, conflict and disposal rules.
+Set `replaceComposer: true` to add the example's renderer to the `conversation.composer` chain. Its selector returns a match at priority 0, above the default input; approval and question selectors retain their higher priority. The binding acquires the draft for its explicit occurrence scope. Type a draft, switch conversations, and remove the example: the standard renderer returns with controller/draft state intact. [UI Slots](../../packages/client/ui-slots/README.md) owns priority, conflict and disposal rules.
 
 ## 4. Check layout and disposal
 

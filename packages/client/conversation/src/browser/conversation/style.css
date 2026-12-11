@@ -156,9 +156,6 @@
 .composer:has(.cm-content:focus) {
   border-color: var(--focus);
 }
-.composer .cm-placeholder {
-  color: var(--muted);
-}
 .composer .cm-content {
   display: block;
   font-size: var(--font-body);
@@ -424,10 +421,6 @@ button.file-card:hover {
   box-shadow: var(--shadow);
   z-index: 1;
 }
-.suggestions-below {
-  bottom: auto;
-  top: calc(100% + 6px);
-}
 .suggestion-group {
   margin-left: 9px;
 }
@@ -593,4 +586,46 @@ button.file-card:hover {
 .conversation-result-receipt {
   display: block;
   height: 1px;
+}
+
+.conversation-wide {
+  --content-width: 100%;
+}
+.conversation-header {
+  display: flex;
+  align-items: center;
+  gap: var(--space);
+  padding: 8px 16px;
+  min-height: 50px;
+  border-bottom: 1px solid var(--border);
+}
+.conversation-header h1 {
+  margin: 0;
+  font-size: var(--font-body);
+  font-weight: 500;
+}
+.conversation-width-controls {
+  position: absolute;
+  inset-inline-end: 16px;
+  inset-block-start: 58px;
+  z-index: 1;
+}
+
+.composer-editor {
+  position: relative;
+}
+.composer-placeholder {
+  position: absolute;
+  inset-inline-start: 0;
+  inset-block-start: 4px;
+  pointer-events: none;
+  color: var(--muted);
+  font-size: var(--font-body);
+}
+.composer {
+  position: relative;
+}
+.suggestions {
+  inset-block-end: calc(100% + 8px);
+  max-block-size: min(285px, 45dvh);
 }

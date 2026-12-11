@@ -234,6 +234,9 @@ importers:
       react:
         specifier: 19.3.1
         version: 19.3.1
+      '@mini-harness/ui-runtime':
+        specifier: workspace:*
+        version: link:../ui-runtime
 
   packages/client/approval:
     dependencies:
@@ -720,6 +723,12 @@ importers:
       '@mini-harness/ui-slots':
         specifier: workspace:*
         version: link:../ui-slots
+      '@mini-harness/ui-runtime':
+        specifier: workspace:*
+        version: link:../ui-runtime
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
 
   packages/client/ui-runtime:
     dependencies:

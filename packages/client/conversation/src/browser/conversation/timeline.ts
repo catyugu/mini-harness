@@ -46,7 +46,7 @@ function appendRecord(turn: Turn, record: LiveRecord) {
 /** Immutable completed groups survive streaming updates; only the open tail is assembled again. */
 export function createTimeline(
   session: Observable<Readonly<SessionState> | undefined>,
-  renderers: Observable<readonly { key: string; metadata?: RecordPlacement }[]>,
+  renderers: Observable<readonly { key?: string; metadata?: RecordPlacement }[]>,
   signal: AbortSignal,
 ) {
   signal.throwIfAborted();
@@ -57,7 +57,7 @@ export function createTimeline(
   let processed = 0;
   let last: RunHistoryEntry | undefined;
   let previous: Readonly<SessionState>['data'];
-  let definitions: readonly { key: string; metadata?: RecordPlacement }[] = [];
+  let definitions: readonly { key?: string; metadata?: RecordPlacement }[] = [];
   const { notify, subscribe } = createNotifier(signal);
   function update() {
     const data = session.getSnapshot()?.data;

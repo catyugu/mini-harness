@@ -8,16 +8,6 @@
   padding: var(--space-3);
   font-size: var(--font-meta);
 }
-.approval-heading {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--space-1) var(--space-3);
-}
-.approval-heading small {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
 .approval-countdown {
   margin-inline-start: auto;
   white-space: nowrap;

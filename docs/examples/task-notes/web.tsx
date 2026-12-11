@@ -1,19 +1,19 @@
 import type { Context } from 'mini-harness/cordis';
 import type {} from 'mini-harness/locale';
 import type {} from 'mini-harness/ui-settings';
-import type {} from 'mini-harness/conversation/tool-presentation';
+import type { ToolViewProps } from 'mini-harness/conversation/tool-view';
+import type { Observable } from 'mini-harness/ui-runtime/observable';
 import type { RecordViewProps } from 'mini-harness/conversation/history';
 import type { SlotViewProps, SnapshotSelector, PropsLocale } from 'mini-harness/ui-slots';
 import { browserPluginId, clientConfig, type ConfigSnapshotView } from 'mini-harness/ui-runtime/config';
-import { ConfigurationForm } from 'mini-harness/ui-components';
-import { toolRecordOwner } from 'mini-harness/conversation/tool-record';
+import { ConfigurationForm, Field } from 'mini-harness/ui-components';
 import { ConfigSchema } from './shared.ts';
 declare module 'mini-harness/ui-slots' {
   interface LocaleNamespaceMap {
     'example-notes': 'saved' | 'label';
   }
 }
-export const inject = ['miniSlots', 'miniSettings', 'miniToolPresentation', 'locale'];
+export const inject = ['miniSlots', 'locale'];
 export function apply(ctx: Context) {
   const id = browserPluginId(ctx);
   ctx.locale.register('example-notes', {
@@ -29,22 +29,22 @@ export function apply(ctx: Context) {
         </p>
       );
     },
-    { key: id + ':note' },
+    { key: id + ':note', metadata: { placement: 'turn' } },
   );
-  const text = ctx.locale.bind('example-notes');
-  ctx.miniSlots.register(
-    'conversation.record',
-    ctx.miniToolPresentation.renderer({
-      output: ({ state }) => (state === 'finished' ? <p role="status">{text('saved')}</p> : undefined),
-    }),
-    { key: toolRecordOwner + ':save_task_note' },
+  const Output = ctx.miniSlots.bind(
+    (_owner: Observable<ToolViewProps>) => ({}),
+    ({ tool, t }) => (tool.state === 'finished' ? <p role="status">{t('saved')}</p> : null),
+    'example-notes',
   );
+  ctx.miniSlots.register('tool.call.toolview', ctx.miniSlots.factory('tool.call.card', { output: Output }), {
+    key: 'save_task_note',
+    metadata: { title: { en: 'Save task note', zh: '保存任务笔记' } },
+  });
   const form = clientConfig(ctx, ConfigSchema);
-  ctx.miniSettings.registerSection({ id: 'task-notes', title: { en: 'Task notes', zh: '任务笔记' } });
   ctx.miniSlots.register(
-    'settings.section.task-notes',
+    'settings.section',
     ctx.miniSlots.bind(
-      (_: SlotViewProps) => ({
+      (_: Observable<SlotViewProps<'root'>>) => ({
         hooks: { config: form },
         save: (data: FormData, version: string) => form.save({ label: String(data.get('label')) }, version),
         restore: form.restore,
@@ -52,7 +52,7 @@ export function apply(ctx: Context) {
       Configuration,
       'example-notes',
     ),
-    { key: id },
+    { id: 'task-notes', metadata: { title: { en: 'Task notes', zh: '任务笔记' } } },
   );
 }
 function Configuration({
@@ -62,7 +62,7 @@ function Configuration({
   signal,
   t,
   formatError,
-}: SlotViewProps &
+}: SlotViewProps<'root'> &
   PropsLocale<'example-notes'> & {
     useConfig: SnapshotSelector<ConfigSnapshotView<{ label: string }>>;
     save(data: FormData, version: string): Promise<ConfigSnapshotView<{ label: string }>>;
@@ -81,10 +81,9 @@ function Configuration({
       labels={{ save: t('apply'), saved: t('saved'), restore: t('restore') }}
     >
       {(config) => (
-        <label className="ui-field">
-          <span>{t('label')}</span>
+        <Field label={t('label')}>
           <input name="label" defaultValue={config.label} />
-        </label>
+        </Field>
       )}
     </ConfigurationForm>
   );

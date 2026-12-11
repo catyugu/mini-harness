@@ -1,120 +1,150 @@
 import { useEffect, useState } from 'react';
-import { Button, IconButton } from '@mini-harness/ui-components';
+import { Button, IconButton, PanelHeader } from '@mini-harness/ui-components';
+import { Slot } from '@mini-harness/ui-slots/browser/slot';
 import type { Context } from 'mini-harness/cordis';
-import type { CurrentSession } from '@mini-harness/client-conversation/browser/session-data';
+import type { ComposerViewProps } from '@mini-harness/client-conversation/browser/composer-api';
+import type { Observable } from '@mini-harness/ui-runtime/observable';
 import { approvalChoices, type ApprovalChoice } from '@mini-harness/approval/shared';
 import type { ApprovalView } from './approval-data.ts';
 import { isRunning } from '@mini-harness/conversation/stream';
-import type { SlotViewProps, PropsLocale, TranslateNS } from '@mini-harness/ui-slots/browser/api';
+import type { FactoryViewProps } from '@mini-harness/ui-slots/browser/api';
 
-function ApprovalCard({
-  approval,
-  signal,
-  decide,
-  t,
-  text,
-}: {
-  approval: ApprovalView;
-  signal: AbortSignal;
-  decide(approval: ApprovalView, choice: ApprovalChoice): Promise<void>;
-  t: TranslateNS<'approval'>;
-  text: PropsLocale<'approval'>['text'];
-}) {
-  const [sending, setSending] = useState(false);
-  const [now, setNow] = useState(() => performance.now());
-  useEffect(() => {
-    const timer = setInterval(() => setNow(performance.now()), 250);
-    return () => clearInterval(timer);
-  }, []);
-  const remaining = Math.max(0, Math.ceil((approval.deadline - now) / 1000));
-  return (
-    <section className="approval-card ui-card ui-stack">
-      <header className="approval-heading">
-        <strong>{text(approval.title)}</strong>
-        <small className="ui-meta">{approval.source}</small>
-        <small className="ui-meta approval-countdown">{t('remaining', { seconds: remaining })}</small>
-      </header>
-      <pre className="code-block">{approval.message}</pre>
-      <div className="approval-actions">
-        {approvalChoices.map((choice) => (
-          <Button
-            key={choice}
-            disabled={sending}
-            variant={choice === 'once' ? 'primary' : 'secondary'}
-            onClick={async () => {
-              if (signal.aborted) return;
-              setSending(true);
-              try {
-                await decide(approval, choice);
-              } finally {
-                if (!signal.aborted) setSending(false);
-              }
-            }}
-          >
-            {t(choice)}
-          </Button>
-        ))}
-      </div>
-    </section>
-  );
+declare module '@mini-harness/ui-slots/browser/api' {
+  interface SlotMap {
+    'conversation.approval.detail': { kind: 'single'; scope: 'session'; props: { approval: ApprovalView } };
+  }
+  interface SlotFactoryMap {
+    'conversation.approval.card': { scope: 'session'; props: { approval: ApprovalView } };
+  }
 }
 
-export function approvalView(ctx: Context) {
-  const { miniSelection: selection, miniApprovals: approvals } = ctx;
-  const current: CurrentSession = ctx.miniSessions.current;
+export function registerApprovals(ctx: Context) {
+  const { miniSlots: slots, miniApprovals: approvals } = ctx;
   const report = (error: unknown) => ctx.emit('conversation/feedback', error);
-  return ctx.miniSlots.bind(
-    (owner: SlotViewProps) => ({
-      hooks: { selection, approvals, session: current },
-      decide: async (approval: ApprovalView, choice: ApprovalChoice) => {
-        if (selection.activeConversation !== approval.sessionId) return;
-        try {
-          await approvals.decide(approval.id, choice);
-        } catch (error) {
-          if (selection.activeConversation === approval.sessionId) report(error);
-        }
-      },
-      cancel: () => {
-        const visit = current.signal;
-        void current
-          .current()
-          ?.cancel()
-          .catch((error) => {
-            if (!owner.signal.aborted && !visit.aborted) report(error);
-          });
-      },
-    }),
-    function Approvals({ signal, useSelection, useApprovals, useSession, decide, cancel, t, text }) {
-      const active = useSelection((value) => value.sessionId);
-      const pending = useApprovals((value) => value.filter(({ sessionId }) => sessionId === active));
-      const run = useSession((value) => value);
-      return (
-        <section className="approval-composer ui-stack">
-          <div className="approval-list ui-stack" hidden={!pending.length}>
-            {pending.map((approval) => (
-              <ApprovalCard
-                key={approval.id}
-                approval={approval}
-                signal={signal}
-                decide={decide}
-                t={t}
-                text={text}
-              />
-            ))}
-          </div>
-          {run && isRunning(run.data?.run) && (
-            <div className="ui-row approval-actions">
-              <IconButton
-                name="stop"
-                label={t('stopResponse')}
-                disabled={run.operation === 'cancel'}
-                onClick={cancel}
-              />
+  slots.registerFactory(
+    'conversation.approval.card',
+    slots.bind(
+      (owner: Observable<FactoryViewProps<'conversation.approval.card'>>, signal) => ({
+        detail: slots.outlet('conversation.approval.detail'),
+        decide: async (choice: ApprovalChoice) => {
+          try {
+            await approvals.decide(owner.getSnapshot().approval.id, choice);
+          } catch (error) {
+            if (!signal.aborted) report(error);
+          }
+        },
+      }),
+      function ApprovalCard({ approval, signal, detail, decide, t, text }) {
+        const [sending, setSending] = useState(false);
+        const [now, setNow] = useState(() => performance.now());
+        useEffect(() => {
+          const timer = setInterval(() => setNow(performance.now()), 250);
+          return () => clearInterval(timer);
+        }, []);
+        const remaining = Math.max(0, Math.ceil((approval.deadline - now) / 1000));
+        return (
+          <section className="approval-card ui-card ui-stack">
+            <PanelHeader
+              title={text(approval.title)}
+              description={approval.source}
+              actions={
+                <span className="ui-meta approval-countdown">{t('remaining', { seconds: remaining })}</span>
+              }
+            />
+            <Slot outlet={detail} owner={{ approval }} />
+            <div className="approval-actions">
+              {approvalChoices.map((choice) => (
+                <Button
+                  key={choice}
+                  disabled={sending}
+                  variant={choice === 'once' ? 'primary' : 'secondary'}
+                  onClick={async () => {
+                    if (signal.aborted) return;
+                    setSending(true);
+                    try {
+                      await decide(choice);
+                    } finally {
+                      if (!signal.aborted) setSending(false);
+                    }
+                  }}
+                >
+                  {t(choice)}
+                </Button>
+              ))}
             </div>
-          )}
-        </section>
-      );
+          </section>
+        );
+      },
+      'approval',
+    ),
+    {
+      scope: 'session',
+      slots: {},
+      children: { 'conversation.approval.detail': { kind: 'single', scope: 'session' } },
     },
-    'approval',
+  );
+  slots.register(
+    'conversation.approval.detail',
+    ({ approval }) => <pre className="code-block">{approval.message}</pre>,
+    {},
+  );
+  const Card = slots.factory('conversation.approval.card');
+  slots.register(
+    'conversation.composer',
+    slots.bind(
+      (owner: Observable<ComposerViewProps & { matched: readonly ApprovalView[] }>, signal) => {
+        const { scope } = owner.getSnapshot();
+        const session =
+          scope.kind === 'session' ? ctx.miniSessions.acquire(scope.sessionId, signal) : undefined;
+        return {
+          Card,
+          hooks: {
+            session: {
+              getSnapshot: () => session?.getSnapshot(),
+              subscribe: (listener: () => void) => session?.subscribe(listener) ?? (() => {}),
+            },
+          },
+          cancel: () => {
+            void session?.cancel().catch((error) => {
+              if (!signal.aborted) report(error);
+            });
+          },
+        };
+      },
+      ({ matched, Card, useSession, cancel, t }) => {
+        const run = useSession((value) => value);
+        return (
+          <section className="approval-composer ui-stack">
+            <div className="approval-list ui-stack">
+              {matched.map((approval) => (
+                <Card key={approval.id} approval={approval} />
+              ))}
+            </div>
+            {run && isRunning(run.data?.run) && (
+              <div className="ui-row approval-actions">
+                <IconButton
+                  name="stop"
+                  label={t('stopResponse')}
+                  disabled={run.operation === 'cancel'}
+                  onClick={cancel}
+                />
+              </div>
+            )}
+          </section>
+        );
+      },
+      'approval',
+    ),
+    {
+      id: 'approval',
+      priority: 20,
+      source: approvals,
+      select({ scope }, pending) {
+        const matches = pending.filter(
+          ({ sessionId }) => scope.kind === 'session' && sessionId === scope.sessionId,
+        );
+        return matches.length ? matches : undefined;
+      },
+    },
   );
 }

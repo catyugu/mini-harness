@@ -1,9 +1,26 @@
 import { useEffect, useRef, useState } from 'react';
-import { Button, Icon, IconButton } from '@mini-harness/ui-components';
+import { Button, Icon, IconButton, Field, DisclosureRow } from '@mini-harness/ui-components';
 import { type QuestionBatch, callKey, maxCustomLength } from '@mini-harness/questions/questions';
 import type { Answer } from '@mini-harness/questions/schema';
 
-import type { TranslateNS } from '@mini-harness/ui-slots/browser/api';
+import { Slot } from '@mini-harness/ui-slots/browser/slot';
+import type { SlotOutlet, SlotProps, TranslateNS } from '@mini-harness/ui-slots/browser/api';
+
+declare module '@mini-harness/ui-slots/browser/api' {
+  interface SlotMap {
+    'conversation.plan-review.actions': {
+      kind: 'list';
+      scope: 'session';
+      props: {
+        batch: QuestionBatch;
+        answers: (Answer | undefined)[];
+        disabled: boolean;
+        complete: boolean;
+        answer(values: Answer[]): Promise<void>;
+      };
+    };
+  }
+}
 
 export interface Draft {
   page: number;
@@ -102,20 +119,21 @@ function QuestionPage({
             <Icon name="plus" />
             {t('addCustom')}
           </Button>
-          <label className="ui-field" hidden={!customOpen}>
-            <span>{t('customAnswer')}</span>
-            <input
-              ref={input}
-              type="text"
-              maxLength={maxCustomLength}
-              value={custom ?? ''}
-              onChange={({ currentTarget }) => {
-                const text = currentTarget.value;
-                const selected = single && text.trim() ? [] : (answer?.options ?? []);
-                setAnswer({ options: selected, custom: text });
-              }}
-            />
-          </label>
+          <div hidden={!customOpen}>
+            <Field label={t('customAnswer')}>
+              <input
+                ref={input}
+                type="text"
+                maxLength={maxCustomLength}
+                value={custom ?? ''}
+                onChange={({ currentTarget }) => {
+                  const text = currentTarget.value;
+                  const selected = single && text.trim() ? [] : (answer?.options ?? []);
+                  setAnswer({ options: selected, custom: text });
+                }}
+              />
+            </Field>
+          </div>
         </>
       )}
     </fieldset>
@@ -124,6 +142,8 @@ function QuestionPage({
 
 export function QuestionPane({
   id,
+  recordId,
+  actions,
   batch,
   draft,
   time,
@@ -136,6 +156,12 @@ export function QuestionPane({
   formatError,
 }: {
   id: string;
+  recordId: string;
+  actions: SlotOutlet<
+    SlotProps<'conversation.plan-review.actions'>,
+    undefined,
+    'conversation.plan-review.actions'
+  >;
   batch: QuestionBatch;
   draft: Draft;
   time: number;
@@ -176,16 +202,15 @@ export function QuestionPane({
     }
   }
   return (
-    <details
+    <DisclosureRow
       id={id}
+      data-question-record={recordId}
       className="ui-card ui-disclosure ui-pane"
       open={open}
       onToggle={({ currentTarget }) => {
         if (!signal.aborted && currentTarget.open !== open) update({ open: currentTarget.open });
       }}
-    >
-      <summary>
-        <Icon name="chevron" />
+      title={
         <span className="ui-row ui-fill">
           <strong className="ui-fill">{title}</strong>
           <Deadline
@@ -195,7 +220,8 @@ export function QuestionPane({
             t={t}
           />
         </span>
-      </summary>
+      }
+    >
       <div className="ui-stack">
         <span className="ui-meta" role="status" hidden={!blocked}>
           {t('blocked')}
@@ -235,31 +261,10 @@ export function QuestionPane({
             </Button>
           </div>
           <div className="ui-actions">
-            <Button
-              variant="quiet"
-              disabled={disabled}
-              onClick={() => void answer(questions.map(() => null))}
-            >
-              {t('skipAll')}
-            </Button>
-            <Button
-              disabled={disabled}
-              onClick={() => void answer(questions.map(({ recommended }) => ({ options: recommended })))}
-            >
-              {t('useRecommended')}
-            </Button>
-            <Button
-              variant="primary"
-              disabled={disabled || !complete}
-              onClick={() => {
-                if (answers.every((value) => value !== undefined)) void answer(answers);
-              }}
-            >
-              {t('submit')}
-            </Button>
+            <Slot outlet={actions} owner={{ batch, answers, disabled, complete, answer }} />{' '}
           </div>
         </footer>
       </div>
-    </details>
+    </DisclosureRow>
   );
 }

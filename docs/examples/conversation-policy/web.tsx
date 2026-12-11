@@ -2,6 +2,7 @@ import { clientConfig } from 'mini-harness/ui-runtime/config';
 import { SelectField } from 'mini-harness/ui-components';
 import type { Context } from 'mini-harness/cordis';
 import type {} from 'mini-harness/locale';
+import type { Observable } from 'mini-harness/ui-runtime/observable';
 import type { SlotViewProps } from 'mini-harness/ui-slots';
 import { ConfigSchema } from './shared.ts';
 
@@ -18,9 +19,9 @@ export function apply(ctx: Context) {
   });
   const form = clientConfig(ctx, ConfigSchema);
   ctx.miniSlots.register(
-    'conversation.composer-policy',
+    'conversation.input.permission',
     ctx.miniSlots.bind(
-      (_: SlotViewProps) => ({
+      (_: Observable<SlotViewProps<'session-maybe'>>) => ({
         hooks: { config: form },
         save: form.save,
       }),
@@ -45,6 +46,6 @@ export function apply(ctx: Context) {
       },
       'example-policy',
     ),
-    { key: 'example-tool-policy' },
+    { priority: 10 },
   );
 }

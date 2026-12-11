@@ -1,39 +1,50 @@
 import { expectPresent } from '../support/required.ts';
 import { expect } from '@playwright/test';
-import { buildSync } from 'esbuild';
+import { build, buildSync } from 'esbuild';
+import { createRequire } from 'node:module';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { checkpointFixture } from '../support/mock-provider.ts';
 import { join } from 'node:path';
 import { addWebProfileEntries, browserTest as test, openApp } from '../support/browser.ts';
 import { installClientFixture, writePlugin } from '../support/plugin-fixture.ts';
 
-test('renders and freezes Markdown blocks across streamed chunks', async ({ page, launch }) => {
-  const { host } = await launch();
-  await page.goto(host.url);
-  const result = await page.evaluate(async (moduleUrl) => {
-    const { createMarkdownRenderer } = await import(moduleUrl);
-    const target = document.createElement('div');
-    let language: 'en' | 'zh' = 'en';
-    const changes = new Set<() => void>();
-    const locale = {
-      resolveText: (value: { en: string; zh: string }) => value[language],
-      subscribe: (notify: () => void) => {
-        changes.add(notify);
-        return () => changes.delete(notify);
+test('renders and freezes Markdown blocks across streamed chunks', async ({ page }) => {
+  const require = createRequire(import.meta.url);
+  const vendor = { katex: 'katex', marked: 'marked', purify: 'dompurify' };
+  const bundle = await build({
+    entryPoints: ['packages/client/ui-markdown/tests/rendering.fixture.tsx'],
+    bundle: true,
+    platform: 'browser',
+    format: 'iife',
+    write: false,
+    plugins: [
+      {
+        name: 'markdown-vendor',
+        setup(build) {
+          build.onResolve({ filter: /^\.\/vendor\/(katex|marked|purify)\.ts$/ }, ({ path }) => {
+            const name = path.slice('./vendor/'.length, -3) as keyof typeof vendor;
+            return { path: require.resolve(vendor[name]) };
+          });
+        },
       },
-    };
-    const lifetime = new AbortController();
-    const stream = createMarkdownRenderer(target, locale, lifetime.signal);
+    ],
+  });
+  await page.setContent('<div id="viewRoot"></div>');
+  await page.addScriptTag({ content: expectPresent(bundle.outputFiles[0], 'Markdown fixture bundle').text });
+  await expect(page.locator('#markdown-localized .markdown')).toBeVisible();
+  const result = await page.evaluate(async () => {
+    const stream = window.markdownFixture;
+    const target = document.querySelector('#markdown-main .markdown')!;
     const rawHtml = '<p class="overlay">Literal &amp; text</p><img src="missing">';
-    stream.append('# Heading\r');
+    await stream.append('# Heading\r');
     const heading = target.firstElementChild;
-    stream.append(
+    await stream.append(
       '\n\r\nA<br> **bold** [reference][later].\r\n\r\n' + rawHtml + '\r\n\r\n```js\r\nconst value = 1;\r',
     );
     const openFence = target.querySelector('pre code')?.textContent?.trimEnd();
-    stream.append('\n```\r\n\r\n| Column |\r\n| --- |\r\n| Item |\r\n\r\n- [x] Ready\r\n\r\n');
+    await stream.append('\n```\r\n\r\n| Column |\r\n| --- |\r\n| Item |\r\n\r\n- [x] Ready\r\n\r\n');
     const code = target.querySelector('pre code');
-    stream.append('[later]: https://example.test\r\n\r\n[Unsafe](javascript:void(0))');
+    await stream.append('[later]: https://example.test\r\n\r\n[Unsafe](javascript:void(0))');
     const preview = {
       heading: target.querySelector('h1')?.textContent,
       retainedHeading: heading === target.firstElementChild,
@@ -42,25 +53,23 @@ test('renders and freezes Markdown blocks across streamed chunks', async ({ page
       literalBlock: target.textContent?.includes(rawHtml),
       strong: target.querySelector('strong')?.textContent,
       openFence,
-      copy: target.querySelector('button')?.textContent,
+      copy: target.querySelector('button')?.getAttribute('aria-label'),
       table: target.querySelector('.markdown-table table td')?.textContent,
       task: target.querySelector('input:checked:disabled') !== null,
       sanitized: target.querySelector('img, .overlay, a[href]') === null,
+      fenceWrapper: target.querySelector('figure[data-fence-language="js"] > .code-block code') === code,
     };
-    stream.reset();
-    stream.append('A new stream');
+    await stream.reset();
+    await stream.append('A new stream');
     const afterReset = target.textContent?.trim();
-    stream.render('A<br>B\n\n' + rawHtml);
-    const chinese = document.createElement('div');
-    const translated = createMarkdownRenderer(chinese, locale, lifetime.signal);
-    translated.render('```\ncode\n```\n\n| A |\n|---|\n| B |');
-    language = 'zh';
-    for (const notify of changes) notify();
+    await stream.render('A<br>B\n\n' + rawHtml);
+    await stream.translate();
+    const chinese = document.querySelector('#markdown-localized .markdown')!;
     const result = {
       preview,
       afterReset,
       localized: {
-        copy: chinese.querySelector('button')?.textContent,
+        copy: chinese.querySelector('button')?.getAttribute('aria-label'),
         table: chinese.querySelector('.markdown-table')?.getAttribute('aria-label'),
       },
       finalized: {
@@ -68,12 +77,12 @@ test('renders and freezes Markdown blocks across streamed chunks', async ({ page
         sanitized: target.querySelector('img, .overlay') === null,
       },
     };
-    lifetime.abort();
+    await stream.dispose();
     return {
       ...result,
-      disposed: target.childElementCount === 0 && chinese.childElementCount === 0 && changes.size === 0,
+      disposed: document.getElementById('viewRoot')?.childElementCount === 0 && stream.subscriptions() === 0,
     };
-  }, '/packages/client/ui-markdown/src/browser/markdown.js');
+  });
   expect(result).toEqual({
     preview: {
       heading: 'Heading',
@@ -87,6 +96,7 @@ test('renders and freezes Markdown blocks across streamed chunks', async ({ page
       table: 'Item',
       task: true,
       sanitized: true,
+      fenceWrapper: true,
     },
     afterReset: 'A new stream',
     localized: { copy: '复制', table: 'Markdown 表格' },
@@ -246,8 +256,7 @@ Below display math`,
         `
     import { useEffect, useState } from "react";
     import { jsx } from "react/jsx-runtime";
-    import { toolRecordOwner } from "mini-harness/conversation/tool-record";
-    export const inject = ["miniToolPresentation", "miniSlots"];
+    export const inject = ["miniSlots"];
 
     function BrokenOutput() {
       const [failed, setFailed] = useState(false);
@@ -264,7 +273,7 @@ Below display math`,
     }
 
     export function apply(ctx) {
-      ctx.miniSlots.register('conversation.record', ctx.miniToolPresentation.renderer({ output: () => jsx(BrokenOutput, {}) }), { key: toolRecordOwner + ':ls' });
+      ctx.miniSlots.register('tool.call.toolview', ctx.miniSlots.factory('tool.call.card', { output: BrokenOutput }), { key: 'ls', priority: 10, metadata: {} });
     }
 
     `,

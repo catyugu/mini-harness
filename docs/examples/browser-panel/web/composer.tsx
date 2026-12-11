@@ -1,24 +1,28 @@
 import type { Context } from 'mini-harness/cordis';
-import type { ComposerDraft } from 'mini-harness/conversation/composer';
+import type { ComposerDraft, ComposerViewProps } from 'mini-harness/conversation/composer';
 import { Button } from 'mini-harness/ui-components';
-import type { SlotViewProps, SnapshotSelector, PropsLocale } from 'mini-harness/ui-slots';
+import type { Observable } from 'mini-harness/ui-runtime/observable';
+import type { SnapshotSelector, PropsLocale } from 'mini-harness/ui-slots';
 
 export function replaceComposer(ctx: Context) {
-  const model = ctx.miniComposer;
   ctx.miniSlots.register(
-    'conversation.composer-view',
+    'conversation.composer',
     ctx.miniSlots.bind(
-      (_: SlotViewProps) => ({
-        hooks: { draft: model },
-        send: () => void model.send(),
-        setText: (text: string, start: number, end: number) => model.setText(text, start, end),
-        addFiles: (files: File[]) => void model.addFiles(files),
-        remove: (index: number) => model.removeAttachment(index),
-      }),
+      (owner: Observable<ComposerViewProps & { matched: true }>, signal) => {
+        const { scope, workspaceId } = owner.getSnapshot();
+        const model = ctx.miniComposer.forScope(scope, signal, workspaceId);
+        return {
+          hooks: { draft: model },
+          send: () => void model.send(),
+          setText: (text: string, start: number, end: number) => model.setText(text, start, end),
+          addFiles: (files: File[]) => void model.addFiles(files),
+          remove: (index: number) => model.removeAttachment(index),
+        };
+      },
       ReplacementComposer,
       'example-panel',
     ),
-    { key: 'composer', priority: 1 },
+    { id: 'example-composer', priority: 0, select: () => true as const },
   );
 }
 function ReplacementComposer({
@@ -28,7 +32,7 @@ function ReplacementComposer({
   addFiles,
   remove,
   t,
-}: SlotViewProps &
+}: ComposerViewProps &
   PropsLocale<'example-panel'> & {
     useDraft: SnapshotSelector<Readonly<ComposerDraft>>;
     send(): void;

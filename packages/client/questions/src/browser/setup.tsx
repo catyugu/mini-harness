@@ -1,12 +1,12 @@
 import './style.css';
-import { Button, ConfigurationForm } from '@mini-harness/ui-components';
+import { Button, ConfigurationForm, Field } from '@mini-harness/ui-components';
 import type { Context } from 'mini-harness/cordis';
-import type {} from '@mini-harness/client-conversation/browser/composer-api';
+import type { ComposerViewProps } from '@mini-harness/client-conversation/browser/composer-api';
 import type {} from '@mini-harness/client-conversation/browser/session-data';
-import type {} from '@mini-harness/client-conversation/browser/selection';
-import type { ToolView } from '@mini-harness/client-conversation/browser/tool-presentation';
-import type { SlotViewProps } from '@mini-harness/ui-slots/browser/api';
-import { toolRecordId, toolRecordOwner } from '@mini-harness/conversation/tool-record';
+import type { ToolViewProps } from '@mini-harness/client-conversation/browser/tool-view';
+import { useId } from 'react';
+import type { SlotProps, SlotViewProps, ViewScope } from '@mini-harness/ui-slots/browser/api';
+import { toolRecordId } from '@mini-harness/conversation/tool-record';
 import type {} from '@mini-harness/client-settings/browser/api';
 import { remoteCall } from '@mini-harness/ui-runtime/remote';
 import { questionEndpoints } from '@mini-harness/questions/endpoints';
@@ -15,14 +15,14 @@ import type { Answer } from '@mini-harness/questions/schema';
 import { en, zh } from './locale.ts';
 import { clientConfig } from '@mini-harness/ui-runtime/config';
 import { createResourceProvider } from '@mini-harness/ui-runtime/resource';
-import { createNotifier } from '@mini-harness/ui-runtime/observable';
+import { createNotifier, type Observable } from '@mini-harness/ui-runtime/observable';
 import { toolName, waitSeconds } from '@mini-harness/questions/questions';
 import { QuestionPane, type Draft } from './pane.tsx';
 
 function registerSettings(ctx: Context) {
   const configuration = clientConfig(ctx, ConfigSchema);
   const View = ctx.miniSlots.bind(
-    (_owner: SlotViewProps) => ({
+    (_owner: Observable<SlotViewProps<'root'>>) => ({
       hooks: { config: configuration },
       save: configuration.save,
       restore: configuration.restore,
@@ -42,8 +42,7 @@ function registerSettings(ctx: Context) {
         >
           {(config) => (
             <>
-              <label className="ui-field">
-                <span>{t('waitSeconds')}</span>
+              <Field label={t('waitSeconds')}>
                 <input
                   name="waitSeconds"
                   type="number"
@@ -52,7 +51,7 @@ function registerSettings(ctx: Context) {
                   required
                   defaultValue={config.waitSeconds}
                 />
-              </label>
+              </Field>
             </>
           )}
         </ConfigurationForm>
@@ -60,58 +59,18 @@ function registerSettings(ctx: Context) {
     },
     'questions',
   );
-  ctx.miniSlots.register('settings.plugin', View, { key: configuration.id });
+  ctx.miniSlots.register('plugins.row.config', View, { key: configuration.id });
 }
 
 function setup(ctx: Context) {
   ctx.locale.register('questions', { en, zh });
-  const { miniSelection: selection } = ctx;
+  const { miniSlots: slots } = ctx;
   const signal = ctx.fiber.signal;
-  const resources = createResourceProvider(
-    {
-      key: (id: string) => id,
-      async load(id, signal) {
-        const snapshot = await remoteCall(ctx, questionEndpoints.read, { id }, signal);
-        return { ...snapshot, id, received: performance.now() };
-      },
-    },
-    ctx.fiber,
-    (error) => ctx.logger.error(error),
-  );
-  const resource = resources.follow(ctx.miniSessions.current.identity, signal);
-  const store = { getSnapshot: () => resource.getSnapshot().data, subscribe: resource.subscribe };
-
   const drafts = new Map<string, Map<string, Draft>>();
-  ctx.effect(() =>
-    ctx.miniSessions.subscribe(() => {
-      for (const id of drafts.keys()) if (!ctx.miniSessions.find(id)) drafts.delete(id);
-    }),
-  );
-
-  ctx.miniProjections.register('questions', {
-    sync(_revision, reconnect, id) {
-      return resources.invalidate((key) => reconnect || !id || key === id);
-    },
-  });
-  ctx.inject(['miniConfig'], registerSettings);
-
-  const paneId = (recordId: string) => 'question-pane-' + encodeURIComponent(recordId);
-  const { subscribe: subscribeDrafts, notify: publishDraft } = createNotifier(signal, (error) =>
-    ctx.logger.error(error),
-  );
-  const current = () => selection.activeConversation;
-  function updateDraft(id: string, key: string, change: Partial<Draft>) {
-    if (current() !== id) return;
-    const answers = drafts.get(id);
-    const prior = answers?.get(key);
-    if (!prior) return;
-    drafts.set(id, new Map(answers).set(key, { ...prior, ...change }));
-    publishDraft();
-  }
-  function reconcile() {
-    const snapshot = store.getSnapshot();
-    if (!snapshot || current() !== snapshot.id) return;
-    const answers = new Map(drafts.get(snapshot.id));
+  const { subscribe, notify } = createNotifier(signal, (error) => ctx.logger.error(error));
+  async function load(id: string, signal: AbortSignal) {
+    const snapshot = await remoteCall(ctx, questionEndpoints.read, { id }, signal);
+    const answers = new Map(drafts.get(id));
     let count = 0;
     for (const batch of snapshot.batches) {
       const key = toolRecordId(batch.runId, batch.callId);
@@ -119,104 +78,161 @@ function setup(ctx: Context) {
         answers.delete(key);
         continue;
       }
-      count++;
       if (!answers.has(key))
-        answers.set(key, { page: 0, answers: batch.questions.map(() => undefined), open: count === 1 });
+        answers.set(key, { page: 0, answers: batch.questions.map(() => undefined), open: count === 0 });
+      count++;
     }
-    if (answers.size) drafts.set(snapshot.id, answers);
-    else drafts.delete(snapshot.id);
-    publishDraft();
+    if (answers.size) drafts.set(id, answers);
+    else drafts.delete(id);
+    notify();
+    return { ...snapshot, id, received: performance.now() };
   }
-  ctx.effect(() => store.subscribe(reconcile));
-  reconcile();
-
-  const answers = {
-    getSnapshot: () => {
-      const id = current();
-      return id ? drafts.get(id) : undefined;
+  type Questions = Awaited<ReturnType<typeof load>>;
+  const resources = createResourceProvider({ key: (id: string) => id, load }, ctx.fiber, (error) =>
+    ctx.logger.error(error),
+  );
+  ctx.effect(() =>
+    ctx.miniSessions.subscribe(() => {
+      for (const id of drafts.keys()) if (!ctx.miniSessions.find(id)) drafts.delete(id);
+    }),
+  );
+  ctx.miniProjections.register('questions', {
+    sync(_revision, reconnect, id) {
+      return resources.invalidate((key) => reconnect || !id || key === id);
     },
-    subscribe: subscribeDrafts,
-  };
-  const View = ctx.miniSlots.bind(
-    (_owner: SlotViewProps) => ({
-      hooks: { selection, questions: store, answers },
-      updateDraft,
-      answer: async (id: string, runId: string, callId: string, answers: Answer[], signal: AbortSignal) => {
-        await remoteCall(ctx, questionEndpoints.answer, { id, runId, callId, answers }, signal);
+  });
+  ctx.inject(['miniConfig'], registerSettings);
+  function source(scope: ViewScope, signal: AbortSignal) {
+    const resource = scope.kind === 'session' ? resources.acquire(scope.sessionId, signal) : undefined;
+    return {
+      getSnapshot: () => resource?.getSnapshot().data,
+      subscribe: (listener: () => void) => resource?.subscribe(listener) ?? (() => {}),
+    };
+  }
+  function updateDraft(id: string, key: string, change: Partial<Draft>) {
+    const answers = drafts.get(id),
+      prior = answers?.get(key);
+    if (!prior) return;
+    drafts.set(id, new Map(answers).set(key, { ...prior, ...change }));
+    notify();
+  }
+  slots.register(
+    'conversation.composer',
+    slots.bind(
+      (owner: Observable<ComposerViewProps & { matched: Questions }>, signal) => {
+        const id = owner.getSnapshot().matched.id;
+        return {
+          hooks: { answers: { getSnapshot: () => drafts.get(id), subscribe } },
+          actions: slots.outlet('conversation.plan-review.actions'),
+          updateDraft,
+          answer: async (runId: string, callId: string, answers: Answer[]) => {
+            await remoteCall(ctx, questionEndpoints.answer, { id, runId, callId, answers }, signal);
+          },
+        };
       },
+      ({ matched, useAnswers, actions, updateDraft, answer, signal, t, formatError }) => {
+        const answers = useAnswers((value) => value);
+        const prefix = useId();
+        const { id, batches, blocked, time, received } = matched;
+        return (
+          <div className="ui-stack">
+            {batches.map((batch) => {
+              const key = toolRecordId(batch.runId, batch.callId),
+                draft = answers?.get(key);
+              return (
+                draft && (
+                  <QuestionPane
+                    key={key}
+                    id={prefix + '-' + key}
+                    recordId={key}
+                    batch={batch}
+                    draft={draft}
+                    time={time}
+                    received={received}
+                    blocked={blocked}
+                    signal={signal}
+                    actions={actions}
+                    t={t}
+                    formatError={formatError}
+                    update={(change) => {
+                      if (!signal.aborted) updateDraft(id, key, change);
+                    }}
+                    submit={(answers) => answer(batch.runId, batch.callId, answers)}
+                  />
+                )
+              );
+            })}
+          </div>
+        );
+      },
+      'questions',
+    ),
+    {
+      id: 'questions',
+      priority: 10,
+      source,
+      select(_owner, snapshot) {
+        return snapshot?.batches.some(({ state }) => state === 'waiting' || state === 'pending')
+          ? snapshot
+          : undefined;
+      },
+      children: { 'conversation.plan-review.actions': { kind: 'list', scope: 'session' } },
+    },
+  );
+  slots.register(
+    'conversation.plan-review.actions',
+    slots.bind(
+      (_owner: Observable<SlotProps<'conversation.plan-review.actions'>>) => ({}),
+      ({ batch, answers, disabled, complete, answer, t }) => (
+        <>
+          <Button
+            variant="quiet"
+            disabled={disabled}
+            onClick={() => void answer(batch.questions.map(() => null))}
+          >
+            {t('skipAll')}
+          </Button>
+          <Button
+            disabled={disabled}
+            onClick={() => void answer(batch.questions.map(({ recommended }) => ({ options: recommended })))}
+          >
+            {t('useRecommended')}
+          </Button>
+          <Button
+            variant="primary"
+            disabled={disabled || !complete}
+            onClick={() => {
+              if (answers.every((value) => value !== undefined)) void answer(answers);
+            }}
+          >
+            {t('submit')}
+          </Button>
+        </>
+      ),
+      'questions',
+    ),
+    { id: 'answers' },
+  );
+  const Status = slots.bind(
+    (owner: Observable<ToolViewProps>, signal) => ({
+      hooks: { questions: source(owner.getSnapshot().scope, signal) },
     }),
-    function Questions({
-      signal,
-      useSelection,
-      useQuestions,
-      useAnswers,
-      updateDraft,
-      answer,
-      t,
-      formatError,
-    }) {
-      const active = useSelection((value) => value.sessionId);
-      const snapshot = useQuestions((value) => value);
-      const answers = useAnswers((value) => value);
-      if (!snapshot || snapshot.id !== active) return null;
-      const { id, batches, blocked, time, received } = snapshot;
-      if (!answers?.size) return null;
-      return (
-        <div className="ui-stack">
-          {batches.map((batch) => {
-            const { runId, callId } = batch;
-            const key = toolRecordId(runId, callId);
-            const draft = answers.get(key);
-            if (!draft) return null;
-            return (
-              <QuestionPane
-                key={key}
-                id={paneId(key)}
-                batch={batch}
-                draft={draft}
-                time={time}
-                received={received}
-                blocked={blocked}
-                signal={signal}
-                t={t}
-                formatError={formatError}
-                update={(change) => {
-                  if (!signal.aborted) updateDraft(id, key, change);
-                }}
-                submit={(answers) => answer(id, runId, callId, answers, signal)}
-              />
-            );
-          })}
-        </div>
+    ({ tool, record, useQuestions, t }) => {
+      const batch = useQuestions((snapshot) =>
+        snapshot?.batches.find(({ runId, callId }) => toolRecordId(runId, callId) === record.id),
       );
+      return <>{t(batch?.state ?? (tool.state === 'running' ? 'waiting' : 'closed'))}</>;
     },
     'questions',
   );
-  ctx.miniSlots.register('conversation.composer-header', View, { key: 'questions' });
-  const QuestionStatus = ctx.miniSlots.bind(
-    (_owner: SlotViewProps & { id: string; sessionId: string; running: boolean }) => ({
-      hooks: { questions: store },
-    }),
-    function QuestionStatus({ id, sessionId, running, useQuestions, t }) {
-      const batch = useQuestions((snapshot) =>
-        snapshot?.id === sessionId
-          ? snapshot.batches.find(({ runId, callId }) => toolRecordId(runId, callId) === id)
-          : undefined,
-      );
-      return t(batch?.state ?? (running ? 'waiting' : 'closed'));
-    },
-    'questions',
-  );
-  const QuestionResult = ctx.miniSlots.bind(
-    (_owner: SlotViewProps & { tool: ToolView; id: string; sessionId: string }) => ({
-      hooks: { questions: store },
+  const Output = slots.bind(
+    (owner: Observable<ToolViewProps>, signal) => ({
+      hooks: { questions: source(owner.getSnapshot().scope, signal) },
       updateDraft,
     }),
-    function QuestionResult({ tool, id, sessionId, signal, useQuestions, updateDraft, t }) {
+    ({ tool, record, sessionId, signal, useQuestions, updateDraft, t }) => {
       const batch = useQuestions((snapshot) =>
-        snapshot?.id === sessionId
-          ? snapshot.batches.find(({ runId, callId }) => toolRecordId(runId, callId) === id)
-          : undefined,
+        snapshot?.batches.find(({ runId, callId }) => toolRecordId(runId, callId) === record.id),
       );
       let text: string | undefined;
       if (batch?.state === 'answered') text = batch.reply;
@@ -229,13 +245,14 @@ function setup(ctx: Context) {
           </div>
           {(batch?.state === 'waiting' || batch?.state === 'pending') && (
             <Button
-              onClick={() => {
+              onClick={({ currentTarget }) => {
                 if (signal.aborted) return;
-                const pane = document.getElementById(paneId(id)) as HTMLDetailsElement | null;
-                if (!pane) return;
-                updateDraft(sessionId, id, { open: true });
-                pane.scrollIntoView({ block: 'nearest' });
-                pane.querySelector('summary')?.focus({ preventScroll: true });
+                updateDraft(sessionId, record.id, { open: true });
+                const pane = currentTarget
+                  .closest('.conversation')
+                  ?.querySelector<HTMLElement>('[data-question-record="' + CSS.escape(record.id) + '"]');
+                pane?.scrollIntoView({ block: 'nearest' });
+                pane?.querySelector('summary')?.focus({ preventScroll: true });
               }}
             >
               {t('openQuestions')}
@@ -246,27 +263,11 @@ function setup(ctx: Context) {
     },
     'questions',
   );
-  ctx.miniSlots.register(
-    'conversation.record',
-    ctx.miniToolPresentation.renderer({
-      input: () => null,
-      output: (tool, { record, sessionId, signal }) => (
-        <QuestionResult tool={tool} id={record.id} sessionId={sessionId} signal={signal} />
-      ),
-      status: (tool, { record, sessionId, signal }) => (
-        <QuestionStatus
-          id={record.id}
-          sessionId={sessionId}
-          running={tool.state === 'running'}
-          signal={signal}
-        />
-      ),
-    }),
-    { key: toolRecordOwner + ':' + toolName },
+  slots.register(
+    'tool.call.toolview',
+    slots.factory('tool.call.card', { input: () => null, output: Output, status: Status }),
+    { key: toolName, metadata: { title: { en: 'Ask user', zh: '询问用户' } } },
   );
 }
 
-export default {
-  inject: ['miniSelection', 'miniSessions', 'miniProjections', 'miniSlots', 'miniToolPresentation', 'locale'],
-  apply: setup,
-};
+export default { inject: ['miniSessions', 'miniProjections', 'miniSlots', 'locale'], apply: setup };

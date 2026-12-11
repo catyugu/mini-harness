@@ -20,11 +20,11 @@
     "./locale/zh.json": "./locale/zh.json",
     "./browser/tool-view": "./src/browser/tool-api.ts",
     "./sdk/conversation/tool-view": "./src/browser/tool-api.ts",
-    "./plugin/tool-view/client": "./src/browser/tool-record.tsx",
     "./browser/conversation-api": "./src/browser/conversation-api.ts",
     "./sdk/conversation/views": "./src/browser/conversation-api.ts",
     "./browser/navigation-api": "./src/browser/navigation-api.ts",
-    "./sdk/conversation/navigation": "./src/browser/navigation-api.ts"
+    "./sdk/conversation/navigation": "./src/browser/navigation-api.ts",
+    "./plugin/tool-presentation/client": "./src/browser/tool-record.tsx"
   },
   "dependencies": {
     "react": "19.3.1",
