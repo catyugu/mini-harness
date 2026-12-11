@@ -19,10 +19,6 @@
   .navigation-drawer .sidebar.open {
     transform: translateX(0);
   }
-  .navigation-drawer .topbar {
-    padding-inline: 10px;
-    column-gap: 7px;
-  }
   .sidebar-collapsed .sidebar {
     padding-inline: 8px;
   }

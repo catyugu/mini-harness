@@ -105,8 +105,8 @@ declare module '@mini-harness/ui-slots/browser/api' {
     sidebar: { kind: 'single'; scope: 'root'; props: SidebarProps };
     main: { kind: 'keyed'; scope: 'root' };
     rightbar: { kind: 'single'; scope: 'root' };
-    'shell.leading': { kind: 'list'; scope: 'root' };
-    'shell.bottom': { kind: 'list'; scope: 'root' };
+    'shell.leading': { kind: 'single'; scope: 'root' };
+    'shell.bottom': { kind: 'single'; scope: 'root' };
     'shell.overlay': { kind: 'list'; scope: 'root' };
     'shell.quota-notice': { kind: 'chain'; scope: 'root' };
     'sidebar.brand.mark': { kind: 'single'; scope: 'root'; props: { size: number } };

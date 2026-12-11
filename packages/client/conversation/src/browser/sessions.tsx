@@ -186,7 +186,7 @@ function SessionHover({ options, item }: { options: SessionTreeOptions; item: Se
     <>
       <IconButton
         ref={card.trigger}
-        name="info"
+        name="eye"
         label={options.t('sessionDetails')}
         onPointerEnter={() => card.show()}
         onPointerLeave={() => card.hide()}

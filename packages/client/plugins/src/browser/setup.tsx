@@ -253,11 +253,10 @@ const setup = async (ctx: Context) => {
             ?.querySelector<HTMLButtonElement>('[data-plugin-row="' + CSS.escape(previous.current) + '"]')
             ?.focus();
       }, [detail]);
-      const openPlugin = (id: string) => {
-        setTab(undefined);
+      function openDetail(kind: 'row' | 'bundle', id: string) {
         setPage(undefined);
-        setDetail({ kind: 'row', id });
-      };
+        setDetail({ kind, id });
+      }
       function row(plugin: PluginMetadata) {
         const description = failures.get(plugin.id) ?? plugin.error ?? text(plugin.description);
         return (
@@ -270,7 +269,7 @@ const setup = async (ctx: Context) => {
               disabled={Boolean(pending)}
               onClick={() => {
                 setStatus(null);
-                openPlugin(plugin.id);
+                openDetail('row', plugin.id);
               }}
             >
               <span className="plugin-symbol">
@@ -278,7 +277,11 @@ const setup = async (ctx: Context) => {
               </span>
               <span>
                 <strong>{text(plugin.title)}</strong>
-                <small hidden={!description}>{description}</small>
+                <small>
+                  {description || (
+                    <Slot outlet={outlets.configuration} entryKey={plugin.id} owner={{ view: 'summary' }} />
+                  )}
+                </small>
               </span>
             </button>
             {plugin.external && (
@@ -297,61 +300,6 @@ const setup = async (ctx: Context) => {
             )}
           </article>
         );
-      }
-      function detailBody() {
-        if (entry)
-          return (
-            <>
-              <PanelHeader
-                title={
-                  <>
-                    {text(entry.title)}
-                    <Slot outlet={outlets.badges} owner={{ subject: { kind: 'row', plugin: entry } }} />
-                  </>
-                }
-                description={text(entry.description)}
-                actions={
-                  <Slot outlet={outlets.actions} owner={{ subject: { kind: 'row', plugin: entry } }} />
-                }
-              />
-              <p className="hint">{failures.get(entry.id) ?? entry.error}</p>
-              <Slot outlet={outlets.configuration} entryKey={entry.id} owner={{ view: 'page' }} />
-            </>
-          );
-        if (bundle)
-          return (
-            <>
-              <PanelHeader
-                title={
-                  <>
-                    {bundle.id}
-                    <Slot outlet={outlets.badges} owner={{ subject: { kind: 'bundle', bundle } }} />
-                  </>
-                }
-                actions={<Slot outlet={outlets.actions} owner={{ subject: { kind: 'bundle', bundle } }} />}
-              />
-              <Slot outlet={outlets.bundle} entryKey={bundle.id} owner={{ view: 'page', bundle }} />
-              {bundle.entries.map(row)}
-            </>
-          );
-        if (item)
-          return (
-            <>
-              <PanelHeader
-                title={
-                  <>
-                    {text(item.metadata.title)}
-                    <Slot outlet={outlets.badges} owner={{ subject: { kind: 'item', id: item.identity } }} />
-                  </>
-                }
-                actions={
-                  <Slot outlet={outlets.actions} owner={{ subject: { kind: 'item', id: item.identity } }} />
-                }
-              />
-              <Slot outlet={outlets.items} only={item.identity} owner={{ view: 'page' }} />
-            </>
-          );
-        return null;
       }
       return (
         <section
@@ -398,7 +346,33 @@ const setup = async (ctx: Context) => {
                   <Icon name="chevron" />
                   {t('allPlugins')}
                 </Button>
-                {detailBody()}
+                <PanelHeader
+                  title={
+                    <>
+                      {entry ? text(entry.title) : (bundle?.id ?? (item && text(item.metadata.title)))}
+                      <Slot outlet={outlets.badges} owner={{ subject }} />
+                    </>
+                  }
+                  description={
+                    entry
+                      ? text(entry.description)
+                      : item?.metadata.description && text(item.metadata.description)
+                  }
+                  actions={<Slot outlet={outlets.actions} owner={{ subject }} />}
+                />
+                {entry && (
+                  <>
+                    <p className="hint">{failures.get(entry.id) ?? entry.error}</p>
+                    <Slot outlet={outlets.configuration} entryKey={entry.id} owner={{ view: 'page' }} />
+                  </>
+                )}
+                {bundle && (
+                  <>
+                    <Slot outlet={outlets.bundle} entryKey={bundle.id} owner={{ view: 'page', bundle }} />
+                    {bundle.entries.map(row)}
+                  </>
+                )}
+                {item && <Slot outlet={outlets.items} only={item.identity} owner={{ view: 'page' }} />}
                 <Slot outlet={outlets.sections} owner={{ subject }} />
               </section>
             ) : (
@@ -435,7 +409,8 @@ const setup = async (ctx: Context) => {
                         page,
                         openPage: setPage,
                         closePage: () => setPage(undefined),
-                        openPlugin,
+                        openPlugin: (id) => openDetail('row', id),
+                        openBundle: (id) => openDetail('bundle', id),
                         refresh,
                       }}
                     />
@@ -502,7 +477,15 @@ const setup = async (ctx: Context) => {
     function PluginsIcon() {
       return <Icon name="plugin" />;
     },
-    { id: 'plugins', order: -10, metadata: { title: { en: 'Plugins', zh: '插件' }, icon: 'plugin' } },
+    {
+      id: 'plugins',
+      order: -10,
+      metadata: {
+        title: { en: en.plugins, zh: zh.plugins },
+        label: { en: en.browsePlugins, zh: zh.browsePlugins },
+        icon: 'plugin',
+      },
+    },
   );
   slots.register('settings.section', Builtins, {
     id: 'built-in-plugins',

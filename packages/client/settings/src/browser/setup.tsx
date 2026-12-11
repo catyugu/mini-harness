@@ -168,7 +168,12 @@ function setup(ctx: Context) {
             <Slot
               outlet={outlets.onboarding}
               only={step.identity}
-              owner={{ stepId: step.identity, complete: () => complete(step.identity), openSection: open }}
+              owner={{
+                stepId: step.identity,
+                explicit: state.step === step.identity,
+                complete: () => complete(step.identity),
+                openSection: open,
+              }}
             />
           )}
           {current && (
@@ -188,12 +193,13 @@ function setup(ctx: Context) {
                 <Slot outlet={outlets.action} />
                 <button
                   id="settingsClose"
+                  aria-labelledby="settingsCloseLabel"
                   className="icon-button"
                   type="button"
                   onClick={() => dialog.current?.close()}
                 >
                   <Icon name="close" />
-                  <span className="ui-visually-hidden">
+                  <span id="settingsCloseLabel" hidden>
                     <Slot outlet={outlets.close} fallback={t('closeSettings')} />
                   </span>
                 </button>

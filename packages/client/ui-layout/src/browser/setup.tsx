@@ -188,8 +188,8 @@ function setup(ctx: Context) {
       sidebar: { kind: 'single', scope: 'root' },
       main: { kind: 'keyed', scope: 'root' },
       rightbar: { kind: 'single', scope: 'root' },
-      'shell.leading': { kind: 'list', scope: 'root' },
-      'shell.bottom': { kind: 'list', scope: 'root' },
+      'shell.leading': { kind: 'single', scope: 'root' },
+      'shell.bottom': { kind: 'single', scope: 'root' },
       'shell.overlay': { kind: 'list', scope: 'root' },
       'shell.quota-notice': { kind: 'chain', scope: 'root' },
     },
@@ -270,7 +270,7 @@ function setup(ctx: Context) {
     },
     'layout',
   );
-  slots.register('shell.leading', PageNavigation, { id: 'layout.navigation', order: -100 });
+  slots.register('shell.leading', PageNavigation, {});
 }
 
 export default {

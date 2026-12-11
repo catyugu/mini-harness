@@ -6,7 +6,7 @@ The page is a keyed `main` contribution and its sidebar icon uses the same id. N
 
 The [public slot contract](src/browser/api.ts), exported as `mini-harness/ui-plugins`, also exposes:
 
-- Optional catalog tabs with current subpage, navigation and refresh commands.
+- Optional catalog tabs with current subpage, row/bundle navigation and refresh commands. A detail page returns to its calling tab. Missing row descriptions render the configuration contribution in summary form.
 - Add-action menu items, with an actual dismissal command.
 - Extra listed items with independent summary and detail occurrences.
 - Bundle activation guidance and configuration, keyed by the module identity reported by the Host. Entries sharing that module form one bundle.

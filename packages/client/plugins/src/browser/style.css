@@ -78,7 +78,8 @@
 .catalog-back svg {
   transform: rotate(180deg);
 }
-.catalog-status:empty {
+.catalog-status:empty,
+.catalog-description small:empty {
   display: none;
 }
 .builtin-group + .builtin-group {

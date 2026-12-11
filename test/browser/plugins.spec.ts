@@ -239,7 +239,7 @@ export function apply(ctx) {
       },{...options,priority:100}));
     }
   }
-  ctx.miniSlots.register('shell.leading',function RegionControls(){return jsx('div',{children:[jsx(Button,{onClick:replace,children:'Replace complete panels'},'replace'),jsx(Button,{onClick:restore,children:'Restore complete panels'},'restore')]});},{id:'replace-panels'});
+  ctx.miniSlots.register('shell.leading',function RegionControls(){return jsx('div',{children:[jsx(Button,{onClick:replace,children:'Replace complete panels'},'replace'),jsx(Button,{onClick:restore,children:'Restore complete panels'},'restore')]});},{priority:10});
 }
 `,
       );

@@ -11,6 +11,7 @@ export interface SettingsOpenProps {
 }
 export interface SettingsOnboardingProps {
   stepId: string;
+  explicit?: boolean;
   complete(): void;
   openSection(id: string): void;
 }

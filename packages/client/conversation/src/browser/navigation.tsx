@@ -6,6 +6,7 @@ import type { Context } from 'mini-harness/cordis';
 import type { SessionSummary } from '@mini-harness/conversation/stream';
 import type { WorkspaceRecord } from '@mini-harness/workspaces/record';
 import type { ClientSessions } from './session-data/api.ts';
+import { composerIdentity } from './composer-api.ts';
 import {
   Button,
   Icon,
@@ -32,7 +33,6 @@ function WorkspaceActions({
   removeWorkspace,
   t,
   signal,
-  report,
   create,
 }: {
   record: WorkspaceRecord;
@@ -40,7 +40,6 @@ function WorkspaceActions({
   removeWorkspace(record: WorkspaceRecord): Promise<void>;
   t: TranslateNS<'conversation'>;
   signal: AbortSignal;
-  report(error: unknown): void;
   create(): void;
 }) {
   const anchor = usePopover(signal, menuPlacement);
@@ -97,7 +96,7 @@ function WorkspaceActions({
           data-danger="true"
           onClick={() => {
             anchor.hide();
-            if (!signal.aborted) void removeWorkspace(record).catch(report);
+            if (!signal.aborted) void removeWorkspace(record);
           }}
         >
           <Icon name="trash" />
@@ -126,7 +125,14 @@ export function sessionNavigation(ctx: Context) {
     miniPages: pages,
   } = ctx;
   const workspace = workspaceDialogs(ctx, sessionStore.getSnapshot);
-  const report = (error: unknown) => ctx.emit('conversation/feedback', error);
+  function captureFeedback() {
+    const { sessionId, workspaceId } = state.getSnapshot();
+    const identity = composerIdentity(
+      sessionId ? { kind: 'session', sessionId } : { kind: 'root' },
+      workspaceId,
+    );
+    return (error: unknown) => ctx.emit('conversation/feedback', error, identity);
+  }
   const t = ctx.locale.bind('conversation');
   function selectWorkspace(id: string, draft = false) {
     state.selectWorkspace(id);
@@ -212,6 +218,7 @@ export function sessionNavigation(ctx: Context) {
         if (signal.aborted || text.trim().length < 2) return;
         request = new AbortController();
         const lifetime = AbortSignal.any([signal, request.signal]);
+        const report = captureFeedback();
         timer = setTimeout(() => {
           void sessionStore.search(text.trim(), lifetime).then(
             (hits) => {
@@ -234,6 +241,16 @@ export function sessionNavigation(ctx: Context) {
     ctx.miniSlots.bind(
       (_owner: Observable<SlotProps<'sidebar.workspaces'>>, viewSignal) => {
         const search = createSearch(viewSignal);
+        function action<A extends unknown[], R>(run: (...args: A) => Promise<R>) {
+          return async (...args: A) => {
+            const report = captureFeedback();
+            try {
+              return await run(...args);
+            } catch (error) {
+              if (!viewSignal.aborted) report(error);
+            }
+          };
+        }
         return {
           hooks: {
             sessions: sessionStore,
@@ -256,9 +273,8 @@ export function sessionNavigation(ctx: Context) {
           },
           createWorkspace: (path: string) => workspaceStore.create(path),
           selectWorkspace,
-          report,
           renameWorkspace: workspace.rename,
-          removeWorkspace: workspace.remove,
+          removeWorkspace: action(workspace.remove),
           activate(id: string) {
             if (!viewSignal.aborted) {
               state.selectConversation(id);
@@ -267,7 +283,7 @@ export function sessionNavigation(ctx: Context) {
             }
           },
           rename: rename.open,
-          async remove(item: SessionSummary) {
+          remove: action(async (item: SessionSummary) => {
             if (
               await miniDialogs.confirm(t('deleteConversationConfirm', { name: item.title }), {
                 title: t('deleteConversation'),
@@ -275,21 +291,21 @@ export function sessionNavigation(ctx: Context) {
               })
             )
               await state.removeConversations([item.id]);
-          },
-          reorder: (order: string[]) => workspaceStore.reorder(order),
-          async exportSelection(ids: string[]) {
+          }),
+          reorder: action((order: string[]) => workspaceStore.reorder(order)),
+          exportSelection: action(async (ids: string[]) => {
             await exportSessions(sessionStore, ids, viewSignal);
             if (!viewSignal.aborted)
               ctx.emit('workspace/notice', { en: 'Conversations exported.', zh: '对话已导出。' });
-          },
-          async removeSelection(ids: string[]) {
+          }),
+          removeSelection: action(async (ids: string[]) => {
             const confirmed = await miniDialogs.confirm(
               t('deleteConversationsConfirm', { count: ids.length }),
               { title: t('deleteConversations'), signal: viewSignal },
             );
             if (confirmed) await state.removeConversations(ids);
             return confirmed;
-          },
+          }),
         };
       },
       function Navigation({
@@ -307,7 +323,6 @@ export function sessionNavigation(ctx: Context) {
         createWorkspace,
         search: searchQuery,
         selectWorkspace,
-        report,
         renameWorkspace,
         removeWorkspace,
         activate,
@@ -441,7 +456,7 @@ export function sessionNavigation(ctx: Context) {
           activate,
           rename,
           remove: (item) => {
-            if (!signal.aborted) void remove(item).catch(report);
+            if (!signal.aborted) void remove(item);
           },
           t,
         };
@@ -460,7 +475,7 @@ export function sessionNavigation(ctx: Context) {
             if (replacement === undefined) throw new Error('Invalid workspace permutation');
             return replacement;
           });
-          void reorderWorkspaces(order).catch(report);
+          void reorderWorkspaces(order);
         }
         function workspaceList(branches: WorkspaceBranch[]) {
           return branches.map(({ record, conversations, children }) => {
@@ -547,7 +562,6 @@ export function sessionNavigation(ctx: Context) {
                     removeWorkspace={removeWorkspace}
                     t={t}
                     signal={signal}
-                    report={report}
                     create={() => {
                       if (signal.aborted) return;
                       revealWorkspace(id);
@@ -653,10 +667,7 @@ export function sessionNavigation(ctx: Context) {
               >
                 {t('selectAll')}
               </Button>
-              <Button
-                disabled={!selected.size}
-                onClick={() => void exportSelection([...selected]).catch(report)}
-              >
+              <Button disabled={!selected.size} onClick={() => void exportSelection([...selected])}>
                 {t('export')}
               </Button>
               <Button
@@ -665,11 +676,9 @@ export function sessionNavigation(ctx: Context) {
                 onClick={() => {
                   if (signal.aborted) return;
                   const ids = [...selected];
-                  void removeSelection(ids)
-                    .then((removed) => {
-                      if (removed && !signal.aborted) setSelection(undefined);
-                    })
-                    .catch(report);
+                  void removeSelection(ids).then((removed) => {
+                    if (removed && !signal.aborted) setSelection(undefined);
+                  });
                 }}
               >
                 {t('delete')}

@@ -22,7 +22,7 @@ function Workbench({
   PropsLocale<'example-workbench'> & {
     useDraft: SnapshotSelector<Readonly<ComposerDraft>>;
     useSession: SnapshotSelector<Readonly<SessionState> | undefined>;
-    send(): void;
+    send(source: HTMLFormElement): void;
     setText(text: string): void;
   }) {
   const text = useDraft((draft) => draft.text);
@@ -45,7 +45,7 @@ function Workbench({
       <form
         onSubmit={(event) => {
           event.preventDefault();
-          send();
+          send(event.currentTarget);
         }}
       >
         <textarea
@@ -69,7 +69,7 @@ export function apply(ctx: Context) {
     ctx.miniSlots.bind(
       () => ({
         hooks: { draft: composer, session: sessions.current },
-        send: () => void composer.send(),
+        send: (source: HTMLFormElement) => void composer.send(source),
         setText: (text: string) => composer.setText(text),
       }),
       Workbench,

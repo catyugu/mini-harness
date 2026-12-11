@@ -8,6 +8,6 @@ The sidebar launcher, notice and trigger, dialog header, actions and close label
 
 General Settings hosts ordered groups plus additive items. The default display, interaction, notifications, data and updates groups own their corresponding item slots. They add no empty card or heading when no feature contributes. Plugin configuration lives in the Plugins owner's `plugins.row.config` and bundle positions; Settings does not hold or forward those views.
 
-`settings.onboarding` mounts one ordered unfinished contribution. The contribution owns its visible surface and readiness, receives its step id, can complete itself, and can open a real settings section. Launcher contributions may explicitly reopen a step. Removing a contribution withdraws its view and naturally selects the next eligible step.
+`settings.onboarding` mounts one ordered unfinished contribution. The contribution owns its visible surface and readiness, receives its step id, can complete itself, and can open a real settings section. Launcher contributions may explicitly reopen a step; its owner props indicate this with `explicit`. Removing a contribution withdraws its view and naturally selects the next eligible step.
 
 The [public API](src/browser/api.ts) is also exported as `mini-harness/ui-settings`. The existing settings and plugin browser scenarios cover locale changes, form identity, navigation, plugin withdrawal and focus.

@@ -20,6 +20,7 @@ export interface PluginTabProps {
   openPage(id: string): void;
   closePage(): void;
   openPlugin(id: string): void;
+  openBundle(id: string): void;
   refresh(): Promise<void>;
 }
 declare module '@mini-harness/ui-slots/browser/api' {
