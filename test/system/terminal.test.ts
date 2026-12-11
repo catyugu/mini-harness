@@ -556,7 +556,10 @@ test(
       'session',
     );
     const stillPending = approvals.filter((approval) => !parentTerminals.includes(approval));
-    assert.deepEqual((await request('/approvals')).body, stillPending);
+    assert.deepEqual(
+      (await request('/approvals')).body.map(({ id }: { id: string }) => id),
+      stillPending.map(({ id }) => id),
+    );
     for (const { id } of stillPending) await decideApproval(request, id, 'deny');
     assert.deepEqual(
       (await results).map(({ state }) => state),

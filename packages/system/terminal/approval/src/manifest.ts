@@ -44,7 +44,15 @@ function setup(ctx: Context) {
     if (session.ownerId) return;
     if (config().defaultMode === 'automatic') records.push(modeRecord('automatic'));
   });
-  const pending = new Map<string, { key: string; info: PendingApproval; settle(decision: Decision): void }>();
+  const pending = new Map<
+    string,
+    {
+      key: string;
+      info: Omit<PendingApproval, 'remainingMs'>;
+      deadline: number;
+      settle(decision: Decision): void;
+    }
+  >();
   const ownMode = (id: string): ApprovalMode | undefined =>
     sessions.pluginRecords<ApprovalMode>(id, modeNamespace, { key: 'mode' })[0]?.data;
   const getMode = (id: string): ApprovalMode => {
@@ -114,13 +122,13 @@ function setup(ctx: Context) {
       return new Promise((resolve, reject) => {
         const { key, title, source, message } = request;
         const timeout = config().timeoutMs;
-        const info: PendingApproval = {
+        const deadline = Date.now() + timeout;
+        const info: Omit<PendingApproval, 'remainingMs'> = {
           id: randomUUID(),
           sessionId,
           title,
           source,
           message,
-          expiresAt: Date.now() + timeout,
         };
         function settle(decision: Decision) {
           pending.delete(info.id);
@@ -128,7 +136,7 @@ function setup(ctx: Context) {
           signal.removeEventListener('abort', abort);
           try {
             if (decision === 'cancelled') throw new DOMException('Operation cancelled', 'AbortError');
-            if (decision === 'expired' || Date.now() >= info.expiresAt)
+            if (decision === 'expired' || Date.now() >= deadline)
               throw new ToolDenied(
                 'User approval expired. The operation was not executed. Do not immediately retry it; consider an alternative or inform the user.',
               );
@@ -159,17 +167,21 @@ function setup(ctx: Context) {
         const timer = setTimeout(() => finish('expired'), timeout);
         timer.unref();
         signal.addEventListener('abort', abort, { once: true });
-        pending.set(info.id, { key, info, settle });
+        pending.set(info.id, { key, info, deadline, settle });
         changed(sessionId);
       });
     },
-    list: () => [...pending.values()].map(({ info }) => info),
+    list: () =>
+      [...pending.values()].map(({ info, deadline }) => ({
+        ...info,
+        remainingMs: Math.max(0, deadline - Date.now()),
+      })),
     decide(id, requested) {
       const entry = pending.get(id);
       if (!entry) throw new DomainError('conflict', 'Approval is no longer pending');
       const choice = approvalChoices.find((choice) => choice === requested);
       if (!choice) throw new DomainError('invalid_input', 'This approval does not allow that choice');
-      if (Date.now() >= entry.info.expiresAt) {
+      if (Date.now() >= entry.deadline) {
         entry.settle('expired');
         changed(entry.info.sessionId);
         throw new DomainError('conflict', 'Approval is no longer pending');
@@ -178,7 +190,7 @@ function setup(ctx: Context) {
       sessions.log(entry.info.sessionId).append({
         type: 'plugin-record',
         namespace: 'approval/decision',
-        data: { approval: entry.info, choice },
+        data: { approval: entry.info, deadline: entry.deadline, choice },
       });
       entry.settle(choice);
       changed(entry.info.sessionId);

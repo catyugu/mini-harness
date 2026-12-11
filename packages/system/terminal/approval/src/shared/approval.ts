@@ -16,7 +16,8 @@ export interface PendingApproval {
   title: LocalizedText;
   source: string;
   message: string;
-  expiresAt: number;
+  /** Milliseconds the server still intends to wait, measured when the list was produced. */
+  remainingMs: number;
 }
 
 export const approvalTimeout = { minimum: 1, maximum: 86400000, default: 30000 };
