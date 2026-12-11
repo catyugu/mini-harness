@@ -64,9 +64,9 @@ export function workspaceDialogs(ctx: Context, sessions: () => readonly { worksp
       const lifetime = AbortSignal.any([browsing.signal, owner.signal]);
       try {
         const listing = await workspaces.browse(target, lifetime);
-        if (!lifetime.aborted) update({ listing });
-      } catch {
-        if (!lifetime.aborted) update({ listing: undefined });
+        if (!lifetime.aborted) update({ listing, status: undefined });
+      } catch (error) {
+        if (!lifetime.aborted) update({ listing: undefined, status: error });
       }
     }
     void browse(owner.data.path);
@@ -77,7 +77,7 @@ export function workspaceDialogs(ctx: Context, sessions: () => readonly { worksp
       edit(path: string) {
         stopPreview();
         browsing?.abort();
-        update({ path, listing: undefined, busy: false });
+        update({ path, listing: undefined, busy: false, status: undefined });
         previewTimer = setTimeout(() => void preview(path), previewDelay);
       },
       async save() {

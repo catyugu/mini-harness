@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { browserTest as test, openApp } from '../support/browser.ts';
 
@@ -127,10 +127,14 @@ test('desktop navigation remembers its width and the workspace panel adapts arou
   await page.keyboard.press('Escape');
 });
 
-test('the add-workspace dialog reports an empty typed directory', async ({ page, launch }) => {
+test('the add-workspace dialog queries the typed directory and clears stale errors', async ({
+  page,
+  launch,
+}) => {
   const { host, paths } = await launch({
     prepare(paths) {
       mkdirSync(join(paths.home, 'empty-target'));
+      writeFileSync(join(paths.home, 'not-a-directory'), 'not a directory');
     },
   });
   await openApp(page, host);
@@ -138,9 +142,33 @@ test('the add-workspace dialog reports an empty typed directory', async ({ page,
   const dialog = page.getByRole('dialog', { name: 'Add workspace' });
   const path = dialog.getByRole('textbox', { name: 'Absolute directory path', exact: true });
   const hint = dialog.getByText('No subdirectories', { exact: true });
-  await expect(hint).toBeVisible();
+  const status = dialog.locator('.form-error');
+  const directoryQuery = (target: string) => {
+    const response = page.waitForResponse((response) => {
+      if (response.request().method() !== 'GET') return false;
+      const url = new URL(response.url());
+      return url.pathname.endsWith('/api/workspaces/directories') && url.searchParams.get('path') === target;
+    });
+    return response;
+  };
+  await expect(hint).toBeVisible({ timeout: 20000 });
+
+  const empty = directoryQuery(join(paths.home, 'empty-target'));
   await path.fill(join(paths.home, 'empty-target'));
-  await expect(hint).toBeVisible();
+  expect((await empty).ok()).toBe(true);
+  await expect(hint).toBeVisible({ timeout: 20000 });
+
+  const invalid = directoryQuery(join(paths.home, 'not-a-directory'));
+  await path.fill(join(paths.home, 'not-a-directory'));
+  expect((await invalid).ok()).toBe(false);
+  await expect(hint).toBeHidden();
+  await expect(status).toContainText('Select an existing directory');
+
+  const cleared = directoryQuery(join(paths.home, 'empty-target'));
+  await path.fill(join(paths.home, 'empty-target'));
+  expect((await cleared).ok()).toBe(true);
+  await expect(status).toHaveText('');
+  await expect(hint).toBeVisible({ timeout: 20000 });
 });
 
 test('deleting a conversation ends only the affected visit before the request', async ({ page, launch }) => {
