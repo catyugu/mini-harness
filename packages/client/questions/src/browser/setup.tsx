@@ -6,7 +6,7 @@ import type {} from '@mini-harness/client-conversation/browser/session-data';
 import type {} from '@mini-harness/client-conversation/browser/selection';
 import type { ToolView } from '@mini-harness/client-conversation/browser/tool-presentation';
 import type { SlotViewProps } from '@mini-harness/ui-slots/browser/api';
-import { toolRecordId, toolRecordOwner } from '@mini-harness/conversation/tool-record';
+import { toolRecordId } from '@mini-harness/conversation/tool-record';
 import type {} from '@mini-harness/client-settings/browser/api';
 import { remoteCall } from '@mini-harness/ui-runtime/remote';
 import { questionEndpoints } from '@mini-harness/questions/endpoints';
@@ -246,24 +246,20 @@ function setup(ctx: Context) {
     },
     'questions',
   );
-  ctx.miniSlots.register(
-    'conversation.record',
-    ctx.miniToolPresentation.renderer({
-      input: () => null,
-      output: (tool, { record, sessionId, signal }) => (
-        <QuestionResult tool={tool} id={record.id} sessionId={sessionId} signal={signal} />
-      ),
-      status: (tool, { record, sessionId, signal }) => (
-        <QuestionStatus
-          id={record.id}
-          sessionId={sessionId}
-          running={tool.state === 'running'}
-          signal={signal}
-        />
-      ),
-    }),
-    { key: toolRecordOwner + ':' + toolName },
-  );
+  ctx.miniToolPresentation.register(toolName, {
+    input: () => null,
+    output: (tool, { record, sessionId, signal }) => (
+      <QuestionResult tool={tool} id={record.id} sessionId={sessionId} signal={signal} />
+    ),
+    status: (tool, { record, sessionId, signal }) => (
+      <QuestionStatus
+        id={record.id}
+        sessionId={sessionId}
+        running={tool.state === 'running'}
+        signal={signal}
+      />
+    ),
+  });
 }
 
 export default {

@@ -120,12 +120,14 @@ class ToolPresentation {
   private readonly changes: ReturnType<typeof createNotifier>;
   readonly subscribe: ReturnType<typeof createNotifier>['subscribe'];
   getSnapshot = () => this.labels;
-  constructor(private readonly ctx: Context) {
+  constructor(ctx: Context) {
     this.changes = createNotifier(ctx.fiber.signal, (error) => ctx.logger.error(error));
     this.subscribe = this.changes.subscribe;
   }
-  renderer(parts: ToolParts = {}) {
-    return this.ctx.miniSlots.bind((_owner: RecordViewProps) => ({ parts }), ToolCard, 'tools');
+  register(kind: string, parts: ToolParts = {}) {
+    const caller = Service.caller(this);
+    const view = caller.miniSlots.bind((_owner: RecordViewProps) => ({ parts }), ToolCard, 'tools');
+    return caller.miniSlots.register('conversation.record', view, { key: toolRecordOwner + ':' + kind });
   }
   registerLabel(kind: string, label: ToolLabel) {
     return Service.caller(this).effect(() => {
@@ -149,6 +151,6 @@ export default {
     ctx.locale.register('tools', { en, zh });
     const presentation = Service.track(new ToolPresentation(ctx));
     ctx.provide('miniToolPresentation', presentation);
-    ctx.miniSlots.register('conversation.record', presentation.renderer(), { key: toolRecordOwner + ':*' });
+    ctx.miniToolPresentation.register('*');
   },
 };

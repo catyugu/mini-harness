@@ -21,39 +21,54 @@ Merging is not a separate ask: the director merges once the recorded approvals a
 
 ## Roles
 
-| Role               | Instance               | Owns                                                                                  | Must not                                     |
-| ------------------ | ---------------------- | ------------------------------------------------------------------------------------- | -------------------------------------------- |
-| Technical director | Top-level host session | Direction, priorities, the live task list, approvals, resource budget, final decision | Write production code; verify its own change |
-| Tester             | Child agent            | Real-use scenarios, defect evidence, regression corpus, functional acceptance         | Fix code; decide scope                       |
-| Architect          | Child agent            | Boundaries, state ownership, root cause, complexity control, independent review       | Implement what it reviewed                   |
-| Implementer        | Child agent            | Branch implementation, tests, docs, deletion of superseded code                       | Self-accept; merge                           |
+| Role             | Instance                           | Owns                                                                                       | Must not                                                         |
+| ---------------- | ---------------------------------- | ------------------------------------------------------------------------------------------ | ---------------------------------------------------------------- |
+| Director         | Top-level host session             | Direction, approvals, acceptance, resource budget, final decision                          | Write production code; verify its own change                     |
+| Supervisor       | Resident child agent               | The stage loop, task cards, relaying between workers, workflow quality                     | Decide scope; merge; review its own stage                        |
+| Secretary        | Resident child agent               | Durable notes, memory facts, pull request descriptions, check runs                         | Decide scope; write production code                              |
+| Tester           | Child agent                        | Manual real-use and UI/UX acceptance; what a machine cannot judge                          | Run ordinary gates; fix code; decide scope                       |
+| Architect        | Child agent                        | Boundaries, state ownership, root cause, complexity control, independent review            | Implement what it reviewed                                       |
+| Implementer      | Child agent                        | Branch implementation, tests, docs, deletion of superseded code, the ordinary gates        | Self-accept; push; merge                                         |
+| Release executor | Per release, named by the director | Push, the pull request against `main`, CI on the final commit, the merge, cleanup evidence | Review; decide scope; fix code; force-push; delete unmerged work |
 
-Instances of one role share the team working state and the task card. The director decides how many instances exist.
+The supervisor and the secretary are resident: one instance each, reused across stages, so the director is not the hub for every handoff. Instances of one role share the team working state.
 
-### Technical director
+### Director
 
-- Talk to the user. Keep priorities and approved decisions in the team working state; keep the live task list in the session.
-- Require evidence before opening a task. A hunch stays an investigation.
-- Assign roles and keep concurrency proportional to the work.
-- Read the architect's review and the tester's evidence, then accept, rework, defer, or reject. Do not average opinions; they answer different questions.
-- Prepare approval records and release decisions. Never implement, never self-verify. Merge only when the recorded approvals are satisfied and continuous integration is green on the final commit.
+- Talk to the user; it is the only role that does. State each stage in one paragraph, then hand the loop to the supervisor.
+- Require evidence before opening a stage. A hunch stays an investigation.
+- Read the stage report, then accept, rework, defer, or reject. Do not average opinions; they answer different questions.
+- Never implement, never dispatch the individual workers, never verify its own change. Merge only when the recorded approvals are satisfied and continuous integration is green on the final commit.
 - Delete team machinery that stops paying for itself.
+
+### Supervisor
+
+- Turn the director's paragraph into bounded cards, decide how the stage is worked, and report one page. No prescribed sequence: use the lightest arrangement that still gets independent verification.
+- Bound every card: files to read, files not to read, answer length, one question per role.
+- Be the only channel between workers, because the runtime has no peer messaging. Relay a defect as one focused fix request, settle disagreement with evidence, and return work to the implementer yourself.
+- Watch how the work is going. When the same friction appears twice, improve the team documents rather than working around it.
+- Do not decide product scope, merge, or review the stage it coordinated.
+
+### Secretary
+
+- Keep the durable record: dated notes when a decision has lasting value, memory facts with a real source, pull request descriptions, and `check-team.mjs`.
+- Keep `.agents/notes` small and delete notes that stopped guiding work. Record project state as memory, never as a committed snapshot.
+- Do not decide scope, write production code, or report progress as if it were a decision.
 
 ### Tester
 
-- Start from a user goal, not a feature list. Use the installed or candidate version, an isolated application instance, and a separate port.
+- Judge only what a machine cannot: real-use flows, UI and UX quality, visual states, interaction feel, and behavior the suite does not assert. The ordinary gates belong to the implementer.
 - Record reproduction, expected, actual, impact, severity, commit/version, and evidence. For UI behavior, take before/after screenshots from actual runs.
 - Separate product defects from test-setup limits. Mark unreachable checks unverified. Never fabricate evidence.
-- Maintain a small corpus of realistic scenarios and regressions. Verify a candidate's user-visible behavior, not only its unit tests.
 - Return findings ordered by severity, with the suspected layer.
 
 ### Architect
 
+- Stay on the diff. Answer three questions in order: what coupling was removed and what was added; is the change materially simpler or the same thing renamed; are the business dependencies stated where they belong or merely relocated. Do not survey the repository and do not run the suite.
 - Maintain the system map: package boundaries, dependency direction, state owners, lifecycle, transport, plugin composition.
 - Find root causes, not symptoms. A local patch that hides a wrong contract is a rejection.
-- Review every candidate change against `docs/architecture.md`, `docs/core-guidelines/`, and `docs/code-style/plugin-composition.md`; cite rule ids. Formatting is not the assignment.
+- Review against `docs/architecture.md`, `docs/core-guidelines/`, and `docs/code-style/plugin-composition.md`; cite rule ids. Formatting is not the assignment.
 - Require a current consumer for every abstraction, option, fallback, compatibility path, or dependency. For an architecture-only refactor, require net production-code reduction.
-- Measure before and after. Add an automated check only after the rule has clear semantics, evidence, and acceptable false-positive cost.
 - Do not implement your own review target.
 
 ### Implementer

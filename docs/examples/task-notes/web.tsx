@@ -6,7 +6,6 @@ import type { RecordViewProps } from 'mini-harness/conversation/history';
 import type { SlotViewProps, SnapshotSelector, PropsLocale } from 'mini-harness/ui-slots';
 import { browserPluginId, clientConfig, type ConfigSnapshotView } from 'mini-harness/ui-runtime/config';
 import { ConfigurationForm } from 'mini-harness/ui-components';
-import { toolRecordOwner } from 'mini-harness/conversation/tool-record';
 import { ConfigSchema } from './shared.ts';
 declare module 'mini-harness/ui-slots' {
   interface LocaleNamespaceMap {
@@ -32,13 +31,9 @@ export function apply(ctx: Context) {
     { key: id + ':note' },
   );
   const text = ctx.locale.bind('example-notes');
-  ctx.miniSlots.register(
-    'conversation.record',
-    ctx.miniToolPresentation.renderer({
-      output: ({ state }) => (state === 'finished' ? <p role="status">{text('saved')}</p> : undefined),
-    }),
-    { key: toolRecordOwner + ':save_task_note' },
-  );
+  ctx.miniToolPresentation.register('save_task_note', {
+    output: ({ state }) => (state === 'finished' ? <p role="status">{text('saved')}</p> : undefined),
+  });
   const form = clientConfig(ctx, ConfigSchema);
   ctx.miniSettings.registerSection({ id: 'task-notes', title: { en: 'Task notes', zh: '任务笔记' } });
   ctx.miniSlots.register(

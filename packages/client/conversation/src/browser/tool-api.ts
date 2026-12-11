@@ -1,4 +1,4 @@
-import type { ComponentType, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import type { ToolDisplay } from '@mini-harness/conversation/tool-record';
 import type { RecordViewProps } from './history-api.tsx';
 
@@ -14,7 +14,7 @@ export type ToolLabel = (tool: ToolView) => string | undefined;
 declare module 'mini-harness/cordis' {
   interface Context {
     miniToolPresentation: {
-      renderer(parts?: ToolParts): ComponentType<RecordViewProps>;
+      register(kind: string, parts?: ToolParts): () => void;
       registerLabel(kind: string, label: ToolLabel): () => void;
       getSnapshot(): ReadonlyMap<string, ToolLabel>;
       subscribe(listener: () => void): () => void;
