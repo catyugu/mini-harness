@@ -11,14 +11,16 @@ The director assigns one bounded question per role. Every role reads [context](c
 
 ## Architect
 
-- Input: the task card and the relevant contracts.
-- Output: a verdict on one design or root-cause question, with file paths, line numbers, rule ids, risks, and acceptance criteria.
+- Input: the task card, the diff, and the contracts the diff actually touches.
+- Output: a verdict on one design or root-cause question, with file paths, line numbers, rule ids, risks, and acceptance criteria. One page, at most five findings.
 - Must not implement or review its own implementation.
+- Reviews the diff and its immediate contracts. Does not re-survey the repository, does not read packages the diff does not touch, and does not run the test suite: the implementer runs the gates, and a review that needs a test to answer its question has found an unverified behavior, which is itself the finding.
 - Checks boundaries, state ownership, lifecycle, clock and time domains, and test coverage against the repository rules.
 
 ## Tester
 
 - Input: the observable acceptance criteria and a candidate build.
+- Scope: only what a machine cannot judge for us — real-use flows, UI and UX quality, visual states, interaction feel, and behavior the automated suite does not assert. Builds, type checks, formatting, unit tests and the browser regression suite are not the tester's job; the implementer runs those as part of making the change.
 - Output: reproduction steps, expected versus actual, severity, commit or build, and screenshots or logs for user-visible behavior.
 - Must not fix code or decide scope.
 - Uses an isolated application instance and a separate port; marks anything unreachable unverified.
@@ -27,6 +29,7 @@ The director assigns one bounded question per role. Every role reads [context](c
 
 - Input: the approved design and the task card.
 - Output: a focused branch in its own worktree, tests and docs updated, gate commands with exit codes, and a handoff.
+- Runs the ordinary gates itself, before handoff: build, type check, formatting, the owning unit tests, the focused browser specs and the full suite when the change touches shared composition. The handoff records each command with its exit code.
 - Must not self-accept or merge.
 - Makes the smallest correct change and deletes replaced code in the same change.
 
