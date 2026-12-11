@@ -3,6 +3,7 @@ import { execFile } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { promisify } from 'node:util';
 import { constants } from 'node:os';
+import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import type { IPty } from '@lydell/node-pty';
 import type { ProcessExit, ProcessLaunch, RunningTerminal } from './api.ts';
@@ -10,6 +11,9 @@ import { releaseConpty } from './conpty.ts';
 
 const exec = promisify(execFile);
 const require = createRequire(import.meta.url);
+
+/** A terminated PTY that does not report exit must not hold provider unload open. */
+const abandonTimeoutMs = 5000;
 
 function kill(pid: number) {
   try {
@@ -19,12 +23,24 @@ function kill(pid: number) {
   }
 }
 
-/** A killed shell leaves its jobs holding the pseudoconsole open, so the tree goes first. */
-async function killTree(pid: number) {
-  await exec('taskkill.exe', ['/pid', String(pid), '/T', '/F'], {
-    timeout: 5000,
-    windowsHide: true,
-  }).catch(() => undefined);
+/**
+ * A killed shell leaves its jobs holding the pseudoconsole open, so the tree goes first.
+ *
+ * Resolves the failure when the kill could not run, or nothing when the shell was gone.
+ */
+async function killTree(pid: number): Promise<Error | undefined> {
+  try {
+    process.kill(pid, 0);
+  } catch {
+    return undefined;
+  }
+  try {
+    const taskkill = join(process.env.SystemRoot ?? '', 'System32', 'taskkill.exe');
+    await exec(taskkill, ['/pid', String(pid), '/T', '/F'], { timeout: 5000, windowsHide: true });
+    return undefined;
+  } catch (error) {
+    return error as Error;
+  }
 }
 
 // Shell job control puts background jobs in separate groups.
@@ -48,7 +64,7 @@ async function terminateDescendants(pid: number) {
   for (const child of tree.slice(1).reverse()) kill(child);
 }
 
-export function startTerminal(command: ProcessLaunch, signal: AbortSignal) {
+export function startTerminal(command: ProcessLaunch, signal: AbortSignal, warn: (message: string) => void) {
   signal.throwIfAborted();
   const { spawn }: typeof import('@lydell/node-pty') = require('@lydell/node-pty');
   const { file, args = [], cwd, env = process.env } = command;
@@ -70,8 +86,10 @@ export function startTerminal(command: ProcessLaunch, signal: AbortSignal) {
   });
   let state: 'running' | 'terminating' | 'closed' = 'running';
   let termination: Promise<void> | undefined;
+  let abandonTimer: NodeJS.Timeout | undefined;
   const exited = Promise.withResolvers<ProcessExit>();
   const failed = Promise.withResolvers<never>();
+  const abandoned = Promise.withResolvers<boolean>();
   const data = pty.onData((text) => {
     if (!output.push(text, 'utf8') && state === 'running') pty.pause();
   });
@@ -87,6 +105,7 @@ export function startTerminal(command: ProcessLaunch, signal: AbortSignal) {
 
   function closeOutput() {
     state = 'closed';
+    clearTimeout(abandonTimer);
     signal.removeEventListener('abort', terminate);
     data.dispose();
     output.push(null);
@@ -97,7 +116,8 @@ export function startTerminal(command: ProcessLaunch, signal: AbortSignal) {
     if (windows) {
       // The shell must not die first: taskkill then finds no tree, and the surviving
       // jobs keep the pseudoconsole open so node-pty never reports exit.
-      await killTree(pty.pid);
+      const failure = await killTree(pty.pid);
+      if (failure) warn('Could not kill terminal process tree ' + pty.pid + ': ' + failure.message);
       pty.kill();
     } else {
       await terminateDescendants(pty.pid).catch(() => undefined);
@@ -122,6 +142,12 @@ export function startTerminal(command: ProcessLaunch, signal: AbortSignal) {
         failed.reject(new AggregateError([error, cleanupError], 'Could not terminate or close the PTY'));
       }
     });
+    abandonTimer = setTimeout(() => {
+      warn(
+        'Terminal process ' + pty.pid + ' did not exit after termination; provider unload stopped waiting',
+      );
+      abandoned.resolve(true);
+    }, abandonTimeoutMs);
   }
 
   const released = exited.promise.then(async (status) => {
@@ -143,5 +169,5 @@ export function startTerminal(command: ProcessLaunch, signal: AbortSignal) {
   };
   signal.addEventListener('abort', terminate, { once: true });
   if (signal.aborted) terminate();
-  return { terminal, released };
+  return { terminal, released, abandoned: abandoned.promise };
 }

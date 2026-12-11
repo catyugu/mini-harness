@@ -21,8 +21,11 @@ const plugin: Plugin.Object = {
         return child;
       },
       startTerminal(command, signal) {
-        const { terminal, released } = startTerminal(command, lifetime(signal));
-        own(terminal.finished, released);
+        const { terminal, released, abandoned } = startTerminal(command, lifetime(signal), (message) =>
+          ctx.logger.warn('%s', message),
+        );
+        // A PTY that never reports exit must not hold provider unload open.
+        own(Promise.race([Promise.allSettled([terminal.finished, released]), abandoned]));
         return terminal;
       },
     };

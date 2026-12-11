@@ -1,6 +1,7 @@
 /// <reference lib="es2024.promise" />
 import test, { type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
+import { once } from 'node:events';
 import { Readable } from 'node:stream';
 import type { ProcessExit, RunningTerminal } from '@mini-harness/process/api';
 import { Terminal, type TerminalCallbacks } from '../src/server/terminal.ts';
@@ -83,7 +84,7 @@ function failureFixture(t: TestContext) {
 }
 
 test('a terminal stops answering protocol queries once its process exits', async () => {
-  const { child, terminal, failures, signal } = create();
+  const { child, terminal, failures, stalls, signal } = create();
   // The last output asks for the cursor position, and the process exits before
   // the headless terminal parses it.
   child.push('\x1b[6n');
@@ -97,6 +98,7 @@ test('a terminal stops answering protocol queries once its process exits', async
   await assert.rejects(terminal.read(snapshot.revision + 1, 0, signal), /Invalid terminal revision/);
   await assert.rejects(terminal.send('x', 0, signal), /no longer accepting input/);
   await terminal.close();
+  assert.deepEqual(stalls, [], 'A reported exit reaches its bound');
 });
 
 test('a failed protocol reply retires the terminal if termination also fails', async (t) => {
@@ -144,14 +146,17 @@ test('a terminal that cannot release its process still releases the screen', asy
 
 test('a close stops waiting for a process that never exits', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
-  const { child, terminal, stalls } = create();
+  const { child, terminal, stalls, failures } = create();
   const dispose = t.mock.method(TerminalOutput.prototype, 'dispose');
   // A hung PTY accepts the termination request and never reports its exit.
   t.mock.method(child, 'terminate', () => {});
+  const closed = once(child.output, 'close');
   const closing = terminal.close();
   t.mock.timers.tick(5000);
   await closing;
+  await closed;
   assert.equal(stalls.length, 1);
   assert.equal(child.output.destroyed, true);
+  assert.deepEqual(failures, [], 'The deliberate destroy is not a failure');
   assert.equal(dispose.mock.callCount(), 1);
 });

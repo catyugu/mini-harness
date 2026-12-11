@@ -40,6 +40,7 @@ export class Terminal {
   private readonly watchers = new Set<() => void>();
   private readonly providerReleased: () => void;
   private closed?: Promise<void>;
+  private abandoned = false;
 
   constructor(
     readonly sessionId: string,
@@ -103,6 +104,7 @@ export class Terminal {
       if (await timedOut(Promise.all([this.drained, this.child.finished]), closeTimeoutMs)) {
         this.callbacks.stalled(this);
         // Stop consuming a stream whose process ignored the termination request.
+        this.abandoned = true;
         this.child.output.destroy();
       }
     } finally {
@@ -125,13 +127,18 @@ export class Terminal {
   }
 
   private async consume() {
-    for await (const chunk of this.child.output) {
-      // A closing terminal discards its screen, so remaining output is drained
-      // rather than parsed.
-      if (this.state.status === 'closing') continue;
-      await this.output.append(String(chunk));
-      this.notify();
-      this.callbacks.filesChanged();
+    try {
+      for await (const chunk of this.child.output) {
+        // A closing terminal discards its screen, so remaining output is drained
+        // rather than parsed.
+        if (this.state.status === 'closing') continue;
+        await this.output.append(String(chunk));
+        this.notify();
+        this.callbacks.filesChanged();
+      }
+    } catch (error) {
+      // Closing destroys the stream it gave up draining, so its premature close is expected.
+      if (!this.abandoned) throw error;
     }
   }
 
