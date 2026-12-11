@@ -6,6 +6,7 @@ import { startProcess } from '../src/executor.ts';
 import { text } from 'node:stream/consumers';
 import type { Readable } from 'node:stream';
 import { once } from 'node:events';
+import { setTimeout } from 'node:timers/promises';
 import { Context, EntryTree } from 'mini-harness/cordis';
 import provider from '../src/manifest.ts';
 
@@ -46,6 +47,20 @@ async function readyPid(output: Readable, marker: string) {
     if (match) return Number(match[1]);
   }
   assert.fail('Process exited before ' + marker);
+}
+
+/** A killed child is reaped on a later event-loop turn, so signal 0 answers until then. */
+async function waitUntilGone(pid: number) {
+  for (let attempt = 0; attempt < 20; attempt++) {
+    try {
+      process.kill(pid, 0);
+    } catch (error) {
+      assert.equal((error as NodeJS.ErrnoException).code, 'ESRCH');
+      return;
+    }
+    await setTimeout(10);
+  }
+  assert.fail('Process ' + pid + ' still answers signal 0 after 200ms');
 }
 
 test(
@@ -89,6 +104,8 @@ test(
     await unloading;
     assert.equal(kill(pid, 0), true, 'The released child still runs');
     kill(pid, 'SIGKILL');
+    // The terminated child answers signal 0 as a zombie until the loop reaps it.
+    await waitUntilGone(pid);
     exited = true;
     assert.throws(() => kill(pid, 0), { code: 'ESRCH' });
   },
