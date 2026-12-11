@@ -1,0 +1,23 @@
+{
+  "name": "@mini-harness/ui-extension-hosts",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./browser/api": "./src/browser/api.ts",
+    "./sdk/ui-extension-hosts": "./src/browser/api.ts",
+    "./plugin/ui-extension-hosts": "./src/manifest.ts",
+    "./plugin/ui-extension-hosts/client": "./src/browser/setup.tsx",
+    "./locale/en.json": "./locale/en.json",
+    "./locale/zh.json": "./locale/zh.json"
+  },
+  "dependencies": {
+    "@mini-harness/client-conversation": "workspace:*",
+    "@mini-harness/plugin-api": "workspace:*",
+    "@mini-harness/ui-components": "workspace:*",
+    "@mini-harness/ui-layout": "workspace:*",
+    "@mini-harness/ui-runtime": "workspace:*",
+    "@mini-harness/ui-slots": "workspace:*",
+    "react": "19.3.1"
+  }
+}

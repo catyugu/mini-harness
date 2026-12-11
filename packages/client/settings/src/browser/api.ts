@@ -31,6 +31,11 @@ declare module '@mini-harness/ui-slots/browser/api' {
       scope: 'root';
       props: SettingsOpenProps & { wide: boolean; settingsOpen: boolean; openOnboarding(id: string): void };
     };
+    'settings.launcher.notifications': {
+      kind: 'single';
+      scope: 'root';
+      props: SettingsOpenProps & { active: boolean };
+    };
     'settings.notice': { kind: 'single'; scope: 'root'; props: SettingsOpenProps };
     'settings.trigger': { kind: 'single'; scope: 'root'; props: { wide: boolean } };
     'settings.header': { kind: 'single'; scope: 'root' };

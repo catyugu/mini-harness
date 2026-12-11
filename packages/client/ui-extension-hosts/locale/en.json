@@ -1,0 +1,8 @@
+{
+  "meta": {
+    "mini-harness/plugins/ui-extension-hosts": {
+      "title": "Extension Hosts",
+      "description": "Optional composed surfaces for connection, review and session plugins"
+    }
+  }
+}

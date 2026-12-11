@@ -68,6 +68,7 @@ function setup(ctx: Context) {
       return (
         <>
           <Slot name="settings.notice" owner={{ openSettings }} />
+          <Slot name="settings.launcher.notifications" owner={{ active: !settingsOpen, openSettings }} />
           <Slot name="settings.launcher" owner={{ wide, settingsOpen, openSettings, openOnboarding }} />
           <Button
             className="ui-nav-action"
@@ -94,6 +95,7 @@ function setup(ctx: Context) {
   slots.register('sidebar.settings', Sidebar, {
     children: {
       'settings.launcher': { kind: 'single', scope: 'root' },
+      'settings.launcher.notifications': { kind: 'single', scope: 'root' },
       'settings.notice': { kind: 'single', scope: 'root' },
       'settings.trigger': { kind: 'single', scope: 'root' },
     },

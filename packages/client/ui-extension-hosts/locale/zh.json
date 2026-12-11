@@ -1,0 +1,8 @@
+{
+  "meta": {
+    "mini-harness/plugins/ui-extension-hosts": {
+      "title": "扩展宿主",
+      "description": "为连接、审阅和会话插件提供可选的组合界面"
+    }
+  }
+}
