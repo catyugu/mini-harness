@@ -1,11 +1,47 @@
 import { expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { deflateSync } from 'node:zlib';
 import { readProviderConfiguration, writeProviderConfiguration } from '../support/mock-provider.ts';
 import { browserTest as test, chooseModel, firstAnswerTimeout, openApp } from '../support/browser.ts';
 import { expectPresent } from '../support/required.ts';
 
 const picture = resolve('packages/web/ui-gateway/src/assets/icon-192.png');
+
+function crc32(buffer: Buffer) {
+  let crc = 0xffffffff;
+  for (const byte of buffer) {
+    crc ^= byte;
+    for (let bit = 0; bit < 8; bit++) crc = (crc >>> 1) ^ (crc & 1 ? 0xedb88320 : 0);
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+}
+
+function pngChunk(type: string, data: Buffer) {
+  const length = Buffer.alloc(4);
+  length.writeUInt32BE(data.length);
+  const body = Buffer.concat([Buffer.from(type, 'ascii'), data]);
+  const checksum = Buffer.alloc(4);
+  checksum.writeUInt32BE(crc32(body));
+  return Buffer.concat([length, body, checksum]);
+}
+
+function widePicture(width: number, height: number) {
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(width, 0);
+  header.writeUInt32BE(height, 4);
+  header[8] = 8;
+  header[9] = 2;
+  const row = Buffer.alloc(1 + width * 3);
+  for (let x = 0; x < width; x++) row.set([40, 90, 160], 1 + x * 3);
+  const data = Buffer.concat(Array.from({ length: height }, () => row));
+  return Buffer.concat([
+    Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+    pngChunk('IHDR', header),
+    pngChunk('IDAT', deflateSync(data)),
+    pngChunk('IEND', Buffer.alloc(0)),
+  ]);
+}
 
 function addVisionModel({ home }: { home: string }) {
   const config = readProviderConfiguration(home);
@@ -271,4 +307,24 @@ test('unbound draft and stored attachments open the same preview dialog', async 
   await enablePreview(true);
   await page.locator('.message-row.user').getByRole('button', { name: 'Preview note.txt' }).click();
   await expect(preview.getByText('Preview this note')).toBeVisible();
+});
+
+test('a wide image attachment keeps its remove control inside the chip', async ({ page, launch }) => {
+  const { host } = await launch();
+  await openApp(page, host);
+  await page.locator('#composer input[type=file]').setInputFiles([
+    { name: 'wide.png', mimeType: 'image/png', buffer: widePicture(600, 120) },
+    { name: 'square.png', mimeType: 'image/png', buffer: readFileSync(picture) },
+  ]);
+  const attachments = page.locator('.attachment');
+  await expect(attachments).toHaveCount(2);
+  const chip = attachments.nth(0).getByRole('button', { name: 'Preview wide.png' });
+  await expect(chip.locator('img')).toHaveJSProperty('naturalWidth', 600);
+  const remove = attachments.nth(0).getByRole('button', { name: 'Remove wide.png' });
+  await expect(remove).toBeVisible();
+  const chipBox = (await chip.boundingBox())!;
+  const removeBox = (await remove.boundingBox())!;
+  const nextBox = (await attachments.nth(1).boundingBox())!;
+  expect(chipBox.x + chipBox.width).toBeLessThanOrEqual(removeBox.x);
+  expect(removeBox.x + removeBox.width).toBeLessThanOrEqual(nextBox.x);
 });

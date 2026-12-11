@@ -409,7 +409,7 @@ button.file-card:hover {
   gap: 6px;
   padding-right: 4px;
 }
-.attachment > button {
+.attachment > .icon-button {
   flex-shrink: 0;
 }
 .composer {
