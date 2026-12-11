@@ -57,7 +57,7 @@ function Statistic({
   caption,
   children,
   signal,
-  title = label,
+  title,
   className,
 }: {
   label: string;

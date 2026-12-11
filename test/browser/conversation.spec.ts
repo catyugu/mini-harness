@@ -288,13 +288,20 @@ test('statistics include their visible captions in their accessible names', asyn
   await openApp(page, host);
   await page.getByRole('textbox', { name: 'Message', exact: true }).fill('Measure usage');
   await page.getByRole('button', { name: 'Send', exact: true }).click();
-  await expect(page.locator('.message.assistant')).toHaveText('Measured response');
-  await expect(page.getByRole('button', { name: /^Run statistics \d+ turns/ })).toBeVisible();
-  await expect(page.getByRole('button', { name: /^Token usage .+ tok/ })).toBeVisible();
-  await expect(page.getByRole('button', { name: /^Context usage / })).toBeVisible();
+  await expect(page.locator('.message.assistant')).toHaveText('Measured response', firstAnswerTimeout);
+  const runUsage = page.getByRole('button', { name: /^Run statistics \d+ turns/ });
+  const tokenUsage = page.getByRole('button', { name: /^Token usage .+ tok/ });
+  const contextUsage = page.getByRole('button', { name: /^Context usage / });
+  await expect(runUsage).toBeVisible();
+  await expect(tokenUsage).toBeVisible();
+  await expect(contextUsage).toBeVisible();
+  await expect(runUsage).not.toHaveAttribute('title');
+  await expect(tokenUsage).not.toHaveAttribute('title');
+  await expect(contextUsage).toHaveAttribute('title', 'Last measured input / model window');
   const turnUsage = page.locator('.message-footer .context-statistic');
   await expect(turnUsage).toHaveCount(1);
   await expect(turnUsage).toHaveAccessibleName(/^Turn token usage .+ tok$/);
+  await expect(turnUsage).not.toHaveAttribute('title');
 });
 
 test('unavailable conversation permissions do not appear as Normal', async ({ page, launch }) => {
