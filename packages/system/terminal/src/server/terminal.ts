@@ -33,7 +33,7 @@ async function timedOut(work: Promise<unknown>, ms: number) {
 
 export class Terminal {
   readonly id = randomUUID();
-  /** Settles after the process stopped and its remaining output was parsed or discarded. */
+  /** Settles after the process stopped, or closing abandoned it, and its remaining output was parsed or discarded. */
   readonly drained: Promise<void>;
   private state: State = { status: 'running' };
   private readonly output: TerminalOutput;
@@ -41,6 +41,7 @@ export class Terminal {
   private readonly providerReleased: () => void;
   private closed?: Promise<void>;
   private abandoned = false;
+  private readonly abandonSignal = Promise.withResolvers<void>();
 
   constructor(
     readonly sessionId: string,
@@ -103,25 +104,34 @@ export class Terminal {
       if (status === 'running') this.child.terminate();
       if (await timedOut(Promise.all([this.drained, this.child.finished]), closeTimeoutMs)) {
         this.callbacks.stalled(this);
-        // Stop consuming a stream whose process ignored the termination request.
-        this.abandoned = true;
-        this.child.output.destroy();
+        this.abandon();
       }
     } finally {
       this.output.dispose();
     }
   }
 
+  /** Stop draining after the process ignored termination, so a closed terminal releases its callbacks. */
+  private abandon() {
+    this.abandoned = true;
+    this.abandonSignal.resolve();
+    this.child.output.destroy();
+  }
+
   private async settle() {
-    const [process] = await Promise.allSettled([
-      this.child.finished.catch((error) => {
-        if (this.status !== 'closing') this.callbacks.released(this);
-        throw error;
-      }),
+    const [result] = await Promise.allSettled([
+      Promise.race([
+        this.child.finished.catch((error) => {
+          if (this.status !== 'closing') this.callbacks.released(this);
+          throw error;
+        }),
+        this.abandonSignal.promise,
+      ]),
       this.consume().catch((error) => this.callbacks.failed(this, error)),
     ]);
-    if (this.status === 'running' && process.status === 'fulfilled')
-      this.state = { status: 'exited', exit: process.value };
+    // An abandoned drain has no exit status to record.
+    if (this.status === 'running' && result.status === 'fulfilled' && result.value !== undefined)
+      this.state = { status: 'exited', exit: result.value };
     this.notify();
     this.callbacks.filesChanged();
   }

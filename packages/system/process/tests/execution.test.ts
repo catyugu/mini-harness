@@ -6,7 +6,6 @@ import { startProcess } from '../src/executor.ts';
 import { text } from 'node:stream/consumers';
 import type { Readable } from 'node:stream';
 import { once } from 'node:events';
-import { setImmediate } from 'node:timers/promises';
 import { Context, EntryTree } from 'mini-harness/cordis';
 import provider from '../src/manifest.ts';
 
@@ -50,7 +49,7 @@ async function readyPid(output: Readable, marker: string) {
 }
 
 test(
-  'a failed PTY signal ends the caller stream while Process owns the child until exit',
+  'a failed PTY signal ends the caller stream and releases provider unload',
   { skip: process.platform === 'win32', timeout: 5000 },
   async (t) => {
     const context = new Context();
@@ -83,18 +82,58 @@ test(
     await Promise.all([failed, text(terminal.output), hungUp.promise]);
     assert.equal(terminal.write('exit\r'), false);
 
-    let unloaded = false;
+    // The rejection releases unload even though node-pty never reports an exit.
     const aborted = once(terminal.signal, 'abort');
-    const unloading = entries.update([]).then(() => {
-      unloaded = true;
-    });
+    const unloading = entries.update([]);
     await aborted;
-    await setImmediate();
-    assert.equal(unloaded, false);
-    kill(pid, 'SIGKILL');
     await unloading;
+    assert.equal(kill(pid, 0), true, 'The released child still runs');
+    kill(pid, 'SIGKILL');
     exited = true;
     assert.throws(() => kill(pid, 0), { code: 'ESRCH' });
+  },
+);
+
+test(
+  'unloading Process abandons a terminal that never reports exit',
+  { skip: process.platform === 'win32', timeout: 20000 },
+  async (t) => {
+    const context = new Context();
+    const entries = new EntryTree(context, () => ({ plugin: provider }));
+    const warnings: string[] = [];
+    context.logger.exporter({
+      export: (message) => {
+        if (message.type === 'warn') warnings.push(String(message.args[1] ?? message.args[0]));
+      },
+    });
+    await entries.update([{ id: 'process', name: 'process' }]);
+    const terminal = context.harnessProcess.startTerminal?.(
+      node('console.log("ready " + process.pid); setInterval(() => {}, 1000)'),
+    );
+    assert.ok(terminal, 'Process provides a native terminal');
+    const pid = await readyPid(terminal.output, 'ready');
+    const kill = process.kill.bind(process);
+    t.after(async () => {
+      try {
+        kill(pid, 'SIGKILL');
+      } catch {
+        // The child already exited.
+      }
+    });
+    // The shell accepts termination and never performs it, so only the bound settles unload.
+    t.mock.method(process, 'kill', (target: number, signal?: NodeJS.Signals | number) => {
+      if (target === pid && signal === 'SIGKILL') return true;
+      return kill(target, signal);
+    });
+
+    const started = Date.now();
+    await entries.update([]);
+    assert.ok(Date.now() - started >= 4500, 'Provider unload waited for the bound, not forever');
+    assert.equal(
+      warnings.filter((text) => text.includes('did not exit after termination')).length,
+      1,
+      'One warning reports the process left behind',
+    );
   },
 );
 

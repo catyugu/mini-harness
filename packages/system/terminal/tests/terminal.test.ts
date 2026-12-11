@@ -154,6 +154,7 @@ test('a close stops waiting for a process that never exits', async (t) => {
   const closing = terminal.close();
   t.mock.timers.tick(5000);
   await closing;
+  await terminal.drained;
   await closed;
   assert.equal(stalls.length, 1);
   assert.equal(child.output.destroyed, true);

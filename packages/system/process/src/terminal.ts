@@ -31,11 +31,14 @@ function kill(pid: number) {
 async function killTree(pid: number): Promise<Error | undefined> {
   try {
     process.kill(pid, 0);
-  } catch {
-    return undefined;
+  } catch (error) {
+    // Any other error still means the shell may exist, so the tree kill is attempted.
+    if ((error as NodeJS.ErrnoException).code === 'ESRCH') return undefined;
   }
+  const root = process.env.SystemRoot ?? process.env.windir;
+  if (!root) return new Error('Cannot locate taskkill.exe without SystemRoot or windir');
   try {
-    const taskkill = join(process.env.SystemRoot ?? '', 'System32', 'taskkill.exe');
+    const taskkill = join(root, 'System32', 'taskkill.exe');
     await exec(taskkill, ['/pid', String(pid), '/T', '/F'], { timeout: 5000, windowsHide: true });
     return undefined;
   } catch (error) {
@@ -138,6 +141,8 @@ export function startTerminal(command: ProcessLaunch, signal: AbortSignal, warn:
           if (!windows) (pty as IPty & { destroy(): void }).destroy();
         }
         failed.reject(error);
+        // Exit may never arrive after a failed termination, so the provider stops waiting now.
+        abandoned.resolve(true);
       } catch (cleanupError) {
         failed.reject(new AggregateError([error, cleanupError], 'Could not terminate or close the PTY'));
       }
@@ -169,5 +174,5 @@ export function startTerminal(command: ProcessLaunch, signal: AbortSignal, warn:
   };
   signal.addEventListener('abort', terminate, { once: true });
   if (signal.aborted) terminate();
-  return { terminal, released, abandoned: abandoned.promise };
+  return { terminal, abandoned: abandoned.promise };
 }
