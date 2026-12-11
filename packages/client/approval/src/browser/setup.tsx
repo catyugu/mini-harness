@@ -49,7 +49,7 @@ function registerControl(ctx: Context) {
 }
 
 export default {
-  inject: ['miniSessions', 'miniProjections', 'miniConfig', 'locale'],
+  inject: ['miniSessions', 'miniSelection', 'miniProjections', 'miniConfig', 'locale'],
   provide: ['miniApprovals'],
   async apply(ctx: Context) {
     ctx.locale.register('approval', { en, zh });
