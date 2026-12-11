@@ -114,12 +114,13 @@ test('forked history shows past child receipts without navigation to a sibling',
   const prompt = page.getByRole('textbox', { name: 'Message' });
   const send = page.getByRole('button', { name: 'Send', exact: true });
   const history = page.getByRole('region', { name: 'Messages' });
-  const toolName = (operation: string) => page.getByText(operation, { exact: true });
+  const toolName = (operation: string) => page.locator('.ui-record-label[title="' + operation + '"]');
   const receipt = (operation: string) => history.locator('.tool-card').filter({ has: toolName(operation) });
   const openReceipt = async (operation: string) => {
     const card = receipt(operation);
     const summary = card.locator(':scope > summary');
-    await expect(summary).toHaveText(new RegExp(operation + '.*Accepted'));
+    const title = operation === 'spawn' ? 'Start subagent' : 'Fork subagent';
+    await expect(summary).toHaveText(new RegExp(title + '.*Accepted'));
     await summary.click();
     return card;
   };

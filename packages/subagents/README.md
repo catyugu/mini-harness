@@ -33,3 +33,5 @@ At startup and when the plugin is re-enabled, Subagents uses the managed-session
 ## Web views
 
 The Web Profile lists direct children beside the working directory with their latest Run status and duration. Open a row or a successful creation receipt to navigate to the child. Stop in the child conversation cancels its active Run. The list uses the session projection independently of the background jobs panel.
+
+The browser contributes to `conversation.session.header.lineage` and `conversation.session.header.actions`; both read the mounted session scope. Creation receipts use `tool.call.toolview` entries keyed by `spawn` and `fork`, with local output and status in the shared `tool.call.card` factory. A historical receipt only offers navigation when its child still belongs to that receipt’s owning session. Configuration contributes to `plugins.row.config` and creates an independent `models.picker` occurrence.

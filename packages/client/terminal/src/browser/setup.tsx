@@ -1,6 +1,6 @@
 import './style.css';
-import type { ToolView } from '@mini-harness/client-conversation/browser/tool-presentation';
-import { toolRecordOwner } from '@mini-harness/conversation/tool-record';
+import type { ToolView, ToolViewProps } from '@mini-harness/client-conversation/browser/tool-view';
+import type { Observable } from '@mini-harness/ui-runtime/observable';
 import type { TranslateNS } from '@mini-harness/ui-slots/browser/api';
 import { en, zh } from './locale.ts';
 import type { Context } from 'mini-harness/cordis';
@@ -55,33 +55,49 @@ function renderExitCode({ details }: ToolView, t: TranslateNS<'terminal'>) {
 function registerToolViews(ctx: Context) {
   ctx.locale.register('terminal', { en, zh });
   const t = ctx.locale.bind('terminal');
-  const presentation = ctx.miniToolPresentation;
-  ctx.miniSlots.register(
-    'conversation.record',
-    presentation.renderer({
-      output: (tool) => renderResult(tool, t),
-      summary: (tool) => renderExitCode(tool, t),
-    }),
-    { key: toolRecordOwner + ':shell' },
+  const slots = ctx.miniSlots;
+  const Output = slots.bind(
+    (_owner: Observable<ToolViewProps>) => ({}),
+    ({ tool, t }) => renderResult(tool, t),
+    'terminal',
+  );
+  const Summary = slots.bind(
+    (_owner: Observable<ToolViewProps>) => ({}),
+    ({ tool, t }) => renderExitCode(tool, t),
+    'terminal',
+  );
+  slots.register(
+    'tool.call.toolview',
+    slots.factory('tool.call.card', { output: Output, summary: Summary }),
+    {
+      key: 'shell',
+      metadata: {
+        title: { en: 'Shell command', zh: '命令执行' },
+        input({ arguments: args }) {
+          if (args && typeof args === 'object' && 'command' in args && typeof args.command === 'string')
+            return args.command;
+        },
+        summary({ details }) {
+          if (typeof details?.exitCode === 'number') return t('exit', { code: details.exitCode });
+        },
+        diagnostics({ details }) {
+          const paths = [details?.stdoutOverflow, details?.stderrOverflow].filter(
+            (path) => typeof path === 'string',
+          );
+          if (paths.length) return paths.join(' · ');
+        },
+      },
+    },
+  );
+  const TerminalOutput = slots.bind(
+    (_owner: Observable<ToolViewProps>) => ({}),
+    ({ tool, t }) => renderTerminalOutput(tool, t),
+    'terminal',
   );
   for (const name of ['terminal_send', 'terminal_read'])
-    ctx.miniSlots.register(
-      'conversation.record',
-      presentation.renderer({ output: (tool) => renderTerminalOutput(tool, t) }),
-      { key: toolRecordOwner + ':' + name },
-    );
-  presentation.registerLabel('input:shell', ({ arguments: args }) => {
-    if (args && typeof args === 'object' && 'command' in args && typeof args.command === 'string')
-      return args.command;
-  });
-  presentation.registerLabel('summary:shell', ({ details }) => {
-    if (typeof details?.exitCode === 'number') return t('exit', { code: details.exitCode });
-  });
-  presentation.registerLabel('diagnostics:shell', ({ details }) => {
-    const paths = [details?.stdoutOverflow, details?.stderrOverflow].filter(
-      (path) => typeof path === 'string',
-    );
-    if (paths.length) return paths.join(' · ');
-  });
+    slots.register('tool.call.toolview', slots.factory('tool.call.card', { output: TerminalOutput }), {
+      key: name,
+      metadata: { title: { en: 'Terminal', zh: '终端' } },
+    });
 }
-export default { inject: ['miniToolPresentation', 'miniSlots', 'locale'], apply: registerToolViews };
+export default { inject: ['miniSlots', 'locale'], apply: registerToolViews };

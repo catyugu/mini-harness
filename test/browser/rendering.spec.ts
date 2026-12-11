@@ -375,7 +375,7 @@ Below display math`,
   const toolHeading = (name: string) =>
     page.locator('.tool-card summary').filter({ has: page.getByText(name, { exact: true }) });
   const list = toolHeading('ls');
-  const shell = toolHeading('shell');
+  const shell = toolHeading('Shell command');
   const execution = history.locator('.execution-group');
   const executionHeader = execution.locator(':scope > summary');
   const reasoning = page.locator('.assistant-reasoning');

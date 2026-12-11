@@ -3,14 +3,18 @@ import { ConfigSchema } from '@mini-harness/sending-mode/config';
 import { messageModes } from '@mini-harness/conversation/stream';
 import { SelectField } from '@mini-harness/ui-components';
 import type { Context } from 'mini-harness/cordis';
-import type { SlotViewProps } from '@mini-harness/ui-slots/browser/api';
+import type { SlotProps } from '@mini-harness/ui-slots/browser/api';
+import type { Observable } from '@mini-harness/ui-runtime/observable';
 import { en, zh } from './locale.ts';
 
 export function registerSendingModeView(ctx: Context) {
   ctx.locale.register('sending-mode', { en, zh });
   const config = clientConfig(ctx, ConfigSchema);
   const Settings = ctx.miniSlots.bind(
-    (_owner: SlotViewProps) => ({ hooks: { config }, save: config.save }),
+    (_owner: Observable<SlotProps<'settings.general.group.interaction.item'>>) => ({
+      hooks: { config },
+      save: config.save,
+    }),
     function SendingSettings({ signal, useConfig, save, t, formatError }) {
       const state = useConfig((value) => value);
       return (
@@ -30,5 +34,5 @@ export function registerSendingModeView(ctx: Context) {
     },
     'sending-mode',
   );
-  ctx.miniSlots.register('settings.section.general', Settings, { key: config.id });
+  ctx.miniSlots.register('settings.general.group.interaction.item', Settings, { id: config.id });
 }

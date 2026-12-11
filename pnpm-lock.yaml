@@ -270,9 +270,6 @@ importers:
       '@mini-harness/client-conversation':
         specifier: workspace:*
         version: link:../conversation
-      '@mini-harness/conversation':
-        specifier: workspace:*
-        version: link:../../conversation/conversation
       '@mini-harness/ui-components':
         specifier: workspace:*
         version: link:../ui-components
@@ -579,6 +576,9 @@ importers:
       '@mini-harness/ui-components':
         specifier: workspace:*
         version: link:../ui-components
+      '@mini-harness/ui-runtime':
+        specifier: workspace:*
+        version: link:../ui-runtime
       '@mini-harness/ui-slots':
         specifier: workspace:*
         version: link:../ui-slots
@@ -651,9 +651,6 @@ importers:
       '@mini-harness/client-conversation':
         specifier: workspace:*
         version: link:../conversation
-      '@mini-harness/conversation':
-        specifier: workspace:*
-        version: link:../../conversation/conversation
       '@mini-harness/terminal':
         specifier: workspace:*
         version: link:../../system/terminal
@@ -672,6 +669,9 @@ importers:
 
   packages/client/tool-policy:
     dependencies:
+      '@mini-harness/client-conversation':
+        specifier: workspace:*
+        version: link:../conversation
       '@mini-harness/tool-policy':
         specifier: workspace:*
         version: link:../../conversation/tool-policy

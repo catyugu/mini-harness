@@ -1,23 +1,23 @@
 import { useState } from 'react';
-import { Slot } from '@mini-harness/ui-slots/browser/slot';
-import type { SlotViewProps } from '@mini-harness/ui-slots/browser/api';
+import type { SlotProps } from '@mini-harness/ui-slots/browser/api';
+import type { Observable } from '@mini-harness/ui-runtime/observable';
 import type { Context } from 'mini-harness/cordis';
 import { clientConfig } from '@mini-harness/ui-runtime/config';
-import { ConfigurationForm } from '@mini-harness/ui-components';
+import { ConfigurationForm, Field, PanelHeader } from '@mini-harness/ui-components';
 import { childLimits } from '@mini-harness/subagents/limits';
 import { ConfigSchema } from '@mini-harness/subagents/config';
 
 export function registerConfiguration(ctx: Context) {
   const configuration = clientConfig(ctx, ConfigSchema);
-  const picker = ctx.miniSlots.outlet('models.picker');
+  const Picker = ctx.miniSlots.factory('models.picker');
   const View = ctx.miniSlots.bind(
-    (_owner: SlotViewProps) => ({
+    (_owner: Observable<SlotProps<'plugins.row.config'>>) => ({
       hooks: { config: configuration },
-      picker,
+      Picker,
       save: configuration.save,
       restore: configuration.restore,
     }),
-    function SubagentConfiguration({ signal, useConfig, picker, save, restore, t, formatError }) {
+    function SubagentConfiguration({ signal, scope, useConfig, Picker, save, restore, t, formatError }) {
       const state = useConfig((value) => value);
       const [choice, select] = useState(state.config.model);
       const limits = [
@@ -49,10 +49,9 @@ export function registerConfiguration(ctx: Context) {
           {(config) => (
             <>
               <section className="ui-section">
-                <h3>{t('runLimits')}</h3>
+                <PanelHeader title={t('runLimits')} />
                 {limits.map(([id, { minimum, maximum }]) => (
-                  <label key={id} className="ui-field">
-                    <span>{t(id)}</span>
+                  <Field key={id} label={t(id)}>
                     <input
                       type="number"
                       name={id}
@@ -61,23 +60,20 @@ export function registerConfiguration(ctx: Context) {
                       required
                       defaultValue={config[id]}
                     />
-                  </label>
+                  </Field>
                 ))}
               </section>
               <section className="ui-section">
-                <h3>{t('modelSelection')}</h3>
+                <PanelHeader title={t('modelSelection')} />
                 <div className="ui-field">
-                  <span>{t('childModel')}</span>
-                  <Slot
-                    outlet={picker}
+                  <Picker
                     signal={signal}
-                    owner={{
-                      choice,
-                      select,
-                      clear: () => select(null),
-                      label: t('childModel'),
-                      emptyLabel: t('inheritModel'),
-                    }}
+                    scope={scope}
+                    choice={choice}
+                    select={select}
+                    clear={() => select(null)}
+                    label={t('childModel')}
+                    emptyLabel={t('inheritModel')}
                   />
                 </div>
               </section>
@@ -88,5 +84,5 @@ export function registerConfiguration(ctx: Context) {
     },
     'subagents',
   );
-  ctx.miniSlots.register('settings.plugin', View, { key: configuration.id, children: ['models.picker'] });
+  ctx.miniSlots.register('plugins.row.config', View, { key: configuration.id });
 }

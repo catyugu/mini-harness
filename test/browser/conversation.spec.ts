@@ -351,10 +351,15 @@ export const inject = [
 export function apply(ctx) {
   const { miniComposer, miniModels } = ctx;
   const current = ctx.miniSessions.current;
-  ctx.miniSlots.register('main', ctx.miniSlots.bind(() => ({
+  ctx.miniSlots.register('main', ctx.miniSlots.bind((_owner, signal) => ({
     hooks: { session: current, models: miniModels },
     async send() {
-      await ctx.miniPermissions.set('readOnly');
+      const sessionId = current.identity.getSnapshot();
+      const scope = sessionId ? { kind: 'session', sessionId } : { kind: 'root' };
+      const workspaceId = ctx.miniSelection.selectedWorkspace;
+      await ctx.miniPermissions.forScope(scope, signal, {
+        getSnapshot: () => workspaceId, subscribe: () => () => {},
+      }).set('readOnly');
       miniComposer.setText('Replacement view input');
       await miniComposer.send();
     },
@@ -433,19 +438,19 @@ test('unavailable conversation permissions do not appear as Normal', async ({ pa
   });
   try {
     await page.reload();
-    await expect(page.getByRole('button', { name: 'Tool access: Unavailable' })).toBeDisabled();
+    await expect(page.getByRole('combobox', { name: 'Tool access: Unavailable' })).toBeDisabled();
   } finally {
     resolve();
   }
-  await expect(page.getByRole('button', { name: 'Tool access: Read-only' })).toBeEnabled();
-  await expect(page.getByRole('button', { name: 'Tool access: Read-only' })).toHaveText('');
+  await expect(page.getByRole('combobox', { name: 'Tool access: Read-only' })).toBeEnabled();
+  await expect(page.getByRole('combobox', { name: 'Tool access: Read-only' })).toHaveText('');
   await page.unroute(permission);
   await page.route(permission, (route) =>
     route.fulfill({ status: 503, json: { error: 'Permission read failed' } }),
   );
   await page.reload();
-  await expect(page.getByRole('button', { name: 'Tool access: Unavailable' })).toBeDisabled();
-  await expect(page.getByRole('button', { name: 'Tool access: Normal' })).toHaveCount(0);
+  await expect(page.getByRole('combobox', { name: 'Tool access: Unavailable' })).toBeDisabled();
+  await expect(page.getByRole('combobox', { name: 'Tool access: Normal' })).toHaveCount(0);
   await page.unroute(permission);
   await page.getByRole('button', { name: 'Browse plugins' }).click();
   await page.getByRole('button', { name: 'Approval settings', exact: true }).click();

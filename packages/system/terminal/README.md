@@ -4,7 +4,7 @@ Terminal contributes the `shell` tool and the persistent `terminal_*` tools. It 
 
 Both surfaces come from one plugin, so they share the interpreter table, the working directory, the output limit and the optional Approval policy. **Plugins → Terminal** configures the default interpreter, per-interpreter executable paths, the command timeout and the output byte limit. Disabling the entry removes both surfaces and drains the terminals it started.
 
-The `terminal-web` adapter serves interpreter discovery and contributes tool cards and settings. Command completion and coalesced terminal activity emit `workspace/files-changed`.
+The `terminal-web` adapter serves interpreter discovery. The browser contributes settings and keyed `tool.call.toolview` renderers for `shell`, `terminal_send` and `terminal_read`. They instantiate `tool.call.card` with local output and exit-code summaries; tool-name metadata supplies bilingual titles and Background labels without changing wire names or persisted records. Command completion and coalesced terminal activity emit `workspace/files-changed`.
 
 ## One-shot commands
 

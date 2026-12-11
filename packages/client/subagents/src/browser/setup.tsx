@@ -1,7 +1,7 @@
 import './style.css';
-import { useEffect, useLayoutEffect, useState } from 'react';
-import type { ToolView } from '@mini-harness/client-conversation/browser/tool-presentation';
-import { toolRecordOwner } from '@mini-harness/conversation/tool-record';
+import { useEffect, useId, useState } from 'react';
+import type { ToolView, ToolViewProps } from '@mini-harness/client-conversation/browser/tool-view';
+import type { Observable } from '@mini-harness/ui-runtime/observable';
 import type { SlotViewProps, TranslateNS } from '@mini-harness/ui-slots/browser/api';
 import { en, zh } from './locale.ts';
 import { registerConfiguration } from './configuration.tsx';
@@ -18,9 +18,8 @@ function duration(run: RunSummary, now: number, t: TranslateNS<'subagents'>) {
     0,
     Math.floor(((run.finishedAt ? Date.parse(run.finishedAt) : now) - Date.parse(run.createdAt)) / 1000),
   );
-  return seconds < 60
-    ? t('seconds', { count: seconds })
-    : t('minutesSeconds', { minutes: Math.floor(seconds / 60), seconds: seconds % 60 });
+  if (seconds < 60) return t('seconds', { count: seconds });
+  return t('minutesSeconds', { minutes: Math.floor(seconds / 60), seconds: seconds % 60 });
 }
 
 function childReceipt({ details }: ToolView) {
@@ -30,33 +29,33 @@ function childReceipt({ details }: ToolView) {
 }
 
 function childToolCard(ctx: Context) {
-  const { miniSessions: sessions, miniSelection: selection } = ctx;
-  const Receipt = ctx.miniSlots.bind(
-    (_owner: SlotViewProps & { sessionId: string; runId: string; ownerId: string }) => ({
+  const { miniSessions: sessions, miniSelection: selection, miniSlots: slots } = ctx;
+  const Output = slots.bind(
+    (owner: Observable<ToolViewProps>, signal) => ({
       hooks: { sessions },
-      open: (id: string, owner: string) => {
-        if (sessions.find(id)?.ownerId === owner) selection.selectConversation(id);
+      open() {
+        const { tool, sessionId } = owner.getSnapshot();
+        const receipt = childReceipt(tool);
+        if (!signal.aborted && receipt && sessions.find(receipt.sessionId)?.ownerId === sessionId)
+          selection.selectConversation(receipt.sessionId);
       },
     }),
-    function Receipt({ sessionId, runId, ownerId, signal, useSessions, open, t }) {
+    function Receipt({ tool, sessionId, useSessions, open, t }) {
+      const receipt = childReceipt(tool);
       const child = useSessions((entries) =>
-        entries.find((item) => item.id === sessionId && item.ownerId === ownerId),
+        entries.find((item) => item.id === receipt?.sessionId && item.ownerId === sessionId),
       );
+      if (!receipt) {
+        const content = tool.content?.flatMap((part) => (part.type === 'text' ? [part.text] : [])).join('\n');
+        return content && <pre className="code-block">{content}</pre>;
+      }
+      let label = t('receipt', receipt);
+      if (child) label = child.title + ' · ' + runStatus(child.run, child.waitingForUser, t);
       return (
-        <div>
-          <span className="subagent-receipt">
-            {child
-              ? child.title + ' · ' + runStatus(child.run, child.waitingForUser, t)
-              : t('receipt', { sessionId, runId })}
-          </span>
+        <div className="subagent-receipt">
+          <span>{label}</span>
           {child && (
-            <button
-              type="button"
-              className="link-button"
-              onClick={() => {
-                if (!signal.aborted) open(sessionId, ownerId);
-              }}
-            >
+            <button type="button" className="link-button" onClick={open}>
               <Icon name="chevron" />
               {t('openChild')}
             </button>
@@ -66,13 +65,15 @@ function childToolCard(ctx: Context) {
     },
     'subagents',
   );
-  return ctx.miniToolPresentation.renderer({
-    output(tool, { sessionId, signal }) {
-      const receipt = childReceipt(tool);
-      if (receipt) return <Receipt {...receipt} ownerId={sessionId} signal={signal} />;
+  const Status = slots.bind(
+    (_owner: Observable<ToolViewProps>) => ({}),
+    ({ tool, t, text }) => {
+      if (childReceipt(tool)) return <>{text({ en: en.accepted, zh: zh.accepted })}</>;
+      return <>{t(tool.state)}</>;
     },
-    status: (tool) => (childReceipt(tool) ? ctx.locale.bind('subagents')('accepted') : undefined),
-  });
+    'tools',
+  );
+  return slots.factory('tool.call.card', { output: Output, status: Status });
 }
 
 const placement: FloatingOptions = {};
@@ -88,16 +89,15 @@ const setup = (ctx: Context) => {
   ctx.locale.register('subagents', { en, zh });
   ctx.inject(['miniConfig', 'miniModels'], registerConfiguration);
   const { miniSessions: sessions, miniSelection: selection } = ctx;
-  const hooks = { sessions, selection };
+  const hooks = { sessions };
   const select = (id: string) => selection.selectConversation(id);
   const Ancestors = ctx.miniSlots.bind(
-    (_owner: SlotViewProps) => ({ hooks, select }),
-    function Ancestors({ signal, useSessions, useSelection, select, t }) {
+    (_owner: Observable<SlotViewProps<'session'>>) => ({ hooks, select }),
+    function Ancestors({ signal, scope, useSessions, select, t }) {
       const entries = useSessions((value) => value);
-      const selected = useSelection((value) => value.sessionId);
       const find = (id: string | undefined) => entries.find((item) => item.id === id);
       const parents = [];
-      for (let id = find(selected)?.ownerId; id; ) {
+      for (let id = find(scope.sessionId)?.ownerId; id; ) {
         const parent = find(id);
         if (!parent) break;
         parents.unshift(parent);
@@ -126,14 +126,14 @@ const setup = (ctx: Context) => {
     },
     'subagents',
   );
-  ctx.miniSlots.register('header.context', Ancestors, { key: 'parent-conversations' });
+  ctx.miniSlots.register('conversation.session.header.lineage', Ancestors, {});
 
   const View = ctx.miniSlots.bind(
-    (_owner: SlotViewProps) => ({ hooks, select }),
-    function Subagents({ signal, useSessions, useSelection, select, t }) {
+    (_owner: Observable<SlotViewProps<'session'>>) => ({ hooks, select }),
+    function Subagents({ signal, scope, useSessions, select, t }) {
       const entries = useSessions((value) => value);
-      const selected = useSelection((value) => value.sessionId);
-      const children = selected ? entries.filter(({ ownerId }) => ownerId === selected) : [];
+      const children = entries.filter(({ ownerId }) => ownerId === scope.sessionId);
+      const panelId = useId();
       const waiting = children.filter(({ waitingForUser }) => waitingForUser).length;
       const running = children.filter(({ run, waitingForUser }) => !waitingForUser && isRunning(run)).length;
       let summaryTone = 'neutral';
@@ -142,7 +142,6 @@ const setup = (ctx: Context) => {
       const { trigger, panel, hide } = usePopover(signal, placement);
       const [open, setOpen] = useState(false);
       const [now, setNow] = useState(Date.now);
-      useLayoutEffect(hide, [selected]);
       useEffect(() => {
         if (!open) return;
         const timer = setInterval(() => setNow(Date.now()), 1000);
@@ -156,8 +155,8 @@ const setup = (ctx: Context) => {
             className="link-button ui-disclosure-trigger"
             aria-label={t('subagents')}
             aria-expanded={false}
-            aria-controls="subagentTasks"
-            popoverTarget="subagentTasks"
+            aria-controls={panelId}
+            popoverTarget={panelId}
             data-tone={summaryTone}
             title={t('summary', { running, waiting, finished: children.length - running - waiting })}
           >
@@ -166,7 +165,7 @@ const setup = (ctx: Context) => {
           </button>
           <div
             ref={panel}
-            id="subagentTasks"
+            id={panelId}
             className="ui-popover subagent-list"
             popover="auto"
             role="region"
@@ -209,14 +208,16 @@ const setup = (ctx: Context) => {
     },
     'subagents',
   );
-  ctx.miniSlots.register('header.actions', View, { key: 'subagents' });
+  ctx.miniSlots.register('conversation.session.header.actions', View, { id: 'subagents' });
   const renderChildTool = childToolCard(ctx);
-  for (const name of ['spawn', 'fork']) {
-    ctx.miniSlots.register('conversation.record', renderChildTool, { key: toolRecordOwner + ':' + name });
-  }
+  for (const [key, title] of [
+    ['spawn', { en: 'Start subagent', zh: '启动子智能体' }],
+    ['fork', { en: 'Fork subagent', zh: '派生子智能体' }],
+  ] as const)
+    ctx.miniSlots.register('tool.call.toolview', renderChildTool, { key, metadata: { title } });
 };
 export default {
-  inject: ['miniSelection', 'miniSessions', 'miniToolPresentation', 'miniSlots', 'locale'],
+  inject: ['miniSelection', 'miniSessions', 'miniSlots', 'locale'],
   provide: [],
   apply: setup,
 };
