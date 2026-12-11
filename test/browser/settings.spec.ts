@@ -113,6 +113,37 @@ test('primary settings actions preserve their colors on hover in both themes', a
   await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
   await openApp(page, host);
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await page.getByRole('combobox', { name: 'Language', exact: true }).selectOption('zh');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'zh-CN');
+  const languageLabel = page.getByText('语言', { exact: true }).filter({ visible: true });
+  const computed = await languageLabel.evaluate((node) => {
+    node.setAttribute('data-font-sample', 'language');
+    const style = getComputedStyle(node);
+    return {
+      fontFamily: style.fontFamily,
+      fontWeight: style.fontWeight,
+      fontSize: style.fontSize,
+      lineHeight: style.lineHeight,
+    };
+  });
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('DOM.enable');
+  await cdp.send('CSS.enable');
+  const { root } = await cdp.send('DOM.getDocument');
+  const { nodeId } = await cdp.send('DOM.querySelector', {
+    nodeId: root.nodeId,
+    selector: '[data-font-sample="language"]',
+  });
+  const { fonts } = await cdp.send('CSS.getPlatformFontsForNode', { nodeId });
+  expect(fonts.some((font) => font.glyphCount > 0)).toBe(true);
+  console.log(
+    'ui-font-evidence',
+    JSON.stringify({ platform: process.platform, lang: 'zh-CN', computed, fonts }),
+  );
+  await cdp.detach();
+  await languageLabel.evaluate((node) => node.removeAttribute('data-font-sample'));
+  await page.getByRole('combobox', { name: '语言', exact: true }).selectOption('en');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   await settingsSection(page, 'Context').click();
   const apply = page.getByRole('button', { name: 'Apply', exact: true });
   await expect(apply).toBeEnabled();
