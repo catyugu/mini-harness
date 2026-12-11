@@ -35,8 +35,9 @@ function RightTabsHeader({ state, select, closeTab, closePanel, hasMenu, signal,
   useLayoutEffect(() => {
     const observer = new ResizeObserver(reveal);
     observer.observe(list.current!);
+    for (const tab of list.current!.children) observer.observe(tab);
     return () => observer.disconnect();
-  }, [state.open]);
+  }, [state.open, state.tabs]);
   useLayoutEffect(() => {
     reveal();
     if (seenFocus.current === state.focus) return;
