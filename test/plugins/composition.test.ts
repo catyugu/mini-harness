@@ -602,7 +602,7 @@ export const apply = (ctx) => { ctx.provide('harnessProcess', processProvider('s
     [sibling.id, 'application process'],
   ] as const) {
     await sendRun(app.runtime.ctx, id, 'shell execution');
-    assert.deepEqual((await request('/approvals')).body, []);
+    assert.deepEqual((await request('/approvals')).body.approvals, []);
     assert.equal(lastTool(id).state, 'finished');
     assert.match(JSON.stringify(lastTool(id).content), new RegExp(expected));
   }

@@ -541,11 +541,12 @@ test(
       open(child.id),
       runTool(tool(ctx, session.id, 'shell'), 'one-shot', { command }),
     ]);
-    const { body: approvals }: { body: { id: string; sessionId: string; message: string }[] } =
-      await waitUntil(
-        () => request('/approvals'),
-        ({ body }) => body.length === 4,
-      );
+    const {
+      body: { approvals },
+    }: { body: { approvals: { id: string; sessionId: string; message: string }[] } } = await waitUntil(
+      () => request('/approvals'),
+      ({ body }) => body.approvals.length === 4,
+    );
     const parentTerminals = approvals.filter(
       ({ sessionId, message }) => sessionId === session.id && message !== command,
     );
@@ -556,7 +557,7 @@ test(
       'session',
     );
     const stillPending = approvals.filter((approval) => !parentTerminals.includes(approval));
-    assert.deepEqual((await request('/approvals')).body, stillPending);
+    assert.deepEqual((await request('/approvals')).body.approvals, stillPending);
     for (const { id } of stillPending) await decideApproval(request, id, 'deny');
     assert.deepEqual(
       (await results).map(({ state }) => state),
