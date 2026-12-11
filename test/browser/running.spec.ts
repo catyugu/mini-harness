@@ -148,6 +148,15 @@ export function apply(ctx) {
         ),
       )
       .toBe(true);
+    const toBottom = page.getByRole('button', { name: 'Back to bottom' });
+    await expect(toBottom).toHaveCount(0);
+    await history.evaluate((node) => (node.scrollTop = 0));
+    await expect(toBottom).toBeInViewport();
+    await toBottom.click();
+    await expect(toBottom).toHaveCount(0);
+    await expect
+      .poll(() => history.evaluate((node) => node.scrollHeight - node.clientHeight - node.scrollTop))
+      .toBeLessThan(2);
     await expect(reference).toHaveCount(0);
     await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
     await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);

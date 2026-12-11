@@ -18,13 +18,7 @@ export function ModalDialog({
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
-  useLayoutEffect(() => {
-    const node = ref.current!;
-    closeOnBackdrop(node);
-    node.showModal();
-    node.querySelector<HTMLElement>('[data-initial-focus]')?.focus();
-    return () => node.close();
-  }, []);
+  useLayoutEffect(() => openModal(ref.current!), []);
 
   return (
     <dialog
