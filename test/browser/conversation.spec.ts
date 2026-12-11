@@ -15,6 +15,125 @@ import {
   patchSettings,
 } from '../support/browser.ts';
 
+test('two native conversation factories keep drafts, commands and feedback on their own scope', async ({
+  page,
+  launch,
+}) => {
+  const { host, mock } = await launch({
+    prepare(paths) {
+      const models = readProviderConfiguration(paths.home);
+      models.models.push({ ...models.models[0]!, id: 'second-model', name: 'Second Model' });
+      writeProviderConfiguration(paths.home, models);
+      const folder = join(paths.plugins, 'paired-conversations');
+      mkdirSync(folder);
+      writeFileSync(
+        join(folder, 'web.js'),
+        `
+import { useState } from 'react';
+import { jsx, jsxs } from 'react/jsx-runtime';
+export const inject = ['miniSlots', 'miniSessions', 'miniWorkspaces', 'miniComposer'];
+export function apply(ctx) {
+  const Content = ctx.miniSlots.factory('conversation.content');
+  const Compact = ctx.miniSlots.factory('conversation.content', { widthControls: () => null });
+  ctx.miniComposer.command({
+    name: 'scope-error',
+    description: { en: 'Report an error in this occurrence', zh: '在当前视图显示错误' },
+    run() { throw new Error('Scoped command failure'); },
+  });
+  ctx.miniSlots.register('main', ctx.miniSlots.bind(() => ({
+    Content, Compact,
+    async create() {
+      const workspaceId = ctx.miniWorkspaces.getSnapshot()[0]?.id;
+      if (!workspaceId) throw new Error('Fixture workspace unavailable');
+      const first = await ctx.miniSessions.create(workspaceId, { message: 'First source', attachments: [] });
+      const second = await ctx.miniSessions.create(workspaceId, { message: 'Second source', attachments: [] });
+      return { workspaceId, first: first.id, second: second.id };
+    },
+  }), function Pair({ Content, Compact, create }) {
+    const [pair, setPair] = useState();
+    const [firstVisible, setFirstVisible] = useState(true);
+    if (!pair) return jsx('button', {
+      onClick: async () => setPair(await create()), children: 'Create paired conversations',
+    });
+    const view = (name, sessionId, View) => jsx('section', {
+      'aria-label': name,
+      style: { display: 'flex', flexDirection: 'column', minHeight: 0, position: 'relative' },
+      children: jsx(View, {
+        scope: { kind: 'session', sessionId }, workspaceId: pair.workspaceId, hideChrome: true,
+      }),
+    });
+    return jsxs('div', { style: { display: 'grid', gridTemplateRows: 'auto minmax(0, 1fr)', height: '100%' },
+      children: [
+        jsx('button', { onClick: () => setFirstVisible(!firstVisible),
+          children: firstVisible ? 'Hide first occurrence' : 'Restore first occurrence' }),
+        jsxs('div', { style: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, minHeight: 0 },
+          children: [
+            firstVisible && view('First scoped conversation', pair.first, Content),
+            view('Second scoped conversation', pair.second, Compact),
+          ],
+        }),
+      ],
+    });
+  }, 'common'), { key: 'conversation', priority: 10 });
+}
+`,
+      );
+      installClientFixture(paths, 'paired-conversations');
+      addWebProfileEntries(paths, [
+        { insert: [{ id: 'paired-conversations', name: 'paired-conversations' }] },
+      ]);
+    },
+  });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openApp(page, host);
+  await page.getByRole('button', { name: 'Create paired conversations' }).click();
+  const first = page.getByRole('region', { name: 'First scoped conversation', exact: true });
+  const second = page.getByRole('region', { name: 'Second scoped conversation', exact: true });
+  await expect(first.locator('.message.assistant')).toHaveText('Mock response', firstAnswerTimeout);
+  await expect(second.locator('.message.assistant')).toHaveText('Mock response', firstAnswerTimeout);
+  const firstPrompt = first.getByRole('textbox', { name: 'Message', exact: true });
+  const secondPrompt = second.getByRole('textbox', { name: 'Message', exact: true });
+  expect(await firstPrompt.getAttribute('aria-controls')).not.toBe(
+    await secondPrompt.getAttribute('aria-controls'),
+  );
+  await expect(first.getByRole('button', { name: 'Use full width', exact: true })).toBeVisible();
+  await expect(second.getByRole('button', { name: 'Use full width', exact: true })).toHaveCount(0);
+  await firstPrompt.fill('First draft survives');
+  await first.locator('input[name=attachments]').setInputFiles({
+    name: 'first-draft.txt',
+    mimeType: 'text/plain',
+    buffer: Buffer.from('Independent attachment'),
+  });
+  await expect(second.getByText('first-draft.txt', { exact: true })).toHaveCount(0);
+  await secondPrompt.fill('/model');
+  await secondPrompt.press('Enter');
+  const search = second.getByRole('combobox', { name: 'Search models', exact: true });
+  await expect(search).toBeVisible();
+  await expect(first.getByRole('combobox', { name: 'Search models', exact: true })).toBeHidden();
+  await search.fill('second-model');
+  await search.press('Enter');
+  await expect(second.getByRole('button', { name: 'Model: Second Model', exact: true })).toBeVisible();
+  await expect(first.getByRole('button', { name: 'Model: Second Model', exact: true })).toHaveCount(0);
+  await secondPrompt.fill('/scope-error');
+  await secondPrompt.press('Enter');
+  await expect(second.getByRole('status').filter({ hasText: 'Scoped command failure' })).toBeVisible();
+  await expect(first.getByText('Scoped command failure', { exact: true })).toHaveCount(0);
+  await secondPrompt.fill('Second scoped follow-up');
+  await second.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect(second.locator('.message.assistant')).toHaveCount(2);
+  expect(mock.requests.at(-1)?.model).toBe('second-model');
+  await expect(firstPrompt).toHaveText('First draft survives');
+  await expect(first.locator('.message.assistant')).toHaveCount(1);
+  await secondPrompt.fill('Second draft survives');
+  await page.getByRole('button', { name: 'Hide first occurrence' }).click();
+  await expect(first).toHaveCount(0);
+  await expect(secondPrompt).toHaveText('Second draft survives');
+  await page.getByRole('button', { name: 'Restore first occurrence' }).click();
+  await expect(firstPrompt).toHaveText('First draft survives');
+  await expect(first.getByText('first-draft.txt', { exact: true })).toBeVisible();
+  await expect(secondPrompt).toHaveText('Second draft survives');
+});
+
 test('workspace references and uploaded files stay with their conversation draft', async ({
   page,
   launch,

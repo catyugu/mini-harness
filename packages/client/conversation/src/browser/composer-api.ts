@@ -65,6 +65,7 @@ export interface ComposerDraft {
   readonly awaitingAcceptance: boolean;
   readonly attachmentError?: unknown;
   readonly submissionError?: unknown;
+  readonly feedback?: unknown;
 }
 
 export interface ComposerModel {
@@ -110,6 +111,9 @@ declare module 'mini-harness/cordis' {
 }
 
 declare module '@mini-harness/ui-slots/browser/api' {
+  interface SlotFactoryMap {
+    'conversation.composer.input': { scope: 'session-maybe'; props: ComposerContext };
+  }
   interface SlotMap {
     'conversation.composer': { kind: 'chain'; scope: 'session-maybe'; props: ComposerContext };
     'conversation.composer.bar': { kind: 'single'; scope: 'session-maybe'; props: ComposerContext };

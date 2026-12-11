@@ -36,6 +36,7 @@ interface Drafts {
   submitting?: true;
   pendingEdit?: AbortController;
   snapshot?: ComposerDraft;
+  feedback?: unknown;
 }
 
 function inputError(key: keyof typeof en, params?: Readonly<Record<string, string | number>>) {
@@ -71,13 +72,17 @@ export function createComposerModel(ctx: Context): ComposerService {
     }
     return entry;
   }
-  ctx.effect(() =>
-    sessions.subscribe(() => {
-      for (const id of drafts.keys()) {
-        if (!id.startsWith('workspace:') && !sessions.find(id)) drafts.delete(id);
-      }
-    }),
-  );
+  function prune() {
+    const workspaces = ctx.miniWorkspaces.getSnapshot();
+    for (const id of drafts.keys()) {
+      const retained = id.startsWith('workspace:')
+        ? id === 'workspace:undefined' || workspaces.some((workspace) => id === 'workspace:' + workspace.id)
+        : sessions.find(id);
+      if (!retained) drafts.delete(id);
+    }
+  }
+  ctx.effect(() => sessions.subscribe(prune));
+  ctx.effect(() => ctx.miniWorkspaces.subscribe(prune));
   const names = (command: ComposerCommand) => [command.name, ...(command.aliases ?? [])];
   async function execute(command: ComposerCommand, invocation: ComposerCommandContext) {
     if (invocation.signal.aborted) return;
@@ -150,6 +155,7 @@ export function createComposerModel(ctx: Context): ComposerService {
         awaitingAcceptance: Boolean(entry().submitting),
         ...(current.attachmentError === undefined ? {} : { attachmentError: current.attachmentError }),
         ...(current.submissionError === undefined ? {} : { submissionError: current.submissionError }),
+        ...(owner.feedback === undefined ? {} : { feedback: owner.feedback }),
       }));
     }
     function change(focus = false, owner = entry()) {
@@ -382,7 +388,15 @@ export function createComposerModel(ctx: Context): ComposerService {
     () => ({ sessionId: selection.activeConversation, workspaceId: selection.selectedWorkspace }),
     sessions.current,
   );
-  ctx.on('selection/changed', () => ctx.emit('composer/changed', false, current.identity));
+  function feedback(message: unknown, identity: string) {
+    const owner = entryFor(identity);
+    if (message === undefined) delete owner.feedback;
+    else owner.feedback = message;
+    delete owner.snapshot;
+    ctx.emit('composer/changed', false, identity);
+  }
+  ctx.on('conversation/feedback', feedback);
+  ctx.on('selection/changed', () => feedback(undefined, current.identity));
   return Object.assign(current, {
     command(command: ComposerCommand) {
       return Service.caller(this).effect(() => {

@@ -18,19 +18,15 @@ export const emptySession: Observable<SessionState | undefined> = {
 
 export function mountConversationLayout(ctx: Context) {
   const { miniSlots: slots, miniSessions: sessions } = ctx;
-  const feedback = new Map<string, unknown>();
+  let runtimeError: unknown;
   const changes = createNotifier(ctx.fiber.signal, (error) => ctx.logger.error(error));
-  const setFeedback = (value: unknown, identity: string) => {
-    if (value === undefined) feedback.delete(identity);
-    else feedback.set(identity, value);
+  const setRuntimeError = (value?: unknown) => {
+    runtimeError = value;
     changes.notify();
   };
-  ctx.on('conversation/feedback', setFeedback);
-  ctx.on('browser/error', (error) => setFeedback(error, '*'));
-  ctx.on('selection/changed', () => {
-    feedback.delete('*');
-    setFeedback(undefined, ctx.miniComposer.identity);
-  });
+  ctx.on('browser/error', setRuntimeError);
+  ctx.on('selection/changed', () => setRuntimeError());
+  const failures = { getSnapshot: () => runtimeError, subscribe: changes.subscribe };
 
   slots.register(
     'main',
@@ -87,10 +83,7 @@ export function mountConversationLayout(ctx: Context) {
           hooks: {
             session: session ?? emptySession,
             composer: model,
-            feedback: {
-              getSnapshot: () => feedback.get(model.identity) ?? feedback.get('*'),
-              subscribe: changes.subscribe,
-            },
+            failures,
           },
           outlets: {
             header: slots.outlet('conversation.header'),
@@ -117,7 +110,7 @@ export function mountConversationLayout(ctx: Context) {
         components,
         useSession,
         useComposer,
-        useFeedback,
+        useFailures,
         outlets,
         cancel,
         t,
@@ -125,7 +118,8 @@ export function mountConversationLayout(ctx: Context) {
       }) {
         const state = useSession((value) => value);
         const draft = useComposer((value) => value);
-        const message = useFeedback((value) => value);
+        const failure = useFailures((value) => value);
+        const message = draft.feedback ?? failure;
         const summary = state?.data?.summary;
         const [wide, setWide] = useState(false);
         const welcome =
@@ -214,10 +208,10 @@ export function mountConversationLayout(ctx: Context) {
   const Content = slots.factory('conversation.content');
   slots.register(
     'main.conversation',
-    ({ workspaceId, scope }) => (
+    ({ scope, ...owner }) => (
       <Content
-        key={scope.kind === 'session' ? scope.sessionId : workspaceId}
-        workspaceId={workspaceId}
+        key={scope.kind === 'session' ? scope.sessionId : owner.workspaceId}
+        {...owner}
         scope={scope}
       />
     ),

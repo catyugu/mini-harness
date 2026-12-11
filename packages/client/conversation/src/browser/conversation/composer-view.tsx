@@ -1,7 +1,12 @@
 import { Slot } from '@mini-harness/ui-slots/browser/slot';
 import { useId, useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from 'react';
 import { Icon, IconButton, OverflowActions, FileTypeIcon } from '@mini-harness/ui-components';
-import type { SlotProps, TranslateNS, PropsLocale } from '@mini-harness/ui-slots/browser/api';
+import type {
+  FactoryViewProps,
+  SlotProps,
+  TranslateNS,
+  PropsLocale,
+} from '@mini-harness/ui-slots/browser/api';
 import type { Context } from 'mini-harness/cordis';
 import { createComposer, emptySuggestions, type Suggestions } from './composer.ts';
 import { isRunning } from '@mini-harness/conversation/stream';
@@ -206,22 +211,27 @@ export function registerComposer(ctx: Context) {
     ),
     { id: 'default', priority: -100, select: () => true as const },
   );
-  slots.register(
-    'conversation.composer',
+  slots.registerFactory(
+    'conversation.composer.input',
     slots.bind(
-      (_owner: Observable<ComposerViewProps & { matched: true }>) => ({
+      (_owner: Observable<FactoryViewProps<'conversation.composer.input'>>) => ({
         bar: slots.outlet('conversation.composer.bar'),
       }),
       ({ bar, workspaceId }) => <Slot outlet={bar} owner={{ workspaceId }} />,
       'conversation',
     ),
     {
-      id: 'input',
-      priority: -100,
-      select: () => true as const,
+      scope: 'session-maybe',
+      slots: {},
       children: { 'conversation.composer.bar': { kind: 'single', scope: 'session-maybe' } },
     },
   );
+  const Input = slots.factory('conversation.composer.input');
+  slots.register('conversation.composer', ({ workspaceId }) => <Input workspaceId={workspaceId} />, {
+    id: 'input',
+    priority: -100,
+    select: () => true as const,
+  });
   slots.register(
     'conversation.input.activity',
     slots.bind(

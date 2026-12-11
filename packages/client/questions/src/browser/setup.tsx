@@ -5,7 +5,6 @@ import type { ComposerViewProps } from '@mini-harness/client-conversation/browse
 import type {} from '@mini-harness/client-conversation/browser/session-data';
 import type { ToolViewProps } from '@mini-harness/client-conversation/browser/tool-view';
 import { useId } from 'react';
-import { Slot } from '@mini-harness/ui-slots/browser/slot';
 import type { SlotProps, SlotViewProps, ViewScope } from '@mini-harness/ui-slots/browser/api';
 import { toolRecordId } from '@mini-harness/conversation/tool-record';
 import type {} from '@mini-harness/client-settings/browser/api';
@@ -125,14 +124,14 @@ function setup(ctx: Context) {
         return {
           hooks: { answers: { getSnapshot: () => drafts.get(id), subscribe } },
           actions: slots.outlet('conversation.plan-review.actions'),
-          bar: slots.outlet('conversation.composer.bar'),
+          Input: slots.factory('conversation.composer.input'),
           updateDraft,
           answer: async (runId: string, callId: string, answers: Answer[]) => {
             await remoteCall(ctx, questionEndpoints.answer, { id, runId, callId, answers }, signal);
           },
         };
       },
-      ({ matched, workspaceId, useAnswers, actions, bar, updateDraft, answer, signal, t, formatError }) => {
+      ({ matched, workspaceId, useAnswers, actions, Input, updateDraft, answer, signal, t, formatError }) => {
         const answers = useAnswers((value) => value);
         const prefix = useId();
         const { id, batches, blocked, time, received } = matched;
@@ -166,9 +165,7 @@ function setup(ctx: Context) {
                 );
               })}
             </div>
-            {!batches.some(({ state }) => state === 'waiting') && (
-              <Slot outlet={bar} owner={{ workspaceId }} />
-            )}
+            {!batches.some(({ state }) => state === 'waiting') && <Input workspaceId={workspaceId} />}
           </>
         );
       },
@@ -185,7 +182,6 @@ function setup(ctx: Context) {
       },
       children: {
         'conversation.plan-review.actions': { kind: 'list', scope: 'session' },
-        'conversation.composer.bar': { kind: 'single', scope: 'session-maybe' },
       },
     },
   );
