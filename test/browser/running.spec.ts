@@ -297,7 +297,11 @@ test('the composer can queue, stop and interrupt responses without mixing their 
       await page.getByRole('button', { name: 'Settings', exact: true }).click();
       await settingsSection(page, 'General').click();
       const mode = page.getByRole('combobox', { name: 'Message sending mode' });
-      await mode.selectOption(value);
+      await mode.click();
+      await page
+        .getByRole('listbox', { name: 'Message sending mode' })
+        .getByRole('option', { name: value === 'queue' ? 'Queue' : 'Interrupt', exact: true })
+        .click();
       await expect(mode).toBeEnabled();
       await page.getByRole('button', { name: 'Close settings' }).click();
     };
@@ -466,7 +470,11 @@ test('accepted steering is visible once in history and clearing the queue preser
       await page.getByRole('button', { name: 'Settings', exact: true }).click();
       await settingsSection(page, 'General').click();
       const setting = page.getByRole('combobox', { name: 'Message sending mode' });
-      await setting.selectOption(value);
+      await setting.click();
+      await page
+        .getByRole('listbox', { name: 'Message sending mode' })
+        .getByRole('option', { name: value === 'steer' ? 'Steer' : 'Queue', exact: true })
+        .click();
       await expect(setting).toBeEnabled();
       await page.getByRole('button', { name: 'Close settings' }).click();
     };

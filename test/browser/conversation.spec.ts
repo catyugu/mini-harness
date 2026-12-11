@@ -256,7 +256,7 @@ test('the model picker filters providers and restores an accepted choice after r
   await modelSearch(page).press('Escape');
   await chooseModel(page, 'local-mock second-model');
   await expect(modelButton(page)).toHaveText('Second Model');
-  const thinking = page.getByRole('button', { name: /^Thinking level:/ });
+  const thinking = page.getByRole('combobox', { name: /^Thinking level:/ });
   await expect(thinking).toHaveAttribute('aria-label', 'Thinking level: Default');
   const modelBounds = await modelButton(page).boundingBox();
   const thinkingBounds = await thinking.boundingBox();
@@ -316,7 +316,7 @@ test('video attachments play in a dialog and workspace references play in the pa
   await page.getByRole('button', { name: 'Attach files' }).click();
   const chooser = await choosing;
   await patchSettings(host, [{ id: 'approval', disabled: true }]);
-  await expect(page.getByRole('button', { name: /^Approval:/ })).toHaveCount(0);
+  await expect(page.getByRole('combobox', { name: /^Approval:/ })).toHaveCount(0);
   await chooser.setFiles({ name: 'second.webm', mimeType: 'video/webm', buffer: video });
   await expect(page.getByRole('button', { name: 'Preview second.webm' })).toBeVisible();
   await expect(card).toBeVisible();
@@ -410,25 +410,25 @@ test('unavailable conversation permissions do not appear as Normal', async ({ pa
   const headers = { Authorization: 'Bearer ' + host.token };
   const id = await page.evaluate(() => sessionStorage.getItem('mini-harness-active'));
   const permission = host.url + '/api/sessions/' + id + '/permissions';
-  await expect(page.getByRole('button', { name: 'Approval: Ask when needed' })).toBeEnabled();
-  await expect(page.getByRole('button', { name: 'Approval: Ask when needed' })).toHaveText('');
+  await expect(page.getByRole('combobox', { name: 'Approval: Ask when needed' })).toBeEnabled();
+  await expect(page.getByRole('combobox', { name: 'Approval: Ask when needed' })).toHaveText('');
   const approval = page.getByRole('listbox', { name: 'Approval' });
-  await page.getByRole('button', { name: 'Approval: Ask when needed' }).click();
+  await page.getByRole('combobox', { name: 'Approval: Ask when needed' }).click();
   await approval.getByRole('option', { name: 'Auto-approve' }).click();
   await expect(approval).toBeHidden();
-  await expect(page.getByRole('button', { name: 'Approval: Auto-approve' })).toBeEnabled();
-  await page.getByRole('button', { name: 'Approval: Auto-approve' }).click();
+  await expect(page.getByRole('combobox', { name: 'Approval: Auto-approve' })).toBeEnabled();
+  await page.getByRole('combobox', { name: 'Approval: Auto-approve' }).click();
   await approval.getByRole('option', { name: 'Ask when needed' }).click();
   await expect(approval).toBeHidden();
-  await expect(page.getByRole('button', { name: 'Approval: Ask when needed' })).toBeEnabled();
+  await expect(page.getByRole('combobox', { name: 'Approval: Ask when needed' })).toBeEnabled();
 
   await patchSettings(host, [{ id: 'approval', disabled: true }]);
-  await expect(page.getByRole('button', { name: /^Approval:/ })).toHaveCount(0);
+  await expect(page.getByRole('combobox', { name: /^Approval:/ })).toHaveCount(0);
   await patchSettings(host, [{ id: 'approval', disabled: false }]);
-  await expect(page.getByRole('button', { name: 'Approval: Ask when needed' })).toBeEnabled();
+  await expect(page.getByRole('combobox', { name: 'Approval: Ask when needed' })).toBeEnabled();
 
   await patchSettings(host, [{ id: 'terminal', disabled: true }]);
-  await expect(page.getByRole('button', { name: 'Approval: Ask when needed' })).toBeEnabled();
+  await expect(page.getByRole('combobox', { name: 'Approval: Ask when needed' })).toBeEnabled();
   const configured = await page.request.patch(permission, { headers, data: { mode: 'readOnly' } });
   expect(configured.ok()).toBe(true);
   const { promise, resolve } = Promise.withResolvers<void>();
@@ -455,8 +455,13 @@ test('unavailable conversation permissions do not appear as Normal', async ({ pa
   await page.getByRole('button', { name: 'Browse plugins' }).click();
   await page.getByRole('button', { name: 'Approval settings', exact: true }).click();
   const defaultMode = page.getByRole('combobox', { name: 'Default approval mode' });
-  await expect(defaultMode).toHaveValue('standard');
-  await defaultMode.selectOption('automatic');
+  await expect(page.locator('input[name="defaultMode"]')).toHaveValue('standard');
+  await defaultMode.click();
+  await page
+    .getByRole('listbox', { name: 'Default approval mode' })
+    .getByRole('option', { name: 'Auto-approve', exact: true })
+    .click();
+  await expect(page.locator('input[name="defaultMode"]')).toHaveValue('automatic');
   const saved = page.waitForResponse(
     (response) =>
       response.request().method() === 'PUT' && response.url().endsWith('/settings/plugins/approval'),

@@ -65,12 +65,17 @@ test('renders and freezes Markdown blocks across streamed chunks', async ({ page
     await stream.render('A<br>B\n\n' + rawHtml);
     await stream.translate();
     const chinese = document.querySelector('#markdown-localized .markdown')!;
+    const custom = document.querySelector('#markdown-caller-labels .markdown')!;
     const result = {
       preview,
       afterReset,
       localized: {
         copy: chinese.querySelector('button')?.getAttribute('aria-label'),
         table: chinese.querySelector('.markdown-table')?.getAttribute('aria-label'),
+      },
+      callerLabels: {
+        copy: custom.querySelector('button')?.getAttribute('aria-label'),
+        table: custom.querySelector('.markdown-table')?.getAttribute('aria-label'),
       },
       finalized: {
         lineBreak: target.querySelector('p > br') !== null,
@@ -100,6 +105,7 @@ test('renders and freezes Markdown blocks across streamed chunks', async ({ page
     },
     afterReset: 'A new stream',
     localized: { copy: '复制', table: 'Markdown 表格' },
+    callerLabels: { copy: 'Copy reasoning', table: 'Markdown 表格' },
     finalized: { lineBreak: true, sanitized: true },
     disposed: true,
   });
@@ -406,7 +412,7 @@ Below display math`,
   } finally {
     continueTools();
   }
-  await expect(page.getByRole('heading', { name: 'Workspace' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Workspace', exact: true })).toBeVisible();
   await expect(execution).toHaveJSProperty('open', true);
   await executionHeader.click();
   await expect(list).toBeHidden();
@@ -568,7 +574,7 @@ test('keeps process cards open when parallel tools finish out of order', async (
   await page.getByRole('button', { name: 'Send', exact: true }).click();
   const execution = page.locator('.execution-group');
   const cards = execution.locator('.tool-card');
-  const namesInOrder = cards.locator('summary > strong');
+  const namesInOrder = cards.locator('summary .ui-record-label');
   const first = cards.filter({ has: page.getByText('first probe', { exact: true }) });
   try {
     await expect(cards.filter({ hasText: 'Running' })).toHaveCount(2);
@@ -604,6 +610,7 @@ test('native conversation composition preserves navigation, text gestures and re
     if (file.path.endsWith('.css')) await page.addStyleTag({ content: file.text });
     else await page.addScriptTag({ content: file.text });
   }
+  await page.addStyleTag({ path: 'packages/client/conversation/src/browser/conversation/style.css' });
   await page.addStyleTag({
     content: `
     :root { --space:8px; --ink:#222; --muted:#666; --surface:white; --border:#ddd; --hover:#eee; --focus:#2764cf; --font-body:14px; --font-meta:12px; --font-caption:12px; --line-body:1.5; --line-ui:1.3; --content-width:960px; --control-touch:40px; }

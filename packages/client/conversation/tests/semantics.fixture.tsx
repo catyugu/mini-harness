@@ -15,7 +15,6 @@ import { mountConversationLayout } from '../src/browser/conversation/view.tsx';
 import { registerComposer } from '../src/browser/conversation/composer-view.tsx';
 import { createComposerModel } from '../src/browser/conversation/composer-model.ts';
 import { registerHistory } from '../src/browser/conversation/history.tsx';
-import '../src/browser/conversation/style.css';
 
 declare module '../src/browser/history-api.tsx' {
   interface UserTextDataMap {

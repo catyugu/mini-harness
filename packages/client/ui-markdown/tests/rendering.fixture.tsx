@@ -87,6 +87,9 @@ async function start() {
           <section id="markdown-localized">
             <Markdown text={'```\ncode\n```\n\n| A |\n|---|\n| B |'} />
           </section>
+          <section id="markdown-caller-labels">
+            <Markdown text={'```\ncode\n```\n\n| A |\n|---|\n| B |'} labels={{ copy: 'Copy reasoning' }} />
+          </section>
         </>
       );
     }),

@@ -25,7 +25,7 @@ declare module '@mini-harness/ui-slots/browser/api' {
     markdown: keyof typeof en;
   }
 }
-type Presentation = Pick<MarkdownProps, 'Fence' | 'linkIcon'> & {
+type Presentation = Pick<MarkdownProps, 'Fence' | 'linkIcon' | 'labels'> & {
   t: TranslateNS<'markdown'>;
   viewSignal: AbortSignal;
 };
@@ -35,7 +35,9 @@ const Block = memo(function Block({
   viewSignal,
   Fence,
   linkIcon,
+  labels,
 }: Presentation & { nodes: readonly MarkdownNode[]; localeRevision: number | undefined }) {
+  const label = (key: keyof typeof en) => labels?.[key] ?? t(key);
   function render(node: MarkdownNode, key: number): ReactNode {
     if (typeof node === 'string') return node;
     if (node.kind === 'math')
@@ -48,11 +50,11 @@ const Block = memo(function Block({
       const body = (
         <div className="code-block">
           <div className="code-header">
-            <span>{node.language || t('code')}</span>
+            <span>{node.language || label('code')}</span>
             <ActionButton
-              label={t('copy')}
-              successLabel={t('copied')}
-              failureLabel={() => t('copyUnavailable')}
+              label={label('copy')}
+              successLabel={label('copied')}
+              failureLabel={() => label('copyUnavailable')}
               icon="copy"
               signal={viewSignal}
               run={() => navigator.clipboard.writeText(node.code)}
@@ -82,7 +84,7 @@ const Block = memo(function Block({
     }
     const element = createElement(node.tag, { ...attributes, key }, children.length ? children : undefined);
     return node.tag === 'table' ? (
-      <div key={key} className="markdown-table" tabIndex={0} role="region" aria-label={t('table')}>
+      <div key={key} className="markdown-table" tabIndex={0} role="region" aria-label={label('table')}>
         {element}
       </div>
     ) : (

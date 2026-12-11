@@ -69,7 +69,7 @@ export function registerHistory(ctx: Context) {
   const MarkdownView = ctx.miniMarkdown.View;
   slots.registerFactory(
     'conversation.chat.markdown',
-    function Markdown({ source, streaming, revision, linkIcon, className }) {
+    function Markdown({ source, streaming, revision, linkIcon, className, labels }) {
       return (
         <MarkdownView
           text={source}
@@ -78,6 +78,7 @@ export function registerHistory(ctx: Context) {
           {...(revision === undefined ? {} : { revision })}
           {...(linkIcon === undefined ? {} : { linkIcon })}
           {...(className === undefined ? {} : { className })}
+          {...(labels === undefined ? {} : { labels })}
         />
       );
     },
@@ -221,8 +222,15 @@ export function registerHistory(ctx: Context) {
   );
   slots.registerFactory(
     'conversation.chat.reasoning.content',
-    function ReasoningContent({ source, running }) {
-      return <MarkdownView text={source} streaming={running} className="ui-record-body" />;
+    function ReasoningContent({ source, running, labels }) {
+      return (
+        <MarkdownView
+          text={source}
+          streaming={running}
+          className="ui-record-body"
+          {...(labels === undefined ? {} : { labels })}
+        />
+      );
     },
     { scope: 'root', slots: {} },
   );

@@ -37,8 +37,8 @@ function setup(ctx: Context) {
   );
   slots.register(
     'conversation.chat.reasoning.body',
-    function ReasoningBody({ source, running }) {
-      return <Content source={source} running={running} />;
+    function ReasoningBody({ source, running, labels }) {
+      return <Content source={source} running={running} {...(labels === undefined ? {} : { labels })} />;
     },
     {},
   );

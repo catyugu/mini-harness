@@ -7,6 +7,14 @@ export interface MarkdownFenceProps {
   language: string;
   children: ReactNode;
 }
+/** Caller-owned wording; omitted labels use the current Markdown locale. */
+export interface MarkdownLabels {
+  table: string;
+  code: string;
+  copy: string;
+  copied: string;
+  copyUnavailable: string;
+}
 export interface MarkdownProps {
   text: string;
   streaming?: boolean;
@@ -14,6 +22,7 @@ export interface MarkdownProps {
   linkIcon?: MarkdownLinkIcon;
   className?: string;
   Fence?: ComponentType<MarkdownFenceProps>;
+  labels?: Partial<MarkdownLabels>;
 }
 declare module 'mini-harness/cordis' {
   interface Context {

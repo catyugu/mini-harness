@@ -110,7 +110,7 @@ export interface TextInteractionSurface {
   readText(): string | null;
   clearSelection(): void;
 }
-export interface ReasoningContent {
+export interface ReasoningContent extends Pick<MarkdownProps, 'labels'> {
   source: string;
   running: boolean;
 }
