@@ -9,7 +9,8 @@
     "@mini-harness/settings": "workspace:*",
     "@mini-harness/ui-components": "workspace:*",
     "@mini-harness/ui-runtime": "workspace:*",
-    "@mini-harness/ui-slots": "workspace:*"
+    "@mini-harness/ui-slots": "workspace:*",
+    "@mini-harness/plugin-api": "workspace:*"
   },
   "exports": {
     "./browser/api": "./src/browser/api.ts",

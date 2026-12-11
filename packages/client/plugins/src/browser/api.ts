@@ -9,8 +9,12 @@ export type PluginSubject =
   | { kind: 'row'; plugin: PluginMetadata }
   | { kind: 'bundle'; bundle: PluginBundle }
   | { kind: 'item'; id: string };
-export interface PluginConfigProps { view: 'summary' | 'page' }
-export interface PluginDetailProps { subject: PluginSubject }
+export interface PluginConfigProps {
+  view: 'summary' | 'page';
+}
+export interface PluginDetailProps {
+  subject: PluginSubject;
+}
 export interface PluginTabProps {
   page: string | undefined;
   openPage(id: string): void;
@@ -22,9 +26,22 @@ declare module '@mini-harness/ui-slots/browser/api' {
   interface SlotMap {
     'plugins.add.actions': { kind: 'list'; scope: 'root'; props: { dismiss(): void } };
     'plugins.tab': { kind: 'list'; scope: 'root'; props: PluginTabProps; metadata: { title: LocalizedText } };
-    'plugins.item': { kind: 'list'; scope: 'root'; props: PluginConfigProps; metadata: {title:LocalizedText; description?:LocalizedText} };
-    'plugins.bundle.activation': { kind: 'keyed'; scope: 'root'; props: { bundle: PluginBundle; dismiss(): void; openDetails(): void } };
-    'plugins.bundle.config': { kind: 'keyed'; scope: 'root'; props: PluginConfigProps & {bundle:PluginBundle} };
+    'plugins.item': {
+      kind: 'list';
+      scope: 'root';
+      props: PluginConfigProps;
+      metadata: { title: LocalizedText; description?: LocalizedText };
+    };
+    'plugins.bundle.activation': {
+      kind: 'keyed';
+      scope: 'root';
+      props: { bundle: PluginBundle; dismiss(): void; openDetails(): void };
+    };
+    'plugins.bundle.config': {
+      kind: 'keyed';
+      scope: 'root';
+      props: PluginConfigProps & { bundle: PluginBundle };
+    };
     'plugins.row.config': { kind: 'keyed'; scope: 'root'; props: PluginConfigProps };
     'plugins.detail.actions': { kind: 'list'; scope: 'root'; props: PluginDetailProps };
     'plugins.detail.badge': { kind: 'list'; scope: 'root'; props: PluginDetailProps };

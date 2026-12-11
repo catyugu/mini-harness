@@ -50,10 +50,19 @@ export interface DialogViewProps<T> extends SlotViewProps<'root'> {
   close(): void;
 }
 
-export interface SidebarProps { wide: boolean }
-export interface PanelIconProps { size: number; active: boolean }
-export interface PanelTrailingProps extends SidebarProps { active: boolean }
-export interface GuideProps { workspaceId: string }
+export interface SidebarProps {
+  wide: boolean;
+}
+export interface PanelIconProps {
+  size: number;
+  active: boolean;
+}
+export interface PanelTrailingProps extends SidebarProps {
+  active: boolean;
+}
+export interface GuideProps {
+  workspaceId: string;
+}
 export interface TabMenuProps extends GuideProps {
   id: string;
   type: string;
@@ -105,17 +114,48 @@ declare module '@mini-harness/ui-slots/browser/api' {
     'sidebar.session': { kind: 'single'; scope: 'root'; props: SidebarProps };
     'sidebar.panellist': { kind: 'list'; scope: 'root'; props: PanelIconProps; metadata: PanelMetadata };
     'sidebar.panellist.trailing': { kind: 'list'; scope: 'root'; props: PanelTrailingProps };
-    'sidebar.panellist.actions': { kind: 'list'; scope: 'root'; props: { open(id: string): void } };
-    'sidebar.workspaces': { kind: 'single'; scope: 'root'; props: SidebarProps };
+    'sidebar.panellist.actions': {
+      kind: 'list';
+      scope: 'root';
+      props: {
+        entries: readonly { id: string; title: LocalizedText; active: boolean; pinned: boolean }[];
+        open(id: string): void;
+        setPinned(id: string, pinned: boolean): void;
+        dismiss(): void;
+      };
+    };
+    'sidebar.workspaces': { kind: 'single'; scope: 'root'; props: SidebarProps & { expandSidebar(): void } };
     'sidebar.settings': { kind: 'single'; scope: 'root'; props: SidebarProps };
     'sidebar.footer.action': { kind: 'list'; scope: 'root'; props: SidebarProps };
     'sidebar.session.action': { kind: 'hoc'; scope: 'root'; props: SidebarProps };
     'rightbar.session': { kind: 'single'; scope: 'session-maybe'; props: GuideProps };
-    'sidebar.right.pane.tab': { kind: 'keyed'; scope: 'session-maybe'; props: Omit<RightTabViewProps<unknown>, keyof SlotViewProps> };
-    'sidebar.right.pane.tab.title': { kind: 'keyed'; scope: 'session-maybe'; props: Omit<RightTabViewProps<unknown>, keyof SlotViewProps> };
+    'sidebar.right.pane.tab': {
+      kind: 'keyed';
+      scope: 'session-maybe';
+      props: Omit<RightTabViewProps<unknown>, keyof SlotViewProps>;
+    };
+    'sidebar.right.pane.tab.title': {
+      kind: 'keyed';
+      scope: 'session-maybe';
+      props: Omit<RightTabViewProps<unknown>, keyof SlotViewProps>;
+    };
     'sidebar.right.tab.guide': { kind: 'chain'; scope: 'session-maybe'; props: GuideProps };
-    'sidebar.right.tab.guide.actions': { kind: 'list'; scope: 'root'; props: GuideProps };
-    'sidebar.right.tab.guide.entry': { kind: 'keyed'; scope: 'session-maybe'; props: GuideProps; metadata: { title: LocalizedText; description?: LocalizedText } };
+    'sidebar.right.tab.guide.actions': {
+      kind: 'list';
+      scope: 'root';
+      props: GuideProps & {
+        entries: readonly { id: string; title: LocalizedText; pinned: boolean }[];
+        open(id: string): void;
+        setPinned(id: string, pinned: boolean): void;
+        dismiss(): void;
+      };
+    };
+    'sidebar.right.tab.guide.entry': {
+      kind: 'keyed';
+      scope: 'session-maybe';
+      props: GuideProps & { open(): void };
+      metadata: { title: LocalizedText; description?: LocalizedText; open(workspaceId: string): void };
+    };
     'sidebar.right.tab.menu.item': { kind: 'list'; scope: 'session-maybe'; props: TabMenuProps };
   }
   interface SlotFactoryMap {
