@@ -10,7 +10,7 @@ import {
   type ReactElement,
   type ReactNode,
 } from 'react';
-import type { Observable } from '@mini-harness/ui-runtime/observable';
+import { createNotifier, type Observable } from '@mini-harness/ui-runtime/observable';
 import { ChildSlots, resolveScope, scopeKey, useViewSignal } from './composition.ts';
 import type {
   SlotEntryKey,
@@ -38,6 +38,39 @@ export class ViewBoundary extends Component<
   }
 }
 
+/** Copies compete only after commit, so abandoned renders never consume the owner's content. */
+function childGate(signal: AbortSignal) {
+  const claims = new Set<object>();
+  const notifier = createNotifier(signal);
+  return {
+    getSnapshot: () => (signal.aborted ? undefined : claims.values().next().value),
+    subscribe(notify: () => void) {
+      const unsubscribe = notifier.subscribe(notify);
+      signal.addEventListener('abort', notify, { once: true });
+      return () => {
+        unsubscribe();
+        signal.removeEventListener('abort', notify);
+      };
+    },
+    claim(identity: object) {
+      if (signal.aborted) return;
+      claims.add(identity);
+      notifier.notify();
+      return () => {
+        claims.delete(identity);
+        notifier.notify();
+      };
+    },
+  };
+}
+
+function ChildrenOnce({ children, gate }: { children: ReactNode; gate: ReturnType<typeof childGate> }) {
+  const [identity] = useState(() => ({}));
+  useLayoutEffect(() => gate.claim(identity), [gate, identity]);
+  const selected = useSyncExternalStore(gate.subscribe, gate.getSnapshot);
+  return selected === identity ? children : null;
+}
+
 function MountedView<P extends object>({
   view,
   owner,
@@ -46,6 +79,7 @@ function MountedView<P extends object>({
   ancestor,
   matched,
   children,
+  once,
 }: {
   view: SlotView<P, unknown>;
   owner?: object;
@@ -54,47 +88,87 @@ function MountedView<P extends object>({
   ancestor?: AbortSignal;
   matched?: unknown;
   children?: ReactNode;
+  once?: boolean;
 }) {
   const signal = useViewSignal(view.signal, parent, ancestor);
+  const gate = useMemo(() => (once && signal ? childGate(signal) : undefined), [once, signal]);
   const composition = useMemo(() => {
     if (!signal) return;
     return { children: view.children, signal, scope };
   }, [view.children, signal, scope]);
   if (!composition || composition.signal.aborted) return null;
+  const content = gate ? <ChildrenOnce gate={gate}>{children}</ChildrenOnce> : children;
+  const element = createElement(
+    view.View as ComponentType<P>,
+    {
+      ...owner,
+      signal: composition.signal,
+      scope,
+      matched,
+      children: content,
+    } as P,
+  );
   return (
     <ChildSlots value={composition}>
-      {createElement(
-        view.View as ComponentType<P>,
-        { ...owner, signal: composition.signal, scope, matched, children } as P,
-      )}
+      {gate ? <ViewBoundary fallback={content}>{element}</ViewBoundary> : element}
     </ChildSlots>
   );
 }
 
-const empty: readonly unknown[] = [];
-const noSource: Observable<readonly unknown[]> = { getSnapshot: () => empty, subscribe: () => () => {} };
+const empty: ReadonlyMap<object, unknown> = new Map();
+const noSource: Observable<ReadonlyMap<object, unknown>> = {
+  getSnapshot: () => empty,
+  subscribe: () => () => {},
+};
 
-function chainSources<P extends object>(
-  views: readonly SlotView<P, unknown>[],
-  scope: ViewScope,
-  signal: AbortSignal,
-) {
-  const sources = views.map((view) => {
-    if (typeof view.source === 'function') return view.source(scope, AbortSignal.any([signal, view.signal]));
-    return view.source;
-  });
-  let snapshot: readonly unknown[] = sources.map((source) => source?.getSnapshot());
+function chainSources<P extends object>(scope: ViewScope, signal: AbortSignal) {
+  const sources = new Map<
+    SlotView<P, unknown>,
+    { source: Observable<unknown> | undefined; lifetime: AbortController }
+  >();
+  const notifier = createNotifier(signal);
+  let snapshot: ReadonlyMap<object, unknown> = empty;
+  function publish() {
+    const next = new Map([...sources].map(([view, { source }]) => [view, source?.getSnapshot()]));
+    if (
+      next.size === snapshot.size &&
+      [...next].every(([view, value]) => snapshot.has(view) && Object.is(value, snapshot.get(view)))
+    )
+      return;
+    snapshot = next;
+    notifier.notify();
+  }
   return {
-    getSnapshot() {
-      const next = sources.map((source) => source?.getSnapshot());
-      if (next.some((value, index) => !Object.is(value, snapshot[index]))) snapshot = next;
-      return snapshot;
+    getSnapshot: () => snapshot,
+    subscribe: notifier.subscribe,
+    reconcile(views: readonly SlotView<P, unknown>[]) {
+      if (signal.aborted) return;
+      const selected = new Set(views);
+      for (const [view, entry] of sources) if (!selected.has(view)) entry.lifetime.abort();
+      for (const view of views) {
+        if (sources.has(view) || view.signal.aborted) continue;
+        const lifetime = new AbortController();
+        const acquired = AbortSignal.any([signal, view.signal, lifetime.signal]);
+        try {
+          const source = typeof view.source === 'function' ? view.source(scope, acquired) : view.source;
+          const unsubscribe = source?.subscribe(publish);
+          const release = () => {
+            unsubscribe?.();
+            sources.delete(view);
+            publish();
+          };
+          sources.set(view, { source, lifetime });
+          acquired.addEventListener('abort', release, { once: true });
+          if (acquired.aborted) release();
+        } catch (error) {
+          lifetime.abort();
+          throw error;
+        }
+      }
+      publish();
     },
-    subscribe(listener: () => void) {
-      const dispose = sources.map((source) => source?.subscribe(listener));
-      return () => {
-        for (const remove of dispose) remove?.();
-      };
+    dispose() {
+      for (const entry of sources.values()) entry.lifetime.abort();
     },
   };
 }
@@ -123,19 +197,16 @@ function Chain<P extends object>({
   ancestor?: AbortSignal;
 }) {
   const signal = useViewSignal(props.outlet.signal, props.signal, ancestor);
-  const [binding, setBinding] = useState<{ views: typeof views; source: Observable<readonly unknown[]> }>();
-  useLayoutEffect(() => {
-    if (!signal || signal.aborted) return;
-    const lifetime = new AbortController();
-    const source = chainSources(views, scope, AbortSignal.any([signal, lifetime.signal]));
-    setBinding({ views, source });
-    return () => lifetime.abort();
-  }, [views, signal]);
-  const source = binding?.source ?? noSource;
+  // Scope identity is the Chain key; ordinary render objects preserve the committed sources.
+  const sources = useMemo(() => (signal ? chainSources<P>(scope, signal) : undefined), [signal]);
+  useLayoutEffect(() => () => sources?.dispose(), [sources]);
+  useLayoutEffect(() => sources?.reconcile(views), [sources, views]);
+  const source = sources ?? noSource;
   const snapshots = useSyncExternalStore(source.subscribe, source.getSnapshot);
-  if (!signal || signal.aborted || binding?.views !== views) return props.fallback;
-  for (const [index, view] of views.entries()) {
-    const matched = view.select!({ ...props.owner, scope, signal } as P, snapshots[index]);
+  if (!signal || signal.aborted) return props.fallback;
+  for (const view of views) {
+    if (!snapshots.has(view)) continue;
+    const matched = view.select!({ ...props.owner, scope, signal } as P, snapshots.get(view));
     if (matched === undefined) continue;
     return (
       <ViewBoundary key={view.id} fallback={props.fallback}>
@@ -209,17 +280,17 @@ export function Slot<N extends SlotName, K extends SlotEntryKey<N> = SlotEntryKe
     const content = <ChildSlots value={permitted}>{children}</ChildSlots>;
     return selected.reduceRight<ReactNode>(
       (inner, view) => (
-        <ViewBoundary key={view.id + ':' + scopeKey(scope)} fallback={inner}>
-          <MountedView
-            view={view}
-            {...(owner ? { owner } : {})}
-            scope={scope}
-            {...(signal ? { parent: signal } : {})}
-            {...(permitted ? { ancestor: permitted.signal } : {})}
-          >
-            {inner}
-          </MountedView>
-        </ViewBoundary>
+        <MountedView
+          key={view.id + ':' + scopeKey(scope)}
+          view={view}
+          once
+          {...(owner ? { owner } : {})}
+          scope={scope}
+          {...(signal ? { parent: signal } : {})}
+          {...(permitted ? { ancestor: permitted.signal } : {})}
+        >
+          {inner}
+        </MountedView>
       ),
       content,
     );

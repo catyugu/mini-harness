@@ -1,9 +1,9 @@
-import { Suspense, useState } from 'react';
+import { StrictMode, Suspense, useLayoutEffect, useState } from 'react';
 import { Context } from 'mini-harness/cordis';
 import { createNotifier, type Observable } from '@mini-harness/ui-runtime/observable';
 import { createResourceProvider } from '@mini-harness/ui-runtime/resource';
 import type { FactoryViewProps, SlotViewProps } from '../src/browser/api.ts';
-import { Slot } from '../src/browser/slot.tsx';
+import { Slot, ViewBoundary } from '../src/browser/slot.tsx';
 import slotsPlugin from '../src/browser/setup.tsx';
 
 declare module '../src/browser/api.ts' {
@@ -33,7 +33,12 @@ interface Stats {
   acquisitions: number;
   liveBindings: number;
   liveSources: number;
+  sourceAcquisitions: number;
+  sourceReleases: number;
   liveLocals: number;
+  liveDefaultLocals: number;
+  liveChildren: number;
+  childAcquisitions: string[];
   loads: string[];
   releases: string[];
   clicked: string;
@@ -42,6 +47,10 @@ interface Fixture {
   commit(): void;
   resource(value: string): void;
   request(session: string, value?: string): void;
+  unrelated(active: boolean): void;
+  capture(): void;
+  first(active: boolean): void;
+  factory(active: boolean): void;
   exactWrapper(): void;
   host(active: boolean): void;
   stats(): Stats;
@@ -69,7 +78,12 @@ export async function start() {
     acquisitions: 0,
     liveBindings: 0,
     liveSources: 0,
+    sourceAcquisitions: 0,
+    sourceReleases: 0,
     liveLocals: 0,
+    liveDefaultLocals: 0,
+    liveChildren: 0,
+    childAcquisitions: [],
     loads: [],
     releases: [],
     clicked: '',
@@ -86,8 +100,40 @@ export async function start() {
       },
     };
   }
-  const state = store({ committed: false, resource: 'A' });
+  const state = store({ committed: false, resource: 'A', first: true, captured: 0 });
   const requests = store<ReadonlyMap<string, string>>(new Map());
+  if (false) {
+    slots.bind(
+      (_owner: Observable<{ text: string }>) => ({}),
+      // @ts-expect-error Locale owns text; a business owner cannot silently replace it.
+      (_props: { text: string }) => null,
+      'common',
+    );
+    slots.bind(
+      (_owner: Observable<{ open(): void }>) => ({ open() {} }),
+      // @ts-expect-error Owner and injection cannot both own the same callback.
+      () => null,
+      'common',
+    );
+    slots.bind(
+      () => ({ text: 'replacement' }),
+      // @ts-expect-error Injection cannot replace locale properties.
+      () => null,
+      'common',
+    );
+    slots.bind(
+      () => ({ signal: ctx.fiber.signal }),
+      // @ts-expect-error Injection cannot replace the framework's signal.
+      () => null,
+      'common',
+    );
+    slots.bind(
+      () => ({ hooks: { state }, useState() {} }),
+      // @ts-expect-error Generated source hooks cannot replace injected commands.
+      () => null,
+      'common',
+    );
+  }
   const resources = createResourceProvider(
     {
       key: (owner: { resource: string }) => owner.resource,
@@ -133,14 +179,39 @@ export async function start() {
   function Suspended(): never {
     throw never;
   }
-  function Local({ label, scope }: SlotViewProps<'session'> & { label: string }) {
-    const [count, setCount] = useState(0);
-    return (
-      <button data-testid={label} onClick={() => setCount(count + 1)}>
-        {label}:{scope.sessionId}:{count}
-      </button>
-    );
-  }
+  const Local = slots.bind(
+    (_owner: Observable<SlotViewProps<'session'> & { label: string }>, signal) => {
+      stats.liveDefaultLocals++;
+      signal.addEventListener('abort', () => stats.liveDefaultLocals--, { once: true });
+      return {};
+    },
+    function Local({ label, scope }) {
+      const [count, setCount] = useState(0);
+      return (
+        <button data-testid={label} onClick={() => setCount(count + 1)}>
+          {label}:{scope.sessionId}:{count}
+        </button>
+      );
+    },
+    'common',
+  );
+  const OnlyChild = slots.bind(
+    (owner: Observable<SlotViewProps & { label: string }>, signal) => {
+      stats.childAcquisitions.push(owner.getSnapshot().label);
+      stats.liveChildren++;
+      signal.addEventListener('abort', () => stats.liveChildren--, { once: true });
+      return {};
+    },
+    function OnlyChild({ label }) {
+      const [count, setCount] = useState(0);
+      return (
+        <button data-testid={label} onClick={() => setCount(count + 1)}>
+          {label}:{count}
+        </button>
+      );
+    },
+    'common',
+  );
   const Alternate = slots.bind(
     (_owner: Observable<SlotViewProps<'session'> & { label: string }>, signal) => {
       stats.liveLocals++;
@@ -170,30 +241,46 @@ export async function start() {
     },
     'common',
   );
+  let retained: FactoryViewProps<'fixture.card'>['components']['content'] | undefined;
   const Card = slots.bind(
-    (_owner: Observable<FactoryViewProps<'fixture.card'>>) => ({ after: slots.outlet('fixture.card.after') }),
-    function Card({ label, components, after }) {
+    (_owner: Observable<FactoryViewProps<'fixture.card'>>) => ({
+      after: slots.outlet('fixture.card.after'),
+      hooks: { state },
+    }),
+    function Card({ label, components, after, useState: useFixtureState }) {
+      useLayoutEffect(() => {
+        if (label === 'first') retained = components.content;
+      }, [label, components]);
+      const captured = useFixtureState((value) => value.captured);
+      const Captured = retained;
       return (
         <section>
           <components.content label={label} />
           <components.footer />
           <Slot outlet={after} only="foreign-card" />
+          {label === 'second' && captured > 0 && Captured && (
+            <ViewBoundary key={captured} fallback={<p>Cross occurrence rejected</p>}>
+              <Captured label="escaped-sibling" scope={{ kind: 'session', sessionId: 'other' }} />
+            </ViewBoundary>
+          )}
         </section>
       );
     },
     'common',
   );
-  slots.registerFactory('fixture.card', Card, {
-    scope: 'session',
-    slots: {
-      content: { scope: 'session', component: Local },
-      footer: { scope: 'root', component: Footer },
-    },
-    children: {
-      'fixture.card.after': { kind: 'list', scope: 'session' },
-      'fixture.card.local': { kind: 'single', scope: 'session-maybe' },
-    },
-  });
+  const defineCard = () =>
+    slots.registerFactory('fixture.card', Card, {
+      scope: 'session',
+      slots: {
+        content: { scope: 'session', component: Local },
+        footer: { scope: 'root', component: Footer },
+      },
+      children: {
+        'fixture.card.after': { kind: 'list', scope: 'session' },
+        'fixture.card.local': { kind: 'single', scope: 'session-maybe' },
+      },
+    });
+  let factory: (() => void) | undefined = defineCard();
   slots.register('fixture.card.local', ({ scope }) => <small>local:{scope.kind}</small>, {});
   slots.register('fixture.card.after', ({ scope }) => <small>after:{scope.sessionId}</small>, {
     id: 'foreign-card',
@@ -205,18 +292,33 @@ export async function start() {
   slots.register('fixture.inline', ({ count }) => <span>{count}</span>, { key: 'count' });
   slots.register(
     'fixture.chain',
-    ({ matched, scope }: SlotViewProps<'session'> & { matched: string }) => (
-      <button>
-        Answer:{scope.sessionId}:{matched}
-      </button>
-    ),
+    function Answer({ matched, scope }: SlotViewProps<'session'> & { matched: string }) {
+      const [count, setCount] = useState(0);
+      return (
+        <button
+          data-testid={'answer-' + scope.sessionId}
+          data-count={count}
+          onClick={() => setCount(count + 1)}
+        >
+          Answer:{scope.sessionId}:{matched}
+        </button>
+      );
+    },
     {
       id: 'requests',
       priority: 10,
       source(scope, signal) {
         if (scope.kind !== 'session') throw new Error('Expected an explicit session');
         stats.liveSources++;
-        signal.addEventListener('abort', () => stats.liveSources--, { once: true });
+        stats.sourceAcquisitions++;
+        signal.addEventListener(
+          'abort',
+          () => {
+            stats.liveSources--;
+            stats.sourceReleases++;
+          },
+          { once: true },
+        );
         return {
           getSnapshot: () => requests.getSnapshot().get(scope.sessionId),
           subscribe: requests.subscribe,
@@ -257,6 +359,23 @@ export async function start() {
     ({ children }) => <div data-layer="exact">{children}</div>,
     { id: 'theme', key: 'code', order: 1 },
   );
+  slots.register(
+    'fixture.hoc',
+    function Duplicate({ children }) {
+      const [failed, setFailed] = useState(false);
+      if (failed) throw new Error('Fixture wrapper failed');
+      return (
+        <div>
+          <button data-testid="fail-wrapper" onClick={() => setFailed(true)}>
+            Fail wrapper
+          </button>
+          {children}
+          {children}
+        </div>
+      );
+    },
+    { id: 'duplicate', key: 'twice', order: 0 },
+  );
   const Root = slots.bind(
     (_owner: Observable<SlotViewProps>) => ({
       hooks: { state },
@@ -270,6 +389,7 @@ export async function start() {
         <Slot outlet={inline} entryKey="text" owner={{ count: 1 }} />;
       }
       const current = useFixtureState((value) => value);
+      const Captured = retained;
       return (
         <main>
           <p data-testid="inline">
@@ -289,9 +409,25 @@ export async function start() {
           <Slot outlet={hoc} entryKey="code">
             <span data-testid="wrapped">body</span>
           </Slot>
-          <DefaultCard label="first" scope={{ kind: 'session', sessionId: 'one' }} />
+          <StrictMode>
+            <Suspense fallback={<p>Wrapped suspended</p>}>
+              <Slot outlet={hoc} entryKey="twice">
+                <OnlyChild label="abandoned-child" signal={signal} scope={scope} />
+              </Slot>
+              <Suspended />
+            </Suspense>
+            <Slot outlet={hoc} entryKey="twice">
+              <OnlyChild label="once-child" signal={signal} scope={scope} />
+            </Slot>
+          </StrictMode>
+          {current.first && <DefaultCard label="first" scope={{ kind: 'session', sessionId: 'one' }} />}
           <DefaultCard label="second" scope={{ kind: 'session', sessionId: 'one' }} />
           <AlternateCard label="third" scope={{ kind: 'session', sessionId: 'two' }} />
+          {current.captured > 0 && Captured && (
+            <ViewBoundary key={current.captured} fallback={<p>Outside occurrence rejected</p>}>
+              <Captured label="escaped-root" scope={{ kind: 'session', sessionId: 'other' }} />
+            </ViewBoundary>
+          )}
         </main>
       );
     },
@@ -307,6 +443,7 @@ export async function start() {
     });
   }
   let host: (() => void) | undefined = registerHost();
+  let unrelated: (() => void) | undefined;
   window.slotFixture = {
     commit() {
       state.set({ ...state.getSnapshot(), committed: true });
@@ -319,6 +456,27 @@ export async function start() {
       if (value === undefined) next.delete(session);
       else next.set(session, value);
       requests.set(next);
+    },
+    unrelated(active) {
+      if (active && !unrelated)
+        unrelated = slots.register('fixture.chain', () => null, { id: 'unrelated', select: () => undefined });
+      else if (!active && unrelated) {
+        unrelated();
+        unrelated = undefined;
+      }
+    },
+    capture() {
+      state.set({ ...state.getSnapshot(), captured: state.getSnapshot().captured + 1 });
+    },
+    first(first) {
+      state.set({ ...state.getSnapshot(), first });
+    },
+    factory(active) {
+      if (active && !factory) factory = defineCard();
+      else if (!active && factory) {
+        factory();
+        factory = undefined;
+      }
     },
     exactWrapper: removeExact,
     host(active) {

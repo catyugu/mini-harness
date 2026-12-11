@@ -7,11 +7,11 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
-  type ComponentType,
   type FunctionComponent,
 } from 'react';
 import type {
   BoundProps,
+  BindingView,
   Injection,
   LocaleFace,
   LocaleNamespace,
@@ -68,7 +68,7 @@ const noSubscription = () => () => {};
 /** One committed occurrence acquires one binding; its readonly owner source publishes prop updates. */
 export function bindView<P extends object, I extends Injection, N extends LocaleNamespace>(
   inject: (owner: Observable<P>, viewSignal: AbortSignal) => I,
-  View: ComponentType<P & BoundProps<I> & PropsLocale<N>>,
+  View: BindingView<P, I, N>,
   locale: { face: LocaleFace; namespace: N },
 ): FunctionComponent<P> {
   const translate = locale.face.bind(locale.namespace);

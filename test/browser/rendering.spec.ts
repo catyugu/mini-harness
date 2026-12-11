@@ -119,6 +119,14 @@ test('composes scoped slots and factory occurrences with committed resource owne
   });
   await expect(page.getByText('Suspended', { exact: true })).toBeVisible();
   expect(await page.evaluate(() => window.slotFixture.stats().acquisitions)).toBe(0);
+  await expect(page.getByText('Wrapped suspended', { exact: true })).toBeVisible();
+  await expect(page.getByTestId('once-child')).toHaveCount(1);
+  await page.getByTestId('once-child').click();
+  await expect(page.getByTestId('once-child')).toHaveText('once-child:1');
+  expect(await page.evaluate(() => window.slotFixture.stats().liveChildren)).toBe(1);
+  expect(await page.evaluate(() => window.slotFixture.stats().childAcquisitions)).not.toContain(
+    'abandoned-child',
+  );
   await expect(page.getByTestId('first')).toHaveText('first:one:0');
   await expect(page.getByTestId('second')).toHaveText('second:one:0');
   await expect(page.getByText('Unselected detail', { exact: true })).toHaveCount(0);
@@ -143,6 +151,10 @@ test('composes scoped slots and factory occurrences with committed resource owne
   await expect(
     page.locator('[data-layer="wildcard"] > [data-layer="inner"] > [data-testid="wrapped"]'),
   ).toHaveCount(1);
+  await page.getByTestId('fail-wrapper').click();
+  await expect(page.getByTestId('once-child')).toHaveCount(1);
+  await expect(page.getByTestId('fail-wrapper')).toHaveCount(0);
+  expect(await page.evaluate(() => window.slotFixture.stats().liveChildren)).toBe(1);
   await page.evaluate(() => window.slotFixture.commit());
   await expect(page.getByTestId('resource')).toHaveText('A:A:0');
   await page.getByTestId('resource').click();
@@ -157,6 +169,19 @@ test('composes scoped slots and factory occurrences with committed resource owne
   });
   await page.evaluate(() => window.slotFixture.request('one', 'confirm'));
   await expect(page.getByRole('button', { name: 'Answer:one:confirm' })).toBeVisible();
+  await page.getByTestId('answer-one').click();
+  await expect(page.getByTestId('answer-one')).toHaveAttribute('data-count', '1');
+  const sources = await page.evaluate(() => window.slotFixture.stats());
+  await page.evaluate(() => window.slotFixture.unrelated(true));
+  await page.getByTestId('answer-one').click();
+  await expect(page.getByTestId('answer-one')).toHaveAttribute('data-count', '2');
+  await page.evaluate(() => window.slotFixture.unrelated(false));
+  await page.getByTestId('answer-one').click();
+  await expect(page.getByTestId('answer-one')).toHaveAttribute('data-count', '3');
+  expect(await page.evaluate(() => window.slotFixture.stats())).toMatchObject({
+    sourceAcquisitions: sources.sourceAcquisitions,
+    sourceReleases: sources.sourceReleases,
+  });
   await expect(page.getByText('Composer:one', { exact: true })).toHaveCount(0);
   await expect(page.getByText('Composer:two', { exact: true })).toBeVisible();
   await page.evaluate(() => window.slotFixture.request('two', 'different'));
@@ -166,11 +191,34 @@ test('composes scoped slots and factory occurrences with committed resource owne
   await expect(page.getByRole('button', { name: 'Answer:one:urgent decision' })).toHaveCount(0);
   await page.evaluate(() => window.slotFixture.request('one'));
   await expect(page.getByText('Composer:one', { exact: true })).toBeVisible();
+  await page.evaluate(() => window.slotFixture.capture());
+  await expect(page.getByText('Cross occurrence rejected', { exact: true })).toBeVisible();
+  await expect(page.getByText('Outside occurrence rejected', { exact: true })).toBeVisible();
+  await expect(page.getByTestId('escaped-sibling')).toHaveCount(0);
+  await expect(page.getByTestId('escaped-root')).toHaveCount(0);
+  expect(await page.evaluate(() => window.slotFixture.stats().liveDefaultLocals)).toBe(3);
+  await page.evaluate(() => window.slotFixture.first(false));
+  await expect(page.getByTestId('first')).toHaveCount(0);
+  await page.evaluate(() => window.slotFixture.capture());
+  await expect(page.getByTestId('escaped-root')).toHaveCount(0);
+  expect(await page.evaluate(() => window.slotFixture.stats().liveDefaultLocals)).toBe(2);
+  await page.evaluate(() => window.slotFixture.first(true));
+  await expect(page.getByTestId('first')).toHaveText('first:one:0');
+  await page.evaluate(() => window.slotFixture.factory(false));
+  await expect(page.getByTestId('first')).toHaveCount(0);
+  await page.evaluate(() => window.slotFixture.capture());
+  await expect(page.getByTestId('escaped-root')).toHaveCount(0);
+  expect(await page.evaluate(() => window.slotFixture.stats().liveDefaultLocals)).toBe(0);
+  await page.evaluate(() => window.slotFixture.factory(true));
+  await expect(page.getByTestId('first')).toHaveText('first:one:0');
   await page.evaluate(() => window.slotFixture.host(false));
   await expect(page.locator('main')).toHaveCount(0);
   expect(await page.evaluate(() => window.slotFixture.stats())).toMatchObject({
     liveBindings: 0,
     liveSources: 0,
+    liveLocals: 0,
+    liveDefaultLocals: 0,
+    liveChildren: 0,
   });
   await page.evaluate(() => window.slotFixture.host(true));
   await expect(page.getByRole('button', { name: 'Answer:two:different' })).toBeVisible();
@@ -179,6 +227,9 @@ test('composes scoped slots and factory occurrences with committed resource owne
   expect(await page.evaluate(() => window.slotFixture.stats())).toMatchObject({
     liveBindings: 0,
     liveSources: 0,
+    liveLocals: 0,
+    liveDefaultLocals: 0,
+    liveChildren: 0,
   });
 });
 

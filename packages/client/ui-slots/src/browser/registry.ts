@@ -3,7 +3,7 @@ import { Service } from 'mini-harness/cordis';
 import { KeyedRegistry } from '@mini-harness/ui-runtime/keyed-registry';
 import type { Observable } from '@mini-harness/ui-runtime/observable';
 import type {
-  BoundProps,
+  BindingView,
   ChainSlotOptions,
   FactoryLocalViews,
   FactoryName,
@@ -14,7 +14,6 @@ import type {
   LocaleFace,
   LocaleNamespace,
   OccurrenceProps,
-  PropsLocale,
   SlotChildren,
   SlotComponentProps,
   SlotEntryKey,
@@ -110,7 +109,7 @@ export class SlotRegistry {
 
   bind<P extends object, I extends Injection, N extends LocaleNamespace>(
     inject: (owner: Observable<P>, viewSignal: AbortSignal) => I,
-    View: ComponentType<P & BoundProps<I> & PropsLocale<N>>,
+    View: BindingView<P, I, N>,
     namespace: N,
   ): FunctionComponent<P> {
     const locale = this.locale;

@@ -1,5 +1,6 @@
 import {
   createElement,
+  createContext,
   useContext,
   useMemo,
   useSyncExternalStore,
@@ -17,6 +18,8 @@ import {
   type FactoryDefinition,
 } from './composition.ts';
 import { ViewBoundary } from './slot.tsx';
+
+const FactoryOwner = createContext<AbortSignal | undefined>(undefined);
 
 function LocalView({
   View,
@@ -63,8 +66,11 @@ function FactoryOccurrence({
     for (const [name, slot] of Object.entries(definition.slots)) {
       const View = locals[name] ?? slot.component;
       result[name] = function FactoryLocal(owner: OccurrenceProps) {
+        const origin = useContext(FactoryOwner);
         const inherited = useContext(ChildSlots);
-        if (!inherited) throw new Error('Factory local component rendered outside its occurrence');
+        if (!signal || signal.aborted) return null;
+        if (!inherited || origin !== signal)
+          throw new Error('Factory local component rendered outside its occurrence');
         const scope = resolveScope(slot.scope, owner.scope ?? inherited.scope);
         const fallback =
           View === slot.component ? undefined : (
@@ -78,21 +84,23 @@ function FactoryOccurrence({
       };
     }
     return result;
-  }, [definition, locals]);
+  }, [definition, locals, signal]);
   const composition = useMemo(() => {
     if (!signal) return;
     return { children: definition.children, signal, scope };
   }, [definition, signal, scope]);
   if (!composition || composition.signal.aborted) return null;
   return (
-    <ChildSlots value={composition}>
-      {createElement(definition.View as ComponentType<SlotViewProps & { components: typeof components }>, {
-        ...owner,
-        signal: composition.signal,
-        scope,
-        components,
-      })}
-    </ChildSlots>
+    <FactoryOwner value={composition.signal}>
+      <ChildSlots value={composition}>
+        {createElement(definition.View as ComponentType<SlotViewProps & { components: typeof components }>, {
+          ...owner,
+          signal: composition.signal,
+          scope,
+          components,
+        })}
+      </ChildSlots>
+    </FactoryOwner>
   );
 }
 

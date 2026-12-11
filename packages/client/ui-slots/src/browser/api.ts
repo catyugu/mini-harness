@@ -162,6 +162,15 @@ export type BoundHooks<H> = {
 export type BoundProps<I extends Injection> = Omit<I, 'hooks'> &
   (I extends { hooks: infer H } ? BoundHooks<H> : object);
 
+type BindingCollisions<P, I extends Injection> =
+  | Extract<keyof P, keyof BoundProps<I> | keyof PropsLocale<LocaleNamespace>>
+  | Extract<keyof BoundProps<I>, keyof SlotViewProps | keyof PropsLocale<LocaleNamespace>>
+  | (I extends { hooks: infer H } ? Extract<keyof Omit<I, 'hooks'>, keyof BoundHooks<H>> : never);
+export type BindingView<P extends object, I extends Injection, N extends LocaleNamespace> = ComponentType<
+  P & BoundProps<I> & PropsLocale<N>
+> &
+  ([BindingCollisions<P, I>] extends [never] ? unknown : never);
+
 /** Namespace owners augment this table with their dictionary key union. */
 export interface LocaleNamespaceMap {
   common: keyof typeof en;
@@ -213,7 +222,7 @@ declare module 'mini-harness/cordis' {
       /** Injection runs once per committed lifetime; owner publishes committed prop updates. */
       bind<P extends object, I extends Injection, N extends LocaleNamespace>(
         inject: (owner: Observable<P>, viewSignal: AbortSignal) => I,
-        View: ComponentType<P & BoundProps<I> & PropsLocale<N>>,
+        View: BindingView<P, I, N>,
         namespace: N,
       ): FunctionComponent<P>;
       installLocale(locale: LocaleFace): void;
