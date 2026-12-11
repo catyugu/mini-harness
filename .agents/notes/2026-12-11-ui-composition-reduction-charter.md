@@ -29,11 +29,11 @@ Mechanisms are adopted per real consumer; a mechanism with no consumer today is 
 - **Chain hooks** apply only where a takeover already exists; today that is the approval panel replacing `conversation.composer-view`, handled in stage 3. No general chain mechanism is built ahead of a consumer.
 - **HOC wrappers** are not adopted. `bindView` already applies injection, locale and lifecycle to every registered view, and the client has no `withX` wrapper, so a second wrapping layer would duplicate it.
 - **Keyed and list seats** replace dedicated single-purpose outlets where the same shape already exists.
-- **Scope providers** for `session` and `session-maybe` arrive with the conversation view migration in stage 6, when the identity props it passes today disappear; no provider is built before that consumer moves.
+- **Scope providers** for `session` and `session-maybe` are not adopted. Identity is already readable from `miniSessions.current` and `miniSelection`, and a provider plus a hook would be a third channel for two fields.
 
 A mechanism from that list is adopted only where it deletes more than it adds. Adopting it with no consumer is not architecture improvement, it is a second unused abstraction. Each remaining mechanism is judged against the code its stage reaches, not in advance.
 
-The user has withdrawn the earlier requirement that the client pre-build 100% of DSH's extension locations. Extension capability comes from the completeness of the mechanism, not from the number of preset locations: a third party may add any main panel, declare its own child slots and define its own factory, and the program does not pre-build empty hosts for capabilities mini-harness does not have. This replaces the earlier preset-location requirement.
+The user has withdrawn the earlier requirement that the client pre-build 100% of DSH's extension locations. Extension capability comes from the completeness of the mechanism, not from the number of preset locations: a third party may add any main panel, declare its own child slots and define its own factory, and the program does not pre-build empty hosts for capabilities mini-harness does not have. This replaces the earlier preset-location requirement. Equivalence is measured against the positions that have a consumer today, not against another framework's location list.
 
 ### Constraints
 
@@ -58,16 +58,16 @@ Each stage is a pull request against `main`, with its own gate. CI runs on the s
 
 Each stage gate requires: the focused checks green, a one-paragraph statement of what got simpler and what disappeared, and architect review. A gate that fails blocks the next stage rather than being carried.
 
-| PR  | Branch                         | Content                                          | What disappears                                                                    |
-| --- | ------------------------------ | ------------------------------------------------ | ---------------------------------------------------------------------------------- |
-| 1   | `refactor/ui-01-records`       | tool record registration; record key owned once  | per-plugin record key composition; the renderer-then-register two-step             |
-| 2   | `refactor/ui-02-main`          | keyed `main` seat; `header.title`; lifecycle fix | the split `app.body` / `page.body` seats; the single-consumer `miniHeader` service |
-| 3   | `refactor/ui-03-chain`         | chain takeover for composer                      | the hardcoded composer takeover and wrapper ordering                               |
-| 4   | `refactor/ui-04-primitives`    | absorb holdouts into existing primitives         | the second form contract; own pickers, copy buttons, disclosure CSS                |
-| 5   | `refactor/ui-05-history`       | history records; code block as a wrapper         | record branches duplicated between row kinds; Markdown copy code                   |
-| 6   | `refactor/ui-06-composer-nav`  | composer and navigation; session scope           | conversation identity prop drilling; duplicated composer and nav wiring            |
-| 7   | `refactor/ui-07-sidebar-files` | sidebar, settings, files, icons                  | sidebar seat boilerplate; duplicate file icons; settings section scaffolding       |
-| 8   | `refactor/ui-08-visual-gates`  | CSS consolidation; visual gates; acceptance      | feature CSS that repeats the shared sheets                                         |
+| PR  | Branch                         | Content                                          | What disappears                                                                                                                                        |
+| --- | ------------------------------ | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1   | `refactor/ui-01-records`       | tool record registration; record key owned once  | per-plugin record key composition; the renderer-then-register two-step                                                                                 |
+| 2   | `refactor/ui-02-main`          | keyed `main` seat; `header.title`; lifecycle fix | the split `app.body` / `page.body` seats; the single-consumer `miniHeader` service                                                                     |
+| 3   | `refactor/ui-03-approval`      | approval renders inside the composer it blocks   | the composer-view takeover, its `priority: 1` key and the pending remove/re-register dance                                                             |
+| 4   | `refactor/ui-04-primitives`    | absorb holdouts into existing primitives         | the second form contract; own pickers, copy buttons, disclosure CSS                                                                                    |
+| 5   | `refactor/ui-05-history`       | history records; code block as a wrapper         | record branches duplicated between row kinds; Markdown copy code                                                                                       |
+| 6   | `refactor/ui-06-composer-nav`  | composer, navigation, identity                   | conversation identity props (`sessionId`, `leafId`, `visit`) read from the existing session and selection services; duplicated composer and nav wiring |
+| 7   | `refactor/ui-07-sidebar-files` | sidebar, settings, files, icons                  | sidebar seat boilerplate; duplicate file icons; settings section scaffolding                                                                           |
+| 8   | `refactor/ui-08-visual-gates`  | CSS consolidation; visual gates; acceptance      | feature CSS that repeats the shared sheets                                                                                                             |
 
 The end number is a direction, and the honest figure is measured when the program lands. If the program lands above 575 KB with no feature removed, that is reported as the outcome, not papered over with an extra deletion or by moving CSS between stages.
 
@@ -99,6 +99,8 @@ The program stops and reports to the user when any of these hold:
 - **One large pull request.** No stage gate, so a wrong architecture direction is discovered only after everything is written against it.
 - **Several parallel branches with independent merges.** The stages share the composition model; parallel merges would make every stage rebase against a model that is still moving.
 - **Adopt every DSH mechanism.** Chain keys, HOC, scopes and Factory are proven in DSH, but this repository has no consumer for several of them. Adding them unused would grow the client, not reduce it.
+- **Extract the right panel into its own package.** It is 512 lines of geometry over a generic owner key; moving it changes no dependency and the frame still hosts it.
+- **Session scope providers.** Identity is already readable from `miniSessions.current` and `miniSelection`; a provider plus a hook would be a third channel for two fields.
 
 ## Consequences
 
