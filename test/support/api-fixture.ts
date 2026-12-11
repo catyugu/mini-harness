@@ -36,7 +36,7 @@ export async function fixture(
   await prepare?.(paths);
   const server = (app = await createMiniHarnessServer(paths));
   const base = 'http://127.0.0.1:' + (await server.listen(0));
-  const headers = { Authorization: 'Bearer ' + server.token, 'Content-Type': 'application/json' };
+  const headers = { Authorization: 'Bearer ' + (await server.token()), 'Content-Type': 'application/json' };
   const request = async (
     path: string,
     method = 'GET',

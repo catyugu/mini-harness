@@ -105,7 +105,7 @@ export async function lockInstance(home: string, control?: InstanceControl): Pro
     }
   }
   try {
-    if (key) writeLocalSecret(keyFile, `${selected}:${key}`);
+    if (key) await writeLocalSecret(keyFile, `${selected}:${key}`);
   } catch (error) {
     await close();
     throw error;
@@ -166,7 +166,7 @@ export async function requestInstance(
   home: string,
   operation: Operation,
 ): Promise<InstanceStatus | undefined> {
-  const credential = readLocalSecret(join(home, controlFile));
+  const credential = await readLocalSecret(join(home, controlFile));
   if (!credential) return;
   const match = controlFormat.exec(credential);
   const address = match && lockAddresses(home)[Number(match[1])];

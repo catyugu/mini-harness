@@ -8,12 +8,12 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { readJson } from '@mini-harness/platform/json';
-import { readLocalSecret } from '@mini-harness/platform/local-secret';
+import { LocalSecretProtectionError, readLocalSecret } from '@mini-harness/platform/local-secret';
 import { getPaths, ensurePaths } from '@mini-harness/platform/paths';
 import { instanceHolder, lockInstance, requestInstance } from '@mini-harness/host/process';
 
 const executable = fileURLToPath(import.meta.url);
-/** The Web plugin's credential store, encrypted for the current user by `writeLocalSecret`. */
+/** The Web plugin's credential store, protected for the current user by `writeLocalSecret`. */
 const credentialFile = 'instance-credential.json';
 const credentialFormat = /^[a-f0-9]{64}$/;
 
@@ -324,7 +324,10 @@ async function main() {
         console.log(line);
         return;
       }
-      const credential = readLocalSecret(join(paths.home, credentialFile));
+      const credential = await readLocalSecret(join(paths.home, credentialFile)).catch((error) => {
+        if (error instanceof LocalSecretProtectionError) return undefined;
+        throw error;
+      });
       if (!credential || !credentialFormat.test(credential)) {
         console.log(line);
         console.error(

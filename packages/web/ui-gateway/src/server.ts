@@ -108,7 +108,7 @@ function openAsset(path: string) {
   }
 }
 
-export function webServer(ctx: Context, token: () => string, shutdown: () => void) {
+export function webServer(ctx: Context, token: () => Promise<string>, shutdown: () => void) {
   const routes = ctx.harnessRoutes;
   routes.register(shutdownEndpoint, (_, { response }) => {
     response.once('finish', shutdown);
@@ -203,7 +203,7 @@ export function webServer(ctx: Context, token: () => string, shutdown: () => voi
         else res.end();
         return;
       }
-      if (!remote && !authorize(req, token())) throw new HttpError('unauthorized', 'Unauthorized');
+      if (!remote && !authorize(req, await token())) throw new HttpError('unauthorized', 'Unauthorized');
       if (
         !remote &&
         req.method !== 'GET' &&
@@ -243,25 +243,27 @@ export function webServer(ctx: Context, token: () => string, shutdown: () => voi
   });
   server.on('upgrade', (request, socket, head) => {
     const reject = (status: string) => socket.end('HTTP/1.1 ' + status + '\r\nConnection: close\r\n\r\n');
-    if (!authorize(request, token())) {
-      reject('401 Unauthorized');
-      return;
-    }
-    if (request.headers.origin && request.headers.origin !== 'http://' + request.headers.host) {
-      reject('403 Forbidden');
-      return;
-    }
-    if (request.method !== 'GET' || request.headers.upgrade?.toLowerCase() !== 'websocket') {
-      reject('400 Bad Request');
-      return;
-    }
-    if (!upgrades.dispatch((request.url ?? '').replace(/\?.*$/, ''), request, socket, head))
-      reject('404 Not Found');
+    void (async () => {
+      if (!authorize(request, await token())) {
+        reject('401 Unauthorized');
+        return;
+      }
+      if (request.headers.origin && request.headers.origin !== 'http://' + request.headers.host) {
+        reject('403 Forbidden');
+        return;
+      }
+      if (request.method !== 'GET' || request.headers.upgrade?.toLowerCase() !== 'websocket') {
+        reject('400 Bad Request');
+        return;
+      }
+      if (!upgrades.dispatch((request.url ?? '').replace(/\?.*$/, ''), request, socket, head))
+        reject('404 Not Found');
+    })().catch(() => reject('500 Internal Server Error'));
   });
   let closing: Promise<void>;
   return {
     server,
-    get token() {
+    token() {
       return token();
     },
     async listen(port: number) {

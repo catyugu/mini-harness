@@ -74,7 +74,7 @@ const plugin: Plugin.Object = {
         else throw new Error('Unknown Web option: ' + flags[index]);
       }
       if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error('Invalid port');
-      const token = ctx.harnessWebToken(reset);
+      const token = await ctx.harnessWebToken(reset);
       const url = await listen(port);
       openedPorts.set(launch, port);
       const address = url + '/#token=' + token;

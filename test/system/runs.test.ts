@@ -60,7 +60,7 @@ test(
     });
     const port = await app.listen(0);
     const base = 'http://127.0.0.1:' + port;
-    const headers = { Authorization: 'Bearer ' + app.token, 'Content-Type': 'application/json' };
+    const headers = { Authorization: 'Bearer ' + (await app.token()), 'Content-Type': 'application/json' };
     const item = await app.runtime.ctx.harnessSessions.create();
     const controller = new AbortController();
     const start = await fetch(base + '/api/sessions/' + item.id + '/runs', {
@@ -557,7 +557,7 @@ test('append, torn write and fsync failures evict the writer without acknowledgi
     rmSync(root, { recursive: true, force: true });
   });
   const base = 'http://127.0.0.1:' + (await app.listen(0));
-  const headers = { Authorization: 'Bearer ' + app.token };
+  const headers = { Authorization: 'Bearer ' + (await app.token()) };
   const rejected = await app.runtime.ctx.harnessSessions.create();
   for (const invalid of [
     null,

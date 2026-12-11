@@ -39,7 +39,7 @@ test(
     });
     const port = await app.listen(0);
     const base = 'http://127.0.0.1:' + port;
-    const headers = { Authorization: 'Bearer ' + app.token, 'Content-Type': 'application/json' };
+    const headers = { Authorization: 'Bearer ' + (await app.token()), 'Content-Type': 'application/json' };
     const get = (path: string) => fetch(base + path, { headers });
     const post = (path: string, payload: unknown) =>
       fetch(base + path, {
@@ -154,7 +154,10 @@ test(
     // Use the new server's token after restart.
     const newPort = await app.listen(0);
     const newBase = 'http://127.0.0.1:' + newPort;
-    const nextHeaders = { Authorization: 'Bearer ' + app.token, 'Content-Type': 'application/json' };
+    const nextHeaders = {
+      Authorization: 'Bearer ' + (await app.token()),
+      'Content-Type': 'application/json',
+    };
     const restored = await (await fetch(newBase + sessionPath + '/history', { headers: nextHeaders })).json();
     const metadata = await (await fetch(newBase + sessionPath, { headers: nextHeaders })).json();
     assert.equal(metadata.title, 'Test native integration');

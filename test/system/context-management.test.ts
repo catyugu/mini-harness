@@ -348,7 +348,10 @@ test('session overrides inherit defaults, reject invalid ratios and accept unstr
     const log = restored.runtime.ctx.harnessSessions.log(session.id);
     assert.deepEqual(modelContext(log), compactedContext);
     const url = 'http://127.0.0.1:' + (await restored.listen(0)) + '/api' + path + '/context';
-    const headers = { Authorization: 'Bearer ' + restored.token, 'Content-Type': 'application/json' };
+    const headers = {
+      Authorization: 'Bearer ' + (await restored.token()),
+      'Content-Type': 'application/json',
+    };
     const persisted = await (await fetch(url, { headers })).json();
     assert.deepEqual(persisted.settings, { ...settings, autoCompact: false });
     assert.equal(

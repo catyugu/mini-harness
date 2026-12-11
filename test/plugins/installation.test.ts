@@ -209,7 +209,7 @@ export function apply() {}
 
     app = await createMiniHarnessServer(paths);
     const port = await app.listen(0);
-    const headers = { Authorization: 'Bearer ' + app.token, 'Content-Type': 'application/json' };
+    const headers = { Authorization: 'Bearer ' + (await app.token()), 'Content-Type': 'application/json' };
     const request = (path: string, method = 'GET', body?: object) =>
       fetch('http://127.0.0.1:' + port + '/api' + path, {
         method,

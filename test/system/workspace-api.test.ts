@@ -73,7 +73,9 @@ test('workspace registration, session navigation and scoped tools leave an activ
         ({ name }: { name: string }) => name === 'second-project',
       ),
     );
-    const stream = await fetch(base + '/api/changes', { headers: { Authorization: 'Bearer ' + app.token } });
+    const stream = await fetch(base + '/api/changes', {
+      headers: { Authorization: 'Bearer ' + (await app.token()) },
+    });
     const events = expectPresent(stream.body, 'workspace event stream')
       .pipeThrough(new TextDecoderStream())
       .getReader();
