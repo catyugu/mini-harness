@@ -1,8 +1,11 @@
 import type { SessionSearchResult } from '@mini-harness/sessions/identity';
-import { Button, IconButton } from '@mini-harness/ui-components';
-import type { TranslateNS } from '@mini-harness/ui-slots/browser/api';
+import { useState } from 'react';
+import { Slot } from '@mini-harness/ui-slots/browser/slot';
+import { Button, IconButton, usePopover } from '@mini-harness/ui-components';
+import type { SlotOutlet, SlotProps, TranslateNS } from '@mini-harness/ui-slots/browser/api';
 import type { SessionSummary } from '@mini-harness/conversation/stream';
 import { isRunning } from '@mini-harness/conversation/stream';
+import type { SessionRowProps } from './navigation-api.ts';
 import { terminalResult } from './session-data/receipts.ts';
 
 function highlight(text: string, start: number, end: number) {
@@ -15,7 +18,25 @@ function highlight(text: string, start: number, end: number) {
   );
 }
 
+type Outlet<
+  N extends
+    | 'sidebar.session.row.leading'
+    | 'sidebar.session.row.trailing'
+    | 'sidebar.session.row.hover'
+    | 'sidebar.workspaces.session.row.action'
+    | 'sidebar.workspaces.session.menu.item',
+> = SlotOutlet<SlotProps<N>, undefined, N>;
 export interface SessionTreeOptions {
+  signal: AbortSignal;
+  hasMenu: boolean;
+  hasHover: boolean;
+  outlets: {
+    leading: Outlet<'sidebar.session.row.leading'>;
+    trailing: Outlet<'sidebar.session.row.trailing'>;
+    hover: Outlet<'sidebar.session.row.hover'>;
+    action: Outlet<'sidebar.workspaces.session.row.action'>;
+    menu: Outlet<'sidebar.workspaces.session.menu.item'>;
+  };
   t: TranslateNS<'conversation'>;
   active: string | undefined;
   receipts: ReadonlyMap<string, string>;
@@ -68,6 +89,14 @@ export function SessionTree({
             title={t(status)}
           />
         );
+        const row: SessionRowProps = {
+          sessionId: item.id,
+          title: item.title,
+          workspaceId: item.workspaceId,
+          active,
+          rename: () => options.rename(item),
+          remove: () => options.remove(item),
+        };
         const current = active ? 'page' : undefined;
         return (
           <li key={item.id}>
@@ -99,7 +128,7 @@ export function SessionTree({
                 </>
               ) : (
                 <>
-                  {indicator}
+                  {indicator || <Slot outlet={options.outlets.leading} owner={{ sessionId: item.id }} />}
                   <Button
                     id={'session-' + item.id}
                     variant="quiet"
@@ -109,20 +138,12 @@ export function SessionTree({
                     onClick={() => options.activate(item.id)}
                   >
                     <span className="ui-truncate">{title}</span>
+                    <Slot outlet={options.outlets.trailing} owner={{ sessionId: item.id, active }} />
                   </Button>
                   <div className="session-actions">
-                    <IconButton
-                      id={'rename-' + item.id}
-                      label={t('renameItem', { name: item.title })}
-                      name="edit"
-                      onClick={() => options.rename(item)}
-                    />
-                    <IconButton
-                      id={'delete-' + item.id}
-                      label={t('deleteItem', { name: item.title })}
-                      name="trash"
-                      onClick={() => options.remove(item)}
-                    />
+                    <Slot outlet={options.outlets.action} owner={row} />
+                    {options.hasMenu && <SessionMenu options={options} row={row} />}
+                    {options.hasHover && <SessionHover options={options} item={item} />}
                   </div>
                 </>
               )}
@@ -137,5 +158,50 @@ export function SessionTree({
         );
       })}
     </ul>
+  );
+}
+
+const placement = {};
+function SessionMenu({ options, row }: { options: SessionTreeOptions; row: SessionRowProps }) {
+  const menu = usePopover(options.signal, placement);
+  return (
+    <>
+      <IconButton
+        ref={menu.trigger}
+        name="ellipsis"
+        label={options.t('actionsFor', { name: row.title })}
+        aria-haspopup="menu"
+        onClick={() => menu.show()}
+      />
+      <div ref={menu.panel} className="ui-popover workspace-menu" popover="auto" role="menu">
+        <Slot outlet={options.outlets.menu} owner={{ ...row, dismiss: menu.hide }} />
+      </div>
+    </>
+  );
+}
+function SessionHover({ options, item }: { options: SessionTreeOptions; item: SessionSummary }) {
+  const card = usePopover(options.signal, placement);
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <IconButton
+        ref={card.trigger}
+        name="info"
+        label={options.t('sessionDetails')}
+        onPointerEnter={() => card.show()}
+        onPointerLeave={() => card.hide()}
+        onFocus={() => card.show()}
+        onBlur={() => card.hide()}
+        onClick={() => card.show()}
+      />
+      <div
+        ref={card.panel}
+        className="ui-popover session-hover"
+        popover="manual"
+        onToggle={({ currentTarget }) => setOpen(currentTarget.matches(':popover-open'))}
+      >
+        {open && <Slot outlet={options.outlets.hover} owner={{ sessionId: item.id, summary: item }} />}
+      </div>
+    </>
   );
 }

@@ -1,8 +1,8 @@
-import type { ComponentType } from 'react';
+import type { ViewScope } from '@mini-harness/ui-slots/browser/api';
 import type { LocalizedText } from '@mini-harness/plugin-api/descriptor';
 import { Service, type Context } from 'mini-harness/cordis';
 import { createNotifier } from '@mini-harness/ui-runtime/observable';
-import type { JsonValue, RightPanelEntry, RightTab, RightTabType, RightTabViewProps } from './api.ts';
+import type { JsonValue, RightTab, RightTabType } from './api.ts';
 
 interface TabIdentity {
   type: string;
@@ -28,10 +28,10 @@ interface TabItem {
 }
 
 export interface PanelView {
-  scope: string | undefined;
+  workspaceId: string | undefined;
+  scope: ViewScope;
   tabs: readonly TabItem[];
   active: string | undefined;
-  entries: readonly [id: string, entry: RightPanelEntry][];
   open: boolean;
   focus: number;
 }
@@ -81,18 +81,17 @@ function readPanel(ownerId: string) {
 export function createRightTabs(panelChanged: (focus: boolean) => void, ctx: Context) {
   const signal = ctx.fiber.signal;
   const states = new Map<string, PanelTabs>();
-  const types = new Map<string, Omit<RightTabType<unknown>, 'View'>>();
-  const outlet = ctx.miniSlots.declare('panel.tab', 'keyed');
-  const entries = new Map<string, RightPanelEntry>();
+  const types = new Map<string, RightTabType<unknown>>();
   let scope: string | undefined;
+  let sessionId: string | undefined;
   let emptyOpen = false;
   let nextId = 0;
   const { subscribe, notify } = createNotifier(signal, (error) => ctx.logger.error(error));
   let snapshot: PanelView = {
-    scope: undefined,
+    workspaceId: undefined,
+    scope: { kind: 'root' },
     tabs: [],
     active: undefined,
-    entries: [],
     open: false,
     focus: 0,
   };
@@ -173,7 +172,8 @@ export function createRightTabs(panelChanged: (focus: boolean) => void, ctx: Con
     if (active && panelOpen()) active.resource!.lifetime ??= new AbortController();
 
     snapshot = {
-      scope,
+      workspaceId: scope,
+      scope: sessionId ? { kind: 'session', sessionId } : { kind: 'root' },
       tabs: tabs.map((tab) => {
         const definition = types.get(tab.type)!;
         const { data, lifetime } = tab.resource!;
@@ -186,7 +186,6 @@ export function createRightTabs(panelChanged: (focus: boolean) => void, ctx: Con
         };
       }),
       active: active?.id,
-      entries: scope ? [...entries].sort(([, a], [, b]) => (a.order ?? 0) - (b.order ?? 0)) : [],
       open: panelOpen(),
       focus: snapshot.focus + Number(focus),
     };
@@ -228,8 +227,15 @@ export function createRightTabs(panelChanged: (focus: boolean) => void, ctx: Con
     publish(focus);
   }
 
-  function selectScope(ownerId?: string) {
-    if (scope === ownerId) return;
+  function selectScope(ownerId?: string, selectedSessionId?: string) {
+    if (scope === ownerId) {
+      if (sessionId !== selectedSessionId) {
+        sessionId = selectedSessionId;
+        publish();
+      }
+      return;
+    }
+    sessionId = selectedSessionId;
     for (const tab of current()?.tabs ?? []) unmount(tab);
     const open = !scope && emptyOpen;
     emptyOpen = false;
@@ -310,7 +316,6 @@ export function createRightTabs(panelChanged: (focus: boolean) => void, ctx: Con
   );
 
   return Service.track({
-    outlet,
     subscribe,
     getSnapshot,
     select,
@@ -323,11 +328,7 @@ export function createRightTabs(panelChanged: (focus: boolean) => void, ctx: Con
       if (!type || types.has(type)) throw new Error('Invalid or duplicate tab type: ' + type);
       const caller = Service.caller(this);
       const owner = caller.fiber;
-      const { View, ...metadata } = definition;
-      caller.miniSlots.register('panel.tab', View as ComponentType<RightTabViewProps<unknown>>, {
-        key: type,
-      });
-      types.set(type, metadata as Omit<RightTabType<unknown>, 'View'>);
+      types.set(type, definition as RightTabType<unknown>);
       owner.effect(() => () => {
         types.delete(type);
         for (const [ownerId, target] of states) {
@@ -353,17 +354,6 @@ export function createRightTabs(panelChanged: (focus: boolean) => void, ctx: Con
           if (!owner.signal.aborted) open(type, tab);
         },
       };
-    },
-    contribute(id: string, entry: RightPanelEntry) {
-      Service.caller(this).effect(() => {
-        if (entries.has(id)) throw new Error('Duplicate panel entry: ' + id);
-        entries.set(id, entry);
-        publish();
-        return () => {
-          entries.delete(id);
-          publish();
-        };
-      }, 'Panel entry: ' + id);
     },
   });
 }

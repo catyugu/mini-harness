@@ -1,10 +1,11 @@
 import type { Context } from 'mini-harness/cordis';
-import { Button } from 'mini-harness/ui-components';
+import { Button, Icon, PanelHeader } from 'mini-harness/ui-components';
 import type { DialogViewProps } from 'mini-harness/ui-layout';
 import type {} from 'mini-harness/ui-settings';
 import type {} from 'mini-harness/locale';
-import type { MessageFooterContext } from 'mini-harness/conversation/history';
-import type { SlotViewProps, PropsLocale } from 'mini-harness/ui-slots';
+import type {} from 'mini-harness/conversation/history';
+import type { Observable } from 'mini-harness/ui-runtime/observable';
+import type { SlotViewProps, SlotProps, PropsLocale } from 'mini-harness/ui-slots';
 import { browserPluginId } from 'mini-harness/ui-runtime/config';
 import { remoteCall } from 'mini-harness/ui-runtime/remote';
 import { statusEndpoint } from './web/shared.ts';
@@ -25,7 +26,7 @@ declare module 'mini-harness/ui-slots' {
       | 'send';
   }
 }
-export const inject = ['miniDialogs', 'miniPages', 'miniSettings', 'miniComposer', 'miniSlots', 'locale'];
+export const inject = ['miniDialogs', 'miniComposer', 'miniSlots', 'locale'];
 export async function apply(ctx: Context) {
   ctx.locale.register('example-panel', {
     en: {
@@ -59,20 +60,22 @@ export async function apply(ctx: Context) {
   const modal = ctx.miniDialogs.create<void>(
     { en: 'Example preview', zh: '示例预览' },
     ctx.miniSlots.bind(
-      (_owner: DialogViewProps<void>) => ({}),
+      (_owner: Observable<DialogViewProps<void>>) => ({}),
       function Preview({ t }) {
         return <p role="status">{t('dialog')}</p>;
       },
       'example-panel',
     ),
   );
-  ctx.miniPages.contribute(id + ':example', {
-    title: { en: 'Example panel', zh: '示例面板' },
-    View: ctx.miniSlots.bind(
-      (_: SlotViewProps) => ({ preview: () => modal.open() }),
-      function Panel({ t, preview }: SlotViewProps & PropsLocale<'example-panel'> & { preview(): void }) {
+  const title = { en: 'Example panel', zh: '示例面板' };
+  ctx.miniSlots.register(
+    'main',
+    ctx.miniSlots.bind(
+      (_owner: Observable<SlotViewProps<'root'>>) => ({ preview: () => modal.open() }),
+      function Panel({ preview, t, text }) {
         return (
-          <section>
+          <section className="plugin-page ui-content-width">
+            <PanelHeader title={text(title)} />
             <p role="status">{t('ready')}</p>
             <Button variant="primary" onClick={preview}>
               {t('preview')}
@@ -82,28 +85,39 @@ export async function apply(ctx: Context) {
       },
       'example-panel',
     ),
-  });
-  ctx.miniSettings.registerSection({ id: 'browser-panel', title: { en: 'Browser panel', zh: '浏览器面板' } });
+    { key: id + ':example' },
+  );
   ctx.miniSlots.register(
-    'settings.section.browser-panel',
+    'sidebar.panellist',
+    function ExampleIcon() {
+      return <Icon name="plugin" />;
+    },
+    { id: id + ':example', metadata: { title, icon: 'plugin' } },
+  );
+  ctx.miniSlots.register(
+    'settings.section',
     ctx.miniSlots.bind(
-      (_: SlotViewProps) => ({ enabled: status.replaceComposer }),
-      function Settings({ enabled, t }: SlotViewProps & PropsLocale<'example-panel'> & { enabled: boolean }) {
+      (_owner: Observable<SlotProps<'settings.section'>>) => ({ enabled: status.replaceComposer }),
+      function Settings({ enabled, t }) {
         return <p role="status">{t(enabled ? 'enabled' : 'optional')}</p>;
       },
       'example-panel',
     ),
-    { key: id + ':info' },
+    { id: 'browser-panel', metadata: { title: { en: 'Browser panel', zh: '浏览器面板' } } },
   );
   ctx.miniSlots.register(
-    'conversation.message-footer',
+    'conversation.chat.assistant-actions',
     ctx.miniSlots.bind(
-      (owner: MessageFooterContext) => ({ insert: () => ctx.miniComposer.insert(owner.target.rawText) }),
+      (owner: Observable<SlotProps<'conversation.chat.assistant-actions'>>, signal) => {
+        const composer = ctx.miniComposer.forScope(owner.getSnapshot().scope, signal);
+        return { insert: () => composer.insert(owner.getSnapshot().target.rawText) };
+      },
       function Footer({
         target,
         insert,
         t,
-      }: MessageFooterContext & PropsLocale<'example-panel'> & { insert(): void }) {
+      }: SlotProps<'conversation.chat.assistant-actions'> &
+        PropsLocale<'example-panel'> & { insert(): void }) {
         return target.type === 'assistant-turn' && target.rawText ? (
           <Button title={t('useMessage')} onClick={insert}>
             {t('useMessage')}
@@ -112,6 +126,6 @@ export async function apply(ctx: Context) {
       },
       'example-panel',
     ),
-    { key: id + ':use-message' },
+    { id: id + ':use-message' },
   );
 }

@@ -1,6 +1,6 @@
 import './style.css';
 import { Slot } from '@mini-harness/ui-slots/browser/slot';
-import type { SlotViewProps, TranslateNS } from '@mini-harness/ui-slots/browser/api';
+import type { SlotOutlet, SlotProps, SlotViewProps, TranslateNS } from '@mini-harness/ui-slots/browser/api';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { remoteCall } from '@mini-harness/ui-runtime/remote';
 import type { Context } from 'mini-harness/cordis';
@@ -8,14 +8,14 @@ import type { PluginMetadata } from '@mini-harness/plugins/metadata';
 import { pluginEndpoints } from '@mini-harness/plugins/endpoints';
 import { patchSettings } from '@mini-harness/settings/endpoints';
 import { RemoteStore } from '@mini-harness/ui-runtime/remote-store';
-import { createNotifier } from '@mini-harness/ui-runtime/observable';
-import { Button, Icon } from '@mini-harness/ui-components';
+import { createNotifier, type Observable } from '@mini-harness/ui-runtime/observable';
+import { Button, Icon, PanelHeader, usePopover } from '@mini-harness/ui-components';
 import { en, zh } from './locale.ts';
+import type { PluginBundle, PluginSubject } from './api.ts';
 
 const optional = (item: PluginMetadata) => !item.id.startsWith('core:');
 interface ControlState {
   pending?: { id: string; enabled: boolean };
-  visit: number;
 }
 type Outcome = { kind: 'savedServer' | 'failedToStart' | 'error'; error: unknown } | null;
 function outcomeText(value: Outcome, t: TranslateNS<'plugins'>, formatError: (error: unknown) => string) {
@@ -63,12 +63,12 @@ function Toggle({
 
 const setup = async (ctx: Context) => {
   ctx.locale.register('plugins', { en, zh });
-  const { miniPages: pages, miniSettings: settings, miniBrowserProfile: browserProfile } = ctx;
+  const { miniSlots: slots, miniBrowserProfile: browserProfile } = ctx;
   const plugins = new RemoteStore(ctx.fiber.signal, () => remoteCall(ctx, pluginEndpoints.list, {}));
   await plugins.refresh();
   ctx.miniProjections.register('plugins', plugins);
   const notifications = createNotifier(ctx.fiber.signal, (error) => ctx.logger.error(error));
-  let state: ControlState = { visit: 0 };
+  let state: ControlState = {};
   const controls = {
     getSnapshot: () => state,
     subscribe: notifications.subscribe,
@@ -117,7 +117,7 @@ const setup = async (ctx: Context) => {
   }
 
   const Builtins = ctx.miniSlots.bind(
-    (_owner: SlotViewProps) => ({ hooks: { plugins, controls }, setEnabled }),
+    (_owner: Observable<SlotViewProps<'root'>>) => ({ hooks: { plugins, controls }, setEnabled }),
     function Builtins({ signal, usePlugins, useControls, setEnabled, t, text, formatError }) {
       const snapshot = usePlugins((value) => value);
       const pending = useControls((value) => value.pending);
@@ -172,54 +172,187 @@ const setup = async (ctx: Context) => {
     'plugins',
   );
 
-  const configuration = settings.plugins;
-  const Configuration = ({ id, signal }: { id: string; signal: AbortSignal }) => (
-    <Slot outlet={configuration} entryKey={id} signal={signal} />
-  );
-  const Catalog = ctx.miniSlots.bind(
-    (_owner: SlotViewProps) => ({
-      hooks: { plugins, controls, configuration, failures: browserProfile.failures },
+  const Catalog = slots.bind(
+    (_owner: Observable<SlotProps<'main'>>) => ({
+      hooks: {
+        plugins,
+        controls,
+        failures: browserProfile.failures,
+        configuration: slots.outlet('plugins.row.config'),
+        tabs: slots.outlet('plugins.tab'),
+        items: slots.outlet('plugins.item'),
+        addActions: slots.outlet('plugins.add.actions'),
+      },
+      outlets: {
+        configuration: slots.outlet('plugins.row.config'),
+        tabs: slots.outlet('plugins.tab'),
+        items: slots.outlet('plugins.item'),
+        add: slots.outlet('plugins.add.actions'),
+        activation: slots.outlet('plugins.bundle.activation'),
+        bundle: slots.outlet('plugins.bundle.config'),
+        actions: slots.outlet('plugins.detail.actions'),
+        badges: slots.outlet('plugins.detail.badge'),
+        sections: slots.outlet('plugins.detail.section'),
+      },
       setEnabled,
-      Configuration,
+      refresh: () => plugins.refresh(),
     }),
     function Catalog({
       signal,
       usePlugins,
       useControls,
-      useConfiguration,
       useFailures,
+      useConfiguration,
+      useTabs,
+      useItems,
+      useAddActions,
+      outlets,
       setEnabled,
-      Configuration,
+      refresh,
       t,
       text,
       formatError,
     }) {
       const snapshot = usePlugins((value) => value);
-      const { pending } = useControls((value) => value);
+      const pending = useControls((value) => value.pending);
       const failures = useFailures((value) => value);
-      const views = useConfiguration((value) => value);
-      const [detail, setDetail] = useState<string>();
+      const configs = useConfiguration((value) => value);
+      const tabs = useTabs((value) => value);
+      const items = useItems((value) => value);
+      const hasAddActions = useAddActions((value) => value.length > 0);
+      const [detail, setDetail] = useState<{ kind: 'row' | 'bundle' | 'item'; id: string }>();
+      const [tab, setTab] = useState<string>();
+      const [page, setPage] = useState<string>();
+      const [activation, setActivation] = useState<string>();
       const [status, setStatus] = useState<Outcome>(null);
-      const entry = snapshot.find(({ id }) => id === detail);
       const back = useRef<HTMLButtonElement>(null);
       const previous = useRef<string>(undefined);
       const content = useRef<HTMLDivElement>(null);
+      const bundles: PluginBundle[] = [];
+      for (const plugin of snapshot.filter((plugin) => plugin.external)) {
+        const id = plugin.module ?? plugin.id;
+        const bundle = bundles.find((bundle) => bundle.id === id);
+        if (bundle) bundle.entries = [...bundle.entries, plugin];
+        else bundles.push({ id, entries: [plugin] });
+      }
+      const entry = snapshot.find((plugin) => detail?.kind === 'row' && plugin.id === detail.id);
+      const bundle = bundles.find((bundle) => detail?.kind === 'bundle' && bundle.id === detail.id);
+      const item = items.find((item) => detail?.kind === 'item' && item.identity === detail.id);
+      let subject: PluginSubject | undefined;
+      if (entry) subject = { kind: 'row', plugin: entry };
+      else if (bundle) subject = { kind: 'bundle', bundle };
+      else if (item) subject = { kind: 'item', id: item.identity };
+      const activeTab = tabs.find((item) => item.identity === tab);
+      const activating = bundles.find((bundle) => bundle.id === activation);
       useLayoutEffect(() => {
-        if (entry) {
-          previous.current = entry.id;
+        if (detail) {
+          previous.current = detail.id;
           back.current?.focus();
         } else if (previous.current)
           content.current
             ?.querySelector<HTMLButtonElement>('[data-plugin-row="' + CSS.escape(previous.current) + '"]')
             ?.focus();
-      }, [entry?.id]);
-      const groups = [
-        {
-          id: 'builtinConfiguration' as const,
-          items: snapshot.filter((plugin) => !plugin.external && views.some(({ key }) => key === plugin.id)),
-        },
-        { id: 'localPlugins' as const, items: snapshot.filter((plugin) => plugin.external) },
-      ];
+      }, [detail]);
+      const openPlugin = (id: string) => {
+        setTab(undefined);
+        setPage(undefined);
+        setDetail({ kind: 'row', id });
+      };
+      function row(plugin: PluginMetadata) {
+        const description = failures.get(plugin.id) ?? plugin.error ?? text(plugin.description);
+        return (
+          <article className="catalog-row" key={plugin.id}>
+            <button
+              className="catalog-description ui-list-item"
+              type="button"
+              data-plugin-row={plugin.id}
+              aria-label={t('pluginSettings', { name: text(plugin.title) })}
+              disabled={Boolean(pending)}
+              onClick={() => {
+                setStatus(null);
+                openPlugin(plugin.id);
+              }}
+            >
+              <span className="plugin-symbol">
+                <Icon name={plugin.icon ?? 'plugin'} />
+              </span>
+              <span>
+                <strong>{text(plugin.title)}</strong>
+                <small hidden={!description}>{description}</small>
+              </span>
+            </button>
+            {plugin.external && (
+              <Toggle
+                plugin={plugin}
+                title={text(plugin.title)}
+                signal={signal}
+                pending={pending}
+                setEnabled={async (id, enabled, lifetime) => {
+                  const outcome = await setEnabled(id, enabled, lifetime);
+                  if (enabled && !outcome && !lifetime.aborted) setActivation(plugin.module ?? plugin.id);
+                  return outcome;
+                }}
+                outcome={setStatus}
+              />
+            )}
+          </article>
+        );
+      }
+      function detailBody() {
+        if (entry)
+          return (
+            <>
+              <PanelHeader
+                title={
+                  <>
+                    {text(entry.title)}
+                    <Slot outlet={outlets.badges} owner={{ subject: { kind: 'row', plugin: entry } }} />
+                  </>
+                }
+                description={text(entry.description)}
+                actions={
+                  <Slot outlet={outlets.actions} owner={{ subject: { kind: 'row', plugin: entry } }} />
+                }
+              />
+              <p className="hint">{failures.get(entry.id) ?? entry.error}</p>
+              <Slot outlet={outlets.configuration} entryKey={entry.id} owner={{ view: 'page' }} />
+            </>
+          );
+        if (bundle)
+          return (
+            <>
+              <PanelHeader
+                title={
+                  <>
+                    {bundle.id}
+                    <Slot outlet={outlets.badges} owner={{ subject: { kind: 'bundle', bundle } }} />
+                  </>
+                }
+                actions={<Slot outlet={outlets.actions} owner={{ subject: { kind: 'bundle', bundle } }} />}
+              />
+              <Slot outlet={outlets.bundle} entryKey={bundle.id} owner={{ view: 'page', bundle }} />
+              {bundle.entries.map(row)}
+            </>
+          );
+        if (item)
+          return (
+            <>
+              <PanelHeader
+                title={
+                  <>
+                    {text(item.metadata.title)}
+                    <Slot outlet={outlets.badges} owner={{ subject: { kind: 'item', id: item.identity } }} />
+                  </>
+                }
+                actions={
+                  <Slot outlet={outlets.actions} owner={{ subject: { kind: 'item', id: item.identity } }} />
+                }
+              />
+              <Slot outlet={outlets.items} only={item.identity} owner={{ view: 'page' }} />
+            </>
+          );
+        return null;
+      }
       return (
         <section
           id="pluginCatalog"
@@ -227,15 +360,34 @@ const setup = async (ctx: Context) => {
           tabIndex={-1}
           aria-label={t('pluginCatalog')}
         >
-          <header className="catalog-header" hidden={Boolean(entry)}>
-            <h1>{t('plugins')}</h1>
-            <p className="hint">{t('introduction')}</p>
-          </header>
+          {!subject && !page && (
+            <PanelHeader
+              title={t('plugins')}
+              description={t('introduction')}
+              actions={
+                hasAddActions && <AddActions outlet={outlets.add} signal={signal} label={t('addPlugin')} />
+              }
+            />
+          )}
           <p className="hint catalog-status" role="status">
             {outcomeText(status, t, formatError)}
           </p>
+          {activating && (
+            <Slot
+              outlet={outlets.activation}
+              entryKey={activating.id}
+              owner={{
+                bundle: activating,
+                dismiss: () => setActivation(undefined),
+                openDetails: () => {
+                  setActivation(undefined);
+                  setDetail({ kind: 'bundle', id: activating.id });
+                },
+              }}
+            />
+          )}
           <div className="catalog-content" ref={content}>
-            {entry ? (
+            {subject ? (
               <section className="catalog-detail">
                 <Button
                   ref={back}
@@ -246,117 +398,139 @@ const setup = async (ctx: Context) => {
                   <Icon name="chevron" />
                   {t('allPlugins')}
                 </Button>
-                <header className="catalog-detail-header">
-                  <div className="plugin-symbol">
-                    <Icon name={entry.icon ?? 'plugin'} />
-                  </div>
-                  <h1>{text(entry.title)}</h1>
-                  <p className="hint">{text(entry.description)}</p>
-                </header>
-                <p className="hint">{failures.get(entry.id) ?? entry.error}</p>
-                <Configuration key={entry.id} id={entry.id} signal={signal} />
+                {detailBody()}
+                <Slot outlet={outlets.sections} owner={{ subject }} />
               </section>
             ) : (
-              groups.map((group) => (
-                <section className="catalog-group" key={group.id}>
-                  <h2>{t(group.id)}</h2>
-                  {!group.items.length && <p className="hint">{t('empty')}</p>}
-                  {group.items.map((plugin) => {
-                    const description = failures.get(plugin.id) ?? plugin.error ?? text(plugin.description);
-                    return (
-                      <article className="catalog-row" key={plugin.id}>
-                        <button
-                          className="catalog-description ui-list-item"
-                          type="button"
-                          data-plugin-row={plugin.id}
-                          aria-label={t('pluginSettings', { name: text(plugin.title) })}
-                          disabled={Boolean(pending)}
-                          onClick={() => {
-                            setStatus(null);
-                            setDetail(plugin.id);
-                          }}
-                        >
-                          <span className="plugin-symbol">
-                            <Icon name={plugin.icon ?? 'plugin'} />
-                          </span>
-                          <span>
-                            <strong>{text(plugin.title)}</strong>
-                            <small hidden={!description}>{description}</small>
-                          </span>
-                        </button>
-                        {plugin.external && (
-                          <Toggle
-                            plugin={plugin}
-                            title={text(plugin.title)}
-                            signal={signal}
-                            pending={pending}
-                            setEnabled={setEnabled}
-                            outcome={setStatus}
-                          />
-                        )}
+              <>
+                {!!tabs.length && !page && (
+                  <div className="ui-actions" role="tablist" aria-label={t('plugins')}>
+                    <Button role="tab" aria-selected={!activeTab} onClick={() => setTab(undefined)}>
+                      {t('installed')}
+                    </Button>
+                    {tabs.map(({ identity, metadata }) => (
+                      <Button
+                        key={identity}
+                        role="tab"
+                        aria-selected={activeTab?.identity === identity}
+                        onClick={() => setTab(identity)}
+                      >
+                        {text(metadata.title)}
+                      </Button>
+                    ))}
+                  </div>
+                )}
+                {activeTab ? (
+                  <>
+                    {page && (
+                      <Button variant="quiet" onClick={() => setPage(undefined)}>
+                        <Icon name="chevron" />
+                        {text(activeTab.metadata.title)}
+                      </Button>
+                    )}
+                    <Slot
+                      outlet={outlets.tabs}
+                      only={activeTab.identity}
+                      owner={{
+                        page,
+                        openPage: setPage,
+                        closePage: () => setPage(undefined),
+                        openPlugin,
+                        refresh,
+                      }}
+                    />
+                  </>
+                ) : (
+                  <>
+                    <section className="catalog-group">
+                      <h2>{t('builtinConfiguration')}</h2>
+                      {snapshot
+                        .filter((plugin) => !plugin.external && configs.some(({ key }) => key === plugin.id))
+                        .map(row)}
+                    </section>
+                    <section className="catalog-group">
+                      <h2>{t('localPlugins')}</h2>
+                      {!bundles.length && <p className="hint">{t('empty')}</p>}
+                      {bundles.map((bundle) => (
+                        <div key={bundle.id}>
+                          <Button
+                            variant="quiet"
+                            className="catalog-bundle"
+                            onClick={() => setDetail({ kind: 'bundle', id: bundle.id })}
+                          >
+                            {bundle.id}
+                          </Button>
+                          {bundle.entries.map(row)}
+                        </div>
+                      ))}
+                    </section>
+                    {items.map(({ identity, metadata }) => (
+                      <article key={identity} className="catalog-row">
+                        <Button variant="quiet" onClick={() => setDetail({ kind: 'item', id: identity })}>
+                          <strong>{text(metadata.title)}</strong>
+                          {metadata.description && <small>{text(metadata.description)}</small>}
+                          <Slot outlet={outlets.items} only={identity} owner={{ view: 'summary' }} />
+                        </Button>
                       </article>
-                    );
-                  })}
-                </section>
-              ))
+                    ))}
+                  </>
+                )}
+              </>
             )}
           </div>
         </section>
       );
     },
     'plugins',
-    ['settings.plugin'],
   );
-  const ButtonView = ctx.miniSlots.bind(
-    (_owner: SlotViewProps) => ({
-      hooks: { pages },
-      open() {
-        publish({ ...state, visit: state.visit + 1 });
-        pages.open('plugins');
-      },
-    }),
-    function PluginsButton({ signal, usePages, open, t }) {
-      const selected = usePages((value) => value);
-      return (
-        <Button
-          variant="quiet"
-          className="ui-nav-action"
-          aria-label={t('browsePlugins')}
-          aria-controls="pluginCatalog"
-          aria-current={selected === 'plugins' ? 'page' : undefined}
-          onClick={() => {
-            if (!signal.aborted) open();
-          }}
-        >
-          <Icon name="plugin" />
-          <span className="ui-nav-label ui-truncate">{t('plugins')}</span>
-        </Button>
-      );
+  slots.register('main', Catalog, {
+    key: 'plugins',
+    children: {
+      'plugins.add.actions': { kind: 'list', scope: 'root' },
+      'plugins.tab': { kind: 'list', scope: 'root' },
+      'plugins.item': { kind: 'list', scope: 'root' },
+      'plugins.bundle.activation': { kind: 'keyed', scope: 'root' },
+      'plugins.bundle.config': { kind: 'keyed', scope: 'root' },
+      'plugins.row.config': { kind: 'keyed', scope: 'root' },
+      'plugins.detail.actions': { kind: 'list', scope: 'root' },
+      'plugins.detail.badge': { kind: 'list', scope: 'root' },
+      'plugins.detail.section': { kind: 'list', scope: 'root' },
     },
-    'plugins',
-  );
-  ctx.miniSlots.register('sidebar.actions', ButtonView, { key: 'plugins', order: -10 });
-  pages.register(
-    'plugins',
-    ctx.miniSlots.bind(
-      (_owner: SlotViewProps) => ({ hooks: { controls }, Catalog }),
-      function PluginsPage({ signal, useControls, Catalog }) {
-        const visit = useControls((value) => value.visit);
-        return <Catalog key={visit} signal={signal} />;
-      },
-      'plugins',
-    ),
-  );
-  settings.registerSection({
-    id: 'built-in-plugins',
-    title: { en: 'Built-in plugins', zh: '内置插件' },
-    icon: 'plugin',
-    order: 30,
   });
-  ctx.miniSlots.register('settings.section.built-in-plugins', Builtins, { key: 'built-in-plugins' });
+  slots.register(
+    'sidebar.panellist',
+    function PluginsIcon() {
+      return <Icon name="plugin" />;
+    },
+    { id: 'plugins', order: -10, metadata: { title: { en: 'Plugins', zh: '插件' }, icon: 'plugin' } },
+  );
+  slots.register('settings.section', Builtins, {
+    id: 'built-in-plugins',
+    order: 30,
+    metadata: { title: { en: 'Built-in plugins', zh: '内置插件' }, icon: 'plugin' },
+  });
 };
+export default { inject: ['miniProjections', 'miniBrowserProfile', 'miniSlots', 'locale'], apply: setup };
 
-export default {
-  inject: ['miniProjections', 'miniSettings', 'miniPages', 'miniBrowserProfile', 'miniSlots', 'locale'],
-  apply: setup,
-};
+const menuPlacement = {};
+function AddActions({
+  outlet,
+  signal,
+  label,
+}: {
+  outlet: SlotOutlet<SlotProps<'plugins.add.actions'>, undefined, 'plugins.add.actions'>;
+  signal: AbortSignal;
+  label: string;
+}) {
+  const add = usePopover(signal, menuPlacement);
+  return (
+    <>
+      <Button ref={add.trigger} variant="quiet" aria-haspopup="menu" onClick={() => add.show()}>
+        {label}
+      </Button>
+      <div ref={add.panel} className="ui-popover" popover="auto" role="menu">
+        <Slot outlet={outlet} owner={{ dismiss: add.hide }} />
+      </div>
+    </>
+  );
+}

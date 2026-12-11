@@ -1,173 +1,320 @@
 import './style.css';
 import { Slot } from '@mini-harness/ui-slots/browser/slot';
 import { useLayoutEffect, useRef } from 'react';
-import { Service, type Context } from 'mini-harness/cordis';
-import { Button, openModal, Icon, IconButton } from '@mini-harness/ui-components';
-import type { SlotViewProps } from '@mini-harness/ui-slots/browser/api';
-import { createNotifier } from '@mini-harness/ui-runtime/observable';
-import { SettingsSections } from './registry.ts';
-import type { SettingsSection } from './api.ts';
+import type { Context } from 'mini-harness/cordis';
+import { Button, openModal, Icon } from '@mini-harness/ui-components';
+import type { FactoryViewProps, SlotProps, SlotViewProps } from '@mini-harness/ui-slots/browser/api';
+import { createNotifier, type Observable } from '@mini-harness/ui-runtime/observable';
 import { en, zh } from './locale.ts';
+import type {} from './api.ts';
 
 interface DialogState {
   selected: string | undefined;
   detail: boolean;
   lifetime: AbortController;
 }
-
 function setup(ctx: Context) {
   ctx.locale.register('settings', { en, zh });
-  const sections = new SettingsSections(ctx);
-  const plugins = ctx.miniSlots.declare('settings.plugin', 'keyed');
+  const slots = ctx.miniSlots;
   const { subscribe, notify } = createNotifier(ctx.fiber.signal, (error) => ctx.logger.error(error));
-  let state: DialogState | undefined;
-  const source = {
-    getSnapshot: () => state,
-    subscribe,
+  let state: { dialog: DialogState | undefined; completed: ReadonlySet<string>; step: string | undefined } = {
+    dialog: undefined,
+    completed: new Set(),
+    step: undefined,
   };
-  function update(next?: DialogState) {
-    state = next;
+  const source = { getSnapshot: () => state, subscribe };
+  function update(dialog: DialogState | undefined) {
+    state = { ...state, dialog };
     notify();
   }
   function open(id?: string) {
-    const selected = sections.getSnapshot().some(({ section }) => section.id === id) ? id : undefined;
-    update({ selected, detail: selected !== undefined, lifetime: state?.lifetime ?? new AbortController() });
+    update({
+      selected: id,
+      detail: id !== undefined,
+      lifetime: state.dialog?.lifetime ?? new AbortController(),
+    });
   }
-  function close(lifetime: AbortController) {
-    if (state?.lifetime !== lifetime) return;
-    lifetime.abort();
-    update();
+  function close() {
+    state.dialog?.lifetime.abort();
+    update(undefined);
   }
-  ctx.provide(
-    'miniSettings',
-    Service.track({
-      sections,
-      plugins,
-      open,
-      registerSection(section: SettingsSection) {
-        sections.registerSection(Service.caller(this), section);
+  function openOnboarding(step: string) {
+    state = { ...state, step };
+    notify();
+  }
+  function complete(step: string) {
+    state = { ...state, step: undefined, completed: new Set([...state.completed, step]) };
+    notify();
+  }
+  ctx.provide('miniSettings', { open });
+  slots.registerFactory(
+    'settings.section.view',
+    slots.bind(
+      (_owner: Observable<FactoryViewProps<'settings.section.view'>>) => ({
+        outlet: slots.outlet('settings.section'),
+      }),
+      function Section({ id, close, outlet, signal }) {
+        return <Slot outlet={outlet} only={id} signal={signal} owner={{ close }} />;
       },
-    }),
+      'settings',
+    ),
+    { scope: 'root', slots: {}, children: { 'settings.section': { kind: 'list', scope: 'root' } } },
   );
-  ctx.miniSettings.registerSection({
-    id: 'general',
-    title: { en: 'General', zh: '通用' },
-    icon: 'settings',
-    order: 10,
-  });
-
-  const Launcher = ctx.miniSlots.bind(
-    (_owner: SlotViewProps) => ({
-      open: () => {
+  const Sidebar = slots.bind(
+    (_owner: Observable<SlotProps<'sidebar.settings'>>) => ({
+      hooks: { state: source },
+      openSettings: (id?: string) => {
         ctx.miniLayout.closeDrawer();
-        open();
+        open(id);
+      },
+      openOnboarding,
+      outlets: {
+        launcher: slots.outlet('settings.launcher'),
+        notice: slots.outlet('settings.notice'),
+        trigger: slots.outlet('settings.trigger'),
       },
     }),
-    function SettingsLauncher({ open, t }) {
+    function SettingsLauncher({ wide, useState, openSettings, openOnboarding, outlets, t }) {
+      const settingsOpen = useState((value) => value.dialog !== undefined);
       return (
-        <Button className="ui-nav-action" variant="quiet" aria-label={t('settings')} onClick={open}>
-          <Icon name="settings" />
-          <span className="ui-nav-label ui-truncate">{t('settings')}</span>
-        </Button>
+        <>
+          <Slot outlet={outlets.notice} owner={{ openSettings }} />
+          <Slot outlet={outlets.launcher} owner={{ wide, settingsOpen, openSettings, openOnboarding }} />
+          <Button
+            className="ui-nav-action"
+            variant="quiet"
+            aria-label={t('settings')}
+            onClick={() => openSettings()}
+          >
+            <Slot
+              outlet={outlets.trigger}
+              owner={{ wide }}
+              fallback={
+                <>
+                  <Icon name="settings" />
+                  <span className="ui-nav-label ui-truncate">{t('settings')}</span>
+                </>
+              }
+            />
+          </Button>
+        </>
       );
     },
     'settings',
   );
-  ctx.miniSlots.register('sidebar.footer', Launcher, { key: 'settings' });
-
-  const Dialog = ctx.miniSlots.bind(
-    (_owner: SlotViewProps) => ({ hooks: { dialog: source, sections }, close, update }),
-    function SettingsDialog({ useDialog, useSections, close, update, t, text }) {
-      const current = useDialog((value) => value);
-      const groups = useSections((value) => value);
+  slots.register('sidebar.settings', Sidebar, {
+    children: {
+      'settings.launcher': { kind: 'single', scope: 'root' },
+      'settings.notice': { kind: 'single', scope: 'root' },
+      'settings.trigger': { kind: 'single', scope: 'root' },
+    },
+  });
+  const Dialog = slots.bind(
+    (_owner: Observable<SlotViewProps<'root'>>) => ({
+      hooks: {
+        state: source,
+        sections: slots.outlet('settings.section'),
+        steps: slots.outlet('settings.onboarding'),
+      },
+      Section: slots.factory('settings.section.view'),
+      outlets: {
+        header: slots.outlet('settings.header'),
+        action: slots.outlet('settings.action'),
+        close: slots.outlet('settings.close'),
+        icons: slots.outlet('settings.section.icon'),
+        onboarding: slots.outlet('settings.onboarding'),
+      },
+      close,
+      update,
+      open,
+      complete,
+    }),
+    function SettingsDialog({
+      useState,
+      useSections,
+      useSteps,
+      Section,
+      outlets,
+      close,
+      update,
+      open,
+      complete,
+      t,
+      text,
+    }) {
+      const state = useState((value) => value);
+      const current = state.dialog;
+      const sections = useSections((value) => value);
+      const steps = useSteps((value) => value);
+      const step =
+        steps.find(({ identity }) => identity === state.step) ??
+        steps.find(({ identity }) => !state.completed.has(identity));
       const dialog = useRef<HTMLDialogElement>(null);
       const back = useRef<HTMLButtonElement>(null);
       const navigation = useRef<HTMLElement>(null);
       const content = useRef<HTMLDivElement>(null);
       useLayoutEffect(() => {
-        if (!current) return;
-        return openModal(dialog.current!);
+        if (current) return openModal(dialog.current!);
       }, [current?.lifetime]);
       useLayoutEffect(() => {
         if (content.current) content.current.scrollTop = 0;
       }, [current?.selected]);
-      if (!current) return null;
-      const { selected, detail, lifetime } = current;
-      const active = groups.some(({ section }) => section.id === selected) ? selected : groups[0]?.section.id;
+      const active = sections.some(({ identity }) => identity === current?.selected)
+        ? current?.selected
+        : sections[0]?.identity;
       return (
-        <dialog
-          id="settingsPanel"
-          className="settings-panel"
-          aria-labelledby="settingsTitle"
-          ref={dialog}
-          onClose={() => {
-            if (!dialog.current!.open) close(lifetime);
-          }}
-        >
-          <header className="ui-dialog-header">
-            <h2 id="settingsTitle">{t('settings')}</h2>
-            <IconButton
-              id="settingsClose"
-              name="close"
-              label={t('closeSettings')}
-              onClick={() => dialog.current?.close()}
+        <>
+          {step && (
+            <Slot
+              outlet={outlets.onboarding}
+              only={step.identity}
+              owner={{ stepId: step.identity, complete: () => complete(step.identity), openSection: open }}
             />
-          </header>
-          <div className={detail ? 'settings-body settings-detail' : 'settings-body'}>
-            <nav className="settings-nav" aria-label={t('settingsSections')} ref={navigation}>
-              {groups.map(({ section }) => (
+          )}
+          {current && (
+            <dialog
+              id="settingsPanel"
+              className="settings-panel"
+              aria-labelledby="settingsTitle"
+              ref={dialog}
+              onClose={() => {
+                if (!dialog.current!.open) close();
+              }}
+            >
+              <header className="ui-dialog-header">
+                <h2 id="settingsTitle">
+                  <Slot outlet={outlets.header} fallback={t('settings')} />
+                </h2>
+                <Slot outlet={outlets.action} />
                 <button
-                  key={section.id}
+                  id="settingsClose"
+                  className="icon-button"
                   type="button"
-                  className="link-button"
-                  aria-current={section.id === active ? 'page' : undefined}
-                  onClick={() => {
-                    update({ lifetime, selected: section.id, detail: true });
-                    requestAnimationFrame(() => back.current?.focus());
-                  }}
+                  onClick={() => dialog.current?.close()}
                 >
-                  <Icon name={section.icon ?? 'plugin'} />
-                  <span className="ui-truncate">{text(section.title)}</span>
+                  <Icon name="close" />
+                  <span className="ui-visually-hidden">
+                    <Slot outlet={outlets.close} fallback={t('closeSettings')} />
+                  </span>
                 </button>
-              ))}
-            </nav>
-            <div className="settings-content">
-              <button
-                id="settingsBack"
-                ref={back}
-                type="button"
-                className="link-button settings-back"
-                onClick={() => {
-                  update({ lifetime, selected, detail: false });
-                  requestAnimationFrame(() =>
-                    navigation.current?.querySelector<HTMLElement>('[aria-current="page"]')?.focus(),
-                  );
-                }}
-              >
-                <Icon name="chevron" /> {t('allSettings')}
-              </button>
-              <div className="settings-scroll settings-sections" ref={content}>
-                {groups.map(({ section, outlet }) => (
-                  <section key={section.id} hidden={section.id !== active}>
-                    <h3>{text(section.title)}</h3>
-                    <div className="settings-contributions">
-                      <Slot outlet={outlet} signal={lifetime.signal} />
-                    </div>
-                  </section>
-                ))}
+              </header>
+              <div className={current.detail ? 'settings-body settings-detail' : 'settings-body'}>
+                <nav className="settings-nav" aria-label={t('settingsSections')} ref={navigation}>
+                  {sections.map(({ identity, metadata }) => (
+                    <button
+                      key={identity}
+                      type="button"
+                      className="link-button"
+                      aria-current={identity === active ? 'page' : undefined}
+                      onClick={() => {
+                        update({ ...current, selected: identity, detail: true });
+                        requestAnimationFrame(() => back.current?.focus());
+                      }}
+                    >
+                      <Slot
+                        outlet={outlets.icons}
+                        only={identity}
+                        owner={{ size: 18, active: identity === active }}
+                        fallback={<Icon name={metadata.icon ?? 'plugin'} />}
+                      />
+                      <span className="ui-truncate">{text(metadata.title)}</span>
+                    </button>
+                  ))}
+                </nav>
+                <div className="settings-content">
+                  <button
+                    id="settingsBack"
+                    ref={back}
+                    type="button"
+                    className="link-button settings-back"
+                    onClick={() => {
+                      update({ ...current, detail: false });
+                      requestAnimationFrame(() =>
+                        navigation.current?.querySelector<HTMLElement>('[aria-current="page"]')?.focus(),
+                      );
+                    }}
+                  >
+                    <Icon name="chevron" />
+                    {t('allSettings')}
+                  </button>
+                  <div className="settings-scroll settings-sections" ref={content}>
+                    {sections.map(({ identity, metadata }) => (
+                      <section key={identity} hidden={identity !== active}>
+                        <h3>{text(metadata.title)}</h3>
+                        <div className="settings-contributions">
+                          <Section id={identity} close={close} signal={current.lifetime.signal} />
+                        </div>
+                      </section>
+                    ))}
+                  </div>
+                </div>
               </div>
-            </div>
-          </div>
-        </dialog>
+            </dialog>
+          )}
+        </>
       );
     },
     'settings',
   );
-  ctx.miniSlots.register('dialog.root', Dialog, {
-    key: 'settings',
-    children: () => sections.getSnapshot().map(({ outlet }) => outlet.name),
+  slots.register('shell.overlay', Dialog, {
+    id: 'settings',
+    children: {
+      'settings.header': { kind: 'single', scope: 'root' },
+      'settings.action': { kind: 'list', scope: 'root' },
+      'settings.close': { kind: 'single', scope: 'root' },
+      'settings.section.icon': { kind: 'list', scope: 'root' },
+      'settings.onboarding': { kind: 'list', scope: 'root' },
+    },
   });
-  ctx.effect(() => () => state?.lifetime.abort());
+  slots.register(
+    'settings.section',
+    slots.bind(
+      (_owner: Observable<SlotProps<'settings.section'>>) => ({
+        groups: slots.outlet('settings.general.group'),
+        items: slots.outlet('settings.general.item'),
+      }),
+      function General({ groups, items }) {
+        return (
+          <>
+            <Slot outlet={groups} />
+            <Slot outlet={items} />
+          </>
+        );
+      },
+      'settings',
+    ),
+    {
+      id: 'general',
+      order: 10,
+      metadata: { title: { en: 'General', zh: '通用' }, icon: 'settings' },
+      children: {
+        'settings.general.group': { kind: 'list', scope: 'root' },
+        'settings.general.item': { kind: 'list', scope: 'root' },
+      },
+    },
+  );
+  for (const [id, order] of ['display', 'interaction', 'notifications', 'data', 'updates'].map(
+    (id, index) => [id, index] as const,
+  )) {
+    const name = `settings.general.group.${id}.item` as
+      | 'settings.general.group.display.item'
+      | 'settings.general.group.interaction.item'
+      | 'settings.general.group.notifications.item'
+      | 'settings.general.group.data.item'
+      | 'settings.general.group.updates.item';
+    const Group = slots.bind(
+      (_owner: Observable<SlotProps<'settings.general.group'>>) => ({ outlet: slots.outlet(name) }),
+      function Group({ outlet }) {
+        return <Slot outlet={outlet} />;
+      },
+      'settings',
+    );
+    slots.register('settings.general.group', Group, {
+      id,
+      order,
+      children: { [name]: { kind: 'list', scope: 'root' } },
+    });
+  }
+  ctx.effect(() => () => state.dialog?.lifetime.abort());
 }
-
 export default { inject: ['miniLayout', 'miniSlots', 'locale'], provide: ['miniSettings'], apply: setup };

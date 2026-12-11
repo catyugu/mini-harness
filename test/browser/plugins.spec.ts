@@ -25,20 +25,19 @@ export function apply(ctx) {
     en: { open: 'Open example settings', displayName: 'Display name', translate: 'Translate section' },
     zh: { open: '打开示例设置', displayName: '显示名称', translate: '切换语言' },
   });
-  ctx.miniSettings.registerSection({ id: 'example', title: { en: 'Example settings', zh: '示例设置' } });
-  ctx.miniSlots.register('sidebar.actions', ctx.miniSlots.bind(() => ({
+  ctx.miniSlots.register('sidebar.footer.action', ctx.miniSlots.bind(() => ({
     open: () => ctx.miniSettings.open('example'),
   }), function Open({ open, t }) {
     return jsx(ui.Button, { children: t('open'), onClick: open });
-  }, 'example'));
-  ctx.miniSlots.register('settings.section.example', ctx.miniSlots.bind(() => ({
+  }, 'example'),{id:'example.open'});
+  ctx.miniSlots.register('settings.section', ctx.miniSlots.bind(() => ({
     translate: () => ctx.locale.setLocale('zh'),
   }), function Preferences({ translate, t }) {
     return jsxs('div', { children: [
       jsxs('label', { className: 'ui-field', children: [jsx('span', { children: t('displayName') }), jsx('input', { 'data-example-name': '' })] }),
       jsx(ui.Button, { onClick: translate, children: t('translate') }),
     ] });
-  }, 'example'), { key: 'preferences' });
+  }, 'example'), {id:'example',metadata:{title:{en:'Example settings',zh:'示例设置'}}});
 }
 `,
       );
@@ -140,7 +139,7 @@ export const provide = ["retryFixture"];
             document.body.dataset.retryEffect = 'released';
           };
         });
-        ctx.miniSlots.register('conversation.composer', () => jsx('button', { children: state.label }));
+        ctx.miniSlots.register('conversation.composer', () => jsx('button', { children: state.label }),{id:'retry-fixture',priority:1000,select:()=>true});
         if (!config.ready) throw new Error('Not ready');
         ctx.provide('retryFixture', state);
       };
@@ -157,7 +156,7 @@ import { Button } from 'mini-harness/ui-components';
 export const inject = ['miniSlots', 'retryFixture'];
 export function apply(ctx) {
   const source = ctx.retryFixture;
-  ctx.miniSlots.register('sidebar.actions', () => jsx(Button, { children: 'Depends on ' + source.label }));
+  ctx.miniSlots.register('sidebar.footer.action', () => jsx(Button, { children: 'Depends on ' + source.label }),{id:'retry-dependent'});
   ctx.effect(() => () => {
     document.body.dataset.retryDependent = source.active ? 'released first' : 'released late';
   });
@@ -216,7 +215,7 @@ import { jsx } from 'react/jsx-runtime';
 import { Button } from 'mini-harness/ui-components';
 export const inject = ['miniSlots'];
 export function apply(ctx) {
-  ctx.miniSlots.register('sidebar.primary', function Replacement({ signal }) {
+  ctx.miniSlots.register('sidebar.session', function Replacement({ signal }) {
     useEffect(() => {
       const controller = new AbortController();
       window.addEventListener('slot-test', () => {
@@ -228,7 +227,19 @@ export function apply(ctx) {
       };
     }, [signal]);
     return jsx(Button, { variant: 'quiet', children: 'Replacement conversation' });
-  }, { key: 'new-conversation', priority: 1 });
+  }, {priority:1});
+  let replacements=[];
+  function restore(){for(const release of replacements.splice(0))release();}
+  function replace(){
+    restore();
+    for(const [name,options] of [['sidebar',{}],['main',{key:'conversation'}],['rightbar',{}]]){
+      replacements.push(ctx.miniSlots.register(name,function WholeRegion({signal}){
+        useEffect(()=>()=>{document.body.dataset.regionDisposed=String(Number(document.body.dataset.regionDisposed??0)+1);},[signal]);
+        return jsx('p',{children:'Replacement '+name});
+      },{...options,priority:100}));
+    }
+  }
+  ctx.miniSlots.register('shell.leading',function RegionControls(){return jsx('div',{children:[jsx(Button,{onClick:replace,children:'Replace complete panels'},'replace'),jsx(Button,{onClick:restore,children:'Restore complete panels'},'restore')]});},{id:'replace-panels'});
 }
 `,
       );
@@ -253,6 +264,14 @@ export function apply(ctx) {
   });
   await openApp(page, host);
   await expect(page.getByRole('button', { name: 'Replacement conversation' })).toBeVisible();
+  await page.locator('#inspectorOpen').click();
+  await page.getByRole('button', { name: 'Replace complete panels' }).click();
+  for (const name of ['sidebar', 'main', 'rightbar'])
+    await expect(page.getByText('Replacement ' + name, { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Restore complete panels' }).click();
+  await expect(page.locator('body')).toHaveAttribute('data-region-disposed', '3');
+  await expect(page.getByRole('button', { name: 'Replacement conversation' })).toBeVisible();
+  await page.locator('#inspectorClose').click();
   const replacement = page.getByRole('textbox', { name: 'Replacement message' });
   const native = page.getByRole('textbox', { name: 'Message', exact: true });
   await expect(native).toHaveCount(0);

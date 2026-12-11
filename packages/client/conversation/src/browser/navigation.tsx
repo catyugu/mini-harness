@@ -1,17 +1,27 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { SessionSearchResult } from '@mini-harness/sessions/identity';
-import type { SlotViewProps, TranslateNS } from '@mini-harness/ui-slots/browser/api';
+import type { SlotProps, TranslateNS } from '@mini-harness/ui-slots/browser/api';
 import type { DialogViewProps } from '@mini-harness/ui-layout/browser/api';
 import type { Context } from 'mini-harness/cordis';
 import type { SessionSummary } from '@mini-harness/conversation/stream';
 import type { WorkspaceRecord } from '@mini-harness/workspaces/record';
 import type { ClientSessions } from './session-data/api.ts';
-import { Button, Icon, IconButton, usePopover, type FloatingOptions } from '@mini-harness/ui-components';
+import {
+  Button,
+  Icon,
+  IconButton,
+  FileTypeIcon,
+  Field,
+  usePopover,
+  type FloatingOptions,
+} from '@mini-harness/ui-components';
 import { en, zh } from './locale.ts';
 import { workspaceDialogs } from './workspace/dialogs.tsx';
+import { Slot } from '@mini-harness/ui-slots/browser/slot';
+import type {} from './navigation-api.ts';
 import { sessionHierarchy, workspaceTree } from './navigation-tree.ts';
 import { SessionTree, type SessionTreeOptions } from './sessions.tsx';
-import { createNotifier } from '@mini-harness/ui-runtime/observable';
+import { createNotifier, type Observable } from '@mini-harness/ui-runtime/observable';
 
 const collapseKey = 'mini-harness-collapsed-workspaces';
 const menuPlacement: FloatingOptions = {};
@@ -129,8 +139,8 @@ export function sessionNavigation(ctx: Context) {
   const rename = miniDialogs.create<SessionSummary>(
     { en: en.renameConversation, zh: zh.renameConversation },
     ctx.miniSlots.bind(
-      (owner: DialogViewProps<SessionSummary>) => ({
-        save: (title: string) => sessionStore.rename(owner.data.id, title),
+      (owner: Observable<DialogViewProps<SessionSummary>>) => ({
+        save: (title: string) => sessionStore.rename(owner.getSnapshot().data.id, title),
       }),
       function Rename({ data, close, signal, save, t, formatError }) {
         const [title, setTitle] = useState(data.title);
@@ -155,8 +165,7 @@ export function sessionNavigation(ctx: Context) {
               }
             }}
           >
-            <label className="ui-field">
-              <span>{t('title')}</span>
+            <Field label={t('title')}>
               <input
                 ref={input}
                 name="title"
@@ -165,7 +174,7 @@ export function sessionNavigation(ctx: Context) {
                 value={title}
                 onChange={({ currentTarget }) => setTitle(currentTarget.value)}
               />
-            </label>
+            </Field>
             <p className="form-error" role="status">
               {status === undefined ? '' : formatError(status)}
             </p>
@@ -179,7 +188,6 @@ export function sessionNavigation(ctx: Context) {
     ),
   );
 
-  const searches = new WeakMap<AbortSignal, ReturnType<typeof createSearch>>();
   function createSearch(signal: AbortSignal) {
     let value: ReadonlyMap<string, SessionSearchResult> = new Map();
     let request: AbortController | undefined;
@@ -222,14 +230,10 @@ export function sessionNavigation(ctx: Context) {
   }
 
   ctx.miniSlots.register(
-    'sidebar.navigation',
+    'sidebar.workspaces',
     ctx.miniSlots.bind(
-      (owner: SlotViewProps) => {
-        let search = searches.get(owner.signal);
-        if (!search) {
-          search = createSearch(owner.signal);
-          searches.set(owner.signal, search);
-        }
+      (_owner: Observable<SlotProps<'sidebar.workspaces'>>, viewSignal) => {
+        const search = createSearch(viewSignal);
         return {
           hooks: {
             sessions: sessionStore,
@@ -237,14 +241,26 @@ export function sessionNavigation(ctx: Context) {
             workspaces: workspaceStore,
             selection: state,
             matches: search,
+            flow: ctx.miniSlots.outlet('sidebar.workspaces.directoryFlow'),
+            rowMenu: ctx.miniSlots.outlet('sidebar.workspaces.session.menu.item'),
+            rowHover: ctx.miniSlots.outlet('sidebar.session.row.hover'),
           },
           search: search.search,
+          flow: ctx.miniSlots.outlet('sidebar.workspaces.directoryFlow'),
+          outlets: {
+            leading: ctx.miniSlots.outlet('sidebar.session.row.leading'),
+            trailing: ctx.miniSlots.outlet('sidebar.session.row.trailing'),
+            hover: ctx.miniSlots.outlet('sidebar.session.row.hover'),
+            menu: ctx.miniSlots.outlet('sidebar.workspaces.session.menu.item'),
+            action: ctx.miniSlots.outlet('sidebar.workspaces.session.row.action'),
+          },
+          createWorkspace: (path: string) => workspaceStore.create(path),
           selectWorkspace,
           report,
           renameWorkspace: workspace.rename,
           removeWorkspace: workspace.remove,
           activate(id: string) {
-            if (!owner.signal.aborted) {
+            if (!viewSignal.aborted) {
               state.selectConversation(id);
               pages.open();
               layout.closeDrawer();
@@ -255,19 +271,21 @@ export function sessionNavigation(ctx: Context) {
             if (
               await miniDialogs.confirm(t('deleteConversationConfirm', { name: item.title }), {
                 title: t('deleteConversation'),
-                signal: owner.signal,
+                signal: viewSignal,
               })
             )
               await state.removeConversations([item.id]);
           },
           reorder: (order: string[]) => workspaceStore.reorder(order),
-          addWorkspace: (added: (record: WorkspaceRecord) => void) =>
-            workspace.open(workspaceStore.find(state.selectedWorkspace ?? ''), added),
-          exportSelection: (ids: string[]) => exportSessions(sessionStore, ids, owner.signal),
+          async exportSelection(ids: string[]) {
+            await exportSessions(sessionStore, ids, viewSignal);
+            if (!viewSignal.aborted)
+              ctx.emit('workspace/notice', { en: 'Conversations exported.', zh: '对话已导出。' });
+          },
           async removeSelection(ids: string[]) {
             const confirmed = await miniDialogs.confirm(
               t('deleteConversationsConfirm', { count: ids.length }),
-              { title: t('deleteConversations'), signal: owner.signal },
+              { title: t('deleteConversations'), signal: viewSignal },
             );
             if (confirmed) await state.removeConversations(ids);
             return confirmed;
@@ -281,6 +299,12 @@ export function sessionNavigation(ctx: Context) {
         useWorkspaces,
         useSelection,
         useMatches,
+        useFlow,
+        useRowMenu,
+        useRowHover,
+        flow,
+        outlets,
+        createWorkspace,
         search: searchQuery,
         selectWorkspace,
         report,
@@ -290,7 +314,6 @@ export function sessionNavigation(ctx: Context) {
         rename,
         remove,
         reorder: reorderWorkspaces,
-        addWorkspace,
         exportSelection,
         removeSelection,
         t,
@@ -301,6 +324,13 @@ export function sessionNavigation(ctx: Context) {
         const selectedLocation = useSelection((value) => value);
         const visit = selectedLocation.sessionId;
         const matches = useMatches((value) => value);
+        const hasFlow = useFlow((value) => value.length > 0);
+        const hasMenu = useRowMenu((value) => value.length > 0);
+        const hasHover = useRowHover((value) => value.length > 0);
+        const [picking, setPicking] = useState(false);
+        useEffect(() => {
+          if (!hasFlow) setPicking(false);
+        }, [hasFlow]);
         const { children, grouped, labels, parents } = workspaceTree(workspaces, sessions);
         const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
         const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(
@@ -385,6 +415,10 @@ export function sessionNavigation(ctx: Context) {
         }
 
         const sessionOptions: SessionTreeOptions = {
+          signal,
+          outlets,
+          hasMenu,
+          hasHover,
           active: selectedLocation.sessionId,
           receipts,
           expanded,
@@ -501,7 +535,7 @@ export function sessionNavigation(ctx: Context) {
                       selectWorkspace(id);
                     }}
                   >
-                    <Icon name={open ? 'folder-open' : 'folder'} />
+                    <FileTypeIcon path={path} kind={open ? 'directory-open' : 'directory'} />
                     <span>{name}</span>
                     {(labels.get(name) ?? 0) > 1 && (
                       <small>{path.split(/[/\\]/).filter(Boolean).slice(-3).join('/')}</small>
@@ -534,6 +568,23 @@ export function sessionNavigation(ctx: Context) {
 
         return (
           <div className="session-navigation">
+            {picking && hasFlow && (
+              <Slot
+                outlet={flow}
+                owner={{
+                  path: workspaces.find((record) => record.id === selectedLocation.workspaceId)?.path ?? '',
+                  onCancel: () => setPicking(false),
+                  onPick: async (path) => {
+                    const record = await createWorkspace(path);
+                    if (!signal.aborted) {
+                      setPicking(false);
+                      revealWorkspace(record.id);
+                      selectWorkspace(record.id);
+                    }
+                  },
+                }}
+              />
+            )}
             <div className="sidebar-caption">
               <span>{t('workspaces')}</span>
               <div id="workspaceActions">
@@ -556,15 +607,8 @@ export function sessionNavigation(ctx: Context) {
                 <IconButton
                   name="plus"
                   label={t('addWorkspace')}
-                  onClick={() => {
-                    if (signal.aborted) return;
-                    addWorkspace((record) => {
-                      if (!signal.aborted) {
-                        revealWorkspace(record.id);
-                        selectWorkspace(record.id);
-                      }
-                    });
-                  }}
+                  hidden={!hasFlow}
+                  onClick={() => setPicking(true)}
                 />
               </div>
             </div>
@@ -639,7 +683,52 @@ export function sessionNavigation(ctx: Context) {
       },
       'conversation',
     ),
-    { key: 'conversation-navigation' },
+    {
+      children: {
+        'sidebar.workspaces.directoryFlow': { kind: 'single', scope: 'root' },
+        'sidebar.session.row.leading': { kind: 'list', scope: 'root' },
+        'sidebar.session.row.trailing': { kind: 'list', scope: 'root' },
+        'sidebar.session.row.hover': { kind: 'list', scope: 'root' },
+        'sidebar.workspaces.session.menu.item': { kind: 'list', scope: 'root' },
+        'sidebar.workspaces.session.row.action': { kind: 'list', scope: 'root' },
+      },
+    },
+  );
+  ctx.miniSlots.register(
+    'sidebar.workspaces.session.row.action',
+    ctx.miniSlots.bind(
+      (_owner: Observable<SlotProps<'sidebar.workspaces.session.row.action'>>) => ({}),
+      function Rename({ sessionId, title, rename, t }) {
+        return (
+          <IconButton
+            id={'rename-' + sessionId}
+            label={t('renameItem', { name: title })}
+            name="edit"
+            onClick={rename}
+          />
+        );
+      },
+      'conversation',
+    ),
+    { id: 'rename', order: 10 },
+  );
+  ctx.miniSlots.register(
+    'sidebar.workspaces.session.row.action',
+    ctx.miniSlots.bind(
+      (_owner: Observable<SlotProps<'sidebar.workspaces.session.row.action'>>) => ({}),
+      function Remove({ sessionId, title, remove, t }) {
+        return (
+          <IconButton
+            id={'delete-' + sessionId}
+            label={t('deleteItem', { name: title })}
+            name="trash"
+            onClick={remove}
+          />
+        );
+      },
+      'conversation',
+    ),
+    { id: 'delete', order: 20 },
   );
 }
 

@@ -1,4 +1,6 @@
 export const en = {
+  installed: 'Installed',
+  addPlugin: 'Add plugin',
   plugins: 'Plugins',
   browsePlugins: 'Browse plugins',
   pluginCatalog: 'Plugin catalog',
@@ -15,6 +17,8 @@ export const en = {
   failedToStart: 'Configuration saved. Plugin failed to start: {error}',
 } as const;
 export const zh: Record<keyof typeof en, string> = {
+  installed: '已安装',
+  addPlugin: '添加插件',
   plugins: '插件',
   browsePlugins: '浏览插件',
   pluginCatalog: '插件目录',

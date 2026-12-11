@@ -1,4 +1,6 @@
 export const en = {
+  tabActions: 'Tab actions',
+  panelActions: 'Panel actions',
   conversations: 'Conversations',
   resizeNavigation: 'Resize navigation sidebar',
   closeNavigation: 'Close navigation',
@@ -16,6 +18,8 @@ export const en = {
   tabError: 'Could not display this tab.',
 } as const;
 export const zh: Record<keyof typeof en, string> = {
+  tabActions: '标签页操作',
+  panelActions: '面板操作',
   conversations: '对话',
   resizeNavigation: '调整导航侧边栏宽度',
   closeNavigation: '关闭导航',

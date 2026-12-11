@@ -3,7 +3,7 @@ import type { Context } from 'mini-harness/cordis';
 import { Button, ModalDialog } from '@mini-harness/ui-components';
 import type { LocalizedText } from '@mini-harness/plugin-api/descriptor';
 import type { PropsLocale, SlotViewProps } from '@mini-harness/ui-slots/browser/api';
-import { createNotifier } from '@mini-harness/ui-runtime/observable';
+import { createNotifier, type Observable } from '@mini-harness/ui-runtime/observable';
 import type { ConfirmationOptions } from './api.ts';
 
 interface Confirmation {
@@ -52,7 +52,9 @@ export function registerConfirmations(ctx: Context) {
     notify();
   }
   const View = ctx.miniSlots.bind(
-    (_owner: SlotViewProps) => ({ hooks: { confirmations: { getSnapshot: read, subscribe } } }),
+    (_owner: Observable<SlotViewProps<'root'>>) => ({
+      hooks: { confirmations: { getSnapshot: read, subscribe } },
+    }),
     function Confirmations({ useConfirmations, t, text }) {
       return useConfirmations((value) => value).map((request) => (
         <ConfirmDialog key={request.id} request={request} t={t} text={text} />
@@ -60,7 +62,7 @@ export function registerConfirmations(ctx: Context) {
     },
     'layout',
   );
-  ctx.miniSlots.register('dialog.root', View, { key: 'confirmation' });
+  ctx.miniSlots.register('shell.overlay', View, { id: 'layout.confirmation' });
 
   return (
     message: LocalizedText,

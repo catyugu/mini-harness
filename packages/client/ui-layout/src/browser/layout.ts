@@ -109,7 +109,7 @@ export function createLayout(
 
   function focus(root: HTMLElement) {
     const panel = root.querySelector<HTMLElement>('#inspector')!;
-    const close = root.querySelector<HTMLElement>('#inspectorClose')!;
+    const close = root.querySelector<HTMLElement>('#inspectorClose') ?? panel;
     const active = document.activeElement;
     const target = requestedFocus;
     requestedFocus = undefined;
@@ -123,7 +123,11 @@ export function createLayout(
         : root.querySelector<HTMLElement>('#inspectorOpen')
       )?.focus();
     } else if (target) {
-      root.querySelector<HTMLElement>('#' + target)?.focus();
+      const control = root.querySelector<HTMLElement>('#' + target);
+      const region = root.querySelector<HTMLElement>(
+        target.startsWith('sidebar') ? '#sidebar' : '#inspector',
+      );
+      (control ?? region)?.focus();
     }
   }
 

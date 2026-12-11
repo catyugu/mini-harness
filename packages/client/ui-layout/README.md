@@ -1,55 +1,31 @@
 # UI Layout
 
-Owns the responsive application frame: navigation drawer, main page area, header, workspace panel, tabs and dialog mounting. Features contribute content through its services and slots. Conversation selection belongs to Conversation; Layout stores only presentation state and workspace-owned tabs.
+Layout owns the three-column frame, main-panel selection, resizing, responsive drawers and modal layers. Features own their titles and content. Sidebar, keyed main and rightbar are complete replacement positions; every panel uses the same `main` path.
 
-## Public services and usage
+## Composition
 
-Browser plugins import [`mini-harness/ui-layout`](src/browser/api.ts) and inject the services they use:
+Import [`mini-harness/ui-layout`](src/browser/api.ts) for the public contracts. Register a `main` view with a stable key and a `sidebar.panellist` icon with the same id. Navigation takes its localized title and optional accessible label from the icon registration metadata. `miniPages.open(id)` selects that panel; `open()` returns to the conversation. There is no separate page registration or title service.
 
-| Service       | Contract                                                                                                      |
-| ------------- | ------------------------------------------------------------------------------------------------------------- |
-| `miniPages`   | Register a page, contribute a page with navigation, and open a registered page or return to the conversation. |
-| `miniTabs`    | Register a typed tab renderer, contribute a workspace-panel entry, and open or inspect content.               |
-| `miniDialogs` | Create a mounted dialog or request a confirmation.                                                            |
-| `miniHeader`  | Set the title.                                                                                                |
-| `miniLayout`  | Close the navigation drawer.                                                                                  |
+The frame mounts `shell.leading`, `shell.bottom`, `shell.overlay` and the contextual `shell.quota-notice` chain. A notice is optional and does not imply any account or balance feature. The native sidebar owns brand, new-session, workspace, settings and footer positions. Its panel icon and trailing factories render contributions by matching id. Optional panel actions receive current entries, open, pin/unpin and dismissal commands; the default composition adds no More menu.
 
-The [browser panel example](../../../docs/examples/browser-panel/web.tsx) is a build-checked example of a page and dialog. For a workspace tab, register the type once in the plugin's lifetime and retain the returned handle:
+A main occurrence starts on its first visit and remains mounted while inactive, preserving view-local scroll, drafts and disclosures. Registry withdrawal removes it and returns selection to the conversation if necessary. A replacement contribution has its own lifetime. The frame's focus and keyboard handling also works when a complete replacement supplies none of the native panel buttons.
 
-```tsx
-const notes = ctx.miniTabs.register<{ text: string }>('example.notes', {
-  persistence: {
-    save: ({ text }) => text,
-    restore: (data) => (typeof data === 'string' ? { text: data } : undefined),
-  },
-  title: () => 'Notes',
-  View({ data }) {
-    return <p>{data.text}</p>;
-  },
-});
+## Workspace tabs
 
-// workspaceId comes from the workspace being displayed.
-notes.open({ owner: workspaceId, key: 'notes', data: { text: 'Ready' } });
-```
+`miniTabs` owns workspace/type/key identities, selection, order, open state and persistent descriptors. Type registration contains the title and optional persistence codec; body and title presentation use `sidebar.right.pane.tab` and `sidebar.right.pane.tab.title`, keyed by the same type. A custom title is optional. Register a renderer with its concrete `RightTabViewProps<T>` and erase the component's payload type only at the keyed registration boundary: the registered type and codec own that association. Do not assert unvalidated network data inside the view.
 
-The fragment assumes a browser plugin injecting `miniTabs` and a valid workspace ID. Use the renderer's `signal` for listeners and requests when the view needs them.
+A renderer receives `data`, `workspaceId`, `active`, the occurrence signal and the actual root/session scope. Workspace browsing is available before a conversation exists, so these positions accept root as well as session scope. No artificial Session ID represents an empty workspace. Independent content can use explicit session scope without reading the globally selected model.
 
-## Ownership and lifecycle
+Opening the same identity selects its existing tab. A lifetime signal makes a temporary tab. Otherwise an opted-in codec saves a JSON resource descriptor and validates it on restoration. Keep resource contents in the feature's resource provider. Hidden tabs retain their views; `active` changes control resource activity through the committed owner observable. Closing a tab aborts it. Workspace switching releases the previous workspace's views; unavailable plugin types retain restorable descriptors, and re-registration restores them. Deleting a workspace prunes its stored state.
 
-`layout` in the [web Profile](../../../profiles/web.yml) injects `miniSlots` and imports shared components and publishes the frame services. It declares application outlets such as `sidebar.actions`, `header.actions`, `app.body` and `dialog.root`; see the [slot declarations](src/browser/api.ts) for names and cardinality. In the desktop frame, the sidebar brand, main title and workspace panel controls share the same first-row alignment. The main header has a separate second row for context and actions. `header.context` contains flexible context and navigation content; `header.actions` contains independent action contributions. Both accept React contributions; contributors own their visibility. Layout gives the header's remaining width to the shared action group. Contributions that do not fit are available through an ellipsis button. Only the overflowing suffix becomes a native popover; the same mounted controls return inline as space becomes available. The frame derives actual widths and drawer modes from viewport space and user preferences, then projects those values to CSS and ARIA.
+The native rightbar provides a session-content position, guide chain, keyed guide cards and per-tab menu items. A guide card's registration owns one `open(workspaceId)` command, shared by its view and optional guide actions. The guide's pin state is local presentation state; no second card registry exists.
 
-Page IDs are unique. `miniPages.register` and `contribute` are owned by the calling Fiber and return early disposers. Removing the selected page returns to the conversation. A dialog accepts a component and exposes `open(data)` and `close()`. The caller owns the contribution and React owns the mounted content. Use `miniDialogs.confirm(message, { signal, title, confirmLabel })` for a confirmation; it resolves to `false` on cancellation or lifetime end.
+## Dialogs and geometry
 
-Tab types and panel entries belong to the registering Cordis fiber. Choose a stable, namespaced string for each type. A tab is identified by workspace, type and key. Opening the same identity selects the existing tab. An optional `signal` bounds the lifetime of a temporary tab.
+`miniDialogs.create(title, View)` owns a dialog request and returns `open`, `close` and early disposal. `miniDialogs.confirm(message, {signal, title, confirmLabel})` settles false on cancellation or lifetime end. Both render through `shell.overlay`; replacing or unloading the owner releases pending views. Callers keep their own domain transaction and settlement semantics.
 
-The workspace panel owns open state, tab order and selection. It stores those values per workspace in browser local storage. Tab types opt in with a `persistence` codec. `save` runs when opening a tab and returns a JSON resource descriptor or `undefined` for a temporary tab. Supplying a lifetime signal always makes a tab temporary. `restore` validates the stored data and reconstructs the renderer's input using the workspace scope. Keep resource contents and view objects in the feature that owns them. When a temporary tab is active, reload selects the last restorable tab or Start.
-
-Closing the panel keeps its tabs. When tabs overflow, the tab list scrolls independently of the Start and panel-close buttons. Opening, switching, restoring or resizing the panel brings the active tab and its close button into view. Closing a tab removes its descriptor and aborts its view. Switching workspaces releases the previous workspace's views and reads the target workspace state. A view is created when its tab first becomes visible. Unavailable types are skipped until they register. Disposing a plugin releases its views and removes temporary tabs, but retains persistent descriptors for restoration when the type registers again. An unregistered type is not an invalid descriptor. A known type validates its descriptor only during explicit restoration. Pruning a deleted workspace clears its state. Refresh releases the running views while preserving the stored descriptors.
-
-On desktop, the navigation sidebar starts at 340 CSS pixels and can be resized from 280 to 380 pixels by dragging its inner edge or using the arrow keys on the focused separator. The browser remembers the selected width, including across reloads and collapse/expand. The sidebar width and collapse state are controlled by the user. Layout reduces the workspace panel's displayed width to reserve space for the main area, then switches it to a modal drawer if the three regions no longer fit. The panel retains its selected width and mounted tabs as space returns. On mobile the navigation remains an overlay drawer without a resize handle.
-
-Layout has no plugin configuration. Its responsive behavior and resize state are implemented in [`layout.ts`](src/browser/layout.ts); typed tab ownership is implemented in [`right-tabs.ts`](src/browser/right-tabs.ts).
+[`layout.ts`](src/browser/layout.ts) owns width preferences, navigation collapse and drawer behavior. Desktop navigation starts at 340 CSS pixels and resizes from 280 to 380 pixels. The right panel yields space to the main area and becomes a modal drawer when columns no longer fit. Keyboard resizing, focus return and touch navigation share that state owner. Browser visual-viewport height and safe-area CSS keep the frame usable with a soft keyboard.
 
 ## Verification
 
-[File-view tests](../../../test/browser/files.spec.ts) cover tabs, responsive panels and viewport constraints; [navigation tests](../../../test/browser/navigation.spec.ts) and [plugin tests](../../../test/browser/plugins.spec.ts) exercise contributions and cleanup. See [UI Slots](../ui-slots/README.md) for replacement semantics and [frontend composition](../../../docs/subsystems/frontend.md) for shared view state.
+[Plugin browser scenarios](../../../test/browser/plugins.spec.ts) replace all three panels, restore them, and verify plugin removal and retained drafts. [Navigation](../../../test/browser/navigation.spec.ts) covers workspace/session trees and bulk actions. [Files](../../../test/browser/files.spec.ts) covers tab identities, restoration, resources and responsive geometry. The [browser panel example](../../../docs/examples/browser-panel/web.tsx) demonstrates direct main and settings contributions plus dialog requests. [UI Slots](../ui-slots/README.md) owns composition semantics.

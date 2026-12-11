@@ -29,6 +29,7 @@ export interface RightTabType<T> {
 
 export interface PanelMetadata {
   title: LocalizedText;
+  label?: LocalizedText;
   icon?: PluginIcon;
 }
 
