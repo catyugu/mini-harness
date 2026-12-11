@@ -33,6 +33,13 @@ test('renders and freezes Markdown blocks across streamed chunks', async ({ page
     stream.append('\n```\r\n\r\n| Column |\r\n| --- |\r\n| Item |\r\n\r\n- [x] Ready\r\n\r\n');
     const code = target.querySelector('pre code');
     stream.append('[later]: https://example.test\r\n\r\n[Unsafe](javascript:void(0))');
+    stream.append('\r\n\r\nStreamed line one\r\nStreamed line two');
+    const streamed = {
+      lineBreak: target.querySelector('p > br') !== null,
+      paragraphs: [...target.querySelectorAll('p')].filter((node) =>
+        node.textContent?.includes('Streamed line'),
+      ).length,
+    };
     const preview = {
       heading: target.querySelector('h1')?.textContent,
       retainedHeading: heading === target.firstElementChild,
@@ -67,6 +74,7 @@ test('renders and freezes Markdown blocks across streamed chunks', async ({ page
     for (const notify of changes) notify();
     const result = {
       preview,
+      streamed,
       afterReset,
       structured,
       localized: {
@@ -99,6 +107,7 @@ test('renders and freezes Markdown blocks across streamed chunks', async ({ page
       sanitized: true,
     },
     afterReset: 'A new stream',
+    streamed: { lineBreak: true, paragraphs: 1 },
     structured: {
       lineBreak: true,
       list: 1,
