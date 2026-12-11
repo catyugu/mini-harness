@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { installClientFixture } from '../support/plugin-fixture.ts';
-import { addWebProfileEntries, browserTest as test, openApp } from '../support/browser.ts';
+import { addWebProfileEntries, browserTest as test, openApp, patchSettings } from '../support/browser.ts';
 
 test('workspace previews follow relative links and restore canonical tabs', async ({ page, launch }) => {
   const guideText = [
@@ -47,7 +47,7 @@ test('workspace previews follow relative links and restore canonical tabs', asyn
   await panel.getByRole('button', { name: 'guide.md', exact: true }).click();
   const guide = panel.getByRole('tab', { name: 'guide.md', exact: true });
   const preview = panel.getByRole('tabpanel', { name: 'guide.md' });
-  await expect(preview.getByRole('heading', { name: 'Guide' })).toBeVisible();
+  await expect(preview.getByRole('heading', { name: 'Guide', exact: true })).toBeVisible();
   await expect(preview.getByRole('checkbox', { checked: true })).toBeDisabled();
   await expect(preview.getByRole('checkbox')).toHaveCount(2);
   await expect(preview.getByRole('checkbox', { checked: false })).toBeDisabled();
@@ -263,6 +263,7 @@ test('document and Office extensions retain real resources and isolate file-tree
         'custom.special',
       ])
         writeFileSync(join(cwd, name), raw);
+      writeFileSync(join(cwd, 'plain.txt'), 'A preview survives an unavailable navigator.');
       const folder = join(paths.plugins, 'file-views');
       mkdirSync(folder);
       writeFileSync(join(folder, 'web.js'), readFileSync(resolve('dist/docs/examples/file-views/web.js')));
@@ -274,13 +275,36 @@ test('document and Office extensions retain real resources and isolate file-tree
     },
   });
   await openApp(page, host);
+  await patchSettings(host, [{ id: 'conversation', disabled: false }]);
+  await expect(page.getByRole('button', { name: 'Open workspace panel', exact: true })).toHaveCount(1);
+  await patchSettings(host, [{ id: 'conversation', disabled: true }]);
+  const opener = page.getByRole('button', { name: 'Open workspace panel', exact: true });
+  await expect(opener).toHaveCount(1);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await opener.click();
+  await expect(page.getByRole('dialog', { name: 'Workspace panel', exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(opener).toBeFocused();
+  await page.setViewportSize({ width: 1280, height: 720 });
   await page.getByRole('button', { name: 'Open workspace panel', exact: true }).click();
   const panel = page.getByRole('complementary', { name: 'Workspace panel' });
   await panel.getByRole('button', { name: /Workspace files/ }).click();
   await expect(panel.getByRole('status', { name: 'Files absolute path' })).toContainText('default-workspace');
   await panel.getByRole('button', { name: 'docs', exact: true }).click();
+  await expect
+    .poll(() =>
+      panel
+        .locator('img.file-type-icon')
+        .evaluateAll((images) =>
+          images.every(
+            (image) => image instanceof HTMLImageElement && image.complete && image.naturalWidth > 0,
+          ),
+        ),
+    )
+    .toBe(true);
   const open = async (name: string) => {
     await panel.getByRole('tab', { name: 'Files', exact: true }).click();
+    await panel.getByRole('searchbox', { name: 'Search files', exact: true }).fill('');
     await panel.getByRole('button', { name, exact: true }).click();
     return panel.getByRole('tabpanel', { name, exact: true });
   };
@@ -337,6 +361,14 @@ test('document and Office extensions retain real resources and isolate file-tree
   await expect(doc.getByRole('button', { name: 'book.xlsx', exact: true })).toBeVisible();
   await search.press('Escape');
   await expect(doc.getByRole('button', { name: 'Show file navigator' })).toBeFocused();
+  const plain = await open('plain.txt');
+  await expect(plain).toContainText('A preview survives an unavailable navigator.');
+  await patchSettings(host, [{ id: 'ui-files', disabled: true }]);
+  await expect(plain.getByRole('button', { name: 'Show file navigator' })).toHaveCount(0);
+  await expect(plain).toContainText('A preview survives an unavailable navigator.');
+  await patchSettings(host, [{ id: 'ui-files', disabled: false }]);
+  await expect(plain.getByRole('button', { name: 'Show file navigator' })).toBeVisible();
+  await expect(plain).toContainText('A preview survives an unavailable navigator.');
   const authorization = { Authorization: 'Bearer ' + host.token };
   const workspaceResponse = await page.request.get(host.url + '/api/workspaces', { headers: authorization });
   const [{ id: workspaceId }] = await workspaceResponse.json();
@@ -379,8 +411,7 @@ test('document and Office extensions retain real resources and isolate file-tree
   await page.reload();
   await expect(panel.getByRole('tab', { name: 'Files', exact: true })).toHaveCount(2);
   await panel.getByRole('tab', { name: 'native.docx', exact: true }).click();
-  await page.getByRole('button', { name: 'Browse plugins', exact: true }).click();
-  await page.getByRole('switch', { name: 'File Views', exact: true }).uncheck();
+  await patchSettings(host, [{ id: 'file-views', disabled: true }]);
   await expect(page.getByRole('button', { name: 'Unload native viewer' })).toHaveCount(0);
   await expect(doc.getByText('Preview unavailable for this file.', { exact: true })).toBeVisible();
 });
