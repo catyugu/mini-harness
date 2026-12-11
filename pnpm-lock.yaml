@@ -501,6 +501,9 @@ importers:
 
   packages/client/plugins:
     dependencies:
+      '@mini-harness/plugin-api':
+        specifier: workspace:*
+        version: link:../../plugins/plugin-api
       '@mini-harness/plugins':
         specifier: workspace:*
         version: link:../../plugins/plugins
