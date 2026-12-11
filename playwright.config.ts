@@ -3,6 +3,10 @@ import { defineConfig } from '@playwright/test';
 export default defineConfig({
   testDir: './test/browser',
   timeout: 90000,
+  // windows-latest has four vCPUs and runs four isolated hosts plus four browser workers; a cold
+  // reload or a first-time plugin asset compile can exceed the five-second default assertion window.
+  // This is a capacity budget, not a weaker assertion.
+  expect: { timeout: 10000 },
   use: {
     browserName: 'chromium',
     headless: true,
