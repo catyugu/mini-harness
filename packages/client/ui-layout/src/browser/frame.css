@@ -64,9 +64,20 @@
     overflow: auto;
   }
   .page-navigation {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .layout-navigation {
+    display: contents;
+  }
+  .main:has(> .main-pane:not([hidden]) .layout-navigation:not([hidden] *)) > .page-navigation {
+    display: none;
+  }
+  .page-navigation {
     padding: var(--space-2) var(--space-4) 0;
   }
-  #inspectorOpen {
+  [data-layout-control='panel'] {
     order: 99;
     margin-inline-start: auto;
   }

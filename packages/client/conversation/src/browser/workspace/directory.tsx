@@ -48,19 +48,24 @@ export function registerDirectoryBrowsers(ctx: Context) {
           'open' | 'listDirectory' | 'createDirectory' | 'initialPath'
         >
       | undefined;
+    let initialQueued = false;
     function follow() {
       const input = owner.getSnapshot();
       if (
-        previous?.open === input.open &&
-        previous.listDirectory === input.listDirectory &&
-        previous.createDirectory === input.createDirectory &&
-        previous.initialPath === input.initialPath
-      )
-        return;
-      previous = input;
-      cancel();
-      update({ path: input.initialPath ?? '', listing: undefined, pending: false, error: undefined });
-      if (input.open) void browse(input.initialPath);
+        previous?.open !== input.open ||
+        previous.listDirectory !== input.listDirectory ||
+        previous.createDirectory !== input.createDirectory ||
+        previous.initialPath !== input.initialPath
+      ) {
+        previous = input;
+        cancel();
+        update({ path: input.initialPath ?? '', listing: undefined, pending: false, error: undefined });
+        initialQueued = input.open;
+      }
+      if (initialQueued && !input.busy) {
+        initialQueued = false;
+        void browse(input.initialPath);
+      }
     }
     const stop = owner.subscribe(follow);
     signal.addEventListener(
@@ -233,23 +238,23 @@ export function registerDirectoryBrowsers(ctx: Context) {
       let pending: AbortController | undefined;
       function follow() {
         const input = owner.getSnapshot();
-        if (input.open === previous?.open && input.choose === previous.choose) return;
-        previous = input;
-        pending?.abort();
-        if (!input.open || input.busy) return;
+        if (input.open !== previous?.open || input.choose !== previous.choose) {
+          previous = input;
+          pending?.abort();
+          pending = undefined;
+        }
+        if (!input.open || input.busy || pending) return;
         pending = new AbortController();
         const lifetime = AbortSignal.any([signal, pending.signal]);
-        void input
-          .choose(lifetime)
-          .then(async (path) => {
-            if (lifetime.aborted) return;
-            const current = owner.getSnapshot();
-            if (path === undefined) current.onCancel();
-            else await current.onPicked(path);
-          })
-          .catch((error: unknown) => {
-            if (!lifetime.aborted) owner.getSnapshot().onError(ctx.locale.formatError(error));
-          });
+        void (async () => {
+          const path = await input.choose(lifetime);
+          if (lifetime.aborted) return;
+          const current = owner.getSnapshot();
+          if (path === undefined) current.onCancel();
+          else await current.onPicked(path);
+        })().catch((error: unknown) => {
+          if (!lifetime.aborted) owner.getSnapshot().onError(ctx.locale.formatError(error));
+        });
       }
       const stop = owner.subscribe(follow);
       signal.addEventListener(

@@ -48,13 +48,9 @@ for (const area of ['packages', 'vendor']) {
   for (const file of readdirSync(join(distribution, area), { recursive: true, withFileTypes: true })) {
     if (!file.isFile() || /\.(?:test|spec)\.js$/.test(file.name)) continue;
     const path = relative(distribution, join(file.parentPath, file.name)).split(sep).join('/');
-    const mime =
-      browserMime.get(extname(path)) ??
-      (path === symbols + 'symbol-icon-theme.json'
-        ? 'application/json'
-        : path.startsWith(symbols + 'icons/') && extname(path) === '.svg'
-          ? 'image/svg+xml'
-          : undefined);
+    let mime = browserMime.get(extname(path));
+    if (path === symbols + 'symbol-icon-theme.json') mime = 'application/json';
+    else if (path.startsWith(symbols + 'icons/') && extname(path) === '.svg') mime = 'image/svg+xml';
     if (mime && (area === 'vendor' ? path.endsWith('.js') : compiledBrowserPath.test(path)))
       assets.set(path, mime);
   }

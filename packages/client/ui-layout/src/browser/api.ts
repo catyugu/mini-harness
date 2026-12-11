@@ -132,6 +132,7 @@ declare module 'mini-harness/cordis' {
   interface Context {
     miniLayout: { closeDrawer(restore?: boolean): void };
     miniNotices: { show(notice: NoticeInput): NoticeHandle | undefined };
+    /** Snapshot is the actual selected main key, or undefined when no main exists. */
     miniPages: Observable<string | undefined> & {
       open(id?: string): void;
     };

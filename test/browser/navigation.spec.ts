@@ -105,7 +105,7 @@ test('desktop navigation remembers its width and the workspace panel adapts arou
   await expect(panelHandle).toHaveAttribute('aria-valuenow', '400');
   await expect(sidebar).toHaveCSS('width', '300px');
 
-  await page.getByRole('button', { name: 'Add workspace', exact: true }).click();
+  await sidebar.getByRole('button', { name: 'Add workspace', exact: true }).click();
   const path = page.getByRole('textbox', { name: 'Absolute directory path', exact: true });
   await path.fill('/keep-this-workspace-draft');
   await path.evaluate((node) => {
@@ -128,7 +128,7 @@ test('desktop navigation remembers its width and the workspace panel adapts arou
 test('deleting a conversation ends only the affected visit before the request', async ({ page, launch }) => {
   const { host } = await launch();
   await openApp(page, host);
-  const title = page.locator('#viewTitle');
+  const title = page.locator('.conversation-header').getByRole('heading', { level: 1 });
   const prompt = page.getByRole('textbox', { name: 'Message' });
   const send = page.getByRole('button', { name: 'Send', exact: true });
   for (const name of ['Earlier conversation', 'Current conversation']) {

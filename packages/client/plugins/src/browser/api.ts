@@ -15,13 +15,40 @@ export interface PluginConfigProps {
 export interface PluginDetailProps {
   subject: PluginSubject;
 }
+export interface PluginInstallTarget {
+  spec: string;
+  title: LocalizedText;
+  version: string;
+  registry?: string;
+}
+export interface PluginUpdateTarget {
+  packageName: string;
+  version: string;
+  spec: string;
+}
+export interface PluginOperationProgress {
+  message: LocalizedText;
+}
+/** Optional real installation authority. The page owns confirmation and progress presentation. */
+export interface PluginOperations {
+  install?(target: PluginInstallTarget, signal: AbortSignal): AsyncIterable<PluginOperationProgress>;
+  update?(target: PluginUpdateTarget, signal: AbortSignal): AsyncIterable<PluginOperationProgress>;
+}
 export interface PluginTabProps {
   page: string | undefined;
   openPage(id: string): void;
   closePage(): void;
   openPlugin(id: string): void;
-  openBundle(id: string): void;
+  openPackage(packageName: string): void;
   refresh(): Promise<void>;
+  busy: boolean;
+  install?: (target: PluginInstallTarget) => void;
+  update?: (target: PluginUpdateTarget) => void;
+}
+declare module 'mini-harness/cordis' {
+  interface Context {
+    miniPluginOperations: PluginOperations;
+  }
 }
 declare module '@mini-harness/ui-slots/browser/api' {
   interface SlotMap {

@@ -1,4 +1,10 @@
 export const en = {
+  install: 'Install plugin',
+  update: 'Update plugin',
+  confirmOperation: 'Continue with this package operation?',
+  operationRunning: 'Package operation in progress',
+  operationDone: 'Package operation completed.',
+  operationUnavailable: 'This package operation is no longer available.',
   installed: 'Installed',
   addPlugin: 'Add plugin',
   plugins: 'Plugins',
@@ -17,6 +23,12 @@ export const en = {
   failedToStart: 'Configuration saved. Plugin failed to start: {error}',
 } as const;
 export const zh: Record<keyof typeof en, string> = {
+  install: '安装插件',
+  update: '更新插件',
+  confirmOperation: '继续执行此包操作？',
+  operationRunning: '正在执行包操作',
+  operationDone: '包操作已完成。',
+  operationUnavailable: '此包操作已不可用。',
   installed: '已安装',
   addPlugin: '添加插件',
   plugins: '插件',

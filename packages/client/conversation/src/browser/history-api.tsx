@@ -1,7 +1,6 @@
 import type { MarkdownFenceProps, MarkdownProps } from '@mini-harness/ui-markdown';
 import type { InputMessage } from '@mini-harness/conversation/stream';
 import type { StoredAttachment } from '@mini-harness/input/message';
-import type { MessageContent } from '@mini-harness/conversation/message';
 import type { HistoryRow } from './conversation/timeline.ts';
 import type { SlotViewProps } from '@mini-harness/ui-slots/browser/api';
 import type { LiveRecord } from '@mini-harness/conversation/stream';
@@ -55,6 +54,50 @@ export interface UserContent {
 export interface MessageImages {
   files: readonly StoredAttachment[];
   visit: HistoryVisit;
+}
+/** The caller resolves this identity through its own authorized loader. */
+export interface MessageImageReference {
+  readonly id: string;
+  readonly name?: string;
+  readonly width?: number;
+  readonly height?: number;
+}
+export type MessageImageSource =
+  | { readonly attachment: MessageImageReference; readonly label?: string }
+  | {
+      readonly preview: {
+        readonly url: string;
+        readonly name?: string;
+        readonly width?: number;
+        readonly height?: number;
+      };
+    };
+export type MessageImageLoader = ((image: MessageImageReference, signal: AbortSignal) => Promise<string>) & {
+  peek?(image: MessageImageReference): string | undefined;
+};
+export interface MessageImageLabels {
+  image: string;
+  open: string;
+  openNamed(name: string): string;
+  loading: string;
+  loadFailed: string;
+  lightbox: { dialog: string; close: string };
+}
+export type MessageImagesContent = {
+  align: 'start' | 'end';
+  compact?: boolean;
+  thumbnail?: boolean;
+  labels?: MessageImageLabels;
+  /** A native preview owner can retain its original-image actions. Omission uses the gallery dialog. */
+  openImage?(image: MessageImageSource): void;
+} & (
+  | { images: readonly Extract<MessageImageSource, { preview: object }>[]; loadImage?: MessageImageLoader }
+  | { images: readonly MessageImageSource[]; loadImage: MessageImageLoader }
+);
+/** A record producer supplies its actual image content and keeps authorization and URLs. */
+export interface RecordImages {
+  record: LiveRecord;
+  content: MessageImagesContent;
 }
 export interface TextContent {
   source: string;
@@ -125,7 +168,7 @@ declare module '@mini-harness/ui-slots/browser/api' {
     'conversation.chat.node': { kind: 'keyed'; scope: 'session'; props: HistoryNode };
     'conversation.chat.user.before': { kind: 'chain'; scope: 'session'; props: UserContent };
     'conversation.chat.user.images': { kind: 'single'; scope: 'session'; props: MessageImages };
-    'conversation.chat.message.images': { kind: 'single'; scope: 'session'; props: MessageImages };
+    'conversation.chat.message.images': { kind: 'single'; scope: 'session'; props: RecordImages };
     'conversation.chat.commandview': { kind: 'keyed'; scope: 'session'; props: UserContent };
     'conversation.chat.reasoning.body': { kind: 'single'; scope: 'session'; props: ReasoningBody };
     'conversation.chat.text-interaction': {
@@ -150,7 +193,7 @@ declare module '@mini-harness/ui-slots/browser/api' {
     'conversation.trajectory.images': {
       kind: 'single';
       scope: 'session';
-      props: { content: MessageContent };
+      props: RecordImages;
     };
     'conversation.chat.flow': { kind: 'single'; scope: 'session' };
     'conversation.record': {
@@ -183,11 +226,13 @@ declare module '@mini-harness/ui-slots/browser/api' {
     'conversation.chat.user.content': { scope: 'session'; props: UserContent };
     'conversation.chat.reasoning.content': { scope: 'root'; props: ReasoningContent };
     'conversation.user.text': { scope: 'session'; props: TextContent };
+    'conversation.record.images': {
+      scope: 'session';
+      props: RecordImages & { context: 'message' | 'trajectory' };
+    };
     'conversation.images.content': {
       scope: 'root';
-      props: {
-        images: ({ kind: 'attachments' } & MessageImages) | { kind: 'inline'; content: MessageContent };
-      };
+      props: MessageImagesContent;
     };
   }
 }

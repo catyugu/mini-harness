@@ -123,3 +123,18 @@
 .settings-panel[open] {
   animation: popup-in var(--motion-popup) ease-out;
 }
+
+.settings-group {
+  padding: var(--space-3);
+}
+.settings-group > h4 {
+  margin: 0 0 var(--space-3);
+  font-size: var(--font-ui);
+}
+.settings-group-content {
+  display: grid;
+  gap: var(--space-3);
+}
+.settings-group:has(> .settings-group-content:empty) {
+  display: none;
+}

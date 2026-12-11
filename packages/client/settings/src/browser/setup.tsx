@@ -1,6 +1,6 @@
 import './style.css';
 import { Slot } from '@mini-harness/ui-slots/browser/slot';
-import { useLayoutEffect, useRef } from 'react';
+import { useId, useLayoutEffect, useRef } from 'react';
 import type { Context } from 'mini-harness/cordis';
 import { Button, openModal, Icon } from '@mini-harness/ui-components';
 import type { FactoryViewProps, SlotProps, SlotViewProps } from '@mini-harness/ui-slots/browser/api';
@@ -255,14 +255,28 @@ function setup(ctx: Context) {
   });
   slots.register(
     'settings.section',
-    function General() {
+    slots.bind(
+      (_owner: Observable<SlotProps<'settings.section'>>) => ({
+        hooks: { groups: slots.outlet('settings.general.group') },
+      }),
+      'settings',
+    )(function General({ useGroups, text }) {
+      const groups = useGroups((value) => value);
+      const prefix = useId();
       return (
         <>
-          <Slot name="settings.general.group" />
+          {groups.map(({ id, identity, metadata }) => (
+            <section key={identity} className="ui-card settings-group" aria-labelledby={prefix + '-' + id}>
+              <h4 id={prefix + '-' + id}>{text(metadata.title)}</h4>
+              <div className="settings-group-content">
+                <Slot name="settings.general.group" only={identity} />
+              </div>
+            </section>
+          ))}
           <Slot name="settings.general.item" />
         </>
       );
-    },
+    }),
     {
       id: 'general',
       order: 10,
@@ -273,7 +287,7 @@ function setup(ctx: Context) {
       },
     },
   );
-  for (const [id, order] of ['display', 'interaction', 'notifications', 'data', 'updates'].map(
+  for (const [id, order] of (['display', 'interaction', 'notifications', 'data', 'updates'] as const).map(
     (id, index) => [id, index] as const,
   )) {
     const name = `settings.general.group.${id}.item` as
@@ -288,6 +302,7 @@ function setup(ctx: Context) {
     slots.register('settings.general.group', Group, {
       id,
       order,
+      metadata: { title: { en: en[id], zh: zh[id] } },
       children: { [name]: { kind: 'list', scope: 'root' } },
     });
   }

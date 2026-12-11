@@ -1,14 +1,45 @@
 import { pluginEndpoints as endpoints, PluginMetadataSchema } from '../shared/endpoints.ts';
 import { Type, Check } from '@mini-harness/transport/endpoint';
 import { Context } from 'mini-harness/cordis';
-import { readFileSync } from 'node:fs';
-import { isAbsolute } from 'node:path';
+import { existsSync, readFileSync, realpathSync } from 'node:fs';
+import { dirname, isAbsolute, join } from 'node:path';
 import { resolveModule } from '@mini-harness/platform/modules';
 import { fileURLToPath } from 'node:url';
 import type { PluginInfo } from '@mini-harness/plugin-api/descriptor';
 import { profileEntries, type ProfileEntry } from '@mini-harness/plugin-api/configuration';
 import { entryAddress } from '@mini-harness/plugin-api/entry-address';
 import type { PluginMetadata } from '../shared/metadata.ts';
+
+/** Exports identify modules; the resolved package descriptor identifies their bundle. */
+function packageIdentity(declaration: ProfileEntry): Pick<PluginMetadata, 'packageName' | 'version'> {
+  if (!declaration.name || declaration.name === 'cordis:group') return {};
+  try {
+    const url = resolveModule(declaration.name, declaration.source);
+    if (!url.startsWith('file:')) return {};
+    let directory = dirname(realpathSync(fileURLToPath(url)));
+    for (;;) {
+      const path = join(directory, 'package.json');
+      if (existsSync(path)) {
+        const value: unknown = JSON.parse(readFileSync(path, 'utf8'));
+        const schema = Type.Object({
+          name: Type.String({ minLength: 1 }),
+          version: Type.Optional(Type.String()),
+        });
+        if (!Check(schema, value)) return {};
+        return {
+          packageName: value.name,
+          ...(value.version === undefined ? {} : { version: value.version }),
+        };
+      }
+      const parent = dirname(directory);
+      if (parent === directory) return {};
+      directory = parent;
+    }
+  } catch {
+    // Unresolved entries retain their own identity and activation diagnostics.
+    return {};
+  }
+}
 
 function presentation(declaration: ProfileEntry): PluginInfo & { metadataError?: string } {
   const { id, name, source } = declaration;
@@ -109,6 +140,7 @@ export function setup(ctx: Context) {
         description,
         ...(icon === undefined ? {} : { icon }),
         ...(module === undefined ? {} : { module }),
+        ...packageIdentity(declaration),
         ...(diagnostic === undefined ? {} : { error: diagnostic }),
         external: !(module || '').startsWith('mini-harness/plugins/'),
         state,

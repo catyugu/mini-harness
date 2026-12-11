@@ -79,7 +79,7 @@ test('child conversations can be opened, exported and deleted with their parent'
   await page.getByRole('button', { name: 'Export', exact: true }).click();
   const exported = JSON.parse(readFileSync(await (await download).path(), 'utf8'));
   expect(exported.sessions).toHaveLength(3);
-  const title = page.locator('#viewTitle');
+  const title = page.locator('.conversation-header').getByRole('heading', { level: 1 });
   let titleAtDeletion: string | null = null;
   await page.route('**/api/sessions/delete', async (route) => {
     titleAtDeletion = await title.textContent();

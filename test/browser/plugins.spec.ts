@@ -2,8 +2,72 @@ import { installClientFixture } from '../support/plugin-fixture.ts';
 import { expect } from '@playwright/test';
 import { mkdirSync, writeFileSync, cpSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { buildSync } from 'esbuild';
 import { writeJson } from '@mini-harness/platform/json';
-import { addWebProfileEntries, browserTest as test, settingsSection, openApp } from '../support/browser.ts';
+import {
+  addWebProfileEntries,
+  browserTest as test,
+  settingsSection,
+  openApp,
+  patchSettings,
+} from '../support/browser.ts';
+
+function installHostFixture(paths: { home: string; plugins: string }) {
+  const name = '@fixture/host-kit';
+  const folder = join(paths.plugins, name);
+  mkdirSync(folder, { recursive: true });
+  buildSync({
+    entryPoints: ['packages/client/ui-layout/tests/semantics.fixture.tsx'],
+    outfile: join(folder, 'web.js'),
+    bundle: true,
+    format: 'esm',
+    platform: 'browser',
+    external: ['mini-harness/*', 'react', 'react/*'],
+    alias: {
+      '@mini-harness/ui-components': 'mini-harness/ui-components',
+      '@mini-harness/ui-runtime/observable': 'mini-harness/ui-runtime/observable',
+    },
+  });
+  buildSync({
+    stdin: {
+      contents:
+        'export { companion as apply, inject } from "./packages/client/ui-layout/tests/semantics.fixture.tsx";',
+      resolveDir: process.cwd(),
+      loader: 'ts',
+    },
+    outfile: join(folder, 'companion.js'),
+    bundle: true,
+    format: 'esm',
+    platform: 'browser',
+    external: ['mini-harness/*', 'react', 'react/*'],
+    alias: {
+      '@mini-harness/ui-components': 'mini-harness/ui-components',
+      '@mini-harness/ui-runtime/observable': 'mini-harness/ui-runtime/observable',
+    },
+  });
+  installClientFixture(paths, name);
+  const descriptor = {
+    name,
+    version: '1.2.3',
+    type: 'module',
+    exports: {
+      './a': './plugin.js',
+      './a/client': './web.js',
+      './b': './plugin.js',
+      './b/client': './companion.js',
+    },
+  };
+  for (const base of [folder, join(paths.home, 'profiles/web/node_modules', name)])
+    writeJson(join(base, 'package.json'), descriptor);
+  addWebProfileEntries(paths, [
+    {
+      insert: [
+        { id: 'host-fixture', name: name + '/a' },
+        { id: 'host-companion', name: name + '/b' },
+      ],
+    },
+  ]);
+}
 
 test('plugin settings keep their identity when renamed and disappear on disable', async ({
   page,
@@ -264,7 +328,7 @@ export function apply(ctx) {
   });
   await openApp(page, host);
   await expect(page.getByRole('button', { name: 'Replacement conversation' })).toBeVisible();
-  await page.locator('#inspectorOpen').click();
+  await page.getByRole('button', { name: 'Open workspace panel' }).click();
   await page.getByRole('button', { name: 'Replace complete panels' }).click();
   for (const name of ['sidebar', 'main', 'rightbar'])
     await expect(page.getByText('Replacement ' + name, { exact: true })).toBeVisible();
@@ -317,4 +381,239 @@ export function apply(ctx) {
   await expect(page.locator('body')).toHaveAttribute('data-slot-disposed', 'yes');
   await page.evaluate(() => window.dispatchEvent(new Event('slot-test')));
   await expect(page.locator('body')).toHaveAttribute('data-slot-events', '1');
+});
+
+test('native hosts retain real owners across replacement, controlled flows and record navigation', async ({
+  page,
+  launch,
+}) => {
+  let secondPath = '';
+  const { host } = await launch({
+    prepare(paths, root) {
+      installHostFixture(paths);
+      secondPath = join(root, 'second-workspace');
+      mkdirSync(secondPath);
+    },
+  });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openApp(page, host);
+  const headers = { Authorization: 'Bearer ' + host.token };
+  const workspaces = await (await page.request.get(host.url + '/api/workspaces', { headers })).json();
+  const first = workspaces[0] as { id: string; name: string };
+  const created = await page.request.post(host.url + '/api/workspaces', {
+    headers,
+    data: { path: secondPath, name: 'Second host workspace' },
+  });
+  expect(created.ok()).toBe(true);
+  const second = (await created.json()) as { id: string };
+  await expect(page.getByRole('button', { name: 'Second host workspace', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Host contracts', exact: true }).click();
+  const original = await page.evaluate(() => window.hostSemantics.selection());
+  await page.getByRole('button', { name: 'Controlled workspace' }).click();
+  await page.getByRole('menuitemradio', { name: 'Second host workspace' }).click();
+  await expect(page.getByLabel('Controlled selection')).toHaveText(second.id);
+  expect(await page.evaluate(() => window.hostSemantics.selection())).toBe(original);
+
+  await page.getByRole('button', { name: 'Foreign directory' }).click();
+  await expect(page.getByRole('dialog', { name: 'Choose directory' })).toBeVisible();
+  await page.evaluate(() => window.hostSemantics.replaceDirectorySource());
+  await expect(page.getByRole('button', { name: 'Foreign B' })).toBeVisible();
+  await page.evaluate(() => window.hostSemantics.resolveOldDirectory());
+  expect(await page.evaluate(() => window.hostSemantics.stats().directoryAborted)).toBe(1);
+  await expect(page.getByRole('button', { name: 'Stale A' })).toHaveCount(0);
+  await page.getByRole('textbox', { name: 'Folder name' }).fill('Created');
+  await page.getByRole('button', { name: 'Create folder', exact: true }).click();
+  await expect(page.getByRole('textbox', { name: 'Absolute directory path' })).toHaveValue(
+    '/foreign/Created',
+  );
+  await page.getByRole('button', { name: 'Open directory' }).click();
+  await expect(page.getByLabel('Directory choice')).toHaveText('/foreign/Created');
+  await page.getByRole('button', { name: 'Native directory' }).click();
+  expect(await page.evaluate(() => window.hostSemantics.native().started)).toBe(0);
+  await page.evaluate(() => window.hostSemantics.releaseNative());
+  await expect.poll(() => page.evaluate(() => window.hostSemantics.native().started)).toBe(1);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.evaluate(() => window.hostSemantics.cancelNative());
+  await expect.poll(() => page.evaluate(() => window.hostSemantics.native().aborted)).toBe(1);
+  expect(await page.evaluate(() => window.hostSemantics.native().picked)).toBe('');
+
+  expect(await page.evaluate(() => window.hostSemantics.notice('held', 'First controlled notice'))).toBe(
+    true,
+  );
+  await expect(page.getByRole('region', { name: 'Held notice' })).toBeVisible();
+  expect(await page.evaluate(() => window.hostSemantics.notice('declined', 'Blocked replacement'))).toBe(
+    false,
+  );
+  await page.getByRole('button', { name: 'Release notice' }).click();
+  expect(await page.evaluate(() => window.hostSemantics.notice('declined', 'Fallback notice'))).toBe(true);
+  await page.evaluate(() => window.hostSemantics.dismissOldNotice());
+  const fallback = page.getByRole('alert').filter({ hasText: 'Fallback notice' });
+  await expect(fallback).toBeVisible();
+  await fallback.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(fallback).toHaveCount(0);
+  await page.evaluate(() => window.hostSemantics.workspaceNotice());
+  await expect(page.getByRole('status').filter({ hasText: 'Created ' + first.name })).toHaveAttribute(
+    'data-tone',
+    'success',
+  );
+  await page.getByRole('button', { name: 'Acknowledge workspace' }).click();
+  await expect(page.getByRole('button', { name: 'Acknowledge workspace' })).toHaveCount(0);
+
+  await page.evaluate((id) => {
+    window.hostSemantics.select(id);
+    window.hostSemantics.open(id, 'same', 'first');
+  }, first.id);
+  const body = page.locator('[data-record]');
+  await expect(body).toHaveText('first');
+  const recordId = (await page.evaluate(() => window.hostSemantics.records()))[0]!.id;
+  await page.evaluate((id) => window.hostSemantics.open(id, 'same', 'second'), first.id);
+  await expect(body).toHaveText('second');
+  await expect(body).toHaveAttribute('data-record', recordId);
+  await expect(body).toHaveAttribute('data-revision', '2');
+  await page.evaluate((id) => window.hostSemantics.refreshOrigin(id), recordId);
+  expect(await page.evaluate(() => window.hostSemantics.stats().refreshes)).toBe(1);
+  await page.locator('#inspectorHome').click();
+  await expect(page.locator('[data-guide]')).toHaveCount(2);
+  await expect(page.locator('[data-guide="first"]')).toHaveAttribute('data-kind', 'fixture.record');
+  await page.evaluate(() => window.hostSemantics.guideRenderer(false));
+  const panel = page.getByRole('complementary', { name: 'Workspace panel' });
+  await expect(panel.getByRole('button', { name: 'Guide first Open first' })).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'Guide second Open second' })).toBeVisible();
+  await page.evaluate(
+    ({ second, recordId }) => {
+      window.hostSemantics.select(second);
+      window.hostSemantics.open(second, 'current', 'other workspace');
+      window.hostSemantics.openFromOrigin(recordId);
+      window.hostSemantics.closeOrigin(recordId);
+    },
+    { second: second.id, recordId },
+  );
+  await expect(body).toHaveText('other workspace');
+  expect(
+    (await page.evaluate(() => window.hostSemantics.records())).find((record) => record.id === recordId)
+      ?.aborted,
+  ).toBe(true);
+  await page.evaluate((id) => window.hostSemantics.select(id), first.id);
+  await expect(body).toHaveText('From origin');
+  const retained = (await page.evaluate(() => window.hostSemantics.records())).find(
+    (record) => record.data === 'From origin',
+  )!;
+  await page.evaluate((id) => window.hostSemantics.retainOrigin(id), retained.id);
+  await page.evaluate((id) => window.hostSemantics.select(id), second.id);
+  await expect(page.locator('[data-retained-session="' + first.id + '"]')).toHaveCount(1);
+  await expect(page.locator('[data-retained-session="' + first.id + '"]')).toBeHidden();
+  expect(
+    (await page.evaluate(() => window.hostSemantics.records())).find((record) => record.id === retained.id)
+      ?.aborted,
+  ).toBe(false);
+  await page.evaluate(() => window.hostSemantics.releaseRetention());
+  await expect(page.locator('[data-retained-session]')).toHaveCount(0);
+
+  await page.evaluate(() => window.hostSemantics.empty('rightbar', true));
+  await expect(page.locator('#inspector')).toBeHidden();
+  await expect(page.getByRole('separator', { name: 'Resize workspace panel' })).toBeHidden();
+  await page.evaluate(() => window.hostSemantics.empty('rightbar', false));
+  await expect(page.locator('#inspector')).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.getByRole('dialog', { name: 'Workspace panel' })).toBeVisible();
+  await page.evaluate(() => window.hostSemantics.empty('rightbar', true));
+  await expect(page.locator('main')).not.toHaveAttribute('inert');
+  const openPanel = page.getByRole('button', { name: 'Open workspace panel' });
+  await expect(openPanel).toBeFocused();
+  await openPanel.click();
+  await expect(page.locator('main')).not.toHaveAttribute('inert');
+  await page.evaluate(() => window.hostSemantics.empty('rightbar', false));
+  await page.getByRole('button', { name: 'Toggle navigation' }).click();
+  await expect(page.getByRole('dialog', { name: 'Conversations' })).toBeVisible();
+  await page.evaluate(() => window.hostSemantics.empty('sidebar', true));
+  await expect(page.locator('main')).not.toHaveAttribute('inert');
+  const navigation = page.getByRole('button', { name: 'Toggle navigation' });
+  await expect(navigation).toBeFocused();
+  await navigation.click();
+  await expect(page.locator('main')).not.toHaveAttribute('inert');
+  await page.evaluate(() => window.hostSemantics.empty('sidebar', false));
+});
+
+test('plugin catalogue resolves package exports, section fallback and confirmed provider operations', async ({
+  page,
+  launch,
+}) => {
+  const { host } = await launch({
+    prepare(paths) {
+      installHostFixture(paths);
+      addWebProfileEntries(paths, [{ id: 'conversation', disabled: true }]);
+    },
+  });
+  await openApp(page, host);
+  await expect.poll(() => page.evaluate(() => window.hostSemantics?.page())).not.toBeUndefined();
+  expect(await page.evaluate(() => window.hostSemantics.page())).not.toBe('conversation');
+  await patchSettings(host, [{ id: 'conversation', disabled: false }]);
+  await expect.poll(() => page.evaluate(() => window.hostSemantics.page())).toBe('conversation');
+  await patchSettings(host, [{ id: 'conversation', disabled: true }]);
+  await expect.poll(() => page.evaluate(() => window.hostSemantics.page())).not.toBe('conversation');
+  await page.getByRole('button', { name: 'Browse plugins' }).click();
+  await patchSettings(host, [{ id: 'conversation', disabled: false }]);
+  await expect(page.getByRole('button', { name: 'New conversation', exact: true })).toBeVisible();
+  expect(await page.evaluate(() => window.hostSemantics.page())).toBe('plugins');
+  const response = await page.request.get(host.url + '/api/plugins', {
+    headers: { Authorization: 'Bearer ' + host.token },
+  });
+  const inventory: { id: string; packageName?: string; version?: string }[] = await response.json();
+  for (const id of ['host-fixture', 'host-companion'])
+    expect(inventory.find((entry) => entry.id === id)).toMatchObject({
+      packageName: '@fixture/host-kit',
+      version: '1.2.3',
+    });
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await settingsSection(page, 'General').click();
+  await expect(page.getByRole('heading', { name: 'Caller group title' })).toBeVisible();
+  await expect(page.getByText('General group body')).toBeVisible();
+  await page.getByRole('button', { name: 'Close settings' }).click();
+  await page.getByRole('button', { name: 'Browse plugins' }).click();
+  const catalog = page.getByRole('region', { name: 'Plugin catalog' });
+  await expect(catalog.getByRole('button', { name: '@fixture/host-kit', exact: true })).toHaveCount(1);
+  await catalog.locator('[data-plugin-row="host-fixture"]').click();
+  await expect(page.getByText('Section-only primary settings')).toBeVisible();
+  await expect(page.getByText('Section-only companion settings')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Close fixture settings' }).click();
+  await catalog.getByRole('button', { name: '@fixture/host-kit', exact: true }).click();
+  await expect(page.getByText('Section-only primary settings')).toBeVisible();
+  await expect(page.getByText('Section-only companion settings')).toBeVisible();
+  await page.getByRole('button', { name: 'Close companion settings' }).click();
+  await page.getByRole('tab', { name: 'Fixture registry' }).click();
+  await page.getByRole('button', { name: 'Open host package' }).click();
+  await expect(page.getByText('Section-only companion settings')).toBeVisible();
+  await page.getByRole('button', { name: 'Close fixture settings' }).click();
+  await expect(page.getByRole('region', { name: 'Fixture registry' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Request install' })).toBeDisabled();
+  await page.evaluate(() => window.hostSemantics.provideOperations(true));
+  await expect(page.getByRole('button', { name: 'Request install' })).toBeEnabled();
+  await page.getByRole('button', { name: 'Request install' }).click();
+  const confirmation = page.getByRole('dialog', { name: 'Install plugin' });
+  await expect(confirmation.getByText('@fixture/new@1.0.0')).toBeVisible();
+  expect(await page.evaluate(() => window.hostSemantics.stats().operations)).toBe(0);
+  await confirmation.getByRole('button', { name: 'Install plugin', exact: true }).click();
+  await expect(confirmation.getByText('Resolved package')).toBeVisible();
+  await expect(confirmation.getByRole('progressbar')).toBeVisible();
+  expect(await page.evaluate(() => window.hostSemantics.stats().operations)).toBe(1);
+  await page.evaluate(() => window.hostSemantics.finishOperation());
+  await expect(confirmation.getByText('Package operation completed.')).toBeVisible();
+  await confirmation.getByRole('button', { name: 'Close', exact: true }).click();
+  await page.getByRole('button', { name: 'Request update' }).click();
+  const updating = page.getByRole('dialog', { name: 'Update plugin' });
+  await updating.getByRole('button', { name: 'Update plugin', exact: true }).click();
+  await expect(updating.getByText('Resolved package')).toBeVisible();
+  await page.evaluate(() => window.hostSemantics.provideOperations(false));
+  await expect(updating.getByRole('alert')).toHaveText('This package operation is no longer available.');
+  expect(await page.evaluate(() => window.hostSemantics.stats().operationAborted)).toBe(1);
+  await updating.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Request update' })).toBeDisabled();
+  await page.getByRole('button', { name: 'Registry details' }).click();
+  await expect(page.getByText('Registry page details')).toBeVisible();
+  await page.evaluate(() => window.hostSemantics.replacePluginTab());
+  await expect(page.getByText('Registry page details')).toHaveCount(0);
+  await expect(page.getByRole('tab', { name: 'Installed', exact: true })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
 });

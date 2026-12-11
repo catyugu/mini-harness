@@ -7,6 +7,7 @@ import { Slot } from '@mini-harness/ui-slots/browser/slot';
 import type { RecordViewProps } from './history-api.tsx';
 import type { ToolView, ToolViewProps } from './tool-api.ts';
 import { textOf } from './conversation/timeline.ts';
+import { imageMimeType } from '@mini-harness/input/attachment';
 
 const en = {
   output: 'Tool output',
@@ -114,12 +115,21 @@ export default {
         },
       },
     );
+    const Images = slots.factory('conversation.images.content');
     slots.register(
       'tool.call.images',
-      ({ tool }: SlotProps<'tool.call.images'>) => (
-        <Slot name="conversation.trajectory.images" owner={{ content: tool.content ?? [] }} />
-      ),
-      { children: { 'conversation.trajectory.images': { kind: 'single', scope: 'session' } } },
+      slots.bind(
+        (_owner: Observable<SlotProps<'tool.call.images'>>) => ({ Images }),
+        'tools',
+      )(function ToolImages({ tool, Images }) {
+        const images = (tool.content ?? []).flatMap((block) =>
+          block.type === 'image' && imageMimeType.test(block.mimeType) && block.data
+            ? [{ preview: { url: 'data:' + block.mimeType + ';base64,' + block.data } }]
+            : [],
+        );
+        return <Images images={images} align="start" />;
+      }),
+      {},
     );
     const Default = slots.factory('tool.call.card');
     slots.register(

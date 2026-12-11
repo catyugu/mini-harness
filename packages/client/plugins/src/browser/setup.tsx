@@ -9,9 +9,10 @@ import { pluginEndpoints } from '@mini-harness/plugins/endpoints';
 import { patchSettings } from '@mini-harness/settings/endpoints';
 import { RemoteStore } from '@mini-harness/ui-runtime/remote-store';
 import { createNotifier, type Observable } from '@mini-harness/ui-runtime/observable';
-import { Button, Icon, PanelHeader, usePopover } from '@mini-harness/ui-components';
+import { Button, Icon, PanelHeader, Menu, ModalDialog } from '@mini-harness/ui-components';
 import { en, zh } from './locale.ts';
 import type { PluginBundle, PluginSubject } from './api.ts';
+import { createOperations } from './operations.ts';
 
 const optional = (item: PluginMetadata) => !item.id.startsWith('core:');
 interface ControlState {
@@ -171,27 +172,49 @@ const setup = async (ctx: Context) => {
     );
   });
 
-  const Catalog = slots.bind(
-    (_owner: Observable<SlotProps<'main'>>) => ({
+  const Catalog = slots.bind((_owner: Observable<SlotProps<'main'>>, signal) => {
+    const refresh = async () => {
+      await browserProfile.refresh();
+      await plugins.refresh();
+    };
+    const operations = createOperations(ctx, signal, plugins.getSnapshot, refresh);
+    return {
       hooks: {
         plugins,
         controls,
         failures: browserProfile.failures,
         configuration: slots.outlet('plugins.row.config'),
+        sections: slots.outlet('settings.section'),
         tabs: slots.outlet('plugins.tab'),
         items: slots.outlet('plugins.item'),
         addActions: slots.outlet('plugins.add.actions'),
+        navigation: ctx.miniPages,
+        operation: operations,
+        availability: operations.availability,
       },
+      Section: slots.factory('settings.section.view'),
       setEnabled,
-      refresh: () => plugins.refresh(),
-    }),
-    'plugins',
-  )(function Catalog({
+      refresh,
+      install: operations.install,
+      update: operations.update,
+      confirmOperation: operations.confirm,
+      closeOperation: operations.close,
+    };
+  }, 'plugins')(function Catalog({
     signal,
     usePlugins,
     useControls,
     useFailures,
     useConfiguration,
+    useSections,
+    useNavigation,
+    useOperation,
+    useAvailability,
+    Section,
+    install,
+    update,
+    confirmOperation,
+    closeOperation,
     useTabs,
     useItems,
     useAddActions,
@@ -205,11 +228,19 @@ const setup = async (ctx: Context) => {
     const pending = useControls((value) => value.pending);
     const failures = useFailures((value) => value);
     const configs = useConfiguration((value) => value);
+    const sections = useSections((value) => value);
+    const operation = useOperation((value) => value);
+    const availability = useAvailability((value) => value);
+    const navigation = useNavigation((value) => value);
     const tabs = useTabs((value) => value);
     const items = useItems((value) => value);
     const hasAddActions = useAddActions((value) => value.length > 0);
-    const [detail, setDetail] = useState<{ kind: 'row' | 'bundle' | 'item'; id: string }>();
-    const [tab, setTab] = useState<string>();
+    const [detail, setDetail] = useState<{
+      kind: 'row' | 'bundle' | 'item';
+      id: string;
+      parent?: { kind: 'bundle'; id: string };
+    }>();
+    const [tab, setTab] = useState<number>();
     const [page, setPage] = useState<string>();
     const [activation, setActivation] = useState<string>();
     const [status, setStatus] = useState<Outcome>(null);
@@ -218,7 +249,7 @@ const setup = async (ctx: Context) => {
     const content = useRef<HTMLDivElement>(null);
     const bundles: PluginBundle[] = [];
     for (const plugin of snapshot.filter((plugin) => plugin.external)) {
-      const id = plugin.module ?? plugin.id;
+      const id = plugin.packageName ?? plugin.id;
       const bundle = bundles.find((bundle) => bundle.id === id);
       if (bundle) bundle.entries = [...bundle.entries, plugin];
       else bundles.push({ id, entries: [plugin] });
@@ -230,7 +261,7 @@ const setup = async (ctx: Context) => {
     if (entry) subject = { kind: 'row', plugin: entry };
     else if (bundle) subject = { kind: 'bundle', bundle };
     else if (item) subject = { kind: 'item', id: item.identity };
-    const activeTab = tabs.find((item) => item.identity === tab);
+    const activeTab = tabs.find((item) => item.id === tab);
     const activating = bundles.find((bundle) => bundle.id === activation);
     useLayoutEffect(() => {
       if (detail) {
@@ -241,10 +272,34 @@ const setup = async (ctx: Context) => {
           ?.querySelector<HTMLButtonElement>('[data-plugin-row="' + CSS.escape(previous.current) + '"]')
           ?.focus();
     }, [detail]);
+    useLayoutEffect(() => {
+      if (tab !== undefined && !tabs.some((entry) => entry.id === tab)) {
+        setTab(undefined);
+        setPage(undefined);
+      }
+      if (navigation !== 'plugins') setPage(undefined);
+      if (detail && !subject) setDetail(undefined);
+    }, [tabs, tab, navigation, detail, subject]);
+    function closeDetail() {
+      setDetail(detail?.parent);
+    }
     function openDetail(kind: 'row' | 'bundle', id: string) {
       setPage(undefined);
-      setDetail({ kind, id });
+      setDetail({
+        kind,
+        id,
+        ...(bundle && kind === 'row' ? { parent: { kind: 'bundle' as const, id: bundle.id } } : {}),
+      });
     }
+    const sectionsFor = (entries: readonly PluginMetadata[]) =>
+      sections.filter((section) => entries.some((entry) => entry.id === section.ownerId));
+    let detailTitle: string | undefined;
+    if (entry) detailTitle = text(entry.title);
+    else if (bundle) detailTitle = bundle.id;
+    else if (item) detailTitle = text(item.metadata.title);
+    let operationTitle: string | undefined;
+    if (operation?.kind === 'install') operationTitle = text(operation.target.title);
+    else if (operation?.kind === 'update') operationTitle = operation.target.packageName;
     function row(plugin: PluginMetadata) {
       const description = failures.get(plugin.id) ?? plugin.error ?? text(plugin.description);
       return (
@@ -280,7 +335,7 @@ const setup = async (ctx: Context) => {
               pending={pending}
               setEnabled={async (id, enabled, lifetime) => {
                 const outcome = await setEnabled(id, enabled, lifetime);
-                if (enabled && !outcome && !lifetime.aborted) setActivation(plugin.module ?? plugin.id);
+                if (enabled && !outcome && !lifetime.aborted) setActivation(plugin.packageName ?? plugin.id);
                 return outcome;
               }}
               outcome={setStatus}
@@ -320,22 +375,52 @@ const setup = async (ctx: Context) => {
             }}
           />
         )}
+        {operation && (
+          <ModalDialog title={t(operation.kind)} closeLabel={t('close')} close={closeOperation}>
+            <h3>
+              {operationTitle} {operation.target.version}
+            </h3>
+            <p className="hint">
+              <code>{operation.target.spec}</code>
+            </p>
+            {operation.phase === 'confirm' && (
+              <>
+                <p>{t('confirmOperation')}</p>
+                <div className="ui-actions">
+                  <Button variant="quiet" onClick={closeOperation}>
+                    {t('cancel')}
+                  </Button>
+                  <Button variant="primary" onClick={() => void confirmOperation()}>
+                    {t(operation.kind)}
+                  </Button>
+                </div>
+              </>
+            )}
+            {operation.phase === 'running' && <progress aria-label={t('operationRunning')} />}
+            <ol className="plugin-progress" aria-live="polite">
+              {operation.steps.map((step, index) => (
+                <li key={index}>{text(step.message)}</li>
+              ))}
+            </ol>
+            {operation.phase === 'done' && <p role="status">{t('operationDone')}</p>}
+            {operation.error !== undefined && (
+              <p role="alert" className="form-error">
+                {formatError(operation.error)}
+              </p>
+            )}
+          </ModalDialog>
+        )}
         <div className="catalog-content" ref={content}>
-          {subject ? (
+          {subject && (
             <section className="catalog-detail">
-              <Button
-                ref={back}
-                variant="quiet"
-                className="catalog-back"
-                onClick={() => setDetail(undefined)}
-              >
+              <Button ref={back} variant="quiet" className="catalog-back" onClick={closeDetail}>
                 <Icon name="chevron" />
                 {t('allPlugins')}
               </Button>
               <PanelHeader
                 title={
                   <>
-                    {entry ? text(entry.title) : (bundle?.id ?? (item && text(item.metadata.title)))}
+                    {detailTitle}
                     <Slot name="plugins.detail.badge" owner={{ subject }} />
                   </>
                 }
@@ -349,38 +434,63 @@ const setup = async (ctx: Context) => {
               {entry && (
                 <>
                   <p className="hint">{failures.get(entry.id) ?? entry.error}</p>
-                  <Slot name="plugins.row.config" entryKey={entry.id} owner={{ view: 'page' }} />
+                  <Slot
+                    name="plugins.row.config"
+                    entryKey={entry.id}
+                    owner={{ view: 'page' }}
+                    fallback={sectionsFor([entry]).map(({ identity }) => (
+                      <Section key={identity} id={identity} close={closeDetail} />
+                    ))}
+                  />
                 </>
               )}
               {bundle && (
                 <>
-                  <Slot name="plugins.bundle.config" entryKey={bundle.id} owner={{ view: 'page', bundle }} />
+                  <Slot
+                    name="plugins.bundle.config"
+                    entryKey={bundle.id}
+                    owner={{ view: 'page', bundle }}
+                    fallback={sectionsFor(bundle.entries).map(({ identity }) => (
+                      <Section key={identity} id={identity} close={closeDetail} />
+                    ))}
+                  />
                   {bundle.entries.map(row)}
                 </>
               )}
               {item && <Slot name="plugins.item" only={item.identity} owner={{ view: 'page' }} />}
               <Slot name="plugins.detail.section" owner={{ subject }} />
             </section>
-          ) : (
+          )}
+          {!subject && (
             <>
               {!!tabs.length && !page && (
                 <div className="ui-actions" role="tablist" aria-label={t('plugins')}>
-                  <Button role="tab" aria-selected={!activeTab} onClick={() => setTab(undefined)}>
+                  <Button
+                    role="tab"
+                    aria-selected={!activeTab}
+                    onClick={() => {
+                      setTab(undefined);
+                      setPage(undefined);
+                    }}
+                  >
                     {t('installed')}
                   </Button>
-                  {tabs.map(({ identity, metadata }) => (
+                  {tabs.map(({ id, identity, metadata }) => (
                     <Button
                       key={identity}
                       role="tab"
                       aria-selected={activeTab?.identity === identity}
-                      onClick={() => setTab(identity)}
+                      onClick={() => {
+                        setTab(id);
+                        setPage(undefined);
+                      }}
                     >
                       {text(metadata.title)}
                     </Button>
                   ))}
                 </div>
               )}
-              {activeTab ? (
+              {activeTab && (
                 <>
                   {page && (
                     <Button variant="quiet" onClick={() => setPage(undefined)}>
@@ -396,17 +506,27 @@ const setup = async (ctx: Context) => {
                       openPage: setPage,
                       closePage: () => setPage(undefined),
                       openPlugin: (id) => openDetail('row', id),
-                      openBundle: (id) => openDetail('bundle', id),
+                      openPackage: (id) => {
+                        if (bundles.some((bundle) => bundle.id === id)) openDetail('bundle', id);
+                      },
                       refresh,
+                      busy: operation?.phase === 'running',
+                      ...(availability & 1 ? { install } : {}),
+                      ...(availability & 2 ? { update } : {}),
                     }}
                   />
                 </>
-              ) : (
+              )}
+              {!activeTab && (
                 <>
                   <section className="catalog-group">
                     <h2>{t('builtinConfiguration')}</h2>
                     {snapshot
-                      .filter((plugin) => !plugin.external && configs.some(({ key }) => key === plugin.id))
+                      .filter(
+                        (plugin) =>
+                          !plugin.external &&
+                          (configs.some(({ key }) => key === plugin.id) || sectionsFor([plugin]).length > 0),
+                      )
                       .map(row)}
                   </section>
                   <section className="catalog-group">
@@ -477,19 +597,23 @@ const setup = async (ctx: Context) => {
     metadata: { title: { en: 'Built-in plugins', zh: '内置插件' }, icon: 'plugin' },
   });
 };
-export default { inject: ['miniProjections', 'miniBrowserProfile', 'miniSlots', 'locale'], apply: setup };
+export default {
+  inject: ['miniProjections', 'miniBrowserProfile', 'miniSlots', 'miniPages', 'locale'],
+  apply: setup,
+};
 
-const menuPlacement = {};
 function AddActions({ signal, label }: { signal: AbortSignal; label: string }) {
-  const add = usePopover(signal, menuPlacement);
   return (
-    <>
-      <Button ref={add.trigger} variant="quiet" aria-haspopup="menu" onClick={() => add.show()}>
-        {label}
-      </Button>
-      <div ref={add.panel} className="ui-popover" popover="auto" role="menu">
-        <Slot name="plugins.add.actions" owner={{ dismiss: add.hide }} />
-      </div>
-    </>
+    <Menu
+      signal={signal}
+      label={label}
+      trigger={(props) => (
+        <Button {...props} variant="quiet">
+          {label}
+        </Button>
+      )}
+    >
+      {({ signal, close }) => <Slot name="plugins.add.actions" signal={signal} owner={{ dismiss: close }} />}
+    </Menu>
   );
 }

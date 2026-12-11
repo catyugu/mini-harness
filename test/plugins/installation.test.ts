@@ -220,6 +220,8 @@ export function apply() {}
       (plugin: { id: string }) => plugin.id === id,
     );
     assert.equal(metadata.module, name, metadata.error);
+    assert.equal(metadata.packageName, name);
+    assert.equal(metadata.version, '1.1.0');
     assert.equal(metadata.state, 'disabled');
     assert.equal(metadata.title, 'Fixture plugin');
     assert.equal(metadata.description, 'Static package text');
@@ -264,6 +266,8 @@ export function apply() {}
       (plugin: { id: string }) => plugin.id === standalone,
     );
     assert.equal(clientMetadata.title, 'Fixture client');
+    assert.equal(clientMetadata.packageName, metadata.packageName);
+    assert.equal(clientMetadata.version, metadata.version);
     const independentProfile = await (await request('/bootstrap')).json();
     const independent = independentProfile.ui.find((item: { id: string }) => item.id === standalone);
     assert.deepEqual(independentProfile.settings[standalone].config, { label: 'independent client' });

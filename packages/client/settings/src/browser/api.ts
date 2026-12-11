@@ -49,7 +49,7 @@ declare module '@mini-harness/ui-slots/browser/api' {
     };
     'settings.section.icon': { kind: 'list'; scope: 'root'; props: { size: number; active: boolean } };
     'settings.onboarding': { kind: 'list'; scope: 'root'; props: SettingsOnboardingProps };
-    'settings.general.group': { kind: 'list'; scope: 'root' };
+    'settings.general.group': { kind: 'list'; scope: 'root'; metadata: { title: LocalizedText } };
     'settings.general.item': { kind: 'list'; scope: 'root' };
     'settings.general.group.display.item': { kind: 'list'; scope: 'root' };
     'settings.general.group.interaction.item': { kind: 'list'; scope: 'root' };

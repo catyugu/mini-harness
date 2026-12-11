@@ -2,11 +2,11 @@ import './frame.css';
 import './responsive.css';
 import './panels.css';
 import { Slot } from '@mini-harness/ui-slots/browser/slot';
-import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { Context } from 'mini-harness/cordis';
 import type { Observable } from '@mini-harness/ui-runtime/observable';
 import { createNotifier } from '@mini-harness/ui-runtime/observable';
-import type { SlotViewProps, SlotProps, SlotView } from '@mini-harness/ui-slots/browser/api';
+import type { SlotViewProps, SlotProps, SlotView, TranslateNS } from '@mini-harness/ui-slots/browser/api';
 import { IconButton } from '@mini-harness/ui-components';
 import { en, zh } from './locale.ts';
 import { createLayout } from './layout.ts';
@@ -22,25 +22,40 @@ function setup(ctx: Context) {
   const tabs = createRightTabs((focus): void => layout.panelChanged(focus), ctx);
   const layout = createLayout(tabs, ctx.fiber.signal, (error) => ctx.logger.error(error));
   const { subscribe, notify } = createNotifier(ctx.fiber.signal, (error) => ctx.logger.error(error));
+  const main = slots.outlet('main');
   let selected: string | undefined;
+  let automatic = true;
+  const preferred = () => {
+    const entries = main.getSnapshot();
+    return entries.find((entry) => entry.metadata?.primary)?.key ?? entries[0]?.key;
+  };
+  function reconcilePage() {
+    const entries = main.getSnapshot();
+    const present = entries.some((entry) => entry.key === selected);
+    let next = selected;
+    if (!present) {
+      next = preferred();
+      automatic = true;
+    } else if (automatic) next = entries.find((entry) => entry.metadata?.primary)?.key ?? selected;
+    if (next !== selected) {
+      selected = next;
+      notify();
+    }
+  }
   const pages = {
     getSnapshot: () => selected,
     subscribe,
     open(id?: string) {
-      if (
-        id &&
-        !slots
-          .outlet('main')
-          .getSnapshot()
-          .some((entry) => entry.key === id)
-      )
+      if (id && !main.getSnapshot().some((entry) => entry.key === id))
         throw new Error('Unknown main panel: ' + id);
       if (id) {
         tabs.setPanel(false);
         layout.closeDrawer(false);
       }
-      if (selected === id) return;
-      selected = id;
+      automatic = id === undefined;
+      const next = id ?? preferred();
+      if (selected === next) return;
+      selected = next;
       notify();
     },
   };
@@ -50,7 +65,7 @@ function setup(ctx: Context) {
 
   const Frame = slots.bind(
     (_owner: Observable<SlotViewProps<'root'>>) => ({
-      hooks: { frame: layout, pages, main: slots.outlet('main') },
+      hooks: { frame: layout, pages, main },
       focus: layout.focus,
       observe: layout.observe,
       keydown: layout.keydown,
@@ -74,9 +89,8 @@ function setup(ctx: Context) {
   }) {
     const root = useRef<HTMLDivElement>(null);
     const frame = useFrame((value) => value);
-    const selected = usePages((value) => value);
+    const page = usePages((value) => value);
     const panels = useMain((value) => value);
-    const page = selected ?? panels.find((entry) => entry.metadata?.primary)?.key ?? panels[0]?.key;
     const sidebarModal = frame.modal === 'sidebar';
     const panelModal = frame.modal === 'inspector';
     useLayoutEffect(() => focus(root.current!), [frame]);
@@ -144,7 +158,7 @@ function setup(ctx: Context) {
           hidden={!frame.modal}
           onClick={dismiss}
         />
-        <main className="main" id="main" inert={frame.modal !== undefined}>
+        <main className="main" id="main" tabIndex={-1} inert={frame.modal !== undefined}>
           <Slot name="shell.leading" />
           <MainPanels active={page} panels={panels} />
           <Slot name="shell.bottom" />
@@ -190,94 +204,46 @@ function setup(ctx: Context) {
       'shell.overlay': { kind: 'list', scope: 'root' },
     },
   });
-  ctx.effect(() =>
-    slots.outlet('main').subscribe(() => {
-      if (
-        selected &&
-        !slots
-          .outlet('main')
-          .getSnapshot()
-          .some((entry) => entry.key === selected)
-      )
-        pages.open();
-    }),
-  );
+  ctx.effect(() => main.subscribe(reconcilePage));
+  reconcilePage();
   ctx.provide('miniDialogs', createDialogs(ctx));
   registerNotices(ctx);
   registerSidebar(ctx, layout);
   registerRightbar(ctx, tabs, layout);
-  const Controls = slots.bind(
+  const bindControls = slots.bind(
     (_owner: Observable<SlotViewProps<'root'>>) => ({
-      hooks: { frame: layout, pages, main: slots.outlet('main') },
+      hooks: { frame: layout },
       toggle: layout.toggleSidebar,
       panel: () => tabs.setPanel(!tabs.panelOpen(), true),
     }),
     'layout',
-  )(function NavigationControls({ useFrame, usePages, toggle, panel, t }) {
-    const frame = useFrame((value) => value);
-    const page = usePages((value) => value);
-    return (
-      <>
-        <IconButton
-          id="sidebarOpen"
-          name="menu"
-          label={t('toggleNavigation')}
-          aria-controls="sidebar"
-          aria-expanded={frame.mobile ? frame.drawer : frame.desktopSidebar}
-          onClick={toggle}
-        />
-        <Slot name="sidebar.toggle.badge" />
-        <IconButton
-          id="inspectorOpen"
-          name="panel-right"
-          label={t('openPanel')}
-          aria-controls="inspector"
-          aria-expanded={frame.panelOpen}
-          onClick={panel}
-          hidden={page !== undefined}
-        />
-      </>
-    );
-  });
-  slots.register('conversation.header.leading', Controls, {
-    children: { 'sidebar.toggle.badge': { kind: 'single', scope: 'root' } },
-  });
-  const PageNavigation = slots.bind(
-    (_owner: Observable<SlotViewProps<'root'>>) => ({
-      hooks: { pages, frame: layout, main: slots.outlet('main') },
-      toggle: layout.toggleSidebar,
-      panel: () => tabs.setPanel(!tabs.panelOpen(), true),
+  );
+  slots.register(
+    'conversation.header.leading',
+    bindControls(function HeaderControls({ useFrame, toggle, panel, t }) {
+      const frame = useFrame((value) => value);
+      return (
+        <div className="layout-navigation">
+          <NavigationButtons frame={frame} toggle={toggle} panel={panel} t={t}>
+            <Slot name="sidebar.toggle.badge" />
+          </NavigationButtons>
+        </div>
+      );
     }),
-    'layout',
-  )(function PageNavigation({ usePages, useFrame, useMain, toggle, panel, t }) {
-    const page = usePages((value) => value);
-    const frame = useFrame((value) => value);
-    const defaultMain = useMain((entries) => entries.some((entry) => entry.metadata?.primary));
-    if (!page && defaultMain) return null;
-    return (
-      <div className="page-navigation">
-        <IconButton
-          id={page ? undefined : 'sidebarOpen'}
-          name="menu"
-          label={t('toggleNavigation')}
-          aria-controls="sidebar"
-          aria-expanded={frame.mobile ? frame.drawer : frame.desktopSidebar}
-          onClick={toggle}
-        />
-        {!page && (
-          <IconButton
-            id="inspectorOpen"
-            name="panel-right"
-            label={t('openPanel')}
-            aria-controls="inspector"
-            aria-expanded={frame.panelOpen}
-            onClick={panel}
-          />
-        )}
-      </div>
-    );
-  });
-  slots.register('shell.leading', PageNavigation, {});
+    { children: { 'sidebar.toggle.badge': { kind: 'single', scope: 'root' } } },
+  );
+  slots.register(
+    'shell.leading',
+    bindControls(function PageNavigation({ useFrame, toggle, panel, t }) {
+      const frame = useFrame((value) => value);
+      return (
+        <div className="page-navigation">
+          <NavigationButtons frame={frame} toggle={toggle} panel={panel} t={t} />
+        </div>
+      );
+    }),
+    {},
+  );
 }
 
 export default {
@@ -309,4 +275,40 @@ function MainPanels({
         <Slot name="main" entryKey={id} />
       </div>
     ));
+}
+
+function NavigationButtons({
+  frame,
+  toggle,
+  panel,
+  t,
+  children,
+}: {
+  frame: ReturnType<ReturnType<typeof createLayout>['getSnapshot']>;
+  toggle(): void;
+  panel(): void;
+  t: TranslateNS<'layout'>;
+  children?: ReactNode;
+}) {
+  return (
+    <>
+      <IconButton
+        data-layout-control="sidebar"
+        name="menu"
+        label={t('toggleNavigation')}
+        aria-controls="sidebar"
+        aria-expanded={frame.mobile ? frame.drawer : frame.desktopSidebar}
+        onClick={toggle}
+      />
+      {children}
+      <IconButton
+        data-layout-control="panel"
+        name="panel-right"
+        label={t('openPanel')}
+        aria-controls="inspector"
+        aria-expanded={frame.panelOpen}
+        onClick={panel}
+      />
+    </>
+  );
 }

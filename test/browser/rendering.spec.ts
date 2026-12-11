@@ -846,3 +846,83 @@ test('controlled approval cards isolate request replacement and caller decisions
   await expect(page.locator('#viewRoot')).toBeEmpty();
   expect(errors).toEqual([]);
 });
+
+test('root image galleries use caller authorization, previews and request lifetimes', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  const bundle = buildSync({
+    entryPoints: ['packages/client/conversation/tests/gallery.fixture.tsx'],
+    define: { 'import.meta.url': JSON.stringify('http://fixture.test/gallery.js') },
+    outfile: 'gallery-fixture.js',
+    bundle: true,
+    platform: 'browser',
+    format: 'iife',
+    write: false,
+  });
+  await page.setContent('<div id="viewRoot"></div>');
+  for (const file of bundle.outputFiles) {
+    if (file.path.endsWith('.css')) await page.addStyleTag({ content: file.text });
+    else await page.addScriptTag({ content: file.text });
+  }
+  await page.addStyleTag({ path: 'packages/client/conversation/src/browser/conversation/style.css' });
+  const messageRecord = page.getByRole('region', { name: 'message record', exact: true });
+  const trajectoryRecord = page.getByRole('region', { name: 'trajectory record', exact: true });
+  await expect(messageRecord).toHaveText('message-session:message:override');
+  await expect(trajectoryRecord).toHaveText('trajectory-session:trajectory:override');
+  await page.evaluate(() => window.imageGallery.removeMessageOverride());
+  await expect(messageRecord.getByRole('img', { name: 'message record image' })).toBeVisible();
+  await expect(trajectoryRecord).toHaveText('trajectory-session:trajectory:override');
+  await page.evaluate(() => window.imageGallery.removeTrajectoryOverride());
+  await expect(trajectoryRecord.getByRole('img', { name: 'trajectory record image' })).toBeVisible();
+  await page.evaluate(() => window.imageGallery.removeRecordProducer());
+  await expect(messageRecord).toHaveText('message image record');
+  await expect(trajectoryRecord).toHaveText('trajectory image record');
+  const reference = page.getByRole('region', { name: 'Authorized reference' });
+  await expect(reference.getByRole('button', { name: 'Open first' })).toHaveAttribute('aria-busy', 'true');
+  await page.evaluate(() => window.imageGallery.settle('first', true));
+  await reference.getByRole('button', { name: 'Caller retry' }).click();
+  await expect.poll(() => page.evaluate(() => window.imageGallery.requests().length)).toBe(2);
+  await page.evaluate(() => window.imageGallery.settle('first'));
+  await expect(reference.getByRole('img', { name: 'first', exact: true })).toHaveJSProperty(
+    'naturalWidth',
+    320,
+  );
+  await reference.getByRole('button', { name: 'Open first' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Caller preview' });
+  await expect(dialog.getByRole('img', { name: 'first', exact: true })).toHaveJSProperty('naturalWidth', 320);
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(reference.getByRole('button', { name: 'Open first' })).toBeFocused();
+  const preview = page.getByRole('region', { name: 'Borrowed preview' });
+  await expect(preview.locator('.message-image-gallery')).toHaveAttribute('data-align', 'end');
+  await expect(preview.getByRole('button')).toHaveAttribute('data-variant', 'thumbnail');
+  await expect(preview.getByRole('img')).toHaveCSS('object-fit', 'contain');
+  await page.getByRole('button', { name: 'Open Native route', exact: true }).click();
+  expect(await page.evaluate(() => window.imageGallery.opened())).toEqual(['Native route']);
+  await expect(dialog).toHaveCount(0);
+  await page.evaluate(() => window.imageGallery.reference('second'));
+  await expect(reference.getByRole('button', { name: 'Open second' })).toHaveAttribute('aria-busy', 'true');
+  await page.evaluate(() => window.imageGallery.reference('third'));
+  await expect(reference.getByRole('button', { name: 'Open third' })).toHaveAttribute('aria-busy', 'true');
+  await page.evaluate(() => window.imageGallery.settle('second'));
+  await expect(reference.getByRole('img')).toHaveCount(0);
+  await page.evaluate(() => window.imageGallery.settle('third'));
+  await expect(reference.getByRole('img', { name: 'third', exact: true })).toHaveJSProperty(
+    'naturalWidth',
+    320,
+  );
+  expect(
+    await page.evaluate(() =>
+      window.imageGallery
+        .requests()
+        .filter((entry) => entry.id !== 'third')
+        .every((entry) => entry.aborted),
+    ),
+  ).toBe(true);
+  expect(await page.evaluate(() => window.imageGallery.dispose())).toBe(true);
+  expect(await page.evaluate(() => window.imageGallery.requests().every((entry) => entry.aborted))).toBe(
+    true,
+  );
+  await expect(page.locator('#viewRoot')).toBeEmpty();
+  expect(errors).toEqual([]);
+});

@@ -80,7 +80,9 @@ export function createLayout(
     const origin = document.activeElement;
     if (open) {
       panelTrigger =
-        origin instanceof HTMLElement && !origin.closest('#inspector, #sidebar') ? origin : undefined;
+        origin instanceof HTMLElement && origin.tabIndex >= 0 && !origin.closest('#inspector, #sidebar')
+          ? origin
+          : undefined;
       drawer = false;
       if (focus) requestedFocus = 'inspectorClose';
     } else if (focus || origin?.closest('#inspector')) {
@@ -107,6 +109,17 @@ export function createLayout(
     else closeDrawer();
   }
 
+  function visible(element: HTMLElement | undefined | null): element is HTMLElement {
+    return (
+      !!element?.isConnected && !element.closest('[hidden], [inert]') && element.getClientRects().length > 0
+    );
+  }
+  function control(root: HTMLElement, target: string) {
+    let selector = '#' + target;
+    if (target === 'sidebarOpen') selector = '[data-layout-control="sidebar"]';
+    else if (target === 'inspectorOpen') selector = '[data-layout-control="panel"]';
+    return [...root.querySelectorAll<HTMLElement>(selector)].find(visible);
+  }
   function reconcile(root: HTMLElement) {
     const sidebarEmpty = root.querySelector('.sidebar-content')?.matches(':empty');
     const panelEmpty = root.querySelector('.rightbar-content')?.matches(':empty');
@@ -119,9 +132,8 @@ export function createLayout(
       return true;
     }
     const active = document.activeElement;
-    if (sidebarEmpty && active?.closest('#sidebar')) root.querySelector<HTMLElement>('#sidebarOpen')?.focus();
-    if (panelEmpty && active?.closest('#inspector'))
-      root.querySelector<HTMLElement>('#inspectorOpen')?.focus();
+    if (sidebarEmpty && active?.closest('#sidebar')) control(root, 'sidebarOpen')?.focus();
+    if (panelEmpty && active?.closest('#inspector')) control(root, 'inspectorOpen')?.focus();
     return false;
   }
   function observe(root: HTMLElement) {
@@ -143,16 +155,16 @@ export function createLayout(
     } else if (target === 'inspectorClose' && panel.contains(active)) {
       // A newly opened tab may already have taken focus.
     } else if (target instanceof HTMLElement) {
-      (target.isConnected && !target.closest('[inert]')
+      (visible(target)
         ? target
-        : root.querySelector<HTMLElement>('#inspectorOpen')
+        : (control(root, 'inspectorOpen') ?? root.querySelector<HTMLElement>('main'))
       )?.focus();
     } else if (target) {
-      const control = root.querySelector<HTMLElement>('#' + target);
+      const button = control(root, target);
       const region = root.querySelector<HTMLElement>(
         target.startsWith('sidebar') ? '#sidebar' : '#inspector',
       );
-      (control ?? region)?.focus();
+      (button ?? (visible(region) ? region : root.querySelector<HTMLElement>('main')))?.focus();
     }
   }
 

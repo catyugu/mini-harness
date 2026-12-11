@@ -3,9 +3,7 @@ import { useCallback, useLayoutEffect, useMemo, useRef, useState, type CSSProper
 import type { Context } from 'mini-harness/cordis';
 import type { RunTermination } from '@mini-harness/conversation/stream';
 import { bindMarkdownNavigation, workspaceLinkIcon } from '@mini-harness/workspaces/navigation';
-import type { PreviewResource } from '@mini-harness/file-preview/preview';
 import { DisclosureRow, IconButton } from '@mini-harness/ui-components';
-import type { StoredAttachment } from '@mini-harness/input/message';
 import type { MarkdownFenceProps } from '@mini-harness/ui-markdown';
 import type { HistoryVisit, RecordViewProps, MessageFooterTarget } from '../history-api.tsx';
 import type {
@@ -15,9 +13,8 @@ import type {
   TranslateNS,
 } from '@mini-harness/ui-slots/browser/api';
 import type { Observable } from '@mini-harness/ui-runtime/observable';
-import { imageMimeType } from '@mini-harness/input/attachment';
-import { FileAttachment } from './attachment-view.tsx';
 import { registerUserText } from './user-text.tsx';
+import { registerMessageImages } from './gallery.tsx';
 import { useTextInteraction } from './text-interaction.ts';
 import { notificationLabel } from './notification.ts';
 import { terminalResult } from '../session-data/receipts.ts';
@@ -112,118 +109,7 @@ export function registerHistory(ctx: Context) {
       />
     );
   });
-  const previewChanged = (listener: () => void) =>
-    ctx.on('internal/service', (name) => {
-      if (name === 'miniFilePreview') listener();
-    });
-  const noImage: { data?: string; error?: unknown; pending: boolean } = { pending: false };
-  const StoredFile = slots.bind(
-    (
-      owner: Observable<SlotViewProps<'session'> & { file: StoredAttachment; visit: HistoryVisit }>,
-      signal,
-    ) => {
-      const { file, visit } = owner.getSnapshot();
-      const resource: PreviewResource = {
-        kind: 'attachment',
-        sessionId: visit.sessionId,
-        id: file.id,
-        name: file.name,
-        mimeType: file.mimeType,
-      };
-      return {
-        hooks: {
-          image: imageMimeType.test(file.mimeType)
-            ? sessions.attachment(visit.sessionId, file.id, signal)
-            : { getSnapshot: () => noImage, subscribe: () => () => {} },
-          target: {
-            getSnapshot: () => ctx.get('miniFilePreview')?.target(resource, visit.workspaceId).kind,
-            subscribe: previewChanged,
-          },
-        },
-        open: () => {
-          if (!signal.aborted) ctx.get('miniFilePreview')?.open(resource, visit.workspaceId);
-        },
-      };
-    },
-    'conversation',
-  )(({ file, useImage, useTarget, open, t, formatError }) => {
-    const image = useImage((value) => value),
-      target = useTarget((value) => value);
-    return (
-      <FileAttachment
-        file={file}
-        data={image.data}
-        error={image.error === undefined ? undefined : formatError(image.error)}
-        popup={target && target !== 'tab' ? 'dialog' : undefined}
-        open={target ? open : undefined}
-        t={t}
-      />
-    );
-  });
-  slots.registerFactory(
-    'conversation.images.content',
-    slots.bind(
-      (_owner: Observable<FactoryViewProps<'conversation.images.content'>>) => ({ StoredFile }),
-      'conversation',
-    )(({ images, signal, StoredFile, t }) => {
-      const content =
-        images.kind === 'attachments'
-          ? images.files.map((file, index) => (
-              <StoredFile
-                key={file.id + ':' + index}
-                file={file}
-                visit={images.visit}
-                scope={{ kind: 'session', sessionId: images.visit.sessionId }}
-                signal={signal}
-              />
-            ))
-          : images.content.map(
-              (block, index) =>
-                block.type === 'image' &&
-                imageMimeType.test(block.mimeType) &&
-                block.data && (
-                  <img
-                    key={index}
-                    loading="lazy"
-                    alt={t('attachments')}
-                    src={'data:' + block.mimeType + ';base64,' + block.data}
-                  />
-                ),
-            );
-      return (
-        <div className="message-attachments" role="group" aria-label={t('attachments')}>
-          {content}
-        </div>
-      );
-    }),
-    { scope: 'root', slots: {} },
-  );
-  const Images = slots.factory('conversation.images.content');
-  slots.register(
-    'conversation.chat.message.images',
-    slots.bind(
-      (_owner: Observable<SlotProps<'conversation.chat.message.images'>>) => ({ Images }),
-      'conversation',
-    )(({ files, visit, Images }) =>
-      files.length ? <Images images={{ kind: 'attachments', files, visit }} /> : null,
-    ),
-    {},
-  );
-  slots.register(
-    'conversation.chat.user.images',
-    ({ files, visit }: SlotProps<'conversation.chat.user.images'>) => (
-      <Slot name="conversation.chat.message.images" owner={{ files, visit }} />
-    ),
-    { children: { 'conversation.chat.message.images': { kind: 'single', scope: 'session' } } },
-  );
-  slots.register(
-    'conversation.trajectory.images',
-    slots.bind(
-      (_owner: Observable<SlotProps<'conversation.trajectory.images'>>) => ({ Images }),
-      'conversation',
-    )(({ content, Images }) => <Images images={{ kind: 'inline', content }} />),
-    {},
-  );
+  registerMessageImages(ctx);
   slots.registerFactory(
     'conversation.chat.reasoning.content',
     function ReasoningContent({ source, running, labels }) {
