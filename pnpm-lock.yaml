@@ -360,6 +360,12 @@ importers:
       '@mini-harness/client-conversation':
         specifier: workspace:*
         version: link:../conversation
+      '@mini-harness/client-files':
+        specifier: workspace:*
+        version: link:../files
+      '@mini-harness/client-workspaces':
+        specifier: workspace:*
+        version: link:../workspaces
       '@mini-harness/file-preview':
         specifier: workspace:*
         version: link:../../files/file-preview
