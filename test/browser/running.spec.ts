@@ -248,7 +248,7 @@ export function apply(ctx) {
     await page.getByRole('button', { name: 'Keep working', exact: true }).click();
     await expect.poll(() => connections).toBeGreaterThan(beforeReconnect + 1);
     await expect(page.getByLabel('Latest run')).toContainText('Completed');
-    await expect(page.locator('#runError')).toBeEmpty();
+    await expect(page.locator('.run-error')).toBeEmpty();
     expect(baselines).toBe(beforeBaseline + 1);
   } finally {
     finish();

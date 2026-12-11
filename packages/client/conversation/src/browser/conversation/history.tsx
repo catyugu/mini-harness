@@ -49,16 +49,16 @@ function Termination({
 
 export function registerHistory(ctx: Context) {
   const { miniSlots: slots, miniSessions: sessions } = ctx;
-  const report = (error: unknown) => ctx.emit('conversation/feedback', error);
+  const report = (error: unknown, sessionId: string) => ctx.emit('conversation/feedback', error, sessionId);
   const t = ctx.locale.bind('conversation');
-  function openPath(workspaceId: string | undefined, path: string) {
+  function openPath(sessionId: string, workspaceId: string | undefined, path: string) {
     if (path.startsWith('/')) {
-      report(t('relativeLink'));
+      report(t('relativeLink'), sessionId);
       return;
     }
     const preview = ctx.get('miniFilePreview');
     if (workspaceId && preview) preview.open({ kind: 'workspace', workspaceId, path });
-    else report(t('previewUnavailable'));
+    else report(t('previewUnavailable'), sessionId);
   }
   const Fence = slots.bind(
     (_owner: Observable<MarkdownFenceProps>) => ({
@@ -312,7 +312,7 @@ export function registerHistory(ctx: Context) {
       (owner: Observable<TextNode & SlotViewProps<'session'>>) => ({
         open: () => {
           const value = owner.getSnapshot();
-          if (value.path) openPath(value.workspaceId, value.path);
+          if (value.path) openPath(value.scope.sessionId, value.workspaceId, value.path);
         },
       }),
       ({ source, path, open }) => (
@@ -463,7 +463,7 @@ export function registerHistory(ctx: Context) {
         aside: slots.outlet('conversation.chat.aside'),
         retry: () => {
           void session.retry(composer.getSnapshot().options).catch((error) => {
-            if (!signal.aborted) report(error);
+            if (!signal.aborted) report(error, session.id);
           });
         },
       };
@@ -605,8 +605,9 @@ export function registerHistory(ctx: Context) {
           },
           node: slots.outlet('conversation.chat.node'),
           Node,
-          report,
-          openPath: (path: string) => openPath(sessions.find(session.id)?.workspaceId ?? undefined, path),
+          report: (error: unknown) => report(error, session.id),
+          openPath: (path: string) =>
+            openPath(session.id, sessions.find(session.id)?.workspaceId ?? undefined, path),
           markViewed: (id: string, result: string) => sessions.markViewed(id, result),
         };
       },
@@ -727,7 +728,6 @@ export function registerHistory(ctx: Context) {
         return (
           <>
             <section
-              id="messages"
               className="messages"
               aria-label={t('messages')}
               ref={viewport}

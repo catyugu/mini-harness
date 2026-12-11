@@ -39,7 +39,7 @@ test('mobile navigation searches, renames and switches conversations', async ({ 
   await drawer.getByRole('button', { name: 'Cancel', exact: true }).click();
   const statistics = page.locator('.context-status');
   const composerBottom = () =>
-    page.locator('#composer').evaluate((node) => node.getBoundingClientRect().bottom);
+    page.locator('form.composer').evaluate((node) => node.getBoundingClientRect().bottom);
   await expect(statistics).toBeVisible();
   const bottom = await composerBottom();
   const { promise, resolve } = Promise.withResolvers<void>();

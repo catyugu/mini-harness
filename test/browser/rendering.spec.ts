@@ -372,7 +372,7 @@ Below display math`,
   const horizontalLayout = () =>
     markdown.evaluate((node) => {
       const { x, width } = node.getBoundingClientRect();
-      const viewport = node.closest('#messages')!;
+      const viewport = node.closest('.messages')!;
       return { x, width, overflow: viewport.scrollWidth - viewport.clientWidth, scroll: viewport.scrollLeft };
     });
   for (const width of [390, 1440]) {

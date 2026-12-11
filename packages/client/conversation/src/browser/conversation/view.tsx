@@ -18,17 +18,19 @@ export const emptySession: Observable<SessionState | undefined> = {
 
 export function mountConversationLayout(ctx: Context) {
   const { miniSlots: slots, miniSessions: sessions } = ctx;
-  const report = (error: unknown) => ctx.emit('conversation/feedback', error);
-  let feedback: unknown;
+  const feedback = new Map<string, unknown>();
   const changes = createNotifier(ctx.fiber.signal, (error) => ctx.logger.error(error));
-  const setFeedback = (value?: unknown) => {
-    feedback = value;
+  const setFeedback = (value: unknown, identity: string) => {
+    if (value === undefined) feedback.delete(identity);
+    else feedback.set(identity, value);
     changes.notify();
   };
   ctx.on('conversation/feedback', setFeedback);
-  ctx.on('browser/error', setFeedback);
-  ctx.on('selection/changed', () => setFeedback());
-  const feedbackSource = { getSnapshot: () => feedback, subscribe: changes.subscribe };
+  ctx.on('browser/error', (error) => setFeedback(error, '*'));
+  ctx.on('selection/changed', () => {
+    feedback.delete('*');
+    setFeedback(undefined, ctx.miniComposer.identity);
+  });
 
   slots.register(
     'main',
@@ -80,11 +82,15 @@ export function mountConversationLayout(ctx: Context) {
       (owner: Observable<FactoryViewProps<'conversation.content'>>, signal) => {
         const { scope, workspaceId } = owner.getSnapshot();
         const session = scope.kind === 'session' ? sessions.acquire(scope.sessionId, signal) : undefined;
+        const model = ctx.miniComposer.forScope(scope, signal, workspaceId);
         return {
           hooks: {
             session: session ?? emptySession,
-            composer: ctx.miniComposer.forScope(scope, signal, workspaceId),
-            feedback: feedbackSource,
+            composer: model,
+            feedback: {
+              getSnapshot: () => feedback.get(model.identity) ?? feedback.get('*'),
+              subscribe: changes.subscribe,
+            },
           },
           outlets: {
             header: slots.outlet('conversation.header'),
@@ -98,7 +104,7 @@ export function mountConversationLayout(ctx: Context) {
           },
           cancel: (id?: string) => {
             void session?.cancelQueue(id).catch((error) => {
-              if (!signal.aborted) report(error);
+              if (!signal.aborted) ctx.emit('conversation/feedback', error, model.identity);
             });
           },
         };
@@ -139,12 +145,10 @@ export function mountConversationLayout(ctx: Context) {
             </div>
             {welcome ? (
               <Slot outlet={outlets.frame} owner={{ workspaceId }}>
-                <section id="welcome" className="welcome">
+                <section className="welcome">
                   <Slot outlet={outlets.brand} />
                   <h1>{t('welcome')}</h1>
-                  <div id="workspaceWelcome">
-                    <Slot outlet={outlets.workspace} owner={{ workspaceId }} />
-                  </div>
+                  <Slot outlet={outlets.workspace} owner={{ workspaceId }} />
                   <Slot outlet={outlets.agent} owner={{ workspaceId }} />
                   {scope.kind === 'session' && (
                     <Slot outlet={outlets.options} scope={scope} owner={{ workspaceId }} />
@@ -153,7 +157,7 @@ export function mountConversationLayout(ctx: Context) {
               </Slot>
             ) : (
               scope.kind === 'session' && (
-                <div id="conversationHistory">
+                <div className="conversation-history">
                   <components.views {...owner} scope={scope} />
                 </div>
               )
@@ -161,31 +165,26 @@ export function mountConversationLayout(ctx: Context) {
             <RunSummary t={t} state={state} waitingForUser={summary?.waitingForUser ?? false} />
             <div className="composer-wrap ui-content-width">
               <QueueView queue={state?.data?.queue ?? []} cancel={cancel} t={t} />
-              <div id="runError" className="status error" role="status">
+              <div className="run-error status error" role="status">
                 {state?.error === undefined ? '' : formatError(state.error)}
               </div>
-              <div id="logError" className="status error" role="status">
+              <div className="status error" role="status">
                 {summary?.logError}
               </div>
               <div
-                id="operationFeedback"
                 className={message === undefined || typeof message === 'string' ? 'status' : 'status error'}
                 role="status"
               >
                 {message === undefined ? '' : formatError(message)}
               </div>
-              <div id="attachmentError" className="status error" role="status">
+              <div className="status error" role="status">
                 {draft.attachmentError === undefined ? '' : formatError(draft.attachmentError)}
               </div>
-              <div id="submissionError" className="status error" role="status">
+              <div className="status error" role="status">
                 {draft.submissionError === undefined ? '' : formatError(draft.submissionError)}
               </div>
-              <div id="composerOutlet">
-                <Slot outlet={outlets.composer} owner={{ workspaceId }} />
-              </div>
-              <div id="composerFooter">
-                <Slot outlet={outlets.dock} owner={{ workspaceId }} />
-              </div>
+              <Slot outlet={outlets.composer} owner={{ workspaceId }} />
+              <Slot outlet={outlets.dock} owner={{ workspaceId }} />
             </div>
           </div>
         );

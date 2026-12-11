@@ -45,7 +45,7 @@ test('mobile approvals replace the composer and retain message, attachment and q
         await send.click();
       };
       await sendPrompt('Ask questions');
-      const panes = page.locator('#composerHeader details');
+      const panes = page.locator('[data-question-record]');
       await expect(panes).toHaveCount(2);
       await expect(panes.first().locator('summary')).toContainText('to answer');
       await expect(panes.nth(1).locator('summary')).toContainText('to answer');
@@ -60,7 +60,7 @@ test('mobile approvals replace the composer and retain message, attachment and q
       await sendPrompt('Request approval');
       await expect(prompt).not.toHaveText('Request approval');
       await prompt.fill('Keep this message');
-      await page.locator('#composer input[type=file]').setInputFiles({
+      await page.locator('form.composer input[type=file]').setInputFiles({
         name: 'draft.txt',
         mimeType: 'text/plain',
         buffer: Buffer.from('Draft attachment'),
@@ -77,7 +77,7 @@ test('mobile approvals replace the composer and retain message, attachment and q
       await expect(page.locator('.session-indicator[data-state=waiting]')).toHaveCount(1);
       await expect(prompt).toHaveCount(0);
       await expect(page.getByRole('button', { name: 'Stop response' })).toBeVisible();
-      await expect(panes.first().getByRole('button', { name: 'Submit', exact: true })).toBeDisabled();
+      await expect(panes).toHaveCount(0);
       await deny.click();
       await expect(prompt).toHaveText('Keep this message');
       await expect(page.getByText('draft.txt', { exact: true })).toBeVisible();

@@ -4,6 +4,7 @@ import { promptState } from './prompt-editor.ts';
 import { EditorView } from './editor-vendor.ts';
 import { optionIndex } from '@mini-harness/ui-components';
 import type { ComposerModel, Suggestion } from '../composer-api.ts';
+import type { ViewScope } from '@mini-harness/ui-slots/browser/api';
 
 export interface Suggestions {
   entries: readonly Suggestion[];
@@ -20,6 +21,7 @@ export function createComposer(
   setSuggestions: Dispatch<SetStateAction<Suggestions>>,
   signal: AbortSignal,
   model: ComposerModel,
+  scope: ViewScope,
   workspaceId: string | undefined,
 ) {
   const t = ctx.locale.bind('conversation');
@@ -145,7 +147,8 @@ export function createComposer(
       .then(() =>
         provider({
           query: match.query,
-          ...(workspaceId === undefined ? {} : { workspaceId }),
+          scope,
+          workspaceId,
           signal: controller.signal,
           show: (entries, emptyText) => {
             if (!controller.signal.aborted) show(entries, emptyText);

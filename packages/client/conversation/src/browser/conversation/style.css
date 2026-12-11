@@ -498,7 +498,7 @@ button.file-card:hover {
   color: var(--danger);
 }
 
-#conversationHistory:not([hidden]) {
+.conversation-history {
   position: relative;
   display: flex;
   flex: 1;
@@ -579,7 +579,7 @@ button.file-card:hover {
   min-width: 0;
 }
 
-#composerPolicy:empty {
+.composer-permission:empty {
   display: none;
 }
 

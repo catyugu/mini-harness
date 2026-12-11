@@ -168,7 +168,7 @@ test('video attachments play in a dialog and workspace references play in the pa
   });
   await page.setViewportSize({ width: 390, height: 700 });
   await openApp(page, host);
-  await page.locator('#composer input[type=file]').setInputFiles({
+  await page.locator('form.composer input[type=file]').setInputFiles({
     name: 'upload.webm',
     mimeType: 'video/webm',
     buffer: video,

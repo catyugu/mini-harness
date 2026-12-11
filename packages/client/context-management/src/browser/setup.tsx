@@ -262,7 +262,8 @@ function mountStats(ctx: Context) {
   const compactConversation = async ({ scope, signal }: ComposerCommandContext) => {
     if (scope.kind !== 'session') throw new Error(t('openCompact'));
     const { compacted } = await remoteCall(ctx, contextEndpoints.compact, { id: scope.sessionId }, signal);
-    if (!compacted && !signal.aborted) ctx.emit('conversation/feedback', t('nothingCompact'));
+    if (!compacted && !signal.aborted)
+      ctx.emit('conversation/feedback', t('nothingCompact'), scope.sessionId);
   };
 
   const ButtonView = ctx.miniSlots.bind(

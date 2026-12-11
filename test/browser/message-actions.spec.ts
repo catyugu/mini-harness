@@ -39,7 +39,7 @@ test('editing and forking preserve the selected attachments', async ({ page, lau
   const assistant = page.locator('.message.assistant');
   const thumbnail = user.getByRole('button', { name: 'Preview icon-192.png' });
   await prompt.fill('Original prompt');
-  await page.locator('#composer input[type=file]').setInputFiles(picture);
+  await page.locator('form.composer input[type=file]').setInputFiles(picture);
   await send.click();
   await expect(assistant).toHaveText('Response: Original prompt', firstAnswerTimeout);
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
@@ -140,7 +140,7 @@ test('a rejected image draft stays with its conversation and can be sent again',
   await expect(page.locator('.message.assistant')).toHaveText('Mock response');
 
   await prompt.fill('Read the picture');
-  await page.locator('#composer input[type=file]').setInputFiles(picture);
+  await page.locator('form.composer input[type=file]').setInputFiles(picture);
   const attachment = page.getByRole('button', { name: 'Remove icon-192.png' });
   await expect(attachment).toBeVisible();
   await send.click();
@@ -246,7 +246,7 @@ test('unbound draft and stored attachments open the same preview dialog', async 
   await openApp(page, host);
   await expect(page.locator('#session-' + id)).toHaveAttribute('aria-current', 'page');
   await page
-    .locator('#composer input[type=file]')
+    .locator('form.composer input[type=file]')
     .setInputFiles({ name: 'note.txt', mimeType: 'text/plain', buffer: Buffer.from('Preview this note') });
   const preview = page.getByRole('dialog', { name: 'note.txt' });
   await page.getByRole('button', { name: 'Preview note.txt' }).click();

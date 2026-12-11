@@ -20,17 +20,17 @@ declare module '@mini-harness/ui-slots/browser/api' {
 
 export function registerApprovals(ctx: Context) {
   const { miniSlots: slots, miniApprovals: approvals } = ctx;
-  const report = (error: unknown) => ctx.emit('conversation/feedback', error);
   slots.registerFactory(
     'conversation.approval.card',
     slots.bind(
       (owner: Observable<FactoryViewProps<'conversation.approval.card'>>, signal) => ({
         detail: slots.outlet('conversation.approval.detail'),
         decide: async (choice: ApprovalChoice) => {
+          const { scope, approval } = owner.getSnapshot();
           try {
-            await approvals.decide(owner.getSnapshot().approval.id, choice);
+            await approvals.decide(approval.id, choice);
           } catch (error) {
-            if (!signal.aborted) report(error);
+            if (!signal.aborted) ctx.emit('conversation/feedback', error, scope.sessionId);
           }
         },
       }),
@@ -106,7 +106,7 @@ export function registerApprovals(ctx: Context) {
           },
           cancel: () => {
             void session?.cancel().catch((error) => {
-              if (!signal.aborted) report(error);
+              if (!signal.aborted) ctx.emit('conversation/feedback', error, session.id);
             });
           },
         };

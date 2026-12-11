@@ -4,6 +4,7 @@ import type { ModelOptions } from '@mini-harness/llm/vocabulary';
 import type { Attachment } from '@mini-harness/input/message';
 import type { RunSubmission, RevisionTarget } from '@mini-harness/conversation/api';
 import { en, zh } from '../locale.ts';
+import { composerIdentity } from '../composer-api.ts';
 import type {
   Completer,
   ComposerCommand,
@@ -80,10 +81,11 @@ export function createComposerModel(ctx: Context): ComposerService {
   const names = (command: ComposerCommand) => [command.name, ...(command.aliases ?? [])];
   async function execute(command: ComposerCommand, invocation: ComposerCommandContext) {
     if (invocation.signal.aborted) return;
+    const identity = composerIdentity(invocation.scope, invocation.workspaceId);
     try {
       await command.run?.(invocation);
     } catch (error) {
-      ctx.emit('conversation/feedback', error);
+      if (!invocation.signal.aborted) ctx.emit('conversation/feedback', error, identity);
     }
   }
 
@@ -117,7 +119,10 @@ export function createComposerModel(ctx: Context): ComposerService {
     target: () => Target,
     selected: Pick<typeof sessions.current, 'getSnapshot' | 'current' | 'signal'>,
   ): ComposerModel {
-    const key = () => target().sessionId ?? 'workspace:' + target().workspaceId;
+    const key = () => {
+      const { sessionId, workspaceId } = target();
+      return composerIdentity(sessionId ? { kind: 'session', sessionId } : { kind: 'root' }, workspaceId);
+    };
     const entry = () => entryFor(key());
     const draft = () => entry().edit ?? entry().input;
     function invocation(source: HTMLFormElement): ComposerCommandContext {
@@ -216,7 +221,7 @@ export function createComposerModel(ctx: Context): ComposerService {
       const command = exactCommand();
       if (command?.run) {
         if (!source) {
-          ctx.emit('conversation/feedback', inputError('commandNeedsComposer'));
+          ctx.emit('conversation/feedback', inputError('commandNeedsComposer'), key());
           return;
         }
         current.cursor = { start: 0, end: 0 };

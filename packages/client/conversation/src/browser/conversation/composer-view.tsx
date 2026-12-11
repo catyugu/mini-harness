@@ -85,7 +85,6 @@ function SuggestionList({
 
 export function registerComposer(ctx: Context) {
   const { miniSlots: slots, miniSessions: sessions } = ctx;
-  const report = (error: unknown) => ctx.emit('conversation/feedback', error);
   const previewChanged = (listener: () => void) =>
     ctx.on('internal/service', (name) => {
       if (name === 'miniFilePreview') listener();
@@ -141,7 +140,7 @@ export function registerComposer(ctx: Context) {
       ({ workspaceId, scope, signal, useDraft, Attachment }) => {
         const files = useDraft((draft) => draft.attachments);
         return (
-          <div id="attachments" className="attachments" hidden={!files.length}>
+          <div className="attachments" hidden={!files.length}>
             {files.map((file, index) => (
               <Attachment
                 key={file.key}
@@ -190,14 +189,7 @@ export function registerComposer(ctx: Context) {
   slots.register(
     'conversation.input.submit',
     ({ disabled, label }) => (
-      <IconButton
-        id="send"
-        name="send"
-        label={label}
-        type="submit"
-        data-variant="primary"
-        disabled={disabled}
-      />
+      <IconButton name="send" label={label} type="submit" data-variant="primary" disabled={disabled} />
     ),
     {},
   );
@@ -241,7 +233,7 @@ export function registerComposer(ctx: Context) {
           submit: slots.outlet('conversation.input.submit'),
           cancel: () => {
             void session?.cancel().catch((error) => {
-              if (!signal.aborted) report(error);
+              if (!signal.aborted) ctx.emit('conversation/feedback', error, session.id);
             });
           },
         };
@@ -250,7 +242,6 @@ export function registerComposer(ctx: Context) {
         const operation = useSession((value) => value?.operation);
         return showStop ? (
           <IconButton
-            id="stop"
             name="stop"
             label={t('stopResponse')}
             data-variant="primary"
@@ -258,9 +249,7 @@ export function registerComposer(ctx: Context) {
             onClick={cancel}
           />
         ) : (
-          <div id="composerSubmit">
-            <Slot outlet={submit} owner={{ disabled, label: t('send') }} />
-          </div>
+          <Slot outlet={submit} owner={{ disabled, label: t('send') }} />
         );
       },
       'conversation',
@@ -292,11 +281,10 @@ export function registerComposer(ctx: Context) {
             nodes: Parameters<typeof createComposer>[1],
             update: Parameters<typeof createComposer>[2],
             view: AbortSignal,
-          ) => createComposer(ctx, nodes, update, view, model, workspaceId),
+          ) => createComposer(ctx, nodes, update, view, model, scope, workspaceId),
           send: (source: HTMLFormElement) => model.send(source),
           addFiles: (files: File[]) => model.addFiles(files),
           cancelEdit: () => model.cancelEdit(),
-          report,
         };
       },
       function Composer({
@@ -310,7 +298,6 @@ export function registerComposer(ctx: Context) {
         send,
         addFiles,
         cancelEdit,
-        report,
         t,
         text,
         formatError,
@@ -357,7 +344,6 @@ export function registerComposer(ctx: Context) {
         const owner = { workspaceId };
         return (
           <form
-            id="composer"
             data-session-id={scope.kind === 'session' ? scope.sessionId : undefined}
             data-workspace-id={workspaceId}
             className={dragging ? 'composer dragging' : 'composer'}
@@ -378,7 +364,7 @@ export function registerComposer(ctx: Context) {
               if (!signal.aborted) void addFiles([...event.dataTransfer.files]);
             }}
           >
-            <div id="draftMode" className="draft-mode" hidden={!revision}>
+            <div className="draft-mode" hidden={!revision}>
               <span>{label}</span>
               <button
                 type="button"
@@ -396,7 +382,7 @@ export function registerComposer(ctx: Context) {
               multiple
               hidden
               onInput={({ currentTarget }) => {
-                void addFiles([...(currentTarget.files ?? [])]).catch(report);
+                void addFiles([...(currentTarget.files ?? [])]);
                 currentTarget.value = '';
               }}
             />
@@ -416,13 +402,13 @@ export function registerComposer(ctx: Context) {
               }
             />
             <div className="composer-editor">
-              <div id="promptEditor" ref={editorHost} />
+              <div ref={editorHost} />
               {!draft.text && <Slot outlet={outlets.placeholder} owner={owner} />}
               <Slot outlet={outlets.overlay} owner={owner} />
             </div>
             <div className="composer-footer ui-row">
               <div className="ui-row ui-fill">
-                <div id="composerPolicy">
+                <div className="composer-permission">
                   <Slot outlet={outlets.permission} owner={owner} />
                 </div>
                 <Slot
@@ -430,7 +416,7 @@ export function registerComposer(ctx: Context) {
                   owner={owner}
                   place={(actions) => (
                     <OverflowActions
-                      id="composerTools"
+                      id={suggestionId + '-tools'}
                       className="ui-fill"
                       label={t('moreComposer')}
                       actions={actions}
@@ -439,7 +425,7 @@ export function registerComposer(ctx: Context) {
                 />
               </div>
               <div className="composer-secondary ui-row">
-                <div id="composerPrimary" className="ui-row">
+                <div className="ui-row">
                   {scope.kind === 'session' && <Slot outlet={outlets.plan} owner={owner} />}
                   <Slot outlet={outlets.model} owner={owner} />
                   <Slot outlet={outlets.right} owner={owner} />
