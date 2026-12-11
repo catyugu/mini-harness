@@ -43,11 +43,18 @@ const browserMime = new Map([
   ['.js', 'text/javascript'],
   ['.woff2', 'font/woff2'],
 ]);
+const symbols = 'packages/client/ui-components/src/browser/symbols/';
 for (const area of ['packages', 'vendor']) {
   for (const file of readdirSync(join(distribution, area), { recursive: true, withFileTypes: true })) {
     if (!file.isFile() || /\.(?:test|spec)\.js$/.test(file.name)) continue;
     const path = relative(distribution, join(file.parentPath, file.name)).split(sep).join('/');
-    const mime = browserMime.get(extname(path));
+    const mime =
+      browserMime.get(extname(path)) ??
+      (path === symbols + 'symbol-icon-theme.json'
+        ? 'application/json'
+        : path.startsWith(symbols + 'icons/') && extname(path) === '.svg'
+          ? 'image/svg+xml'
+          : undefined);
     if (mime && (area === 'vendor' ? path.endsWith('.js') : compiledBrowserPath.test(path)))
       assets.set(path, mime);
   }

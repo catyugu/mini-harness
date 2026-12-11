@@ -19,6 +19,8 @@ Every Client plugin declares an ordinary Host entry and exports its browser impl
 
 Shipped browser modules use their canonical compiled URLs so their imports share the same Cordis runtime. The build extracts ordered CSS imports from built-in browser entry modules; Gateway publishes their stylesheets for the lifetime of those entries. External resources use versioned URLs and include the selected entry, ordered styles and the contents of an explicitly named public build directory. Publish dedicated browser output. See the [plugin packaging reference](../../../docs/plugins.md) for the metadata fields.
 
+The compiled browser allowlist also publishes the pinned Symbols manifest and SVG icons owned by UI Components. Other JSON metadata, source files and server modules remain private.
+
 Gateway refreshes publication when the Loader settles a composition change or a top-level server entry changes activation state. An asset discovery failure appears as a browser diagnostic for that entry. The server entry can still activate and provide services.
 
 Gateway publishes only fields marked public by each active Host Entry's Config schema, with the configuration version for that schema's Profile/Home target. The mirror is keyed by the full runtime Entry identity, independently of Client publication. Host configuration editors live in Settings and use the Profile transaction; Gateway does not own a second write path. Native nested Profile declarations retain their full Client identities.

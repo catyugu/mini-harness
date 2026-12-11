@@ -82,8 +82,25 @@ test('the composed browser graph serves its runtime dependencies and excludes se
   const declaredStyle = files.styles?.[0];
   assert.ok(declaredStyle);
   assert.equal((await fetch(base + declaredStyle)).status, 200);
+  const symbols = base + '/packages/client/ui-components/src/browser/symbols/';
+  const manifest = await fetch(symbols + 'symbol-icon-theme.json');
+  assert.equal(manifest.status, 200);
+  assert.match(manifest.headers.get('content-type') ?? '', /^application\/json/);
+  const icons: { file: string; folder: string; iconDefinitions: Record<string, { iconPath: string }> } =
+    await manifest.json();
+  for (const name of [icons.file, icons.folder]) {
+    const definition = icons.iconDefinitions[name];
+    assert.ok(definition);
+    const image = await fetch(new URL(definition.iconPath, symbols));
+    assert.equal(image.status, 200);
+    assert.match(image.headers.get('content-type') ?? '', /^image\/svg\+xml/);
+    assert.match(await image.text(), /<svg[\s>]/);
+  }
 
   for (const asset of [
+    '/vendor/react/imports.json',
+    '/packages/client/ui-components/src/browser/symbols/LICENSE',
+    '/packages/client/ui-components/src/browser/setup.js.styles.json',
     '/packages/app/host/src/application.js',
     '/packages/client/ui-theme/src/manifest.js',
     '/packages/client/conversation/src/manifest.js',
