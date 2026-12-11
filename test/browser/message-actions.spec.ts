@@ -2,7 +2,13 @@ import { expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { readProviderConfiguration, writeProviderConfiguration } from '../support/mock-provider.ts';
-import { browserTest as test, chooseModel, firstAnswerTimeout, openApp } from '../support/browser.ts';
+import {
+  browserTest as test,
+  chooseModel,
+  firstAnswerTimeout,
+  openApp,
+  patchSettings,
+} from '../support/browser.ts';
 import { expectPresent } from '../support/required.ts';
 
 const picture = resolve('packages/web/ui-gateway/src/assets/icon-192.png');
@@ -229,11 +235,7 @@ test('a rejected image draft stays with its conversation and can be sent again',
 test('unbound draft and stored attachments open the same preview dialog', async ({ page, launch }) => {
   const { host } = await launch();
   async function enablePreview(enabled: boolean) {
-    const response = await page.request.patch(host.url + '/api/settings', {
-      headers: { Authorization: 'Bearer ' + host.token },
-      data: { patches: [{ id: 'file-preview', disabled: !enabled }] },
-    });
-    expect(response.ok()).toBe(true);
+    await patchSettings(host, [{ id: 'file-preview', disabled: !enabled }]);
   }
   const created = await page.request.post(host.url + '/api/sessions', {
     headers: { Authorization: 'Bearer ' + host.token },

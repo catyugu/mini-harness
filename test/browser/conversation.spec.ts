@@ -12,6 +12,7 @@ import {
   chooseModel,
   firstAnswerTimeout,
   openApp,
+  patchSettings,
 } from '../support/browser.ts';
 
 test('workspace references and uploaded files stay with their conversation draft', async ({
@@ -190,11 +191,7 @@ test('video attachments play in a dialog and workspace references play in the pa
   const choosing = page.waitForEvent('filechooser');
   await page.getByRole('button', { name: 'Attach files' }).click();
   const chooser = await choosing;
-  const disabled = await page.request.patch(host.url + '/api/settings', {
-    headers: { Authorization: 'Bearer ' + host.token },
-    data: { patches: [{ id: 'approval', disabled: true }] },
-  });
-  expect(disabled.ok()).toBe(true);
+  await patchSettings(host, [{ id: 'approval', disabled: true }]);
   await expect(page.getByRole('button', { name: /^Approval:/ })).toHaveCount(0);
   await chooser.setFiles({ name: 'second.webm', mimeType: 'video/webm', buffer: video });
   await expect(page.getByRole('button', { name: 'Preview second.webm' })).toBeVisible();
@@ -294,24 +291,12 @@ test('unavailable conversation permissions do not appear as Normal', async ({ pa
   await expect(approval).toBeHidden();
   await expect(page.getByRole('button', { name: 'Approval: Ask when needed' })).toBeEnabled();
 
-  const approvalDisabled = await page.request.patch(host.url + '/api/settings', {
-    headers,
-    data: { patches: [{ id: 'approval', disabled: true }] },
-  });
-  expect(approvalDisabled.ok()).toBe(true);
+  await patchSettings(host, [{ id: 'approval', disabled: true }]);
   await expect(page.getByRole('button', { name: /^Approval:/ })).toHaveCount(0);
-  const approvalEnabled = await page.request.patch(host.url + '/api/settings', {
-    headers,
-    data: { patches: [{ id: 'approval', disabled: false }] },
-  });
-  expect(approvalEnabled.ok()).toBe(true);
+  await patchSettings(host, [{ id: 'approval', disabled: false }]);
   await expect(page.getByRole('button', { name: 'Approval: Ask when needed' })).toBeEnabled();
 
-  const disabled = await page.request.patch(host.url + '/api/settings', {
-    headers,
-    data: { patches: [{ id: 'terminal', disabled: true }] },
-  });
-  expect(disabled.ok()).toBe(true);
+  await patchSettings(host, [{ id: 'terminal', disabled: true }]);
   await expect(page.getByRole('button', { name: 'Approval: Ask when needed' })).toBeEnabled();
   const configured = await page.request.patch(permission, { headers, data: { mode: 'readOnly' } });
   expect(configured.ok()).toBe(true);

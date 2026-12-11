@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, request as playwrightRequest, test, type Page } from '@playwright/test';
 import { parse } from 'yaml';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { existsSync, readFileSync, rmSync } from 'node:fs';
@@ -142,6 +142,30 @@ export async function openApp(page: Page, host: { url: string; token: string }) 
   await page.goto(host.url + '/#token=' + host.token);
   await changes;
   await expect(page.locator('#viewRoot > *')).not.toHaveCount(0, { timeout: 20000 });
+}
+
+/**
+ * A settings update refreshes the client graph and can close the connection that carried the
+ * patch; the host also closes idle keep-alive connections after five seconds. The patch is
+ * idempotent, so a short-lived client retries at most once on a reset instead of failing.
+ */
+export async function patchSettings(host: { url: string; token: string }, patches: unknown) {
+  const maxRetries = 1;
+  for (let attempt = 0; ; attempt++) {
+    const context = await playwrightRequest.newContext();
+    try {
+      const response = await context.patch(host.url + '/api/settings', {
+        headers: { Authorization: 'Bearer ' + host.token },
+        data: { patches },
+      });
+      expect(response.ok()).toBe(true);
+      return response;
+    } catch (error) {
+      if (attempt >= maxRetries || !/ECONNRESET|socket hang up/.test(String(error))) throw error;
+    } finally {
+      await context.dispose();
+    }
+  }
 }
 
 /**
