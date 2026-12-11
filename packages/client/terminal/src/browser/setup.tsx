@@ -1,6 +1,5 @@
 import './style.css';
 import type { ToolView } from '@mini-harness/client-conversation/browser/tool-presentation';
-import { toolRecordOwner } from '@mini-harness/conversation/tool-record';
 import type { TranslateNS } from '@mini-harness/ui-slots/browser/api';
 import { en, zh } from './locale.ts';
 import type { Context } from 'mini-harness/cordis';
@@ -56,20 +55,12 @@ function registerToolViews(ctx: Context) {
   ctx.locale.register('terminal', { en, zh });
   const t = ctx.locale.bind('terminal');
   const presentation = ctx.miniToolPresentation;
-  ctx.miniSlots.register(
-    'conversation.record',
-    presentation.renderer({
-      output: (tool) => renderResult(tool, t),
-      summary: (tool) => renderExitCode(tool, t),
-    }),
-    { key: toolRecordOwner + ':shell' },
-  );
+  presentation.register('shell', {
+    output: (tool) => renderResult(tool, t),
+    summary: (tool) => renderExitCode(tool, t),
+  });
   for (const name of ['terminal_send', 'terminal_read'])
-    ctx.miniSlots.register(
-      'conversation.record',
-      presentation.renderer({ output: (tool) => renderTerminalOutput(tool, t) }),
-      { key: toolRecordOwner + ':' + name },
-    );
+    presentation.register(name, { output: (tool) => renderTerminalOutput(tool, t) });
   presentation.registerLabel('input:shell', ({ arguments: args }) => {
     if (args && typeof args === 'object' && 'command' in args && typeof args.command === 'string')
       return args.command;

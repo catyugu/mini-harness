@@ -1,5 +1,4 @@
 import type { ToolView } from '@mini-harness/client-conversation/browser/tool-presentation';
-import { toolRecordOwner } from '@mini-harness/conversation/tool-record';
 import type { TranslateNS } from '@mini-harness/ui-slots/browser/api';
 import { DiffBlock, type DiffPart } from '@mini-harness/ui-components';
 import type { Context } from 'mini-harness/cordis';
@@ -79,16 +78,12 @@ export function registerMutationRecords(ctx: Context) {
     write: writeInput,
     edit: (tool: ToolView) => editInput(tool, t),
   })) {
-    ctx.miniSlots.register(
-      'conversation.record',
-      ctx.miniToolPresentation.renderer({
-        summary: fileSummary,
-        input: (tool) => {
-          if (tool.state === 'running') return null;
-          if (tool.state === 'finished') return input(tool);
-        },
-      }),
-      { key: toolRecordOwner + ':' + name },
-    );
+    ctx.miniToolPresentation.register(name, {
+      summary: fileSummary,
+      input: (tool) => {
+        if (tool.state === 'running') return null;
+        if (tool.state === 'finished') return input(tool);
+      },
+    });
   }
 }

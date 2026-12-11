@@ -360,7 +360,6 @@ Below display math`,
         `
     import { useEffect, useState } from "react";
     import { jsx } from "react/jsx-runtime";
-    import { toolRecordOwner } from "mini-harness/conversation/tool-record";
     export const inject = ["miniToolPresentation", "miniSlots"];
 
     function BrokenOutput() {
@@ -378,7 +377,7 @@ Below display math`,
     }
 
     export function apply(ctx) {
-      ctx.miniSlots.register('conversation.record', ctx.miniToolPresentation.renderer({ output: () => jsx(BrokenOutput, {}) }), { key: toolRecordOwner + ':ls' });
+      ctx.miniToolPresentation.register('ls', { output: () => jsx(BrokenOutput, {}) });
     }
 
     `,

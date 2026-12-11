@@ -1,7 +1,6 @@
 import './style.css';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ToolView, ToolLabel } from '@mini-harness/client-conversation/browser/tool-presentation';
-import { toolRecordOwner } from '@mini-harness/conversation/tool-record';
 import type { SlotViewProps, TranslateNS } from '@mini-harness/ui-slots/browser/api';
 import { en, zh } from './locale.ts';
 import type { Context } from 'mini-harness/cordis';
@@ -479,17 +478,13 @@ function setup(ctx: Context) {
     'background',
   );
 
-  slots.register(
-    'conversation.record',
-    presentation.renderer({
-      output: ({ details }, { signal, sessionId }) =>
-        typeof details?.workId === 'string' ? (
-          <Receipt taskId={details.workId} sessionId={sessionId} signal={signal} />
-        ) : undefined,
-      status: ({ details }) => (details?.state === 'accepted' ? t('accepted') : undefined),
-    }),
-    { key: toolRecordOwner + ':start_background' },
-  );
+  presentation.register('start_background', {
+    output: ({ details }, { signal, sessionId }) =>
+      typeof details?.workId === 'string' ? (
+        <Receipt taskId={details.workId} sessionId={sessionId} signal={signal} />
+      ) : undefined,
+    status: ({ details }) => (details?.state === 'accepted' ? t('accepted') : undefined),
+  });
 }
 
 export default {

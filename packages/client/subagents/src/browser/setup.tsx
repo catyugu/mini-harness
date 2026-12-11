@@ -1,7 +1,6 @@
 import './style.css';
 import { useEffect, useLayoutEffect, useState } from 'react';
-import type { ToolView } from '@mini-harness/client-conversation/browser/tool-presentation';
-import { toolRecordOwner } from '@mini-harness/conversation/tool-record';
+import type { ToolParts, ToolView } from '@mini-harness/client-conversation/browser/tool-presentation';
 import type { SlotViewProps, TranslateNS } from '@mini-harness/ui-slots/browser/api';
 import { en, zh } from './locale.ts';
 import { registerConfiguration } from './configuration.tsx';
@@ -29,7 +28,7 @@ function childReceipt({ details }: ToolView) {
   if (typeof sessionId === 'string' && typeof runId === 'string') return { sessionId, runId };
 }
 
-function childToolCard(ctx: Context) {
+function childToolParts(ctx: Context): ToolParts {
   const { miniSessions: sessions, miniSelection: selection } = ctx;
   const Receipt = ctx.miniSlots.bind(
     (_owner: SlotViewProps & { sessionId: string; runId: string; ownerId: string }) => ({
@@ -66,13 +65,13 @@ function childToolCard(ctx: Context) {
     },
     'subagents',
   );
-  return ctx.miniToolPresentation.renderer({
+  return {
     output(tool, { sessionId, signal }) {
       const receipt = childReceipt(tool);
       if (receipt) return <Receipt {...receipt} ownerId={sessionId} signal={signal} />;
     },
     status: (tool) => (childReceipt(tool) ? ctx.locale.bind('subagents')('accepted') : undefined),
-  });
+  };
 }
 
 const placement: FloatingOptions = {};
@@ -210,10 +209,8 @@ const setup = (ctx: Context) => {
     'subagents',
   );
   ctx.miniSlots.register('header.actions', View, { key: 'subagents' });
-  const renderChildTool = childToolCard(ctx);
-  for (const name of ['spawn', 'fork']) {
-    ctx.miniSlots.register('conversation.record', renderChildTool, { key: toolRecordOwner + ':' + name });
-  }
+  const childTool = childToolParts(ctx);
+  for (const name of ['spawn', 'fork']) ctx.miniToolPresentation.register(name, childTool);
 };
 export default {
   inject: ['miniSelection', 'miniSessions', 'miniToolPresentation', 'miniSlots', 'locale'],
