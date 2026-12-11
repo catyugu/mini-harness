@@ -1,10 +1,48 @@
-import { useState, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Button } from './button-view.tsx';
 
 /** A form's baseline belongs to its draft, not to the latest remote mirror. */
 interface ConfigurationDraft<T> {
   readonly config: Readonly<T>;
   readonly version: string;
+}
+
+type DraftValue = string | boolean;
+
+/**
+ * Typed values outlive the view: a form that unmounts (a page switch) restores them for the
+ * same baseline version instead of resetting to the remote mirror.
+ */
+const drafts = new Map<string, ReadonlyMap<string, DraftValue>>();
+
+function readValues(form: HTMLFormElement) {
+  const values = new Map<string, DraftValue>();
+  for (const field of Array.from(form.elements)) {
+    if (!(field instanceof HTMLElement) || !field.getAttribute('name')) continue;
+    if (field instanceof HTMLInputElement) {
+      if (field.type === 'checkbox') values.set(field.name, field.checked);
+      else if (field.type === 'radio') {
+        if (field.checked) values.set(field.name, field.value);
+      } else values.set(field.name, field.value);
+    } else if (field instanceof HTMLSelectElement || field instanceof HTMLTextAreaElement)
+      values.set(field.name, field.value);
+  }
+  return values;
+}
+
+function writeValues(form: HTMLFormElement, values: ReadonlyMap<string, DraftValue>) {
+  for (const [name, value] of values) {
+    const field = form.elements.namedItem(name);
+    if (field instanceof HTMLInputElement) {
+      if (field.type === 'checkbox') field.checked = value === true;
+      else if (field.type === 'radio') field.checked = field.value === value;
+      else if (typeof value === 'string') field.value = value;
+    } else if (
+      (field instanceof HTMLSelectElement || field instanceof HTMLTextAreaElement) &&
+      typeof value === 'string'
+    )
+      field.value = value;
+  }
 }
 
 export function ConfigurationForm<T>({
@@ -33,9 +71,13 @@ export function ConfigurationForm<T>({
   children(config: Readonly<T>): ReactNode;
 }) {
   const [draft, setDraft] = useState(snapshot);
-  const [generation, setGeneration] = useState(0);
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<{ error?: unknown }>();
+  const form = useRef<HTMLFormElement>(null);
+  useLayoutEffect(() => {
+    const values = drafts.get(draft.version);
+    if (values && form.current) writeValues(form.current, values);
+  }, [draft.version]);
   async function submit(operation: () => Promise<ConfigurationDraft<T>>) {
     if (signal.aborted || saving || disabled) return;
     setSaving(true);
@@ -43,9 +85,9 @@ export function ConfigurationForm<T>({
     try {
       const next = await operation();
       if (!signal.aborted) {
+        drafts.delete(draft.version);
         setDraft(next);
         accepted?.(next.config);
-        setGeneration((value) => value + 1);
         setFeedback({});
       }
     } catch (error) {
@@ -58,14 +100,16 @@ export function ConfigurationForm<T>({
   if (feedback?.error) message = formatError(feedback.error);
   return (
     <form
+      ref={form}
       className={className ? 'ui-stack ' + className : 'ui-stack'}
+      onChange={(event) => drafts.set(draft.version, readValues(event.currentTarget))}
       onSubmit={(event) => {
         event.preventDefault();
         const data = new FormData(event.currentTarget);
         void submit(() => save(data, draft.version));
       }}
     >
-      <fieldset key={generation} className="ui-contents" disabled={saving || disabled}>
+      <fieldset key={draft.version} className="ui-contents" disabled={saving || disabled}>
         {children(draft.config)}
       </fieldset>
       <div className="ui-actions">

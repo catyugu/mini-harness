@@ -299,3 +299,22 @@ export function apply(ctx) {
   await page.evaluate(() => window.dispatchEvent(new Event('slot-test')));
   await expect(page.locator('body')).toHaveAttribute('data-slot-events', '1');
 });
+
+test('the plugins page keeps its selected plugin and unsaved draft across a page switch', async ({
+  page,
+  launch,
+}) => {
+  const { host } = await launch();
+  await openApp(page, host);
+  const browse = page.getByRole('button', { name: 'Browse plugins', exact: true });
+  await browse.click();
+  await page.locator('button[data-plugin-row="agent"]').click();
+  const turns = page.locator('input[name="maxTurns"]');
+  await expect(turns).toBeVisible();
+  await turns.fill('25');
+  await page.getByRole('button', { name: 'New conversation', exact: true }).click();
+  await expect(page.locator('input[name="maxTurns"]')).toHaveCount(0);
+  await browse.click();
+  await expect(page.getByRole('button', { name: 'All plugins', exact: true })).toBeVisible();
+  await expect(turns).toHaveValue('25');
+});

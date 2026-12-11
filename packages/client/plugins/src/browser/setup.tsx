@@ -15,7 +15,8 @@ import { en, zh } from './locale.ts';
 const optional = (item: PluginMetadata) => !item.id.startsWith('core:');
 interface ControlState {
   pending?: { id: string; enabled: boolean };
-  visit: number;
+  detail?: string | undefined;
+  status?: Outcome | undefined;
 }
 type Outcome = { kind: 'savedServer' | 'failedToStart' | 'error'; error: unknown } | null;
 function outcomeText(value: Outcome, t: TranslateNS<'plugins'>, formatError: (error: unknown) => string) {
@@ -68,7 +69,7 @@ const setup = async (ctx: Context) => {
   await plugins.refresh();
   ctx.miniProjections.register('plugins', plugins);
   const notifications = createNotifier(ctx.fiber.signal, (error) => ctx.logger.error(error));
-  let state: ControlState = { visit: 0 };
+  let state: ControlState = {};
   const controls = {
     getSnapshot: () => state,
     subscribe: notifications.subscribe,
@@ -195,11 +196,9 @@ const setup = async (ctx: Context) => {
       formatError,
     }) {
       const snapshot = usePlugins((value) => value);
-      const { pending } = useControls((value) => value);
+      const { pending, detail, status } = useControls((value) => value);
       const failures = useFailures((value) => value);
       const views = useConfiguration((value) => value);
-      const [detail, setDetail] = useState<string>();
-      const [status, setStatus] = useState<Outcome>(null);
       const entry = snapshot.find(({ id }) => id === detail);
       const back = useRef<HTMLButtonElement>(null);
       const previous = useRef<string>(undefined);
@@ -232,7 +231,7 @@ const setup = async (ctx: Context) => {
             <p className="hint">{t('introduction')}</p>
           </header>
           <p className="hint catalog-status" role="status">
-            {outcomeText(status, t, formatError)}
+            {outcomeText(status ?? null, t, formatError)}
           </p>
           <div className="catalog-content" ref={content}>
             {entry ? (
@@ -241,7 +240,7 @@ const setup = async (ctx: Context) => {
                   ref={back}
                   variant="quiet"
                   className="catalog-back"
-                  onClick={() => setDetail(undefined)}
+                  onClick={() => publish({ ...state, detail: undefined })}
                 >
                   <Icon name="chevron" />
                   {t('allPlugins')}
@@ -272,8 +271,7 @@ const setup = async (ctx: Context) => {
                           aria-label={t('pluginSettings', { name: text(plugin.title) })}
                           disabled={Boolean(pending)}
                           onClick={() => {
-                            setStatus(null);
-                            setDetail(plugin.id);
+                            publish({ ...state, detail: plugin.id, status: undefined });
                           }}
                         >
                           <span className="plugin-symbol">
@@ -291,7 +289,7 @@ const setup = async (ctx: Context) => {
                             signal={signal}
                             pending={pending}
                             setEnabled={setEnabled}
-                            outcome={setStatus}
+                            outcome={(message) => publish({ ...state, status: message })}
                           />
                         )}
                       </article>
@@ -310,10 +308,7 @@ const setup = async (ctx: Context) => {
   const ButtonView = ctx.miniSlots.bind(
     (_owner: SlotViewProps) => ({
       hooks: { pages },
-      open() {
-        publish({ ...state, visit: state.visit + 1 });
-        pages.open('plugins');
-      },
+      open: () => pages.open('plugins'),
     }),
     function PluginsButton({ signal, usePages, open, t }) {
       const selected = usePages((value) => value);
@@ -336,17 +331,7 @@ const setup = async (ctx: Context) => {
     'plugins',
   );
   ctx.miniSlots.register('sidebar.actions', ButtonView, { key: 'plugins', order: -10 });
-  pages.register(
-    'plugins',
-    ctx.miniSlots.bind(
-      (_owner: SlotViewProps) => ({ hooks: { controls }, Catalog }),
-      function PluginsPage({ signal, useControls, Catalog }) {
-        const visit = useControls((value) => value.visit);
-        return <Catalog key={visit} signal={signal} />;
-      },
-      'plugins',
-    ),
-  );
+  pages.register('plugins', Catalog);
   settings.registerSection({
     id: 'built-in-plugins',
     title: { en: 'Built-in plugins', zh: '内置插件' },

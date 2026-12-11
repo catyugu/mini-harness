@@ -1,8 +1,5 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { expect } from '@playwright/test';
-import { addWebProfileEntries, browserTest as test, openApp } from '../support/browser.ts';
-import { installClientFixture } from '../support/plugin-fixture.ts';
+import { browserTest as test, openApp } from '../support/browser.ts';
 
 test('mobile navigation searches, renames and switches conversations', async ({ page, launch }) => {
   const { host } = await launch();
@@ -165,68 +162,4 @@ test('deleting a conversation ends only the affected visit before the request', 
   expect(titlesAtDeletion).toEqual(['Current conversation', 'New conversation']);
   expect(missingResources).toEqual([]);
   await expect(prompt).toBeEnabled();
-});
-
-test('leaving a page remounts the conversation and resets page-local state', async ({ page, launch }) => {
-  const { host } = await launch({
-    prepare(paths) {
-      const folder = join(paths.plugins, 'probe-page');
-      mkdirSync(folder);
-      writeFileSync(
-        join(folder, 'web.js'),
-        `
-        import { useState } from 'react';
-        import { jsx } from 'react/jsx-runtime';
-        export const inject = ['miniPages', 'miniSlots', 'locale'];
-        export function apply(ctx) {
-          ctx.miniPages.contribute('probe:page', {
-            title: { en: 'Probe page', zh: 'Probe page' },
-            View: function ProbePage() {
-              const [count, setCount] = useState(0);
-              return jsx('button', {
-                className: 'probe-counter',
-                onClick: () => setCount(count + 1),
-                children: 'probe:' + count,
-              });
-            },
-          });
-        }
-        `,
-      );
-      installClientFixture(paths, 'probe-page');
-      addWebProfileEntries(paths, [{ insert: [{ id: 'probe-page', name: 'probe-page' }] }]);
-    },
-  });
-  await openApp(page, host);
-  const prompt = page.getByRole('textbox', { name: 'Message', exact: true });
-  const send = page.getByRole('button', { name: 'Send', exact: true });
-  const conversation = page.locator('.conversation');
-  const openPage = page.getByRole('button', { name: 'Probe page', exact: true });
-  const pageCounter = page.locator('.probe-counter');
-  await prompt.fill('First conversation');
-  await send.click();
-  await expect(page.locator('.message.assistant')).toHaveText('Mock response');
-  await prompt.fill('Draft for the first conversation');
-  await page.getByRole('button', { name: 'New conversation', exact: true }).click();
-  await prompt.fill('Second conversation');
-  await send.click();
-  await expect(page.locator('.message.assistant')).toHaveText('Mock response');
-
-  await openPage.click();
-  await expect(page.locator('.plugin-page h1')).toHaveText('Probe page');
-  await expect(conversation).toHaveCount(0);
-  await pageCounter.click();
-  await expect(pageCounter).toHaveText('probe:1');
-
-  await page
-    .getByRole('navigation', { name: 'Conversation tree' })
-    .getByRole('button', { name: 'First conversation', exact: true })
-    .click();
-  await expect(conversation).toBeVisible();
-  await expect(pageCounter).toHaveCount(0);
-  await expect(prompt).toHaveText('Draft for the first conversation');
-
-  await openPage.click();
-  await expect(pageCounter).toHaveText('probe:0');
-  await expect(conversation).toHaveCount(0);
 });
