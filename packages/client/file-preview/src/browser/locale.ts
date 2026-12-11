@@ -18,6 +18,8 @@ export const en = {
   lineLimit: '… Preview shows the first 5,000 lines.',
   invalidLink: 'Invalid link encoding.',
   anchorsUnsupported: 'Document anchors are not supported.',
+  relativeNeedsWorkspace: 'Relative links require a workspace file.',
+  wrapLines: 'Wrap lines',
 } as const;
 export const zh: Record<keyof typeof en, string> = {
   downloadFile: '下载文件',
@@ -39,6 +41,8 @@ export const zh: Record<keyof typeof en, string> = {
   lineLimit: '… 预览仅显示前 5,000 行。',
   invalidLink: '链接编码无效。',
   anchorsUnsupported: '不支持文档内锚点。',
+  relativeNeedsWorkspace: '相对链接需要基于工作区文件。',
+  wrapLines: '自动换行',
 };
 declare module '@mini-harness/ui-slots/browser/api' {
   interface LocaleNamespaceMap {

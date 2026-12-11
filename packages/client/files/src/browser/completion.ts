@@ -1,18 +1,17 @@
 import { fileEndpoints } from '@mini-harness/files/endpoints';
 import { remoteCall } from '@mini-harness/ui-runtime/remote';
-import type { Suggestion } from '@mini-harness/client-conversation/browser/composer-api';
+import { composerIdentity, type Suggestion } from '@mini-harness/client-conversation/browser/composer-api';
 import { wait } from '@mini-harness/ui-runtime/http';
 import type { Context } from 'mini-harness/cordis';
 import { readDirectory } from './data.ts';
 
 export function fileCompletion(ctx: Context) {
-  const selection = ctx.miniSelection;
   const t = ctx.locale.bind('files');
-  return ctx.miniComposer.completion('@', async ({ query, signal, show, replace }) => {
-    const selected = selection.scope();
-    if (!selected) return;
-    const { workspaceId, sessionId } = selected;
-    const scope = { workspaceId, ...(sessionId === undefined ? {} : { sessionId }) };
+  return ctx.miniComposer.completion('@', async ({ query, signal, show, replace, scope, workspaceId }) => {
+    if (!workspaceId) return;
+    const identity = composerIdentity(scope, workspaceId);
+    const sessionId = scope.kind === 'session' ? scope.sessionId : undefined;
+    const directory = { workspaceId, ...(sessionId === undefined ? {} : { sessionId }) };
     if (query.startsWith('"')) return;
     const reference = (path: string) => replace('@' + JSON.stringify(path));
     if (query) {
@@ -25,7 +24,7 @@ export function fileCompletion(ctx: Context) {
         signal,
       );
       show(
-        paths.map((path) => ({ label: path, icon: 'file', run: () => reference(path) })),
+        paths.map((path) => ({ label: path, file: { path }, run: () => reference(path) })),
         t('noMatching'),
       );
       return;
@@ -36,11 +35,11 @@ export function fileCompletion(ctx: Context) {
     const options = (path: string, depth = 0): Suggestion[] =>
       (listing.get(path) ?? []).flatMap<Suggestion>((entry) => {
         if (!entry.directory)
-          return [{ label: entry.name, icon: 'file', depth, run: () => reference(entry.path) }];
+          return [{ label: entry.name, file: { path: entry.path }, depth, run: () => reference(entry.path) }];
         const expanded = open.has(entry.path);
         const row: Suggestion = {
           label: entry.name,
-          icon: expanded ? 'folder-open' : 'folder',
+          file: { path: entry.path, kind: expanded ? 'directory-open' : 'directory' },
           expanded,
           depth,
           run: (complete) => {
@@ -54,7 +53,7 @@ export function fileCompletion(ctx: Context) {
               draw();
             } else
               void expand(entry.path).catch((error) => {
-                if (!signal.aborted) ctx.emit('conversation/feedback', error);
+                if (!signal.aborted) ctx.emit('conversation/feedback', error, identity);
               });
           },
         };
@@ -63,7 +62,7 @@ export function fileCompletion(ctx: Context) {
               row,
               {
                 label: t('reference', { name: entry.name }),
-                icon: 'folder',
+                file: { path: entry.path, kind: 'directory' },
                 depth: depth + 1,
                 run: () => reference(entry.path + '/'),
               },
@@ -75,7 +74,7 @@ export function fileCompletion(ctx: Context) {
     const expand = async (path: string) => {
       loading.add(path);
       try {
-        if (!listing.has(path)) listing.set(path, await readDirectory(ctx, scope, path, signal));
+        if (!listing.has(path)) listing.set(path, await readDirectory(ctx, directory, path, signal));
         open.add(path);
         draw();
       } finally {

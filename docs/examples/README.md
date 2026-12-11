@@ -13,6 +13,8 @@ Add the compiled files to a Profile's `cordis.patch.yml`. Use `name` for all ent
 | [Example panel](browser-panel/web.tsx)                                                        | A page, dialog, settings category, message action and optional composer replacement     | Install the package with Host and Client exports, then declare its name. See the [UI cookbook](../cookbook/adding-a-ui-component.md).                     |
 | [Task notes](task-notes/README.md)                                                            | A standalone TypeScript plugin using sessions, runs, routes, settings, data and secrets | Build and install the example, then declare its package name.                                                                                             |
 
+[File views](file-views/README.md) demonstrates optional document/Office contributions and independent file-tree factory occurrences; the existing file-view browser suite exercises its original-byte reads and renderer lifecycle.
+
 For a scoped example, declare child Entries under the scope binding plugin in [scoped composition](../scoped-providers.md). These examples demonstrate contracts; they do not scan or activate themselves.
 
 ## Verification

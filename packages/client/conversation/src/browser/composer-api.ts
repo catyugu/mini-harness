@@ -32,7 +32,7 @@ export interface Suggestion {
   label: string;
   description?: LocalizedText;
   group?: LocalizedText;
-  icon?: 'file' | 'folder' | 'folder-open';
+  file?: { path: string; kind?: 'file' | 'directory' | 'directory-open' };
   depth?: number;
   expanded?: boolean;
   run(complete?: boolean): void;

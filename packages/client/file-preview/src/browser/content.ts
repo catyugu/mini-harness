@@ -10,7 +10,7 @@ export const nameOf = (resource: PreviewResource) =>
     ? (resource.path.replace(/\/$/, '').split('/').at(-1) ?? resource.path)
     : resource.name;
 
-function bytes(data: string) {
+export function bytes(data: string) {
   return Uint8Array.from(atob(data), (character) => character.charCodeAt(0));
 }
 
@@ -21,7 +21,7 @@ export function blobUrl(data: string, mimeType: string, signal: AbortSignal) {
   return url;
 }
 
-async function readOriginal(ctx: Context, resource: PreviewResource, signal: AbortSignal) {
+export async function readOriginal(ctx: Context, resource: PreviewResource, signal: AbortSignal) {
   if (resource.kind === 'memory') return resource.data;
   return resource.kind === 'workspace'
     ? (

@@ -1,20 +1,9 @@
-.git-inspection-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-  overflow-wrap: anywhere;
-}
 .git-change.ui-button {
-  display: flex;
-  justify-content: space-between;
-  gap: 0.5rem;
+  justify-content: flex-start;
   width: 100%;
   text-align: left;
-  overflow-wrap: anywhere;
 }
-.git-change span {
+.git-change code {
   color: var(--focus);
-  font-family: var(--font-mono);
   white-space: pre;
 }

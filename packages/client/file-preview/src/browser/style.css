@@ -1,16 +1,45 @@
-.file-preview-header {
+.document-preview {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  height: 100%;
+  container-type: inline-size;
+}
+.document-title {
   display: flex;
   align-items: center;
-  gap: 0.4rem;
-}
-.file-preview-header > span {
-  color: var(--muted);
+  gap: 6px;
   font-size: var(--font-meta);
+  font-weight: 400;
+}
+.document-layout {
+  display: flex;
+  gap: 8px;
+  min-height: 0;
+  flex: 1;
+}
+.document-layout > [data-files-navigator] {
+  flex: 0 0 var(--navigator-width, 14rem);
+  max-width: 50%;
+  overflow: auto;
+}
+.document-body {
   flex: 1;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow: auto;
+}
+.document-body[data-wrap] .file-preview {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+@container (max-width: 600px) {
+  .document-layout:has(> [data-files-navigator]) > .document-body {
+    display: none;
+  }
+  .document-layout > [data-files-navigator] {
+    flex: 1;
+    max-width: none;
+  }
 }
 .file-preview-media {
   display: block;
@@ -38,52 +67,38 @@
 .file-media-dialog {
   padding: 0;
   border: 0;
-  border-radius: 0;
-  background: transparent;
   color: var(--text-on-dark);
+  background: rgb(0 0 0 / 0.85);
   max-width: calc(100vw - 1rem);
   max-height: calc(100dvh - 1rem);
-  overflow: visible;
 }
 .file-media-dialog::backdrop {
   background-color: rgb(0 0 0 / 0.78);
 }
-.file-media-content {
-  min-width: 2rem;
-}
 .file-media-viewport {
-  max-width: calc(100vw - 1rem);
-  max-height: calc(100dvh - 1rem);
+  max-height: calc(100dvh - 6rem);
   overflow: auto;
 }
 .file-media-dialog .file-preview-media {
-  max-width: calc(100vw - 1rem);
-  max-height: calc(100dvh - 1rem);
+  max-width: calc(100vw - 3rem);
+  max-height: calc(100dvh - 9rem);
 }
 .file-media-viewport.actual-size img {
   max-width: none;
   max-height: none;
 }
 .file-media-controls {
-  position: absolute;
-  z-index: 1;
-  inset: 0.4rem 0.4rem auto auto;
   display: flex;
-  gap: 0.25rem;
+  gap: 4px;
+  justify-content: flex-end;
 }
 .file-media-controls button {
   background: rgb(0 0 0 / 0.7);
   color: var(--text-on-dark);
 }
-.file-media-content:has(> p),
-.file-media-viewport > .form-error:not(:empty) {
-  padding: 2.5rem 1rem 1rem;
-  background: rgb(0 0 0 / 0.65);
-}
 .file-media-viewport > .form-error {
   color: inherit;
 }
-
 .file-preview-dialog {
   width: min(44rem, calc(100% - 20px));
 }

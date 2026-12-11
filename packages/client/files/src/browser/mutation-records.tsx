@@ -1,7 +1,7 @@
-import type { ToolView } from '@mini-harness/client-conversation/browser/tool-presentation';
-import { toolRecordOwner } from '@mini-harness/conversation/tool-record';
+import type { ToolView, ToolViewProps } from '@mini-harness/client-conversation/browser/tool-view';
+import type { Observable } from '@mini-harness/ui-runtime/observable';
 import type { TranslateNS } from '@mini-harness/ui-slots/browser/api';
-import { DiffBlock, type DiffPart } from '@mini-harness/ui-components';
+import { DiffBlock, FileTypeIcon, type DiffPart } from '@mini-harness/ui-components';
 import type { Context } from 'mini-harness/cordis';
 
 function recordedArgs(args: unknown) {
@@ -13,6 +13,7 @@ function fileSummary(tool: ToolView) {
   if (typeof path !== 'string') return;
   return (
     <span className="ui-truncate ui-fill" title={path}>
+      <FileTypeIcon path={path} />
       {path}
     </span>
   );
@@ -74,21 +75,33 @@ function editInput({ arguments: args }: ToolView, t: TranslateNS<'files'>) {
 }
 
 export function registerMutationRecords(ctx: Context) {
-  const t = ctx.locale.bind('files');
-  for (const [name, input] of Object.entries({
-    write: writeInput,
-    edit: (tool: ToolView) => editInput(tool, t),
-  })) {
+  for (const name of ['write', 'edit'] as const) {
+    const Input = ctx.miniSlots.bind(
+      (_owner: Observable<ToolViewProps>) => ({}),
+      ({ tool, t }) => {
+        if (tool.state === 'running') return null;
+        if (tool.state !== 'finished')
+          return <pre className="tool-arguments code-block">{JSON.stringify(tool.arguments, null, 2)}</pre>;
+        if (name === 'write') return writeInput(tool);
+        return editInput(tool, t);
+      },
+      'files',
+    );
     ctx.miniSlots.register(
-      'conversation.record',
-      ctx.miniToolPresentation.renderer({
-        summary: fileSummary,
-        input: (tool) => {
-          if (tool.state === 'running') return null;
-          if (tool.state === 'finished') return input(tool);
-        },
+      'tool.call.toolview',
+      ctx.miniSlots.factory('tool.call.card', {
+        summary: ({ tool }) => fileSummary(tool),
+        input: Input,
       }),
-      { key: toolRecordOwner + ':' + name },
+      {
+        key: name,
+        metadata: {
+          title: {
+            en: name === 'write' ? 'Write file' : 'Edit file',
+            zh: name === 'write' ? '写入文件' : '编辑文件',
+          },
+        },
+      },
     );
   }
 }

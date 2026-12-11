@@ -6,7 +6,7 @@ Provides read-only Git status and diff inspection at a registered workspace's re
 
 The [web Profile](../../profiles/web.yml) enables `mini-harness/plugins/git-diff` as `git-diff`. Open the workspace panel and choose **Git changes**, then select a file to open its diff tab. The plugin has no configuration schema or public SDK module and can be disabled independently of file browsing and previews.
 
-The [manifest](src/manifest.ts) requires Routes, Workspaces, Profile Scopes and File Access on the server. The browser requires `miniTabs` and `miniProjections`. A local `git` executable must be available.
+The [manifest](src/manifest.ts) requires Routes, Workspaces, Profile Scopes and File Access on the server. The browser requires `miniTabs`, `miniSlots`, `miniProjections` and Locale. A local `git` executable must be available.
 
 ## Inspection contract
 
@@ -21,7 +21,7 @@ The workspace root must be the repository root. A non-repository, missing Git in
 
 ## Tab and request lifetime
 
-The [browser contribution](../client/git-diff/src/browser/setup.tsx) registers separate change-list and diff tab types. Each belongs to its workspace and survives conversation navigation. Providers share reads by workspace and canonical path, and own file-invalidation and focus listeners. A tab releases its consumer lease when closed; the final release or a newer refresh cancels the request and its Git process. Unloading Git Diff revokes its panel entry and tabs and waits for provider reads to finish cleanup.
+The [browser contribution](../client/git-diff/src/browser/setup.tsx) registers separate change-list and diff tab identity/persistence codecs. Their keyed body/title and guide entries use the shared layout slots. File paths in change rows, diff headers and tab titles use `FileTypeIcon`. Each belongs to its explicit workspace ID and survives conversation navigation; the composition scope remains a separate root/session identity. Bindings follow committed descriptor and active-state updates instead of retaining the first owner props. Providers share reads by workspace and canonical path, and own file-invalidation and focus listeners. A tab releases its consumer lease when closed; the final release or a newer refresh cancels the request and its Git process. Unloading Git Diff revokes its panel entry and tabs and waits for provider reads to finish cleanup.
 
 Views refresh on file invalidations, window focus and tab activation, and expose explicit refresh controls for changes from external programs. They do not continuously watch Git. Server output and displayed lines are bounded; the view marks truncated results. Operational Git failures are reported in the tab with a message suitable for retrying a refresh.
 

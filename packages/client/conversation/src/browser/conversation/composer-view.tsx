@@ -46,21 +46,18 @@ function SuggestionList({
     >
       {entries.map((entry, index) => {
         const action = entry.expanded ? t('collapseFolder') : t('expandFolder');
-        let kind: 'file' | 'directory' | 'directory-open' = 'file';
-        if (entry.icon === 'folder') kind = 'directory';
-        else if (entry.icon === 'folder-open') kind = 'directory-open';
         return (
           <button
             type="button"
             tabIndex={-1}
             key={index}
             id={id + '-option-' + index}
-            className={entry.icon ? 'ui-option reference-option' : 'ui-option'}
+            className={entry.file ? 'ui-option reference-option' : 'ui-option'}
             role="option"
             aria-selected={index === selected}
             aria-label={entry.expanded === undefined ? undefined : entry.label + action}
             style={
-              entry.icon ? ({ '--file-depth': Math.min(entry.depth ?? 0, 8) } as CSSProperties) : undefined
+              entry.file ? ({ '--file-depth': Math.min(entry.depth ?? 0, 8) } as CSSProperties) : undefined
             }
             onMouseDown={(event) => event.preventDefault()}
             onPointerMove={() => highlight(index)}
@@ -72,7 +69,7 @@ function SuggestionList({
                 className={entry.expanded ? 'folder-chevron expanded' : 'folder-chevron'}
               />
             )}
-            {entry.icon && <FileTypeIcon path={entry.label} kind={kind} />}
+            {entry.file && <FileTypeIcon {...entry.file} />}
             <strong>{entry.label}</strong>
             {entry.group && <small className="suggestion-group">{text(entry.group)}</small>}
             {entry.description && <small className="suggestion-description">{text(entry.description)}</small>}

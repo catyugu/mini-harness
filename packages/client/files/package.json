@@ -20,6 +20,8 @@
     "./plugin/ui-files": "./src/manifest.ts",
     "./plugin/ui-files/client": "./src/browser/setup.tsx",
     "./locale/en.json": "./locale/en.json",
-    "./locale/zh.json": "./locale/zh.json"
+    "./locale/zh.json": "./locale/zh.json",
+    "./browser/api": "./src/browser/api.ts",
+    "./sdk/files/views": "./src/browser/api.ts"
   }
 }

@@ -1,43 +1,23 @@
 import './style.css';
+import type { ComponentType } from 'react';
+import type { Context } from 'mini-harness/cordis';
 import { isCanonicalWorkspacePath, normalizeWorkspacePath } from '@mini-harness/workspaces/path';
-import { Button, DiffBlock, IconButton, type DiffPart } from '@mini-harness/ui-components';
+import {
+  Button,
+  DiffBlock,
+  FileTypeIcon,
+  Icon,
+  IconButton,
+  PanelHeader,
+  type DiffPart,
+} from '@mini-harness/ui-components';
 import { remoteCall } from '@mini-harness/ui-runtime/remote';
 import { createResourceProvider } from '@mini-harness/ui-runtime/resource';
+import type { Observable } from '@mini-harness/ui-runtime/observable';
 import { gitEndpoints } from '@mini-harness/git-diff/endpoints';
 import type { RightTabViewProps } from '@mini-harness/ui-layout/browser/api';
-import type { TranslateNS } from '@mini-harness/ui-slots/browser/api';
-import type { Context } from 'mini-harness/cordis';
-import type { ReactNode } from 'react';
+import type { SlotProps, TranslateNS } from '@mini-harness/ui-slots/browser/api';
 import { en, zh } from './locale.ts';
-
-function Inspection<T>({
-  title,
-  result,
-  refresh,
-  children,
-  t,
-  formatError,
-}: {
-  title: string;
-  result: { data?: T; error?: unknown; pending: boolean };
-  refresh(): void;
-  children(data: T): ReactNode;
-  t: TranslateNS<'git'>;
-  formatError(error: unknown): string;
-}) {
-  let content: ReactNode = null;
-  if (result.error !== undefined) content = formatError(result.error);
-  else if (result.data !== undefined) content = children(result.data);
-  return (
-    <section>
-      <header className="git-inspection-header">
-        <strong>{title}</strong>
-        <IconButton label={t('refreshTitle', { title })} name="refresh" onClick={refresh} />
-      </header>
-      <div aria-busy={result.pending || undefined}>{content}</div>
-    </section>
-  );
-}
 
 function GitDiff({ content, truncated, t }: { content: string; truncated?: boolean; t: TranslateNS<'git'> }) {
   const lines = content.trimEnd().split('\n');
@@ -51,22 +31,28 @@ function GitDiff({ content, truncated, t }: { content: string; truncated?: boole
   return <DiffBlock parts={rows} />;
 }
 
+function diffTitle(path: string) {
+  const name = path.slice(path.lastIndexOf('/') + 1);
+  return { en: 'Diff: ' + name, zh: '差异：' + name };
+}
+
 function setup(ctx: Context) {
   ctx.locale.register('git', { en, zh });
   const { miniTabs: tabs, miniSlots: slots } = ctx;
-  function resource<D, T>(load: (owner: { scope: string; data: D }, signal: AbortSignal) => Promise<T>) {
+  function resource<D, T>(
+    load: (owner: { workspaceId: string; data: D }, signal: AbortSignal) => Promise<T>,
+  ) {
     const provider = createResourceProvider(
       {
-        key: (owner: { scope: string; data: D }) => JSON.stringify([owner.scope, owner.data]),
+        key: (owner: { workspaceId: string; data: D }) => JSON.stringify([owner.workspaceId, owner.data]),
         load,
       },
       ctx.fiber,
       (error) => ctx.logger.error(error),
     );
-
     ctx.miniProjections.register('files', {
       sync(_revision, reconnect, id) {
-        return provider.invalidate((owner) => reconnect || !id || id === owner.scope);
+        return provider.invalidate((owner) => reconnect || !id || id === owner.workspaceId);
       },
     });
     window.addEventListener(
@@ -76,112 +62,166 @@ function setup(ctx: Context) {
       },
       { signal: ctx.fiber.signal },
     );
-    return (owner: RightTabViewProps<D>) => {
-      const model = provider.acquire({ scope: owner.scope, data: owner.data }, owner.signal);
-      model.setActive(owner.active);
+    return (owner: Observable<RightTabViewProps<D>>, signal: AbortSignal) => {
+      const model = provider.follow(
+        {
+          getSnapshot: () => owner.getSnapshot(),
+          subscribe: owner.subscribe,
+        },
+        signal,
+      );
+      const activate = () => model.setActive(owner.getSnapshot().active);
+      activate();
+      const release = owner.subscribe(activate);
+      signal.addEventListener('abort', release, { once: true });
       return model;
     };
   }
-  const readDiff = resource((owner: { scope: string; data: string }, signal) =>
-    remoteCall(ctx, gitEndpoints.diff, { id: owner.scope, path: owner.data }, signal),
+  const readDiff = resource((owner: { workspaceId: string; data: string }, signal) =>
+    remoteCall(ctx, gitEndpoints.diff, { id: owner.workspaceId, path: owner.data }, signal),
   );
   const diff = tabs.register<string>('git-diff.diff', {
     persistence: {
       save: (path) => path,
       restore: (data) => (isCanonicalWorkspacePath(data) ? data : undefined),
     },
-    title: (path) => ({
-      en: 'Diff: ' + (path.split('/').at(-1) ?? path),
-      zh: '差异：' + (path.split('/').at(-1) ?? path),
-    }),
-    View: slots.bind(
-      (owner: RightTabViewProps<string>) => {
-        const model = readDiff(owner);
-        return { hooks: { result: model }, refresh: model.refresh };
-      },
-      function Diff({ data: path, useResult, refresh, t, formatError }) {
-        return (
-          <Inspection
-            title={path}
-            result={useResult((value) => value)}
-            refresh={refresh}
-            t={t}
-            formatError={formatError}
-          >
-            {(data) => <GitDiff {...data} t={t} />}
-          </Inspection>
-        );
-      },
-      'git',
-    ),
+    title: diffTitle,
   });
-  const readChanges = resource((owner: { scope: string; data: null }, signal) =>
-    remoteCall(ctx, gitEndpoints.changes, { id: owner.scope }, signal),
+  const Diff = slots.bind(
+    (owner: Observable<RightTabViewProps<string>>, signal) => {
+      const result = readDiff(owner, signal);
+      return { hooks: { result }, refresh: result.refresh };
+    },
+    ({ data: path, useResult, refresh, t, formatError }) => {
+      const result = useResult((value) => value);
+      return (
+        <section aria-busy={result.pending}>
+          <PanelHeader
+            title={
+              <>
+                <FileTypeIcon path={path} />
+                {path}
+              </>
+            }
+            actions={
+              <IconButton label={t('refreshTitle', { title: path })} name="refresh" onClick={refresh} />
+            }
+          />
+          {result.error !== undefined && <p role="status">{formatError(result.error)}</p>}
+          {result.data && <GitDiff {...result.data} t={t} />}
+        </section>
+      );
+    },
+    'git',
+  );
+  // This tab type owns and validates the string payload at the generic layout boundary.
+  slots.register('sidebar.right.pane.tab', Diff as ComponentType<SlotProps<'sidebar.right.pane.tab'>>, {
+    key: 'git-diff.diff',
+  });
+  const DiffTitle = slots.bind(
+    (_owner: Observable<RightTabViewProps<string>>) => ({}),
+    ({ data, text }) => (
+      <>
+        <FileTypeIcon path={data} />
+        {text(diffTitle(data))}
+      </>
+    ),
+    'git',
+  );
+  slots.register(
+    'sidebar.right.pane.tab.title',
+    DiffTitle as ComponentType<SlotProps<'sidebar.right.pane.tab.title'>>,
+    { key: 'git-diff.diff' },
+  );
+
+  const readChanges = resource((owner: { workspaceId: string; data: null }, signal) =>
+    remoteCall(ctx, gitEndpoints.changes, { id: owner.workspaceId }, signal),
   );
   const changes = tabs.register<null>('git-diff.changes', {
     persistence: { save: () => null, restore: (data) => (data === null ? null : undefined) },
     title: () => ({ en: en.changes, zh: zh.changes }),
-    View: slots.bind(
-      (owner: RightTabViewProps<null>) => {
-        const model = readChanges(owner);
-        return {
-          hooks: { result: model },
-          refresh: model.refresh,
-          open(path: string) {
-            if (!owner.signal.aborted) diff.open({ owner: owner.scope, key: path, data: path });
-          },
-        };
-      },
-      function Changes({ useResult, refresh, open, t, formatError }) {
-        return (
-          <Inspection
+  });
+  const Changes = slots.bind(
+    (owner: Observable<RightTabViewProps<null>>, signal) => {
+      const result = readChanges(owner, signal);
+      return {
+        hooks: { result },
+        refresh: result.refresh,
+        open(path: string) {
+          if (!signal.aborted) diff.open({ owner: owner.getSnapshot().workspaceId, key: path, data: path });
+        },
+      };
+    },
+    ({ useResult, refresh, open, t, formatError }) => {
+      const { data, error, pending } = useResult((value) => value);
+      return (
+        <section aria-busy={pending}>
+          <PanelHeader
             title={t('changes')}
-            result={useResult((value) => value)}
-            refresh={refresh}
-            t={t}
-            formatError={formatError}
-          >
-            {({ files, reason, truncated }) => (
-              <>
-                {files.map(({ path: sourcePath, status }) => {
-                  const path = normalizeWorkspacePath(sourcePath);
-                  const summary =
-                    status === '??'
-                      ? t('untracked')
-                      : t('status', {
-                          staged: status.charAt(0).trim() || '–',
-                          working: status.charAt(1).trim() || '–',
-                        });
-                  return (
-                    <Button
-                      key={path}
-                      variant="quiet"
-                      className="git-change"
-                      title={path}
-                      onClick={() => open(path)}
-                    >
-                      {path}
-                      <span title={summary}>{status}</span>
-                    </Button>
-                  );
-                })}
-                {!files.length && (reason ?? t('noChanges'))}
-                {truncated && t('truncatedStatus')}
-              </>
-            )}
-          </Inspection>
-        );
-      },
+            actions={
+              <IconButton
+                label={t('refreshTitle', { title: t('changes') })}
+                name="refresh"
+                onClick={refresh}
+              />
+            }
+          />
+          {error !== undefined && <p role="status">{formatError(error)}</p>}
+          {data?.files.map(({ path: sourcePath, status }) => {
+            const path = normalizeWorkspacePath(sourcePath);
+            const summary =
+              status === '??'
+                ? t('untracked')
+                : t('status', {
+                    staged: status.charAt(0).trim() || '–',
+                    working: status.charAt(1).trim() || '–',
+                  });
+            return (
+              <Button
+                key={path}
+                variant="quiet"
+                className="git-change"
+                title={path}
+                onClick={() => open(path)}
+              >
+                <FileTypeIcon path={path} />
+                <span className="ui-fill ui-truncate">{path}</span>
+                <code title={summary}>{status}</code>
+              </Button>
+            );
+          })}
+          {data && !data.files.length && (data.reason ?? t('noChanges'))}
+          {data?.truncated && t('truncatedStatus')}
+        </section>
+      );
+    },
+    'git',
+  );
+  slots.register('sidebar.right.pane.tab', Changes as ComponentType<SlotProps<'sidebar.right.pane.tab'>>, {
+    key: 'git-diff.changes',
+  });
+  slots.register(
+    'sidebar.right.tab.guide.entry',
+    slots.bind(
+      (_owner: Observable<SlotProps<'sidebar.right.tab.guide.entry'>>) => ({}),
+      ({ open, t }) => (
+        <Button variant="quiet" onClick={open}>
+          <Icon name="list-checks" />
+          {t('changes')}
+          <small>{t('inspect')}</small>
+        </Button>
+      ),
       'git',
     ),
-  });
-  tabs.contribute('changes', {
-    title: { en: en.changes, zh: zh.changes },
-    icon: 'list-checks',
-    description: { en: en.inspect, zh: zh.inspect },
-    order: 10,
-    open: (workspaceId) => changes.open({ owner: workspaceId, key: 'changes', data: null }),
-  });
+    {
+      key: 'changes',
+      metadata: {
+        title: { en: en.changes, zh: zh.changes },
+        description: { en: en.inspect, zh: zh.inspect },
+        open: (workspaceId) => changes.open({ owner: workspaceId, key: 'changes', data: null }),
+      },
+    },
+  );
 }
 
 export default { inject: ['miniTabs', 'miniSlots', 'miniProjections', 'locale'], apply: setup };

@@ -1,176 +1,145 @@
-import { Fragment, type ComponentType, type ReactNode } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import type { Context } from 'mini-harness/cordis';
-import type { ResourceProvider } from '@mini-harness/ui-runtime/resource';
-import { Button, Icon, IconButton } from '@mini-harness/ui-components';
-import type { TranslateNS } from '@mini-harness/ui-slots/browser/api';
-import type { FileEntry, DirectoryResource } from './data.ts';
+import type { Observable } from '@mini-harness/ui-runtime/observable';
+import type { FactoryViewProps } from '@mini-harness/ui-slots/browser/api';
+import { Button, FileTypeIcon, Icon } from '@mini-harness/ui-components';
+import type { TreeEntry, FileTreeInput } from './api.ts';
+import type {} from './locale.ts';
 
-const base = (path: string) => path.split('/').at(-1) ?? '';
-const extension = (path: string) => (base(path).split('.').at(-1) ?? '').toLowerCase();
-const code = new Set([
-  'ts',
-  'tsx',
-  'js',
-  'jsx',
-  'mjs',
-  'py',
-  'rs',
-  'go',
-  'c',
-  'cpp',
-  'h',
-  'hpp',
-  'java',
-  'cs',
-  'css',
-  'html',
-  'json',
-  'yaml',
-  'yml',
-  'toml',
-  'sh',
-  'sql',
-]);
-const images = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg']);
-const documents = new Set(['md', 'markdown', 'txt', 'rst', 'log']);
+const byName = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+const parentOf = (path: string, root: string) =>
+  path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : root;
 
-function fileIcon(path: string) {
-  const ext = extension(path);
-  if (images.has(ext)) return 'file-image';
-  if (code.has(ext)) return 'file-code';
-  if (documents.has(ext)) return 'file-text';
-  return 'file';
+function levelsOf({ entries, root }: FileTreeInput) {
+  const paths = new Map<string, TreeEntry>();
+  for (const entry of entries)
+    if (entry.path !== root && !paths.has(entry.path)) paths.set(entry.path, entry);
+  for (const entry of entries) {
+    if (entry.path === root) continue;
+    for (
+      let parent = parentOf(entry.path, root);
+      parent && parent !== root && !paths.has(parent);
+      parent = parentOf(parent, root)
+    ) {
+      paths.set(parent, {
+        path: parent,
+        name: parent.slice(parent.lastIndexOf('/') + 1),
+        meta: { kind: 'directory' },
+      });
+    }
+  }
+  const levels = new Map<string, TreeEntry[]>();
+  for (const entry of paths.values()) {
+    const parent = parentOf(entry.path, root);
+    const level = levels.get(parent) ?? [];
+    level.push(entry);
+    levels.set(parent, level);
+  }
+  const kind = (entry: TreeEntry) => entry.meta?.kind ?? (levels.has(entry.path) ? 'directory' : 'file');
+  for (const level of levels.values())
+    level.sort(
+      (a, b) =>
+        Number(kind(b) === 'directory') - Number(kind(a) === 'directory') || byName.compare(a.name, b.name),
+    );
+  return { levels, kind };
 }
 
-interface DirectoryProps extends DirectoryResource {
-  active: boolean;
-  signal: AbortSignal;
-  expanded: ReadonlySet<string>;
-  preview(path: string): void;
-  canPreview: boolean;
-  toggle(path: string, open: boolean): void;
-}
-
-export function bindDirectoryRows(
-  ctx: Context,
-  directories: ResourceProvider<DirectoryResource, FileEntry[]>,
-) {
-  const Rows: ComponentType<DirectoryProps> = ctx.miniSlots.bind(
-    (owner: DirectoryProps) => {
-      const resource = directories.acquire(
-        { workspaceId: owner.workspaceId, path: owner.path },
-        owner.signal,
-      );
-      resource.setActive(owner.active);
-      return { hooks: { entries: resource } };
-    },
-    function DirectoryRows({ useEntries, t, formatError, ...owner }) {
-      const { data, error, pending } = useEntries((value) => value);
-      const { expanded, preview, canPreview, toggle } = owner;
-      return (
-        <div className="file-tree" aria-busy={pending || undefined}>
-          {error !== undefined && (
-            <p className="hint" role="status">
-              {formatError(error)}
-            </p>
-          )}
-          {!data && error === undefined && (
-            <p className="hint" role="status">
-              {t('loadingFiles')}
-            </p>
-          )}
-          {data?.map((entry) => {
-            if (!entry.directory)
-              return (
-                <button
-                  key={entry.path}
-                  type="button"
-                  className="file-entry"
-                  title={entry.path}
-                  disabled={!canPreview}
-                  onClick={() => preview(entry.path)}
-                >
-                  <Icon name={fileIcon(entry.path)} />
-                  <span>{entry.name}</span>
-                </button>
-              );
-            const open = expanded.has(entry.path);
-            return (
-              <details
-                key={entry.path}
-                open={open}
-                onToggle={({ currentTarget }) => {
-                  if (currentTarget.open !== open) toggle(entry.path, currentTarget.open);
-                }}
-              >
-                <summary title={entry.path}>
-                  <Icon name="chevron" />
-                  <Icon name={open ? 'folder-open' : 'folder'} />
-                  <span>{entry.name}</span>
-                </summary>
-                {open && <Rows {...owner} path={entry.path} />}
-              </details>
-            );
-          })}
-          {data?.length === 0 && (
-            <p className="hint" role="status">
-              {t('empty')}
-            </p>
-          )}
-        </div>
-      );
-    },
-    'files',
-  );
-  return Rows;
-}
-
-export function FileTree({
-  path,
-  name,
-  open,
-  refresh,
-  children,
-  t,
-}: {
-  path: string;
-  name: string;
-  open(path: string): void;
-  refresh(): void;
-  children: ReactNode;
-  t: TranslateNS<'files'>;
-}) {
-  const crumbs = path === '.' ? [] : path.split('/');
+function Name({ name, query }: { name: string; query?: string }) {
+  if (!query) return <span className="ui-truncate ui-fill">{name}</span>;
+  const parts: ReactNode[] = [];
+  let start = 0;
+  let index = name.toLocaleLowerCase().indexOf(query.toLocaleLowerCase());
+  while (index >= 0) {
+    parts.push(name.slice(start, index), <mark key={index}>{name.slice(index, index + query.length)}</mark>);
+    start = index + query.length;
+    index = name.toLocaleLowerCase().indexOf(query.toLocaleLowerCase(), start);
+  }
   return (
-    <section>
-      <div className="file-toolbar">
-        <nav className="file-breadcrumbs" aria-label={t('filePath')}>
-          <Button
-            variant="quiet"
-            aria-current={path === '.' ? 'location' : undefined}
-            onClick={() => open('.')}
-          >
-            {name}
-          </Button>
-          {crumbs.map((crumb, index) => {
-            const target = crumbs.slice(0, index + 1).join('/');
+    <span className="ui-truncate ui-fill">
+      {parts}
+      {name.slice(start)}
+    </span>
+  );
+}
+
+export function registerTree(ctx: Context) {
+  ctx.miniSlots.registerFactory(
+    'sidebar.files.tree',
+    ctx.miniSlots.bind(
+      (_owner: Observable<FactoryViewProps<'sidebar.files.tree'>>) => ({}),
+      function FileTree({ components: { accessory: Accessory }, t, ...input }) {
+        const { levels, kind } = useMemo(() => levelsOf(input), [input.entries, input.root]);
+        const expanded = new Set(input.expanded);
+        function level(path: string): ReactNode {
+          const state = input.directories?.[path];
+          const entries = levels.get(path) ?? [];
+          if (state?.loading)
             return (
-              <Fragment key={target}>
-                <Icon name="chevron" />
-                <Button
-                  variant="quiet"
-                  aria-current={index === crumbs.length - 1 ? 'location' : undefined}
-                  onClick={() => open(target)}
-                >
-                  {crumb}
-                </Button>
-              </Fragment>
+              <p className="hint" role="status">
+                {t('loadingFiles')}
+              </p>
             );
-          })}
-        </nav>
-        <IconButton name="refresh" label={t('refreshFiles')} onClick={refresh} />
-      </div>
-      {children}
-    </section>
+          return (
+            <ul className="file-tree">
+              {state?.failure && (
+                <li className="form-error" role="status">
+                  {state.failure}
+                </li>
+              )}
+              {entries.map((entry) => {
+                const type = kind(entry);
+                const directory = type === 'directory';
+                const open = directory && expanded.has(entry.path);
+                const disabled = type === 'other' || (!directory && input.canOpen?.(entry) === false);
+                const current = input.current === entry.path;
+                let iconKind: 'file' | 'directory' | 'directory-open' = 'file';
+                if (directory) iconKind = open ? 'directory-open' : 'directory';
+                return (
+                  <li key={entry.path} data-files-path={entry.path} data-files-entry={type}>
+                    <div className="file-row" data-hidden={entry.meta?.hidden || undefined}>
+                      <Button
+                        variant="quiet"
+                        className="file-entry"
+                        title={disabled ? t('noViewer') : entry.path}
+                        disabled={disabled}
+                        aria-expanded={directory ? open : undefined}
+                        aria-current={current || undefined}
+                        ref={current ? input.currentRef : undefined}
+                        {...(type === 'other' ? {} : input.rowTriggerProps?.(entry, type))}
+                        onClick={() => {
+                          if (directory) input.onToggle(entry, !open);
+                          else input.onOpen(entry);
+                        }}
+                      >
+                        {directory && (
+                          <Icon
+                            name="chevron"
+                            className={open ? 'folder-chevron expanded' : 'folder-chevron'}
+                          />
+                        )}
+                        <FileTypeIcon path={entry.path} kind={iconKind} />
+                        <Name name={entry.name} {...(input.highlight ? { query: input.highlight } : {})} />
+                      </Button>
+                      <Accessory entry={entry} />
+                    </div>
+                    {open && level(entry.path)}
+                  </li>
+                );
+              })}
+              {!entries.length && !state?.failure && state?.omitted !== 'unmatched' && (
+                <li className="hint">{t(state?.omitted === 'hidden' ? 'emptyHidden' : 'empty')}</li>
+              )}
+              {state?.truncated && <li className="hint">{t('truncated')}</li>}
+            </ul>
+          );
+        }
+        return level(input.root);
+      },
+      'files',
+    ),
+    {
+      scope: 'root',
+      slots: { accessory: { scope: 'root', component: () => null } },
+    },
   );
 }
