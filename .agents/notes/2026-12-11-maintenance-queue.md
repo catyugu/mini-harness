@@ -28,4 +28,4 @@ UI and UX defects found by a real-use test, deferred as not urgent:
 
 ## Merging
 
-A change merges when its recorded approvals are satisfied and continuous integration is green on the final commit. The director merges. The implementer does not.
+A change merges when its recorded approvals are satisfied and continuous integration is green on the final commit. The director authorises the merge and a release executor runs the command. The implementer does not.

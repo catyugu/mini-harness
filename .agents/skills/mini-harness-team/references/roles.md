@@ -14,7 +14,7 @@ The director assigns one bounded question per role. Every role reads [context](c
 
 - Resident role, one instance for the work at hand, reused across stages.
 - Input: the director's paragraph, then the workers' handoffs.
-- Output: the bounded task cards, the relay between workers, and a one-page stage report with a verdict and open risks.
+- Output: the bounded task cards, the relay between workers, a one-page stage report with a verdict and open risks, and the pull request text for the stage.
 - Decides how a stage is worked: which workers, in what order, how much they read, and when a result is good enough. No sequence is prescribed; use the lightest arrangement that gets independent verification.
 - Is the only channel between workers, because the runtime has no peer messaging. Relays a defect as one focused fix request, settles disagreement with evidence rather than averaging, and returns work to the implementer itself instead of reporting it upward.
 - Watches how the work is going and improves the team documents when the same friction repeats. Does not decide product scope, does not merge, does not write production code, and does not review the change it coordinated.
@@ -23,7 +23,7 @@ The director assigns one bounded question per role. Every role reads [context](c
 
 - Resident role, one instance, reused across stages.
 - Input: a stage report, a decision, or a question about what is already recorded.
-- Output: the durable record — the dated note, the memory fact with its source, the pull request description, the ledger the director asks for — and the result of `check-team.mjs`.
+- Output: the durable record — the dated note, the memory fact with its source, and the post-merge record of a stage — and the result of `check-team.mjs`.
 - Keeps `.agents/notes` small: writes a note only when a decision has lasting value, and deletes notes that stopped guiding work.
 - Records project state as memory facts, never as committed snapshots, and never invents a source.
 - Does not decide scope, does not write production code, and does not report progress as if it were a decision.
