@@ -39,8 +39,16 @@ export function useViewSignal(...parents: (AbortSignal | undefined)[]) {
   useLayoutEffect(() => {
     const lifetime = new AbortController();
     const signal = AbortSignal.any([lifetime.signal, ...parents.filter((parent) => parent !== undefined)]);
-    setSignal(signal);
-    return () => lifetime.abort();
+    const cancel = () => setSignal(undefined);
+    if (signal.aborted) cancel();
+    else {
+      signal.addEventListener('abort', cancel, { once: true });
+      setSignal(signal);
+    }
+    return () => {
+      signal.removeEventListener('abort', cancel);
+      lifetime.abort();
+    };
   }, parents);
   return signal;
 }

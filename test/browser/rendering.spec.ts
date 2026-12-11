@@ -211,6 +211,21 @@ test('composes scoped slots and factory occurrences with committed resource owne
   expect(await page.evaluate(() => window.slotFixture.stats().liveDefaultLocals)).toBe(0);
   await page.evaluate(() => window.slotFixture.factory(true));
   await expect(page.getByTestId('first')).toHaveText('first:one:0');
+  await page.evaluate(() => window.slotFixture.cancellable());
+  await expect(page.getByTestId('cancellable')).toHaveText('cancellable:one:0');
+  const cancellation = await page.evaluate(() => window.slotFixture.stats());
+  await page.evaluate(() => window.slotFixture.cancelOccurrence());
+  await expect(page.getByTestId('cancellable')).toHaveCount(0);
+  await page.evaluate(() => {
+    window.slotFixture.cancelOccurrence();
+    window.slotFixture.resource('C');
+  });
+  await expect(page.getByTestId('resource')).toHaveText('C:C:2');
+  await expect(page.getByTestId('cancellable')).toHaveCount(0);
+  expect(await page.evaluate(() => window.slotFixture.stats())).toMatchObject({
+    defaultAcquisitions: cancellation.defaultAcquisitions,
+    defaultReleases: cancellation.defaultReleases + 1,
+  });
   await page.evaluate(() => window.slotFixture.host(false));
   await expect(page.locator('main')).toHaveCount(0);
   expect(await page.evaluate(() => window.slotFixture.stats())).toMatchObject({

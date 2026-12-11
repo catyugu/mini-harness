@@ -37,6 +37,8 @@ interface Stats {
   sourceReleases: number;
   liveLocals: number;
   liveDefaultLocals: number;
+  defaultAcquisitions: number;
+  defaultReleases: number;
   liveChildren: number;
   childAcquisitions: string[];
   loads: string[];
@@ -51,6 +53,8 @@ interface Fixture {
   capture(): void;
   first(active: boolean): void;
   factory(active: boolean): void;
+  cancellable(): void;
+  cancelOccurrence(): void;
   exactWrapper(): void;
   host(active: boolean): void;
   stats(): Stats;
@@ -82,6 +86,8 @@ export async function start() {
     sourceReleases: 0,
     liveLocals: 0,
     liveDefaultLocals: 0,
+    defaultAcquisitions: 0,
+    defaultReleases: 0,
     liveChildren: 0,
     childAcquisitions: [],
     loads: [],
@@ -100,7 +106,8 @@ export async function start() {
       },
     };
   }
-  const state = store({ committed: false, resource: 'A', first: true, captured: 0 });
+  const state = store({ committed: false, resource: 'A', first: true, captured: 0, cancellable: false });
+  const occurrence = new AbortController();
   const requests = store<ReadonlyMap<string, string>>(new Map());
   if (false) {
     slots.bind(
@@ -182,7 +189,15 @@ export async function start() {
   const Local = slots.bind(
     (_owner: Observable<SlotViewProps<'session'> & { label: string }>, signal) => {
       stats.liveDefaultLocals++;
-      signal.addEventListener('abort', () => stats.liveDefaultLocals--, { once: true });
+      stats.defaultAcquisitions++;
+      signal.addEventListener(
+        'abort',
+        () => {
+          stats.liveDefaultLocals--;
+          stats.defaultReleases++;
+        },
+        { once: true },
+      );
       return {};
     },
     function Local({ label, scope }) {
@@ -423,6 +438,13 @@ export async function start() {
           {current.first && <DefaultCard label="first" scope={{ kind: 'session', sessionId: 'one' }} />}
           <DefaultCard label="second" scope={{ kind: 'session', sessionId: 'one' }} />
           <AlternateCard label="third" scope={{ kind: 'session', sessionId: 'two' }} />
+          {current.cancellable && (
+            <DefaultCard
+              label="cancellable"
+              scope={{ kind: 'session', sessionId: 'one' }}
+              signal={occurrence.signal}
+            />
+          )}
           {current.captured > 0 && Captured && (
             <ViewBoundary key={current.captured} fallback={<p>Outside occurrence rejected</p>}>
               <Captured label="escaped-root" scope={{ kind: 'session', sessionId: 'other' }} />
@@ -477,6 +499,12 @@ export async function start() {
         factory();
         factory = undefined;
       }
+    },
+    cancellable() {
+      state.set({ ...state.getSnapshot(), cancellable: true });
+    },
+    cancelOccurrence() {
+      occurrence.abort();
     },
     exactWrapper: removeExact,
     host(active) {
