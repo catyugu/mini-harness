@@ -13,7 +13,7 @@ export function replaceComposer(ctx: Context) {
         const model = ctx.miniComposer.forScope(scope, signal, workspaceId);
         return {
           hooks: { draft: model },
-          send: () => void model.send(),
+          send: (source: HTMLFormElement) => void model.send(source),
           setText: (text: string, start: number, end: number) => model.setText(text, start, end),
           addFiles: (files: File[]) => void model.addFiles(files),
           remove: (index: number) => model.removeAttachment(index),
@@ -35,7 +35,7 @@ function ReplacementComposer({
 }: ComposerViewProps &
   PropsLocale<'example-panel'> & {
     useDraft: SnapshotSelector<Readonly<ComposerDraft>>;
-    send(): void;
+    send(source: HTMLFormElement): void;
     setText(text: string, start: number, end: number): void;
     addFiles(files: File[]): void;
     remove(index: number): void;
@@ -45,7 +45,7 @@ function ReplacementComposer({
     <form
       onSubmit={(event) => {
         event.preventDefault();
-        send();
+        send(event.currentTarget);
       }}
     >
       <textarea
@@ -57,6 +57,7 @@ function ReplacementComposer({
       />
       <input
         type="file"
+        name="attachments"
         multiple
         aria-label={t('attachments')}
         onChange={({ currentTarget }) => {

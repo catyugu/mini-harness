@@ -164,11 +164,9 @@ export function registerComposer(ctx: Context) {
     aliases: ['attach', 'upload'],
     group: { en: 'Add', zh: '添加' },
     description: { en: 'Upload files from your device', zh: '从设备上传文件' },
-    run() {
-      document.activeElement
-        ?.closest('form')
-        ?.querySelector<HTMLInputElement>('input[name=attachments]')
-        ?.click();
+    run({ source }) {
+      const input = source.elements.namedItem('attachments');
+      if (input instanceof HTMLInputElement) input.click();
     },
   });
   slots.register(
@@ -179,9 +177,10 @@ export function registerComposer(ctx: Context) {
         <IconButton
           name="attach"
           label={t('attachFiles')}
-          onClick={({ currentTarget }) =>
-            currentTarget.closest('form')?.querySelector<HTMLInputElement>('input[name=attachments]')?.click()
-          }
+          onClick={({ currentTarget }) => {
+            const input = currentTarget.form?.elements.namedItem('attachments');
+            if (input instanceof HTMLInputElement) input.click();
+          }}
         />
       ),
       'conversation',
@@ -294,7 +293,7 @@ export function registerComposer(ctx: Context) {
             update: Parameters<typeof createComposer>[2],
             view: AbortSignal,
           ) => createComposer(ctx, nodes, update, view, model, workspaceId),
-          send: () => model.send(),
+          send: (source: HTMLFormElement) => model.send(source),
           addFiles: (files: File[]) => model.addFiles(files),
           cancelEdit: () => model.cancelEdit(),
           report,
@@ -366,7 +365,7 @@ export function registerComposer(ctx: Context) {
             onKeyDownCapture={(event) => controller.current?.keydown(event, suggestionState)}
             onSubmit={(event) => {
               event.preventDefault();
-              if (!signal.aborted) void send();
+              if (!signal.aborted) void send(event.currentTarget);
             }}
             onDragOver={(event) => {
               event.preventDefault();

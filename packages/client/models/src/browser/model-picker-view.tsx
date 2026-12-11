@@ -26,6 +26,7 @@ export function ModelPicker({
   signal,
   emptyLabel,
   label,
+  name,
   variant,
   disabled = false,
 }: ModelPickerProps &
@@ -161,7 +162,7 @@ export function ModelPicker({
       <Button
         {...(variant === undefined ? {} : { variant })}
         ref={trigger}
-        data-model-trigger
+        name={name}
         disabled={disabled}
         className="ui-select-trigger"
         aria-haspopup="listbox"

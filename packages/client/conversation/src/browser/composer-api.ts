@@ -5,6 +5,15 @@ import type { Attachment } from '@mini-harness/input/message';
 import type { ModelOptions } from '@mini-harness/llm/vocabulary';
 import type { RevisionTarget } from '@mini-harness/conversation/api';
 
+export interface ComposerCommandContext {
+  readonly composer: ComposerModel;
+  readonly scope: ViewScope;
+  readonly workspaceId: string | undefined;
+  readonly signal: AbortSignal;
+  /** The originating view's form. Plugins expose UI invokers as documented named form controls. */
+  readonly source: HTMLFormElement;
+}
+
 export interface ComposerCommand {
   name: string;
   description: LocalizedText;
@@ -12,7 +21,7 @@ export interface ComposerCommand {
   /** Additional prefixes that find this command in the palette. */
   aliases?: readonly string[];
   /** With no callback the palette inserts the command for the next message. */
-  run?: () => void | Promise<void>;
+  run?(context: ComposerCommandContext): void | Promise<void>;
 }
 
 export interface Suggestion {
@@ -66,9 +75,9 @@ export interface ComposerModel {
   beginEdit(input: EditInput, signal: AbortSignal): Promise<void>;
   cancelEdit(): void;
   /** Submission and attachment failures are published on the originating draft. */
-  send(): Promise<void>;
+  send(source?: HTMLFormElement): Promise<void>;
   isCommand(): boolean;
-  completer(trigger: string): Completer | undefined;
+  completer(trigger: string, source: HTMLFormElement): Completer | undefined;
 }
 
 export interface ComposerService extends ComposerModel {

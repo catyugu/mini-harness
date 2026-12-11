@@ -1,7 +1,10 @@
 import './style.css';
 import { Fragment, useState, type CSSProperties, type ReactNode } from 'react';
 import type { Context } from 'mini-harness/cordis';
-import type { ComposerViewProps } from '@mini-harness/client-conversation/browser/composer-api';
+import type {
+  ComposerCommandContext,
+  ComposerViewProps,
+} from '@mini-harness/client-conversation/browser/composer-api';
 import type { RecordViewProps } from '@mini-harness/client-conversation/browser/history-api';
 import type { SlotViewProps, SlotProps, TranslateNS } from '@mini-harness/ui-slots/browser/api';
 import { DisclosureRow, IconButton, usePopover, type FloatingOptions } from '@mini-harness/ui-components';
@@ -256,21 +259,10 @@ function mountStats(ctx: Context) {
   );
   ctx.miniSlots.register('conversation.composer.dock', Statistics, { id: 'context-statistics' });
 
-  const compactConversation = async () => {
-    const form =
-      document.activeElement?.closest<HTMLFormElement>('form.composer') ??
-      Array.from(document.querySelectorAll<HTMLFormElement>('form.composer')).find((form) =>
-        form.checkVisibility(),
-      );
-    const sessionId = form?.dataset.sessionId;
-    if (!sessionId) throw new Error(t('openCompact'));
-    const { compacted } = await remoteCall(
-      ctx,
-      contextEndpoints.compact,
-      { id: sessionId },
-      ctx.fiber.signal,
-    );
-    if (!compacted && !ctx.fiber.signal.aborted) ctx.emit('conversation/feedback', t('nothingCompact'));
+  const compactConversation = async ({ scope, signal }: ComposerCommandContext) => {
+    if (scope.kind !== 'session') throw new Error(t('openCompact'));
+    const { compacted } = await remoteCall(ctx, contextEndpoints.compact, { id: scope.sessionId }, signal);
+    if (!compacted && !signal.aborted) ctx.emit('conversation/feedback', t('nothingCompact'));
   };
 
   const ButtonView = ctx.miniSlots.bind(

@@ -2,7 +2,7 @@
 
 This browser plugin presents the shared model directory and provider configuration. The model backend and versioned configuration editor remain the owners of accepted data. React owns only search, popup, pane and unsaved form state.
 
-`models.picker` is a `session-maybe` factory. Compose it with `miniSlots.factory('models.picker')` and mount the returned component with `choice`, `select`, optional `clear`, labels, `variant` and `disabled`. Each mount has its own search, focus, pane and lifetime; a mounted picker does not read the globally selected session. The composer contribution resolves its draft through `miniComposer.forScope(scope, signal, workspaceId)` and acquires the explicit session's data. Root occurrences receive an explicit workspace identity. The `/model` command opens the trigger in the source composer form.
+`models.picker` is a `session-maybe` factory. Compose it with `miniSlots.factory('models.picker')` and mount the returned component with `choice`, `select`, optional `clear`, labels, `name`, `variant` and `disabled`. Each mount has its own search, focus, pane and lifetime; a mounted picker does not read the globally selected session. The composer contribution resolves its draft through `miniComposer.forScope(scope, signal, workspaceId)` and acquires the explicit session's data. Root occurrences receive an explicit workspace identity. Its picker uses the native form-control name `model`; `/model` invokes that documented control through the originating command context's `source.elements.namedItem('model')`. Replacement composers can mount the factory with the same name. The command never searches for another visible form.
 
 The factory owns these extension positions:
 

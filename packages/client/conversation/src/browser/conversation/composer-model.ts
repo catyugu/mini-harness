@@ -7,6 +7,7 @@ import { en, zh } from '../locale.ts';
 import type {
   Completer,
   ComposerCommand,
+  ComposerCommandContext,
   ComposerDraft,
   ComposerModel,
   ComposerService,
@@ -48,7 +49,7 @@ export function createComposerModel(ctx: Context): ComposerService {
   const { miniSelection: selection, miniSessions: sessions } = ctx;
 
   const commands = new Map<string, ComposerCommand>(),
-    completions = new Map<string, Completer>([['/', completeCommands]]);
+    completions = new Map<string, Completer>();
   let nextAttachment = 0;
   const identify = (file: Attachment) => Object.freeze({ ...file, key: ++nextAttachment });
   const blank = (content: Partial<DraftContent> = {}): Draft => ({
@@ -77,15 +78,19 @@ export function createComposerModel(ctx: Context): ComposerService {
     }),
   );
   const names = (command: ComposerCommand) => [command.name, ...(command.aliases ?? [])];
-  async function execute(run: NonNullable<ComposerCommand['run']>) {
+  async function execute(command: ComposerCommand, invocation: ComposerCommandContext) {
+    if (invocation.signal.aborted) return;
     try {
-      await run();
+      await command.run?.(invocation);
     } catch (error) {
       ctx.emit('conversation/feedback', error);
     }
   }
 
-  function completeCommands({ query, signal, show, replace }: Parameters<Completer>[0]) {
+  function completeCommands(
+    { query, signal, show, replace }: Parameters<Completer>[0],
+    invocation: ComposerCommandContext,
+  ) {
     const prefix = query.toLowerCase();
     show(
       [...commands.values()]
@@ -98,7 +103,7 @@ export function createComposerModel(ctx: Context): ComposerService {
             if (signal.aborted) return;
             if (command.run && !complete) {
               replace('');
-              void execute(command.run);
+              void execute(command, invocation);
             } else {
               replace('/' + command.name, complete ? 'complete' : undefined);
             }
@@ -115,6 +120,16 @@ export function createComposerModel(ctx: Context): ComposerService {
     const key = () => target().sessionId ?? 'workspace:' + target().workspaceId;
     const entry = () => entryFor(key());
     const draft = () => entry().edit ?? entry().input;
+    function invocation(source: HTMLFormElement): ComposerCommandContext {
+      const { sessionId, workspaceId } = target();
+      return {
+        composer: model,
+        scope: sessionId ? { kind: 'session', sessionId } : { kind: 'root' },
+        workspaceId,
+        signal: selected.signal,
+        source,
+      };
+    }
     const busy = () => {
       const current = selected.getSnapshot();
       return Boolean(current && !current.data) || current?.operation || entry().submitting;
@@ -195,14 +210,18 @@ export function createComposerModel(ctx: Context): ComposerService {
       );
     }
 
-    async function send() {
+    async function send(source?: HTMLFormElement) {
       const owner = entry();
       const current = owner.edit ?? owner.input;
       const command = exactCommand();
       if (command?.run) {
+        if (!source) {
+          ctx.emit('conversation/feedback', inputError('commandNeedsComposer'));
+          return;
+        }
         current.cursor = { start: 0, end: 0 };
         edit(current, { text: '' }, true);
-        return execute(command.run);
+        return execute(command, invocation(source));
       }
       const submitted = current.content;
       if (busy() || submitted.loading) return;
@@ -217,7 +236,7 @@ export function createComposerModel(ctx: Context): ComposerService {
       });
     }
 
-    return {
+    const model: ComposerModel = {
       get identity() {
         return key();
       },
@@ -346,9 +365,13 @@ export function createComposerModel(ctx: Context): ComposerService {
         }
       },
       isCommand: () => exactCommand() !== undefined,
-      completer: (trigger) => completions.get(trigger),
+      completer: (trigger, source) =>
+        trigger === '/'
+          ? (request) => completeCommands(request, invocation(source))
+          : completions.get(trigger),
       send,
     };
+    return model;
   }
   const current = create(
     () => ({ sessionId: selection.activeConversation, workspaceId: selection.selectedWorkspace }),

@@ -13,6 +13,8 @@ declare module 'mini-harness/cordis' {
 }
 
 export interface ModelPickerProps {
+  /** Optional named form control used by the owning view's command invoker. */
+  name?: string;
   choice: import('@mini-harness/llm/vocabulary').ModelChoice | null;
   select(model: import('@mini-harness/llm/vocabulary').ModelChoice): void;
   clear?(): void;

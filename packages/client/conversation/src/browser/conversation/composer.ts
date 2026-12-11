@@ -136,7 +136,7 @@ export function createComposer(
       return;
     hide();
     if (!match) return;
-    const provider = model.completer(match.kind);
+    const provider = model.completer(match.kind, form);
     if (!provider) return;
     token = match;
     const controller = new AbortController();
