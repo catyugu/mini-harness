@@ -10,6 +10,8 @@ The frame mounts replaceable `shell.leading` and `shell.bottom` single positions
 
 A main occurrence starts on its first visit and remains mounted while inactive, preserving view-local scroll, drafts and disclosures. Registry withdrawal removes it and returns selection to the conversation if necessary. A replacement contribution has its own lifetime. The frame's focus and keyboard handling also works when a complete replacement supplies none of the native panel buttons.
 
+The native leading region keeps navigation and the workspace-panel opener reachable when the default main contribution is unavailable. It reads existing main-slot availability and uses the same layout and tab commands; it does not create a conversation or own workspace data.
+
 ## Workspace tabs
 
 `miniTabs` owns workspace/type/key identities, selection, order, open state and persistent descriptors. Type registration contains the title and optional persistence codec; body and title presentation use `sidebar.right.pane.tab` and `sidebar.right.pane.tab.title`, keyed by the same type. A custom title is optional. Register a renderer with its concrete `RightTabViewProps<T>` and erase the component's payload type only at the keyed registration boundary: the registered type and codec own that association. Do not assert unvalidated network data inside the view.

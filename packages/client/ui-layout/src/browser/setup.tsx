@@ -238,22 +238,35 @@ function setup(ctx: Context) {
   });
   const PageNavigation = slots.bind(
     (_owner: Observable<SlotViewProps<'root'>>) => ({
-      hooks: { pages, frame: layout },
+      hooks: { pages, frame: layout, main: slots.outlet('main') },
       toggle: layout.toggleSidebar,
+      panel: () => tabs.setPanel(!tabs.panelOpen(), true),
     }),
-    function PageNavigation({ usePages, useFrame, toggle, t }) {
+    function PageNavigation({ usePages, useFrame, useMain, toggle, panel, t }) {
       const page = usePages((value) => value);
       const frame = useFrame((value) => value);
-      if (!page) return null;
+      const defaultMain = useMain((entries) => entries.some(({ key }) => key === 'conversation'));
+      if (!page && defaultMain) return null;
       return (
         <div className="page-navigation">
           <IconButton
+            id={page ? undefined : 'sidebarOpen'}
             name="menu"
             label={t('toggleNavigation')}
             aria-controls="sidebar"
             aria-expanded={frame.mobile ? frame.drawer : frame.desktopSidebar}
             onClick={toggle}
           />
+          {!page && (
+            <IconButton
+              id="inspectorOpen"
+              name="panel-right"
+              label={t('openPanel')}
+              aria-controls="inspector"
+              aria-expanded={frame.panelOpen}
+              onClick={panel}
+            />
+          )}
         </div>
       );
     },
