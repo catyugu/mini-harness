@@ -211,9 +211,10 @@ async function checkPackage() {
       import type { ConversationPort } from 'mini-harness/conversation';
       import type { InputContext } from 'mini-harness/conversation/events';
       import type { ModelSelectionPolicy } from 'mini-harness/llm/selection';
-      import { createElement, type ComponentType } from 'react';
-      import type { SlotViewProps } from 'mini-harness/ui-slots';
+      import { createElement, type ComponentType, type FunctionComponent } from 'react';
+      import type { SlotViewProps, PropsLocale, SnapshotSelector } from 'mini-harness/ui-slots';
       import { Slot } from 'mini-harness/ui-slots/slot';
+      import type { Observable } from 'mini-harness/ui-runtime/observable';
       import type { ComposerModel } from 'mini-harness/conversation/composer';
       import type { RightTabsPort } from 'mini-harness/ui-layout';
 
@@ -224,7 +225,25 @@ async function checkPackage() {
         interface SlotMap { 'example.panel': { kind: 'single'; scope: 'root' } }
       }
       declare const ctx: Context;
-      declare const View: ComponentType<SlotViewProps>;
+      declare const View: ComponentType<SlotViewProps<'root'>>;
+      declare const count: Observable<number>;
+      type PanelOwner = SlotViewProps<'root'> & { label: string };
+      function NamedPanel(props: PanelOwner & PropsLocale<'common'> & {
+        act(): void; useCount: SnapshotSelector<number>;
+      }) {
+        const value = props.useCount(value => value);
+        return createElement('button', { onClick: props.act }, props.label + value);
+      }
+      const BoundPanel: FunctionComponent<PanelOwner> = ctx.miniSlots.bind(
+        (owner: Observable<PanelOwner>) => ({
+          hooks: { count },
+          act() { owner.getSnapshot().signal.throwIfAborted(); },
+        }),
+        'common',
+      )(NamedPanel);
+      createElement(BoundPanel, { label: 'Example', signal: new AbortController().signal, scope: { kind: 'root' } });
+      // @ts-expect-error A caller cannot own the locale's text field.
+      ctx.miniSlots.bind((_owner: Observable<{ text: string }>) => ({}), 'common')(() => null);
 
       const plugin: Plugin = {
         apply(ctx) { ctx.provide('example', { greet: (name: string) => name.toUpperCase() }); }

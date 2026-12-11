@@ -87,213 +87,205 @@ function setup(ctx: Context) {
   const Tree = slots.factory('sidebar.files.tree');
   slots.registerFactory(
     'sidebar.files.navigator.toggle',
-    slots.bind(
-      (owner: Observable<FactoryViewProps<'sidebar.files.navigator.toggle'>>, signal) => {
-        const state = pane(owner, signal);
-        return {
-          hooks: { navigator: state },
-          toggleRef: state.toggleRef,
-          toggle: () => state.change({ open: !state.getSnapshot().open }),
-        };
-      },
-      ({ useNavigator, toggleRef, toggle, t }) => {
-        const open = useNavigator((state) => state.open);
-        return (
-          <IconButton
-            ref={toggleRef}
-            name={open ? 'folder-open' : 'folder'}
-            label={t(open ? 'hideNavigator' : 'showNavigator')}
-            aria-expanded={open}
-            onClick={toggle}
-          />
-        );
-      },
-      'files',
-    ),
+    slots.bind((owner: Observable<FactoryViewProps<'sidebar.files.navigator.toggle'>>, signal) => {
+      const state = pane(owner, signal);
+      return {
+        hooks: { navigator: state },
+        toggleRef: state.toggleRef,
+        toggle: () => state.change({ open: !state.getSnapshot().open }),
+      };
+    }, 'files')(({ useNavigator, toggleRef, toggle, t }) => {
+      const open = useNavigator((state) => state.open);
+      return (
+        <IconButton
+          ref={toggleRef}
+          name={open ? 'folder-open' : 'folder'}
+          label={t(open ? 'hideNavigator' : 'showNavigator')}
+          aria-expanded={open}
+          onClick={toggle}
+        />
+      );
+    }),
     { scope: 'session-maybe', slots: {} },
   );
   slots.registerFactory(
     'sidebar.files.navigator',
-    slots.bind(
-      (owner: Observable<FactoryViewProps<'sidebar.files.navigator'>>, signal) => {
-        const state = pane(owner, signal);
-        let revealed = '';
-        const reveal = () => {
-          const { workspaceId, scope, current, active, page } = owner.getSnapshot();
-          if (!active || (!page && !state.getSnapshot().open)) {
-            revealed = '';
-            return;
-          }
-          if (!current) return;
-          const key = JSON.stringify([workspaceId, scope, current]);
-          if (key === revealed) return;
-          revealed = key;
-          const expanded = new Set(state.getSnapshot().expanded);
-          for (let slash = current.lastIndexOf('/'); slash >= 0; slash = current.lastIndexOf('/', slash - 1))
-            expanded.add(current.slice(0, slash));
-          state.change({ expanded: [...expanded] });
-        };
-        reveal();
-        const releases = [owner.subscribe(reveal), state.subscribe(reveal)];
-        signal.addEventListener(
-          'abort',
-          () => {
-            for (const release of releases) release();
-          },
-          { once: true },
-        );
-        const data = directoryView(ctx, owner, state, directories, signal);
-        return {
-          Tree,
-          hooks: { navigator: state, entries: data, workspaces: ctx.miniWorkspaces },
-          search: (query: string) => state.change({ query }),
-          hide() {
-            state.change({ open: false });
-            state.focusToggle();
-          },
-          resize: (width: number) => state.change({ width: Math.max(160, Math.min(480, width)) }),
-          toggle(entry: TreeEntry, expanded: boolean) {
-            const next = new Set(state.getSnapshot().expanded);
-            if (expanded) next.add(entry.path);
-            else next.delete(entry.path);
-            state.change({ expanded: [...next] });
-          },
-          openDirectory(path: string) {
-            const { workspaceId, scope } = owner.getSnapshot();
-            open(path, { workspaceId, ...(scope.kind === 'session' ? { sessionId: scope.sessionId } : {}) });
-          },
-          refresh: () =>
-            directories.invalidate((value) => value.workspaceId === owner.getSnapshot().workspaceId),
-        };
-      },
-      function Navigator({
-        workspaceId,
-        path,
-        active,
-        page,
-        current,
-        onOpen,
-        canOpen = true,
+    slots.bind((owner: Observable<FactoryViewProps<'sidebar.files.navigator'>>, signal) => {
+      const state = pane(owner, signal);
+      let revealed = '';
+      const reveal = () => {
+        const { workspaceId, scope, current, active, page } = owner.getSnapshot();
+        if (!active || (!page && !state.getSnapshot().open)) {
+          revealed = '';
+          return;
+        }
+        if (!current) return;
+        const key = JSON.stringify([workspaceId, scope, current]);
+        if (key === revealed) return;
+        revealed = key;
+        const expanded = new Set(state.getSnapshot().expanded);
+        for (let slash = current.lastIndexOf('/'); slash >= 0; slash = current.lastIndexOf('/', slash - 1))
+          expanded.add(current.slice(0, slash));
+        state.change({ expanded: [...expanded] });
+      };
+      reveal();
+      const releases = [owner.subscribe(reveal), state.subscribe(reveal)];
+      signal.addEventListener(
+        'abort',
+        () => {
+          for (const release of releases) release();
+        },
+        { once: true },
+      );
+      const data = directoryView(ctx, owner, state, directories, signal);
+      return {
         Tree,
-        useNavigator,
-        useEntries,
-        useWorkspaces,
-        toggle,
-        search,
-        hide,
-        resize,
-        openDirectory,
-        refresh,
-        t,
-      }) {
-        const state = useNavigator((value) => value);
-        const data = useEntries((value) => value);
-        const workspace = useWorkspaces((values) => values.find((entry) => entry.id === workspaceId));
-        const searchInput = useRef<HTMLInputElement>(null);
-        const drag = useRef<{ x: number; width: number }>(undefined);
-        useLayoutEffect(() => {
-          if (state.open && active && !page) searchInput.current?.focus();
-        }, [state.open, active, page]);
-        if (!page && !state.open) return null;
-        const parts = path === '.' ? [] : path.split('/');
-        const absolutePath = workspace?.path.replace(/[\\/]$/, '') + (path === '.' ? '' : '/' + path);
-        return (
-          <aside
-            className="file-navigator"
-            data-files-navigator
-            style={{ '--navigator-width': state.width + 'px' } as CSSProperties}
-            aria-label={t('workspaceFiles')}
-            hidden={!active}
-            onKeyDown={(event) => {
-              if (event.key === 'Escape' && !page) {
-                event.preventDefault();
-                hide();
-              }
-            }}
-          >
-            <PanelHeader
-              title={
-                <nav className="file-breadcrumbs" aria-label={t('filePath')}>
-                  <Button variant="quiet" onClick={() => openDirectory('.')}>
-                    {workspace?.name ?? t('workspace')}
+        hooks: { navigator: state, entries: data, workspaces: ctx.miniWorkspaces },
+        search: (query: string) => state.change({ query }),
+        hide() {
+          state.change({ open: false });
+          state.focusToggle();
+        },
+        resize: (width: number) => state.change({ width: Math.max(160, Math.min(480, width)) }),
+        toggle(entry: TreeEntry, expanded: boolean) {
+          const next = new Set(state.getSnapshot().expanded);
+          if (expanded) next.add(entry.path);
+          else next.delete(entry.path);
+          state.change({ expanded: [...next] });
+        },
+        openDirectory(path: string) {
+          const { workspaceId, scope } = owner.getSnapshot();
+          open(path, { workspaceId, ...(scope.kind === 'session' ? { sessionId: scope.sessionId } : {}) });
+        },
+        refresh: () =>
+          directories.invalidate((value) => value.workspaceId === owner.getSnapshot().workspaceId),
+      };
+    }, 'files')(function Navigator({
+      workspaceId,
+      path,
+      active,
+      page,
+      current,
+      onOpen,
+      canOpen = true,
+      Tree,
+      useNavigator,
+      useEntries,
+      useWorkspaces,
+      toggle,
+      search,
+      hide,
+      resize,
+      openDirectory,
+      refresh,
+      t,
+    }) {
+      const state = useNavigator((value) => value);
+      const data = useEntries((value) => value);
+      const workspace = useWorkspaces((values) => values.find((entry) => entry.id === workspaceId));
+      const searchInput = useRef<HTMLInputElement>(null);
+      const drag = useRef<{ x: number; width: number }>(undefined);
+      useLayoutEffect(() => {
+        if (state.open && active && !page) searchInput.current?.focus();
+      }, [state.open, active, page]);
+      if (!page && !state.open) return null;
+      const parts = path === '.' ? [] : path.split('/');
+      const absolutePath = workspace?.path.replace(/[\\/]$/, '') + (path === '.' ? '' : '/' + path);
+      return (
+        <aside
+          className="file-navigator"
+          data-files-navigator
+          style={{ '--navigator-width': state.width + 'px' } as CSSProperties}
+          aria-label={t('workspaceFiles')}
+          hidden={!active}
+          onKeyDown={(event) => {
+            if (event.key === 'Escape' && !page) {
+              event.preventDefault();
+              hide();
+            }
+          }}
+        >
+          <PanelHeader
+            title={
+              <nav className="file-breadcrumbs" aria-label={t('filePath')}>
+                <Button variant="quiet" onClick={() => openDirectory('.')}>
+                  {workspace?.name ?? t('workspace')}
+                </Button>
+                {parts.map((part, index) => (
+                  <Button
+                    key={index}
+                    variant="quiet"
+                    onClick={() => openDirectory(parts.slice(0, index + 1).join('/'))}
+                  >
+                    <Icon name="chevron" />
+                    {part}
                   </Button>
-                  {parts.map((part, index) => (
-                    <Button
-                      key={index}
-                      variant="quiet"
-                      onClick={() => openDirectory(parts.slice(0, index + 1).join('/'))}
-                    >
-                      <Icon name="chevron" />
-                      {part}
-                    </Button>
-                  ))}
-                </nav>
-              }
-              actions={
-                <>
-                  {workspace && (
-                    <Slot name="sidebar.right.tab.files.actions" owner={{ workspaceId, absolutePath }} />
-                  )}
-                  <IconButton label={t('refreshFiles')} name="refresh" onClick={refresh} />
-                </>
-              }
+                ))}
+              </nav>
+            }
+            actions={
+              <>
+                {workspace && (
+                  <Slot name="sidebar.right.tab.files.actions" owner={{ workspaceId, absolutePath }} />
+                )}
+                <IconButton label={t('refreshFiles')} name="refresh" onClick={refresh} />
+              </>
+            }
+          />
+          <input
+            ref={searchInput}
+            type="search"
+            aria-label={t('searchFiles')}
+            placeholder={t('searchFiles')}
+            value={state.query}
+            onChange={(event) => search(event.target.value)}
+          />
+          <Tree
+            root={path}
+            {...data}
+            highlight={state.query}
+            {...(current === undefined ? {} : { current })}
+            onToggle={toggle}
+            onOpen={(entry) => onOpen(entry.path)}
+            canOpen={() => canOpen}
+          />
+          {state.query &&
+            !data.entries.length &&
+            !data.directories?.[path]?.loading &&
+            !data.directories?.[path]?.failure && <p className="hint">{t('noMatching')}</p>}
+          {!page && (
+            <div
+              data-files-navigator-resize
+              className="file-navigator-resize"
+              role="separator"
+              aria-orientation="vertical"
+              aria-label={t('resizeNavigator')}
+              tabIndex={0}
+              aria-valuemin={160}
+              aria-valuemax={480}
+              aria-valuenow={state.width}
+              onKeyDown={(event) => {
+                if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+                  event.preventDefault();
+                  resize(state.width + (event.key === 'ArrowRight' ? 20 : -20));
+                }
+              }}
+              onPointerDown={(event) => {
+                drag.current = { x: event.clientX, width: state.width };
+                event.currentTarget.setPointerCapture(event.pointerId);
+              }}
+              onPointerMove={(event) => {
+                if (drag.current) resize(drag.current.width + event.clientX - drag.current.x);
+              }}
+              onPointerUp={(event) => event.currentTarget.releasePointerCapture(event.pointerId)}
+              onLostPointerCapture={() => {
+                drag.current = undefined;
+              }}
             />
-            <input
-              ref={searchInput}
-              type="search"
-              aria-label={t('searchFiles')}
-              placeholder={t('searchFiles')}
-              value={state.query}
-              onChange={(event) => search(event.target.value)}
-            />
-            <Tree
-              root={path}
-              {...data}
-              highlight={state.query}
-              {...(current === undefined ? {} : { current })}
-              onToggle={toggle}
-              onOpen={(entry) => onOpen(entry.path)}
-              canOpen={() => canOpen}
-            />
-            {state.query &&
-              !data.entries.length &&
-              !data.directories?.[path]?.loading &&
-              !data.directories?.[path]?.failure && <p className="hint">{t('noMatching')}</p>}
-            {!page && (
-              <div
-                data-files-navigator-resize
-                className="file-navigator-resize"
-                role="separator"
-                aria-orientation="vertical"
-                aria-label={t('resizeNavigator')}
-                tabIndex={0}
-                aria-valuemin={160}
-                aria-valuemax={480}
-                aria-valuenow={state.width}
-                onKeyDown={(event) => {
-                  if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
-                    event.preventDefault();
-                    resize(state.width + (event.key === 'ArrowRight' ? 20 : -20));
-                  }
-                }}
-                onPointerDown={(event) => {
-                  drag.current = { x: event.clientX, width: state.width };
-                  event.currentTarget.setPointerCapture(event.pointerId);
-                }}
-                onPointerMove={(event) => {
-                  if (drag.current) resize(drag.current.width + event.clientX - drag.current.x);
-                }}
-                onPointerUp={(event) => event.currentTarget.releasePointerCapture(event.pointerId)}
-                onLostPointerCapture={() => {
-                  drag.current = undefined;
-                }}
-              />
-            )}
-          </aside>
-        );
-      },
-      'files',
-    ),
+          )}
+        </aside>
+      );
+    }),
     {
       scope: 'session-maybe',
       slots: {},
@@ -325,34 +317,32 @@ function setup(ctx: Context) {
             ?.open({ kind: 'workspace', workspaceId: owner.getSnapshot().workspaceId, path });
       },
     }),
-    ({ data: { path, sessionId }, scope, workspaceId, active, Navigator, useAvailable, preview }) => (
-      <Navigator
-        pane="right"
-        scope={sessionId === undefined ? scope : { kind: 'session', sessionId }}
-        workspaceId={workspaceId}
-        path={path}
-        active={active}
-        canOpen={useAvailable((value) => value)}
-        page
-        onOpen={preview}
-      />
-    ),
     'files',
-  );
+  )(({ data: { path, sessionId }, scope, workspaceId, active, Navigator, useAvailable, preview }) => (
+    <Navigator
+      pane="right"
+      scope={sessionId === undefined ? scope : { kind: 'session', sessionId }}
+      workspaceId={workspaceId}
+      path={path}
+      active={active}
+      canOpen={useAvailable((value) => value)}
+      page
+      onOpen={preview}
+    />
+  ));
   // The directory codec owns path and optional session origin; layout intentionally erases tab types.
   slots.register('sidebar.right.pane.tab', Directory as ComponentType<SlotProps<'sidebar.right.pane.tab'>>, {
     key: 'files.directory',
   });
   const Title = slots.bind(
     (_owner: Observable<RightTabViewProps<Directory>>) => ({}),
-    ({ data: { path }, text }) => (
-      <>
-        <FileTypeIcon path={path} kind="directory" />
-        {path === '.' ? text({ en: 'Files', zh: '文件' }) : path.slice(path.lastIndexOf('/') + 1)}
-      </>
-    ),
     'files',
-  );
+  )(({ data: { path }, text }) => (
+    <>
+      <FileTypeIcon path={path} kind="directory" />
+      {path === '.' ? text({ en: 'Files', zh: '文件' }) : path.slice(path.lastIndexOf('/') + 1)}
+    </>
+  ));
   slots.register(
     'sidebar.right.pane.tab.title',
     Title as ComponentType<SlotProps<'sidebar.right.pane.tab.title'>>,
@@ -372,15 +362,14 @@ function setup(ctx: Context) {
     'sidebar.right.tab.guide.entry',
     slots.bind(
       (_owner: Observable<SlotProps<'sidebar.right.tab.guide.entry'>>) => ({}),
-      ({ open, t }) => (
-        <Button variant="quiet" onClick={open}>
-          <Icon name="files" />
-          {t('workspaceFiles')}
-          <small>{t('browse')}</small>
-        </Button>
-      ),
       'files',
-    ),
+    )(({ open, t }) => (
+      <Button variant="quiet" onClick={open}>
+        <Icon name="files" />
+        {t('workspaceFiles')}
+        <small>{t('browse')}</small>
+      </Button>
+    )),
     {
       key: 'files',
       metadata: {

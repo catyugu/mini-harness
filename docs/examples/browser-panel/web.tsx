@@ -61,30 +61,28 @@ export async function apply(ctx: Context) {
     { en: 'Example preview', zh: '示例预览' },
     ctx.miniSlots.bind(
       (_owner: Observable<DialogViewProps<void>>) => ({}),
-      function Preview({ t }) {
-        return <p role="status">{t('dialog')}</p>;
-      },
       'example-panel',
-    ),
+    )(function Preview({ t }) {
+      return <p role="status">{t('dialog')}</p>;
+    }),
   );
   const title = { en: 'Example panel', zh: '示例面板' };
   ctx.miniSlots.register(
     'main',
     ctx.miniSlots.bind(
       (_owner: Observable<SlotViewProps<'root'>>) => ({ preview: () => modal.open() }),
-      function Panel({ preview, t, text }) {
-        return (
-          <section className="plugin-page ui-content-width">
-            <PanelHeader title={text(title)} />
-            <p role="status">{t('ready')}</p>
-            <Button variant="primary" onClick={preview}>
-              {t('preview')}
-            </Button>
-          </section>
-        );
-      },
       'example-panel',
-    ),
+    )(function Panel({ preview, t, text }) {
+      return (
+        <section className="plugin-page ui-content-width">
+          <PanelHeader title={text(title)} />
+          <p role="status">{t('ready')}</p>
+          <Button variant="primary" onClick={preview}>
+            {t('preview')}
+          </Button>
+        </section>
+      );
+    }),
     { key: id + ':example' },
   );
   ctx.miniSlots.register(
@@ -98,34 +96,28 @@ export async function apply(ctx: Context) {
     'settings.section',
     ctx.miniSlots.bind(
       (_owner: Observable<SlotProps<'settings.section'>>) => ({ enabled: status.replaceComposer }),
-      function Settings({ enabled, t }) {
-        return <p role="status">{t(enabled ? 'enabled' : 'optional')}</p>;
-      },
       'example-panel',
-    ),
+    )(function Settings({ enabled, t }) {
+      return <p role="status">{t(enabled ? 'enabled' : 'optional')}</p>;
+    }),
     { id: 'browser-panel', metadata: { title: { en: 'Browser panel', zh: '浏览器面板' } } },
   );
   ctx.miniSlots.register(
     'conversation.chat.assistant-actions',
-    ctx.miniSlots.bind(
-      (owner: Observable<SlotProps<'conversation.chat.assistant-actions'>>, signal) => {
-        const composer = ctx.miniComposer.forScope(owner.getSnapshot().scope, signal);
-        return { insert: () => composer.insert(owner.getSnapshot().target.rawText) };
-      },
-      function Footer({
-        target,
-        insert,
-        t,
-      }: SlotProps<'conversation.chat.assistant-actions'> &
-        PropsLocale<'example-panel'> & { insert(): void }) {
-        return target.type === 'assistant-turn' && target.rawText ? (
-          <Button title={t('useMessage')} onClick={insert}>
-            {t('useMessage')}
-          </Button>
-        ) : null;
-      },
-      'example-panel',
-    ),
+    ctx.miniSlots.bind((owner: Observable<SlotProps<'conversation.chat.assistant-actions'>>, signal) => {
+      const composer = ctx.miniComposer.forScope(owner.getSnapshot().scope, signal);
+      return { insert: () => composer.insert(owner.getSnapshot().target.rawText) };
+    }, 'example-panel')(function Footer({
+      target,
+      insert,
+      t,
+    }: SlotProps<'conversation.chat.assistant-actions'> & PropsLocale<'example-panel'> & { insert(): void }) {
+      return target.type === 'assistant-turn' && target.rawText ? (
+        <Button title={t('useMessage')} onClick={insert}>
+          {t('useMessage')}
+        </Button>
+      ) : null;
+    }),
     { id: id + ':use-message' },
   );
 }

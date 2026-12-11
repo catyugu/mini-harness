@@ -24,27 +24,26 @@ function registerControl(ctx: Context) {
           });
       },
     }),
-    function ApprovalModePicker({ signal, useMode, select, t }) {
-      const selected = useMode((value) => value);
-      if (selected === undefined) return null;
-      return (
-        <Select
-          label={t('approval')}
-          value={selected}
-          signal={signal}
-          options={[
-            { value: 'standard', label: t('standard') },
-            { value: 'automatic', label: t('automatic') },
-          ]}
-          onChange={select}
-          variant="quiet"
-        >
-          <Icon name="shield" />
-        </Select>
-      );
-    },
     'approval',
-  );
+  )(function ApprovalModePicker({ signal, useMode, select, t }) {
+    const selected = useMode((value) => value);
+    if (selected === undefined) return null;
+    return (
+      <Select
+        label={t('approval')}
+        value={selected}
+        signal={signal}
+        options={[
+          { value: 'standard', label: t('standard') },
+          { value: 'automatic', label: t('automatic') },
+        ]}
+        onChange={select}
+        variant="quiet"
+      >
+        <Icon name="shield" />
+      </Select>
+    );
+  });
   ctx.miniSlots.register('conversation.input.left', View, { id: 'approval', order: -100 });
 }
 

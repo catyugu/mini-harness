@@ -7,21 +7,17 @@ import type { SnapshotSelector, PropsLocale } from 'mini-harness/ui-slots';
 export function replaceComposer(ctx: Context) {
   ctx.miniSlots.register(
     'conversation.composer',
-    ctx.miniSlots.bind(
-      (owner: Observable<ComposerViewProps & { matched: true }>, signal) => {
-        const { scope, workspaceId } = owner.getSnapshot();
-        const model = ctx.miniComposer.forScope(scope, signal, workspaceId);
-        return {
-          hooks: { draft: model },
-          send: (source: HTMLFormElement) => void model.send(source),
-          setText: (text: string, start: number, end: number) => model.setText(text, start, end),
-          addFiles: (files: File[]) => void model.addFiles(files),
-          remove: (index: number) => model.removeAttachment(index),
-        };
-      },
-      ReplacementComposer,
-      'example-panel',
-    ),
+    ctx.miniSlots.bind((owner: Observable<ComposerViewProps & { matched: true }>, signal) => {
+      const { scope, workspaceId } = owner.getSnapshot();
+      const model = ctx.miniComposer.forScope(scope, signal, workspaceId);
+      return {
+        hooks: { draft: model },
+        send: (source: HTMLFormElement) => void model.send(source),
+        setText: (text: string, start: number, end: number) => model.setText(text, start, end),
+        addFiles: (files: File[]) => void model.addFiles(files),
+        remove: (index: number) => model.removeAttachment(index),
+      };
+    }, 'example-panel')(ReplacementComposer),
     { id: 'example-composer', priority: 0, select: () => true as const },
   );
 }

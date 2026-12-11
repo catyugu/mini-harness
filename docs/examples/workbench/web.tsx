@@ -5,6 +5,7 @@ import type {} from 'mini-harness/conversation/selection';
 import type {} from 'mini-harness/locale';
 import { Button } from 'mini-harness/ui-components';
 import type { SlotViewProps, SnapshotSelector, PropsLocale } from 'mini-harness/ui-slots';
+import type { Observable } from 'mini-harness/ui-runtime/observable';
 
 declare module 'mini-harness/ui-slots' {
   interface LocaleNamespaceMap {
@@ -18,7 +19,7 @@ function Workbench({
   send,
   setText,
   t,
-}: SlotViewProps &
+}: SlotViewProps<'root'> &
   PropsLocale<'example-workbench'> & {
     useDraft: SnapshotSelector<Readonly<ComposerDraft>>;
     useSession: SnapshotSelector<Readonly<SessionState> | undefined>;
@@ -67,14 +68,13 @@ export function apply(ctx: Context) {
   ctx.miniSlots.register(
     'root',
     ctx.miniSlots.bind(
-      () => ({
+      (_owner: Observable<SlotViewProps<'root'>>) => ({
         hooks: { draft: composer, session: sessions.current },
         send: (source: HTMLFormElement) => void composer.send(source),
         setText: (text: string) => composer.setText(text),
       }),
-      Workbench,
       'example-workbench',
-    ),
+    )(Workbench),
     { priority: 10 },
   );
 }

@@ -85,16 +85,15 @@ export function registerChats(ctx: Context) {
             row.dismiss();
           },
         }),
-        function OpenBeside({ workspaceId, open, t }) {
-          if (workspaceId === null) return null;
-          return (
-            <Button variant="quiet" role="menuitem" onClick={open}>
-              {t('openBeside')}
-            </Button>
-          );
-        },
         'extension-hosts',
-      ),
+      )(function OpenBeside({ workspaceId, open, t }) {
+        if (workspaceId === null) return null;
+        return (
+          <Button variant="quiet" role="menuitem" onClick={open}>
+            {t('openBeside')}
+          </Button>
+        );
+      }),
       { id: 'session-chat.open', order: 20 },
     );
   });

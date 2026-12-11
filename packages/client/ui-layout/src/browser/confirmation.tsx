@@ -55,13 +55,12 @@ export function registerConfirmations(ctx: Context) {
     (_owner: Observable<SlotViewProps<'root'>>) => ({
       hooks: { confirmations: { getSnapshot: read, subscribe } },
     }),
-    function Confirmations({ useConfirmations, t, text }) {
-      return useConfirmations((value) => value).map((request) => (
-        <ConfirmDialog key={request.id} request={request} t={t} text={text} />
-      ));
-    },
     'layout',
-  );
+  )(function Confirmations({ useConfirmations, t, text }) {
+    return useConfirmations((value) => value).map((request) => (
+      <ConfirmDialog key={request.id} request={request} t={t} text={text} />
+    ));
+  });
   ctx.miniSlots.register('shell.overlay', View, { id: 'layout.confirmation' });
 
   return (

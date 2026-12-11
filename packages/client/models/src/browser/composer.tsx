@@ -25,58 +25,63 @@ export function registerModelControls(ctx: Context) {
       button.click();
     },
   });
-  const View = ctx.miniSlots.bind(
-    (owner: Observable<SlotProps<'conversation.input.model'>>, signal) => {
-      const { scope, workspaceId } = owner.getSnapshot();
-      const model = miniComposer.forScope(scope, signal, workspaceId);
-      return {
-        hooks: {
-          composer: model,
-          catalog,
-          session: scope.kind === 'session' ? sessions.acquire(scope.sessionId, signal) : emptySession,
-        },
-        Picker: ctx.miniSlots.factory('models.picker'),
-        select(next: ModelChoice) {
-          const options = model.getSnapshot().options;
-          if (options.model?.provider !== next.provider || options.model?.id !== next.id)
-            model.setOptions({ ...options, model: next });
-        },
-        think(thinkingLevel: ThinkingLevel | null) {
-          const options = model.getSnapshot().options;
-          if (options.thinkingLevel !== thinkingLevel) model.setOptions({ ...options, thinkingLevel });
-        },
-      };
-    },
-    function ModelControls({ signal, useComposer, useCatalog, useSession, Picker, select, think, t }) {
-      const options = useComposer((value) => value.options);
-      const directory = useCatalog((value) => value);
-      const state = useSession((value) => value);
-      const choice = previewModel(directory, state?.data?.selection?.model, options);
-      const thinking = thinkingPreference(options.thinkingLevel, state?.data?.selection?.thinkingLevel);
-      const levels: ThinkingLevel[] = [
-        'off',
-        ...(choice?.thinkingLevels ?? []).filter((level) => level !== 'off'),
-      ];
-      return (
-        <div className="model-controls ui-row">
-          <Picker name="model" choice={choice ?? null} select={select} variant="quiet" />
-          {levels.length > 1 && (
-            <Select
-              label={t('thinking')}
-              signal={signal}
-              variant="quiet"
-              options={[
-                { value: null, label: t('default') },
-                ...levels.map((value) => ({ value, label: t(value) })),
-              ]}
-              value={thinking && levels.includes(thinking) ? thinking : null}
-              onChange={think}
-            />
-          )}
-        </div>
-      );
-    },
-    'models',
-  );
+  const View = ctx.miniSlots.bind((owner: Observable<SlotProps<'conversation.input.model'>>, signal) => {
+    const { scope, workspaceId } = owner.getSnapshot();
+    const model = miniComposer.forScope(scope, signal, workspaceId);
+    return {
+      hooks: {
+        composer: model,
+        catalog,
+        session: scope.kind === 'session' ? sessions.acquire(scope.sessionId, signal) : emptySession,
+      },
+      Picker: ctx.miniSlots.factory('models.picker'),
+      select(next: ModelChoice) {
+        const options = model.getSnapshot().options;
+        if (options.model?.provider !== next.provider || options.model?.id !== next.id)
+          model.setOptions({ ...options, model: next });
+      },
+      think(thinkingLevel: ThinkingLevel | null) {
+        const options = model.getSnapshot().options;
+        if (options.thinkingLevel !== thinkingLevel) model.setOptions({ ...options, thinkingLevel });
+      },
+    };
+  }, 'models')(function ModelControls({
+    signal,
+    useComposer,
+    useCatalog,
+    useSession,
+    Picker,
+    select,
+    think,
+    t,
+  }) {
+    const options = useComposer((value) => value.options);
+    const directory = useCatalog((value) => value);
+    const state = useSession((value) => value);
+    const choice = previewModel(directory, state?.data?.selection?.model, options);
+    const thinking = thinkingPreference(options.thinkingLevel, state?.data?.selection?.thinkingLevel);
+    const levels: ThinkingLevel[] = [
+      'off',
+      ...(choice?.thinkingLevels ?? []).filter((level) => level !== 'off'),
+    ];
+    return (
+      <div className="model-controls ui-row">
+        <Picker name="model" choice={choice ?? null} select={select} variant="quiet" />
+        {levels.length > 1 && (
+          <Select
+            label={t('thinking')}
+            signal={signal}
+            variant="quiet"
+            options={[
+              { value: null, label: t('default') },
+              ...levels.map((value) => ({ value, label: t(value) })),
+            ]}
+            value={thinking && levels.includes(thinking) ? thinking : null}
+            onChange={think}
+          />
+        )}
+      </div>
+    );
+  });
   ctx.miniSlots.register('conversation.input.model', View, {});
 }

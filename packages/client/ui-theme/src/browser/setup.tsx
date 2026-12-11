@@ -25,28 +25,27 @@ function setup(ctx: Context) {
       save: (appearance: 'system' | 'light' | 'dark', version: string) =>
         configuration.save({ appearance }, version),
     }),
-    function Theme({ signal, useConfig, save, t, formatError }) {
-      const state = useConfig((value) => value);
-      return (
-        <SelectField
-          formatError={formatError}
-          signal={signal}
-          name="appearance"
-          value={state.config.appearance}
-          save={(appearance) => save(appearance, state.version)}
-          label={t('theme')}
-          options={[
-            { label: t('system'), value: 'system' },
-            { label: t('light'), value: 'light' },
-            { label: t('dark'), value: 'dark' },
-          ]}
-          disabled={!state.editable}
-          reason={state.reason}
-        />
-      );
-    },
     'theme',
-  );
+  )(function Theme({ signal, useConfig, save, t, formatError }) {
+    const state = useConfig((value) => value);
+    return (
+      <SelectField
+        formatError={formatError}
+        signal={signal}
+        name="appearance"
+        value={state.config.appearance}
+        save={(appearance) => save(appearance, state.version)}
+        label={t('theme')}
+        options={[
+          { label: t('system'), value: 'system' },
+          { label: t('light'), value: 'light' },
+          { label: t('dark'), value: 'dark' },
+        ]}
+        disabled={!state.editable}
+        reason={state.reason}
+      />
+    );
+  });
   ctx.miniSlots.register('settings.general.group.display.item', View, { id: configuration.id, order: -10 });
 }
 export default { inject: ['miniSlots', 'miniConfig', 'locale'], apply: setup };

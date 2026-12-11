@@ -1,8 +1,8 @@
 import { StrictMode, Suspense, useLayoutEffect, useState } from 'react';
 import { Context } from 'mini-harness/cordis';
 import { createNotifier, type Observable } from '@mini-harness/ui-runtime/observable';
-import { createResourceProvider } from '@mini-harness/ui-runtime/resource';
-import type { FactoryViewProps, SlotViewProps } from '../src/browser/api.ts';
+import { createResourceProvider, type ResourceSnapshot } from '@mini-harness/ui-runtime/resource';
+import type { FactoryViewProps, PropsLocale, SlotViewProps, SnapshotSelector } from '../src/browser/api.ts';
 import { Slot, ViewBoundary } from '../src/browser/slot.tsx';
 import slotsPlugin from '../src/browser/setup.tsx';
 
@@ -113,33 +113,45 @@ export async function start() {
   if (false) {
     slots.bind(
       (_owner: Observable<{ text: string }>) => ({}),
+      'common',
+    )(
       // @ts-expect-error Locale owns text; a business owner cannot silently replace it.
       (_props: { text: string }) => null,
-      'common',
     );
     slots.bind(
       (_owner: Observable<{ open(): void }>) => ({ open() {} }),
+      'common',
+    )(
       // @ts-expect-error Owner and injection cannot both own the same callback.
       () => null,
-      'common',
     );
     slots.bind(
       () => ({ text: 'replacement' }),
+      'common',
+    )(
       // @ts-expect-error Injection cannot replace locale properties.
       () => null,
-      'common',
     );
     slots.bind(
       () => ({ signal: ctx.fiber.signal }),
+      'common',
+    )(
       // @ts-expect-error Injection cannot replace the framework's signal.
       () => null,
+    );
+    slots.bind(
+      () => ({ scope: { kind: 'root' as const } }),
       'common',
+    )(
+      // @ts-expect-error Injection cannot replace the framework's scope.
+      () => null,
     );
     slots.bind(
       () => ({ hooks: { state }, useState() {} }),
+      'common',
+    )(
       // @ts-expect-error Generated source hooks cannot replace injected commands.
       () => null,
-      'common',
     );
   }
   const resources = createResourceProvider(
@@ -153,132 +165,144 @@ export async function start() {
     },
     ctx.fiber,
   );
-  type ResourceProps = SlotViewProps & { resource: string };
-  const ResourceView = slots.bind(
-    (owner: Observable<ResourceProps>, signal) => {
-      stats.acquisitions++;
-      stats.liveBindings++;
-      signal.addEventListener('abort', () => stats.liveBindings--, { once: true });
-      return {
-        hooks: { resource: resources.follow(owner, signal) },
-        click() {
-          stats.clicked = owner.getSnapshot().resource;
-        },
-      };
-    },
-    function Resource({ resource, useResource, click }) {
-      const snapshot = useResource((value) => value.data);
-      const [count, setCount] = useState(0);
-      return (
-        <button
-          data-testid="resource"
-          onClick={() => {
-            setCount(count + 1);
-            click();
-          }}
-        >
-          {resource}:{snapshot}:{count}
-        </button>
-      );
-    },
-    'common',
-  );
+  type ResourceProps = SlotViewProps<'root'> & { resource: string };
+  function Resource({
+    resource,
+    useResource,
+    click,
+  }: ResourceProps &
+    PropsLocale<'common'> & {
+      useResource: SnapshotSelector<ResourceSnapshot<string | undefined>>;
+      click(): void;
+    }) {
+    const snapshot = useResource((value) => value.data);
+    const [count, setCount] = useState(0);
+    return (
+      <button
+        data-testid="resource"
+        onClick={() => {
+          setCount(count + 1);
+          click();
+        }}
+      >
+        {resource}:{snapshot}:{count}
+      </button>
+    );
+  }
+  const ResourceView = slots.bind((owner: Observable<ResourceProps>, signal) => {
+    stats.acquisitions++;
+    stats.liveBindings++;
+    signal.addEventListener('abort', () => stats.liveBindings--, { once: true });
+    return {
+      hooks: { resource: resources.follow(owner, signal) },
+      click() {
+        stats.clicked = owner.getSnapshot().resource;
+      },
+    };
+  }, 'common')(Resource);
   const never = new Promise<never>(() => {});
   function Suspended(): never {
     throw never;
   }
-  const Local = slots.bind(
-    (_owner: Observable<SlotViewProps<'session'> & { label: string }>, signal) => {
-      stats.liveDefaultLocals++;
-      stats.defaultAcquisitions++;
-      signal.addEventListener(
-        'abort',
-        () => {
-          stats.liveDefaultLocals--;
-          stats.defaultReleases++;
-        },
-        { once: true },
-      );
-      return {};
-    },
-    function Local({ label, scope }) {
-      const [count, setCount] = useState(0);
-      return (
-        <button data-testid={label} onClick={() => setCount(count + 1)}>
-          {label}:{scope.sessionId}:{count}
+  const Local = slots.bind((_owner: Observable<SlotViewProps<'session'> & { label: string }>, signal) => {
+    stats.liveDefaultLocals++;
+    stats.defaultAcquisitions++;
+    signal.addEventListener(
+      'abort',
+      () => {
+        stats.liveDefaultLocals--;
+        stats.defaultReleases++;
+      },
+      { once: true },
+    );
+    return {};
+  }, 'common')(function Local({ label, scope }) {
+    const [count, setCount] = useState(0);
+    return (
+      <button data-testid={label} onClick={() => setCount(count + 1)}>
+        {label}:{scope.sessionId}:{count}
+      </button>
+    );
+  });
+  const OnlyChild = slots.bind((owner: Observable<SlotViewProps & { label: string }>, signal) => {
+    stats.childAcquisitions.push(owner.getSnapshot().label);
+    stats.liveChildren++;
+    signal.addEventListener('abort', () => stats.liveChildren--, { once: true });
+    return {};
+  }, 'common')(function OnlyChild({ label }) {
+    const [count, setCount] = useState(0);
+    return (
+      <button data-testid={label} onClick={() => setCount(count + 1)}>
+        {label}:{count}
+      </button>
+    );
+  });
+  const Alternate = slots.bind((_owner: Observable<SlotViewProps<'session'> & { label: string }>, signal) => {
+    stats.liveLocals++;
+    signal.addEventListener('abort', () => stats.liveLocals--, { once: true });
+    return {};
+  }, 'common')(function Alternate({ label, scope }) {
+    const [failed, setFailed] = useState(false);
+    if (failed) throw new Error('Fixture local failed');
+    return (
+      <>
+        <output>
+          {label}:{scope.sessionId}:alternate
+        </output>
+        <button data-testid="fail-local" onClick={() => setFailed(true)}>
+          Fail local
         </button>
-      );
-    },
-    'common',
-  );
-  const OnlyChild = slots.bind(
-    (owner: Observable<SlotViewProps & { label: string }>, signal) => {
-      stats.childAcquisitions.push(owner.getSnapshot().label);
-      stats.liveChildren++;
-      signal.addEventListener('abort', () => stats.liveChildren--, { once: true });
-      return {};
-    },
-    function OnlyChild({ label }) {
-      const [count, setCount] = useState(0);
-      return (
-        <button data-testid={label} onClick={() => setCount(count + 1)}>
-          {label}:{count}
-        </button>
-      );
-    },
-    'common',
-  );
-  const Alternate = slots.bind(
-    (_owner: Observable<SlotViewProps<'session'> & { label: string }>, signal) => {
-      stats.liveLocals++;
-      signal.addEventListener('abort', () => stats.liveLocals--, { once: true });
-      return {};
-    },
-    function Alternate({ label, scope }) {
-      const [failed, setFailed] = useState(false);
-      if (failed) throw new Error('Fixture local failed');
-      return (
-        <>
-          <output>
-            {label}:{scope.sessionId}:alternate
-          </output>
-          <button data-testid="fail-local" onClick={() => setFailed(true)}>
-            Fail local
-          </button>
-        </>
-      );
-    },
-    'common',
-  );
+      </>
+    );
+  });
   const Footer = function Footer() {
     return <Slot name="fixture.card.local" />;
   };
+  if (false) {
+    slots.registerFactory(
+      'fixture.card',
+      slots.bind(
+        (_owner: Observable<FactoryViewProps<'fixture.card'>>) => ({
+          labelFor: (label: string) => label,
+        }),
+        'common',
+      )(({ components, label, scope, labelFor }) => (
+        <components.content label={labelFor(label) + scope.sessionId} />
+      )),
+      {
+        scope: 'session',
+        slots: {
+          content: { scope: 'session', component: Local },
+          footer: { scope: 'root', component: Footer },
+        },
+      },
+    );
+  }
   let retained: FactoryViewProps<'fixture.card'>['components']['content'] | undefined;
   const Card = slots.bind(
     (_owner: Observable<FactoryViewProps<'fixture.card'>>) => ({
       hooks: { state },
     }),
-    function Card({ label, components, useState: useFixtureState }) {
-      useLayoutEffect(() => {
-        if (label === 'first') retained = components.content;
-      }, [label, components]);
-      const captured = useFixtureState((value) => value.captured);
-      const Captured = retained;
-      return (
-        <section>
-          <components.content label={label} />
-          <components.footer />
-          <Slot name="fixture.card.after" only="foreign-card" />
-          {label === 'second' && captured > 0 && Captured && (
-            <ViewBoundary key={captured} fallback={<p>Cross occurrence rejected</p>}>
-              <Captured label="escaped-sibling" scope={{ kind: 'session', sessionId: 'other' }} />
-            </ViewBoundary>
-          )}
-        </section>
-      );
-    },
     'common',
-  );
+  )(function Card({ label, components, useState: useFixtureState }) {
+    useLayoutEffect(() => {
+      if (label === 'first') retained = components.content;
+    }, [label, components]);
+    const captured = useFixtureState((value) => value.captured);
+    const Captured = retained;
+    return (
+      <section>
+        <components.content label={label} />
+        <components.footer />
+        <Slot name="fixture.card.after" only="foreign-card" />
+        {label === 'second' && captured > 0 && Captured && (
+          <ViewBoundary key={captured} fallback={<p>Cross occurrence rejected</p>}>
+            <Captured label="escaped-sibling" scope={{ kind: 'session', sessionId: 'other' }} />
+          </ViewBoundary>
+        )}
+      </section>
+    );
+  });
   const defineCard = () =>
     slots.registerFactory('fixture.card', Card, {
       scope: 'session',
@@ -306,9 +330,8 @@ export async function start() {
       (owner: Observable<SlotViewProps<'root'> & { count: number }>) => ({
         readCount: () => owner.getSnapshot().count,
       }),
-      ({ readCount }) => <span>{readCount()}</span>,
       'common',
-    ),
+    )(({ readCount }) => <span>{readCount()}</span>),
     { key: 'count' },
   );
   slots.register(
@@ -398,94 +421,93 @@ export async function start() {
     { id: 'duplicate', key: 'twice', order: 0 },
   );
   const Root = slots.bind(
-    (_owner: Observable<SlotViewProps>) => ({
+    (_owner: Observable<SlotViewProps<'root'>>) => ({
       hooks: { state },
     }),
-    function Root({ signal, scope, useState: useFixtureState }) {
-      if (false) {
-        // @ts-expect-error The key selects the owner contract; other keys cannot widen it.
-        <Slot name="fixture.inline" entryKey="text" owner={{ count: 1 }} />;
-        // @ts-expect-error A session position cannot receive a root scope.
-        <Slot name="fixture.chain" scope={{ kind: 'root' }} />;
-        // @ts-expect-error Names come from the public contract.
-        <Slot name="fixture.unknown" />;
-        // @ts-expect-error Metadata observation is not a render transport.
-        <Slot outlet={slots.outlet('fixture.chain')} />;
-      }
-      const current = useFixtureState((value) => value);
-      const Captured = retained;
-      return (
-        <main>
-          <ViewBoundary fallback={<p>Undeclared child rejected</p>}>
-            <Slot name="fixture.card.after" scope={{ kind: 'session', sessionId: 'one' }} />
-          </ViewBoundary>
-          <p data-testid="inline">
-            <Slot name="fixture.inline" entryKey="text" owner={{ text: 'inline:' }} />
-            <Slot name="fixture.inline" entryKey="count" owner={{ count: 2 }} />
-          </p>
-          {current.committed ? (
-            <ResourceView signal={signal} scope={scope} resource={current.resource} />
-          ) : (
-            <Suspense fallback={<p>Suspended</p>}>
-              <ResourceView signal={signal} scope={scope} resource={current.resource} />
-              <Suspended />
-            </Suspense>
-          )}
-          <Slot
-            name="fixture.chain"
-            scope={{ kind: 'session', sessionId: 'one' }}
-            fallback={<p>Composer:one</p>}
-          />
-          <Slot
-            name="fixture.chain"
-            scope={{ kind: 'session', sessionId: 'two' }}
-            fallback={<p>Composer:two</p>}
-          />
-          <Slot name="fixture.hoc" entryKey="code">
-            <span data-testid="wrapped">body</span>
-          </Slot>
-          <StrictMode>
-            <Suspense fallback={<p>Wrapped suspended</p>}>
-              <Slot name="fixture.hoc" entryKey="twice">
-                <OnlyChild label="abandoned-child" signal={signal} scope={scope} />
-              </Slot>
-              <Suspended />
-            </Suspense>
-            <Slot name="fixture.hoc" entryKey="twice">
-              <OnlyChild label="once-child" signal={signal} scope={scope} />
-            </Slot>
-          </StrictMode>
-          {current.first && <DefaultCard label="first" scope={{ kind: 'session', sessionId: 'one' }} />}
-          <DefaultCard label="second" scope={{ kind: 'session', sessionId: 'one' }} />
-          <AlternateCard label="third" scope={{ kind: 'session', sessionId: 'two' }} />
-          {current.cancellable && (
-            <>
-              <DefaultCard
-                label="cancellable"
-                scope={{ kind: 'session', sessionId: 'one' }}
-                signal={occurrence.signal}
-              />
-              <Slot
-                name="fixture.chain"
-                scope={{ kind: 'session', sessionId: 'cancel' }}
-                signal={occurrence.signal}
-                fallback={<p data-testid="cancellable-fallback">Fallback</p>}
-              />
-              <Slot name="fixture.empty" signal={occurrence.signal}>
-                <span data-testid="cancellable-child">Unwrapped child</span>
-              </Slot>
-            </>
-          )}
-          {current.captured > 0 && Captured && (
-            <ViewBoundary key={current.captured} fallback={<p>Outside occurrence rejected</p>}>
-              <Captured label="escaped-root" scope={{ kind: 'session', sessionId: 'other' }} />
-            </ViewBoundary>
-          )}
-        </main>
-      );
-    },
     'common',
-  );
+  )(function Root({ signal, scope, useState: useFixtureState }) {
+    if (false) {
+      // @ts-expect-error The key selects the owner contract; other keys cannot widen it.
+      <Slot name="fixture.inline" entryKey="text" owner={{ count: 1 }} />;
+      // @ts-expect-error A session position cannot receive a root scope.
+      <Slot name="fixture.chain" scope={{ kind: 'root' }} />;
+      // @ts-expect-error Names come from the public contract.
+      <Slot name="fixture.unknown" />;
+      // @ts-expect-error Metadata observation is not a render transport.
+      <Slot outlet={slots.outlet('fixture.chain')} />;
+    }
+    const current = useFixtureState((value) => value);
+    const Captured = retained;
+    return (
+      <main>
+        <ViewBoundary fallback={<p>Undeclared child rejected</p>}>
+          <Slot name="fixture.card.after" scope={{ kind: 'session', sessionId: 'one' }} />
+        </ViewBoundary>
+        <p data-testid="inline">
+          <Slot name="fixture.inline" entryKey="text" owner={{ text: 'inline:' }} />
+          <Slot name="fixture.inline" entryKey="count" owner={{ count: 2 }} />
+        </p>
+        {current.committed ? (
+          <ResourceView signal={signal} scope={scope} resource={current.resource} />
+        ) : (
+          <Suspense fallback={<p>Suspended</p>}>
+            <ResourceView signal={signal} scope={scope} resource={current.resource} />
+            <Suspended />
+          </Suspense>
+        )}
+        <Slot
+          name="fixture.chain"
+          scope={{ kind: 'session', sessionId: 'one' }}
+          fallback={<p>Composer:one</p>}
+        />
+        <Slot
+          name="fixture.chain"
+          scope={{ kind: 'session', sessionId: 'two' }}
+          fallback={<p>Composer:two</p>}
+        />
+        <Slot name="fixture.hoc" entryKey="code">
+          <span data-testid="wrapped">body</span>
+        </Slot>
+        <StrictMode>
+          <Suspense fallback={<p>Wrapped suspended</p>}>
+            <Slot name="fixture.hoc" entryKey="twice">
+              <OnlyChild label="abandoned-child" signal={signal} scope={scope} />
+            </Slot>
+            <Suspended />
+          </Suspense>
+          <Slot name="fixture.hoc" entryKey="twice">
+            <OnlyChild label="once-child" signal={signal} scope={scope} />
+          </Slot>
+        </StrictMode>
+        {current.first && <DefaultCard label="first" scope={{ kind: 'session', sessionId: 'one' }} />}
+        <DefaultCard label="second" scope={{ kind: 'session', sessionId: 'one' }} />
+        <AlternateCard label="third" scope={{ kind: 'session', sessionId: 'two' }} />
+        {current.cancellable && (
+          <>
+            <DefaultCard
+              label="cancellable"
+              scope={{ kind: 'session', sessionId: 'one' }}
+              signal={occurrence.signal}
+            />
+            <Slot
+              name="fixture.chain"
+              scope={{ kind: 'session', sessionId: 'cancel' }}
+              signal={occurrence.signal}
+              fallback={<p data-testid="cancellable-fallback">Fallback</p>}
+            />
+            <Slot name="fixture.empty" signal={occurrence.signal}>
+              <span data-testid="cancellable-child">Unwrapped child</span>
+            </Slot>
+          </>
+        )}
+        {current.captured > 0 && Captured && (
+          <ViewBoundary key={current.captured} fallback={<p>Outside occurrence rejected</p>}>
+            <Captured label="escaped-root" scope={{ kind: 'session', sessionId: 'other' }} />
+          </ViewBoundary>
+        )}
+      </main>
+    );
+  });
   function registerHost() {
     return slots.register('root', Root, {
       children: {

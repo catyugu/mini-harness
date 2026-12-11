@@ -118,59 +118,58 @@ const setup = async (ctx: Context) => {
 
   const Builtins = ctx.miniSlots.bind(
     (_owner: Observable<SlotViewProps<'root'>>) => ({ hooks: { plugins, controls }, setEnabled }),
-    function Builtins({ signal, usePlugins, useControls, setEnabled, t, text, formatError }) {
-      const snapshot = usePlugins((value) => value);
-      const pending = useControls((value) => value.pending);
-      const [status, setStatus] = useState<Outcome>(null);
-      const builtin = snapshot.filter((plugin) => !plugin.external);
-      return (
-        <div className="builtin-plugins">
-          <p className="hint catalog-status" role="status">
-            {outcomeText(status, t, formatError)}
-          </p>
-          <div className="builtin-list">
-            {[
-              { id: 'optionalPlugins' as const, items: builtin.filter(optional), optional: true },
-              {
-                id: 'corePlugins' as const,
-                items: builtin.filter((plugin) => !optional(plugin)),
-                optional: false,
-              },
-            ].map((group) => (
-              <div className="builtin-group" key={group.id}>
-                <h4>{t(group.id)}</h4>
-                {group.items.map((plugin) => (
-                  <div className="builtin-row" key={plugin.id}>
-                    <div>
-                      <strong>{text(plugin.title)}</strong>
-                      <small>
-                        {plugin.id} · {text(plugin.description)}
-                      </small>
-                    </div>
-                    {group.optional && (
-                      <Toggle
-                        plugin={plugin}
-                        title={
-                          snapshot.filter((entry) => text(entry.title) === text(plugin.title)).length > 1
-                            ? text(plugin.title) + ' · ' + plugin.id
-                            : text(plugin.title)
-                        }
-                        signal={signal}
-                        pending={pending}
-                        setEnabled={setEnabled}
-                        outcome={setStatus}
-                      />
-                    )}
-                  </div>
-                ))}
-              </div>
-            ))}
-          </div>
-        </div>
-      );
-    },
     'plugins',
-  );
+  )(function Builtins({ signal, usePlugins, useControls, setEnabled, t, text, formatError }) {
+    const snapshot = usePlugins((value) => value);
+    const pending = useControls((value) => value.pending);
+    const [status, setStatus] = useState<Outcome>(null);
+    const builtin = snapshot.filter((plugin) => !plugin.external);
+    return (
+      <div className="builtin-plugins">
+        <p className="hint catalog-status" role="status">
+          {outcomeText(status, t, formatError)}
+        </p>
+        <div className="builtin-list">
+          {[
+            { id: 'optionalPlugins' as const, items: builtin.filter(optional), optional: true },
+            {
+              id: 'corePlugins' as const,
+              items: builtin.filter((plugin) => !optional(plugin)),
+              optional: false,
+            },
+          ].map((group) => (
+            <div className="builtin-group" key={group.id}>
+              <h4>{t(group.id)}</h4>
+              {group.items.map((plugin) => (
+                <div className="builtin-row" key={plugin.id}>
+                  <div>
+                    <strong>{text(plugin.title)}</strong>
+                    <small>
+                      {plugin.id} · {text(plugin.description)}
+                    </small>
+                  </div>
+                  {group.optional && (
+                    <Toggle
+                      plugin={plugin}
+                      title={
+                        snapshot.filter((entry) => text(entry.title) === text(plugin.title)).length > 1
+                          ? text(plugin.title) + ' · ' + plugin.id
+                          : text(plugin.title)
+                      }
+                      signal={signal}
+                      pending={pending}
+                      setEnabled={setEnabled}
+                      outcome={setStatus}
+                    />
+                  )}
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  });
 
   const Catalog = slots.bind(
     (_owner: Observable<SlotProps<'main'>>) => ({
@@ -186,268 +185,263 @@ const setup = async (ctx: Context) => {
       setEnabled,
       refresh: () => plugins.refresh(),
     }),
-    function Catalog({
-      signal,
-      usePlugins,
-      useControls,
-      useFailures,
-      useConfiguration,
-      useTabs,
-      useItems,
-      useAddActions,
-      setEnabled,
-      refresh,
-      t,
-      text,
-      formatError,
-    }) {
-      const snapshot = usePlugins((value) => value);
-      const pending = useControls((value) => value.pending);
-      const failures = useFailures((value) => value);
-      const configs = useConfiguration((value) => value);
-      const tabs = useTabs((value) => value);
-      const items = useItems((value) => value);
-      const hasAddActions = useAddActions((value) => value.length > 0);
-      const [detail, setDetail] = useState<{ kind: 'row' | 'bundle' | 'item'; id: string }>();
-      const [tab, setTab] = useState<string>();
-      const [page, setPage] = useState<string>();
-      const [activation, setActivation] = useState<string>();
-      const [status, setStatus] = useState<Outcome>(null);
-      const back = useRef<HTMLButtonElement>(null);
-      const previous = useRef<string>(undefined);
-      const content = useRef<HTMLDivElement>(null);
-      const bundles: PluginBundle[] = [];
-      for (const plugin of snapshot.filter((plugin) => plugin.external)) {
-        const id = plugin.module ?? plugin.id;
-        const bundle = bundles.find((bundle) => bundle.id === id);
-        if (bundle) bundle.entries = [...bundle.entries, plugin];
-        else bundles.push({ id, entries: [plugin] });
-      }
-      const entry = snapshot.find((plugin) => detail?.kind === 'row' && plugin.id === detail.id);
-      const bundle = bundles.find((bundle) => detail?.kind === 'bundle' && bundle.id === detail.id);
-      const item = items.find((item) => detail?.kind === 'item' && item.identity === detail.id);
-      let subject: PluginSubject | undefined;
-      if (entry) subject = { kind: 'row', plugin: entry };
-      else if (bundle) subject = { kind: 'bundle', bundle };
-      else if (item) subject = { kind: 'item', id: item.identity };
-      const activeTab = tabs.find((item) => item.identity === tab);
-      const activating = bundles.find((bundle) => bundle.id === activation);
-      useLayoutEffect(() => {
-        if (detail) {
-          previous.current = detail.id;
-          back.current?.focus();
-        } else if (previous.current)
-          content.current
-            ?.querySelector<HTMLButtonElement>('[data-plugin-row="' + CSS.escape(previous.current) + '"]')
-            ?.focus();
-      }, [detail]);
-      function openDetail(kind: 'row' | 'bundle', id: string) {
-        setPage(undefined);
-        setDetail({ kind, id });
-      }
-      function row(plugin: PluginMetadata) {
-        const description = failures.get(plugin.id) ?? plugin.error ?? text(plugin.description);
-        return (
-          <article className="catalog-row" key={plugin.id}>
-            <button
-              className="catalog-description ui-list-item"
-              type="button"
-              data-plugin-row={plugin.id}
-              aria-label={t('pluginSettings', { name: text(plugin.title) })}
-              disabled={Boolean(pending)}
-              onClick={() => {
-                setStatus(null);
-                openDetail('row', plugin.id);
-              }}
-            >
-              <span className="plugin-symbol">
-                <Icon name={plugin.icon ?? 'plugin'} />
-              </span>
-              <span>
-                <strong>{text(plugin.title)}</strong>
-                <small>
-                  {description || (
-                    <Slot name="plugins.row.config" entryKey={plugin.id} owner={{ view: 'summary' }} />
-                  )}
-                </small>
-              </span>
-            </button>
-            {plugin.external && (
-              <Toggle
-                plugin={plugin}
-                title={text(plugin.title)}
-                signal={signal}
-                pending={pending}
-                setEnabled={async (id, enabled, lifetime) => {
-                  const outcome = await setEnabled(id, enabled, lifetime);
-                  if (enabled && !outcome && !lifetime.aborted) setActivation(plugin.module ?? plugin.id);
-                  return outcome;
-                }}
-                outcome={setStatus}
-              />
-            )}
-          </article>
-        );
-      }
-      return (
-        <section
-          id="pluginCatalog"
-          className="catalog-page ui-content-width"
-          tabIndex={-1}
-          aria-label={t('pluginCatalog')}
-        >
-          {!subject && !page && (
-            <PanelHeader
-              title={t('plugins')}
-              description={t('introduction')}
-              actions={hasAddActions && <AddActions signal={signal} label={t('addPlugin')} />}
-            />
-          )}
-          <p className="hint catalog-status" role="status">
-            {outcomeText(status, t, formatError)}
-          </p>
-          {activating && (
-            <Slot
-              name="plugins.bundle.activation"
-              entryKey={activating.id}
-              owner={{
-                bundle: activating,
-                dismiss: () => setActivation(undefined),
-                openDetails: () => {
-                  setActivation(undefined);
-                  setDetail({ kind: 'bundle', id: activating.id });
-                },
-              }}
-            />
-          )}
-          <div className="catalog-content" ref={content}>
-            {subject ? (
-              <section className="catalog-detail">
-                <Button
-                  ref={back}
-                  variant="quiet"
-                  className="catalog-back"
-                  onClick={() => setDetail(undefined)}
-                >
-                  <Icon name="chevron" />
-                  {t('allPlugins')}
-                </Button>
-                <PanelHeader
-                  title={
-                    <>
-                      {entry ? text(entry.title) : (bundle?.id ?? (item && text(item.metadata.title)))}
-                      <Slot name="plugins.detail.badge" owner={{ subject }} />
-                    </>
-                  }
-                  description={
-                    entry
-                      ? text(entry.description)
-                      : item?.metadata.description && text(item.metadata.description)
-                  }
-                  actions={<Slot name="plugins.detail.actions" owner={{ subject }} />}
-                />
-                {entry && (
-                  <>
-                    <p className="hint">{failures.get(entry.id) ?? entry.error}</p>
-                    <Slot name="plugins.row.config" entryKey={entry.id} owner={{ view: 'page' }} />
-                  </>
-                )}
-                {bundle && (
-                  <>
-                    <Slot
-                      name="plugins.bundle.config"
-                      entryKey={bundle.id}
-                      owner={{ view: 'page', bundle }}
-                    />
-                    {bundle.entries.map(row)}
-                  </>
-                )}
-                {item && <Slot name="plugins.item" only={item.identity} owner={{ view: 'page' }} />}
-                <Slot name="plugins.detail.section" owner={{ subject }} />
-              </section>
-            ) : (
-              <>
-                {!!tabs.length && !page && (
-                  <div className="ui-actions" role="tablist" aria-label={t('plugins')}>
-                    <Button role="tab" aria-selected={!activeTab} onClick={() => setTab(undefined)}>
-                      {t('installed')}
-                    </Button>
-                    {tabs.map(({ identity, metadata }) => (
-                      <Button
-                        key={identity}
-                        role="tab"
-                        aria-selected={activeTab?.identity === identity}
-                        onClick={() => setTab(identity)}
-                      >
-                        {text(metadata.title)}
-                      </Button>
-                    ))}
-                  </div>
-                )}
-                {activeTab ? (
-                  <>
-                    {page && (
-                      <Button variant="quiet" onClick={() => setPage(undefined)}>
-                        <Icon name="chevron" />
-                        {text(activeTab.metadata.title)}
-                      </Button>
-                    )}
-                    <Slot
-                      name="plugins.tab"
-                      only={activeTab.identity}
-                      owner={{
-                        page,
-                        openPage: setPage,
-                        closePage: () => setPage(undefined),
-                        openPlugin: (id) => openDetail('row', id),
-                        openBundle: (id) => openDetail('bundle', id),
-                        refresh,
-                      }}
-                    />
-                  </>
-                ) : (
-                  <>
-                    <section className="catalog-group">
-                      <h2>{t('builtinConfiguration')}</h2>
-                      {snapshot
-                        .filter((plugin) => !plugin.external && configs.some(({ key }) => key === plugin.id))
-                        .map(row)}
-                    </section>
-                    <section className="catalog-group">
-                      <h2>{t('localPlugins')}</h2>
-                      {!bundles.length && <p className="hint">{t('empty')}</p>}
-                      {bundles.map((bundle) => (
-                        <div key={bundle.id}>
-                          <Button
-                            variant="quiet"
-                            className="catalog-bundle"
-                            onClick={() => setDetail({ kind: 'bundle', id: bundle.id })}
-                          >
-                            {bundle.id}
-                          </Button>
-                          {bundle.entries.map(row)}
-                        </div>
-                      ))}
-                    </section>
-                    {items.map(({ identity, metadata }) => (
-                      <article key={identity} className="catalog-row">
-                        <Button variant="quiet" onClick={() => setDetail({ kind: 'item', id: identity })}>
-                          <strong>{text(metadata.title)}</strong>
-                          {metadata.description && <small>{text(metadata.description)}</small>}
-                          <Slot name="plugins.item" only={identity} owner={{ view: 'summary' }} />
-                        </Button>
-                      </article>
-                    ))}
-                  </>
-                )}
-              </>
-            )}
-          </div>
-        </section>
-      );
-    },
     'plugins',
-  );
+  )(function Catalog({
+    signal,
+    usePlugins,
+    useControls,
+    useFailures,
+    useConfiguration,
+    useTabs,
+    useItems,
+    useAddActions,
+    setEnabled,
+    refresh,
+    t,
+    text,
+    formatError,
+  }) {
+    const snapshot = usePlugins((value) => value);
+    const pending = useControls((value) => value.pending);
+    const failures = useFailures((value) => value);
+    const configs = useConfiguration((value) => value);
+    const tabs = useTabs((value) => value);
+    const items = useItems((value) => value);
+    const hasAddActions = useAddActions((value) => value.length > 0);
+    const [detail, setDetail] = useState<{ kind: 'row' | 'bundle' | 'item'; id: string }>();
+    const [tab, setTab] = useState<string>();
+    const [page, setPage] = useState<string>();
+    const [activation, setActivation] = useState<string>();
+    const [status, setStatus] = useState<Outcome>(null);
+    const back = useRef<HTMLButtonElement>(null);
+    const previous = useRef<string>(undefined);
+    const content = useRef<HTMLDivElement>(null);
+    const bundles: PluginBundle[] = [];
+    for (const plugin of snapshot.filter((plugin) => plugin.external)) {
+      const id = plugin.module ?? plugin.id;
+      const bundle = bundles.find((bundle) => bundle.id === id);
+      if (bundle) bundle.entries = [...bundle.entries, plugin];
+      else bundles.push({ id, entries: [plugin] });
+    }
+    const entry = snapshot.find((plugin) => detail?.kind === 'row' && plugin.id === detail.id);
+    const bundle = bundles.find((bundle) => detail?.kind === 'bundle' && bundle.id === detail.id);
+    const item = items.find((item) => detail?.kind === 'item' && item.identity === detail.id);
+    let subject: PluginSubject | undefined;
+    if (entry) subject = { kind: 'row', plugin: entry };
+    else if (bundle) subject = { kind: 'bundle', bundle };
+    else if (item) subject = { kind: 'item', id: item.identity };
+    const activeTab = tabs.find((item) => item.identity === tab);
+    const activating = bundles.find((bundle) => bundle.id === activation);
+    useLayoutEffect(() => {
+      if (detail) {
+        previous.current = detail.id;
+        back.current?.focus();
+      } else if (previous.current)
+        content.current
+          ?.querySelector<HTMLButtonElement>('[data-plugin-row="' + CSS.escape(previous.current) + '"]')
+          ?.focus();
+    }, [detail]);
+    function openDetail(kind: 'row' | 'bundle', id: string) {
+      setPage(undefined);
+      setDetail({ kind, id });
+    }
+    function row(plugin: PluginMetadata) {
+      const description = failures.get(plugin.id) ?? plugin.error ?? text(plugin.description);
+      return (
+        <article className="catalog-row" key={plugin.id}>
+          <button
+            className="catalog-description ui-list-item"
+            type="button"
+            data-plugin-row={plugin.id}
+            aria-label={t('pluginSettings', { name: text(plugin.title) })}
+            disabled={Boolean(pending)}
+            onClick={() => {
+              setStatus(null);
+              openDetail('row', plugin.id);
+            }}
+          >
+            <span className="plugin-symbol">
+              <Icon name={plugin.icon ?? 'plugin'} />
+            </span>
+            <span>
+              <strong>{text(plugin.title)}</strong>
+              <small>
+                {description || (
+                  <Slot name="plugins.row.config" entryKey={plugin.id} owner={{ view: 'summary' }} />
+                )}
+              </small>
+            </span>
+          </button>
+          {plugin.external && (
+            <Toggle
+              plugin={plugin}
+              title={text(plugin.title)}
+              signal={signal}
+              pending={pending}
+              setEnabled={async (id, enabled, lifetime) => {
+                const outcome = await setEnabled(id, enabled, lifetime);
+                if (enabled && !outcome && !lifetime.aborted) setActivation(plugin.module ?? plugin.id);
+                return outcome;
+              }}
+              outcome={setStatus}
+            />
+          )}
+        </article>
+      );
+    }
+    return (
+      <section
+        id="pluginCatalog"
+        className="catalog-page ui-content-width"
+        tabIndex={-1}
+        aria-label={t('pluginCatalog')}
+      >
+        {!subject && !page && (
+          <PanelHeader
+            title={t('plugins')}
+            description={t('introduction')}
+            actions={hasAddActions && <AddActions signal={signal} label={t('addPlugin')} />}
+          />
+        )}
+        <p className="hint catalog-status" role="status">
+          {outcomeText(status, t, formatError)}
+        </p>
+        {activating && (
+          <Slot
+            name="plugins.bundle.activation"
+            entryKey={activating.id}
+            owner={{
+              bundle: activating,
+              dismiss: () => setActivation(undefined),
+              openDetails: () => {
+                setActivation(undefined);
+                setDetail({ kind: 'bundle', id: activating.id });
+              },
+            }}
+          />
+        )}
+        <div className="catalog-content" ref={content}>
+          {subject ? (
+            <section className="catalog-detail">
+              <Button
+                ref={back}
+                variant="quiet"
+                className="catalog-back"
+                onClick={() => setDetail(undefined)}
+              >
+                <Icon name="chevron" />
+                {t('allPlugins')}
+              </Button>
+              <PanelHeader
+                title={
+                  <>
+                    {entry ? text(entry.title) : (bundle?.id ?? (item && text(item.metadata.title)))}
+                    <Slot name="plugins.detail.badge" owner={{ subject }} />
+                  </>
+                }
+                description={
+                  entry
+                    ? text(entry.description)
+                    : item?.metadata.description && text(item.metadata.description)
+                }
+                actions={<Slot name="plugins.detail.actions" owner={{ subject }} />}
+              />
+              {entry && (
+                <>
+                  <p className="hint">{failures.get(entry.id) ?? entry.error}</p>
+                  <Slot name="plugins.row.config" entryKey={entry.id} owner={{ view: 'page' }} />
+                </>
+              )}
+              {bundle && (
+                <>
+                  <Slot name="plugins.bundle.config" entryKey={bundle.id} owner={{ view: 'page', bundle }} />
+                  {bundle.entries.map(row)}
+                </>
+              )}
+              {item && <Slot name="plugins.item" only={item.identity} owner={{ view: 'page' }} />}
+              <Slot name="plugins.detail.section" owner={{ subject }} />
+            </section>
+          ) : (
+            <>
+              {!!tabs.length && !page && (
+                <div className="ui-actions" role="tablist" aria-label={t('plugins')}>
+                  <Button role="tab" aria-selected={!activeTab} onClick={() => setTab(undefined)}>
+                    {t('installed')}
+                  </Button>
+                  {tabs.map(({ identity, metadata }) => (
+                    <Button
+                      key={identity}
+                      role="tab"
+                      aria-selected={activeTab?.identity === identity}
+                      onClick={() => setTab(identity)}
+                    >
+                      {text(metadata.title)}
+                    </Button>
+                  ))}
+                </div>
+              )}
+              {activeTab ? (
+                <>
+                  {page && (
+                    <Button variant="quiet" onClick={() => setPage(undefined)}>
+                      <Icon name="chevron" />
+                      {text(activeTab.metadata.title)}
+                    </Button>
+                  )}
+                  <Slot
+                    name="plugins.tab"
+                    only={activeTab.identity}
+                    owner={{
+                      page,
+                      openPage: setPage,
+                      closePage: () => setPage(undefined),
+                      openPlugin: (id) => openDetail('row', id),
+                      openBundle: (id) => openDetail('bundle', id),
+                      refresh,
+                    }}
+                  />
+                </>
+              ) : (
+                <>
+                  <section className="catalog-group">
+                    <h2>{t('builtinConfiguration')}</h2>
+                    {snapshot
+                      .filter((plugin) => !plugin.external && configs.some(({ key }) => key === plugin.id))
+                      .map(row)}
+                  </section>
+                  <section className="catalog-group">
+                    <h2>{t('localPlugins')}</h2>
+                    {!bundles.length && <p className="hint">{t('empty')}</p>}
+                    {bundles.map((bundle) => (
+                      <div key={bundle.id}>
+                        <Button
+                          variant="quiet"
+                          className="catalog-bundle"
+                          onClick={() => setDetail({ kind: 'bundle', id: bundle.id })}
+                        >
+                          {bundle.id}
+                        </Button>
+                        {bundle.entries.map(row)}
+                      </div>
+                    ))}
+                  </section>
+                  {items.map(({ identity, metadata }) => (
+                    <article key={identity} className="catalog-row">
+                      <Button variant="quiet" onClick={() => setDetail({ kind: 'item', id: identity })}>
+                        <strong>{text(metadata.title)}</strong>
+                        {metadata.description && <small>{text(metadata.description)}</small>}
+                        <Slot name="plugins.item" only={identity} owner={{ view: 'summary' }} />
+                      </Button>
+                    </article>
+                  ))}
+                </>
+              )}
+            </>
+          )}
+        </div>
+      </section>
+    );
+  });
   slots.register('main', Catalog, {
     key: 'plugins',
     children: {

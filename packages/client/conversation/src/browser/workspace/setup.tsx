@@ -41,53 +41,52 @@ export function registerWorkspaceViews(ctx: Context) {
           },
         };
       },
-      function WorkspacePicker({ workspaceId, useWorkspaces, useFlow, select, create, signal, t }) {
-        const records = useWorkspaces((value) => value);
-        const canAdd = useFlow((value) => value.length > 0);
-        const [picking, setPicking] = useState(false);
-        useEffect(() => {
-          if (!canAdd) setPicking(false);
-        }, [canAdd]);
-        const selected = records.find((record) => record.id === workspaceId);
-        return (
-          <div className="workspace-picker">
-            <Select
-              signal={signal}
-              label={t('workspaces')}
-              value={workspaceId ?? null}
-              variant="quiet"
-              options={[
-                { value: null, label: t('chooseWorkspace'), disabled: true },
-                ...records.map((record) => ({ value: record.id, label: record.name })),
-              ]}
-              onChange={(id) => {
-                const record = records.find((record) => record.id === id);
-                if (record) select(record);
+      'conversation',
+    )(function WorkspacePicker({ workspaceId, useWorkspaces, useFlow, select, create, signal, t }) {
+      const records = useWorkspaces((value) => value);
+      const canAdd = useFlow((value) => value.length > 0);
+      const [picking, setPicking] = useState(false);
+      useEffect(() => {
+        if (!canAdd) setPicking(false);
+      }, [canAdd]);
+      const selected = records.find((record) => record.id === workspaceId);
+      return (
+        <div className="workspace-picker">
+          <Select
+            signal={signal}
+            label={t('workspaces')}
+            value={workspaceId ?? null}
+            variant="quiet"
+            options={[
+              { value: null, label: t('chooseWorkspace'), disabled: true },
+              ...records.map((record) => ({ value: record.id, label: record.name })),
+            ]}
+            onChange={(id) => {
+              const record = records.find((record) => record.id === id);
+              if (record) select(record);
+            }}
+          />
+          {canAdd && (
+            <Button variant="quiet" onClick={() => setPicking(true)}>
+              {t('addWorkspace')}
+            </Button>
+          )}
+          {picking && canAdd && (
+            <Slot
+              name={flowName}
+              owner={{
+                path: selected?.path ?? '',
+                onCancel: () => setPicking(false),
+                onPick: async (path) => {
+                  await create(path);
+                  if (!signal.aborted) setPicking(false);
+                },
               }}
             />
-            {canAdd && (
-              <Button variant="quiet" onClick={() => setPicking(true)}>
-                {t('addWorkspace')}
-              </Button>
-            )}
-            {picking && canAdd && (
-              <Slot
-                name={flowName}
-                owner={{
-                  path: selected?.path ?? '',
-                  onCancel: () => setPicking(false),
-                  onPick: async (path) => {
-                    await create(path);
-                    if (!signal.aborted) setPicking(false);
-                  },
-                }}
-              />
-            )}
-          </div>
-        );
-      },
-      'conversation',
-    );
+          )}
+        </div>
+      );
+    });
   }
   slots.registerFactory('workspace.picker', picker('workspace.picker.directoryFlow'), {
     scope: 'root',
@@ -103,40 +102,36 @@ export function registerWorkspaceViews(ctx: Context) {
       (owner: Observable<SlotProps<'conversation.session.header.utilities'>>) => ({
         hooks: { sessions, workspaces, owner },
       }),
-      function WorkspaceBadge({ useSessions, useWorkspaces, useOwner }) {
-        const sessionId = useOwner((value) => value.scope.sessionId);
-        const workspaceId = useSessions(
-          (values) => values.find((item) => item.id === sessionId)?.workspaceId,
-        );
-        const workspace = useWorkspaces((values) => values.find((item) => item.id === workspaceId));
-        if (!workspace) return null;
-        return (
-          <div className="workspace-button ui-row" title={workspace.path}>
-            <FileTypeIcon path={workspace.path} kind="directory" />
-            <small className="ui-truncate ui-meta">{workspace.path}</small>
-          </div>
-        );
-      },
       'conversation',
-    ),
+    )(function WorkspaceBadge({ useSessions, useWorkspaces, useOwner }) {
+      const sessionId = useOwner((value) => value.scope.sessionId);
+      const workspaceId = useSessions((values) => values.find((item) => item.id === sessionId)?.workspaceId);
+      const workspace = useWorkspaces((values) => values.find((item) => item.id === workspaceId));
+      if (!workspace) return null;
+      return (
+        <div className="workspace-button ui-row" title={workspace.path}>
+          <FileTypeIcon path={workspace.path} kind="directory" />
+          <small className="ui-truncate ui-meta">{workspace.path}</small>
+        </div>
+      );
+    }),
     { id: 'workspace', order: -100 },
   );
   slots.registerFactory(
     'workspace.toast.content',
     slots.bind(
       (_owner: Observable<FactoryViewProps<'workspace.toast.content'>>) => ({}),
-      function WorkspaceToast({ message, dismiss, text, t }) {
-        return (
-          <div className="workspace-toast" role="status">
-            <span>{text(message)}</span>
-            <Button variant="quiet" onClick={dismiss}>
-              {t('close')}
-            </Button>
-          </div>
-        );
-      },
       'conversation',
-    ),
+    )(function WorkspaceToast({ message, dismiss, text, t }) {
+      return (
+        <div className="workspace-toast" role="status">
+          <span>{text(message)}</span>
+          <Button variant="quiet" onClick={dismiss}>
+            {t('close')}
+          </Button>
+        </div>
+      );
+    }),
     { scope: 'root', slots: {} },
   );
   let message: LocalizedText | undefined;
@@ -156,13 +151,12 @@ export function registerWorkspaceViews(ctx: Context) {
         hooks: { notice: { getSnapshot: () => message, subscribe } },
         dismiss,
       }),
-      function Notice({ useNotice, dismiss }) {
-        const message = useNotice((value) => value);
-        if (message === undefined) return null;
-        return <Slot name="workspace.toast" entryKey="notice" owner={{ message, dismiss }} />;
-      },
       'conversation',
-    ),
+    )(function Notice({ useNotice, dismiss }) {
+      const message = useNotice((value) => value);
+      if (message === undefined) return null;
+      return <Slot name="workspace.toast" entryKey="notice" owner={{ message, dismiss }} />;
+    }),
     { id: 'workspace.notice', children: { 'workspace.toast': { kind: 'keyed', scope: 'root' } } },
   );
   slots.register('workspace.toast', slots.factory('workspace.toast.content'), { key: 'notice' });

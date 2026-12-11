@@ -39,17 +39,15 @@ export default {
     const slots = ctx.miniSlots;
     const Title = slots.bind(
       (_owner: Observable<ToolViewProps>) => ({ hooks: { views: slots.outlet('tool.call.toolview') } }),
-      ({ tool, useViews, text }) => {
-        const label = useViews((views) => views.find((view) => view.key === tool.name)?.metadata?.title);
-        return <>{label ? text(label) : tool.name.replaceAll('_', ' ')}</>;
-      },
       'tools',
-    );
+    )(({ tool, useViews, text }) => {
+      const label = useViews((views) => views.find((view) => view.key === tool.name)?.metadata?.title);
+      return <>{label ? text(label) : tool.name.replaceAll('_', ' ')}</>;
+    });
     const Status = slots.bind(
       (_owner: Observable<ToolViewProps>) => ({}),
-      ({ tool, t }) => <>{t(tool.state)}</>,
       'tools',
-    );
+    )(({ tool, t }) => <>{t(tool.state)}</>);
     const Output = ({ tool }: ToolViewProps) => {
       const text = textOf(tool.content) || Object.values(tool.streams ?? {}).join('');
       return (
@@ -128,16 +126,15 @@ export default {
       'conversation.record',
       slots.bind(
         (_owner: Observable<RecordViewProps>) => ({ Default }),
-        ({ record, sessionId, Default }) => (
-          <Slot
-            name="tool.call.toolview"
-            entryKey={(record.content as ToolDisplay).name}
-            owner={{ record, sessionId }}
-            fallback={<Default record={record} sessionId={sessionId} />}
-          />
-        ),
         'tools',
-      ),
+      )(({ record, sessionId, Default }) => (
+        <Slot
+          name="tool.call.toolview"
+          entryKey={(record.content as ToolDisplay).name}
+          owner={{ record, sessionId }}
+          fallback={<Default record={record} sessionId={sessionId} />}
+        />
+      )),
       {
         key: toolRecordOwner + ':*',
         metadata: { placement: 'turn' },

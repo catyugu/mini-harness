@@ -215,9 +215,8 @@ declare module 'mini-harness/cordis' {
       /** Injection runs once per committed lifetime; owner publishes committed prop updates. */
       bind<P extends object, I extends Injection, N extends LocaleNamespace>(
         inject: (owner: Observable<P>, viewSignal: AbortSignal) => I,
-        View: BindingView<P, I, N>,
         namespace: N,
-      ): FunctionComponent<NoInfer<P>>;
+      ): (View: BindingView<P, I, N>) => FunctionComponent<P>;
       installLocale(locale: LocaleFace): void;
     };
   }

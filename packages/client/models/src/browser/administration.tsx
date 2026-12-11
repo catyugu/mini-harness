@@ -61,22 +61,21 @@ export function registerModelSettings(ctx: Context) {
       hooks: { models },
       actions: createProviderActions(ctx),
     }),
-    function ModelsSettings({ signal, useModels, actions, t, formatError }) {
-      const snapshot = useModels((value) => value);
-      return snapshot.canManageProviders ? (
-        <ProviderManager
-          actions={actions}
-          snapshot={snapshot}
-          signal={signal}
-          t={t}
-          formatError={formatError}
-        />
-      ) : (
-        <p className="hint">{t('providedByPlugins')}</p>
-      );
-    },
     'providers',
-  );
+  )(function ModelsSettings({ signal, useModels, actions, t, formatError }) {
+    const snapshot = useModels((value) => value);
+    return snapshot.canManageProviders ? (
+      <ProviderManager
+        actions={actions}
+        snapshot={snapshot}
+        signal={signal}
+        t={t}
+        formatError={formatError}
+      />
+    ) : (
+      <p className="hint">{t('providedByPlugins')}</p>
+    );
+  });
   ctx.miniSlots.register('settings.section', View, {
     id: 'models',
     order: 20,

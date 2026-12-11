@@ -42,119 +42,118 @@ export function registerSidebar(ctx: Context, layout: ReturnType<typeof createLa
         if (value.mobile ? !value.drawer : !value.desktopSidebar) layout.toggleSidebar();
       },
     }),
-    function Sidebar({
-      signal,
-      wide,
-      usePages,
-      useFrame,
-      usePanels,
-      useSession,
-      useActions,
-      Icon,
-      Trailing,
-      open,
-      close,
-      expand,
-      t,
-      text,
-    }) {
-      const page = usePages((value) => value);
-      const mobile = useFrame((value) => value.mobile);
-      const panels = usePanels((value) => value);
-      const hasSession = useSession((value) => value.length > 0);
-      const hasActions = useActions((value) => value.length > 0);
-      const [unpinned, setUnpinned] = useState<ReadonlySet<string>>(new Set());
-      const menu = usePopover(signal, placement);
-      const entries = panels.map(({ identity, metadata }) => ({
-        id: identity,
-        title: metadata.title,
-        active: page === identity,
-        pinned: !unpinned.has(identity),
-      }));
-      return (
-        <>
-          <div className="sidebar-top">
-            <div className="brand">
-              <Slot
-                name="sidebar.brand.mark"
-                owner={{ size: 28 }}
-                fallback={<img src="/logo.svg" width="28" height="28" alt="" />}
-              />
-              <Slot name="sidebar.brand.name" fallback={<span>mini-harness</span>} />
-            </div>
-            <IconButton
-              id="sidebarClose"
-              name="close"
-              label={t('closeNavigation')}
-              hidden={!mobile}
-              onClick={() => close()}
-            />
-          </div>
-          <div id="sidebarPrimary">
-            {hasSession && (
-              <Slot name="sidebar.session.action" owner={{ wide }}>
-                <Slot name="sidebar.session" owner={{ wide }} />
-              </Slot>
-            )}
-          </div>
-          <div id="sidebarExtensions">
-            {panels
-              .filter(({ identity }) => !unpinned.has(identity))
-              .map(({ identity, metadata }) => (
-                <Button
-                  key={identity}
-                  variant="quiet"
-                  className="ui-nav-action"
-                  aria-label={text(metadata.label ?? metadata.title)}
-                  aria-current={page === identity ? 'page' : undefined}
-                  onClick={() => open(identity)}
-                >
-                  <Icon id={identity} size={18} active={page === identity} />
-                  <span className="ui-nav-label ui-truncate">{text(metadata.title)}</span>
-                  <Trailing id={identity} wide={wide} active={page === identity} />
-                </Button>
-              ))}
-            <>
-              <IconButton
-                ref={menu.trigger}
-                hidden={!hasActions}
-                name="ellipsis"
-                label={t('panelActions')}
-                aria-haspopup="menu"
-                onClick={() => menu.show()}
-              />
-              <div ref={menu.panel} popover="auto" role="menu" className="ui-popover">
-                <Slot
-                  name="sidebar.panellist.actions"
-                  owner={{
-                    entries,
-                    open,
-                    setPinned: (id, pinned) => {
-                      setUnpinned((previous) => {
-                        const next = new Set(previous);
-                        if (pinned) next.delete(id);
-                        else next.add(id);
-                        return next;
-                      });
-                    },
-                    dismiss: menu.hide,
-                  }}
-                />
-              </div>
-            </>
-          </div>
-          <div id="navigationSlot">
-            <Slot name="sidebar.workspaces" owner={{ wide, expandSidebar: expand }} />
-          </div>
-          <div className="sidebar-bottom" id="sidebarFooter">
-            <Slot name="sidebar.settings" owner={{ wide }} />
-            <Slot name="sidebar.footer.action" owner={{ wide }} />
-          </div>
-        </>
-      );
-    },
     'layout',
-  );
+  )(function Sidebar({
+    signal,
+    wide,
+    usePages,
+    useFrame,
+    usePanels,
+    useSession,
+    useActions,
+    Icon,
+    Trailing,
+    open,
+    close,
+    expand,
+    t,
+    text,
+  }) {
+    const page = usePages((value) => value);
+    const mobile = useFrame((value) => value.mobile);
+    const panels = usePanels((value) => value);
+    const hasSession = useSession((value) => value.length > 0);
+    const hasActions = useActions((value) => value.length > 0);
+    const [unpinned, setUnpinned] = useState<ReadonlySet<string>>(new Set());
+    const menu = usePopover(signal, placement);
+    const entries = panels.map(({ identity, metadata }) => ({
+      id: identity,
+      title: metadata.title,
+      active: page === identity,
+      pinned: !unpinned.has(identity),
+    }));
+    return (
+      <>
+        <div className="sidebar-top">
+          <div className="brand">
+            <Slot
+              name="sidebar.brand.mark"
+              owner={{ size: 28 }}
+              fallback={<img src="/logo.svg" width="28" height="28" alt="" />}
+            />
+            <Slot name="sidebar.brand.name" fallback={<span>mini-harness</span>} />
+          </div>
+          <IconButton
+            id="sidebarClose"
+            name="close"
+            label={t('closeNavigation')}
+            hidden={!mobile}
+            onClick={() => close()}
+          />
+        </div>
+        <div id="sidebarPrimary">
+          {hasSession && (
+            <Slot name="sidebar.session.action" owner={{ wide }}>
+              <Slot name="sidebar.session" owner={{ wide }} />
+            </Slot>
+          )}
+        </div>
+        <div id="sidebarExtensions">
+          {panels
+            .filter(({ identity }) => !unpinned.has(identity))
+            .map(({ identity, metadata }) => (
+              <Button
+                key={identity}
+                variant="quiet"
+                className="ui-nav-action"
+                aria-label={text(metadata.label ?? metadata.title)}
+                aria-current={page === identity ? 'page' : undefined}
+                onClick={() => open(identity)}
+              >
+                <Icon id={identity} size={18} active={page === identity} />
+                <span className="ui-nav-label ui-truncate">{text(metadata.title)}</span>
+                <Trailing id={identity} wide={wide} active={page === identity} />
+              </Button>
+            ))}
+          <>
+            <IconButton
+              ref={menu.trigger}
+              hidden={!hasActions}
+              name="ellipsis"
+              label={t('panelActions')}
+              aria-haspopup="menu"
+              onClick={() => menu.show()}
+            />
+            <div ref={menu.panel} popover="auto" role="menu" className="ui-popover">
+              <Slot
+                name="sidebar.panellist.actions"
+                owner={{
+                  entries,
+                  open,
+                  setPinned: (id, pinned) => {
+                    setUnpinned((previous) => {
+                      const next = new Set(previous);
+                      if (pinned) next.delete(id);
+                      else next.add(id);
+                      return next;
+                    });
+                  },
+                  dismiss: menu.hide,
+                }}
+              />
+            </div>
+          </>
+        </div>
+        <div id="navigationSlot">
+          <Slot name="sidebar.workspaces" owner={{ wide, expandSidebar: expand }} />
+        </div>
+        <div className="sidebar-bottom" id="sidebarFooter">
+          <Slot name="sidebar.settings" owner={{ wide }} />
+          <Slot name="sidebar.footer.action" owner={{ wide }} />
+        </div>
+      </>
+    );
+  });
   slots.register('sidebar', Sidebar, {
     children: {
       'sidebar.brand.mark': { kind: 'single', scope: 'root' },

@@ -67,76 +67,75 @@ export function registerTree(ctx: Context) {
     'sidebar.files.tree',
     ctx.miniSlots.bind(
       (_owner: Observable<FactoryViewProps<'sidebar.files.tree'>>) => ({}),
-      function FileTree({ components: { accessory: Accessory }, t, ...input }) {
-        const { levels, kind } = useMemo(() => levelsOf(input), [input.entries, input.root]);
-        const expanded = new Set(input.expanded);
-        function level(path: string): ReactNode {
-          const state = input.directories?.[path];
-          const entries = levels.get(path) ?? [];
-          if (state?.loading)
-            return (
-              <p className="hint" role="status">
-                {t('loadingFiles')}
-              </p>
-            );
-          return (
-            <ul className="file-tree">
-              {state?.failure && (
-                <li className="form-error" role="status">
-                  {state.failure}
-                </li>
-              )}
-              {entries.map((entry) => {
-                const type = kind(entry);
-                const directory = type === 'directory';
-                const open = directory && expanded.has(entry.path);
-                const disabled = type === 'other' || (!directory && input.canOpen?.(entry) === false);
-                const current = input.current === entry.path;
-                let iconKind: 'file' | 'directory' | 'directory-open' = 'file';
-                if (directory) iconKind = open ? 'directory-open' : 'directory';
-                return (
-                  <li key={entry.path} data-files-path={entry.path} data-files-entry={type}>
-                    <div className="file-row" data-hidden={entry.meta?.hidden || undefined}>
-                      <Button
-                        variant="quiet"
-                        className="file-entry"
-                        title={disabled ? t('noViewer') : entry.path}
-                        disabled={disabled}
-                        aria-expanded={directory ? open : undefined}
-                        aria-current={current || undefined}
-                        ref={current ? input.currentRef : undefined}
-                        {...(disabled ? {} : input.rowTriggerProps?.(entry, type))}
-                        onClick={() => {
-                          if (directory) input.onToggle(entry, !open);
-                          else input.onOpen(entry);
-                        }}
-                      >
-                        {directory && (
-                          <Icon
-                            name="chevron"
-                            className={open ? 'folder-chevron expanded' : 'folder-chevron'}
-                          />
-                        )}
-                        <FileTypeIcon path={entry.path} kind={iconKind} />
-                        <Name name={entry.name} {...(input.highlight ? { query: input.highlight } : {})} />
-                      </Button>
-                      <Accessory entry={entry} />
-                    </div>
-                    {open && level(entry.path)}
-                  </li>
-                );
-              })}
-              {!entries.length && !state?.failure && state?.omitted !== 'unmatched' && (
-                <li className="hint">{t(state?.omitted === 'hidden' ? 'emptyHidden' : 'empty')}</li>
-              )}
-              {state?.truncated && <li className="hint">{t('truncated')}</li>}
-            </ul>
-          );
-        }
-        return level(input.root);
-      },
       'files',
-    ),
+    )(function FileTree({ components: { accessory: Accessory }, t, ...input }) {
+      const { levels, kind } = useMemo(() => levelsOf(input), [input.entries, input.root]);
+      const expanded = new Set(input.expanded);
+      function level(path: string): ReactNode {
+        const state = input.directories?.[path];
+        const entries = levels.get(path) ?? [];
+        if (state?.loading)
+          return (
+            <p className="hint" role="status">
+              {t('loadingFiles')}
+            </p>
+          );
+        return (
+          <ul className="file-tree">
+            {state?.failure && (
+              <li className="form-error" role="status">
+                {state.failure}
+              </li>
+            )}
+            {entries.map((entry) => {
+              const type = kind(entry);
+              const directory = type === 'directory';
+              const open = directory && expanded.has(entry.path);
+              const disabled = type === 'other' || (!directory && input.canOpen?.(entry) === false);
+              const current = input.current === entry.path;
+              let iconKind: 'file' | 'directory' | 'directory-open' = 'file';
+              if (directory) iconKind = open ? 'directory-open' : 'directory';
+              return (
+                <li key={entry.path} data-files-path={entry.path} data-files-entry={type}>
+                  <div className="file-row" data-hidden={entry.meta?.hidden || undefined}>
+                    <Button
+                      variant="quiet"
+                      className="file-entry"
+                      title={disabled ? t('noViewer') : entry.path}
+                      disabled={disabled}
+                      aria-expanded={directory ? open : undefined}
+                      aria-current={current || undefined}
+                      ref={current ? input.currentRef : undefined}
+                      {...(disabled ? {} : input.rowTriggerProps?.(entry, type))}
+                      onClick={() => {
+                        if (directory) input.onToggle(entry, !open);
+                        else input.onOpen(entry);
+                      }}
+                    >
+                      {directory && (
+                        <Icon
+                          name="chevron"
+                          className={open ? 'folder-chevron expanded' : 'folder-chevron'}
+                        />
+                      )}
+                      <FileTypeIcon path={entry.path} kind={iconKind} />
+                      <Name name={entry.name} {...(input.highlight ? { query: input.highlight } : {})} />
+                    </Button>
+                    <Accessory entry={entry} />
+                  </div>
+                  {open && level(entry.path)}
+                </li>
+              );
+            })}
+            {!entries.length && !state?.failure && state?.omitted !== 'unmatched' && (
+              <li className="hint">{t(state?.omitted === 'hidden' ? 'emptyHidden' : 'empty')}</li>
+            )}
+            {state?.truncated && <li className="hint">{t('truncated')}</li>}
+          </ul>
+        );
+      }
+      return level(input.root);
+    }),
     {
       scope: 'root',
       slots: { accessory: { scope: 'root', component: () => null } },

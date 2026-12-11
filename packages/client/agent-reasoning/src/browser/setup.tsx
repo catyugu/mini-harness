@@ -12,11 +12,10 @@ function setup(ctx: Context) {
     'conversation.record',
     slots.bind(
       (_owner: Observable<RecordViewProps>) => ({ Content }),
-      ({ record, sessionId, Content, t }) => (
-        <Content title={t('reasoning')} record={record} sessionId={sessionId} />
-      ),
       'reasoning',
-    ),
+    )(({ record, sessionId, Content, t }) => (
+      <Content title={t('reasoning')} record={record} sessionId={sessionId} />
+    )),
     { key: 'agent-reasoning:reasoning', metadata: { placement: 'turn' } },
   );
   slots.register(

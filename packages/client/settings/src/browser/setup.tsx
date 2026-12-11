@@ -63,35 +63,34 @@ function setup(ctx: Context) {
       },
       openOnboarding,
     }),
-    function SettingsLauncher({ wide, useState, openSettings, openOnboarding, t }) {
-      const settingsOpen = useState((value) => value.dialog !== undefined);
-      return (
-        <>
-          <Slot name="settings.notice" owner={{ openSettings }} />
-          <Slot name="settings.launcher.notifications" owner={{ active: !settingsOpen, openSettings }} />
-          <Slot name="settings.launcher" owner={{ wide, settingsOpen, openSettings, openOnboarding }} />
-          <Button
-            className="ui-nav-action"
-            variant="quiet"
-            aria-label={t('settings')}
-            onClick={() => openSettings()}
-          >
-            <Slot
-              name="settings.trigger"
-              owner={{ wide }}
-              fallback={
-                <>
-                  <Icon name="settings" />
-                  <span className="ui-nav-label ui-truncate">{t('settings')}</span>
-                </>
-              }
-            />
-          </Button>
-        </>
-      );
-    },
     'settings',
-  );
+  )(function SettingsLauncher({ wide, useState, openSettings, openOnboarding, t }) {
+    const settingsOpen = useState((value) => value.dialog !== undefined);
+    return (
+      <>
+        <Slot name="settings.notice" owner={{ openSettings }} />
+        <Slot name="settings.launcher.notifications" owner={{ active: !settingsOpen, openSettings }} />
+        <Slot name="settings.launcher" owner={{ wide, settingsOpen, openSettings, openOnboarding }} />
+        <Button
+          className="ui-nav-action"
+          variant="quiet"
+          aria-label={t('settings')}
+          onClick={() => openSettings()}
+        >
+          <Slot
+            name="settings.trigger"
+            owner={{ wide }}
+            fallback={
+              <>
+                <Icon name="settings" />
+                <span className="ui-nav-label ui-truncate">{t('settings')}</span>
+              </>
+            }
+          />
+        </Button>
+      </>
+    );
+  });
   slots.register('sidebar.settings', Sidebar, {
     children: {
       'settings.launcher': { kind: 'single', scope: 'root' },
@@ -113,138 +112,137 @@ function setup(ctx: Context) {
       open,
       complete,
     }),
-    function SettingsDialog({
-      useState,
-      useSections,
-      useSteps,
-      Section,
-      close,
-      update,
-      open,
-      complete,
-      t,
-      text,
-    }) {
-      const state = useState((value) => value);
-      const current = state.dialog;
-      const sections = useSections((value) => value);
-      const steps = useSteps((value) => value);
-      const step =
-        steps.find(({ identity }) => identity === state.step) ??
-        steps.find(({ identity }) => !state.completed.has(identity));
-      const dialog = useRef<HTMLDialogElement>(null);
-      const back = useRef<HTMLButtonElement>(null);
-      const navigation = useRef<HTMLElement>(null);
-      const content = useRef<HTMLDivElement>(null);
-      useLayoutEffect(() => {
-        if (current) return openModal(dialog.current!);
-      }, [current?.lifetime]);
-      useLayoutEffect(() => {
-        if (content.current) content.current.scrollTop = 0;
-      }, [current?.selected]);
-      const active = sections.some(({ identity }) => identity === current?.selected)
-        ? current?.selected
-        : sections[0]?.identity;
-      return (
-        <>
-          {step && (
-            <Slot
-              name="settings.onboarding"
-              only={step.identity}
-              owner={{
-                stepId: step.identity,
-                explicit: state.step === step.identity,
-                complete: () => complete(step.identity),
-                openSection: open,
-              }}
-            />
-          )}
-          {current && (
-            <dialog
-              id="settingsPanel"
-              className="settings-panel"
-              aria-labelledby="settingsTitle"
-              ref={dialog}
-              onClose={() => {
-                if (!dialog.current!.open) close();
-              }}
-            >
-              <header className="ui-dialog-header">
-                <h2 id="settingsTitle">
-                  <Slot name="settings.header" fallback={t('settings')} />
-                </h2>
-                <Slot name="settings.action" />
-                <button
-                  id="settingsClose"
-                  aria-labelledby="settingsCloseLabel"
-                  className="icon-button"
-                  type="button"
-                  onClick={() => dialog.current?.close()}
-                >
-                  <Icon name="close" />
-                  <span id="settingsCloseLabel" hidden>
-                    <Slot name="settings.close" fallback={t('closeSettings')} />
-                  </span>
-                </button>
-              </header>
-              <div className={current.detail ? 'settings-body settings-detail' : 'settings-body'}>
-                <nav className="settings-nav" aria-label={t('settingsSections')} ref={navigation}>
-                  {sections.map(({ identity, metadata }) => (
-                    <button
-                      key={identity}
-                      type="button"
-                      className="link-button"
-                      aria-current={identity === active ? 'page' : undefined}
-                      onClick={() => {
-                        update({ ...current, selected: identity, detail: true });
-                        requestAnimationFrame(() => back.current?.focus());
-                      }}
-                    >
-                      <Slot
-                        name="settings.section.icon"
-                        only={identity}
-                        owner={{ size: 18, active: identity === active }}
-                        fallback={<Icon name={metadata.icon ?? 'plugin'} />}
-                      />
-                      <span className="ui-truncate">{text(metadata.title)}</span>
-                    </button>
-                  ))}
-                </nav>
-                <div className="settings-content">
+    'settings',
+  )(function SettingsDialog({
+    useState,
+    useSections,
+    useSteps,
+    Section,
+    close,
+    update,
+    open,
+    complete,
+    t,
+    text,
+  }) {
+    const state = useState((value) => value);
+    const current = state.dialog;
+    const sections = useSections((value) => value);
+    const steps = useSteps((value) => value);
+    const step =
+      steps.find(({ identity }) => identity === state.step) ??
+      steps.find(({ identity }) => !state.completed.has(identity));
+    const dialog = useRef<HTMLDialogElement>(null);
+    const back = useRef<HTMLButtonElement>(null);
+    const navigation = useRef<HTMLElement>(null);
+    const content = useRef<HTMLDivElement>(null);
+    useLayoutEffect(() => {
+      if (current) return openModal(dialog.current!);
+    }, [current?.lifetime]);
+    useLayoutEffect(() => {
+      if (content.current) content.current.scrollTop = 0;
+    }, [current?.selected]);
+    const active = sections.some(({ identity }) => identity === current?.selected)
+      ? current?.selected
+      : sections[0]?.identity;
+    return (
+      <>
+        {step && (
+          <Slot
+            name="settings.onboarding"
+            only={step.identity}
+            owner={{
+              stepId: step.identity,
+              explicit: state.step === step.identity,
+              complete: () => complete(step.identity),
+              openSection: open,
+            }}
+          />
+        )}
+        {current && (
+          <dialog
+            id="settingsPanel"
+            className="settings-panel"
+            aria-labelledby="settingsTitle"
+            ref={dialog}
+            onClose={() => {
+              if (!dialog.current!.open) close();
+            }}
+          >
+            <header className="ui-dialog-header">
+              <h2 id="settingsTitle">
+                <Slot name="settings.header" fallback={t('settings')} />
+              </h2>
+              <Slot name="settings.action" />
+              <button
+                id="settingsClose"
+                aria-labelledby="settingsCloseLabel"
+                className="icon-button"
+                type="button"
+                onClick={() => dialog.current?.close()}
+              >
+                <Icon name="close" />
+                <span id="settingsCloseLabel" hidden>
+                  <Slot name="settings.close" fallback={t('closeSettings')} />
+                </span>
+              </button>
+            </header>
+            <div className={current.detail ? 'settings-body settings-detail' : 'settings-body'}>
+              <nav className="settings-nav" aria-label={t('settingsSections')} ref={navigation}>
+                {sections.map(({ identity, metadata }) => (
                   <button
-                    id="settingsBack"
-                    ref={back}
+                    key={identity}
                     type="button"
-                    className="link-button settings-back"
+                    className="link-button"
+                    aria-current={identity === active ? 'page' : undefined}
                     onClick={() => {
-                      update({ ...current, detail: false });
-                      requestAnimationFrame(() =>
-                        navigation.current?.querySelector<HTMLElement>('[aria-current="page"]')?.focus(),
-                      );
+                      update({ ...current, selected: identity, detail: true });
+                      requestAnimationFrame(() => back.current?.focus());
                     }}
                   >
-                    <Icon name="chevron" />
-                    {t('allSettings')}
+                    <Slot
+                      name="settings.section.icon"
+                      only={identity}
+                      owner={{ size: 18, active: identity === active }}
+                      fallback={<Icon name={metadata.icon ?? 'plugin'} />}
+                    />
+                    <span className="ui-truncate">{text(metadata.title)}</span>
                   </button>
-                  <div className="settings-scroll settings-sections" ref={content}>
-                    {sections.map(({ identity, metadata }) => (
-                      <section key={identity} hidden={identity !== active}>
-                        <h3>{text(metadata.title)}</h3>
-                        <div className="settings-contributions">
-                          <Section id={identity} close={close} signal={current.lifetime.signal} />
-                        </div>
-                      </section>
-                    ))}
-                  </div>
+                ))}
+              </nav>
+              <div className="settings-content">
+                <button
+                  id="settingsBack"
+                  ref={back}
+                  type="button"
+                  className="link-button settings-back"
+                  onClick={() => {
+                    update({ ...current, detail: false });
+                    requestAnimationFrame(() =>
+                      navigation.current?.querySelector<HTMLElement>('[aria-current="page"]')?.focus(),
+                    );
+                  }}
+                >
+                  <Icon name="chevron" />
+                  {t('allSettings')}
+                </button>
+                <div className="settings-scroll settings-sections" ref={content}>
+                  {sections.map(({ identity, metadata }) => (
+                    <section key={identity} hidden={identity !== active}>
+                      <h3>{text(metadata.title)}</h3>
+                      <div className="settings-contributions">
+                        <Section id={identity} close={close} signal={current.lifetime.signal} />
+                      </div>
+                    </section>
+                  ))}
                 </div>
               </div>
-            </dialog>
-          )}
-        </>
-      );
-    },
-    'settings',
-  );
+            </div>
+          </dialog>
+        )}
+      </>
+    );
+  });
   slots.register('shell.overlay', Dialog, {
     id: 'settings',
     children: {

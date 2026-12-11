@@ -106,9 +106,9 @@ export function apply(ctx) {
   };
   ctx.effect(() => current.identity.subscribe(retain));
   retain();
-  const remove = ctx.miniSlots.register('conversation.history', ctx.miniSlots.bind(() => ({ hooks: { session: current } }), function History({ useSession }) {
+  const remove = ctx.miniSlots.register('conversation.history', ctx.miniSlots.bind(() => ({ hooks: { session: current } }), 'common')(function History({ useSession }) {
     return jsx('div', { 'aria-label': 'Replacement history', children: useSession(value => value?.data?.partial) });
-  }, 'common'), { key: 'history', priority: 1 });
+  }), { key: 'history', priority: 1 });
   window.addEventListener('restore-history', remove, { once: true, signal: ctx.fiber.signal });
   window.addEventListener('replace-composer', () => {
     const restore = ctx.miniSlots.register('conversation.composer-view', function Composer() {

@@ -87,47 +87,40 @@ function setup(ctx: Context) {
     },
     title: diffTitle,
   });
-  const Diff = slots.bind(
-    (owner: Observable<RightTabViewProps<string>>, signal) => {
-      const result = readDiff(owner, signal);
-      return { hooks: { result }, refresh: result.refresh };
-    },
-    ({ data: path, useResult, refresh, t, formatError }) => {
-      const result = useResult((value) => value);
-      return (
-        <section aria-busy={result.pending}>
-          <PanelHeader
-            title={
-              <>
-                <FileTypeIcon path={path} />
-                {path}
-              </>
-            }
-            actions={
-              <IconButton label={t('refreshTitle', { title: path })} name="refresh" onClick={refresh} />
-            }
-          />
-          {result.error !== undefined && <p role="status">{formatError(result.error)}</p>}
-          {result.data && <GitDiff {...result.data} t={t} />}
-        </section>
-      );
-    },
-    'git',
-  );
+  const Diff = slots.bind((owner: Observable<RightTabViewProps<string>>, signal) => {
+    const result = readDiff(owner, signal);
+    return { hooks: { result }, refresh: result.refresh };
+  }, 'git')(({ data: path, useResult, refresh, t, formatError }) => {
+    const result = useResult((value) => value);
+    return (
+      <section aria-busy={result.pending}>
+        <PanelHeader
+          title={
+            <>
+              <FileTypeIcon path={path} />
+              {path}
+            </>
+          }
+          actions={<IconButton label={t('refreshTitle', { title: path })} name="refresh" onClick={refresh} />}
+        />
+        {result.error !== undefined && <p role="status">{formatError(result.error)}</p>}
+        {result.data && <GitDiff {...result.data} t={t} />}
+      </section>
+    );
+  });
   // This tab type owns and validates the string payload at the generic layout boundary.
   slots.register('sidebar.right.pane.tab', Diff as ComponentType<SlotProps<'sidebar.right.pane.tab'>>, {
     key: 'git-diff.diff',
   });
   const DiffTitle = slots.bind(
     (_owner: Observable<RightTabViewProps<string>>) => ({}),
-    ({ data, text }) => (
-      <>
-        <FileTypeIcon path={data} />
-        {text(diffTitle(data))}
-      </>
-    ),
     'git',
-  );
+  )(({ data, text }) => (
+    <>
+      <FileTypeIcon path={data} />
+      {text(diffTitle(data))}
+    </>
+  ));
   slots.register(
     'sidebar.right.pane.tab.title',
     DiffTitle as ComponentType<SlotProps<'sidebar.right.pane.tab.title'>>,
@@ -141,62 +134,48 @@ function setup(ctx: Context) {
     persistence: { save: () => null, restore: (data) => (data === null ? null : undefined) },
     title: () => ({ en: en.changes, zh: zh.changes }),
   });
-  const Changes = slots.bind(
-    (owner: Observable<RightTabViewProps<null>>, signal) => {
-      const result = readChanges(owner, signal);
-      return {
-        hooks: { result },
-        refresh: result.refresh,
-        open(path: string) {
-          if (!signal.aborted) diff.open({ owner: owner.getSnapshot().workspaceId, key: path, data: path });
-        },
-      };
-    },
-    ({ useResult, refresh, open, t, formatError }) => {
-      const { data, error, pending } = useResult((value) => value);
-      return (
-        <section aria-busy={pending}>
-          <PanelHeader
-            title={t('changes')}
-            actions={
-              <IconButton
-                label={t('refreshTitle', { title: t('changes') })}
-                name="refresh"
-                onClick={refresh}
-              />
-            }
-          />
-          {error !== undefined && <p role="status">{formatError(error)}</p>}
-          {data?.files.map(({ path: sourcePath, status }) => {
-            const path = normalizeWorkspacePath(sourcePath);
-            const summary =
-              status === '??'
-                ? t('untracked')
-                : t('status', {
-                    staged: status.charAt(0).trim() || '–',
-                    working: status.charAt(1).trim() || '–',
-                  });
-            return (
-              <Button
-                key={path}
-                variant="quiet"
-                className="git-change"
-                title={path}
-                onClick={() => open(path)}
-              >
-                <FileTypeIcon path={path} />
-                <span className="ui-fill ui-truncate">{path}</span>
-                <code title={summary}>{status}</code>
-              </Button>
-            );
-          })}
-          {data && !data.files.length && (data.reason ?? t('noChanges'))}
-          {data?.truncated && t('truncatedStatus')}
-        </section>
-      );
-    },
-    'git',
-  );
+  const Changes = slots.bind((owner: Observable<RightTabViewProps<null>>, signal) => {
+    const result = readChanges(owner, signal);
+    return {
+      hooks: { result },
+      refresh: result.refresh,
+      open(path: string) {
+        if (!signal.aborted) diff.open({ owner: owner.getSnapshot().workspaceId, key: path, data: path });
+      },
+    };
+  }, 'git')(({ useResult, refresh, open, t, formatError }) => {
+    const { data, error, pending } = useResult((value) => value);
+    return (
+      <section aria-busy={pending}>
+        <PanelHeader
+          title={t('changes')}
+          actions={
+            <IconButton label={t('refreshTitle', { title: t('changes') })} name="refresh" onClick={refresh} />
+          }
+        />
+        {error !== undefined && <p role="status">{formatError(error)}</p>}
+        {data?.files.map(({ path: sourcePath, status }) => {
+          const path = normalizeWorkspacePath(sourcePath);
+          const summary =
+            status === '??'
+              ? t('untracked')
+              : t('status', {
+                  staged: status.charAt(0).trim() || '–',
+                  working: status.charAt(1).trim() || '–',
+                });
+          return (
+            <Button key={path} variant="quiet" className="git-change" title={path} onClick={() => open(path)}>
+              <FileTypeIcon path={path} />
+              <span className="ui-fill ui-truncate">{path}</span>
+              <code title={summary}>{status}</code>
+            </Button>
+          );
+        })}
+        {data && !data.files.length && (data.reason ?? t('noChanges'))}
+        {data?.truncated && t('truncatedStatus')}
+      </section>
+    );
+  });
   slots.register('sidebar.right.pane.tab', Changes as ComponentType<SlotProps<'sidebar.right.pane.tab'>>, {
     key: 'git-diff.changes',
   });
@@ -204,15 +183,14 @@ function setup(ctx: Context) {
     'sidebar.right.tab.guide.entry',
     slots.bind(
       (_owner: Observable<SlotProps<'sidebar.right.tab.guide.entry'>>) => ({}),
-      ({ open, t }) => (
-        <Button variant="quiet" onClick={open}>
-          <Icon name="list-checks" />
-          {t('changes')}
-          <small>{t('inspect')}</small>
-        </Button>
-      ),
       'git',
-    ),
+    )(({ open, t }) => (
+      <Button variant="quiet" onClick={open}>
+        <Icon name="list-checks" />
+        {t('changes')}
+        <small>{t('inspect')}</small>
+      </Button>
+    )),
     {
       key: 'changes',
       metadata: {

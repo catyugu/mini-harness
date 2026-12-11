@@ -33,9 +33,8 @@ export function apply(ctx: Context) {
   );
   const Output = ctx.miniSlots.bind(
     (_owner: Observable<ToolViewProps>) => ({}),
-    ({ tool, t }) => (tool.state === 'finished' ? <p role="status">{t('saved')}</p> : null),
     'example-notes',
-  );
+  )(({ tool, t }) => (tool.state === 'finished' ? <p role="status">{t('saved')}</p> : null));
   ctx.miniSlots.register('tool.call.toolview', ctx.miniSlots.factory('tool.call.card', { output: Output }), {
     key: 'save_task_note',
     metadata: { title: { en: 'Save task note', zh: '保存任务笔记' } },
@@ -49,9 +48,8 @@ export function apply(ctx: Context) {
         save: (data: FormData, version: string) => form.save({ label: String(data.get('label')) }, version),
         restore: form.restore,
       }),
-      Configuration,
       'example-notes',
-    ),
+    )(Configuration),
     { id: 'task-notes', metadata: { title: { en: 'Task notes', zh: '任务笔记' } } },
   );
 }

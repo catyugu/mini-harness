@@ -46,11 +46,10 @@ export function registerConnectionSettings(
     'settings.section',
     ctx.miniSlots.bind(
       (_owner: Observable<SlotProps<'settings.section'>>) => ({ hooks: { connection } }),
-      function ConnectionSettings({ close, useConnection }) {
-        return <RemoteConnection {...useConnection((value) => value)} close={close} />;
-      },
       'common',
-    ),
+    )(function ConnectionSettings({ close, useConnection }) {
+      return <RemoteConnection {...useConnection((value) => value)} close={close} />;
+    }),
     { id: 'provider-connection', metadata: { title: { en: 'Connection', zh: '连接' } } },
   );
 }

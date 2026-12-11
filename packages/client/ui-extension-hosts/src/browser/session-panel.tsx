@@ -51,95 +51,94 @@ export function registerSessionPanel(ctx: Context) {
       (_owner: Observable<FactoryViewProps<'conversation.session.panel'>>) => ({
         hooks: { sections: slots.outlet('conversation.session.panel.section') },
       }),
-      function SessionPanel({ activities, environment, presentation, dismissOverlay, useSections, text, t }) {
-        const [expanded, setExpanded] = useState(false);
-        const sections = useSections((entries) => entries);
-        const owner = { presentation, dismissOverlay };
-        const folded = !expanded && environment.length > 6;
-        let visible = environment;
-        if (folded) visible = environment.slice(0, 5);
-        let label = t('showLess');
-        if (!expanded) label = t('showMore', { count: environment.length - 5 });
-        return (
-          <aside className="ui-extension-stack" aria-label={t('sessionPanel')}>
-            <PanelHeader
-              title={t('sessionPanel')}
-              actions={
-                presentation === 'overlay' && (
-                  <IconButton name="close" label={t('close')} onClick={dismissOverlay} />
-                )
-              }
-            />
-            <div className="ui-actions">
-              {activities
-                .filter((activity) => activity.count !== 0)
-                .map((activity) => (
-                  <span key={activity.id} className="ui-list-row">
-                    <Slot
-                      name="conversation.session.panel.activity.icon"
-                      entryKey={activity.id}
-                      fallback={<Icon name="activity" />}
-                    />
-                    {text(activity.title)} {activity.count}
-                  </span>
-                ))}
+      'extension-hosts',
+    )(function SessionPanel({ activities, environment, presentation, dismissOverlay, useSections, text, t }) {
+      const [expanded, setExpanded] = useState(false);
+      const sections = useSections((entries) => entries);
+      const owner = { presentation, dismissOverlay };
+      const folded = !expanded && environment.length > 6;
+      let visible = environment;
+      if (folded) visible = environment.slice(0, 5);
+      let label = t('showLess');
+      if (!expanded) label = t('showMore', { count: environment.length - 5 });
+      return (
+        <aside className="ui-extension-stack" aria-label={t('sessionPanel')}>
+          <PanelHeader
+            title={t('sessionPanel')}
+            actions={
+              presentation === 'overlay' && (
+                <IconButton name="close" label={t('close')} onClick={dismissOverlay} />
+              )
+            }
+          />
+          <div className="ui-actions">
+            {activities
+              .filter((activity) => activity.count !== 0)
+              .map((activity) => (
+                <span key={activity.id} className="ui-list-row">
+                  <Slot
+                    name="conversation.session.panel.activity.icon"
+                    entryKey={activity.id}
+                    fallback={<Icon name="activity" />}
+                  />
+                  {text(activity.title)} {activity.count}
+                </span>
+              ))}
+          </div>
+          <DisclosureRow
+            title={
+              <>
+                {t('environment')}
+                <Slot name="conversation.session.panel.section.actions" entryKey="environment" />
+              </>
+            }
+            open
+          >
+            <div className="ui-extension-stack">
+              {visible.map((row) => (
+                <DisclosureRow
+                  key={row.id}
+                  title={
+                    <>
+                      {text(row.label)}
+                      <span className="ui-truncate">{row.value}</span>
+                    </>
+                  }
+                >
+                  <Details title={text(row.label)} lines={[row.value]} />
+                </DisclosureRow>
+              ))}
+              {environment.length > 6 && (
+                <Fold
+                  expanded={expanded}
+                  label={label}
+                  name={label + ' · ' + t('environment')}
+                  onToggle={() => setExpanded(!expanded)}
+                />
+              )}
+              <Slot name="conversation.session.panel.environment.row" owner={owner} />
             </div>
+          </DisclosureRow>
+          {sections.map((entry) => (
             <DisclosureRow
+              className="ui-extension-section"
+              key={entry.identity}
               title={
                 <>
-                  {t('environment')}
-                  <Slot name="conversation.session.panel.section.actions" entryKey="environment" />
+                  {text(entry.metadata.label)}
+                  <Slot name="conversation.session.panel.section.actions" entryKey={entry.identity} />
                 </>
               }
               open
             >
-              <div className="ui-extension-stack">
-                {visible.map((row) => (
-                  <DisclosureRow
-                    key={row.id}
-                    title={
-                      <>
-                        {text(row.label)}
-                        <span className="ui-truncate">{row.value}</span>
-                      </>
-                    }
-                  >
-                    <Details title={text(row.label)} lines={[row.value]} />
-                  </DisclosureRow>
-                ))}
-                {environment.length > 6 && (
-                  <Fold
-                    expanded={expanded}
-                    label={label}
-                    name={label + ' · ' + t('environment')}
-                    onToggle={() => setExpanded(!expanded)}
-                  />
-                )}
-                <Slot name="conversation.session.panel.environment.row" owner={owner} />
+              <div className="ui-extension-section-content">
+                <Slot name="conversation.session.panel.section" only={entry.identity} owner={owner} />
               </div>
             </DisclosureRow>
-            {sections.map((entry) => (
-              <DisclosureRow
-                className="ui-extension-section"
-                key={entry.identity}
-                title={
-                  <>
-                    {text(entry.metadata.label)}
-                    <Slot name="conversation.session.panel.section.actions" entryKey={entry.identity} />
-                  </>
-                }
-                open
-              >
-                <div className="ui-extension-section-content">
-                  <Slot name="conversation.session.panel.section" only={entry.identity} owner={owner} />
-                </div>
-              </DisclosureRow>
-            ))}
-          </aside>
-        );
-      },
-      'extension-hosts',
-    ),
+          ))}
+        </aside>
+      );
+    }),
     {
       scope: 'session',
       slots: {},

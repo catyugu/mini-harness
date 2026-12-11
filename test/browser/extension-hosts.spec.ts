@@ -72,7 +72,7 @@ export function apply(ctx) {
     },
     append: (sessionId, workspaceId, body) => ctx.miniComposer.forScope({ kind: 'session', sessionId }, signal, workspaceId).insert(body),
     settings: () => ctx.miniSettings.open('review-connection'),
-  }), function Desk({ create, append, settings }) {
+  }), 'common')(function Desk({ create, append, settings }) {
     const [pair, setPair] = useState();
     const [view, setView] = useState({ kind: 'list' });
     const [shown, setShown] = useState(true);
@@ -88,7 +88,7 @@ export function apply(ctx) {
         jsx(SessionReview, { label: 'Second', sessionId: pair.second, workspaceId: pair.workspaceId, append }),
       ] }),
     ] });
-  }, 'common'), { key: 'review-desk' });
+  }), { key: 'review-desk' });
   ctx.miniSlots.register('sidebar.panellist', () => jsx(Icon, { name: 'plugin' }), { id: 'review-desk', metadata: { title: 'Review desk' } });
   ctx.miniSlots.register('settings.section', function Connection({ close }) {
     const [notice, setNotice] = useState('Provider ready');
@@ -120,13 +120,13 @@ export function apply(ctx) {
     const value = owner.getSnapshot();
     return { initialPath: value.target?.value.path ?? 'icon' };
   }
-  slots.register('contextMenu.icon', slots.bind(menuLease, function MenuIcon({ scope }) {
+  slots.register('contextMenu.icon', slots.bind(menuLease, 'common')(function MenuIcon({ scope }) {
     return jsx('span', { 'aria-hidden': true, children: stamp('contextMenu.icon', scope) });
-  }, 'common'), { key: 'review-file' });
-  slots.register('contextMenu.content', slots.bind(menuLease, function MenuContent({ target, scope, dismiss, initialPath }) {
+  }), { key: 'review-file' });
+  slots.register('contextMenu.content', slots.bind(menuLease, 'common')(function MenuContent({ target, scope, dismiss, initialPath }) {
     return jsx(Button, { role: 'menuitem', onClick: dismiss, 'data-menu-initial-path': initialPath,
       children: stamp('contextMenu.content', scope, target.kind === 'file' ? target.value.path : target.kind) });
-  }, 'common'), { key: 'file' });
+  }), { key: 'file' });
   slots.register('settings.remoteConnection.content', ({ scope, status, create, signal }) => jsxs('div', { children: [
     stamp('settings.remoteConnection.content', scope, status),
     jsx(Button, { onClick: () => create(signal), children: 'Request provider invitation' }),
@@ -166,9 +166,9 @@ export function apply(ctx) {
   ctx.effect(() => () => { delete document.body.dataset.extensionBindings; });
   slots.register('sidechat.conversation', slots.bind((_owner, signal) => {
     count(1); signal.addEventListener('abort', () => count(-1), { once: true }); return {};
-  }, function Sidechat({ scope, workspaceId }) { return jsxs('section', { children: [
+  }, 'common')(function Sidechat({ scope, workspaceId }) { return jsxs('section', { children: [
     stamp('sidechat.conversation', scope), jsx(Content, { scope, workspaceId, hideChrome: true, view: 'chat' }),
-  ] }); }, 'common'), { priority: 10 });
+  ] }); }), { priority: 10 });
   slots.register('sidebar.chat.conversation', ({ scope, workspaceId }) => jsxs('section', { children: [
     stamp('sidebar.chat.conversation', scope), jsx(Content, { scope, workspaceId, hideChrome: true, view: 'chat' }),
   ] }), { priority: 10 });

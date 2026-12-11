@@ -16,55 +16,54 @@ function setup(ctx: Context) {
       save: configuration.save,
       restore: configuration.restore,
     }),
-    function ApprovalConfiguration({ signal, useConfig, save, restore, t, formatError }) {
-      const state = useConfig((value) => value);
-      return (
-        <ConfigurationForm
-          formatError={formatError}
-          snapshot={state}
-          signal={signal}
-          disabled={!state.editable}
-          reason={state.reason}
-          restore={restore}
-          labels={{ save: t('saveConfiguration'), saved: t('saved'), restore: t('restore') }}
-          save={(data, version) =>
-            save(
-              {
-                defaultMode: data.get('defaultMode') === 'automatic' ? 'automatic' : 'standard',
-                timeoutMs: Number(data.get('timeoutMs')),
-              },
-              version,
-            )
-          }
-        >
-          {(config) => (
-            <>
-              <Field label={t('defaultMode')}>
-                <Select
-                  signal={signal}
-                  label={t('defaultMode')}
-                  name="defaultMode"
-                  defaultValue={config.defaultMode}
-                  options={(['standard', 'automatic'] as const).map((value) => ({ value, label: t(value) }))}
-                />
-              </Field>
-              <Field label={t('timeout')}>
-                <input
-                  type="number"
-                  name="timeoutMs"
-                  required
-                  min={approvalTimeout.minimum}
-                  max={approvalTimeout.maximum}
-                  defaultValue={config.timeoutMs}
-                />
-              </Field>
-            </>
-          )}
-        </ConfigurationForm>
-      );
-    },
     'approval-settings',
-  );
+  )(function ApprovalConfiguration({ signal, useConfig, save, restore, t, formatError }) {
+    const state = useConfig((value) => value);
+    return (
+      <ConfigurationForm
+        formatError={formatError}
+        snapshot={state}
+        signal={signal}
+        disabled={!state.editable}
+        reason={state.reason}
+        restore={restore}
+        labels={{ save: t('saveConfiguration'), saved: t('saved'), restore: t('restore') }}
+        save={(data, version) =>
+          save(
+            {
+              defaultMode: data.get('defaultMode') === 'automatic' ? 'automatic' : 'standard',
+              timeoutMs: Number(data.get('timeoutMs')),
+            },
+            version,
+          )
+        }
+      >
+        {(config) => (
+          <>
+            <Field label={t('defaultMode')}>
+              <Select
+                signal={signal}
+                label={t('defaultMode')}
+                name="defaultMode"
+                defaultValue={config.defaultMode}
+                options={(['standard', 'automatic'] as const).map((value) => ({ value, label: t(value) }))}
+              />
+            </Field>
+            <Field label={t('timeout')}>
+              <input
+                type="number"
+                name="timeoutMs"
+                required
+                min={approvalTimeout.minimum}
+                max={approvalTimeout.maximum}
+                defaultValue={config.timeoutMs}
+              />
+            </Field>
+          </>
+        )}
+      </ConfigurationForm>
+    );
+  });
   ctx.miniSlots.register('plugins.row.config', View, { key: configuration.id });
 }
 export default { inject: ['miniSlots', 'miniConfig', 'locale'], apply: setup };

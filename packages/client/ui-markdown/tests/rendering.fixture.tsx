@@ -76,21 +76,20 @@ async function start() {
     'root',
     slots.bind(
       (_owner: Observable<SlotViewProps<'root'>>) => ({ hooks: { source } }),
-      ({ useSource }) => {
-        const value = useSource((value) => value);
-        return (
-          <>
-            <section id="markdown-main">
-              <Markdown {...value} Fence={Fence} />
-            </section>
-            <section id="markdown-localized">
-              <Markdown text={'```\ncode\n```\n\n| A |\n|---|\n| B |'} />
-            </section>
-          </>
-        );
-      },
       'common',
-    ),
+    )(({ useSource }) => {
+      const value = useSource((value) => value);
+      return (
+        <>
+          <section id="markdown-main">
+            <Markdown {...value} Fence={Fence} />
+          </section>
+          <section id="markdown-localized">
+            <Markdown text={'```\ncode\n```\n\n| A |\n|---|\n| B |'} />
+          </section>
+        </>
+      );
+    }),
     { children: { 'markdown.fixture.fence': { kind: 'hoc', scope: 'session' } } },
   );
   async function publish() {

@@ -52,7 +52,7 @@ export function apply(ctx) {
       const second = await ctx.miniSessions.create(workspaceId, { message: 'Second source', attachments: [] });
       return { workspaceId, first: first.id, second: second.id };
     },
-  }), function Pair({ Content, Compact, create }) {
+  }), 'common')(function Pair({ Content, Compact, create }) {
     const [pair, setPair] = useState();
     const [firstVisible, setFirstVisible] = useState(true);
     if (!pair) return jsx('button', {
@@ -77,7 +77,7 @@ export function apply(ctx) {
         }),
       ],
     });
-  }, 'common'), { key: 'conversation', priority: 10 });
+  }), { key: 'conversation', priority: 10 });
 }
 `,
       );
@@ -363,7 +363,7 @@ export function apply(ctx) {
       miniComposer.setText('Replacement view input');
       await miniComposer.send();
     },
-  }), function Replacement({ signal, useSession, useModels, send }) {
+  }), 'common')(function Replacement({ signal, useSession, useModels, send }) {
     const response = useSession(value => value?.data?.timeline.findLast(
       entry => entry.type === 'message' && entry.role === 'assistant',
     )?.content[0]?.text);
@@ -375,7 +375,7 @@ export function apply(ctx) {
       } }),
       jsx('output', { children: response }),
     ] });
-  }, 'common'), { key: 'conversation' });
+  }), { key: 'conversation' });
 }
 `,
       );

@@ -52,39 +52,35 @@ const setup = (ctx: Context) => {
   });
   update();
 
-  const View = ctx.miniSlots.bind(
-    (owner: Observable<SlotProps<'conversation.input.left'>>, signal) => {
-      const listing = resources.follow(
-        {
-          getSnapshot: () => {
-            const { workspaceId, scope } = owner.getSnapshot();
-            if (workspaceId)
-              return { workspaceId, sessionId: scope.kind === 'session' ? scope.sessionId : undefined };
-          },
-          subscribe: owner.subscribe,
-        },
-        signal,
-      );
-      return {
-        choose() {
+  const View = ctx.miniSlots.bind((owner: Observable<SlotProps<'conversation.input.left'>>, signal) => {
+    const listing = resources.follow(
+      {
+        getSnapshot: () => {
           const { workspaceId, scope } = owner.getSnapshot();
-          void listing.refresh().then(
-            () => {
-              if (!signal.aborted && owner.getSnapshot().workspaceId === workspaceId)
-                ctx.miniComposer.forScope(scope, signal, workspaceId).insert('/skill:');
-            },
-            (error) => {
-              if (!signal.aborted) ctx.logger.warn(error);
-            },
-          );
+          if (workspaceId)
+            return { workspaceId, sessionId: scope.kind === 'session' ? scope.sessionId : undefined };
         },
-      };
-    },
-    function SkillPicker({ workspaceId, choose, t }) {
-      return <IconButton name="skills" label={t('chooseSkill')} hidden={!workspaceId} onClick={choose} />;
-    },
-    'skills',
-  );
+        subscribe: owner.subscribe,
+      },
+      signal,
+    );
+    return {
+      choose() {
+        const { workspaceId, scope } = owner.getSnapshot();
+        void listing.refresh().then(
+          () => {
+            if (!signal.aborted && owner.getSnapshot().workspaceId === workspaceId)
+              ctx.miniComposer.forScope(scope, signal, workspaceId).insert('/skill:');
+          },
+          (error) => {
+            if (!signal.aborted) ctx.logger.warn(error);
+          },
+        );
+      },
+    };
+  }, 'skills')(function SkillPicker({ workspaceId, choose, t }) {
+    return <IconButton name="skills" label={t('chooseSkill')} hidden={!workspaceId} onClick={choose} />;
+  });
   ctx.miniSlots.register('conversation.input.left', View, { id: 'skills' });
   ctx.miniProjections.register('plugins', { sync: () => resources.invalidate() });
 };

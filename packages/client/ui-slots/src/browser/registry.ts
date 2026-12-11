@@ -113,12 +113,11 @@ export class SlotRegistry {
 
   bind<P extends object, I extends Injection, N extends LocaleNamespace>(
     inject: (owner: Observable<P>, viewSignal: AbortSignal) => I,
-    View: BindingView<P, I, N>,
     namespace: N,
-  ): FunctionComponent<NoInfer<P>> {
+  ): (View: BindingView<P, I, N>) => FunctionComponent<P> {
     const locale = this.locale;
     if (!locale) throw new Error('A localized view requires the locale service');
-    return bindView(inject, View, { face: locale, namespace });
+    return (View) => bindView(inject, View, { face: locale, namespace });
   }
 
   outlet<N extends SlotName>(name: N): Observable<readonly SlotView<SlotProps<N>, SlotMetadata<N>>[]> {

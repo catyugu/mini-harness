@@ -145,86 +145,82 @@ function setup(ctx: Context) {
       },
     };
   }
-  const Output = slots.bind(
-    (owner: Observable<OutputProps>, viewSignal) => {
-      const output = createOutput({ ...owner.getSnapshot(), signal: viewSignal });
-      const load = () => void output.load(owner.getSnapshot().task.outputCursor);
-      load();
-      const unwatch = owner.subscribe(load);
-      viewSignal.addEventListener('abort', unwatch, { once: true });
-      return {
-        hooks: { content: output, labels: slots.outlet('tool.call.toolview') },
-        copy(value: string) {
-          const identity = composerIdentity(owner.getSnapshot().scope);
-          void navigator.clipboard.writeText(value).catch((error) => {
-            if (!viewSignal.aborted) ctx.emit('conversation/feedback', error, identity);
-          });
-        },
-      };
-    },
-    function Output({ task, useContent, useLabels, copy, t, formatError }) {
-      const content = useContent((value) => value);
-      const labels = useLabels((value) => value);
-      const output = useRef<HTMLPreElement>(null);
-      const following = useRef(true);
-      const command = toolLabel(labels, task, 'input') ?? JSON.stringify(task.arguments, null, 2);
-      const fallback =
-        task.result?.content.join('\n') ||
-        task.progress?.content?.flatMap((part) => (part.type === 'text' ? [part.text] : [])).join('\n');
-      const text = content.output || fallback || (live(task) ? t('waitingOutput') : t('noOutput'));
-      const warning = [
-        content.truncated ? t('truncated') : '',
-        toolLabel(labels, task, 'diagnostics'),
-        content.error === undefined ? task.error : formatError(content.error),
-      ]
-        .filter(Boolean)
-        .join(' · ');
-      useLayoutEffect(() => {
-        if (following.current && output.current) output.current.scrollTop = output.current.scrollHeight;
-      }, [text]);
-      return (
-        <div className="task-detail code-block">
-          <div className="task-input" hidden={!command}>
-            <pre>{command}</pre>
-            <Button
-              variant="quiet"
-              aria-label={t('copyInput')}
-              title={t('copyInput')}
-              onClick={() => copy(command)}
-            >
-              {t('copy')}
-            </Button>
-          </div>
-          <div className="task-output-heading">
-            <span>{t('output')}</span>
-            <Button
-              variant="quiet"
-              aria-label={t('copyOutput')}
-              title={t('copyOutput')}
-              onClick={() => copy(text)}
-            >
-              {t('copy')}
-            </Button>
-          </div>
-          <p className="task-notice" role="status">
-            {warning}
-          </p>
-          <pre
-            className="task-output"
-            aria-label={t('taskOutput')}
-            ref={output}
-            onScroll={({ currentTarget }) => {
-              following.current =
-                currentTarget.scrollHeight - currentTarget.scrollTop - currentTarget.clientHeight < 16;
-            }}
+  const Output = slots.bind((owner: Observable<OutputProps>, viewSignal) => {
+    const output = createOutput({ ...owner.getSnapshot(), signal: viewSignal });
+    const load = () => void output.load(owner.getSnapshot().task.outputCursor);
+    load();
+    const unwatch = owner.subscribe(load);
+    viewSignal.addEventListener('abort', unwatch, { once: true });
+    return {
+      hooks: { content: output, labels: slots.outlet('tool.call.toolview') },
+      copy(value: string) {
+        const identity = composerIdentity(owner.getSnapshot().scope);
+        void navigator.clipboard.writeText(value).catch((error) => {
+          if (!viewSignal.aborted) ctx.emit('conversation/feedback', error, identity);
+        });
+      },
+    };
+  }, 'background')(function Output({ task, useContent, useLabels, copy, t, formatError }) {
+    const content = useContent((value) => value);
+    const labels = useLabels((value) => value);
+    const output = useRef<HTMLPreElement>(null);
+    const following = useRef(true);
+    const command = toolLabel(labels, task, 'input') ?? JSON.stringify(task.arguments, null, 2);
+    const fallback =
+      task.result?.content.join('\n') ||
+      task.progress?.content?.flatMap((part) => (part.type === 'text' ? [part.text] : [])).join('\n');
+    const text = content.output || fallback || (live(task) ? t('waitingOutput') : t('noOutput'));
+    const warning = [
+      content.truncated ? t('truncated') : '',
+      toolLabel(labels, task, 'diagnostics'),
+      content.error === undefined ? task.error : formatError(content.error),
+    ]
+      .filter(Boolean)
+      .join(' · ');
+    useLayoutEffect(() => {
+      if (following.current && output.current) output.current.scrollTop = output.current.scrollHeight;
+    }, [text]);
+    return (
+      <div className="task-detail code-block">
+        <div className="task-input" hidden={!command}>
+          <pre>{command}</pre>
+          <Button
+            variant="quiet"
+            aria-label={t('copyInput')}
+            title={t('copyInput')}
+            onClick={() => copy(command)}
           >
-            {text}
-          </pre>
+            {t('copy')}
+          </Button>
         </div>
-      );
-    },
-    'background',
-  );
+        <div className="task-output-heading">
+          <span>{t('output')}</span>
+          <Button
+            variant="quiet"
+            aria-label={t('copyOutput')}
+            title={t('copyOutput')}
+            onClick={() => copy(text)}
+          >
+            {t('copy')}
+          </Button>
+        </div>
+        <p className="task-notice" role="status">
+          {warning}
+        </p>
+        <pre
+          className="task-output"
+          aria-label={t('taskOutput')}
+          ref={output}
+          onScroll={({ currentTarget }) => {
+            following.current =
+              currentTarget.scrollHeight - currentTarget.scrollTop - currentTarget.clientHeight < 16;
+          }}
+        >
+          {text}
+        </pre>
+      </div>
+    );
+  });
 
   const TaskRow = slots.bind(
     (
@@ -243,59 +239,58 @@ function setup(ctx: Context) {
         }
       },
     }),
-    function TaskRow({ task, scope, signal, now, expanded, toggle, useLabels, Output, cancel, t }) {
-      const labels = useLabels((value) => value);
-      const [cancelling, setCancelling] = useState(false);
-      const title = label(labels, task);
-      let tone = statusTone[task.state];
-      if (task.cancellationRequested && live(task)) tone = 'warning';
-      else if (task.state === 'completed' && failedTool(task)) tone = 'danger';
-      return (
-        <DisclosureRow
-          className="task-item"
-          open={expanded}
-          onToggle={({ currentTarget }) => toggle(currentTarget.open)}
-          title={
-            <>
-              <span className="ui-status-dot" aria-hidden="true" data-tone={tone} />
-              <span className="task-kind ui-meta" hidden={task.name === title}>
-                {task.name}
-              </span>
-              <span className="ui-fill ui-truncate" title={title}>
-                {title}
-              </span>
-              <span className="task-state ui-meta">{statusLabel(labels, task, t)}</span>
-              <time>{duration(task, now, t)}</time>
-              {live(task) && (
-                <Button
-                  variant="quiet"
-                  className="task-cancel"
-                  title={t('cancelTask')}
-                  aria-label={t('cancelNamed', { name: title })}
-                  disabled={cancelling || task.cancellationRequested}
-                  onClick={async (event) => {
-                    event.preventDefault();
-                    if (signal.aborted || task.cancellationRequested || cancelling) return;
-                    setCancelling(true);
-                    try {
-                      await cancel();
-                    } finally {
-                      if (!signal.aborted) setCancelling(false);
-                    }
-                  }}
-                >
-                  <Icon name="stop" />
-                </Button>
-              )}
-            </>
-          }
-        >
-          {expanded && <Output task={task} scope={scope} signal={signal} />}
-        </DisclosureRow>
-      );
-    },
     'background',
-  );
+  )(function TaskRow({ task, scope, signal, now, expanded, toggle, useLabels, Output, cancel, t }) {
+    const labels = useLabels((value) => value);
+    const [cancelling, setCancelling] = useState(false);
+    const title = label(labels, task);
+    let tone = statusTone[task.state];
+    if (task.cancellationRequested && live(task)) tone = 'warning';
+    else if (task.state === 'completed' && failedTool(task)) tone = 'danger';
+    return (
+      <DisclosureRow
+        className="task-item"
+        open={expanded}
+        onToggle={({ currentTarget }) => toggle(currentTarget.open)}
+        title={
+          <>
+            <span className="ui-status-dot" aria-hidden="true" data-tone={tone} />
+            <span className="task-kind ui-meta" hidden={task.name === title}>
+              {task.name}
+            </span>
+            <span className="ui-fill ui-truncate" title={title}>
+              {title}
+            </span>
+            <span className="task-state ui-meta">{statusLabel(labels, task, t)}</span>
+            <time>{duration(task, now, t)}</time>
+            {live(task) && (
+              <Button
+                variant="quiet"
+                className="task-cancel"
+                title={t('cancelTask')}
+                aria-label={t('cancelNamed', { name: title })}
+                disabled={cancelling || task.cancellationRequested}
+                onClick={async (event) => {
+                  event.preventDefault();
+                  if (signal.aborted || task.cancellationRequested || cancelling) return;
+                  setCancelling(true);
+                  try {
+                    await cancel();
+                  } finally {
+                    if (!signal.aborted) setCancelling(false);
+                  }
+                }}
+              >
+                <Icon name="stop" />
+              </Button>
+            )}
+          </>
+        }
+      >
+        {expanded && <Output task={task} scope={scope} signal={signal} />}
+      </DisclosureRow>
+    );
+  });
 
   const Tasks = slots.bind(
     (owner: Observable<SlotViewProps<'session'> & { taskId?: string }>, signal) => ({
@@ -305,157 +300,154 @@ function setup(ctx: Context) {
       },
       TaskRow,
     }),
-    function Tasks({ signal, scope, taskId, useData, useLabels, TaskRow, t, formatError }) {
-      const { data, error: notice } = useData((value) => value);
-      const tasks = data?.tasks ?? [];
-      const labels = useLabels((value) => value);
-      const receipt = tasks.find((task) => task.id === taskId);
-      const panelId = useId();
-      const { trigger, panel, hide } = usePopover(signal, placement);
-      const [expanded, setExpanded] = useState<string>();
-      const [finishedOpen, setFinishedOpen] = useState<boolean>();
-      const [dismissed, setDismissed] = useState<ReadonlySet<string>>(new Set());
-      const [open, setOpen] = useState(false);
-      const [now, setNow] = useState(Date.now);
-      useEffect(() => {
-        if (!open) return;
-        const timer = setInterval(() => setNow(Date.now()), 1000);
-        return () => clearInterval(timer);
-      }, [open]);
-      const pending = tasks.filter(live);
-      const settled = tasks.filter((task) => !live(task) && !dismissed.has(task.id));
-      const finished = finishedOpen ?? !pending.length;
-      useLayoutEffect(() => {
-        if (open && receipt && !live(receipt)) setFinishedOpen(true);
-      }, [open, receipt?.id, receipt?.state]);
-      const total = pending.length + settled.length;
-      const hidden = !taskId && !total && !notice;
-      useLayoutEffect(() => {
-        if (hidden) hide();
-      }, [hidden]);
-      const rows = (items: readonly Work[]) =>
-        items.map((task) => (
-          <TaskRow
-            key={task.id}
-            task={task}
-            scope={scope}
-            signal={signal}
-            now={now}
-            expanded={task.id === expanded}
-            toggle={(next) =>
-              setExpanded((previous) => {
-                if (next) return task.id;
-                if (previous !== task.id) return previous;
-              })
-            }
-          />
-        ));
-      let caption = t(total === 1 ? 'taskCount' : 'tasksCount', { count: total });
-      let receiptLabel = t('accepted');
-      if (taskId) caption = t('viewTask');
-      if (receipt) receiptLabel = label(labels, receipt) + ' · ' + statusLabel(labels, receipt, t);
-      return (
-        <div className={taskId ? 'task-receipt' : 'background-tasks'} hidden={hidden}>
-          {taskId && <span>{receiptLabel}</span>}
-          <button
-            ref={trigger}
-            type="button"
-            className="link-button ui-disclosure-trigger"
-            aria-label={taskId ? t('viewTask') : t('tasks')}
-            aria-expanded={false}
-            aria-controls={panelId}
-            popoverTarget={panelId}
-            title={t('runningFinished', { running: pending.length, finished: settled.length })}
-            data-tone={pending.length ? 'info' : 'neutral'}
-          >
-            <span>{caption}</span>
-            <Icon name="chevron" />
-          </button>
-          <div
-            ref={panel}
-            id={panelId}
-            className="background-task-list ui-popover"
-            popover="auto"
-            role="region"
-            aria-label={t('tasks')}
-            onToggle={(event) => {
-              if (event.target !== event.currentTarget) return;
-              const visible = event.currentTarget.matches(':popover-open');
-              setOpen(visible);
-              if (!visible) {
-                setExpanded(undefined);
-                return;
-              }
-              setNow(Date.now());
-              if (taskId) {
-                setDismissed((previous) => new Set([...previous].filter((id) => id !== taskId)));
-                if (receipt && !live(receipt)) setFinishedOpen(true);
-                setExpanded(taskId);
-              }
-            }}
-          >
-            <p className="task-notice" role="status">
-              {notice === undefined ? '' : formatError(notice)}
-            </p>
-            <section className="task-group" hidden={!pending.length}>
-              <PanelHeader title={t('running')} actions={<span>{pending.length}</span>} />
-              {rows(pending)}
-            </section>
-            <DisclosureRow
-              className="task-group"
-              hidden={!settled.length}
-              open={finished}
-              onToggle={({ currentTarget }) => {
-                if (currentTarget.open === finished) return;
-                setFinishedOpen(currentTarget.open);
-                if (!currentTarget.open && settled.some(({ id }) => id === expanded)) setExpanded(undefined);
-              }}
-              title={
-                <>
-                  <span className="ui-fill">{t('finishedCount', { count: settled.length })}</span>
-                  <Button
-                    variant="quiet"
-                    title={t('hideFinished')}
-                    onClick={(event) => {
-                      event.preventDefault();
-                      setDismissed(new Set([...dismissed, ...settled.map(({ id }) => id)]));
-                      setFinishedOpen(undefined);
-                      if (settled.some(({ id }) => id === expanded)) setExpanded(undefined);
-                    }}
-                  >
-                    {t('clear')}
-                  </Button>
-                </>
-              }
-            >
-              {finished && rows(settled)}
-            </DisclosureRow>
-          </div>
-        </div>
-      );
-    },
     'background',
-  );
+  )(function Tasks({ signal, scope, taskId, useData, useLabels, TaskRow, t, formatError }) {
+    const { data, error: notice } = useData((value) => value);
+    const tasks = data?.tasks ?? [];
+    const labels = useLabels((value) => value);
+    const receipt = tasks.find((task) => task.id === taskId);
+    const panelId = useId();
+    const { trigger, panel, hide } = usePopover(signal, placement);
+    const [expanded, setExpanded] = useState<string>();
+    const [finishedOpen, setFinishedOpen] = useState<boolean>();
+    const [dismissed, setDismissed] = useState<ReadonlySet<string>>(new Set());
+    const [open, setOpen] = useState(false);
+    const [now, setNow] = useState(Date.now);
+    useEffect(() => {
+      if (!open) return;
+      const timer = setInterval(() => setNow(Date.now()), 1000);
+      return () => clearInterval(timer);
+    }, [open]);
+    const pending = tasks.filter(live);
+    const settled = tasks.filter((task) => !live(task) && !dismissed.has(task.id));
+    const finished = finishedOpen ?? !pending.length;
+    useLayoutEffect(() => {
+      if (open && receipt && !live(receipt)) setFinishedOpen(true);
+    }, [open, receipt?.id, receipt?.state]);
+    const total = pending.length + settled.length;
+    const hidden = !taskId && !total && !notice;
+    useLayoutEffect(() => {
+      if (hidden) hide();
+    }, [hidden]);
+    const rows = (items: readonly Work[]) =>
+      items.map((task) => (
+        <TaskRow
+          key={task.id}
+          task={task}
+          scope={scope}
+          signal={signal}
+          now={now}
+          expanded={task.id === expanded}
+          toggle={(next) =>
+            setExpanded((previous) => {
+              if (next) return task.id;
+              if (previous !== task.id) return previous;
+            })
+          }
+        />
+      ));
+    let caption = t(total === 1 ? 'taskCount' : 'tasksCount', { count: total });
+    let receiptLabel = t('accepted');
+    if (taskId) caption = t('viewTask');
+    if (receipt) receiptLabel = label(labels, receipt) + ' · ' + statusLabel(labels, receipt, t);
+    return (
+      <div className={taskId ? 'task-receipt' : 'background-tasks'} hidden={hidden}>
+        {taskId && <span>{receiptLabel}</span>}
+        <button
+          ref={trigger}
+          type="button"
+          className="link-button ui-disclosure-trigger"
+          aria-label={taskId ? t('viewTask') : t('tasks')}
+          aria-expanded={false}
+          aria-controls={panelId}
+          popoverTarget={panelId}
+          title={t('runningFinished', { running: pending.length, finished: settled.length })}
+          data-tone={pending.length ? 'info' : 'neutral'}
+        >
+          <span>{caption}</span>
+          <Icon name="chevron" />
+        </button>
+        <div
+          ref={panel}
+          id={panelId}
+          className="background-task-list ui-popover"
+          popover="auto"
+          role="region"
+          aria-label={t('tasks')}
+          onToggle={(event) => {
+            if (event.target !== event.currentTarget) return;
+            const visible = event.currentTarget.matches(':popover-open');
+            setOpen(visible);
+            if (!visible) {
+              setExpanded(undefined);
+              return;
+            }
+            setNow(Date.now());
+            if (taskId) {
+              setDismissed((previous) => new Set([...previous].filter((id) => id !== taskId)));
+              if (receipt && !live(receipt)) setFinishedOpen(true);
+              setExpanded(taskId);
+            }
+          }}
+        >
+          <p className="task-notice" role="status">
+            {notice === undefined ? '' : formatError(notice)}
+          </p>
+          <section className="task-group" hidden={!pending.length}>
+            <PanelHeader title={t('running')} actions={<span>{pending.length}</span>} />
+            {rows(pending)}
+          </section>
+          <DisclosureRow
+            className="task-group"
+            hidden={!settled.length}
+            open={finished}
+            onToggle={({ currentTarget }) => {
+              if (currentTarget.open === finished) return;
+              setFinishedOpen(currentTarget.open);
+              if (!currentTarget.open && settled.some(({ id }) => id === expanded)) setExpanded(undefined);
+            }}
+            title={
+              <>
+                <span className="ui-fill">{t('finishedCount', { count: settled.length })}</span>
+                <Button
+                  variant="quiet"
+                  title={t('hideFinished')}
+                  onClick={(event) => {
+                    event.preventDefault();
+                    setDismissed(new Set([...dismissed, ...settled.map(({ id }) => id)]));
+                    setFinishedOpen(undefined);
+                    if (settled.some(({ id }) => id === expanded)) setExpanded(undefined);
+                  }}
+                >
+                  {t('clear')}
+                </Button>
+              </>
+            }
+          >
+            {finished && rows(settled)}
+          </DisclosureRow>
+        </div>
+      </div>
+    );
+  });
   slots.register('conversation.session.header.actions', Tasks, { id: 'tasks' });
 
   const Receipt = slots.bind(
     (_owner: Observable<ToolViewProps>) => ({ Tasks }),
-    ({ tool, signal, scope, Tasks }) => {
-      if (typeof tool.details?.workId === 'string')
-        return <Tasks taskId={tool.details.workId} signal={signal} scope={scope} />;
-      const content = tool.content?.flatMap((part) => (part.type === 'text' ? [part.text] : [])).join('\n');
-      return content && <pre className="code-block">{content}</pre>;
-    },
     'background',
-  );
+  )(({ tool, signal, scope, Tasks }) => {
+    if (typeof tool.details?.workId === 'string')
+      return <Tasks taskId={tool.details.workId} signal={signal} scope={scope} />;
+    const content = tool.content?.flatMap((part) => (part.type === 'text' ? [part.text] : [])).join('\n');
+    return content && <pre className="code-block">{content}</pre>;
+  });
   const Status = slots.bind(
     (_owner: Observable<ToolViewProps>) => ({}),
-    ({ tool, t, text }) => {
-      if (tool.details?.state === 'accepted') return <>{text({ en: en.accepted, zh: zh.accepted })}</>;
-      return <>{t(tool.state)}</>;
-    },
     'tools',
-  );
+  )(({ tool, t, text }) => {
+    if (tool.details?.state === 'accepted') return <>{text({ en: en.accepted, zh: zh.accepted })}</>;
+    return <>{t(tool.state)}</>;
+  });
   slots.register('tool.call.toolview', slots.factory('tool.call.card', { output: Receipt, status: Status }), {
     key: 'start_background',
     metadata: { title: { en: 'Start background task', zh: '启动后台任务' } },

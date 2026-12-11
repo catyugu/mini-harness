@@ -15,24 +15,23 @@ export function registerSendingModeView(ctx: Context) {
       hooks: { config },
       save: config.save,
     }),
-    function SendingSettings({ signal, useConfig, save, t, formatError }) {
-      const state = useConfig((value) => value);
-      return (
-        <SelectField
-          formatError={formatError}
-          signal={signal}
-          name="messageMode"
-          value={state.config.messageMode}
-          label={t('messageMode')}
-          description={t('description')}
-          options={messageModes.map((value) => ({ value, label: t(value) }))}
-          save={(messageMode) => save({ messageMode }, state.version)}
-          disabled={!state.editable}
-          reason={state.reason}
-        />
-      );
-    },
     'sending-mode',
-  );
+  )(function SendingSettings({ signal, useConfig, save, t, formatError }) {
+    const state = useConfig((value) => value);
+    return (
+      <SelectField
+        formatError={formatError}
+        signal={signal}
+        name="messageMode"
+        value={state.config.messageMode}
+        label={t('messageMode')}
+        description={t('description')}
+        options={messageModes.map((value) => ({ value, label: t(value) }))}
+        save={(messageMode) => save({ messageMode }, state.version)}
+        disabled={!state.editable}
+        reason={state.reason}
+      />
+    );
+  });
   ctx.miniSlots.register('settings.general.group.interaction.item', Settings, { id: config.id });
 }

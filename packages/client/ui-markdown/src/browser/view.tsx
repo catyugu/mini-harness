@@ -123,18 +123,17 @@ export function MarkdownView({
 export function bindMarkdown(slots: Context['miniSlots']) {
   const Bound = slots.bind(
     (_owner: Observable<{ markdown: MarkdownProps }>, viewSignal) => ({ viewSignal }),
-    function Markdown({ markdown, viewSignal, t, localeRevision }) {
-      return (
-        <MarkdownView
-          {...markdown}
-          t={t}
-          viewSignal={viewSignal}
-          {...(localeRevision === undefined ? {} : { localeRevision })}
-        />
-      );
-    },
     'markdown',
-  );
+  )(function Markdown({ markdown, viewSignal, t, localeRevision }) {
+    return (
+      <MarkdownView
+        {...markdown}
+        t={t}
+        viewSignal={viewSignal}
+        {...(localeRevision === undefined ? {} : { localeRevision })}
+      />
+    );
+  });
   return function Markdown(markdown: MarkdownProps) {
     return <Bound markdown={markdown} />;
   };

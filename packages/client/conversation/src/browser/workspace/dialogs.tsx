@@ -16,60 +16,59 @@ export function workspaceDialogs(ctx: Context, sessions: () => readonly { worksp
       (owner: Observable<DialogViewProps<WorkspaceRecord>>) => ({
         save: (name: string) => workspaces.rename(owner.getSnapshot().data.id, name),
       }),
-      function RenameWorkspace({ data, signal, close, save, t, formatError }) {
-        const [name, setName] = useState(data.name);
-        const [status, setStatus] = useState<unknown>();
-        const [saving, setSaving] = useState(false);
-        const field = useRef<HTMLInputElement>(null);
-        useEffect(() => field.current?.select(), []);
-        const disabled = saving || !name.trim() || name.trim() === data.name;
-        return (
-          <form
-            className="workspace-rename-form"
-            onSubmit={async (event) => {
-              event.preventDefault();
-              if (disabled || signal.aborted) return;
-              setSaving(true);
-              try {
-                await save(name.trim());
-                if (!signal.aborted) close();
-              } catch (error) {
-                if (!signal.aborted) setStatus(error);
-              } finally {
-                if (!signal.aborted) setSaving(false);
-              }
-            }}
-          >
-            <input
-              ref={field}
-              className="ui-input"
-              name="name"
-              required
-              maxLength={140}
-              autoComplete="off"
-              aria-label={t('workspaceName')}
-              value={name}
-              onChange={({ currentTarget }) => {
-                setName(currentTarget.value);
-                setStatus(undefined);
-              }}
-            />
-            <p className="form-error" role="status">
-              {status === undefined ? '' : formatError(status)}
-            </p>
-            <div className="ui-actions">
-              <Button variant="quiet" onClick={close}>
-                {t('cancel')}
-              </Button>
-              <Button variant="primary" type="submit" disabled={disabled}>
-                {t('rename')}
-              </Button>
-            </div>
-          </form>
-        );
-      },
       'conversation',
-    ),
+    )(function RenameWorkspace({ data, signal, close, save, t, formatError }) {
+      const [name, setName] = useState(data.name);
+      const [status, setStatus] = useState<unknown>();
+      const [saving, setSaving] = useState(false);
+      const field = useRef<HTMLInputElement>(null);
+      useEffect(() => field.current?.select(), []);
+      const disabled = saving || !name.trim() || name.trim() === data.name;
+      return (
+        <form
+          className="workspace-rename-form"
+          onSubmit={async (event) => {
+            event.preventDefault();
+            if (disabled || signal.aborted) return;
+            setSaving(true);
+            try {
+              await save(name.trim());
+              if (!signal.aborted) close();
+            } catch (error) {
+              if (!signal.aborted) setStatus(error);
+            } finally {
+              if (!signal.aborted) setSaving(false);
+            }
+          }}
+        >
+          <input
+            ref={field}
+            className="ui-input"
+            name="name"
+            required
+            maxLength={140}
+            autoComplete="off"
+            aria-label={t('workspaceName')}
+            value={name}
+            onChange={({ currentTarget }) => {
+              setName(currentTarget.value);
+              setStatus(undefined);
+            }}
+          />
+          <p className="form-error" role="status">
+            {status === undefined ? '' : formatError(status)}
+          </p>
+          <div className="ui-actions">
+            <Button variant="quiet" onClick={close}>
+              {t('cancel')}
+            </Button>
+            <Button variant="primary" type="submit" disabled={disabled}>
+              {t('rename')}
+            </Button>
+          </div>
+        </form>
+      );
+    }),
     'workspace-rename-dialog',
   );
 

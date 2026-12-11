@@ -29,28 +29,27 @@ function setup(ctx: Context) {
       hooks: { locale, config: configuration },
       select: (value: 'en' | 'zh') => locale.setLocale(value),
     }),
-    function Language({ signal, useLocale, useConfig, select, t, formatError }) {
-      const active = useLocale((value) => value.active);
-      const writable = useConfig((value) => value);
-      return (
-        <SelectField
-          formatError={formatError}
-          signal={signal}
-          name="language"
-          value={active}
-          save={select}
-          label={t('language')}
-          options={[
-            { value: 'en', label: 'English' },
-            { value: 'zh', label: '中文' },
-          ]}
-          disabled={!writable.editable}
-          reason={writable.reason}
-        />
-      );
-    },
     'common',
-  );
+  )(function Language({ signal, useLocale, useConfig, select, t, formatError }) {
+    const active = useLocale((value) => value.active);
+    const writable = useConfig((value) => value);
+    return (
+      <SelectField
+        formatError={formatError}
+        signal={signal}
+        name="language"
+        value={active}
+        save={select}
+        label={t('language')}
+        options={[
+          { value: 'en', label: 'English' },
+          { value: 'zh', label: '中文' },
+        ]}
+        disabled={!writable.editable}
+        reason={writable.reason}
+      />
+    );
+  });
   ctx.miniSlots.register('settings.general.group.display.item', Language, { id: 'locale', order: -20 });
 }
 export default { inject: ['miniSlots', 'miniConfig'], provide: ['locale'], apply: setup };

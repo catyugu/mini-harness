@@ -11,64 +11,62 @@ export function registerDeliverables(ctx: Context) {
     'deliverables.file',
     ctx.miniSlots.bind(
       (_owner: Observable<FactoryViewProps<'deliverables.file'>>) => ({}),
-      function DeliverableFile(props) {
-        const {
-          path,
-          actionUrl,
-          description,
-          presentation,
-          available,
-          pending,
-          onAction,
-          signal,
-          text,
-          t,
-          formatError,
-        } = props;
-        const [report, setReport] = useState<{ address: string; outcome: PresentedOpenOutcome }>();
-        const outcome = report?.address === actionUrl ? report.outcome : undefined;
-        const owner = { actionUrl, available, pending, onAction };
-        async function run(action: 'open' | 'reveal') {
-          const result = await onAction(action);
-          if (!signal.aborted && result.kind !== 'skipped')
-            setReport({ address: actionUrl, outcome: result });
-        }
-        return (
-          <article className="ui-extension-stack">
-            <PanelHeader
-              title={
-                <span className="ui-list-row">
-                  <FileTypeIcon path={path} />
-                  {path}
-                </span>
-              }
-              description={description && text(description)}
-            />
-            <fieldset className="ui-actions" disabled={!available || pending}>
-              <ActionButton
-                icon="external"
-                label={t('open')}
-                run={() => run('open')}
-                signal={signal}
-                failureLabel={formatError}
-              />
-              <ActionButton
-                icon="folder"
-                label={t('reveal')}
-                run={() => run('reveal')}
-                signal={signal}
-                failureLabel={formatError}
-              />
-              {presentation === 'delivery' && <Slot name="deliverables.file.actions" owner={owner} />}
-              {presentation === 'review' && <Slot name="deliverables.review.file.actions" owner={owner} />}
-            </fieldset>
-            {!available && <small>{t('unavailable')}</small>}
-            {outcome?.kind === 'failed' && <p role="alert">{text(outcome.failure)}</p>}
-          </article>
-        );
-      },
       'extension-hosts',
-    ),
+    )(function DeliverableFile(props) {
+      const {
+        path,
+        actionUrl,
+        description,
+        presentation,
+        available,
+        pending,
+        onAction,
+        signal,
+        text,
+        t,
+        formatError,
+      } = props;
+      const [report, setReport] = useState<{ address: string; outcome: PresentedOpenOutcome }>();
+      const outcome = report?.address === actionUrl ? report.outcome : undefined;
+      const owner = { actionUrl, available, pending, onAction };
+      async function run(action: 'open' | 'reveal') {
+        const result = await onAction(action);
+        if (!signal.aborted && result.kind !== 'skipped') setReport({ address: actionUrl, outcome: result });
+      }
+      return (
+        <article className="ui-extension-stack">
+          <PanelHeader
+            title={
+              <span className="ui-list-row">
+                <FileTypeIcon path={path} />
+                {path}
+              </span>
+            }
+            description={description && text(description)}
+          />
+          <fieldset className="ui-actions" disabled={!available || pending}>
+            <ActionButton
+              icon="external"
+              label={t('open')}
+              run={() => run('open')}
+              signal={signal}
+              failureLabel={formatError}
+            />
+            <ActionButton
+              icon="folder"
+              label={t('reveal')}
+              run={() => run('reveal')}
+              signal={signal}
+              failureLabel={formatError}
+            />
+            {presentation === 'delivery' && <Slot name="deliverables.file.actions" owner={owner} />}
+            {presentation === 'review' && <Slot name="deliverables.review.file.actions" owner={owner} />}
+          </fieldset>
+          {!available && <small>{t('unavailable')}</small>}
+          {outcome?.kind === 'failed' && <p role="alert">{text(outcome.failure)}</p>}
+        </article>
+      );
+    }),
     {
       scope: 'session',
       slots: {},

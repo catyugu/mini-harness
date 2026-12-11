@@ -47,20 +47,19 @@ export function apply(ctx: Context) {
           if ('onNativeUnavailable' in value) stale = value.onNativeUnavailable;
         },
       }),
-      ({ useBytes, fallback, keep }) => {
-        const { data, error } = useBytes((value) => value);
-        return (
-          <section aria-label={label}>
-            <p>
-              {label}: {data ? [...data].join(',') : String(error ?? 'Loading')}
-            </p>
-            {native && <Button onClick={fallback}>Use Office fallback</Button>}
-            {native && <Button onClick={keep}>Keep native callback</Button>}
-          </section>
-        );
-      },
       'common',
-    );
+    )(({ useBytes, fallback, keep }) => {
+      const { data, error } = useBytes((value) => value);
+      return (
+        <section aria-label={label}>
+          <p>
+            {label}: {data ? [...data].join(',') : String(error ?? 'Loading')}
+          </p>
+          {native && <Button onClick={fallback}>Use Office fallback</Button>}
+          {native && <Button onClick={keep}>Keep native callback</Button>}
+        </section>
+      );
+    });
   }
   const Native = viewer('Native Office', true);
   const action = ({ reload }: DocumentBodyOwner) => <Button onClick={reload}>Reload native Office</Button>;
@@ -95,13 +94,12 @@ export function apply(ctx: Context) {
         ctx.miniFileTree.open(slash < 0 ? '.' : resource.path.slice(0, slash), { workspaceId });
       },
     }),
-    ({ absolutePath, browse }) => (
-      <Button title={absolutePath} onClick={browse}>
-        Browse document parent
-      </Button>
-    ),
     'common',
-  );
+  )(({ absolutePath, browse }) => (
+    <Button title={absolutePath} onClick={browse}>
+      Browse document parent
+    </Button>
+  ));
   slots.register('sidebar.right.tab.document.actions', parent, { id: 'fixture.parent' });
   slots.register('sidebar.right.tab.document.unpreviewable', parent, { id: 'fixture.unavailable' });
   slots.register(
@@ -138,18 +136,17 @@ export function apply(ctx: Context) {
             ctx.miniFileTree.open('.', { workspaceId: session.workspaceId, sessionId: id });
         },
       }),
-      ({ useSessions, select, openSession }) => (
-        <div>
-          {useSessions((values) => values).map(({ id }) => (
-            <div key={id}>
-              <Button onClick={() => select(id)}>Select session {id}</Button>
-              <Button onClick={() => openSession(id)}>Files for {id}</Button>
-            </div>
-          ))}
-        </div>
-      ),
       'common',
-    ),
+    )(({ useSessions, select, openSession }) => (
+      <div>
+        {useSessions((values) => values).map(({ id }) => (
+          <div key={id}>
+            <Button onClick={() => select(id)}>Select session {id}</Button>
+            <Button onClick={() => openSession(id)}>Files for {id}</Button>
+          </div>
+        ))}
+      </div>
+    )),
     { id: 'fixture.session-files' },
   );
 
@@ -176,38 +173,37 @@ export function apply(ctx: Context) {
           });
         },
       }),
-      function Trees({ open }) {
-        const [left, setLeft] = useState(['docs']);
-        const [right, setRight] = useState<string[]>([]);
-        return (
-          <div>
-            <section aria-label="Left tree">
-              <Left
-                root="."
-                entries={entries}
-                expanded={left}
-                onToggle={(entry, expanded) =>
-                  setLeft(expanded ? [...left, entry.path] : left.filter((path) => path !== entry.path))
-                }
-                onOpen={open}
-              />
-            </section>
-            <section aria-label="Right tree">
-              <Right
-                root="."
-                entries={entries}
-                expanded={right}
-                onToggle={(entry, expanded) =>
-                  setRight(expanded ? [...right, entry.path] : right.filter((path) => path !== entry.path))
-                }
-                onOpen={open}
-              />
-            </section>
-          </div>
-        );
-      },
       'common',
-    ),
+    )(function Trees({ open }) {
+      const [left, setLeft] = useState(['docs']);
+      const [right, setRight] = useState<string[]>([]);
+      return (
+        <div>
+          <section aria-label="Left tree">
+            <Left
+              root="."
+              entries={entries}
+              expanded={left}
+              onToggle={(entry, expanded) =>
+                setLeft(expanded ? [...left, entry.path] : left.filter((path) => path !== entry.path))
+              }
+              onOpen={open}
+            />
+          </section>
+          <section aria-label="Right tree">
+            <Right
+              root="."
+              entries={entries}
+              expanded={right}
+              onToggle={(entry, expanded) =>
+                setRight(expanded ? [...right, entry.path] : right.filter((path) => path !== entry.path))
+              }
+              onOpen={open}
+            />
+          </section>
+        </div>
+      );
+    }),
     { key: 'fixture.files' },
   );
   slots.register(

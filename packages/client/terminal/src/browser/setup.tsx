@@ -58,14 +58,12 @@ function registerToolViews(ctx: Context) {
   const slots = ctx.miniSlots;
   const Output = slots.bind(
     (_owner: Observable<ToolViewProps>) => ({}),
-    ({ tool, t }) => renderResult(tool, t),
     'terminal',
-  );
+  )(({ tool, t }) => renderResult(tool, t));
   const Summary = slots.bind(
     (_owner: Observable<ToolViewProps>) => ({}),
-    ({ tool, t }) => renderExitCode(tool, t),
     'terminal',
-  );
+  )(({ tool, t }) => renderExitCode(tool, t));
   slots.register(
     'tool.call.toolview',
     slots.factory('tool.call.card', { output: Output, summary: Summary }),
@@ -91,9 +89,8 @@ function registerToolViews(ctx: Context) {
   );
   const TerminalOutput = slots.bind(
     (_owner: Observable<ToolViewProps>) => ({}),
-    ({ tool, t }) => renderTerminalOutput(tool, t),
     'terminal',
-  );
+  )(({ tool, t }) => renderTerminalOutput(tool, t));
   for (const name of ['terminal_send', 'terminal_read'])
     slots.register('tool.call.toolview', slots.factory('tool.call.card', { output: TerminalOutput }), {
       key: name,

@@ -17,72 +17,71 @@ export function registerConfiguration(ctx: Context) {
       save: configuration.save,
       restore: configuration.restore,
     }),
-    function SubagentConfiguration({ signal, scope, useConfig, Picker, save, restore, t, formatError }) {
-      const state = useConfig((value) => value);
-      const [choice, select] = useState(state.config.model);
-      const limits = [
-        ['maxDepth', childLimits.maxDepth],
-        ['maxParallel', childLimits.maxParallel],
-      ] as const;
-      return (
-        <ConfigurationForm
-          formatError={formatError}
-          snapshot={state}
-          accepted={(config) => select(config.model)}
-          className="subagent-config"
-          signal={signal}
-          disabled={!state.editable}
-          reason={state.reason}
-          restore={restore}
-          labels={{ save: t('saveConfiguration'), saved: t('saved'), restore: t('restore') }}
-          save={(data, version) =>
-            save(
-              {
-                maxDepth: Number(data.get('maxDepth')),
-                maxParallel: Number(data.get('maxParallel')),
-                model: choice,
-              },
-              version,
-            )
-          }
-        >
-          {(config) => (
-            <>
-              <section className="ui-section">
-                <PanelHeader title={t('runLimits')} />
-                {limits.map(([id, { minimum, maximum }]) => (
-                  <Field key={id} label={t(id)}>
-                    <input
-                      type="number"
-                      name={id}
-                      min={minimum}
-                      max={maximum}
-                      required
-                      defaultValue={config[id]}
-                    />
-                  </Field>
-                ))}
-              </section>
-              <section className="ui-section">
-                <PanelHeader title={t('modelSelection')} />
-                <div className="ui-field">
-                  <Picker
-                    signal={signal}
-                    scope={scope}
-                    choice={choice}
-                    select={select}
-                    clear={() => select(null)}
-                    label={t('childModel')}
-                    emptyLabel={t('inheritModel')}
-                  />
-                </div>
-              </section>
-            </>
-          )}
-        </ConfigurationForm>
-      );
-    },
     'subagents',
-  );
+  )(function SubagentConfiguration({ signal, scope, useConfig, Picker, save, restore, t, formatError }) {
+    const state = useConfig((value) => value);
+    const [choice, select] = useState(state.config.model);
+    const limits = [
+      ['maxDepth', childLimits.maxDepth],
+      ['maxParallel', childLimits.maxParallel],
+    ] as const;
+    return (
+      <ConfigurationForm
+        formatError={formatError}
+        snapshot={state}
+        accepted={(config) => select(config.model)}
+        className="subagent-config"
+        signal={signal}
+        disabled={!state.editable}
+        reason={state.reason}
+        restore={restore}
+        labels={{ save: t('saveConfiguration'), saved: t('saved'), restore: t('restore') }}
+        save={(data, version) =>
+          save(
+            {
+              maxDepth: Number(data.get('maxDepth')),
+              maxParallel: Number(data.get('maxParallel')),
+              model: choice,
+            },
+            version,
+          )
+        }
+      >
+        {(config) => (
+          <>
+            <section className="ui-section">
+              <PanelHeader title={t('runLimits')} />
+              {limits.map(([id, { minimum, maximum }]) => (
+                <Field key={id} label={t(id)}>
+                  <input
+                    type="number"
+                    name={id}
+                    min={minimum}
+                    max={maximum}
+                    required
+                    defaultValue={config[id]}
+                  />
+                </Field>
+              ))}
+            </section>
+            <section className="ui-section">
+              <PanelHeader title={t('modelSelection')} />
+              <div className="ui-field">
+                <Picker
+                  signal={signal}
+                  scope={scope}
+                  choice={choice}
+                  select={select}
+                  clear={() => select(null)}
+                  label={t('childModel')}
+                  emptyLabel={t('inheritModel')}
+                />
+              </div>
+            </section>
+          </>
+        )}
+      </ConfigurationForm>
+    );
+  });
   ctx.miniSlots.register('plugins.row.config', View, { key: configuration.id });
 }

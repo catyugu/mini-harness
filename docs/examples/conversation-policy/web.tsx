@@ -25,27 +25,26 @@ export function apply(ctx: Context) {
         hooks: { config: form },
         save: form.save,
       }),
-      function Policy({ useConfig, save, t, signal, formatError }) {
-        const state = useConfig((value) => value);
-        return (
-          <SelectField
-            signal={signal}
-            name="mode"
-            label={t('label')}
-            value={state.config.mode}
-            disabled={!state.editable}
-            reason={state.reason}
-            formatError={formatError}
-            save={(mode) => save({ mode }, state.version)}
-            options={[
-              { value: 'read-only', label: t('readOnly') },
-              { value: 'standard', label: t('standard') },
-            ]}
-          />
-        );
-      },
       'example-policy',
-    ),
+    )(function Policy({ useConfig, save, t, signal, formatError }) {
+      const state = useConfig((value) => value);
+      return (
+        <SelectField
+          signal={signal}
+          name="mode"
+          label={t('label')}
+          value={state.config.mode}
+          disabled={!state.editable}
+          reason={state.reason}
+          formatError={formatError}
+          save={(mode) => save({ mode }, state.version)}
+          options={[
+            { value: 'read-only', label: t('readOnly') },
+            { value: 'standard', label: t('standard') },
+          ]}
+        />
+      );
+    }),
     { priority: 10 },
   );
 }

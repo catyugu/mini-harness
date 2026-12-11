@@ -115,49 +115,44 @@ export function registerComposer(ctx: Context) {
         remove: () => model.removeAttachment(owner.getSnapshot().index),
       };
     },
-    ({ file, useTarget, open, remove, t }) => {
-      const target = useTarget((value) => value);
-      return (
-        <div className="attachment">
-          <FileAttachment
-            file={{ ...file, size: decodedSize(file.data) }}
-            data={file.data}
-            open={target ? open : undefined}
-            popup={target && target !== 'tab' ? 'dialog' : undefined}
-            t={t}
-          />
-          <IconButton name="close" label={t('removeFile', { name: file.name })} onClick={remove} />
-        </div>
-      );
-    },
     'conversation',
-  );
+  )(({ file, useTarget, open, remove, t }) => {
+    const target = useTarget((value) => value);
+    return (
+      <div className="attachment">
+        <FileAttachment
+          file={{ ...file, size: decodedSize(file.data) }}
+          data={file.data}
+          open={target ? open : undefined}
+          popup={target && target !== 'tab' ? 'dialog' : undefined}
+          t={t}
+        />
+        <IconButton name="close" label={t('removeFile', { name: file.name })} onClick={remove} />
+      </div>
+    );
+  });
   slots.register(
     'conversation.input.attachments',
-    slots.bind(
-      (owner: Observable<ComposerViewProps>, signal) => {
-        const { scope, workspaceId } = owner.getSnapshot();
-        return { hooks: { draft: ctx.miniComposer.forScope(scope, signal, workspaceId) }, Attachment };
-      },
-      ({ workspaceId, scope, signal, useDraft, Attachment }) => {
-        const files = useDraft((draft) => draft.attachments);
-        return (
-          <div className="attachments" hidden={!files.length}>
-            {files.map((file, index) => (
-              <Attachment
-                key={file.key}
-                file={file}
-                index={index}
-                workspaceId={workspaceId}
-                scope={scope}
-                signal={signal}
-              />
-            ))}
-          </div>
-        );
-      },
-      'conversation',
-    ),
+    slots.bind((owner: Observable<ComposerViewProps>, signal) => {
+      const { scope, workspaceId } = owner.getSnapshot();
+      return { hooks: { draft: ctx.miniComposer.forScope(scope, signal, workspaceId) }, Attachment };
+    }, 'conversation')(({ workspaceId, scope, signal, useDraft, Attachment }) => {
+      const files = useDraft((draft) => draft.attachments);
+      return (
+        <div className="attachments" hidden={!files.length}>
+          {files.map((file, index) => (
+            <Attachment
+              key={file.key}
+              file={file}
+              index={index}
+              workspaceId={workspaceId}
+              scope={scope}
+              signal={signal}
+            />
+          ))}
+        </div>
+      );
+    }),
     {},
   );
   ctx.miniComposer.command({
@@ -174,18 +169,17 @@ export function registerComposer(ctx: Context) {
     'conversation.input.left',
     slots.bind(
       (_owner: Observable<ComposerViewProps>) => ({}),
-      ({ t }) => (
-        <IconButton
-          name="attach"
-          label={t('attachFiles')}
-          onClick={({ currentTarget }) => {
-            const input = currentTarget.form?.elements.namedItem('attachments');
-            if (input instanceof HTMLInputElement) input.click();
-          }}
-        />
-      ),
       'conversation',
-    ),
+    )(({ t }) => (
+      <IconButton
+        name="attach"
+        label={t('attachFiles')}
+        onClick={({ currentTarget }) => {
+          const input = currentTarget.form?.elements.namedItem('attachments');
+          if (input instanceof HTMLInputElement) input.click();
+        }}
+      />
+    )),
     { id: 'attachments', order: -10 },
   );
   slots.register(
@@ -199,13 +193,12 @@ export function registerComposer(ctx: Context) {
     'conversation.input.placeholder',
     slots.bind(
       (_owner: Observable<ComposerViewProps & { matched: true }>) => ({}),
-      ({ t }) => (
-        <span className="composer-placeholder" aria-hidden="true">
-          {t('promptPlaceholder')}
-        </span>
-      ),
       'conversation',
-    ),
+    )(({ t }) => (
+      <span className="composer-placeholder" aria-hidden="true">
+        {t('promptPlaceholder')}
+      </span>
+    )),
     { id: 'default', priority: -100, select: () => true as const },
   );
   slots.registerFactory(
@@ -227,206 +220,198 @@ export function registerComposer(ctx: Context) {
   });
   slots.register(
     'conversation.input.activity',
-    slots.bind(
-      (owner: Observable<SlotProps<'conversation.input.activity'>>, signal) => {
-        const { scope } = owner.getSnapshot();
-        const session = scope.kind === 'session' ? sessions.acquire(scope.sessionId, signal) : undefined;
-        return {
-          hooks: { session: session ?? emptySession },
-          cancel: () => {
-            void session?.cancel().catch((error) => {
-              if (!signal.aborted) ctx.emit('conversation/feedback', error, session.id);
-            });
-          },
-        };
-      },
-      ({ showStop, disabled, useSession, cancel, t }) => {
-        const operation = useSession((value) => value?.operation);
-        return showStop ? (
-          <IconButton
-            name="stop"
-            label={t('stopResponse')}
-            data-variant="primary"
-            disabled={operation === 'cancel'}
-            onClick={cancel}
-          />
-        ) : (
-          <Slot name="conversation.input.submit" owner={{ disabled, label: t('send') }} />
-        );
-      },
-      'conversation',
-    ),
+    slots.bind((owner: Observable<SlotProps<'conversation.input.activity'>>, signal) => {
+      const { scope } = owner.getSnapshot();
+      const session = scope.kind === 'session' ? sessions.acquire(scope.sessionId, signal) : undefined;
+      return {
+        hooks: { session: session ?? emptySession },
+        cancel: () => {
+          void session?.cancel().catch((error) => {
+            if (!signal.aborted) ctx.emit('conversation/feedback', error, session.id);
+          });
+        },
+      };
+    }, 'conversation')(({ showStop, disabled, useSession, cancel, t }) => {
+      const operation = useSession((value) => value?.operation);
+      return showStop ? (
+        <IconButton
+          name="stop"
+          label={t('stopResponse')}
+          data-variant="primary"
+          disabled={operation === 'cancel'}
+          onClick={cancel}
+        />
+      ) : (
+        <Slot name="conversation.input.submit" owner={{ disabled, label: t('send') }} />
+      );
+    }),
     { children: { 'conversation.input.submit': { kind: 'single', scope: 'session-maybe' } } },
   );
   slots.register(
     'conversation.composer.bar',
-    slots.bind(
-      (owner: Observable<ComposerViewProps>, signal) => {
-        const { scope, workspaceId } = owner.getSnapshot();
-        const model = ctx.miniComposer.forScope(scope, signal, workspaceId);
-        const session = scope.kind === 'session' ? sessions.acquire(scope.sessionId, signal) : undefined;
-        return {
-          hooks: { draft: model, session: session ?? emptySession },
-          mountEditor: (
-            nodes: Parameters<typeof createComposer>[1],
-            update: Parameters<typeof createComposer>[2],
-            view: AbortSignal,
-          ) => createComposer(ctx, nodes, update, view, model, scope, workspaceId),
-          send: (source: HTMLFormElement) => model.send(source),
-          addFiles: (files: File[]) => model.addFiles(files),
-          cancelEdit: () => model.cancelEdit(),
-        };
-      },
-      function Composer({
-        scope,
-        workspaceId,
-        signal,
-        useDraft,
-        useSession,
-        mountEditor,
-        send,
-        addFiles,
-        cancelEdit,
-        t,
-        text,
-        formatError,
-      }) {
-        const draft = useDraft((value) => value);
-        const run = useSession((value) => value);
-        const { attachments, revision } = draft;
-        const hasInput = Boolean(draft.text.trim() || attachments.length || draft.loading);
-        const showStop = isRunning(run?.data?.run) && !hasInput;
-        const disabled =
-          !hasInput ||
-          draft.loading ||
-          draft.awaitingAcceptance ||
-          Boolean(run && !run.data) ||
-          Boolean(run?.operation) ||
-          Boolean(revision && !run?.data?.timeline.some(({ id }) => id === revision.sourceEntryId));
-        const suggestionId = useId();
-        const form = useRef<HTMLFormElement>(null),
-          suggestions = useRef<HTMLDivElement>(null),
-          editorHost = useRef<HTMLDivElement>(null);
-        const controller = useRef<ReturnType<typeof createComposer>>(null);
-        const [suggestionState, setSuggestions] = useState(emptySuggestions);
-        const [dragging, setDragging] = useState(false);
-        useLayoutEffect(() => {
-          const lifetime = new AbortController();
-          controller.current = mountEditor(
-            { form: form.current!, suggestions: suggestions.current!, host: editorHost.current! },
-            setSuggestions,
-            AbortSignal.any([signal, lifetime.signal]),
-          );
-          return () => {
-            lifetime.abort();
-            controller.current = null;
-          };
-        }, [signal]);
-        useLayoutEffect(() => {
-          controller.current?.updateSuggestions(suggestionState.selected);
-        }, [suggestionState]);
-        const label =
-          revision &&
-          (!run?.data?.timeline.some(({ id }) => id === revision.sourceEntryId)
-            ? t('historyChanged')
-            : t('editing'));
-        const owner = { workspaceId };
-        return (
-          <form
-            data-session-id={scope.kind === 'session' ? scope.sessionId : undefined}
-            data-workspace-id={workspaceId}
-            className={dragging ? 'composer dragging' : 'composer'}
-            ref={form}
-            onKeyDownCapture={(event) => controller.current?.keydown(event, suggestionState)}
-            onSubmit={(event) => {
-              event.preventDefault();
-              if (!signal.aborted) void send(event.currentTarget);
-            }}
-            onDragOver={(event) => {
-              event.preventDefault();
-              setDragging(true);
-            }}
-            onDragLeave={() => setDragging(false)}
-            onDrop={(event) => {
-              event.preventDefault();
-              setDragging(false);
-              if (!signal.aborted) void addFiles([...event.dataTransfer.files]);
-            }}
-          >
-            <div className="draft-mode" hidden={!revision}>
-              <span>{label}</span>
-              <button
-                type="button"
-                aria-label={t('cancelEditing')}
-                onClick={() => {
-                  if (!signal.aborted) cancelEdit();
-                }}
-              >
-                {t('cancel')}
-              </button>
-            </div>
-            <input
-              type="file"
-              name="attachments"
-              multiple
-              hidden
-              onInput={({ currentTarget }) => {
-                void addFiles([...(currentTarget.files ?? [])]);
-                currentTarget.value = '';
-              }}
-            />
-            <Slot name="conversation.input.attachments" owner={owner} />
-            <Slot name="conversation.input.dock" owner={owner} />
-            <SuggestionList
-              id={suggestionId}
-              t={t}
-              text={text}
-              formatError={formatError}
-              state={suggestionState}
-              host={suggestions}
-              highlight={(selected) =>
-                setSuggestions((previous) =>
-                  previous.selected === selected ? previous : { ...previous, selected },
-                )
-              }
-            />
-            <div className="composer-editor">
-              <div ref={editorHost} />
-              {!draft.text && <Slot name="conversation.input.placeholder" owner={owner} />}
-              <Slot name="conversation.input.overlay" owner={owner} />
-            </div>
-            <div className="composer-footer ui-row">
-              <div className="ui-row ui-fill">
-                <div className="composer-permission">
-                  <Slot name="conversation.input.permission" owner={owner} />
-                </div>
-                <Slot
-                  name="conversation.input.left"
-                  owner={owner}
-                  place={(actions) => (
-                    <OverflowActions
-                      id={suggestionId + '-tools'}
-                      className="ui-fill"
-                      label={t('moreComposer')}
-                      actions={actions}
-                    />
-                  )}
-                />
-              </div>
-              <div className="composer-secondary ui-row">
-                <div className="ui-row">
-                  {scope.kind === 'session' && <Slot name="conversation.input.plan" owner={owner} />}
-                  <Slot name="conversation.input.model" owner={owner} />
-                  <Slot name="conversation.input.right" owner={owner} />
-                </div>
-                <Slot name="conversation.input.activity" owner={{ ...owner, showStop, disabled }} />
-              </div>
-            </div>
-          </form>
+    slots.bind((owner: Observable<ComposerViewProps>, signal) => {
+      const { scope, workspaceId } = owner.getSnapshot();
+      const model = ctx.miniComposer.forScope(scope, signal, workspaceId);
+      const session = scope.kind === 'session' ? sessions.acquire(scope.sessionId, signal) : undefined;
+      return {
+        hooks: { draft: model, session: session ?? emptySession },
+        mountEditor: (
+          nodes: Parameters<typeof createComposer>[1],
+          update: Parameters<typeof createComposer>[2],
+          view: AbortSignal,
+        ) => createComposer(ctx, nodes, update, view, model, scope, workspaceId),
+        send: (source: HTMLFormElement) => model.send(source),
+        addFiles: (files: File[]) => model.addFiles(files),
+        cancelEdit: () => model.cancelEdit(),
+      };
+    }, 'conversation')(function Composer({
+      scope,
+      workspaceId,
+      signal,
+      useDraft,
+      useSession,
+      mountEditor,
+      send,
+      addFiles,
+      cancelEdit,
+      t,
+      text,
+      formatError,
+    }) {
+      const draft = useDraft((value) => value);
+      const run = useSession((value) => value);
+      const { attachments, revision } = draft;
+      const hasInput = Boolean(draft.text.trim() || attachments.length || draft.loading);
+      const showStop = isRunning(run?.data?.run) && !hasInput;
+      const disabled =
+        !hasInput ||
+        draft.loading ||
+        draft.awaitingAcceptance ||
+        Boolean(run && !run.data) ||
+        Boolean(run?.operation) ||
+        Boolean(revision && !run?.data?.timeline.some(({ id }) => id === revision.sourceEntryId));
+      const suggestionId = useId();
+      const form = useRef<HTMLFormElement>(null),
+        suggestions = useRef<HTMLDivElement>(null),
+        editorHost = useRef<HTMLDivElement>(null);
+      const controller = useRef<ReturnType<typeof createComposer>>(null);
+      const [suggestionState, setSuggestions] = useState(emptySuggestions);
+      const [dragging, setDragging] = useState(false);
+      useLayoutEffect(() => {
+        const lifetime = new AbortController();
+        controller.current = mountEditor(
+          { form: form.current!, suggestions: suggestions.current!, host: editorHost.current! },
+          setSuggestions,
+          AbortSignal.any([signal, lifetime.signal]),
         );
-      },
-      'conversation',
-    ),
+        return () => {
+          lifetime.abort();
+          controller.current = null;
+        };
+      }, [signal]);
+      useLayoutEffect(() => {
+        controller.current?.updateSuggestions(suggestionState.selected);
+      }, [suggestionState]);
+      const label =
+        revision &&
+        (!run?.data?.timeline.some(({ id }) => id === revision.sourceEntryId)
+          ? t('historyChanged')
+          : t('editing'));
+      const owner = { workspaceId };
+      return (
+        <form
+          data-session-id={scope.kind === 'session' ? scope.sessionId : undefined}
+          data-workspace-id={workspaceId}
+          className={dragging ? 'composer dragging' : 'composer'}
+          ref={form}
+          onKeyDownCapture={(event) => controller.current?.keydown(event, suggestionState)}
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (!signal.aborted) void send(event.currentTarget);
+          }}
+          onDragOver={(event) => {
+            event.preventDefault();
+            setDragging(true);
+          }}
+          onDragLeave={() => setDragging(false)}
+          onDrop={(event) => {
+            event.preventDefault();
+            setDragging(false);
+            if (!signal.aborted) void addFiles([...event.dataTransfer.files]);
+          }}
+        >
+          <div className="draft-mode" hidden={!revision}>
+            <span>{label}</span>
+            <button
+              type="button"
+              aria-label={t('cancelEditing')}
+              onClick={() => {
+                if (!signal.aborted) cancelEdit();
+              }}
+            >
+              {t('cancel')}
+            </button>
+          </div>
+          <input
+            type="file"
+            name="attachments"
+            multiple
+            hidden
+            onInput={({ currentTarget }) => {
+              void addFiles([...(currentTarget.files ?? [])]);
+              currentTarget.value = '';
+            }}
+          />
+          <Slot name="conversation.input.attachments" owner={owner} />
+          <Slot name="conversation.input.dock" owner={owner} />
+          <SuggestionList
+            id={suggestionId}
+            t={t}
+            text={text}
+            formatError={formatError}
+            state={suggestionState}
+            host={suggestions}
+            highlight={(selected) =>
+              setSuggestions((previous) =>
+                previous.selected === selected ? previous : { ...previous, selected },
+              )
+            }
+          />
+          <div className="composer-editor">
+            <div ref={editorHost} />
+            {!draft.text && <Slot name="conversation.input.placeholder" owner={owner} />}
+            <Slot name="conversation.input.overlay" owner={owner} />
+          </div>
+          <div className="composer-footer ui-row">
+            <div className="ui-row ui-fill">
+              <div className="composer-permission">
+                <Slot name="conversation.input.permission" owner={owner} />
+              </div>
+              <Slot
+                name="conversation.input.left"
+                owner={owner}
+                place={(actions) => (
+                  <OverflowActions
+                    id={suggestionId + '-tools'}
+                    className="ui-fill"
+                    label={t('moreComposer')}
+                    actions={actions}
+                  />
+                )}
+              />
+            </div>
+            <div className="composer-secondary ui-row">
+              <div className="ui-row">
+                {scope.kind === 'session' && <Slot name="conversation.input.plan" owner={owner} />}
+                <Slot name="conversation.input.model" owner={owner} />
+                <Slot name="conversation.input.right" owner={owner} />
+              </div>
+              <Slot name="conversation.input.activity" owner={{ ...owner, showStop, disabled }} />
+            </div>
+          </div>
+        </form>
+      );
+    }),
     {
       children: {
         'conversation.input.attachments': { kind: 'single', scope: 'session-maybe' },

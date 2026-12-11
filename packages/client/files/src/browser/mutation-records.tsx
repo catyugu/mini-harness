@@ -78,15 +78,14 @@ export function registerMutationRecords(ctx: Context) {
   for (const name of ['write', 'edit'] as const) {
     const Input = ctx.miniSlots.bind(
       (_owner: Observable<ToolViewProps>) => ({}),
-      ({ tool, t }) => {
-        if (tool.state === 'running') return null;
-        if (tool.state !== 'finished')
-          return <pre className="tool-arguments code-block">{JSON.stringify(tool.arguments, null, 2)}</pre>;
-        if (name === 'write') return writeInput(tool);
-        return editInput(tool, t);
-      },
       'files',
-    );
+    )(({ tool, t }) => {
+      if (tool.state === 'running') return null;
+      if (tool.state !== 'finished')
+        return <pre className="tool-arguments code-block">{JSON.stringify(tool.arguments, null, 2)}</pre>;
+      if (name === 'write') return writeInput(tool);
+      return editInput(tool, t);
+    });
     ctx.miniSlots.register(
       'tool.call.toolview',
       ctx.miniSlots.factory('tool.call.card', {

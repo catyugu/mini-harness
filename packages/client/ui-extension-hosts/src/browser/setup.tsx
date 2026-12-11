@@ -25,24 +25,23 @@ function apply(ctx: Context) {
     'tool.cordis.run',
     ctx.miniSlots.bind(
       (_owner: Observable<FactoryViewProps<'tool.cordis.run'>>) => ({}),
-      function CordisRun({ pluginId, packageId, pluginRunId, title, status, text }) {
-        return (
-          <DisclosureRow
-            className="ui-record"
-            title={
-              <>
-                {text(title)}
-                <span className="hint">{text(status)}</span>
-              </>
-            }
-            open
-          >
-            <Slot name="tool.view.cordis" entryKey={pluginId} owner={{ pluginId, packageId, pluginRunId }} />
-          </DisclosureRow>
-        );
-      },
       'extension-hosts',
-    ),
+    )(function CordisRun({ pluginId, packageId, pluginRunId, title, status, text }) {
+      return (
+        <DisclosureRow
+          className="ui-record"
+          title={
+            <>
+              {text(title)}
+              <span className="hint">{text(status)}</span>
+            </>
+          }
+          open
+        >
+          <Slot name="tool.view.cordis" entryKey={pluginId} owner={{ pluginId, packageId, pluginRunId }} />
+        </DisclosureRow>
+      );
+    }),
     { scope: 'session', slots: {}, children: { 'tool.view.cordis': { kind: 'keyed', scope: 'session' } } },
   );
 }

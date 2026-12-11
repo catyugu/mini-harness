@@ -27,17 +27,17 @@ export function apply(ctx) {
   });
   ctx.miniSlots.register('sidebar.footer.action', ctx.miniSlots.bind(() => ({
     open: () => ctx.miniSettings.open('example'),
-  }), function Open({ open, t }) {
+  }), 'example')(function Open({ open, t }) {
     return jsx(ui.Button, { children: t('open'), onClick: open });
-  }, 'example'),{id:'example.open'});
+  }),{id:'example.open'});
   ctx.miniSlots.register('settings.section', ctx.miniSlots.bind(() => ({
     translate: () => ctx.locale.setLocale('zh'),
-  }), function Preferences({ translate, t }) {
+  }), 'example')(function Preferences({ translate, t }) {
     return jsxs('div', { children: [
       jsxs('label', { className: 'ui-field', children: [jsx('span', { children: t('displayName') }), jsx('input', { 'data-example-name': '' })] }),
       jsx(ui.Button, { onClick: translate, children: t('translate') }),
     ] });
-  }, 'example'), {id:'example',metadata:{title:{en:'Example settings',zh:'示例设置'}}});
+  }), {id:'example',metadata:{title:{en:'Example settings',zh:'示例设置'}}});
 }
 `,
       );

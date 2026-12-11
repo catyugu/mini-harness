@@ -36,100 +36,95 @@ function registerConfiguration(ctx: Context) {
       save: configuration.save,
       restore: configuration.restore,
     }),
-    function TerminalConfiguration({ signal, useConfig, useDialects, save, restore, t, formatError }) {
-      const state = useConfig((value) => value);
-      const { shells, error } = useDialects((value) => value);
-      if (!shells)
-        return (
-          <p className="hint" role="status">
-            {error ? formatError(error) : t('loadingInterpreters')}
-          </p>
-        );
-      const limits = [
-        ['timeoutMs', shellLimits.timeoutMs],
-        ['maxOutputBytes', shellLimits.maxOutputBytes],
-      ] as const;
+    'terminal-settings',
+  )(function TerminalConfiguration({ signal, useConfig, useDialects, save, restore, t, formatError }) {
+    const state = useConfig((value) => value);
+    const { shells, error } = useDialects((value) => value);
+    if (!shells)
       return (
-        <ConfigurationForm
-          formatError={formatError}
-          snapshot={state}
-          className="shell-config"
-          signal={signal}
-          disabled={!state.editable}
-          reason={state.reason}
-          restore={restore}
-          labels={{ save: t('saveConfiguration'), saved: t('saved'), restore: t('restore') }}
-          save={(data, version) =>
-            save(
-              {
-                shell: shells.find(({ id }) => id === data.get('shell'))?.id ?? defaultShell,
-                executables: Object.fromEntries(
-                  shells.map(({ id }) => [id, String(data.get(id)).trim()]).filter(([, path]) => path),
-                ),
-                timeoutMs: Number(data.get('timeoutMs')),
-                maxOutputBytes: Number(data.get('maxOutputBytes')),
-              },
-              version,
-            )
-          }
-        >
-          {(config) => (
-            <>
-              <p className="hint">{t('permissions')}</p>
-              <Field label={t('defaultInterpreter')}>
-                <Select
-                  signal={signal}
-                  label={t('defaultInterpreter')}
-                  name="shell"
-                  defaultValue={config.shell}
-                  options={[
-                    { value: defaultShell, label: t('platformDefault') },
-                    ...shells.map(({ id, title, executable }) => ({
-                      value: id,
-                      label: title + (executable ? '' : t('unavailableSuffix')),
-                    })),
-                  ]}
-                />
-              </Field>
-              <div className="ui-stack">
-                {shells.map(({ id, title, executable }) => (
-                  <Field
-                    key={id}
-                    label={title}
-                    description={t(executable ? 'detectedExecutable' : 'notFound')}
-                  >
-                    <input
-                      type="text"
-                      name={id}
-                      defaultValue={config.executables?.[id] ?? ''}
-                      placeholder={executable ?? t('notFound')}
-                    />
-                  </Field>
-                ))}
-              </div>
-              {limits.map(([key, { minimum, maximum }]) => (
-                <Field
-                  key={key}
-                  label={t(key)}
-                  description={t(key === 'timeoutMs' ? 'timeoutDescription' : 'outputDescription')}
-                >
+        <p className="hint" role="status">
+          {error ? formatError(error) : t('loadingInterpreters')}
+        </p>
+      );
+    const limits = [
+      ['timeoutMs', shellLimits.timeoutMs],
+      ['maxOutputBytes', shellLimits.maxOutputBytes],
+    ] as const;
+    return (
+      <ConfigurationForm
+        formatError={formatError}
+        snapshot={state}
+        className="shell-config"
+        signal={signal}
+        disabled={!state.editable}
+        reason={state.reason}
+        restore={restore}
+        labels={{ save: t('saveConfiguration'), saved: t('saved'), restore: t('restore') }}
+        save={(data, version) =>
+          save(
+            {
+              shell: shells.find(({ id }) => id === data.get('shell'))?.id ?? defaultShell,
+              executables: Object.fromEntries(
+                shells.map(({ id }) => [id, String(data.get(id)).trim()]).filter(([, path]) => path),
+              ),
+              timeoutMs: Number(data.get('timeoutMs')),
+              maxOutputBytes: Number(data.get('maxOutputBytes')),
+            },
+            version,
+          )
+        }
+      >
+        {(config) => (
+          <>
+            <p className="hint">{t('permissions')}</p>
+            <Field label={t('defaultInterpreter')}>
+              <Select
+                signal={signal}
+                label={t('defaultInterpreter')}
+                name="shell"
+                defaultValue={config.shell}
+                options={[
+                  { value: defaultShell, label: t('platformDefault') },
+                  ...shells.map(({ id, title, executable }) => ({
+                    value: id,
+                    label: title + (executable ? '' : t('unavailableSuffix')),
+                  })),
+                ]}
+              />
+            </Field>
+            <div className="ui-stack">
+              {shells.map(({ id, title, executable }) => (
+                <Field key={id} label={title} description={t(executable ? 'detectedExecutable' : 'notFound')}>
                   <input
-                    type="number"
-                    name={key}
-                    required
-                    min={minimum}
-                    max={maximum}
-                    defaultValue={config[key]}
+                    type="text"
+                    name={id}
+                    defaultValue={config.executables?.[id] ?? ''}
+                    placeholder={executable ?? t('notFound')}
                   />
                 </Field>
               ))}
-            </>
-          )}
-        </ConfigurationForm>
-      );
-    },
-    'terminal-settings',
-  );
+            </div>
+            {limits.map(([key, { minimum, maximum }]) => (
+              <Field
+                key={key}
+                label={t(key)}
+                description={t(key === 'timeoutMs' ? 'timeoutDescription' : 'outputDescription')}
+              >
+                <input
+                  type="number"
+                  name={key}
+                  required
+                  min={minimum}
+                  max={maximum}
+                  defaultValue={config[key]}
+                />
+              </Field>
+            ))}
+          </>
+        )}
+      </ConfigurationForm>
+    );
+  });
   ctx.miniSlots.register('plugins.row.config', View, { key: configuration.id });
 }
 export default { inject: ['miniSlots', 'miniConfig', 'locale'], apply: registerConfiguration };

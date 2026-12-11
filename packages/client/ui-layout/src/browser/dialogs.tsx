@@ -30,28 +30,27 @@ export function createDialogs(ctx: Context) {
             if (request === current) close();
           },
         }),
-        function Dialog({ useRequest, dismiss, t, text }) {
-          const current = useRequest((value) => value);
-          if (!current) return null;
-          return (
-            <ModalDialog
-              key={current.id}
-              title={text(title)}
-              closeLabel={t('close')}
-              close={() => dismiss(current)}
-              {...(className === undefined ? {} : { className })}
-            >
-              <View
-                data={current.data}
-                signal={current.lifetime.signal}
-                scope={{ kind: 'root' }}
-                close={() => dismiss(current)}
-              />
-            </ModalDialog>
-          );
-        },
         'layout',
-      );
+      )(function Dialog({ useRequest, dismiss, t, text }) {
+        const current = useRequest((value) => value);
+        if (!current) return null;
+        return (
+          <ModalDialog
+            key={current.id}
+            title={text(title)}
+            closeLabel={t('close')}
+            close={() => dismiss(current)}
+            {...(className === undefined ? {} : { className })}
+          >
+            <View
+              data={current.data}
+              signal={current.lifetime.signal}
+              scope={{ kind: 'root' }}
+              close={() => dismiss(current)}
+            />
+          </ModalDialog>
+        );
+      });
       const release = caller.miniSlots.register('shell.overlay', Dialog, {
         id: 'layout.dialog.' + ++nextDialog,
       });

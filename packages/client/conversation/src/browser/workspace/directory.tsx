@@ -59,66 +59,62 @@ export function registerDirectoryBrowsers(ctx: Context) {
       },
     };
   }
-  const Web = slots.bind(
-    (owner: Observable<FactoryViewProps<'directory.browser.web'>>, signal) => {
-      const model = browser(owner, signal);
-      return { hooks: { directory: model }, browse: model.browse, edit: model.edit, save: model.save };
-    },
-    function DirectoryBrowser({ useDirectory, browse, edit, save, t, formatError }) {
-      const { path, listing, busy, saving, error } = useDirectory((value) => value);
-      return (
-        <form
-          className="workspace-form"
-          onSubmit={(event) => {
-            event.preventDefault();
-            void save();
-          }}
-        >
-          <Field label={t('absolutePath')}>
-            <input
-              name="path"
-              required
-              value={path}
-              onChange={({ currentTarget }) => edit(currentTarget.value)}
-            />
-          </Field>
-          <div className="ui-actions">
-            <Button
-              variant="quiet"
-              disabled={!listing?.parent}
-              onClick={() => {
-                if (listing?.parent) void browse(listing.parent);
-              }}
-            >
-              {t('up')}
-            </Button>
-            <Button onClick={() => void browse(path)}>{t('browse')}</Button>
-          </div>
-          <div className="directory-list" aria-label={t('subdirectories')} aria-busy={busy || undefined}>
-            {listing?.directories.map((entry) => (
-              <Button
-                key={entry.path}
-                variant="quiet"
-                className="ui-list-item ui-row"
-                onClick={() => void browse(entry.path)}
-              >
-                <FileTypeIcon path={entry.path} kind="directory" />
-                <span>{entry.name}</span>
-              </Button>
-            ))}
-            {listing && !listing.directories.length && t('noSubdirectories')}
-          </div>
-          <p className="form-error" role="status">
-            {error === undefined ? '' : formatError(error)}
-          </p>
-          <Button variant="primary" type="submit" disabled={saving}>
-            {t('addWorkspace')}
+  const Web = slots.bind((owner: Observable<FactoryViewProps<'directory.browser.web'>>, signal) => {
+    const model = browser(owner, signal);
+    return { hooks: { directory: model }, browse: model.browse, edit: model.edit, save: model.save };
+  }, 'conversation')(function DirectoryBrowser({ useDirectory, browse, edit, save, t, formatError }) {
+    const { path, listing, busy, saving, error } = useDirectory((value) => value);
+    return (
+      <form
+        className="workspace-form"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void save();
+        }}
+      >
+        <Field label={t('absolutePath')}>
+          <input
+            name="path"
+            required
+            value={path}
+            onChange={({ currentTarget }) => edit(currentTarget.value)}
+          />
+        </Field>
+        <div className="ui-actions">
+          <Button
+            variant="quiet"
+            disabled={!listing?.parent}
+            onClick={() => {
+              if (listing?.parent) void browse(listing.parent);
+            }}
+          >
+            {t('up')}
           </Button>
-        </form>
-      );
-    },
-    'conversation',
-  );
+          <Button onClick={() => void browse(path)}>{t('browse')}</Button>
+        </div>
+        <div className="directory-list" aria-label={t('subdirectories')} aria-busy={busy || undefined}>
+          {listing?.directories.map((entry) => (
+            <Button
+              key={entry.path}
+              variant="quiet"
+              className="ui-list-item ui-row"
+              onClick={() => void browse(entry.path)}
+            >
+              <FileTypeIcon path={entry.path} kind="directory" />
+              <span>{entry.name}</span>
+            </Button>
+          ))}
+          {listing && !listing.directories.length && t('noSubdirectories')}
+        </div>
+        <p className="form-error" role="status">
+          {error === undefined ? '' : formatError(error)}
+        </p>
+        <Button variant="primary" type="submit" disabled={saving}>
+          {t('addWorkspace')}
+        </Button>
+      </form>
+    );
+  });
   slots.registerFactory('directory.browser.web', Web, { scope: 'root', slots: {} });
   slots.registerFactory(
     'directory.browser.dialog',
@@ -126,15 +122,14 @@ export function registerDirectoryBrowsers(ctx: Context) {
       (_owner: Observable<FactoryViewProps<'directory.browser.dialog'>>) => ({
         Browser: slots.factory('directory.browser.web'),
       }),
-      function DirectoryDialog({ path, onPick, onCancel, Browser, t }) {
-        return (
-          <ModalDialog title={t('addWorkspace')} closeLabel={t('close')} close={onCancel}>
-            <Browser path={path} onPick={onPick} onCancel={onCancel} />
-          </ModalDialog>
-        );
-      },
       'conversation',
-    ),
+    )(function DirectoryDialog({ path, onPick, onCancel, Browser, t }) {
+      return (
+        <ModalDialog title={t('addWorkspace')} closeLabel={t('close')} close={onCancel}>
+          <Browser path={path} onPick={onPick} onCancel={onCancel} />
+        </ModalDialog>
+      );
+    }),
     { scope: 'root', slots: {} },
   );
   slots.registerFactory(
@@ -148,35 +143,34 @@ export function registerDirectoryBrowsers(ctx: Context) {
           else await owner.getSnapshot().onPick(path);
         },
       }),
-      function NativeDirectoryBrowser({ request, onCancel, signal, t, formatError }) {
-        const [busy, setBusy] = useState(false);
-        const [error, setError] = useState<unknown>();
-        return (
-          <ModalDialog title={t('addWorkspace')} closeLabel={t('close')} close={onCancel}>
-            <Button
-              disabled={busy}
-              onClick={async () => {
-                setBusy(true);
-                setError(undefined);
-                try {
-                  await request();
-                } catch (error) {
-                  if (!signal.aborted) setError(error);
-                } finally {
-                  if (!signal.aborted) setBusy(false);
-                }
-              }}
-            >
-              {t('browse')}
-            </Button>
-            <p role="status" className="form-error">
-              {error === undefined ? '' : formatError(error)}
-            </p>
-          </ModalDialog>
-        );
-      },
       'conversation',
-    ),
+    )(function NativeDirectoryBrowser({ request, onCancel, signal, t, formatError }) {
+      const [busy, setBusy] = useState(false);
+      const [error, setError] = useState<unknown>();
+      return (
+        <ModalDialog title={t('addWorkspace')} closeLabel={t('close')} close={onCancel}>
+          <Button
+            disabled={busy}
+            onClick={async () => {
+              setBusy(true);
+              setError(undefined);
+              try {
+                await request();
+              } catch (error) {
+                if (!signal.aborted) setError(error);
+              } finally {
+                if (!signal.aborted) setBusy(false);
+              }
+            }}
+          >
+            {t('browse')}
+          </Button>
+          <p role="status" className="form-error">
+            {error === undefined ? '' : formatError(error)}
+          </p>
+        </ModalDialog>
+      );
+    }),
     { scope: 'root', slots: {} },
   );
   slots.registerFactory(
@@ -186,12 +180,11 @@ export function registerDirectoryBrowsers(ctx: Context) {
         Native: slots.factory('directory.browser.native'),
         Dialog: slots.factory('directory.browser.dialog'),
       }),
-      function DirectoryPicker({ choose, path, onPick, onCancel, Native, Dialog }) {
-        if (choose) return <Native choose={choose} path={path} onPick={onPick} onCancel={onCancel} />;
-        return <Dialog path={path} onPick={onPick} onCancel={onCancel} />;
-      },
       'conversation',
-    ),
+    )(function DirectoryPicker({ choose, path, onPick, onCancel, Native, Dialog }) {
+      if (choose) return <Native choose={choose} path={path} onPick={onPick} onCancel={onCancel} />;
+      return <Dialog path={path} onPick={onPick} onCancel={onCancel} />;
+    }),
     { scope: 'root', slots: {} },
   );
   const Flow = slots.factory('directory.browser');

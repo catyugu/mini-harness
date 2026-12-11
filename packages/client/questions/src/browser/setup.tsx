@@ -27,38 +27,37 @@ function registerSettings(ctx: Context) {
       save: configuration.save,
       restore: configuration.restore,
     }),
-    function QuestionConfiguration({ signal, useConfig, save, restore, t, formatError }) {
-      const state = useConfig((value) => value);
-      return (
-        <ConfigurationForm
-          formatError={formatError}
-          snapshot={state}
-          signal={signal}
-          disabled={!state.editable}
-          reason={state.reason}
-          restore={restore}
-          labels={{ save: t('saveConfiguration'), saved: t('saved'), restore: t('restore') }}
-          save={(data, version) => save({ waitSeconds: Number(data.get('waitSeconds')) }, version)}
-        >
-          {(config) => (
-            <>
-              <Field label={t('waitSeconds')}>
-                <input
-                  name="waitSeconds"
-                  type="number"
-                  min={waitSeconds.minimum}
-                  max={waitSeconds.maximum}
-                  required
-                  defaultValue={config.waitSeconds}
-                />
-              </Field>
-            </>
-          )}
-        </ConfigurationForm>
-      );
-    },
     'questions',
-  );
+  )(function QuestionConfiguration({ signal, useConfig, save, restore, t, formatError }) {
+    const state = useConfig((value) => value);
+    return (
+      <ConfigurationForm
+        formatError={formatError}
+        snapshot={state}
+        signal={signal}
+        disabled={!state.editable}
+        reason={state.reason}
+        restore={restore}
+        labels={{ save: t('saveConfiguration'), saved: t('saved'), restore: t('restore') }}
+        save={(data, version) => save({ waitSeconds: Number(data.get('waitSeconds')) }, version)}
+      >
+        {(config) => (
+          <>
+            <Field label={t('waitSeconds')}>
+              <input
+                name="waitSeconds"
+                type="number"
+                min={waitSeconds.minimum}
+                max={waitSeconds.maximum}
+                required
+                defaultValue={config.waitSeconds}
+              />
+            </Field>
+          </>
+        )}
+      </ConfigurationForm>
+    );
+  });
   ctx.miniSlots.register('plugins.row.config', View, { key: configuration.id });
 }
 
@@ -118,18 +117,17 @@ function setup(ctx: Context) {
   }
   slots.register(
     'conversation.composer',
-    slots.bind(
-      (owner: Observable<ComposerViewProps & { matched: Questions }>, signal) => {
-        const id = owner.getSnapshot().matched.id;
-        return {
-          hooks: { answers: { getSnapshot: () => drafts.get(id), subscribe } },
-          Input: slots.factory('conversation.composer.input'),
-          updateDraft,
-          answer: async (runId: string, callId: string, answers: Answer[]) => {
-            await remoteCall(ctx, questionEndpoints.answer, { id, runId, callId, answers }, signal);
-          },
-        };
-      },
+    slots.bind((owner: Observable<ComposerViewProps & { matched: Questions }>, signal) => {
+      const id = owner.getSnapshot().matched.id;
+      return {
+        hooks: { answers: { getSnapshot: () => drafts.get(id), subscribe } },
+        Input: slots.factory('conversation.composer.input'),
+        updateDraft,
+        answer: async (runId: string, callId: string, answers: Answer[]) => {
+          await remoteCall(ctx, questionEndpoints.answer, { id, runId, callId, answers }, signal);
+        },
+      };
+    }, 'questions')(
       ({ matched, workspaceId, useAnswers, Input, updateDraft, answer, signal, t, formatError }) => {
         const answers = useAnswers((value) => value);
         const prefix = useId();
@@ -167,7 +165,6 @@ function setup(ctx: Context) {
           </>
         );
       },
-      'questions',
     ),
     {
       id: 'questions',
@@ -187,86 +184,83 @@ function setup(ctx: Context) {
     'conversation.plan-review.actions',
     slots.bind(
       (_owner: Observable<SlotProps<'conversation.plan-review.actions'>>) => ({}),
-      ({ batch, answers, disabled, complete, answer, t }) => (
-        <>
-          <Button
-            variant="quiet"
-            disabled={disabled}
-            onClick={() => void answer(batch.questions.map(() => null))}
-          >
-            {t('skipAll')}
-          </Button>
-          <Button
-            disabled={disabled}
-            onClick={() => void answer(batch.questions.map(({ recommended }) => ({ options: recommended })))}
-          >
-            {t('useRecommended')}
-          </Button>
-          <Button
-            variant="primary"
-            disabled={disabled || !complete}
-            onClick={() => {
-              if (answers.every((value) => value !== undefined)) void answer(answers);
-            }}
-          >
-            {t('submit')}
-          </Button>
-        </>
-      ),
       'questions',
-    ),
+    )(({ batch, answers, disabled, complete, answer, t }) => (
+      <>
+        <Button
+          variant="quiet"
+          disabled={disabled}
+          onClick={() => void answer(batch.questions.map(() => null))}
+        >
+          {t('skipAll')}
+        </Button>
+        <Button
+          disabled={disabled}
+          onClick={() => void answer(batch.questions.map(({ recommended }) => ({ options: recommended })))}
+        >
+          {t('useRecommended')}
+        </Button>
+        <Button
+          variant="primary"
+          disabled={disabled || !complete}
+          onClick={() => {
+            if (answers.every((value) => value !== undefined)) void answer(answers);
+          }}
+        >
+          {t('submit')}
+        </Button>
+      </>
+    )),
     { id: 'answers' },
   );
   const Status = slots.bind(
     (owner: Observable<ToolViewProps>, signal) => ({
       hooks: { questions: source(owner.getSnapshot().scope, signal) },
     }),
-    ({ tool, record, useQuestions, t }) => {
-      const batch = useQuestions((snapshot) =>
-        snapshot?.batches.find(({ runId, callId }) => toolRecordId(runId, callId) === record.id),
-      );
-      return <>{t(batch?.state ?? (tool.state === 'running' ? 'waiting' : 'closed'))}</>;
-    },
     'questions',
-  );
+  )(({ tool, record, useQuestions, t }) => {
+    const batch = useQuestions((snapshot) =>
+      snapshot?.batches.find(({ runId, callId }) => toolRecordId(runId, callId) === record.id),
+    );
+    return <>{t(batch?.state ?? (tool.state === 'running' ? 'waiting' : 'closed'))}</>;
+  });
   const Output = slots.bind(
     (owner: Observable<ToolViewProps>, signal) => ({
       hooks: { questions: source(owner.getSnapshot().scope, signal) },
       updateDraft,
     }),
-    ({ tool, record, sessionId, signal, useQuestions, updateDraft, t }) => {
-      const batch = useQuestions((snapshot) =>
-        snapshot?.batches.find(({ runId, callId }) => toolRecordId(runId, callId) === record.id),
-      );
-      let text: string | undefined;
-      if (batch?.state === 'answered') text = batch.reply;
-      else if (batch) text = batch.questions.map(({ text }) => text).join('\n\n');
-      else text = tool.content?.flatMap((part) => (part.type === 'text' ? [part.text] : [])).join('\n');
-      return (
-        <div>
-          <div className="question-reply" hidden={!text}>
-            {text}
-          </div>
-          {(batch?.state === 'waiting' || batch?.state === 'pending') && (
-            <Button
-              onClick={({ currentTarget }) => {
-                if (signal.aborted) return;
-                updateDraft(sessionId, record.id, { open: true });
-                const pane = currentTarget
-                  .closest('.conversation')
-                  ?.querySelector<HTMLElement>('[data-question-record="' + CSS.escape(record.id) + '"]');
-                pane?.scrollIntoView({ block: 'nearest' });
-                pane?.querySelector('summary')?.focus({ preventScroll: true });
-              }}
-            >
-              {t('openQuestions')}
-            </Button>
-          )}
-        </div>
-      );
-    },
     'questions',
-  );
+  )(({ tool, record, sessionId, signal, useQuestions, updateDraft, t }) => {
+    const batch = useQuestions((snapshot) =>
+      snapshot?.batches.find(({ runId, callId }) => toolRecordId(runId, callId) === record.id),
+    );
+    let text: string | undefined;
+    if (batch?.state === 'answered') text = batch.reply;
+    else if (batch) text = batch.questions.map(({ text }) => text).join('\n\n');
+    else text = tool.content?.flatMap((part) => (part.type === 'text' ? [part.text] : [])).join('\n');
+    return (
+      <div>
+        <div className="question-reply" hidden={!text}>
+          {text}
+        </div>
+        {(batch?.state === 'waiting' || batch?.state === 'pending') && (
+          <Button
+            onClick={({ currentTarget }) => {
+              if (signal.aborted) return;
+              updateDraft(sessionId, record.id, { open: true });
+              const pane = currentTarget
+                .closest('.conversation')
+                ?.querySelector<HTMLElement>('[data-question-record="' + CSS.escape(record.id) + '"]');
+              pane?.scrollIntoView({ block: 'nearest' });
+              pane?.querySelector('summary')?.focus({ preventScroll: true });
+            }}
+          >
+            {t('openQuestions')}
+          </Button>
+        )}
+      </div>
+    );
+  });
   slots.register(
     'tool.call.toolview',
     slots.factory('tool.call.card', { input: () => null, output: Output, status: Status }),

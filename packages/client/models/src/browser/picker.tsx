@@ -11,9 +11,8 @@ export function registerModelPicker(ctx: Context, catalog: ModelsData) {
     (_owner: Observable<FactoryViewProps<'models.picker'>>) => ({
       hooks: { catalog },
     }),
-    ModelPicker,
     'models',
-  );
+  )(ModelPicker);
   ctx.miniSlots.registerFactory('models.picker', View, {
     scope: 'session-maybe',
     slots: {},

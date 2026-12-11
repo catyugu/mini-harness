@@ -295,240 +295,236 @@ function setup(ctx: Context) {
   }
   slots.registerFactory(
     'sidebar.document.preview',
-    slots.bind(
-      (owner: Observable<FactoryViewProps<'sidebar.document.preview'>>, signal) => {
-        const preview = injectPreview(owner, signal);
-        return {
-          ...preview,
-          hooks: { ...preview.hooks, native: slots.outlet('sidebar.right.tab.document.office.native') },
-          Navigator: slots.factory('sidebar.files.navigator'),
-          Toggle: slots.factory('sidebar.files.navigator.toggle'),
-        };
-      },
-      function DocumentPreview(props) {
-        const {
+    slots.bind((owner: Observable<FactoryViewProps<'sidebar.document.preview'>>, signal) => {
+      const preview = injectPreview(owner, signal);
+      return {
+        ...preview,
+        hooks: { ...preview.hooks, native: slots.outlet('sidebar.right.tab.document.office.native') },
+        Navigator: slots.factory('sidebar.files.navigator'),
+        Toggle: slots.factory('sidebar.files.navigator.toggle'),
+      };
+    }, 'preview')(function DocumentPreview(props) {
+      const {
+        resource,
+        active,
+        signal,
+        pane = 'right',
+        useContent,
+        useFilesAvailable,
+        useWorkspaces,
+        useNative,
+        Navigator,
+        Toggle,
+        reload,
+        browse,
+        openFile,
+        read,
+        addResource,
+        setResources,
+        address,
+        isCurrent,
+        t,
+        formatError,
+      } = props;
+      const { data, pending, error } = useContent((value) => value);
+      const files = useFilesAvailable((value) => value);
+      const workspace = useWorkspaces((values) =>
+        resource.kind === 'workspace' ? values.find((item) => item.id === resource.workspaceId) : undefined,
+      );
+      const nativeAvailable = useNative((entries) => entries.length > 0);
+      const [showSource, setShowSource] = useState(false);
+      const [wrap, setWrap] = useState(false);
+      const [actionError, setActionError] = useState<unknown>();
+      const [reported, setReported] = useState<{ data: PreviewContent | undefined; message: unknown }>();
+      const report = useCallback((message: unknown) => setReported({ data, message }), [data]);
+      const [unavailable, setUnavailable] = useState<PreviewContent>();
+      const nativeUnavailable = useCallback(() => {
+        if (data && isCurrent(data)) setUnavailable(data);
+      }, [data, isCurrent]);
+      const shared = useRef<HTMLDivElement>(null);
+      const scroll = useRef<{ node: HTMLElement | null; top: number }>({ node: null, top: 0 });
+      const retainScroll = useCallback(() => {
+        scroll.current.top = scroll.current.node?.scrollTop ?? 0;
+      }, []);
+      const scrollportRef = useCallback(
+        (node: HTMLElement | null) => {
+          scroll.current.node?.removeEventListener('scroll', retainScroll);
+          scroll.current.node = node ?? shared.current;
+          if (scroll.current.node) {
+            scroll.current.node.scrollTop = scroll.current.top;
+            scroll.current.node.addEventListener('scroll', retainScroll);
+          }
+        },
+        [retainScroll],
+      );
+      useLayoutEffect(() => {
+        if (!scroll.current.node) scrollportRef(shared.current);
+        return () => scroll.current.node?.removeEventListener('scroll', retainScroll);
+      }, [scrollportRef]);
+      const name = nameOf(resource);
+      const path = resource.kind === 'workspace' ? resource.path : name;
+      const ext = extension(name);
+      const markdown = ext === 'md' || ext === 'markdown';
+      const office = /^(?:docx?|xlsx?|pptx?|odt|ods|odp|rtf|pdf)$/.test(ext);
+      const native = /^(?:docx|xlsx|pptx)$/.test(ext) && nativeAvailable && unavailable !== data;
+      let pathOwner;
+      if (resource.kind === 'workspace' && workspace) {
+        pathOwner = {
           resource,
+          workspaceId: resource.workspaceId,
+          absolutePath: workspace.path.replace(/[\\/]$/, '') + '/' + resource.path,
+        };
+      }
+      let status = '';
+      if (pending) status = t('loadingFile');
+      else if (error !== undefined) status = formatError(error);
+      else if (reported?.data === data) status = formatError(reported?.message);
+      else if (data?.kind === 'text' && data.truncated) status = t('byteLimit');
+      else if (data?.kind === 'directory' && !files) status = t('browseUnavailable');
+      const unavailableView = (
+        <>
+          <p className="hint" role="status">
+            {t('previewUnavailable')}
+          </p>
+          {pathOwner && <Slot name="sidebar.right.tab.document.unpreviewable" owner={pathOwner} />}
+        </>
+      );
+      let body: DocumentBodyOwner | undefined;
+      if (data)
+        body = {
+          resource,
+          resourceAddress: address(),
+          content: data,
           active,
-          signal,
-          pane = 'right',
-          useContent,
-          useFilesAvailable,
-          useWorkspaces,
-          useNative,
-          Navigator,
-          Toggle,
+          wrap,
+          scrollportRef,
+          read: (consumer, dependency = resource) => read(consumer, dependency),
           reload,
-          browse,
-          openFile,
-          read,
           addResource,
           setResources,
-          address,
-          isCurrent,
-          t,
-          formatError,
-        } = props;
-        const { data, pending, error } = useContent((value) => value);
-        const files = useFilesAvailable((value) => value);
-        const workspace = useWorkspaces((values) =>
-          resource.kind === 'workspace' ? values.find((item) => item.id === resource.workspaceId) : undefined,
+        };
+      let fallback = unavailableView;
+      if (body && office) {
+        let converted = (
+          <Slot
+            name="sidebar.right.tab.document.office.pdf"
+            entryKey="office"
+            owner={body}
+            fallback={unavailableView}
+          />
         );
-        const nativeAvailable = useNative((entries) => entries.length > 0);
-        const [showSource, setShowSource] = useState(false);
-        const [wrap, setWrap] = useState(false);
-        const [actionError, setActionError] = useState<unknown>();
-        const [reported, setReported] = useState<{ data: PreviewContent | undefined; message: unknown }>();
-        const report = useCallback((message: unknown) => setReported({ data, message }), [data]);
-        const [unavailable, setUnavailable] = useState<PreviewContent>();
-        const nativeUnavailable = useCallback(() => {
-          if (data && isCurrent(data)) setUnavailable(data);
-        }, [data, isCurrent]);
-        const shared = useRef<HTMLDivElement>(null);
-        const scroll = useRef<{ node: HTMLElement | null; top: number }>({ node: null, top: 0 });
-        const retainScroll = useCallback(() => {
-          scroll.current.top = scroll.current.node?.scrollTop ?? 0;
-        }, []);
-        const scrollportRef = useCallback(
-          (node: HTMLElement | null) => {
-            scroll.current.node?.removeEventListener('scroll', retainScroll);
-            scroll.current.node = node ?? shared.current;
-            if (scroll.current.node) {
-              scroll.current.node.scrollTop = scroll.current.top;
-              scroll.current.node.addEventListener('scroll', retainScroll);
-            }
-          },
-          [retainScroll],
-        );
-        useLayoutEffect(() => {
-          if (!scroll.current.node) scrollportRef(shared.current);
-          return () => scroll.current.node?.removeEventListener('scroll', retainScroll);
-        }, [scrollportRef]);
-        const name = nameOf(resource);
-        const path = resource.kind === 'workspace' ? resource.path : name;
-        const ext = extension(name);
-        const markdown = ext === 'md' || ext === 'markdown';
-        const office = /^(?:docx?|xlsx?|pptx?|odt|ods|odp|rtf|pdf)$/.test(ext);
-        const native = /^(?:docx|xlsx|pptx)$/.test(ext) && nativeAvailable && unavailable !== data;
-        let pathOwner;
-        if (resource.kind === 'workspace' && workspace) {
-          pathOwner = {
-            resource,
-            workspaceId: resource.workspaceId,
-            absolutePath: workspace.path.replace(/[\\/]$/, '') + '/' + resource.path,
-          };
-        }
-        let status = '';
-        if (pending) status = t('loadingFile');
-        else if (error !== undefined) status = formatError(error);
-        else if (reported?.data === data) status = formatError(reported?.message);
-        else if (data?.kind === 'text' && data.truncated) status = t('byteLimit');
-        else if (data?.kind === 'directory' && !files) status = t('browseUnavailable');
-        const unavailableView = (
-          <>
-            <p className="hint" role="status">
-              {t('previewUnavailable')}
-            </p>
-            {pathOwner && <Slot name="sidebar.right.tab.document.unpreviewable" owner={pathOwner} />}
-          </>
-        );
-        let body: DocumentBodyOwner | undefined;
-        if (data)
-          body = {
-            resource,
-            resourceAddress: address(),
-            content: data,
-            active,
-            wrap,
-            scrollportRef,
-            read: (consumer, dependency = resource) => read(consumer, dependency),
-            reload,
-            addResource,
-            setResources,
-          };
-        let fallback = unavailableView;
-        if (body && office) {
-          let converted = (
+        if (/^(?:xls|xlsx|ods)$/.test(ext))
+          converted = (
             <Slot
-              name="sidebar.right.tab.document.office.pdf"
+              name="sidebar.right.tab.document.office.spreadsheet"
               entryKey="office"
               owner={body}
               fallback={unavailableView}
             />
           );
-          if (/^(?:xls|xlsx|ods)$/.test(ext))
-            converted = (
-              <Slot
-                name="sidebar.right.tab.document.office.spreadsheet"
-                entryKey="office"
-                owner={body}
-                fallback={unavailableView}
-              />
-            );
-          fallback = converted;
-          if (native)
-            fallback = (
-              <Slot
-                name="sidebar.right.tab.document.office.native"
-                owner={{ ...body, onNativeUnavailable: nativeUnavailable }}
-                fallback={converted}
-              />
-            );
-        } else if (data?.kind === 'text') {
-          fallback = <TextPreview {...props} content={data.text} showSource={showSource} report={report} />;
-        } else if (data?.kind === 'bytes') {
-          fallback = <Media {...data} name={name} signal={signal} fail={() => report(t('mediaFailed'))} />;
-        } else if (data?.kind === 'directory') {
+        fallback = converted;
+        if (native)
           fallback = (
-            <>
-              {files && (
-                <Button variant="quiet" onClick={() => browse(path)}>
-                  {t('browseDirectory')}
-                </Button>
-              )}
-            </>
-          );
-        }
-        return (
-          <section className="document-preview">
-            <PanelHeader
-              title={
-                <span className="document-title ui-truncate" title={path}>
-                  <FileTypeIcon path={path} />
-                  {path}
-                </span>
-              }
-              actions={
-                <>
-                  {body && (
-                    <Slot
-                      name="sidebar.right.tab.document.action"
-                      entryKey={ext || data?.kind || ''}
-                      owner={body}
-                      fallback={
-                        native ? (
-                          <Slot name="sidebar.right.tab.document.office.native.action" owner={body} />
-                        ) : null
-                      }
-                    />
-                  )}
-                  {data?.kind === 'text' && markdown && (
-                    <IconButton
-                      label={t(showSource ? 'viewRendered' : 'viewSource')}
-                      name={showSource ? 'eye' : 'code'}
-                      onClick={() => setShowSource(!showSource)}
-                    />
-                  )}
-                  {data?.kind === 'text' && (!markdown || showSource) && (
-                    <Button variant="quiet" aria-pressed={wrap} onClick={() => setWrap(!wrap)}>
-                      {t('wrapLines')}
-                    </Button>
-                  )}
-                  {resource.kind === 'workspace' && (
-                    <IconButton label={t('refreshFile')} name="refresh" onClick={reload} />
-                  )}
-                  {data && data.kind !== 'directory' && (
-                    <FileActions {...props} copy={data.kind === 'text'} report={setActionError} />
-                  )}
-                  {pathOwner && <Slot name="sidebar.right.tab.document.actions" owner={pathOwner} />}
-                  {resource.kind === 'workspace' && files && (
-                    <Toggle workspaceId={resource.workspaceId} pane={pane} />
-                  )}
-                </>
-              }
+            <Slot
+              name="sidebar.right.tab.document.office.native"
+              owner={{ ...body, onNativeUnavailable: nativeUnavailable }}
+              fallback={converted}
             />
-            <p className="form-error" role="status">
-              {actionError === undefined ? null : formatError(actionError)}
-            </p>
-            <p className="hint" role="status">
-              {status}
-            </p>
-            <div className="document-layout">
-              {resource.kind === 'workspace' && files && (
-                <Navigator
-                  workspaceId={resource.workspaceId}
-                  pane={pane}
-                  path="."
-                  current={resource.path}
-                  active={active}
-                  onOpen={openFile}
-                />
-              )}
-              <div ref={shared} className="document-body" data-wrap={wrap || undefined}>
+          );
+      } else if (data?.kind === 'text') {
+        fallback = <TextPreview {...props} content={data.text} showSource={showSource} report={report} />;
+      } else if (data?.kind === 'bytes') {
+        fallback = <Media {...data} name={name} signal={signal} fail={() => report(t('mediaFailed'))} />;
+      } else if (data?.kind === 'directory') {
+        fallback = (
+          <>
+            {files && (
+              <Button variant="quiet" onClick={() => browse(path)}>
+                {t('browseDirectory')}
+              </Button>
+            )}
+          </>
+        );
+      }
+      return (
+        <section className="document-preview">
+          <PanelHeader
+            title={
+              <span className="document-title ui-truncate" title={path}>
+                <FileTypeIcon path={path} />
+                {path}
+              </span>
+            }
+            actions={
+              <>
                 {body && (
                   <Slot
-                    name="sidebar.right.tab.document"
-                    entryKey={ext || body.content.kind}
+                    name="sidebar.right.tab.document.action"
+                    entryKey={ext || data?.kind || ''}
                     owner={body}
-                    fallback={fallback}
+                    fallback={
+                      native ? (
+                        <Slot name="sidebar.right.tab.document.office.native.action" owner={body} />
+                      ) : null
+                    }
                   />
                 )}
-              </div>
+                {data?.kind === 'text' && markdown && (
+                  <IconButton
+                    label={t(showSource ? 'viewRendered' : 'viewSource')}
+                    name={showSource ? 'eye' : 'code'}
+                    onClick={() => setShowSource(!showSource)}
+                  />
+                )}
+                {data?.kind === 'text' && (!markdown || showSource) && (
+                  <Button variant="quiet" aria-pressed={wrap} onClick={() => setWrap(!wrap)}>
+                    {t('wrapLines')}
+                  </Button>
+                )}
+                {resource.kind === 'workspace' && (
+                  <IconButton label={t('refreshFile')} name="refresh" onClick={reload} />
+                )}
+                {data && data.kind !== 'directory' && (
+                  <FileActions {...props} copy={data.kind === 'text'} report={setActionError} />
+                )}
+                {pathOwner && <Slot name="sidebar.right.tab.document.actions" owner={pathOwner} />}
+                {resource.kind === 'workspace' && files && (
+                  <Toggle workspaceId={resource.workspaceId} pane={pane} />
+                )}
+              </>
+            }
+          />
+          <p className="form-error" role="status">
+            {actionError === undefined ? null : formatError(actionError)}
+          </p>
+          <p className="hint" role="status">
+            {status}
+          </p>
+          <div className="document-layout">
+            {resource.kind === 'workspace' && files && (
+              <Navigator
+                workspaceId={resource.workspaceId}
+                pane={pane}
+                path="."
+                current={resource.path}
+                active={active}
+                onOpen={openFile}
+              />
+            )}
+            <div ref={shared} className="document-body" data-wrap={wrap || undefined}>
+              {body && (
+                <Slot
+                  name="sidebar.right.tab.document"
+                  entryKey={ext || body.content.kind}
+                  owner={body}
+                  fallback={fallback}
+                />
+              )}
             </div>
-          </section>
-        );
-      },
-      'preview',
-    ),
+          </div>
+        </section>
+      );
+    }),
     {
       scope: 'session-maybe',
       slots: {},
@@ -548,47 +544,46 @@ function setup(ctx: Context) {
   const MediaDialog = slots.bind(
     (owner: Observable<DocumentPreviewInput & { close(): void } & SlotViewProps<'root'>>, signal) =>
       injectPreview(owner, signal),
-    function MediaDialog(props) {
-      const { resource, signal, close, useContent, t, formatError } = props;
-      const [actual, setActual] = useState(false);
-      const [mediaError, setMediaError] = useState(false);
-      const [actionError, setActionError] = useState<unknown>();
-      const { data, error, pending } = useContent((value) => value);
-      let status = '';
-      if (pending) status = t('loadingPreview');
-      else if (error !== undefined) status = formatError(error);
-      else if (data?.kind !== 'bytes') status = t('noMedia');
-      else if (mediaError) status = t('mediaFailed');
-      return (
-        <ModalDialog
-          title={nameOf(resource)}
-          closeLabel={t('closePreview')}
-          close={close}
-          className="file-media-dialog"
-          bodyClassName={'file-media-viewport' + (actual ? ' actual-size' : '')}
-        >
-          <p className="form-error" role="status">
-            {actionError === undefined ? null : formatError(actionError)}
-          </p>
-          <div className="file-media-content">
-            {status && <p role="status">{status}</p>}
-            {!status && data?.kind === 'bytes' && (
-              <Media {...data} name={nameOf(resource)} signal={signal} fail={() => setMediaError(true)} />
-            )}
-          </div>
-          <div className="file-media-controls">
-            {!status && data?.kind === 'bytes' && imageMime.test(data.mimeType) && (
-              <Button variant="quiet" aria-pressed={actual} onClick={() => setActual(!actual)}>
-                {t(actual ? 'fitWindow' : 'actualSize')}
-              </Button>
-            )}
-            <FileActions {...props} report={setActionError} />
-          </div>
-        </ModalDialog>
-      );
-    },
     'preview',
-  );
+  )(function MediaDialog(props) {
+    const { resource, signal, close, useContent, t, formatError } = props;
+    const [actual, setActual] = useState(false);
+    const [mediaError, setMediaError] = useState(false);
+    const [actionError, setActionError] = useState<unknown>();
+    const { data, error, pending } = useContent((value) => value);
+    let status = '';
+    if (pending) status = t('loadingPreview');
+    else if (error !== undefined) status = formatError(error);
+    else if (data?.kind !== 'bytes') status = t('noMedia');
+    else if (mediaError) status = t('mediaFailed');
+    return (
+      <ModalDialog
+        title={nameOf(resource)}
+        closeLabel={t('closePreview')}
+        close={close}
+        className="file-media-dialog"
+        bodyClassName={'file-media-viewport' + (actual ? ' actual-size' : '')}
+      >
+        <p className="form-error" role="status">
+          {actionError === undefined ? null : formatError(actionError)}
+        </p>
+        <div className="file-media-content">
+          {status && <p role="status">{status}</p>}
+          {!status && data?.kind === 'bytes' && (
+            <Media {...data} name={nameOf(resource)} signal={signal} fail={() => setMediaError(true)} />
+          )}
+        </div>
+        <div className="file-media-controls">
+          {!status && data?.kind === 'bytes' && imageMime.test(data.mimeType) && (
+            <Button variant="quiet" aria-pressed={actual} onClick={() => setActual(!actual)}>
+              {t(actual ? 'fitWindow' : 'actualSize')}
+            </Button>
+          )}
+          <FileActions {...props} report={setActionError} />
+        </div>
+      </ModalDialog>
+    );
+  });
   const tab = ctx.miniTabs.register<PreviewResource>('file-preview.resource', {
     persistence: {
       save(resource) {
@@ -646,25 +641,24 @@ function setup(ctx: Context) {
       (_owner: Observable<SlotProps<'shell.overlay'>>) => ({
         hooks: { modal: { getSnapshot: () => modal, subscribe } },
       }),
-      ({ useModal, t }) => {
-        const current = useModal((value) => value);
-        if (!current) return null;
-        if (current.kind === 'media')
-          return <MediaDialog key={current.id} {...current} scope={{ kind: 'root' }} active />;
-        return (
-          <ModalDialog
-            key={current.id}
-            title={nameOf(current.resource)}
-            closeLabel={t('closePreview')}
-            close={current.close}
-            className="file-preview-dialog"
-          >
-            <Preview resource={current.resource} signal={current.signal} active />
-          </ModalDialog>
-        );
-      },
       'preview',
-    ),
+    )(({ useModal, t }) => {
+      const current = useModal((value) => value);
+      if (!current) return null;
+      if (current.kind === 'media')
+        return <MediaDialog key={current.id} {...current} scope={{ kind: 'root' }} active />;
+      return (
+        <ModalDialog
+          key={current.id}
+          title={nameOf(current.resource)}
+          closeLabel={t('closePreview')}
+          close={current.close}
+          className="file-preview-dialog"
+        >
+          <Preview resource={current.resource} signal={current.signal} active />
+        </ModalDialog>
+      );
+    }),
     { id: 'file-preview' },
   );
   function open(resource: PreviewResource, owner?: string) {

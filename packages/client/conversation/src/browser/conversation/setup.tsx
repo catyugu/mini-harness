@@ -32,14 +32,13 @@ const setup = (ctx: Context) => {
           focusDraft();
         },
       }),
-      ({ wide, newConversation, t }) => (
-        <Button className="ui-nav-action" aria-label={t('newConversation')} onClick={newConversation}>
-          <Icon name="plus" />
-          {wide && <span className="ui-nav-label ui-truncate">{t('newConversation')}</span>}
-        </Button>
-      ),
       'conversation',
-    ),
+    )(({ wide, newConversation, t }) => (
+      <Button className="ui-nav-action" aria-label={t('newConversation')} onClick={newConversation}>
+        <Icon name="plus" />
+        {wide && <span className="ui-nav-label ui-truncate">{t('newConversation')}</span>}
+      </Button>
+    )),
     {},
   );
   let active = state.activeConversation;

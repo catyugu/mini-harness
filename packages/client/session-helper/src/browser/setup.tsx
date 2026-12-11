@@ -14,48 +14,42 @@ const setup = (ctx: Context) => {
     (owner: Observable<MessageFooterContext>) => ({
       run: () => navigator.clipboard.writeText(owner.getSnapshot().target.rawText),
     }),
-    ({ target, signal, run, t, formatError }) =>
-      target.rawText ? (
-        <ActionButton
-          id="session-helper:copy"
-          label={t('copyMessage')}
-          successLabel={t('copied')}
-          icon="copy"
-          signal={signal}
-          failureLabel={formatError}
-          run={run}
-        />
-      ) : null,
     'sessionHelper',
+  )(({ target, signal, run, t, formatError }) =>
+    target.rawText ? (
+      <ActionButton
+        id="session-helper:copy"
+        label={t('copyMessage')}
+        successLabel={t('copied')}
+        icon="copy"
+        signal={signal}
+        failureLabel={formatError}
+        run={run}
+      />
+    ) : null,
   );
   for (const name of ['conversation.chat.user-actions', 'conversation.chat.assistant-actions'] as const)
     slots.register(name, Copy, { id: 'session-helper:copy', order: 10 });
-  const Edit = slots.bind(
-    (owner: Observable<MessageFooterContext>, viewSignal) => {
-      const composer = ctx.miniComposer.forScope(owner.getSnapshot().scope, viewSignal);
-      return {
-        async run() {
-          const { sessionId, target, leafId } = owner.getSnapshot();
-          if (target.type !== 'user-message') return;
-          await composer.beginEdit(
-            { sessionId, message: target.message, expectedLeafId: leafId },
-            viewSignal,
-          );
-        },
-      };
-    },
-    ({ target, signal, run, t, formatError }) =>
-      target.type === 'user-message' ? (
-        <ActionButton
-          id="session-helper:edit"
-          label={t('editMessage')}
-          icon="edit"
-          signal={signal}
-          failureLabel={formatError}
-          run={run}
-        />
-      ) : null,
-    'sessionHelper',
+  const Edit = slots.bind((owner: Observable<MessageFooterContext>, viewSignal) => {
+    const composer = ctx.miniComposer.forScope(owner.getSnapshot().scope, viewSignal);
+    return {
+      async run() {
+        const { sessionId, target, leafId } = owner.getSnapshot();
+        if (target.type !== 'user-message') return;
+        await composer.beginEdit({ sessionId, message: target.message, expectedLeafId: leafId }, viewSignal);
+      },
+    };
+  }, 'sessionHelper')(({ target, signal, run, t, formatError }) =>
+    target.type === 'user-message' ? (
+      <ActionButton
+        id="session-helper:edit"
+        label={t('editMessage')}
+        icon="edit"
+        signal={signal}
+        failureLabel={formatError}
+        run={run}
+      />
+    ) : null,
   );
   slots.register('conversation.chat.user-actions', Edit, { id: 'session-helper:edit', order: 20 });
   const Fork = slots.bind(
@@ -69,18 +63,18 @@ const setup = (ctx: Context) => {
         if (!viewSignal.aborted) ctx.miniSelection.selectConversation(fork.id);
       },
     }),
-    ({ target, signal, run, t, formatError }) =>
-      forkPoint(target) ? (
-        <ActionButton
-          id="session-helper:fork"
-          label={t('forkHere')}
-          icon="git-branch"
-          signal={signal}
-          failureLabel={formatError}
-          run={run}
-        />
-      ) : null,
     'sessionHelper',
+  )(({ target, signal, run, t, formatError }) =>
+    forkPoint(target) ? (
+      <ActionButton
+        id="session-helper:fork"
+        label={t('forkHere')}
+        icon="git-branch"
+        signal={signal}
+        failureLabel={formatError}
+        run={run}
+      />
+    ) : null,
   );
   slots.register('conversation.chat.assistant-actions', Fork, { id: 'session-helper:fork', order: 30 });
 };

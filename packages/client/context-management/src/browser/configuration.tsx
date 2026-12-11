@@ -18,34 +18,33 @@ function setup(ctx: Context) {
       write: configuration.save,
       restore: configuration.restore,
     }),
-    function ContextConfiguration({ signal, useConfig, Picker, write, restore, t, formatError }) {
-      const state = useConfig((value) => value);
-      const version = useRef(state.version);
-      return (
-        <ContextSettingsForm
-          formatError={formatError}
-          Picker={Picker}
-          initial={state.config}
-          signal={signal}
-          write={async (config) => {
-            const accepted = await write(config, version.current);
-            version.current = accepted.version;
-            return accepted.config;
-          }}
-          restore={async () => {
-            const accepted = await restore(version.current);
-            version.current = accepted.version;
-            return accepted.config;
-          }}
-          canRestore={state.override !== null}
-          disabled={!state.editable}
-          reason={state.reason}
-          t={t}
-        />
-      );
-    },
     'context-settings',
-  );
+  )(function ContextConfiguration({ signal, useConfig, Picker, write, restore, t, formatError }) {
+    const state = useConfig((value) => value);
+    const version = useRef(state.version);
+    return (
+      <ContextSettingsForm
+        formatError={formatError}
+        Picker={Picker}
+        initial={state.config}
+        signal={signal}
+        write={async (config) => {
+          const accepted = await write(config, version.current);
+          version.current = accepted.version;
+          return accepted.config;
+        }}
+        restore={async () => {
+          const accepted = await restore(version.current);
+          version.current = accepted.version;
+          return accepted.config;
+        }}
+        canRestore={state.override !== null}
+        disabled={!state.editable}
+        reason={state.reason}
+        t={t}
+      />
+    );
+  });
   ctx.miniSlots.register('settings.section', View, {
     id: 'context',
     order: 40,

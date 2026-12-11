@@ -34,18 +34,17 @@ export function mountConversationLayout(ctx: Context) {
       (_owner: Observable<SlotViewProps<'root'>>) => ({
         hooks: { selection: ctx.miniSelection },
       }),
-      ({ useSelection }) => {
-        const selected = useSelection((value) => value);
-        return (
-          <Slot
-            name="main.conversation"
-            scope={selected.sessionId ? { kind: 'session', sessionId: selected.sessionId } : { kind: 'root' }}
-            owner={{ workspaceId: selected.workspaceId }}
-          />
-        );
-      },
       'conversation',
-    ),
+    )(({ useSelection }) => {
+      const selected = useSelection((value) => value);
+      return (
+        <Slot
+          name="main.conversation"
+          scope={selected.sessionId ? { kind: 'session', sessionId: selected.sessionId } : { kind: 'root' }}
+          owner={{ workspaceId: selected.workspaceId }}
+        />
+      );
+    }),
     { key: 'conversation', children: { 'main.conversation': { kind: 'single', scope: 'session-maybe' } } },
   );
   const Views = ({ workspaceId, view, hideChrome }: SlotProps<'conversation.session'>) => (
@@ -63,106 +62,102 @@ export function mountConversationLayout(ctx: Context) {
   );
   slots.registerFactory(
     'conversation.content',
-    slots.bind(
-      (owner: Observable<FactoryViewProps<'conversation.content'>>, signal) => {
-        const { scope, workspaceId } = owner.getSnapshot();
-        const session = scope.kind === 'session' ? sessions.acquire(scope.sessionId, signal) : undefined;
-        const model = ctx.miniComposer.forScope(scope, signal, workspaceId);
-        return {
-          hooks: {
-            session: session ?? emptySession,
-            composer: model,
-            failures,
-          },
-          cancel: (id?: string) => {
-            void session?.cancelQueue(id).catch((error) => {
-              if (!signal.aborted) ctx.emit('conversation/feedback', error, model.identity);
-            });
-          },
-        };
-      },
-      function Conversation({
-        scope,
+    slots.bind((owner: Observable<FactoryViewProps<'conversation.content'>>, signal) => {
+      const { scope, workspaceId } = owner.getSnapshot();
+      const session = scope.kind === 'session' ? sessions.acquire(scope.sessionId, signal) : undefined;
+      const model = ctx.miniComposer.forScope(scope, signal, workspaceId);
+      return {
+        hooks: {
+          session: session ?? emptySession,
+          composer: model,
+          failures,
+        },
+        cancel: (id?: string) => {
+          void session?.cancelQueue(id).catch((error) => {
+            if (!signal.aborted) ctx.emit('conversation/feedback', error, model.identity);
+          });
+        },
+      };
+    }, 'conversation')(function Conversation({
+      scope,
+      workspaceId,
+      view,
+      hideChrome,
+      components,
+      useSession,
+      useComposer,
+      useFailures,
+      cancel,
+      t,
+      formatError,
+    }) {
+      const state = useSession((value) => value);
+      const draft = useComposer((value) => value);
+      const failure = useFailures((value) => value);
+      const message = draft.feedback ?? failure;
+      const summary = state?.data?.summary;
+      const [wide, setWide] = useState(false);
+      const welcome =
+        !(state?.connection === 'loading' || draft.awaitingAcceptance) &&
+        !isRunning(state?.data?.run) &&
+        !state?.data?.timeline.some(hasContent);
+      const owner = {
         workspaceId,
-        view,
-        hideChrome,
-        components,
-        useSession,
-        useComposer,
-        useFailures,
-        cancel,
-        t,
-        formatError,
-      }) {
-        const state = useSession((value) => value);
-        const draft = useComposer((value) => value);
-        const failure = useFailures((value) => value);
-        const message = draft.feedback ?? failure;
-        const summary = state?.data?.summary;
-        const [wide, setWide] = useState(false);
-        const welcome =
-          !(state?.connection === 'loading' || draft.awaitingAcceptance) &&
-          !isRunning(state?.data?.run) &&
-          !state?.data?.timeline.some(hasContent);
-        const owner = {
-          workspaceId,
-          ...(view === undefined ? {} : { view }),
-          ...(hideChrome === undefined ? {} : { hideChrome }),
-        };
-        return (
-          <div className={wide ? 'conversation conversation-wide' : 'conversation'}>
-            <Slot name="conversation.header" owner={owner} />
-            <div className="conversation-width-controls">
-              <components.widthControls wide={wide} setWide={setWide} />
-            </div>
-            {welcome ? (
-              <Slot name="conversation.hero.frame" owner={{ workspaceId }}>
-                <section className="welcome">
-                  <Slot name="conversation.hero.brand.mark" />
-                  <h1>{t('welcome')}</h1>
-                  <Slot name="conversation.hero.workspace" owner={{ workspaceId }} />
-                  <Slot name="conversation.hero.agentPreset" owner={{ workspaceId }} />
-                  {scope.kind === 'session' && (
-                    <Slot name="conversation.hero.options" scope={scope} owner={{ workspaceId }} />
-                  )}
-                </section>
-              </Slot>
-            ) : (
-              scope.kind === 'session' && (
-                <div className="conversation-history">
-                  <components.views {...owner} scope={scope} />
-                </div>
-              )
-            )}
-            <RunSummary t={t} state={state} waitingForUser={summary?.waitingForUser ?? false} />
-            <div className="composer-wrap ui-content-width">
-              <QueueView queue={state?.data?.queue ?? []} cancel={cancel} t={t} />
-              <div className="run-error status error" role="status">
-                {state?.error === undefined ? '' : formatError(state.error)}
-              </div>
-              <div className="status error" role="status">
-                {summary?.logError}
-              </div>
-              <div
-                className={message === undefined || typeof message === 'string' ? 'status' : 'status error'}
-                role="status"
-              >
-                {message === undefined ? '' : formatError(message)}
-              </div>
-              <div className="status error" role="status">
-                {draft.attachmentError === undefined ? '' : formatError(draft.attachmentError)}
-              </div>
-              <div className="status error" role="status">
-                {draft.submissionError === undefined ? '' : formatError(draft.submissionError)}
-              </div>
-              <Slot name="conversation.composer" owner={{ workspaceId }} />
-              <Slot name="conversation.composer.dock" owner={{ workspaceId }} />
-            </div>
+        ...(view === undefined ? {} : { view }),
+        ...(hideChrome === undefined ? {} : { hideChrome }),
+      };
+      return (
+        <div className={wide ? 'conversation conversation-wide' : 'conversation'}>
+          <Slot name="conversation.header" owner={owner} />
+          <div className="conversation-width-controls">
+            <components.widthControls wide={wide} setWide={setWide} />
           </div>
-        );
-      },
-      'conversation',
-    ),
+          {welcome ? (
+            <Slot name="conversation.hero.frame" owner={{ workspaceId }}>
+              <section className="welcome">
+                <Slot name="conversation.hero.brand.mark" />
+                <h1>{t('welcome')}</h1>
+                <Slot name="conversation.hero.workspace" owner={{ workspaceId }} />
+                <Slot name="conversation.hero.agentPreset" owner={{ workspaceId }} />
+                {scope.kind === 'session' && (
+                  <Slot name="conversation.hero.options" scope={scope} owner={{ workspaceId }} />
+                )}
+              </section>
+            </Slot>
+          ) : (
+            scope.kind === 'session' && (
+              <div className="conversation-history">
+                <components.views {...owner} scope={scope} />
+              </div>
+            )
+          )}
+          <RunSummary t={t} state={state} waitingForUser={summary?.waitingForUser ?? false} />
+          <div className="composer-wrap ui-content-width">
+            <QueueView queue={state?.data?.queue ?? []} cancel={cancel} t={t} />
+            <div className="run-error status error" role="status">
+              {state?.error === undefined ? '' : formatError(state.error)}
+            </div>
+            <div className="status error" role="status">
+              {summary?.logError}
+            </div>
+            <div
+              className={message === undefined || typeof message === 'string' ? 'status' : 'status error'}
+              role="status"
+            >
+              {message === undefined ? '' : formatError(message)}
+            </div>
+            <div className="status error" role="status">
+              {draft.attachmentError === undefined ? '' : formatError(draft.attachmentError)}
+            </div>
+            <div className="status error" role="status">
+              {draft.submissionError === undefined ? '' : formatError(draft.submissionError)}
+            </div>
+            <Slot name="conversation.composer" owner={{ workspaceId }} />
+            <Slot name="conversation.composer.dock" owner={{ workspaceId }} />
+          </div>
+        </div>
+      );
+    }),
     {
       scope: 'session-maybe',
       slots: {
@@ -219,37 +214,35 @@ export function mountConversationLayout(ctx: Context) {
     'conversation.session.header.views.actions',
     slots.bind(
       (_owner: Observable<SlotProps<'conversation.session.header.views.actions'>>) => ({}),
-      ({ wide, setWide, t }) => (
-        <IconButton
-          name={{ path: 'M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4' }}
-          label={t(wide ? 'narrowView' : 'wideView')}
-          aria-pressed={wide}
-          onClick={() => setWide(!wide)}
-        />
-      ),
       'conversation',
-    ),
+    )(({ wide, setWide, t }) => (
+      <IconButton
+        name={{ path: 'M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4' }}
+        label={t(wide ? 'narrowView' : 'wideView')}
+        aria-pressed={wide}
+        onClick={() => setWide(!wide)}
+      />
+    )),
     { id: 'width' },
   );
   slots.register(
     'conversation.header',
     slots.bind(
       (_owner: Observable<SlotProps<'conversation.header'>>) => ({}),
-      ({ scope, workspaceId, hideChrome = false, t }) => {
-        if (hideChrome) return null;
-        return (
-          <header className="conversation-header">
-            <Slot name="conversation.header.leading" />
-            {scope.kind === 'session' ? (
-              <Slot name="conversation.session.header" owner={{ workspaceId, hideChrome }} />
-            ) : (
-              <h1>{t('newConversation')}</h1>
-            )}
-          </header>
-        );
-      },
       'conversation',
-    ),
+    )(({ scope, workspaceId, hideChrome = false, t }) => {
+      if (hideChrome) return null;
+      return (
+        <header className="conversation-header">
+          <Slot name="conversation.header.leading" />
+          {scope.kind === 'session' ? (
+            <Slot name="conversation.session.header" owner={{ workspaceId, hideChrome }} />
+          ) : (
+            <h1>{t('newConversation')}</h1>
+          )}
+        </header>
+      );
+    }),
     {
       children: {
         'conversation.header.leading': { kind: 'single', scope: 'root' },
@@ -263,24 +256,23 @@ export function mountConversationLayout(ctx: Context) {
       (_owner: Observable<SlotProps<'conversation.session.header'>>) => ({
         hooks: { sessions },
       }),
-      ({ scope, hideChrome, useSessions, t }) => {
-        const title = useSessions((entries) => entries.find(({ id }) => id === scope.sessionId)?.title);
-        return (
-          <>
-            <div className="ui-fill">
-              <h1>{title ?? t('newConversation')}</h1>
-              <Slot name="conversation.session.header.lineage" />
-            </div>
-            <div className="ui-actions" hidden={hideChrome}>
-              <Slot name="conversation.session.header.actions" />
-              <Slot name="conversation.session.header.utilities" />
-              <Slot name="conversation.session.header.corner" />
-            </div>
-          </>
-        );
-      },
       'conversation',
-    ),
+    )(({ scope, hideChrome, useSessions, t }) => {
+      const title = useSessions((entries) => entries.find(({ id }) => id === scope.sessionId)?.title);
+      return (
+        <>
+          <div className="ui-fill">
+            <h1>{title ?? t('newConversation')}</h1>
+            <Slot name="conversation.session.header.lineage" />
+          </div>
+          <div className="ui-actions" hidden={hideChrome}>
+            <Slot name="conversation.session.header.actions" />
+            <Slot name="conversation.session.header.utilities" />
+            <Slot name="conversation.session.header.corner" />
+          </div>
+        </>
+      );
+    }),
     {
       children: {
         'conversation.session.header.lineage': { kind: 'single', scope: 'session' },
