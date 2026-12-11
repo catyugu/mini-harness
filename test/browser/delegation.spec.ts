@@ -5,7 +5,6 @@ import {
   browserTest as test,
   chooseModel,
   readWebProfile,
-  openApp,
 } from '../support/browser.ts';
 import { expectPresent } from '../support/required.ts';
 
@@ -32,7 +31,7 @@ test('child conversations can be opened, exported and deleted with their parent'
       ]);
     },
   });
-  await openApp(page, host);
+  await page.goto(host.url + '/#token=' + host.token);
   await page.getByRole('button', { name: 'Browse plugins' }).click();
   await page.getByRole('button', { name: 'Subagents settings' }).click();
   const childModel = page.getByRole('button', { name: 'Child model' });
@@ -110,7 +109,7 @@ test('forked history shows past child receipts without navigation to a sibling',
       addWebProfileEntries(paths, [{ id: 'subagents' }]);
     },
   });
-  await openApp(page, host);
+  await page.goto(host.url + '/#token=' + host.token);
   const prompt = page.getByRole('textbox', { name: 'Message' });
   const send = page.getByRole('button', { name: 'Send', exact: true });
   const history = page.getByRole('region', { name: 'Messages' });

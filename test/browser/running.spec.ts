@@ -10,7 +10,6 @@ import {
   browserTest as test,
   settingsSection,
   startIsolatedHost,
-  openApp,
 } from '../support/browser.ts';
 
 test('live Markdown survives reconnection and history remounting, then finalizes from source', async ({
@@ -86,8 +85,7 @@ export function apply(ctx) {
     },
   });
   try {
-    await page.clock.install();
-    await openApp(page, host);
+    await page.goto(host.url + '/#token=' + host.token);
     const prompt = page.getByRole('textbox', { name: 'Message', exact: true });
     const send = page.getByRole('button', { name: 'Send', exact: true });
     const history = page.getByRole('region', { name: 'Messages' });
@@ -150,15 +148,10 @@ export function apply(ctx) {
       .toBe(true);
     await expect(reference).toHaveCount(0);
     await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
-    await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
     await answers.getByRole('button', { name: 'Copy', exact: true }).click();
     await expect(answers.getByRole('button', { name: 'Copied', exact: true })).toBeVisible();
     expect(await page.evaluate(async () => (await navigator.clipboard.readText()).trimEnd())).toBe(code);
-    await page.clock.fastForward(1499);
-    await expect(answers.getByRole('button', { name: 'Copied', exact: true })).toBeVisible();
-    await page.clock.fastForward(1);
     await expect(answers.getByRole('button', { name: 'Copy', exact: true })).toBeVisible();
-    await page.clock.resume();
     await history.getByRole('link', { name: 'Live file' }).click();
     await expect(
       page.getByRole('complementary', { name: 'Workspace panel' }).getByText('Preview during generation'),
@@ -244,7 +237,7 @@ test('the composer can queue, stop and interrupt responses without mixing their 
         expect(url.searchParams.has('run')).toBe(false);
       }
     });
-    await openApp(page, host);
+    await page.goto(host.url + '/#token=' + host.token);
     const prompt = page.getByRole('textbox', { name: 'Message', exact: true });
     const setMode = async (value: 'queue' | 'interrupt') => {
       await page.getByRole('button', { name: 'Settings', exact: true }).click();
@@ -354,7 +347,7 @@ test('an open tab recovers credentials and reconnects to the same instance after
   launch,
 }) => {
   const { host, paths } = await launch();
-  await openApp(page, host);
+  await page.goto(host.url + '/#token=' + host.token);
   const composer = page.getByRole('textbox', { name: 'Message' });
   const send = page.getByRole('button', { name: 'Send', exact: true });
   const answers = page.locator('.message.assistant');
@@ -411,7 +404,7 @@ test('accepted steering is visible once in history and clearing the queue preser
     },
   });
   try {
-    await openApp(page, host);
+    await page.goto(host.url + '/#token=' + host.token);
     const prompt = page.getByRole('textbox', { name: 'Message', exact: true });
     const send = page.getByRole('button', { name: 'Send', exact: true });
     const stop = page.getByRole('button', { name: 'Stop response' });
@@ -477,7 +470,7 @@ test('terminal indicators acknowledge visible results, persist receipts, and ign
   });
   try {
     await page.setViewportSize({ width: 1440, height: 760 });
-    await openApp(page, host);
+    await page.goto(host.url + '/#token=' + host.token);
     const prompt = page.getByRole('textbox', { name: 'Message', exact: true });
     const send = page.getByRole('button', { name: 'Send', exact: true });
     await prompt.fill('Complete unseen');

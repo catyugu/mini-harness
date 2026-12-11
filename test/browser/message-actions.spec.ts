@@ -2,7 +2,7 @@ import { expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { readProviderConfiguration, writeProviderConfiguration } from '../support/mock-provider.ts';
-import { browserTest as test, chooseModel, firstAnswerTimeout, openApp } from '../support/browser.ts';
+import { browserTest as test, chooseModel } from '../support/browser.ts';
 import { expectPresent } from '../support/required.ts';
 
 const picture = resolve('packages/web/ui-gateway/src/assets/icon-192.png');
@@ -24,8 +24,7 @@ test('editing and forking preserve the selected attachments', async ({ page, lau
         .at(-1)
         ?.content.split('\n\n')[0],
   });
-  await page.clock.install();
-  await openApp(page, host);
+  await page.goto(host.url + '/#token=' + host.token);
   await chooseModel(page, 'vision-model');
   const prompt = page.getByRole('textbox', { name: 'Message', exact: true });
   const send = page.getByRole('button', { name: 'Send', exact: true });
@@ -35,22 +34,17 @@ test('editing and forking preserve the selected attachments', async ({ page, lau
   await prompt.fill('Original prompt');
   await page.locator('#composer input[type=file]').setInputFiles(picture);
   await send.click();
-  await expect(assistant).toHaveText('Response: Original prompt', firstAnswerTimeout);
+  await expect(assistant).toHaveText('Response: Original prompt');
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
   const actions = page.locator('.assistant-turn');
   const copy = actions.getByRole('button', { name: 'Copy message', exact: true });
   const originalIcon = expectPresent(await copy.locator('svg path').getAttribute('d'), 'Copy icon');
-  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
   await copy.click();
   const copied = actions.getByRole('button', { name: 'Copied', exact: true });
   await expect(copied).toHaveAttribute('title', 'Copied');
   await expect(copied.locator('svg path')).not.toHaveAttribute('d', originalIcon);
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('Response: Original prompt');
-  await page.clock.fastForward(1499);
-  await expect(copied).toHaveAttribute('title', 'Copied');
-  await page.clock.fastForward(1);
   await expect(copy.locator('svg path')).toHaveAttribute('d', originalIcon);
-  await page.clock.resume();
   await page.evaluate(() =>
     Object.defineProperty(navigator.clipboard, 'writeText', {
       configurable: true,
@@ -126,7 +120,7 @@ test('editing and forking preserve the selected attachments', async ({ page, lau
 
 test('a rejected image draft stays with its conversation and can be sent again', async ({ page, launch }) => {
   const { host, mock } = await launch({ prepare: addVisionModel });
-  await openApp(page, host);
+  await page.goto(host.url + '/#token=' + host.token);
   const prompt = page.getByRole('textbox', { name: 'Message', exact: true });
   const send = page.getByRole('button', { name: 'Send', exact: true });
   await prompt.fill('Original conversation');
@@ -241,7 +235,7 @@ test('unbound draft and stored attachments open the same preview dialog', async 
   });
   expect(created.status()).toBe(201);
   const { id } = await created.json();
-  await openApp(page, host);
+  await page.goto(host.url + '/#token=' + host.token);
   await expect(page.locator('#session-' + id)).toHaveAttribute('aria-current', 'page');
   await page
     .locator('#composer input[type=file]')

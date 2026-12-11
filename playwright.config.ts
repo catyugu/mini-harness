@@ -14,6 +14,5 @@ export default defineConfig({
     },
   },
   reporter: 'list',
-  // Each test boots an isolated application, so Playwright can schedule them concurrently.
-  workers: 4,
+  workers: 1,
 });
