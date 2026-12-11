@@ -81,8 +81,10 @@ export function workspaceDialogs(ctx: Context, sessions: () => readonly { worksp
           title: t('deleteWorkspace'),
           signal,
         })
-      )
+      ) {
         await workspaces.remove(record.id);
+        if (!signal.aborted) ctx.emit('workspace/notice', { kind: 'workspace-deleted', workspace: record });
+      }
     },
   };
 }

@@ -21,6 +21,14 @@
     padding: 0 12px 10px;
     background: var(--panel);
   }
+  .sidebar-content,
+  .rightbar-content {
+    display: contents;
+  }
+  .sidebar:has(> .sidebar-content:empty),
+  .right-panel:has(> .rightbar-content:empty) {
+    display: none;
+  }
   .sidebar-top {
     display: flex;
     align-items: center;

@@ -160,7 +160,21 @@ export function apply(ctx: Context) {
     { path: 'docs/native.docx', name: 'native.docx' },
     { path: 'docs/book.xlsx', name: 'book.xlsx' },
   ];
-  const treeTab = ctx.miniTabs.register('fixture.files', { title: () => 'Extension trees' });
+  const treeTab = ctx.miniTabs.register('fixture.files', {
+    title: () => 'Extension trees',
+    guide: {
+      providerId: 'fixture.files',
+      entries: [
+        {
+          id: 'trees',
+          title: 'Extension trees',
+          open(workspaceId) {
+            treeTab.open({ owner: workspaceId, key: 'trees', data: null });
+          },
+        },
+      ],
+    },
+  });
   slots.register(
     'sidebar.right.pane.tab',
     slots.bind(
@@ -211,12 +225,6 @@ export function apply(ctx: Context) {
     ({ open }) => <Button onClick={open}>Extension trees</Button>,
     {
       key: 'fixture.files',
-      metadata: {
-        title: 'Extension trees',
-        open(workspaceId) {
-          treeTab.open({ owner: workspaceId, key: 'trees', data: null });
-        },
-      },
     },
   );
 }

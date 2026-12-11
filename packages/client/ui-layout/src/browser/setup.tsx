@@ -14,6 +14,7 @@ import { createRightTabs } from './right-tabs.ts';
 import { registerRightbar } from './right-tabs-view.tsx';
 import { registerSidebar } from './sidebar.tsx';
 import { createDialogs } from './dialogs.tsx';
+import { registerNotices } from './notices.tsx';
 
 function setup(ctx: Context) {
   ctx.locale.register('layout', { en, zh });
@@ -51,6 +52,7 @@ function setup(ctx: Context) {
     (_owner: Observable<SlotViewProps<'root'>>) => ({
       hooks: { frame: layout, pages, main: slots.outlet('main') },
       focus: layout.focus,
+      observe: layout.observe,
       keydown: layout.keydown,
       dismiss: layout.dismiss,
       sidebarHandle: layout.handle('sidebar'),
@@ -63,6 +65,7 @@ function setup(ctx: Context) {
     usePages,
     useMain,
     focus,
+    observe,
     keydown,
     dismiss,
     sidebarHandle,
@@ -71,11 +74,13 @@ function setup(ctx: Context) {
   }) {
     const root = useRef<HTMLDivElement>(null);
     const frame = useFrame((value) => value);
-    const page = usePages((value) => value) ?? 'conversation';
+    const selected = usePages((value) => value);
     const panels = useMain((value) => value);
+    const page = selected ?? panels.find((entry) => entry.metadata?.primary)?.key ?? panels[0]?.key;
     const sidebarModal = frame.modal === 'sidebar';
     const panelModal = frame.modal === 'inspector';
     useLayoutEffect(() => focus(root.current!), [frame]);
+    useLayoutEffect(() => observe(root.current!), [observe]);
     useLayoutEffect(() => {
       const listener = (event: KeyboardEvent) => keydown(event, root.current!);
       document.addEventListener('keydown', listener, { signal });
@@ -126,7 +131,9 @@ function setup(ctx: Context) {
             aria-valuenow={frame.left}
             tabIndex={0}
           />
-          <Slot name="sidebar" owner={{ wide: frame.mobile || frame.desktopSidebar }} />
+          <div className="sidebar-content">
+            <Slot name="sidebar" owner={{ wide: frame.mobile || frame.desktopSidebar }} />
+          </div>
         </aside>
         <button
           id="overlay"
@@ -139,7 +146,6 @@ function setup(ctx: Context) {
         />
         <main className="main" id="main" inert={frame.modal !== undefined}>
           <Slot name="shell.leading" />
-          <Slot name="shell.quota-notice" />
           <MainPanels active={page} panels={panels} />
           <Slot name="shell.bottom" />
         </main>
@@ -166,7 +172,9 @@ function setup(ctx: Context) {
             aria-valuenow={frame.right}
             tabIndex={0}
           />
-          <Slot name="rightbar" />
+          <div className="rightbar-content">
+            <Slot name="rightbar" />
+          </div>
         </aside>
         <Slot name="shell.overlay" />
       </div>
@@ -180,7 +188,6 @@ function setup(ctx: Context) {
       'shell.leading': { kind: 'single', scope: 'root' },
       'shell.bottom': { kind: 'single', scope: 'root' },
       'shell.overlay': { kind: 'list', scope: 'root' },
-      'shell.quota-notice': { kind: 'chain', scope: 'root' },
     },
   });
   ctx.effect(() =>
@@ -196,8 +203,9 @@ function setup(ctx: Context) {
     }),
   );
   ctx.provide('miniDialogs', createDialogs(ctx));
+  registerNotices(ctx);
   registerSidebar(ctx, layout);
-  registerRightbar(ctx, tabs);
+  registerRightbar(ctx, tabs, layout);
   const Controls = slots.bind(
     (_owner: Observable<SlotViewProps<'root'>>) => ({
       hooks: { frame: layout, pages, main: slots.outlet('main') },
@@ -244,7 +252,7 @@ function setup(ctx: Context) {
   )(function PageNavigation({ usePages, useFrame, useMain, toggle, panel, t }) {
     const page = usePages((value) => value);
     const frame = useFrame((value) => value);
-    const defaultMain = useMain((entries) => entries.some(({ key }) => key === 'conversation'));
+    const defaultMain = useMain((entries) => entries.some((entry) => entry.metadata?.primary));
     if (!page && defaultMain) return null;
     return (
       <div className="page-navigation">
@@ -274,21 +282,27 @@ function setup(ctx: Context) {
 
 export default {
   inject: ['miniSlots', 'locale'],
-  provide: ['miniLayout', 'miniPages', 'miniTabs', 'miniDialogs'],
+  provide: ['miniLayout', 'miniPages', 'miniTabs', 'miniDialogs', 'miniNotices'],
   apply: setup,
 };
 
-function MainPanels({ active, panels }: { active: string; panels: readonly SlotView<SlotProps<'main'>>[] }) {
+function MainPanels({
+  active,
+  panels,
+}: {
+  active: string | undefined;
+  panels: readonly SlotView<SlotProps<'main'>, { primary?: boolean } | undefined>[];
+}) {
   const [visited, setVisited] = useState<ReadonlySet<string>>(new Set());
   const available = new Set(panels.map(({ key }) => key!));
   useLayoutEffect(() => {
     setVisited((previous) => {
-      const next = new Set([...previous, active].filter((id) => available.has(id)));
+      const next = new Set([...previous, ...(active ? [active] : [])].filter((id) => available.has(id)));
       if (next.size === previous.size && [...next].every((id) => previous.has(id))) return previous;
       return next;
     });
   }, [active, panels]);
-  return [...new Set([...visited, active])]
+  return [...new Set([...visited, ...(active ? [active] : [])])]
     .filter((id) => available.has(id))
     .map((id) => (
       <div className="main-pane" key={id} hidden={id !== active}>

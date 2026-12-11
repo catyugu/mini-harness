@@ -294,6 +294,18 @@ function setup(ctx: Context) {
   );
   const Navigator = slots.factory('sidebar.files.navigator');
   const tab = ctx.miniTabs.register<Directory>('files.directory', {
+    guide: {
+      providerId: 'files',
+      entries: [
+        {
+          id: 'workspace',
+          title: { en: en.workspaceFiles, zh: zh.workspaceFiles },
+          description: { en: en.browse, zh: zh.browse },
+          icon: 'files',
+          open: (workspaceId) => open('.', { workspaceId }),
+        },
+      ],
+    },
     persistence: {
       save: ({ path, sessionId }) => ({ path, ...(sessionId === undefined ? {} : { sessionId }) }),
       restore(data) {
@@ -358,27 +370,6 @@ function setup(ctx: Context) {
     });
   }
   ctx.provide('miniFileTree', { open });
-  slots.register(
-    'sidebar.right.tab.guide.entry',
-    slots.bind(
-      (_owner: Observable<SlotProps<'sidebar.right.tab.guide.entry'>>) => ({}),
-      'files',
-    )(({ open, t }) => (
-      <Button variant="quiet" onClick={open}>
-        <Icon name="files" />
-        {t('workspaceFiles')}
-        <small>{t('browse')}</small>
-      </Button>
-    )),
-    {
-      key: 'files',
-      metadata: {
-        title: { en: en.workspaceFiles, zh: zh.workspaceFiles },
-        description: { en: en.browse, zh: zh.browse },
-        open: (workspaceId) => open('.', { workspaceId }),
-      },
-    },
-  );
   fileCompletion(ctx);
   registerMutationRecords(ctx);
 }

@@ -67,7 +67,11 @@ type ContributionOptions<N extends SlotName> = {
   children?: SlotChildren;
   /** Higher priority wins; an equal priority in the same contribution cell conflicts. */
   priority?: number;
-} & (SlotMap[N] extends { metadata: infer M } ? { metadata: M } : { metadata?: never });
+} & (SlotMap[N] extends { metadata: infer M }
+  ? undefined extends M
+    ? { metadata?: M }
+    : { metadata: M }
+  : { metadata?: never });
 export type ChainSlotOptions<N extends SlotName, S, M> = ContributionOptions<N> & {
   id: string;
   source?: SlotSource<S, SlotScopeOf<N>>;
@@ -87,6 +91,8 @@ export type SlotOptions<
 
 export interface SlotView<P extends object = SlotViewProps, M = undefined> {
   id: number;
+  /** Loader entry that registered this contribution, when it has an entry ancestor. */
+  readonly ownerId?: string;
   identity: string;
   key?: string;
   order: number;

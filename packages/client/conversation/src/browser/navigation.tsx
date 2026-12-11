@@ -239,13 +239,24 @@ export function sessionNavigation(ctx: Context) {
     'sidebar.workspaces',
     ctx.miniSlots.bind((_owner: Observable<SlotProps<'sidebar.workspaces'>>, viewSignal) => {
       const search = createSearch(viewSignal);
-      function action<A extends unknown[], R>(run: (...args: A) => Promise<R>) {
+      function action<A extends unknown[], R>(
+        run: (...args: A) => Promise<R>,
+        operation?: 'export' | 'delete',
+      ) {
         return async (...args: A) => {
           const report = captureFeedback();
           try {
             return await run(...args);
           } catch (error) {
-            if (!viewSignal.aborted) report(error);
+            if (!viewSignal.aborted) {
+              if (operation)
+                ctx.emit('workspace/notice', {
+                  kind: 'failed',
+                  operation,
+                  message: ctx.locale.formatError(error),
+                });
+              else report(error);
+            }
           }
         };
       }
@@ -261,10 +272,14 @@ export function sessionNavigation(ctx: Context) {
           rowHover: ctx.miniSlots.outlet('sidebar.session.row.hover'),
         },
         search: search.search,
-        createWorkspace: (path: string) => workspaceStore.create(path),
+        async createWorkspace(path: string) {
+          const workspace = await workspaceStore.create(path);
+          if (!viewSignal.aborted) ctx.emit('workspace/notice', { kind: 'created', workspace });
+          return workspace;
+        },
         selectWorkspace,
         renameWorkspace: workspace.rename,
-        removeWorkspace: action(workspace.remove),
+        removeWorkspace: action(workspace.remove, 'delete'),
         activate(id: string) {
           if (!viewSignal.aborted) {
             state.selectConversation(id);
@@ -279,23 +294,27 @@ export function sessionNavigation(ctx: Context) {
               title: t('deleteConversation'),
               signal: viewSignal,
             })
-          )
+          ) {
             await state.removeConversations([item.id]);
-        }),
+            if (!viewSignal.aborted) ctx.emit('workspace/notice', { kind: 'deleted', sessionIds: [item.id] });
+          }
+        }, 'delete'),
         reorder: action((order: string[]) => workspaceStore.reorder(order)),
         exportSelection: action(async (ids: string[]) => {
           await exportSessions(sessionStore, ids, viewSignal);
-          if (!viewSignal.aborted)
-            ctx.emit('workspace/notice', { en: 'Conversations exported.', zh: '对话已导出。' });
-        }),
+          if (!viewSignal.aborted) ctx.emit('workspace/notice', { kind: 'exported', sessionIds: ids });
+        }, 'export'),
         removeSelection: action(async (ids: string[]) => {
           const confirmed = await miniDialogs.confirm(
             t('deleteConversationsConfirm', { count: ids.length }),
             { title: t('deleteConversations'), signal: viewSignal },
           );
-          if (confirmed) await state.removeConversations(ids);
+          if (confirmed) {
+            await state.removeConversations(ids);
+            if (!viewSignal.aborted) ctx.emit('workspace/notice', { kind: 'deleted', sessionIds: ids });
+          }
           return confirmed;
-        }),
+        }, 'delete'),
       };
     }, 'conversation')(function Navigation({
       signal,
@@ -330,6 +349,8 @@ export function sessionNavigation(ctx: Context) {
       const hasMenu = useRowMenu((value) => value.length > 0);
       const hasHover = useRowHover((value) => value.length > 0);
       const [picking, setPicking] = useState(false);
+      const [creatingWorkspace, setCreatingWorkspace] = useState(false);
+      const [directoryError, setDirectoryError] = useState('');
       useEffect(() => {
         if (!hasFlow) setPicking(false);
       }, [hasFlow]);
@@ -572,19 +593,34 @@ export function sessionNavigation(ctx: Context) {
             <Slot
               name="sidebar.workspaces.directoryFlow"
               owner={{
-                path: workspaces.find((record) => record.id === selectedLocation.workspaceId)?.path ?? '',
+                open: picking,
+                busy: creatingWorkspace,
+                initialPath: workspaces.find((record) => record.id === selectedLocation.workspaceId)?.path,
                 onCancel: () => setPicking(false),
-                onPick: async (path) => {
-                  const record = await createWorkspace(path);
-                  if (!signal.aborted) {
-                    setPicking(false);
-                    revealWorkspace(record.id);
-                    selectWorkspace(record.id);
+                onError: (message) => {
+                  setPicking(false);
+                  setDirectoryError(message);
+                },
+                onPicked: async (path) => {
+                  if (creatingWorkspace) return;
+                  setCreatingWorkspace(true);
+                  try {
+                    const record = await createWorkspace(path);
+                    if (!signal.aborted) {
+                      setPicking(false);
+                      revealWorkspace(record.id);
+                      selectWorkspace(record.id);
+                    }
+                  } finally {
+                    if (!signal.aborted) setCreatingWorkspace(false);
                   }
                 },
               }}
             />
           )}
+          <p className="form-error" role="status">
+            {directoryError}
+          </p>
           <div className="sidebar-caption">
             <span>{t('workspaces')}</span>
             <div id="workspaceActions">
@@ -608,7 +644,10 @@ export function sessionNavigation(ctx: Context) {
                 name="plus"
                 label={t('addWorkspace')}
                 hidden={!hasFlow}
-                onClick={() => setPicking(true)}
+                onClick={() => {
+                  setDirectoryError('');
+                  setPicking(true);
+                }}
               />
             </div>
           </div>

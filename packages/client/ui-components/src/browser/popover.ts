@@ -1,8 +1,8 @@
 export interface FloatingOptions {
-  width?: number;
-  maxHeight?: number;
-  align?: 'start' | 'end';
-  prefer?: 'above' | 'below';
+  width?: number | undefined;
+  maxHeight?: number | undefined;
+  align?: 'start' | 'end' | undefined;
+  prefer?: 'above' | 'below' | undefined;
 }
 
 /** Native anchors own placement, scrolling and viewport fallback; this owns dismissal and focus. */

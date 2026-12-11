@@ -44,14 +44,14 @@
     opacity: 0.4;
     outline-offset: -2px;
   }
-  .right-panel > header {
+  .rightbar-content > header {
     --tab-height: var(--space-8);
     display: flex;
     align-items: center;
     min-height: var(--header-row-height);
     border-bottom: 1px solid var(--border);
   }
-  .right-panel > header button {
+  .rightbar-content > header button {
     min-height: var(--tab-height);
     padding-block: 0;
   }
@@ -62,10 +62,10 @@
     font-size: var(--font-ui);
     font-weight: 550;
   }
-  .right-panel > header:has(.right-start-title:not([hidden])) {
+  .rightbar-content > header:has(.right-start-title:not([hidden])) {
     border-bottom-color: transparent;
   }
-  .right-panel > header > .icon-button {
+  .rightbar-content > header > .icon-button {
     flex: none;
     outline-offset: -2px;
   }
@@ -110,7 +110,7 @@
     padding-inline: 3px;
   }
   @media (max-width: 860px), (pointer: coarse) {
-    .right-panel > header {
+    .rightbar-content > header {
       --tab-height: var(--control-touch);
     }
     .right-tab .icon-button {
@@ -120,6 +120,9 @@
   .right-tab .icon-button svg {
     width: 14px;
     height: 14px;
+  }
+  .right-session:not([hidden]) {
+    display: contents;
   }
   .right-content {
     min-height: 0;
@@ -153,7 +156,7 @@
     transition-delay: 0s;
     box-shadow: -10px 0 40px #0002;
   }
-  .panel-drawer .right-panel > header {
+  .panel-drawer .rightbar-content > header {
     min-height: 0;
     padding-top: env(safe-area-inset-top);
   }

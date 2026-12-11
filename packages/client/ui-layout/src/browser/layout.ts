@@ -107,7 +107,32 @@ export function createLayout(
     else closeDrawer();
   }
 
+  function reconcile(root: HTMLElement) {
+    const sidebarEmpty = root.querySelector('.sidebar-content')?.matches(':empty');
+    const panelEmpty = root.querySelector('.rightbar-content')?.matches(':empty');
+    if (sidebarEmpty && snapshot.modal === 'sidebar') {
+      closeDrawer();
+      return true;
+    }
+    if (panelEmpty && snapshot.modal === 'inspector') {
+      tabs.setPanel(false, true);
+      return true;
+    }
+    const active = document.activeElement;
+    if (sidebarEmpty && active?.closest('#sidebar')) root.querySelector<HTMLElement>('#sidebarOpen')?.focus();
+    if (panelEmpty && active?.closest('#inspector'))
+      root.querySelector<HTMLElement>('#inspectorOpen')?.focus();
+    return false;
+  }
+  function observe(root: HTMLElement) {
+    const observer = new MutationObserver(() => reconcile(root));
+    for (const content of root.querySelectorAll('.sidebar-content, .rightbar-content'))
+      observer.observe(content, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }
+
   function focus(root: HTMLElement) {
+    if (reconcile(root)) return;
     const panel = root.querySelector<HTMLElement>('#inspector')!;
     const close = root.querySelector<HTMLElement>('#inspectorClose') ?? panel;
     const active = document.activeElement;
@@ -202,6 +227,7 @@ export function createLayout(
     toggleSidebar,
     dismiss,
     focus,
+    observe,
     keydown,
     handle,
   };

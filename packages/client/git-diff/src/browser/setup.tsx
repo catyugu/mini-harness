@@ -6,7 +6,6 @@ import {
   Button,
   DiffBlock,
   FileTypeIcon,
-  Icon,
   IconButton,
   PanelHeader,
   type DiffPart,
@@ -131,6 +130,18 @@ function setup(ctx: Context) {
     remoteCall(ctx, gitEndpoints.changes, { id: owner.workspaceId }, signal),
   );
   const changes = tabs.register<null>('git-diff.changes', {
+    guide: {
+      providerId: 'changes',
+      entries: [
+        {
+          id: 'changes',
+          title: { en: en.changes, zh: zh.changes },
+          description: { en: en.inspect, zh: zh.inspect },
+          icon: 'list-checks',
+          open: (workspaceId) => changes.open({ owner: workspaceId, key: 'changes', data: null }),
+        },
+      ],
+    },
     persistence: { save: () => null, restore: (data) => (data === null ? null : undefined) },
     title: () => ({ en: en.changes, zh: zh.changes }),
   });
@@ -179,27 +190,6 @@ function setup(ctx: Context) {
   slots.register('sidebar.right.pane.tab', Changes as ComponentType<SlotProps<'sidebar.right.pane.tab'>>, {
     key: 'git-diff.changes',
   });
-  slots.register(
-    'sidebar.right.tab.guide.entry',
-    slots.bind(
-      (_owner: Observable<SlotProps<'sidebar.right.tab.guide.entry'>>) => ({}),
-      'git',
-    )(({ open, t }) => (
-      <Button variant="quiet" onClick={open}>
-        <Icon name="list-checks" />
-        {t('changes')}
-        <small>{t('inspect')}</small>
-      </Button>
-    )),
-    {
-      key: 'changes',
-      metadata: {
-        title: { en: en.changes, zh: zh.changes },
-        description: { en: en.inspect, zh: zh.inspect },
-        open: (workspaceId) => changes.open({ owner: workspaceId, key: 'changes', data: null }),
-      },
-    },
-  );
 }
 
 export default { inject: ['miniTabs', 'miniSlots', 'miniProjections', 'locale'], apply: setup };

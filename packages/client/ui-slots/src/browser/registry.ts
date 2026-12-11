@@ -1,5 +1,6 @@
 import type { ComponentType, FunctionComponent } from 'react';
 import { Service } from 'mini-harness/cordis';
+import { entryFiber } from '@mini-harness/plugin-api/plugin-configuration';
 import { KeyedRegistry } from '@mini-harness/ui-runtime/keyed-registry';
 import { createNotifier, type Observable } from '@mini-harness/ui-runtime/observable';
 import type {
@@ -36,6 +37,7 @@ type View = ComponentType<never>;
 type Spec = { kind: SlotKind; scope: SlotScope; keys?: readonly string[] };
 interface Entry {
   View: View;
+  ownerId?: string;
   id?: string;
   key?: string;
   priority: number;
@@ -150,6 +152,7 @@ export class SlotRegistry {
       if (typeof View !== 'function' && (!View || typeof View !== 'object' || !('$$typeof' in View)))
         throw new Error('Invalid slot component: ' + name);
       const lifetime = new AbortController();
+      const ownerId = entryFiber(caller)?.entry?.options.id;
       const entry: Entry = {
         View: View as View,
         priority,
@@ -158,6 +161,7 @@ export class SlotRegistry {
         children: [],
         lifetime,
         signal: AbortSignal.any([lifetime.signal, caller.fiber.signal]),
+        ...(ownerId === undefined ? {} : { ownerId }),
         ...(raw.id === undefined ? {} : { id: raw.id }),
         ...(raw.key === undefined ? {} : { key: raw.key }),
         ...(raw.metadata === undefined ? {} : { metadata: raw.metadata }),
@@ -367,6 +371,7 @@ export class SlotRegistry {
             signal: AbortSignal.any([signal, entry.signal, lifetime.signal]),
             children: entry.children.map((child) => child.declaration!.outlet),
             metadata: entry.metadata,
+            ...(entry.ownerId === undefined ? {} : { ownerId: entry.ownerId }),
             ...(entry.key === undefined ? {} : { key: entry.key }),
             ...(entry.source === undefined ? {} : { source: entry.source }),
             ...(entry.select === undefined ? {} : { select: entry.select }),

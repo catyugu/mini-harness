@@ -1,5 +1,13 @@
 export const en = {
   chooseWorkspace: 'Choose workspace',
+  exportedNotice: '{count} conversations exported.',
+  deletedNotice: '{count} conversations deleted.',
+  createdNotice: 'Workspace {name} added.',
+  workspaceDeletedNotice: 'Workspace {name} deleted.',
+  chooseDirectory: 'Choose directory',
+  openDirectory: 'Open directory',
+  folderName: 'Folder name',
+  createFolder: 'Create folder',
   sessionDetails: 'Conversation details',
   textActions: 'Text actions',
   conversationViews: 'Conversation views',
@@ -105,6 +113,14 @@ export const en = {
 } as const;
 export const zh: Record<keyof typeof en, string> = {
   chooseWorkspace: '选择工作区',
+  exportedNotice: '已导出 {count} 个对话。',
+  deletedNotice: '已删除 {count} 个对话。',
+  createdNotice: '已添加工作区 {name}。',
+  workspaceDeletedNotice: '已删除工作区 {name}。',
+  chooseDirectory: '选择目录',
+  openDirectory: '打开目录',
+  folderName: '文件夹名称',
+  createFolder: '创建文件夹',
   sessionDetails: '对话详情',
   textActions: '文本操作',
   conversationViews: '对话视图',

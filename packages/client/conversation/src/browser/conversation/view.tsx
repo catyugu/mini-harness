@@ -126,7 +126,11 @@ export function mountConversationLayout(ctx: Context) {
         />
       );
     }),
-    { key: 'conversation', children: { 'main.conversation': { kind: 'single', scope: 'session-maybe' } } },
+    {
+      key: 'conversation',
+      metadata: { primary: true },
+      children: { 'main.conversation': { kind: 'single', scope: 'session-maybe' } },
+    },
   );
 
   function Views({ workspaceId, navigation }: SlotProps<'conversation.session'>) {

@@ -1,7 +1,9 @@
 import { Slot } from '@mini-harness/ui-slots/browser/slot';
 import { useLayoutEffect, useRef, useState } from 'react';
-import { Button, IconButton, usePopover } from '@mini-harness/ui-components';
-import type { PanelView } from './right-tabs.ts';
+import { Button, Icon, IconButton, Menu } from '@mini-harness/ui-components';
+import type { PanelView, TabItem } from './right-tabs.ts';
+import type { RightSidebarPresentation } from './api.ts';
+import type { createLayout } from './layout.ts';
 import type { PropsLocale, SlotProps, SlotViewProps } from '@mini-harness/ui-slots/browser/api';
 import type { Context } from 'mini-harness/cordis';
 import type { Observable } from '@mini-harness/ui-runtime/observable';
@@ -10,13 +12,13 @@ import type { createRightTabs } from './right-tabs.ts';
 type PanelProps = Pick<PropsLocale<'layout'>, 't' | 'text'> & {
   state: PanelView;
   select(id?: string): void;
-  closeTab(id: string): void;
+  sidebar: RightSidebarPresentation;
   closePanel(): void;
   hasMenu: boolean;
   signal: AbortSignal;
 };
 
-function RightTabsHeader({ state, select, closeTab, closePanel, hasMenu, signal, t, text }: PanelProps) {
+function RightTabsHeader({ state, select, sidebar, closePanel, hasMenu, signal, t, text }: PanelProps) {
   const list = useRef<HTMLDivElement>(null);
   const seenFocus = useRef(state.focus);
   const active = useRef<HTMLButtonElement>(null);
@@ -84,7 +86,8 @@ function RightTabsHeader({ state, select, closeTab, closePanel, hasMenu, signal,
           select(state.tabs[next]?.id);
         }}
       >
-        {state.tabs.map(({ id, title, type, data }, index) => {
+        {state.tabs.map((tab, index) => {
+          const { id, title, type } = tab;
           const selected = id === state.active;
           return (
             <div className="right-tab" key={id}>
@@ -103,7 +106,7 @@ function RightTabsHeader({ state, select, closeTab, closePanel, hasMenu, signal,
                   name="sidebar.right.pane.tab.title"
                   scope={state.scope}
                   entryKey={type}
-                  owner={{ data, workspaceId: state.workspaceId!, active: selected }}
+                  owner={tabOwner(tab, state.workspaceId!, sidebar, selected && state.open, state.open)}
                   fallback={text(title)}
                 />
               </Button>
@@ -111,7 +114,7 @@ function RightTabsHeader({ state, select, closeTab, closePanel, hasMenu, signal,
                 <TabMenu
                   scope={state.scope}
                   signal={signal}
-                  owner={{ id, type, data, workspaceId: state.workspaceId!, close: () => closeTab(id) }}
+                  owner={tabOwner(tab, state.workspaceId!, sidebar, selected && state.open, state.open)}
                   label={t('tabActions')}
                 />
               )}
@@ -119,7 +122,7 @@ function RightTabsHeader({ state, select, closeTab, closePanel, hasMenu, signal,
                 id={id + '-close'}
                 name="close"
                 label={t('closeTab', { title: text(title) })}
-                onClick={() => closeTab(id)}
+                onClick={tab.actions.close}
               />
             </div>
           );
@@ -143,7 +146,16 @@ function RightTabsHeader({ state, select, closeTab, closePanel, hasMenu, signal,
   );
 }
 
-const menuPlacement = {};
+function tabOwner(
+  tab: TabItem,
+  workspaceId: string,
+  sidebar: RightSidebarPresentation,
+  active: boolean,
+  visible: boolean,
+) {
+  const { title: _title, mounted: _mounted, ...record } = tab;
+  return { ...record, workspaceId, sidebar, active, visible };
+}
 
 function TabMenu({
   scope,
@@ -156,51 +168,75 @@ function TabMenu({
   owner: Omit<SlotProps<'sidebar.right.tab.menu.item'>, keyof SlotViewProps | 'dismiss'>;
   label: string;
 }) {
-  const anchor = usePopover(signal, menuPlacement);
   return (
-    <>
-      <IconButton
-        ref={anchor.trigger}
-        name="ellipsis"
-        label={label}
-        aria-haspopup="menu"
-        onClick={() => anchor.show()}
-      />
-      <div ref={anchor.panel} popover="auto" role="menu" className="ui-popover right-tab-menu">
-        <Slot name="sidebar.right.tab.menu.item" scope={scope} owner={{ ...owner, dismiss: anchor.hide }} />
-      </div>
-    </>
+    <Menu
+      signal={signal}
+      label={label}
+      className="right-tab-menu"
+      trigger={(props) => <IconButton {...props} name="ellipsis" label={label} />}
+    >
+      {({ signal, close }) => (
+        <Slot
+          name="sidebar.right.tab.menu.item"
+          scope={scope}
+          signal={signal}
+          owner={{ ...owner, dismiss: close }}
+        />
+      )}
+    </Menu>
   );
 }
 
-export function registerRightbar(ctx: Context, tabs: ReturnType<typeof createRightTabs>) {
+export function registerRightbar(
+  ctx: Context,
+  tabs: ReturnType<typeof createRightTabs>,
+  layout: ReturnType<typeof createLayout>,
+) {
   const slots = ctx.miniSlots;
   const Rightbar = slots.bind(
     (_owner: Observable<SlotViewProps<'root'>>) => ({
-      hooks: { tabs, menu: slots.outlet('sidebar.right.tab.menu.item') },
+      hooks: { tabs, frame: layout, menu: slots.outlet('sidebar.right.tab.menu.item') },
       select: tabs.select,
-      closeTab: tabs.close,
       closePanel: () => tabs.setPanel(false, true),
+      retain: tabs.retain,
     }),
     'layout',
-  )(function Rightbar({ signal, useTabs, useMenu, select, closeTab, closePanel, t, text }) {
+  )(function Rightbar({ signal, useTabs, useFrame, useMenu, select, closePanel, retain, t, text }) {
     const state = useTabs((value) => value);
+    const frame = useFrame((value) => value);
     const hasMenu = useMenu((value) => value.length > 0);
+    const sidebar = { expanded: frame.panelOpen, fullscreen: frame.floating, resizing: frame.resizing };
     return (
       <>
         <RightTabsHeader
           state={state}
+          sidebar={sidebar}
           select={select}
-          closeTab={closeTab}
           closePanel={closePanel}
           hasMenu={hasMenu}
           signal={signal}
           t={t}
           text={text}
         />
-        {state.workspaceId && (
-          <Slot name="rightbar.session" scope={state.scope} owner={{ workspaceId: state.workspaceId }} />
-        )}
+        {state.panels
+          .filter((panel) => panel.workspaceId === state.workspaceId || panel.retained)
+          .map((panel) => {
+            const active = panel.workspaceId === state.workspaceId;
+            return (
+              <div key={panel.workspaceId} className="right-session" hidden={!active}>
+                <Slot
+                  name="rightbar.session"
+                  scope={panel.scope}
+                  owner={{
+                    workspaceId: panel.workspaceId,
+                    active,
+                    sidebar,
+                    retainTab: (id, signal) => retain(panel.workspaceId, id, signal),
+                  }}
+                />
+              </div>
+            );
+          })}
       </>
     );
   });
@@ -212,46 +248,89 @@ export function registerRightbar(ctx: Context, tabs: ReturnType<typeof createRig
     },
   });
   const Session = slots.bind(
-    (_owner: Observable<SlotProps<'rightbar.session'>>) => ({
+    (owner: Observable<SlotProps<'rightbar.session'>>, signal) => ({
       hooks: {
-        tabs,
-        entries: slots.outlet('sidebar.right.tab.guide.entry'),
+        panel: {
+          getSnapshot: () => tabs.getPanel(owner.getSnapshot().workspaceId),
+          subscribe: tabs.subscribe,
+        },
+        guides: tabs,
         actions: slots.outlet('sidebar.right.tab.guide.actions'),
+      },
+      open(id: string) {
+        if (!signal.aborted)
+          tabs
+            .getSnapshot()
+            .guides.find((entry) => entry.identity === id)
+            ?.open(owner.getSnapshot().workspaceId);
       },
     }),
     'layout',
-  )(function RightbarSession({ signal, useTabs, useEntries, useActions, workspaceId, t }) {
-    const state = useTabs((value) => value);
-    const providers = useEntries((value) => value);
+  )(function RightbarSession({
+    signal,
+    usePanel,
+    useGuides,
+    useActions,
+    workspaceId,
+    active,
+    sidebar,
+    open,
+    t,
+    text,
+  }) {
+    const state = usePanel((value) => value);
+    const providers = useGuides((value) => value.guides);
     const hasActions = useActions((value) => value.length > 0);
     const [unpinned, setUnpinned] = useState<ReadonlySet<string>>(new Set());
-    function open(id: string) {
-      if (!signal.aborted) providers.find((entry) => entry.key === id)?.metadata.open(workspaceId);
-    }
-    const cards = providers.map(({ key, metadata }) => ({
-      id: key!,
-      title: metadata.title,
-      pinned: !unpinned.has(key!),
+    if (!state) return null;
+    const cards = providers.map(({ identity, title }) => ({
+      id: identity,
+      title,
+      pinned: !unpinned.has(identity),
     }));
     return (
-      <div id="inspectorContent" className="right-content">
+      <div className="right-content">
         <div className="right-start" hidden={Boolean(state.active)}>
           <Slot
             name="sidebar.right.tab.guide"
-            owner={{ workspaceId }}
+            owner={{ workspaceId, active, sidebar }}
             fallback={
               <>
                 <div className="right-start-menu">
                   {providers
-                    .filter(({ key }) => !unpinned.has(key!))
-                    .map(({ key }) => (
-                      <Slot
-                        key={key}
-                        name="sidebar.right.tab.guide.entry"
-                        entryKey={key!}
-                        owner={{ workspaceId, open: () => open(key!) }}
-                      />
-                    ))}
+                    .filter(({ identity }) => !unpinned.has(identity))
+                    .map((entry) => {
+                      const title = text(entry.title);
+                      const description =
+                        entry.description === undefined ? undefined : text(entry.description);
+                      const activate = () => open(entry.identity);
+                      return (
+                        <Slot
+                          key={entry.identity}
+                          name="sidebar.right.tab.guide.entry"
+                          entryKey={entry.providerId}
+                          owner={{
+                            workspaceId,
+                            active,
+                            sidebar,
+                            entryId: entry.id,
+                            kind: entry.kind,
+                            title,
+                            ...(description === undefined ? {} : { description }),
+                            open: activate,
+                          }}
+                          fallback={
+                            <Button variant="quiet" onClick={activate}>
+                              {entry.icon && <Icon name={entry.icon} />}
+                              <span>
+                                <strong>{title}</strong>
+                                {description && <small>{description}</small>}
+                              </span>
+                            </Button>
+                          }
+                        />
+                      );
+                    })}
                 </div>
                 {hasActions && (
                   <GuideActions
@@ -261,14 +340,13 @@ export function registerRightbar(ctx: Context, tabs: ReturnType<typeof createRig
                       workspaceId,
                       entries: cards,
                       open,
-                      setPinned: (id, pinned) => {
+                      setPinned: (id, pinned) =>
                         setUnpinned((previous) => {
                           const next = new Set(previous);
                           if (pinned) next.delete(id);
                           else next.add(id);
                           return next;
-                        });
-                      },
+                        }),
                     }}
                   />
                 )}
@@ -276,27 +354,29 @@ export function registerRightbar(ctx: Context, tabs: ReturnType<typeof createRig
             }
           />
         </div>
-        {state.tabs.map(
-          ({ id, type, data, signal }) =>
-            signal && (
+        {state.tabs
+          .filter((tab) => tab.mounted)
+          .map((tab) => {
+            const selected = active && state.active === tab.id && sidebar.expanded;
+            return (
               <section
-                key={id}
-                id={id}
+                key={tab.id}
+                id={tab.id}
                 className="right-tab-content"
                 role="tabpanel"
-                aria-labelledby={id + '-select'}
-                hidden={state.active !== id}
+                aria-labelledby={tab.id + '-select'}
+                hidden={state.active !== tab.id}
               >
                 <Slot
                   name="sidebar.right.pane.tab"
-                  entryKey={type}
-                  signal={signal}
-                  owner={{ data, workspaceId, active: state.open && state.active === id }}
+                  entryKey={tab.type}
+                  signal={tab.recordSignal}
+                  owner={tabOwner(tab, workspaceId, sidebar, selected, selected)}
                   fallback={<p role="alert">{t('tabError')}</p>}
                 />
               </section>
-            ),
-        )}
+            );
+          })}
       </div>
     );
   });
@@ -319,19 +399,15 @@ function GuideActions({
   label: string;
   owner: Omit<SlotProps<'sidebar.right.tab.guide.actions'>, keyof SlotViewProps | 'dismiss'>;
 }) {
-  const menu = usePopover(signal, menuPlacement);
   return (
-    <>
-      <IconButton
-        ref={menu.trigger}
-        name="ellipsis"
-        label={label}
-        aria-haspopup="menu"
-        onClick={() => menu.show()}
-      />
-      <div ref={menu.panel} className="ui-popover" popover="auto" role="menu">
-        <Slot name="sidebar.right.tab.guide.actions" owner={{ ...owner, dismiss: menu.hide }} />
-      </div>
-    </>
+    <Menu
+      signal={signal}
+      label={label}
+      trigger={(props) => <IconButton {...props} name="ellipsis" label={label} />}
+    >
+      {({ signal, close }) => (
+        <Slot name="sidebar.right.tab.guide.actions" signal={signal} owner={{ ...owner, dismiss: close }} />
+      )}
+    </Menu>
   );
 }
