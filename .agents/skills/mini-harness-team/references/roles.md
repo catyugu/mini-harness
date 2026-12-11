@@ -14,7 +14,8 @@ The director assigns one bounded question per role. Every role reads [context](c
 - Input: the task card, the diff, and the contracts the diff actually touches.
 - Output: a verdict on one design or root-cause question, with file paths, line numbers, rule ids, risks, and acceptance criteria. One page, at most five findings.
 - Must not implement or review its own implementation.
-- Reviews the diff and its immediate contracts. Does not re-survey the repository, does not read packages the diff does not touch, and does not run the test suite: the implementer runs the gates, and a review that needs a test to answer its question has found an unverified behavior, which is itself the finding.
+- The review is about the diff, and answers three questions in this order: what coupling did the change remove and what coupling did it add; is the architecture materially simpler or the same thing renamed; are the business dependencies now stated where they belong, or merely relocated. A review that starts from the repository map instead of the diff is out of scope, and so is a review that surveys packages the diff does not touch.
+- Does not run the test suite: the implementer runs the gates, and a review question that only a test can answer has found an unverified behavior, which is itself the finding.
 - Checks boundaries, state ownership, lifecycle, clock and time domains, and test coverage against the repository rules.
 
 ## Tester
