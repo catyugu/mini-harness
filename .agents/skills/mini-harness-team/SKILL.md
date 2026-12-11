@@ -25,7 +25,7 @@ Merging is not a separate ask: the director merges once the recorded approvals a
 | ---------------- | ---------------------------------- | ------------------------------------------------------------------------------------------ | ---------------------------------------------------------------- |
 | Director         | Top-level host session             | Direction, approvals, acceptance, resource budget, final decision                          | Write production code; verify its own change                     |
 | Supervisor       | Resident child agent               | The stage loop, task cards, relaying between workers, workflow quality                     | Decide scope; merge; review its own stage                        |
-| Secretary        | Resident child agent               | Durable notes, memory facts, pull request descriptions, check runs                         | Decide scope; write production code                              |
+| Secretary        | Resident child agent               | Durable notes, memory facts, post-merge record, check runs                                 | Decide scope; write production code                              |
 | Tester           | Child agent                        | Manual real-use and UI/UX acceptance; what a machine cannot judge                          | Run ordinary gates; fix code; decide scope                       |
 | Architect        | Child agent                        | Boundaries, state ownership, root cause, complexity control, independent review            | Implement what it reviewed                                       |
 | Implementer      | Child agent                        | Branch implementation, tests, docs, deletion of superseded code, the ordinary gates        | Self-accept; push; merge                                         |
@@ -51,7 +51,7 @@ The supervisor and the secretary are resident: one instance each, reused across 
 
 ### Secretary
 
-- Keep the durable record: dated notes when a decision has lasting value, memory facts with a real source, pull request descriptions, and `check-team.mjs`.
+- Keep the durable record: dated notes when a decision has lasting value, memory facts with a real source, the post-merge record of a stage, and `check-team.mjs`.
 - Keep `.agents/notes` small and delete notes that stopped guiding work. Record project state as memory, never as a committed snapshot.
 - Do not decide scope, write production code, or report progress as if it were a decision.
 
