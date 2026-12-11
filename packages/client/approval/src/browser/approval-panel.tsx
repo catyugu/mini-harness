@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Button, IconButton } from '@mini-harness/ui-components';
 import type { Context } from 'mini-harness/cordis';
 import type { CurrentSession } from '@mini-harness/client-conversation/browser/session-data';
-import { approvalChoices, type ApprovalChoice, type PendingApproval } from '@mini-harness/approval/shared';
+import { approvalChoices, type ApprovalChoice } from '@mini-harness/approval/shared';
 import type { ApprovalView } from './approval-data.ts';
 import { isRunning } from '@mini-harness/conversation/stream';
 import type { SlotViewProps, PropsLocale, TranslateNS } from '@mini-harness/ui-slots/browser/api';
@@ -16,7 +16,7 @@ function ApprovalCard({
 }: {
   approval: ApprovalView;
   signal: AbortSignal;
-  decide(approval: PendingApproval, choice: ApprovalChoice): Promise<void>;
+  decide(approval: ApprovalView, choice: ApprovalChoice): Promise<void>;
   t: TranslateNS<'approval'>;
   text: PropsLocale<'approval'>['text'];
 }) {
@@ -66,7 +66,7 @@ export function approvalView(ctx: Context) {
   return ctx.miniSlots.bind(
     (owner: SlotViewProps) => ({
       hooks: { selection, approvals, session: current },
-      decide: async (approval: PendingApproval, choice: ApprovalChoice) => {
+      decide: async (approval: ApprovalView, choice: ApprovalChoice) => {
         if (selection.activeConversation !== approval.sessionId) return;
         try {
           await approvals.decide(approval.id, choice);

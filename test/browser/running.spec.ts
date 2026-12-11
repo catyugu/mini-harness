@@ -19,7 +19,8 @@ for (const skew of [3_600_000, -3_600_000]) {
     launch,
   }) => {
     const { host } = await launch({
-      reply: () => ({ tool: 'terminal_open', args: {} }),
+      reply: ({ messages }) =>
+        messages.at(-1)?.role === 'tool' ? 'Continued after approval.' : { tool: 'terminal_open', args: {} },
       prepare(paths) {
         addWebProfileEntries(paths, [{ id: 'approval', config: { timeoutMs: 5000 } }]);
       },
