@@ -46,6 +46,7 @@ export interface ComposerDraft {
   readonly options: Readonly<ModelOptions>;
   readonly revision?: Readonly<RevisionTarget>;
   readonly loading: boolean;
+  readonly hasInput: boolean;
   readonly awaitingAcceptance: boolean;
   readonly attachmentError?: unknown;
   readonly submissionError?: unknown;

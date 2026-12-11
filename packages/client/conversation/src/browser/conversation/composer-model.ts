@@ -76,9 +76,11 @@ export function createComposerModel(ctx: Context): ComposerModel {
   let pendingEdit: AbortController | undefined;
   function readDraft(): ComposerDraft {
     const current = draft();
+    const loading = current.content.loading > 0;
     return Object.freeze({
       ...current.content,
-      loading: current.content.loading > 0,
+      loading,
+      hasInput: Boolean(current.content.text.trim() || current.content.attachments.length || loading),
       awaitingAcceptance: Boolean(entry().submitting),
       ...(current.attachmentError === undefined ? {} : { attachmentError: current.attachmentError }),
       ...(current.submissionError === undefined ? {} : { submissionError: current.submissionError }),

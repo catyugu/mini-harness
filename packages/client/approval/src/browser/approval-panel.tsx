@@ -98,8 +98,9 @@ export function approvalHeader(ctx: Context) {
       const active = useSelection((value) => value.sessionId);
       const pending = useApprovals((value) => value.filter(({ sessionId }) => sessionId === active));
       const run = useSession((value) => value);
-      const draft = useComposer((value) => value);
-      const hasInput = Boolean(draft.text.trim() || draft.attachments.length || draft.loading);
+      const hasInput = useComposer((value) => value.hasInput);
+      const running = isRunning(run?.data?.run);
+      const showStop = pending.length > 0 && running && hasInput;
       return (
         <>
           <div className="approval-list ui-stack" hidden={!pending.length}>
@@ -114,7 +115,7 @@ export function approvalHeader(ctx: Context) {
               />
             ))}
           </div>
-          {pending.length > 0 && run && isRunning(run.data?.run) && hasInput && (
+          {showStop && run && (
             <div className="ui-row approval-actions">
               <IconButton
                 name="stop"
