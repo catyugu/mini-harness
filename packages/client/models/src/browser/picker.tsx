@@ -10,11 +10,6 @@ export function registerModelPicker(ctx: Context, catalog: ModelsData) {
   const View = ctx.miniSlots.bind(
     (_owner: Observable<FactoryViewProps<'models.picker'>>) => ({
       hooks: { catalog },
-      outlets: {
-        options: ctx.miniSlots.outlet('conversation.input.model.options'),
-        pane: ctx.miniSlots.outlet('conversation.input.model.pane'),
-        label: ctx.miniSlots.outlet('conversation.input.model.label'),
-      },
     }),
     ModelPicker,
     'models',

@@ -11,17 +11,18 @@ import {
   type ReactNode,
 } from 'react';
 import { createNotifier, type Observable } from '@mini-harness/ui-runtime/observable';
-import { ChildSlots, resolveScope, scopeKey, useViewSignal } from './composition.ts';
+import { ChildSlots, resolveScope, scopeKey, useViewSignal, type DeclaredSlot } from './composition.ts';
 import type {
   SlotEntryKey,
   SlotKeyProps,
   SlotMap,
   SlotName,
-  SlotOutlet,
   SlotOwnerProps,
   SlotProps,
+  SlotScopeOf,
   SlotView,
   ViewScope,
+  ViewScopeOf,
 } from './api.ts';
 
 export class ViewBoundary extends Component<
@@ -76,7 +77,6 @@ function MountedView<P extends object>({
   owner,
   scope,
   parent,
-  ancestor,
   matched,
   children,
   once,
@@ -84,13 +84,12 @@ function MountedView<P extends object>({
   view: SlotView<P, unknown>;
   owner?: object;
   scope: ViewScope;
-  parent?: AbortSignal;
-  ancestor?: AbortSignal;
+  parent: AbortSignal;
   matched?: unknown;
   children?: ReactNode;
   once?: boolean;
 }) {
-  const signal = useViewSignal(view.signal, parent, ancestor);
+  const signal = useViewSignal(view.signal, parent);
   const gate = useMemo(() => (once && signal ? childGate(signal) : undefined), [once, signal]);
   const composition = useMemo(() => {
     if (!signal) return;
@@ -173,8 +172,7 @@ function chainSources<P extends object>(scope: ViewScope, signal: AbortSignal) {
   };
 }
 
-interface RenderProps<P extends object> {
-  outlet: SlotOutlet<P, unknown>;
+interface RenderProps {
   owner?: object;
   entryKey?: string;
   only?: string | readonly string[];
@@ -189,14 +187,12 @@ function Chain<P extends object>({
   views,
   props,
   scope,
-  ancestor,
 }: {
   views: readonly SlotView<P, unknown>[];
-  props: RenderProps<P>;
+  props: RenderProps;
   scope: ViewScope;
-  ancestor?: AbortSignal;
 }) {
-  const signal = useViewSignal(props.outlet.signal, props.signal, ancestor);
+  const signal = useViewSignal(props.signal);
   // Scope identity is the Chain key; ordinary render objects preserve the committed sources.
   const sources = useMemo(() => (signal ? chainSources<P>(scope, signal) : undefined), [signal]);
   useLayoutEffect(() => () => sources?.dispose(), [sources]);
@@ -228,10 +224,11 @@ type OwnerOption<N extends SlotName, K extends SlotEntryKey<N>> = keyof Owner<N,
   ? { owner?: Owner<N, K> }
   : { owner: Owner<N, K> };
 export type SlotRenderProps<N extends SlotName, K extends SlotEntryKey<N>> = Omit<
-  RenderProps<SlotProps<N>>,
-  'outlet' | 'owner' | 'entryKey' | 'only'
+  RenderProps,
+  'owner' | 'entryKey' | 'only' | 'scope'
 > & {
-  outlet: SlotOutlet<SlotProps<N>, unknown, N>;
+  name: N;
+  scope?: ViewScopeOf<SlotScopeOf<N>>;
 } & OwnerOption<N, NoInfer<K>> &
   (SlotMap[N]['kind'] extends 'keyed' ? { entryKey: K } : { entryKey?: string }) &
   (SlotMap[N]['kind'] extends 'list' ? { only?: string | readonly string[] } : { only?: never });
@@ -240,26 +237,20 @@ export type SlotRenderProps<N extends SlotName, K extends SlotEntryKey<N>> = Omi
 export function Slot<N extends SlotName, K extends SlotEntryKey<N> = SlotEntryKey<N>>(
   props: SlotRenderProps<N, K>,
 ) {
-  const { outlet, owner, entryKey, signal, fallback, children, place } = props;
+  const { name, owner, entryKey, children, place } = props;
   const permitted = useContext(ChildSlots);
-  if (permitted) {
-    if (!permitted.children.some((child) => child.name === outlet.name && child.signal === outlet.signal))
-      throw new Error('Undeclared child slot: ' + outlet.name);
-  } else if (outlet.name !== 'root')
-    throw new Error('A child slot requires its declaring host: ' + outlet.name);
+  const child = permitted?.children.find((outlet) => outlet.name === name);
+  if (!permitted || !child) throw new Error('Undeclared child slot: ' + name);
+  const outlet = child as DeclaredSlot<SlotProps<N>, unknown>;
   const views = useSyncExternalStore(outlet.subscribe, outlet.getSnapshot);
-  const scope = resolveScope(outlet.scope, props.scope ?? permitted?.scope);
-  if (outlet.signal.aborted || permitted?.signal.aborted) return null;
+  const signal = useViewSignal(outlet.signal, props.signal, permitted.signal);
+  const scope = resolveScope(outlet.scope, props.scope ?? permitted.scope);
+  if (!signal || signal.aborted) return null;
+  const composition = { ...permitted, signal };
+  const fallback =
+    props.fallback === undefined ? null : <ChildSlots value={composition}>{props.fallback}</ChildSlots>;
   if (outlet.kind === 'chain')
-    return (
-      <Chain
-        key={scopeKey(scope)}
-        views={views}
-        props={props}
-        scope={scope}
-        {...(permitted ? { ancestor: permitted.signal } : {})}
-      />
-    );
+    return <Chain key={scopeKey(scope)} views={views} props={{ ...props, signal, fallback }} scope={scope} />;
   let selected = views;
   if (outlet.kind === 'keyed') {
     if (entryKey === undefined) throw new Error('A keyed slot requires an entry key: ' + outlet.name);
@@ -277,7 +268,7 @@ export function Slot<N extends SlotName, K extends SlotEntryKey<N> = SlotEntryKe
       if (view.key === undefined) return !exact.has(view.identity);
       return view.key === entryKey;
     });
-    const content = <ChildSlots value={permitted}>{children}</ChildSlots>;
+    const content = <ChildSlots value={composition}>{children}</ChildSlots>;
     return selected.reduceRight<ReactNode>(
       (inner, view) => (
         <MountedView
@@ -286,8 +277,7 @@ export function Slot<N extends SlotName, K extends SlotEntryKey<N> = SlotEntryKe
           once
           {...(owner ? { owner } : {})}
           scope={scope}
-          {...(signal ? { parent: signal } : {})}
-          {...(permitted ? { ancestor: permitted.signal } : {})}
+          parent={signal}
         >
           {inner}
         </MountedView>
@@ -298,13 +288,7 @@ export function Slot<N extends SlotName, K extends SlotEntryKey<N> = SlotEntryKe
   if (!selected.length) return fallback ?? null;
   const items = selected.map((view) => (
     <ViewBoundary key={view.id + ':' + scopeKey(scope)} fallback={fallback}>
-      <MountedView
-        view={view}
-        {...(owner ? { owner } : {})}
-        scope={scope}
-        {...(signal ? { parent: signal } : {})}
-        {...(permitted ? { ancestor: permitted.signal } : {})}
-      />
+      <MountedView view={view} {...(owner ? { owner } : {})} scope={scope} parent={signal} />
     </ViewBoundary>
   ));
   return place ? place(items) : items;

@@ -12,28 +12,16 @@ export function registerSidebar(ctx: Context, layout: ReturnType<typeof createLa
   const { miniSlots: slots, miniPages: pages } = ctx;
   slots.registerFactory(
     'sidebar.panel.icon',
-    slots.bind(
-      (_owner: Observable<FactoryViewProps<'sidebar.panel.icon'>>) => ({
-        outlet: slots.outlet('sidebar.panellist'),
-      }),
-      function PanelIcon({ id, size, active, outlet }) {
-        return <Slot outlet={outlet} only={id} owner={{ size, active }} />;
-      },
-      'layout',
-    ),
+    function PanelIcon({ id, size, active }: FactoryViewProps<'sidebar.panel.icon'>) {
+      return <Slot name="sidebar.panellist" only={id} owner={{ size, active }} />;
+    },
     { scope: 'root', slots: {}, children: { 'sidebar.panellist': { kind: 'list', scope: 'root' } } },
   );
   slots.registerFactory(
     'sidebar.panel.trailing',
-    slots.bind(
-      (_owner: Observable<FactoryViewProps<'sidebar.panel.trailing'>>) => ({
-        outlet: slots.outlet('sidebar.panellist.trailing'),
-      }),
-      function PanelTrailing({ id, wide, active, outlet }) {
-        return <Slot outlet={outlet} only={id} owner={{ wide, active }} />;
-      },
-      'layout',
-    ),
+    function PanelTrailing({ id, wide, active }: FactoryViewProps<'sidebar.panel.trailing'>) {
+      return <Slot name="sidebar.panellist.trailing" only={id} owner={{ wide, active }} />;
+    },
     { scope: 'root', slots: {}, children: { 'sidebar.panellist.trailing': { kind: 'list', scope: 'root' } } },
   );
   const Sidebar = slots.bind(
@@ -47,16 +35,6 @@ export function registerSidebar(ctx: Context, layout: ReturnType<typeof createLa
       },
       Icon: slots.factory('sidebar.panel.icon'),
       Trailing: slots.factory('sidebar.panel.trailing'),
-      outlets: {
-        mark: slots.outlet('sidebar.brand.mark'),
-        name: slots.outlet('sidebar.brand.name'),
-        session: slots.outlet('sidebar.session'),
-        sessionAction: slots.outlet('sidebar.session.action'),
-        actions: slots.outlet('sidebar.panellist.actions'),
-        workspaces: slots.outlet('sidebar.workspaces'),
-        settings: slots.outlet('sidebar.settings'),
-        footer: slots.outlet('sidebar.footer.action'),
-      },
       open: pages.open,
       close: layout.closeDrawer,
       expand: () => {
@@ -74,7 +52,6 @@ export function registerSidebar(ctx: Context, layout: ReturnType<typeof createLa
       useActions,
       Icon,
       Trailing,
-      outlets,
       open,
       close,
       expand,
@@ -99,11 +76,11 @@ export function registerSidebar(ctx: Context, layout: ReturnType<typeof createLa
           <div className="sidebar-top">
             <div className="brand">
               <Slot
-                outlet={outlets.mark}
+                name="sidebar.brand.mark"
                 owner={{ size: 28 }}
                 fallback={<img src="/logo.svg" width="28" height="28" alt="" />}
               />
-              <Slot outlet={outlets.name} fallback={<span>mini-harness</span>} />
+              <Slot name="sidebar.brand.name" fallback={<span>mini-harness</span>} />
             </div>
             <IconButton
               id="sidebarClose"
@@ -115,8 +92,8 @@ export function registerSidebar(ctx: Context, layout: ReturnType<typeof createLa
           </div>
           <div id="sidebarPrimary">
             {hasSession && (
-              <Slot outlet={outlets.sessionAction} owner={{ wide }}>
-                <Slot outlet={outlets.session} owner={{ wide }} />
+              <Slot name="sidebar.session.action" owner={{ wide }}>
+                <Slot name="sidebar.session" owner={{ wide }} />
               </Slot>
             )}
           </div>
@@ -148,7 +125,7 @@ export function registerSidebar(ctx: Context, layout: ReturnType<typeof createLa
               />
               <div ref={menu.panel} popover="auto" role="menu" className="ui-popover">
                 <Slot
-                  outlet={outlets.actions}
+                  name="sidebar.panellist.actions"
                   owner={{
                     entries,
                     open,
@@ -167,11 +144,11 @@ export function registerSidebar(ctx: Context, layout: ReturnType<typeof createLa
             </>
           </div>
           <div id="navigationSlot">
-            <Slot outlet={outlets.workspaces} owner={{ wide, expandSidebar: expand }} />
+            <Slot name="sidebar.workspaces" owner={{ wide, expandSidebar: expand }} />
           </div>
           <div className="sidebar-bottom" id="sidebarFooter">
-            <Slot outlet={outlets.settings} owner={{ wide }} />
-            <Slot outlet={outlets.footer} owner={{ wide }} />
+            <Slot name="sidebar.settings" owner={{ wide }} />
+            <Slot name="sidebar.footer.action" owner={{ wide }} />
           </div>
         </>
       );

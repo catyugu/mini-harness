@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import type { TranslateNS } from '@mini-harness/ui-slots/browser/api';
 import { Slot } from '@mini-harness/ui-slots/browser/slot';
-import type { ProviderOutlets } from './api.ts';
+import type {} from './api.ts';
 import type { ProviderActions } from './administration.tsx';
 import { Button, DisclosureRow, Field, Select } from '@mini-harness/ui-components';
 import type { ProtocolInfo, ProviderInfo, ProviderModelDefinition } from '@mini-harness/models/providers';
@@ -10,7 +10,6 @@ import { en, zh } from './provider-locale.ts';
 
 interface EditorProps {
   actions: ProviderActions;
-  outlets: ProviderOutlets;
   t: TranslateNS<'providers'>;
   formatError(error: unknown): string;
   provider: ProviderInfo | undefined;
@@ -85,7 +84,6 @@ export function ProviderEditor({
 
 function EditorForm({
   actions,
-  outlets,
   t,
   formatError,
   provider,
@@ -335,7 +333,7 @@ function EditorForm({
               )}
               {!provider && selected && (
                 <Slot
-                  outlet={outlets['provider-card']}
+                  name="settings.models.provider-card"
                   entryKey={selected.id}
                   owner={{
                     provider: selected,

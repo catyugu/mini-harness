@@ -213,12 +213,8 @@ export function registerComposer(ctx: Context) {
   );
   slots.registerFactory(
     'conversation.composer.input',
-    slots.bind(
-      (_owner: Observable<FactoryViewProps<'conversation.composer.input'>>) => ({
-        bar: slots.outlet('conversation.composer.bar'),
-      }),
-      ({ bar, workspaceId }) => <Slot outlet={bar} owner={{ workspaceId }} />,
-      'conversation',
+    ({ workspaceId }: FactoryViewProps<'conversation.composer.input'>) => (
+      <Slot name="conversation.composer.bar" owner={{ workspaceId }} />
     ),
     {
       scope: 'session-maybe',
@@ -240,7 +236,6 @@ export function registerComposer(ctx: Context) {
         const session = scope.kind === 'session' ? sessions.acquire(scope.sessionId, signal) : undefined;
         return {
           hooks: { session: session ?? emptySession },
-          submit: slots.outlet('conversation.input.submit'),
           cancel: () => {
             void session?.cancel().catch((error) => {
               if (!signal.aborted) ctx.emit('conversation/feedback', error, session.id);
@@ -248,7 +243,7 @@ export function registerComposer(ctx: Context) {
           },
         };
       },
-      ({ showStop, disabled, useSession, submit, cancel, t }) => {
+      ({ showStop, disabled, useSession, cancel, t }) => {
         const operation = useSession((value) => value?.operation);
         return showStop ? (
           <IconButton
@@ -259,7 +254,7 @@ export function registerComposer(ctx: Context) {
             onClick={cancel}
           />
         ) : (
-          <Slot outlet={submit} owner={{ disabled, label: t('send') }} />
+          <Slot name="conversation.input.submit" owner={{ disabled, label: t('send') }} />
         );
       },
       'conversation',
@@ -275,18 +270,6 @@ export function registerComposer(ctx: Context) {
         const session = scope.kind === 'session' ? sessions.acquire(scope.sessionId, signal) : undefined;
         return {
           hooks: { draft: model, session: session ?? emptySession },
-          outlets: {
-            attachments: slots.outlet('conversation.input.attachments'),
-            dock: slots.outlet('conversation.input.dock'),
-            overlay: slots.outlet('conversation.input.overlay'),
-            left: slots.outlet('conversation.input.left'),
-            right: slots.outlet('conversation.input.right'),
-            activity: slots.outlet('conversation.input.activity'),
-            placeholder: slots.outlet('conversation.input.placeholder'),
-            plan: slots.outlet('conversation.input.plan'),
-            permission: slots.outlet('conversation.input.permission'),
-            model: slots.outlet('conversation.input.model'),
-          },
           mountEditor: (
             nodes: Parameters<typeof createComposer>[1],
             update: Parameters<typeof createComposer>[2],
@@ -303,7 +286,6 @@ export function registerComposer(ctx: Context) {
         signal,
         useDraft,
         useSession,
-        outlets,
         mountEditor,
         send,
         addFiles,
@@ -396,8 +378,8 @@ export function registerComposer(ctx: Context) {
                 currentTarget.value = '';
               }}
             />
-            <Slot outlet={outlets.attachments} owner={owner} />
-            <Slot outlet={outlets.dock} owner={owner} />
+            <Slot name="conversation.input.attachments" owner={owner} />
+            <Slot name="conversation.input.dock" owner={owner} />
             <SuggestionList
               id={suggestionId}
               t={t}
@@ -413,16 +395,16 @@ export function registerComposer(ctx: Context) {
             />
             <div className="composer-editor">
               <div ref={editorHost} />
-              {!draft.text && <Slot outlet={outlets.placeholder} owner={owner} />}
-              <Slot outlet={outlets.overlay} owner={owner} />
+              {!draft.text && <Slot name="conversation.input.placeholder" owner={owner} />}
+              <Slot name="conversation.input.overlay" owner={owner} />
             </div>
             <div className="composer-footer ui-row">
               <div className="ui-row ui-fill">
                 <div className="composer-permission">
-                  <Slot outlet={outlets.permission} owner={owner} />
+                  <Slot name="conversation.input.permission" owner={owner} />
                 </div>
                 <Slot
-                  outlet={outlets.left}
+                  name="conversation.input.left"
                   owner={owner}
                   place={(actions) => (
                     <OverflowActions
@@ -436,11 +418,11 @@ export function registerComposer(ctx: Context) {
               </div>
               <div className="composer-secondary ui-row">
                 <div className="ui-row">
-                  {scope.kind === 'session' && <Slot outlet={outlets.plan} owner={owner} />}
-                  <Slot outlet={outlets.model} owner={owner} />
-                  <Slot outlet={outlets.right} owner={owner} />
+                  {scope.kind === 'session' && <Slot name="conversation.input.plan" owner={owner} />}
+                  <Slot name="conversation.input.model" owner={owner} />
+                  <Slot name="conversation.input.right" owner={owner} />
                 </div>
-                <Slot outlet={outlets.activity} owner={{ ...owner, showStop, disabled }} />
+                <Slot name="conversation.input.activity" owner={{ ...owner, showStop, disabled }} />
               </div>
             </div>
           </form>

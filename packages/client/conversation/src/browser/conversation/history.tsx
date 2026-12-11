@@ -60,16 +60,10 @@ export function registerHistory(ctx: Context) {
     if (workspaceId && preview) preview.open({ kind: 'workspace', workspaceId, path });
     else report(t('previewUnavailable'), sessionId);
   }
-  const Fence = slots.bind(
-    (_owner: Observable<MarkdownFenceProps>) => ({
-      outlet: slots.outlet('conversation.chat.markdown.fence'),
-    }),
-    ({ outlet, language, code, children }) => (
-      <Slot outlet={outlet} owner={{ language, code }}>
-        {children}
-      </Slot>
-    ),
-    'conversation',
+  const Fence = ({ language, code, children }: MarkdownFenceProps) => (
+    <Slot name="conversation.chat.markdown.fence" owner={{ language, code }}>
+      {children}
+    </Slot>
   );
   const MarkdownView = ctx.miniMarkdown.View;
   slots.registerFactory(
@@ -214,12 +208,8 @@ export function registerHistory(ctx: Context) {
   );
   slots.register(
     'conversation.chat.user.images',
-    slots.bind(
-      (_owner: Observable<SlotProps<'conversation.chat.user.images'>>) => ({
-        outlet: slots.outlet('conversation.chat.message.images'),
-      }),
-      ({ outlet, files, visit }) => <Slot outlet={outlet} owner={{ files, visit }} />,
-      'conversation',
+    ({ files, visit }: SlotProps<'conversation.chat.user.images'>) => (
+      <Slot name="conversation.chat.message.images" owner={{ files, visit }} />
     ),
     { children: { 'conversation.chat.message.images': { kind: 'single', scope: 'session' } } },
   );
@@ -234,19 +224,17 @@ export function registerHistory(ctx: Context) {
   );
   slots.registerFactory(
     'conversation.chat.reasoning.content',
-    slots.bind(
-      (_owner: Observable<FactoryViewProps<'conversation.chat.reasoning.content'>>) => ({
-        body: slots.outlet('conversation.chat.reasoning.body'),
-      }),
-      ({ title, record, sessionId, body }) => (
-        <DisclosureRow
-          className="assistant-reasoning ui-record"
-          title={<span className="ui-record-label">{title}</span>}
-        >
-          <Slot outlet={body} scope={{ kind: 'session', sessionId }} owner={{ record, sessionId }} />
-        </DisclosureRow>
-      ),
-      'conversation',
+    ({ title, record, sessionId }: FactoryViewProps<'conversation.chat.reasoning.content'>) => (
+      <DisclosureRow
+        className="assistant-reasoning ui-record"
+        title={<span className="ui-record-label">{title}</span>}
+      >
+        <Slot
+          name="conversation.chat.reasoning.body"
+          scope={{ kind: 'session', sessionId }}
+          owner={{ record, sessionId }}
+        />
+      </DisclosureRow>
     ),
     {
       scope: 'root',
@@ -256,46 +244,39 @@ export function registerHistory(ctx: Context) {
   );
   slots.registerFactory(
     'conversation.user.text',
-    slots.bind(
-      (_owner: Observable<FactoryViewProps<'conversation.user.text'>>) => ({
-        outlet: slots.outlet('conversation.user.text.node'),
-        interaction: slots.outlet('conversation.chat.text-interaction'),
-      }),
-      ({ source, workspaceId, outlet, interaction }) => {
-        const node = (key: string, props: TextNode) => (
-          <Slot
-            key={key}
-            outlet={outlet}
-            entryKey={props.path === undefined ? 'text' : 'file'}
-            owner={props}
-            fallback={
-              <Slot
-                outlet={interaction}
-                entryKey={props.path === undefined ? 'text' : 'file'}
-                owner={props}
-                fallback={props.source}
-              />
-            }
-          />
-        );
-        let offset = 0;
-        const parts = references(source).flatMap(({ start, end, path }) => {
-          const before = source.slice(offset, start);
-          offset = end;
-          return [
-            node(start + ':text', { source: before, workspaceId }),
-            node(start + ':file', { source: path, path, workspaceId }),
-          ];
-        });
-        return (
-          <div className="user-text">
-            {parts}
-            {node('tail', { source: source.slice(offset), workspaceId })}
-          </div>
-        );
-      },
-      'conversation',
-    ),
+    ({ source, workspaceId }: FactoryViewProps<'conversation.user.text'>) => {
+      const node = (key: string, props: TextNode) => (
+        <Slot
+          key={key}
+          name="conversation.user.text.node"
+          entryKey={props.path === undefined ? 'text' : 'file'}
+          owner={props}
+          fallback={
+            <Slot
+              name="conversation.chat.text-interaction"
+              entryKey={props.path === undefined ? 'text' : 'file'}
+              owner={props}
+              fallback={props.source}
+            />
+          }
+        />
+      );
+      let offset = 0;
+      const parts = references(source).flatMap(({ start, end, path }) => {
+        const before = source.slice(offset, start);
+        offset = end;
+        return [
+          node(start + ':text', { source: before, workspaceId }),
+          node(start + ':file', { source: path, path, workspaceId }),
+        ];
+      });
+      return (
+        <div className="user-text">
+          {parts}
+          {node('tail', { source: source.slice(offset), workspaceId })}
+        </div>
+      );
+    },
     {
       scope: 'session',
       slots: {},
@@ -336,27 +317,24 @@ export function registerHistory(ctx: Context) {
     'conversation.chat.user.content',
     slots.bind(
       (_owner: Observable<FactoryViewProps<'conversation.chat.user.content'>>) => ({
-        before: slots.outlet('conversation.chat.user.before'),
-        images: slots.outlet('conversation.chat.user.images'),
-        commands: slots.outlet('conversation.chat.commandview'),
         UserText,
         Markdown,
       }),
-      ({ message, visit, before, images, commands, UserText, Markdown, t }) => {
+      ({ message, visit, UserText, Markdown, t }) => {
         const notification = notificationLabel(message.origin, t);
         const command = /^\/([\w:-]+)(?:\s|$)/.exec(message.text)?.[1];
         const text = <UserText source={message.text} workspaceId={visit.workspaceId} />;
         return (
           <>
-            <Slot outlet={before} owner={{ message, visit }} />
+            <Slot name="conversation.chat.user.before" owner={{ message, visit }} />
             <article className={notification ? 'async-message-body' : 'message user'}>
-              <Slot outlet={images} owner={{ files: message.attachments, visit }} />
+              <Slot name="conversation.chat.user.images" owner={{ files: message.attachments, visit }} />
               {message.text &&
                 (notification ? (
                   <Markdown source={message.text} />
                 ) : (
                   <Slot
-                    outlet={commands}
+                    name="conversation.chat.commandview"
                     entryKey={command ?? ''}
                     owner={{ message, visit }}
                     fallback={text}
@@ -382,12 +360,8 @@ export function registerHistory(ctx: Context) {
   const Footer = slots.bind(
     (
       _owner: Observable<SlotViewProps<'session'> & { visit: HistoryVisit; target: MessageFooterTarget }>,
-    ) => ({
-      user: slots.outlet('conversation.chat.user-actions'),
-      assistant: slots.outlet('conversation.chat.assistant-actions'),
-      tail: slots.outlet('conversation.chat.turnTail'),
-    }),
-    ({ visit, target, user, assistant, tail, t }) => {
+    ) => ({}),
+    ({ visit, target, t }) => {
       const message =
         target.type === 'user-message' ? target.message : target.messages.reduce((_, message) => message);
       const date = new Date(message.timestamp),
@@ -406,12 +380,12 @@ export function registerHistory(ctx: Context) {
                 })}
             </time>
             {target.type === 'user-message' ? (
-              <Slot outlet={user} owner={owner} />
+              <Slot name="conversation.chat.user-actions" owner={owner} />
             ) : (
-              <Slot outlet={assistant} owner={owner} />
+              <Slot name="conversation.chat.assistant-actions" owner={owner} />
             )}
           </div>
-          {target.type === 'assistant-turn' && <Slot outlet={tail} owner={owner} />}
+          {target.type === 'assistant-turn' && <Slot name="conversation.chat.turnTail" owner={owner} />}
         </>
       );
     },
@@ -420,9 +394,9 @@ export function registerHistory(ctx: Context) {
   const Record = slots.bind(
     (_owner: Observable<RecordViewProps>) => {
       const outlet = slots.outlet('conversation.record');
-      return { outlet, hooks: { views: outlet }, Markdown };
+      return { hooks: { views: outlet }, Markdown };
     },
-    ({ record, sessionId, outlet, useViews, Markdown }) => {
+    ({ record, sessionId, useViews, Markdown }) => {
       const exact = record.plugin + ':' + record.kind;
       const key = useViews((views) =>
         views.some((view) => view.key === exact) ? exact : record.plugin + ':*',
@@ -443,7 +417,7 @@ export function registerHistory(ctx: Context) {
         );
       return (
         <div className="conversation-record" data-conversation-record={record.id}>
-          <Slot outlet={outlet} entryKey={key} owner={{ record, sessionId }} fallback={fallback} />
+          <Slot name="conversation.record" entryKey={key} owner={{ record, sessionId }} fallback={fallback} />
         </div>
       );
     },
@@ -460,7 +434,6 @@ export function registerHistory(ctx: Context) {
         LiveMarkdown,
         User,
         Footer,
-        aside: slots.outlet('conversation.chat.aside'),
         retry: () => {
           void session.retry(composer.getSnapshot().options).catch((error) => {
             if (!signal.aborted) report(error, session.id);
@@ -480,7 +453,6 @@ export function registerHistory(ctx: Context) {
       LiveMarkdown,
       User,
       Footer,
-      aside,
       retry,
       t,
     }) => {
@@ -584,7 +556,7 @@ export function registerHistory(ctx: Context) {
       return (
         <>
           {content}
-          <Slot outlet={aside} owner={{ row, visit, retryable }} />
+          <Slot name="conversation.chat.aside" owner={{ row, visit, retryable }} />
         </>
       );
     },
@@ -603,7 +575,6 @@ export function registerHistory(ctx: Context) {
             composer,
             sessions,
           },
-          node: slots.outlet('conversation.chat.node'),
           Node,
           report: (error: unknown) => report(error, session.id),
           openPath: (path: string) =>
@@ -618,7 +589,6 @@ export function registerHistory(ctx: Context) {
         useRows,
         useComposer,
         useSessions,
-        node,
         Node,
         openPath,
         report,
@@ -752,7 +722,7 @@ export function registerHistory(ctx: Context) {
                       return (
                         <Slot
                           key={key}
-                          outlet={node}
+                          name="conversation.chat.node"
                           entryKey={row.type}
                           owner={owner}
                           fallback={<Node {...owner} scope={scope} signal={signal} />}

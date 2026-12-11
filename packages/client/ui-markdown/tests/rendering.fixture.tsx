@@ -55,15 +55,17 @@ async function start() {
     resolveText: (value) => (typeof value === 'string' ? value : (value[language] ?? value.en)),
     formatError: String,
   });
-  const Fence = slots.bind(
-    (_owner: Observable<MarkdownFenceProps>) => ({ outlet: slots.outlet('markdown.fixture.fence') }),
-    ({ outlet, code, language, children }) => (
-      <Slot outlet={outlet} scope={{ kind: 'session', sessionId: 'markdown' }} owner={{ code, language }}>
+  function Fence({ code, language, children }: MarkdownFenceProps) {
+    return (
+      <Slot
+        name="markdown.fixture.fence"
+        scope={{ kind: 'session', sessionId: 'markdown' }}
+        owner={{ code, language }}
+      >
         {children}
       </Slot>
-    ),
-    'common',
-  );
+    );
+  }
   const Markdown = bindMarkdown(slots);
   slots.register(
     'markdown.fixture.fence',

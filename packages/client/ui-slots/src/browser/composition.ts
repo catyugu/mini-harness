@@ -1,13 +1,21 @@
 import { createContext, useLayoutEffect, useState, type ComponentType } from 'react';
-import type { SlotOutlet, SlotScope, SlotViewProps, ViewScope } from './api.ts';
+import type { Observable } from '@mini-harness/ui-runtime/observable';
+import type { SlotKind, SlotName, SlotScope, SlotView, SlotViewProps, ViewScope } from './api.ts';
+
+export interface DeclaredSlot<P extends object, M> extends Observable<readonly SlotView<P, M>[]> {
+  readonly name: SlotName;
+  readonly kind: SlotKind;
+  readonly scope: SlotScope;
+  readonly signal: AbortSignal;
+}
 
 export interface Composition {
-  children: readonly SlotOutlet<SlotViewProps, unknown>[];
+  children: readonly DeclaredSlot<SlotViewProps, unknown>[];
   signal: AbortSignal;
   scope: ViewScope;
 }
 export interface FactoryDefinition {
-  children: readonly SlotOutlet<SlotViewProps, unknown>[];
+  children: readonly DeclaredSlot<SlotViewProps, unknown>[];
   signal: AbortSignal;
   id: number;
   View: ComponentType<never>;

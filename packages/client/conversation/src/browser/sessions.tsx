@@ -2,7 +2,7 @@ import type { SessionSearchResult } from '@mini-harness/sessions/identity';
 import { useState } from 'react';
 import { Slot } from '@mini-harness/ui-slots/browser/slot';
 import { Button, IconButton, usePopover } from '@mini-harness/ui-components';
-import type { SlotOutlet, SlotProps, TranslateNS } from '@mini-harness/ui-slots/browser/api';
+import type { TranslateNS } from '@mini-harness/ui-slots/browser/api';
 import type { SessionSummary } from '@mini-harness/conversation/stream';
 import { isRunning } from '@mini-harness/conversation/stream';
 import type { SessionRowProps } from './navigation-api.ts';
@@ -17,26 +17,10 @@ function highlight(text: string, start: number, end: number) {
     </>
   );
 }
-
-type Outlet<
-  N extends
-    | 'sidebar.session.row.leading'
-    | 'sidebar.session.row.trailing'
-    | 'sidebar.session.row.hover'
-    | 'sidebar.workspaces.session.row.action'
-    | 'sidebar.workspaces.session.menu.item',
-> = SlotOutlet<SlotProps<N>, undefined, N>;
 export interface SessionTreeOptions {
   signal: AbortSignal;
   hasMenu: boolean;
   hasHover: boolean;
-  outlets: {
-    leading: Outlet<'sidebar.session.row.leading'>;
-    trailing: Outlet<'sidebar.session.row.trailing'>;
-    hover: Outlet<'sidebar.session.row.hover'>;
-    action: Outlet<'sidebar.workspaces.session.row.action'>;
-    menu: Outlet<'sidebar.workspaces.session.menu.item'>;
-  };
   t: TranslateNS<'conversation'>;
   active: string | undefined;
   receipts: ReadonlyMap<string, string>;
@@ -128,7 +112,7 @@ export function SessionTree({
                 </>
               ) : (
                 <>
-                  {indicator || <Slot outlet={options.outlets.leading} owner={{ sessionId: item.id }} />}
+                  {indicator || <Slot name="sidebar.session.row.leading" owner={{ sessionId: item.id }} />}
                   <Button
                     id={'session-' + item.id}
                     variant="quiet"
@@ -138,10 +122,10 @@ export function SessionTree({
                     onClick={() => options.activate(item.id)}
                   >
                     <span className="ui-truncate">{title}</span>
-                    <Slot outlet={options.outlets.trailing} owner={{ sessionId: item.id, active }} />
+                    <Slot name="sidebar.session.row.trailing" owner={{ sessionId: item.id, active }} />
                   </Button>
                   <div className="session-actions">
-                    <Slot outlet={options.outlets.action} owner={row} />
+                    <Slot name="sidebar.workspaces.session.row.action" owner={row} />
                     {options.hasMenu && <SessionMenu options={options} row={row} />}
                     {options.hasHover && <SessionHover options={options} item={item} />}
                   </div>
@@ -174,7 +158,7 @@ function SessionMenu({ options, row }: { options: SessionTreeOptions; row: Sessi
         onClick={() => menu.show()}
       />
       <div ref={menu.panel} className="ui-popover workspace-menu" popover="auto" role="menu">
-        <Slot outlet={options.outlets.menu} owner={{ ...row, dismiss: menu.hide }} />
+        <Slot name="sidebar.workspaces.session.menu.item" owner={{ ...row, dismiss: menu.hide }} />
       </div>
     </>
   );
@@ -200,7 +184,7 @@ function SessionHover({ options, item }: { options: SessionTreeOptions; item: Se
         popover="manual"
         onToggle={({ currentTarget }) => setOpen(currentTarget.matches(':popover-open'))}
       >
-        {open && <Slot outlet={options.outlets.hover} owner={{ sessionId: item.id, summary: item }} />}
+        {open && <Slot name="sidebar.session.row.hover" owner={{ sessionId: item.id, summary: item }} />}
       </div>
     </>
   );

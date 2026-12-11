@@ -37,20 +37,6 @@ export interface ModelLabelOwner {
   placement: 'trigger' | 'option';
   selected: boolean;
 }
-export type ModelPickerOutlets = {
-  [K in 'options' | 'pane' | 'label']: import('@mini-harness/ui-slots/browser/api').SlotOutlet<
-    import('@mini-harness/ui-slots/browser/api').SlotProps<`conversation.input.model.${K}`>,
-    undefined,
-    `conversation.input.model.${K}`
-  >;
-};
-export type ProviderOutlets = {
-  [K in 'provider-card' | 'sign-in' | 'footer']: import('@mini-harness/ui-slots/browser/api').SlotOutlet<
-    import('@mini-harness/ui-slots/browser/api').SlotProps<`settings.models.${K}`>,
-    undefined,
-    `settings.models.${K}`
-  >;
-};
 declare module '@mini-harness/ui-slots/browser/api' {
   interface SlotMap {
     'conversation.input.model': {

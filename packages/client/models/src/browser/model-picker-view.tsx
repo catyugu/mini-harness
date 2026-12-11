@@ -2,7 +2,7 @@ import { useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } fro
 import type { ModelChoice } from '@mini-harness/llm/vocabulary';
 import { Button, Icon, optionIndex, usePopover, type FloatingOptions } from '@mini-harness/ui-components';
 import { Slot } from '@mini-harness/ui-slots/browser/slot';
-import type { ModelPickerProps, ModelPickerOutlets } from './api.ts';
+import type { ModelPickerProps } from './api.ts';
 import type { ModelDirectory } from '@mini-harness/models/providers';
 import type { PropsLocale, SnapshotSelector } from '@mini-harness/ui-slots/browser/api';
 
@@ -18,7 +18,6 @@ const key = ({ provider, id }: ModelChoice) => JSON.stringify([provider, id]);
 
 export function ModelPicker({
   useCatalog,
-  outlets,
   t,
   choice,
   select,
@@ -33,7 +32,6 @@ export function ModelPicker({
   PropsLocale<'models'> & {
     signal: AbortSignal;
     useCatalog: SnapshotSelector<ModelDirectory>;
-    outlets: ModelPickerOutlets;
   }) {
   emptyLabel ??= t('chooseModel');
   const { models, providers } = useCatalog((value) => value);
@@ -122,7 +120,7 @@ export function ModelPicker({
   function caption(model: ModelDirectory['models'][number], placement: 'trigger' | 'option') {
     return (
       <Slot
-        outlet={outlets.label}
+        name="conversation.input.model.label"
         owner={{
           provider: { id: model.provider, name: provider(model.provider) },
           model,
@@ -209,7 +207,7 @@ export function ModelPicker({
             <Button variant="quiet" onClick={back}>
               {t('backToModels')}
             </Button>
-            <Slot outlet={outlets.pane} entryKey={pane.key} owner={controls} />
+            <Slot name="conversation.input.model.pane" entryKey={pane.key} owner={controls} />
           </section>
         ) : (
           <>
@@ -290,7 +288,7 @@ export function ModelPicker({
                 }
               }}
             >
-              <Slot outlet={outlets.options} owner={{ ...controls, openPane: setPane }} />
+              <Slot name="conversation.input.model.options" owner={{ ...controls, openPane: setPane }} />
             </div>
             {!keys.length && (
               <p className="model-empty hint" role="status">

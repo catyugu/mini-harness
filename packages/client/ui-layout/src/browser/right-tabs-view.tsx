@@ -2,7 +2,7 @@ import { Slot } from '@mini-harness/ui-slots/browser/slot';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { Button, IconButton, usePopover } from '@mini-harness/ui-components';
 import type { PanelView } from './right-tabs.ts';
-import type { PropsLocale, SlotOutlet, SlotProps, SlotViewProps } from '@mini-harness/ui-slots/browser/api';
+import type { PropsLocale, SlotProps, SlotViewProps } from '@mini-harness/ui-slots/browser/api';
 import type { Context } from 'mini-harness/cordis';
 import type { Observable } from '@mini-harness/ui-runtime/observable';
 import type { createRightTabs } from './right-tabs.ts';
@@ -12,28 +12,11 @@ type PanelProps = Pick<PropsLocale<'layout'>, 't' | 'text'> & {
   select(id?: string): void;
   closeTab(id: string): void;
   closePanel(): void;
-  titleOutlet: SlotOutlet<
-    SlotProps<'sidebar.right.pane.tab.title'>,
-    undefined,
-    'sidebar.right.pane.tab.title'
-  >;
-  menuOutlet: SlotOutlet<SlotProps<'sidebar.right.tab.menu.item'>, undefined, 'sidebar.right.tab.menu.item'>;
   hasMenu: boolean;
   signal: AbortSignal;
 };
 
-function RightTabsHeader({
-  state,
-  select,
-  closeTab,
-  closePanel,
-  titleOutlet,
-  menuOutlet,
-  hasMenu,
-  signal,
-  t,
-  text,
-}: PanelProps) {
+function RightTabsHeader({ state, select, closeTab, closePanel, hasMenu, signal, t, text }: PanelProps) {
   const list = useRef<HTMLDivElement>(null);
   const seenFocus = useRef(state.focus);
   const active = useRef<HTMLButtonElement>(null);
@@ -116,7 +99,7 @@ function RightTabsHeader({
                 onClick={() => select(id)}
               >
                 <Slot
-                  outlet={titleOutlet}
+                  name="sidebar.right.pane.tab.title"
                   scope={state.scope}
                   entryKey={type}
                   owner={{ data, workspaceId: state.workspaceId!, active: selected }}
@@ -125,7 +108,6 @@ function RightTabsHeader({
               </Button>
               {hasMenu && (
                 <TabMenu
-                  outlet={menuOutlet}
                   scope={state.scope}
                   signal={signal}
                   owner={{ id, type, data, workspaceId: state.workspaceId!, close: () => closeTab(id) }}
@@ -163,13 +145,11 @@ function RightTabsHeader({
 const menuPlacement = {};
 
 function TabMenu({
-  outlet,
   scope,
   signal,
   owner,
   label,
 }: {
-  outlet: SlotOutlet<SlotProps<'sidebar.right.tab.menu.item'>, undefined, 'sidebar.right.tab.menu.item'>;
   scope: SlotViewProps['scope'];
   signal: AbortSignal;
   owner: Omit<SlotProps<'sidebar.right.tab.menu.item'>, keyof SlotViewProps | 'dismiss'>;
@@ -186,7 +166,7 @@ function TabMenu({
         onClick={() => anchor.show()}
       />
       <div ref={anchor.panel} popover="auto" role="menu" className="ui-popover right-tab-menu">
-        <Slot outlet={outlet} scope={scope} owner={{ ...owner, dismiss: anchor.hide }} />
+        <Slot name="sidebar.right.tab.menu.item" scope={scope} owner={{ ...owner, dismiss: anchor.hide }} />
       </div>
     </>
   );
@@ -197,26 +177,11 @@ export function registerRightbar(ctx: Context, tabs: ReturnType<typeof createRig
   const Rightbar = slots.bind(
     (_owner: Observable<SlotViewProps<'root'>>) => ({
       hooks: { tabs, menu: slots.outlet('sidebar.right.tab.menu.item') },
-      session: slots.outlet('rightbar.session'),
-      titleOutlet: slots.outlet('sidebar.right.pane.tab.title'),
-      menuOutlet: slots.outlet('sidebar.right.tab.menu.item'),
       select: tabs.select,
       closeTab: tabs.close,
       closePanel: () => tabs.setPanel(false, true),
     }),
-    function Rightbar({
-      signal,
-      useTabs,
-      useMenu,
-      session,
-      titleOutlet,
-      menuOutlet,
-      select,
-      closeTab,
-      closePanel,
-      t,
-      text,
-    }) {
+    function Rightbar({ signal, useTabs, useMenu, select, closeTab, closePanel, t, text }) {
       const state = useTabs((value) => value);
       const hasMenu = useMenu((value) => value.length > 0);
       return (
@@ -226,15 +191,13 @@ export function registerRightbar(ctx: Context, tabs: ReturnType<typeof createRig
             select={select}
             closeTab={closeTab}
             closePanel={closePanel}
-            titleOutlet={titleOutlet}
-            menuOutlet={menuOutlet}
             hasMenu={hasMenu}
             signal={signal}
             t={t}
             text={text}
           />
           {state.workspaceId && (
-            <Slot outlet={session} scope={state.scope} owner={{ workspaceId: state.workspaceId }} />
+            <Slot name="rightbar.session" scope={state.scope} owner={{ workspaceId: state.workspaceId }} />
           )}
         </>
       );
@@ -255,23 +218,8 @@ export function registerRightbar(ctx: Context, tabs: ReturnType<typeof createRig
         entries: slots.outlet('sidebar.right.tab.guide.entry'),
         actions: slots.outlet('sidebar.right.tab.guide.actions'),
       },
-      outlet: slots.outlet('sidebar.right.pane.tab'),
-      guide: slots.outlet('sidebar.right.tab.guide'),
-      entries: slots.outlet('sidebar.right.tab.guide.entry'),
-      actions: slots.outlet('sidebar.right.tab.guide.actions'),
     }),
-    function RightbarSession({
-      signal,
-      useTabs,
-      useEntries,
-      useActions,
-      outlet,
-      guide,
-      entries,
-      actions,
-      workspaceId,
-      t,
-    }) {
+    function RightbarSession({ signal, useTabs, useEntries, useActions, workspaceId, t }) {
       const state = useTabs((value) => value);
       const providers = useEntries((value) => value);
       const hasActions = useActions((value) => value.length > 0);
@@ -288,7 +236,7 @@ export function registerRightbar(ctx: Context, tabs: ReturnType<typeof createRig
         <div id="inspectorContent" className="right-content">
           <div className="right-start" hidden={Boolean(state.active)}>
             <Slot
-              outlet={guide}
+              name="sidebar.right.tab.guide"
               owner={{ workspaceId }}
               fallback={
                 <>
@@ -298,7 +246,7 @@ export function registerRightbar(ctx: Context, tabs: ReturnType<typeof createRig
                       .map(({ key }) => (
                         <Slot
                           key={key}
-                          outlet={entries}
+                          name="sidebar.right.tab.guide.entry"
                           entryKey={key!}
                           owner={{ workspaceId, open: () => open(key!) }}
                         />
@@ -306,7 +254,6 @@ export function registerRightbar(ctx: Context, tabs: ReturnType<typeof createRig
                   </div>
                   {hasActions && (
                     <GuideActions
-                      outlet={actions}
                       signal={signal}
                       label={t('panelActions')}
                       owner={{
@@ -340,7 +287,7 @@ export function registerRightbar(ctx: Context, tabs: ReturnType<typeof createRig
                   hidden={state.active !== id}
                 >
                   <Slot
-                    outlet={outlet}
+                    name="sidebar.right.pane.tab"
                     entryKey={type}
                     signal={signal}
                     owner={{ data, workspaceId, active: state.open && state.active === id }}
@@ -365,16 +312,10 @@ export function registerRightbar(ctx: Context, tabs: ReturnType<typeof createRig
 }
 
 function GuideActions({
-  outlet,
   signal,
   label,
   owner,
 }: {
-  outlet: SlotOutlet<
-    SlotProps<'sidebar.right.tab.guide.actions'>,
-    undefined,
-    'sidebar.right.tab.guide.actions'
-  >;
   signal: AbortSignal;
   label: string;
   owner: Omit<SlotProps<'sidebar.right.tab.guide.actions'>, keyof SlotViewProps | 'dismiss'>;
@@ -390,7 +331,7 @@ function GuideActions({
         onClick={() => menu.show()}
       />
       <div ref={menu.panel} className="ui-popover" popover="auto" role="menu">
-        <Slot outlet={outlet} owner={{ ...owner, dismiss: menu.hide }} />
+        <Slot name="sidebar.right.tab.guide.actions" owner={{ ...owner, dismiss: menu.hide }} />
       </div>
     </>
   );

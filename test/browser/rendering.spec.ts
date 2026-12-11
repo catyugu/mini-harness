@@ -133,6 +133,7 @@ test('composes scoped slots and factory occurrences with committed resource owne
   await expect(page.getByText('local:root', { exact: true })).toHaveCount(3);
   await expect(page.getByTestId('inline')).toHaveText('inline:2');
   await expect(page.getByTestId('inline').locator(':scope > span')).toHaveCount(2);
+  await expect(page.getByText('Undeclared child rejected', { exact: true })).toBeVisible();
   await expect(page.getByText('third:two:alternate', { exact: true })).toBeVisible();
   await page.getByTestId('first').click();
   await expect(page.getByTestId('first')).toHaveText('first:one:1');
@@ -213,15 +214,21 @@ test('composes scoped slots and factory occurrences with committed resource owne
   await expect(page.getByTestId('first')).toHaveText('first:one:0');
   await page.evaluate(() => window.slotFixture.cancellable());
   await expect(page.getByTestId('cancellable')).toHaveText('cancellable:one:0');
+  await expect(page.getByTestId('cancellable-fallback')).toBeVisible();
+  await expect(page.getByTestId('cancellable-child')).toBeVisible();
   const cancellation = await page.evaluate(() => window.slotFixture.stats());
   await page.evaluate(() => window.slotFixture.cancelOccurrence());
   await expect(page.getByTestId('cancellable')).toHaveCount(0);
+  await expect(page.getByTestId('cancellable-fallback')).toHaveCount(0);
+  await expect(page.getByTestId('cancellable-child')).toHaveCount(0);
   await page.evaluate(() => {
     window.slotFixture.cancelOccurrence();
     window.slotFixture.resource('C');
   });
   await expect(page.getByTestId('resource')).toHaveText('C:C:2');
   await expect(page.getByTestId('cancellable')).toHaveCount(0);
+  await expect(page.getByTestId('cancellable-fallback')).toHaveCount(0);
+  await expect(page.getByTestId('cancellable-child')).toHaveCount(0);
   expect(await page.evaluate(() => window.slotFixture.stats())).toMatchObject({
     defaultAcquisitions: cancellation.defaultAcquisitions,
     defaultReleases: cancellation.defaultReleases + 1,

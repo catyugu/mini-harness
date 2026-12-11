@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Context, Service } from 'mini-harness/cordis';
-import type { SlotOutlet } from '../src/browser/api.ts';
 import { SlotRegistry } from '../src/browser/registry.ts';
 
 declare module '../src/browser/api.ts' {
@@ -52,26 +51,27 @@ test('declaration admission preserves foreign contributions across owner withdra
     caller.miniSlots.register('test.grandchild', ViewC, {});
   });
   await foreign;
-  assert.throws(() => ctx.miniSlots.outlet('test.child'), /Undeclared/);
+  const child = ctx.miniSlots.outlet('test.child');
+  const grandchild = ctx.miniSlots.outlet('test.grandchild');
+  const publications: number[][] = [];
+  child.subscribe(() => publications.push([child.getSnapshot().length, grandchild.getSnapshot().length]));
+  assert.deepEqual(child.getSnapshot(), []);
   declareParent(ctx);
   const declare = () =>
     ctx.miniSlots.register('test.parent', ViewA, {
       children: { 'test.child': { kind: 'list', scope: 'root' } },
     });
   const remove = declare();
-  const child = ctx.miniSlots.outlet('test.child');
-  const grandchild = ctx.miniSlots.outlet('test.grandchild');
   const original = child.getSnapshot()[0]!;
   const deep = grandchild.getSnapshot()[0]!;
   assert.equal(original.View, ViewB);
   remove();
-  assert.ok(
-    child.signal.aborted && grandchild.signal.aborted && original.signal.aborted && deep.signal.aborted,
-  );
+  assert.ok(original.signal.aborted && deep.signal.aborted);
   assert.deepEqual(child.getSnapshot(), []);
-  assert.throws(() => ctx.miniSlots.outlet('test.grandchild'), /Undeclared/);
+  assert.deepEqual(grandchild.getSnapshot(), []);
   const removeAgain = declare();
   const restored = ctx.miniSlots.outlet('test.child').getSnapshot()[0]!;
+  assert.equal(ctx.miniSlots.outlet('test.child'), child);
   assert.equal(restored.View, ViewB);
   assert.notEqual(restored.id, original.id);
   assert.equal(ctx.miniSlots.outlet('test.grandchild').getSnapshot()[0]!.View, ViewC);
@@ -79,7 +79,13 @@ test('declaration admission preserves foreign contributions across owner withdra
   await foreign.dispose();
   declare();
   assert.deepEqual(ctx.miniSlots.outlet('test.child').getSnapshot(), []);
-  assert.throws(() => ctx.miniSlots.outlet('test.grandchild'), /Undeclared/);
+  assert.deepEqual(grandchild.getSnapshot(), []);
+  assert.deepEqual(publications, [
+    [1, 1],
+    [0, 0],
+    [1, 1],
+    [0, 0],
+  ]);
   await ctx.fiber.dispose();
 });
 
@@ -143,6 +149,9 @@ test('failed child claims roll back atomically, including cycles and shadowed de
   ctx.miniSlots.register('test.conflict', ViewB, {
     children: { 'test.child': { kind: 'list', scope: 'root' } },
   });
+  const partial: number[] = [];
+  const observed = ctx.miniSlots.outlet('test.child');
+  observed.subscribe(() => partial.push(observed.getSnapshot().length));
   assert.throws(
     () =>
       ctx.miniSlots.register('test.parent', ViewA, {
@@ -153,8 +162,9 @@ test('failed child claims roll back atomically, including cycles and shadowed de
       }),
     /Duplicate slot owner/,
   );
-  assert.throws(() => ctx.miniSlots.outlet('test.child'), /Undeclared/);
-  assert.throws(() => ctx.miniSlots.outlet('test.conflict'), /Undeclared/);
+  assert.deepEqual(ctx.miniSlots.outlet('test.child').getSnapshot(), []);
+  assert.deepEqual(ctx.miniSlots.outlet('test.conflict').getSnapshot(), []);
+  assert.deepEqual(partial, []);
   assert.deepEqual(ctx.miniSlots.outlet('test.parent').getSnapshot(), []);
   const pendingCycle = ctx.miniSlots.register('test.child', ViewA, {
     id: 'cycle',
@@ -173,7 +183,7 @@ test('failed child claims roll back atomically, including cycles and shadowed de
   });
   ctx.miniSlots.register('test.child', ViewB, { id: 'replacement', priority: 1 });
   remove();
-  assert.throws(() => ctx.miniSlots.outlet('test.child'), /Undeclared/);
+  assert.deepEqual(ctx.miniSlots.outlet('test.child').getSnapshot(), []);
   await ctx.fiber.dispose();
 });
 
@@ -202,7 +212,7 @@ test('keyed dispatch validates declared keys and preserves distinct prop contrac
     // @ts-expect-error JavaScript callers are validated against the same key domain.
     ctx.miniSlots.register('test.keyed', ViewA, { key: 'missing' });
   }, /Invalid keyed slot key/);
-  const outlet: SlotOutlet = ctx.miniSlots.outlet('test.keyed');
+  const outlet = ctx.miniSlots.outlet('test.keyed');
   assert.deepEqual(
     outlet.getSnapshot().map(({ key }) => key),
     ['count', 'text'],

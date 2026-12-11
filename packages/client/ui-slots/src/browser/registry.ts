@@ -1,7 +1,7 @@
 import type { ComponentType, FunctionComponent } from 'react';
 import { Service } from 'mini-harness/cordis';
 import { KeyedRegistry } from '@mini-harness/ui-runtime/keyed-registry';
-import type { Observable } from '@mini-harness/ui-runtime/observable';
+import { createNotifier, type Observable } from '@mini-harness/ui-runtime/observable';
 import type {
   BindingView,
   ChainSlotOptions,
@@ -22,7 +22,6 @@ import type {
   SlotName,
   SlotNames,
   SlotOptions,
-  SlotOutlet,
   SlotProps,
   SlotScope,
   SlotSource,
@@ -30,7 +29,7 @@ import type {
   SlotViewProps,
 } from './api.ts';
 import { bindView } from './bind.tsx';
-import type { FactoryDefinition } from './composition.ts';
+import type { DeclaredSlot, FactoryDefinition } from './composition.ts';
 import { createFactoryView } from './factory.tsx';
 
 type View = ComponentType<never>;
@@ -51,14 +50,16 @@ interface Entry {
 }
 interface Declaration {
   spec: Spec;
-  outlet: SlotOutlet<SlotViewProps, unknown>;
+  outlet: DeclaredSlot<SlotViewProps, unknown>;
   lifetime: AbortController;
-  update(): void;
+  update(): boolean;
 }
 interface OutletRecord {
   name: SlotName;
   entries: KeyedRegistry<string, Entry>;
   declaration?: Declaration;
+  source: Observable<readonly SlotView<SlotViewProps, unknown>[]>;
+  notify(): void;
 }
 interface FactoryRecord extends Observable<FactoryDefinition | undefined> {
   publish(definition?: FactoryDefinition): void;
@@ -73,25 +74,28 @@ type Registration = {
   source?: SlotSource<unknown>;
   select?(owner: SlotViewProps, snapshot: unknown): unknown;
 };
+const empty: readonly SlotView<SlotViewProps, unknown>[] = [];
 
 /** Registration intent belongs to the contributor; render admission belongs to its declaration. */
 export class SlotRegistry {
+  readonly root: DeclaredSlot<SlotViewProps, unknown>;
   private readonly records = new Map<SlotName, OutletRecord>();
   private readonly factories = new Map<FactoryName, FactoryRecord>();
   private nextId = 0;
   private locale?: LocaleFace;
 
   constructor(private readonly signal: AbortSignal) {
-    const claims: OutletRecord[] = [];
-    this.declare('root', { kind: 'single', scope: 'root' }, claims);
+    this.root = this.declare('root', { kind: 'single', scope: 'root' }, []).declaration!.outlet;
     signal.addEventListener(
       'abort',
       () => {
+        const removed: OutletRecord[] = [];
         for (const record of this.records.values()) {
-          this.revoke(record);
+          this.revoke(record, removed);
           for (const entry of record.entries.all()) entry.lifetime.abort();
           record.entries.clear();
         }
+        for (const record of removed) record.notify();
       },
       { once: true },
     );
@@ -111,21 +115,14 @@ export class SlotRegistry {
     inject: (owner: Observable<P>, viewSignal: AbortSignal) => I,
     View: BindingView<P, I, N>,
     namespace: N,
-  ): FunctionComponent<P> {
+  ): FunctionComponent<NoInfer<P>> {
     const locale = this.locale;
     if (!locale) throw new Error('A localized view requires the locale service');
     return bindView(inject, View, { face: locale, namespace });
   }
 
-  outlet<N extends SlotName>(name: N): SlotOutlet<SlotProps<N>, SlotMetadata<N>, N> {
-    const declaration = this.records.get(name)?.declaration;
-    if (!declaration) throw new Error('Undeclared slot: ' + name);
-    return {
-      ...declaration.outlet,
-      name,
-      getSnapshot: () =>
-        declaration.outlet.getSnapshot() as readonly SlotView<SlotProps<N>, SlotMetadata<N>>[],
-    };
+  outlet<N extends SlotName>(name: N): Observable<readonly SlotView<SlotProps<N>, SlotMetadata<N>>[]> {
+    return this.record(name).source as Observable<readonly SlotView<SlotProps<N>, SlotMetadata<N>>[]>;
   }
 
   register<N extends SlotNames<'chain'>, S, M>(
@@ -180,14 +177,19 @@ export class SlotRegistry {
         lifetime.abort();
         throw error;
       }
-      record.declaration?.update();
+      const changed = record.declaration?.update();
+      for (const claim of claims) if (claim.source.getSnapshot().length) claim.notify();
+      if (changed) record.notify();
       return () => {
         if (lifetime.signal.aborted) return;
         lifetime.abort();
-        for (const child of entry.children) this.revoke(child);
+        const removed: OutletRecord[] = [];
+        for (const child of entry.children) this.revoke(child, removed);
         entry.children = [];
         remove();
-        record.declaration?.update();
+        const changed = record.declaration?.update();
+        for (const child of removed) child.notify();
+        if (changed) record.notify();
       };
     });
   }
@@ -221,10 +223,13 @@ export class SlotRegistry {
         children: children.map((child) => child.declaration!.outlet),
         signal: AbortSignal.any([lifetime.signal, caller.fiber.signal]),
       };
+      for (const claim of claims) if (claim.source.getSnapshot().length) claim.notify();
       record.publish(definition);
       return () => {
         lifetime.abort();
-        for (const child of children) this.revoke(child);
+        const removed: OutletRecord[] = [];
+        for (const child of children) this.revoke(child, removed);
+        for (const child of removed) child.notify();
         record.publish();
       };
     });
@@ -261,11 +266,19 @@ export class SlotRegistry {
   }
 
   private record(name: SlotName) {
-    let record = this.records.get(name);
-    if (!record) {
-      record = { name, entries: new KeyedRegistry<string, Entry>() };
-      this.records.set(name, record);
-    }
+    const existing = this.records.get(name);
+    if (existing) return existing;
+    const notifier = createNotifier(this.signal);
+    const record: OutletRecord = {
+      name,
+      entries: new KeyedRegistry<string, Entry>(),
+      source: {
+        getSnapshot: () => record.declaration?.outlet.getSnapshot() ?? empty,
+        subscribe: notifier.subscribe,
+      },
+      notify: notifier.notify,
+    };
+    this.records.set(name, record);
     return record;
   }
 
@@ -308,18 +321,14 @@ export class SlotRegistry {
     const lifetime = new AbortController();
     const signal = AbortSignal.any([this.signal, lifetime.signal]);
     const active = new Map<Entry, { view: SlotView<SlotViewProps, unknown>; lifetime: AbortController }>();
-    const listeners = new Set<() => void>();
-    let snapshot: readonly SlotView<SlotViewProps, unknown>[] = [];
-    const outlet: SlotOutlet<SlotViewProps, unknown> = {
+    let snapshot: readonly SlotView<SlotViewProps, unknown>[] = empty;
+    const outlet: DeclaredSlot<SlotViewProps, unknown> = {
       name,
       kind: spec.kind,
       scope: spec.scope,
       signal,
       getSnapshot: () => snapshot,
-      subscribe(listener) {
-        listeners.add(listener);
-        return () => listeners.delete(listener);
-      },
+      subscribe: record.source.subscribe,
     };
     const declaration: Declaration = {
       spec,
@@ -366,15 +375,10 @@ export class SlotRegistry {
           active.set(entry, { view, lifetime });
           return view;
         });
-        if (next.length === snapshot.length && next.every((view, index) => view === snapshot[index])) return;
-        snapshot = next;
-        for (const notify of listeners) {
-          try {
-            notify();
-          } catch (error) {
-            console.error(error);
-          }
-        }
+        if (next.length === snapshot.length && next.every((view, index) => view === snapshot[index]))
+          return false;
+        snapshot = next.length ? next : empty;
+        return true;
       },
     };
     record.declaration = declaration;
@@ -385,15 +389,17 @@ export class SlotRegistry {
     return record;
   }
 
-  private revoke(record: OutletRecord) {
+  private revoke(record: OutletRecord, removed: OutletRecord[] = []) {
     const declaration = record.declaration;
     if (!declaration) return;
+    const visible = declaration.outlet.getSnapshot().length;
     delete record.declaration;
     declaration.lifetime.abort();
     for (const entry of record.entries.all()) {
-      for (const child of entry.children) this.revoke(child);
+      for (const child of entry.children) this.revoke(child, removed);
       entry.children = [];
     }
     declaration.update();
+    if (visible) removed.push(record);
   }
 }

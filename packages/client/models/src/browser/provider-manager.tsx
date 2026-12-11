@@ -4,7 +4,7 @@ import type { ProviderActions } from './administration.tsx';
 import { Button, Icon, IconButton, PanelHeader } from '@mini-harness/ui-components';
 import type { ProviderInfo, ProtocolInfo } from '@mini-harness/models/providers';
 import { Slot } from '@mini-harness/ui-slots/browser/slot';
-import type { ProviderOutlets } from './api.ts';
+import type {} from './api.ts';
 import { ProviderEditor } from './provider-editor.tsx';
 
 const removable = (provider: ProviderInfo) =>
@@ -18,14 +18,12 @@ function providerStatus(provider: ProviderInfo, t: TranslateNS<'providers'>) {
 
 export function ProviderManager({
   actions,
-  outlets,
   t,
   formatError,
   snapshot: { providers, protocols },
   signal,
 }: {
   actions: ProviderActions;
-  outlets: ProviderOutlets;
   t: TranslateNS<'providers'>;
   formatError(error: unknown): string;
   snapshot: { providers: ProviderInfo[]; protocols: ProtocolInfo[] };
@@ -85,7 +83,6 @@ export function ProviderManager({
     const form = (
       <ProviderEditor
         actions={actions}
-        outlets={outlets}
         t={t}
         formatError={formatError}
         provider={provider}
@@ -103,7 +100,7 @@ export function ProviderManager({
       form
     ) : (
       <Slot
-        outlet={outlets['sign-in']}
+        name="settings.models.sign-in"
         fallback={form}
         owner={{
           useApiKey: () => useApiKey(true),
@@ -152,7 +149,7 @@ export function ProviderManager({
               }
             />
             <Slot
-              outlet={outlets['provider-card']}
+              name="settings.models.provider-card"
               entryKey={provider.id}
               owner={{ provider, configured: provider.configured, keyConfigured: provider.storedCredential }}
             />
@@ -178,7 +175,7 @@ export function ProviderManager({
         )}
         {editing === '' && editor()}
       </div>
-      <Slot outlet={outlets.footer} />
+      <Slot name="settings.models.footer" />
       <p className="hint provider-status" role="status">
         {status &&
           ('error' in status ? (

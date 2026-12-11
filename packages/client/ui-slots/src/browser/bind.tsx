@@ -70,7 +70,7 @@ export function bindView<P extends object, I extends Injection, N extends Locale
   inject: (owner: Observable<P>, viewSignal: AbortSignal) => I,
   View: BindingView<P, I, N>,
   locale: { face: LocaleFace; namespace: N },
-): FunctionComponent<P> {
+): FunctionComponent<NoInfer<P>> {
   const translate = locale.face.bind(locale.namespace);
   const text = (value: Parameters<LocaleFace['resolveText']>[0]) => locale.face.resolveText(value);
   const formatError = (error: unknown) => locale.face.formatError(error);

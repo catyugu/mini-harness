@@ -60,18 +60,12 @@ export function registerModelSettings(ctx: Context) {
     (_owner: Observable<SlotViewProps<'root'>>) => ({
       hooks: { models },
       actions: createProviderActions(ctx),
-      outlets: {
-        'provider-card': ctx.miniSlots.outlet('settings.models.provider-card'),
-        'sign-in': ctx.miniSlots.outlet('settings.models.sign-in'),
-        footer: ctx.miniSlots.outlet('settings.models.footer'),
-      },
     }),
-    function ModelsSettings({ signal, useModels, actions, outlets, t, formatError }) {
+    function ModelsSettings({ signal, useModels, actions, t, formatError }) {
       const snapshot = useModels((value) => value);
       return snapshot.canManageProviders ? (
         <ProviderManager
           actions={actions}
-          outlets={outlets}
           snapshot={snapshot}
           signal={signal}
           t={t}

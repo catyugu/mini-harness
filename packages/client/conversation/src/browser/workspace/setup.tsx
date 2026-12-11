@@ -18,23 +18,30 @@ export function registerWorkspaceViews(ctx: Context) {
     miniSlots: slots,
   } = ctx;
   registerDirectoryBrowsers(ctx);
-  function picker<P extends SlotViewProps<'root'> & { workspaceId: string | undefined }>(
-    flowName: DirectoryFlow,
-    pick: (owner: P, record: WorkspaceRecord) => void,
-  ) {
+  function picker(flowName: DirectoryFlow) {
     return slots.bind(
-      (owner: Observable<P>, signal) => ({
-        hooks: { workspaces, flow: slots.outlet(flowName) },
-        flow: slots.outlet(flowName),
-        select(record: WorkspaceRecord) {
-          if (!signal.aborted) pick(owner.getSnapshot(), record);
-        },
-        async create(path: string) {
-          const record = await workspaces.create(path);
-          if (!signal.aborted) pick(owner.getSnapshot(), record);
-        },
-      }),
-      function WorkspacePicker({ workspaceId, useWorkspaces, useFlow, flow, select, create, signal, t }) {
+      (
+        owner: Observable<
+          SlotViewProps<'root'> & { workspaceId: string | undefined; onPick?(record: WorkspaceRecord): void }
+        >,
+        signal,
+      ) => {
+        const select = (record: WorkspaceRecord) => {
+          if (signal.aborted) return;
+          const onPick = owner.getSnapshot().onPick;
+          if (onPick) onPick(record);
+          else selection.selectWorkspace(record.id);
+        };
+        return {
+          hooks: { workspaces, flow: slots.outlet(flowName) },
+          select,
+          async create(path: string) {
+            const record = await workspaces.create(path);
+            select(record);
+          },
+        };
+      },
+      function WorkspacePicker({ workspaceId, useWorkspaces, useFlow, select, create, signal, t }) {
         const records = useWorkspaces((value) => value);
         const canAdd = useFlow((value) => value.length > 0);
         const [picking, setPicking] = useState(false);
@@ -65,7 +72,7 @@ export function registerWorkspaceViews(ctx: Context) {
             )}
             {picking && canAdd && (
               <Slot
-                outlet={flow}
+                name={flowName}
                 owner={{
                   path: selected?.path ?? '',
                   onCancel: () => setPicking(false),
@@ -82,25 +89,14 @@ export function registerWorkspaceViews(ctx: Context) {
       'conversation',
     );
   }
-  slots.registerFactory(
-    'workspace.picker',
-    picker<FactoryViewProps<'workspace.picker'>>('workspace.picker.directoryFlow', (owner, record) =>
-      owner.onPick(record),
-    ),
-    {
-      scope: 'root',
-      slots: {},
-      children: { 'workspace.picker.directoryFlow': { kind: 'single', scope: 'root' } },
-    },
-  );
-  slots.register(
-    'conversation.hero.workspace',
-    picker<SlotProps<'conversation.hero.workspace'>>(
-      'conversation.hero.workspace.directoryFlow',
-      (_owner, record) => selection.selectWorkspace(record.id),
-    ),
-    { children: { 'conversation.hero.workspace.directoryFlow': { kind: 'single', scope: 'root' } } },
-  );
+  slots.registerFactory('workspace.picker', picker('workspace.picker.directoryFlow'), {
+    scope: 'root',
+    slots: {},
+    children: { 'workspace.picker.directoryFlow': { kind: 'single', scope: 'root' } },
+  });
+  slots.register('conversation.hero.workspace', picker('conversation.hero.workspace.directoryFlow'), {
+    children: { 'conversation.hero.workspace.directoryFlow': { kind: 'single', scope: 'root' } },
+  });
   slots.register(
     'conversation.session.header.utilities',
     slots.bind(
@@ -158,13 +154,12 @@ export function registerWorkspaceViews(ctx: Context) {
     slots.bind(
       (_owner: Observable<SlotViewProps<'root'>>) => ({
         hooks: { notice: { getSnapshot: () => message, subscribe } },
-        outlet: slots.outlet('workspace.toast'),
         dismiss,
       }),
-      function Notice({ useNotice, outlet, dismiss }) {
+      function Notice({ useNotice, dismiss }) {
         const message = useNotice((value) => value);
         if (message === undefined) return null;
-        return <Slot outlet={outlet} entryKey="notice" owner={{ message, dismiss }} />;
+        return <Slot name="workspace.toast" entryKey="notice" owner={{ message, dismiss }} />;
       },
       'conversation',
     ),

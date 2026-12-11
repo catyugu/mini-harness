@@ -4,7 +4,7 @@ import { type QuestionBatch, callKey, maxCustomLength } from '@mini-harness/ques
 import type { Answer } from '@mini-harness/questions/schema';
 
 import { Slot } from '@mini-harness/ui-slots/browser/slot';
-import type { SlotOutlet, SlotProps, TranslateNS } from '@mini-harness/ui-slots/browser/api';
+import type { TranslateNS } from '@mini-harness/ui-slots/browser/api';
 
 declare module '@mini-harness/ui-slots/browser/api' {
   interface SlotMap {
@@ -143,7 +143,6 @@ function QuestionPage({
 export function QuestionPane({
   id,
   recordId,
-  actions,
   batch,
   draft,
   time,
@@ -157,11 +156,6 @@ export function QuestionPane({
 }: {
   id: string;
   recordId: string;
-  actions: SlotOutlet<
-    SlotProps<'conversation.plan-review.actions'>,
-    undefined,
-    'conversation.plan-review.actions'
-  >;
   batch: QuestionBatch;
   draft: Draft;
   time: number;
@@ -261,7 +255,10 @@ export function QuestionPane({
             </Button>
           </div>
           <div className="ui-actions">
-            <Slot outlet={actions} owner={{ batch, answers, disabled, complete, answer }} />{' '}
+            <Slot
+              name="conversation.plan-review.actions"
+              owner={{ batch, answers, disabled, complete, answer }}
+            />{' '}
           </div>
         </footer>
       </div>

@@ -1,6 +1,6 @@
 import './style.css';
 import { Slot } from '@mini-harness/ui-slots/browser/slot';
-import type { SlotOutlet, SlotProps, SlotViewProps, TranslateNS } from '@mini-harness/ui-slots/browser/api';
+import type { SlotProps, SlotViewProps, TranslateNS } from '@mini-harness/ui-slots/browser/api';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { remoteCall } from '@mini-harness/ui-runtime/remote';
 import type { Context } from 'mini-harness/cordis';
@@ -183,17 +183,6 @@ const setup = async (ctx: Context) => {
         items: slots.outlet('plugins.item'),
         addActions: slots.outlet('plugins.add.actions'),
       },
-      outlets: {
-        configuration: slots.outlet('plugins.row.config'),
-        tabs: slots.outlet('plugins.tab'),
-        items: slots.outlet('plugins.item'),
-        add: slots.outlet('plugins.add.actions'),
-        activation: slots.outlet('plugins.bundle.activation'),
-        bundle: slots.outlet('plugins.bundle.config'),
-        actions: slots.outlet('plugins.detail.actions'),
-        badges: slots.outlet('plugins.detail.badge'),
-        sections: slots.outlet('plugins.detail.section'),
-      },
       setEnabled,
       refresh: () => plugins.refresh(),
     }),
@@ -206,7 +195,6 @@ const setup = async (ctx: Context) => {
       useTabs,
       useItems,
       useAddActions,
-      outlets,
       setEnabled,
       refresh,
       t,
@@ -279,7 +267,7 @@ const setup = async (ctx: Context) => {
                 <strong>{text(plugin.title)}</strong>
                 <small>
                   {description || (
-                    <Slot outlet={outlets.configuration} entryKey={plugin.id} owner={{ view: 'summary' }} />
+                    <Slot name="plugins.row.config" entryKey={plugin.id} owner={{ view: 'summary' }} />
                   )}
                 </small>
               </span>
@@ -312,9 +300,7 @@ const setup = async (ctx: Context) => {
             <PanelHeader
               title={t('plugins')}
               description={t('introduction')}
-              actions={
-                hasAddActions && <AddActions outlet={outlets.add} signal={signal} label={t('addPlugin')} />
-              }
+              actions={hasAddActions && <AddActions signal={signal} label={t('addPlugin')} />}
             />
           )}
           <p className="hint catalog-status" role="status">
@@ -322,7 +308,7 @@ const setup = async (ctx: Context) => {
           </p>
           {activating && (
             <Slot
-              outlet={outlets.activation}
+              name="plugins.bundle.activation"
               entryKey={activating.id}
               owner={{
                 bundle: activating,
@@ -350,7 +336,7 @@ const setup = async (ctx: Context) => {
                   title={
                     <>
                       {entry ? text(entry.title) : (bundle?.id ?? (item && text(item.metadata.title)))}
-                      <Slot outlet={outlets.badges} owner={{ subject }} />
+                      <Slot name="plugins.detail.badge" owner={{ subject }} />
                     </>
                   }
                   description={
@@ -358,22 +344,26 @@ const setup = async (ctx: Context) => {
                       ? text(entry.description)
                       : item?.metadata.description && text(item.metadata.description)
                   }
-                  actions={<Slot outlet={outlets.actions} owner={{ subject }} />}
+                  actions={<Slot name="plugins.detail.actions" owner={{ subject }} />}
                 />
                 {entry && (
                   <>
                     <p className="hint">{failures.get(entry.id) ?? entry.error}</p>
-                    <Slot outlet={outlets.configuration} entryKey={entry.id} owner={{ view: 'page' }} />
+                    <Slot name="plugins.row.config" entryKey={entry.id} owner={{ view: 'page' }} />
                   </>
                 )}
                 {bundle && (
                   <>
-                    <Slot outlet={outlets.bundle} entryKey={bundle.id} owner={{ view: 'page', bundle }} />
+                    <Slot
+                      name="plugins.bundle.config"
+                      entryKey={bundle.id}
+                      owner={{ view: 'page', bundle }}
+                    />
                     {bundle.entries.map(row)}
                   </>
                 )}
-                {item && <Slot outlet={outlets.items} only={item.identity} owner={{ view: 'page' }} />}
-                <Slot outlet={outlets.sections} owner={{ subject }} />
+                {item && <Slot name="plugins.item" only={item.identity} owner={{ view: 'page' }} />}
+                <Slot name="plugins.detail.section" owner={{ subject }} />
               </section>
             ) : (
               <>
@@ -403,7 +393,7 @@ const setup = async (ctx: Context) => {
                       </Button>
                     )}
                     <Slot
-                      outlet={outlets.tabs}
+                      name="plugins.tab"
                       only={activeTab.identity}
                       owner={{
                         page,
@@ -444,7 +434,7 @@ const setup = async (ctx: Context) => {
                         <Button variant="quiet" onClick={() => setDetail({ kind: 'item', id: identity })}>
                           <strong>{text(metadata.title)}</strong>
                           {metadata.description && <small>{text(metadata.description)}</small>}
-                          <Slot outlet={outlets.items} only={identity} owner={{ view: 'summary' }} />
+                          <Slot name="plugins.item" only={identity} owner={{ view: 'summary' }} />
                         </Button>
                       </article>
                     ))}
@@ -496,15 +486,7 @@ const setup = async (ctx: Context) => {
 export default { inject: ['miniProjections', 'miniBrowserProfile', 'miniSlots', 'locale'], apply: setup };
 
 const menuPlacement = {};
-function AddActions({
-  outlet,
-  signal,
-  label,
-}: {
-  outlet: SlotOutlet<SlotProps<'plugins.add.actions'>, undefined, 'plugins.add.actions'>;
-  signal: AbortSignal;
-  label: string;
-}) {
+function AddActions({ signal, label }: { signal: AbortSignal; label: string }) {
   const add = usePopover(signal, menuPlacement);
   return (
     <>
@@ -512,7 +494,7 @@ function AddActions({
         {label}
       </Button>
       <div ref={add.panel} className="ui-popover" popover="auto" role="menu">
-        <Slot outlet={outlet} owner={{ dismiss: add.hide }} />
+        <Slot name="plugins.add.actions" owner={{ dismiss: add.hide }} />
       </div>
     </>
   );

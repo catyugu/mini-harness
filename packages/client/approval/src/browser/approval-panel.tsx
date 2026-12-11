@@ -24,7 +24,6 @@ export function registerApprovals(ctx: Context) {
     'conversation.approval.card',
     slots.bind(
       (owner: Observable<FactoryViewProps<'conversation.approval.card'>>, signal) => ({
-        detail: slots.outlet('conversation.approval.detail'),
         decide: async (choice: ApprovalChoice) => {
           const { scope, approval } = owner.getSnapshot();
           try {
@@ -34,7 +33,7 @@ export function registerApprovals(ctx: Context) {
           }
         },
       }),
-      function ApprovalCard({ approval, signal, detail, decide, t, text }) {
+      function ApprovalCard({ approval, signal, decide, t, text }) {
         const [sending, setSending] = useState(false);
         const [now, setNow] = useState(() => performance.now());
         useEffect(() => {
@@ -51,7 +50,7 @@ export function registerApprovals(ctx: Context) {
                 <span className="ui-meta approval-countdown">{t('remaining', { seconds: remaining })}</span>
               }
             />
-            <Slot outlet={detail} owner={{ approval }} />
+            <Slot name="conversation.approval.detail" owner={{ approval }} />
             <div className="approval-actions">
               {approvalChoices.map((choice) => (
                 <Button

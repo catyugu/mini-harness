@@ -211,8 +211,9 @@ async function checkPackage() {
       import type { ConversationPort } from 'mini-harness/conversation';
       import type { InputContext } from 'mini-harness/conversation/events';
       import type { ModelSelectionPolicy } from 'mini-harness/llm/selection';
-      import type { ComponentType } from 'react';
+      import { createElement, type ComponentType } from 'react';
       import type { SlotViewProps } from 'mini-harness/ui-slots';
+      import { Slot } from 'mini-harness/ui-slots/slot';
       import type { ComposerModel } from 'mini-harness/conversation/composer';
       import type { RightTabsPort } from 'mini-harness/ui-layout';
 
@@ -273,21 +274,30 @@ async function checkPackage() {
       };
       ctx.harnessUpgrades.register('/api/example/updates', upgrade);
 
-      ctx.miniSlots.register('root', View, {
+      const Panel = () => createElement(Slot<'example.panel'>, { name: 'example.panel' });
+      ctx.miniSlots.register('root', Panel, {
         children: { 'example.panel': { kind: 'single', scope: 'root' } }
       });
       ctx.miniSlots.register('example.panel', View, {});
       // @ts-expect-error The contribution must be a React component.
       ctx.miniSlots.register('example.panel', 'example', {});
+      const panelEntries = ctx.miniSlots.outlet('example.panel');
+      panelEntries.subscribe(() => { void panelEntries.getSnapshot().map(entry => entry.identity); });
+      // @ts-expect-error Metadata observations are not render handles.
+      createElement(Slot<'example.panel'>, { outlet: panelEntries });
+      // @ts-expect-error A root position cannot receive session scope.
+      createElement(Slot<'example.panel'>, { name: 'example.panel', scope: { kind: 'session', sessionId: 'example' } });
       const tabs: RightTabsPort = ctx.miniTabs;
       const preview = tabs.register('example.preview', {
         title: (name: string) => ({ en: name }),
-        View: ({ data, signal }) => {
-          const name: string = data;
-          signal.throwIfAborted();
-          return null;
-        },
       });
+      ctx.miniSlots.register('sidebar.right.pane.tab',
+        ({ data, signal }) => {
+          if (typeof data !== 'string') throw new Error('Expected preview name');
+          signal.throwIfAborted();
+          return createElement('p', null, data);
+        },
+        { key: 'example.preview' });
       ctx.on('layout/tab-scope-changed', () =>
         preview.open({ owner: 'session', key: 'preview', data: 'Preview', signal: ctx.fiber.signal }));
       const composer: ComposerModel = ctx.miniComposer;

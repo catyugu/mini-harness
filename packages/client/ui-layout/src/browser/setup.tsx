@@ -6,7 +6,7 @@ import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import type { Context } from 'mini-harness/cordis';
 import type { Observable } from '@mini-harness/ui-runtime/observable';
 import { createNotifier } from '@mini-harness/ui-runtime/observable';
-import type { SlotViewProps, SlotOutlet, SlotProps, SlotView } from '@mini-harness/ui-slots/browser/api';
+import type { SlotViewProps, SlotProps, SlotView } from '@mini-harness/ui-slots/browser/api';
 import { IconButton } from '@mini-harness/ui-components';
 import { en, zh } from './locale.ts';
 import { createLayout } from './layout.ts';
@@ -50,15 +50,6 @@ function setup(ctx: Context) {
   const Frame = slots.bind(
     (_owner: Observable<SlotViewProps<'root'>>) => ({
       hooks: { frame: layout, pages, main: slots.outlet('main') },
-      outlets: {
-        sidebar: slots.outlet('sidebar'),
-        main: slots.outlet('main'),
-        rightbar: slots.outlet('rightbar'),
-        leading: slots.outlet('shell.leading'),
-        bottom: slots.outlet('shell.bottom'),
-        overlay: slots.outlet('shell.overlay'),
-        notice: slots.outlet('shell.quota-notice'),
-      },
       focus: layout.focus,
       keydown: layout.keydown,
       dismiss: layout.dismiss,
@@ -70,7 +61,6 @@ function setup(ctx: Context) {
       useFrame,
       usePages,
       useMain,
-      outlets,
       focus,
       keydown,
       dismiss,
@@ -135,7 +125,7 @@ function setup(ctx: Context) {
               aria-valuenow={frame.left}
               tabIndex={0}
             />
-            <Slot outlet={outlets.sidebar} owner={{ wide: frame.mobile || frame.desktopSidebar }} />
+            <Slot name="sidebar" owner={{ wide: frame.mobile || frame.desktopSidebar }} />
           </aside>
           <button
             id="overlay"
@@ -147,10 +137,10 @@ function setup(ctx: Context) {
             onClick={dismiss}
           />
           <main className="main" id="main" inert={frame.modal !== undefined}>
-            <Slot outlet={outlets.leading} />
-            <Slot outlet={outlets.notice} />
-            <MainPanels active={page} panels={panels} outlet={outlets.main} />
-            <Slot outlet={outlets.bottom} />
+            <Slot name="shell.leading" />
+            <Slot name="shell.quota-notice" />
+            <MainPanels active={page} panels={panels} />
+            <Slot name="shell.bottom" />
           </main>
           <aside
             id="inspector"
@@ -175,9 +165,9 @@ function setup(ctx: Context) {
               aria-valuenow={frame.right}
               tabIndex={0}
             />
-            <Slot outlet={outlets.rightbar} />
+            <Slot name="rightbar" />
           </aside>
-          <Slot outlet={outlets.overlay} />
+          <Slot name="shell.overlay" />
         </div>
       );
     },
@@ -214,9 +204,8 @@ function setup(ctx: Context) {
       hooks: { frame: layout, pages, main: slots.outlet('main') },
       toggle: layout.toggleSidebar,
       panel: () => tabs.setPanel(!tabs.panelOpen(), true),
-      badge: slots.outlet('sidebar.toggle.badge'),
     }),
-    function NavigationControls({ useFrame, usePages, toggle, panel, badge, t }) {
+    function NavigationControls({ useFrame, usePages, toggle, panel, t }) {
       const frame = useFrame((value) => value);
       const page = usePages((value) => value);
       return (
@@ -229,7 +218,7 @@ function setup(ctx: Context) {
             aria-expanded={frame.mobile ? frame.drawer : frame.desktopSidebar}
             onClick={toggle}
           />
-          <Slot outlet={badge} />
+          <Slot name="sidebar.toggle.badge" />
           <IconButton
             id="inspectorOpen"
             name="panel-right"
@@ -279,15 +268,7 @@ export default {
   apply: setup,
 };
 
-function MainPanels({
-  active,
-  panels,
-  outlet,
-}: {
-  active: string;
-  panels: readonly SlotView<SlotProps<'main'>>[];
-  outlet: SlotOutlet<SlotProps<'main'>, undefined, 'main'>;
-}) {
+function MainPanels({ active, panels }: { active: string; panels: readonly SlotView<SlotProps<'main'>>[] }) {
   const [visited, setVisited] = useState<ReadonlySet<string>>(new Set());
   const available = new Set(panels.map(({ key }) => key!));
   useLayoutEffect(() => {
@@ -301,7 +282,7 @@ function MainPanels({
     .filter((id) => available.has(id))
     .map((id) => (
       <div className="main-pane" key={id} hidden={id !== active}>
-        <Slot outlet={outlet} entryKey={id} />
+        <Slot name="main" entryKey={id} />
       </div>
     ));
 }

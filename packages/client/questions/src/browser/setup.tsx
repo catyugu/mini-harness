@@ -123,7 +123,6 @@ function setup(ctx: Context) {
         const id = owner.getSnapshot().matched.id;
         return {
           hooks: { answers: { getSnapshot: () => drafts.get(id), subscribe } },
-          actions: slots.outlet('conversation.plan-review.actions'),
           Input: slots.factory('conversation.composer.input'),
           updateDraft,
           answer: async (runId: string, callId: string, answers: Answer[]) => {
@@ -131,7 +130,7 @@ function setup(ctx: Context) {
           },
         };
       },
-      ({ matched, workspaceId, useAnswers, actions, Input, updateDraft, answer, signal, t, formatError }) => {
+      ({ matched, workspaceId, useAnswers, Input, updateDraft, answer, signal, t, formatError }) => {
         const answers = useAnswers((value) => value);
         const prefix = useId();
         const { id, batches, blocked, time, received } = matched;
@@ -153,7 +152,6 @@ function setup(ctx: Context) {
                       received={received}
                       blocked={blocked}
                       signal={signal}
-                      actions={actions}
                       t={t}
                       formatError={formatError}
                       update={(change) => {

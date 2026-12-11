@@ -263,14 +263,6 @@ export function sessionNavigation(ctx: Context) {
             rowHover: ctx.miniSlots.outlet('sidebar.session.row.hover'),
           },
           search: search.search,
-          flow: ctx.miniSlots.outlet('sidebar.workspaces.directoryFlow'),
-          outlets: {
-            leading: ctx.miniSlots.outlet('sidebar.session.row.leading'),
-            trailing: ctx.miniSlots.outlet('sidebar.session.row.trailing'),
-            hover: ctx.miniSlots.outlet('sidebar.session.row.hover'),
-            menu: ctx.miniSlots.outlet('sidebar.workspaces.session.menu.item'),
-            action: ctx.miniSlots.outlet('sidebar.workspaces.session.row.action'),
-          },
           createWorkspace: (path: string) => workspaceStore.create(path),
           selectWorkspace,
           renameWorkspace: workspace.rename,
@@ -318,8 +310,6 @@ export function sessionNavigation(ctx: Context) {
         useFlow,
         useRowMenu,
         useRowHover,
-        flow,
-        outlets,
         createWorkspace,
         search: searchQuery,
         selectWorkspace,
@@ -431,7 +421,6 @@ export function sessionNavigation(ctx: Context) {
 
         const sessionOptions: SessionTreeOptions = {
           signal,
-          outlets,
           hasMenu,
           hasHover,
           active: selectedLocation.sessionId,
@@ -584,7 +573,7 @@ export function sessionNavigation(ctx: Context) {
           <div className="session-navigation">
             {picking && hasFlow && (
               <Slot
-                outlet={flow}
+                name="sidebar.workspaces.directoryFlow"
                 owner={{
                   path: workspaces.find((record) => record.id === selectedLocation.workspaceId)?.path ?? '',
                   onCancel: () => setPicking(false),

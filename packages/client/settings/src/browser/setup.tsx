@@ -49,15 +49,9 @@ function setup(ctx: Context) {
   ctx.provide('miniSettings', { open });
   slots.registerFactory(
     'settings.section.view',
-    slots.bind(
-      (_owner: Observable<FactoryViewProps<'settings.section.view'>>) => ({
-        outlet: slots.outlet('settings.section'),
-      }),
-      function Section({ id, close, outlet, signal }) {
-        return <Slot outlet={outlet} only={id} signal={signal} owner={{ close }} />;
-      },
-      'settings',
-    ),
+    function Section({ id, close, signal }: FactoryViewProps<'settings.section.view'>) {
+      return <Slot name="settings.section" only={id} signal={signal} owner={{ close }} />;
+    },
     { scope: 'root', slots: {}, children: { 'settings.section': { kind: 'list', scope: 'root' } } },
   );
   const Sidebar = slots.bind(
@@ -68,18 +62,13 @@ function setup(ctx: Context) {
         open(id);
       },
       openOnboarding,
-      outlets: {
-        launcher: slots.outlet('settings.launcher'),
-        notice: slots.outlet('settings.notice'),
-        trigger: slots.outlet('settings.trigger'),
-      },
     }),
-    function SettingsLauncher({ wide, useState, openSettings, openOnboarding, outlets, t }) {
+    function SettingsLauncher({ wide, useState, openSettings, openOnboarding, t }) {
       const settingsOpen = useState((value) => value.dialog !== undefined);
       return (
         <>
-          <Slot outlet={outlets.notice} owner={{ openSettings }} />
-          <Slot outlet={outlets.launcher} owner={{ wide, settingsOpen, openSettings, openOnboarding }} />
+          <Slot name="settings.notice" owner={{ openSettings }} />
+          <Slot name="settings.launcher" owner={{ wide, settingsOpen, openSettings, openOnboarding }} />
           <Button
             className="ui-nav-action"
             variant="quiet"
@@ -87,7 +76,7 @@ function setup(ctx: Context) {
             onClick={() => openSettings()}
           >
             <Slot
-              outlet={outlets.trigger}
+              name="settings.trigger"
               owner={{ wide }}
               fallback={
                 <>
@@ -117,13 +106,6 @@ function setup(ctx: Context) {
         steps: slots.outlet('settings.onboarding'),
       },
       Section: slots.factory('settings.section.view'),
-      outlets: {
-        header: slots.outlet('settings.header'),
-        action: slots.outlet('settings.action'),
-        close: slots.outlet('settings.close'),
-        icons: slots.outlet('settings.section.icon'),
-        onboarding: slots.outlet('settings.onboarding'),
-      },
       close,
       update,
       open,
@@ -134,7 +116,6 @@ function setup(ctx: Context) {
       useSections,
       useSteps,
       Section,
-      outlets,
       close,
       update,
       open,
@@ -166,7 +147,7 @@ function setup(ctx: Context) {
         <>
           {step && (
             <Slot
-              outlet={outlets.onboarding}
+              name="settings.onboarding"
               only={step.identity}
               owner={{
                 stepId: step.identity,
@@ -188,9 +169,9 @@ function setup(ctx: Context) {
             >
               <header className="ui-dialog-header">
                 <h2 id="settingsTitle">
-                  <Slot outlet={outlets.header} fallback={t('settings')} />
+                  <Slot name="settings.header" fallback={t('settings')} />
                 </h2>
-                <Slot outlet={outlets.action} />
+                <Slot name="settings.action" />
                 <button
                   id="settingsClose"
                   aria-labelledby="settingsCloseLabel"
@@ -200,7 +181,7 @@ function setup(ctx: Context) {
                 >
                   <Icon name="close" />
                   <span id="settingsCloseLabel" hidden>
-                    <Slot outlet={outlets.close} fallback={t('closeSettings')} />
+                    <Slot name="settings.close" fallback={t('closeSettings')} />
                   </span>
                 </button>
               </header>
@@ -218,7 +199,7 @@ function setup(ctx: Context) {
                       }}
                     >
                       <Slot
-                        outlet={outlets.icons}
+                        name="settings.section.icon"
                         only={identity}
                         owner={{ size: 18, active: identity === active }}
                         fallback={<Icon name={metadata.icon ?? 'plugin'} />}
@@ -274,21 +255,14 @@ function setup(ctx: Context) {
   });
   slots.register(
     'settings.section',
-    slots.bind(
-      (_owner: Observable<SlotProps<'settings.section'>>) => ({
-        groups: slots.outlet('settings.general.group'),
-        items: slots.outlet('settings.general.item'),
-      }),
-      function General({ groups, items }) {
-        return (
-          <>
-            <Slot outlet={groups} />
-            <Slot outlet={items} />
-          </>
-        );
-      },
-      'settings',
-    ),
+    function General() {
+      return (
+        <>
+          <Slot name="settings.general.group" />
+          <Slot name="settings.general.item" />
+        </>
+      );
+    },
     {
       id: 'general',
       order: 10,
@@ -308,13 +282,9 @@ function setup(ctx: Context) {
       | 'settings.general.group.notifications.item'
       | 'settings.general.group.data.item'
       | 'settings.general.group.updates.item';
-    const Group = slots.bind(
-      (_owner: Observable<SlotProps<'settings.general.group'>>) => ({ outlet: slots.outlet(name) }),
-      function Group({ outlet }) {
-        return <Slot outlet={outlet} />;
-      },
-      'settings',
-    );
+    const Group = function Group() {
+      return <Slot name={name} />;
+    };
     slots.register('settings.general.group', Group, {
       id,
       order,

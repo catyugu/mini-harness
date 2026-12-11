@@ -10,14 +10,24 @@ Owners augment `SlotMap` with a slot's `kind`, `scope`, owner `props`, optional 
 ctx.miniSlots.register('root', Layout, {
   children: {
     sidebar: { kind: 'single', scope: 'root' },
-    main: { kind: 'keyed', scope: 'session-maybe' },
+    main: { kind: 'keyed', scope: 'root' },
   },
 });
 ctx.miniSlots.register('sidebar', Sidebar, { priority: 10 });
 ctx.miniSlots.register('main', Conversation, { key: 'conversation' });
 ```
 
-`miniSlots.outlet(name)` retrieves a declared outlet for injection. Render it with `Slot` from `mini-harness/ui-slots/slot`. A handle does not grant render permission: only the parent or factory that declared that exact outlet may render it. Declarations cannot have competing owners or cycles. Failed child claims leave no partial subtree.
+Render a position by name with `Slot` from `mini-harness/ui-slots/slot`:
+
+```tsx
+function Layout() {
+  return <Slot name="main" entryKey="conversation" />;
+}
+```
+
+The name resolves only within the current parent's or factory's declared children. It never looks up another owner's position in a global registry. Components do not receive or forward render handles. Declarations cannot have competing owners or cycles. Failed child claims leave no partial subtree.
+
+`miniSlots.outlet(name)` is a readonly observable of selected contribution entries for metadata and availability inspection. Inject it as a hook source when navigation needs registered ids, titles or ordering. The source retains its identity while a declaration is absent, returns an empty snapshot during that absence, and publishes restored entries when the owner returns. Admission and recursive withdrawal finish before observers receive their notifications. Observing a name grants no rendering rights and acquires no view resources.
 
 If an entry declares `metadata: M`, every contribution supplies that metadata and selected entries expose it as `M`. List occurrences can filter existing entries by stable id with `only="providers"` or `only={['general', 'providers']}`. Filtering preserves the canonical registry order, so section navigation and section contents share the same registered entries.
 
@@ -35,7 +45,7 @@ A caller-owned registration may precede its declaration. It remains unmounted un
 
 ## Scope and reactive chains
 
-A `Slot` inherits its containing scope or accepts an explicit `scope`. Root positions use `{ kind: 'root' }`; session positions require `{ kind: 'session', sessionId }`; session-maybe positions accept either. No renderer reads a globally selected session. Changing session identity ends the mounted occurrence, while ordinary owner props preserve it.
+A `Slot` inherits its containing scope or accepts an explicit `scope` typed to that position. Root positions use `{ kind: 'root' }`; session positions require `{ kind: 'session', sessionId }`; session-maybe positions accept either. No renderer reads a globally selected session. Changing session identity ends the mounted occurrence, while ordinary owner props preserve it. Aborting an explicit occurrence signal immediately releases its resources and removes its mounted content; unrelated updates cannot reacquire that cancelled occurrence.
 
 A chain can provide `source: Observable<S>` or `(scope, signal) => Observable<S>`. The latter acquires a scoped source after commit for each contribution and occurrence. Its readonly snapshots feed `select(owner, snapshot)`; source changes trigger one central election. Adding or removing unrelated candidates preserves unchanged sources and the selected view's local state. A source may represent pending or failed asynchronous data, and the selector decides whether that state takes over or leaves the owner fallback. No candidate mounts before selection. Acquired sources end with the occurrence or contribution, including hidden candidates. Domain resources and settlement remain with their owners.
 

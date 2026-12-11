@@ -1,7 +1,8 @@
 import { remoteCall } from '@mini-harness/ui-runtime/remote';
 import { createResourceProvider } from '@mini-harness/ui-runtime/resource';
 import { skillEndpoints } from '@mini-harness/skills/endpoints';
-import type { SlotViewProps } from '@mini-harness/ui-slots/browser/api';
+import type { SlotProps } from '@mini-harness/ui-slots/browser/api';
+import type { Observable } from '@mini-harness/ui-runtime/observable';
 import { en, zh } from './locale.ts';
 import type { Context } from 'mini-harness/cordis';
 import { IconButton } from '@mini-harness/ui-components';
@@ -52,31 +53,39 @@ const setup = (ctx: Context) => {
   update();
 
   const View = ctx.miniSlots.bind(
-    (_owner: SlotViewProps) => ({
-      hooks: { selection },
-      choose: () => {
-        const visit = selection.getSnapshot();
-        void resource.refresh().then(() => {
-          if (selection.getSnapshot() === visit && !signal.aborted) ctx.miniComposer.insert('/skill:');
-        });
-      },
-    }),
-    function SkillPicker({ signal, useSelection, choose, t }) {
-      const available = useSelection((value) => Boolean(value.workspaceId));
-      return (
-        <IconButton
-          name="skills"
-          label={t('chooseSkill')}
-          hidden={!available}
-          onClick={() => {
-            if (!signal.aborted) choose();
-          }}
-        />
+    (owner: Observable<SlotProps<'conversation.input.left'>>, signal) => {
+      const listing = resources.follow(
+        {
+          getSnapshot: () => {
+            const { workspaceId, scope } = owner.getSnapshot();
+            if (workspaceId)
+              return { workspaceId, sessionId: scope.kind === 'session' ? scope.sessionId : undefined };
+          },
+          subscribe: owner.subscribe,
+        },
+        signal,
       );
+      return {
+        choose() {
+          const { workspaceId, scope } = owner.getSnapshot();
+          void listing.refresh().then(
+            () => {
+              if (!signal.aborted && owner.getSnapshot().workspaceId === workspaceId)
+                ctx.miniComposer.forScope(scope, signal, workspaceId).insert('/skill:');
+            },
+            (error) => {
+              if (!signal.aborted) ctx.logger.warn(error);
+            },
+          );
+        },
+      };
+    },
+    function SkillPicker({ workspaceId, choose, t }) {
+      return <IconButton name="skills" label={t('chooseSkill')} hidden={!workspaceId} onClick={choose} />;
     },
     'skills',
   );
-  ctx.miniSlots.register('conversation.composer', View, { key: 'skills' });
+  ctx.miniSlots.register('conversation.input.left', View, { id: 'skills' });
   ctx.miniProjections.register('plugins', { sync: () => resources.invalidate() });
 };
 export default {

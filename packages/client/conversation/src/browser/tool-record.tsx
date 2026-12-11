@@ -50,19 +50,15 @@ export default {
       ({ tool, t }) => <>{t(tool.state)}</>,
       'tools',
     );
-    const Output = slots.bind(
-      (_owner: Observable<ToolViewProps>) => ({ images: slots.outlet('tool.call.images') }),
-      ({ tool, images }) => {
-        const text = textOf(tool.content) || Object.values(tool.streams ?? {}).join('');
-        return (
-          <>
-            {text && <pre className="code-block">{text}</pre>}
-            <Slot outlet={images} owner={{ tool }} />
-          </>
-        );
-      },
-      'tools',
-    );
+    const Output = ({ tool }: ToolViewProps) => {
+      const text = textOf(tool.content) || Object.values(tool.streams ?? {}).join('');
+      return (
+        <>
+          {text && <pre className="code-block">{text}</pre>}
+          <Slot name="tool.call.images" owner={{ tool }} />
+        </>
+      );
+    };
     slots.registerFactory(
       'tool.call.card',
       function ToolCard({ record, sessionId, components }: FactoryViewProps<'tool.call.card'>) {
@@ -122,12 +118,8 @@ export default {
     );
     slots.register(
       'tool.call.images',
-      slots.bind(
-        (_owner: Observable<SlotProps<'tool.call.images'>>) => ({
-          outlet: slots.outlet('conversation.trajectory.images'),
-        }),
-        ({ tool, outlet }) => <Slot outlet={outlet} owner={{ content: tool.content ?? [] }} />,
-        'tools',
+      ({ tool }: SlotProps<'tool.call.images'>) => (
+        <Slot name="conversation.trajectory.images" owner={{ content: tool.content ?? [] }} />
       ),
       { children: { 'conversation.trajectory.images': { kind: 'single', scope: 'session' } } },
     );
@@ -135,10 +127,10 @@ export default {
     slots.register(
       'conversation.record',
       slots.bind(
-        (_owner: Observable<RecordViewProps>) => ({ outlet: slots.outlet('tool.call.toolview'), Default }),
-        ({ record, sessionId, outlet, Default }) => (
+        (_owner: Observable<RecordViewProps>) => ({ Default }),
+        ({ record, sessionId, Default }) => (
           <Slot
-            outlet={outlet}
+            name="tool.call.toolview"
             entryKey={(record.content as ToolDisplay).name}
             owner={{ record, sessionId }}
             fallback={<Default record={record} sessionId={sessionId} />}

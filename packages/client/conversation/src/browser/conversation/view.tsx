@@ -33,13 +33,12 @@ export function mountConversationLayout(ctx: Context) {
     slots.bind(
       (_owner: Observable<SlotViewProps<'root'>>) => ({
         hooks: { selection: ctx.miniSelection },
-        outlet: slots.outlet('main.conversation'),
       }),
-      ({ useSelection, outlet }) => {
+      ({ useSelection }) => {
         const selected = useSelection((value) => value);
         return (
           <Slot
-            outlet={outlet}
+            name="main.conversation"
             scope={selected.sessionId ? { kind: 'session', sessionId: selected.sessionId } : { kind: 'root' }}
             owner={{ workspaceId: selected.workspaceId }}
           />
@@ -49,28 +48,18 @@ export function mountConversationLayout(ctx: Context) {
     ),
     { key: 'conversation', children: { 'main.conversation': { kind: 'single', scope: 'session-maybe' } } },
   );
-  const Views = slots.bind(
-    (_owner: Observable<SlotProps<'conversation.session'>>) => ({
-      outlet: slots.outlet('conversation.session'),
-    }),
-    ({ outlet, workspaceId, view, hideChrome }) => (
-      <Slot
-        outlet={outlet}
-        owner={{
-          workspaceId,
-          ...(view === undefined ? {} : { view }),
-          ...(hideChrome === undefined ? {} : { hideChrome }),
-        }}
-      />
-    ),
-    'conversation',
+  const Views = ({ workspaceId, view, hideChrome }: SlotProps<'conversation.session'>) => (
+    <Slot
+      name="conversation.session"
+      owner={{
+        workspaceId,
+        ...(view === undefined ? {} : { view }),
+        ...(hideChrome === undefined ? {} : { hideChrome }),
+      }}
+    />
   );
-  const WidthControls = slots.bind(
-    (_owner: Observable<SlotProps<'conversation.session.header.views.actions'>>) => ({
-      outlet: slots.outlet('conversation.session.header.views.actions'),
-    }),
-    ({ outlet, wide, setWide }) => <Slot outlet={outlet} owner={{ wide, setWide }} />,
-    'conversation',
+  const WidthControls = ({ wide, setWide }: SlotProps<'conversation.session.header.views.actions'>) => (
+    <Slot name="conversation.session.header.views.actions" owner={{ wide, setWide }} />
   );
   slots.registerFactory(
     'conversation.content',
@@ -84,16 +73,6 @@ export function mountConversationLayout(ctx: Context) {
             session: session ?? emptySession,
             composer: model,
             failures,
-          },
-          outlets: {
-            header: slots.outlet('conversation.header'),
-            frame: slots.outlet('conversation.hero.frame'),
-            brand: slots.outlet('conversation.hero.brand.mark'),
-            workspace: slots.outlet('conversation.hero.workspace'),
-            agent: slots.outlet('conversation.hero.agentPreset'),
-            options: slots.outlet('conversation.hero.options'),
-            composer: slots.outlet('conversation.composer'),
-            dock: slots.outlet('conversation.composer.dock'),
           },
           cancel: (id?: string) => {
             void session?.cancelQueue(id).catch((error) => {
@@ -111,7 +90,6 @@ export function mountConversationLayout(ctx: Context) {
         useSession,
         useComposer,
         useFailures,
-        outlets,
         cancel,
         t,
         formatError,
@@ -133,19 +111,19 @@ export function mountConversationLayout(ctx: Context) {
         };
         return (
           <div className={wide ? 'conversation conversation-wide' : 'conversation'}>
-            <Slot outlet={outlets.header} owner={owner} />
+            <Slot name="conversation.header" owner={owner} />
             <div className="conversation-width-controls">
               <components.widthControls wide={wide} setWide={setWide} />
             </div>
             {welcome ? (
-              <Slot outlet={outlets.frame} owner={{ workspaceId }}>
+              <Slot name="conversation.hero.frame" owner={{ workspaceId }}>
                 <section className="welcome">
-                  <Slot outlet={outlets.brand} />
+                  <Slot name="conversation.hero.brand.mark" />
                   <h1>{t('welcome')}</h1>
-                  <Slot outlet={outlets.workspace} owner={{ workspaceId }} />
-                  <Slot outlet={outlets.agent} owner={{ workspaceId }} />
+                  <Slot name="conversation.hero.workspace" owner={{ workspaceId }} />
+                  <Slot name="conversation.hero.agentPreset" owner={{ workspaceId }} />
                   {scope.kind === 'session' && (
-                    <Slot outlet={outlets.options} scope={scope} owner={{ workspaceId }} />
+                    <Slot name="conversation.hero.options" scope={scope} owner={{ workspaceId }} />
                   )}
                 </section>
               </Slot>
@@ -177,8 +155,8 @@ export function mountConversationLayout(ctx: Context) {
               <div className="status error" role="status">
                 {draft.submissionError === undefined ? '' : formatError(draft.submissionError)}
               </div>
-              <Slot outlet={outlets.composer} owner={{ workspaceId }} />
-              <Slot outlet={outlets.dock} owner={{ workspaceId }} />
+              <Slot name="conversation.composer" owner={{ workspaceId }} />
+              <Slot name="conversation.composer.dock" owner={{ workspaceId }} />
             </div>
           </div>
         );
@@ -219,18 +197,11 @@ export function mountConversationLayout(ctx: Context) {
   );
   slots.register(
     'conversation.session',
-    slots.bind(
-      (_owner: Observable<SlotProps<'conversation.session'>>) => ({
-        flow: slots.outlet('conversation.chat.flow'),
-        views: slots.outlet('conversation.view'),
-      }),
-      ({ flow, views, workspaceId, view }) => (
-        <>
-          <Slot outlet={flow} />
-          <Slot outlet={views} owner={{ workspaceId, ...(view === undefined ? {} : { view }) }} />
-        </>
-      ),
-      'conversation',
+    ({ workspaceId, view }: SlotProps<'conversation.session'>) => (
+      <>
+        <Slot name="conversation.chat.flow" />
+        <Slot name="conversation.view" owner={{ workspaceId, ...(view === undefined ? {} : { view }) }} />
+      </>
     ),
     {
       children: {
@@ -263,17 +234,14 @@ export function mountConversationLayout(ctx: Context) {
   slots.register(
     'conversation.header',
     slots.bind(
-      (_owner: Observable<SlotProps<'conversation.header'>>) => ({
-        leading: slots.outlet('conversation.header.leading'),
-        session: slots.outlet('conversation.session.header'),
-      }),
-      ({ scope, workspaceId, hideChrome = false, leading, session, t }) => {
+      (_owner: Observable<SlotProps<'conversation.header'>>) => ({}),
+      ({ scope, workspaceId, hideChrome = false, t }) => {
         if (hideChrome) return null;
         return (
           <header className="conversation-header">
-            <Slot outlet={leading} />
+            <Slot name="conversation.header.leading" />
             {scope.kind === 'session' ? (
-              <Slot outlet={session} owner={{ workspaceId, hideChrome }} />
+              <Slot name="conversation.session.header" owner={{ workspaceId, hideChrome }} />
             ) : (
               <h1>{t('newConversation')}</h1>
             )}
@@ -294,23 +262,19 @@ export function mountConversationLayout(ctx: Context) {
     slots.bind(
       (_owner: Observable<SlotProps<'conversation.session.header'>>) => ({
         hooks: { sessions },
-        lineage: slots.outlet('conversation.session.header.lineage'),
-        actions: slots.outlet('conversation.session.header.actions'),
-        utilities: slots.outlet('conversation.session.header.utilities'),
-        corner: slots.outlet('conversation.session.header.corner'),
       }),
-      ({ scope, hideChrome, useSessions, lineage, actions, utilities, corner, t }) => {
+      ({ scope, hideChrome, useSessions, t }) => {
         const title = useSessions((entries) => entries.find(({ id }) => id === scope.sessionId)?.title);
         return (
           <>
             <div className="ui-fill">
               <h1>{title ?? t('newConversation')}</h1>
-              <Slot outlet={lineage} />
+              <Slot name="conversation.session.header.lineage" />
             </div>
             <div className="ui-actions" hidden={hideChrome}>
-              <Slot outlet={actions} />
-              <Slot outlet={utilities} />
-              <Slot outlet={corner} />
+              <Slot name="conversation.session.header.actions" />
+              <Slot name="conversation.session.header.utilities" />
+              <Slot name="conversation.session.header.corner" />
             </div>
           </>
         );

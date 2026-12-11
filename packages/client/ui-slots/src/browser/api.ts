@@ -2,6 +2,7 @@ import type { ComponentType, FunctionComponent, ReactNode } from 'react';
 import type { en } from './common.ts';
 import type { LocalizedText } from '@mini-harness/plugin-api/descriptor';
 import type { Observable } from '@mini-harness/ui-runtime/observable';
+import type { DeclaredSlot } from './composition.ts';
 
 /** Each owner declares its slots through the children table of one registration. */
 export interface SlotMap {
@@ -91,20 +92,12 @@ export interface SlotView<P extends object = SlotViewProps, M = undefined> {
   order: number;
   priority: number;
   signal: AbortSignal;
-  children: readonly SlotOutlet<SlotViewProps, unknown>[];
+  children: readonly DeclaredSlot<SlotViewProps, unknown>[];
   metadata: M;
   View: ComponentType<never>;
   source?: SlotSource<unknown>;
   select?(owner: P, snapshot: unknown): unknown;
 }
-export interface SlotOutlet<P extends object = SlotViewProps, M = undefined, N extends SlotName = SlotName>
-  extends Observable<readonly SlotView<P, M>[]> {
-  readonly name: N;
-  readonly kind: SlotKind;
-  readonly scope: SlotScope;
-  readonly signal: AbortSignal;
-}
-
 export type FactoryName = keyof SlotFactoryMap & string;
 export type FactoryProps<N extends FactoryName> = SlotFactoryMap[N] extends { props: infer P extends object }
   ? P
@@ -199,7 +192,7 @@ export interface PropsLocale<N extends LocaleNamespace> {
 declare module 'mini-harness/cordis' {
   interface Context {
     miniSlots: {
-      outlet<N extends SlotName>(name: N): SlotOutlet<SlotProps<N>, SlotMetadata<N>, N>;
+      outlet<N extends SlotName>(name: N): Observable<readonly SlotView<SlotProps<N>, SlotMetadata<N>>[]>;
       register<N extends SlotNames<'chain'>, S, M>(
         name: N,
         view: ComponentType<SlotProps<N> & { matched: M }>,
@@ -224,7 +217,7 @@ declare module 'mini-harness/cordis' {
         inject: (owner: Observable<P>, viewSignal: AbortSignal) => I,
         View: BindingView<P, I, N>,
         namespace: N,
-      ): FunctionComponent<P>;
+      ): FunctionComponent<NoInfer<P>>;
       installLocale(locale: LocaleFace): void;
     };
   }
