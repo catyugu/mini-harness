@@ -58,6 +58,7 @@ export function useTextInteraction(
 ) {
   const [active, setActive] = useState<Active>();
   const capture = useRef<Capture>(undefined);
+  const settledSelection = useRef<Capture>(undefined);
   const dismiss = useCallback(() => {
     capture.current = undefined;
     setActive(undefined);
@@ -93,6 +94,7 @@ export function useTextInteraction(
           target instanceof Element &&
           target.closest('button,a[href],input,textarea,select,[contenteditable="true"]');
         if (interactive) return;
+        if (selected?.source !== source) selected = undefined;
         const keyboard = event.clientX === 0 && event.clientY === 0;
         if (
           selected &&
@@ -108,6 +110,10 @@ export function useTextInteraction(
           selected = undefined;
       }
       if (!source || (trigger === 'selection' && !selected)) return;
+      if (trigger === 'selection') {
+        if (readCapture(element!, settledSelection.current) !== null) return;
+        settledSelection.current = selected;
+      }
       const candidate: Capture = selected ?? { source, range: null, value: null };
       let winner: Entry | undefined;
       for (const entry of [...entries].sort(
@@ -154,6 +160,7 @@ export function useTextInteraction(
       'pointerdown',
       (event) => {
         if (surface.current?.contains(event.target as Node)) return;
+        settledSelection.current = undefined;
         selecting = element!.contains(event.target as Node);
         dismiss();
       },
@@ -180,6 +187,7 @@ export function useTextInteraction(
       (event) => {
         if (selecting || surface.current?.contains(document.activeElement)) return;
         if (!selectionIn(element!)) {
+          settledSelection.current = undefined;
           dismiss();
           return;
         }

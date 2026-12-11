@@ -6,7 +6,7 @@ import type { Context } from 'mini-harness/cordis';
 import type { SessionSummary } from '@mini-harness/conversation/stream';
 import type { WorkspaceRecord } from '@mini-harness/workspaces/record';
 import type { ClientSessions } from './session-data/api.ts';
-import { composerIdentity } from './composer-api.ts';
+import type { ConversationFeedbackTarget } from './feedback.ts';
 import {
   Button,
   Icon,
@@ -127,11 +127,11 @@ export function sessionNavigation(ctx: Context) {
   const workspace = workspaceDialogs(ctx, sessionStore.getSnapshot);
   function captureFeedback() {
     const { sessionId, workspaceId } = state.getSnapshot();
-    const identity = composerIdentity(
-      sessionId ? { kind: 'session', sessionId } : { kind: 'root' },
+    const target: ConversationFeedbackTarget = {
+      scope: sessionId ? { kind: 'session', sessionId } : { kind: 'root' },
       workspaceId,
-    );
-    return (error: unknown) => ctx.emit('conversation/feedback', error, identity);
+    };
+    return (error: unknown) => ctx.emit('conversation/feedback', error, target);
   }
   const t = ctx.locale.bind('conversation');
   function selectWorkspace(id: string, draft = false) {

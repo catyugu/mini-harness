@@ -69,13 +69,15 @@ export interface UserTextDataMap {
   text: { text: string };
   file: { path: string };
 }
-type JsonPayload<T> = T extends string | number | boolean | null
-  ? T
-  : T extends readonly unknown[]
-    ? { readonly [K in keyof T]: JsonPayload<T[K]> }
-    : T extends object
+type JsonPayload<T> = T extends (...args: never[]) => unknown
+  ? never
+  : T extends string | number | boolean | null
+    ? T
+    : T extends readonly unknown[]
       ? { readonly [K in keyof T]: JsonPayload<T[K]> }
-      : never;
+      : T extends object
+        ? { readonly [K in keyof T]: JsonPayload<T[K]> }
+        : never;
 export type UserTextNode<K extends keyof UserTextDataMap = keyof UserTextDataMap> = {
   [Id in K]: {
     readonly id: Id;

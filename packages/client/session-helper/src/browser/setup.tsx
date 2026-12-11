@@ -59,7 +59,6 @@ const setup = (ctx: Context) => {
         const source = forkPoint(target);
         if (!source) return;
         const fork = await ctx.miniSessions.acquire(sessionId, viewSignal).fork(source);
-        await ctx.miniSessions.refresh(fork.id);
         if (!viewSignal.aborted) ctx.miniSelection.selectConversation(fork.id);
       },
     }),

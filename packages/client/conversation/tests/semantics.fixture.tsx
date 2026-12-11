@@ -10,6 +10,7 @@ import type { SessionSnapshot, SessionSummary } from '@mini-harness/conversation
 import type { ViewMessage } from '@mini-harness/conversation/message';
 import type { SessionState, ClientSession } from '../src/browser/session-data/api.ts';
 import type { ComposerModel } from '../src/browser/composer-api.ts';
+import type { UserTextNode } from '../src/browser/history-api.tsx';
 import { en } from '../src/browser/locale.ts';
 import { mountConversationLayout } from '../src/browser/conversation/view.tsx';
 import { registerComposer } from '../src/browser/conversation/composer-view.tsx';
@@ -20,8 +21,18 @@ declare module '../src/browser/history-api.tsx' {
   interface UserTextDataMap {
     mention: { handle: string };
     orphan: { label: string };
+    unsafe: { callback: () => void };
   }
 }
+export const invalidJsonNode: UserTextNode<'unsafe'> = {
+  id: 'unsafe',
+  start: 0,
+  end: 1,
+  data: {
+    // @ts-expect-error business text payloads cannot carry executable values
+    callback: () => {},
+  },
+};
 declare module '../src/browser/conversation-api.ts' {
   interface ConversationFocusMap {
     item: { id: string };
@@ -125,12 +136,12 @@ async function start() {
   }
   const states = new Map(
     summaries.map((summary) => {
-      const timeline =
-        summary.id === 'empty'
-          ? []
-          : Array.from({ length: summary.id === 'one' ? 16 : 2 }, (_, index) =>
-              user(summary.id + index, 'Hello @alice ' + index + ' @"file.ts"'),
-            );
+      let count = 2;
+      if (summary.id === 'empty') count = 0;
+      else if (summary.id === 'one') count = 16;
+      const timeline = Array.from({ length: count }, (_, index) =>
+        user(summary.id + index, 'Hello @alice ' + index + ' @"file.ts"'),
+      );
       const data: SessionSnapshot = {
         epoch: summary.id,
         sequence: 0,

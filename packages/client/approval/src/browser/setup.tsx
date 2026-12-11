@@ -2,10 +2,7 @@ import './style.css';
 import type { Context } from 'mini-harness/cordis';
 import { Select, Icon } from '@mini-harness/ui-components';
 import type { Observable } from '@mini-harness/ui-runtime/observable';
-import {
-  composerIdentity,
-  type ComposerViewProps,
-} from '@mini-harness/client-conversation/browser/composer-api';
+import type { ComposerViewProps } from '@mini-harness/client-conversation/browser/composer-api';
 import { registerApprovals } from './approval-panel.tsx';
 import { setupApprovalData } from './approval-data.ts';
 import { en, zh } from './locale.ts';
@@ -17,10 +14,10 @@ function registerControl(ctx: Context) {
       hooks: { mode },
       select: (value: 'standard' | 'automatic') => {
         const { scope, workspaceId } = owner.getSnapshot();
-        const identity = composerIdentity(scope, workspaceId);
+        const target = { scope, workspaceId };
         if (value !== mode.getSnapshot())
           void mode.set(value).catch((error) => {
-            if (!signal.aborted) ctx.emit('conversation/feedback', error, identity);
+            if (!signal.aborted) ctx.emit('conversation/feedback', error, target);
           });
       },
     }),

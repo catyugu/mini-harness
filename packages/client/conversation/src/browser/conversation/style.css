@@ -632,13 +632,19 @@ button.file-card:hover {
 .conversation-wide {
   --content-width: 100%;
 }
+.conversation-heading {
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid var(--border);
+}
 .conversation-header {
+  flex: 1;
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: var(--space);
   padding: 8px 16px;
   min-height: 50px;
-  border-bottom: 1px solid var(--border);
 }
 .conversation-header h1 {
   margin: 0;
@@ -671,10 +677,8 @@ button.file-card:hover {
   flex: 1;
 }
 .conversation-width-controls {
-  position: absolute;
-  inset-inline-end: 16px;
-  inset-block-start: 58px;
-  z-index: 1;
+  flex: none;
+  margin-inline-end: 16px;
 }
 
 .composer-editor {

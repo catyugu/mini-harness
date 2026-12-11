@@ -14,7 +14,8 @@ import { decodedSize } from '@mini-harness/input/attachment';
 import type { PreviewResource } from '@mini-harness/file-preview/preview';
 import type { Observable } from '@mini-harness/ui-runtime/observable';
 import { emptySession } from './view.tsx';
-import { composerIdentity, type ComposerViewProps, type DraftAttachment } from '../composer-api.ts';
+import type { ComposerViewProps, DraftAttachment } from '../composer-api.ts';
+import { composerIdentity } from './composer-model.ts';
 import { FileAttachment } from './attachment-view.tsx';
 
 function SuggestionList({
@@ -268,7 +269,7 @@ export function registerComposer(ctx: Context) {
         },
         cancel: () => {
           void session?.cancel().catch((error) => {
-            if (!signal.aborted) ctx.emit('conversation/feedback', error, model.identity);
+            if (!signal.aborted) ctx.emit('conversation/feedback', error, { scope, workspaceId });
           });
         },
         mountEditor: (

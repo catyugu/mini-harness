@@ -262,7 +262,7 @@ function mountStats(ctx: Context) {
     if (scope.kind !== 'session') throw new Error(t('openCompact'));
     const { compacted } = await remoteCall(ctx, contextEndpoints.compact, { id: scope.sessionId }, signal);
     if (!compacted && !signal.aborted)
-      ctx.emit('conversation/feedback', t('nothingCompact'), scope.sessionId);
+      ctx.emit('conversation/feedback', t('nothingCompact'), { scope, workspaceId: undefined });
   };
 
   const ButtonView = ctx.miniSlots.bind((owner: Observable<ComposerViewProps>, signal) => {

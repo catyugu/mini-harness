@@ -4,7 +4,7 @@ import { Icon, Select } from '@mini-harness/ui-components';
 import type { ConversationPermission } from '@mini-harness/tool-policy/permissions';
 import type { SlotProps } from '@mini-harness/ui-slots/browser/api';
 import type { Observable } from '@mini-harness/ui-runtime/observable';
-import { composerIdentity } from '@mini-harness/client-conversation/browser/composer-api';
+import type {} from '@mini-harness/client-conversation/browser/composer-api';
 
 const choices = ['normal', 'readOnly'] as const;
 const descriptions = { normal: 'useEnabled', readOnly: 'hideTools' } as const;
@@ -20,11 +20,11 @@ export function registerPermissionsView(ctx: Context) {
       async select(mode: ConversationPermission) {
         if (owner.getSnapshot().locked) return;
         const { scope, workspaceId } = owner.getSnapshot();
-        const identity = composerIdentity(scope, workspaceId);
+        const target = { scope, workspaceId };
         try {
           await permissions.set(mode);
         } catch (error) {
-          if (!signal.aborted) ctx.emit('conversation/feedback', error, identity);
+          if (!signal.aborted) ctx.emit('conversation/feedback', error, target);
         }
       },
     };

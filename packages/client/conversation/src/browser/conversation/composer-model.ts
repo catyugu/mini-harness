@@ -4,7 +4,7 @@ import type { ModelOptions } from '@mini-harness/llm/vocabulary';
 import type { Attachment } from '@mini-harness/input/message';
 import type { RunSubmission, RevisionTarget } from '@mini-harness/conversation/api';
 import { en, zh } from '../locale.ts';
-import { composerIdentity } from '../composer-api.ts';
+import type { ViewScope } from '@mini-harness/ui-slots/browser/api';
 import type {
   Completer,
   ComposerCommand,
@@ -44,6 +44,11 @@ function inputError(key: keyof typeof en, params?: Readonly<Record<string, strin
     template.replace(/\{([^{}]+)\}/g, (match, name: string) => String(params?.[name] ?? match));
   const message = { en: interpolate(en[key]), zh: interpolate(zh[key]) };
   return Object.assign(new Error(message.en), message);
+}
+
+// Private draft address shared only by the Composer owner and its identity boundaries.
+export function composerIdentity(scope: ViewScope, workspaceId?: string) {
+  return scope.kind === 'session' ? scope.sessionId : 'workspace:' + workspaceId;
 }
 
 export function createComposerModel(ctx: Context): ComposerService {
@@ -86,11 +91,11 @@ export function createComposerModel(ctx: Context): ComposerService {
   const names = (command: ComposerCommand) => [command.name, ...(command.aliases ?? [])];
   async function execute(command: ComposerCommand, invocation: ComposerCommandContext) {
     if (invocation.signal.aborted) return;
-    const identity = composerIdentity(invocation.scope, invocation.workspaceId);
+    const target = { scope: invocation.scope, workspaceId: invocation.workspaceId };
     try {
       await command.run?.(invocation);
     } catch (error) {
-      if (!invocation.signal.aborted) ctx.emit('conversation/feedback', error, identity);
+      if (!invocation.signal.aborted) ctx.emit('conversation/feedback', error, target);
     }
   }
 
@@ -227,7 +232,7 @@ export function createComposerModel(ctx: Context): ComposerService {
       const command = exactCommand();
       if (command?.run) {
         if (!source) {
-          ctx.emit('conversation/feedback', inputError('commandNeedsComposer'), key());
+          feedback(inputError('commandNeedsComposer'), key());
           return;
         }
         current.cursor = { start: 0, end: 0 };
@@ -395,7 +400,9 @@ export function createComposerModel(ctx: Context): ComposerService {
     delete owner.snapshot;
     ctx.emit('composer/changed', false, identity);
   }
-  ctx.on('conversation/feedback', feedback);
+  ctx.on('conversation/feedback', (message, { scope, workspaceId }) =>
+    feedback(message, composerIdentity(scope, workspaceId)),
+  );
   ctx.on('selection/changed', () => feedback(undefined, current.identity));
   return Object.assign(current, {
     command(command: ComposerCommand) {

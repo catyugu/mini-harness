@@ -185,6 +185,10 @@ export function createSession(
       );
     },
     fork: (sourceEntryId) =>
-      mutate('fork', () => remoteCall(ctx, execution.fork, { id, sourceEntryId }, signal)),
+      mutate('fork', async () => {
+        const fork = await remoteCall(ctx, execution.fork, { id, sourceEntryId }, signal);
+        await ctx.miniSessions.refresh(fork.id);
+        return fork;
+      }),
   };
 }

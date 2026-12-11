@@ -17,7 +17,7 @@ import type {
   ConversationViewRequest,
   WidthControls,
 } from '../conversation-api.ts';
-import { composerIdentity } from '../composer-api.ts';
+import { composerIdentity } from './composer-model.ts';
 import { hasContent } from './timeline.ts';
 import { RunSummary } from './run-summary.tsx';
 import { QueueView } from './queue-view.tsx';
@@ -163,12 +163,12 @@ export function mountConversationLayout(ctx: Context) {
           try {
             await handler?.(id);
           } catch (error) {
-            if (!signal.aborted) ctx.emit('conversation/feedback', error, model.identity);
+            if (!signal.aborted) ctx.emit('conversation/feedback', error, { scope, workspaceId });
           }
         },
         cancel: (id?: string) => {
           void session?.cancelQueue(id).catch((error) => {
-            if (!signal.aborted) ctx.emit('conversation/feedback', error, model.identity);
+            if (!signal.aborted) ctx.emit('conversation/feedback', error, { scope, workspaceId });
           });
         },
       };
@@ -251,12 +251,14 @@ export function mountConversationLayout(ctx: Context) {
       (active === undefined || active.identity === 'chat');
     return (
       <div className={wide ? 'conversation conversation-wide' : 'conversation'}>
-        <Slot
-          name="conversation.header"
-          owner={{ workspaceId, navigation, ...(hideChrome === undefined ? {} : { hideChrome }) }}
-        />
-        <div className="conversation-width-controls">
-          <components.widthControls wide={wide} setWide={setWide} />
+        <div className="conversation-heading">
+          <Slot
+            name="conversation.header"
+            owner={{ workspaceId, navigation, ...(hideChrome === undefined ? {} : { hideChrome }) }}
+          />
+          <div className="conversation-width-controls">
+            <components.widthControls wide={wide} setWide={setWide} />
+          </div>
         </div>
         <Slot name="conversation.hero.frame" owner={{ hero: welcome && !hideChrome }}>
           <div className="conversation-body" data-hero={welcome}>

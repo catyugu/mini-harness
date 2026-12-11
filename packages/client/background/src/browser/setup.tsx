@@ -5,7 +5,6 @@ import type {
   ToolViewProps,
   ToolLabels,
 } from '@mini-harness/client-conversation/browser/tool-view';
-import { composerIdentity } from '@mini-harness/client-conversation/browser/composer-api';
 import type { SlotViewProps, SlotProps, SlotView, TranslateNS } from '@mini-harness/ui-slots/browser/api';
 import { en, zh } from './locale.ts';
 import type { Context } from 'mini-harness/cordis';
@@ -154,9 +153,9 @@ function setup(ctx: Context) {
     return {
       hooks: { content: output, labels: slots.outlet('tool.call.toolview') },
       copy(value: string) {
-        const identity = composerIdentity(owner.getSnapshot().scope);
+        const target = { scope: owner.getSnapshot().scope, workspaceId: undefined };
         void navigator.clipboard.writeText(value).catch((error) => {
-          if (!viewSignal.aborted) ctx.emit('conversation/feedback', error, identity);
+          if (!viewSignal.aborted) ctx.emit('conversation/feedback', error, target);
         });
       },
     };
@@ -231,11 +230,11 @@ function setup(ctx: Context) {
       Output,
       async cancel() {
         const { scope, task } = owner.getSnapshot();
-        const identity = composerIdentity(scope);
+        const target = { scope, workspaceId: undefined };
         try {
           await remoteCall(ctx, backgroundEndpoints.cancel, { id: scope.sessionId, work: task.id }, signal);
         } catch (error) {
-          if (!signal.aborted) ctx.emit('conversation/feedback', error, identity);
+          if (!signal.aborted) ctx.emit('conversation/feedback', error, target);
         }
       },
     }),

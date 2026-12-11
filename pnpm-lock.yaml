@@ -402,9 +402,6 @@ importers:
       '@mini-harness/client-workspaces':
         specifier: workspace:*
         version: link:../workspaces
-      '@mini-harness/conversation':
-        specifier: workspace:*
-        version: link:../../conversation/conversation
       '@mini-harness/file-preview':
         specifier: workspace:*
         version: link:../../files/file-preview

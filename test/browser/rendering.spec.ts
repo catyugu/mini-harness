@@ -416,7 +416,7 @@ Below display math`,
   await expect(execution).toHaveJSProperty('open', true);
   await executionHeader.click();
   await expect(list).toBeHidden();
-  await expect(page.getByRole('heading', { name: 'Workspace' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Workspace', exact: true })).toBeVisible();
   await executionHeader.click();
   await expect(list.locator('..')).toHaveJSProperty('open', true);
   await expect(shell).toBeVisible();
@@ -671,6 +671,46 @@ test('native conversation composition preserves navigation, text gestures and re
   await expect(second.getByRole('dialog', { name: 'Text actions' })).toHaveCount(0);
   await first.getByRole('button', { name: 'Quote selection' }).click();
   expect(await page.evaluate(() => window.conversationSemantics.stats().quote)).toBe('one:Hello');
+  await first
+    .locator('[data-text-interaction-source]')
+    .nth(1)
+    .evaluate((element) => {
+      element.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+    });
+  await first.getByRole('button', { name: 'Quote selection' }).click();
+  expect(await page.evaluate(() => window.conversationSemantics.stats().quote)).toBe('one:null');
+  await page.evaluate(() => document.getSelection()!.removeAllRanges());
+  await expect(first.getByRole('dialog', { name: 'Text actions' })).toHaveCount(0);
+  const beforeGesture = await page.evaluate(() => window.conversationSemantics.stats().gestures.length);
+  await first
+    .locator('.user-text')
+    .first()
+    .evaluate((element) => {
+      element.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'mouse' }));
+      const range = document.createRange();
+      range.setStart(element.firstChild!, 0);
+      range.setEnd(element.firstChild!, 5);
+      const selection = document.getSelection()!;
+      selection.removeAllRanges();
+      selection.addRange(range);
+      element.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerType: 'mouse' }));
+    });
+  await expect(first.getByRole('dialog', { name: 'Text actions' })).toBeVisible();
+  await page.evaluate(
+    () => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
+  );
+  expect(await page.evaluate(() => window.conversationSemantics.stats().gestures.length)).toBe(
+    beforeGesture + 1,
+  );
+  await first
+    .locator('.user-text')
+    .first()
+    .evaluate((element) => {
+      document.getSelection()!.getRangeAt(0).setEnd(element.firstChild!, 4);
+    });
+  await expect
+    .poll(() => page.evaluate(() => window.conversationSemantics.stats().gestures.length))
+    .toBe(beforeGesture + 2);
   const contextPrevented = await second
     .locator('[data-text-interaction-source]')
     .first()

@@ -29,7 +29,7 @@ export function registerApprovals(ctx: Context) {
           try {
             await approvals.decide(approval.id, choice);
           } catch (error) {
-            if (!signal.aborted) ctx.emit('conversation/feedback', error, scope.sessionId);
+            if (!signal.aborted) ctx.emit('conversation/feedback', error, { scope, workspaceId: undefined });
           }
         },
       }),
@@ -103,7 +103,7 @@ export function registerApprovals(ctx: Context) {
         },
         cancel: () => {
           void session?.cancel().catch((error) => {
-            if (!signal.aborted) ctx.emit('conversation/feedback', error, session.id);
+            if (!signal.aborted) ctx.emit('conversation/feedback', error, { scope, workspaceId: undefined });
           });
         },
       };

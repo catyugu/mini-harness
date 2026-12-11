@@ -5,10 +5,6 @@ import type { Attachment } from '@mini-harness/input/message';
 import type { ModelOptions } from '@mini-harness/llm/vocabulary';
 import type { RevisionTarget } from '@mini-harness/conversation/api';
 
-export function composerIdentity(scope: ViewScope, workspaceId?: string) {
-  return scope.kind === 'session' ? scope.sessionId : 'workspace:' + workspaceId;
-}
-
 export interface ComposerCommandContext {
   readonly composer: ComposerModel;
   readonly scope: ViewScope;

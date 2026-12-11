@@ -1,6 +1,6 @@
 import { fileEndpoints } from '@mini-harness/files/endpoints';
 import { remoteCall } from '@mini-harness/ui-runtime/remote';
-import { composerIdentity, type Suggestion } from '@mini-harness/client-conversation/browser/composer-api';
+import type { Suggestion } from '@mini-harness/client-conversation/browser/composer-api';
 import { wait } from '@mini-harness/ui-runtime/http';
 import type { Context } from 'mini-harness/cordis';
 import { readDirectory } from './data.ts';
@@ -9,7 +9,7 @@ export function fileCompletion(ctx: Context) {
   const t = ctx.locale.bind('files');
   return ctx.miniComposer.completion('@', async ({ query, signal, show, replace, scope, workspaceId }) => {
     if (!workspaceId) return;
-    const identity = composerIdentity(scope, workspaceId);
+    const target = { scope, workspaceId };
     const sessionId = scope.kind === 'session' ? scope.sessionId : undefined;
     const directory = { workspaceId, ...(sessionId === undefined ? {} : { sessionId }) };
     if (query.startsWith('"')) return;
@@ -53,7 +53,7 @@ export function fileCompletion(ctx: Context) {
               draw();
             } else
               void expand(entry.path).catch((error) => {
-                if (!signal.aborted) ctx.emit('conversation/feedback', error, identity);
+                if (!signal.aborted) ctx.emit('conversation/feedback', error, target);
               });
           },
         };

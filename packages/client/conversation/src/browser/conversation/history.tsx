@@ -50,7 +50,11 @@ function Termination({
 
 export function registerHistory(ctx: Context) {
   const { miniSlots: slots, miniSessions: sessions } = ctx;
-  const report = (error: unknown, sessionId: string) => ctx.emit('conversation/feedback', error, sessionId);
+  const report = (error: unknown, sessionId: string) =>
+    ctx.emit('conversation/feedback', error, {
+      scope: { kind: 'session', sessionId },
+      workspaceId: undefined,
+    });
   const t = ctx.locale.bind('conversation');
   function openPath(sessionId: string, workspaceId: string | undefined, path: string) {
     if (path.startsWith('/')) {
