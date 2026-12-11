@@ -16,7 +16,9 @@ export function registerContextMenu(ctx: Context) {
     function ContextMenu({ target, label, actions, signal, useContents, text, formatError }) {
       const popup = usePopover(signal, placement);
       const id = useId();
-      const [captured, setCaptured] = useState<Pick<ContextMenuButtonProps, 'target' | 'actions'>>();
+      const [captured, setCaptured] = useState<
+        Pick<ContextMenuButtonProps, 'target' | 'actions'> & { signal: AbortSignal }
+      >();
       const [pending, setPending] = useState(false);
       const [failure, setFailure] = useState<unknown>();
       const opening = useRef<AbortController>(undefined);
@@ -24,7 +26,7 @@ export function registerContextMenu(ctx: Context) {
       function open() {
         opening.current?.abort();
         opening.current = new AbortController();
-        setCaptured({ target, actions });
+        setCaptured({ target, actions, signal: opening.current.signal });
         setPending(false);
         setFailure(undefined);
         popup.show();
@@ -39,9 +41,9 @@ export function registerContextMenu(ctx: Context) {
           popup.panel.current?.querySelector<HTMLElement>('[role="menuitem"]:not(:disabled)')?.focus();
       }, [captured]);
       useEffect(() => () => opening.current?.abort(), []);
-      async function run(action: MenuAction) {
-        if (pending || signal.aborted || !opening.current) return;
-        const request = AbortSignal.any([signal, opening.current.signal]);
+      async function run(action: MenuAction, openingSignal: AbortSignal) {
+        const request = AbortSignal.any([signal, openingSignal]);
+        if (pending || request.aborted) return;
         setPending(true);
         try {
           await action.run(request);
@@ -114,11 +116,12 @@ export function registerContextMenu(ctx: Context) {
                 role="menuitem"
                 variant={action.danger ? 'danger' : 'quiet'}
                 disabled={pending || action.disabled}
-                onClick={() => void run(action)}
+                onClick={() => void run(action, captured.signal)}
               >
                 {action.icon && (
                   <Slot
                     name="contextMenu.icon"
+                    signal={captured.signal}
                     entryKey={action.icon.key}
                     owner={{ icon: action.icon }}
                     fallback={<Icon name={action.icon.fallback ?? 'plugin'} />}
@@ -130,6 +133,7 @@ export function registerContextMenu(ctx: Context) {
             {captured && (
               <Slot
                 name="contextMenu.content"
+                signal={captured.signal}
                 entryKey={captured.target.kind}
                 owner={{ target: captured.target, dismiss }}
               />

@@ -5,7 +5,7 @@ import { installClientFixture } from '../support/plugin-fixture.ts';
 import { addWebProfileEntries, browserTest as test, openApp, patchSettings } from '../support/browser.ts';
 
 const desk = `
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { jsx, jsxs } from 'react/jsx-runtime';
 import { Button, Icon, PanelHeader } from 'mini-harness/ui-components';
 export const inject = ['miniSlots', 'miniSessions', 'miniWorkspaces', 'miniComposer', 'miniSettings'];
@@ -26,11 +26,14 @@ export function apply(ctx) {
     const [selection, onSelect] = useState(null);
     const [receipt, setReceipt] = useState('');
     const [account, setAccount] = useState('Disconnected');
+    const [changed, setChanged] = useState(false);
+    const pending = useRef();
+    useEffect(() => () => pending.current?.(), []);
     const action = async (kind, application) => {
       setReceipt(label + ':' + kind + ':' + (application ?? 'default'));
       return { kind: kind === 'open' ? 'opened' : 'revealed' };
     };
-    const file = { path: label + '.ts', status: 'modified', digest: label,
+    const file = { path: label + (changed ? '.next' : '') + '.ts', status: 'modified', digest: label,
       lines: [{ side: 'R', line: 1, code: 'export const review = true;', change: 'added' }] };
     return jsxs('section', { 'aria-label': label + ' review', 'data-review-session': sessionId,
       style: { display: 'flex', flexDirection: 'column', gap: 16, minWidth: 0 }, children: [
@@ -40,7 +43,10 @@ export function apply(ctx) {
         presentation: 'docked', dismissOverlay() {} }),
       jsx(Menu, { label: label + ' context menu', target: { kind: 'file', value: { workspaceId, sessionId, path: file.path } },
         actions: [{ id: 'disabled', label: 'Unavailable action', disabled: true, run() {} },
-          { id: 'open', label: 'Open captured file', icon: { key: 'review-file', fallback: 'file' }, run: () => action('open') }] }),
+          { id: 'open', label: 'Open captured file', icon: { key: 'review-file', fallback: 'file' }, run: () => action('open') },
+          { id: 'slow', label: 'Slow captured action', run: () => new Promise(resolve => { pending.current = resolve; }) }] }),
+      jsx(Button, { onClick: () => setChanged(!changed), children: label + ' advance file target' }),
+      jsx(Button, { onClick: () => { pending.current?.(); pending.current = undefined; }, children: label + ' finish file action' }),
       jsx(Account, { account: { id: label, label: label + ' connector', status: account, state: 'off' }, presentation: 'section',
         actions: [{ id: 'connect', label: 'Connect ' + label, icon: { key: 'connect', fallback: 'plugin' }, run: async () => setAccount('Connected') }] }),
       jsx(File, { scope, path: file.path, presentation: 'delivery', actionUrl: 'review-desk:' + sessionId + ':delivery', available: true, pending: false, onAction: action }),
@@ -107,9 +113,20 @@ export function apply(ctx) {
   const Details = slots.factory('conversation.session.panel.details');
   const stamp = (name, scope, value = '') => jsx('span', { 'data-extension-slot': name, 'data-extension-scope': scope.kind,
     'data-extension-session': scope.kind === 'session' ? scope.sessionId : '', children: name + ' ' + value });
-  slots.register('contextMenu.icon', ({ scope }) => jsx('span', { 'aria-hidden': true, children: stamp('contextMenu.icon', scope) }), { key: 'review-file' });
-  slots.register('contextMenu.content', ({ target, scope, dismiss }) => jsx(Button, { role: 'menuitem', onClick: dismiss,
-    children: stamp('contextMenu.content', scope, target.kind === 'file' ? target.value.path : target.kind) }), { key: 'file' });
+  let menuAcquired = 0, menuReleased = 0;
+  function menuLease(owner, signal) {
+    document.body.dataset.menuAcquired = String(++menuAcquired);
+    signal.addEventListener('abort', () => { document.body.dataset.menuReleased = String(++menuReleased); }, { once: true });
+    const value = owner.getSnapshot();
+    return { initialPath: value.target?.value.path ?? 'icon' };
+  }
+  slots.register('contextMenu.icon', slots.bind(menuLease, function MenuIcon({ scope }) {
+    return jsx('span', { 'aria-hidden': true, children: stamp('contextMenu.icon', scope) });
+  }, 'common'), { key: 'review-file' });
+  slots.register('contextMenu.content', slots.bind(menuLease, function MenuContent({ target, scope, dismiss, initialPath }) {
+    return jsx(Button, { role: 'menuitem', onClick: dismiss, 'data-menu-initial-path': initialPath,
+      children: stamp('contextMenu.content', scope, target.kind === 'file' ? target.value.path : target.kind) });
+  }, 'common'), { key: 'file' });
   slots.register('settings.remoteConnection.content', ({ scope, status, create, signal }) => jsxs('div', { children: [
     stamp('settings.remoteConnection.content', scope, status),
     jsx(Button, { onClick: () => create(signal), children: 'Request provider invitation' }),
@@ -217,11 +234,30 @@ test('installed review plugins compose optional hosts, retain real session scope
   await first.getByRole('button', { name: 'First context menu' }).click();
   const menu = first.getByRole('menu', { name: 'First context menu' });
   await expect(menu.getByRole('menuitem', { name: 'Open captured file' })).toBeFocused();
+  await expect(page.locator('body')).toHaveAttribute('data-menu-acquired', '2');
   await page.keyboard.press('End');
   await expect(menu.getByRole('menuitem', { name: /contextMenu.content First.ts/ })).toBeFocused();
+  await menu.getByRole('menuitem', { name: 'Slow captured action', exact: true }).click();
+  // Programmatic completion controls represent an owner update while the native popup remains open.
+  await first.getByRole('button', { name: 'First advance file target' }).evaluate((button) => button.click());
+  await expect(menu.locator('[data-menu-initial-path]')).toHaveAttribute(
+    'data-menu-initial-path',
+    'First.ts',
+  );
+  await first.getByRole('button', { name: 'First context menu' }).dispatchEvent('contextmenu');
+  await expect(menu.locator('[data-menu-initial-path]')).toHaveAttribute(
+    'data-menu-initial-path',
+    'First.next.ts',
+  );
+  await expect(page.locator('body')).toHaveAttribute('data-menu-acquired', '4');
+  await expect(page.locator('body')).toHaveAttribute('data-menu-released', '2');
+  await first.getByRole('button', { name: 'First finish file action' }).evaluate((button) => button.click());
+  await expect(menu).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(first.getByRole('button', { name: 'First context menu' })).toBeFocused();
   await expect(menu.locator('[data-extension-slot]')).toHaveCount(0);
+  await expect(page.locator('body')).toHaveAttribute('data-menu-released', '4');
+  await first.getByRole('button', { name: 'First advance file target' }).click();
   await first.getByRole('button', { name: 'Connect First', exact: true }).click();
   await expect(first.getByRole('status').filter({ hasText: 'Connected' })).toBeVisible();
   await expect(second.getByRole('status').filter({ hasText: 'Disconnected' })).toBeVisible();
