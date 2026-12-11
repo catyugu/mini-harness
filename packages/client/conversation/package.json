@@ -16,11 +16,13 @@
     "./sdk/conversation/feedback": "./src/browser/feedback.ts",
     "./locale/en.json": "./locale/en.json",
     "./plugin/conversation/client": "./src/browser/conversation/setup.tsx",
-    "./plugin/tool-presentation/client": "./src/browser/tool-record.tsx",
     "./plugin/conversation-services/client": "./src/browser/services.ts",
-    "./browser/tool-presentation": "./src/browser/tool-api.ts",
-    "./sdk/conversation/tool-presentation": "./src/browser/tool-api.ts",
-    "./locale/zh.json": "./locale/zh.json"
+    "./locale/zh.json": "./locale/zh.json",
+    "./browser/tool-view": "./src/browser/tool-api.ts",
+    "./sdk/conversation/tool-view": "./src/browser/tool-api.ts",
+    "./plugin/tool-view/client": "./src/browser/tool-record.tsx",
+    "./browser/conversation-api": "./src/browser/conversation-api.ts",
+    "./sdk/conversation/views": "./src/browser/conversation-api.ts"
   },
   "dependencies": {
     "react": "19.3.1",

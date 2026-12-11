@@ -1,3 +1,4 @@
+import type { SlotViewProps } from '@mini-harness/ui-slots/browser/api';
 import type { LiveRecord } from '@mini-harness/conversation/stream';
 import type { ViewMessage } from '@mini-harness/conversation/message';
 
@@ -27,16 +28,18 @@ export interface RecordPlacement {
   placement: 'turn' | 'standalone';
 }
 
-export interface RecordViewProps {
+export interface RecordContext {
   readonly record: LiveRecord;
   readonly sessionId: string;
-  readonly signal: AbortSignal;
 }
+export interface RecordViewProps extends RecordContext, SlotViewProps<'session'> {}
 
 declare module '@mini-harness/ui-slots/browser/api' {
   interface SlotMap {
-    'conversation.history': { kind: 'single' };
-    'conversation.record': { kind: 'keyed'; props: RecordViewProps; metadata: RecordPlacement };
-    'conversation.message-footer': { kind: 'list'; props: MessageFooterContext };
+    'conversation.chat.flow': { kind: 'single'; scope: 'session' };
+    'conversation.record': { kind: 'keyed'; scope: 'session'; props: RecordContext; metadata: RecordPlacement };
+    'conversation.chat.user-actions': { kind: 'list'; scope: 'session'; props: Omit<MessageFooterContext, 'signal'> };
+    'conversation.chat.assistant-actions': { kind: 'list'; scope: 'session'; props: Omit<MessageFooterContext, 'signal'> };
+    'conversation.chat.turnTail': { kind: 'list'; scope: 'session'; props: Omit<MessageFooterContext, 'signal'> };
   }
 }

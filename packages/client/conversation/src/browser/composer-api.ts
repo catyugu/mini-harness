@@ -1,3 +1,4 @@
+import type { SlotViewProps, ViewScope } from '@mini-harness/ui-slots/browser/api';
 import type { LocalizedText } from '@mini-harness/plugin-api/descriptor';
 import type { ViewMessage } from '@mini-harness/conversation/message';
 import type { Attachment } from '@mini-harness/input/message';
@@ -24,6 +25,7 @@ export interface Suggestion {
   run(complete?: boolean): void;
 }
 export interface Completion {
+  workspaceId?: string;
   query: string;
   signal: AbortSignal;
   show(entries: Suggestion[], emptyText?: string): void;
@@ -52,6 +54,7 @@ export interface ComposerDraft {
 }
 
 export interface ComposerModel {
+  readonly identity: string;
   getSnapshot(): Readonly<ComposerDraft>;
   subscribe(listener: () => void): () => void;
   insert(text: string): void;
@@ -70,14 +73,21 @@ export interface ComposerModel {
   completion(trigger: string, complete: Completer): () => void;
 }
 
+export interface ComposerService extends ComposerModel {
+  forScope(scope: ViewScope, signal: AbortSignal, workspaceId?: string): ComposerModel;
+}
+
+export interface ComposerContext { workspaceId: string | undefined }
+export type ComposerViewProps = ComposerContext & SlotViewProps<'session-maybe'>;
+
 declare module 'mini-harness/cordis' {
   interface Context {
-    miniComposer: ComposerModel;
+    miniComposer: ComposerService;
   }
   interface Events {
     'conversation/draft-options'(workspaceId: string, options: Record<string, unknown>): void;
     'conversation/created'(workspaceId: string, options: Readonly<Record<string, unknown>>): void;
-    'composer/changed'(focus: boolean): void;
+    'composer/changed'(focus: boolean, identity: string): void;
     'composer/completions-changed'(): void;
     'composer/focus'(): void;
   }
@@ -85,12 +95,18 @@ declare module 'mini-harness/cordis' {
 
 declare module '@mini-harness/ui-slots/browser/api' {
   interface SlotMap {
-    'conversation.composer': { kind: 'list' };
-    'conversation.composer-policy': { kind: 'single' };
-    'conversation.composer-submit': { kind: 'single'; props: { disabled: boolean; label: string } };
-    'conversation.composer-primary': { kind: 'single' };
-    'conversation.composer-header': { kind: 'list' };
-    'conversation.composer-footer': { kind: 'list' };
-    'conversation.composer-view': { kind: 'single' };
+    'conversation.composer': { kind: 'chain'; scope: 'session-maybe'; props: ComposerContext };
+    'conversation.composer.bar': { kind: 'single'; scope: 'session-maybe'; props: ComposerContext };
+    'conversation.composer.dock': { kind: 'list'; scope: 'session-maybe'; props: ComposerContext };
+    'conversation.input.dock': { kind: 'list'; scope: 'session-maybe'; props: ComposerContext };
+    'conversation.input.overlay': { kind: 'list'; scope: 'session-maybe'; props: ComposerContext };
+    'conversation.input.left': { kind: 'list'; scope: 'session-maybe'; props: ComposerContext };
+    'conversation.input.right': { kind: 'list'; scope: 'session-maybe'; props: ComposerContext };
+    'conversation.input.activity': { kind: 'single'; scope: 'session-maybe'; props: ComposerContext & { showStop: boolean; disabled: boolean } };
+    'conversation.input.placeholder': { kind: 'chain'; scope: 'session-maybe'; props: ComposerContext };
+    'conversation.input.attachments': { kind: 'single'; scope: 'session-maybe'; props: ComposerContext };
+    'conversation.input.plan': { kind: 'single'; scope: 'session'; props: ComposerContext };
+    'conversation.input.permission': { kind: 'single'; scope: 'session-maybe'; props: ComposerContext };
+    'conversation.input.submit': { kind: 'single'; scope: 'session-maybe'; props: { disabled: boolean; label: string } };
   }
 }
