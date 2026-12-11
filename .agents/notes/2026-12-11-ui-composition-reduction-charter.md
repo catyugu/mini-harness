@@ -46,7 +46,7 @@ A mechanism from that list is adopted only where a real caller exists in this re
 Two numbers are tracked per PR, both before and after, in the PR description:
 
 - **Client source bytes**: TypeScript, TSX and CSS under the client packages' browser sources, excluding tests, vendored files, and type declarations. This is the number the 101.2 KB target uses.
-- **Production lines**: non-blank production lines reported by the team complexity script. This is the number that shows whether a change actually deleted code or only moved it.
+- **Production lines**: non-blank production lines over every package's source, reported by `complexity.mjs` (baseline 418 files, 34,752 lines). This is the number that shows whether a change actually deleted code or only moved it, because it does not change when a file crosses a package boundary. It is a different scope from the client byte metric (201 files), so the two never match and are not supposed to.
 
 A PR whose byte delta is negative but whose line delta is positive is treated as a regression and must be explained or reworked.
 
@@ -61,13 +61,15 @@ Each stage gate requires: the focused checks green, the before and after measure
 | 1   | `refactor/ui-01-factory`       | 0, 1a  | Component Factory; tool records onto it          | -3 KB         |
 | 2   | `refactor/ui-02-main`          | 2      | keyed `main` seat; `header.title`; lifecycle fix | -5 KB         |
 | 3   | `refactor/ui-03-chain`         | 1b     | chain takeover for composer                      | -2 KB         |
-| 4   | `refactor/ui-04-primitives`    | 3a     | listbox, disclosure, field primitives            | -11 KB        |
+| 4   | `refactor/ui-04-primitives`    | 3a     | listbox, disclosure, field primitives            | -6 KB         |
 | 5   | `refactor/ui-05-history`       | 4a, 1c | history records; HOC code block                  | -24 KB        |
 | 6   | `refactor/ui-06-composer-nav`  | 4b, 1d | composer and navigation; scope providers         | -22 KB        |
 | 7   | `refactor/ui-07-sidebar-files` | 5, 6   | sidebar, settings, files, icons                  | -22 KB        |
 | 8   | `refactor/ui-08-visual-gates`  | 7, 8   | CSS consolidation; visual gates; acceptance      | -21 KB        |
 
-Planned total is -110 KB against a -101.2 KB target, leaving about 8.8 KB of reserve for the stages that come in short.
+Planned total is -105 KB against a measured -103.5 KB requirement (676.7 KB baseline, 573.2 KB target), leaving about 1.5 KB of reserve.
+
+PR 4 was re-baselined from -11 KB to -6 KB before its first line was written. A census found that the pickers, form, select field and copy button it planned to introduce already exist with consumers on `main`; the stage is an absorption stage, and the measured duplication it can still absorb is 6.3 KB, not 11. Taking the difference out of PR 8's CSS plan would double-count the same bytes rather than delete them. The 4.7 KB gap is therefore carried by the remaining stages, which must find it as real deletion, not as a moved number.
 
 The final integration pull request carries the whole delta, the per-PR ledger, and the acceptance evidence. It does not restate the intermediate branch history.
 
