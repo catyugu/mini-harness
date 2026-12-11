@@ -39,7 +39,7 @@ export type SlotEntryKey<N extends SlotName> = SlotMap[N] extends { keyProps: in
 export type SlotSpec<N extends SlotName = SlotName> = {
   kind: SlotMap[N]['kind'];
   scope: SlotScopeOf<N>;
-} & (SlotMap[N] extends { keyProps: infer P } ? { keys: readonly (keyof P & string)[] } : object);
+} & (SlotMap[N] extends { keyProps: infer P } ? { keys?: readonly (keyof P & string)[] } : object);
 export type SlotChildren = { readonly [N in SlotName]?: SlotSpec<N> };
 export type SlotSource<S, Scope extends SlotScope = SlotScope> =
   | Observable<S>

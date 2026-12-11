@@ -3,6 +3,11 @@ import assert from 'node:assert/strict';
 import { Context, Service } from 'mini-harness/cordis';
 import { SlotRegistry } from '../src/browser/registry.ts';
 
+interface NodeProps {
+  text: { text: string };
+  count: { count: number };
+}
+
 declare module '../src/browser/api.ts' {
   interface SlotMap {
     'test.parent': { kind: 'single'; scope: 'root' };
@@ -13,11 +18,21 @@ declare module '../src/browser/api.ts' {
     'test.keyed': {
       kind: 'keyed';
       scope: 'root';
-      keyProps: { text: { text: string }; count: { count: number } };
+      keyProps: NodeProps;
+    };
+    'test.open-keyed': {
+      kind: 'keyed';
+      scope: 'root';
+      keyProps: NodeProps;
     };
     'test.chain': { kind: 'chain'; scope: 'session' };
     'test.hoc': { kind: 'hoc'; scope: 'root' };
   }
+}
+
+// A consumer augments the business map without changing the host's declaration.
+interface NodeProps {
+  mention: { account: { id: string } };
 }
 function ViewA() {
   return null;
@@ -190,7 +205,10 @@ test('failed child claims roll back atomically, including cycles and shadowed de
 test('keyed dispatch validates declared keys and preserves distinct prop contracts', async () => {
   const ctx = setup();
   ctx.miniSlots.register('root', ViewA, {
-    children: { 'test.keyed': { kind: 'keyed', scope: 'root', keys: ['text', 'count'] } },
+    children: {
+      'test.keyed': { kind: 'keyed', scope: 'root', keys: ['text', 'count'] },
+      'test.open-keyed': { kind: 'keyed', scope: 'root' },
+    },
   });
   ctx.miniSlots.register(
     'test.keyed',
@@ -212,6 +230,24 @@ test('keyed dispatch validates declared keys and preserves distinct prop contrac
     // @ts-expect-error JavaScript callers are validated against the same key domain.
     ctx.miniSlots.register('test.keyed', ViewA, { key: 'missing' });
   }, /Invalid keyed slot key/);
+  assert.throws(
+    () => ctx.miniSlots.register('test.keyed', ViewA, { key: 'mention' }),
+    /Invalid keyed slot key/,
+  );
+  ctx.miniSlots.register(
+    'test.open-keyed',
+    ({ account }) => {
+      const id: string = account.id;
+      assert.equal(typeof id, 'string');
+      return null;
+    },
+    { key: 'mention' },
+  );
+  if (false) {
+    // @ts-expect-error Open runtime admission still enforces each augmented key's props.
+    ctx.miniSlots.register('test.open-keyed', ({ count }: { count: number }) => null, { key: 'mention' });
+  }
+  assert.equal(ctx.miniSlots.outlet('test.open-keyed').getSnapshot()[0]!.key, 'mention');
   const outlet = ctx.miniSlots.outlet('test.keyed');
   assert.deepEqual(
     outlet.getSnapshot().map(({ key }) => key),

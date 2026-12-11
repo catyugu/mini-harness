@@ -35,7 +35,7 @@ If an entry declares `metadata: M`, every contribution supplies that metadata an
 | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `single` | One cell; higher priority replaces the current contribution independently of component identity.                                                                                                      |
 | `list`   | One cell per required stable `id`; selected cells render by ascending `order`, then id.                                                                                                               |
-| `keyed`  | One cell per required `key`; `entryKey` dispatches it. `keyProps` narrows the corresponding registration and render props; its declaration supplies the allowed `keys`.                               |
+| `keyed`  | One cell per required `key`; `entryKey` dispatches it. `keyProps` narrows registration and render props. Optional `keys` closes runtime admission; omit it for an augmentable key domain.               |
 | `chain`  | Required `id` and pure `select(owner, snapshot)`; try higher priorities first, then id. The first result other than `undefined` exclusively renders with `matched`.                                   |
 | `hoc`    | One cell per `(key, id)`; omitted key matches all dispatches. An exact key replaces the wildcard with the same id. Ascending order is outermost first. Each layer receives the inner `children` once. |
 
