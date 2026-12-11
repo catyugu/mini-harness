@@ -6,8 +6,11 @@ Date: 2026-12-11
 ## Delivered
 
 - Default workspace under the application home: a fresh home registers `<application home>/default-workspace`, `--cwd` no longer registers a workspace, and file views no longer exclude the harness's own state.
-- Test and CI throughput: Node suites 211.8 s to 109.2 s, browser suite 424 s to 130 s, continuous-integration critical path 387 s to 242 s. Virtual time replaced four real waits, one build now feeds every job, and working roles take their own worktree.
 - Removed the `harnessToolProtocol` extension point: production source 34,687 to 34,661 non-blank lines, and 36,588 to 36,560 by the repository's own all-lines gate.
+
+## Reverted
+
+- Test and CI throughput (#181) at the user's request: the single build artifact, the raised Node and browser concurrency, the virtual-time rewrites and the documentation that described them are gone. The worktree rule for working roles stays, because it is a team rule, not part of the throughput experiment.
 
 ## Next
 

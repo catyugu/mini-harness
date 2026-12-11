@@ -10,8 +10,6 @@ import {
   suggestions,
   modelButton,
   chooseModel,
-  firstAnswerTimeout,
-  openApp,
 } from '../support/browser.ts';
 
 test('workspace references and uploaded files stay with their conversation draft', async ({
@@ -32,7 +30,7 @@ test('workspace references and uploaded files stay with their conversation draft
     },
   });
   await page.setViewportSize({ width: 1440, height: 760 });
-  await openApp(page, host);
+  await page.goto(host.url + '/#token=' + host.token);
   const draft = page.getByRole('textbox', { name: 'Message', exact: true });
   await draft.fill('/rev');
   await suggestions(page)
@@ -124,7 +122,7 @@ test('the model picker filters providers and restores an accepted choice after r
       writeProviderConfiguration(paths.home, models);
     },
   });
-  await openApp(page, host);
+  await page.goto(host.url + '/#token=' + host.token);
   await modelButton(page).click();
   await modelSearch(page).fill('private-only');
   await expect(page.getByText('No matching models.')).toBeVisible();
@@ -145,7 +143,7 @@ test('the model picker filters providers and restores an accepted choice after r
   await expect(thinking).toHaveAttribute('aria-label', 'Thinking level: High');
   await page.getByRole('textbox', { name: 'Message' }).fill('New model conversation');
   await page.getByRole('button', { name: 'Send', exact: true }).click();
-  await expect(page.locator('.message.assistant')).toHaveText('Mock response', firstAnswerTimeout);
+  await expect(page.locator('.message.assistant')).toHaveText('Mock response');
   await expect(page.getByRole('button', { name: 'Send', exact: true })).toBeVisible();
   expect(mock.requests.at(-1)?.model).toBe('second-model');
   await expect(thinking).toHaveAttribute('aria-label', 'Thinking level: High');
@@ -166,7 +164,7 @@ test('video attachments play in a dialog and workspace references play in the pa
     },
   });
   await page.setViewportSize({ width: 390, height: 700 });
-  await openApp(page, host);
+  await page.goto(host.url + '/#token=' + host.token);
   await page.locator('#composer input[type=file]').setInputFiles({
     name: 'upload.webm',
     mimeType: 'video/webm',
@@ -258,7 +256,7 @@ export function apply(ctx) {
       ]);
     },
   });
-  await openApp(page, host);
+  await page.goto(host.url + '/#token=' + host.token);
   const session = page.waitForResponse(
     (response) => response.request().method() === 'POST' && response.url().endsWith('/conversations'),
   );
@@ -275,7 +273,7 @@ export function apply(ctx) {
 
 test('unavailable conversation permissions do not appear as Normal', async ({ page, launch }) => {
   const { host } = await launch();
-  await openApp(page, host);
+  await page.goto(host.url + '/#token=' + host.token);
   await page.getByRole('textbox', { name: 'Message', exact: true }).fill('Permission test');
   await page.getByRole('button', { name: 'Send', exact: true }).click();
   await expect(page.locator('.message.assistant')).toHaveText('Mock response');
