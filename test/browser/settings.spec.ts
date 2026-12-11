@@ -109,6 +109,13 @@ test('the settings dialog wraps keyboard focus at both ends', async ({ page, lau
   expect(await dialog.evaluate((node) => node.contains(document.activeElement))).toBe(true);
   await page.keyboard.press('Tab');
   await expect(close).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  const reopened = page.getByRole('dialog', { name: 'Settings' });
+  await expect(reopened).toBeVisible();
+  await page.mouse.click(5, 5);
+  await expect(reopened).toHaveCount(0);
 });
 
 test('primary settings actions preserve their colors on hover in both themes', async ({ page, launch }) => {

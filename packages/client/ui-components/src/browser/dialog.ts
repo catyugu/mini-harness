@@ -1,31 +1,29 @@
-const focusable = [
-  'a[href]',
-  'button:not([disabled])',
-  'input:not([disabled])',
-  'select:not([disabled])',
-  'textarea:not([disabled])',
-  'summary',
-  '[contenteditable]:not([contenteditable="false"])',
-  '[tabindex]:not([tabindex="-1"])',
-].join(', ');
+const focusable = 'button, a[href], input, select, textarea, summary, [tabindex]';
 
 function trapFocus(dialog: HTMLDialogElement) {
   dialog.addEventListener('keydown', (event) => {
     if (event.key !== 'Tab') return;
+    const target = event.target;
+    if (!(target instanceof Element) || target.closest('dialog') !== dialog) return;
     const controls = [...dialog.querySelectorAll<HTMLElement>(focusable)].filter(
-      (element) => !element.closest('[inert]') && element.getClientRects().length > 0,
+      (node) =>
+        node.tabIndex >= 0 &&
+        !node.matches(':disabled') &&
+        node.getClientRects().length > 0 &&
+        !node.closest('[inert]') &&
+        node.closest('dialog') === dialog,
     );
     if (!controls.length) return;
     const first = controls[0]!;
     const last = controls.at(-1)!;
     const current = document.activeElement;
-    let target: HTMLElement | undefined;
-    if (!dialog.contains(current) || current === dialog) target = event.shiftKey ? last : first;
-    else if (event.shiftKey && current === first) target = last;
-    else if (!event.shiftKey && current === last) target = first;
-    if (!target) return;
+    let next: HTMLElement | undefined;
+    if (current === dialog) next = event.shiftKey ? last : first;
+    else if (event.shiftKey && current === first) next = last;
+    else if (!event.shiftKey && current === last) next = first;
+    if (!next) return;
     event.preventDefault();
-    target.focus();
+    next.focus();
   });
 }
 
