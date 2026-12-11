@@ -66,20 +66,20 @@ Instances of one role share the host's project memory. The director decides how 
 
 ## Worktrees
 
-Every working role owns a worktree, so two tasks never share a checkout, an install, a build, or uncommitted edits:
+Every working role owns a worktree inside the checkout, in one ignored directory, so two tasks never share a checkout, an install, a build, or uncommitted edits, and finished worktrees do not pile up beside the repository or inside other projects:
 
 ```sh
-git -C <main checkout> worktree add ../<repository>-<task> -b <branch> main
+git -C <main checkout> worktree add .worktrees/<task> -b <branch> main
 ```
 
-Run the install, the build and the gates inside that worktree. The main checkout stays on `main` and belongs to the director. A read-only role takes its own worktree too: a build under test must not share files with a build in progress.
+The `.worktrees/` directory is ignored by git. Run the install, the build and the gates inside that worktree. The main checkout stays on `main` and belongs to the director. A read-only role takes its own worktree too: a build under test must not share files with a build in progress.
 
 Keep scratch files inside the worktree or under a name unique to the task. Roles share one temporary directory, so a fixed file name such as `$env:TEMP\pr-body.md` reaches another task's file; a pull request body once shipped the wrong content that way.
 
 When the change is merged, remove the worktree and delete the branch:
 
 ```sh
-git -C <main checkout> worktree remove --force ../<repository>-<task>
+git -C <main checkout> worktree remove --force .worktrees/<task>
 git -C <main checkout> branch -D <branch>
 git -C <main checkout> push origin --delete <branch>
 ```
