@@ -119,6 +119,12 @@ test('composes scoped slots and factory occurrences with committed resource owne
   await page.getByTestId('first').click();
   await expect(page.getByTestId('first')).toHaveText('first:one:1');
   await expect(page.getByTestId('second')).toHaveText('second:one:0');
+  expect(await page.evaluate(() => window.slotFixture.stats().liveLocals)).toBe(1);
+  await page.getByTestId('fail-local').click();
+  await expect(page.getByTestId('third')).toHaveText('third:two:0');
+  await expect(page.getByTestId('first')).toHaveText('first:one:1');
+  await expect(page.getByText('local:root', { exact: true })).toHaveCount(3);
+  expect(await page.evaluate(() => window.slotFixture.stats().liveLocals)).toBe(0);
   await expect(
     page.locator('[data-layer="exact"] > [data-layer="inner"] > [data-testid="wrapped"]'),
   ).toHaveCount(1);

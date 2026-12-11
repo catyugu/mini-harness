@@ -66,8 +66,14 @@ function FactoryOccurrence({
         const inherited = useContext(ChildSlots);
         if (!inherited) throw new Error('Factory local component rendered outside its occurrence');
         const scope = resolveScope(slot.scope, owner.scope ?? inherited.scope);
+        const fallback =
+          View === slot.component ? undefined : (
+            <LocalView View={slot.component} owner={owner} scope={scope} inherited={inherited} />
+          );
         return (
-          <LocalView key={scopeKey(scope)} View={View} owner={owner} scope={scope} inherited={inherited} />
+          <ViewBoundary key={scopeKey(scope)} fallback={fallback}>
+            <LocalView View={View} owner={owner} scope={scope} inherited={inherited} />
+          </ViewBoundary>
         );
       };
     }

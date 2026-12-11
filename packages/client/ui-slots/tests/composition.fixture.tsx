@@ -33,6 +33,7 @@ interface Stats {
   acquisitions: number;
   liveBindings: number;
   liveSources: number;
+  liveLocals: number;
   loads: string[];
   releases: string[];
   clicked: string;
@@ -68,6 +69,7 @@ export async function start() {
     acquisitions: 0,
     liveBindings: 0,
     liveSources: 0,
+    liveLocals: 0,
     loads: [],
     releases: [],
     clicked: '',
@@ -139,13 +141,28 @@ export async function start() {
       </button>
     );
   }
-  function Alternate({ label, scope }: SlotViewProps<'session'> & { label: string }) {
-    return (
-      <output>
-        {label}:{scope.sessionId}:alternate
-      </output>
-    );
-  }
+  const Alternate = slots.bind(
+    (_owner: Observable<SlotViewProps<'session'> & { label: string }>, signal) => {
+      stats.liveLocals++;
+      signal.addEventListener('abort', () => stats.liveLocals--, { once: true });
+      return {};
+    },
+    function Alternate({ label, scope }) {
+      const [failed, setFailed] = useState(false);
+      if (failed) throw new Error('Fixture local failed');
+      return (
+        <>
+          <output>
+            {label}:{scope.sessionId}:alternate
+          </output>
+          <button data-testid="fail-local" onClick={() => setFailed(true)}>
+            Fail local
+          </button>
+        </>
+      );
+    },
+    'common',
+  );
   const Footer = slots.bind(
     (_owner: Observable<SlotViewProps<'root'>>) => ({ local: slots.outlet('fixture.card.local') }),
     function Footer({ local }) {
