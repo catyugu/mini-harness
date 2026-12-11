@@ -50,33 +50,33 @@ A stage description records what disappeared, in names rather than kilobytes. If
 
 ## Sequence
 
-One integration branch, `refactor/ui-composition`, cut from `main`. Work reaches `main` through a single final integration pull request after the last stage gate passes. Intra-branch stages are pull requests against the integration branch, each with its own gate.
+Each stage is a pull request against `main`, with its own gate. CI runs on the stage pull request, and a stage starts from the `main` the previous stage left. The program keeps no long-lived integration branch; only a change too large to land in stages would need a transition branch.
 
 Each stage gate requires: the focused checks green, a one-paragraph statement of what got simpler and what disappeared, and architect review. A gate that fails blocks the next stage rather than being carried.
 
-| PR  | Branch                         | Content                                          | What disappears                                                               |
-| --- | ------------------------------ | ------------------------------------------------ | ----------------------------------------------------------------------------- |
-| 1   | `refactor/ui-01-records`       | tool record registration; record key owned once  | per-plugin record key composition; the renderer-then-register two-step        |
-| 2   | `refactor/ui-02-main`          | keyed `main` seat; `header.title`; lifecycle fix | the `app.body` / `page.body` split; single-consumer header and dialog helpers |
-| 3   | `refactor/ui-03-chain`         | chain takeover for composer                      | the hardcoded composer takeover and wrapper ordering                          |
-| 4   | `refactor/ui-04-primitives`    | absorb holdouts into existing primitives         | the second form contract; own pickers, copy buttons, disclosure CSS           |
-| 5   | `refactor/ui-05-history`       | history records; code block as a wrapper         | record branches duplicated between row kinds; Markdown copy code              |
-| 6   | `refactor/ui-06-composer-nav`  | composer and navigation; session scope           | conversation identity prop drilling; duplicated composer and nav wiring       |
-| 7   | `refactor/ui-07-sidebar-files` | sidebar, settings, files, icons                  | sidebar seat boilerplate; duplicate file icons; settings section scaffolding  |
-| 8   | `refactor/ui-08-visual-gates`  | CSS consolidation; visual gates; acceptance      | feature CSS that repeats the shared sheets                                    |
+| PR  | Branch                         | Content                                          | What disappears                                                                    |
+| --- | ------------------------------ | ------------------------------------------------ | ---------------------------------------------------------------------------------- |
+| 1   | `refactor/ui-01-records`       | tool record registration; record key owned once  | per-plugin record key composition; the renderer-then-register two-step             |
+| 2   | `refactor/ui-02-main`          | keyed `main` seat; `header.title`; lifecycle fix | the split `app.body` / `page.body` seats; the single-consumer `miniHeader` service |
+| 3   | `refactor/ui-03-chain`         | chain takeover for composer                      | the hardcoded composer takeover and wrapper ordering                               |
+| 4   | `refactor/ui-04-primitives`    | absorb holdouts into existing primitives         | the second form contract; own pickers, copy buttons, disclosure CSS                |
+| 5   | `refactor/ui-05-history`       | history records; code block as a wrapper         | record branches duplicated between row kinds; Markdown copy code                   |
+| 6   | `refactor/ui-06-composer-nav`  | composer and navigation; session scope           | conversation identity prop drilling; duplicated composer and nav wiring            |
+| 7   | `refactor/ui-07-sidebar-files` | sidebar, settings, files, icons                  | sidebar seat boilerplate; duplicate file icons; settings section scaffolding       |
+| 8   | `refactor/ui-08-visual-gates`  | CSS consolidation; visual gates; acceptance      | feature CSS that repeats the shared sheets                                         |
 
-The end number is a direction, and the honest figure is measured when the integration pull request is opened. If the program lands above 573 KB with no feature removed, that is reported as the outcome, not papered over with an extra deletion or by moving CSS between stages.
+The end number is a direction, and the honest figure is measured when the program lands. If the program lands above 573 KB with no feature removed, that is reported as the outcome, not papered over with an extra deletion or by moving CSS between stages.
 
 PR 4 is an absorption stage, not a construction stage: the pickers, form, select field and copy button already exist on `main` with consumers. A census rejected the merges that would grow the client (a picker covering all four callers, a disclosure component, a field component, merging the immediate-save select into the drafted form, a dialog primitive for two renames). Those rejections are recorded so they are not re-proposed: a shared surface with one prop per caller is not a reduction.
 
-The final integration pull request carries the whole delta and the acceptance evidence. It does not restate the intermediate branch history.
+Each stage pull request carries its own delta and acceptance evidence; it does not restate the history of the stages before it.
 
 ## Approval gates
 
 - Starting PR 1 needs the user's approval of this note.
 - Each subsequent PR needs its predecessor's gate to have passed.
-- The final integration onto `main` needs the architect's stage review and the tester's acceptance report.
-- The user approves the integration pull request, not each stage.
+- The last stage pull request needs the architect's stage review and the tester's acceptance report.
+- The user approves this note and the program, not each stage pull request.
 - If a stage cannot delete more than it adds without removing a capability, work stops and reports; it does not remove the capability.
 
 ## Stop rule
@@ -86,7 +86,7 @@ The program stops and reports to the user when any of these hold:
 - Two consecutive stages add more than they delete and a reviewer cannot name what got simpler.
 - A stage needs to remove a capability to make progress.
 - A stage's architecture delta is a move rather than a simplification.
-- The integration branch and `main` diverge faster than the stages complete.
+- `main` moves the composition model faster than the stages land, so each stage rebases against a model that is still moving.
 
 ## Alternatives considered
 

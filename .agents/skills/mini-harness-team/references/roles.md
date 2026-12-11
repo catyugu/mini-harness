@@ -53,6 +53,13 @@ The director assigns one bounded question per role. Every role reads [context](c
 - Must not self-accept or merge.
 - Makes the smallest correct change and deletes replaced code in the same change.
 
+## Release executor
+
+- Not resident; the director authorises it per release and names who holds it.
+- Input: an approved stage from the director, plus the branch and commit range.
+- Output: the pushed branch, the pull request against `main`, the CI checks on the final commit, the merge once the director approves it, and the cleanup evidence (the worktree list and a clean `git status`).
+- Runs commands and reports results verbatim; does not review, decide scope, fix code, force-push, or delete anything that is not merged.
+
 ## Task card
 
 ```markdown

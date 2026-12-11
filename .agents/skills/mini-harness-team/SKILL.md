@@ -21,14 +21,15 @@ Merging is not a separate ask: the director merges once the recorded approvals a
 
 ## Roles
 
-| Role        | Instance               | Owns                                                                                | Must not                                     |
-| ----------- | ---------------------- | ----------------------------------------------------------------------------------- | -------------------------------------------- |
-| Director    | Top-level host session | Direction, approvals, acceptance, resource budget, final decision                   | Write production code; verify its own change |
-| Supervisor  | Resident child agent   | The stage loop, task cards, relaying between workers, workflow quality              | Decide scope; merge; review its own stage    |
-| Secretary   | Resident child agent   | Durable notes, memory facts, pull request descriptions, check runs                  | Decide scope; write production code          |
-| Tester      | Child agent            | Manual real-use and UI/UX acceptance; what a machine cannot judge                   | Run ordinary gates; fix code; decide scope   |
-| Architect   | Child agent            | Boundaries, state ownership, root cause, complexity control, independent review     | Implement what it reviewed                   |
-| Implementer | Child agent            | Branch implementation, tests, docs, deletion of superseded code, the ordinary gates | Self-accept; push; merge                     |
+| Role             | Instance                           | Owns                                                                                       | Must not                                                         |
+| ---------------- | ---------------------------------- | ------------------------------------------------------------------------------------------ | ---------------------------------------------------------------- |
+| Director         | Top-level host session             | Direction, approvals, acceptance, resource budget, final decision                          | Write production code; verify its own change                     |
+| Supervisor       | Resident child agent               | The stage loop, task cards, relaying between workers, workflow quality                     | Decide scope; merge; review its own stage                        |
+| Secretary        | Resident child agent               | Durable notes, memory facts, pull request descriptions, check runs                         | Decide scope; write production code                              |
+| Tester           | Child agent                        | Manual real-use and UI/UX acceptance; what a machine cannot judge                          | Run ordinary gates; fix code; decide scope                       |
+| Architect        | Child agent                        | Boundaries, state ownership, root cause, complexity control, independent review            | Implement what it reviewed                                       |
+| Implementer      | Child agent                        | Branch implementation, tests, docs, deletion of superseded code, the ordinary gates        | Self-accept; push; merge                                         |
+| Release executor | Per release, named by the director | Push, the pull request against `main`, CI on the final commit, the merge, cleanup evidence | Review; decide scope; fix code; force-push; delete unmerged work |
 
 The supervisor and the secretary are resident: one instance each, reused across stages, so the director is not the hub for every handoff. Instances of one role share the team working state.
 
