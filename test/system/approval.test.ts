@@ -65,6 +65,7 @@ test('Approval owns decisions, grants, expiry and cancellation without Terminal'
   assert.equal((await request('/approvals', 'POST', { id: pending.id, choice: 'automatic' })).status, 400);
   await decideApproval(request, pending.id, 'deny');
   assert.equal((await denied).state, 'denied');
+  assert.match(JSON.stringify((await denied).content), /Do not retry or circumvent/i);
   await decide('once', invoke());
   const remembered = invoke();
   await decide('session', remembered);
@@ -87,15 +88,22 @@ test('Approval owns decisions, grants, expiry and cancellation without Terminal'
   ctx.harnessConversationPermissions.set(id, 'normal');
   ctx.harnessApprovals.setMode(id, 'standard');
   await app.runtime.configuration.update([{ id: 'approval', config: { timeoutMs: 50 } }]);
-  t.mock.timers.enable({ apis: ['setTimeout'], now: 0 });
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 0 });
   const expired = invoke(id, 'expired-operation');
   await new Promise((done) => setImmediate(done));
+  assert.equal(ctx.harnessApprovals.list()[0]?.expiresAt, 50);
   t.mock.timers.tick(49);
   assert.equal(ctx.harnessApprovals.list().length, 1, 'an approval stays pending before its timeout');
   t.mock.timers.tick(1);
   assert.equal((await expired).state, 'denied');
+  assert.match(JSON.stringify((await expired).content), /approval expired.*Do not immediately retry/i);
+  const late = invoke(id, 'late-operation');
+  await new Promise((done) => setImmediate(done));
+  const lateApproval = expectPresent(ctx.harnessApprovals.list()[0], 'late approval');
+  t.mock.timers.setTime(lateApproval.expiresAt);
+  assert.throws(() => ctx.harnessApprovals.decide(lateApproval.id, 'once'), /no longer pending/);
+  assert.equal((await late).state, 'denied');
   t.mock.timers.reset();
-  assert.match(JSON.stringify((await expired).content), /approval expired/i);
   assert.deepEqual((await request('/approvals')).body, []);
 });
 

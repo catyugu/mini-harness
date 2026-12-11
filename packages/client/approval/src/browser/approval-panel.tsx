@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button, IconButton } from '@mini-harness/ui-components';
 import type { Context } from 'mini-harness/cordis';
 import type { CurrentSession } from '@mini-harness/client-conversation/browser/session-data';
@@ -20,11 +20,18 @@ function ApprovalCard({
   text: PropsLocale<'approval'>['text'];
 }) {
   const [sending, setSending] = useState(false);
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 250);
+    return () => clearInterval(timer);
+  }, []);
+  const remaining = Math.max(0, Math.ceil((approval.expiresAt - now) / 1000));
   return (
     <section className="approval-card ui-card ui-stack">
       <header className="approval-heading">
         <strong>{text(approval.title)}</strong>
         <small className="ui-meta">{approval.source}</small>
+        <small className="ui-meta approval-countdown">{t('remaining', { seconds: remaining })}</small>
       </header>
       <pre className="code-block">{approval.message}</pre>
       <div className="approval-actions">
