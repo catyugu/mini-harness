@@ -1,41 +1,152 @@
-import type { ComponentType } from 'react';
+import type { ComponentType, FunctionComponent, ReactNode } from 'react';
 import type { en } from './common.ts';
 import type { LocalizedText } from '@mini-harness/plugin-api/descriptor';
 import type { Observable } from '@mini-harness/ui-runtime/observable';
 
-/** Plugins declare the data and composition semantics of the positions they own. */
+/** Each owner declares its slots through the children table of one registration. */
 export interface SlotMap {
-  'app.root': { kind: 'single' };
+  root: { kind: 'single'; scope: 'root' };
 }
+export interface SlotFactoryMap {}
 export type SlotName = keyof SlotMap & string;
-export type SlotKind = 'single' | 'list' | 'keyed';
-export type SlotOwnerProps<N extends SlotName> = SlotMap[N] extends { props: infer P } ? P : object;
-export interface SlotViewProps {
+export type SlotKind = 'single' | 'list' | 'keyed' | 'chain' | 'hoc';
+export type SlotNames<K extends SlotKind> = {
+  [N in SlotName]: SlotMap[N]['kind'] extends K ? N : never;
+}[SlotName];
+export type SlotScope = 'root' | 'session' | 'session-maybe';
+export type ViewScope = { readonly kind: 'root' } | { readonly kind: 'session'; readonly sessionId: string };
+interface ScopeValues {
+  root: Extract<ViewScope, { kind: 'root' }>;
+  session: Extract<ViewScope, { kind: 'session' }>;
+  'session-maybe': ViewScope;
+}
+export type ViewScopeOf<S extends SlotScope> = ScopeValues[S];
+export type SlotOwnerProps<N extends SlotName> = SlotMap[N] extends { props: infer P extends object }
+  ? P
+  : object;
+export type SlotScopeOf<N extends SlotName> = SlotMap[N] extends { scope: infer S extends SlotScope }
+  ? S
+  : never;
+export interface SlotViewProps<S extends SlotScope = SlotScope> {
   signal: AbortSignal;
+  scope: ViewScopeOf<S>;
 }
-export type SlotMetadata<N extends SlotName> = SlotMap[N] extends { metadata: infer M } ? M : never;
-export type SlotChildren = readonly SlotName[] | (() => readonly SlotName[]);
-export interface SlotView<P extends object = SlotViewProps, M = never> {
-  id: number;
-  key: string;
-  signal: AbortSignal;
-  children: SlotChildren;
-  metadata?: M;
-  View: ComponentType<P>;
+export type SlotMetadata<N extends SlotName> = SlotMap[N] extends { metadata: infer M } ? M : undefined;
+export type SlotEntryKey<N extends SlotName> = SlotMap[N] extends { keyProps: infer P }
+  ? keyof P & string
+  : string;
+export type SlotSpec<N extends SlotName = SlotName> = {
+  kind: SlotMap[N]['kind'];
+  scope: SlotScopeOf<N>;
+} & (SlotMap[N] extends { keyProps: infer P } ? { keys: readonly (keyof P & string)[] } : object);
+export type SlotChildren = { readonly [N in SlotName]?: SlotSpec<N> };
+export type SlotSource<S, Scope extends SlotScope = SlotScope> =
+  | Observable<S>
+  | ((scope: ViewScopeOf<Scope>, signal: AbortSignal) => Observable<S>);
+export type SlotKeyProps<N extends SlotName, K extends SlotEntryKey<N>> = SlotMap[N] extends {
+  keyProps: infer P;
 }
-export interface SlotOutlet<P extends object = SlotViewProps, M = never>
-  extends Observable<readonly SlotView<P, M>[]> {
-  readonly name: SlotName;
-  readonly kind: SlotKind;
-}
-export interface SlotOptions<N extends SlotName = SlotName> {
+  ? K extends keyof P
+    ? P[K]
+    : never
+  : object;
+export type SlotProps<N extends SlotName, K extends SlotEntryKey<N> = SlotEntryKey<N>> = SlotViewProps<
+  SlotScopeOf<N>
+> &
+  SlotOwnerProps<N> &
+  SlotKeyProps<N, K>;
+export type SlotComponentProps<
+  N extends SlotName,
+  M = never,
+  K extends SlotEntryKey<N> = SlotEntryKey<N>,
+> = SlotProps<N, K> &
+  (SlotMap[N]['kind'] extends 'chain' ? { matched: M } : object) &
+  (SlotMap[N]['kind'] extends 'hoc' ? { children: ReactNode } : object);
+type ContributionOptions<N extends SlotName> = {
   children?: SlotChildren;
-  metadata?: SlotMetadata<N>;
-  key?: string;
-  order?: number;
-  /** Higher priority wins for the same key. Equal priorities conflict. */
+  /** Higher priority wins; an equal priority in the same contribution cell conflicts. */
   priority?: number;
+} & (SlotMap[N] extends { metadata: infer M } ? { metadata: M } : { metadata?: never });
+export type ChainSlotOptions<N extends SlotName, S, M> = ContributionOptions<N> & {
+  id: string;
+  source?: SlotSource<S, SlotScopeOf<N>>;
+  select(owner: SlotProps<N>, snapshot: S): M | undefined;
+};
+export type SlotOptions<
+  N extends SlotName,
+  K extends SlotEntryKey<N> = SlotEntryKey<N>,
+> = ContributionOptions<N> &
+  (SlotMap[N]['kind'] extends 'single'
+    ? object
+    : SlotMap[N]['kind'] extends 'keyed'
+      ? { key: K }
+      : SlotMap[N]['kind'] extends 'hoc'
+        ? { id: string; key?: string; order?: number }
+        : { id: string; order?: number });
+
+export interface SlotView<P extends object = SlotViewProps, M = undefined> {
+  id: number;
+  identity: string;
+  key?: string;
+  order: number;
+  priority: number;
+  signal: AbortSignal;
+  children: readonly SlotOutlet<SlotViewProps, unknown>[];
+  metadata: M;
+  View: ComponentType<never>;
+  source?: SlotSource<unknown>;
+  select?(owner: P, snapshot: unknown): unknown;
 }
+export interface SlotOutlet<P extends object = SlotViewProps, M = undefined, N extends SlotName = SlotName>
+  extends Observable<readonly SlotView<P, M>[]> {
+  readonly name: N;
+  readonly kind: SlotKind;
+  readonly scope: SlotScope;
+  readonly signal: AbortSignal;
+}
+
+export type FactoryName = keyof SlotFactoryMap & string;
+export type FactoryProps<N extends FactoryName> = SlotFactoryMap[N] extends { props: infer P extends object }
+  ? P
+  : object;
+export type FactoryScope<N extends FactoryName> = SlotFactoryMap[N] extends {
+  scope: infer S extends SlotScope;
+}
+  ? S
+  : never;
+export type FactorySlots<N extends FactoryName> = SlotFactoryMap[N] extends {
+  slots: infer S extends Record<string, { scope: SlotScope; props?: object }>;
+}
+  ? S
+  : Record<never, never>;
+export type LocalProps<S> = S extends { props: infer P extends object } ? P : object;
+export type LocalScope<S> = S extends { scope: infer V extends SlotScope } ? V : never;
+export interface OccurrenceProps {
+  signal?: AbortSignal;
+  scope?: ViewScope;
+}
+export type FactoryComponents<N extends FactoryName> = {
+  [K in keyof FactorySlots<N>]: ComponentType<LocalProps<FactorySlots<N>[K]> & OccurrenceProps>;
+};
+export type FactoryLocalViews<N extends FactoryName> = {
+  [K in keyof FactorySlots<N>]: ComponentType<
+    LocalProps<FactorySlots<N>[K]> & SlotViewProps<LocalScope<FactorySlots<N>[K]>>
+  >;
+};
+export type FactoryViewProps<N extends FactoryName> = FactoryProps<N> &
+  SlotViewProps<FactoryScope<N>> & {
+    components: FactoryComponents<N>;
+  };
+export type FactoryOptions<N extends FactoryName> = {
+  scope: FactoryScope<N>;
+  children?: SlotChildren;
+  slots: {
+    [K in keyof FactorySlots<N>]: {
+      scope: LocalScope<FactorySlots<N>[K]>;
+      component: FactoryLocalViews<N>[K];
+    };
+  };
+};
 
 export type SnapshotSelector<T> = <S>(select: (snapshot: T) => S) => S;
 export type ObservableSource<T> = Observable<T> | (() => Observable<T>);
@@ -79,23 +190,32 @@ export interface PropsLocale<N extends LocaleNamespace> {
 declare module 'mini-harness/cordis' {
   interface Context {
     miniSlots: {
-      declare<N extends SlotName>(
+      outlet<N extends SlotName>(name: N): SlotOutlet<SlotProps<N>, SlotMetadata<N>, N>;
+      register<N extends SlotNames<'chain'>, S, M>(
         name: N,
-        kind: SlotMap[N]['kind'],
-      ): SlotOutlet<SlotViewProps & SlotOwnerProps<N>, SlotMetadata<N>>;
-      outlet<N extends SlotName>(name: N): SlotOutlet<SlotViewProps & SlotOwnerProps<N>, SlotMetadata<N>>;
-      register<N extends SlotName>(
-        name: N,
-        view: ComponentType<SlotViewProps & SlotOwnerProps<N>>,
-        options?: SlotOptions<N>,
+        view: ComponentType<SlotProps<N> & { matched: M }>,
+        options: ChainSlotOptions<N, S, M>,
       ): () => void;
-      /** Bindings own injected resources; the second argument supplies the stable view lifetime. */
+      register<N extends Exclude<SlotName, SlotNames<'chain'>>, K extends SlotEntryKey<N> = SlotEntryKey<N>>(
+        name: N,
+        view: ComponentType<SlotComponentProps<N, never, NoInfer<K>>>,
+        options: SlotOptions<N, K>,
+      ): () => void;
+      registerFactory<N extends FactoryName>(
+        name: N,
+        view: ComponentType<FactoryViewProps<N>>,
+        options: FactoryOptions<N>,
+      ): () => void;
+      factory<N extends FactoryName>(
+        name: N,
+        components?: Partial<FactoryLocalViews<N>>,
+      ): FunctionComponent<FactoryProps<N> & OccurrenceProps>;
+      /** Injection runs once per committed lifetime; owner publishes committed prop updates. */
       bind<P extends object, I extends Injection, N extends LocaleNamespace>(
-        inject: (owner: P, viewSignal: AbortSignal) => I,
+        inject: (owner: Observable<P>, viewSignal: AbortSignal) => I,
         View: ComponentType<P & BoundProps<I> & PropsLocale<N>>,
         namespace: N,
-        children?: SlotChildren,
-      ): ComponentType<P>;
+      ): FunctionComponent<P>;
       installLocale(locale: LocaleFace): void;
     };
   }

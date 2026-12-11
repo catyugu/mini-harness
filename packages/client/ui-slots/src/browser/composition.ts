@@ -1,16 +1,45 @@
-import { createContext, useLayoutEffect, useState } from 'react';
-import type { SlotChildren } from './api.ts';
+import { createContext, useLayoutEffect, useState, type ComponentType } from 'react';
+import type { SlotOutlet, SlotScope, SlotViewProps, ViewScope } from './api.ts';
 
-export const ChildSlots = createContext<{ children: SlotChildren; signal: AbortSignal } | undefined>(
-  undefined,
-);
+export interface Composition {
+  children: readonly SlotOutlet<SlotViewProps, unknown>[];
+  signal: AbortSignal;
+  scope: ViewScope;
+}
+export interface FactoryDefinition {
+  children: readonly SlotOutlet<SlotViewProps, unknown>[];
+  signal: AbortSignal;
+  id: number;
+  View: ComponentType<never>;
+  scope: SlotScope;
+  slots: Readonly<Record<string, { scope: SlotScope; component: ComponentType<never> }>>;
+}
 
-/** Renderer call sites provide a fixed set of parent lifetimes. Abandoned renders own no work. */
+export const ChildSlots = createContext<Composition | undefined>(undefined);
+export const rootScope: ViewScope = { kind: 'root' };
+
+export function resolveScope(kind: SlotScope, scope: ViewScope = rootScope): ViewScope {
+  if (kind === 'root') return rootScope;
+  if (scope.kind === 'session' && !scope.sessionId)
+    throw new Error('A session scope requires a session identity');
+  if (scope.kind !== 'root' && scope.kind !== 'session') throw new Error('Invalid view scope');
+  if (kind === 'session' && scope.kind !== 'session')
+    throw new Error('A session slot requires a session scope');
+  return scope;
+}
+
+export function scopeKey(scope: ViewScope) {
+  if (scope.kind === 'session') return 'session:' + scope.sessionId;
+  return 'root';
+}
+
+/** Abandoned renders acquire nothing; changing a parent lifetime revokes the committed occurrence. */
 export function useViewSignal(...parents: (AbortSignal | undefined)[]) {
   const [signal, setSignal] = useState<AbortSignal>();
   useLayoutEffect(() => {
     const lifetime = new AbortController();
-    setSignal(AbortSignal.any([lifetime.signal, ...parents.filter((parent) => parent !== undefined)]));
+    const signal = AbortSignal.any([lifetime.signal, ...parents.filter((parent) => parent !== undefined)]);
+    setSignal(signal);
     return () => lifetime.abort();
   }, parents);
   return signal;

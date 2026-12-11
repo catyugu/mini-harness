@@ -1,47 +1,54 @@
 # UI Slots
 
-UI Slots owns the Web application's React root and the selection and ordering of contributions. The root renders after the initial loader composition settles, so users cannot interact with a partially activated application. An outlet owner declares the outlet during activation. React mounts selected views and preserves component identity across ordinary updates.
+UI Slots owns the application's React root, declared composition positions, contribution selection and mounted view lifetimes. It does not own feature state. The root renders after initial Loader composition settles.
+
+## Declarations and contributions
+
+Owners augment `SlotMap` with a slot's `kind`, `scope`, owner `props`, optional `metadata` and optional keyed `keyProps`. The only builtin declaration is `root`. A parent registration's `children` table declares its positions atomically:
 
 ```tsx
-import type { Context } from 'mini-harness/cordis';
-
-export const inject = ['miniSlots'];
-
-export function apply(ctx: Context) {
-  ctx.miniSlots.register(
-    'app.root',
-    function ExampleLayout() {
-      return <main>Example layout</main>;
-    },
-    { key: 'layout', priority: 1 },
-  );
-}
+ctx.miniSlots.register('root', Layout, {
+  children: {
+    sidebar: { kind: 'single', scope: 'root' },
+    main: { kind: 'keyed', scope: 'session-maybe' },
+  },
+});
+ctx.miniSlots.register('sidebar', Sidebar, { priority: 10 });
+ctx.miniSlots.register('main', Conversation, { key: 'conversation' });
 ```
 
-Use `miniSlots.declare(name, kind)` to obtain the outlet snapshot and render it with `Slot` from `mini-harness/ui-slots/slot`. Use TypeScript module augmentation of `SlotMap` to declare feature outlets. A `single` outlet selects one key, a `list` outlet renders its ordered keys, and a `keyed` outlet selects the requested business key. The declaration owns kind and owner-prop types.
+`miniSlots.outlet(name)` retrieves a declared outlet for injection. Render it with `Slot` from `mini-harness/ui-slots/slot`. A handle does not grant render permission: only the parent or factory that declared that exact outlet may render it. Declarations cannot have competing owners or cycles. Failed child claims leave no partial subtree.
 
-The caller's Fiber owns both the declaration and each registration. A contribution may arrive before its outlet. Removing the outlet revokes its selected instances and preserves active registrations for a future outlet owner. Removing a registration restores the next eligible alternative. Higher priority wins for a key. Equal priorities for that key conflict. Order sorts selected contributions independently of priority.
+If an entry declares `metadata: M`, every contribution supplies that metadata and selected entries expose it as `M`. List occurrences can filter existing entries by stable id with `only="providers"` or `only={['general', 'providers']}`. Filtering preserves the canonical registry order, so section navigation and section contents share the same registered entries.
 
-A contribution declares the outlets it renders in `register(..., { children: [...] })`. Bound views used by a page or tab can declare the same children in the fourth argument to `bind`. Dynamic composition owners can supply a getter over their owned declaration list. Rendering an undeclared child outlet fails inside that view's error boundary. Child views inherit their ancestor's lifetime automatically; callers can also supply a narrower signal.
+| Kind     | Selection and identity                                                                                                                                                                                |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `single` | One cell; higher priority replaces the current contribution independently of component identity.                                                                                                      |
+| `list`   | One cell per required stable `id`; selected cells render by ascending `order`, then id.                                                                                                               |
+| `keyed`  | One cell per required `key`; `entryKey` dispatches it. `keyProps` narrows the corresponding registration and render props; its declaration supplies the allowed `keys`.                               |
+| `chain`  | Required `id` and pure `select(owner, snapshot)`; try higher priorities first, then id. The first result other than `undefined` exclusively renders with `matched`.                                   |
+| `hoc`    | One cell per `(key, id)`; omitted key matches all dispatches. An exact key replaces the wildcard with the same id. Ascending order is outermost first. Each layer receives the inner `children` once. |
 
-A view receives a signal that aborts as soon as its selected instance is withdrawn, its ancestor is revoked, or React unmounts it. Revocation and mounted lifetime remain distinct: replacing a parent immediately revokes descendants even before React finishes unmounting. Registration validates conflicts synchronously. A render error is reported through the browser error event and isolated to the affected view.
+Equal priorities within one cell conflict. Removing an overriding contribution restores the lower contribution. Empty or unmatched single/list/keyed/chain outlets render their explicit `fallback` or nothing. An empty hoc renders its owner children. Rendering adds no DOM wrapper, so inline positions remain valid inside paragraphs. Errors are isolated by the view boundary; a failing hoc layer falls back to its inner content.
 
-An outlet can declare a `metadata` type in `SlotMap`. Its contributions supply that metadata in registration options and the outlet exposes it with the selected view. The outlet owner interprets this data; the registry does not understand feature-specific grouping or presentation rules.
+A caller-owned registration may precede its declaration. It remains unmounted until the owner appears. Admission validates the declared kind and key domain. Withdrawing a declaration immediately revokes selected views and recursively withdraws descendant declarations. Foreign registration intents retain no acquired view resources and remain owned by their contributors; they are admitted again if the host returns. Disposing the contributor removes the intent as well. This allows independent plugin activation without YAML ordering or readiness services.
 
-See [UI Layout](../ui-layout/README.md) for application outlets and the [registry tests](tests/registry.test.ts) for selection and revocation.
+## Scope and reactive chains
 
-## Binding observables and locale
+A `Slot` inherits its containing scope or accepts an explicit `scope`. Root positions use `{ kind: 'root' }`; session positions require `{ kind: 'session', sessionId }`; session-maybe positions accept either. No renderer reads a globally selected session. Changing session identity ends the mounted occurrence, while ordinary owner props preserve it.
 
-Use `miniSlots.bind(inject, View, namespace)` during plugin setup. After React commits a mounted view, `inject(owner, viewSignal)` supplies business callbacks and `hooks` sources implementing `getSnapshot` / `subscribe`. `owner.signal` belongs to that committed binding: acquire descriptor-dependent resources with this signal. A replacement binding acquires its resources before releasing the previous binding, so the same resource remains shared across ordinary prop changes. Rendered props and injected actions always come from the same committed binding. Suspended or abandoned renders acquire nothing; injection failure, replacement and unmount revoke the corresponding resources.
+A chain can provide `source: Observable<S>` or `(scope, signal) => Observable<S>`. The latter acquires a scoped source after commit. Its readonly snapshots feed `select(owner, snapshot)`; source changes trigger one central election. A source may represent pending or failed asynchronous data, and the selector decides whether that state takes over or leaves the owner fallback. No candidate mounts before selection. Acquired sources end with the occurrence or contribution, including hidden candidates. Domain resources and settlement remain with their owners.
 
-The second argument, `viewSignal`, remains stable across owner-prop updates and is also the signal passed to the React view and inherited by child outlets. Use it for state whose identity is the entire view, such as a tab's expansion intent or one task's incremental output cursor; the React key or parent signal must represent that identity. Updating an active flag or streamed content retains local UI state. StrictMode cleanup still revokes the old mounted lifetime. A model following a changing selection uses `ResourceProvider.follow` to replace its lease without remounting the view.
+## Reusable factories
 
-The Renderer turns each source into a typed `useName(selector)` hook, owns the underlying subscription and injects the namespace's `t` plus `text(LocalizedText)`. The wrapped component receives no Context or source service. Namespaces augment `LocaleNamespaceMap`, so unavailable translation keys are type errors.
+Owners augment `SlotFactoryMap` with `scope`, `props` and optional `slots` describing local component positions. `registerFactory(name, View, { scope, children, slots })` provides one definition. Each local position supplies `{ scope, component }`, its owner-defined default. The factory's View receives `components.<name>` and supplies that local component's business props.
 
-Each subscription compares the selected snapshot with `Object.is`, so updating an unrelated source field does not rerender a consumer whose selected value retains identity. The renderer also caches a selector result for an unchanged source snapshot, including object results. Select an existing stable part of a source rather than allocating a new object to represent an unchanged value. Locale invalidation re-renders text without replacing Slot instances or losing local drafts. The generic Slot component is the only outlet renderer; Feature code must not create another hook bridge, subscription adapter or root.
+A consumer calls `miniSlots.factory(name, localOverrides?)` during plugin composition. The result is a reusable React function component. Overrides are partial; omitted positions retain their defaults. Each rendered occurrence has separate state, scope and lifetime, and local components inherit those boundaries. A definition's ordinary named children use the same slot registry and render authorization. Definition removal revokes every occurrence and child declaration. Plain controls remain directly imported React components.
 
-The existing [rendering scenarios](../../../test/browser/rendering.spec.ts) verify commit-only acquisition, prop-driven resource replacement without remounting UI state, selected-snapshot updates, inherited child revocation and cleanup, alongside Markdown rendering.
+## Observable and locale binding
 
-## 渲染器职责
+`miniSlots.bind(inject, View, namespace)` calls `inject(owner, signal)` once after an occurrence commits. `owner` is an `Observable<P>` of committed owner props, and `signal` owns that binding. Callbacks read `owner.getSnapshot()` when invoked. Use the existing `ResourceProvider.follow` when resource descriptors change with owner props; subscribe through the binding lifetime for activation changes. Prop updates do not rerun injection, restart resources or discard local view state. Abandoned renders acquire nothing; injection failure, replacement and unmount release acquired resources.
 
-Slot 的拥有者声明 single、list 或 keyed 语义及 props 类型，注册者声明稳定键、优先级和顺序。Renderer 统一处理选择、订阅、错误隔离及生命周期。`miniSlots.bind` 把只读 observable 变为选择器 hook，同时注入功能命名空间的翻译函数和静态双语文本解析器。组件只处理业务 props 和回调。语言切换只更新文本，不替换实例或清空草稿。
+The injection returns command callbacks and optional `hooks` sources. Each source becomes a typed `useName(selector)` hook. The renderer subscribes only to the selected snapshot, compares with `Object.is`, and caches selection for unchanged source snapshots. The wrapped view receives current committed owner props, injected callbacks, the namespace's `t`, `text(LocalizedText)` and `formatError`. It receives no Context or service. Locale changes update text without replacing occurrences or drafts.
+
+See [registry tests](tests/registry.test.ts) for admission, replacement, atomic declaration failure and recursive lifetime; the [composition fixture](tests/composition.fixture.tsx) runs in the existing browser rendering suite and checks committed resources, independent sessions, chain election, hoc order, default and overridden factory locals, and cleanup.

@@ -37,7 +37,7 @@ A service needs either domain ownership or a real replacement/composition bounda
 
 ## Contributions and scope
 
-- A slot has one declaration owner and explicit child outlets. Contributions provide data and action callbacks; do not pass business Components or `ReactNode` across plugin contracts. Revoking a contribution prevents new mounting; mounted views still complete their own disposal.
+- A registration or reusable factory atomically declares the child outlets it owns and may render. Contributions provide data and action callbacks; factory local component positions are the explicit exception to passing business Components across plugin contracts. The contributor owns registration intent; the declaration owns render admission. Withdrawal revokes mounted resources recursively, while foreign intents can be admitted if the host returns.
 - Domain registries own contribution identity, selection, ordering and conflicts. Bind ordinary registrations directly to the caller with native effects; do not wrap an already-owned registration in another effect. Use an explicitly owned effect when the resource must settle before registration withdrawal.
 - A contribution to another Fiber disappears when either activation ends. Pass the contributor explicitly when caller tracing identifies only the target. Early removal must revoke admission and be safe with ordinary disposal. Do not cache stale bindings or introduce a universal registry.
 - Application, workspace, session, run and view lifetimes are distinct. Use Cordis Context and isolation; the domain owner defines resource ancestry. Service inheritance is not contribution selection, and scope routing is not authorization.

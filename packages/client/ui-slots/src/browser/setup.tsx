@@ -4,9 +4,9 @@ import { SlotRegistry } from './registry.ts';
 import { Slot } from './slot.tsx';
 
 function setup(ctx: Context) {
-  const registry = new SlotRegistry();
+  const registry = new SlotRegistry(ctx.fiber.signal);
   ctx.provide('miniSlots', Service.track(registry));
-  const outlet = ctx.miniSlots.declare('app.root', 'single');
+  const outlet = ctx.miniSlots.outlet('root');
   const report = (error: unknown) => {
     console.error('Browser view failed', error);
     ctx.emit('browser/error', error instanceof Error ? error : new Error(String(error)));

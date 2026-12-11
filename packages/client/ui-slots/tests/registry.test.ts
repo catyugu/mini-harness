@@ -4,121 +4,208 @@ import { Context, Service } from 'mini-harness/cordis';
 import type { SlotOutlet } from '../src/browser/api.ts';
 import { SlotRegistry } from '../src/browser/registry.ts';
 
+declare module '../src/browser/api.ts' {
+  interface SlotMap {
+    'test.parent': { kind: 'single'; scope: 'root' };
+    'test.list': { kind: 'list'; scope: 'root'; metadata: { title: string } };
+    'test.child': { kind: 'list'; scope: 'root' };
+    'test.grandchild': { kind: 'single'; scope: 'root' };
+    'test.conflict': { kind: 'single'; scope: 'root' };
+    'test.keyed': {
+      kind: 'keyed';
+      scope: 'root';
+      keyProps: { text: { text: string }; count: { count: number } };
+    };
+    'test.chain': { kind: 'chain'; scope: 'session' };
+    'test.hoc': { kind: 'hoc'; scope: 'root' };
+  }
+}
 function ViewA() {
   return null;
 }
-
 function ViewB() {
   return null;
 }
-
 function ViewC() {
   return null;
 }
 
 function setup() {
   const ctx = new Context();
-  ctx.provide('miniSlots', Service.track(new SlotRegistry()));
+  ctx.provide('miniSlots', Service.track(new SlotRegistry(ctx.fiber.signal)));
   return ctx;
 }
 
-test('slot contributions survive replacement of their outlet owner and follow their caller Fiber', async () => {
+function declareParent(ctx: Context) {
+  return ctx.miniSlots.register('root', ViewA, {
+    children: { 'test.parent': { kind: 'single', scope: 'root' } },
+  });
+}
+
+test('declaration admission preserves foreign contributions across owner withdrawal and return', async () => {
   const ctx = setup();
-  const contributor = ctx.inject(['miniSlots'], (caller) => {
-    caller.miniSlots.register('sidebar.actions', ViewA, { order: 20 });
+  const foreign = ctx.inject(['miniSlots'], (caller) => {
+    caller.miniSlots.register('test.child', ViewB, {
+      id: 'foreign',
+      children: { 'test.grandchild': { kind: 'single', scope: 'root' } },
+    });
+    caller.miniSlots.register('test.grandchild', ViewC, {});
   });
-  await contributor;
-  const remove = ctx.miniSlots.register('sidebar.actions', ViewB, { order: 5 });
-
-  let outlet!: SlotOutlet;
-  const owner = ctx.inject(['miniSlots'], (caller) => {
-    outlet = caller.miniSlots.declare('sidebar.actions', 'list');
-  });
-  await owner;
-  const selected = outlet.getSnapshot();
-  assert.deepEqual(
-    selected.map(({ View }) => View),
-    [ViewB, ViewA],
-  );
-  await owner.dispose();
-  assert.deepEqual(outlet.getSnapshot(), []);
-  assert.ok(selected.every(({ signal }) => signal.aborted));
-
-  const replacement = ctx.miniSlots.declare('sidebar.actions', 'list');
-  assert.deepEqual(
-    replacement.getSnapshot().map(({ View }) => View),
-    [ViewB, ViewA],
-  );
-  assert.ok(replacement.getSnapshot().every(({ signal }) => !signal.aborted));
-
+  await foreign;
+  assert.throws(() => ctx.miniSlots.outlet('test.child'), /Undeclared/);
+  declareParent(ctx);
+  const declare = () =>
+    ctx.miniSlots.register('test.parent', ViewA, {
+      children: { 'test.child': { kind: 'list', scope: 'root' } },
+    });
+  const remove = declare();
+  const child = ctx.miniSlots.outlet('test.child');
+  const grandchild = ctx.miniSlots.outlet('test.grandchild');
+  const original = child.getSnapshot()[0]!;
+  const deep = grandchild.getSnapshot()[0]!;
+  assert.equal(original.View, ViewB);
   remove();
-  assert.deepEqual(
-    replacement.getSnapshot().map(({ View }) => View),
-    [ViewA],
+  assert.ok(
+    child.signal.aborted && grandchild.signal.aborted && original.signal.aborted && deep.signal.aborted,
   );
-  await contributor.dispose();
-  assert.deepEqual(replacement.getSnapshot(), []);
-  await ctx.fiber.dispose();
-});
-
-test('single outlet rejects conflicting owners and contributions at the registration boundary', async () => {
-  const ctx = setup();
-  const slots = ctx.miniSlots;
-  slots.register('app.body', ViewA);
-  const remove = slots.register('app.body', ViewB);
-  assert.throws(() => slots.declare('app.body', 'single'), /Multiple entries/);
-  remove();
-  const outlet = slots.declare('app.body', 'single');
-  const first = outlet.getSnapshot();
-  const [selected] = first;
-  assert.ok(selected);
-  assert.equal(selected.View, ViewA);
-  assert.throws(() => slots.declare('app.body', 'single'), /Duplicate slot owner/);
-  assert.throws(() => slots.register('app.body', ViewC), /Multiple entries/);
-  assert.throws(() => slots.register('app.body', ViewA), /Conflicting contribution priority/);
-  assert.equal(outlet.getSnapshot(), first);
-  assert.equal(selected.signal.aborted, false);
-  await ctx.fiber.dispose();
-});
-
-test('priority changes reset only the replaced instance and publish after revocation', async () => {
-  const ctx = setup();
-  const slots = ctx.miniSlots;
-  const outlet = slots.declare('sidebar.primary', 'list');
-  const removeA = slots.register('sidebar.primary', ViewA, { key: 'action', order: 5 });
-  const removeB = slots.register('sidebar.primary', ViewB, { order: 10 });
-  const initial = outlet.getSnapshot();
-  const [original, other] = initial;
-  assert.ok(original && other);
-  const notifications: boolean[] = [];
-  const unsubscribe = outlet.subscribe(() => notifications.push(original.signal.aborted));
-
-  const removeIgnored = slots.register('sidebar.primary', ViewC, { key: 'action', priority: -1 });
-  assert.equal(outlet.getSnapshot(), initial);
-  removeIgnored();
-  assert.equal(outlet.getSnapshot(), initial);
-  const removeReplacement = slots.register('sidebar.primary', ViewC, {
-    key: 'action',
-    order: 20,
-    priority: 1,
-  });
-  const [sibling, replacement] = outlet.getSnapshot();
-  assert.equal(sibling, other);
-  assert.ok(replacement);
-  assert.equal(replacement.View, ViewC);
-  assert.deepEqual(notifications, [true]);
-  removeReplacement();
-  assert.ok(replacement.signal.aborted);
-  const [restored, untouched] = outlet.getSnapshot();
-  assert.ok(restored);
-  assert.equal(restored.View, ViewA);
+  assert.deepEqual(child.getSnapshot(), []);
+  assert.throws(() => ctx.miniSlots.outlet('test.grandchild'), /Undeclared/);
+  const removeAgain = declare();
+  const restored = ctx.miniSlots.outlet('test.child').getSnapshot()[0]!;
+  assert.equal(restored.View, ViewB);
   assert.notEqual(restored.id, original.id);
-  assert.equal(untouched, sibling);
+  assert.equal(ctx.miniSlots.outlet('test.grandchild').getSnapshot()[0]!.View, ViewC);
+  removeAgain();
+  await foreign.dispose();
+  declare();
+  assert.deepEqual(ctx.miniSlots.outlet('test.child').getSnapshot(), []);
+  assert.throws(() => ctx.miniSlots.outlet('test.grandchild'), /Undeclared/);
+  await ctx.fiber.dispose();
+});
 
-  unsubscribe();
-  removeA();
-  removeB();
-  assert.deepEqual(notifications, [true, true]);
-  assert.deepEqual(outlet.getSnapshot(), []);
+test('priority replaces a single contribution independently of component identity and restores its subtree', async () => {
+  const ctx = setup();
+  declareParent(ctx);
+  ctx.miniSlots.register('test.parent', ViewA, {
+    children: { 'test.child': { kind: 'list', scope: 'root' } },
+  });
+  ctx.miniSlots.register('test.child', ViewB, { id: 'child' });
+  const outlet = ctx.miniSlots.outlet('test.parent');
+  const original = outlet.getSnapshot()[0]!;
+  assert.throws(() => ctx.miniSlots.register('test.parent', ViewC, {}), /Conflicting contribution/);
+  const revoked: boolean[] = [];
+  outlet.subscribe(() => revoked.push(original.signal.aborted));
+  const replace = ctx.miniSlots.register('test.parent', ViewC, { priority: 10 });
+  const replacement = outlet.getSnapshot()[0]!;
+  assert.equal(replacement.View, ViewC);
+  assert.deepEqual(revoked, [true]);
+  assert.equal(ctx.miniSlots.outlet('test.child').getSnapshot()[0]!.View, ViewB);
+  replace();
+  assert.ok(replacement.signal.aborted);
+  assert.equal(outlet.getSnapshot()[0]!.View, ViewA);
+  assert.notEqual(outlet.getSnapshot()[0]!.id, original.id);
+  await ctx.fiber.dispose();
+});
+
+test('display order is deterministic and a cell replacement does not revoke unrelated contributions', async () => {
+  const ctx = setup();
+  ctx.miniSlots.register('root', ViewA, { children: { 'test.list': { kind: 'list', scope: 'root' } } });
+  ctx.miniSlots.register('test.list', ViewB, { id: 'z', order: 10, metadata: { title: 'Z' } });
+  ctx.miniSlots.register('test.list', ViewA, { id: 'a', order: 10, metadata: { title: 'A' } });
+  if (false) {
+    // @ts-expect-error A slot with required metadata cannot register an untitled entry.
+    ctx.miniSlots.register('test.list', ViewA, { id: 'untitled' });
+  }
+  const outlet = ctx.miniSlots.outlet('test.list');
+  assert.deepEqual(
+    outlet.getSnapshot().map(({ identity }) => identity),
+    ['a', 'z'],
+  );
+  const [first, other] = outlet.getSnapshot();
+  const title: string = first!.metadata.title;
+  assert.equal(title, 'A');
+  const replacement = ctx.miniSlots.register('test.list', ViewC, {
+    id: 'a',
+    priority: 1,
+    order: 20,
+    metadata: { title: 'Replacement' },
+  });
+  assert.equal(outlet.getSnapshot()[0], other);
+  assert.ok(first!.signal.aborted);
+  replacement();
+  assert.equal(outlet.getSnapshot()[1], other);
+  await ctx.fiber.dispose();
+});
+
+test('failed child claims roll back atomically, including cycles and shadowed descendant owners', async () => {
+  const ctx = setup();
+  declareParent(ctx);
+  ctx.miniSlots.register('test.conflict', ViewB, {
+    children: { 'test.child': { kind: 'list', scope: 'root' } },
+  });
+  assert.throws(
+    () =>
+      ctx.miniSlots.register('test.parent', ViewA, {
+        children: {
+          'test.child': { kind: 'list', scope: 'root' },
+          'test.conflict': { kind: 'single', scope: 'root' },
+        },
+      }),
+    /Duplicate slot owner/,
+  );
+  assert.throws(() => ctx.miniSlots.outlet('test.child'), /Undeclared/);
+  assert.throws(() => ctx.miniSlots.outlet('test.conflict'), /Undeclared/);
+  assert.deepEqual(ctx.miniSlots.outlet('test.parent').getSnapshot(), []);
+  const pendingCycle = ctx.miniSlots.register('test.child', ViewA, {
+    id: 'cycle',
+    children: { 'test.parent': { kind: 'single', scope: 'root' } },
+  });
+  assert.throws(
+    () =>
+      ctx.miniSlots.register('test.parent', ViewA, {
+        children: { 'test.child': { kind: 'list', scope: 'root' } },
+      }),
+    /Duplicate slot owner/,
+  );
+  pendingCycle();
+  const remove = ctx.miniSlots.register('test.parent', ViewA, {
+    children: { 'test.child': { kind: 'list', scope: 'root' } },
+  });
+  ctx.miniSlots.register('test.child', ViewB, { id: 'replacement', priority: 1 });
+  remove();
+  assert.throws(() => ctx.miniSlots.outlet('test.child'), /Undeclared/);
+  await ctx.fiber.dispose();
+});
+
+test('keyed dispatch validates declared keys and preserves distinct prop contracts', async () => {
+  const ctx = setup();
+  ctx.miniSlots.register('root', ViewA, {
+    children: { 'test.keyed': { kind: 'keyed', scope: 'root', keys: ['text', 'count'] } },
+  });
+  ctx.miniSlots.register(
+    'test.keyed',
+    ({ text }) => {
+      assert.equal(typeof text, 'string');
+      return null;
+    },
+    { key: 'text' },
+  );
+  ctx.miniSlots.register(
+    'test.keyed',
+    ({ count }) => {
+      assert.equal(typeof count, 'number');
+      return null;
+    },
+    { key: 'count' },
+  );
+  assert.throws(() => {
+    // @ts-expect-error JavaScript callers are validated against the same key domain.
+    ctx.miniSlots.register('test.keyed', ViewA, { key: 'missing' });
+  }, /Invalid keyed slot key/);
+  const outlet: SlotOutlet = ctx.miniSlots.outlet('test.keyed');
+  assert.deepEqual(
+    outlet.getSnapshot().map(({ key }) => key),
+    ['count', 'text'],
+  );
   await ctx.fiber.dispose();
 });

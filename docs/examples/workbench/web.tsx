@@ -65,9 +65,9 @@ export function apply(ctx: Context) {
   });
   const { miniComposer: composer, miniSessions: sessions } = ctx;
   ctx.miniSlots.register(
-    'app.root',
+    'root',
     ctx.miniSlots.bind(
-      (_: SlotViewProps) => ({
+      () => ({
         hooks: { draft: composer, session: sessions.current },
         send: () => void composer.send(),
         setText: (text: string) => composer.setText(text),
@@ -75,6 +75,6 @@ export function apply(ctx: Context) {
       Workbench,
       'example-workbench',
     ),
-    { key: 'layout' },
+    { priority: 10 },
   );
 }

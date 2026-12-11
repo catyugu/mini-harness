@@ -220,7 +220,7 @@ async function checkPackage() {
         interface Context { example: { greet(name: string): string } }
       }
       declare module 'mini-harness/ui-slots' {
-        interface SlotMap { 'example.panel': { kind: 'single' } }
+        interface SlotMap { 'example.panel': { kind: 'single'; scope: 'root' } }
       }
       declare const ctx: Context;
       declare const View: ComponentType<SlotViewProps>;
@@ -273,9 +273,12 @@ async function checkPackage() {
       };
       ctx.harnessUpgrades.register('/api/example/updates', upgrade);
 
-      ctx.miniSlots.register('example.panel', View, { key: 'example' });
+      ctx.miniSlots.register('root', View, {
+        children: { 'example.panel': { kind: 'single', scope: 'root' } }
+      });
+      ctx.miniSlots.register('example.panel', View, {});
       // @ts-expect-error The contribution must be a React component.
-      ctx.miniSlots.register('sidebar.primary', 'example', { key: 'example' });
+      ctx.miniSlots.register('example.panel', 'example', {});
       const tabs: RightTabsPort = ctx.miniTabs;
       const preview = tabs.register('example.preview', {
         title: (name: string) => ({ en: name }),

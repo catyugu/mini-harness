@@ -1,5 +1,6 @@
 import { expectPresent } from '../support/required.ts';
 import { expect } from '@playwright/test';
+import { buildSync } from 'esbuild';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { checkpointFixture } from '../support/mock-provider.ts';
 import { join } from 'node:path';
@@ -94,195 +95,73 @@ test('renders and freezes Markdown blocks across streamed chunks', async ({ page
   });
 });
 
-test('binds committed views, selects snapshots and inherits child slot lifetimes', async ({
-  page,
-  launch,
-}) => {
-  const { host } = await launch();
-  await page.goto(host.url);
-  const result = await page.evaluate(
-    async ({ binding, slots }) => {
-      const { createElement, StrictMode, Suspense, useState } = await import('react');
-      const { createRoot } = await import('react-dom/client');
-      const { bindView } = await import(binding);
-      const { Slot } = await import(slots);
-      const container = document.createElement('div');
-      document.body.append(container);
-      const root = createRoot(container);
-      const settle = () =>
-        new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
-      const notifications = new Set<() => void>();
-      let snapshot = { selected: { text: 'Initial' }, unrelated: 0 };
-      const source = {
-        getSnapshot: () => snapshot,
-        subscribe(notify: () => void) {
-          notifications.add(notify);
-          return () => {
-            notifications.delete(notify);
-          };
-        },
-      };
-      const acquired: AbortSignal[] = [];
-      const leases = new Map<string, number>();
-      const localeSnapshot = { revision: 0 };
-      let renders = 0;
-      let paired = true;
-      let viewSignal: AbortSignal | undefined;
-      let injectedViewSignal: AbortSignal | undefined;
-      const Bound = bindView(
-        ({ signal, resource }: { signal: AbortSignal; resource: string }, view: AbortSignal) => {
-          injectedViewSignal = view;
-          acquired.push(signal);
-          leases.set(resource, (leases.get(resource) ?? 0) + 1);
-          signal.addEventListener('abort', () => leases.set(resource, leases.get(resource)! - 1), {
-            once: true,
-          });
-          return { hooks: { status: source }, bindingResource: resource };
-        },
-        ({
-          signal,
-          resource,
-          bindingResource,
-          useStatus,
-        }: {
-          signal: AbortSignal;
-          resource: string;
-          bindingResource: string;
-          useStatus: <T>(select: (value: typeof snapshot) => T) => T;
-        }) => {
-          renders++;
-          paired &&= resource === bindingResource;
-          viewSignal = signal;
-          const [local, setLocal] = useState(0);
-          return createElement(
-            'span',
-            { 'data-local': local, onClick: () => setLocal(local + 1) },
-            useStatus((value) => value.selected).text,
-          );
-        },
-        {
-          namespace: 'common',
-          face: {
-            getSnapshot: () => localeSnapshot,
-            subscribe: () => () => {},
-            bind: () => (key: string) => key,
-            resolveText: (value: string) => value,
-            formatError: String,
-          },
-        },
-      );
-      function Pending(): never {
-        throw new Promise(() => {});
-      }
-      const lifetime = new AbortController();
-      root.render(
-        createElement(
-          Suspense,
-          { fallback: null },
-          createElement(Bound, { signal: lifetime.signal, resource: 'A' }),
-          createElement(Pending),
-        ),
-      );
-      await settle();
-      const abandonedAcquisitions = acquired.length;
-      root.render(
-        createElement(StrictMode, null, createElement(Bound, { signal: lifetime.signal, resource: 'A' })),
-      );
-      await settle();
-      const committedRenders = renders;
-      snapshot = { ...snapshot, unrelated: 1 };
-      for (const notify of notifications) notify();
-      await settle();
-      const unrelatedRenders = renders - committedRenders;
-      snapshot = { ...snapshot, selected: { text: 'Changed' } };
-      for (const notify of notifications) notify();
-      await settle();
-      const selectedText = container.textContent;
-      container.querySelector('span')!.click();
-      await settle();
-      const beforeReplacement = viewSignal;
-      root.render(
-        createElement(StrictMode, null, createElement(Bound, { signal: lifetime.signal, resource: 'B' })),
-      );
-      await settle();
-      const replacement = {
-        leases: Object.fromEntries(leases),
-        local: container.querySelector('span')!.dataset.local,
-        stableView: viewSignal === beforeReplacement && injectedViewSignal === viewSignal,
-        paired,
-      };
-
-      const ancestor = new AbortController();
-      let descendant: AbortSignal | undefined;
-      const childViews = [
-        {
-          id: 2,
-          key: 'child',
-          signal: new AbortController().signal,
-          children: [],
-          View: ({ signal }: { signal: AbortSignal }) => {
-            descendant = signal;
-            return null;
-          },
-        },
-      ];
-      const child = {
-        name: 'dialog.root',
-        kind: 'list',
-        getSnapshot: () => childViews,
-        subscribe: () => () => {},
-      };
-      const parentViews = [
-        {
-          id: 1,
-          key: 'parent',
-          signal: ancestor.signal,
-          children: ['dialog.root'],
-          View: () => createElement(Slot, { outlet: child }),
-        },
-      ];
-      root.render(
-        createElement(
-          StrictMode,
-          null,
-          createElement(Slot, {
-            outlet: {
-              name: 'app.root',
-              kind: 'single',
-              getSnapshot: () => parentViews,
-              subscribe: () => () => {},
-            },
-          }),
-        ),
-      );
-      await settle();
-      ancestor.abort();
-      const childRevoked = descendant?.aborted;
-      root.unmount();
-      container.remove();
-      return {
-        abandonedAcquisitions,
-        unrelatedRenders,
-        selectedText,
-        replacement,
-        childRevoked,
-        subscriptions: notifications.size,
-        released: acquired.length > 0 && acquired.every((signal) => signal.aborted),
-      };
-    },
-    {
-      binding: '/packages/client/ui-slots/src/browser/bind.js',
-      slots: '/packages/client/ui-slots/src/browser/slot.js',
-    },
-  );
-  expect(result).toEqual({
-    abandonedAcquisitions: 0,
-    unrelatedRenders: 0,
-    selectedText: 'Changed',
-    replacement: { leases: { A: 0, B: 1 }, local: '1', stableView: true, paired: true },
-    childRevoked: true,
-    subscriptions: 0,
-    released: true,
+test('composes scoped slots and factory occurrences with committed resource ownership', async ({ page }) => {
+  const bundle = buildSync({
+    entryPoints: ['packages/client/ui-slots/tests/composition.fixture.tsx'],
+    bundle: true,
+    platform: 'browser',
+    format: 'iife',
+    write: false,
+  });
+  await page.setContent('<div id="viewRoot"></div>');
+  await page.addScriptTag({
+    content: expectPresent(bundle.outputFiles[0], 'composition fixture bundle').text,
+  });
+  await expect(page.getByText('Suspended', { exact: true })).toBeVisible();
+  expect(await page.evaluate(() => window.slotFixture.stats().acquisitions)).toBe(0);
+  await expect(page.getByTestId('first')).toHaveText('first:one:0');
+  await expect(page.getByTestId('second')).toHaveText('second:one:0');
+  await expect(page.getByText('Unselected detail', { exact: true })).toHaveCount(0);
+  await expect(page.getByTestId('inline')).toHaveText('inline:2');
+  await expect(page.getByTestId('inline').locator(':scope > span')).toHaveCount(2);
+  await expect(page.getByText('third:two:alternate', { exact: true })).toBeVisible();
+  await page.getByTestId('first').click();
+  await expect(page.getByTestId('first')).toHaveText('first:one:1');
+  await expect(page.getByTestId('second')).toHaveText('second:one:0');
+  await expect(
+    page.locator('[data-layer="exact"] > [data-layer="inner"] > [data-testid="wrapped"]'),
+  ).toHaveCount(1);
+  await expect(page.getByTestId('wrapped')).toHaveCount(1);
+  await page.evaluate(() => window.slotFixture.exactWrapper());
+  await expect(
+    page.locator('[data-layer="wildcard"] > [data-layer="inner"] > [data-testid="wrapped"]'),
+  ).toHaveCount(1);
+  await page.evaluate(() => window.slotFixture.commit());
+  await expect(page.getByTestId('resource')).toHaveText('A:A:0');
+  await page.getByTestId('resource').click();
+  await page.evaluate(() => window.slotFixture.resource('B'));
+  await expect(page.getByTestId('resource')).toHaveText('B:B:1');
+  await page.getByTestId('resource').click();
+  expect(await page.evaluate(() => window.slotFixture.stats())).toMatchObject({
+    acquisitions: 1,
+    liveBindings: 1,
+    clicked: 'B',
+    loads: ['A', 'B'],
+  });
+  await page.evaluate(() => window.slotFixture.request('one', 'confirm'));
+  await expect(page.getByRole('button', { name: 'Answer:one:confirm' })).toBeVisible();
+  await expect(page.getByText('Composer:one', { exact: true })).toHaveCount(0);
+  await expect(page.getByText('Composer:two', { exact: true })).toBeVisible();
+  await page.evaluate(() => window.slotFixture.request('two', 'different'));
+  await expect(page.getByRole('button', { name: 'Answer:two:different' })).toBeVisible();
+  await page.evaluate(() => window.slotFixture.request('one', 'urgent decision'));
+  await expect(page.getByRole('button', { name: 'Urgent:one:urgent decision' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Answer:one:urgent decision' })).toHaveCount(0);
+  await page.evaluate(() => window.slotFixture.request('one'));
+  await expect(page.getByText('Composer:one', { exact: true })).toBeVisible();
+  await page.evaluate(() => window.slotFixture.host(false));
+  await expect(page.locator('main')).toHaveCount(0);
+  expect(await page.evaluate(() => window.slotFixture.stats())).toMatchObject({
+    liveBindings: 0,
+    liveSources: 0,
+  });
+  await page.evaluate(() => window.slotFixture.host(true));
+  await expect(page.getByRole('button', { name: 'Answer:two:different' })).toBeVisible();
+  await expect(page.getByText('Composer:one', { exact: true })).toBeVisible();
+  await page.evaluate(() => window.slotFixture.dispose());
+  expect(await page.evaluate(() => window.slotFixture.stats())).toMatchObject({
+    liveBindings: 0,
+    liveSources: 0,
   });
 });
 

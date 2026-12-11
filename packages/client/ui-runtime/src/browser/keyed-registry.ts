@@ -25,6 +25,14 @@ export class KeyedRegistry<Key, Value> {
     return this.entries.size;
   }
 
+  *all() {
+    for (const entries of this.entries.values()) for (const entry of entries) yield entry.value;
+  }
+
+  clear() {
+    this.entries.clear();
+  }
+
   *values() {
     for (const key of this.entries.keys()) yield this.get(key)!;
   }
