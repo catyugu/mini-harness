@@ -1,11 +1,11 @@
 import { Slot } from '@mini-harness/ui-slots/browser/slot';
-import { Fragment, useCallback, useLayoutEffect, useMemo, useRef } from 'react';
+import { Fragment, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Context } from 'mini-harness/cordis';
 import type { ViewMessage } from '@mini-harness/conversation/message';
 import type { LiveRecord, RunTermination, InputMessage } from '@mini-harness/conversation/stream';
 import { bindMarkdownNavigation, workspaceLinkIcon } from '@mini-harness/workspaces/navigation';
 import type { PreviewResource } from '@mini-harness/file-preview/preview';
-import { Icon } from '@mini-harness/ui-components';
+import { Icon, IconButton } from '@mini-harness/ui-components';
 import type { StoredAttachment } from '@mini-harness/input/message';
 import type { MountMarkdown, MarkdownRenderer } from '@mini-harness/ui-markdown';
 import type {
@@ -345,18 +345,21 @@ export function registerHistory(ctx: Context) {
         const messages = useRef<HTMLDivElement>(null);
         const resultEnd = useRef<HTMLSpanElement>(null);
         const result = terminalResult(run);
-        const following = useRef(true);
+        const [following, setFollowing] = useState(true);
         const followedOffset = useRef<number>(undefined);
         const scroll = useCallback(() => {
-          const view = viewport.current;
-          if (following.current && view?.clientHeight) {
+          const view = viewport.current!;
+          if (view.clientHeight) {
             view.scrollTop = view.scrollHeight;
             followedOffset.current = view.scrollTop;
           }
         }, []);
+        const returnToBottom = useCallback(() => {
+          setFollowing(true);
+          scroll();
+        }, [scroll]);
 
         useLayoutEffect(() => {
-          const parent = viewport.current!;
           const content = messages.current!;
           const lifetime = new AbortController();
           const own = AbortSignal.any([signal, lifetime.signal]);
@@ -368,25 +371,28 @@ export function registerHistory(ctx: Context) {
             report,
             labels: { invalidLink: t('invalidLink'), anchorsUnsupported: t('anchorsUnsupported') },
           });
-          const resize = new ResizeObserver(scroll);
-          resize.observe(parent);
-          resize.observe(content);
-          return () => {
-            lifetime.abort();
-            resize.disconnect();
-          };
-        }, [signal, scroll, localeRevision]);
+          return () => lifetime.abort();
+        }, [signal, localeRevision]);
 
         useLayoutEffect(() => {
-          following.current = true;
-          scroll();
-        }, [visitSignal, scroll]);
+          const parent = viewport.current!;
+          const resize = new ResizeObserver(() => {
+            if (following) scroll();
+            else if (
+              parent.clientHeight &&
+              parent.scrollHeight - parent.clientHeight - parent.scrollTop <= 24
+            )
+              returnToBottom();
+          });
+          resize.observe(parent);
+          resize.observe(messages.current!);
+          return () => resize.disconnect();
+        }, [following, scroll, returnToBottom]);
+
+        useLayoutEffect(returnToBottom, [visitSignal, returnToBottom]);
         useLayoutEffect(() => {
-          if (sending) {
-            following.current = true;
-            scroll();
-          }
-        }, [sending, scroll]);
+          if (sending) returnToBottom();
+        }, [sending, returnToBottom]);
 
         const sessionId = selected.sessionId;
         const visit = useMemo(
@@ -598,28 +604,38 @@ export function registerHistory(ctx: Context) {
         }
 
         return (
-          <section
-            id="messages"
-            className="messages"
-            aria-label={t('messages')}
-            ref={viewport}
-            onScroll={({ currentTarget: node }) => {
-              if (following.current && node.scrollTop === followedOffset.current) return;
-              if (node.clientHeight)
-                following.current = node.scrollHeight - node.clientHeight - node.scrollTop < 8;
-            }}
-          >
-            <div className="message-list ui-content-width" ref={messages}>
-              {visit && (
-                <Fragment key={visit.sessionId}>
-                  {renderRows(visit)}
-                  {result && (
-                    <span ref={resultEnd} className="conversation-result-receipt" aria-hidden="true" />
-                  )}
-                </Fragment>
-              )}
-            </div>
-          </section>
+          <>
+            <section
+              id="messages"
+              className="messages"
+              aria-label={t('messages')}
+              ref={viewport}
+              onScroll={({ currentTarget: node }) => {
+                if (following && node.scrollTop === followedOffset.current) return;
+                if (node.clientHeight)
+                  setFollowing(node.scrollHeight - node.clientHeight - node.scrollTop <= 24);
+              }}
+            >
+              <div className="message-list ui-content-width" ref={messages}>
+                {visit && (
+                  <Fragment key={visit.sessionId}>
+                    {renderRows(visit)}
+                    {result && (
+                      <span ref={resultEnd} className="conversation-result-receipt" aria-hidden="true" />
+                    )}
+                  </Fragment>
+                )}
+              </div>
+            </section>
+            {!following && (
+              <IconButton
+                className="conversation-to-bottom"
+                name="chevron"
+                label={t('toBottom')}
+                onClick={returnToBottom}
+              />
+            )}
+          </>
         );
       },
       'conversation',

@@ -113,15 +113,29 @@ function setup(ctx: Context) {
 
       return new Promise((resolve, reject) => {
         const { key, title, source, message } = request;
-        const info: PendingApproval = { id: randomUUID(), sessionId, title, source, message };
+        const timeout = config().timeoutMs;
+        const info: PendingApproval = {
+          id: randomUUID(),
+          sessionId,
+          title,
+          source,
+          message,
+          expiresAt: Date.now() + timeout,
+        };
         function settle(decision: Decision) {
           pending.delete(info.id);
           clearTimeout(timer);
           signal.removeEventListener('abort', abort);
           try {
             if (decision === 'cancelled') throw new DOMException('Operation cancelled', 'AbortError');
-            if (decision === 'deny') throw new ToolDenied('Execution denied by user');
-            if (decision === 'expired') throw new ToolDenied('User approval expired');
+            if (decision === 'expired' || Date.now() >= info.expiresAt)
+              throw new ToolDenied(
+                'User approval expired. The operation was not executed. Do not immediately retry it; consider an alternative or inform the user.',
+              );
+            if (decision === 'deny')
+              throw new ToolDenied(
+                'Execution denied by user. The operation was not executed. Do not retry or circumvent it; consider an alternative approach.',
+              );
             validate();
             if (decision === 'session') save(sessionId, [...grants(sessionId), key]);
             try {
@@ -142,7 +156,7 @@ function setup(ctx: Context) {
           changed(sessionId);
         }
         const abort = () => finish('cancelled');
-        const timer = setTimeout(() => finish('expired'), config().timeoutMs);
+        const timer = setTimeout(() => finish('expired'), timeout);
         timer.unref();
         signal.addEventListener('abort', abort, { once: true });
         pending.set(info.id, { key, info, settle });
@@ -155,6 +169,11 @@ function setup(ctx: Context) {
       if (!entry) throw new DomainError('conflict', 'Approval is no longer pending');
       const choice = approvalChoices.find((choice) => choice === requested);
       if (!choice) throw new DomainError('invalid_input', 'This approval does not allow that choice');
+      if (Date.now() >= entry.info.expiresAt) {
+        entry.settle('expired');
+        changed(entry.info.sessionId);
+        throw new DomainError('conflict', 'Approval is no longer pending');
+      }
       sessions.assertAvailable(entry.info.sessionId);
       sessions.log(entry.info.sessionId).append({
         type: 'plugin-record',

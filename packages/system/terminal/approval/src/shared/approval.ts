@@ -16,6 +16,7 @@ export interface PendingApproval {
   title: LocalizedText;
   source: string;
   message: string;
+  expiresAt: number;
 }
 
 export const approvalTimeout = { minimum: 1, maximum: 86400000, default: 30000 };

@@ -22,6 +22,13 @@ test('settings apply theme and context defaults and restore them after reload', 
 
   await openSettings();
   await expectInViewport(dialog, viewport);
+  const close = dialog.getByRole('button', { name: 'Close settings' });
+  await close.focus();
+  await page.keyboard.press('Shift+Tab');
+  await expect(close).not.toBeFocused();
+  expect(await dialog.evaluate((node) => node.contains(document.activeElement))).toBe(true);
+  await page.keyboard.press('Tab');
+  await expect(close).toBeFocused();
   await settingsSection(page, 'General').click();
   await expect(page.locator('html')).toHaveCSS('color-scheme', 'dark');
   await theme.selectOption('light');
@@ -36,6 +43,10 @@ test('settings apply theme and context defaults and restore them after reload', 
   await expect(threshold).toHaveValue('80');
   await threshold.fill('90');
   await autoCompact.uncheck();
+  await summary.click();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeVisible();
+  await expect(summary).toBeFocused();
   await summary.click();
   await dialog.getByRole('option', { name: /Mock Model/ }).click();
   const apply = dialog.getByRole('button', { name: 'Apply', exact: true });

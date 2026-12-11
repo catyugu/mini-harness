@@ -1,3 +1,4 @@
+import { trapTab } from '@mini-harness/ui-components';
 import type { KeyboardEvent as ReactKeyEvent, PointerEvent as ReactPointerEvent } from 'react';
 import { createNotifier } from '@mini-harness/ui-runtime/observable';
 
@@ -135,26 +136,7 @@ export function createLayout(
     }
     if (event.key !== 'Tab' || !snapshot.modal) return;
     const container = root.querySelector<HTMLElement>('#' + snapshot.modal)!;
-    const controls = [
-      ...container.querySelectorAll<HTMLElement>(
-        'button, a[href], input, select, textarea, summary, [tabindex]',
-      ),
-    ].filter(
-      (node) =>
-        node.tabIndex >= 0 &&
-        !node.matches(':disabled') &&
-        node.getClientRects().length &&
-        !node.closest('[inert]'),
-    );
-    const first = controls[0],
-      last = controls.at(-1);
-    if (
-      !container.contains(document.activeElement) ||
-      document.activeElement === (event.shiftKey ? first : last)
-    ) {
-      event.preventDefault();
-      (event.shiftKey ? last : first)?.focus();
-    }
+    trapTab(event, container);
   }
 
   function handle(side: 'sidebar' | 'panel') {

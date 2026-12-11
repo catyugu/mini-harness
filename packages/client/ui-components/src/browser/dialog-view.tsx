@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { IconButton } from './icon-view.tsx';
-import { closeOnBackdrop } from './dialog.ts';
+import { openModal } from './dialog.ts';
 
 export function ModalDialog({
   title,
@@ -18,13 +18,7 @@ export function ModalDialog({
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
-  useLayoutEffect(() => {
-    const node = ref.current!;
-    closeOnBackdrop(node);
-    node.showModal();
-    node.querySelector<HTMLElement>('[data-initial-focus]')?.focus();
-    return () => node.close();
-  }, []);
+  useLayoutEffect(() => openModal(ref.current!), []);
 
   return (
     <dialog
