@@ -93,7 +93,7 @@ export function apply(ctx) {
       create: perform, cancel: perform, reload: perform, copyLink: perform,
       decide: async id => { setPairings(items => items.filter(item => item.id !== id)); setNotice('Pairing settled'); },
       dismiss: () => setNotice('Provider ready'), close });
-  }, { id: 'review-connection', metadata: { title: 'Review connection' } });
+  }, { id: 'review-connection', metadata: { title: 'Review provider' } });
 }
 `;
 
@@ -104,6 +104,7 @@ export const inject = ['miniSlots'];
 export function apply(ctx) {
   const slots = ctx.miniSlots;
   const Content = slots.factory('conversation.content');
+  const Details = slots.factory('conversation.session.panel.details');
   const stamp = (name, scope, value = '') => jsx('span', { 'data-extension-slot': name, 'data-extension-scope': scope.kind,
     'data-extension-session': scope.kind === 'session' ? scope.sessionId : '', children: name + ' ' + value });
   slots.register('contextMenu.icon', ({ scope }) => jsx('span', { 'aria-hidden': true, children: stamp('contextMenu.icon', scope) }), { key: 'review-file' });
@@ -123,7 +124,10 @@ export function apply(ctx) {
     children: stamp('connectors.actions', scope, 'Add connector') }), { id: 'review-add' });
   slots.register('connectors.custom', ({ scope, view }) => stamp('connectors.custom', scope, view.kind), {});
   for (const key of ['review-checks', 'review-jobs']) slots.register('conversation.session.panel.activity.icon', ({ scope }) => stamp('conversation.session.panel.activity.icon', scope, key), { key });
-  slots.register('conversation.session.panel.section', ({ scope, presentation }) => stamp('conversation.session.panel.section', scope, presentation),
+  slots.register('conversation.session.panel.section', ({ scope, presentation }) => jsxs('div', { children: [
+    stamp('conversation.session.panel.section', scope, presentation),
+    jsx(Details, { title: 'Provider checks', lines: ['Fixture-owned review report'], status: { state: 'ready', label: 'Ready' }, facts: [{ kind: 'duration', label: '1 second' }] }),
+  ] }),
     { id: 'review-checks', metadata: { label: 'Review checks' } });
   for (const key of ['review-checks', 'environment']) slots.register('conversation.session.panel.section.actions', ({ scope }) => stamp('conversation.session.panel.section.actions', scope, key), { key });
   slots.register('conversation.session.panel.environment.row', ({ scope }) => stamp('conversation.session.panel.environment.row', scope), { id: 'review-environment' });
