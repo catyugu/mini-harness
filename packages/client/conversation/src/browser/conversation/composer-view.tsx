@@ -220,10 +220,9 @@ export function registerComposer(ctx: Context) {
         useSelection((value) => value);
         const run = useSession((value) => value);
         const { policy, primary, submit, tools } = outlets;
-        const hasInput = Boolean(draft.text.trim() || attachments.length || draft.loading);
-        const showStop = isRunning(run?.data?.run) && !hasInput;
+        const showStop = isRunning(run?.data?.run) && !draft.hasInput;
         const disabled =
-          !hasInput ||
+          !draft.hasInput ||
           draft.loading ||
           draft.awaitingAcceptance ||
           Boolean(run && !run.data) ||

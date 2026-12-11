@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test';
 import { addWebProfileEntries, browserTest as test, openApp } from '../support/browser.ts';
 
-test('mobile approvals replace the composer and retain message, attachment and question drafts', async ({
+test('mobile approvals render above the composer and retain message, attachment and question drafts', async ({
   page,
   launch,
 }) => {
@@ -70,13 +70,16 @@ test('mobile approvals replace the composer and retain message, attachment and q
 
       const deny = page.getByRole('button', { name: 'Deny', exact: true });
       await expect(deny).toBeVisible();
+      await expect(page.locator('#composerHeader .approval-card')).toBeVisible();
       const countdown = page.locator('.approval-countdown');
       await expect(countdown).toHaveText(/^\d+ s remaining$/);
       const before = Number.parseInt(await countdown.innerText());
       await expect.poll(async () => Number.parseInt(await countdown.innerText())).toBeLessThan(before);
       await expect(page.locator('.session-indicator[data-state=waiting]')).toHaveCount(1);
-      await expect(prompt).toHaveCount(0);
-      await expect(page.getByRole('button', { name: 'Stop response' })).toBeVisible();
+      await expect(prompt).toBeVisible();
+      await expect(prompt).toHaveText('Keep this message');
+      await expect(page.locator('#composerHeader > .approval-actions')).toBeVisible();
+      await expect(page.locator('#stop')).toHaveCount(0);
       await expect(panes.first().getByRole('button', { name: 'Submit', exact: true })).toBeDisabled();
       await deny.click();
       await expect(prompt).toHaveText('Keep this message');
@@ -88,4 +91,50 @@ test('mobile approvals replace the composer and retain message, attachment and q
       promptReady();
     }
   });
+});
+
+test('the composer and approval swap the stop control by input state', async ({ page, launch }) => {
+  const { promise: waiting, resolve: release } = Promise.withResolvers<void>();
+  const { host } = await launch({
+    reply: async ({ messages }) => {
+      const last = messages.at(-1);
+      if (last?.content === 'Request approval' && last.role === 'user')
+        return { tool: 'terminal_open', args: {} };
+      if (last?.role === 'tool') return 'After approval';
+      await waiting;
+      return 'Waited';
+    },
+  });
+  await openApp(page, host);
+  const prompt = page.getByRole('textbox', { name: 'Message', exact: true });
+  const send = page.getByRole('button', { name: 'Send', exact: true });
+  const approvalStop = page.locator('#composerHeader > .approval-actions');
+  const composerStop = page.locator('#stop');
+
+  await prompt.fill('Wait for release');
+  await send.click();
+  await expect(composerStop).toBeVisible();
+  await prompt.fill('Draft while the run is active');
+  await expect(composerStop).toHaveCount(0);
+  await expect(approvalStop).toHaveCount(0);
+  release();
+  await expect(page.locator('.message.assistant').last()).toHaveText('Waited');
+
+  await prompt.fill('Request approval');
+  await send.click();
+  await expect(page.getByRole('button', { name: 'Deny', exact: true })).toBeVisible();
+  await expect(composerStop).toBeVisible();
+  await expect(approvalStop).toHaveCount(0);
+  await page.getByRole('button', { name: 'Deny', exact: true }).click();
+  await expect(page.locator('.message.assistant').last()).toHaveText('After approval');
+
+  await prompt.fill('Request approval');
+  await send.click();
+  await expect(page.getByRole('button', { name: 'Deny', exact: true })).toBeVisible();
+  await prompt.fill('Stop draft');
+  await expect(approvalStop).toBeVisible();
+  await expect(composerStop).toHaveCount(0);
+  await approvalStop.getByRole('button', { name: 'Stop response' }).click();
+  await expect(page.locator('.approval-card')).toHaveCount(0);
+  await expect(composerStop).toHaveCount(0);
 });

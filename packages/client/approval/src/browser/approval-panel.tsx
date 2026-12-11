@@ -59,13 +59,13 @@ function ApprovalCard({
   );
 }
 
-export function approvalView(ctx: Context) {
-  const { miniSelection: selection, miniApprovals: approvals } = ctx;
+export function approvalHeader(ctx: Context) {
+  const { miniSelection: selection, miniApprovals: approvals, miniComposer: composer } = ctx;
   const current: CurrentSession = ctx.miniSessions.current;
   const report = (error: unknown) => ctx.emit('conversation/feedback', error);
   return ctx.miniSlots.bind(
     (owner: SlotViewProps) => ({
-      hooks: { selection, approvals, session: current },
+      hooks: { selection, approvals, session: current, composer },
       decide: async (approval: ApprovalView, choice: ApprovalChoice) => {
         if (selection.activeConversation !== approval.sessionId) return;
         try {
@@ -84,12 +84,25 @@ export function approvalView(ctx: Context) {
           });
       },
     }),
-    function Approvals({ signal, useSelection, useApprovals, useSession, decide, cancel, t, text }) {
+    function Approvals({
+      signal,
+      useSelection,
+      useApprovals,
+      useSession,
+      useComposer,
+      decide,
+      cancel,
+      t,
+      text,
+    }) {
       const active = useSelection((value) => value.sessionId);
       const pending = useApprovals((value) => value.filter(({ sessionId }) => sessionId === active));
       const run = useSession((value) => value);
+      const hasInput = useComposer((value) => value.hasInput);
+      const running = isRunning(run?.data?.run);
+      const showStop = pending.length > 0 && running && hasInput;
       return (
-        <section className="approval-composer ui-stack">
+        <>
           <div className="approval-list ui-stack" hidden={!pending.length}>
             {pending.map((approval) => (
               <ApprovalCard
@@ -102,7 +115,7 @@ export function approvalView(ctx: Context) {
               />
             ))}
           </div>
-          {run && isRunning(run.data?.run) && (
+          {showStop && run && (
             <div className="ui-row approval-actions">
               <IconButton
                 name="stop"
@@ -112,7 +125,7 @@ export function approvalView(ctx: Context) {
               />
             </div>
           )}
-        </section>
+        </>
       );
     },
     'approval',
