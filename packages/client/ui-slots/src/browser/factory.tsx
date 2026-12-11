@@ -8,23 +8,38 @@ import {
 } from 'react';
 import type { Observable } from '@mini-harness/ui-runtime/observable';
 import type { OccurrenceProps, SlotViewProps, ViewScope } from './api.ts';
-import { ChildSlots, resolveScope, scopeKey, useViewSignal, type FactoryDefinition } from './composition.ts';
+import {
+  ChildSlots,
+  resolveScope,
+  scopeKey,
+  useViewSignal,
+  type Composition,
+  type FactoryDefinition,
+} from './composition.ts';
 import { ViewBoundary } from './slot.tsx';
 
 function LocalView({
   View,
   owner,
   scope,
-  signal,
+  inherited,
 }: {
   View: ComponentType<never>;
   owner: OccurrenceProps;
   scope: ViewScope;
-  signal: AbortSignal;
+  inherited: Composition;
 }) {
-  const lifetime = useViewSignal(signal, owner.signal);
+  const lifetime = useViewSignal(inherited.signal, owner.signal);
+  const composition = useMemo(
+    () => (lifetime ? { ...inherited, signal: lifetime, scope } : undefined),
+    [inherited, lifetime, scope],
+  );
   if (!lifetime || lifetime.aborted) return null;
-  return createElement(View as ComponentType<SlotViewProps>, { ...owner, signal: lifetime, scope });
+  return (
+    <ChildSlots value={composition}>
+      {createElement(View as ComponentType<SlotViewProps>, { ...owner, signal: lifetime, scope })}
+    </ChildSlots>
+  );
 }
 
 function FactoryOccurrence({
@@ -52,13 +67,7 @@ function FactoryOccurrence({
         if (!inherited) throw new Error('Factory local component rendered outside its occurrence');
         const scope = resolveScope(slot.scope, owner.scope ?? inherited.scope);
         return (
-          <LocalView
-            key={scopeKey(scope)}
-            View={View}
-            owner={owner}
-            scope={scope}
-            signal={inherited.signal}
-          />
+          <LocalView key={scopeKey(scope)} View={View} owner={owner} scope={scope} inherited={inherited} />
         );
       };
     }

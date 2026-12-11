@@ -11,6 +11,7 @@ declare module '../src/browser/api.ts' {
     'fixture.chain': { kind: 'chain'; scope: 'session' };
     'fixture.hoc': { kind: 'hoc'; scope: 'root' };
     'fixture.card.after': { kind: 'list'; scope: 'session' };
+    'fixture.card.local': { kind: 'single'; scope: 'session-maybe' };
     'fixture.inline': {
       kind: 'keyed';
       scope: 'root';
@@ -21,7 +22,10 @@ declare module '../src/browser/api.ts' {
     'fixture.card': {
       scope: 'session';
       props: { label: string };
-      slots: { content: { scope: 'session'; props: { label: string } } };
+      slots: {
+        content: { scope: 'session'; props: { label: string } };
+        footer: { scope: 'root' };
+      };
     };
   }
 }
@@ -142,12 +146,20 @@ export async function start() {
       </output>
     );
   }
+  const Footer = slots.bind(
+    (_owner: Observable<SlotViewProps<'root'>>) => ({ local: slots.outlet('fixture.card.local') }),
+    function Footer({ local }) {
+      return <Slot outlet={local} />;
+    },
+    'common',
+  );
   const Card = slots.bind(
     (_owner: Observable<FactoryViewProps<'fixture.card'>>) => ({ after: slots.outlet('fixture.card.after') }),
     function Card({ label, components, after }) {
       return (
         <section>
           <components.content label={label} />
+          <components.footer />
           <Slot outlet={after} only="foreign-card" />
         </section>
       );
@@ -156,9 +168,16 @@ export async function start() {
   );
   slots.registerFactory('fixture.card', Card, {
     scope: 'session',
-    slots: { content: { scope: 'session', component: Local } },
-    children: { 'fixture.card.after': { kind: 'list', scope: 'session' } },
+    slots: {
+      content: { scope: 'session', component: Local },
+      footer: { scope: 'root', component: Footer },
+    },
+    children: {
+      'fixture.card.after': { kind: 'list', scope: 'session' },
+      'fixture.card.local': { kind: 'single', scope: 'session-maybe' },
+    },
   });
+  slots.register('fixture.card.local', ({ scope }) => <small>local:{scope.kind}</small>, {});
   slots.register('fixture.card.after', ({ scope }) => <small>after:{scope.sessionId}</small>, {
     id: 'foreign-card',
   });

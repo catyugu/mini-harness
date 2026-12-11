@@ -112,6 +112,7 @@ test('composes scoped slots and factory occurrences with committed resource owne
   await expect(page.getByTestId('first')).toHaveText('first:one:0');
   await expect(page.getByTestId('second')).toHaveText('second:one:0');
   await expect(page.getByText('Unselected detail', { exact: true })).toHaveCount(0);
+  await expect(page.getByText('local:root', { exact: true })).toHaveCount(3);
   await expect(page.getByTestId('inline')).toHaveText('inline:2');
   await expect(page.getByTestId('inline').locator(':scope > span')).toHaveCount(2);
   await expect(page.getByText('third:two:alternate', { exact: true })).toBeVisible();
