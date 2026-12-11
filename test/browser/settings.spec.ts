@@ -4,6 +4,7 @@ import {
   expectInViewport,
   readWebProfile,
   settingsSection,
+  openApp,
 } from '../support/browser.ts';
 
 test('settings apply theme and context defaults and restore them after reload', async ({ page, launch }) => {
@@ -11,7 +12,7 @@ test('settings apply theme and context defaults and restore them after reload', 
   const viewport = { width: 320, height: 568 };
   await page.setViewportSize(viewport);
   await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
-  await page.goto(host.url + '/#token=' + host.token);
+  await openApp(page, host);
   const dialog = page.getByRole('dialog', { name: 'Settings' });
   const theme = dialog.getByRole('combobox', { name: 'Theme', exact: true });
   const openSettings = async () => {
@@ -99,7 +100,7 @@ test('settings apply theme and context defaults and restore them after reload', 
 test('primary settings actions preserve their colors on hover in both themes', async ({ page, launch }) => {
   const { host } = await launch();
   await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
-  await page.goto(host.url + '/#token=' + host.token);
+  await openApp(page, host);
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await settingsSection(page, 'Context').click();
   const apply = page.getByRole('button', { name: 'Apply', exact: true });

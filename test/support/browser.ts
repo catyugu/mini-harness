@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, request as playwrightRequest, test, type Page } from '@playwright/test';
 import { parse } from 'yaml';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { existsSync, readFileSync, rmSync } from 'node:fs';
@@ -39,11 +39,7 @@ async function availablePort(): Promise<number> {
   return address.port;
 }
 
-export async function startIsolatedHost(
-  paths: ReturnType<typeof createFixturePaths>['paths'],
-  port?: number,
-) {
-  const selected = port ?? (await availablePort());
+async function startHost(paths: ReturnType<typeof createFixturePaths>['paths'], selected: number) {
   const child: ChildProcess = spawn(
     process.execPath,
     [resolve('dist/bin/mini-harness.js'), '--no-open', '--cwd', paths.cwd, '--port', String(selected)],
@@ -109,12 +105,74 @@ export async function startIsolatedHost(
         };
       }
     }
-    if (child.exitCode !== null) throw new Error('mini-harness exited: ' + output);
+    if (child.exitCode !== null) throw new Error('mini-harness exited before it was ready: ' + output);
     await new Promise((done) => setTimeout(done, 100));
   }
   child.kill('SIGTERM');
   throw new Error('mini-harness did not start: ' + output);
 }
+
+/**
+ * Two workers can choose the same free port between probing and binding. When the child exits
+ * before it is ready, probe again with a new port; an explicitly requested port is a restart
+ * contract and gets one attempt.
+ */
+export async function startIsolatedHost(
+  paths: ReturnType<typeof createFixturePaths>['paths'],
+  port?: number,
+) {
+  if (port !== undefined) return startHost(paths, port);
+  const attempts = 5;
+  for (let attempt = 1; ; attempt++) {
+    const selected = await availablePort();
+    try {
+      return await startHost(paths, selected);
+    } catch (error) {
+      if (attempt >= attempts || !String(error).includes('exited before it is ready')) throw error;
+    }
+  }
+}
+
+/** Absorb one-time startup before the test's own waits, so default assertion windows stay short. */
+export async function openApp(page: Page, host: { url: string; token: string }) {
+  const changes = page.waitForResponse(
+    (response) => new URL(response.url()).pathname === '/api/changes' && response.ok(),
+    { timeout: 20000 },
+  );
+  await page.goto(host.url + '/#token=' + host.token);
+  await changes;
+  await expect(page.locator('#viewRoot > *')).not.toHaveCount(0, { timeout: 20000 });
+}
+
+/**
+ * A settings update refreshes the client graph and can close the connection that carried the
+ * patch; the host also closes idle keep-alive connections after five seconds. The patch is
+ * idempotent, so a short-lived client retries at most once on a reset instead of failing.
+ */
+export async function patchSettings(host: { url: string; token: string }, patches: unknown) {
+  const maxRetries = 1;
+  for (let attempt = 0; ; attempt++) {
+    const context = await playwrightRequest.newContext();
+    try {
+      const response = await context.patch(host.url + '/api/settings', {
+        headers: { Authorization: 'Bearer ' + host.token },
+        data: { patches },
+      });
+      expect(response.ok()).toBe(true);
+      return response;
+    } catch (error) {
+      if (attempt >= maxRetries || !/ECONNRESET|socket hang up/.test(String(error))) throw error;
+    } finally {
+      await context.dispose();
+    }
+  }
+}
+
+/**
+ * The first answer of a session whose provider configuration differs from the default includes
+ * the run, session and model-stream setup. Tests use this only on that first answer assertion.
+ */
+export const firstAnswerTimeout = { timeout: 15000 };
 
 export const settingsSection = (page: Page, name: string, navigation = 'Settings sections') =>
   page.getByRole('navigation', { name: navigation, exact: true }).getByRole('button', { name, exact: true });

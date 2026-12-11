@@ -10,6 +10,9 @@ import {
   suggestions,
   modelButton,
   chooseModel,
+  firstAnswerTimeout,
+  openApp,
+  patchSettings,
 } from '../support/browser.ts';
 
 test('workspace references and uploaded files stay with their conversation draft', async ({
@@ -30,7 +33,7 @@ test('workspace references and uploaded files stay with their conversation draft
     },
   });
   await page.setViewportSize({ width: 1440, height: 760 });
-  await page.goto(host.url + '/#token=' + host.token);
+  await openApp(page, host);
   const draft = page.getByRole('textbox', { name: 'Message', exact: true });
   await draft.fill('/rev');
   await suggestions(page)
@@ -122,7 +125,7 @@ test('the model picker filters providers and restores an accepted choice after r
       writeProviderConfiguration(paths.home, models);
     },
   });
-  await page.goto(host.url + '/#token=' + host.token);
+  await openApp(page, host);
   await modelButton(page).click();
   await modelSearch(page).fill('private-only');
   await expect(page.getByText('No matching models.')).toBeVisible();
@@ -143,7 +146,7 @@ test('the model picker filters providers and restores an accepted choice after r
   await expect(thinking).toHaveAttribute('aria-label', 'Thinking level: High');
   await page.getByRole('textbox', { name: 'Message' }).fill('New model conversation');
   await page.getByRole('button', { name: 'Send', exact: true }).click();
-  await expect(page.locator('.message.assistant')).toHaveText('Mock response');
+  await expect(page.locator('.message.assistant')).toHaveText('Mock response', firstAnswerTimeout);
   await expect(page.getByRole('button', { name: 'Send', exact: true })).toBeVisible();
   expect(mock.requests.at(-1)?.model).toBe('second-model');
   await expect(thinking).toHaveAttribute('aria-label', 'Thinking level: High');
@@ -164,7 +167,7 @@ test('video attachments play in a dialog and workspace references play in the pa
     },
   });
   await page.setViewportSize({ width: 390, height: 700 });
-  await page.goto(host.url + '/#token=' + host.token);
+  await openApp(page, host);
   await page.locator('#composer input[type=file]').setInputFiles({
     name: 'upload.webm',
     mimeType: 'video/webm',
@@ -188,11 +191,7 @@ test('video attachments play in a dialog and workspace references play in the pa
   const choosing = page.waitForEvent('filechooser');
   await page.getByRole('button', { name: 'Attach files' }).click();
   const chooser = await choosing;
-  const disabled = await page.request.patch(host.url + '/api/settings', {
-    headers: { Authorization: 'Bearer ' + host.token },
-    data: { patches: [{ id: 'approval', disabled: true }] },
-  });
-  expect(disabled.ok()).toBe(true);
+  await patchSettings(host, [{ id: 'approval', disabled: true }]);
   await expect(page.getByRole('button', { name: /^Approval:/ })).toHaveCount(0);
   await chooser.setFiles({ name: 'second.webm', mimeType: 'video/webm', buffer: video });
   await expect(page.getByRole('button', { name: 'Preview second.webm' })).toBeVisible();
@@ -256,7 +255,7 @@ export function apply(ctx) {
       ]);
     },
   });
-  await page.goto(host.url + '/#token=' + host.token);
+  await openApp(page, host);
   const session = page.waitForResponse(
     (response) => response.request().method() === 'POST' && response.url().endsWith('/conversations'),
   );
@@ -273,7 +272,7 @@ export function apply(ctx) {
 
 test('unavailable conversation permissions do not appear as Normal', async ({ page, launch }) => {
   const { host } = await launch();
-  await page.goto(host.url + '/#token=' + host.token);
+  await openApp(page, host);
   await page.getByRole('textbox', { name: 'Message', exact: true }).fill('Permission test');
   await page.getByRole('button', { name: 'Send', exact: true }).click();
   await expect(page.locator('.message.assistant')).toHaveText('Mock response');
@@ -292,24 +291,12 @@ test('unavailable conversation permissions do not appear as Normal', async ({ pa
   await expect(approval).toBeHidden();
   await expect(page.getByRole('button', { name: 'Approval: Ask when needed' })).toBeEnabled();
 
-  const approvalDisabled = await page.request.patch(host.url + '/api/settings', {
-    headers,
-    data: { patches: [{ id: 'approval', disabled: true }] },
-  });
-  expect(approvalDisabled.ok()).toBe(true);
+  await patchSettings(host, [{ id: 'approval', disabled: true }]);
   await expect(page.getByRole('button', { name: /^Approval:/ })).toHaveCount(0);
-  const approvalEnabled = await page.request.patch(host.url + '/api/settings', {
-    headers,
-    data: { patches: [{ id: 'approval', disabled: false }] },
-  });
-  expect(approvalEnabled.ok()).toBe(true);
+  await patchSettings(host, [{ id: 'approval', disabled: false }]);
   await expect(page.getByRole('button', { name: 'Approval: Ask when needed' })).toBeEnabled();
 
-  const disabled = await page.request.patch(host.url + '/api/settings', {
-    headers,
-    data: { patches: [{ id: 'terminal', disabled: true }] },
-  });
-  expect(disabled.ok()).toBe(true);
+  await patchSettings(host, [{ id: 'terminal', disabled: true }]);
   await expect(page.getByRole('button', { name: 'Approval: Ask when needed' })).toBeEnabled();
   const configured = await page.request.patch(permission, { headers, data: { mode: 'readOnly' } });
   expect(configured.ok()).toBe(true);
