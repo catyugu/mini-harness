@@ -17,7 +17,7 @@ mini-harness is a minimal local Web agent harness, distributed as one npm packag
 
 Ask the user before adding or changing a user-visible feature or interaction, changing architecture direction or product positioning, accepting an unavoidable complexity increase, relaxing a quality gate, expanding team permissions or budget, publishing, or replacing the version in normal use. Everything else in an accepted task is delegated.
 
-Merging is not a separate ask: the director merges once the recorded approvals are satisfied and continuous integration is green on the final commit.
+Merging is not a separate ask: the director authorises the merge once the recorded approvals are satisfied and continuous integration is green on the final commit, and a release executor runs the command.
 
 ## Roles
 
@@ -38,7 +38,7 @@ The supervisor and the secretary are resident: one instance each, reused across 
 - Talk to the user; it is the only role that does. State each stage in one paragraph, then hand the loop to the supervisor.
 - Require evidence before opening a stage. A hunch stays an investigation.
 - Read the stage report, then accept, rework, defer, or reject. Do not average opinions; they answer different questions.
-- Never implement, never dispatch the individual workers, never verify its own change. Merge only when the recorded approvals are satisfied and continuous integration is green on the final commit.
+- Never implement, never dispatch the individual workers, never verify its own change. Authorise the merge only when the recorded approvals are satisfied and continuous integration is green on the final commit; a release executor runs the command.
 - Delete team machinery that stops paying for itself.
 
 ### Supervisor
