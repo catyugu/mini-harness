@@ -59,13 +59,13 @@ function ApprovalCard({
   );
 }
 
-export function approvalView(ctx: Context) {
-  const { miniSelection: selection, miniApprovals: approvals } = ctx;
+export function approvalHeader(ctx: Context) {
+  const { miniSelection: selection, miniApprovals: approvals, miniComposer: composer } = ctx;
   const current: CurrentSession = ctx.miniSessions.current;
   const report = (error: unknown) => ctx.emit('conversation/feedback', error);
   return ctx.miniSlots.bind(
     (owner: SlotViewProps) => ({
-      hooks: { selection, approvals, session: current },
+      hooks: { selection, approvals, session: current, composer },
       decide: async (approval: ApprovalView, choice: ApprovalChoice) => {
         if (selection.activeConversation !== approval.sessionId) return;
         try {
@@ -84,25 +84,35 @@ export function approvalView(ctx: Context) {
           });
       },
     }),
-    function Approvals({ signal, useSelection, useApprovals, useSession, decide, cancel, t, text }) {
+    function Approvals({
+      signal,
+      useSelection,
+      useApprovals,
+      useSession,
+      useComposer,
+      decide,
+      cancel,
+      t,
+      text,
+    }) {
       const active = useSelection((value) => value.sessionId);
       const pending = useApprovals((value) => value.filter(({ sessionId }) => sessionId === active));
       const run = useSession((value) => value);
+      const draft = useComposer((value) => value);
+      const hasInput = Boolean(draft.text.trim() || draft.attachments.length || draft.loading);
       return (
-        <section className="approval-composer ui-stack">
-          <div className="approval-list ui-stack" hidden={!pending.length}>
-            {pending.map((approval) => (
-              <ApprovalCard
-                key={approval.id}
-                approval={approval}
-                signal={signal}
-                decide={decide}
-                t={t}
-                text={text}
-              />
-            ))}
-          </div>
-          {run && isRunning(run.data?.run) && (
+        <div className="approval-list ui-stack" hidden={!pending.length}>
+          {pending.map((approval) => (
+            <ApprovalCard
+              key={approval.id}
+              approval={approval}
+              signal={signal}
+              decide={decide}
+              t={t}
+              text={text}
+            />
+          ))}
+          {run && isRunning(run.data?.run) && hasInput && (
             <div className="ui-row approval-actions">
               <IconButton
                 name="stop"
@@ -112,7 +122,7 @@ export function approvalView(ctx: Context) {
               />
             </div>
           )}
-        </section>
+        </div>
       );
     },
     'approval',

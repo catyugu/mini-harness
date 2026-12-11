@@ -2,7 +2,7 @@ import './style.css';
 import type { Context } from 'mini-harness/cordis';
 import { ChoicePicker, Icon } from '@mini-harness/ui-components';
 import type { SlotViewProps } from '@mini-harness/ui-slots/browser/api';
-import { approvalView } from './approval-panel.tsx';
+import { approvalHeader } from './approval-panel.tsx';
 import { setupApprovalData } from './approval-data.ts';
 import { en, zh } from './locale.ts';
 
@@ -38,32 +38,15 @@ function registerControl(ctx: Context) {
 }
 
 function registerApprovals(ctx: Context) {
-  const { miniSelection: selection, miniApprovals: approvals } = ctx;
-  const View = approvalView(ctx);
-  let remove: (() => void) | undefined;
-  const render = () => {
-    const pending = approvals
-      .getSnapshot()
-      .some(({ sessionId }) => sessionId === selection.activeConversation);
-    if (pending && !remove)
-      remove = ctx.miniSlots.register('conversation.composer-view', View, { key: 'composer', priority: 1 });
-    else if (!pending && remove) {
-      remove();
-      remove = undefined;
-    }
-  };
-  ctx.on('selection/changed', render);
-  ctx.effect(() => approvals.subscribe(render));
-  ctx.effect(() => () => remove?.());
-  render();
+  ctx.miniSlots.register('conversation.composer-header', approvalHeader(ctx), { key: 'approval' });
 }
 export default {
-  inject: ['miniSelection', 'miniSessions', 'miniProjections', 'miniConfig', 'locale'],
+  inject: ['miniSelection', 'miniSessions', 'miniProjections', 'miniConfig', 'miniComposer', 'locale'],
   provide: ['miniApprovals'],
   async apply(ctx: Context) {
     ctx.locale.register('approval', { en, zh });
     await setupApprovalData(ctx);
     ctx.inject(['miniSlots'], registerControl);
-    ctx.inject(['miniSlots', 'miniSessions'], registerApprovals);
+    ctx.inject(['miniSlots'], registerApprovals);
   },
 };

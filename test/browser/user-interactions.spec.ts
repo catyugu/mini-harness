@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test';
 import { addWebProfileEntries, browserTest as test, openApp } from '../support/browser.ts';
 
-test('mobile approvals replace the composer and retain message, attachment and question drafts', async ({
+test('mobile approvals render above the composer and retain message, attachment and question drafts', async ({
   page,
   launch,
 }) => {
@@ -70,12 +70,14 @@ test('mobile approvals replace the composer and retain message, attachment and q
 
       const deny = page.getByRole('button', { name: 'Deny', exact: true });
       await expect(deny).toBeVisible();
+      await expect(page.locator('#composerHeader .approval-card')).toBeVisible();
       const countdown = page.locator('.approval-countdown');
       await expect(countdown).toHaveText(/^\d+ s remaining$/);
       const before = Number.parseInt(await countdown.innerText());
       await expect.poll(async () => Number.parseInt(await countdown.innerText())).toBeLessThan(before);
       await expect(page.locator('.session-indicator[data-state=waiting]')).toHaveCount(1);
-      await expect(prompt).toHaveCount(0);
+      await expect(prompt).toBeVisible();
+      await expect(prompt).toHaveText('Keep this message');
       await expect(page.getByRole('button', { name: 'Stop response' })).toBeVisible();
       await expect(panes.first().getByRole('button', { name: 'Submit', exact: true })).toBeDisabled();
       await deny.click();
