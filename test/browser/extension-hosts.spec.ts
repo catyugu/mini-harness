@@ -239,7 +239,9 @@ test('installed review plugins compose optional hosts, retain real session scope
   await expect(menu.getByRole('menuitem', { name: /contextMenu.content First.ts/ })).toBeFocused();
   await menu.getByRole('menuitem', { name: 'Slow captured action', exact: true }).click();
   // Programmatic completion controls represent an owner update while the native popup remains open.
-  await first.getByRole('button', { name: 'First advance file target' }).evaluate((button) => button.click());
+  await first.getByRole('button', { name: 'First advance file target' }).evaluate((button) => {
+    if (button instanceof HTMLButtonElement) button.click();
+  });
   await expect(menu.locator('[data-menu-initial-path]')).toHaveAttribute(
     'data-menu-initial-path',
     'First.ts',
@@ -251,7 +253,9 @@ test('installed review plugins compose optional hosts, retain real session scope
   );
   await expect(page.locator('body')).toHaveAttribute('data-menu-acquired', '4');
   await expect(page.locator('body')).toHaveAttribute('data-menu-released', '2');
-  await first.getByRole('button', { name: 'First finish file action' }).evaluate((button) => button.click());
+  await first.getByRole('button', { name: 'First finish file action' }).evaluate((button) => {
+    if (button instanceof HTMLButtonElement) button.click();
+  });
   await expect(menu).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(first.getByRole('button', { name: 'First context menu' })).toBeFocused();
