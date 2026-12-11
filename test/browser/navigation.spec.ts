@@ -1,9 +1,9 @@
 import { expect } from '@playwright/test';
-import { browserTest as test } from '../support/browser.ts';
+import { browserTest as test, openApp } from '../support/browser.ts';
 
 test('mobile navigation searches, renames and switches conversations', async ({ page, launch }) => {
   const { host } = await launch();
-  await page.goto(host.url + '/#token=' + host.token);
+  await openApp(page, host);
   const prompt = page.getByRole('textbox', { name: 'Message', exact: true });
   const assistant = page.locator('.message.assistant');
   const send = page.getByRole('button', { name: 'Send', exact: true });
@@ -66,7 +66,7 @@ test('desktop navigation remembers its width and the workspace panel adapts arou
 }) => {
   const { host } = await launch();
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto(host.url + '/#token=' + host.token);
+  await openApp(page, host);
   const sidebar = page.locator('#sidebar');
   const handle = page.locator('#sidebarResize');
   const toggle = page.getByRole('button', { name: 'Toggle navigation' });
@@ -127,7 +127,7 @@ test('desktop navigation remembers its width and the workspace panel adapts arou
 
 test('deleting a conversation ends only the affected visit before the request', async ({ page, launch }) => {
   const { host } = await launch();
-  await page.goto(host.url + '/#token=' + host.token);
+  await openApp(page, host);
   const title = page.locator('#viewTitle');
   const prompt = page.getByRole('textbox', { name: 'Message' });
   const send = page.getByRole('button', { name: 'Send', exact: true });

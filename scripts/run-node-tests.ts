@@ -12,8 +12,10 @@ function discover(directory: string): string[] {
 }
 const tests = [...discover('dist/test'), ...discover('dist/packages')].sort();
 if (!tests.length) throw new Error('No Node tests found');
-// npm and detached CLI fixtures also start subprocesses on the Windows runner.
-const concurrency = process.platform === 'win32' ? '2' : '4';
+// Every suite owns an isolated application home and port, so the runner process is the only
+// shared resource. Four files is the reviewed ceiling: higher values looked faster locally but
+// made Windows CI and small machines less predictable.
+const concurrency = '4';
 const result = spawnSync(process.execPath, ['--test', '--test-concurrency=' + concurrency, ...tests], {
   stdio: 'inherit',
 });

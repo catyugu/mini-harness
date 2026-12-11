@@ -2,7 +2,7 @@ import { expect, type Locator } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { addWebProfileEntries, browserTest as test } from '../support/browser.ts';
+import { addWebProfileEntries, browserTest as test, openApp } from '../support/browser.ts';
 
 test('workspace previews follow relative links and restore canonical tabs', async ({ page, launch }) => {
   const guideText = [
@@ -38,7 +38,7 @@ test('workspace previews follow relative links and restore canonical tabs', asyn
     },
   });
   const workspace = join(paths.home, 'default-workspace');
-  await page.goto(host.url + '/#token=' + host.token);
+  await openApp(page, host);
   await page.getByRole('button', { name: 'Open workspace panel' }).click();
   const panel = page.getByRole('complementary', { name: 'Workspace panel' });
   await panel.getByRole('button', { name: /Workspace files/ }).click();
@@ -151,7 +151,7 @@ test('file tool cards replay mutations and refresh workspace views', async ({ pa
     },
   });
   await page.setViewportSize({ width: 1264, height: 900 });
-  await page.goto(host.url + '/#token=' + host.token);
+  await openApp(page, host);
   const open = page.getByRole('button', { name: 'Open workspace panel', exact: true });
   await open.click();
   const panel = page.getByRole('complementary', { name: 'Workspace panel' });

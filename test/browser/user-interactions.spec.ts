@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { addWebProfileEntries, browserTest as test } from '../support/browser.ts';
+import { addWebProfileEntries, browserTest as test, openApp } from '../support/browser.ts';
 
 test('mobile approvals replace the composer and retain message, attachment and question drafts', async ({
   page,
@@ -37,7 +37,7 @@ test('mobile approvals replace the composer and retain message, attachment and q
     },
   }).then(async ({ host }) => {
     try {
-      await page.goto(host.url + '/#token=' + host.token);
+      await openApp(page, host);
       const prompt = page.getByRole('textbox', { name: 'Message', exact: true });
       const send = page.getByRole('button', { name: 'Send', exact: true });
       const sendPrompt = async (text: string) => {
