@@ -22,6 +22,7 @@ export function blobUrl(data: string, mimeType: string, signal: AbortSignal) {
 }
 
 export async function readOriginal(ctx: Context, resource: PreviewResource, signal: AbortSignal) {
+  signal.throwIfAborted();
   if (resource.kind === 'memory') return resource.data;
   return resource.kind === 'workspace'
     ? (
