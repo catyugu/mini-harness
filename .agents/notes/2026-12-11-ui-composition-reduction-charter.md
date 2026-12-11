@@ -31,6 +31,8 @@ The target model is the one DSH already proves out, adapted to what mini-harness
 
 A mechanism from that list is adopted only where it deletes more than it adds. Adopting it with no consumer is not architecture improvement, it is a second unused abstraction. Each remaining mechanism is judged against the code its stage reaches, not in advance.
 
+The user has withdrawn the earlier requirement that the client pre-build 100% of DSH's extension locations. Extension capability comes from the completeness of the mechanism, not from the number of preset locations: a third party may add any main panel, declare its own child slots and define its own factory, and the program does not pre-build empty hosts for capabilities mini-harness does not have. This replaces the earlier preset-location requirement.
+
 ### Constraints
 
 - No feature is deleted. Page selection, header title, dialogs, right panel, and mobile shell all survive as capabilities.
