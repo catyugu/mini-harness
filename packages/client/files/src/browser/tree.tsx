@@ -105,7 +105,7 @@ export function registerTree(ctx: Context) {
                         aria-expanded={directory ? open : undefined}
                         aria-current={current || undefined}
                         ref={current ? input.currentRef : undefined}
-                        {...(type === 'other' ? {} : input.rowTriggerProps?.(entry, type))}
+                        {...(disabled ? {} : input.rowTriggerProps?.(entry, type))}
                         onClick={() => {
                           if (directory) input.onToggle(entry, !open);
                           else input.onOpen(entry);
