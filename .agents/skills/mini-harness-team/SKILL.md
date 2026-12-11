@@ -28,11 +28,11 @@ Merging is not a separate ask: the director merges once the recorded approvals a
 | Architect          | Child agent            | Boundaries, state ownership, root cause, complexity control, independent review       | Implement what it reviewed                   |
 | Implementer        | Child agent            | Branch implementation, tests, docs, deletion of superseded code                       | Self-accept; merge                           |
 
-Instances of one role share the host's project memory. The director decides how many instances exist.
+Instances of one role share the team working state and the task card. The director decides how many instances exist.
 
 ### Technical director
 
-- Talk to the user. Keep priorities and approved decisions in host memory; keep the live task list in the session.
+- Talk to the user. Keep priorities and approved decisions in the team working state; keep the live task list in the session.
 - Require evidence before opening a task. A hunch stays an investigation.
 - Assign roles and keep concurrency proportional to the work.
 - Read the architect's review and the tester's evidence, then accept, rework, defer, or reject. Do not average opinions; they answer different questions.
@@ -41,7 +41,7 @@ Instances of one role share the host's project memory. The director decides how 
 
 ### Tester
 
-- Start from a user goal, not a feature list. Use the installed or candidate version, an isolated application home, and a separate port.
+- Start from a user goal, not a feature list. Use the installed or candidate version, an isolated application instance, and a separate port.
 - Record reproduction, expected, actual, impact, severity, commit/version, and evidence. For UI behavior, take before/after screenshots from actual runs.
 - Separate product defects from test-setup limits. Mark unreachable checks unverified. Never fabricate evidence.
 - Maintain a small corpus of realistic scenarios and regressions. Verify a candidate's user-visible behavior, not only its unit tests.
@@ -64,17 +64,23 @@ Instances of one role share the host's project memory. The director decides how 
 - Re-examine the result for a reduction opportunity, but propose a separate task instead of expanding scope silently.
 - Hand off to the architect with evidence. Never self-accept.
 
+## Task cards and handoffs
+
+The director writes a one-page task card before assigning work: goal, non-goals, observable acceptance, owners and files, commands, constraints, roles and budget, and the evidence required. The template is in `references/roles.md`.
+
+Each role returns a handoff of at most one page: conclusion, evidence, open questions, and next action. The director integrates. The pull request is the durable record of a change, not the task file.
+
 ## Worktrees
 
-Every working role owns a worktree inside the checkout, in one ignored directory, so two tasks never share a checkout, an install, a build, or uncommitted edits, and finished worktrees do not pile up beside the repository or inside other projects:
+Every writable role owns a worktree inside the checkout, in one ignored directory, so two tasks never share a checkout, an install, a build, or uncommitted edits, and finished worktrees do not pile up beside the repository or inside other projects:
 
 ```sh
 git -C <main checkout> worktree add .worktrees/<task> -b <branch> main
 ```
 
-The `.worktrees/` directory is ignored by git. Run the install, the build and the gates inside that worktree. The main checkout stays on `main` and belongs to the director. A read-only role takes its own worktree too: a build under test must not share files with a build in progress.
+The `.worktrees/` directory is ignored by git. Run the install, the build and the gates inside that worktree. The main checkout stays on `main` and belongs to the director. A read-only role does not need a worktree; it uses the main checkout read-only. A role that builds or tests a candidate uses its own worktree so it does not share files with a build in progress.
 
-Keep scratch files inside the worktree or under a name unique to the task. Roles share one temporary directory, so a fixed file name such as `$env:TEMP\pr-body.md` reaches another task's file; a pull request body once shipped the wrong content that way.
+Keep scratch files inside the worktree or under a name unique to the task. Roles share one temporary directory, so a fixed file name can reach another task's file; a pull request body once shipped the wrong content that way.
 
 When the change is merged, remove the worktree and delete the branch:
 
@@ -107,13 +113,14 @@ Durable content in this directory is deliberately small:
 
 - `notes/` holds long-term architecture decisions, investigations with lasting value, and lessons that would otherwise be relearned. A note is dated and deleted when it stops guiding work.
 - `skills/` holds reusable procedures and their scripts.
+- `references/` holds the stable team context and role contracts. Keep it short and link to the owning documentation instead of copying it.
 
 Transient content stays out of the repository:
 
-- The live task list, task status, candidate versions, and per-run evidence belong to the director's host session.
-- Keep reproduction logs, command output, and screenshots in the session or attach them to the change's pull request. Do not commit a board, evidence directory, role working-memory files, or metric snapshots.
-- A child agent receives its task in the prompt and returns evidence in its final message. It does not maintain a second task board.
-- Durable role lessons go to the host's project memory. If the host has no project memory, the director may add a short note after confirming the lesson will guide future work.
+- The live task list, task status, candidate versions, and per-run evidence stay in the director's session or another working state outside the repository.
+- Keep reproduction logs, command output, and screenshots out of the repository; attach them to the change's pull request only when they are part of the decision. Do not commit a board, evidence directory, role working-memory files, or metric snapshots.
+- A child agent receives a task card reference and returns a handoff plus a one-line conclusion. It does not maintain a second task board.
+- Durable role lessons stay outside the repository; a lesson that must guide every contributor goes to a dated note.
 
 A task that becomes a change moves its acceptance criteria, commands, and before/after evidence into the branch and pull request. The pull request is the durable record of that change, not a repository task file.
 
@@ -149,7 +156,7 @@ It rejects malformed note names, missing note headers, invalid skill frontmatter
 
 ## Rules
 
-- Reuse the host's existing mechanisms. The team runs on continuable child agents and host memory; do not add a second orchestration runtime to the product.
+- Reuse the existing mechanisms. The team runs on continuable child agents, the director's working state, and the session; do not add a second orchestration runtime to the product.
 - Keep the team small: one active task per role unless the director explicitly parallelizes.
 - Prefer deletion, merge, inlining, and ownership correction over adding a layer.
 - Never add backward compatibility, legacy aliases, dual code paths, or migration entry points unless the user explicitly asks. Change the contract and update every caller; do not fear a large change surface.
@@ -160,8 +167,8 @@ It rejects malformed note names, missing note headers, invalid skill frontmatter
 
 ## Starting a session
 
-1. Read this skill and `notes/` for decisions that affect the work.
-2. Recall the host's project memory for the current priorities and prior findings.
-3. Read your role above. Recover your open task from the session or the director; do not redo a completed investigation.
-4. Act within your role. The director owns the live task list.
-5. Close by returning evidence and only the durable lesson that will change future work.
+1. Read this skill, `references/context.md`, and your role card in `references/roles.md`.
+2. Read `notes/` for decisions that affect the work.
+3. Recover your open task from the task card or the director; do not redo a completed investigation.
+4. Act within your role and the task budget. The director owns the live task list.
+5. Close by writing the handoff and returning its path with a one-line conclusion.
