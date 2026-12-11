@@ -20,6 +20,7 @@ test('two native conversation factories keep drafts, commands and feedback on th
   launch,
 }) => {
   const { host, mock } = await launch({
+    reply: () => 'Mock response\n\n```ts\nconst answer = 42;\n```',
     prepare(paths) {
       const models = readProviderConfiguration(paths.home);
       models.models.push({ ...models.models[0]!, id: 'second-model', name: 'Second Model' });
@@ -35,6 +36,8 @@ export const inject = ['miniSlots', 'miniSessions', 'miniWorkspaces', 'miniCompo
 export function apply(ctx) {
   const Content = ctx.miniSlots.factory('conversation.content');
   const Compact = ctx.miniSlots.factory('conversation.content', { widthControls: () => null });
+  ctx.miniSlots.register('conversation.chat.markdown.fence', ({ language, children }) =>
+    jsx('figure', { 'data-native-fence': language, children }), { id: 'fixture-fence' });
   ctx.miniComposer.command({
     name: 'scope-error',
     description: { en: 'Report an error in this occurrence', zh: '在当前视图显示错误' },
@@ -61,7 +64,7 @@ export function apply(ctx) {
       children: jsx(View, {
         scope: { kind: 'session', sessionId }, workspaceId: pair.workspaceId, hideChrome: true,
       }),
-    });
+    }, sessionId);
     return jsxs('div', { style: { display: 'grid', gridTemplateRows: 'auto minmax(0, 1fr)', height: '100%' },
       children: [
         jsx('button', { onClick: () => setFirstVisible(!firstVisible),
@@ -89,8 +92,10 @@ export function apply(ctx) {
   await page.getByRole('button', { name: 'Create paired conversations' }).click();
   const first = page.getByRole('region', { name: 'First scoped conversation', exact: true });
   const second = page.getByRole('region', { name: 'Second scoped conversation', exact: true });
-  await expect(first.locator('.message.assistant')).toHaveText('Mock response', firstAnswerTimeout);
-  await expect(second.locator('.message.assistant')).toHaveText('Mock response', firstAnswerTimeout);
+  await expect(first.locator('.message.assistant')).toContainText('Mock response', firstAnswerTimeout);
+  await expect(second.locator('.message.assistant')).toContainText('Mock response', firstAnswerTimeout);
+  await expect(first.locator('[data-native-fence=ts]')).toHaveCount(1);
+  await expect(second.locator('[data-native-fence=ts]')).toHaveCount(1);
   const firstPrompt = first.getByRole('textbox', { name: 'Message', exact: true });
   const secondPrompt = second.getByRole('textbox', { name: 'Message', exact: true });
   expect(await firstPrompt.getAttribute('aria-controls')).not.toBe(
