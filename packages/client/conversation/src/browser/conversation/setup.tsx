@@ -67,7 +67,6 @@ export default {
     'miniSessions',
     'miniLayout',
     'miniPages',
-    'miniHeader',
     'miniSlots',
     'miniMarkdown',
     'miniComposer',

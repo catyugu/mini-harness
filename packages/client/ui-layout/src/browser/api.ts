@@ -69,7 +69,6 @@ declare module 'mini-harness/cordis' {
   }
   interface Context {
     miniLayout: { closeDrawer(restore?: boolean): void };
-    miniHeader: { setTitle(title: LocalizedText): void };
     miniPages: {
       getSnapshot(): string | undefined;
       subscribe(listener: () => void): () => void;
@@ -102,11 +101,11 @@ declare module '@mini-harness/ui-slots/browser/api' {
     'sidebar.actions': { kind: 'list' };
     'sidebar.navigation': { kind: 'list' };
     'sidebar.footer': { kind: 'list' };
+    'header.title': { kind: 'single' };
     'header.actions': { kind: 'list' };
     'header.context': { kind: 'list' };
-    'app.body': { kind: 'single' };
+    main: { kind: 'keyed' };
     'dialog.root': { kind: 'list' };
-    'page.body': { kind: 'keyed' };
     'panel.tab': { kind: 'keyed'; props: Omit<RightTabViewProps<unknown>, 'signal'> };
   }
 }

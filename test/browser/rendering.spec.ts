@@ -6,6 +6,15 @@ import { join } from 'node:path';
 import { addWebProfileEntries, browserTest as test, openApp } from '../support/browser.ts';
 import { installClientFixture, writePlugin } from '../support/plugin-fixture.ts';
 
+interface BindingProbe {
+  record: { injected: number; aborted: number };
+  footer: { injected: number; aborted: number };
+}
+
+declare global {
+  var __bindingProbe: BindingProbe | undefined;
+}
+
 test('renders and freezes Markdown blocks across streamed chunks', async ({ page, launch }) => {
   const { host } = await launch();
   await page.goto(host.url);
@@ -284,6 +293,86 @@ test('binds committed views, selects snapshots and inherits child slot lifetimes
     subscriptions: 0,
     released: true,
   });
+});
+
+test('keeps bound record and message-footer views across History re-renders', async ({ page, launch }) => {
+  const { host } = await launch({
+    reply: ({ messages }) => {
+      const last = messages.at(-1);
+      if (last?.role === 'user') return { tool: 'ls', args: { path: '.' }, text: 'Checking the workspace.' };
+      return 'Probe complete';
+    },
+    prepare(paths) {
+      const folder = writePlugin(
+        paths.plugins,
+        'binding-probe',
+        {},
+        `
+        export const inject = ['harnessSessions'];
+        export const apply = (ctx) => {
+          ctx.on('runs/tool-result', async (_content, { sessionId }) => {
+            await ctx.harnessSessions.records(sessionId, {
+              pluginId: 'binding-probe', instanceId: 'binding-probe',
+            }).append({}, { kind: 'progress', title: 'Probe record' });
+          });
+        };
+        `,
+      );
+      writeFileSync(
+        join(folder, 'web.js'),
+        `
+        import { useState } from 'react';
+        import { jsx } from 'react/jsx-runtime';
+        export const inject = ['miniSlots', 'locale'];
+        export function apply(ctx) {
+          const stats = { record: { injected: 0, aborted: 0 }, footer: { injected: 0, aborted: 0 } };
+          globalThis.__bindingProbe = stats;
+          function probe(slot, kind, key) {
+            const View = ctx.miniSlots.bind((owner) => {
+              stats[kind].injected += 1;
+              owner.signal.addEventListener('abort', () => { stats[kind].aborted += 1; }, { once: true });
+              return {};
+            }, function Probe({ signal }) {
+              const [clicks, setClicks] = useState(0);
+              return jsx('button', {
+                className: 'probe-' + kind,
+                onClick: () => { if (!signal.aborted) setClicks(clicks + 1); },
+                children: kind + ':' + clicks,
+              });
+            }, 'common');
+            ctx.miniSlots.register(slot, View, { key });
+          }
+          probe('conversation.message-footer', 'footer', 'binding-probe');
+          probe('conversation.record', 'record', 'binding-probe:progress');
+        }
+        `,
+      );
+      installClientFixture(paths, 'binding-probe');
+      addWebProfileEntries(paths, [{ insert: [{ id: 'binding-probe', name: 'binding-probe' }] }]);
+    },
+  });
+  await openApp(page, host);
+  await page.getByRole('textbox', { name: 'Message', exact: true }).fill('Probe binding');
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  const record = page.locator('.probe-record');
+  const footers = page.locator('.probe-footer');
+  await expect(record).toHaveText('record:0');
+  await expect(footers).toHaveCount(2);
+  await expect(footers.first()).toHaveText('footer:0');
+  await record.click();
+  await footers.first().click();
+  await expect(record).toHaveText('record:1');
+  await expect(footers.first()).toHaveText('footer:1');
+  const probeStats = () => page.evaluate(() => globalThis.__bindingProbe);
+  const before = await probeStats();
+  await page.getByRole('button', { name: 'Probe binding', exact: true }).hover();
+  await page.getByRole('button', { name: 'Rename Probe binding' }).click();
+  await page.getByRole('textbox', { name: 'Title', exact: true }).fill('Renamed probe');
+  await page.getByRole('button', { name: 'Rename', exact: true }).click();
+  await expect(page.locator('#viewTitle')).toHaveText('Renamed probe');
+  await expect(record).toHaveText('record:1');
+  await expect(footers.first()).toHaveText('footer:1');
+  expect(await probeStats()).toEqual(before);
 });
 
 test('renders Markdown, tool output and checkpoint records in history', async ({ page, launch }) => {

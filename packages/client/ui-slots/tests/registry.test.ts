@@ -64,18 +64,18 @@ test('slot contributions survive replacement of their outlet owner and follow th
 test('single outlet rejects conflicting owners and contributions at the registration boundary', async () => {
   const ctx = setup();
   const slots = ctx.miniSlots;
-  slots.register('app.body', ViewA);
-  const remove = slots.register('app.body', ViewB);
-  assert.throws(() => slots.declare('app.body', 'single'), /Multiple entries/);
+  slots.register('conversation.history', ViewA);
+  const remove = slots.register('conversation.history', ViewB);
+  assert.throws(() => slots.declare('conversation.history', 'single'), /Multiple entries/);
   remove();
-  const outlet = slots.declare('app.body', 'single');
+  const outlet = slots.declare('conversation.history', 'single');
   const first = outlet.getSnapshot();
   const [selected] = first;
   assert.ok(selected);
   assert.equal(selected.View, ViewA);
-  assert.throws(() => slots.declare('app.body', 'single'), /Duplicate slot owner/);
-  assert.throws(() => slots.register('app.body', ViewC), /Multiple entries/);
-  assert.throws(() => slots.register('app.body', ViewA), /Conflicting contribution priority/);
+  assert.throws(() => slots.declare('conversation.history', 'single'), /Duplicate slot owner/);
+  assert.throws(() => slots.register('conversation.history', ViewC), /Multiple entries/);
+  assert.throws(() => slots.register('conversation.history', ViewA), /Conflicting contribution priority/);
   assert.equal(outlet.getSnapshot(), first);
   assert.equal(selected.signal.aborted, false);
   await ctx.fiber.dispose();

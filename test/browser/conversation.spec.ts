@@ -225,7 +225,7 @@ export const inject = [
 export function apply(ctx) {
   const { miniComposer, miniModels } = ctx;
   const current = ctx.miniSessions.current;
-  ctx.miniSlots.register('app.body', ctx.miniSlots.bind(() => ({
+  ctx.miniSlots.register('main', ctx.miniSlots.bind(() => ({
     hooks: { session: current, models: miniModels },
     async send() {
       await ctx.miniPermissions.set('readOnly');
