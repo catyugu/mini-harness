@@ -70,6 +70,7 @@ export function OptionList({
   const generatedId = useId();
   const id = explicitId ?? generatedId;
   const host = useRef<HTMLDivElement>(null);
+  const focused = useRef<{ element: HTMLElement; index: number }>(undefined);
   const search = useRef({ text: '', time: 0 });
   const buttons = () =>
     [...host.current!.querySelectorAll<HTMLElement>(rowSelector)].filter(
@@ -161,7 +162,18 @@ export function OptionList({
     focusInitial();
     // Bound Slot children may arrive after this collection commits.
     const changed = new MutationObserver(() => {
+      if (!root.isConnected || !root.checkVisibility({ visibilityProperty: true })) return;
       if (document.activeElement === root) focusInitial();
+      else if (
+        focused.current &&
+        !root.contains(focused.current.element) &&
+        document.activeElement === document.body
+      ) {
+        const enabled = buttons();
+        const next = enabled[Math.min(focused.current.index, enabled.length - 1)];
+        if (next) highlight(next);
+        else root.focus({ preventScroll: true });
+      }
     });
     changed.observe(root, { childList: true, subtree: true });
     return () => changed.disconnect();
@@ -181,6 +193,14 @@ export function OptionList({
       aria-label={role === 'presentation' ? undefined : label}
       className={className}
       tabIndex={-1}
+      onFocus={(event) => {
+        if (focus === 'direct')
+          focused.current = { element: event.target, index: Math.max(0, buttons().indexOf(event.target)) };
+      }}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget) && event.target.isConnected)
+          focused.current = undefined;
+      }}
       onKeyDown={(event) => keydown(event.nativeEvent)}
     >
       {rows.items?.map((item, index) => (

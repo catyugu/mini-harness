@@ -83,7 +83,7 @@ declare module '@mini-harness/ui-slots/browser/api' {
       metadata: ConversationViewMetadata;
     };
     'conversation.hero.frame': { kind: 'hoc'; scope: 'root'; props: { hero: boolean } };
-    'conversation.hero.brand.mark': { kind: 'single'; scope: 'root' };
+    'conversation.hero.brand.mark': { kind: 'single'; scope: 'root'; props: { size: number } };
     'conversation.hero.workspace': {
       kind: 'single';
       scope: 'root';

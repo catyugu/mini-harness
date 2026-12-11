@@ -21,6 +21,7 @@ export function createComposer(
   setSuggestions: Dispatch<SetStateAction<Suggestions>>,
   signal: AbortSignal,
   model: ComposerModel,
+  addFiles: ComposerModel['addFiles'],
   scope: ViewScope,
   workspaceId: string | undefined,
 ) {
@@ -35,7 +36,11 @@ export function createComposer(
       if (!composing) refresh();
     },
     labels(),
-    { prompt: suggestions.id + '-input', suggestions: suggestions.id },
+    {
+      prompt: suggestions.id + '-input',
+      suggestions: suggestions.id,
+      placeholder: suggestions.id + '-placeholder',
+    },
   );
   const editor = new EditorView({
     parent: host,
@@ -53,7 +58,7 @@ export function createComposer(
       if (images.length) {
         event.preventDefault();
         event.stopPropagation();
-        void model.addFiles(images);
+        void addFiles(images);
       }
     },
     { capture: true, signal },

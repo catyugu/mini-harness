@@ -60,7 +60,7 @@ Run admission and settlement are execution records. On startup, the Inbox reduce
 
 A failed settlement write rejects the Run result and exposes the Sessions log diagnostic; subscribers can still observe the terminal Task state. `settlements` reads recovery metadata, and `result` reads a settled Run's original assistant answer.
 
-`runTask` admits independent provider work in the same exclusive conversation lane and scope. Its settlement releases the lane and wakes pending conversation work. Interrupt only cancels conversation Runs. Deleting a Session drains its owned tasks before storage removal.
+`runTask` admits independent provider work in the same exclusive conversation lane and scope. Its settlement releases the lane and wakes pending conversation work. Interrupt only cancels conversation Runs. Deleting a Session drains its owned tasks before storage removal. A producer can publish its real task facts as display-bearing Execution records through the existing Session log, anchored at its original history parent. The timeline uses the existing selected `branch-log` projection for these displays and publishes a new snapshot on a non-leaf display commit; model context and fork inheritance retain their existing rules.
 
 `conversation/input-delivered`, declared by [Input](../input/README.md), reports both the Message ID and committed Entry ID, including revisions. It also reports the source and requested/effective models. `runs/ended` reports a durable settlement. These Cordis observers run in the conversation scope and do not own delivery decisions.
 

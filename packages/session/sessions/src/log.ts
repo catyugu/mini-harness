@@ -25,7 +25,8 @@ export class SessionLog extends SessionHistory implements SessionLogPort {
   }
 
   appendAt(event: LogRecord, parentId: string | null, expectedLeafId: string | null) {
-    if (!isHistoryNode(event)) throw new DomainError('invalid_input', 'Expected a history record');
+    if (!isHistoryNode(event) && !(event.type === 'plugin-record' && event.category === 'execution'))
+      throw new DomainError('invalid_input', 'Expected a history or execution record');
     return this.persist(event, parentId, expectedLeafId);
   }
 

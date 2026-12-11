@@ -27,7 +27,24 @@ export interface MessageFooterContext extends SlotViewProps<'session'> {
   readonly target: MessageFooterTarget;
 }
 
-export interface RecordPlacement {
+export interface TurnTailContext extends SlotViewProps<'session'> {
+  readonly sessionId: string;
+  readonly leafId: string | null;
+  readonly turn: {
+    readonly id: string;
+    readonly runId: string | undefined;
+    readonly messages: readonly Extract<ViewMessage, { role: 'assistant' }>[];
+    readonly rawText: string;
+  };
+}
+
+export type CommandExecution = { readonly id: string; readonly name: string } & (
+  | { readonly phase: 'running' }
+  | { readonly phase: 'done'; readonly outcome: 'completed' | 'failed' | 'cancelled' }
+);
+export interface RecordViewMetadata {
+  /** Pure projection of facts supplied by the actual command producer. */
+  command?(record: LiveRecord): CommandExecution | undefined;
   placement: 'turn' | 'standalone';
 }
 
@@ -42,8 +59,8 @@ export interface HistoryVisit {
   sessionId: string;
   leafId: string | null;
 }
-export interface HistoryNode {
-  row: HistoryRow;
+export interface HistoryNode<K extends HistoryRow['type'] = HistoryRow['type']> {
+  row: Extract<HistoryRow, { type: K }>;
   visit: HistoryVisit;
   retryable: boolean;
 }
@@ -165,11 +182,24 @@ export interface ReasoningBody extends ReasoningContent {
 
 declare module '@mini-harness/ui-slots/browser/api' {
   interface SlotMap {
-    'conversation.chat.node': { kind: 'keyed'; scope: 'session'; props: HistoryNode };
-    'conversation.chat.user.before': { kind: 'chain'; scope: 'session'; props: UserContent };
+    'conversation.chat.node': {
+      kind: 'keyed';
+      scope: 'session';
+      props: Omit<HistoryNode, 'row'>;
+      keyProps: { [K in HistoryRow['type']]: Pick<HistoryNode<K>, 'row'> };
+    };
+    'conversation.chat.user.before': {
+      kind: 'chain';
+      scope: 'session';
+      props: { message: Extract<ViewMessage, { role: 'user' }>; visit: HistoryVisit };
+    };
     'conversation.chat.user.images': { kind: 'single'; scope: 'session'; props: MessageImages };
     'conversation.chat.message.images': { kind: 'single'; scope: 'session'; props: RecordImages };
-    'conversation.chat.commandview': { kind: 'keyed'; scope: 'session'; props: UserContent };
+    'conversation.chat.commandview': {
+      kind: 'keyed';
+      scope: 'session';
+      props: RecordContext & { command: CommandExecution };
+    };
     'conversation.chat.reasoning.body': { kind: 'single'; scope: 'session'; props: ReasoningBody };
     'conversation.chat.text-interaction': {
       kind: 'keyed';
@@ -200,7 +230,7 @@ declare module '@mini-harness/ui-slots/browser/api' {
       kind: 'keyed';
       scope: 'session';
       props: RecordContext;
-      metadata: RecordPlacement;
+      metadata: RecordViewMetadata;
     };
     'conversation.chat.user-actions': {
       kind: 'list';
@@ -215,7 +245,7 @@ declare module '@mini-harness/ui-slots/browser/api' {
     'conversation.chat.turnTail': {
       kind: 'list';
       scope: 'session';
-      props: Omit<MessageFooterContext, 'signal' | 'scope'>;
+      props: Omit<TurnTailContext, 'signal' | 'scope'>;
     };
   }
   interface SlotFactoryMap {

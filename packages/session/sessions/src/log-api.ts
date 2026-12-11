@@ -63,7 +63,7 @@ export interface SessionLogReader {
 export interface SessionLogPort extends SessionLogReader {
   /** Returns the immutable entry after flushing it to durable storage. */
   append(event: LogRecord, expectedLeafId?: string | null): SessionEntry;
-  /** Appends a history node at the given parent and selects it in one commit. */
+  /** Append at an existing history parent. History selects that node; execution preserves the current leaf and heads. */
   appendAt(event: LogRecord, parentId: string | null, expectedLeafId: string | null): SessionEntry;
   select(leafId: string | null, expectedLeafId: string | null): void;
 }

@@ -1,7 +1,12 @@
-import type { InputMessage, LiveRecord, RunHistoryEntry } from '@mini-harness/conversation/stream';
+import {
+  isRunning,
+  type InputMessage,
+  type LiveRecord,
+  type RunHistoryEntry,
+} from '@mini-harness/conversation/stream';
 import type { MessageContent, ViewMessage } from '@mini-harness/conversation/message';
 import { createNotifier, type Observable } from '@mini-harness/ui-runtime/observable';
-import type { RecordPlacement } from '../history-api.tsx';
+import type { RecordViewMetadata } from '../history-api.tsx';
 import type { SessionState } from '../session-data/api.ts';
 
 export const textOf = (content: MessageContent = []) =>
@@ -22,6 +27,7 @@ interface Turn {
   type: 'turn';
   id: string;
   runId: string | undefined;
+  completed: boolean;
   execution: TurnPart[];
   reply: TurnPart[];
   messages?: [AssistantMessage, ...AssistantMessage[]];
@@ -43,10 +49,25 @@ function appendRecord(turn: Turn, record: LiveRecord) {
   turn.reply = [];
 }
 
+type RecordEntry = { key?: string; metadata?: RecordViewMetadata };
+export function recordView(record: LiveRecord, views: readonly RecordEntry[]) {
+  return (
+    views.find((view) => view.key === record.plugin + ':' + record.kind) ??
+    views.find((view) => view.key === record.plugin + ':*')
+  );
+}
+export function recordCommand(record: LiveRecord, view: RecordEntry | undefined) {
+  try {
+    return view?.metadata?.command?.(record);
+  } catch (error) {
+    console.error('Command record projection failed', error);
+  }
+}
+
 /** Immutable completed groups survive streaming updates; only the open tail is assembled again. */
 export function createTimeline(
   session: Observable<Readonly<SessionState> | undefined>,
-  renderers: Observable<readonly { key?: string; metadata?: RecordPlacement }[]>,
+  renderers: Observable<readonly RecordEntry[]>,
   signal: AbortSignal,
 ) {
   signal.throwIfAborted();
@@ -57,7 +78,7 @@ export function createTimeline(
   let processed = 0;
   let last: RunHistoryEntry | undefined;
   let previous: Readonly<SessionState>['data'];
-  let definitions: readonly { key?: string; metadata?: RecordPlacement }[] = [];
+  let definitions: readonly RecordEntry[] = [];
   const { notify, subscribe } = createNotifier(signal);
   function update() {
     const data = session.getSnapshot()?.data;
@@ -69,7 +90,8 @@ export function createTimeline(
       data?.timeline === previous?.timeline &&
       data?.records === previous?.records &&
       Boolean(data?.partial) === Boolean(previous?.partial) &&
-      data?.run?.id === previous?.run?.id
+      data?.run?.id === previous?.run?.id &&
+      data?.run?.state === previous?.run?.state
     )
       return;
     const entries = data?.timeline ?? [];
@@ -81,8 +103,14 @@ export function createTimeline(
       boundary = undefined;
       processed = 0;
     } else turn = clone(turn);
+    const completed = (value: Turn) =>
+      !value.reply.some((part) => part.type === 'partial') &&
+      (value.runId !== data?.run?.id || !isRunning(data?.run));
     function finish(target: HistoryRow[]) {
-      if (turn && (turn.execution.length || turn.reply.length)) target.push(turn);
+      if (turn && (turn.execution.length || turn.reply.length)) {
+        turn.completed = completed(turn);
+        target.push(turn);
+      }
       turn = undefined;
     }
     function response(target: HistoryRow[], runId?: string): Turn {
@@ -91,14 +119,13 @@ export function createTimeline(
         type: 'turn',
         id: JSON.stringify([boundary, runId]),
         runId,
+        completed: false,
         execution: [],
         reply: [],
       });
     }
     function grouped(record: LiveRecord) {
-      const view =
-        views.find((view) => view.key === record.plugin + ':' + record.kind) ??
-        views.find((view) => view.key === record.plugin + ':*');
+      const view = recordView(record, views);
       return view?.metadata?.placement !== 'standalone';
     }
     for (; processed < count; processed++) {
@@ -143,7 +170,41 @@ export function createTimeline(
     if (data?.partial) response(tail, data.run?.id).reply.push({ type: 'partial' });
     finish(tail);
     turn = active;
-    rows = [...prefix, ...tail, ...entries.slice(count).filter((entry) => entry.type === 'input')];
+    prefix = prefix.map((row) => {
+      if (row.type !== 'turn' || row.completed === completed(row)) return row;
+      return { ...row, completed: completed(row) };
+    });
+    function foldCommands<T extends HistoryRow | TurnPart>(entries: T[]): T[] {
+      const positions = new Map<string, number>();
+      const folded: T[] = [];
+      let changed = false;
+      for (const entry of entries) {
+        const command = entry.type === 'record' ? recordCommand(entry, recordView(entry, views)) : undefined;
+        const identity =
+          command && entry.type === 'record'
+            ? JSON.stringify([entry.plugin, entry.instanceId, command.id])
+            : undefined;
+        const index = identity === undefined ? undefined : positions.get(identity);
+        if (index !== undefined) {
+          folded[index] = entry;
+          changed = true;
+        } else {
+          if (identity !== undefined) positions.set(identity, folded.length);
+          folded.push(entry);
+        }
+      }
+      return changed ? folded : entries;
+    }
+    rows = foldCommands([
+      ...prefix,
+      ...tail,
+      ...entries.slice(count).filter((entry) => entry.type === 'input'),
+    ]).map((row) => {
+      if (row.type !== 'turn') return row;
+      const execution = foldCommands(row.execution),
+        reply = foldCommands(row.reply);
+      return execution === row.execution && reply === row.reply ? row : { ...row, execution, reply };
+    });
     previous = data;
     notify();
   }

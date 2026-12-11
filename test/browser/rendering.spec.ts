@@ -263,6 +263,11 @@ test('composes scoped slots and factory occurrences with committed resource owne
 
 test('renders Markdown, tool output and checkpoint records in history', async ({ page, launch }) => {
   const longLine = 'x'.repeat(1200);
+  let holdCheckpoint = false;
+  let continueCheckpoint!: () => void;
+  const checkpointReady = new Promise<void>((resolve) => {
+    continueCheckpoint = resolve;
+  });
   let continueTools!: () => void;
   const toolsReady = new Promise<void>((resolve) => {
     continueTools = resolve;
@@ -271,7 +276,10 @@ test('renders Markdown, tool output and checkpoint records in history', async ({
     reply: async ({ messages }) => {
       const last = expectPresent(messages.at(-1), 'model message');
       if (last.content.startsWith('Add latest notes')) return 'Added notes';
-      if (last.content.startsWith('Write a continuation checkpoint')) return checkpointFixture;
+      if (last.content.startsWith('Write a continuation checkpoint')) {
+        if (holdCheckpoint) await checkpointReady;
+        return checkpointFixture;
+      }
       if (last.role === 'user')
         return {
           tool: 'ls',
@@ -327,6 +335,18 @@ Below display math`,
               pluginId: 'bad-renderer', instanceId: 'bad-renderer'
             }).append({}, { kind: 'progress', title: 'Tool progress record' });
           });
+          let imageRecordsWritten = false;
+          ctx.on('runs/ended', async ({ sessionId }) => {
+            if (imageRecordsWritten) return;
+            imageRecordsWritten = true;
+            const records = ctx.harnessSessions.records(sessionId, {
+              pluginId: 'bad-renderer', instanceId: 'bad-renderer'
+            });
+            for (const context of ['message', 'trajectory']) await records.append([
+              { preview: { name: context + ' record image', width: 20, height: 20,
+                url: 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"><rect width="20" height="20" fill="blue"/></svg>') } }
+            ], { kind: 'image-' + context, title: context + ' image', source: ['data'] });
+          });
         };
     `,
       );
@@ -335,7 +355,7 @@ Below display math`,
         `
     import { useEffect, useState } from "react";
     import { jsx } from "react/jsx-runtime";
-    export const inject = ["miniSlots"];
+    export const inject = ["miniSlots", "locale"];
 
     function BrokenOutput() {
       const [failed, setFailed] = useState(false);
@@ -353,6 +373,22 @@ Below display math`,
 
     export function apply(ctx) {
       ctx.miniSlots.register('tool.call.toolview', ctx.miniSlots.factory('tool.call.card', { output: BrokenOutput }), { key: 'ls', priority: 10, metadata: {} });
+      const Images = ctx.miniSlots.factory('conversation.record.images');
+      for (const context of ['message', 'trajectory']) ctx.miniSlots.register('conversation.record',
+        ({ record }) => jsx(Images, { record, context, content: { images: record.content, align: 'start' } }),
+        { key: 'bad-renderer:image-' + context, metadata: { placement: 'standalone' } });
+      let removeCommand;
+      const Command = ctx.miniSlots.bind((_owner, signal) => {
+        document.body.dataset.activeCommandViews = String(Number(document.body.dataset.activeCommandViews ?? 0) + 1);
+        signal.addEventListener('abort', () => {
+          document.body.dataset.activeCommandViews = String(Number(document.body.dataset.activeCommandViews) - 1);
+        }, { once: true });
+        return { hide: () => removeCommand() };
+      }, 'common')(({ command, hide }) => jsx('div', {
+        'data-command-view': command.id, 'data-phase': command.phase,
+        children: jsx('button', { type: 'button', onClick: hide, children: 'Hide command view' })
+      }));
+      removeCommand = ctx.miniSlots.register('conversation.chat.commandview', Command, { key: 'compact' });
     }
 
     `,
@@ -503,6 +539,8 @@ Below display math`,
   await markdown.getByRole('link', { name: 'Same file', exact: true }).click();
   await expect(sampleTab).toHaveCount(1);
   await expect(sampleTab).toHaveAttribute('aria-selected', 'true');
+  await expect(history.getByRole('img', { name: 'message record image', exact: true })).toBeVisible();
+  await expect(history.getByRole('img', { name: 'trajectory record image', exact: true })).toBeVisible();
   await page.reload();
   await expect(markdown).toBeVisible();
   await expect(execution).toHaveJSProperty('open', true);
@@ -514,8 +552,29 @@ Below display math`,
   await page.getByRole('button', { name: 'Send', exact: true }).click();
   await expect(page.getByText('Added notes', { exact: true })).toBeVisible();
   await expect(page.getByLabel('Latest run')).toHaveAttribute('data-state', 'completed');
+  holdCheckpoint = true;
+  const usersBeforeCommand = await history.locator('.message.user').count();
   await prompt.fill('  /compact  ');
   await prompt.press('Enter');
+  const command = history.locator('[data-command-view]');
+  let commandElement;
+  try {
+    await expect(command).toHaveAttribute('data-phase', 'running');
+    commandElement = await command.elementHandle();
+  } finally {
+    continueCheckpoint();
+  }
+  await expect(command).toHaveAttribute('data-phase', 'done');
+  await expect(command).toHaveCount(1);
+  expect(
+    await commandElement!.evaluate((element) => element === document.querySelector('[data-command-view]')),
+  ).toBe(true);
+  await expect(history.locator('.message.user')).toHaveCount(usersBeforeCommand);
+  const visibleRows = await history.locator('.message-list > *').count();
+  await history.getByRole('button', { name: 'Hide command view' }).click();
+  await expect(command).toHaveCount(0);
+  await expect(history.locator('.message-list > *')).toHaveCount(visibleRows - 1);
+  await expect(page.locator('body')).toHaveAttribute('data-active-command-views', '0');
   const checkpoint = page.getByText('Context compacted', { exact: true });
   const checkpointHeading = page.getByRole('heading', { name: 'Goal and constraints' });
   await expect(checkpoint).toBeVisible();
@@ -523,6 +582,8 @@ Below display math`,
   await checkpoint.click();
   await expect(checkpointHeading).toBeVisible();
   await page.reload();
+  await expect(command).toHaveAttribute('data-phase', 'done');
+  await expect(command).toHaveCount(1);
   await expect(checkpoint).toBeVisible();
   await checkpoint.click();
   await expect(checkpointHeading).toBeVisible();
@@ -627,6 +688,8 @@ test('native conversation composition preserves navigation, text gestures and re
   const root = page.getByRole('region', { name: 'root', exact: true });
   await expect(first.getByRole('complementary', { name: 'Aside one' })).toBeVisible();
   await expect(empty.getByRole('complementary', { name: 'Aside empty' })).toHaveCount(1);
+  await expect(empty.locator('.welcome > img')).toHaveAttribute('width', '52');
+  await expect(empty.locator('.welcome > img')).toHaveAttribute('height', '52');
   expect(await page.evaluate(() => window.conversationSemantics.stats().asides)).toEqual([
     'one',
     'two',
@@ -645,7 +708,7 @@ test('native conversation composition preserves navigation, text gestures and re
   await first.getByRole('button', { name: 'Acknowledge focus' }).click();
   await expect(first.getByText('No focus', { exact: true })).toBeVisible();
   await first.getByRole('button', { name: 'Conversation views', exact: true }).click();
-  await first.getByRole('button', { name: 'Unpin Alpha', exact: true }).click();
+  await first.getByRole('menuitemcheckbox', { name: 'Unpin Alpha', exact: true }).click();
   await expect(second.getByRole('tab', { name: 'Alpha', exact: true })).toHaveCount(0);
   await first.getByRole('menuitem', { name: 'Chat', exact: true }).click();
   await expect(first.getByRole('menu')).toHaveCount(0);
@@ -736,6 +799,25 @@ test('native conversation composition preserves navigation, text gestures and re
   await page.evaluate(() => window.conversationSemantics.removeMention());
   await expect(first.locator('[data-mention]')).toHaveCount(0);
   await expect(first.locator('.user-text').first()).toContainText('Hello @alice');
+  await expect(second.locator('[data-durable-before]')).toHaveCount(2);
+  await page.evaluate(() => window.conversationSemantics.pendingInput());
+  await expect(second.getByText('Pending input', { exact: true })).toBeVisible();
+  await expect(second.locator('[data-durable-before]')).toHaveCount(2);
+  await page.evaluate(() => window.conversationSemantics.turn('running'));
+  await expect(second.getByText('Intermediate assistant', { exact: true })).toBeVisible();
+  await expect(second.locator('[data-turn-tail], [data-assistant-action]')).toHaveCount(0);
+  await page.evaluate(() => window.conversationSemantics.turn('completed'));
+  await expect(second.locator('[data-turn-tail]')).toHaveText('Tail 1');
+  expect(
+    await second
+      .locator('[data-turn-tail], [data-assistant-action]')
+      .evaluateAll((nodes) =>
+        nodes.map((node) => (node.hasAttribute('data-turn-tail') ? 'tail' : 'actions')),
+      ),
+  ).toEqual(['tail', 'actions']);
+  await page.evaluate(() => window.conversationSemantics.turn('record-only'));
+  await expect(second.locator('[data-turn-tail]')).toHaveText('Tail 0');
+  await expect(second.locator('[data-assistant-action]')).toHaveCount(0);
   await page.evaluate(() => window.conversationSemantics.reasoning('Updated root reasoning'));
   await expect(page.getByRole('region', { name: 'pure', exact: true })).toContainText(
     'Updated root reasoning',
@@ -760,7 +842,12 @@ test('native conversation composition preserves navigation, text gestures and re
       (element) => element === document.querySelector('[aria-label="empty"] [data-frame]'),
     ),
   ).toBe(true);
-  await root.getByRole('textbox', { name: 'Message', exact: true }).fill('Workspace A draft');
+  const rootPrompt = root.getByRole('textbox', { name: 'Message', exact: true });
+  await expect(rootPrompt).toHaveAccessibleDescription('Caller guidance');
+  await page.evaluate(() => window.conversationSemantics.guidance(false));
+  await expect(rootPrompt).toHaveAccessibleDescription('Ask anything…');
+  await rootPrompt.fill('Workspace A draft');
+  await expect(rootPrompt).not.toHaveAttribute('aria-describedby');
   const before = await page.evaluate(() => window.conversationSemantics.stats());
   await page.evaluate(() => window.conversationSemantics.workspace('B'));
   await expect(root.getByRole('textbox', { name: 'Message', exact: true })).toHaveText('');
@@ -772,12 +859,52 @@ test('native conversation composition preserves navigation, text gestures and re
     before.acquired.filter((id) => id === 'workspace:A').length,
   );
   expect(after.released.filter((id) => id === 'two')).toEqual(before.released.filter((id) => id === 'two'));
+  const attachments = root.getByRole('region', { name: 'Controlled attachments' });
+  await attachments.getByRole('button', { name: 'Add controlled file' }).click();
+  await expect(attachments.getByRole('status')).toHaveText('1/8');
+  await expect(attachments).toHaveAttribute('data-loading', 'false');
+  await attachments.getByRole('button', { name: 'Reject oversized file' }).click();
+  await expect(attachments).toContainText('Files: up to 6 MiB each');
+  await expect(attachments.getByRole('button', { name: 'Remove caller.txt' })).toHaveCount(1);
   await page.evaluate(() => window.conversationSemantics.mode('blocked'));
+  await expect(attachments).toHaveAttribute('data-drop', 'false');
+  await attachments.getByRole('button', { name: 'Add controlled file' }).click();
+  await attachments.getByRole('button', { name: 'Remove caller.txt' }).click();
+  await expect(attachments.getByRole('button', { name: 'Remove caller.txt' })).toHaveCount(1);
   await expect(root.locator('.cm-content')).toHaveAttribute('contenteditable', 'false');
   await expect(root.getByRole('button', { name: 'Fixture model' })).toBeEnabled();
   await expect(root.getByRole('button', { name: 'Send', exact: true })).toBeDisabled();
   await page.evaluate(() => window.conversationSemantics.mode('disabled'));
   await expect(root.getByRole('button', { name: 'Fixture model' })).toBeDisabled();
+  await page.evaluate(() => window.conversationSemantics.mode('open'));
+  await attachments.getByRole('button', { name: 'Remove caller.txt' }).click();
+  await expect(attachments.getByRole('status')).toHaveText('0/8');
+  await page.evaluate(() => window.conversationSemantics.installMenuProbe());
+  const viewMenu = first.getByRole('button', { name: 'Conversation views', exact: true });
+  await viewMenu.focus();
+  await viewMenu.press('ArrowDown');
+  await expect(first.getByRole('menuitem', { name: 'Close probe menu' })).toBeFocused();
+  await expect(first.locator('[data-menu-roster]')).toHaveAttribute('data-menu-roster', '2');
+  await first.getByRole('menuitem', { name: 'Close probe menu' }).click();
+  await expect(viewMenu).toBeFocused();
+  expect((await page.evaluate(() => window.conversationSemantics.stats())).menuReleased).toBe(1);
+  await viewMenu.click();
+  await expect(first.getByRole('menuitem', { name: 'Close probe menu' })).toBeVisible();
+  await page.evaluate(() => window.conversationSemantics.removeMenuProbe());
+  expect((await page.evaluate(() => window.conversationSemantics.stats())).menuAcquired).toBe(2);
+  expect((await page.evaluate(() => window.conversationSemantics.stats())).menuReleased).toBe(2);
+  await expect(first.getByRole('menuitem', { name: 'Chat', exact: true })).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(first.getByRole('menuitem', { name: 'Alpha', exact: true })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(viewMenu).toBeFocused();
+  await page.evaluate(() => window.conversationSemantics.installMenuProbe());
+  await viewMenu.click();
+  await expect(first.getByRole('menuitem', { name: 'Close probe menu' })).toBeFocused();
+  await rootPrompt.focus();
+  await page.evaluate(() => window.conversationSemantics.removeMenuProbe());
+  await expect(rootPrompt).toBeFocused();
+  expect((await page.evaluate(() => window.conversationSemantics.stats())).menuReleased).toBe(3);
   await page.evaluate(() => window.conversationSemantics.dispose());
   const disposed = await page.evaluate(() => window.conversationSemantics.stats());
   expect([...disposed.acquired].sort()).toEqual([...disposed.released].sort());

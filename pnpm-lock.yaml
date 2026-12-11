@@ -51,6 +51,9 @@ importers:
       '@mini-harness/agent':
         specifier: workspace:*
         version: link:packages/agent/agent
+      '@mini-harness/context-management':
+        specifier: workspace:*
+        version: link:packages/context-management
       '@mini-harness/conversation':
         specifier: workspace:*
         version: link:packages/conversation/conversation

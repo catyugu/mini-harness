@@ -21,7 +21,7 @@ export function createTimelineProjection(content?: (sessionId: string) => ToolCo
     TimelineState,
     { state: TimelineState; ancestry: ReadonlySet<string | null> }
   >({
-    source: 'branch',
+    source: 'branch-log',
     initial: () => ({ rows: [] }),
     apply(state, entry, log) {
       const entries = projectEntry(log, entry, content?.(log.sessionId));

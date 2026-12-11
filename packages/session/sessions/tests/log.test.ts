@@ -204,3 +204,63 @@ test('failed projection folds rebuild from committed history before retry', asyn
   failure = undefined;
   assert.deepEqual(read(log), ['first', 'second', 'third', 'fourth']);
 });
+
+test('anchored execution displays preserve branch identity, survive reopen and are excluded from forks', async (t) => {
+  const { sessions, id, reopen } = await fixture(t);
+  const log = sessions.log(id);
+  const origin = log.append(note('origin'));
+  const record = {
+    type: 'plugin-record' as const,
+    category: 'execution' as const,
+    namespace: 'tasks/fixture',
+    data: { state: 'running' },
+    displays: [
+      {
+        owner: { pluginId: 'notes', instanceId: 'notes' },
+        id: 'task-fixture',
+        kind: 'command',
+        title: 'Fixture task',
+        source: ['data'],
+      },
+    ],
+  };
+  log.appendAt(record, origin.id, origin.id);
+  assert.equal(log.leafId, origin.id);
+  assert.deepEqual(log.heads(), [origin.id]);
+  const checkpoint = log.append(note('checkpoint'));
+  log.appendAt({ ...record, data: { state: 'completed' } }, origin.id, checkpoint.id);
+  assert.equal(log.leafId, checkpoint.id);
+  assert.deepEqual(log.heads(), [checkpoint.id]);
+  assert.throws(() => log.appendAt(record, origin.id, origin.id), /Conversation changed/);
+  assert.throws(
+    () => log.append({ ...record, category: 'state', key: 'state' }),
+    /Invalid plugin record category/,
+  );
+  assert.throws(
+    () => log.appendAt({ ...note('state'), category: 'state', key: 'state' }, origin.id, checkpoint.id),
+    /Expected a history or execution record/,
+  );
+  const projection = defineProjection({
+    source: 'branch-log',
+    initial: () => [] as string[],
+    apply(values, entry) {
+      for (const display of displayRecords(entry)) values.push(JSON.stringify(display.content));
+    },
+    view: (values) => [...values],
+  });
+  const expected = [JSON.stringify({ state: 'running' }), JSON.stringify({ state: 'completed' })];
+  assert.deepEqual(projection(log), expected);
+  log.select(origin.id, checkpoint.id);
+  assert.deepEqual(projection(log), expected, 'the task completion remains at its original branch position');
+  log.select(null, origin.id);
+  assert.deepEqual(projection(log), [], 'another branch does not inherit task facts');
+  log.select(checkpoint.id, null);
+  const fork = await sessions.fork({ sessionId: id, entryId: checkpoint.id });
+  assert.equal(sessions.pluginRecords(fork.id, 'tasks/fixture').length, 0);
+  const restored = reopen();
+  assert.deepEqual(restored.inspectLog(id, projection), expected);
+  assert.equal(
+    restored.inspectLog(id, (log) => log.leafId),
+    checkpoint.id,
+  );
+});

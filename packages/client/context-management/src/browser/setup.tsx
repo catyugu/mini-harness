@@ -17,6 +17,7 @@ import { Check } from 'typebox/value';
 import { ConfigSchema } from '@mini-harness/context-management/config';
 import { en, zh } from './locale.ts';
 import {
+  CompactionCommandSchema,
   type ContextSettings,
   type ContextState,
   type TokenTotals,
@@ -356,10 +357,9 @@ function mountStats(ctx: Context) {
       hooks: { state: context(owner, signal) },
     }),
     'context',
-  )(function UsageFooter({ target, signal, useState, t }) {
-    const total = useState((state) =>
-      target.type === 'assistant-turn' ? state?.assistantUsage[target.messages[0].id] : undefined,
-    );
+  )(function UsageFooter({ turn, signal, useState, t }) {
+    const message = turn.messages[0];
+    const total = useState((state) => message && state?.assistantUsage[message.id]);
     return total ? (
       <Statistic
         className="turn-usage"
@@ -397,6 +397,20 @@ function setup(ctx: Context) {
   ctx.miniSlots.register('conversation.record', Checkpoint, {
     key: 'context-management:checkpoint',
     metadata: { placement: 'standalone' },
+  });
+  ctx.miniSlots.register('conversation.record', () => null, {
+    key: 'context-management:command',
+    metadata: {
+      placement: 'standalone',
+      command(record) {
+        const data = record.content;
+        if (!Check(CompactionCommandSchema, data)) return;
+        const identity = { id: data.taskId, name: 'compact' };
+        return data.state === 'running'
+          ? { ...identity, phase: 'running' }
+          : { ...identity, phase: 'done', outcome: data.state };
+      },
+    },
   });
   ctx.inject(['miniProjections', 'miniComposer', 'miniConfig'], mountStats);
 }

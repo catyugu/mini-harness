@@ -16,7 +16,7 @@ export function promptState(
   open: (path: string) => void,
   change: (value: string, start: number, end: number, composing: boolean) => void,
   labels: { message: string },
-  ids: { prompt: string; suggestions: string },
+  ids: { prompt: string; suggestions: string; placeholder: string },
 ) {
   class FileReference extends WidgetType {
     constructor(readonly path: string) {
@@ -55,14 +55,15 @@ export function promptState(
   const localization = new Compartment();
   const interaction = new Compartment();
   const localized = (labels: { message: string }) => [
-    EditorView.contentAttributes.of({
+    EditorView.contentAttributes.of((view) => ({
+      ...(view.state.doc.length ? {} : { 'aria-describedby': ids.placeholder }),
       id: ids.prompt,
       'aria-label': labels.message,
       'aria-controls': ids.suggestions,
       'aria-autocomplete': 'list',
       'aria-multiline': 'true',
       spellcheck: 'true',
-    }),
+    })),
   ];
   let currentLabels = labels;
   const extensions = () => [

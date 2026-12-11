@@ -38,6 +38,12 @@ declare module '../src/browser/conversation-api.ts' {
     item: { id: string };
   }
 }
+export function checkNativeChatKind(props: SlotProps<'conversation.chat.node', 'turn'>) {
+  const kind: 'turn' = props.row.type;
+  // @ts-expect-error an assistant turn has no user-input text field
+  const text: string = props.row.text;
+  return { kind, text };
+}
 interface Stats {
   acquired: string[];
   released: string[];
@@ -47,9 +53,16 @@ interface Stats {
   frameReleases: number;
   gestures: string[];
   quote: string;
+  menuAcquired: number;
+  menuReleased: number;
 }
 interface Fixture {
   workspace(id: string): void;
+  pendingInput(): void;
+  turn(state: 'running' | 'completed' | 'record-only'): void;
+  guidance(enabled: boolean): void;
+  installMenuProbe(): void;
+  removeMenuProbe(): void;
   mode(value: 'open' | 'disabled' | 'blocked'): void;
   reasoning(source: string): void;
   removeMention(): void;
@@ -79,6 +92,8 @@ async function start() {
     frameReleases: 0,
     gestures: [],
     quote: '',
+    menuAcquired: 0,
+    menuReleased: 0,
   };
   function store<T>(initial: T) {
     let value = initial;
@@ -253,6 +268,11 @@ async function start() {
   registerComposer(ctx);
   registerHistory(ctx);
   slots.register(
+    'conversation.chat.user.before',
+    ({ message }) => <span data-durable-before={message.id} />,
+    { id: 'fixture', select: () => true as const },
+  );
+  slots.register(
     'conversation.hero.frame',
     slots.bind((_owner: Observable<SlotComponentProps<'conversation.hero.frame'>>, signal) => {
       stats.frames++;
@@ -391,6 +411,62 @@ async function start() {
     },
     {},
   );
+  const guidance = store(true);
+  slots.register('conversation.input.placeholder', () => <span>Caller guidance</span>, {
+    id: 'fixture',
+    source: guidance,
+    select: (owner, active) => (owner.scope.kind === 'root' && active ? (true as const) : undefined),
+  });
+  slots.register(
+    'conversation.input.attachments',
+    function ControlledAttachments({
+      scope,
+      attachments,
+      limits,
+      loading,
+      error,
+      canAcceptDrop,
+      addFiles,
+      removeAttachment,
+    }) {
+      if (scope.kind !== 'root') return null;
+      return (
+        <section aria-label="Controlled attachments" data-loading={loading} data-drop={canAcceptDrop}>
+          <output>{attachments.length + '/' + limits.count}</output>
+          <button type="button" onClick={() => void addFiles([new File(['Example'], 'caller.txt')])}>
+            Add controlled file
+          </button>
+          <button
+            type="button"
+            onClick={() => void addFiles([new File([new Uint8Array(limits.fileBytes + 1)], 'large.txt')])}
+          >
+            Reject oversized file
+          </button>
+          {attachments.map((file) => (
+            <button key={file.key} type="button" onClick={() => removeAttachment(file.key)}>
+              Remove {file.name}
+            </button>
+          ))}
+          {error !== undefined && <span role="status">{String(error)}</span>}
+        </section>
+      );
+    },
+    { priority: 20 },
+  );
+  slots.register(
+    'conversation.chat.turnTail',
+    ({ turn }) => <span data-turn-tail={turn.id}>Tail {turn.messages.length}</span>,
+    { id: 'fixture' },
+  );
+  slots.register(
+    'conversation.chat.assistant-actions',
+    () => (
+      <button type="button" data-assistant-action="">
+        Assistant action
+      </button>
+    ),
+    { id: 'fixture' },
+  );
   const Content = slots.factory('conversation.content');
   const Reasoning = slots.factory('conversation.chat.reasoning.content');
   const UserText = slots.factory('conversation.user.text');
@@ -438,7 +514,100 @@ async function start() {
     }),
     {},
   );
+  let removeMenuProbe = () => {};
   window.conversationSemantics = {
+    installMenuProbe() {
+      removeMenuProbe = slots.register(
+        'conversation.session.header.views.actions',
+        slots.bind((_owner: Observable<SlotProps<'conversation.session.header.views.actions'>>, signal) => {
+          stats.menuAcquired++;
+          signal.addEventListener('abort', () => stats.menuReleased++, { once: true });
+          return {};
+        }, 'conversation')(({ entries, onDismiss }) => (
+          <>
+            <span data-menu-roster={entries.length} />
+            <button role="menuitem" type="button" onClick={onDismiss}>
+              Close probe menu
+            </button>
+          </>
+        )),
+        { id: 'views', priority: 20 },
+      );
+    },
+    removeMenuProbe: () => removeMenuProbe(),
+    guidance: (enabled) => guidance.set(enabled),
+    turn(state) {
+      const source = states.get('two')!;
+      const current = source.getSnapshot();
+      const run = {
+        id: 'fixture-run',
+        sessionId: 'two',
+        state: 'completed' as const,
+        inputEntryId: null,
+        createdAt: '',
+      };
+      if (state === 'completed') {
+        source.set({ ...current, data: { ...current.data!, partial: '', run } });
+        return;
+      }
+      const timeline: SessionSnapshot['timeline'] =
+        state === 'record-only'
+          ? [
+              {
+                type: 'record',
+                id: 'only-record',
+                plugin: 'fixture',
+                instanceId: 'fixture',
+                kind: 'result',
+                title: 'Record-only result',
+                runId: run.id,
+              },
+            ]
+          : [
+              user('turn-input', 'Turn input'),
+              {
+                type: 'message',
+                role: 'assistant',
+                id: 'intermediate',
+                parentId: 'turn-input',
+                timestamp: 3,
+                runId: run.id,
+                content: [{ type: 'text', text: 'Intermediate assistant' }],
+              },
+            ];
+      source.set({
+        ...current,
+        data: {
+          ...current.data!,
+          timeline,
+          leafId: timeline.at(-1)!.id,
+          partial: state === 'running' ? 'Continuing response' : '',
+          run: { ...run, state: state === 'running' ? 'running' : 'completed' },
+        },
+      });
+    },
+    pendingInput() {
+      const source = states.get('two')!;
+      const current = source.getSnapshot();
+      source.set({
+        ...current,
+        data: {
+          ...current.data!,
+          timeline: [
+            ...current.data!.timeline,
+            {
+              type: 'input',
+              id: 'pending-input',
+              timestamp: 2,
+              state: 'pending',
+              text: 'Pending input',
+              attachments: [],
+              origin: { source: 'user' },
+            },
+          ],
+        },
+      });
+    },
     workspace: (workspaceId) => control.set({ ...control.getSnapshot(), workspaceId }),
     mode: (mode) => control.set({ ...control.getSnapshot(), mode }),
     reasoning: (source) => control.set({ ...control.getSnapshot(), source }),

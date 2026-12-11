@@ -375,7 +375,7 @@ export function apply(ctx) {
       } }),
       jsx('output', { children: response }),
     ] });
-  }), { key: 'conversation' });
+  }), { key: 'conversation', metadata: { primary: true } });
 }
 `,
       );
@@ -406,6 +406,7 @@ test('unavailable conversation permissions do not appear as Normal', async ({ pa
   await openApp(page, host);
   await page.getByRole('textbox', { name: 'Message', exact: true }).fill('Permission test');
   await page.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect(page.getByLabel('Latest run')).toHaveAttribute('data-state', 'completed', { timeout: 20000 });
   await expect(page.locator('.message.assistant')).toHaveText('Mock response');
   const headers = { Authorization: 'Bearer ' + host.token };
   const id = await page.evaluate(() => sessionStorage.getItem('mini-harness-active'));

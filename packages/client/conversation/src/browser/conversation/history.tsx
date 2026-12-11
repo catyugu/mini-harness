@@ -5,7 +5,7 @@ import type { RunTermination } from '@mini-harness/conversation/stream';
 import { bindMarkdownNavigation, workspaceLinkIcon } from '@mini-harness/workspaces/navigation';
 import { DisclosureRow, IconButton } from '@mini-harness/ui-components';
 import type { MarkdownFenceProps } from '@mini-harness/ui-markdown';
-import type { HistoryVisit, RecordViewProps, MessageFooterTarget } from '../history-api.tsx';
+import type { HistoryVisit, HistoryNode, RecordViewProps, MessageFooterTarget } from '../history-api.tsx';
 import type {
   FactoryViewProps,
   SlotProps,
@@ -18,7 +18,18 @@ import { registerMessageImages } from './gallery.tsx';
 import { useTextInteraction } from './text-interaction.ts';
 import { notificationLabel } from './notification.ts';
 import { terminalResult } from '../session-data/receipts.ts';
-import { createTimeline, type TurnPart } from './timeline.ts';
+import { createTimeline, recordView, recordCommand, type TurnPart, type HistoryRow } from './timeline.ts';
+
+// Preserve the row/prop correlation while dispatching the native discriminated union.
+function nodeRow(
+  row: HistoryRow,
+): { [K in HistoryRow['type']]: Pick<HistoryNode<K>, 'row'> }[HistoryRow['type']] {
+  if (row.type === 'message') return { row };
+  if (row.type === 'input') return { row };
+  if (row.type === 'record') return { row };
+  if (row.type === 'termination') return { row };
+  return { row };
+}
 
 function Termination({
   run,
@@ -136,24 +147,15 @@ export function registerHistory(ctx: Context) {
       'conversation',
     )(({ message, visit, UserText, Markdown, t }) => {
       const notification = notificationLabel(message.origin, t);
-      const command = /^\/([\w:-]+)(?:\s|$)/.exec(message.text)?.[1];
       const text = <UserText source={message.text} workspaceId={visit.workspaceId} interactive />;
       return (
         <>
-          <Slot name="conversation.chat.user.before" owner={{ message, visit }} />
+          {message.type === 'message' && (
+            <Slot name="conversation.chat.user.before" owner={{ message, visit }} />
+          )}
           <article className={notification ? 'async-message-body' : 'message user'}>
             <Slot name="conversation.chat.user.images" owner={{ files: message.attachments, visit }} />
-            {message.text &&
-              (notification ? (
-                <Markdown source={message.text} />
-              ) : (
-                <Slot
-                  name="conversation.chat.commandview"
-                  entryKey={command ?? ''}
-                  owner={{ message, visit }}
-                  fallback={text}
-                />
-              ))}
+            {message.text && (notification ? <Markdown source={message.text} /> : text)}
           </article>
         </>
       );
@@ -164,7 +166,6 @@ export function registerHistory(ctx: Context) {
       children: {
         'conversation.chat.user.before': { kind: 'chain', scope: 'session' },
         'conversation.chat.user.images': { kind: 'single', scope: 'session' },
-        'conversation.chat.commandview': { kind: 'keyed', scope: 'session' },
       },
     },
   );
@@ -198,7 +199,6 @@ export function registerHistory(ctx: Context) {
             <Slot name="conversation.chat.assistant-actions" owner={owner} />
           )}
         </div>
-        {target.type === 'assistant-turn' && <Slot name="conversation.chat.turnTail" owner={owner} />}
       </>
     );
   });
@@ -206,10 +206,9 @@ export function registerHistory(ctx: Context) {
     const outlet = slots.outlet('conversation.record');
     return { hooks: { views: outlet }, Markdown };
   }, 'conversation')(({ record, sessionId, useViews, Markdown }) => {
-    const exact = record.plugin + ':' + record.kind;
-    const key = useViews((views) =>
-      views.some((view) => view.key === exact) ? exact : record.plugin + ':*',
-    );
+    const view = useViews((views) => recordView(record, views));
+    const key = view?.key ?? record.plugin + ':*';
+    const command = recordCommand(record, view);
     const content = typeof record.content === 'string' ? record.content : JSON.stringify(record.content);
     const fallback =
       record.content === undefined ? (
@@ -221,9 +220,25 @@ export function registerHistory(ctx: Context) {
           </div>
         </DisclosureRow>
       );
+    const native = (
+      <Slot name="conversation.record" entryKey={key} owner={{ record, sessionId }} fallback={fallback} />
+    );
+    if (command)
+      return (
+        <Slot
+          name="conversation.chat.commandview"
+          entryKey={command.name}
+          owner={{ record, sessionId, command }}
+          fallback={native}
+        />
+      );
     return (
-      <div className="conversation-record" data-conversation-record={record.id}>
-        <Slot name="conversation.record" entryKey={key} owner={{ record, sessionId }} fallback={fallback} />
+      <div
+        className="conversation-record"
+        data-conversation-record={record.id}
+        data-text-interaction-source=""
+      >
+        {native}
       </div>
     );
   });
@@ -283,7 +298,7 @@ export function registerHistory(ctx: Context) {
     }
     let content;
     if (row.type === 'record')
-      content = <Record record={row} sessionId={visit.sessionId} scope={scope} signal={signal} />;
+      return <Record record={row} sessionId={visit.sessionId} scope={scope} signal={signal} />;
     else if (row.type === 'termination')
       content = <Termination run={row} t={t} retry={retryable ? retry : undefined} />;
     else if (row.type === 'message' || row.type === 'input') {
@@ -325,7 +340,10 @@ export function registerHistory(ctx: Context) {
           </div>
         );
     } else {
-      const { execution, reply, messages } = row;
+      const { execution, reply, messages, completed } = row;
+      const rawText = [...execution, ...reply]
+        .flatMap((part) => (part.type === 'text' ? [part.text] : []))
+        .join('\n\n');
       content = (
         <div className="message-row assistant assistant-turn">
           {execution.length > 0 && (
@@ -338,7 +356,17 @@ export function registerHistory(ctx: Context) {
             </DisclosureRow>
           )}
           {reply.map(part)}
-          {messages && (
+          {completed && (
+            <Slot
+              name="conversation.chat.turnTail"
+              owner={{
+                sessionId: visit.sessionId,
+                leafId: visit.leafId,
+                turn: { id: row.id, runId: row.runId, messages: messages ?? [], rawText },
+              }}
+            />
+          )}
+          {completed && messages && (
             <Footer
               visit={visit}
               scope={scope}
@@ -346,9 +374,7 @@ export function registerHistory(ctx: Context) {
               target={{
                 type: 'assistant-turn',
                 messages,
-                rawText: [...execution, ...reply]
-                  .flatMap((part) => (part.type === 'text' ? [part.text] : []))
-                  .join('\n\n'),
+                rawText,
               }}
             />
           )}
@@ -517,7 +543,7 @@ export function registerHistory(ctx: Context) {
                     if (row.type === 'input') key = 'user:' + row.id;
                     else if (row.type === 'message' && row.messageId) key = 'user:' + row.messageId;
                     const owner = {
-                      row,
+                      ...nodeRow(row),
                       visit,
                       retryable: Boolean(row.type === 'termination' && run?.id === row.id && run.retryable),
                     };
@@ -572,7 +598,12 @@ export function registerHistory(ctx: Context) {
     {
       children: {
         'conversation.record': { kind: 'keyed', scope: 'session' },
-        'conversation.chat.node': { kind: 'keyed', scope: 'session' },
+        'conversation.chat.commandview': { kind: 'keyed', scope: 'session' },
+        'conversation.chat.node': {
+          kind: 'keyed',
+          scope: 'session',
+          keys: ['message', 'input', 'record', 'termination', 'turn'],
+        },
         'conversation.chat.user-actions': { kind: 'list', scope: 'session' },
         'conversation.chat.assistant-actions': { kind: 'list', scope: 'session' },
         'conversation.chat.turnTail': { kind: 'list', scope: 'session' },

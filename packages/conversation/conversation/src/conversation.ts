@@ -305,7 +305,10 @@ export class Conversation implements ConversationPort {
     if (entry.type === 'branch-selection') this.publishSnapshot(id);
     if (inboxChanged) {
       this.replay(id).publish({ type: 'inputs', ...this.inputViews(id), ...this.status(id) });
-    } else if (entry.id !== leafId && entry.type !== 'branch-selection') this.metadataChanged(id);
+    } else if (entry.id !== leafId && entry.type !== 'branch-selection') {
+      if (entry.displays?.length) this.publishSnapshot(id);
+      else this.metadataChanged(id);
+    }
   }
 
   settlements(id: string) {

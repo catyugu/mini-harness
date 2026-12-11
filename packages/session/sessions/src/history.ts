@@ -183,7 +183,8 @@ function validateEvent(event: StoredData<LogRecord>) {
         throw new Error('Invalid record namespace');
       if (
         event.category !== undefined &&
-        ((event.category !== 'state' && event.category !== 'execution') || event.displays?.length)
+        ((event.category !== 'state' && event.category !== 'execution') ||
+          (event.category === 'state' && event.displays?.length))
       )
         throw new Error('Invalid plugin record category');
       if (event.category === 'state' && !event.key) throw new Error('Session state requires a key');

@@ -1,5 +1,5 @@
 import type { Context } from 'mini-harness/cordis';
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Slot } from '@mini-harness/ui-slots/browser/slot';
 import { isRunning } from '@mini-harness/conversation/stream';
 import type {
@@ -8,7 +8,7 @@ import type {
   SlotViewProps,
   PropsLocale,
 } from '@mini-harness/ui-slots/browser/api';
-import { Button, IconButton, usePopover } from '@mini-harness/ui-components';
+import { Button, IconButton, Menu } from '@mini-harness/ui-components';
 import { createNotifier, type Observable } from '@mini-harness/ui-runtime/observable';
 import type { SessionState } from '../session-data/api.ts';
 import type {
@@ -33,9 +33,6 @@ function ViewNavigation({
   signal,
   t,
 }: { navigation: ConversationNavigation } & SlotViewProps<'session'> & PropsLocale<'conversation'>) {
-  const menu = usePopover(signal, menuPlacement);
-  const id = useId();
-  const [open, setOpen] = useState(false);
   return (
     <div className="conversation-view-navigation">
       <div className="conversation-view-tabs" role="tablist" aria-label={t('conversationViews')}>
@@ -53,33 +50,26 @@ function ViewNavigation({
             </Button>
           ))}
       </div>
-      <IconButton
-        ref={menu.trigger}
-        name="ellipsis"
+      <Menu
+        signal={signal}
         label={t('conversationViews')}
-        aria-haspopup="menu"
-        popoverTarget={id}
-        aria-controls={id}
-      />
-      <div
-        ref={menu.panel}
-        id={id}
-        className="ui-popover conversation-view-menu"
-        popover="auto"
-        onToggle={(event) => setOpen(event.currentTarget.matches(':popover-open'))}
+        placement={menuPlacement}
+        className="conversation-view-menu"
+        trigger={(props) => <IconButton {...props} name="ellipsis" label={t('conversationViews')} />}
       >
-        {open && (
+        {(opening) => (
           <Slot
             name="conversation.session.header.views.actions"
+            signal={opening.signal}
             owner={{
               entries: navigation.entries,
               onOpen: navigation.openView,
               onPinnedChange: navigation.setPinned,
-              onDismiss: menu.hide,
+              onDismiss: opening.close,
             }}
           />
         )}
-      </div>
+      </Menu>
     </div>
   );
 }
@@ -264,7 +254,7 @@ export function mountConversationLayout(ctx: Context) {
           <div className="conversation-body" data-hero={welcome}>
             {welcome && (
               <section className="welcome">
-                <Slot name="conversation.hero.brand.mark" />
+                <Slot name="conversation.hero.brand.mark" owner={{ size: 52 }} />
                 <h1>{t('welcome')}</h1>
                 <Slot
                   name="conversation.hero.workspace"
@@ -298,9 +288,6 @@ export function mountConversationLayout(ctx: Context) {
                 role="status"
               >
                 {message === undefined ? '' : formatError(message)}
-              </div>
-              <div className="status error" role="status">
-                {draft.attachmentError === undefined ? '' : formatError(draft.attachmentError)}
               </div>
               <div className="status error" role="status">
                 {draft.submissionError === undefined ? '' : formatError(draft.submissionError)}
@@ -371,8 +358,8 @@ export function mountConversationLayout(ctx: Context) {
   );
   slots.register(
     'conversation.hero.brand.mark',
-    function BrandMark() {
-      return <img src="/logo.svg" width="52" height="52" alt="" />;
+    function BrandMark({ size }) {
+      return <img src="/logo.svg" width={size} height={size} alt="" />;
     },
     {},
   );
@@ -383,7 +370,7 @@ export function mountConversationLayout(ctx: Context) {
       'conversation',
     )(function ViewActions({ entries, onOpen, onPinnedChange, onDismiss, t }) {
       return (
-        <div role="menu">
+        <div>
           {entries.map((entry) => (
             <div key={entry.id} className="ui-row">
               <Button
@@ -400,7 +387,8 @@ export function mountConversationLayout(ctx: Context) {
               {entry.id !== 'chat' && (
                 <Button
                   variant="quiet"
-                  aria-pressed={entry.pinned}
+                  role="menuitemcheckbox"
+                  aria-checked={entry.pinned}
                   aria-label={t(entry.pinned ? 'unpinView' : 'pinView', { name: entry.label })}
                   onClick={() => onPinnedChange(entry.id, !entry.pinned)}
                 >

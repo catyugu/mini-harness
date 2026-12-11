@@ -22,12 +22,19 @@ import { fixture } from '../support/api-fixture.ts';
 import { conversationHistory, sendRun } from '../support/runs.ts';
 import { createMiniHarnessServer } from '../support/profile.ts';
 import { isViewMessage } from '@mini-harness/conversation/message';
-import type { SessionLogPort } from '@mini-harness/sessions/log-api';
+import { recordIn, type SessionLogPort } from '@mini-harness/sessions/log-api';
+import type { CompactionCommand } from '@mini-harness/context-management/state';
+import type { SessionEvent } from '@mini-harness/conversation/stream';
 import type { InputTokenCounts } from '@mini-harness/llm/api';
 
 import type { MockProvider } from '../support/mock-provider.ts';
 
 const totalTokens = (counts: InputTokenCounts) => counts.system + counts.tools + counts.messages;
+const commandFacts = (log: SessionLogPort) =>
+  log.entries().flatMap((entry) => {
+    const record = recordIn<CompactionCommand>(entry, 'context-management/command');
+    return record ? [record] : [];
+  });
 
 const settings = {
   autoCompact: true,
@@ -510,6 +517,13 @@ test('unloading Context Management during a manual checkpoint releases the lane 
   await sendRun(ctx, session.id, 'Next request. '.repeat(100));
   const log = ctx.harnessSessions.log(session.id);
   const before = modelContext(log);
+  const updates: SessionEvent[] = [];
+  const baseline = ctx.harnessConversation.snapshot(session.id);
+  t.after(
+    ctx.harnessConversation.watch(session.id, baseline.sequence, baseline.epoch, (event) =>
+      updates.push(event),
+    ),
+  );
   const endpoint = '/sessions/' + session.id;
   const compact = () => request(endpoint + '/compact', 'POST');
   const running = compact();
@@ -519,6 +533,19 @@ test('unloading Context Management during a manual checkpoint releases the lane 
       running.then((result) => assert.fail('Compaction ended before unload: ' + JSON.stringify(result))),
     ]);
     assert.equal((await compact()).status, 409);
+    const [start] = commandFacts(log);
+    assert.ok(start);
+    assert.equal(start.data.state, 'running');
+    assert.equal(start.parentId, before.leafId);
+    assert.ok(
+      updates.some(
+        (event) =>
+          event.type === 'snapshot' &&
+          event.timeline.some(
+            (row) => row.type === 'record' && row.plugin === 'context-management' && row.kind === 'command',
+          ),
+      ),
+    );
     assert.equal(ctx.harnessConversation.currentRun(session.id), undefined);
     const disabled = await request('/settings', 'PATCH', {
       patches: [{ id: 'context-management', disabled: true }],
@@ -529,6 +556,26 @@ test('unloading Context Management during a manual checkpoint releases the lane 
       body: { code: 'unavailable', error: 'Compaction interrupted' },
     });
     assert.deepEqual(modelContext(log), before);
+    const [first, last] = commandFacts(log);
+    assert.ok(first && last);
+    assert.equal(last.data.state, 'cancelled');
+    assert.equal(last.data.taskId, first.data.taskId);
+    assert.equal(last.parentId, before.leafId);
+    assert.ok(
+      updates.some(
+        (event) =>
+          event.type === 'snapshot' &&
+          event.timeline.some(
+            (row) =>
+              row.type === 'record' &&
+              row.id === 'compact:' + first.data.taskId &&
+              row.content &&
+              typeof row.content === 'object' &&
+              'state' in row.content &&
+              row.content.state === 'cancelled',
+          ),
+      ),
+    );
     assert.equal(await sendRun(ctx, session.id, 'Continue'), 'Finished');
   } finally {
     release();
@@ -558,6 +605,11 @@ test('manual compaction preserves message identities and reports usage without m
   assert.equal(small.status, 400);
   assert.match(small.body.error, /Nothing to compact/);
   const log = app.runtime.ctx.harnessSessions.log(session.id);
+  assert.deepEqual(
+    commandFacts(log).map((entry) => entry.data.state),
+    ['running', 'failed'],
+  );
+  assert.equal(log.leafId, null, 'failed manual tasks do not move the transcript');
   const image = { type: 'image' as const, mimeType: 'image/png', data: 'iVBORw0KGgo=' };
   const { files, original } = prepareInput('', [
     { name: 'picture.png', mimeType: image.mimeType, data: image.data },
@@ -579,8 +631,15 @@ test('manual compaction preserves message identities and reports usage without m
   assert.equal(beforeStats.steps, 6);
   assert.deepEqual(beforeStats.usage, { input: 9120, cacheRead: 480, output: 120 });
 
+  const origin = log.leafId;
   const compacted = await compact();
   assert.equal(compacted.status, 200, JSON.stringify(compacted.body));
+  const [started, completed] = commandFacts(log).slice(-2);
+  assert.ok(started && completed);
+  assert.deepEqual([started.data.state, completed.data.state], ['running', 'completed']);
+  assert.equal(started.data.taskId, completed.data.taskId);
+  assert.equal(started.parentId, origin);
+  assert.equal(completed.parentId, origin);
   assert.equal(compacted.body.compacted, true);
   assert.equal(mock.requests.length, 7);
   const { body: afterStats } = await stats();
@@ -621,4 +680,13 @@ test('manual compaction preserves message identities and reports usage without m
   assert.ok(checkpoint?.type === 'record');
   assert.equal(checkpoint.runId, undefined);
   assert.equal(checkpoint.content, 'Summary of earlier conversation:\n' + checkpointFixture);
+  const prior = app.runtime.ctx.harnessConversation.history(session.id, origin);
+  const facts = prior.timeline.filter(
+    (row) => row.type === 'record' && row.id === 'compact:' + started.data.taskId,
+  );
+  assert.equal(facts.length, 2);
+  assert.deepEqual(
+    facts.map((row) => row.type === 'record' && row.content),
+    [started.data, completed.data],
+  );
 });

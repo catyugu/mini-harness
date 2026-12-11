@@ -2,6 +2,7 @@ import type { SlotViewProps, ViewScope } from '@mini-harness/ui-slots/browser/ap
 import type { LocalizedText } from '@mini-harness/plugin-api/descriptor';
 import type { ViewMessage } from '@mini-harness/conversation/message';
 import type { Attachment } from '@mini-harness/input/message';
+import type { attachmentLimits } from '@mini-harness/input/attachment';
 import type { ModelOptions } from '@mini-harness/llm/vocabulary';
 import type { RevisionTarget } from '@mini-harness/conversation/api';
 
@@ -101,6 +102,18 @@ export interface ComposerBarContext extends ComposerContext {
 export interface InputControlContext extends ComposerContext {
   locked: boolean;
 }
+/** Controlled presentation and intake over the originating Composer's sole draft. */
+export interface ComposerAttachments extends InputControlContext {
+  readonly attachments: readonly DraftAttachment[];
+  readonly loading: boolean;
+  readonly error: unknown;
+  readonly limits: Readonly<typeof attachmentLimits>;
+  /** Intake permission; count and byte limits are enforced by addFiles at admission. */
+  readonly canAcceptDrop: boolean;
+  addFiles(files: readonly File[]): Promise<void>;
+  /** Stable draft key; delayed actions cannot remove a different attachment after reordering. */
+  removeAttachment(key: DraftAttachment['key']): void;
+}
 export type ComposerViewProps = ComposerBarContext & SlotViewProps<'session-maybe'>;
 
 declare module 'mini-harness/cordis' {
@@ -134,7 +147,7 @@ declare module '@mini-harness/ui-slots/browser/api' {
       props: InputControlContext & { onActiveChange(active: boolean): void };
     };
     'conversation.input.placeholder': { kind: 'chain'; scope: 'session-maybe'; props: ComposerContext };
-    'conversation.input.attachments': { kind: 'single'; scope: 'session-maybe'; props: InputControlContext };
+    'conversation.input.attachments': { kind: 'single'; scope: 'session-maybe'; props: ComposerAttachments };
     'conversation.input.plan': { kind: 'single'; scope: 'session'; props: InputControlContext };
     'conversation.input.permission': { kind: 'single'; scope: 'session-maybe'; props: InputControlContext };
     'conversation.input.submit': {

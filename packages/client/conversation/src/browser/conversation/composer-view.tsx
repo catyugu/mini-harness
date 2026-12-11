@@ -18,7 +18,7 @@ import type {
 import type { Context } from 'mini-harness/cordis';
 import { createComposer, emptySuggestions, type Suggestions } from './composer.ts';
 import { isRunning } from '@mini-harness/conversation/stream';
-import { decodedSize } from '@mini-harness/input/attachment';
+import { attachmentLimits, decodedSize } from '@mini-harness/input/attachment';
 import type { PreviewResource } from '@mini-harness/file-preview/preview';
 import type { Observable } from '@mini-harness/ui-runtime/observable';
 import { emptySession } from './view.tsx';
@@ -104,12 +104,14 @@ export function registerComposer(ctx: Context) {
   const Attachment = slots.bind(
     (
       owner: Observable<
-        SlotProps<'conversation.input.attachments'> & { file: DraftAttachment; index: number }
+        Pick<
+          SlotProps<'conversation.input.attachments'>,
+          'scope' | 'signal' | 'workspaceId' | 'locked' | 'removeAttachment'
+        > & { file: DraftAttachment }
       >,
       signal,
     ) => {
-      const { file, workspaceId, scope } = owner.getSnapshot();
-      const model = ctx.miniComposer.forScope(scope, signal, workspaceId);
+      const { file, workspaceId } = owner.getSnapshot();
       const resource: PreviewResource = {
         ...file,
         kind: 'memory',
@@ -127,14 +129,10 @@ export function registerComposer(ctx: Context) {
         open: () => {
           if (!signal.aborted) ctx.get('miniFilePreview')?.open(resource, workspaceId);
         },
-        remove: () => {
-          const current = owner.getSnapshot();
-          if (!current.locked) model.removeAttachment(current.index);
-        },
       };
     },
     'conversation',
-  )(({ file, locked, useTarget, open, remove, t }) => {
+  )(({ file, locked, useTarget, open, removeAttachment, t }) => {
     const target = useTarget((value) => value);
     return (
       <div className="attachment">
@@ -149,32 +147,55 @@ export function registerComposer(ctx: Context) {
           name="close"
           label={t('removeFile', { name: file.name })}
           disabled={locked}
-          onClick={remove}
+          onClick={() => removeAttachment(file.key)}
         />
       </div>
     );
   });
   slots.register(
     'conversation.input.attachments',
-    slots.bind((owner: Observable<SlotProps<'conversation.input.attachments'>>, signal) => {
-      const { scope, workspaceId } = owner.getSnapshot();
-      return { hooks: { draft: ctx.miniComposer.forScope(scope, signal, workspaceId) }, Attachment };
-    }, 'conversation')(({ workspaceId, scope, signal, locked, useDraft, Attachment }) => {
-      const files = useDraft((draft) => draft.attachments);
+    slots.bind(
+      (_owner: Observable<SlotProps<'conversation.input.attachments'>>) => ({ Attachment }),
+      'conversation',
+    )(function Attachments({
+      workspaceId,
+      scope,
+      signal,
+      locked,
+      attachments,
+      loading,
+      error,
+      removeAttachment,
+      Attachment,
+      t,
+      formatError,
+    }) {
       return (
-        <div className="attachments" hidden={!files.length}>
-          {files.map((file, index) => (
-            <Attachment
-              key={file.key}
-              file={file}
-              index={index}
-              workspaceId={workspaceId}
-              locked={locked}
-              scope={scope}
-              signal={signal}
-            />
-          ))}
-        </div>
+        <>
+          <div className="attachments" hidden={!attachments.length} aria-busy={loading}>
+            {attachments.map((file) => (
+              <Attachment
+                key={file.key}
+                file={file}
+                workspaceId={workspaceId}
+                locked={locked}
+                removeAttachment={removeAttachment}
+                scope={scope}
+                signal={signal}
+              />
+            ))}
+          </div>
+          {loading && (
+            <p className="hint" role="status">
+              {t('loadingAttachments')}
+            </p>
+          )}
+          {error !== undefined && (
+            <p className="status error" role="status">
+              {formatError(error)}
+            </p>
+          )}
+        </>
       );
     }),
     {},
@@ -213,18 +234,6 @@ export function registerComposer(ctx: Context) {
       <IconButton name="send" label={label} type="submit" data-variant="primary" disabled={disabled} />
     ),
     {},
-  );
-  slots.register(
-    'conversation.input.placeholder',
-    slots.bind(
-      (_owner: Observable<ComposerViewProps & { matched: true }>) => ({}),
-      'conversation',
-    )(({ t }) => (
-      <span className="composer-placeholder" aria-hidden="true">
-        {t('promptPlaceholder')}
-      </span>
-    )),
-    { id: 'default', priority: -100, select: () => true as const },
   );
   slots.registerFactory(
     'conversation.composer.input',
@@ -270,6 +279,11 @@ export function registerComposer(ctx: Context) {
       const { scope, workspaceId } = owner.getSnapshot();
       const model = ctx.miniComposer.forScope(scope, signal, workspaceId);
       const session = scope.kind === 'session' ? sessions.acquire(scope.sessionId, signal) : undefined;
+      const locked = () =>
+        signal.aborted || owner.getSnapshot().disabled || owner.getSnapshot().blocked !== undefined;
+      const addFiles = async (files: readonly File[]) => {
+        if (!locked()) await model.addFiles(files);
+      };
       return {
         hooks: {
           draft: model,
@@ -285,9 +299,13 @@ export function registerComposer(ctx: Context) {
           nodes: Parameters<typeof createComposer>[1],
           update: Parameters<typeof createComposer>[2],
           view: AbortSignal,
-        ) => createComposer(ctx, nodes, update, view, model, scope, workspaceId),
+        ) => createComposer(ctx, nodes, update, view, model, addFiles, scope, workspaceId),
         send: (source: HTMLFormElement) => model.send(source),
-        addFiles: (files: File[]) => model.addFiles(files),
+        addFiles,
+        removeAttachment: (key: DraftAttachment['key']) => {
+          if (!locked())
+            model.removeAttachment(model.getSnapshot().attachments.findIndex((file) => file.key === key));
+        },
         cancelEdit: () => model.cancelEdit(),
       };
     }, 'conversation')(function Composer({
@@ -304,6 +322,7 @@ export function registerComposer(ctx: Context) {
       mountEditor,
       send,
       addFiles,
+      removeAttachment,
       cancelEdit,
       t,
       text,
@@ -412,7 +431,19 @@ export function registerComposer(ctx: Context) {
               currentTarget.value = '';
             }}
           />
-          <Slot name="conversation.input.attachments" owner={owner} />
+          <Slot
+            name="conversation.input.attachments"
+            owner={{
+              ...owner,
+              attachments,
+              loading: draft.loading,
+              error: draft.attachmentError,
+              limits: attachmentLimits,
+              canAcceptDrop: !locked,
+              addFiles,
+              removeAttachment,
+            }}
+          />
           <Slot name="conversation.input.dock" owner={owner} />
           <SuggestionList
             id={suggestionId}
@@ -440,7 +471,11 @@ export function registerComposer(ctx: Context) {
           )}
           <div className="composer-editor">
             <div ref={editorHost} />
-            {!draft.text && <Slot name="conversation.input.placeholder" owner={owner} />}
+            {!draft.text && (
+              <div id={suggestionId + '-placeholder'} className="composer-placeholder">
+                <Slot name="conversation.input.placeholder" owner={owner} fallback={t('promptPlaceholder')} />
+              </div>
+            )}
             <Slot name="conversation.input.overlay" owner={owner} />
           </div>
           <div className="composer-footer ui-row">

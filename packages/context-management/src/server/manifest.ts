@@ -8,7 +8,7 @@ import { prepareModelMessages } from '@mini-harness/llm/selection';
 import { defineTool } from '@mini-harness/tools/api';
 import { DomainError } from '@mini-harness/platform/errors';
 import { Type } from 'typebox';
-import type { ContextSettings, ContextState } from '../shared/state.ts';
+import type { ContextSettings, ContextState, CompactionCommand } from '../shared/state.ts';
 import { Config, validateSettings } from './config.ts';
 import { configuration, ContextManagement } from './management.ts';
 import { statistics } from './statistics.ts';
@@ -55,41 +55,76 @@ function setup(ctx: Context) {
   async function compact(id: string) {
     const task = execution.runTask(ctx, id, async (scoped, { signal, id: taskId }) => {
       const log = sessions.log(id);
-      const messages = modelMessages(log);
-      if (!messages.length) throw new DomainError('invalid_input', 'Nothing to compact in this conversation');
-      const settingsForRequest = latestRequestSettings(log);
-      if (!settingsForRequest)
-        throw new DomainError('invalid_input', 'No model request has been prepared for this branch');
-      const models = scoped.get('harnessModels');
-      if (!models) throw new DomainError('unavailable', 'Context management requires the model runtime');
-      const binding = models.resolve(settingsForRequest.model);
-      if (!binding) throw new DomainError('invalid_input', 'Selected model is no longer available');
-      const { model, capabilities } = binding;
-      const manager = new ContextManagement(
-        models,
-        binding,
-        execution.retryPolicy(scoped, id),
-        scoped.get('harnessModelAudit')?.request,
-      );
-      const projectMessages = async (messages: ModelRequestSnapshot['messages']) =>
-        prepareModelMessages(capabilities, messages);
-      const request = await manager.prune(
-        log,
-        {
-          ...settingsForRequest,
-          model,
-          messages: await projectMessages(messages),
-          signal,
-        },
-        projectMessages,
-      );
-      return manager.compact(
-        log,
-        request,
-        projectMessages,
-        configuration(settings(id), defaults()).settings,
-        taskId,
-      );
+      const origin = log.leafId;
+      const publish = (data: CompactionCommand) =>
+        log.appendAt(
+          {
+            type: 'plugin-record',
+            namespace: 'context-management/command',
+            category: 'execution',
+            data,
+            displays: [
+              {
+                owner: { pluginId: 'context-management', instanceId: 'context-management' },
+                id: 'compact:' + taskId,
+                kind: 'command',
+                title: 'Compact context',
+                source: ['data'],
+              },
+            ],
+          },
+          origin,
+          log.leafId,
+        );
+      publish({ taskId, state: 'running' });
+      try {
+        const messages = modelMessages(log);
+        if (!messages.length)
+          throw new DomainError('invalid_input', 'Nothing to compact in this conversation');
+        const settingsForRequest = latestRequestSettings(log);
+        if (!settingsForRequest)
+          throw new DomainError('invalid_input', 'No model request has been prepared for this branch');
+        const models = scoped.get('harnessModels');
+        if (!models) throw new DomainError('unavailable', 'Context management requires the model runtime');
+        const binding = models.resolve(settingsForRequest.model);
+        if (!binding) throw new DomainError('invalid_input', 'Selected model is no longer available');
+        const { model, capabilities } = binding;
+        const manager = new ContextManagement(
+          models,
+          binding,
+          execution.retryPolicy(scoped, id),
+          scoped.get('harnessModelAudit')?.request,
+        );
+        const projectMessages = async (messages: ModelRequestSnapshot['messages']) =>
+          prepareModelMessages(capabilities, messages);
+        const request = await manager.prune(
+          log,
+          {
+            ...settingsForRequest,
+            model,
+            messages: await projectMessages(messages),
+            signal,
+          },
+          projectMessages,
+        );
+        const result = await manager.compact(
+          log,
+          request,
+          projectMessages,
+          configuration(settings(id), defaults()).settings,
+          taskId,
+        );
+        signal.throwIfAborted();
+        publish({ taskId, state: 'completed', compacted: Boolean(result) });
+        return result;
+      } catch (error) {
+        publish({
+          taskId,
+          state: signal.aborted ? 'cancelled' : 'failed',
+          error: error instanceof Error ? error.message : String(error),
+        });
+        throw error;
+      }
     });
     try {
       return Boolean(await task.result);
