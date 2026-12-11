@@ -2,7 +2,7 @@ import './style.css';
 import { Slot } from '@mini-harness/ui-slots/browser/slot';
 import { useLayoutEffect, useRef } from 'react';
 import { Service, type Context } from 'mini-harness/cordis';
-import { Button, closeOnBackdrop, Icon, IconButton } from '@mini-harness/ui-components';
+import { Button, openModal, Icon, IconButton } from '@mini-harness/ui-components';
 import type { SlotViewProps } from '@mini-harness/ui-slots/browser/api';
 import { createNotifier } from '@mini-harness/ui-runtime/observable';
 import { SettingsSections } from './registry.ts';
@@ -86,10 +86,7 @@ function setup(ctx: Context) {
       const content = useRef<HTMLDivElement>(null);
       useLayoutEffect(() => {
         if (!current) return;
-        const node = dialog.current!;
-        closeOnBackdrop(node);
-        node.showModal();
-        return () => node.close();
+        return openModal(dialog.current!);
       }, [current?.lifetime]);
       useLayoutEffect(() => {
         if (content.current) content.current.scrollTop = 0;

@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { IconButton } from './icon-view.tsx';
-import { closeOnBackdrop } from './dialog.ts';
+import { openModal } from './dialog.ts';
 
 export function ModalDialog({
   title,
