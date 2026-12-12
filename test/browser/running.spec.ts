@@ -300,8 +300,7 @@ test('the composer can queue, stop and interrupt responses without mixing their 
       await mode.click();
       await page
         .getByRole('listbox', { name: 'Message sending mode' })
-        .getByRole('option', { name: new RegExp('^' + value + ')
-        .click();, 'i') })
+        .getByRole('option', { name: new RegExp('^' + value + '$', 'i') })
         .click();
       await expect(mode).toBeEnabled();
       await page.getByRole('button', { name: 'Close settings' }).click();
@@ -474,8 +473,7 @@ test('accepted steering is visible once in history and clearing the queue preser
       await setting.click();
       await page
         .getByRole('listbox', { name: 'Message sending mode' })
-        .getByRole('option', { name: new RegExp('^' + value + ')
-        .click();, 'i') })
+        .getByRole('option', { name: new RegExp('^' + value + '$', 'i') })
         .click();
       await expect(setting).toBeEnabled();
       await page.getByRole('button', { name: 'Close settings' }).click();
