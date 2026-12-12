@@ -18,7 +18,7 @@ import type {
   SnapshotSelector,
   ObservableSource,
   SlotChildren,
-} from './api.ts';
+} from '@mini-harness/ui-slots/browser/api';
 import { ChildSlots, useViewSignal } from './composition.ts';
 
 const selectors = new WeakMap<ObservableSource<unknown>, SnapshotSelector<unknown>>();

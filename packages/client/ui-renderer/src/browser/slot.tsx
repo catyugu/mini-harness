@@ -7,7 +7,7 @@ import {
   type ReactNode,
 } from 'react';
 import { ChildSlots, useViewSignal } from './composition.ts';
-import type { SlotOutlet, SlotView, SlotViewProps } from './api.ts';
+import type { SlotOutlet, SlotView, SlotViewProps } from '@mini-harness/ui-slots/browser/api';
 
 export class ViewBoundary extends Component<
   { children: ReactNode; fallback?: ReactNode },

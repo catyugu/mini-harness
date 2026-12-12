@@ -14,8 +14,8 @@ import type {
   SlotOutlet,
   SlotOwnerProps,
   SlotViewProps,
-} from './api.ts';
-import { SlotCore } from './registry.ts';
+} from '@mini-harness/ui-slots/browser/api';
+import { SlotCore } from '@mini-harness/ui-slots/browser/core';
 import { bindView } from './bind.tsx';
 
 /** Renderer service attaches plugin lifetimes and binds observables to React. */

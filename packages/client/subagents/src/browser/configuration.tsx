@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Slot } from '@mini-harness/ui-slots/browser/slot';
+import { Slot } from '@mini-harness/ui-renderer/browser/slot';
 import type { SlotViewProps } from '@mini-harness/ui-slots/browser/api';
 import type { Context } from 'mini-harness/cordis';
 import { clientConfig } from '@mini-harness/ui-runtime/config';

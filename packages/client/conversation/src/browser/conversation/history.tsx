@@ -1,4 +1,4 @@
-import { Slot } from '@mini-harness/ui-slots/browser/slot';
+import { Slot } from '@mini-harness/ui-renderer/browser/slot';
 import { Fragment, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Context } from 'mini-harness/cordis';
 import type { ViewMessage } from '@mini-harness/conversation/message';

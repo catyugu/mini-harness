@@ -1,5 +1,5 @@
 import './style.css';
-import { Slot } from '@mini-harness/ui-slots/browser/slot';
+import { Slot } from '@mini-harness/ui-renderer/browser/slot';
 import type { SlotViewProps, TranslateNS } from '@mini-harness/ui-slots/browser/api';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { remoteCall } from '@mini-harness/ui-runtime/remote';

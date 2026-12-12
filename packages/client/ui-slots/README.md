@@ -18,7 +18,7 @@ export function apply(ctx: Context) {
 }
 ```
 
-Use `miniSlots.declare(name, kind)` to obtain the outlet snapshot and render it with `Slot` from `mini-harness/ui-slots/slot`. Use TypeScript module augmentation of `SlotMap` to declare feature outlets. A `single` outlet has exactly one cell, regardless of contributor key; a `list` outlet renders its ordered cells, and a `keyed` outlet selects the requested business key. Keyed contributions must supply a key (including the empty string where that is an actual business key). The declaration owns kind and owner-prop types.
+Use `miniSlots.declare(name, kind)` to obtain the outlet snapshot and render it with `Slot` from `mini-harness/ui-renderer/slot`. Use TypeScript module augmentation of `SlotMap` to declare feature outlets. A `single` outlet has exactly one cell, regardless of contributor key; a `list` outlet renders its ordered cells, and a `keyed` outlet selects the requested business key. Keyed contributions must supply a key (including the empty string where that is an actual business key). The declaration owns kind and owner-prop types.
 
 Keyed outlets serve two composition patterns. A renderer-type lookup binds a record or tab kind to the view that renders it, so every occurrence of that kind shares one key and the occurrence identity stays in owner props. An active-instance selection binds one view per page and selects it with the active key. Replacing a key's contribution is a new instance: it remounts and drops local view state. A keyed outlet can receive an ordered list of candidate keys in `entryKey` when the product has a fallback key (for example exact record kind, then plugin wildcard). The renderer selects the first registered candidate. With no selected contribution or on a render error, it renders `fallback` if provided.
 
@@ -30,7 +30,7 @@ A view receives a signal that aborts as soon as its selected instance is withdra
 
 An outlet can declare a `metadata` type in `SlotMap`. Its contributions supply that metadata in registration options and the outlet exposes it with the selected view. The outlet owner interprets this data; the registry does not understand feature-specific grouping or presentation rules.
 
-See [UI Layout](../ui-layout/README.md) for application outlets and the [registry tests](tests/registry.test.ts) for selection and revocation.
+See [UI Layout](../ui-layout/README.md) for application outlets and the [registry tests](../ui-renderer/tests/registry.test.ts) for selection and revocation.
 
 ## Binding observables and locale
 

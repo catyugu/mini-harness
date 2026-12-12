@@ -4,7 +4,7 @@ import type { ToolLabel, ToolParts, ToolView } from './tool-api.ts';
 import type { TranslateNS } from '@mini-harness/ui-slots/browser/api';
 import { toolRecordOwner, type ToolDisplay } from '@mini-harness/conversation/tool-record';
 import { DisclosureRow } from '@mini-harness/ui-components';
-import { ViewBoundary } from '@mini-harness/ui-slots/browser/slot';
+import { ViewBoundary } from '@mini-harness/ui-renderer/browser/slot';
 import { imageMimeType } from '@mini-harness/input/attachment';
 import type { RecordViewProps } from './history-api.tsx';
 import { textOf } from './conversation/timeline.ts';

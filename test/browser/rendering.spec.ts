@@ -299,8 +299,8 @@ test('binds committed views, selects snapshots and inherits child slot lifetimes
       };
     },
     {
-      binding: '/packages/client/ui-slots/src/browser/bind.js',
-      slots: '/packages/client/ui-slots/src/browser/slot.js',
+      binding: '/packages/client/ui-renderer/src/browser/bind.js',
+      slots: '/packages/client/ui-renderer/src/browser/slot.js',
     },
   );
   expect(result).toEqual({

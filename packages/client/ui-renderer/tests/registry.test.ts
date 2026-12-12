@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Context, Service } from 'mini-harness/cordis';
-import type { SlotOutlet } from '../src/browser/api.ts';
+import type { SlotOutlet } from '@mini-harness/ui-slots/browser/api';
 import { SlotRegistry } from '../src/browser/renderer.ts';
 
 function ViewA() {

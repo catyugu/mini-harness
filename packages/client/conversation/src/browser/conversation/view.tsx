@@ -1,5 +1,5 @@
 import type { Context } from 'mini-harness/cordis';
-import { Slot } from '@mini-harness/ui-slots/browser/slot';
+import { Slot } from '@mini-harness/ui-renderer/browser/slot';
 import { isRunning } from '@mini-harness/conversation/stream';
 import type { SlotViewProps } from '@mini-harness/ui-slots/browser/api';
 import { hasContent } from './timeline.ts';

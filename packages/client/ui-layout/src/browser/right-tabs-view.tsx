@@ -1,4 +1,4 @@
-import { Slot } from '@mini-harness/ui-slots/browser/slot';
+import { Slot } from '@mini-harness/ui-renderer/browser/slot';
 import { useLayoutEffect, useRef } from 'react';
 import { Button, Icon, IconButton } from '@mini-harness/ui-components';
 import type { PanelView } from './right-tabs.ts';

@@ -1,5 +1,5 @@
 import './style.css';
-import { Slot } from '@mini-harness/ui-slots/browser/slot';
+import { Slot } from '@mini-harness/ui-renderer/browser/slot';
 import { useLayoutEffect, useRef } from 'react';
 import { Service, type Context } from 'mini-harness/cordis';
 import { Button, openModal, Icon, IconButton } from '@mini-harness/ui-components';

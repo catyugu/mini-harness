@@ -1,4 +1,4 @@
-import { Slot } from '@mini-harness/ui-slots/browser/slot';
+import { Slot } from '@mini-harness/ui-renderer/browser/slot';
 import { useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from 'react';
 import { FileTypeIcon, Icon, IconButton, OverflowActions } from '@mini-harness/ui-components';
 import type { SlotViewProps, TranslateNS, PropsLocale } from '@mini-harness/ui-slots/browser/api';

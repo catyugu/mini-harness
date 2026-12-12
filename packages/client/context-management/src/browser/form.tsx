@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Slot } from '@mini-harness/ui-slots/browser/slot';
+import { Slot } from '@mini-harness/ui-renderer/browser/slot';
 import type { ModelPickerProps } from '@mini-harness/client-models/browser/api';
 import type { SlotOutlet, SlotViewProps, Translate } from '@mini-harness/ui-slots/browser/api';
 import { Button, Switch } from '@mini-harness/ui-components';

@@ -34,7 +34,7 @@ test('the composed browser graph serves its runtime dependencies and excludes se
     ['style.css', 'katex.min.css'],
   );
   for (const id of [
-    'core:slots',
+    'core:renderer',
     'core:components',
     'core:markdown',
     'layout',

@@ -1,0 +1,19 @@
+{
+  "name": "@mini-harness/ui-renderer",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./browser/slot": "./src/browser/slot.tsx",
+    "./sdk/ui-renderer/slot": "./src/browser/slot.tsx",
+    "./plugin/ui-renderer": "./src/manifest.ts",
+    "./plugin/ui-renderer/client": "./src/browser/setup.tsx",
+    "./locale/en.json": "./locale/en.json",
+    "./locale/zh.json": "./locale/zh.json"
+  },
+  "dependencies": {
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "@mini-harness/ui-slots": "workspace:*"
+  }
+}

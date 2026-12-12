@@ -1,7 +1,7 @@
 import './frame.css';
 import './responsive.css';
 import './panels.css';
-import { Slot } from '@mini-harness/ui-slots/browser/slot';
+import { Slot } from '@mini-harness/ui-renderer/browser/slot';
 import { useLayoutEffect, useRef, type ComponentType, type CSSProperties } from 'react';
 import { Button, IconButton, ModalDialog, OverflowActions } from '@mini-harness/ui-components';
 import type { LocalizedText } from '@mini-harness/plugin-api/descriptor';

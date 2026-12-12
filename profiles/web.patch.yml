@@ -8,8 +8,8 @@
       required: true
       config:
         port: 3837
-    - id: core:slots
-      name: mini-harness/plugins/ui-slots
+    - id: core:renderer
+      name: mini-harness/plugins/ui-renderer
     - id: theme
       name: mini-harness/plugins/ui-theme
     - id: core:components
