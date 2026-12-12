@@ -124,7 +124,10 @@ if (cssModules.size)
             kind === 'entry-point' ? { path: resolve(path), namespace: 'css-module-entry' } : undefined,
           );
           onLoad({ filter: /.*/, namespace: 'css-module-entry' }, ({ path }) => ({
-            contents: 'import * as classes from ' + JSON.stringify('./' + basename(path)) + '; export default classes;',
+            contents:
+              'import * as classes from ' +
+              JSON.stringify('./' + basename(path)) +
+              '; export default classes;',
             resolveDir: dirname(path),
             loader: 'js',
           }));
