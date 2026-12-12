@@ -106,7 +106,10 @@ test('workspace packages use declared public dependencies without cycles', () =>
         const specifier = literal.text;
         if (specifier.startsWith('.')) {
           const target = resolve(dirname(file), specifier);
-          assert.ok(!target.startsWith(packages + sep) && !target.startsWith(vendor), file + ' references ' + specifier);
+          assert.ok(
+            !target.startsWith(packages + sep) && !target.startsWith(vendor),
+            file + ' references ' + specifier,
+          );
         } else if (specifier.startsWith(prefix)) workspaceTarget(specifier, file);
       }
     }
@@ -131,7 +134,10 @@ test('workspace entry points belong to their owning package', () => {
     const source = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);
     for (const statement of source.statements) {
       if (ts.isExportDeclaration(statement))
-        assert.ok(statement.exportClause && ts.isNamedExports(statement.exportClause), file + ' must explicitly name public exports');
+        assert.ok(
+          statement.exportClause && ts.isNamedExports(statement.exportClause),
+          file + ' must explicitly name public exports',
+        );
     }
   }
 });
@@ -142,15 +148,23 @@ test('a Cordis capability contract has one owner', () => {
     for (const file of sources(join(root, directory, 'src'))) {
       const source = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);
       for (const statement of source.statements) {
-        if (!ts.isModuleDeclaration(statement) || !ts.isStringLiteral(statement.name) ||
+        if (
+          !ts.isModuleDeclaration(statement) ||
+          !ts.isStringLiteral(statement.name) ||
           statement.name.text !== '@catyugu/mini-harness/cordis' ||
-          !statement.body || !ts.isModuleBlock(statement.body)) continue;
+          !statement.body ||
+          !ts.isModuleBlock(statement.body)
+        )
+          continue;
         for (const declaration of statement.body.statements) {
           if (!ts.isInterfaceDeclaration(declaration) || declaration.name.text !== 'Context') continue;
           for (const member of declaration.members) {
             if (!member.name || (!ts.isIdentifier(member.name) && !ts.isStringLiteral(member.name))) continue;
             const name = member.name.text;
-            assert.ok(!owners.has(name) || owners.get(name) === file, name + ' is declared by ' + owners.get(name) + ' and ' + file);
+            assert.ok(
+              !owners.has(name) || owners.get(name) === file,
+              name + ' is declared by ' + owners.get(name) + ' and ' + file,
+            );
             owners.set(name, file);
           }
         }
