@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import type { TranslateNS } from '@mini-harness/ui-slots/browser/api';
 import type { ProviderActions } from './administration.tsx';
-import { Button, Icon } from '@mini-harness/ui-components';
+import { Button, ChoicePicker, DisclosureRow } from '@mini-harness/ui-components';
 import type { ProtocolInfo, ProviderInfo, ProviderModelDefinition } from '@mini-harness/models/providers';
 import { CatalogEditor, DiscoveryDialog, type CatalogDraft } from './catalog-editor.tsx';
 import { en, zh } from './provider-locale.ts';
@@ -57,25 +57,23 @@ export function ProviderEditor({
               </label>
             </fieldset>
             {!custom && (
-              <label className="ui-field">
-                {t('provider')}
-                <select
-                  autoFocus
+              <div className="ui-field">
+                <span>{t('provider')}</span>
+                <ChoicePicker
+                  signal={props.signal}
+                  label={t('provider')}
                   value={selected?.entryId ?? ''}
-                  onChange={(event) =>
-                    select(choices.find(({ entryId }) => entryId === event.currentTarget.value))
-                  }
-                >
-                  <option value="">{t('chooseProvider')}</option>
-                  {[...choices]
-                    .sort((a, b) => a.name.localeCompare(b.name))
-                    .map((item) => (
-                      <option key={item.entryId} value={item.entryId}>
-                        {item.name}
-                      </option>
-                    ))}
-                </select>
-              </label>
+                  choices={[
+                    { value: '', label: t('chooseProvider') },
+                    ...[...choices]
+                      .sort((a, b) => a.name.localeCompare(b.name))
+                      .map(({ entryId, name }) => ({ value: entryId, label: name })),
+                  ]}
+                  variant="secondary"
+                  autoFocus
+                  onSelect={(id) => select(choices.find(({ entryId }) => entryId === id))}
+                />
+              </div>
             )}
           </>
         )
@@ -124,6 +122,7 @@ function EditorForm({
   const baseUrl = endpoint.trim() || selected?.defaultBaseUrl || '';
   const connection = { baseUrl, api };
   const busy = pending !== undefined || found !== undefined;
+  const validProtocol = protocols.some((protocol) => protocol.api === api);
   const models = () =>
     catalog.customized
       ? catalog.rows.map(({ model }) => ({
@@ -158,7 +157,7 @@ function EditorForm({
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!custom && !selected) return;
+    if (custom ? !validProtocol : !selected) return;
     let definitions = models();
     const fields = new FormData(event.currentTarget);
     const key = value(fields, 'key');
@@ -249,16 +248,17 @@ function EditorForm({
         />
       </label>
       {custom && (
-        <label className="ui-field">
-          {t('apiProtocol')}
-          <select required value={api} onChange={(event) => setApi(event.currentTarget.value)}>
-            {protocols.map((protocol) => (
-              <option key={protocol.api} value={protocol.api}>
-                {protocol.label}
-              </option>
-            ))}
-          </select>
-        </label>
+        <div className="ui-field">
+          <span>{t('apiProtocol')}</span>
+          <ChoicePicker
+            signal={signal}
+            label={t('apiProtocol')}
+            value={api}
+            choices={protocols.map(({ api, label }) => ({ value: api, label }))}
+            variant="secondary"
+            onSelect={setApi}
+          />
+        </div>
       )}
       <CatalogEditor
         t={t}
@@ -280,7 +280,7 @@ function EditorForm({
                 {t('restoreModels')}
               </Button>
             )}
-            {protocols.some((protocol) => protocol.api === api) && (
+            {validProtocol && (
               <Button variant="quiet" disabled={!baseUrl} onClick={discover}>
                 {t(pending === 'discover' ? 'fetchingModels' : 'fetchModels')}
               </Button>
@@ -341,18 +341,14 @@ function EditorForm({
               {custom ? (
                 body
               ) : (
-                <details
-                  className="ui-disclosure"
+                <DisclosureRow
+                  title={t('customSettings')}
                   onInvalid={(event) => {
                     event.currentTarget.open = true;
                   }}
                 >
-                  <summary>
-                    <Icon name="chevron" />
-                    {t('customSettings')}
-                  </summary>
                   {body}
-                </details>
+                </DisclosureRow>
               )}
             </div>
           )}
@@ -364,7 +360,7 @@ function EditorForm({
           <Button variant="quiet" disabled={pending === 'save'} onClick={cancel}>
             {t('cancel')}
           </Button>
-          <Button variant="primary" type="submit" disabled={busy || (!custom && !selected)}>
+          <Button variant="primary" type="submit" disabled={busy || (custom ? !validProtocol : !selected)}>
             {t(provider ? 'saveChanges' : 'createProvider')}
           </Button>
         </footer>

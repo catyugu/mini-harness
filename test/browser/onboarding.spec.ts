@@ -69,7 +69,11 @@ test('create and edit a provider, reconcile its discovered catalog, and use the 
   await editor.getByRole('button', { name: 'Cancel', exact: true }).click();
   await settings.getByRole('button', { name: 'Edit local-mock', exact: true }).click();
   const native = settings.getByRole('form', { name: 'Edit local-mock' });
-  await native.getByLabel('API protocol').selectOption('google-generative-ai');
+  await native.getByRole('button', { name: /^API protocol:/ }).click();
+  await native
+    .getByRole('listbox', { name: 'API protocol' })
+    .getByRole('option', { name: 'Google Generative AI' })
+    .click();
   await native.getByRole('button', { name: 'Save changes' }).click();
   await page
     .getByRole('dialog', { name: 'Change API protocol' })

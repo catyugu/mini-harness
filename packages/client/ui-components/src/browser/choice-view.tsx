@@ -7,6 +7,7 @@ import type { FloatingOptions } from './popover.ts';
 
 const placement: FloatingOptions = { width: 180, maxHeight: 320, align: 'end', prefer: 'above' };
 const detailedPlacement: FloatingOptions = { ...placement, width: 290 };
+const fieldPlacement: FloatingOptions = { width: 290, maxHeight: 320, align: 'start' };
 
 export function ChoicePicker<T extends string | null>({
   label,
@@ -19,6 +20,7 @@ export function ChoicePicker<T extends string | null>({
   triggerLabel,
   title,
   disabled = false,
+  autoFocus,
   variant = 'quiet',
 }: {
   label: string;
@@ -31,12 +33,14 @@ export function ChoicePicker<T extends string | null>({
   triggerLabel?: string;
   title?: string;
   disabled?: boolean;
+  autoFocus?: boolean;
   variant?: 'quiet' | 'secondary';
 }) {
   const id = useId();
+  const options = variant === 'secondary' ? fieldPlacement : placement;
   const { trigger, panel, isOpen, show, hide } = usePopover(
     signal,
-    choices.some(({ description }) => description !== undefined) ? detailedPlacement : placement,
+    choices.some(({ description }) => description !== undefined) ? detailedPlacement : options,
   );
   const index = choices.findIndex((choice) => choice.value === value);
   const text = value === undefined ? unavailableLabel : (choices[index]?.label ?? label);
@@ -58,6 +62,7 @@ export function ChoicePicker<T extends string | null>({
 
   const triggerEvents = {
     ref: trigger,
+    autoFocus,
     title: title ?? accessibleLabel,
     disabled: unavailable,
     'aria-label': accessibleLabel,
