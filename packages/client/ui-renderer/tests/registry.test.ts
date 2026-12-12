@@ -195,9 +195,15 @@ test('chain registration retains equal-priority elections and HOC cells shadow i
   const removeA = slots.register('conversation.composer-view', ViewA, { select: () => null });
   slots.register('conversation.composer-view', ViewB, { select: () => true });
   slots.register('conversation.composer-view', ViewC, { select: () => true, priority: -1 });
-  assert.deepEqual(chain.getSnapshot().map(({ View }) => View), [ViewC, ViewA, ViewB]);
+  assert.deepEqual(
+    chain.getSnapshot().map(({ View }) => View),
+    [ViewC, ViewA, ViewB],
+  );
   removeA();
-  assert.deepEqual(chain.getSnapshot().map(({ View }) => View), [ViewC, ViewB]);
+  assert.deepEqual(
+    chain.getSnapshot().map(({ View }) => View),
+    [ViewC, ViewB],
+  );
 
   const hoc = slots.declare('conversation.hero.frame', 'hoc');
   slots.register('conversation.hero.frame', ViewA, { id: 'frame' });
@@ -206,9 +212,19 @@ test('chain registration retains equal-priority elections and HOC cells shadow i
     () => slots.register('conversation.hero.frame', ViewC, { id: 'frame', key: 'hero' }),
     /Conflicting contribution priority/,
   );
-  const release = slots.register('conversation.hero.frame', ViewC, { id: 'frame', key: 'hero', priority: -1 });
-  assert.deepEqual(hoc.getSnapshot().map(({ View }) => View), [ViewC, ViewA]);
+  const release = slots.register('conversation.hero.frame', ViewC, {
+    id: 'frame',
+    key: 'hero',
+    priority: -1,
+  });
+  assert.deepEqual(
+    hoc.getSnapshot().map(({ View }) => View),
+    [ViewC, ViewA],
+  );
   release();
-  assert.deepEqual(hoc.getSnapshot().map(({ View }) => View), [ViewA, ViewB]);
+  assert.deepEqual(
+    hoc.getSnapshot().map(({ View }) => View),
+    [ViewA, ViewB],
+  );
   await ctx.fiber.dispose();
 });

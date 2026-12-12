@@ -283,21 +283,20 @@ test('binds committed views, selects snapshots and inherits child slot lifetimes
         },
         { priority: -2, select: () => null },
       );
-      const releaseThrow = core.register(
-        'conversation.composer-view',
-        () => 'wrong',
-        { priority: -1, select: () => { throw new Error('selector failure'); } },
-      );
+      const releaseThrow = core.register('conversation.composer-view', () => 'wrong', {
+        priority: -1,
+        select: () => {
+          throw new Error('selector failure');
+        },
+      });
       const releaseWinner = core.register(
         'conversation.composer-view',
         ({ matched }: { matched: string }) => matched,
-        { select: ({ running }: { running: boolean }) => running ? 'Matched' : null },
+        { select: ({ running }: { running: boolean }) => (running ? 'Matched' : null) },
       );
-      const releaseLater = core.register(
-        'conversation.composer-view',
-        () => 'Later',
-        { select: ({ running }: { running: boolean }) => running ? true : null },
-      );
+      const releaseLater = core.register('conversation.composer-view', () => 'Later', {
+        select: ({ running }: { running: boolean }) => (running ? true : null),
+      });
       function chain(running: boolean) {
         return createElement(Slot, {
           core,
@@ -320,13 +319,26 @@ test('binds committed views, selects snapshots and inherits child slot lifetimes
       releaseLater();
 
       core.declare('conversation.hero.frame', 'hoc');
-      const layer = (name: string) => ({ children }: { children: unknown }) =>
-        createElement('section', { 'data-layer': name }, children);
-      const releaseOuter = core.register('conversation.hero.frame', layer('outer'), { id: 'outer', order: -1 });
+      const layer =
+        (name: string) =>
+        ({ children }: { children: unknown }) =>
+          createElement('section', { 'data-layer': name }, children);
+      const releaseOuter = core.register('conversation.hero.frame', layer('outer'), {
+        id: 'outer',
+        order: -1,
+      });
       const releaseWildcard = core.register('conversation.hero.frame', layer('wildcard'), { id: 'inner' });
-      const releaseExact = core.register('conversation.hero.frame', layer('exact'), { id: 'inner', key: 'hero' });
-      const releaseShadow = core.register('conversation.hero.frame', layer('shadow'), { id: 'inner', key: 'hero', priority: -1 });
-      const hierarchy = () => Array.from(container.querySelectorAll<HTMLElement>('[data-layer]'), node => node.dataset.layer);
+      const releaseExact = core.register('conversation.hero.frame', layer('exact'), {
+        id: 'inner',
+        key: 'hero',
+      });
+      const releaseShadow = core.register('conversation.hero.frame', layer('shadow'), {
+        id: 'inner',
+        key: 'hero',
+        priority: -1,
+      });
+      const hierarchy = () =>
+        Array.from(container.querySelectorAll<HTMLElement>('[data-layer]'), (node) => node.dataset.layer);
       function frame(entryKey: string) {
         return createElement(Slot, {
           core,
