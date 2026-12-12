@@ -86,10 +86,7 @@ const manifest = {
 };
 writeFileSync('dist/package.json', JSON.stringify(manifest, null, 2) + '\n');
 
-const boot = workspaceExport(workspace, '@mini-harness/ui-runtime/boot').target.replace(
-  /\.ts$/,
-  '.js',
-);
+const boot = workspaceExport(workspace, '@mini-harness/ui-runtime/boot').target.replace(/\.ts$/, '.js');
 const hostEntries = new Set(
   packages.flatMap(({ directory, exports: entries = {} }) =>
     Object.entries(entries)

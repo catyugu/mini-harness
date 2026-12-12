@@ -71,12 +71,7 @@ function record(value: unknown): Record<string, unknown> {
     : {};
 }
 
-function readBrowserAssets(
-  id: string,
-  root: string,
-  entry: string,
-  metadata: Record<string, unknown>,
-) {
+function readBrowserAssets(id: string, root: string, entry: string, metadata: Record<string, unknown>) {
   const directory = metadata.browserDirectory;
   const styles = stylesheetPaths(metadata.browserStyles);
   if (!publicPath(entry) || !['.js', '.mjs'].includes(extname(entry)))
@@ -183,7 +178,8 @@ export function browserPublication(ctx: Context) {
       }
       const requiredRoutes = record(entry.module.metadata).clientEndpoints;
       if (requiredRoutes !== undefined) {
-        if (!Check(clientEndpointsSchema, requiredRoutes)) throw new Error('Invalid Client endpoint requirements');
+        if (!Check(clientEndpointsSchema, requiredRoutes))
+          throw new Error('Invalid Client endpoint requirements');
         if (!requiredRoutes.every(({ method, path }) => ctx.harnessRoutes.has(method, path))) continue;
       }
       const published = locateBrowser(entry.options, entry.module);
