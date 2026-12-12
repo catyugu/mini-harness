@@ -18,7 +18,7 @@ export function apply(ctx: Context) {
 }
 ```
 
-Use `miniSlots.declare(name, kind)` to declare the seat. Bound components receive `renderSlot(name, owner, options)` from the renderer; the registry exposes its stable outlet snapshot for owners that need contribution metadata. Use TypeScript module augmentation of `SlotMap` to declare feature outlets. A `single` outlet has exactly one cell, regardless of contributor key; a `list` outlet renders its ordered cells, and a `keyed` outlet selects the requested business key. Keyed contributions must supply a key (including the empty string where that is an actual business key). The declaration owns kind and owner-prop types.
+Use `miniSlots.declare(name, kind)` to declare the seat. Bound components receive `renderSlot(name, owner, options)` for declared children and `renderFactorySlot(name, owner, options)` for reusable components from the renderer; the registry exposes its stable outlet snapshot for owners that need contribution metadata. Use TypeScript module augmentation of `SlotMap` to declare feature outlets. A `single` outlet has exactly one cell, regardless of contributor key; a `list` outlet renders its ordered cells, and a `keyed` outlet selects the requested business key. Keyed contributions must supply a key (including the empty string where that is an actual business key). The declaration owns kind and owner-prop types.
 
 Keyed outlets serve two composition patterns. A renderer-type lookup binds a record or tab kind to the view that renders it, so every occurrence of that kind shares one key and the occurrence identity stays in owner props. An active-instance selection binds one view per page and selects it with the active key. Replacing a key's contribution is a new instance: it remounts and drops local view state. A keyed outlet can receive an ordered list of candidate keys in `entryKey` when the product has a fallback key (for example exact record kind, then plugin wildcard). The renderer selects the first registered candidate. With no selected contribution or on a render error, it renders `fallback` if provided.
 
@@ -31,6 +31,10 @@ A view receives a signal that aborts as soon as its selected instance is withdra
 An outlet can declare a `metadata` type in `SlotMap`. Its contributions supply that metadata in registration options and the outlet exposes it with the selected view. The outlet owner interprets this data; the registry does not understand feature-specific grouping or presentation rules.
 
 See [UI Layout](../ui-layout/README.md) for application outlets and the [registry tests](../ui-renderer/tests/registry.test.ts) for selection and revocation.
+
+## Component factories
+
+Declare reusable components in `SlotFactoryMap` with their input props and named local component props. Register the definition once using `miniSlots.registerFactory(name, View)` and render it through injected `renderFactorySlot(name, owner, { slots })`. The factory reads a local choice with `useFactorySlot(name, Default)`. Local choices belong to the occurrence, not the global ledger. Each occurrence inherits its parent's lifetime; unregistering the definition revokes all its occurrences. Ordinary child Slots still require declarations and authorization. The same SlotCore and renderer implement selection, binding, error isolation and disposal for both. Factories have one definition; a replacement unloads the previous owner before installing the new definition.
 
 ## Binding observables and locale
 

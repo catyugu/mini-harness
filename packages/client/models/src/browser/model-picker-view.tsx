@@ -9,9 +9,9 @@ import {
   usePopover,
   type FloatingOptions,
 } from '@mini-harness/ui-components';
-import type { ModelPickerProps } from './api.ts';
+import type {} from './api.ts';
 import type { ModelDirectory } from '@mini-harness/models/providers';
-import type { PropsLocale, SnapshotSelector } from '@mini-harness/ui-slots/browser/api';
+import type { FactoryComponentPropsOf, PropsLocale, SnapshotSelector } from '@mini-harness/ui-slots/browser/api';
 
 const placement: FloatingOptions = { width: 300, maxHeight: 420, align: 'end', prefer: 'above' };
 function matches(label: string, term: string) {
@@ -22,6 +22,10 @@ function matches(label: string, term: string) {
   return false;
 }
 const key = ({ provider, id }: ModelChoice) => JSON.stringify([provider, id]);
+
+function ModelLabel({ text }: { text: string }) {
+  return <span className="ui-truncate">{text}</span>;
+}
 
 export function ModelPicker({
   useCatalog,
@@ -34,8 +38,10 @@ export function ModelPicker({
   label,
   variant,
   ref,
-}: ModelPickerProps &
+  useFactorySlot,
+}: FactoryComponentPropsOf<'models.picker'> &
   PropsLocale<'models'> & { signal: AbortSignal; useCatalog: SnapshotSelector<ModelDirectory> }) {
+  const Label = useFactorySlot('label', ModelLabel);
   emptyLabel ??= t('chooseModel');
   const { models, providers } = useCatalog((value) => value);
   const { trigger, panel, show, hide, isOpen } = usePopover(signal, placement);
@@ -131,7 +137,7 @@ export function ModelPicker({
         title={selected ? provider(selected.provider) + ' / ' + selected.id : ''}
         onClick={() => (isOpen() ? hide() : open())}
       >
-        <span className="ui-truncate">{selected?.name ?? (choice?.id || emptyLabel)}</span>
+        <Label text={selected?.name ?? (choice?.id || emptyLabel)} />
         <Icon name="chevron" />
       </Button>
       <MenuSurface ref={panel} id={listId + '-picker'} className="model-picker">

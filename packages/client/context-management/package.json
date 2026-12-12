@@ -6,7 +6,6 @@
   "dependencies": {
     "react": "19.3.1",
     "@mini-harness/client-conversation": "workspace:*",
-    "@mini-harness/client-models": "workspace:*",
     "@mini-harness/context-management": "workspace:*",
     "@mini-harness/ui-components": "workspace:*",
     "@mini-harness/ui-markdown": "workspace:*",

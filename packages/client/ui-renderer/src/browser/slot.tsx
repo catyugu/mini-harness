@@ -1,7 +1,12 @@
 import { Component, useContext, useMemo, useSyncExternalStore, type ReactNode } from 'react';
 import { ChildSlots, useViewSignal } from './composition.ts';
 import type {
+  FactoryComponentPropsOf,
+  FactoryInput,
+  FactoryName,
+  FactoryRenderOptions,
   RenderSlotOptions,
+  UseFactorySlot,
   SlotOutlet,
   SlotView,
   SlotViewProps,
@@ -48,20 +53,41 @@ function MountedView<P extends object>({
   );
 }
 
-export function Slot<P extends object = SlotViewProps>({
+type OutletProps<P extends object> = {
+  outlet: SlotOutlet<P, unknown>;
+  owner?: Omit<P, 'signal'>;
+} & RenderSlotOptions;
+
+export function Slot<P extends object = SlotViewProps>(props: OutletProps<P>) {
+  const permitted = useContext(ChildSlots);
+  const children = typeof permitted?.children === 'function' ? permitted.children() : permitted?.children;
+  if (children && !children.some((name) => name === props.outlet.name)) throw new Error('Undeclared child slot: ' + props.outlet.name);
+  return <Outlet {...props} />;
+}
+
+/** Local components are chosen at this call site, not registered in another ledger. */
+export function FactorySlot<N extends FactoryName>({
+  outlet,
+  owner,
+  slots,
+  ...options
+}: {
+  outlet: SlotOutlet<FactoryComponentPropsOf<N>, unknown>;
+  owner: FactoryInput<N>;
+} & FactoryRenderOptions<N>) {
+  const useFactorySlot = useMemo<UseFactorySlot<N>>(() => (name, fallback) => slots?.[name] ?? fallback, [slots]);
+  return <Outlet outlet={outlet} owner={{ ...owner, useFactorySlot } as Omit<FactoryComponentPropsOf<N>, 'signal'>} {...options} />;
+}
+
+function Outlet<P extends object>({
   outlet,
   owner,
   entryKey = '',
   signal,
   fallback,
   place,
-}: {
-  outlet: SlotOutlet<P, unknown>;
-  owner?: Omit<P, 'signal'>;
-} & RenderSlotOptions) {
+}: OutletProps<P>) {
   const permitted = useContext(ChildSlots);
-  const children = typeof permitted?.children === 'function' ? permitted.children() : permitted?.children;
-  if (children && !children.includes(outlet.name)) throw new Error('Undeclared child slot: ' + outlet.name);
   const views = useSyncExternalStore(outlet.subscribe, outlet.getSnapshot);
   let selected = views;
   if (outlet.kind === 'keyed') {

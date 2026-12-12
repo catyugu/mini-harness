@@ -7,8 +7,25 @@ import type { Observable } from '@mini-harness/ui-runtime/observable';
 export interface SlotMap {
   'app.root': { kind: 'single' };
 }
+/** Reusable component definitions have occurrence-local component choices, not global child contributions. */
+export interface SlotFactoryMap {}
+export type FactoryName = keyof SlotFactoryMap & string;
+export type FactoryInput<N extends FactoryName> = SlotFactoryMap[N] extends { props: infer P extends object } ? P : object;
+type LocalProps<N extends FactoryName> = SlotFactoryMap[N] extends { slots: infer S } ? S : object;
+export type FactoryLocalComponents<N extends FactoryName> = {
+  [K in keyof LocalProps<N>]?: ComponentType<LocalProps<N>[K] & object>;
+};
+export type UseFactorySlot<N extends FactoryName> = <K extends keyof LocalProps<N>>(
+  name: K,
+  fallback: ComponentType<LocalProps<N>[K] & object>,
+) => ComponentType<LocalProps<N>[K] & object>;
+export type FactoryComponentPropsOf<N extends FactoryName> = SlotViewProps & FactoryInput<N> & {
+  useFactorySlot: UseFactorySlot<N>;
+};
+
 export type SlotName = keyof SlotMap & string;
-export type SlotKind = 'single' | 'list' | 'keyed';
+export type CompositionName = SlotName | FactoryName;
+export type SlotKind = 'single' | 'list' | 'keyed' | 'factory';
 export type SlotOwnerProps<N extends SlotName> = SlotMap[N] extends { props: infer P } ? P : object;
 export interface SlotViewProps {
   signal: AbortSignal;
@@ -25,7 +42,7 @@ export interface SlotView<P extends object = SlotViewProps, M = never> {
 }
 export interface SlotOutlet<P extends object = SlotViewProps, M = never>
   extends Observable<readonly SlotView<P, M>[]> {
-  readonly name: SlotName;
+  readonly name: CompositionName;
   readonly kind: SlotKind | undefined;
 }
 export type SlotOptions<N extends SlotName = SlotName> = {
@@ -51,6 +68,18 @@ export type RenderSlot = <N extends SlotName>(
 
 export interface PropsRenderSlots {
   renderSlot: RenderSlot;
+}
+
+export type FactoryRenderOptions<N extends FactoryName> = Pick<RenderSlotOptions, 'signal' | 'fallback'> & {
+  slots?: FactoryLocalComponents<N>;
+};
+export type RenderFactorySlot = <N extends FactoryName>(
+  name: N,
+  owner: FactoryInput<N>,
+  options?: FactoryRenderOptions<N>,
+) => ReactNode;
+export interface PropsRenderFactorySlots {
+  renderFactorySlot: RenderFactorySlot;
 }
 
 export type SnapshotSelector<T> = <S>(select: (snapshot: T) => S) => S;
@@ -107,10 +136,15 @@ declare module 'mini-harness/cordis' {
           ? [options: SlotOptions<N>]
           : [options?: SlotOptions<N>]
       ): () => void;
+      registerFactory<N extends FactoryName>(
+        name: N,
+        view: ComponentType<FactoryComponentPropsOf<N>>,
+        options?: { children?: SlotChildren },
+      ): () => void;
       /** Bindings own injected resources; the second argument supplies the stable view lifetime. */
       bind<P extends object, I extends Injection, N extends LocaleNamespace>(
         inject: (owner: P, viewSignal: AbortSignal) => I,
-        View: ComponentType<P & BoundProps<I> & PropsLocale<N> & PropsRenderSlots>,
+        View: ComponentType<P & BoundProps<I> & PropsLocale<N> & PropsRenderSlots & PropsRenderFactorySlots>,
         namespace: N,
         children?: SlotChildren,
       ): ComponentType<P>;

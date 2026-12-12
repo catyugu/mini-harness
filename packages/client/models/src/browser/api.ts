@@ -25,7 +25,10 @@ export interface ModelPickerProps {
   ref?: import('react').Ref<ModelPickerHandle>;
 }
 declare module '@mini-harness/ui-slots/browser/api' {
-  interface SlotMap {
-    'models.picker': { kind: 'single'; props: ModelPickerProps };
+  interface SlotFactoryMap {
+    'models.picker': {
+      props: ModelPickerProps;
+      slots: { label: { text: string } };
+    };
   }
 }

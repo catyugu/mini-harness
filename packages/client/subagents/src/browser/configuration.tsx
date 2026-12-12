@@ -14,7 +14,7 @@ export function registerConfiguration(ctx: Context) {
       save: configuration.save,
       restore: configuration.restore,
     }),
-    function SubagentConfiguration({ signal, useConfig, renderSlot, save, restore, t, formatError }) {
+    function SubagentConfiguration({ signal, useConfig, renderFactorySlot, save, restore, t, formatError }) {
       const state = useConfig((value) => value);
       const [choice, select] = useState(state.config.model);
       const limits = [
@@ -65,7 +65,7 @@ export function registerConfiguration(ctx: Context) {
                 <h3>{t('modelSelection')}</h3>
                 <div className="ui-field">
                   <span>{t('childModel')}</span>
-                  {renderSlot('models.picker', {
+                  {renderFactorySlot('models.picker', {
                     choice,
                     select,
                     clear: () => select(null),
@@ -81,5 +81,5 @@ export function registerConfiguration(ctx: Context) {
     },
     'subagents',
   );
-  ctx.miniSlots.register('settings.plugin', View, { key: configuration.id, children: ['models.picker'] });
+  ctx.miniSlots.register('settings.plugin', View, { key: configuration.id });
 }

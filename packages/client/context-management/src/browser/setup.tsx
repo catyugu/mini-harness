@@ -295,7 +295,7 @@ function mountStats(ctx: Context, defaults: () => ContextSettings) {
       useSession,
       useComposer,
       useDefaults,
-      renderSlot,
+      renderFactorySlot,
       write,
       restore,
       t,
@@ -332,7 +332,7 @@ function mountStats(ctx: Context, defaults: () => ContextSettings) {
             {open && (
               <ContextSettingsForm
                 formatError={formatError}
-                renderSlot={renderSlot}
+                renderFactorySlot={renderFactorySlot}
                 t={t}
                 initial={state?.settings ?? draft ?? defaults}
                 signal={signal}
@@ -350,7 +350,6 @@ function mountStats(ctx: Context, defaults: () => ContextSettings) {
   ctx.miniSlots.register('conversation.composer', ButtonView, {
     key: 'context-settings',
     order: 10,
-    children: ['models.picker'],
   });
 
   const Footer = ctx.miniSlots.bind(

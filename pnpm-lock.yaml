@@ -285,9 +285,6 @@ importers:
       '@mini-harness/client-conversation':
         specifier: workspace:*
         version: link:../conversation
-      '@mini-harness/client-models':
-        specifier: workspace:*
-        version: link:../models
       '@mini-harness/context-management':
         specifier: workspace:*
         version: link:../../context-management

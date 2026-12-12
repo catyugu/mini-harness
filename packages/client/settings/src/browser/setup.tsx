@@ -164,7 +164,7 @@ function setup(ctx: Context) {
   );
   ctx.miniSlots.register('dialog.root', Dialog, {
     key: 'settings',
-    children: () => sections.getSnapshot().map(({ outlet }) => outlet.name),
+    children: () => sections.getSnapshot().map(({ section }) => `settings.section.${section.id}` as const),
   });
   ctx.effect(() => () => state?.lifetime.abort());
 }

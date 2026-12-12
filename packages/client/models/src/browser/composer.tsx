@@ -39,7 +39,7 @@ export function registerModelControls(ctx: Context) {
       useSelection,
       useCatalog,
       useSession,
-      renderSlot,
+      renderFactorySlot,
       picker,
       select,
       think,
@@ -57,7 +57,7 @@ export function registerModelControls(ctx: Context) {
       ];
       return (
         <div className="model-controls ui-row">
-          {renderSlot('models.picker', { choice: choice ?? null, select, variant: 'quiet', ref: picker })}
+          {renderFactorySlot('models.picker', { choice: choice ?? null, select, variant: 'quiet', ref: picker })}
           <ChoicePicker
             label={t('thinking')}
             unavailableLabel={t('unavailable')}
@@ -80,6 +80,5 @@ export function registerModelControls(ctx: Context) {
   );
   ctx.miniSlots.register('conversation.composer-primary', View, {
     key: 'primary',
-    children: ['models.picker'],
   });
 }

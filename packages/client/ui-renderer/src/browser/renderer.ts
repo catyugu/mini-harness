@@ -2,6 +2,12 @@ import { createElement, type ComponentType } from 'react';
 import { Service, type Context } from 'mini-harness/cordis';
 import type {
   BoundProps,
+  FactoryComponentPropsOf,
+  FactoryName,
+  FactoryInput,
+  FactoryRenderOptions,
+  PropsRenderFactorySlots,
+  RenderFactorySlot,
   Injection,
   LocaleFace,
   LocaleNamespace,
@@ -20,7 +26,7 @@ import type {
 } from '@mini-harness/ui-slots/browser/api';
 import { SlotCore } from '@mini-harness/ui-slots/browser/core';
 import { bindView } from './bind.tsx';
-import { Slot } from './slot.tsx';
+import { FactorySlot, Slot } from './slot.tsx';
 
 /** Renderer service attaches plugin lifetimes and binds observables to React. */
 export class SlotRegistry {
@@ -37,7 +43,18 @@ export class SlotRegistry {
     options?: RenderSlotOptions,
   ) =>
     createElement(Slot<SlotViewProps & SlotOwnerProps<N>>, {
-      outlet: this.core.outlet(name),
+      outlet: this.outlet(name),
+      owner,
+      ...options,
+    });
+
+  private readonly renderFactorySlot: RenderFactorySlot = <N extends FactoryName>(
+    name: N,
+    owner: FactoryInput<N>,
+    options?: FactoryRenderOptions<N>,
+  ) =>
+    createElement(FactorySlot<N>, {
+      outlet: this.core.outlet<FactoryComponentPropsOf<N>, unknown>(name),
       owner,
       ...options,
     });
@@ -54,13 +71,13 @@ export class SlotRegistry {
 
   bind<P extends object, I extends Injection, N extends LocaleNamespace>(
     inject: (owner: P, viewSignal: AbortSignal) => I,
-    View: ComponentType<P & BoundProps<I> & PropsLocale<N> & PropsRenderSlots>,
+    View: ComponentType<P & BoundProps<I> & PropsLocale<N> & PropsRenderSlots & PropsRenderFactorySlots>,
     namespace: N,
     children?: SlotChildren,
   ): ComponentType<P> {
     const locale = this.locale;
     if (!locale) throw new Error('A localized view requires the locale service');
-    return bindView(inject, View, { face: locale, namespace }, this.renderSlot, children);
+    return bindView(inject, View, { face: locale, namespace }, this.renderSlot, this.renderFactorySlot, children);
   }
 
   declare<N extends SlotName>(
@@ -68,11 +85,31 @@ export class SlotRegistry {
     kind: SlotMap[N]['kind'],
   ): SlotOutlet<SlotViewProps & SlotOwnerProps<N>, SlotMetadata<N>> {
     Service.caller(this).effect(() => this.core.declare(name, kind));
+    return this.outlet(name);
+  }
+
+  outlet<N extends SlotName>(name: N): SlotOutlet<SlotViewProps & SlotOwnerProps<N>, SlotMetadata<N>> {
     return this.core.outlet(name);
   }
 
-  outlet<N extends SlotName>(name: N) {
-    return this.core.outlet(name);
+  registerFactory<N extends FactoryName>(
+    name: N,
+    view: ComponentType<FactoryComponentPropsOf<N>>,
+    options?: { children?: SlotChildren },
+  ) {
+    return Service.caller(this).effect(() => {
+      const remove = this.core.declare(name, 'factory');
+      try {
+        const unregister = this.core.register(name, view, options);
+        return () => {
+          unregister();
+          remove();
+        };
+      } catch (error) {
+        remove();
+        throw error;
+      }
+    });
   }
 
   register<N extends SlotName>(

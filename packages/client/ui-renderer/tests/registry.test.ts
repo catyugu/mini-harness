@@ -136,3 +136,17 @@ test('priority changes reset only the replaced instance and publish after revoca
   assert.deepEqual(outlet.getSnapshot(), []);
   await ctx.fiber.dispose();
 });
+
+test('a factory definition is unique and its caller owns installation and disposal', async () => {
+  const ctx = setup();
+  const first = ctx.inject(['miniSlots'], (caller) => {
+    caller.miniSlots.registerFactory('models.picker', ViewA);
+  });
+  await first;
+  assert.throws(() => ctx.miniSlots.registerFactory('models.picker', ViewB), /Duplicate slot owner/);
+  await first.dispose();
+  const remove = ctx.miniSlots.registerFactory('models.picker', ViewB);
+  remove();
+  ctx.miniSlots.registerFactory('models.picker', ViewC);
+  await ctx.fiber.dispose();
+});

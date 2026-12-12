@@ -114,7 +114,7 @@ test('binds committed views, selects snapshots and inherits child slot lifetimes
       const { createElement, StrictMode, Suspense, useState } = await import('react');
       const { createRoot } = await import('react-dom/client');
       const { bindView } = await import(binding);
-      const { Slot } = await import(slots);
+      const { FactorySlot, Slot } = await import(slots);
       const container = document.createElement('div');
       document.body.append(container);
       const root = createRoot(container);
@@ -179,6 +179,7 @@ test('binds committed views, selects snapshots and inherits child slot lifetimes
             formatError: String,
           },
         },
+        () => null,
         () => null,
       );
       function Pending(): never {
@@ -286,9 +287,71 @@ test('binds committed views, selects snapshots and inherits child slot lifetimes
         await settle();
         selections.push(container.textContent);
       }
+      const factoryLifetime = new AbortController();
+      const factorySignals = new Map<string, AbortSignal>();
+      function DefaultLabel({ text }: { text: string }) {
+        return createElement('span', null, text);
+      }
+      function LocalLabel({ text }: { text: string }) {
+        const [count, setCount] = useState(0);
+        return createElement('button', { onClick: () => setCount(count + 1) }, text + ':' + count);
+      }
+      const factoryViews = [{
+        id: 5,
+        key: 'picker',
+        children: [],
+        signal: factoryLifetime.signal,
+        View: ({ signal, name, useFactorySlot }: {
+          signal: AbortSignal;
+          name: string;
+          useFactorySlot(name: string, fallback: typeof DefaultLabel): typeof DefaultLabel;
+        }) => {
+          factorySignals.set(name, signal);
+          const Label = useFactorySlot('label', DefaultLabel);
+          return createElement(Label, { text: name });
+        },
+      }];
+      let currentFactories = factoryViews;
+      const factoryListeners = new Set<() => void>();
+      const factoryOutlet = {
+        name: 'models.picker',
+        kind: 'factory',
+        getSnapshot: () => currentFactories,
+        subscribe: (notify: () => void) => {
+          factoryListeners.add(notify);
+          return () => factoryListeners.delete(notify);
+        },
+      };
+      function factory(name: string, local = false) {
+        return createElement(FactorySlot, {
+          key: name,
+          outlet: factoryOutlet,
+          owner: { name },
+          slots: local ? { label: LocalLabel } : {},
+          fallback: 'Unavailable',
+        });
+      }
+      root.render(createElement('div', null, factory('A', true), factory('B')));
+      await settle();
+      container.querySelector('button')!.click();
+      await settle();
+      const independentLabels = container.textContent;
+      const firstSignal = factorySignals.get('A');
+      const secondSignal = factorySignals.get('B');
+      root.render(createElement('div', null, factory('B')));
+      await settle();
+      const independentLifetime = firstSignal?.aborted && !secondSignal?.aborted;
+      factoryLifetime.abort();
+      currentFactories = [];
+      for (const notify of factoryListeners) notify();
+      await settle();
+      const revokedFactory = secondSignal?.aborted && container.textContent === 'Unavailable';
       root.unmount();
       container.remove();
       return {
+        independentLabels,
+        independentLifetime,
+        revokedFactory,
         abandonedAcquisitions,
         unrelatedRenders,
         selectedText,
@@ -305,6 +368,9 @@ test('binds committed views, selects snapshots and inherits child slot lifetimes
     },
   );
   expect(result).toEqual({
+    independentLabels: 'A:1B',
+    independentLifetime: true,
+    revokedFactory: true,
     abandonedAcquisitions: 0,
     unrelatedRenders: 0,
     selectedText: 'Changed',

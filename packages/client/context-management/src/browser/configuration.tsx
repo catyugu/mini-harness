@@ -22,13 +22,13 @@ function setup(ctx: Context) {
       write: configuration.save,
       restore: configuration.restore,
     }),
-    function ContextConfiguration({ signal, useConfig, renderSlot, write, restore, t, formatError }) {
+    function ContextConfiguration({ signal, useConfig, renderFactorySlot, write, restore, t, formatError }) {
       const state = useConfig((value) => value);
       const version = useRef(state.version);
       return (
         <ContextSettingsForm
           formatError={formatError}
-          renderSlot={renderSlot}
+          renderFactorySlot={renderFactorySlot}
           initial={state.config}
           signal={signal}
           write={async (config) => {
@@ -53,7 +53,6 @@ function setup(ctx: Context) {
   ctx.miniSlots.register('settings.section.context', View, {
     key: configuration.id,
     order: 10,
-    children: ['models.picker'],
   });
 }
 export default { inject: ['miniSettings', 'miniSlots', 'miniModels', 'miniConfig', 'locale'], apply: setup };

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { RenderSlot, Translate } from '@mini-harness/ui-slots/browser/api';
+import type { RenderFactorySlot, Translate } from '@mini-harness/ui-slots/browser/api';
 import { Button, Switch } from '@mini-harness/ui-components';
 import { ratioIssue, type ContextSettings } from '@mini-harness/context-management/state';
 import { en, zh } from './locale.ts';
@@ -7,7 +7,7 @@ import { en, zh } from './locale.ts';
 const ratios = ['triggerRatio', 'targetRatio', 'retainRatio'] as const;
 
 export function ContextSettingsForm({
-  renderSlot,
+  renderFactorySlot,
   t,
   disabled = false,
   reason,
@@ -18,7 +18,7 @@ export function ContextSettingsForm({
   restore,
   canRestore = true,
 }: {
-  renderSlot: RenderSlot;
+  renderFactorySlot: RenderFactorySlot;
   t: Translate<keyof typeof import('./locale.ts').en | 'apply' | 'restore'>;
   disabled?: boolean;
   reason?: unknown;
@@ -78,7 +78,7 @@ export function ContextSettingsForm({
         ))}
         <div className="ui-field ui-field-compact">
           <span>{t('summaryModel')}</span>
-          {renderSlot(
+          {renderFactorySlot(
             'models.picker',
             {
               choice: draft.summaryModel,

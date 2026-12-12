@@ -3,12 +3,8 @@ import { createNotifier } from '@mini-harness/ui-runtime/observable';
 import type {
   SlotChildren,
   SlotKind,
-  SlotMap,
-  SlotMetadata,
-  SlotName,
-  SlotOptions,
+  CompositionName,
   SlotOutlet,
-  SlotOwnerProps,
   SlotView,
   SlotViewProps,
 } from './api.ts';
@@ -24,6 +20,13 @@ type Entry = {
   metadata?: unknown;
 };
 type Selected = SlotView<SlotViewProps, unknown>;
+type RegistrationOptions = {
+  key?: string;
+  priority?: number;
+  order?: number;
+  children?: SlotChildren;
+  metadata?: unknown;
+};
 
 /** One ledger; single slots have one cell, list and keyed slots have one cell per key. */
 function select(entries: readonly Entry[], kind: SlotKind | undefined) {
@@ -31,7 +34,7 @@ function select(entries: readonly Entry[], kind: SlotKind | undefined) {
   const winners: Entry[] = [];
   for (const entry of [...entries].sort((a, b) => a.priority - b.priority)) {
     if (kind === 'keyed' && typeof entry.cell !== 'string') throw new Error('Missing keyed contribution key');
-    const cell = kind === 'single' ? '' : entry.cell;
+    const cell = kind === 'single' || kind === 'factory' ? '' : entry.cell;
     const previous = cells.get(cell);
     if (previous === entry.priority) throw new Error('Conflicting contribution priority: ' + String(cell));
     if (previous === undefined) winners.push(entry);
@@ -49,7 +52,7 @@ class SlotRecord implements SlotOutlet<SlotViewProps, unknown> {
   readonly subscribe: ReturnType<typeof createNotifier>['subscribe'];
 
   constructor(
-    readonly name: SlotName,
+    readonly name: CompositionName,
     signal: AbortSignal,
     report: (error: unknown) => void,
     private readonly nextId: () => number,
@@ -102,7 +105,7 @@ class SlotRecord implements SlotOutlet<SlotViewProps, unknown> {
 
 /** Stable per-name sources outlive declarations; only selected view lifetimes are revoked. */
 export class SlotCore {
-  private readonly records = new Map<SlotName, SlotRecord>();
+  private readonly records = new Map<CompositionName, SlotRecord>();
   private nextId = 0;
 
   constructor(
@@ -110,7 +113,7 @@ export class SlotCore {
     private readonly report: (error: unknown) => void,
   ) {}
 
-  private record(name: SlotName) {
+  private record(name: CompositionName) {
     let record = this.records.get(name);
     if (!record) {
       record = new SlotRecord(name, this.signal, this.report, () => this.nextId++);
@@ -119,7 +122,7 @@ export class SlotCore {
     return record;
   }
 
-  declare<N extends SlotName>(name: N, kind: SlotMap[N]['kind']) {
+  declare(name: CompositionName, kind: SlotKind) {
     const record = this.record(name);
     if (record.declaration) throw new Error('Duplicate slot owner: ' + name);
     const selected = select(record.entries, kind);
@@ -133,14 +136,14 @@ export class SlotCore {
     };
   }
 
-  outlet<N extends SlotName>(name: N): SlotOutlet<SlotViewProps & SlotOwnerProps<N>, SlotMetadata<N>> {
-    return this.record(name) as SlotOutlet<SlotViewProps & SlotOwnerProps<N>, SlotMetadata<N>>;
+  outlet<P extends SlotViewProps, M>(name: CompositionName): SlotOutlet<P, M> {
+    return this.record(name) as SlotOutlet<P, M>;
   }
 
-  register<N extends SlotName>(
-    name: N,
-    View: ComponentType<SlotViewProps & SlotOwnerProps<N>>,
-    option?: SlotOptions<N>,
+  register<P extends SlotViewProps>(
+    name: CompositionName,
+    View: ComponentType<P>,
+    option?: RegistrationOptions,
   ) {
     if (typeof View !== 'function' && (!View || typeof View !== 'object' || !('$$typeof' in View)))
       throw new Error('Invalid slot component: ' + name);
