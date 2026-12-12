@@ -443,7 +443,9 @@ function auditExports(context: import('node:test').TestContext) {
       const path = relative(root, file).split(sep).join('/');
       if (path.split('/').includes('node_modules')) continue;
       const text = readFileSync(file, 'utf8');
-      for (const [specifier] of text.matchAll(/@(?:mini-harness|catyugu\/mini-harness)\/[\w-]+(?:\/[\w.-]+)*/g)) {
+      for (const [specifier] of text.matchAll(
+        /@(?:mini-harness|catyugu\/mini-harness)\/[\w-]+(?:\/[\w.-]+)*/g,
+      )) {
         let files = mentions.get(specifier);
         if (!files) mentions.set(specifier, (files = new Set()));
         files.add(path);
@@ -487,16 +489,20 @@ function auditExports(context: import('node:test').TestContext) {
           for (const statement of source.statements) {
             if (ts.isExportDeclaration(statement)) {
               const clause = statement.exportClause;
-              if (clause && ts.isNamedExports(clause)) symbols.push(...clause.elements.map(({ name }) => name.text));
+              if (clause && ts.isNamedExports(clause))
+                symbols.push(...clause.elements.map(({ name }) => name.text));
               else if (clause && ts.isNamespaceExport(clause)) symbols.push(clause.name.text);
               else symbols.push('*');
             } else if (ts.isExportAssignment(statement)) symbols.push('default');
             else if (ts.canHaveModifiers(statement)) {
               const modifiers = ts.getModifiers(statement);
               if (!modifiers?.some(({ kind }) => kind === ts.SyntaxKind.ExportKeyword)) continue;
-              if (modifiers.some(({ kind }) => kind === ts.SyntaxKind.DefaultKeyword)) symbols.push('default');
+              if (modifiers.some(({ kind }) => kind === ts.SyntaxKind.DefaultKeyword))
+                symbols.push('default');
               else if (ts.isVariableStatement(statement))
-                symbols.push(...statement.declarationList.declarations.map(({ name }) => name.getText(source)));
+                symbols.push(
+                  ...statement.declarationList.declarations.map(({ name }) => name.getText(source)),
+                );
               else if ('name' in statement && statement.name && ts.isIdentifier(statement.name))
                 symbols.push(statement.name.text);
             }
@@ -507,10 +513,21 @@ function auditExports(context: import('node:test').TestContext) {
       let specifier = name + (key === '.' ? '' : key.slice(1));
       if (key.startsWith('./sdk/')) specifier = installed + key.slice(6);
       if (key.startsWith('./plugin/')) specifier = installed + 'plugins/' + key.slice(9);
-      const logical = key.startsWith('./plugin/') ? specifier.replace(/\/(?:client|metadata)$/, '') : specifier;
-      return { key, target, consumers: imports.get(specifier) ?? {}, references: [...new Set([...(mentions.get(specifier) ?? []), ...(mentions.get(logical) ?? [])])].sort() };
+      const logical = key.startsWith('./plugin/')
+        ? specifier.replace(/\/(?:client|metadata)$/, '')
+        : specifier;
+      return {
+        key,
+        target,
+        consumers: imports.get(specifier) ?? {},
+        references: [
+          ...new Set([...(mentions.get(specifier) ?? []), ...(mentions.get(logical) ?? [])]),
+        ].sort(),
+      };
     });
-    context.diagnostic('Export inventory: ' + JSON.stringify({ name, symbols: Object.fromEntries(targets), entries: rows }));
+    context.diagnostic(
+      'Export inventory: ' + JSON.stringify({ name, symbols: Object.fromEntries(targets), entries: rows }),
+    );
   }
 }
 
