@@ -39,7 +39,7 @@ function Deadline({
 
 function QuestionPage({
   batch,
-  index,
+  index: page,
   answer,
   setAnswer,
   t,
@@ -47,10 +47,10 @@ function QuestionPage({
   batch: QuestionBatch;
   index: number;
   answer: Answer | undefined;
-  setAnswer(value: Answer | undefined): void;
+  setAnswer(value: Answer | undefined, nextPage?: number): void;
   t: TranslateNS<'questions'>;
 }) {
-  const question = batch.questions[index];
+  const question = batch.questions[page];
   if (!question) throw new Error('Invalid question page');
   const { text, selection, options, recommended } = question;
   const single = selection === 'single';
@@ -77,7 +77,10 @@ function QuestionPage({
                     if (currentTarget.checked) selected.push(index);
                     const text = single && customOpen ? '' : custom;
                     if (selected.length || customOpen)
-                      setAnswer({ options: selected, ...(text === undefined ? {} : { custom: text }) });
+                      setAnswer(
+                        { options: selected, ...(text === undefined ? {} : { custom: text }) },
+                        single ? page + 1 : page,
+                      );
                     else setAnswer(undefined);
                   }}
                 />
@@ -158,10 +161,10 @@ export function QuestionPane({
     (value) => value === null || Boolean(value && (value.options.length || value.custom?.trim())),
   );
   const title = t(state === 'waiting' ? 'waitingTitle' : 'pendingTitle', { count: questions.length });
-  function setAnswer(value: Answer | undefined) {
+  function setAnswer(value: Answer | undefined, nextPage = page) {
     const next = [...answers];
     next[page] = value;
-    update({ answers: next });
+    update({ answers: next, page: Math.min(nextPage, questions.length - 1) });
   }
   async function answer(values: Answer[]) {
     if (signal.aborted || disabled) return;
@@ -220,7 +223,10 @@ export function QuestionPane({
               onClick={() => update({ page: page + 1 })}
             />
           </div>
-          <Button variant="ghost" onClick={() => setAnswer(current === null ? undefined : null)}>
+          <Button
+            variant="ghost"
+            onClick={() => (current === null ? setAnswer(undefined) : setAnswer(null, page + 1))}
+          >
             {t(current === null ? 'undoSkip' : 'skipQuestion')}
           </Button>
         </div>
