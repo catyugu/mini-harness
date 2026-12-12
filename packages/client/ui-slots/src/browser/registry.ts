@@ -40,8 +40,7 @@ type RegistrationOptions = {
 function select(entries: readonly Entry[], kind: SlotKind | undefined) {
   const ordered = [...entries].sort((a, b) => a.priority - b.priority);
   if (kind === 'chain') {
-    for (const entry of ordered)
-      if (!entry.select) throw new Error('Missing chain selector');
+    for (const entry of ordered) if (!entry.select) throw new Error('Missing chain selector');
     return ordered;
   }
   const cells = new Map<string | undefined, number>();

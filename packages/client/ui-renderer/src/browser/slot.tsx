@@ -123,7 +123,8 @@ type OutletProps<P extends object> = {
   outlet: SlotOutlet<P, unknown>;
   owner?: Owner<P>;
   core: SlotCore;
-} & RenderSlotOptions & ChainRenderOptions & { children?: ReactNode };
+} & RenderSlotOptions &
+  ChainRenderOptions & { children?: ReactNode };
 
 function useLocalComponent<P extends object>(
   View: ComponentType<P>,
@@ -238,7 +239,9 @@ export function Slot<P extends object = SlotViewProps & Composition>({
   }
   if (outlet.kind === 'hoc') {
     const exact = new Set(
-      views.filter((view) => view.dispatchKey !== undefined && view.dispatchKey === entryKey).map((view) => view.key),
+      views
+        .filter((view) => view.dispatchKey !== undefined && view.dispatchKey === entryKey)
+        .map((view) => view.key),
     );
     const layers = views.filter((view) =>
       view.dispatchKey === undefined ? !exact.has(view.key) : view.dispatchKey === entryKey,

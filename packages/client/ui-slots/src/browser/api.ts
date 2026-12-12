@@ -99,7 +99,9 @@ export interface ChainRenderOptions {
 export type RenderSlot = <N extends OrdinaryName>(
   name: N,
   owner: SlotRenderOwner<N>,
-  options?: SlotMap[N]['kind'] extends 'hoc' ? { entryKey?: string; children?: ReactNode } : RenderSlotOptions,
+  options?: SlotMap[N]['kind'] extends 'hoc'
+    ? { entryKey?: string; children?: ReactNode }
+    : RenderSlotOptions,
 ) => ReactNode;
 
 export type RenderSlotChain = <N extends ChainName>(

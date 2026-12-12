@@ -61,7 +61,17 @@ export function mountConversationLayout(ctx: Context, Composer: FunctionComponen
             });
         },
       }),
-      function Conversation({ signal, useSession, useComposer, useFeedback, renderSlot, renderSlotChain, cancel, t, formatError }) {
+      function Conversation({
+        signal,
+        useSession,
+        useComposer,
+        useFeedback,
+        renderSlot,
+        renderSlotChain,
+        cancel,
+        t,
+        formatError,
+      }) {
         const state = useSession((value) => value);
         const draft = useComposer((value) => value);
         const session = state?.data?.summary;
@@ -74,20 +84,24 @@ export function mountConversationLayout(ctx: Context, Composer: FunctionComponen
         const showWelcome = !busy && !isRunning(state?.data?.run) && !state?.data?.timeline.some(hasContent);
         return (
           <div className="conversation">
-            {renderSlot('conversation.hero.frame', { hero: showWelcome }, {
-              children: (
-                <>
-                  <section id="welcome" className="welcome" hidden={!showWelcome}>
-                    <img src="/logo.svg" width="52" height="52" alt="" />
-                    <h1>{t('welcome')}</h1>
-                    <div id="workspaceWelcome">{renderSlot('workspace.welcome', {})}</div>
-                  </section>
-                  <div id="conversationHistory" hidden={showWelcome}>
-                    {renderSlot('conversation.history', {})}
-                  </div>
-                </>
-              ),
-            })}
+            {renderSlot(
+              'conversation.hero.frame',
+              { hero: showWelcome },
+              {
+                children: (
+                  <>
+                    <section id="welcome" className="welcome" hidden={!showWelcome}>
+                      <img src="/logo.svg" width="52" height="52" alt="" />
+                      <h1>{t('welcome')}</h1>
+                      <div id="workspaceWelcome">{renderSlot('workspace.welcome', {})}</div>
+                    </section>
+                    <div id="conversationHistory" hidden={showWelcome}>
+                      {renderSlot('conversation.history', {})}
+                    </div>
+                  </>
+                ),
+              },
+            )}
             <RunSummary t={t} state={state} waitingForUser={session?.waitingForUser ?? false} />
             <div className="composer-wrap ui-content-width">
               <div id="composerHeader" className="ui-pane-list">

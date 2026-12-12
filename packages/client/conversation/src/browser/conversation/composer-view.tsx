@@ -153,195 +153,195 @@ export function registerComposer(ctx: Context) {
   );
 
   return slots.bind(
-      (owner: SlotViewProps) => ({
-        hooks: { draft: model, session: current, selection },
-        Attachment,
-        input,
-        mountEditor: (
-          nodes: Parameters<typeof createComposer>[1],
-          update: Parameters<typeof createComposer>[2],
-          signal: AbortSignal,
-        ) => createComposer(ctx, nodes, update, signal),
-        send: () => model.send(),
-        addFiles: (files: File[]) => model.addFiles(files),
-        cancelEdit: () => model.cancelEdit(),
-        cancel: () => {
-          const visit = current.signal;
-          void current
-            .current()
-            ?.cancel()
-            .catch((error) => {
-              if (!owner.signal.aborted && !visit.aborted) report(error);
-            });
-        },
-        report,
-        visit: () => ctx.miniSessions.current.signal,
-      }),
-      function Composer({
-        signal,
-        useDraft,
-        useSession,
-        useSelection,
-        Attachment,
-        renderSlot,
-        input,
-        mountEditor,
-        send,
-        addFiles,
-        cancelEdit,
-        cancel,
-        report,
-        visit,
-        t,
-        text,
-        formatError,
-      }) {
-        const draft = useDraft((value) => value);
-        const { attachments, revision } = draft;
-        useSelection((value) => value);
-        const run = useSession((value) => value);
-        const showStop = isRunning(run?.data?.run) && !draft.hasInput;
-        const disabled =
-          !draft.hasInput ||
-          draft.loading ||
-          draft.awaitingAcceptance ||
-          Boolean(run && !run.data) ||
-          Boolean(run?.operation) ||
-          Boolean(revision && !run?.data?.timeline.some(({ id }) => id === revision.sourceEntryId));
-        const form = useRef<HTMLFormElement>(null);
-        const suggestions = useRef<HTMLDivElement>(null);
-        const [suggestionState, setSuggestions] = useState(emptySuggestions);
-        const editorHost = useRef<HTMLDivElement>(null);
-        const controller = useRef<ReturnType<typeof createComposer>>(null);
-        const [dragging, setDragging] = useState(false);
-
-        useLayoutEffect(() => {
-          const lifetime = new AbortController();
-          const own = AbortSignal.any([signal, lifetime.signal]);
-          controller.current = mountEditor(
-            { form: form.current!, suggestions: suggestions.current!, host: editorHost.current! },
-            setSuggestions,
-            own,
-          );
-          return () => {
-            lifetime.abort();
-            controller.current = null;
-          };
-        }, [signal]);
-        useLayoutEffect(() => {
-          controller.current?.updateSuggestions(suggestionState.selected);
-        }, [suggestionState]);
-
-        const label =
-          revision &&
-          (!run?.data?.timeline.some(({ id }) => id === revision.sourceEntryId)
-            ? t('historyChanged')
-            : t('editing'));
-        return (
-          <form
-            id="composer"
-            className={dragging ? 'composer dragging' : 'composer'}
-            ref={form}
-            onKeyDownCapture={(event) => controller.current?.keydown(event, suggestionState)}
-            onSubmit={(event) => {
-              event.preventDefault();
-              if (!signal.aborted) void send();
-            }}
-            onDragOver={(event) => {
-              event.preventDefault();
-              setDragging(true);
-            }}
-            onDragLeave={() => setDragging(false)}
-            onDrop={(event) => {
-              event.preventDefault();
-              setDragging(false);
-              if (!signal.aborted) void addFiles([...event.dataTransfer.files]);
-            }}
-          >
-            <div id="draftMode" className="draft-mode" hidden={!revision}>
-              <span>{label}</span>
-              <button
-                type="button"
-                aria-label={t('cancelEditing')}
-                onClick={() => {
-                  if (!signal.aborted) cancelEdit();
-                }}
-              >
-                {t('cancel')}
-              </button>
-            </div>
-            <input
-              ref={input}
-              type="file"
-              name="attachments"
-              multiple
-              hidden
-              onInput={({ currentTarget }) => {
-                void addFiles([...(currentTarget.files ?? [])]).catch(report);
-                currentTarget.value = '';
-              }}
-            />
-            <div id="attachments" className="attachments" hidden={!attachments.length}>
-              {attachments.map((file, index) => (
-                <Attachment key={file.key} file={file} index={index} signal={visit()} />
-              ))}
-            </div>
-            <SuggestionList
-              t={t}
-              text={text}
-              formatError={formatError}
-              state={suggestionState}
-              host={suggestions}
-              highlight={(selected) =>
-                setSuggestions((previous) =>
-                  previous.selected === selected ? previous : { ...previous, selected },
-                )
-              }
-            />
-            <div id="promptEditor" ref={editorHost} />
-            <div className="composer-footer ui-row">
-              <div className="ui-row ui-fill">
-                <div id="composerPolicy">{renderSlot('conversation.composer-policy', {})}</div>
-                {renderSlot(
-                  'conversation.composer',
-                  {},
-                  {
-                    place: (actions) => (
-                      <OverflowActions
-                        id="composerTools"
-                        className="ui-fill"
-                        label={t('moreComposer')}
-                        actions={actions}
-                      />
-                    ),
-                  },
-                )}
-              </div>
-              <div className="composer-secondary ui-row">
-                <div id="composerPrimary" className="ui-row">
-                  {renderSlot('conversation.composer-primary', {})}
-                </div>
-                {showStop ? (
-                  <Button
-                    id="stop"
-                    icon="stop"
-                    label={t('stopResponse')}
-                    variant="primary"
-                    disabled={run?.operation === 'cancel'}
-                    onClick={() => {
-                      if (!signal.aborted) cancel();
-                    }}
-                  />
-                ) : (
-                  <div id="composerSubmit">
-                    {renderSlot('conversation.composer-submit', { disabled, label: t('send') })}
-                  </div>
-                )}
-              </div>
-            </div>
-          </form>
-        );
+    (owner: SlotViewProps) => ({
+      hooks: { draft: model, session: current, selection },
+      Attachment,
+      input,
+      mountEditor: (
+        nodes: Parameters<typeof createComposer>[1],
+        update: Parameters<typeof createComposer>[2],
+        signal: AbortSignal,
+      ) => createComposer(ctx, nodes, update, signal),
+      send: () => model.send(),
+      addFiles: (files: File[]) => model.addFiles(files),
+      cancelEdit: () => model.cancelEdit(),
+      cancel: () => {
+        const visit = current.signal;
+        void current
+          .current()
+          ?.cancel()
+          .catch((error) => {
+            if (!owner.signal.aborted && !visit.aborted) report(error);
+          });
       },
-      'conversation',
+      report,
+      visit: () => ctx.miniSessions.current.signal,
+    }),
+    function Composer({
+      signal,
+      useDraft,
+      useSession,
+      useSelection,
+      Attachment,
+      renderSlot,
+      input,
+      mountEditor,
+      send,
+      addFiles,
+      cancelEdit,
+      cancel,
+      report,
+      visit,
+      t,
+      text,
+      formatError,
+    }) {
+      const draft = useDraft((value) => value);
+      const { attachments, revision } = draft;
+      useSelection((value) => value);
+      const run = useSession((value) => value);
+      const showStop = isRunning(run?.data?.run) && !draft.hasInput;
+      const disabled =
+        !draft.hasInput ||
+        draft.loading ||
+        draft.awaitingAcceptance ||
+        Boolean(run && !run.data) ||
+        Boolean(run?.operation) ||
+        Boolean(revision && !run?.data?.timeline.some(({ id }) => id === revision.sourceEntryId));
+      const form = useRef<HTMLFormElement>(null);
+      const suggestions = useRef<HTMLDivElement>(null);
+      const [suggestionState, setSuggestions] = useState(emptySuggestions);
+      const editorHost = useRef<HTMLDivElement>(null);
+      const controller = useRef<ReturnType<typeof createComposer>>(null);
+      const [dragging, setDragging] = useState(false);
+
+      useLayoutEffect(() => {
+        const lifetime = new AbortController();
+        const own = AbortSignal.any([signal, lifetime.signal]);
+        controller.current = mountEditor(
+          { form: form.current!, suggestions: suggestions.current!, host: editorHost.current! },
+          setSuggestions,
+          own,
+        );
+        return () => {
+          lifetime.abort();
+          controller.current = null;
+        };
+      }, [signal]);
+      useLayoutEffect(() => {
+        controller.current?.updateSuggestions(suggestionState.selected);
+      }, [suggestionState]);
+
+      const label =
+        revision &&
+        (!run?.data?.timeline.some(({ id }) => id === revision.sourceEntryId)
+          ? t('historyChanged')
+          : t('editing'));
+      return (
+        <form
+          id="composer"
+          className={dragging ? 'composer dragging' : 'composer'}
+          ref={form}
+          onKeyDownCapture={(event) => controller.current?.keydown(event, suggestionState)}
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (!signal.aborted) void send();
+          }}
+          onDragOver={(event) => {
+            event.preventDefault();
+            setDragging(true);
+          }}
+          onDragLeave={() => setDragging(false)}
+          onDrop={(event) => {
+            event.preventDefault();
+            setDragging(false);
+            if (!signal.aborted) void addFiles([...event.dataTransfer.files]);
+          }}
+        >
+          <div id="draftMode" className="draft-mode" hidden={!revision}>
+            <span>{label}</span>
+            <button
+              type="button"
+              aria-label={t('cancelEditing')}
+              onClick={() => {
+                if (!signal.aborted) cancelEdit();
+              }}
+            >
+              {t('cancel')}
+            </button>
+          </div>
+          <input
+            ref={input}
+            type="file"
+            name="attachments"
+            multiple
+            hidden
+            onInput={({ currentTarget }) => {
+              void addFiles([...(currentTarget.files ?? [])]).catch(report);
+              currentTarget.value = '';
+            }}
+          />
+          <div id="attachments" className="attachments" hidden={!attachments.length}>
+            {attachments.map((file, index) => (
+              <Attachment key={file.key} file={file} index={index} signal={visit()} />
+            ))}
+          </div>
+          <SuggestionList
+            t={t}
+            text={text}
+            formatError={formatError}
+            state={suggestionState}
+            host={suggestions}
+            highlight={(selected) =>
+              setSuggestions((previous) =>
+                previous.selected === selected ? previous : { ...previous, selected },
+              )
+            }
+          />
+          <div id="promptEditor" ref={editorHost} />
+          <div className="composer-footer ui-row">
+            <div className="ui-row ui-fill">
+              <div id="composerPolicy">{renderSlot('conversation.composer-policy', {})}</div>
+              {renderSlot(
+                'conversation.composer',
+                {},
+                {
+                  place: (actions) => (
+                    <OverflowActions
+                      id="composerTools"
+                      className="ui-fill"
+                      label={t('moreComposer')}
+                      actions={actions}
+                    />
+                  ),
+                },
+              )}
+            </div>
+            <div className="composer-secondary ui-row">
+              <div id="composerPrimary" className="ui-row">
+                {renderSlot('conversation.composer-primary', {})}
+              </div>
+              {showStop ? (
+                <Button
+                  id="stop"
+                  icon="stop"
+                  label={t('stopResponse')}
+                  variant="primary"
+                  disabled={run?.operation === 'cancel'}
+                  onClick={() => {
+                    if (!signal.aborted) cancel();
+                  }}
+                />
+              ) : (
+                <div id="composerSubmit">
+                  {renderSlot('conversation.composer-submit', { disabled, label: t('send') })}
+                </div>
+              )}
+            </div>
+          </div>
+        </form>
+      );
+    },
+    'conversation',
   );
 }
