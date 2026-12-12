@@ -16,8 +16,6 @@
     "./plugin/run-execution": "./src/session-run.ts",
     "./plugin/tool-presentation": "./src/tool-presentation.ts",
     "./sdk/conversation": "./src/index.ts",
-    "./sdk/conversation/events": "./src/execution-events.ts",
-    "./sdk/conversation/strategy": "./src/execution-api.ts",
     "./locale/en.json": "./locale/en.json",
     "./wire": "./src/shared/wire.ts",
     "./endpoints": "./src/shared/endpoints.ts",
