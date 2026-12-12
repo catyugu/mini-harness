@@ -1,7 +1,12 @@
 import { Service, type Context } from 'mini-harness/cordis';
 import type { ComponentType, ReactNode } from 'react';
 import type { ToolLabel, ToolPartProps, ToolView } from './tool-api.ts';
-import type { FactoryComponentPropsOf, SlotComponentPropsOf, PropsLocale, TranslateNS } from '@mini-harness/ui-slots/browser/api';
+import type {
+  FactoryComponentPropsOf,
+  SlotComponentPropsOf,
+  PropsLocale,
+  TranslateNS,
+} from '@mini-harness/ui-slots/browser/api';
 import { toolRecordOwner, type ToolDisplay } from '@mini-harness/conversation/tool-record';
 import { DisclosureRow } from '@mini-harness/ui-components';
 import { ViewBoundary } from '@mini-harness/ui-renderer/browser/slot';
@@ -149,7 +154,12 @@ export default {
     );
     slots.register(
       'conversation.record',
-      function ToolRecord({ record, sessionId, renderSlot, renderFactorySlot }: SlotComponentPropsOf<'conversation.record'>) {
+      function ToolRecord({
+        record,
+        sessionId,
+        renderSlot,
+        renderFactorySlot,
+      }: SlotComponentPropsOf<'conversation.record'>) {
         const owner = { record, sessionId };
         return renderSlot('conversation.tool-view', owner, {
           entryKey: record.kind,

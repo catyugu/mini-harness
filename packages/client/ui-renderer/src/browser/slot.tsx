@@ -98,7 +98,15 @@ export function FactorySlot<N extends FactoryName>({
   );
 }
 
-function Outlet<P extends object>({ outlet, owner, composition, entryKey = '', signal, fallback, place }: OutletProps<P>) {
+function Outlet<P extends object>({
+  outlet,
+  owner,
+  composition,
+  entryKey = '',
+  signal,
+  fallback,
+  place,
+}: OutletProps<P>) {
   const permitted = useContext(ChildSlots);
   const views = useSyncExternalStore(outlet.subscribe, outlet.getSnapshot);
   let selected = views;

@@ -67,7 +67,11 @@ function registerToolViews(ctx: Context) {
     'terminal',
   );
   function View({ record, sessionId, renderFactorySlot }: SlotComponentPropsOf<'conversation.tool-view'>) {
-    return renderFactorySlot('conversation.tool-card', { record, sessionId }, { slots: { output: Output, summary: Summary } });
+    return renderFactorySlot(
+      'conversation.tool-card',
+      { record, sessionId },
+      { slots: { output: Output, summary: Summary } },
+    );
   }
   for (const key of ['shell', 'terminal_send', 'terminal_read'])
     slots.register('conversation.tool-view', View, { key });

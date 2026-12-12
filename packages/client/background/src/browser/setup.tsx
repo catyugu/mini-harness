@@ -495,7 +495,11 @@ function setup(ctx: Context) {
   slots.register(
     'conversation.tool-view',
     function View({ record, sessionId, renderFactorySlot }: SlotComponentPropsOf<'conversation.tool-view'>) {
-      return renderFactorySlot('conversation.tool-card', { record, sessionId }, { slots: { output: ReceiptOutput, status: Status } });
+      return renderFactorySlot(
+        'conversation.tool-card',
+        { record, sessionId },
+        { slots: { output: ReceiptOutput, status: Status } },
+      );
     },
     { key: 'start_background' },
   );

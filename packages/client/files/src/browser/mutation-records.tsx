@@ -86,7 +86,11 @@ export function registerMutationRecords(ctx: Context) {
     'files',
   );
   function View({ record, sessionId, renderFactorySlot }: SlotComponentPropsOf<'conversation.tool-view'>) {
-    return renderFactorySlot('conversation.tool-card', { record, sessionId }, { slots: { summary: FileSummary, input: Input } });
+    return renderFactorySlot(
+      'conversation.tool-card',
+      { record, sessionId },
+      { slots: { summary: FileSummary, input: Input } },
+    );
   }
   for (const key of ['write', 'edit']) slots.register('conversation.tool-view', View, { key });
 }

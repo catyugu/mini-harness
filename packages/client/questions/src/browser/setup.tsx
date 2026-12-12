@@ -252,7 +252,11 @@ function setup(ctx: Context) {
   ctx.miniSlots.register(
     'conversation.tool-view',
     function View({ record, sessionId, renderFactorySlot }: SlotComponentPropsOf<'conversation.tool-view'>) {
-      return renderFactorySlot('conversation.tool-card', { record, sessionId }, { slots: { input: HiddenInput, output: QuestionResult, status: QuestionStatus } });
+      return renderFactorySlot(
+        'conversation.tool-card',
+        { record, sessionId },
+        { slots: { input: HiddenInput, output: QuestionResult, status: QuestionStatus } },
+      );
     },
     { key: toolName },
   );

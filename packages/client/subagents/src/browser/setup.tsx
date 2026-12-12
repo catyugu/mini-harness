@@ -82,7 +82,11 @@ function registerChildToolViews(ctx: Context) {
     'subagents',
   );
   function View({ record, sessionId, renderFactorySlot }: SlotComponentPropsOf<'conversation.tool-view'>) {
-    return renderFactorySlot('conversation.tool-card', { record, sessionId }, { slots: { output: Output, status: Status } });
+    return renderFactorySlot(
+      'conversation.tool-card',
+      { record, sessionId },
+      { slots: { output: Output, status: Status } },
+    );
   }
   for (const key of ['spawn', 'fork']) ctx.miniSlots.register('conversation.tool-view', View, { key });
 }
