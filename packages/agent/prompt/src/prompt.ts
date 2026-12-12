@@ -1,10 +1,10 @@
-import { Service, type Context } from '@catyugu/mini-harness/cordis';
+import { Service, type Context, type Plugin } from '@catyugu/mini-harness/cordis';
 import { ScopedLayers, scopeOf } from '@mini-harness/plugin-api/scopes';
-import type { PromptPort, PromptContext, PromptSection } from './api.ts';
+import type { PromptPort, PromptContext, PromptSection } from './index.ts';
 
 type Section = Required<PromptSection> & { owner: Context; signal: AbortSignal };
 
-export class Prompt implements PromptPort {
+class Prompt implements PromptPort {
   private readonly sections = new ScopedLayers<Section>();
 
   register(section: PromptSection, provider?: Context) {
@@ -57,3 +57,10 @@ export class Prompt implements PromptPort {
     return parts.join('\n\n');
   }
 }
+
+export default {
+  provide: ['harnessPrompt'],
+  apply(ctx) {
+    ctx.provide('harnessPrompt', Service.track(new Prompt()));
+  },
+} satisfies Plugin.Object;

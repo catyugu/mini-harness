@@ -1,5 +1,5 @@
 import type { Plugin } from '@catyugu/mini-harness/cordis';
-import type { PromptSection } from '@mini-harness/prompt/api';
+import type { PromptSection } from '@mini-harness/prompt';
 import { constants } from 'node:fs';
 import { lstat, open } from 'node:fs/promises';
 import { join } from 'node:path';
