@@ -216,7 +216,7 @@ async function checkPackage() {
       import type { ModelSelectionPolicy } from '@catyugu/mini-harness/llm/selection';
       import type { FunctionComponent } from 'react';
       import type { SlotComponentPropsOf } from '@catyugu/mini-harness/ui-slots';
-      import type { ComposerModel } from '@catyugu/mini-harness/conversation/composer';
+      import type { ComposerModel } from '@catyugu/mini-harness/conversation/client';
       import type { RightTabsPort } from '@catyugu/mini-harness/ui-layout';
 
       declare module '@catyugu/mini-harness/cordis' {

@@ -4,7 +4,7 @@ import { Button, Modal } from '@catyugu/mini-harness/ui-primitives';
 import type {} from '@catyugu/mini-harness/ui-layout';
 import type {} from '@catyugu/mini-harness/ui-settings';
 import type {} from '@catyugu/mini-harness/locale';
-import type {} from '@catyugu/mini-harness/conversation/history';
+import type {} from '@catyugu/mini-harness/conversation/client';
 import type {} from '@catyugu/mini-harness/ui-slots';
 import { browserPluginId } from '@catyugu/mini-harness/ui-runtime/config';
 import { remoteCall } from '@catyugu/mini-harness/transport/client';

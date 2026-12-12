@@ -86,6 +86,7 @@ declare module '@catyugu/mini-harness/cordis' {
     'composer/changed'(focus: boolean): void;
     'composer/completions-changed'(): void;
     'composer/focus'(): void;
+    'conversation/feedback'(message: unknown): void;
   }
 }
 
@@ -144,6 +145,7 @@ export interface RecordViewProps {
 
 declare module '@mini-harness/ui-slots' {
   interface SlotMap {
+    'workspace.welcome': { kind: 'single'; scope: 'root' };
     'conversation.history': { kind: 'single'; scope: 'session' };
     'conversation.record': {
       kind: 'keyed';
