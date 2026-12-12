@@ -5,7 +5,7 @@ import { DomainError } from '@mini-harness/platform/errors';
 import { waitFor } from '@mini-harness/platform/wait';
 import { terminal, type TaskHandle } from '@mini-harness/tasks';
 import { executePreparedTool, prepareTool } from '@mini-harness/tools/invocation';
-import type { ToolContext, ToolResult, ToolUpdate } from '@mini-harness/tools/api';
+import type { ToolContext, ToolResult, ToolUpdate } from '@mini-harness/tools';
 import type { Work, WorkOutput } from '../shared/work.ts';
 import { WorkOutputRing, readWorkOutput } from './output.ts';
 

@@ -1,4 +1,4 @@
-import { defineTool, type ToolResult } from '@mini-harness/tools/api';
+import { defineTool, type ToolResult } from '@mini-harness/tools';
 import type { Context } from '@catyugu/mini-harness/cordis';
 import { Type } from 'typebox';
 import { createShellRunner } from './command.ts';

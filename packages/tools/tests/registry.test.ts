@@ -1,11 +1,11 @@
 import { runTool } from '../src/execution.ts';
 import { Context } from '@catyugu/mini-harness/cordis';
-import toolsPlugin from '../src/manifest.ts';
+import toolsPlugin from '../src/registry.ts';
 import { createScopeKey, tagScope } from '@mini-harness/plugin-api/scopes';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Type } from 'typebox';
-import { defineTool } from '../src/api.ts';
+import { defineTool } from '../src/index.ts';
 
 const make = (text: string) =>
   defineTool({

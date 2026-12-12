@@ -4,7 +4,7 @@ import type { Context } from '@catyugu/mini-harness/cordis';
 import { sessionEvent } from '@mini-harness/conversation/api';
 import type {} from '@mini-harness/transport/routes';
 import { DomainError } from '@mini-harness/platform/errors';
-import { defineTool, type ToolResult } from '@mini-harness/tools/api';
+import { defineTool, type ToolResult } from '@mini-harness/tools';
 import { callKey, type QuestionsSnapshot, toolName } from '../shared/questions.ts';
 import { parameters, readAnswers, validQuestion, type Answer, type Question } from '../shared/schema.ts';
 import {

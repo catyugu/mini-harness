@@ -1,6 +1,6 @@
 # Tools
 
-Tools owns scoped registration, resolution, validation and execution of tool definitions. Inject `harnessTools` and use [`@catyugu/mini-harness/tools`](src/api.ts) to register typed tools or resource-specific factories.
+Tools owns scoped registration, resolution, validation and execution of tool definitions. Inject `harnessTools` and use [`@catyugu/mini-harness/tools`](src/index.ts) to register typed tools or resource-specific factories.
 
 ## Invocation
 

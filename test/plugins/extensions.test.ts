@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import { appendFileSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fixture, waitUntil } from '../support/api-fixture.ts';
-import { defineTool } from '@mini-harness/tools/api';
+import { defineTool } from '@mini-harness/tools';
 import type { StreamEvent } from '@mini-harness/conversation/stream';
 
 import { writePlugin } from '../support/plugin-fixture.ts';

@@ -1,15 +1,15 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Type } from 'typebox';
-import { defineTool } from '../src/api.ts';
+import { defineTool } from '../src/index.ts';
 import { executeTools } from '../src/execution.ts';
-import { ToolRegistry } from '../src/registry.ts';
-import { Context, Service } from '@catyugu/mini-harness/cordis';
-import type { ToolDefinition } from '../src/api.ts';
+import toolsPlugin from '../src/registry.ts';
+import { Context } from '@catyugu/mini-harness/cordis';
+import type { ToolDefinition } from '../src/index.ts';
 
-const registered = (tool: ToolDefinition) => {
+const registered = async (tool: ToolDefinition) => {
   const ctx = new Context();
-  ctx.provide('harnessTools', Service.track(new ToolRegistry()));
+  await ctx.plugin(toolsPlugin);
   const registry = ctx.harnessTools;
   registry.register(tool);
   return new Map(registry.list().map((tool) => [tool.name, tool]));
@@ -30,7 +30,7 @@ test('a concurrent cancellation does not hide a genuine tool failure', async () 
     },
   });
   const states: string[] = [];
-  await executeTools([call('one', 'fail'), call('two', 'fail')], registered(tool), {
+  await executeTools([call('one', 'fail'), call('two', 'fail')], await registered(tool), {
     signal: controller.signal,
     async deliver(result) {
       states.push(result.state);
@@ -50,7 +50,7 @@ test('a fatal pipeline failure stops dispatch and drains active calls', async ()
       return { state: 'finished', content: [] };
     },
   });
-  const tools = registered(tool);
+  const tools = await registered(tool);
   const calls = Array.from({ length: 18 }, (_, index) => call(String(index), 'parallel'));
   const started: string[] = [];
   let drained = 0;

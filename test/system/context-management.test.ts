@@ -11,7 +11,7 @@ import { modelRecord } from '@mini-harness/conversation/model-requests';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Type } from 'typebox';
-import { defineTool } from '@mini-harness/tools/api';
+import { defineTool } from '@mini-harness/tools';
 import { validateRequestSnapshot } from '@mini-harness/llm/api';
 import {
   checkpointFixture,

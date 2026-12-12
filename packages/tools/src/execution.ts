@@ -1,5 +1,5 @@
 import type { Context } from '@catyugu/mini-harness/cordis';
-import { type ResolvedTool, type ToolInvocation, type ToolUpdate } from './api.ts';
+import { type ResolvedTool, type ToolInvocation, type ToolUpdate } from './index.ts';
 import { runBatch } from './batch.ts';
 import { invokeTool, prepareTool, type PreparedTool } from './invocation.ts';
 export { runTool } from './invocation.ts';

@@ -7,7 +7,7 @@ import { DomainError } from '@mini-harness/platform/errors';
 import type { SessionOrigin, SessionRecord } from '@mini-harness/sessions/identity';
 import type { SessionInitialization } from '@mini-harness/sessions/records';
 import { TaskPool } from '@mini-harness/tasks';
-import { defineTool, type ToolContext } from '@mini-harness/tools/api';
+import { defineTool, type ToolContext } from '@mini-harness/tools';
 import { Type, type Static } from 'typebox';
 import { trajectoryLimits, trajectorySteps } from './trajectory.ts';
 

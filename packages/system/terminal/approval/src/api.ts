@@ -1,5 +1,5 @@
 import type { LocalizedText } from '@mini-harness/plugin-api/descriptor';
-import type { ToolContext } from '@mini-harness/tools/api';
+import type { ToolContext } from '@mini-harness/tools';
 import type { ApprovalGrant, ApprovalMode, PendingApproval } from './shared/approval.ts';
 
 export interface ApprovalRequest {

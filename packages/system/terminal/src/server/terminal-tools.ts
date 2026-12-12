@@ -1,5 +1,5 @@
 import type { Context } from '@catyugu/mini-harness/cordis';
-import { defineTool, type ToolAccess, type ToolContext } from '@mini-harness/tools/api';
+import { defineTool, type ToolAccess, type ToolContext } from '@mini-harness/tools';
 import { DomainError } from '@mini-harness/platform/errors';
 import { Type, type Static, type TSchema } from 'typebox';
 import type {} from '@mini-harness/approval/api';

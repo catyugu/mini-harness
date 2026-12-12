@@ -3,7 +3,7 @@ import type { PromptSection } from '@mini-harness/prompt';
 import type { InputContext } from '@mini-harness/conversation/execution-events';
 import type { Sessions } from '@mini-harness/sessions/records';
 import { Type } from 'typebox';
-import { defineTool } from '@mini-harness/tools/api';
+import { defineTool } from '@mini-harness/tools';
 import { SkillLoader, defaultSkillRoots, skillInstruction } from './loader.ts';
 
 export function setup(ctx: Context) {

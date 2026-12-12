@@ -1,7 +1,7 @@
 import type { Context } from '@catyugu/mini-harness/cordis';
 import { Type } from 'typebox';
 import { DomainError } from '@mini-harness/platform/errors';
-import { defineTool } from '@mini-harness/tools/api';
+import { defineTool } from '@mini-harness/tools';
 import { Background } from './work.ts';
 
 const json = (data: unknown) => ({
