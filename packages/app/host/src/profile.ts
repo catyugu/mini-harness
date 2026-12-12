@@ -10,7 +10,7 @@ import {
   readProfileManifest,
   PROFILE_PATCH_FILENAME,
   type ProfileManifest,
-} from '@mini-harness/cordis-include/plugin/profile-include';
+} from '@mini-harness/cordis-include';
 
 const profileName = /^[a-z0-9][a-z0-9._-]*$/i;
 

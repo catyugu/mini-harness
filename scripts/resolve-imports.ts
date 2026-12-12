@@ -3,12 +3,11 @@ import { basename, dirname, relative, resolve, sep } from 'node:path';
 import { build } from 'esbuild';
 import ts from 'typescript';
 import { moduleReferences } from './module-references.ts';
-import { workspaceExport, workspacePackages } from './workspace.ts';
+import { workspaceExport, type workspacePackages } from './workspace.ts';
 
-export async function resolveImports() {
+export async function resolveImports(workspace: ReturnType<typeof workspacePackages>) {
   const prefix = '@mini-harness/';
   const cordis = '@catyugu/mini-harness/cordis';
-  const workspace = workspacePackages();
   const modules = new Map<string, { styles: string[]; imports: string[] }>();
   const cssModules = new Set<string>();
 
@@ -82,14 +81,10 @@ export async function resolveImports() {
     if (!declaration) modules.set(file, { styles, imports });
   }
 
-  function emit(directory: string) {
-    for (const entry of readdirSync(directory, { withFileTypes: true })) {
-      const path = resolve(directory, entry.name);
-      if (entry.isDirectory()) emit(path);
-      else if (entry.name.endsWith('.js') || entry.name.endsWith('.d.ts')) rewrite(path);
-    }
+  for (const entry of readdirSync('dist', { recursive: true, withFileTypes: true })) {
+    if (entry.isFile() && (entry.name.endsWith('.js') || entry.name.endsWith('.d.ts')))
+      rewrite(resolve(entry.parentPath, entry.name));
   }
-  emit('dist');
 
   const entryStyles: Record<string, string[]> = {};
   // Each Client Entry owns its local stylesheet imports.

@@ -6,8 +6,9 @@ import { resolveImports } from './resolve-imports.ts';
 import { copyAssets } from './copy-assets.ts';
 import { workspaceExport, workspacePackages } from './workspace.ts';
 
-const entries = await resolveImports();
-const { imports, assets } = await copyAssets();
+const workspace = workspacePackages();
+const entries = await resolveImports(workspace);
+const { imports, assets } = await copyAssets(workspace);
 
 const { name, version, description, license, type, engines, dependencies, repository, keywords } = JSON.parse(
   readFileSync('package.json', 'utf8'),
@@ -26,13 +27,13 @@ function publish(specifier: string, directory: string, target: string, sdk = fal
       : output;
 }
 
-const workspace = [...workspacePackages().values()];
+const packages = [...workspace.values()];
 const pluginEntries = new Set(
-  workspace.flatMap(({ exports: entries = {} }) =>
+  packages.flatMap(({ exports: entries = {} }) =>
     Object.keys(entries).filter((key) => key.startsWith('./plugin/')),
   ),
 );
-for (const { directory, exports: entries = {} } of workspace) {
+for (const { directory, exports: entries = {} } of packages) {
   const locale = Object.entries(entries).filter(([key]) => key.startsWith('./locale/'));
   for (const [key, target] of Object.entries(entries)) {
     const match = /^\.\/(plugin|sdk)\/(.+)$/.exec(key);
@@ -85,12 +86,12 @@ const manifest = {
 };
 writeFileSync('dist/package.json', JSON.stringify(manifest, null, 2) + '\n');
 
-const boot = workspaceExport(workspacePackages(), '@mini-harness/ui-runtime/boot').target.replace(
+const boot = workspaceExport(workspace, '@mini-harness/ui-runtime/boot').target.replace(
   /\.ts$/,
   '.js',
 );
 const hostEntries = new Set(
-  workspace.flatMap(({ directory, exports: entries = {} }) =>
+  packages.flatMap(({ directory, exports: entries = {} }) =>
     Object.entries(entries)
       .filter(([key]) => key.startsWith('./plugin/') && !key.endsWith('/client'))
       .map(([, target]) => posix.join(directory, target.replace(/\.tsx?$/, '.js'))),
@@ -135,6 +136,7 @@ function include(file: string, importer = 'browser entry') {
         base?.getText(source) === 'import.meta.url'
       ) {
         const target = posix.join(posix.dirname(file), path.text);
+        if (!/^(?:packages|vendor)\//.test(target)) throw new Error('Invalid browser resource ' + target);
         if (path.text.endsWith('/')) {
           for (const asset of readdirSync(join('dist', target), { withFileTypes: true }))
             if (asset.isFile() && /\.(?:svg|woff2|png|webp|jpg)$/.test(asset.name))
@@ -154,7 +156,7 @@ include(boot);
 for (const entry of Object.keys(entries)) include(entry);
 for (const path of Object.values(imports)) include(path.slice(1));
 // SDK entries of Client plugin packages are independently importable, even when no built-in view consumes them.
-for (const { directory, exports: entries = {} } of workspace) {
+for (const { directory, exports: entries = {} } of packages) {
   if (!Object.keys(entries).some((key) => key.startsWith('./plugin/') && key.endsWith('/client'))) continue;
   for (const [key, target] of Object.entries(entries))
     if (key.startsWith('./sdk/')) include(posix.join(directory, target.replace(/\.tsx?$/, '.js')));
@@ -179,4 +181,3 @@ writeFileSync(
     imports: { ...sdkImports, ...imports },
   }),
 );
-console.log('Browser SDK audit: ' + JSON.stringify(Object.keys(sdkImports).sort()));

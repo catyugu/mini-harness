@@ -24,7 +24,7 @@ A **Library** supplies reusable mechanics: Cordis, Loader, generic transport des
 | Client Feature      | Shared wire schemas, Client services, Library contracts               | Host implementation, Node resources or unvalidated generic HTTP reads               |
 | React business view | Business props, injected selector hooks, localized text and callbacks | Cordis Context, service objects, direct remote calls or feature store subscriptions |
 
-The single endpoint declaration derives both Host handler input and Client result types and performs boundary validation. Public Config schemas similarly own publication/editability and the Client type. Type assertions do not manufacture a transport contract. These boundaries are checked in the existing architecture gate; a proxy, generic adapter or compatibility wrapper does not excuse a reversed dependency.
+The single endpoint declaration derives both Host handler input and Client result types and performs boundary validation. Public Config schemas similarly own publication/editability and the Client type. Type assertions do not manufacture a transport contract. The package boundaries are checked in the architecture suite; the build and integration tests verify the browser graph and wire contracts. A proxy, generic adapter or compatibility wrapper does not excuse a reversed dependency.
 
 ```mermaid
 flowchart TD

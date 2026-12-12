@@ -23,7 +23,13 @@ test('the composed browser graph serves its runtime dependencies and excludes se
     );
   for (const style of primitiveStyles) {
     assert.match(style, /(?:\.module\.css|\/katex\.min\.css)$/);
-    assert.equal((await fetch(base + style)).status, 200, style);
+    const response = await fetch(base + style);
+    assert.equal(response.status, 200, style);
+    if (style.endsWith('/katex.min.css')) {
+      const font = (await response.text()).match(/url\(([^)]+\.woff2)\)/)?.[1];
+      assert.ok(font);
+      assert.equal((await fetch(new URL(font, response.url))).status, 200, font);
+    }
   }
   for (const id of ['core:renderer', 'core:primitives', 'layout', 'conversation', 'session-helper']) {
     assert.ok(app.runtime.loader.get(id)?.ready, id);
@@ -94,16 +100,9 @@ test('the composed browser graph serves its runtime dependencies and excludes se
   const importMap = html.match(/<script type="importmap" nonce="[^"]+">(.*?)<\/script>/)?.[1];
   assert.ok(importMap);
   const { imports }: { imports: Record<string, string> } = JSON.parse(importMap);
-  const runtime = ['react', 'react/jsx-runtime', 'react-dom/client'];
-  const pending = [boot];
-  for (const name of runtime) {
-    const path = imports[name];
-    assert.ok(path, name);
-    assert.match(path, /^\/vendor\/react\//);
-    pending.push(path);
-  }
-  for (const { browser } of snapshot.ui) pending.push(browser);
-  for (const path of Object.values(imports)) pending.push(path);
+  for (const name of ['react', 'react/jsx-runtime', 'react-dom/client'])
+    assert.match(imports[name] ?? '', /^\/vendor\/react\//);
+  const pending = [boot, ...snapshot.ui.map(({ browser }) => browser), ...Object.values(imports)];
   const seenModules = new Set<string>();
   for (const path of pending) {
     if (seenModules.has(path)) continue;

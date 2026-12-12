@@ -10,7 +10,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { workspacePackages } from './workspace.ts';
+import type { workspacePackages } from './workspace.ts';
 
 function copyBundledLicenses(inputs: Record<string, unknown>, output: string) {
   mkdirSync(output, { recursive: true });
@@ -38,9 +38,8 @@ function copyBundledLicenses(inputs: Record<string, unknown>, output: string) {
   }
 }
 
-export async function copyAssets() {
+export async function copyAssets(workspace: ReturnType<typeof workspacePackages>) {
   const require = createRequire(import.meta.url);
-  const workspace = workspacePackages();
   for (const { directory } of workspace.values()) {
     if (directory.startsWith('vendor/')) {
       for (const notice of ['LICENSE', 'README.md']) {

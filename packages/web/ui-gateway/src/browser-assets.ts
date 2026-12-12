@@ -76,9 +76,9 @@ function readBrowserAssets(
   root: string,
   entry: string,
   metadata: Record<string, unknown>,
-  styles: readonly string[] | undefined,
 ) {
   const directory = metadata.browserDirectory;
+  const styles = stylesheetPaths(metadata.browserStyles);
   if (!publicPath(entry) || !['.js', '.mjs'].includes(extname(entry)))
     throw new Error('Invalid browser entry: ' + entry);
   if (directory !== undefined) {
@@ -153,14 +153,10 @@ function locateBrowser(options: EntryOptions, loaded: LoadedModule) {
   if (!packagePath.startsWith('../') && !isAbsolute(packagePath)) return compiledAssets(packagePath);
   const { root, metadata: staticMetadata } = readPluginPackage(path);
   const metadata = { ...staticMetadata, ...record(loaded.metadata) };
-  return readBrowserAssets(
-    options.id,
-    root,
-    relativePath(root, path),
-    metadata,
-    stylesheetPaths(metadata.browserStyles),
-  );
+  return readBrowserAssets(options.id, root, relativePath(root, path), metadata);
 }
+
+const clientEndpointsSchema = Type.Array(Type.Object({ method: Type.String(), path: Type.String() }));
 
 export function browserPublication(ctx: Context) {
   const ui: BrowserBootstrap['ui'] = [];
@@ -187,8 +183,7 @@ export function browserPublication(ctx: Context) {
       }
       const requiredRoutes = record(entry.module.metadata).clientEndpoints;
       if (requiredRoutes !== undefined) {
-        const routeList = Type.Array(Type.Object({ method: Type.String(), path: Type.String() }));
-        if (!Check(routeList, requiredRoutes)) throw new Error('Invalid Client endpoint requirements');
+        if (!Check(clientEndpointsSchema, requiredRoutes)) throw new Error('Invalid Client endpoint requirements');
         if (!requiredRoutes.every(({ method, path }) => ctx.harnessRoutes.has(method, path))) continue;
       }
       const published = locateBrowser(entry.options, entry.module);

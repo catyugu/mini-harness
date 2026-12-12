@@ -9,7 +9,7 @@ import {
   lockInstance,
   requestInstance,
 } from '@mini-harness/host';
-import { profileSchema } from '@mini-harness/cordis-include/plugin/profile-include';
+import { profileSchema } from '@mini-harness/cordis-include';
 import { spawn } from 'node:child_process';
 import { openSync, closeSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';

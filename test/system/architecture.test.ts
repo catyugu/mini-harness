@@ -53,7 +53,7 @@ function workspaceTarget(specifier: string, file: string) {
 test('workspace packages use declared public dependencies without cycles', () => {
   const graph = new Map<string, Set<string>>();
   const pluginTargets = new Set(
-    [...workspace.values()].flatMap(({ directory, exports: entries = {} }) =>
+    features.flatMap(({ directory, exports: entries = {} }) =>
       Object.entries(entries)
         .filter(([key]) => key.startsWith('./plugin/'))
         .map(([, target]) => resolve(root, directory, target)),

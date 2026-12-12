@@ -151,7 +151,7 @@ Measure before and after with:
 node .agents/skills/mini-harness-team/scripts/complexity.mjs
 ```
 
-The script counts non-blank source lines; the repository's own architecture gate counts every line and reports a larger absolute number for the same commit. Say which definition a figure comes from, and do not compare one against the other.
+The script counts non-blank source lines. A Git diff counts physical changed lines instead; say which definition a figure comes from and compare like with like. Routine architecture tests do not emit complexity inventories.
 
 Report the delta in the task and pull request. Do not commit a baseline snapshot. For an architecture-only refactor require net reduction in production lines; moving code, compressing formatting, generating code, adding a dependency, or deleting necessary tests does not count. For a fix or approved feature, state why the increment is necessary, the simpler alternative rejected, and what existing complexity was removed.
 
