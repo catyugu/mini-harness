@@ -55,7 +55,7 @@ function Toggle({
   );
 }
 
-const setup = async (ctx: Context) => {
+export const setup = async (ctx: Context) => {
   ctx.locale.register('plugins', { en, zh });
   const { miniPages: pages, miniBrowserProfile: browserProfile } = ctx;
   const plugins = new RemoteStore(ctx.fiber.signal, () => remoteCall(ctx, pluginEndpoints.list, {}));
@@ -348,9 +348,4 @@ const setup = async (ctx: Context) => {
       },
     ),
   );
-};
-
-export default {
-  inject: ['miniProjections', 'miniPages', 'miniBrowserProfile', 'miniSlots', 'locale'],
-  apply: setup,
 };

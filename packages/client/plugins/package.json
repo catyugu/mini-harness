@@ -13,6 +13,7 @@
     "@mini-harness/transport": "workspace:*"
   },
   "exports": {
-    "./plugin/ui-plugins/client": "./src/browser/setup.tsx"
+    ".": "./src/index.ts",
+    "./plugin/ui-plugins/client": "./src/index.ts"
   }
 }

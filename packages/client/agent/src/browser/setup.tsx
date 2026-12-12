@@ -4,7 +4,7 @@ import { ConfigField, SettingsForm } from '@mini-harness/ui-primitives';
 import { ConfigSchema, turnLimit } from '@mini-harness/agent/config';
 import { en, zh } from './locale.ts';
 
-function registerConfiguration(ctx: Context) {
+export function registerConfiguration(ctx: Context) {
   ctx.locale.register('agent', { en, zh });
   const configuration = clientConfig(ctx, ConfigSchema);
   const form = new SettingsFormModel(configuration, [settingsNumberField('maxTurns')], ctx.fiber.signal);
@@ -47,4 +47,3 @@ function registerConfiguration(ctx: Context) {
     ),
   );
 }
-export default { inject: ['miniSlots', 'miniConfig', 'locale'], apply: registerConfiguration };

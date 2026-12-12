@@ -16,6 +16,7 @@
     "@mini-harness/transport": "workspace:*"
   },
   "exports": {
-    "./plugin/file-preview/client": "./src/browser/setup.tsx"
+    ".": "./src/index.ts",
+    "./plugin/file-preview/client": "./src/index.ts"
   }
 }

@@ -51,7 +51,7 @@ function GitDiff({ content, truncated, t }: { content: string; truncated?: boole
   return <DiffBlock parts={rows} />;
 }
 
-function setup(ctx: Context) {
+export function setup(ctx: Context) {
   ctx.locale.register('git', { en, zh });
   const { miniTabs: tabs } = ctx;
   function resource<D, T>(load: (owner: { scope: string; data: D }, signal: AbortSignal) => Promise<T>) {
@@ -208,5 +208,3 @@ function setup(ctx: Context) {
     open: (workspaceId) => changes.open({ owner: workspaceId, key: 'changes', data: null }),
   });
 }
-
-export default { inject: ['miniTabs', 'miniSlots', 'miniProjections', 'locale'], apply: setup };

@@ -17,7 +17,7 @@ import { en, zh } from './locale.ts';
 import { registerDirectoryRows, FileTree } from './tree.tsx';
 import { registerMutationRecords } from './mutation-records.tsx';
 
-function setup(ctx: Context) {
+export function setup(ctx: Context) {
   ctx.locale.register('files', { en, zh });
   const directories = createResourceProvider(
     {
@@ -139,17 +139,3 @@ function setup(ctx: Context) {
   fileCompletion(ctx);
   ctx.inject(['miniSlots'], registerMutationRecords);
 }
-
-export default {
-  inject: [
-    'miniSelection',
-    'miniWorkspaces',
-    'miniProjections',
-    'miniTabs',
-    'miniComposer',
-    'miniSlots',
-    'locale',
-  ],
-  provide: ['miniFileTree'],
-  apply: setup,
-};

@@ -333,7 +333,7 @@ function previewTarget(resource: PreviewResource, owner?: string): PreviewTarget
   return owner ? ({ kind: 'tab', owner } as const) : ({ kind: 'dialog' } as const);
 }
 
-function setup(ctx: Context) {
+export function setup(ctx: Context) {
   ctx.locale.register('preview', { en, zh });
   function identity(resource: PreviewResource) {
     if (resource.kind === 'workspace')
@@ -517,9 +517,3 @@ function setup(ctx: Context) {
   }
   ctx.provide('miniFilePreview', { target: previewTarget, open });
 }
-
-export default {
-  inject: ['miniTabs', 'miniProjections', 'miniSlots', 'miniSessions', 'locale'],
-  provide: ['miniFilePreview'],
-  apply: setup,
-};

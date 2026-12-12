@@ -14,6 +14,7 @@
     "@mini-harness/transport": "workspace:*"
   },
   "exports": {
-    "./plugin/git-diff/client": "./src/browser/setup.tsx"
+    ".": "./src/index.ts",
+    "./plugin/git-diff/client": "./src/index.ts"
   }
 }

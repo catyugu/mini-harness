@@ -247,7 +247,7 @@ function TaskRow({
   );
 }
 
-function setup(ctx: Context) {
+export function setup(ctx: Context) {
   ctx.locale.register('background', { en, zh });
   const slots = ctx.miniSlots;
   const selection = ctx.miniSelection;
@@ -493,8 +493,3 @@ function setup(ctx: Context) {
     ),
   );
 }
-
-export default {
-  inject: ['miniSelection', 'miniSessions', 'miniSlots', 'miniProjections', 'locale'],
-  apply: setup,
-};

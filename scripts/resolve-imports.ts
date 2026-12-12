@@ -91,7 +91,7 @@ emit('dist');
 /** Publish the owning client Entry's styles from its local module graph. */
 for (const { directory, exports } of workspace.values()) {
   for (const [name, target] of Object.entries(exports ?? {})) {
-    if (!name.endsWith('/client') || !target.includes('/browser/')) continue;
+    if (!name.startsWith('./plugin/') || !name.endsWith('/client')) continue;
     const entry = resolve('dist', directory, target.replace(/\.tsx?$/, '.js'));
     const visited = new Set<string>();
     const styles = new Set<string>();

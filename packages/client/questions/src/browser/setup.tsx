@@ -61,7 +61,7 @@ function registerSettings(ctx: Context) {
   );
 }
 
-function setup(ctx: Context) {
+export function setup(ctx: Context) {
   ctx.locale.register('questions', { en, zh });
   const signal = ctx.fiber.signal;
   const drafts = new Map<string, Map<string, Draft>>();
@@ -236,8 +236,3 @@ function setup(ctx: Context) {
     ),
   );
 }
-
-export default {
-  inject: ['miniSessions', 'miniProjections', 'miniSlots', 'locale'],
-  apply: setup,
-};

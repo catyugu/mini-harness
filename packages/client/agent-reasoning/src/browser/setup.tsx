@@ -5,7 +5,7 @@ import { DisclosureRow } from '@mini-harness/ui-primitives';
 import type { Context } from '@catyugu/mini-harness/cordis';
 import { en, zh } from './locale.ts';
 
-function setup(ctx: Context) {
+export function setup(ctx: Context) {
   ctx.locale.register('reasoning', { en, zh });
 
   ctx.miniSlots.inject('conversation.record', () =>
@@ -38,5 +38,3 @@ function setup(ctx: Context) {
     ),
   );
 }
-
-export default { inject: ['miniSlots', 'locale'], apply: setup };

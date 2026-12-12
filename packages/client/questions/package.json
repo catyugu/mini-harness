@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./plugin/questions/client": "./src/browser/setup.tsx"
+    ".": "./src/index.ts",
+    "./plugin/questions/client": "./src/index.ts"
   },
   "dependencies": {
     "react": "19.3.1",

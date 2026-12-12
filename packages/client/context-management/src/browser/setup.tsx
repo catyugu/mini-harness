@@ -393,7 +393,7 @@ function mountStats(ctx: Context, defaults: () => ContextSettings) {
   });
 }
 
-function setup(ctx: Context) {
+export function setup(ctx: Context) {
   ctx.locale.register('context', { en, zh });
 
   ctx.miniSlots.inject('conversation.record', () =>
@@ -439,4 +439,3 @@ function setup(ctx: Context) {
     },
   );
 }
-export default { inject: ['miniSlots', 'locale'], apply: setup };

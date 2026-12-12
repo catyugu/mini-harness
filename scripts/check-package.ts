@@ -107,7 +107,7 @@ async function checkPackage() {
         files.some((file) => file.path === path),
         'Missing vendored framework file: ' + path,
       );
-    const { target: primitives } = workspaceExport(workspacePackages(), '@mini-harness/ui-primitives');
+    const { target: primitives } = workspaceExport(workspacePackages(), '@mini-harness/ui-primitives/plugin/ui-primitives/client');
     const markdownVendor = primitives.slice(0, primitives.lastIndexOf('/') + 1) + 'vendor/';
     for (const asset of [
       'katex.js',
