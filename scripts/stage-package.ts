@@ -85,7 +85,10 @@ const manifest = {
 };
 writeFileSync('dist/package.json', JSON.stringify(manifest, null, 2) + '\n');
 
-const boot = workspaceExport(workspacePackages(), '@mini-harness/ui-runtime/boot').target.replace(/\.ts$/, '.js');
+const boot = workspaceExport(workspacePackages(), '@mini-harness/ui-runtime/boot').target.replace(
+  /\.ts$/,
+  '.js',
+);
 const hostEntries = new Set(
   workspace.flatMap(({ directory, exports: entries = {} }) =>
     Object.entries(entries)
@@ -97,11 +100,22 @@ const modules = new Set<string>();
 const resources = new Set(assets);
 function include(file: string, importer = 'browser entry') {
   if (modules.has(file)) return;
-  if (!/^(?:packages|vendor)\/.+\.js$/.test(file) || /\/(?:tests|node_modules)\//.test(file) ||
-      /\.(?:test|spec)\.js$/.test(file) || hostEntries.has(file) || !existsSync(join('dist', file)))
+  if (
+    !/^(?:packages|vendor)\/.+\.js$/.test(file) ||
+    /\/(?:tests|node_modules)\//.test(file) ||
+    /\.(?:test|spec)\.js$/.test(file) ||
+    hostEntries.has(file) ||
+    !existsSync(join('dist', file))
+  )
     throw new Error('Invalid browser module ' + file + ' imported by ' + importer);
   modules.add(file);
-  const source = ts.createSourceFile(file, readFileSync(join('dist', file), 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
+  const source = ts.createSourceFile(
+    file,
+    readFileSync(join('dist', file), 'utf8'),
+    ts.ScriptTarget.Latest,
+    true,
+    ts.ScriptKind.JS,
+  );
   for (const { literal, typeOnly } of moduleReferences(source)) {
     if (typeOnly) continue;
     const specifier = literal.text;
@@ -114,7 +128,12 @@ function include(file: string, importer = 'browser entry') {
   function visit(node: ts.Node) {
     if (ts.isNewExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === 'URL') {
       const [path, base] = node.arguments ?? [];
-      if (path && ts.isStringLiteral(path) && path.text.startsWith('./') && base?.getText(source) === 'import.meta.url') {
+      if (
+        path &&
+        ts.isStringLiteral(path) &&
+        path.text.startsWith('./') &&
+        base?.getText(source) === 'import.meta.url'
+      ) {
         const target = posix.join(posix.dirname(file), path.text);
         if (path.text.endsWith('/')) {
           for (const asset of readdirSync(join('dist', target), { withFileTypes: true }))
@@ -151,9 +170,12 @@ const sdkImports = Object.fromEntries(
     return modules.has(path) ? [[name + key.slice(1), '/' + path]] : [];
   }),
 );
-writeFileSync('dist/browser-assets.json', JSON.stringify({
-  boot: '/' + boot,
-  files: [...modules, ...resources].sort(),
-  entries,
-  imports: { ...sdkImports, ...imports },
-}));
+writeFileSync(
+  'dist/browser-assets.json',
+  JSON.stringify({
+    boot: '/' + boot,
+    files: [...modules, ...resources].sort(),
+    entries,
+    imports: { ...sdkImports, ...imports },
+  }),
+);

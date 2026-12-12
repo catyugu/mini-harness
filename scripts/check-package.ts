@@ -115,7 +115,10 @@ async function checkPackage() {
       'vendor/katex/dist/fonts/KaTeX_Main-Regular.woff2',
       'vendor/katex/dist/KaTeX-fonts.OFL',
     ])
-      assert.ok(files.some((file) => file.path === asset), 'Missing browser dependency asset: ' + asset);
+      assert.ok(
+        files.some((file) => file.path === asset),
+        'Missing browser dependency asset: ' + asset,
+      );
     assert.ok(
       files.every(({ path }) => !/\/fonts\/KaTeX_.*\.(?:woff|ttf)$/.test(path)),
       'Only WOFF2 KaTeX fonts should be shipped',

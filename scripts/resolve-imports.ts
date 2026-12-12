@@ -26,12 +26,15 @@ export async function resolveImports() {
         const module = literal.text.endsWith('.module.css');
         if (
           !ts.isImportDeclaration(statement) ||
-          Boolean(statement.importClause) !== module || (module && !literal.text.startsWith('.'))
+          Boolean(statement.importClause) !== module ||
+          (module && !literal.text.startsWith('.'))
         )
           throw new Error('Invalid browser stylesheet import: ' + file);
         if (!declaration) {
           const style = literal.text.startsWith('.')
-            ? relative(resolve(output), resolve(dirname(file), literal.text)).split(sep).join('/')
+            ? relative(resolve(output), resolve(dirname(file), literal.text))
+                .split(sep)
+                .join('/')
             : 'vendor/' + literal.text;
           styles.push(style);
           if (module) {

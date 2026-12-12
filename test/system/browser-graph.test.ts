@@ -88,7 +88,6 @@ test('the composed browser graph serves its runtime dependencies and excludes se
     assert.equal((await fetch(base + asset)).status, 404, asset);
   }
 
-
   const html = await (await fetch(base)).text();
   const boot = html.match(/<script type="module" src="([^"]+)"><\/script>/)?.[1];
   assert.ok(boot);
