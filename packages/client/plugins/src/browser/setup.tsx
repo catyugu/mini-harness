@@ -9,7 +9,7 @@ import { pluginEndpoints } from '@mini-harness/plugins/endpoints';
 import { patchSettings } from '@mini-harness/settings/endpoints';
 import { RemoteStore } from '@mini-harness/ui-runtime/remote-store';
 import { createNotifier } from '@mini-harness/ui-runtime/observable';
-import { Button, Icon } from '@mini-harness/ui-components';
+import { Button, Icon, Switch } from '@mini-harness/ui-components';
 import { en, zh } from './locale.ts';
 
 const optional = (item: PluginMetadata) => !item.id.startsWith('core:');
@@ -40,20 +40,17 @@ function Toggle({
   outcome(message: Outcome): void;
 }) {
   return (
-    <input
-      type="checkbox"
-      role="switch"
-      className="toggle"
+    <Switch
       name={plugin.id}
-      aria-label={title}
+      label={title}
       aria-busy={pending?.id === plugin.id || undefined}
       disabled={Boolean(pending)}
       data-plugin-toggle={plugin.id}
       checked={pending?.id === plugin.id ? pending.enabled : plugin.state !== 'disabled'}
-      onChange={async ({ currentTarget }) => {
+      onChange={async (checked) => {
         if (signal.aborted) return;
         outcome(null);
-        const message = await setEnabled(plugin.id, currentTarget.checked, signal);
+        const message = await setEnabled(plugin.id, checked, signal);
         if (!signal.aborted) outcome(message);
       }}
     />

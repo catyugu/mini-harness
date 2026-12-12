@@ -1,6 +1,6 @@
 import type { TranslateNS } from '@mini-harness/ui-slots/browser/api';
 import { useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
-import { Button, Icon, IconButton, ModalDialog } from '@mini-harness/ui-components';
+import { Button, Icon, IconButton, ModalDialog, Switch } from '@mini-harness/ui-components';
 import { maxModelTokens, modelDefaults, type ProviderModelDefinition } from '@mini-harness/models/providers';
 
 interface Row {
@@ -252,12 +252,10 @@ function ModelRow({
         </div>
         <label className="ui-field ui-field-compact">
           {t('reasoning')}
-          <input
-            className="toggle"
-            role="switch"
-            type="checkbox"
+          <Switch
+            label={t('reasoning')}
             checked={model.reasoning}
-            onChange={(event) => change({ reasoning: event.currentTarget.checked })}
+            onChange={(reasoning) => change({ reasoning })}
           />
         </label>
       </div>

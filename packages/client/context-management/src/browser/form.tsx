@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Slot } from '@mini-harness/ui-slots/browser/slot';
 import type { ModelPickerProps } from '@mini-harness/client-models/browser/api';
 import type { SlotOutlet, SlotViewProps, Translate } from '@mini-harness/ui-slots/browser/api';
-import { Button } from '@mini-harness/ui-components';
+import { Button, Switch } from '@mini-harness/ui-components';
 import { ratioIssue, type ContextSettings } from '@mini-harness/context-management/state';
 import { en, zh } from './locale.ts';
 
@@ -55,17 +55,11 @@ export function ContextSettingsForm({
       <fieldset className="context-fields" disabled={busy || disabled}>
         <label className="ui-field ui-field-compact">
           <span>{t('autoCompact')}</span>
-          <input
-            type="checkbox"
-            role="switch"
+          <Switch
             name="autoCompact"
-            aria-label={t('autoCompact')}
-            className="toggle"
+            label={t('autoCompact')}
             checked={draft.autoCompact}
-            onChange={({ currentTarget }) => {
-              const checked = currentTarget.checked;
-              setDraft({ ...draft, autoCompact: checked });
-            }}
+            onChange={(autoCompact) => setDraft({ ...draft, autoCompact })}
           />
         </label>
         {ratios.map((key) => (

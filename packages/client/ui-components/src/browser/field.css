@@ -1,9 +1,9 @@
 @layer components {
   .toggle {
-    --switch-width: 38px;
-    --switch-height: 22px;
+    --switch-width: 36px;
+    --switch-height: 20px;
     --switch-thumb: 14px;
-    --switch-inset: 3px;
+    --switch-inset: 2px;
     --switch-travel: calc(var(--switch-width) - var(--switch-thumb) - 2 * (var(--switch-inset) + 1px));
     appearance: none;
     flex-shrink: 0;
