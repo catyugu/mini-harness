@@ -115,14 +115,10 @@ test('accepted command results survive an older catalog request and admission do
 });
 
 test('refresh requests during and immediately after publication are drained', async () => {
-  const store = new RemoteStore(
-    new AbortController().signal,
-    async () => ['first'],
-    {
-      fetch: async (ids) => ids,
-      merge: (current, updated, ids) => [...current.filter((id) => !ids.has(id)), ...updated],
-    },
-  );
+  const store = new RemoteStore(new AbortController().signal, async () => ['first'], {
+    fetch: async (ids) => ids,
+    merge: (current, updated, ids) => [...current.filter((id) => !ids.has(id)), ...updated],
+  });
   let followUp: Promise<void> | undefined;
   store.subscribe(() => {
     const rows = store.getSnapshot();
