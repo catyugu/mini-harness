@@ -152,9 +152,7 @@ export function registerComposer(ctx: Context) {
     'conversation',
   );
 
-  ctx.miniSlots.register(
-    'conversation.composer-view',
-    slots.bind(
+  return slots.bind(
       (owner: SlotViewProps) => ({
         hooks: { draft: model, session: current, selection },
         Attachment,
@@ -345,15 +343,5 @@ export function registerComposer(ctx: Context) {
         );
       },
       'conversation',
-    ),
-    {
-      key: 'composer',
-      children: {
-        'conversation.composer-policy': { kind: 'single' },
-        'conversation.composer-primary': { kind: 'single' },
-        'conversation.composer-submit': { kind: 'single' },
-        'conversation.composer': { kind: 'list' },
-      },
-    },
   );
 }

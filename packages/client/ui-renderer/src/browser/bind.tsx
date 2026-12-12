@@ -91,6 +91,7 @@ export function bindView<P extends object, I extends Injection, N extends Locale
       signal: bound.signal,
       ...values,
       renderSlot: scope.renderSlot,
+      renderSlotChain: scope.renderSlotChain,
       renderFactorySlot: scope.renderFactorySlot,
       t: translate,
       text,

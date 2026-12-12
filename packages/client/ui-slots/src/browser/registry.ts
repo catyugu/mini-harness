@@ -22,6 +22,7 @@ type Entry = {
   order: number;
   children: SlotDeclarations;
   metadata?: unknown;
+  select?: (owner: object) => unknown;
 };
 type Selected = SlotView<SlotViewProps, unknown>;
 type RegistrationOptions = {
@@ -32,13 +33,20 @@ type RegistrationOptions = {
   order?: number;
   children?: SlotDeclarations;
   metadata?: unknown;
+  select?: (owner: never) => unknown;
 };
 
-/** One ledger; single slots have one cell, list and keyed slots have one cell per key. */
+/** One ledger; chain entries elect in priority order, other kinds shadow within cells. */
 function select(entries: readonly Entry[], kind: SlotKind | undefined) {
+  const ordered = [...entries].sort((a, b) => a.priority - b.priority);
+  if (kind === 'chain') {
+    for (const entry of ordered)
+      if (!entry.select) throw new Error('Missing chain selector');
+    return ordered;
+  }
   const cells = new Map<string | undefined, number>();
   const winners: Entry[] = [];
-  for (const entry of [...entries].sort((a, b) => a.priority - b.priority)) {
+  for (const entry of ordered) {
     let cell: string | undefined;
     switch (kind) {
       case 'keyed':
@@ -48,6 +56,10 @@ function select(entries: readonly Entry[], kind: SlotKind | undefined) {
       case 'list':
         if (typeof entry.id !== 'string') throw new Error('Missing list contribution id');
         cell = entry.id;
+        break;
+      case 'hoc':
+        if (typeof entry.id !== 'string') throw new Error('Missing HOC contribution id');
+        cell = JSON.stringify([entry.key ?? null, entry.id]);
         break;
       case undefined:
         continue;
@@ -95,16 +107,18 @@ class SlotRecord implements SlotOutlet<SlotViewProps, unknown> {
       const previous = this.active.get(entry);
       if (previous) return previous.view;
       const lifetime = new AbortController();
-      const { View, key, id, children, metadata, registrant, label } = entry;
+      const { View, key, id, children, metadata, registrant, label, select } = entry;
       const view = {
         id: this.nextId(),
-        key: (this.kind === 'list' ? id : key) ?? '',
+        key: (this.kind === 'list' || this.kind === 'hoc' ? id : key) ?? '',
         View,
         signal: lifetime.signal,
         children,
         ...(metadata === undefined ? {} : { metadata }),
         ...(registrant === undefined ? {} : { registrant }),
         ...(label === undefined ? {} : { label }),
+        ...(this.kind === 'hoc' && key !== undefined ? { dispatchKey: key } : {}),
+        ...(select === undefined ? {} : { select }),
       };
       this.active.set(entry, { view, lifetime });
       return view;
@@ -179,6 +193,7 @@ export class SlotCore {
       children: option?.children ?? {},
       ...(option?.label === undefined ? {} : { label: option.label }),
       ...(option?.metadata === undefined ? {} : { metadata: option.metadata }),
+      ...(option?.select === undefined ? {} : { select: option.select as (owner: object) => unknown }),
     };
     const next = [...record.entries, entry];
     const selected = select(next, record.kind);

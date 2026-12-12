@@ -92,6 +92,7 @@ declare module '@mini-harness/ui-slots/browser/api' {
     'conversation.composer-primary': { kind: 'single' };
     'conversation.composer-header': { kind: 'list' };
     'conversation.composer-footer': { kind: 'list' };
-    'conversation.composer-view': { kind: 'single' };
+    'conversation.composer-view': { kind: 'chain'; props: { running: boolean; hasInput: boolean } };
+    'conversation.hero.frame': { kind: 'hoc'; props: { hero: boolean } };
   }
 }

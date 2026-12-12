@@ -18,7 +18,7 @@ export function replaceComposer(ctx: Context) {
       ReplacementComposer,
       'example-panel',
     ),
-    { key: 'composer', priority: -1 },
+    { select: () => true, priority: -1 },
   );
 }
 function ReplacementComposer({

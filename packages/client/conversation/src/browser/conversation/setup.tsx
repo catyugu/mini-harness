@@ -12,8 +12,7 @@ import { registerWorkspaceBadges } from '../workspace/setup.tsx';
 
 const setup = (ctx: Context) => {
   const { miniSelection: state, miniLayout: layout, miniPages: pages } = ctx;
-  mountConversationLayout(ctx);
-  registerComposer(ctx);
+  mountConversationLayout(ctx, registerComposer(ctx));
   registerHistory(ctx);
   registerNavigation(ctx);
   registerWorkspaceBadges(ctx);

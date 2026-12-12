@@ -113,7 +113,7 @@ export function apply(ctx) {
   window.addEventListener('replace-composer', () => {
     const restore = ctx.miniSlots.register('conversation.composer-view', function Composer() {
       return jsx('div', { children: 'Replacement composer' });
-    }, { key: 'composer', priority: -1 });
+    }, { select: ({ running }) => running ? true : null, priority: -1 });
     window.addEventListener('restore-composer', restore, { once: true, signal: ctx.fiber.signal });
   }, { signal: ctx.fiber.signal });
 }
@@ -223,10 +223,13 @@ export function apply(ctx) {
     await expect(heading).toBeVisible();
     await expect(page.getByRole('button', { name: 'Stop response' })).toBeVisible();
     await prompt.fill('Draft during streaming');
+    const originalEditor = await prompt.elementHandle();
     await page.evaluate(() => window.dispatchEvent(new Event('replace-composer')));
     await expect(page.getByText('Replacement composer')).toBeVisible();
+    await expect(prompt).toBeHidden();
     await page.evaluate(() => window.dispatchEvent(new Event('restore-composer')));
     await expect(prompt).toHaveText('Draft during streaming');
+    expect(await prompt.evaluate((node, original) => node === original, originalEditor)).toBe(true);
     await prompt.fill('');
     finish();
     await expect(page.getByLabel('Latest run')).toHaveAttribute('data-state', 'completed');

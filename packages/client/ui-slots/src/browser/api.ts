@@ -30,19 +30,22 @@ export type FactoryComponentPropsOf<N extends FactoryName> = SlotViewProps &
 
 export type SlotName = keyof SlotMap & string;
 export type CompositionName = SlotName | FactoryName;
-export type SlotKind = 'single' | 'list' | 'keyed' | 'factory';
-export type SlotOwnerProps<N extends SlotName> = SlotMap[N] extends { props: infer P } ? P : object;
+export type SlotKind = 'single' | 'list' | 'keyed' | 'chain' | 'hoc' | 'factory';
+export type SlotOwnerProps<N extends SlotName> = SlotMap[N] extends { props: infer P extends object }
+  ? P
+  : object;
 export interface SlotViewProps {
   signal: AbortSignal;
 }
-export type SlotComponentPropsOf<N extends SlotName> = SlotViewProps &
+export type SlotComponentPropsOf<N extends SlotName, M = unknown> = SlotViewProps &
   SlotOwnerProps<N> &
   PropsRenderSlots &
-  PropsRenderFactorySlots;
-export type SlotRenderOwner<N extends SlotName> = Omit<
-  SlotComponentPropsOf<N>,
-  'signal' | keyof PropsRenderSlots | keyof PropsRenderFactorySlots
->;
+  PropsRenderFactorySlots &
+  (SlotMap[N]['kind'] extends 'chain' ? { matched: M } : object) &
+  (SlotMap[N]['kind'] extends 'hoc' ? { children: ReactNode } : object);
+export type SlotRenderOwner<N extends SlotName> = Omit<SlotOwnerProps<N>, 'signal'>;
+type ChainName = { [N in SlotName]: SlotMap[N]['kind'] extends 'chain' ? N : never }[SlotName];
+type OrdinaryName = Exclude<SlotName, ChainName>;
 export type SlotMetadata<N extends SlotName> = SlotMap[N] extends { metadata?: infer M } ? M : never;
 export type SlotDeclarations = { [K in SlotName]?: { kind: SlotMap[K]['kind'] } };
 export interface SlotView<P extends object = SlotViewProps, M = never> {
@@ -53,6 +56,8 @@ export interface SlotView<P extends object = SlotViewProps, M = never> {
   metadata?: M;
   label?: LocalizedText;
   registrant?: string;
+  dispatchKey?: string;
+  select?(owner: object): unknown;
   View: ComponentType<P>;
 }
 export interface SlotOutlet<
@@ -62,7 +67,7 @@ export interface SlotOutlet<
   readonly name: CompositionName;
   readonly kind: SlotKind | undefined;
 }
-export type SlotOptions<N extends SlotName = SlotName> = {
+export type SlotOptions<N extends SlotName = SlotName, M = unknown> = {
   children?: SlotDeclarations;
   order?: number;
   /** Lower priority wins within a cell. Equal priorities conflict. */
@@ -72,7 +77,11 @@ export type SlotOptions<N extends SlotName = SlotName> = {
     ? { id: string; label?: LocalizedText }
     : SlotMap[N]['kind'] extends 'keyed'
       ? { key: string }
-      : { key?: string });
+      : SlotMap[N]['kind'] extends 'chain'
+        ? { select(owner: SlotRenderOwner<N>): M | null }
+        : SlotMap[N]['kind'] extends 'hoc'
+          ? { id: string; key?: string }
+          : { key?: string });
 
 export interface RenderSlotOptions {
   entryKey?: string | readonly string[];
@@ -82,14 +91,26 @@ export interface RenderSlotOptions {
   place?(items: readonly ReactElement[]): ReactNode;
 }
 
-export type RenderSlot = <N extends SlotName>(
+export interface ChainRenderOptions {
+  fallback?: ReactNode;
+  overlay?: boolean;
+}
+
+export type RenderSlot = <N extends OrdinaryName>(
   name: N,
   owner: SlotRenderOwner<N>,
-  options?: RenderSlotOptions,
+  options?: SlotMap[N]['kind'] extends 'hoc' ? { entryKey?: string; children?: ReactNode } : RenderSlotOptions,
+) => ReactNode;
+
+export type RenderSlotChain = <N extends ChainName>(
+  name: N,
+  owner: SlotRenderOwner<N>,
+  options?: ChainRenderOptions,
 ) => ReactNode;
 
 export interface PropsRenderSlots {
   renderSlot: RenderSlot;
+  renderSlotChain: RenderSlotChain;
 }
 
 export type FactoryRenderOptions<N extends FactoryName> = Pick<RenderSlotOptions, 'signal' | 'fallback'> & {
@@ -151,12 +172,12 @@ declare module 'mini-harness/cordis' {
         kind: SlotMap[N]['kind'],
       ): SlotOutlet<SlotComponentPropsOf<N>, SlotMetadata<N>>;
       outlet<N extends SlotName>(name: N): SlotOutlet<SlotComponentPropsOf<N>, SlotMetadata<N>>;
-      register<N extends SlotName>(
+      register<N extends SlotName, M = unknown>(
         name: N,
-        view: ComponentType<SlotComponentPropsOf<N>>,
-        ...options: SlotMap[N]['kind'] extends 'keyed' | 'list'
-          ? [options: SlotOptions<N>]
-          : [options?: SlotOptions<N>]
+        view: ComponentType<SlotComponentPropsOf<N, NoInfer<M>>>,
+        ...options: SlotMap[N]['kind'] extends 'single'
+          ? [options?: SlotOptions<N, M>]
+          : [options: SlotOptions<N, M>]
       ): () => void;
       registerFactory<N extends FactoryName>(
         name: N,

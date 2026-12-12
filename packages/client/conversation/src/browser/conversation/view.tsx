@@ -1,4 +1,5 @@
 import type { Context } from 'mini-harness/cordis';
+import type { FunctionComponent } from 'react';
 import { isRunning } from '@mini-harness/conversation/stream';
 import type { SlotViewProps } from '@mini-harness/ui-slots/browser/api';
 import { hasContent } from './timeline.ts';
@@ -6,7 +7,7 @@ import { RunSummary } from './run-summary.tsx';
 import { QueueView } from './queue-view.tsx';
 import { createNotifier } from '@mini-harness/ui-runtime/observable';
 
-export function mountConversationLayout(ctx: Context) {
+export function mountConversationLayout(ctx: Context, Composer: FunctionComponent<SlotViewProps>) {
   const { miniSelection: selection, miniSessions: sessions, miniComposer: composer } = ctx;
   const current = ctx.miniSessions.current;
   const titleChanges = createNotifier(ctx.fiber.signal, (error) => ctx.logger.error(error));
@@ -60,7 +61,7 @@ export function mountConversationLayout(ctx: Context) {
             });
         },
       }),
-      function Conversation({ useSession, useComposer, useFeedback, renderSlot, cancel, t, formatError }) {
+      function Conversation({ signal, useSession, useComposer, useFeedback, renderSlot, renderSlotChain, cancel, t, formatError }) {
         const state = useSession((value) => value);
         const draft = useComposer((value) => value);
         const session = state?.data?.summary;
@@ -73,14 +74,20 @@ export function mountConversationLayout(ctx: Context) {
         const showWelcome = !busy && !isRunning(state?.data?.run) && !state?.data?.timeline.some(hasContent);
         return (
           <div className="conversation">
-            <section id="welcome" className="welcome" hidden={!showWelcome}>
-              <img src="/logo.svg" width="52" height="52" alt="" />
-              <h1>{t('welcome')}</h1>
-              <div id="workspaceWelcome">{renderSlot('workspace.welcome', {})}</div>
-            </section>
-            <div id="conversationHistory" hidden={showWelcome}>
-              {renderSlot('conversation.history', {})}
-            </div>
+            {renderSlot('conversation.hero.frame', { hero: showWelcome }, {
+              children: (
+                <>
+                  <section id="welcome" className="welcome" hidden={!showWelcome}>
+                    <img src="/logo.svg" width="52" height="52" alt="" />
+                    <h1>{t('welcome')}</h1>
+                    <div id="workspaceWelcome">{renderSlot('workspace.welcome', {})}</div>
+                  </section>
+                  <div id="conversationHistory" hidden={showWelcome}>
+                    {renderSlot('conversation.history', {})}
+                  </div>
+                </>
+              ),
+            })}
             <RunSummary t={t} state={state} waitingForUser={session?.waitingForUser ?? false} />
             <div className="composer-wrap ui-content-width">
               <div id="composerHeader" className="ui-pane-list">
@@ -106,7 +113,13 @@ export function mountConversationLayout(ctx: Context) {
               <div id="submissionError" className="status error" role="status">
                 {draft.submissionError === undefined ? '' : formatError(draft.submissionError)}
               </div>
-              <div id="composerOutlet">{renderSlot('conversation.composer-view', {})}</div>
+              <div id="composerOutlet">
+                {renderSlotChain(
+                  'conversation.composer-view',
+                  { running: isRunning(state?.data?.run), hasInput: draft.hasInput },
+                  { fallback: <Composer signal={signal} />, overlay: true },
+                )}
+              </div>
               <div id="composerFooter">{renderSlot('conversation.composer-footer', {})}</div>
             </div>
           </div>
@@ -120,7 +133,12 @@ export function mountConversationLayout(ctx: Context) {
         'workspace.welcome': { kind: 'single' },
         'conversation.history': { kind: 'single' },
         'conversation.composer-header': { kind: 'list' },
-        'conversation.composer-view': { kind: 'single' },
+        'conversation.composer-view': { kind: 'chain' },
+        'conversation.hero.frame': { kind: 'hoc' },
+        'conversation.composer-policy': { kind: 'single' },
+        'conversation.composer-primary': { kind: 'single' },
+        'conversation.composer-submit': { kind: 'single' },
+        'conversation.composer': { kind: 'list' },
         'conversation.composer-footer': { kind: 'list' },
       },
     },

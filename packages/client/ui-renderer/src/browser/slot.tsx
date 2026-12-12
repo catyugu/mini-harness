@@ -16,7 +16,9 @@ import type {
   FactoryName,
   FactoryRenderOptions,
   RenderSlotOptions,
+  ChainRenderOptions,
   RenderSlot,
+  RenderSlotChain,
   RenderFactorySlot,
   SlotComponentPropsOf,
   SlotName,
@@ -54,20 +56,25 @@ const renderShares = new WeakMap<Registration, Composition>();
 function boundComposition(core: SlotCore, entry: Registration): Composition {
   let composition = renderShares.get(entry);
   if (!composition) {
-    const renderSlot: RenderSlot = <N extends SlotName>(
+    const render = <N extends SlotName>(
       name: N,
       owner: SlotRenderOwner<N>,
-      options?: RenderSlotOptions,
+      chain: boolean,
+      options?: RenderSlotOptions & ChainRenderOptions & { children?: ReactNode },
     ) => {
       if (entry.signal.aborted) throw new Error('Render from a disposed Slot registration: ' + name);
       if (!Object.hasOwn(entry.children, name)) throw new Error('Undeclared child slot: ' + name);
+      if ((entry.children[name]?.kind === 'chain') !== chain)
+        throw new Error('Incorrect chain dispatch: ' + name);
       return createElement(Slot<SlotComponentPropsOf<N>>, {
         core,
         outlet: core.outlet<SlotComponentPropsOf<N>, unknown>(name),
-        owner,
+        owner: owner as Owner<SlotComponentPropsOf<N>>,
         ...options,
       });
     };
+    const renderSlot: RenderSlot = (name, owner, options) => render(name, owner, false, options);
+    const renderSlotChain: RenderSlotChain = (name, owner, options) => render(name, owner, true, options);
     const renderFactorySlot: RenderFactorySlot = <N extends FactoryName>(
       name: N,
       owner: FactoryInput<N>,
@@ -81,7 +88,7 @@ function boundComposition(core: SlotCore, entry: Registration): Composition {
         ...options,
       });
     };
-    composition = { renderSlot, renderFactorySlot };
+    composition = { renderSlot, renderSlotChain, renderFactorySlot };
     renderShares.set(entry, composition);
   }
   return composition;
@@ -116,7 +123,7 @@ type OutletProps<P extends object> = {
   outlet: SlotOutlet<P, unknown>;
   owner?: Owner<P>;
   core: SlotCore;
-} & RenderSlotOptions;
+} & RenderSlotOptions & ChainRenderOptions & { children?: ReactNode };
 
 function useLocalComponent<P extends object>(
   View: ComponentType<P>,
@@ -160,11 +167,13 @@ export function Slot<P extends object = SlotViewProps & Composition>({
   outlet,
   owner,
   core,
-  entryKey = '',
+  entryKey,
   only,
   signal,
   fallback,
   place,
+  children,
+  overlay,
 }: OutletProps<P>) {
   const scope = useContext(ViewScope);
   const views = useSyncExternalStore(outlet.subscribe, outlet.getSnapshot);
@@ -180,7 +189,7 @@ export function Slot<P extends object = SlotViewProps & Composition>({
   if (outlet.kind === 'list' && only !== undefined) {
     selected = views.filter((entry) => entry.key === only);
   } else if (outlet.kind === 'keyed') {
-    const keys = typeof entryKey === 'string' ? [entryKey] : entryKey;
+    const keys = typeof entryKey === 'string' ? [entryKey] : (entryKey ?? ['']);
     selected = [];
     for (const key of keys) {
       const view = views.find((entry) => entry.key === key);
@@ -189,22 +198,57 @@ export function Slot<P extends object = SlotViewProps & Composition>({
       break;
     }
   }
-  const items = selected.map((view) => {
+  function mount(view: SlotView<P, unknown>, props: Owner<P> | undefined, failure: ReactNode) {
     const mounted = (
       <MountedView
         view={view}
         core={core}
-        {...(owner ? { owner } : {})}
+        {...(props ? { owner: props } : {})}
         {...(signal ? { parent: signal } : {})}
         {...(scope ? { ancestor: scope.signal } : {})}
       />
     );
     return (
-      <ViewBoundary key={view.id} fallback={fallback}>
+      <ViewBoundary key={view.id} fallback={failure}>
         {factory ? <FactoryAncestry value={nextAncestors}>{mounted}</FactoryAncestry> : mounted}
       </ViewBoundary>
     );
-  });
+  }
+  if (outlet.kind === 'chain') {
+    let elected: ReactNode = null;
+    for (const view of views) {
+      let matched: unknown;
+      try {
+        matched = view.select!(owner ?? {});
+      } catch (error) {
+        console.error('Chain selector failed: ' + outlet.name + ' (' + view.registrant + ')', error);
+        continue;
+      }
+      if (matched === null) continue;
+      elected = mount(view, { ...owner, matched } as Owner<P>, overlay ? null : fallback);
+      break;
+    }
+    if (!overlay) return elected ?? fallback;
+    return (
+      <>
+        <div style={{ display: elected === null ? 'contents' : 'none' }}>{fallback}</div>
+        {elected}
+      </>
+    );
+  }
+  if (outlet.kind === 'hoc') {
+    const exact = new Set(
+      views.filter((view) => view.dispatchKey !== undefined && view.dispatchKey === entryKey).map((view) => view.key),
+    );
+    const layers = views.filter((view) =>
+      view.dispatchKey === undefined ? !exact.has(view.key) : view.dispatchKey === entryKey,
+    );
+    return layers.reduceRight<ReactNode>(
+      (inner, view) => mount(view, { ...owner, children: inner } as Owner<P>, inner),
+      children,
+    );
+  }
+  const items = selected.map((view) => mount(view, owner, fallback));
   if (place) return place(items);
   return items.length ? items : fallback;
 }

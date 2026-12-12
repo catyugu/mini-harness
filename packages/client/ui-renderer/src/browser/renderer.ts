@@ -91,12 +91,12 @@ export class SlotRegistry {
     });
   }
 
-  register<N extends SlotName>(
+  register<N extends SlotName, M = unknown>(
     name: N,
-    View: ComponentType<SlotComponentPropsOf<N>>,
-    ...options: SlotMap[N]['kind'] extends 'keyed' | 'list'
-      ? [options: SlotOptions<N>]
-      : [options?: SlotOptions<N>]
+    View: ComponentType<SlotComponentPropsOf<N, NoInfer<M>>>,
+    ...options: SlotMap[N]['kind'] extends 'single'
+      ? [options?: SlotOptions<N, M>]
+      : [options: SlotOptions<N, M>]
   ) {
     const caller = Service.caller(this);
     const registrant = entryFiber(caller)?.entry?.options.id;
