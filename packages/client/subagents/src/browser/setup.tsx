@@ -49,8 +49,9 @@ function childToolParts(ctx: Context): ToolParts {
               : t('receipt', { sessionId, runId })}
           </span>
           {child && (
-            <Button variant="quiet" data-size="compact"
-              
+            <Button
+              variant="quiet"
+              data-size="compact"
               onClick={() => {
                 if (!signal.aborted) open(sessionId, ownerId);
               }}
@@ -106,8 +107,9 @@ const setup = (ctx: Context) => {
         <nav className="parent-conversations" aria-label={t('parents')}>
           {parents.map(({ id, title }) => (
             <span key={id}>
-              <Button variant="quiet" data-size="compact"
-                
+              <Button
+                variant="quiet"
+                data-size="compact"
                 title={title}
                 onClick={() => {
                   if (!signal.aborted) select(id);
@@ -147,7 +149,9 @@ const setup = (ctx: Context) => {
       }, [open]);
       return (
         <div className="subagent-tasks" hidden={!children.length}>
-          <Button variant="quiet" data-size="compact"
+          <Button
+            variant="quiet"
+            data-size="compact"
             ref={trigger}
             className="ui-disclosure-trigger"
             aria-label={t('subagents')}

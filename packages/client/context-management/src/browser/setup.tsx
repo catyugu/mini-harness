@@ -70,7 +70,9 @@ function Statistic({
   const { trigger, panel, isOpen, hide, show } = usePopover(signal, detailsPlacement);
   return (
     <div className={className}>
-      <Button variant="quiet" data-size="compact"
+      <Button
+        variant="quiet"
+        data-size="compact"
         ref={trigger}
         className="context-statistic"
         aria-label={label}

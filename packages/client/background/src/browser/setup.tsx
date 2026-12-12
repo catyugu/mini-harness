@@ -367,7 +367,9 @@ function setup(ctx: Context) {
           ));
         return (
           <div className="background-tasks" hidden={hidden}>
-            <Button variant="quiet" data-size="compact"
+            <Button
+              variant="quiet"
+              data-size="compact"
               ref={trigger}
               className="ui-disclosure-trigger"
               aria-label={t('tasks')}

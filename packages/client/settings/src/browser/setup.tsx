@@ -131,7 +131,9 @@ function setup(ctx: Context) {
               ))}
             </nav>
             <div className="settings-content">
-              <Button variant="quiet" data-size="compact"
+              <Button
+                variant="quiet"
+                data-size="compact"
                 id="settingsBack"
                 ref={back}
                 className="settings-back"
