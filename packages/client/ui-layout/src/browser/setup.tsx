@@ -323,15 +323,9 @@ function setup(ctx: Context) {
                 onClick={() => closeDrawer()}
               />
             </div>
-            <div id="sidebarPrimary">
-              {renderSlot('sidebar.primary', {})}
-            </div>
-            <div id="sidebarExtensions">
-              {renderSlot('sidebar.actions', {})}
-            </div>
-            <div id="navigationSlot">
-              {renderSlot('sidebar.navigation', {})}
-            </div>
+            <div id="sidebarPrimary">{renderSlot('sidebar.primary', {})}</div>
+            <div id="sidebarExtensions">{renderSlot('sidebar.actions', {})}</div>
+            <div id="navigationSlot">{renderSlot('sidebar.navigation', {})}</div>
             <div className="sidebar-bottom" id="sidebarFooter">
               {renderSlot('sidebar.footer', {})}
             </div>
@@ -361,17 +355,21 @@ function setup(ctx: Context) {
                   <div className="header-context" id="headerContext">
                     {renderSlot('header.context', {})}
                   </div>
-                  {renderSlot('header.actions', {}, {
-                    place: (actions) => (
-                      <OverflowActions
-                        id="headerActions"
-                        label={t('moreConversationControls')}
-                        spaceFor={headerSpace}
-                        available={headerWidth}
-                        actions={actions}
-                      />
-                    ),
-                  })}
+                  {renderSlot(
+                    'header.actions',
+                    {},
+                    {
+                      place: (actions) => (
+                        <OverflowActions
+                          id="headerActions"
+                          label={t('moreConversationControls')}
+                          spaceFor={headerSpace}
+                          available={headerWidth}
+                          actions={actions}
+                        />
+                      ),
+                    },
+                  )}
                 </div>
               </div>
               <IconButton
@@ -431,9 +429,7 @@ function setup(ctx: Context) {
             />
             <RightTabsBody state={panel} renderSlot={renderSlot} t={t} text={text} />
           </aside>
-          <div id="dialogSlot">
-            {renderSlot('dialog.root', {})}
-          </div>
+          <div id="dialogSlot">{renderSlot('dialog.root', {})}</div>
         </div>
       );
     },

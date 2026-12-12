@@ -100,10 +100,14 @@ export function RightTabsHeader({
                 tabIndex={selected || (!state.active && index === 0) ? 0 : -1}
                 onClick={() => select(id)}
               >
-                {renderSlot('panel.tab.title', { data, title: text(title) }, {
-                  entryKey: type,
-                  fallback: text(title),
-                })}
+                {renderSlot(
+                  'panel.tab.title',
+                  { data, title: text(title) },
+                  {
+                    entryKey: type,
+                    fallback: text(title),
+                  },
+                )}
               </Button>
               <IconButton
                 id={id + '-close'}
@@ -170,11 +174,15 @@ export function RightTabsBody({
                 aria-labelledby={id + '-select'}
                 hidden={state.active !== id}
               >
-                {renderSlot('panel.tab', { data, scope: state.scope!, active: state.open && state.active === id }, {
-                  entryKey: type,
-                  signal,
-                  fallback: <p role="alert">{t('tabError')}</p>,
-                })}
+                {renderSlot(
+                  'panel.tab',
+                  { data, scope: state.scope!, active: state.open && state.active === id },
+                  {
+                    entryKey: type,
+                    signal,
+                    fallback: <p role="alert">{t('tabError')}</p>,
+                  },
+                )}
               </section>
             ),
         )}

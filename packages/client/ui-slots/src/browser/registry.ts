@@ -87,7 +87,8 @@ class SlotRecord implements SlotOutlet<SlotViewProps, unknown> {
       this.active.set(entry, { view, lifetime });
       return view;
     });
-    if (next.length === this.snapshot.length && next.every((view, index) => view === this.snapshot[index])) return;
+    if (next.length === this.snapshot.length && next.every((view, index) => view === this.snapshot[index]))
+      return;
     this.snapshot = next;
     this.notify();
   }

@@ -35,11 +35,12 @@ export class SlotRegistry {
     name: N,
     owner: Omit<SlotViewProps & SlotOwnerProps<N>, 'signal'>,
     options?: RenderSlotOptions,
-  ) => createElement(Slot<SlotViewProps & SlotOwnerProps<N>>, {
-    outlet: this.core.outlet(name),
-    owner,
-    ...options,
-  });
+  ) =>
+    createElement(Slot<SlotViewProps & SlotOwnerProps<N>>, {
+      outlet: this.core.outlet(name),
+      owner,
+      ...options,
+    });
 
   installLocale(locale: LocaleFace) {
     Service.caller(this).effect(() => {
