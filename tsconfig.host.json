@@ -1,0 +1,23 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "lib": [
+      "ES2022",
+      "ES2024.Promise"
+    ],
+    "types": [
+      "node"
+    ],
+    "noEmit": true
+  },
+  "include": [
+    "vendor/**/*.ts",
+    "bin/**/*.ts",
+    "packages/**/src/**/*.ts"
+  ],
+  "exclude": [
+    "dist",
+    "node_modules",
+    "packages/**/src/browser/**"
+  ]
+}

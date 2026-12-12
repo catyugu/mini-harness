@@ -22,3 +22,4 @@ export { ImagePreview } from './image-preview.tsx';
 export { Tooltip } from './tooltip.tsx';
 export { Tag } from './tag.tsx';
 export { SegmentedControl } from './segmented-control.tsx';
+export { bindMarkdownNavigation, workspaceLinkPath } from './markdown-navigation.ts';

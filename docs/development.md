@@ -18,7 +18,9 @@ Use a separate `MINI_HARNESS_HOME` for experiments that should not touch your no
 | ----------------------- | ----------------------------------------------------------------- |
 | `pnpm run format`       | Apply repository formatting                                       |
 | `pnpm run format:check` | Check formatting                                                  |
-| `pnpm run typecheck`    | Strict compile-only check                                         |
+| `pnpm run typecheck`    | Strict Host, Client and integration compile-only checks           |
+| `pnpm run typecheck:host` | Check Host without browser ambient libraries                    |
+| `pnpm run typecheck:client` | Check Client with browser libraries and explicit ambient types |
 | `pnpm test`             | Build and execute Node tests                                      |
 | `pnpm run check:deps`   | Build and check package boundaries                                |
 | `pnpm run test:browser` | Build and run Playwright tests                                    |

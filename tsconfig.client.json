@@ -1,0 +1,19 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "lib": [
+      "ES2022",
+      "ES2024.Promise",
+      "DOM",
+      "DOM.Iterable"
+    ],
+    "types": [],
+    "noEmit": true
+  },
+  "include": [
+    "packages/**/src/browser/**/*.ts",
+    "packages/**/src/browser/**/*.tsx",
+    "packages/client/css-modules.d.ts"
+  ]
+}

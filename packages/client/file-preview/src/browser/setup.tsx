@@ -6,14 +6,22 @@ import { createNotifier, type Observable } from '@mini-harness/ui-runtime/observ
 import type { InjectFace, PropsLocale } from '@mini-harness/ui-slots';
 import { en, zh } from './locale.ts';
 import { isCanonicalWorkspacePath, normalizeWorkspacePath } from '@mini-harness/workspaces/path';
-import { Button, FileTypeIcon, Modal, PathLabel, MarkdownText, CodeBlock } from '@mini-harness/ui-primitives';
+import {
+  Button,
+  FileTypeIcon,
+  Modal,
+  PathLabel,
+  MarkdownText,
+  CodeBlock,
+  bindMarkdownNavigation,
+  workspaceLinkPath,
+} from '@mini-harness/ui-primitives';
 import type { Context } from '@catyugu/mini-harness/cordis';
 import { codeExtensions, extension } from '@mini-harness/workspaces/file-type';
 import type { PreviewResource, PreviewTarget } from '@mini-harness/file-preview/preview';
 import type {} from '@mini-harness/files/tree';
 import { imageMime, mediaType, type PreviewContent } from '@mini-harness/file-preview/content';
 import { blobUrl, copyFileText, downloadFile, fetchContent, nameOf } from './content.ts';
-import { bindMarkdownNavigation, workspaceLinkPath } from '@mini-harness/workspaces/navigation';
 
 type PreviewProps = PropsLocale<'preview'> &
   InjectFace<ReturnType<typeof previewInjection>> & {
