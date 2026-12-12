@@ -5,6 +5,56 @@ import { join, resolve } from 'node:path';
 import { writeJson } from '@mini-harness/platform/json';
 import { addWebProfileEntries, browserTest as test, settingsSection, openApp } from '../support/browser.ts';
 
+test('typed Transport communicates without loading the UI graph', async ({ page, launch }) => {
+  const { host } = await launch();
+  const requests: string[] = [];
+  page.on('request', (request) => requests.push(new URL(request.url()).pathname));
+  await page.route(host.url + '/', async (route) => {
+    const response = await route.fetch();
+    const html = await response.text();
+    const imports = html.match(/<script type="importmap" nonce="[^"]+">.*?<\/script>/)?.[0];
+    if (!imports) throw new Error('Missing browser import map');
+    await route.fulfill({ response, body: '<!doctype html><html><head>' + imports + '</head></html>' });
+  });
+  await page.goto(host.url + '/');
+  const result = await page.evaluate(
+    async ({ client, models, token }) => {
+      const transport: typeof import('@mini-harness/transport/client') = await import(client);
+      const { modelEndpoints }: typeof import('@mini-harness/models/endpoints') = await import(models);
+      transport.setCredential('invalid');
+      let denied = false;
+      try {
+        await transport.call(modelEndpoints.directory, {});
+      } catch (error) {
+        denied = error instanceof transport.AuthenticationError;
+      }
+      transport.setCredential(token);
+      const directory = await transport.call(modelEndpoints.directory, {});
+      const controller = new AbortController();
+      let snapshot = false;
+      await transport.observeChanges(controller.signal, (notice) => {
+        snapshot = notice.type === 'snapshot';
+        controller.abort();
+      });
+      return {
+        denied,
+        snapshot,
+        model: directory.models.some(({ id }) => id === 'mock-model'),
+      };
+    },
+    {
+      client: '@catyugu/mini-harness/transport/client',
+      models: '@catyugu/mini-harness/models/endpoints',
+      token: host.token,
+    },
+  );
+  expect(result).toEqual({ denied: true, snapshot: true, model: true });
+  expect(requests).toContain('/api/models');
+  expect(requests).toContain('/api/changes');
+  expect(requests).not.toContain('/api/bootstrap');
+  expect(requests.filter((path) => path.startsWith('/packages/client/') || path.startsWith('/vendor/react/'))).toEqual([]);
+});
+
 test('settings sections remain independent of the plugin catalog and release inactive occurrences', async ({
   page,
   launch,
