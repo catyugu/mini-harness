@@ -1,7 +1,7 @@
 export { Button, actionFeedbackMs } from './button-view.tsx';
 export { Icon } from './icon-view.tsx';
 export { ConfigurationForm } from './config-form.tsx';
-export { ChoicePicker } from './choice-view.tsx';
+export { ChoicePicker, DraftChoiceField } from './choice-view.tsx';
 export { usePopover } from './use-popover.ts';
 export { openModal, trapTab } from './dialog.ts';
 export { ModalDialog } from './dialog-view.tsx';

@@ -347,9 +347,11 @@ test('unavailable conversation permissions do not appear as Normal', async ({ pa
   await page.unroute(permission);
   await page.getByRole('button', { name: 'Browse plugins' }).click();
   await page.getByRole('button', { name: 'Approval settings', exact: true }).click();
-  const defaultMode = page.getByRole('combobox', { name: 'Default approval mode' });
-  await expect(defaultMode).toHaveValue('standard');
-  await defaultMode.selectOption('automatic');
+  const defaultMode = page.getByRole('button', { name: /^Default approval mode:/ });
+  await expect(defaultMode).toHaveAccessibleName('Default approval mode: Ask when needed');
+  await defaultMode.click();
+  await page.getByRole('listbox', { name: 'Default approval mode' }).getByRole('option', { name: 'Auto-approve' }).click();
+  await expect(defaultMode).toHaveAccessibleName('Default approval mode: Auto-approve');
   const saved = page.waitForResponse(
     (response) =>
       response.request().method() === 'PUT' && response.url().endsWith('/settings/plugins/approval'),

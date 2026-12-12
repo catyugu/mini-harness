@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, type KeyboardEvent, type ReactNode } from 'react';
+import { useId, useLayoutEffect, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Button } from './button-view.tsx';
 import { Icon } from './icon-view.tsx';
 import { Menu, MenuItemButton } from './menu-view.tsx';
@@ -112,6 +112,37 @@ export function ChoicePicker<T extends string | null>({
           </MenuItemButton>
         ))}
       </Menu>
+    </div>
+  );
+}
+
+/** A staged choice belongs to the mounted form draft and is submitted through FormData. */
+export function DraftChoiceField({
+  name,
+  label,
+  defaultValue,
+  choices,
+  signal,
+}: {
+  name: string;
+  label: string;
+  defaultValue: string;
+  choices: readonly { value: string; label: string }[];
+  signal: AbortSignal;
+}) {
+  const [value, setValue] = useState(defaultValue);
+  return (
+    <div className="ui-field">
+      <span>{label}</span>
+      <input type="hidden" name={name} value={value} />
+      <ChoicePicker
+        signal={signal}
+        label={label}
+        value={value}
+        choices={choices}
+        variant="secondary"
+        onSelect={setValue}
+      />
     </div>
   );
 }

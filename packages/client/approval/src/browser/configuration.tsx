@@ -1,5 +1,5 @@
 import type { Context } from 'mini-harness/cordis';
-import { ConfigurationForm } from '@mini-harness/ui-components';
+import { ConfigurationForm, DraftChoiceField } from '@mini-harness/ui-components';
 import { clientConfig } from '@mini-harness/ui-runtime/config';
 import { ConfigSchema } from '@mini-harness/approval/config';
 import { approvalTimeout } from '@mini-harness/approval/shared';
@@ -38,13 +38,16 @@ function setup(ctx: Context) {
         >
           {(config) => (
             <>
-              <label className="ui-field">
-                <span>{t('defaultMode')}</span>
-                <select name="defaultMode" defaultValue={config.defaultMode}>
-                  <option value="standard">{t('standard')}</option>
-                  <option value="automatic">{t('automatic')}</option>
-                </select>
-              </label>
+              <DraftChoiceField
+                signal={signal}
+                name="defaultMode"
+                label={t('defaultMode')}
+                defaultValue={config.defaultMode}
+                choices={[
+                  { value: 'standard', label: t('standard') },
+                  { value: 'automatic', label: t('automatic') },
+                ]}
+              />
               <label className="ui-field">
                 <span>{t('timeout')}</span>
                 <input

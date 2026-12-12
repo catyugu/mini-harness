@@ -3,7 +3,7 @@ import type { Context } from 'mini-harness/cordis';
 import { clientConfig } from '@mini-harness/ui-runtime/config';
 import { remoteCall } from '@mini-harness/ui-runtime/remote';
 import { createNotifier } from '@mini-harness/ui-runtime/observable';
-import { ConfigurationForm } from '@mini-harness/ui-components';
+import { ConfigurationForm, DraftChoiceField } from '@mini-harness/ui-components';
 import { ConfigSchema } from '@mini-harness/terminal/config';
 import { terminalEndpoints } from '@mini-harness/terminal/endpoints';
 import { defaultShell, type ShellInfo } from '@mini-harness/terminal/dialects';
@@ -75,18 +75,19 @@ function registerConfiguration(ctx: Context) {
           {(config) => (
             <>
               <p className="hint">{t('permissions')}</p>
-              <label className="ui-field">
-                <span>{t('defaultInterpreter')}</span>
-                <select name="shell" defaultValue={config.shell}>
-                  <option value={defaultShell}>{t('platformDefault')}</option>
-                  {shells.map(({ id, title, executable }) => (
-                    <option key={id} value={id}>
-                      {title}
-                      {!executable && t('unavailableSuffix')}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <DraftChoiceField
+                signal={signal}
+                name="shell"
+                label={t('defaultInterpreter')}
+                defaultValue={config.shell}
+                choices={[
+                  { value: defaultShell, label: t('platformDefault') },
+                  ...shells.map(({ id, title, executable }) => ({
+                    value: id,
+                    label: title + (executable ? '' : t('unavailableSuffix')),
+                  })),
+                ]}
+              />
               <div className="ui-stack">
                 {shells.map(({ id, title, executable }) => (
                   <label key={id} className="ui-field">
