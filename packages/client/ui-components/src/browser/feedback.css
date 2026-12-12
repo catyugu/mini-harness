@@ -17,24 +17,46 @@
     color: var(--danger);
   }
 
-  .ui-status-dot {
-    display: inline-block;
+  .ui-state-dot {
+    display: inline-grid;
     flex: none;
-    width: var(--dot-size, 7px);
-    height: var(--dot-size, 7px);
+    place-items: center;
+    width: 14px;
+    height: 14px;
+    color: var(--muted);
+  }
+  .ui-state-dot::before {
+    content: '';
+    width: 6px;
+    height: 6px;
     border-radius: 50%;
-    background: var(--muted);
+    background: currentColor;
   }
-  .ui-status-dot[data-tone='info'] {
-    background: var(--info);
+  .ui-state-dot[data-state='done'] {
+    color: var(--success);
   }
-  .ui-status-dot[data-tone='success'] {
-    background: var(--success);
+  .ui-state-dot[data-state='warning'] {
+    color: var(--warning);
   }
-  .ui-status-dot[data-tone='warning'] {
-    background: var(--warning);
+  .ui-state-dot[data-state='error'] {
+    color: var(--danger);
   }
-  .ui-status-dot[data-tone='danger'] {
-    background: var(--danger);
+  .ui-state-dot[data-state='ongoing']::before {
+    width: 10px;
+    height: 10px;
+    background: transparent;
+    border: 1.5px solid currentColor;
+    border-right-color: transparent;
+    animation: ui-state-spin 1.2s linear infinite;
+  }
+  @keyframes ui-state-spin {
+    to {
+      transform: rotate(1turn);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ui-state-dot[data-state='ongoing']::before {
+      animation: none;
+    }
   }
 }

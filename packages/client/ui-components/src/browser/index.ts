@@ -15,3 +15,4 @@ export { DisclosureRow } from './disclosure-row.tsx';
 export { Switch } from './switch.tsx';
 export { FileTypeIcon, classifyFileType, fileTypeIcon } from './file-type-icon.tsx';
 export { Menu, MenuSurface, MenuItemButton, MenuGroup } from './menu-view.tsx';
+export { StateDot, type StateDotState } from './state-dot.tsx';

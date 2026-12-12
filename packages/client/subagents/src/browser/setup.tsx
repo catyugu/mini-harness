@@ -6,7 +6,7 @@ import { en, zh } from './locale.ts';
 import { registerConfiguration } from './configuration.tsx';
 import type { Context } from 'mini-harness/cordis';
 import { isRunning, type RunSummary } from '@mini-harness/conversation/stream';
-import { Button, Icon, usePopover, type FloatingOptions } from '@mini-harness/ui-components';
+import { Button, Icon, StateDot, usePopover, type FloatingOptions, type StateDotState } from '@mini-harness/ui-components';
 
 function runStatus(run: RunSummary | undefined, waitingForUser: boolean, t: TranslateNS<'subagents'>) {
   return t(waitingForUser ? 'waiting' : (run?.state ?? 'idle'));
@@ -76,11 +76,11 @@ function childToolParts(ctx: Context): ToolParts {
 
 const placement: FloatingOptions = {};
 
-function tone(run: RunSummary | undefined, waiting: boolean) {
+function stateDot(run: RunSummary | undefined, waiting: boolean): StateDotState {
   if (waiting || run?.state === 'cancelled') return 'warning';
-  if (isRunning(run)) return 'info';
-  if (run?.state === 'completed') return 'success';
-  return run?.state === 'failed' || run?.state === 'interrupted' ? 'danger' : 'neutral';
+  if (isRunning(run)) return 'ongoing';
+  if (run?.state === 'completed') return 'done';
+  return run?.state === 'failed' || run?.state === 'interrupted' ? 'error' : 'idle';
 }
 
 const setup = (ctx: Context) => {
@@ -192,11 +192,7 @@ const setup = (ctx: Context) => {
                   select(id);
                 }}
               >
-                <span
-                  className="subagent-dot ui-status-dot"
-                  aria-hidden="true"
-                  data-tone={tone(run, waitingForUser)}
-                />
+                <StateDot className="subagent-dot" state={stateDot(run, waitingForUser)} />
                 <span className="subagent-title ui-truncate">{title}</span>
                 <span className="subagent-status ui-meta">{runStatus(run, waitingForUser, t)}</span>
                 <time>{run && duration(run, now, t)}</time>

@@ -9,17 +9,17 @@ import { remoteCall } from '@mini-harness/ui-runtime/remote';
 import { createResourceProvider } from '@mini-harness/ui-runtime/resource';
 import { createNotifier } from '@mini-harness/ui-runtime/observable';
 import { backgroundEndpoints } from '@mini-harness/background/endpoints';
-import { ActionButton, Button, Icon, usePopover, type FloatingOptions } from '@mini-harness/ui-components';
+import { ActionButton, Button, Icon, StateDot, usePopover, type FloatingOptions, type StateDotState } from '@mini-harness/ui-components';
 
-const statusTone = {
-  queued: 'info',
-  running: 'info',
+const statusDot = {
+  queued: 'ongoing',
+  running: 'ongoing',
   waiting: 'warning',
-  completed: 'success',
-  failed: 'danger',
+  completed: 'done',
+  failed: 'error',
   cancelled: 'warning',
-  interrupted: 'danger',
-};
+  interrupted: 'error',
+} as const;
 const live = ({ state }: Work) => ['queued', 'running', 'waiting'].includes(state);
 const failedTool = ({ result }: Work) =>
   result && ['error', 'skipped', 'denied', 'cancelled'].includes(result.toolState);
@@ -257,9 +257,9 @@ function setup(ctx: Context) {
       const labels = useLabels((value) => value);
       const title = label(labels, task);
       const name = title + ' · ' + statusLabel(labels, task, t);
-      let tone = statusTone[task.state];
-      if (task.cancellationRequested && live(task)) tone = 'warning';
-      else if (task.state === 'completed' && failedTool(task)) tone = 'danger';
+      let state: StateDotState = statusDot[task.state];
+      if (task.cancellationRequested && live(task)) state = 'warning';
+      else if (task.state === 'completed' && failedTool(task)) state = 'error';
       return (
         <div className="task-item">
           <div className="task-line ui-list-row">
@@ -271,7 +271,7 @@ function setup(ctx: Context) {
               aria-expanded={expanded}
               onClick={toggle}
             >
-              <span className="task-dot ui-status-dot" aria-hidden="true" data-tone={tone} />
+              <StateDot state={state} />
               <span className="task-kind ui-meta" hidden={task.name === title}>
                 {task.name}
               </span>
