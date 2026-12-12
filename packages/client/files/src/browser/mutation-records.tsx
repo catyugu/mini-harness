@@ -1,6 +1,6 @@
 import type { ToolView } from '@mini-harness/client-conversation/browser/tool-presentation';
 import type { TranslateNS } from '@mini-harness/ui-slots/browser/api';
-import { DiffBlock, type DiffPart } from '@mini-harness/ui-components';
+import { DiffBlock, FileTypeIcon, type DiffPart } from '@mini-harness/ui-components';
 import type { Context } from 'mini-harness/cordis';
 
 function recordedArgs(args: unknown) {
@@ -11,8 +11,9 @@ function fileSummary(tool: ToolView) {
   const { path } = recordedArgs(tool.arguments);
   if (typeof path !== 'string') return;
   return (
-    <span className="ui-truncate ui-fill" title={path}>
-      {path}
+    <span className="ui-row ui-fill" title={path}>
+      <FileTypeIcon path={path} />
+      <span className="ui-truncate">{path}</span>
     </span>
   );
 }

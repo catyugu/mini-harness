@@ -7,7 +7,7 @@ import type { RightTabViewProps } from '@mini-harness/ui-layout/browser/api';
 import { en, zh } from './locale.ts';
 import { isCanonicalWorkspacePath, normalizeWorkspacePath } from '@mini-harness/workspaces/path';
 import type { MountMarkdown } from '@mini-harness/ui-markdown';
-import { actionFeedbackMs, Button, IconButton, ModalDialog } from '@mini-harness/ui-components';
+import { actionFeedbackMs, Button, FileTypeIcon, IconButton, ModalDialog } from '@mini-harness/ui-components';
 import type { Context } from 'mini-harness/cordis';
 import { codeExtensions, extension } from '@mini-harness/workspaces/file-type';
 import type { PreviewResource, PreviewTarget } from '@mini-harness/file-preview/preview';
@@ -200,6 +200,7 @@ function SidebarView(props: PreviewProps) {
   return (
     <section>
       <header className="file-preview-header">
+        <FileTypeIcon path={path} kind={data?.kind === 'directory' ? 'folder' : 'file'} />
         <span title={path}>{path}</span>
         {markdown && (
           <IconButton
@@ -431,6 +432,9 @@ function setup(ctx: Context) {
       },
     },
     title: nameOf,
+    Title({ data, title }) {
+      return <><FileTypeIcon path={data.kind === 'workspace' ? data.path : data.name} />{title}</>;
+    },
     View: TabView,
   });
   const { subscribe, notify } = createNotifier(lifetime, (error) => ctx.logger.error(error));

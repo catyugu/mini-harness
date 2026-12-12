@@ -239,6 +239,7 @@ function setup(ctx: Context) {
         mainOutlet,
         dialogOutlet,
         tabs: tabs.outlet,
+        tabTitles: tabs.titleOutlet,
       },
       focus: layout.focus,
       keydown: layout.keydown,
@@ -447,6 +448,7 @@ function setup(ctx: Context) {
             />
             <RightTabsHeader
               state={panel}
+              outlet={outlets.tabTitles}
               select={selectTab}
               closeTab={closeTab}
               closePanel={closePanel}
@@ -476,6 +478,7 @@ function setup(ctx: Context) {
       'main',
       'dialog.root',
       'panel.tab',
+      'panel.tab.title',
     ],
   });
 }

@@ -2,7 +2,7 @@ import type { ComponentType } from 'react';
 import type { LocalizedText } from '@mini-harness/plugin-api/descriptor';
 import { Service, type Context } from 'mini-harness/cordis';
 import { createNotifier } from '@mini-harness/ui-runtime/observable';
-import type { JsonValue, RightPanelEntry, RightTab, RightTabType, RightTabViewProps } from './api.ts';
+import type { JsonValue, RightPanelEntry, RightTab, RightTabType, RightTabViewProps, RightTabTitleProps } from './api.ts';
 
 interface TabIdentity {
   type: string;
@@ -81,8 +81,9 @@ function readPanel(ownerId: string) {
 export function createRightTabs(panelChanged: (focus: boolean) => void, ctx: Context) {
   const signal = ctx.fiber.signal;
   const states = new Map<string, PanelTabs>();
-  const types = new Map<string, Omit<RightTabType<unknown>, 'View'>>();
+  const types = new Map<string, Omit<RightTabType<unknown>, 'View' | 'Title'>>();
   const outlet = ctx.miniSlots.declare('panel.tab', 'keyed');
+  const titleOutlet = ctx.miniSlots.declare('panel.tab.title', 'keyed');
   const entries = new Map<string, RightPanelEntry>();
   let scope: string | undefined;
   let emptyOpen = false;
@@ -311,6 +312,7 @@ export function createRightTabs(panelChanged: (focus: boolean) => void, ctx: Con
 
   return Service.track({
     outlet,
+    titleOutlet,
     subscribe,
     getSnapshot,
     select,
@@ -323,11 +325,13 @@ export function createRightTabs(panelChanged: (focus: boolean) => void, ctx: Con
       if (!type || types.has(type)) throw new Error('Invalid or duplicate tab type: ' + type);
       const caller = Service.caller(this);
       const owner = caller.fiber;
-      const { View, ...metadata } = definition;
+      const { View, Title, ...metadata } = definition;
       caller.miniSlots.register('panel.tab', View as ComponentType<RightTabViewProps<unknown>>, {
         key: type,
       });
-      types.set(type, metadata as Omit<RightTabType<unknown>, 'View'>);
+      if (Title)
+        caller.miniSlots.register('panel.tab.title', Title as ComponentType<RightTabTitleProps<unknown> & { signal: AbortSignal }>, { key: type });
+      types.set(type, metadata as Omit<RightTabType<unknown>, 'View' | 'Title'>);
       owner.effect(() => () => {
         types.delete(type);
         for (const [ownerId, target] of states) {

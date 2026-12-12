@@ -3,7 +3,7 @@ import { useLayoutEffect, useRef } from 'react';
 import { Button, Icon, IconButton } from '@mini-harness/ui-components';
 import type { PanelView } from './right-tabs.ts';
 import type { PropsLocale, SlotOutlet, SlotViewProps } from '@mini-harness/ui-slots/browser/api';
-import type { RightTabViewProps } from './api.ts';
+import type { RightTabViewProps, RightTabTitleProps } from './api.ts';
 type PanelProps = Pick<PropsLocale<'layout'>, 't' | 'text'> & {
   state: PanelView;
   select(id?: string): void;
@@ -11,7 +11,7 @@ type PanelProps = Pick<PropsLocale<'layout'>, 't' | 'text'> & {
   closePanel(): void;
 };
 
-export function RightTabsHeader({ state, select, closeTab, closePanel, t, text }: PanelProps) {
+export function RightTabsHeader({ state, select, closeTab, closePanel, t, text, outlet }: PanelProps & { outlet: SlotOutlet<SlotViewProps & RightTabTitleProps<unknown>> }) {
   const list = useRef<HTMLDivElement>(null);
   const seenFocus = useRef(state.focus);
   const active = useRef<HTMLButtonElement>(null);
@@ -78,7 +78,7 @@ export function RightTabsHeader({ state, select, closeTab, closePanel, t, text }
           select(state.tabs[next]?.id);
         }}
       >
-        {state.tabs.map(({ id, title }, index) => {
+        {state.tabs.map(({ id, title, type, data }, index) => {
           const selected = id === state.active;
           return (
             <div className="right-tab" key={id}>
@@ -87,13 +87,14 @@ export function RightTabsHeader({ state, select, closeTab, closePanel, t, text }
                 variant="quiet"
                 id={id + '-select'}
                 title={text(title)}
+                aria-label={text(title)}
                 role="tab"
                 aria-selected={selected}
                 aria-controls={id}
                 tabIndex={selected || (!state.active && index === 0) ? 0 : -1}
                 onClick={() => select(id)}
               >
-                {text(title)}
+                <Slot outlet={outlet} entryKey={type} owner={{ data, title: text(title) }} fallback={text(title)} place={(items) => items.length ? items : text(title)} />
               </Button>
               <IconButton
                 id={id + '-close'}

@@ -1,6 +1,6 @@
 import './style.css';
 import { isCanonicalWorkspacePath, normalizeWorkspacePath } from '@mini-harness/workspaces/path';
-import { Button, DiffBlock, IconButton, type DiffPart } from '@mini-harness/ui-components';
+import { Button, DiffBlock, FileTypeIcon, IconButton, type DiffPart } from '@mini-harness/ui-components';
 import { remoteCall } from '@mini-harness/ui-runtime/remote';
 import { createResourceProvider } from '@mini-harness/ui-runtime/resource';
 import { gitEndpoints } from '@mini-harness/git-diff/endpoints';
@@ -94,6 +94,9 @@ function setup(ctx: Context) {
       en: 'Diff: ' + (path.split('/').at(-1) ?? path),
       zh: '差异：' + (path.split('/').at(-1) ?? path),
     }),
+    Title({ data: path, title }) {
+      return <><FileTypeIcon path={path} />{title}</>;
+    },
     View: slots.bind(
       (owner: RightTabViewProps<string>) => {
         const model = readDiff(owner);
@@ -160,8 +163,9 @@ function setup(ctx: Context) {
                       title={path}
                       onClick={() => open(path)}
                     >
-                      {path}
-                      <span title={summary}>{status}</span>
+                      <FileTypeIcon path={path} />
+                      <span className="ui-fill ui-truncate">{path}</span>
+                      <span className="git-status" title={summary}>{status}</span>
                     </Button>
                   );
                 })}

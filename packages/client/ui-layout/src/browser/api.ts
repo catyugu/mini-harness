@@ -17,8 +17,15 @@ export interface RightTabViewProps<T> {
   active: boolean;
 }
 
+export interface RightTabTitleProps<T> {
+  data: T;
+  title: string;
+}
+
 export interface RightTabType<T> {
   title(data: T): LocalizedText;
+  /** The title seat may be replaced separately from the tab body. */
+  Title?: ComponentType<RightTabTitleProps<T> & { signal: AbortSignal }>;
   /** Opt in to restoration. Return undefined for transient or invalid resources. */
   persistence?: {
     save(data: T): JsonValue | undefined;
@@ -112,5 +119,6 @@ declare module '@mini-harness/ui-slots/browser/api' {
     main: { kind: 'keyed' };
     'dialog.root': { kind: 'list' };
     'panel.tab': { kind: 'keyed'; props: Omit<RightTabViewProps<unknown>, 'signal'> };
+    'panel.tab.title': { kind: 'keyed'; props: RightTabTitleProps<unknown> };
   }
 }

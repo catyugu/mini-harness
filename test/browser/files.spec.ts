@@ -49,6 +49,7 @@ test('workspace previews follow relative links and restore canonical tabs', asyn
   await expect.poll(() => artwork.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
   await guideEntry.click();
   const guide = panel.getByRole('tab', { name: 'guide.md', exact: true });
+  await expect(guide.locator('img.file-type-icon')).toHaveAttribute('src', /\/markdown\.svg$/);
   const preview = panel.getByRole('tabpanel', { name: 'guide.md' });
   await expect(preview.getByRole('heading', { name: 'Guide' })).toBeVisible();
   await expect(preview.getByRole('checkbox', { checked: true })).toBeDisabled();

@@ -13,7 +13,7 @@
   text-align: left;
   overflow-wrap: anywhere;
 }
-.git-change span {
+.git-change .git-status {
   color: var(--focus);
   font-family: var(--font-mono);
   white-space: pre;
