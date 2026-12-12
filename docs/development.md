@@ -29,9 +29,17 @@ Choose the suite according to [test ownership](code-style/testing.md) and follow
 
 ## Distribution
 
-The build discovers manifests from the pnpm workspace patterns and stages the publishable package in `dist/`. Workspace manifests declare plugins under `./plugin/<id>` and SDK entry points under `./sdk/<name>`. The staged manifest exposes them as `mini-harness/plugins/<id>` and `mini-harness/<name>`. Each plugin package exports its flat `locale/` resources under `./locale/`. The staged manifest exposes those resources under `mini-harness/plugins/<id>/locale/` for each declared plugin entry. Related entries share the same files, with metadata keyed by published plugin specifier; distinct business plugins use nested workspace packages, not nested locale directories. The examples compile against that same manifest. Profiles, browser assets, SDK declarations, documentation and notices ship alongside the compiled code.
+The build discovers manifests from the pnpm workspace patterns and stages the publishable package in `dist/`. Workspace manifests declare plugins under `./plugin/<id>` and SDK entry points under `./sdk/<name>`. The staged manifest exposes them as `@catyugu/mini-harness/plugins/<id>` and `@catyugu/mini-harness/<name>`. Each plugin package exports its flat `locale/` resources under `./locale/`. The staged manifest exposes those resources under `@catyugu/mini-harness/plugins/<id>/locale/` for each declared plugin entry. Related entries share the same files, with metadata keyed by published plugin specifier; distinct business plugins use nested workspace packages, not nested locale directories. The examples compile against that same manifest. Profiles, browser assets, SDK declarations, documentation and notices ship alongside the compiled code.
 
-Run `npm pack ./dist` to create the tarball. Release publishing uses `npm publish ./dist`. Package verification installs the tarball in a clean npm project and exercises external plugins, the Headless CLI and the Web application against a local mock model.
+Run `npm pack ./dist` to create a local tarball. Package verification installs the tarball in a clean npm project and exercises external plugins, the Headless CLI and the Web application against a local mock model.
+
+### Release
+
+The [release workflow](../.github/workflows/release.yml) runs only on version tags. It verifies the root package version, main ancestry and successful CI, builds the package, verifies installation and stages the tested tarball on npm. Prereleases use the corresponding `alpha`, `beta` or `rc` dist-tag; stable versions use `latest`.
+
+The repository owner configures the `npm-release` GitHub environment to allow only `v*` tags and stores an npm granular access token with staging access as its `NPM_STAGE_TOKEN` secret. Use the same credential for the first and later releases, rotating it before expiration. A stage-only token without bypass 2FA is recommended. No trusted publisher or OIDC configuration is required.
+
+After the version change is merged and main CI succeeds, the repository owner creates and pushes the matching tag (for example, `v0.1.0-alpha.1`). Review and approve the staged version on npmjs.com with 2FA. The workflow never directly publishes or approves a release. A token that also permits direct publishing is not itself a stage-only security boundary.
 
 ## CI
 

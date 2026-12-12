@@ -692,6 +692,8 @@ async function checkPackage() {
       assert.ok(!afterRemoval.dependencies?.[name]);
       await assert.rejects(access(join(profileDirectory, 'node_modules', name)));
     }
+    const output = process.env.MINI_HARNESS_PACK_OUTPUT;
+    if (output) await cp(join(work, filename), output);
     console.log(filename + ' passed clean installation, CLI, browser assets and native agent smoke checks');
   } catch (error) {
     console.error(error);

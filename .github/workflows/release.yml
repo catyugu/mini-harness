@@ -68,7 +68,6 @@ jobs:
     environment: npm-release
     permissions:
       contents: read
-      id-token: write
     steps:
       - uses: actions/setup-node@v6
         with:
@@ -91,4 +90,6 @@ jobs:
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_STAGE_TOKEN }}
           DIST_TAG: ${{ needs.build.outputs.tag }}
-        run: npm stage publish ./release/mini-harness.tgz --access public --tag "$DIST_TAG"
+        run: |
+          test -n "$NODE_AUTH_TOKEN" || { echo 'Configure NPM_STAGE_TOKEN in the npm-release environment' >&2; exit 1; }
+          npm stage publish ./release/mini-harness.tgz --access public --tag "$DIST_TAG"
