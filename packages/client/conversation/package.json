@@ -36,7 +36,6 @@
     "@mini-harness/ui-runtime": "workspace:*",
     "@mini-harness/ui-slots": "workspace:*",
     "@mini-harness/workspaces": "workspace:*",
-    "@mini-harness/file-preview": "workspace:*",
-    "@mini-harness/ui-renderer": "workspace:*"
+    "@mini-harness/file-preview": "workspace:*"
   }
 }

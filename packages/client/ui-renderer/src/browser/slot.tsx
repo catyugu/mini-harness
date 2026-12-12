@@ -1,4 +1,4 @@
-import { Component, useContext, useMemo, useSyncExternalStore, type ReactNode } from 'react';
+import { Component, useContext, useMemo, useSyncExternalStore, type ComponentType, type ReactNode } from 'react';
 import { ChildSlots, useViewSignal } from './composition.ts';
 import type {
   FactoryComponentPropsOf,
@@ -14,7 +14,7 @@ import type {
   SlotViewProps,
 } from '@mini-harness/ui-slots/browser/api';
 
-export class ViewBoundary extends Component<
+class ViewBoundary extends Component<
   { children: ReactNode; fallback?: ReactNode },
   { failed: boolean }
 > {
@@ -74,6 +74,31 @@ export function Slot<P extends object = SlotViewProps & Composition>(props: Outl
   return <Outlet {...props} />;
 }
 
+// Cache component identities, not mounted instances or their error state.
+const supervised = new WeakMap<object, WeakMap<object, object>>();
+
+function supervise<P extends object>(View: ComponentType<P>, Fallback: ComponentType<P>): ComponentType<P> {
+  if (View === Fallback) return Fallback;
+  let choices = supervised.get(View);
+  if (!choices) {
+    choices = new WeakMap();
+    supervised.set(View, choices);
+  }
+  const previous = choices.get(Fallback);
+  if (previous) return previous as ComponentType<P>;
+  function LocalView(props: P) {
+    return (
+      <ViewBoundary fallback={<Fallback {...props} />}>
+        <View {...props} />
+      </ViewBoundary>
+    );
+  }
+  choices.set(Fallback, LocalView);
+  // A recursive factory may pass the selected component to another occurrence.
+  supervised.set(LocalView, new WeakMap([[Fallback, LocalView]]));
+  return LocalView;
+}
+
 /** Local components are chosen at this call site, not registered in another ledger. */
 export function FactorySlot<N extends FactoryName>({
   outlet,
@@ -86,7 +111,7 @@ export function FactorySlot<N extends FactoryName>({
   composition: Composition;
 } & FactoryRenderOptions<N>) {
   const useFactorySlot = useMemo<UseFactorySlot<N>>(
-    () => (name, fallback) => slots?.[name] ?? fallback,
+    () => (name, fallback) => supervise(slots?.[name] ?? fallback, fallback),
     [slots],
   );
   return (

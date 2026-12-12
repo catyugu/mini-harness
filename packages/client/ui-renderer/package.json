@@ -4,7 +4,6 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./browser/slot": "./src/browser/slot.tsx",
     "./plugin/ui-renderer": "./src/manifest.ts",
     "./plugin/ui-renderer/client": "./src/browser/setup.tsx",
     "./locale/en.json": "./locale/en.json",

@@ -1,5 +1,4 @@
 import { Service, type Context } from 'mini-harness/cordis';
-import type { ComponentType, ReactNode } from 'react';
 import type { ToolLabel, ToolPartProps, ToolView } from './tool-api.ts';
 import type {
   FactoryComponentPropsOf,
@@ -9,7 +8,6 @@ import type {
 } from '@mini-harness/ui-slots/browser/api';
 import { toolRecordOwner, type ToolDisplay } from '@mini-harness/conversation/tool-record';
 import { DisclosureRow } from '@mini-harness/ui-components';
-import { ViewBoundary } from '@mini-harness/ui-renderer/browser/slot';
 import { imageMimeType } from '@mini-harness/input/attachment';
 import { textOf } from './conversation/timeline.ts';
 import { createNotifier } from '@mini-harness/ui-runtime/observable';
@@ -67,15 +65,7 @@ function ToolCard({
   const args = tool.arguments !== undefined && (
     <pre className="tool-arguments code-block">{JSON.stringify(tool.arguments, null, 2)}</pre>
   );
-  function part(View: ComponentType<ToolPartProps>, children?: ReactNode) {
-    return (
-      <ViewBoundary fallback={children}>
-        <View record={record} sessionId={sessionId} signal={signal} tool={tool}>
-          {children}
-        </View>
-      </ViewBoundary>
-    );
-  }
+  const part = { record, sessionId, signal, tool };
   return (
     <DisclosureRow
       className="tool-card ui-record"
@@ -83,19 +73,21 @@ function ToolCard({
       title={tool.name.replaceAll('_', ' ')}
       summaryContent={
         <>
-          {part(Summary)}
+          <Summary {...part} children={null} />
           {elapsed !== undefined && Number.isFinite(elapsed) && (
             <span className="tool-duration">
               {elapsed < 1000 ? Math.round(elapsed) + ' ms' : (elapsed / 1000).toFixed(1) + ' s'}
             </span>
           )}
-          <span className="tool-state">{part(Status, t(tool.state))}</span>
+          <span className="tool-state"><Status {...part}>{t(tool.state)}</Status></span>
         </>
       }
     >
       <div className="tool-content">
-        {part(Input, args)}
-        {part(Output, <DefaultOutput tool={tool} t={t} />)}
+        <Input {...part}>{args}</Input>
+        <Output {...part}>
+          <DefaultOutput tool={tool} t={t} />
+        </Output>
       </div>
     </DisclosureRow>
   );

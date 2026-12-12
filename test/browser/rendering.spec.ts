@@ -344,6 +344,8 @@ test('binds committed views, selects snapshots and inherits child slot lifetimes
       await settle();
       container.querySelector('button')!.click();
       await settle();
+      root.render(createElement('div', null, factory('A', true), factory('B')));
+      await settle();
       const independentLabels = container.textContent;
       const firstSignal = factorySignals.get('A');
       const secondSignal = factorySignals.get('B');
