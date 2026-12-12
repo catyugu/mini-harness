@@ -6,5 +6,5 @@
     "noEmit": true
   },
   "include": ["vendor/**/*.ts", "bin/**/*.ts", "packages/**/src/**/*.ts"],
-  "exclude": ["dist", "node_modules", "packages/**/src/browser/**"]
+  "exclude": ["dist", "node_modules", "packages/**/src/browser/**", "packages/**/src/client.ts"]
 }

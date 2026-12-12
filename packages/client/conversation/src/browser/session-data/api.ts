@@ -1,10 +1,13 @@
 import type { Observable } from '@mini-harness/ui-runtime/observable';
 import type { Resource, ResourceSnapshot } from '@mini-harness/ui-runtime/resource';
-import type { SessionSummary } from '@mini-harness/conversation/stream';
+import type { SessionSnapshot, SessionSummary } from '@mini-harness/conversation/stream';
 import type { SessionRecord, SessionSearchResult } from '@mini-harness/sessions/identity';
 import type { ModelOptions } from '@mini-harness/llm/vocabulary';
-import type { RevisionTarget, RunSubmission } from '@mini-harness/conversation';
-import type { SessionSnapshot } from '@mini-harness/conversation/stream';
+import type { executionEndpoints } from '@mini-harness/conversation/endpoints';
+import type { InputOf } from '@mini-harness/transport/endpoint';
+
+export type Submission = Omit<InputOf<typeof executionEndpoints.submit>, 'id' | 'target'>;
+export type RevisionTarget = Pick<InputOf<typeof executionEndpoints.revise>, 'sourceEntryId' | 'expectedLeafId'>;
 
 export interface SessionState {
   data: Readonly<SessionSnapshot> | undefined;
@@ -21,7 +24,7 @@ export interface ClientSession {
   readonly signal: AbortSignal;
   getSnapshot(): Readonly<SessionState>;
   subscribe(listener: () => void): () => void;
-  submit(input: Omit<RunSubmission, 'target'>, revision?: RevisionTarget): Promise<{ messageId: string }>;
+  submit(input: Submission, revision?: RevisionTarget): Promise<{ messageId: string }>;
   retry(options?: ModelOptions): Promise<void>;
   cancel(): Promise<void>;
   cancelQueue(item?: string): Promise<void>;
@@ -48,7 +51,7 @@ export interface ClientSessions {
   refresh(id: string): Promise<void>;
   submit(
     id: string,
-    input: Omit<RunSubmission, 'target'>,
+    input: Submission,
     revision?: RevisionTarget,
   ): Promise<{ messageId: string }>;
   attachmentSource(
@@ -56,7 +59,7 @@ export interface ClientSessions {
   ): Observable<ResourceSnapshot<string>>;
   attachment(sessionId: string, attachmentId: string, signal: AbortSignal): Resource<string>;
   subscribe(listener: () => void): () => void;
-  create(workspaceId: string, input: Omit<RunSubmission, 'target'>): Promise<SessionRecord>;
+  create(workspaceId: string, input: Submission): Promise<SessionRecord>;
   rename(id: string, title: string): Promise<void>;
   remove(ids: string[]): Promise<void>;
   search(query: string, signal: AbortSignal): Promise<SessionSearchResult[]>;
