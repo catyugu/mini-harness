@@ -15,7 +15,7 @@ import type {
   PropsRenderSlots,
   RenderSlot,
   RenderSlotOptions,
-  SlotChildren,
+  SlotDeclarations,
   SlotComponentPropsOf,
   SlotMap,
   SlotMetadata,
@@ -24,6 +24,7 @@ import type {
   SlotOutlet,
   SlotRenderOwner,
 } from '@mini-harness/ui-slots/browser/api';
+import { entryFiber } from '@mini-harness/plugin-api/plugin-configuration';
 import { SlotCore } from '@mini-harness/ui-slots/browser/core';
 import { bindView } from './bind.tsx';
 import { FactorySlot, Slot } from './slot.tsx';
@@ -77,18 +78,10 @@ export class SlotRegistry {
     inject: (owner: P, viewSignal: AbortSignal) => I,
     View: ComponentType<P & BoundProps<I> & PropsLocale<N> & PropsRenderSlots & PropsRenderFactorySlots>,
     namespace: N,
-    children?: SlotChildren,
   ): FunctionComponent<P> {
     const locale = this.locale;
     if (!locale) throw new Error('A localized view requires the locale service');
-    return bindView(
-      inject,
-      View,
-      { face: locale, namespace },
-      this.renderSlot,
-      this.renderFactorySlot,
-      children,
-    );
+    return bindView(inject, View, { face: locale, namespace }, this.renderSlot, this.renderFactorySlot);
   }
 
   declare<N extends SlotName>(
@@ -106,7 +99,7 @@ export class SlotRegistry {
   registerFactory<N extends FactoryName>(
     name: N,
     view: ComponentType<FactoryComponentPropsOf<N>>,
-    options?: { children?: SlotChildren },
+    options?: { children?: SlotDeclarations },
   ) {
     return Service.caller(this).effect(() => {
       const remove = this.core.declare(name, 'factory');
@@ -126,8 +119,12 @@ export class SlotRegistry {
   register<N extends SlotName>(
     name: N,
     View: ComponentType<SlotComponentPropsOf<N>>,
-    ...options: SlotMap[N]['kind'] extends 'keyed' ? [options: SlotOptions<N>] : [options?: SlotOptions<N>]
+    ...options: SlotMap[N]['kind'] extends 'keyed' | 'list'
+      ? [options: SlotOptions<N>]
+      : [options?: SlotOptions<N>]
   ) {
-    return Service.caller(this).effect(() => this.core.register(name, View, options[0]));
+    const caller = Service.caller(this);
+    const registrant = entryFiber(caller)?.entry?.options.id;
+    return caller.effect(() => this.core.register(name, View, options[0], registrant));
   }
 }

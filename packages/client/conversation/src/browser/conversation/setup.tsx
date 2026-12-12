@@ -48,7 +48,7 @@ const setup = (ctx: Context) => {
       },
       'conversation',
     ),
-    { key: 'new-conversation', order: -1 },
+    { id: 'new-conversation', order: -1 },
   );
   let active = state.activeConversation;
   ctx.on('selection/changed', () => {

@@ -67,7 +67,7 @@ export function apply(ctx: Context) {
       Configuration,
       'example-notes',
     ),
-    { key: 'task-notes', metadata: { title: { en: 'Task notes', zh: '任务笔记' } } },
+    { id: 'task-notes', label: { en: 'Task notes', zh: '任务笔记' } },
   );
 }
 function Configuration({

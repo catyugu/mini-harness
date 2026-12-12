@@ -74,9 +74,10 @@ export function registerModelSettings(ctx: Context) {
     'providers',
   );
   ctx.miniSlots.register('settings.section', View, {
-    key: 'model',
+    id: 'model',
     order: 20,
-    metadata: { title: { en: 'Model', zh: '模型' }, icon: 'model' },
+    label: { en: 'Model', zh: '模型' },
+    metadata: { icon: 'model' },
   });
   if (!models.getSnapshot().models.some((model) => model.configured)) settings.open('model');
 }

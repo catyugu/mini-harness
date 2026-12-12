@@ -35,11 +35,11 @@ function registerControl(ctx: Context) {
     },
     'approval',
   );
-  ctx.miniSlots.register('conversation.composer', View, { key: 'approval', order: -100 });
+  ctx.miniSlots.register('conversation.composer', View, { id: 'approval', order: -100 });
 }
 
 function registerApprovals(ctx: Context) {
-  ctx.miniSlots.register('conversation.composer-header', approvalHeader(ctx), { key: 'approval' });
+  ctx.miniSlots.register('conversation.composer-header', approvalHeader(ctx), { id: 'approval' });
 }
 export default {
   inject: ['miniSelection', 'miniSessions', 'miniProjections', 'miniConfig', 'miniComposer', 'locale'],

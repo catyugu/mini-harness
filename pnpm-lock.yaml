@@ -711,6 +711,9 @@ importers:
 
   packages/client/ui-renderer:
     dependencies:
+      '@mini-harness/plugin-api':
+        specifier: workspace:*
+        version: link:../../plugins/plugin-api
       '@mini-harness/ui-slots':
         specifier: workspace:*
         version: link:../ui-slots

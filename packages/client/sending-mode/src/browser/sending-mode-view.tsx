@@ -29,5 +29,5 @@ export function registerSendingModeView(ctx: Context) {
     },
     'sending-mode',
   );
-  ctx.miniSlots.register('settings.general.item', Settings, { key: config.id });
+  ctx.miniSlots.register('settings.general.item', Settings, { id: config.id });
 }

@@ -25,10 +25,10 @@ function setup() {
 test('slot contributions survive replacement of their outlet owner and follow their caller Fiber', async () => {
   const ctx = setup();
   const contributor = ctx.inject(['miniSlots'], (caller) => {
-    caller.miniSlots.register('sidebar.actions', ViewA, { order: 20 });
+    caller.miniSlots.register('sidebar.actions', ViewA, { id: 'a', order: 20 });
   });
   await contributor;
-  const remove = ctx.miniSlots.register('sidebar.actions', ViewB, { order: 5 });
+  const remove = ctx.miniSlots.register('sidebar.actions', ViewB, { id: 'b', order: 5 });
 
   const outlet: SlotOutlet = ctx.miniSlots.outlet('sidebar.actions');
   const seen: number[] = [];
@@ -99,20 +99,20 @@ test('priority changes reset only the replaced instance and publish after revoca
   const ctx = setup();
   const slots = ctx.miniSlots;
   const outlet = slots.declare('sidebar.primary', 'list');
-  const removeA = slots.register('sidebar.primary', ViewA, { key: 'action', order: 5 });
-  const removeB = slots.register('sidebar.primary', ViewB, { order: 10 });
+  const removeA = slots.register('sidebar.primary', ViewA, { id: 'action', order: 5 });
+  const removeB = slots.register('sidebar.primary', ViewB, { id: 'other', order: 10 });
   const initial = outlet.getSnapshot();
   const [original, other] = initial;
   assert.ok(original && other);
   const notifications: boolean[] = [];
   const unsubscribe = outlet.subscribe(() => notifications.push(original.signal.aborted));
 
-  const removeIgnored = slots.register('sidebar.primary', ViewC, { key: 'action', priority: 1 });
+  const removeIgnored = slots.register('sidebar.primary', ViewC, { id: 'action', priority: 1 });
   assert.equal(outlet.getSnapshot(), initial);
   removeIgnored();
   assert.equal(outlet.getSnapshot(), initial);
   const removeReplacement = slots.register('sidebar.primary', ViewC, {
-    key: 'action',
+    id: 'action',
     order: 20,
     priority: -1,
   });
@@ -134,6 +134,43 @@ test('priority changes reset only the replaced instance and publish after revoca
   removeB();
   assert.deepEqual(notifications, [true, true]);
   assert.deepEqual(outlet.getSnapshot(), []);
+  await ctx.fiber.dispose();
+});
+
+test('a registration owns its child declarations and a conflict leaves the table unchanged', async () => {
+  const ctx = setup();
+  const slots = ctx.miniSlots;
+  const sections = slots.outlet('settings.section');
+  const preferences = slots.outlet('settings.general.item');
+  slots.register('settings.general.item', ViewA, { id: 'preference' });
+  slots.registerFactory('settings.section.view', ViewA, {
+    children: { 'settings.section': { kind: 'list' } },
+  });
+  assert.throws(
+    () =>
+      slots.register('settings.section', ViewB, {
+        id: 'bad',
+        children: { 'settings.general.item': { kind: 'list' }, 'settings.section': { kind: 'list' } },
+      }),
+    /Duplicate slot owner/,
+  );
+  assert.equal(preferences.kind, undefined);
+  assert.deepEqual(sections.getSnapshot(), []);
+  const remove = slots.register('settings.section', ViewB, {
+    id: 'general',
+    children: { 'settings.general.item': { kind: 'list' } },
+  });
+  const [preference] = preferences.getSnapshot();
+  assert.ok(preference);
+  const winner = slots.register('settings.section', ViewC, { id: 'general', priority: -1 });
+  assert.equal(sections.getSnapshot()[0]?.View, ViewC);
+  assert.equal(preferences.getSnapshot()[0], preference);
+  winner();
+  assert.equal(sections.getSnapshot()[0]?.View, ViewB);
+  remove();
+  assert.equal(preference.signal.aborted, true);
+  assert.equal(preferences.kind, undefined);
+  assert.deepEqual(preferences.getSnapshot(), []);
   await ctx.fiber.dispose();
 });
 

@@ -231,7 +231,7 @@ test('binds committed views, selects snapshots and inherits child slot lifetimes
           id: 2,
           key: 'child',
           signal: new AbortController().signal,
-          children: [],
+          children: {},
           View: ({ signal }: { signal: AbortSignal }) => {
             descendant = signal;
             return null;
@@ -249,7 +249,7 @@ test('binds committed views, selects snapshots and inherits child slot lifetimes
           id: 1,
           key: 'parent',
           signal: ancestor.signal,
-          children: ['dialog.root'],
+          children: { 'dialog.root': { kind: 'list' } },
           View: () => createElement(Slot, { outlet: child, composition }),
         },
       ];
@@ -275,8 +275,8 @@ test('binds committed views, selects snapshots and inherits child slot lifetimes
         name: 'conversation.record',
         kind: 'keyed',
         getSnapshot: () => [
-          { id: 3, key: 'wildcard', children: [], signal: lifetime.signal, View: () => 'Wildcard' },
-          { id: 4, key: 'exact', children: [], signal: lifetime.signal, View: () => 'Exact' },
+          { id: 3, key: 'wildcard', children: {}, signal: lifetime.signal, View: () => 'Wildcard' },
+          { id: 4, key: 'exact', children: {}, signal: lifetime.signal, View: () => 'Exact' },
         ],
         subscribe: () => () => {},
       };
@@ -302,7 +302,7 @@ test('binds committed views, selects snapshots and inherits child slot lifetimes
         {
           id: 5,
           key: 'picker',
-          children: [],
+          children: {},
           signal: factoryLifetime.signal,
           View: ({
             signal,
@@ -491,7 +491,7 @@ test('keeps bound record and message-footer views across History re-renders', as
                 children: kind + ':' + clicks,
               });
             }, 'common');
-            ctx.miniSlots.register(slot, View, { key });
+            ctx.miniSlots.register(slot, View, kind === 'footer' ? { id: key } : { key });
           }
           probe('conversation.message-footer', 'footer', 'binding-probe');
           probe('conversation.record', 'record', 'binding-probe:progress');

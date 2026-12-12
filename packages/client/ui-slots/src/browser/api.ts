@@ -44,13 +44,15 @@ export type SlotRenderOwner<N extends SlotName> = Omit<
   'signal' | keyof PropsRenderSlots | keyof PropsRenderFactorySlots
 >;
 export type SlotMetadata<N extends SlotName> = SlotMap[N] extends { metadata?: infer M } ? M : never;
-export type SlotChildren = readonly SlotName[] | (() => readonly SlotName[]);
+export type SlotDeclarations = { [K in SlotName]?: { kind: SlotMap[K]['kind'] } };
 export interface SlotView<P extends object = SlotViewProps, M = never> {
   id: number;
   key: string;
   signal: AbortSignal;
-  children: SlotChildren;
+  children: SlotDeclarations;
   metadata?: M;
+  label?: LocalizedText;
+  registrant?: string;
   View: ComponentType<P>;
 }
 export interface SlotOutlet<
@@ -61,15 +63,20 @@ export interface SlotOutlet<
   readonly kind: SlotKind | undefined;
 }
 export type SlotOptions<N extends SlotName = SlotName> = {
-  children?: SlotChildren;
+  children?: SlotDeclarations;
   order?: number;
   /** Lower priority wins within a cell. Equal priorities conflict. */
   priority?: number;
 } & Pick<SlotMap[N], 'metadata' & keyof SlotMap[N]> &
-  (SlotMap[N]['kind'] extends 'keyed' ? { key: string } : { key?: string });
+  (SlotMap[N]['kind'] extends 'list'
+    ? { id: string; label?: LocalizedText }
+    : SlotMap[N]['kind'] extends 'keyed'
+      ? { key: string }
+      : { key?: string });
 
 export interface RenderSlotOptions {
   entryKey?: string | readonly string[];
+  only?: string;
   signal?: AbortSignal;
   fallback?: ReactNode;
   place?(items: readonly ReactElement[]): ReactNode;
@@ -147,21 +154,20 @@ declare module 'mini-harness/cordis' {
       register<N extends SlotName>(
         name: N,
         view: ComponentType<SlotComponentPropsOf<N>>,
-        ...options: SlotMap[N]['kind'] extends 'keyed'
+        ...options: SlotMap[N]['kind'] extends 'keyed' | 'list'
           ? [options: SlotOptions<N>]
           : [options?: SlotOptions<N>]
       ): () => void;
       registerFactory<N extends FactoryName>(
         name: N,
         view: ComponentType<FactoryComponentPropsOf<N>>,
-        options?: { children?: SlotChildren },
+        options?: { children?: SlotDeclarations },
       ): () => void;
       /** Bindings own injected resources; the second argument supplies the stable view lifetime. */
       bind<P extends object, I extends Injection, N extends LocaleNamespace>(
         inject: (owner: P, viewSignal: AbortSignal) => I,
         View: ComponentType<P & BoundProps<I> & PropsLocale<N> & PropsRenderSlots & PropsRenderFactorySlots>,
         namespace: N,
-        children?: SlotChildren,
       ): FunctionComponent<P>;
       installLocale(locale: LocaleFace): void;
     };

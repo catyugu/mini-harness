@@ -83,10 +83,6 @@ export function registerComposer(ctx: Context) {
   const report = (error: unknown) => ctx.emit('conversation/feedback', error);
 
   const slots = ctx.miniSlots;
-  slots.declare('conversation.composer-policy', 'single');
-  slots.declare('conversation.composer-primary', 'single');
-  slots.declare('conversation.composer-submit', 'single');
-  slots.declare('conversation.composer', 'list');
   const input = { current: null as HTMLInputElement | null };
   const openAttachments = () => input.current?.click();
   slots.register(
@@ -96,7 +92,7 @@ export function registerComposer(ctx: Context) {
       ({ openAttachments, t }) => <Button icon="attach" label={t('attachFiles')} onClick={openAttachments} />,
       'conversation',
     ),
-    { key: 'attachments', order: -10 },
+    { id: 'attachments', order: -10 },
   );
   slots.register(
     'conversation.composer-submit',
@@ -352,12 +348,12 @@ export function registerComposer(ctx: Context) {
     ),
     {
       key: 'composer',
-      children: [
-        'conversation.composer-policy',
-        'conversation.composer-primary',
-        'conversation.composer-submit',
-        'conversation.composer',
-      ],
+      children: {
+        'conversation.composer-policy': { kind: 'single' },
+        'conversation.composer-primary': { kind: 'single' },
+        'conversation.composer-submit': { kind: 'single' },
+        'conversation.composer': { kind: 'list' },
+      },
     },
   );
 }

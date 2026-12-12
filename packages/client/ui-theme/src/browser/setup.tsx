@@ -45,6 +45,6 @@ function setup(ctx: Context) {
     },
     'theme',
   );
-  ctx.miniSlots.register('settings.general.item', View, { key: configuration.id, order: -10 });
+  ctx.miniSlots.register('settings.general.item', View, { id: configuration.id, order: -10 });
 }
 export default { inject: ['miniSlots', 'miniConfig', 'locale'], apply: setup };

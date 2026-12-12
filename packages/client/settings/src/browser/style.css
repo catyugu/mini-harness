@@ -23,8 +23,6 @@
 .settings-scroll {
   overflow: auto;
   padding: 8px clamp(14px, 2.8vw, 25px) max(18px, env(safe-area-inset-bottom));
-}
-.settings-scroll {
   min-height: 0;
   overscroll-behavior: contain;
 }
@@ -94,6 +92,7 @@
   }
   .settings-nav {
     border: 0;
+    padding-inline: 10px;
   }
   .settings-back {
     display: inline-flex;
@@ -101,11 +100,6 @@
     gap: 5px;
     align-self: flex-start;
     margin: 4px 12px 0;
-  }
-}
-@media (max-width: 560px) {
-  .settings-nav {
-    padding-inline: 10px;
   }
 }
 .settings-back svg {

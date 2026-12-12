@@ -50,6 +50,13 @@ test('settings apply theme and context defaults and restore them after reload', 
   const threshold = dialog.getByRole('spinbutton', { name: 'Trigger threshold (%)' });
   const summary = dialog.getByRole('button', { name: 'Summary model' });
   await expect(threshold).toHaveValue('80');
+  await threshold.fill('95');
+  await dialog.getByRole('button', { name: 'All settings' }).click();
+  await settingsSection(page, 'General').click();
+  await expect(threshold).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'All settings' }).click();
+  await settingsSection(page, 'Context').click();
+  await expect(threshold).toHaveValue('80');
   await threshold.fill('90');
   await autoCompact.uncheck();
   await summary.click();

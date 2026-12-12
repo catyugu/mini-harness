@@ -636,7 +636,7 @@ export function sessionNavigation(ctx: Context) {
       },
       'conversation',
     ),
-    { key: 'conversation-navigation' },
+    { id: 'conversation-navigation' },
   );
 }
 

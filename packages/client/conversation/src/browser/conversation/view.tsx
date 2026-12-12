@@ -29,11 +29,6 @@ export function mountConversationLayout(ctx: Context) {
       'conversation',
     ),
   );
-  slots.declare('workspace.welcome', 'single');
-  slots.declare('conversation.history', 'single');
-  slots.declare('conversation.composer-header', 'list');
-  slots.declare('conversation.composer-view', 'single');
-  slots.declare('conversation.composer-footer', 'list');
   const report = (error: unknown) => ctx.emit('conversation/feedback', error);
 
   let feedback: unknown;
@@ -121,13 +116,13 @@ export function mountConversationLayout(ctx: Context) {
     ),
     {
       key: ctx.miniPages.mainKey,
-      children: [
-        'workspace.welcome',
-        'conversation.history',
-        'conversation.composer-header',
-        'conversation.composer-view',
-        'conversation.composer-footer',
-      ],
+      children: {
+        'workspace.welcome': { kind: 'single' },
+        'conversation.history': { kind: 'single' },
+        'conversation.composer-header': { kind: 'list' },
+        'conversation.composer-view': { kind: 'single' },
+        'conversation.composer-footer': { kind: 'list' },
+      },
     },
   );
 }

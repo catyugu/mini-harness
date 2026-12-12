@@ -446,7 +446,7 @@ function setup(ctx: Context) {
       },
       'background',
     ),
-    { key: 'tasks' },
+    { id: 'tasks' },
   );
 
   const Receipt = slots.bind(

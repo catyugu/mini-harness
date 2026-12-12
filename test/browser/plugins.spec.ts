@@ -5,7 +5,7 @@ import { join, resolve } from 'node:path';
 import { writeJson } from '@mini-harness/platform/json';
 import { addWebProfileEntries, browserTest as test, settingsSection, openApp } from '../support/browser.ts';
 
-test('plugin settings keep their identity when renamed and disappear on disable', async ({
+test('plugin settings share a page across surfaces and release inactive occurrences', async ({
   page,
   launch,
 }) => {
@@ -29,15 +29,39 @@ export function apply(ctx) {
     open: () => ctx.miniSettings.open('example'),
   }), function Open({ open, t }) {
     return jsx(ui.Button, { children: t('open'), onClick: open });
-  }, 'example'));
-  ctx.miniSlots.register('settings.section', ctx.miniSlots.bind(() => ({
-    translate: () => ctx.locale.setLocale('zh'),
-  }), function Preferences({ translate, t }) {
+  }, 'example'), { id: 'open-example-settings' });
+  const stats = { acquired: 0, released: 0, subscribed: 0 };
+  globalThis.__settingsOccurrences = stats;
+  const observed = {
+    getSnapshot: () => 'Accepted name',
+    subscribe() {
+      stats.subscribed++;
+      return () => { stats.subscribed--; };
+    },
+  };
+  const Preferences = ctx.miniSlots.bind((owner) => {
+    stats.acquired++;
+    owner.signal.addEventListener('abort', () => { stats.released++; }, { once: true });
+    return {
+      hooks: { observed },
+      translate: () => ctx.locale.setLocale('zh'),
+      replace: () => {
+        const restore = ctx.miniSlots.register('settings.section', () =>
+          jsx(ui.Button, { onClick: () => restore(), children: 'Restore example page' }),
+          { id: 'example', priority: -1, label: 'Replacement settings', order: 50 });
+      },
+    };
+  }, function Preferences({ useObserved, close, replace, translate, t }) {
+    const accepted = useObserved(value => value);
     return jsxs('div', { children: [
-      jsxs('label', { className: 'ui-field', children: [jsx('span', { children: t('displayName') }), jsx('input', { 'data-example-name': '' })] }),
+      jsxs('label', { className: 'ui-field', children: [jsx('span', { children: t('displayName') }), jsx('input', { defaultValue: accepted })] }),
       jsx(ui.Button, { onClick: translate, children: t('translate') }),
+      jsx(ui.Button, { onClick: replace, children: 'Replace example page' }),
+      jsx(ui.Button, { onClick: close, children: 'Leave example page' }),
     ] });
-  }, 'example'), { key: 'example', metadata: { title: { en: 'Example settings', zh: '示例设置' } } });
+  }, 'example');
+  ctx.miniSlots.register('settings.section', Preferences,
+    { id: 'example', label: { en: 'Example settings', zh: '示例设置' }, order: 50 });
 }
 `,
       );
@@ -83,19 +107,70 @@ export function apply(ctx) {
   for (const plugin of plugins.filter(({ external }) => !external))
     expect(english(plugin.description)).not.toMatch(/^\s*$|^mini-harness\//);
 
-  const entry = page.getByRole('button', { name: 'Open example settings' });
-  await entry.click();
-  const input = page.getByRole('textbox', { name: 'Display name' });
+  const occurrences = () =>
+    page.evaluate(() => Reflect.get(globalThis, '__settingsOccurrences') as Record<string, number>);
+  await expect.poll(occurrences).toEqual({ acquired: 0, released: 0, subscribed: 0 });
+  const dialog = page.getByRole('dialog');
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await expect(dialog.getByRole('button', { name: /^Theme:/ })).toBeVisible();
+  await expect.poll(occurrences).toEqual({ acquired: 0, released: 0, subscribed: 0 });
+  await settingsSection(page, 'Example settings').click();
+  const input = dialog.getByRole('textbox', { name: 'Display name' });
+  await expect(input).toHaveValue('Accepted name');
+  await expect.poll(occurrences).toEqual({ acquired: 1, released: 0, subscribed: 1 });
+  await input.fill('Discard this draft');
+  await settingsSection(page, 'General').click();
+  await expect(input).toHaveCount(0);
+  await expect.poll(occurrences).toEqual({ acquired: 1, released: 1, subscribed: 0 });
+
+  await settingsSection(page, 'Example settings').click();
+  await expect(input).toHaveValue('Accepted name');
   await input.fill('Keep this draft');
-  await page.getByRole('button', { name: 'Translate section' }).click();
+  await dialog.getByRole('button', { name: 'Translate section' }).click();
   await expect(settingsSection(page, '示例设置', '设置分类')).toHaveAttribute('aria-current', 'page');
-  await expect(page.getByRole('textbox', { name: '显示名称' })).toHaveValue('Keep this draft');
-  await page.getByRole('button', { name: '关闭设置' }).click();
+  await expect(dialog.getByRole('textbox', { name: '显示名称' })).toHaveValue('Keep this draft');
+  await expect.poll(occurrences).toEqual({ acquired: 2, released: 1, subscribed: 1 });
+  await dialog.getByRole('button', { name: 'Replace example page' }).click();
+  await expect(settingsSection(page, 'Replacement settings', '设置分类')).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  await expect.poll(occurrences).toEqual({ acquired: 2, released: 2, subscribed: 0 });
+  await dialog.getByRole('button', { name: 'Restore example page' }).click();
+  await expect(dialog.getByRole('textbox', { name: '显示名称' })).toHaveValue('Accepted name');
+  await expect.poll(occurrences).toEqual({ acquired: 3, released: 2, subscribed: 1 });
+  await dialog.getByRole('button', { name: 'Leave example page' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect.poll(occurrences).toEqual({ acquired: 3, released: 3, subscribed: 0 });
+
   await page.getByRole('button', { name: '浏览插件' }).click();
-  await page.getByRole('switch', { name: 'Ui Example', exact: true }).uncheck();
-  await expect(page.getByRole('button', { name: '打开示例设置' })).toHaveCount(0);
-  await page.getByRole('button', { name: '设置', exact: true }).click();
+  await page.locator('button[data-plugin-row="ui-example-group/ui-example"]').click();
+  await expect(page.getByRole('textbox', { name: '显示名称' })).toHaveValue('Accepted name');
+  await expect.poll(occurrences).toEqual({ acquired: 4, released: 3, subscribed: 1 });
+  await page.getByRole('button', { name: 'Leave example page' }).click();
+  const toggle = page.getByRole('switch', { name: 'Ui Example', exact: true });
+  await expect(toggle).toBeVisible();
+  await expect.poll(occurrences).toEqual({ acquired: 4, released: 4, subscribed: 0 });
+  const openExample = page.getByRole('button', { name: '打开示例设置' });
+  await openExample.click();
+  const translatedInput = dialog.getByRole('textbox', { name: '显示名称' });
+  await expect(translatedInput).toHaveValue('Accepted name');
+  await translatedInput.focus();
+  const disabled = await page.request.patch(host.url + '/api/settings', {
+    headers: { Authorization: 'Bearer ' + host.token },
+    data: { patches: [{ id: 'ui-example', disabled: true }] },
+  });
+  expect(disabled.ok()).toBe(true);
   await expect(settingsSection(page, '示例设置', '设置分类')).toHaveCount(0);
+  const general = settingsSection(page, '通用', '设置分类');
+  await expect(general).toHaveAttribute('aria-current', 'page');
+  await expect(general).toBeFocused();
+  await expect.poll(occurrences).toEqual({ acquired: 5, released: 5, subscribed: 0 });
+  await dialog.getByRole('button', { name: '关闭设置' }).click();
+  await toggle.check();
+  await openExample.click();
+  await expect(dialog.getByRole('textbox', { name: '显示名称' })).toHaveValue('Accepted name');
+  await expect.poll(occurrences).toEqual({ acquired: 1, released: 0, subscribed: 1 });
 });
 
 test('a failed browser plugin reports the saved state and can be retried', async ({ page, launch }) => {
@@ -139,7 +214,7 @@ export const provide = ["retryFixture"];
             document.body.dataset.retryEffect = 'released';
           };
         });
-        ctx.miniSlots.register('conversation.composer', () => jsx('button', { children: state.label }));
+        ctx.miniSlots.register('conversation.composer', () => jsx('button', { children: state.label }), { id: 'retry-ui' });
         if (!config.ready) throw new Error('Not ready');
         ctx.provide('retryFixture', state);
       };
@@ -156,7 +231,7 @@ import { Button } from 'mini-harness/ui-components';
 export const inject = ['miniSlots', 'retryFixture'];
 export function apply(ctx) {
   const source = ctx.retryFixture;
-  ctx.miniSlots.register('sidebar.actions', () => jsx(Button, { children: 'Depends on ' + source.label }));
+  ctx.miniSlots.register('sidebar.actions', () => jsx(Button, { children: 'Depends on ' + source.label }), { id: 'retry-dependent' });
   ctx.effect(() => () => {
     document.body.dataset.retryDependent = source.active ? 'released first' : 'released late';
   });
@@ -227,7 +302,7 @@ export function apply(ctx) {
       };
     }, [signal]);
     return jsx(Button, { variant: 'quiet', children: 'Replacement conversation' });
-  }, { key: 'new-conversation', priority: -1 });
+  }, { id: 'new-conversation', priority: -1 });
 }
 `,
       );

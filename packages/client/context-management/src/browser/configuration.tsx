@@ -45,9 +45,10 @@ function setup(ctx: Context) {
     'context-settings',
   );
   ctx.miniSlots.register('settings.section', View, {
-    key: 'context',
+    id: 'context',
     order: 40,
-    metadata: { title: { en: 'Context', zh: '上下文' }, icon: 'file-text' },
+    label: { en: 'Context', zh: '上下文' },
+    metadata: { icon: 'file-text' },
   });
 }
 export default { inject: ['miniSlots', 'miniModels', 'miniConfig', 'locale'], apply: setup };

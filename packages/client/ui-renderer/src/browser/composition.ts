@@ -1,7 +1,7 @@
 import { createContext, useLayoutEffect, useState } from 'react';
-import type { SlotChildren } from '@mini-harness/ui-slots/browser/api';
+import type { SlotDeclarations } from '@mini-harness/ui-slots/browser/api';
 
-export const ChildSlots = createContext<{ children: SlotChildren; signal: AbortSignal } | undefined>(
+export const ChildSlots = createContext<{ children: SlotDeclarations; signal: AbortSignal } | undefined>(
   undefined,
 );
 

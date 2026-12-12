@@ -1,33 +1,57 @@
 import type { ComponentType } from 'react';
+import type { LocalizedText } from '@mini-harness/plugin-api/descriptor';
 import { createNotifier } from '@mini-harness/ui-runtime/observable';
-import type { SlotChildren, SlotKind, CompositionName, SlotOutlet, SlotView, SlotViewProps } from './api.ts';
+import type {
+  SlotDeclarations,
+  SlotKind,
+  SlotName,
+  CompositionName,
+  SlotOutlet,
+  SlotView,
+  SlotViewProps,
+} from './api.ts';
 
 type View = ComponentType<SlotViewProps>;
-type SlotKey = string | View;
 type Entry = {
   View: View;
-  cell: SlotKey;
+  key?: string;
+  id?: string;
+  registrant?: string;
+  label?: LocalizedText;
   priority: number;
   order: number;
-  children: SlotChildren;
+  children: SlotDeclarations;
   metadata?: unknown;
 };
 type Selected = SlotView<SlotViewProps, unknown>;
 type RegistrationOptions = {
   key?: string;
+  id?: string;
+  label?: LocalizedText;
   priority?: number;
   order?: number;
-  children?: SlotChildren;
+  children?: SlotDeclarations;
   metadata?: unknown;
 };
 
 /** One ledger; single slots have one cell, list and keyed slots have one cell per key. */
 function select(entries: readonly Entry[], kind: SlotKind | undefined) {
-  const cells = new Map<SlotKey, number>();
+  const cells = new Map<string | undefined, number>();
   const winners: Entry[] = [];
   for (const entry of [...entries].sort((a, b) => a.priority - b.priority)) {
-    if (kind === 'keyed' && typeof entry.cell !== 'string') throw new Error('Missing keyed contribution key');
-    const cell = kind === 'single' || kind === 'factory' ? '' : entry.cell;
+    let cell: string | undefined;
+    switch (kind) {
+      case 'keyed':
+        if (typeof entry.key !== 'string') throw new Error('Missing keyed contribution key');
+        cell = entry.key;
+        break;
+      case 'list':
+        if (typeof entry.id !== 'string') throw new Error('Missing list contribution id');
+        cell = entry.id;
+        break;
+      case undefined:
+        continue;
+    }
     const previous = cells.get(cell);
     if (previous === entry.priority) throw new Error('Conflicting contribution priority: ' + String(cell));
     if (previous === undefined) winners.push(entry);
@@ -71,14 +95,16 @@ class SlotRecord implements SlotOutlet<SlotViewProps, unknown> {
       const previous = this.active.get(entry);
       if (previous) return previous.view;
       const lifetime = new AbortController();
-      const { View, cell, children, metadata } = entry;
+      const { View, key, id, children, metadata, registrant, label } = entry;
       const view = {
         id: this.nextId(),
-        key: typeof cell === 'string' ? cell : '',
+        key: (this.kind === 'list' ? id : key) ?? '',
         View,
         signal: lifetime.signal,
         children,
         ...(metadata === undefined ? {} : { metadata }),
+        ...(registrant === undefined ? {} : { registrant }),
+        ...(label === undefined ? {} : { label }),
       };
       this.active.set(entry, { view, lifetime });
       return view;
@@ -87,12 +113,6 @@ class SlotRecord implements SlotOutlet<SlotViewProps, unknown> {
       return;
     this.snapshot = next;
     this.notify();
-  }
-
-  replace(entries: readonly Entry[]) {
-    const selected = select(entries, this.kind);
-    this.entries = entries;
-    if (this.declaration) this.update(selected);
   }
 }
 
@@ -137,21 +157,41 @@ export class SlotCore {
     name: CompositionName,
     View: ComponentType<P>,
     option?: RegistrationOptions,
+    registrant?: string,
   ) {
     if (typeof View !== 'function' && (!View || typeof View !== 'object' || !('$$typeof' in View)))
       throw new Error('Invalid slot component: ' + name);
     const record = this.record(name);
+    const children = Object.entries(option?.children ?? {}) as [SlotName, { kind: SlotKind }][];
+    const declarations = children.map(([child, declaration]) => {
+      const outlet = this.record(child);
+      if (outlet === record || outlet.declaration) throw new Error('Duplicate slot owner: ' + child);
+      select(outlet.entries, declaration.kind);
+      return { outlet, declaration };
+    });
     const entry: Entry = {
       View: View as View,
-      cell: option?.key ?? (View as View),
+      ...(option?.key === undefined ? {} : { key: option.key }),
+      ...(option?.id === undefined ? {} : { id: option.id }),
+      ...(registrant === undefined ? {} : { registrant }),
       priority: option?.priority ?? 0,
       order: option?.order ?? 0,
-      children: option?.children ?? [],
+      children: option?.children ?? {},
+      ...(option?.label === undefined ? {} : { label: option.label }),
       ...(option?.metadata === undefined ? {} : { metadata: option.metadata }),
     };
-    record.replace([...record.entries, entry]);
+    const next = [...record.entries, entry];
+    const selected = select(next, record.kind);
+    record.entries = next;
+    for (const { outlet, declaration } of declarations) outlet.declaration = declaration;
+    record.update(selected);
+    for (const { outlet } of declarations) outlet.update(select(outlet.entries, outlet.kind));
     return () => {
-      if (record.entries.includes(entry)) record.replace(record.entries.filter((item) => item !== entry));
+      if (!record.entries.includes(entry)) return;
+      record.entries = record.entries.filter((item) => item !== entry);
+      for (const { outlet } of declarations) delete outlet.declaration;
+      record.update(select(record.entries, record.kind));
+      for (const { outlet } of declarations) outlet.update(select(outlet.entries, outlet.kind));
     };
   }
 }

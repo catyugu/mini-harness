@@ -192,7 +192,7 @@ function setup(ctx: Context) {
     },
     'questions',
   );
-  ctx.miniSlots.register('conversation.composer-header', View, { key: 'questions' });
+  ctx.miniSlots.register('conversation.composer-header', View, { id: 'questions' });
   const QuestionStatus = ctx.miniSlots.bind(
     (_owner: ToolPartProps) => ({
       hooks: { questions: store },

@@ -30,7 +30,7 @@ const setup = (ctx: Context) => {
         ) : null,
       'sessionHelper',
     ),
-    { key: 'session-helper:copy', order: 10 },
+    { id: 'session-helper:copy', order: 10 },
   );
   slots.register(
     'conversation.message-footer',
@@ -58,7 +58,7 @@ const setup = (ctx: Context) => {
         ) : null,
       'sessionHelper',
     ),
-    { key: 'session-helper:edit', order: 20 },
+    { id: 'session-helper:edit', order: 20 },
   );
   slots.register(
     'conversation.message-footer',
@@ -88,7 +88,7 @@ const setup = (ctx: Context) => {
         ) : null,
       'sessionHelper',
     ),
-    { key: 'session-helper:fork', order: 30 },
+    { id: 'session-helper:fork', order: 30 },
   );
 };
 

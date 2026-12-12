@@ -92,7 +92,7 @@ export async function apply(ctx: Context) {
       },
       'example-panel',
     ),
-    { key: 'browser-panel', metadata: { title: { en: 'Browser panel', zh: '浏览器面板' } } },
+    { id: 'browser-panel', label: { en: 'Browser panel', zh: '浏览器面板' } },
   );
   ctx.miniSlots.register(
     'conversation.message-footer',
@@ -111,6 +111,6 @@ export async function apply(ctx: Context) {
       },
       'example-panel',
     ),
-    { key: id + ':use-message' },
+    { id: id + ':use-message' },
   );
 }

@@ -30,15 +30,7 @@ function setup(ctx: Context) {
   const tabs = createRightTabs((focus): void => layout.panelChanged(focus), ctx);
   const layout = createLayout(tabs, ctx.fiber.signal, (error) => ctx.logger.error(error));
   const slotRegistry = ctx.miniSlots;
-  slotRegistry.declare('sidebar.primary', 'list');
-  slotRegistry.declare('sidebar.actions', 'list');
-  slotRegistry.declare('sidebar.navigation', 'list');
-  slotRegistry.declare('sidebar.footer', 'list');
-  slotRegistry.declare('header.actions', 'list');
-  slotRegistry.declare('header.context', 'list');
-  slotRegistry.declare('header.title', 'single');
-  const mainOutlet = slotRegistry.declare('main', 'keyed');
-  slotRegistry.declare('dialog.root', 'list');
+  const mainOutlet = slotRegistry.outlet('main');
   let active: string | undefined;
   const { subscribe, notify } = createNotifier(ctx.fiber.signal, (error) => ctx.logger.error(error));
   const hasPage = (id: string) => mainOutlet.getSnapshot().some((view) => view.key === id);
@@ -64,7 +56,7 @@ function setup(ctx: Context) {
     caller: Context,
     id: string,
     View: ComponentType<PageViewProps>,
-    title?: LocalizedText,
+    title: LocalizedText,
   ) {
     if (!id) throw new Error('A page requires an id');
     const PageView = caller.miniSlots.bind(
@@ -76,28 +68,16 @@ function setup(ctx: Context) {
       }: SlotViewProps & PropsLocale<'layout'> & { active: boolean }) {
         const ref = useRef<HTMLElement>(null);
         useLayoutEffect(() => {
-          if (!active) return;
-          if (title) ref.current?.focus();
-          else ref.current?.querySelector<HTMLElement>('[tabindex="-1"]')?.focus();
+          if (active) ref.current?.focus();
         }, [active, title]);
         return (
-          <section
-            className={title ? 'plugin-page ui-content-width' : 'ui-contents'}
-            tabIndex={title ? -1 : undefined}
-            ref={ref}
-          >
-            {title ? (
-              <>
-                <header>
-                  <h1>{text(title)}</h1>
-                </header>
-                <div className="plugin-page-body">
-                  <View signal={signal} />
-                </div>
-              </>
-            ) : (
+          <section className="plugin-page ui-content-width" tabIndex={-1} ref={ref}>
+            <header>
+              <h1>{text(title)}</h1>
+            </header>
+            <div className="plugin-page-body">
               <View signal={signal} />
-            )}
+            </div>
           </section>
         );
       },
@@ -110,10 +90,6 @@ function setup(ctx: Context) {
     getSnapshot: () => active,
     subscribe,
     open: selectPage,
-    register(id: string, View: ComponentType<PageViewProps>) {
-      const caller = Service.caller(this);
-      return registerPage(caller, id, View);
-    },
     contribute(id: string, { View, title, order }: PageContribution) {
       const caller = Service.caller(this);
       return caller.effect(function* () {
@@ -139,12 +115,13 @@ function setup(ctx: Context) {
           'layout',
         );
         yield caller.miniSlots.register('sidebar.actions', ButtonView, {
-          key: 'page:' + id,
+          id: 'page:' + id,
           ...(order === undefined ? {} : { order }),
         });
       });
     },
   };
+  let nextDialogId = 0;
   const dialogs = {
     confirm: registerConfirmations(ctx),
     create<T>(title: LocalizedText, View: ComponentType<DialogViewProps<T>>, className?: string) {
@@ -187,7 +164,7 @@ function setup(ctx: Context) {
         },
         'layout',
       );
-      const release = caller.miniSlots.register('dialog.root', Dialog);
+      const release = caller.miniSlots.register('dialog.root', Dialog, { id: 'dialog:' + nextDialogId++ });
 
       const dispose = caller.effect(() => () => {
         registration.abort();
@@ -437,19 +414,19 @@ function setup(ctx: Context) {
   );
   ctx.miniSlots.register('app.root', AppFrame, {
     key: 'layout',
-    children: [
-      'sidebar.primary',
-      'sidebar.actions',
-      'sidebar.navigation',
-      'sidebar.footer',
-      'header.title',
-      'header.actions',
-      'header.context',
-      'main',
-      'dialog.root',
-      'panel.tab',
-      'panel.tab.title',
-    ],
+    children: {
+      'sidebar.primary': { kind: 'list' },
+      'sidebar.actions': { kind: 'list' },
+      'sidebar.navigation': { kind: 'list' },
+      'sidebar.footer': { kind: 'list' },
+      'header.title': { kind: 'single' },
+      'header.actions': { kind: 'list' },
+      'header.context': { kind: 'list' },
+      main: { kind: 'keyed' },
+      'dialog.root': { kind: 'list' },
+      'panel.tab': { kind: 'keyed' },
+      'panel.tab.title': { kind: 'keyed' },
+    },
   });
 }
 

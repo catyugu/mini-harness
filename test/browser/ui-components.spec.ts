@@ -47,7 +47,7 @@ export function apply(ctx) {
         jsx(Details, { signal }, 'details'),
       ] }),
     });
-  });
+  }, { id: 'primitive-fixture' });
 }
 
 `,

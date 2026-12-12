@@ -75,8 +75,7 @@ type OutletProps<P extends object> = {
 
 export function Slot<P extends object = SlotViewProps & Composition>(props: OutletProps<P>) {
   const permitted = useContext(ChildSlots);
-  const children = typeof permitted?.children === 'function' ? permitted.children() : permitted?.children;
-  if (children && !children.some((name) => name === props.outlet.name))
+  if (permitted && !Object.hasOwn(permitted.children, props.outlet.name))
     throw new Error('Undeclared child slot: ' + props.outlet.name);
   return <Outlet {...props} />;
 }
@@ -124,6 +123,7 @@ function Outlet<P extends object>({
   owner,
   composition,
   entryKey = '',
+  only,
   signal,
   fallback,
   place,
@@ -139,7 +139,9 @@ function Outlet<P extends object>({
   if (factory && views.length && ancestors.has(outlet.name))
     throw new Error('Recursive render of factory: ' + outlet.name);
   let selected = views;
-  if (outlet.kind === 'keyed') {
+  if (outlet.kind === 'list' && only !== undefined) {
+    selected = views.filter((entry) => entry.key === only);
+  } else if (outlet.kind === 'keyed') {
     const keys = typeof entryKey === 'string' ? [entryKey] : entryKey;
     selected = [];
     for (const key of keys) {

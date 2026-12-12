@@ -454,7 +454,7 @@ function setup(ctx: Context) {
     },
     'preview',
   );
-  ctx.miniSlots.register('dialog.root', Dialog, { key: 'file-preview' });
+  ctx.miniSlots.register('dialog.root', Dialog, { id: 'file-preview' });
 
   function open(resource: PreviewResource, owner?: string) {
     if (lifetime.aborted) return;

@@ -141,7 +141,6 @@ export default {
     ctx.locale.register('tools', { en, zh });
     ctx.provide('miniToolLabels', Service.track(new ToolLabels(ctx)));
     const slots = ctx.miniSlots;
-    slots.declare('conversation.tool-view', 'keyed');
     slots.registerFactory(
       'conversation.tool-card',
       slots.bind((_owner: FactoryComponentPropsOf<'conversation.tool-card'>) => ({}), ToolCard, 'tools'),
@@ -160,7 +159,7 @@ export default {
           fallback: renderFactorySlot('conversation.tool-card', owner),
         });
       },
-      { key: toolRecordOwner + ':*', children: ['conversation.tool-view'] },
+      { key: toolRecordOwner + ':*', children: { 'conversation.tool-view': { kind: 'keyed' } } },
     );
   },
 };

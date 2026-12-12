@@ -142,7 +142,7 @@ const setup = (ctx: Context) => {
     },
     'subagents',
   );
-  ctx.miniSlots.register('header.context', Ancestors, { key: 'parent-conversations' });
+  ctx.miniSlots.register('header.context', Ancestors, { id: 'parent-conversations' });
 
   const View = ctx.miniSlots.bind(
     (_owner: SlotViewProps) => ({ hooks, select }),
@@ -222,7 +222,7 @@ const setup = (ctx: Context) => {
     },
     'subagents',
   );
-  ctx.miniSlots.register('header.actions', View, { key: 'subagents' });
+  ctx.miniSlots.register('header.actions', View, { id: 'subagents' });
   registerChildToolViews(ctx);
 };
 export default {

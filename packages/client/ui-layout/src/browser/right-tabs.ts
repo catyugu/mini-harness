@@ -89,8 +89,6 @@ export function createRightTabs(panelChanged: (focus: boolean) => void, ctx: Con
   const signal = ctx.fiber.signal;
   const states = new Map<string, PanelTabs>();
   const types = new Map<string, Omit<RightTabType<unknown>, 'View' | 'Title'>>();
-  ctx.miniSlots.declare('panel.tab', 'keyed');
-  ctx.miniSlots.declare('panel.tab.title', 'keyed');
   const entries = new Map<string, RightPanelEntry>();
   let scope: string | undefined;
   let emptyOpen = false;

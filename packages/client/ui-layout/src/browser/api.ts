@@ -85,7 +85,6 @@ declare module 'mini-harness/cordis' {
       getSnapshot(): string | undefined;
       subscribe(listener: () => void): () => void;
       open(id?: string): void;
-      register(id: string, View: ComponentType<PageViewProps>): () => void;
       contribute(id: string, entry: PageContribution): () => void;
     };
     miniTabs: RightTabsPort & {

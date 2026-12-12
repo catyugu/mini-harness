@@ -1,6 +1,6 @@
 import './style.css';
-import type { SlotViewProps, TranslateNS } from '@mini-harness/ui-slots/browser/api';
-import { useLayoutEffect, useRef, useState } from 'react';
+import type { SlotComponentPropsOf, SlotViewProps, TranslateNS } from '@mini-harness/ui-slots/browser/api';
+import { Fragment, useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { remoteCall } from '@mini-harness/ui-runtime/remote';
 import type { Context } from 'mini-harness/cordis';
 import type { PluginMetadata } from '@mini-harness/plugins/metadata';
@@ -167,20 +167,24 @@ const setup = async (ctx: Context) => {
     'plugins',
   );
 
-  const configuration = ctx.miniSlots.declare('settings.plugin', 'keyed');
+  const configuration = ctx.miniSlots.outlet('settings.plugin');
+  const sections = ctx.miniSlots.outlet('settings.section');
   const Catalog = ctx.miniSlots.bind(
-    (_owner: SlotViewProps) => ({
-      hooks: { plugins, controls, configuration, failures: browserProfile.failures },
+    (_owner: SlotComponentPropsOf<'main'>) => ({
+      hooks: { plugins, controls, configuration, sections, failures: browserProfile.failures },
       setEnabled,
     }),
     function Catalog({
+      active,
       signal,
       usePlugins,
       useControls,
       useConfiguration,
+      useSections,
       useFailures,
       setEnabled,
       renderSlot,
+      renderFactorySlot,
       t,
       text,
       formatError,
@@ -189,12 +193,18 @@ const setup = async (ctx: Context) => {
       const { pending } = useControls((value) => value);
       const failures = useFailures((value) => value);
       const views = useConfiguration((value) => value);
+      const settings = useSections((value) => value);
       const [detail, setDetail] = useState<string>();
       const [status, setStatus] = useState<Outcome>(null);
+      const close = useCallback(() => setDetail(undefined), []);
       const entry = snapshot.find(({ id }) => id === detail);
+      const root = useRef<HTMLElement>(null);
       const back = useRef<HTMLButtonElement>(null);
       const previous = useRef<string>(undefined);
       const content = useRef<HTMLDivElement>(null);
+      useLayoutEffect(() => {
+        if (active) root.current?.focus();
+      }, [active]);
       useLayoutEffect(() => {
         if (entry) {
           previous.current = entry.id;
@@ -207,13 +217,31 @@ const setup = async (ctx: Context) => {
       const groups = [
         {
           id: 'builtinConfiguration' as const,
-          items: snapshot.filter((plugin) => !plugin.external && views.some(({ key }) => key === plugin.id)),
+          items: snapshot.filter(
+            (plugin) =>
+              !plugin.external &&
+              (views.some(({ key }) => key === plugin.id) ||
+                settings.some(({ registrant }) => registrant === plugin.id)),
+          ),
         },
         { id: 'localPlugins' as const, items: snapshot.filter((plugin) => plugin.external) },
       ];
+      let editor;
+      if (entry) {
+        editor = views.some(({ key }) => key === entry.id)
+          ? renderSlot('settings.plugin', {}, { entryKey: entry.id })
+          : settings
+              .filter(({ registrant }) => registrant === entry.id)
+              .map(({ key }) => (
+                <Fragment key={key}>
+                  {renderFactorySlot('settings.section.view', { id: key, close })}
+                </Fragment>
+              ));
+      }
       return (
         <section
           id="pluginCatalog"
+          ref={root}
           className="catalog-page ui-content-width"
           tabIndex={-1}
           aria-label={t('pluginCatalog')}
@@ -228,12 +256,7 @@ const setup = async (ctx: Context) => {
           <div className="catalog-content" ref={content}>
             {entry ? (
               <section className="catalog-detail">
-                <Button
-                  ref={back}
-                  variant="quiet"
-                  className="catalog-back"
-                  onClick={() => setDetail(undefined)}
-                >
+                <Button ref={back} variant="quiet" className="catalog-back" onClick={close}>
                   <Icon name="chevron" />
                   {t('allPlugins')}
                 </Button>
@@ -245,7 +268,7 @@ const setup = async (ctx: Context) => {
                   <p className="hint">{text(entry.description)}</p>
                 </header>
                 <p className="hint">{failures.get(entry.id) ?? entry.error}</p>
-                {renderSlot('settings.plugin', {}, { entryKey: entry.id })}
+                {editor}
               </section>
             ) : (
               groups.map((group) => (
@@ -296,7 +319,6 @@ const setup = async (ctx: Context) => {
       );
     },
     'plugins',
-    ['settings.plugin'],
   );
   const ButtonView = ctx.miniSlots.bind(
     (_owner: SlotViewProps) => ({
@@ -323,11 +345,15 @@ const setup = async (ctx: Context) => {
     },
     'plugins',
   );
-  ctx.miniSlots.register('sidebar.actions', ButtonView, { key: 'plugins', order: -10 });
-  pages.register('plugins', Catalog);
+  ctx.miniSlots.register('sidebar.actions', ButtonView, { id: 'plugins', order: -10 });
+  ctx.miniSlots.register('main', Catalog, {
+    key: 'plugins',
+    children: { 'settings.plugin': { kind: 'keyed' } },
+  });
   ctx.miniSlots.register('settings.section', Builtins, {
-    key: 'built-in-plugins',
-    metadata: { title: { en: 'Built-in plugins', zh: '内置插件' }, icon: 'plugin' },
+    id: 'built-in-plugins',
+    label: { en: 'Built-in plugins', zh: '内置插件' },
+    metadata: { icon: 'plugin' },
     order: 30,
   });
 };

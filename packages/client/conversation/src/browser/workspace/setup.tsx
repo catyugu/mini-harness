@@ -21,6 +21,6 @@ export function registerWorkspaceBadges(ctx: Context) {
       'conversation',
     );
   }
-  slots.register('header.context', badge(true), { key: 'workspace', order: -100 });
+  slots.register('header.context', badge(true), { id: 'workspace', order: -100 });
   slots.register('workspace.welcome', badge(false), { key: 'workspace', order: -100 });
 }

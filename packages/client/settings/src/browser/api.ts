@@ -1,8 +1,7 @@
-import type { PluginIcon, LocalizedText } from '@mini-harness/plugin-api/descriptor';
+import type { PluginIcon } from '@mini-harness/plugin-api/descriptor';
 
-export interface SettingsSection {
-  title: LocalizedText;
-  icon?: PluginIcon;
+interface SectionOwner {
+  close(): void;
 }
 
 declare module 'mini-harness/cordis' {
@@ -14,8 +13,11 @@ declare module 'mini-harness/cordis' {
 }
 
 declare module '@mini-harness/ui-slots/browser/api' {
+  interface SlotFactoryMap {
+    'settings.section.view': { props: SectionOwner & { id: string } };
+  }
   interface SlotMap {
-    'settings.section': { kind: 'keyed'; metadata: SettingsSection };
+    'settings.section': { kind: 'list'; props: SectionOwner; metadata?: { icon: PluginIcon } };
     'settings.general.item': { kind: 'list' };
     'settings.plugin': { kind: 'keyed' };
   }

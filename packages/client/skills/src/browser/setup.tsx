@@ -76,7 +76,7 @@ const setup = (ctx: Context) => {
     },
     'skills',
   );
-  ctx.miniSlots.register('conversation.composer', View, { key: 'skills' });
+  ctx.miniSlots.register('conversation.composer', View, { id: 'skills' });
   ctx.miniProjections.register('plugins', { sync: () => resources.invalidate() });
 };
 export default {

@@ -60,7 +60,7 @@ export function registerConfirmations(ctx: Context) {
     },
     'layout',
   );
-  ctx.miniSlots.register('dialog.root', View, { key: 'confirmation' });
+  ctx.miniSlots.register('dialog.root', View, { id: 'confirmation' });
 
   return (
     message: LocalizedText,

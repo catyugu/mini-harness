@@ -176,8 +176,7 @@ function UserText({ text, open }: { text: string; open(path: string): void }) {
 export function registerHistory(ctx: Context) {
   const { miniSelection: selection, miniComposer: composer, miniSessions: sessions, miniSlots: slots } = ctx;
   const current = ctx.miniSessions.current;
-  slots.declare('conversation.message-footer', 'list');
-  const recordOutlet = slots.declare('conversation.record', 'keyed');
+  const recordOutlet = slots.outlet('conversation.record');
   const LiveMarkdown = slots.bind(
     (_owner: SlotViewProps) => ({ hooks: { session: current }, mountMarkdown: ctx.miniMarkdown.mount }),
     function LiveMarkdown({ useSession, mountMarkdown }) {
@@ -610,6 +609,9 @@ export function registerHistory(ctx: Context) {
       },
       'conversation',
     ),
-    { key: 'history', children: ['conversation.record', 'conversation.message-footer'] },
+    {
+      key: 'history',
+      children: { 'conversation.record': { kind: 'keyed' }, 'conversation.message-footer': { kind: 'list' } },
+    },
   );
 }

@@ -258,7 +258,7 @@ function mountStats(ctx: Context, defaults: () => ContextSettings) {
     },
     'context',
   );
-  ctx.miniSlots.register('conversation.composer-footer', Statistics, { key: 'conversation-statistics' });
+  ctx.miniSlots.register('conversation.composer-footer', Statistics, { id: 'conversation-statistics' });
 
   const compactConversation = async () => {
     const sessionId = active();
@@ -349,7 +349,7 @@ function mountStats(ctx: Context, defaults: () => ContextSettings) {
     'context',
   );
   ctx.miniSlots.register('conversation.composer', ButtonView, {
-    key: 'context-settings',
+    id: 'context-settings',
     order: 10,
   });
 
@@ -375,7 +375,7 @@ function mountStats(ctx: Context, defaults: () => ContextSettings) {
     },
     'context',
   );
-  ctx.miniSlots.register('conversation.message-footer', Footer, { key: 'token-usage', order: 0 });
+  ctx.miniSlots.register('conversation.message-footer', Footer, { id: 'token-usage', order: 0 });
   ctx.inject(['miniComposer'], (composer) => {
     const compact: ComposerCommand = {
       name: 'compact',
