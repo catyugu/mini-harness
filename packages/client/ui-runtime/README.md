@@ -4,12 +4,12 @@ Starts the browser Cordis graph and connects public configuration mirrors and fe
 
 ## Public contracts
 
-| Import                                         | Responsibility                                                                                                                                                              |
-| ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@catyugu/mini-harness/ui-runtime/config`      | `browserPluginId`, schema-derived `clientConfig`, and `SettingsFormModel` field staging for an explicit Host Entry and Profile/Home target.                                 |
-| `@catyugu/mini-harness/ui-runtime/observable`  | The plain `getSnapshot` / `subscribe` read contract and scoped callback notifications used by Renderer injection.                                                           |
-| `@catyugu/mini-harness/ui-runtime/projections` | Register feature-owned projections with `miniProjections`.                                                                                                                  |
-| `@catyugu/mini-harness/ui-runtime/resource`    | `createResourceProvider` shares asynchronous resource reads by typed identity within the owning plugin.                                                                     |
+| Import                                         | Responsibility                                                                                                                              |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@catyugu/mini-harness/ui-runtime/config`      | `browserPluginId`, schema-derived `clientConfig`, and `SettingsFormModel` field staging for an explicit Host Entry and Profile/Home target. |
+| `@catyugu/mini-harness/ui-runtime/observable`  | The plain `getSnapshot` / `subscribe` read contract and scoped callback notifications used by Renderer injection.                           |
+| `@catyugu/mini-harness/ui-runtime/projections` | Register feature-owned projections with `miniProjections`.                                                                                  |
+| `@catyugu/mini-harness/ui-runtime/resource`    | `createResourceProvider` shares asynchronous resource reads by typed identity within the owning plugin.                                     |
 
 Authenticated calls and change-feed reconnection belong to [Transport](../../transport/README.md). UI Runtime consumes its notices and owns projection dispatch.
 
