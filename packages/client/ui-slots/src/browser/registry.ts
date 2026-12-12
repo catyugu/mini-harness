@@ -1,13 +1,6 @@
 import type { ComponentType } from 'react';
 import { createNotifier } from '@mini-harness/ui-runtime/observable';
-import type {
-  SlotChildren,
-  SlotKind,
-  CompositionName,
-  SlotOutlet,
-  SlotView,
-  SlotViewProps,
-} from './api.ts';
+import type { SlotChildren, SlotKind, CompositionName, SlotOutlet, SlotView, SlotViewProps } from './api.ts';
 
 type View = ComponentType<SlotViewProps>;
 type SlotKey = string | View;

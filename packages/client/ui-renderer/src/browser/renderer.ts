@@ -77,7 +77,14 @@ export class SlotRegistry {
   ): ComponentType<P> {
     const locale = this.locale;
     if (!locale) throw new Error('A localized view requires the locale service');
-    return bindView(inject, View, { face: locale, namespace }, this.renderSlot, this.renderFactorySlot, children);
+    return bindView(
+      inject,
+      View,
+      { face: locale, namespace },
+      this.renderSlot,
+      this.renderFactorySlot,
+      children,
+    );
   }
 
   declare<N extends SlotName>(

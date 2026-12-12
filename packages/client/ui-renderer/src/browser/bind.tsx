@@ -107,7 +107,10 @@ export function bindView<P extends object, I extends Injection, N extends Locale
     };
     for (const [name, source] of Object.entries(hooks))
       props['use' + name[0]!.toUpperCase() + name.slice(1)] = bindSnapshot(source);
-    const element = createElement(View, props as P & BoundProps<I> & PropsLocale<N> & PropsRenderSlots & PropsRenderFactorySlots);
+    const element = createElement(
+      View,
+      props as P & BoundProps<I> & PropsLocale<N> & PropsRenderSlots & PropsRenderFactorySlots,
+    );
     return composition ? <ChildSlots value={composition}>{element}</ChildSlots> : element;
   });
 }

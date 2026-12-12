@@ -57,7 +57,12 @@ export function registerModelControls(ctx: Context) {
       ];
       return (
         <div className="model-controls ui-row">
-          {renderFactorySlot('models.picker', { choice: choice ?? null, select, variant: 'quiet', ref: picker })}
+          {renderFactorySlot('models.picker', {
+            choice: choice ?? null,
+            select,
+            variant: 'quiet',
+            ref: picker,
+          })}
           <ChoicePicker
             label={t('thinking')}
             unavailableLabel={t('unavailable')}

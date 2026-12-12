@@ -10,7 +10,9 @@ export interface SlotMap {
 /** Reusable component definitions have occurrence-local component choices, not global child contributions. */
 export interface SlotFactoryMap {}
 export type FactoryName = keyof SlotFactoryMap & string;
-export type FactoryInput<N extends FactoryName> = SlotFactoryMap[N] extends { props: infer P extends object } ? P : object;
+export type FactoryInput<N extends FactoryName> = SlotFactoryMap[N] extends { props: infer P extends object }
+  ? P
+  : object;
 type LocalProps<N extends FactoryName> = SlotFactoryMap[N] extends { slots: infer S } ? S : object;
 export type FactoryLocalComponents<N extends FactoryName> = {
   [K in keyof LocalProps<N>]?: ComponentType<LocalProps<N>[K] & object>;
@@ -19,9 +21,10 @@ export type UseFactorySlot<N extends FactoryName> = <K extends keyof LocalProps<
   name: K,
   fallback: ComponentType<LocalProps<N>[K] & object>,
 ) => ComponentType<LocalProps<N>[K] & object>;
-export type FactoryComponentPropsOf<N extends FactoryName> = SlotViewProps & FactoryInput<N> & {
-  useFactorySlot: UseFactorySlot<N>;
-};
+export type FactoryComponentPropsOf<N extends FactoryName> = SlotViewProps &
+  FactoryInput<N> & {
+    useFactorySlot: UseFactorySlot<N>;
+  };
 
 export type SlotName = keyof SlotMap & string;
 export type CompositionName = SlotName | FactoryName;

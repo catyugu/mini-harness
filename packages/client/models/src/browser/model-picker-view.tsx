@@ -11,7 +11,11 @@ import {
 } from '@mini-harness/ui-components';
 import type {} from './api.ts';
 import type { ModelDirectory } from '@mini-harness/models/providers';
-import type { FactoryComponentPropsOf, PropsLocale, SnapshotSelector } from '@mini-harness/ui-slots/browser/api';
+import type {
+  FactoryComponentPropsOf,
+  PropsLocale,
+  SnapshotSelector,
+} from '@mini-harness/ui-slots/browser/api';
 
 const placement: FloatingOptions = { width: 300, maxHeight: 420, align: 'end', prefer: 'above' };
 function matches(label: string, term: string) {

@@ -61,7 +61,8 @@ type OutletProps<P extends object> = {
 export function Slot<P extends object = SlotViewProps>(props: OutletProps<P>) {
   const permitted = useContext(ChildSlots);
   const children = typeof permitted?.children === 'function' ? permitted.children() : permitted?.children;
-  if (children && !children.some((name) => name === props.outlet.name)) throw new Error('Undeclared child slot: ' + props.outlet.name);
+  if (children && !children.some((name) => name === props.outlet.name))
+    throw new Error('Undeclared child slot: ' + props.outlet.name);
   return <Outlet {...props} />;
 }
 
@@ -75,18 +76,20 @@ export function FactorySlot<N extends FactoryName>({
   outlet: SlotOutlet<FactoryComponentPropsOf<N>, unknown>;
   owner: FactoryInput<N>;
 } & FactoryRenderOptions<N>) {
-  const useFactorySlot = useMemo<UseFactorySlot<N>>(() => (name, fallback) => slots?.[name] ?? fallback, [slots]);
-  return <Outlet outlet={outlet} owner={{ ...owner, useFactorySlot } as Omit<FactoryComponentPropsOf<N>, 'signal'>} {...options} />;
+  const useFactorySlot = useMemo<UseFactorySlot<N>>(
+    () => (name, fallback) => slots?.[name] ?? fallback,
+    [slots],
+  );
+  return (
+    <Outlet
+      outlet={outlet}
+      owner={{ ...owner, useFactorySlot } as Omit<FactoryComponentPropsOf<N>, 'signal'>}
+      {...options}
+    />
+  );
 }
 
-function Outlet<P extends object>({
-  outlet,
-  owner,
-  entryKey = '',
-  signal,
-  fallback,
-  place,
-}: OutletProps<P>) {
+function Outlet<P extends object>({ outlet, owner, entryKey = '', signal, fallback, place }: OutletProps<P>) {
   const permitted = useContext(ChildSlots);
   const views = useSyncExternalStore(outlet.subscribe, outlet.getSnapshot);
   let selected = views;

@@ -296,21 +296,27 @@ test('binds committed views, selects snapshots and inherits child slot lifetimes
         const [count, setCount] = useState(0);
         return createElement('button', { onClick: () => setCount(count + 1) }, text + ':' + count);
       }
-      const factoryViews = [{
-        id: 5,
-        key: 'picker',
-        children: [],
-        signal: factoryLifetime.signal,
-        View: ({ signal, name, useFactorySlot }: {
-          signal: AbortSignal;
-          name: string;
-          useFactorySlot(name: string, fallback: typeof DefaultLabel): typeof DefaultLabel;
-        }) => {
-          factorySignals.set(name, signal);
-          const Label = useFactorySlot('label', DefaultLabel);
-          return createElement(Label, { text: name });
+      const factoryViews = [
+        {
+          id: 5,
+          key: 'picker',
+          children: [],
+          signal: factoryLifetime.signal,
+          View: ({
+            signal,
+            name,
+            useFactorySlot,
+          }: {
+            signal: AbortSignal;
+            name: string;
+            useFactorySlot(name: string, fallback: typeof DefaultLabel): typeof DefaultLabel;
+          }) => {
+            factorySignals.set(name, signal);
+            const Label = useFactorySlot('label', DefaultLabel);
+            return createElement(Label, { text: name });
+          },
         },
-      }];
+      ];
       let currentFactories = factoryViews;
       const factoryListeners = new Set<() => void>();
       const factoryOutlet = {
