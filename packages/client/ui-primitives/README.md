@@ -52,7 +52,7 @@ export function Choices({ choose }: { choose(id: string): void }) {
 
 `Menu` uses a controlled anchor and native popover/CSS anchor positioning. It supports data entries or owner-rendered children. Disabled data entries remain focusable so their reason can be read, but cannot activate. Arrow/Home/End navigation, Tab selection, Escape/Shift+Tab dismissal and return focus are shared behavior. The model feature owns its model, thinking and extension panes; menu presentation does not own a second selection registry. Feature toolbars use ordinary Flexbox wrapping.
 
-`Modal` uses the native dialog top layer for modality and return focus. Set `open`, provide `onClose`, and mark a preferred initial control with `data-modal-autofocus`. Its `headless` mode keeps the same modality while allowing settings or media previews to supply their own content. Generic focus traversal is also used by the layout's native mobile drawers.
+`Modal` uses the native dialog top layer for modality and return focus. Set `open`, provide `onClose`, and mark a preferred initial control with `data-modal-autofocus`. Use `description` for confirmation text and `footer` for the right-aligned action row, as in DSH's `WorkspaceDialogs`. Its `headless` mode keeps the same modality while allowing settings or media previews to supply their own content. Generic focus traversal is also used by the layout's native mobile drawers.
 
 `DisclosureRow` is controlled. Its body is mounted only while open; independent header accessories are siblings of the toggle button. Activity uses `TextShimmer` with selectable base text and an inert decorative highlight. Motion is disabled when the user requests reduced motion.
 
