@@ -1,8 +1,8 @@
-import type { Context } from '@catyugu/mini-harness/cordis';
+import type { Context, Plugin } from '@catyugu/mini-harness/cordis';
 import { applicationResources } from '@mini-harness/plugin-api/scopes';
 import { SessionRegistry } from './registry.ts';
 
-export function setup(ctx: Context) {
+function setup(ctx: Context) {
   const owner = applicationResources(ctx);
   const lifetime = ctx.fiber.signal;
   const registry = new SessionRegistry(
@@ -27,3 +27,9 @@ export function setup(ctx: Context) {
     ctx.on('harness/quiesce', () => registry.close());
   });
 }
+
+export default {
+  inject: ['harnessProfileScopes', 'harnessProfile', 'harnessSessionPersistence', 'harnessState'],
+  provide: ['harnessSessions', 'harnessWorkspaceSessionRemoval'],
+  apply: setup,
+} satisfies Plugin.Object;

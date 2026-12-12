@@ -1,8 +1,8 @@
-import { defineTool, type ToolResult } from '@mini-harness/tools/api';
+import { defineTool, type ToolResult } from '@mini-harness/tools';
 import type { Context } from '@catyugu/mini-harness/cordis';
 import { Type } from 'typebox';
 import { createShellRunner } from './command.ts';
-import type {} from '@mini-harness/approval/api';
+import type {} from '@mini-harness/approval';
 import { dangerousCommand, riskTitle } from './risk.ts';
 import { discoverShells, shellArgument, shellEnvironment } from './dialects.ts';
 import { registerTerminalTools } from './terminal-tools.ts';

@@ -1,0 +1,29 @@
+import type { PluginIcon } from '@mini-harness/plugin-api/descriptor';
+
+declare module '@catyugu/mini-harness/cordis' {
+  interface Context {
+    miniSettings: {
+      open(sectionId?: string): void;
+    };
+  }
+}
+
+declare module '@mini-harness/ui-slots' {
+  interface SlotFactoryMap {
+    'settings.section.view': {
+      scope: 'root';
+      props: SlotMap['settings.section']['props'] & { id: string };
+      children: { 'settings.section': { kind: 'list'; scope: 'root' } };
+    };
+  }
+  interface SlotMap {
+    'settings.section': {
+      kind: 'list';
+      scope: 'root';
+      props: { close(): void };
+      metadata?: { icon: PluginIcon };
+    };
+    'settings.general.item': { kind: 'list'; scope: 'root' };
+    'settings.plugin': { kind: 'keyed'; scope: 'root' };
+  }
+}

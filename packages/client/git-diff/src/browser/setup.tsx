@@ -1,11 +1,11 @@
 import css from './style.module.css';
-import type {} from '@mini-harness/ui-layout/browser/api';
+import type {} from '@mini-harness/ui-layout';
 import { isCanonicalWorkspacePath, normalizeWorkspacePath } from '@mini-harness/workspaces/path';
 import { Button, DiffBlock, FileTypeIcon, PathLabel, type DiffPart } from '@mini-harness/ui-primitives';
 import { remoteCall } from '@mini-harness/ui-runtime/remote';
 import { createResourceProvider } from '@mini-harness/ui-runtime/resource';
 import { gitEndpoints } from '@mini-harness/git-diff/endpoints';
-import type { TranslateNS } from '@mini-harness/ui-slots/browser/api';
+import type { TranslateNS } from '@mini-harness/ui-slots';
 import type { Context } from '@catyugu/mini-harness/cordis';
 import type { ReactNode } from 'react';
 import { en, zh } from './locale.ts';

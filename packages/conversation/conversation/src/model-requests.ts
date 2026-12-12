@@ -1,6 +1,6 @@
 import { defineProjection } from '@mini-harness/sessions/projection';
 import { createHash } from 'node:crypto';
-import type { ModelAttemptMetrics, ModelRequestMetadata, ModelRequestSnapshot } from '@mini-harness/llm/api';
+import type { ModelAttemptMetrics, ModelRequestMetadata, ModelRequestSnapshot } from '@mini-harness/llm';
 import type { ToolSchema } from '@mini-harness/llm/vocabulary';
 import {
   recordIn,

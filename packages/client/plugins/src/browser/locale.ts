@@ -30,7 +30,7 @@ export const zh: Record<keyof typeof en, string> = {
   savedServer: '已在服务器保存。{error}',
   failedToStart: '配置已保存，插件启动失败：{error}',
 };
-declare module '@mini-harness/ui-slots/browser/api' {
+declare module '@mini-harness/ui-slots' {
   interface LocaleNamespaceMap {
     plugins: keyof typeof en;
   }

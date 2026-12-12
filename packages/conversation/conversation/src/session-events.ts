@@ -1,5 +1,5 @@
 import { defineProjection } from '@mini-harness/sessions/projection';
-import type { Sessions } from '@mini-harness/sessions/records';
+import type { Sessions } from '@mini-harness/sessions';
 import { storedMessage } from './tool-journal.ts';
 import {
   recordIn,
@@ -7,7 +7,7 @@ import {
   type SessionLogReader,
   type SessionLogPort,
 } from '@mini-harness/sessions/log-api';
-import type { NativeUserMessage } from '@mini-harness/llm/api';
+import type { NativeUserMessage } from '@mini-harness/llm';
 import type { ModelOptions, ResolvedModelOptions } from '@mini-harness/llm/vocabulary';
 
 export interface SessionEvent extends ModelOptions {

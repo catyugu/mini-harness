@@ -4,8 +4,9 @@
   "private": true,
   "type": "module",
   "exports": {
+    ".": "./src/index.ts",
     "./registry-client": "./src/server/registry-client.ts",
-    "./plugin/ui-plugins": "./src/manifest.ts",
+    "./plugin/ui-plugins": "./src/index.ts",
     "./locale/en.json": "./locale/en.json",
     "./metadata": "./src/shared/metadata.ts",
     "./endpoints": "./src/shared/endpoints.ts",

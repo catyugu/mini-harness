@@ -3,12 +3,12 @@ import {
   type NativeAssistantMessage,
   type NativeToolMessage,
   type NativeUserMessage,
-} from '@mini-harness/llm/api';
+} from '@mini-harness/llm';
 import { isThinkingLevel, type ResolvedModelOptions } from '@mini-harness/llm/vocabulary';
 import type { MessageOrigin, PreparedMessage } from '@mini-harness/input/message';
 import { recordIn, type SessionEntry, type StoredData } from '@mini-harness/sessions/log-api';
 import { sha256Pattern } from '@mini-harness/platform/content-address';
-import type { PluginRecord } from '@mini-harness/sessions/records';
+import type { PluginRecord } from '@mini-harness/sessions';
 
 export const transcriptNamespace = 'conversation/message';
 

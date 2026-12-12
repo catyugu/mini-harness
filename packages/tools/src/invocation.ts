@@ -1,6 +1,6 @@
-import { isTextImageContent, toolResultStates } from '@mini-harness/llm/api';
+import { isTextImageContent, toolResultStates } from '@mini-harness/llm';
 import { Check } from 'typebox/value';
-import { ToolDenied, type ResolvedTool, type ToolInvocation, type ToolResult } from './api.ts';
+import { ToolDenied, type ResolvedTool, type ToolInvocation, type ToolResult } from './index.ts';
 
 export interface PreparedTool {
   tool: ResolvedTool;

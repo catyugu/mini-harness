@@ -3,7 +3,7 @@ import type { Resource, ResourceSnapshot } from '@mini-harness/ui-runtime/resour
 import type { SessionSummary } from '@mini-harness/conversation/stream';
 import type { SessionRecord, SessionSearchResult } from '@mini-harness/sessions/identity';
 import type { ModelOptions } from '@mini-harness/llm/vocabulary';
-import type { RevisionTarget, RunSubmission } from '@mini-harness/conversation/api';
+import type { RevisionTarget, RunSubmission } from '@mini-harness/conversation';
 import type { SessionSnapshot } from '@mini-harness/conversation/stream';
 
 export interface SessionState {

@@ -90,7 +90,7 @@ export const zh: Record<keyof typeof en, string> = {
   nothingCompact: '没有需要压缩的内容。',
   checkpoint: '上下文已压缩',
 };
-declare module '@mini-harness/ui-slots/browser/api' {
+declare module '@mini-harness/ui-slots' {
   interface LocaleNamespaceMap {
     context: keyof typeof en;
     'context-settings': keyof typeof en;

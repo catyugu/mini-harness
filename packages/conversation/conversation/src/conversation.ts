@@ -1,15 +1,16 @@
 import { branchEntries, defineProjection } from '@mini-harness/sessions/projection';
 import { searchSessions } from './search.ts';
 import { eventDelivery, hasEvent, pendingEvents, postEvent, type SessionEvent } from './session-events.ts';
-import type { SessionCreation } from '@mini-harness/sessions/records';
+import type { SessionCreation, SessionInitialization } from '@mini-harness/sessions';
 import type { ModelOptions, ResolvedModelOptions } from '@mini-harness/llm/vocabulary';
 import type { PreparedInput } from './execution-api.ts';
+import { attachmentLocation } from '@mini-harness/input/prepare';
 import { transcriptSelection } from './model-context.ts';
-import type { Context } from '@catyugu/mini-harness/cordis';
+import type { Context, Plugin } from '@catyugu/mini-harness/cordis';
 import { DomainError } from '@mini-harness/platform/errors';
-import type { SessionCommit, SessionHistoryPosition, Sessions } from '@mini-harness/sessions/records';
+import type { SessionCommit, SessionHistoryPosition, Sessions } from '@mini-harness/sessions';
 import { tagScope, scopeTarget } from '@mini-harness/plugin-api/scopes';
-import { terminal, type TaskContext, type TaskEvent, type TaskOptions } from '@mini-harness/tasks/api';
+import { terminal, type TaskContext, type TaskEvent, type TaskOptions } from '@mini-harness/tasks';
 import type { SessionLogReader } from '@mini-harness/sessions/log-api';
 import { isUserRecord, transcriptMessage, transcriptNamespace } from './transcript.ts';
 import {
@@ -35,13 +36,7 @@ import { recordRun, runAnswer, runProjection, runNamespace } from './run-records
 import { withExecutionInput } from './execution-input.ts';
 import { retryPolicy } from './retry-policy.ts';
 import { entryIdPattern } from '@mini-harness/sessions/log-api';
-import type {
-  BranchSelectionInput,
-  ConversationPort,
-  PreparedSubmission,
-  RevisionInput,
-  RunSubmission,
-} from './api.ts';
+import type { BranchSelectionInput, ConversationPort, RevisionInput, RunSubmission } from './index.ts';
 
 const lanePrefix = 'conversation:';
 const interruptReason = new DOMException('Interrupted by a new message', 'AbortError');
@@ -76,7 +71,7 @@ const runMessages = defineProjection({
   view: (runs) => runs,
 });
 
-export class Conversation implements ConversationPort {
+class Conversation implements ConversationPort {
   private timeline = createTimelineProjection((id) => this.toolContent(id));
   private readonly replays = new Map<string, SessionReplay>();
   private readonly activeRuns = new Map<string, ActiveRun>();
@@ -412,7 +407,9 @@ export class Conversation implements ConversationPort {
     const origin = message.origin ?? { source: 'user' as const };
     const scope = workspaceId ? this.ctx.harnessProfileScopes.context(`workspace:${workspaceId}`) : this.ctx;
     const mode = message.mode ?? this.ctx.bail(scope, 'runs/default-message-mode') ?? 'interrupt';
-    const prepared = this.prepare({ ...message, origin, mode });
+    this.assertOpen();
+    const submission = { ...message, origin, mode };
+    const prepared = prepareInboxSubmission(submission, mode, submissionIdentity(submission));
     const session = await this.registry.createInitialized(
       {
         ...(workspaceId === undefined ? {} : { workspaceId }),
@@ -441,11 +438,12 @@ export class Conversation implements ConversationPort {
 
   prepare(
     input: Omit<RunSubmission, 'target'> & { mode: NonNullable<RunSubmission['mode']> },
-  ): PreparedSubmission {
+  ): Pick<SessionInitialization, 'records' | 'attachments'> {
     this.assertOpen();
     const identity = submissionIdentity(input);
     if (input.mode === undefined) throw new DomainError('invalid_input', 'Invalid message mode');
-    return prepareInboxSubmission(input, input.mode, identity);
+    const { record, attachments } = prepareInboxSubmission(input, input.mode, identity);
+    return { records: [record], attachments };
   }
 
   inputRestriction(id: string) {
@@ -854,3 +852,50 @@ export class Conversation implements ConversationPort {
     }
   }
 }
+
+export default {
+  inject: ['harnessProfileScopes', 'harnessSessions', 'harnessTasks'],
+  provide: ['harnessConversation'],
+  apply(ctx) {
+    const catalog = ctx.harnessSessions;
+    const execution = new Conversation(ctx, catalog);
+    ctx.provide('harnessConversation', execution);
+    ctx.effect(() => () => execution.dispose());
+    ctx.on('conversation/waiting-for-user-changed', (id) => execution.metadataChanged(id));
+    ctx.on('harness/start', () => execution.recover());
+    ctx.on('profile/committed', () => execution.projectionChanged());
+    ctx.on(
+      'runs/prepare-request',
+      (request, { sessionId }) => {
+        const directory = catalog.attachmentDirectory(sessionId);
+        if (!directory) return;
+        return {
+          ...request,
+          systemPrompt: [request.systemPrompt, attachmentLocation(directory)].filter(Boolean).join('\n\n'),
+        };
+      },
+      { prepend: true },
+    );
+    ctx.on('conversation/input-restriction-changed', (id) => queueMicrotask(() => execution.wake(id)));
+    ctx.on('session/display-group', (id, record) => {
+      if (record.type === 'plugin-record' && record.namespace !== transcriptNamespace)
+        return execution.currentRun(id)?.id;
+    });
+    ctx.effect(() =>
+      catalog.registerResources({
+        busy: (id) => execution.busy(id),
+        async drain(ids) {
+          await Promise.all(ids.map((id) => execution.remove(id)));
+        },
+      }),
+    );
+    ctx.on(
+      'session/changed',
+      ({ id, commit }) => {
+        if (commit) execution.committed(id, commit);
+        else execution.metadataChanged(id);
+      },
+      { prepend: true },
+    );
+  },
+} satisfies Plugin.Object;

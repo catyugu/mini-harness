@@ -25,7 +25,7 @@ The display-record contract describes generic presentation metadata. Conversatio
 
 ## Responsibilities and contracts
 
-The [public contract](src/records.ts) groups four kinds of operation:
+The [public contract](src/index.ts) groups four kinds of operation:
 
 - Catalog and identity: create, list, rename, ownership, workspace association and stable runtime scope keys. A conversation can exist without a workspace.
 - History storage: selected leaf, read-only inspection and diagnostics.

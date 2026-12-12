@@ -1,21 +1,19 @@
 import { createHash } from 'node:crypto';
 import type { Context } from '@catyugu/mini-harness/cordis';
-import { isRunning } from '@mini-harness/conversation/api';
+import { isRunning } from '@mini-harness/conversation';
 import { transcriptSelection } from '@mini-harness/conversation/model-context';
 import type { ModelChoice, ModelSelection } from '@mini-harness/llm/vocabulary';
 import { DomainError } from '@mini-harness/platform/errors';
 import type { SessionOrigin, SessionRecord } from '@mini-harness/sessions/identity';
-import type { SessionInitialization } from '@mini-harness/sessions/records';
-import { TaskPool } from '@mini-harness/tasks/api';
-import { defineTool, type ToolContext } from '@mini-harness/tools/api';
+import type { SessionInitialization } from '@mini-harness/sessions';
+import { TaskPool } from '@mini-harness/tasks';
+import { defineTool, type ToolContext } from '@mini-harness/tools';
 import { Type, type Static } from 'typebox';
 import { trajectoryLimits, trajectorySteps } from './trajectory.ts';
 
-interface SubagentPolicy {
-  maxDepth: number;
-  maxParallel: number;
-  model: ModelChoice | null;
-}
+import type { ConfigSchema } from '../shared/index.ts';
+
+type SubagentPolicy = Static<typeof ConfigSchema>;
 
 const creationTools = {
   spawn: { label: 'Spawn', context: 'Start a child agent with empty history.' },
@@ -114,7 +112,7 @@ export function setup(ctx: Context) {
           key: managedKey,
           data: true,
         },
-        prepared.record,
+        ...prepared.records,
       ],
       attachments: prepared.attachments,
     };

@@ -38,7 +38,7 @@ export const zh: Record<keyof typeof en, string> = {
   max: '最高',
   pickerUnavailable: '模型选择器不可用。',
 };
-declare module '@mini-harness/ui-slots/browser/api' {
+declare module '@mini-harness/ui-slots' {
   interface LocaleNamespaceMap {
     models: keyof typeof en;
   }

@@ -1,5 +1,5 @@
 import type { Context } from '@catyugu/mini-harness/cordis';
-import { isTextImageContent, type NativeToolMessage } from '@mini-harness/llm/api';
+import { isTextImageContent, type NativeToolMessage } from '@mini-harness/llm';
 import type { SessionDisplayRecord } from '@mini-harness/sessions/display-record';
 import type { ToolProjection } from './execution-events.ts';
 import { toolRecordId, toolRecordOwner, type ToolDisplay } from './shared/tool-record.ts';

@@ -17,11 +17,11 @@ export function registerProject(ctx: Context, absolutePath: string) {
 
 Registration canonicalizes an existing absolute directory, reuses its identity if already registered, and persists a new catalog record otherwise. `get` reports a missing workspace; `resolveRoot` verifies that a root still resolves to the registered identity. Consumers should call `assertAvailable` before starting work that must not race workspace removal.
 
-The [server API](src/server/api.ts) also exposes listing, renaming, complete-order replacement, browsing and removal participation. `reorder` requires every currently registered ID exactly once. `remove` reserves the workspace and calls its current `harnessWorkspaceSessionRemoval` provider before updating the catalog.
+The [server API](src/index.ts) also exposes listing, renaming, complete-order replacement, browsing and removal participation. `reorder` requires every currently registered ID exactly once. `remove` reserves the workspace and calls its current `harnessWorkspaceSessionRemoval` provider before updating the catalog.
 
 ## Activation and projections
 
-The base bundle loads `@catyugu/mini-harness/plugins/workspaces` as `workspace`. The `workspace-web` adapter consumes the Workspace service. It adds HTTP routes and revision notices. The independent `ui-workspaces` Client consumes those routes and provides [`miniWorkspaces`](../../client/workspaces/src/browser/api.ts). The browser service owns the catalog projection and directory browsing; mutations go through the Host API.
+The base bundle loads `@catyugu/mini-harness/plugins/workspaces` as `workspace`. The `workspace-web` adapter consumes the Workspace service. It adds HTTP routes and revision notices. The independent `ui-workspaces` Client consumes those routes and provides [`miniWorkspaces`](../client/workspaces/src/browser/index.ts). The browser service owns the catalog projection and directory browsing; mutations go through the Host API.
 
 The adapter maps committed catalog changes to the `workspaces` projection and workspace file changes to the `files` projection. Membership changes also notify Profile scope composition. Plugins that need to offer workspace-scoped configuration can use the domain's `workspace:<id>` address instead of maintaining another identity table.
 

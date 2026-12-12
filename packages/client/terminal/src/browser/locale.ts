@@ -45,7 +45,7 @@ export const zh: Record<keyof typeof en, string> = {
   remainingStdout: '[其余标准输出：{path}]',
   remainingStderr: '[其余标准错误：{path}]',
 };
-declare module '@mini-harness/ui-slots/browser/api' {
+declare module '@mini-harness/ui-slots' {
   interface LocaleNamespaceMap {
     terminal: keyof typeof en;
     'terminal-settings': keyof typeof en;

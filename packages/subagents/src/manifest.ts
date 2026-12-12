@@ -1,4 +1,4 @@
-import { ConfigSchema } from './shared/config.ts';
+import { ConfigSchema } from './shared/index.ts';
 import { defineConfig } from '@mini-harness/plugin-api/configuration';
 import type { Plugin } from '@catyugu/mini-harness/cordis';
 import { setup } from './server/setup.ts';

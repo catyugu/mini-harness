@@ -6,7 +6,7 @@ import { constants } from 'node:os';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import type { IPty } from '@lydell/node-pty';
-import type { ProcessExit, ProcessLaunch, RunningTerminal } from './api.ts';
+import type { ProcessExit, ProcessLaunch, RunningTerminal } from './index.ts';
 import { releaseConpty } from './conpty.ts';
 
 const exec = promisify(execFile);

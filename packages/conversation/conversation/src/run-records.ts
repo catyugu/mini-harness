@@ -1,6 +1,6 @@
 import { defineProjection } from '@mini-harness/sessions/projection';
 import { recordIn, type PluginEntry } from '@mini-harness/sessions/log-api';
-import type { SessionHistoryPosition, Sessions } from '@mini-harness/sessions/records';
+import type { SessionHistoryPosition, Sessions } from '@mini-harness/sessions';
 import { transcriptMessage } from './transcript.ts';
 import { isRunning, type RunInfo } from './shared/stream.ts';
 

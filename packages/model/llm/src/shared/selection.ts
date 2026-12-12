@@ -1,4 +1,4 @@
-import type { ModelBinding, ModelCatalogPort, NativeMessage } from '../api.ts';
+import type { ModelBinding, ModelCatalogPort, NativeMessage } from '../protocol.ts';
 import {
   isThinkingLevel,
   type ModelChoice,

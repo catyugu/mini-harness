@@ -1,4 +1,4 @@
-import type { NativeMessage } from '@mini-harness/llm/api';
+import type { NativeMessage } from '@mini-harness/llm';
 import { isUserRecord, transcriptMessage } from './transcript.ts';
 import type { ViewMessage } from './shared/message.ts';
 import type { SessionEntry } from '@mini-harness/sessions/log-api';

@@ -7,7 +7,7 @@ import type {
   PropsLocale,
   InjectFace,
   PropsRenderSlots,
-} from '@mini-harness/ui-slots/browser/api';
+} from '@mini-harness/ui-slots';
 import type { Context } from '@catyugu/mini-harness/cordis';
 import { createComposer, emptySuggestions, type Suggestions } from './composer.ts';
 import { isRunning } from '@mini-harness/conversation/stream';

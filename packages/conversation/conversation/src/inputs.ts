@@ -4,7 +4,7 @@ import { entryIdPattern, type SessionLogReader } from '@mini-harness/sessions/lo
 import { prepareInput } from '@mini-harness/input/prepare';
 import { isThinkingLevel, type ModelOptions } from '@mini-harness/llm/vocabulary';
 import { DomainError } from '@mini-harness/platform/errors';
-import type { PreparedSubmission, RevisionInput, RunSubmission } from './api.ts';
+import type { RevisionInput, RunSubmission } from './index.ts';
 import type { InboxItem } from './inbox.ts';
 import { messageModes, type MessageMode } from './shared/stream.ts';
 import { isInputOrigin, isUserRecord, transcriptMessage } from './transcript.ts';
@@ -26,7 +26,7 @@ export function prepareInboxSubmission(
   mode: MessageMode,
   { origin, messageId }: ReturnType<typeof submissionIdentity>,
   revision?: InboxItem['revision'],
-): PreparedSubmission {
+) {
   const options = prepareModelOptions(input);
   const { files, ...prepared } = {
     ...prepareInput(input.message, input.attachments),
@@ -71,7 +71,7 @@ function revisionTarget(log: SessionLogReader, sourceEntryId: string) {
   return source.parentId;
 }
 
-export function prepareRevision(log: SessionLogReader, input: RevisionInput): PreparedSubmission {
+export function prepareRevision(log: SessionLogReader, input: RevisionInput) {
   const parentId = revisionTarget(log, input.sourceEntryId);
   const submission = { ...input, origin: { source: 'user' as const } };
   return prepareInboxSubmission(submission, 'interrupt', submissionIdentity(submission), {

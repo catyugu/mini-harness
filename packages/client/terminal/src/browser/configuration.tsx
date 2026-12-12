@@ -9,10 +9,9 @@ import {
 import { remoteCall } from '@mini-harness/ui-runtime/remote';
 import { createNotifier } from '@mini-harness/ui-runtime/observable';
 import { ConfigField, SettingsForm } from '@mini-harness/ui-primitives';
-import { ConfigSchema } from '@mini-harness/terminal/config';
+import { ConfigSchema, shellLimits } from '@mini-harness/terminal';
 import { terminalEndpoints } from '@mini-harness/terminal/endpoints';
 import { defaultShell, type ShellInfo } from '@mini-harness/terminal/dialects';
-import { shellLimits } from '@mini-harness/terminal/limits';
 import { en, zh } from './locale.ts';
 
 function registerConfiguration(ctx: Context) {

@@ -4,8 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/browser/tool-view.tsx",
-    "./sdk/ui-tool": "./src/browser/tool-view.tsx",
+    ".": "./src/browser/index.ts",
+    "./sdk/ui-tool": "./src/browser/index.ts",
     "./plugin/tool-presentation/client": "./src/browser/setup.tsx"
   },
   "dependencies": {

@@ -36,11 +36,12 @@ export function createResourceProvider<D, T>(
   report: (error: unknown) => void = console.error,
 ): ResourceProvider<D, T> {
   const activation = owner.signal;
-  function resource(descriptor: D) {
+  const pending: ResourceSnapshot<T> = { pending: true };
+  function resource(descriptor: D, key: string, source: Observable<ResourceSnapshot<T>>) {
     const signal = activation;
     const consumers = new Map<AbortSignal, Resource<T>>();
     const notifications = createNotifier(signal, report);
-    let snapshot: ResourceSnapshot<T> = { pending: true };
+    let snapshot = pending;
     let request: AbortController | undefined;
     let current = Promise.resolve();
     const publish = (next: ResourceSnapshot<T>) => {
@@ -71,18 +72,8 @@ export function createResourceProvider<D, T>(
     const entry = {
       descriptor,
       refresh,
-      source: {
-        getSnapshot: () => snapshot,
-        subscribe(listener: () => void) {
-          const lifetime = new AbortController();
-          entry.acquire(lifetime.signal);
-          const unsubscribe = notifications.subscribe(listener);
-          return () => {
-            unsubscribe();
-            lifetime.abort();
-          };
-        },
-      },
+      source,
+      getSnapshot: () => snapshot,
       acquire(consumer: AbortSignal) {
         signal.throwIfAborted();
         consumer.throwIfAborted();
@@ -115,9 +106,10 @@ export function createResourceProvider<D, T>(
           () => {
             consumers.delete(consumer);
             if (!consumers.size) {
+              entries.delete(key);
               request?.abort();
               current = Promise.resolve();
-              publish({ pending: true });
+              snapshot = pending;
             }
           },
           { once: true },
@@ -129,11 +121,26 @@ export function createResourceProvider<D, T>(
     return entry;
   }
   const entries = new Map<string, ReturnType<typeof resource>>();
-  function record(descriptor: D) {
-    const key = definition.key(descriptor);
+  function source(descriptor: D, key: string): Observable<ResourceSnapshot<T>> {
+    const view: Observable<ResourceSnapshot<T>> = {
+      getSnapshot: () => entries.get(key)?.getSnapshot() ?? pending,
+      subscribe(listener) {
+        activation.throwIfAborted();
+        const lifetime = new AbortController();
+        const lease = record(descriptor, key, view).acquire(lifetime.signal);
+        const unsubscribe = lease.subscribe(listener);
+        return () => {
+          unsubscribe();
+          lifetime.abort();
+        };
+      },
+    };
+    return view;
+  }
+  function record(descriptor: D, key: string, view?: Observable<ResourceSnapshot<T>>) {
     let entry = entries.get(key);
     if (!entry) {
-      entry = resource(descriptor);
+      entry = resource(descriptor, key, view ?? source(descriptor, key));
       entries.set(key, entry);
     }
     return entry;
@@ -141,12 +148,18 @@ export function createResourceProvider<D, T>(
   const idle: Observable<ResourceSnapshot<T>> = { getSnapshot: () => empty, subscribe: () => () => {} };
   const empty: ResourceSnapshot<T> = { pending: false };
   const provider: ResourceProvider<D, T> = {
-    source: (descriptor) => (descriptor === undefined ? idle : record(descriptor).source),
-    refresh: (descriptor) => record(descriptor).refresh(),
+    source(descriptor) {
+      if (descriptor === undefined) return idle;
+      const key = definition.key(descriptor);
+      return entries.get(key)?.source ?? source(descriptor, key);
+    },
+    async refresh(descriptor) {
+      await entries.get(definition.key(descriptor))?.refresh();
+    },
     acquire(descriptor, consumer) {
       activation.throwIfAborted();
       consumer.throwIfAborted();
-      return record(descriptor).acquire(consumer);
+      return record(descriptor, definition.key(descriptor)).acquire(consumer);
     },
     async invalidate(matches = () => true) {
       await Promise.all(

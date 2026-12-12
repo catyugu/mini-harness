@@ -1,5 +1,5 @@
 import { clientConfig, SettingsFormModel, settingsTextField } from '@mini-harness/ui-runtime/config';
-import { ConfigSchema } from '@mini-harness/sending-mode/config';
+import { ConfigSchema } from '@mini-harness/sending-mode';
 import { messageModes } from '@mini-harness/conversation/stream';
 import { Button, Icon, Menu } from '@mini-harness/ui-primitives';
 import { useEffect, useState } from 'react';

@@ -18,7 +18,7 @@ export async function readProjectFile(ctx: Context, canonicalRoot: string, path:
 
 `fileView(provider, root)` returns a view over the provider with `root` as its base directory. Relative paths resolve against the base directory and directory listing defaults to it; absolute paths are accepted anywhere else. Validation happens when the view performs an operation.
 
-The [API](src/api.ts) supports file reads, binary or text writes, streaming chunks, recursive directory creation, metadata, sorted directory entries and path checks. `writeFile(path, content, create, signal)` can create a missing file when `create` is true; use false when an existing file is required. Create parent directories explicitly with `mkdir`.
+The [API](src/index.ts) supports file reads, binary or text writes, streaming chunks, recursive directory creation, metadata, sorted directory entries and path checks. `writeFile(path, content, create, signal)` can create a missing file when `create` is true; use false when an existing file is required. Create parent directories explicitly with `mkdir`.
 
 ## Filesystem behavior
 

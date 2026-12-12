@@ -1,8 +1,8 @@
 import css from '../style.module.css';
 import { useEffect, useRef, useState } from 'react';
 import type { WorkspaceRecord } from '@mini-harness/workspaces/record';
-import type { DirectoryListing, WorkspacesData } from '@mini-harness/client-workspaces/browser/api';
-import type { PropsLocale } from '@mini-harness/ui-slots/browser/api';
+import type { DirectoryListing, WorkspacesData } from '@mini-harness/client-workspaces';
+import type { PropsLocale } from '@mini-harness/ui-slots';
 import { Button, FileTypeIcon, Input, MenuItemButton, Modal } from '@mini-harness/ui-primitives';
 
 type Copy = Pick<PropsLocale<'conversation'>, 't' | 'formatError'>;

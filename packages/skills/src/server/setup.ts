@@ -1,9 +1,9 @@
 import type { Context } from '@catyugu/mini-harness/cordis';
-import type { PromptSection } from '@mini-harness/prompt/api';
-import type { InputContext } from '@mini-harness/conversation/execution-events';
-import type { Sessions } from '@mini-harness/sessions/records';
+import type { PromptSection } from '@mini-harness/prompt';
+import type { InputContext } from '@mini-harness/conversation';
+import type { Sessions } from '@mini-harness/sessions';
 import { Type } from 'typebox';
-import { defineTool } from '@mini-harness/tools/api';
+import { defineTool } from '@mini-harness/tools';
 import { SkillLoader, defaultSkillRoots, skillInstruction } from './loader.ts';
 
 export function setup(ctx: Context) {

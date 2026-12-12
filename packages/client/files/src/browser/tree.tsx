@@ -2,7 +2,7 @@ import css from './style.module.css';
 import { Fragment, type ComponentType, type ReactNode } from 'react';
 import type { Context } from '@catyugu/mini-harness/cordis';
 import { Button, FileTypeIcon, Icon } from '@mini-harness/ui-primitives';
-import type { FactoryComponentPropsOf, PropsLocale, TranslateNS } from '@mini-harness/ui-slots/browser/api';
+import type { FactoryComponentPropsOf, PropsLocale, TranslateNS } from '@mini-harness/ui-slots';
 import type { FileEntry, DirectorySnapshot } from './data.ts';
 
 interface DirectoryProps extends DirectorySnapshot {
@@ -12,7 +12,7 @@ interface DirectoryProps extends DirectorySnapshot {
   toggle(path: string, open: boolean): void;
 }
 
-declare module '@mini-harness/ui-slots/browser/api' {
+declare module '@mini-harness/ui-slots' {
   interface SlotFactoryMap {
     'files.tree': {
       scope: 'root';

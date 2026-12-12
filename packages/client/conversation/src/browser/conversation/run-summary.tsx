@@ -2,7 +2,7 @@ import css from '../style.module.css';
 import { useEffect, useState } from 'react';
 import { isRunning } from '@mini-harness/conversation/stream';
 import type { SessionState } from '../session-data/api.ts';
-import type { TranslateNS } from '@mini-harness/ui-slots/browser/api';
+import type { TranslateNS } from '@mini-harness/ui-slots';
 
 function statusLabel(
   state: Readonly<SessionState> | undefined,

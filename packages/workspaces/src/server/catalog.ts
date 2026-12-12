@@ -1,5 +1,5 @@
 import { Service, type Context } from '@catyugu/mini-harness/cordis';
-import { fileView } from '@mini-harness/file-access/api';
+import { fileView } from '@mini-harness/file-access';
 import { createScopeKey, type ScopeKey } from '@mini-harness/plugin-api/scopes';
 import { DomainError } from '@mini-harness/platform/errors';
 import { lstatSync, mkdirSync, readdirSync, statSync } from 'node:fs';

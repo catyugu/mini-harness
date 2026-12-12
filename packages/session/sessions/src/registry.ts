@@ -17,7 +17,7 @@ import {
   deleteAttachments,
 } from './attachments.ts';
 import { createHash, randomUUID } from 'node:crypto';
-import type { WorkspacePort } from '@mini-harness/workspaces/api';
+import type { WorkspacePort } from '@mini-harness/workspaces';
 import type {
   PluginRecordQuery,
   RecordOwner,
@@ -28,7 +28,7 @@ import type {
   SessionRecords,
   SessionResources,
   Sessions,
-} from './records.ts';
+} from './index.ts';
 import { createScopeKey, scopeParentOf, type ScopeKey } from '@mini-harness/plugin-api/scopes';
 import type { ScopeAddress } from '@mini-harness/plugin-api/configuration';
 import type { SessionOrigin, SessionRecord } from './shared/identity.ts';

@@ -1,13 +1,13 @@
 import { ScopedLayers, scopeOf } from '@mini-harness/plugin-api/scopes';
 import { toolNamePattern } from '@mini-harness/llm/vocabulary';
-import { Service, type Context } from '@catyugu/mini-harness/cordis';
+import { Service, type Context, type Plugin } from '@catyugu/mini-harness/cordis';
 import {
   type ToolDefinition,
   type ResolvedTool,
   type ToolPort,
   type ToolFactory,
   type ToolSelection,
-} from './api.ts';
+} from './index.ts';
 function assertAccess(tool: ToolDefinition) {
   if (tool.access !== 'normal' && tool.access !== 'always')
     throw new Error('Tool must declare its access: ' + tool.name);
@@ -19,7 +19,7 @@ interface ToolRegistration {
   signal: AbortSignal;
 }
 
-export class ToolRegistry implements ToolPort {
+class ToolRegistry implements ToolPort {
   private readonly tools = new ScopedLayers<ToolRegistration>();
 
   register(definition: ToolDefinition | ToolFactory, provider?: Context) {
@@ -90,3 +90,10 @@ export class ToolRegistry implements ToolPort {
     return available;
   }
 }
+
+export default {
+  provide: ['harnessTools'],
+  apply(ctx) {
+    ctx.provide('harnessTools', Service.track(new ToolRegistry()));
+  },
+} satisfies Plugin.Object;

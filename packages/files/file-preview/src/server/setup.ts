@@ -1,6 +1,6 @@
 import { previewEndpoints as endpoints } from '../shared/endpoints.ts';
-import type {} from '@mini-harness/workspaces/api';
-import type { PromptSection } from '@mini-harness/prompt/api';
+import type {} from '@mini-harness/workspaces';
+import type { PromptSection } from '@mini-harness/prompt';
 import type { Context } from '@catyugu/mini-harness/cordis';
 import { workspaceOriginal, workspacePreview } from './preview.ts';
 
