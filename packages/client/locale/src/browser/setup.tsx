@@ -1,6 +1,6 @@
 import { Service, type Context } from '@catyugu/mini-harness/cordis';
 import { clientConfig, SettingsFormModel, settingsTextField } from '@mini-harness/ui-runtime';
-import { LocaleConfigSchema } from '@mini-harness/settings/config';
+import { LocaleConfigSchema } from '@mini-harness/settings';
 import { Button, Icon, Menu } from '@mini-harness/ui-primitives';
 import { useEffect, useState } from 'react';
 import css from './settings.module.css';

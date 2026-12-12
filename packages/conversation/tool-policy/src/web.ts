@@ -1,4 +1,4 @@
-import { permissionEndpoints as endpoints } from './shared/endpoints.ts';
+import { permissionEndpoints as endpoints } from './index.ts';
 import type { Context, Plugin } from '@catyugu/mini-harness/cordis';
 import { HttpError, type RoutePort } from '@mini-harness/transport';
 import type { ConversationPermissions } from './index.ts';

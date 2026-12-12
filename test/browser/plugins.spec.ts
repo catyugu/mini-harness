@@ -20,7 +20,7 @@ test('typed Transport communicates without loading the UI graph', async ({ page,
   const result = await page.evaluate(
     async ({ client, models, token }) => {
       const transport: typeof import('@mini-harness/transport/client') = await import(client);
-      const { modelEndpoints }: typeof import('@mini-harness/models/endpoints') = await import(models);
+      const { modelEndpoints }: typeof import('@mini-harness/models') = await import(models);
       transport.setCredential('invalid');
       let denied = false;
       try {
@@ -44,7 +44,7 @@ test('typed Transport communicates without loading the UI graph', async ({ page,
     },
     {
       client: '@catyugu/mini-harness/transport/client',
-      models: '@catyugu/mini-harness/models/endpoints',
+      models: '@catyugu/mini-harness/models',
       token: host.token,
     },
   );

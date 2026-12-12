@@ -11,7 +11,7 @@ import { TerminalOutput } from '../src/server/terminal-output.ts';
 import { psreadline } from './fixtures/psreadline.ts';
 import { readFile, rm } from 'node:fs/promises';
 import { dirname } from 'node:path';
-import type { ShellDialect } from '../src/shared/dialects.ts';
+import type { ShellDialect } from '../src/index.ts';
 
 const node = (code: string): ProcessCommand => ({
   file: process.execPath,

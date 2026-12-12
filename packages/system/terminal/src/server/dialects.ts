@@ -2,7 +2,7 @@ import { accessSync, constants, statSync } from 'node:fs';
 import { delimiter, isAbsolute, join, normalize } from 'node:path';
 import { Type } from 'typebox';
 import { DomainError } from '@mini-harness/platform/errors';
-import { defaultShell, shellIds, type ShellDialect, type ShellSetting } from '../shared/dialects.ts';
+import { defaultShell, shellIds, type ShellDialect, type ShellSetting } from '../index.ts';
 
 export type Shells = ReturnType<typeof discoverShells>;
 

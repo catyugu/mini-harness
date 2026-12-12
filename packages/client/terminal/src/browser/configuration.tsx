@@ -10,8 +10,8 @@ import { remoteCall } from '@mini-harness/transport/client';
 import { createNotifier } from '@mini-harness/ui-runtime';
 import { ConfigField, SettingsForm } from '@mini-harness/ui-primitives';
 import { ConfigSchema, shellLimits } from '@mini-harness/terminal';
-import { terminalEndpoints } from '@mini-harness/terminal/endpoints';
-import { defaultShell, type ShellInfo } from '@mini-harness/terminal/dialects';
+import { terminalEndpoints } from '@mini-harness/terminal';
+import { defaultShell, type ShellInfo } from '@mini-harness/terminal';
 import { en, zh } from './locale.ts';
 
 function registerConfiguration(ctx: Context) {

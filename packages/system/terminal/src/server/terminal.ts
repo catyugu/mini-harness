@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { DomainError } from '@mini-harness/platform/errors';
 import type { ProcessExit, RunningTerminal } from '@mini-harness/process';
-import type { ShellDialect } from '../shared/dialects.ts';
+import type { ShellDialect } from '../index.ts';
 import type { ApprovalGrant } from '@mini-harness/approval';
 import { TerminalOutput } from './terminal-output.ts';
 

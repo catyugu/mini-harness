@@ -1,6 +1,10 @@
-import { Type } from 'typebox';
-import { defaultShell, shellIds } from './shared/dialects.ts';
+import { endpoint, Type, type OutputOf } from '@mini-harness/transport/endpoint';
 import { publicConfigSchema } from '@mini-harness/plugin-api/config-schema';
+
+export const shellIds = ['sh', 'bash', 'pwsh', 'powershell', 'cmd'] as const;
+export type ShellDialect = (typeof shellIds)[number];
+export const defaultShell = 'auto';
+export type ShellSetting = ShellDialect | typeof defaultShell;
 
 export const shellLimits = {
   timeoutMs: {
@@ -35,3 +39,21 @@ export const ConfigSchema = publicConfigSchema(
     { additionalProperties: false },
   ),
 );
+
+export const terminalEndpoints = {
+  dialects: endpoint({
+    method: 'GET',
+    path: '/api/shell/dialects',
+    input: Type.Object({}),
+    output: Type.Array(
+      Type.Object({
+        id: Type.Enum(shellIds),
+        title: Type.String(),
+        executable: Type.Optional(Type.String()),
+      }),
+    ),
+  }),
+};
+
+/** Interpreter discovery result shown in Settings. */
+export type ShellInfo = OutputOf<typeof terminalEndpoints.dialects>[number];

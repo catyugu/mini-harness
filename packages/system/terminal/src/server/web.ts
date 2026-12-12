@@ -1,4 +1,4 @@
-import { terminalEndpoints } from '../shared/endpoints.ts';
+import { terminalEndpoints } from '../index.ts';
 import type { Context, Plugin } from '@catyugu/mini-harness/cordis';
 import type { RoutePort } from '@mini-harness/transport';
 

@@ -8,9 +8,8 @@
     "./plugin/tool-policy": "./src/manifest.ts",
     "./plugin/tool-policy-web": "./src/web.ts",
     "./locale/en.json": "./locale/en.json",
-    "./endpoints": "./src/shared/endpoints.ts",
-    "./sdk/tool-policy/endpoints": "./src/shared/endpoints.ts",
-    "./locale/zh.json": "./locale/zh.json"
+    "./locale/zh.json": "./locale/zh.json",
+    "./sdk/tool-policy": "./src/index.ts"
   },
   "dependencies": {
     "@mini-harness/sessions": "workspace:*",
