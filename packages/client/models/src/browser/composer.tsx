@@ -67,6 +67,7 @@ export function registerModelControls(ctx: Context) {
           />
           <ChoicePicker
             label={t('thinking')}
+            unavailableLabel={t('unavailable')}
             signal={signal}
             choices={
               levels.length > 1

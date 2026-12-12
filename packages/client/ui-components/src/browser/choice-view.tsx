@@ -1,6 +1,7 @@
 import { useId, useLayoutEffect, useRef, type KeyboardEvent, type ReactNode } from 'react';
 import { Button } from './button-view.tsx';
 import { Icon } from './icon-view.tsx';
+import { MenuSurface, MenuItemButton } from './menu-view.tsx';
 import { usePopover } from './use-popover.ts';
 import type { FloatingOptions } from './popover.ts';
 
@@ -13,6 +14,7 @@ export function ChoicePicker<T extends string | null>({
   onSelect,
   signal,
   triggerContent,
+  unavailableLabel,
 }: {
   label: string;
   choices: readonly { value: T; label: string }[];
@@ -20,12 +22,13 @@ export function ChoicePicker<T extends string | null>({
   onSelect(value: T): void;
   signal: AbortSignal;
   triggerContent?: ReactNode;
+  unavailableLabel: string;
 }) {
   const id = useId();
   const { trigger, panel, isOpen, show, hide } = usePopover(signal, placement);
   const buttons = useRef<Array<HTMLButtonElement | null>>([]);
   const index = choices.findIndex((choice) => choice.value === value);
-  const text = value === undefined ? 'Unavailable' : (choices[index]?.label ?? label);
+  const text = value === undefined ? unavailableLabel : (choices[index]?.label ?? label);
   const title = label + ': ' + text;
   const hidden = choices.length === 0;
   const disabled = value === undefined;
@@ -67,11 +70,9 @@ export function ChoicePicker<T extends string | null>({
           {triggerContent}
         </button>
       )}
-      <div
+      <MenuSurface
         ref={panel}
-        className="ui-popover ui-choice-list"
         id={id}
-        popover="auto"
         role="listbox"
         aria-label={label}
         onKeyDown={(event) => {
@@ -100,14 +101,11 @@ export function ChoicePicker<T extends string | null>({
         }}
       >
         {choices.map((item, i) => (
-          <button
-            type="button"
-            tabIndex={-1}
+          <MenuItemButton
             key={item.value ?? ''}
             ref={(button) => {
               buttons.current[i] = button;
             }}
-            className="ui-option"
             role="option"
             aria-selected={i === index}
             onClick={() => {
@@ -117,9 +115,9 @@ export function ChoicePicker<T extends string | null>({
             }}
           >
             {item.label}
-          </button>
+          </MenuItemButton>
         ))}
-      </div>
+      </MenuSurface>
     </div>
   );
 }

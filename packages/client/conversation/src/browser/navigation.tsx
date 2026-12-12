@@ -6,7 +6,7 @@ import type { Context } from 'mini-harness/cordis';
 import type { SessionSummary } from '@mini-harness/conversation/stream';
 import type { WorkspaceRecord } from '@mini-harness/workspaces/record';
 import type { ClientSessions } from './session-data/api.ts';
-import { Button, Icon, IconButton, usePopover, type FloatingOptions } from '@mini-harness/ui-components';
+import { Button, Icon, IconButton, MenuSurface, MenuItemButton, usePopover, type FloatingOptions } from '@mini-harness/ui-components';
 import { en, zh } from './locale.ts';
 import { workspaceDialogs } from './workspace/dialogs.tsx';
 import { sessionHierarchy, workspaceTree } from './navigation-tree.ts';
@@ -62,17 +62,14 @@ function WorkspaceActions({
           create();
         }}
       />
-      <div
+      <MenuSurface
         ref={anchor.panel}
-        className="ui-popover workspace-menu"
-        popover="auto"
+        className="workspace-menu"
         role="menu"
         aria-label={t('workspaceActions')}
       >
-        <Button
+        <MenuItemButton
           ref={rename}
-          variant="quiet"
-          role="menuitem"
           onClick={() => {
             anchor.hide();
             if (!signal.aborted) renameWorkspace(record);
@@ -80,10 +77,8 @@ function WorkspaceActions({
         >
           <Icon name="edit" />
           {t('rename')}
-        </Button>
-        <Button
-          variant="quiet"
-          role="menuitem"
+        </MenuItemButton>
+        <MenuItemButton
           data-danger="true"
           onClick={() => {
             anchor.hide();
@@ -92,8 +87,8 @@ function WorkspaceActions({
         >
           <Icon name="trash" />
           {t('deleteWorkspace')}
-        </Button>
-      </div>
+        </MenuItemButton>
+      </MenuSurface>
     </div>
   );
 }

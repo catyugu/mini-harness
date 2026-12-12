@@ -21,6 +21,7 @@ function registerControl(ctx: Context) {
       return (
         <ChoicePicker
           label={t('approval')}
+          unavailableLabel={t('unavailable')}
           value={selected}
           signal={signal}
           triggerContent={<Icon name="shield" />}

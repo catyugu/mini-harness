@@ -1,6 +1,6 @@
 import { useId, useImperativeHandle, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { ModelChoice } from '@mini-harness/llm/vocabulary';
-import { Button, Icon, usePopover, type FloatingOptions } from '@mini-harness/ui-components';
+import { Button, Icon, MenuGroup, MenuItemButton, MenuSurface, usePopover, type FloatingOptions } from '@mini-harness/ui-components';
 import type { ModelPickerProps } from './api.ts';
 import type { ModelDirectory } from '@mini-harness/models/providers';
 import type { PropsLocale, SnapshotSelector } from '@mini-harness/ui-slots/browser/api';
@@ -98,19 +98,17 @@ export function ModelPicker({
   }
   function control(id: string, action: () => void, children: ReactNode) {
     return (
-      <button
+      <MenuItemButton
         key={id}
         id={optionId(id)}
-        type="button"
-        tabIndex={-1}
-        className={'ui-option model-option' + (id === highlighted ? ' highlighted' : '')}
+        className={id === highlighted ? 'model-option highlighted' : 'model-option'}
         role="option"
         aria-selected={id === chosen}
         onPointerMove={() => setCursor(id)}
         onClick={action}
       >
         {children}
-      </button>
+      </MenuItemButton>
     );
   }
   return (
@@ -128,7 +126,7 @@ export function ModelPicker({
         <span className="ui-truncate">{selected?.name ?? (choice?.id || emptyLabel)}</span>
         <Icon name="chevron" />
       </Button>
-      <div ref={panel} id={listId + '-picker'} className="ui-popover model-picker" popover="auto">
+      <MenuSurface ref={panel} id={listId + '-picker'} className="model-picker">
         <input
           ref={input}
           className="model-search ui-input"
@@ -164,10 +162,7 @@ export function ModelPicker({
         <div id={listId} className="model-results" role="listbox" aria-label={t('configuredModels')}>
           {showEmpty && control('', () => choose(), emptyLabel)}
           {[...groups].map(([id, variants]) => (
-            <div key={id} role="group" aria-label={provider(id)}>
-              <div className="model-provider" aria-hidden="true">
-                {provider(id)}
-              </div>
+            <MenuGroup key={id} label={provider(id)}>
               {variants.map((model) =>
                 control(
                   key(model),
@@ -179,7 +174,7 @@ export function ModelPicker({
                   </span>,
                 ),
               )}
-            </div>
+            </MenuGroup>
           ))}
         </div>
         {!keys.length && (
@@ -187,7 +182,7 @@ export function ModelPicker({
             {t(configured.length ? 'noMatches' : 'configureProvider')}
           </p>
         )}
-      </div>
+      </MenuSurface>
     </div>
   );
 }
