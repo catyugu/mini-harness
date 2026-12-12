@@ -1,7 +1,8 @@
 import { endpoint, Type } from '@mini-harness/transport/endpoint';
+import type { Static } from 'typebox';
 import { question, answers } from './schema.ts';
 const batch = { runId: Type.String(), callId: Type.String(), questions: Type.Array(question) };
-export const QuestionsSnapshotSchema = Type.Object({
+const QuestionsSnapshotSchema = Type.Object({
   blocked: Type.Boolean(),
   time: Type.Number(),
   batches: Type.Array(
@@ -12,6 +13,9 @@ export const QuestionsSnapshotSchema = Type.Object({
     ]),
   ),
 });
+export type QuestionsSnapshot = Static<typeof QuestionsSnapshotSchema>;
+export type QuestionBatch = QuestionsSnapshot['batches'][number];
+
 export const questionEndpoints = {
   read: endpoint({
     method: 'GET',

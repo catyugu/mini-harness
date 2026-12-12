@@ -1,10 +1,4 @@
-import { ConfigSchema } from './shared/config.ts';
-import type { Plugin } from '@catyugu/mini-harness/cordis';
-import { defineConfig } from '@mini-harness/plugin-api/configuration';
-import { setupQuestions } from './server/questions.ts';
-
-export default {
-  Config: defineConfig(ConfigSchema),
-  inject: ['harnessSessions', 'harnessConversation', 'harnessTools', 'harnessRoutes', 'harnessChanges'],
-  apply: setupQuestions,
-} satisfies Plugin.Object;
+export { ConfigSchema, callKey, toolName, waitSeconds, maxCustomLength } from './shared/schema.ts';
+export type { Answer, Question } from './shared/schema.ts';
+export { questionEndpoints } from './shared/endpoints.ts';
+export type { QuestionBatch, QuestionsSnapshot } from './shared/endpoints.ts';

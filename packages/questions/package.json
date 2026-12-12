@@ -5,14 +5,10 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./plugin/questions": "./src/index.ts",
+    "./plugin/questions": "./src/server/questions.ts",
     "./locale/en.json": "./locale/en.json",
-    "./questions": "./src/shared/questions.ts",
-    "./schema": "./src/shared/schema.ts",
-    "./config": "./src/shared/config.ts",
-    "./endpoints": "./src/shared/endpoints.ts",
-    "./sdk/questions/endpoints": "./src/shared/endpoints.ts",
-    "./locale/zh.json": "./locale/zh.json"
+    "./locale/zh.json": "./locale/zh.json",
+    "./sdk/questions": "./src/index.ts"
   },
   "dependencies": {
     "@mini-harness/conversation": "workspace:*",

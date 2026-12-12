@@ -6,14 +6,11 @@ import { ToolCard, toolView } from '@mini-harness/ui-tool';
 import { toolRecordId } from '@mini-harness/conversation/tool-record';
 import type {} from '@mini-harness/client-settings';
 import { remoteCall } from '@mini-harness/transport/client';
-import { questionEndpoints } from '@mini-harness/questions/endpoints';
-import { ConfigSchema } from '@mini-harness/questions/config';
-import type { Answer } from '@mini-harness/questions/schema';
+import { questionEndpoints, ConfigSchema, toolName, waitSeconds, type Answer, type QuestionBatch } from '@mini-harness/questions';
 import { en, zh } from './locale.ts';
 import { clientConfig, SettingsFormModel, settingsNumberField } from '@mini-harness/ui-runtime';
 import { createResourceProvider } from '@mini-harness/ui-runtime';
 import { createNotifier } from '@mini-harness/ui-runtime';
-import { toolName, waitSeconds, type QuestionBatch } from '@mini-harness/questions/questions';
 import { QuestionPane, type Draft } from './pane.tsx';
 
 function registerSettings(ctx: Context) {
