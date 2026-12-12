@@ -30,7 +30,9 @@ function rewrite(file: string) {
       )
         throw new Error('Invalid browser stylesheet import: ' + file);
       if (!declaration) {
-        const style = relative(resolve(output), resolve(dirname(file), literal.text)).split(sep).join('/');
+        const style = relative(resolve(output), resolve(dirname(file), literal.text))
+          .split(sep)
+          .join('/');
         styles.push(style);
         if (module) {
           cssModules.add(style);

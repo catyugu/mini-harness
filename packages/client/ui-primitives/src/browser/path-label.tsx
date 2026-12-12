@@ -32,7 +32,9 @@ export function PathLabel({
     >
       <span ref={text} className={css.text}>
         <span className={css.directory}>{value.slice(0, cut)}</span>
-        <span className={css.name} data-path-name>{value.slice(cut)}</span>
+        <span className={css.name} data-path-name>
+          {value.slice(cut)}
+        </span>
       </span>
     </span>
   );
