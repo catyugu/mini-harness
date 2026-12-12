@@ -6,8 +6,8 @@ The browser face of [Workspaces](../../workspaces/README.md). It owns the catalo
 
 The workspace browser contract is installed for external plugins and shared with sibling packages.
 
-| Import                                                                        | Purpose                                                  |
-| ----------------------------------------------------------------------------- | -------------------------------------------------------- |
+| Import                                                                 | Purpose                                                  |
+| ---------------------------------------------------------------------- | -------------------------------------------------------- |
 | `@catyugu/mini-harness/workspaces/client` ([`index.ts`](src/index.ts)) | `miniWorkspaces` browser service and `DirectoryListing`. |
 
 Extension parsing stays with the host package as `@mini-harness/workspaces`, because the server graph reaches it through the shared file-preview content module.
