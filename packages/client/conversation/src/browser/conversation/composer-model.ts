@@ -2,7 +2,7 @@ import { Service, type Context } from '@catyugu/mini-harness/cordis';
 import { attachmentLimits, decodedSize } from '@mini-harness/input/attachment';
 import type { ModelOptions } from '@mini-harness/llm/vocabulary';
 import type { Attachment } from '@mini-harness/input/message';
-import type { Submission, RevisionTarget } from '../session-data/api.ts';
+import type { RunSubmission, RevisionTarget } from '@mini-harness/conversation';
 import { en, zh } from '../locale.ts';
 import type {
   Completer,
@@ -110,7 +110,11 @@ export function createComposerModel(ctx: Context): ComposerModel {
     }
     if (entry() === owner) change();
   }
-  async function submit(input: Submission, options: ModelOptions, revision?: RevisionTarget) {
+  async function submit(
+    input: Omit<RunSubmission, 'target'>,
+    options: ModelOptions,
+    revision?: RevisionTarget,
+  ) {
     const id = selection.activeConversation;
     input = { ...input, ...options };
     if (id) return sessions.submit(id, input, revision);

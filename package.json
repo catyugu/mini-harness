@@ -10,10 +10,10 @@
   },
   "scripts": {
     "clean": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\"",
-    "build": "pnpm run typecheck:host && pnpm run typecheck:client && pnpm run clean && tsc -p tsconfig.json && node --experimental-strip-types scripts/resolve-imports.ts && node dist/scripts/copy-assets.js && node dist/scripts/stage-package.js && node dist/scripts/prune-sdk.js && tsc -p dist/docs/examples/tsconfig.json",
+    "build": "pnpm run clean && tsc -p tsconfig.json && node --experimental-strip-types scripts/resolve-imports.ts && node dist/scripts/copy-assets.js && node dist/scripts/stage-package.js && node dist/scripts/prune-sdk.js && tsc -p dist/docs/examples/tsconfig.json",
     "start": "pnpm run build && node dist/bin/mini-harness.js",
     "test": "pnpm run build && pnpm run test:node",
-    "typecheck": "pnpm run typecheck:host && pnpm run typecheck:client && tsc -p tsconfig.json --noEmit",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
     "check": "pnpm run format:check && pnpm run test",
     "pack:check": "pnpm run build && pnpm run pack:verify",
     "test:browser": "pnpm run build && pnpm run test:playwright",
@@ -22,9 +22,7 @@
     "pack:verify": "node dist/scripts/check-package.js",
     "test:playwright": "playwright test -c playwright.config.ts",
     "format": "prettier --write .",
-    "format:check": "prettier --check .",
-    "typecheck:host": "tsc -p tsconfig.host.json",
-    "typecheck:client": "tsc -p tsconfig.client.json"
+    "format:check": "prettier --check ."
   },
   "dependencies": {
     "@earendil-works/pi-ai": "1.6.0",

@@ -11,7 +11,7 @@
     "./endpoints": "./src/shared/endpoints.ts",
     "./sdk/files/endpoints": "./src/shared/endpoints.ts",
     "./locale/zh.json": "./locale/zh.json",
-    "./tree": "./src/client.ts"
+    "./tree": "./src/shared/tree.ts"
   },
   "dependencies": {
     "@mini-harness/file-access": "workspace:*",

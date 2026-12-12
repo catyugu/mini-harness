@@ -3,6 +3,7 @@ import { Fragment, useCallback, useLayoutEffect, useMemo, useRef, useState } fro
 import type { Context } from '@catyugu/mini-harness/cordis';
 import type { ViewMessage } from '@mini-harness/conversation/message';
 import type { LiveRecord, RunTermination, InputMessage } from '@mini-harness/conversation/stream';
+import { bindMarkdownNavigation, workspaceLinkPath } from '@mini-harness/workspaces/navigation';
 import type { PreviewResource } from '@mini-harness/file-preview/preview';
 import {
   DisclosureRow,
@@ -12,8 +13,6 @@ import {
   UserMessageBubble,
   UserTextRun,
   ReferenceChip,
-  bindMarkdownNavigation,
-  workspaceLinkPath,
   type MarkdownLabels,
 } from '@mini-harness/ui-primitives';
 import type { SessionState } from '../session-data/api.ts';

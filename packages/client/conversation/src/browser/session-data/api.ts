@@ -1,16 +1,10 @@
 import type { Observable } from '@mini-harness/ui-runtime/observable';
 import type { Resource, ResourceSnapshot } from '@mini-harness/ui-runtime/resource';
-import type { SessionSnapshot, SessionSummary } from '@mini-harness/conversation/stream';
+import type { SessionSummary } from '@mini-harness/conversation/stream';
 import type { SessionRecord, SessionSearchResult } from '@mini-harness/sessions/identity';
 import type { ModelOptions } from '@mini-harness/llm/vocabulary';
-import type { executionEndpoints } from '@mini-harness/conversation/endpoints';
-import type { InputOf } from '@mini-harness/transport/endpoint';
-
-export type Submission = Omit<InputOf<typeof executionEndpoints.submit>, 'id' | 'target'>;
-export type RevisionTarget = Pick<
-  InputOf<typeof executionEndpoints.revise>,
-  'sourceEntryId' | 'expectedLeafId'
->;
+import type { RevisionTarget, RunSubmission } from '@mini-harness/conversation';
+import type { SessionSnapshot } from '@mini-harness/conversation/stream';
 
 export interface SessionState {
   data: Readonly<SessionSnapshot> | undefined;
@@ -27,7 +21,7 @@ export interface ClientSession {
   readonly signal: AbortSignal;
   getSnapshot(): Readonly<SessionState>;
   subscribe(listener: () => void): () => void;
-  submit(input: Submission, revision?: RevisionTarget): Promise<{ messageId: string }>;
+  submit(input: Omit<RunSubmission, 'target'>, revision?: RevisionTarget): Promise<{ messageId: string }>;
   retry(options?: ModelOptions): Promise<void>;
   cancel(): Promise<void>;
   cancelQueue(item?: string): Promise<void>;
@@ -52,13 +46,17 @@ export interface ClientSessions {
   acquire(id: string, consumer: AbortSignal): ClientSession;
   source(id: string | undefined): Observable<Readonly<SessionState> | undefined>;
   refresh(id: string): Promise<void>;
-  submit(id: string, input: Submission, revision?: RevisionTarget): Promise<{ messageId: string }>;
+  submit(
+    id: string,
+    input: Omit<RunSubmission, 'target'>,
+    revision?: RevisionTarget,
+  ): Promise<{ messageId: string }>;
   attachmentSource(
     descriptor: { sessionId: string; attachmentId: string } | undefined,
   ): Observable<ResourceSnapshot<string>>;
   attachment(sessionId: string, attachmentId: string, signal: AbortSignal): Resource<string>;
   subscribe(listener: () => void): () => void;
-  create(workspaceId: string, input: Submission): Promise<SessionRecord>;
+  create(workspaceId: string, input: Omit<RunSubmission, 'target'>): Promise<SessionRecord>;
   rename(id: string, title: string): Promise<void>;
   remove(ids: string[]): Promise<void>;
   search(query: string, signal: AbortSignal): Promise<SessionSearchResult[]>;
