@@ -1,5 +1,5 @@
 import { ScopedLayers, scopeOf } from '@mini-harness/plugin-api/scopes';
-import { toolNamePattern } from '@mini-harness/llm/vocabulary';
+import { toolNamePattern } from '@mini-harness/llm';
 import { Service, type Context, type Plugin } from '@catyugu/mini-harness/cordis';
 import {
   type ToolDefinition,

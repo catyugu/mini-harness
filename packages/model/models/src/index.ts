@@ -1,5 +1,5 @@
 import type { Api, Model } from '@earendil-works/pi-ai';
-import type { ModelSummary, ProviderModel } from '@mini-harness/llm/vocabulary';
+import type { ModelSummary, ProviderModel } from '@mini-harness/llm';
 
 import type { Static } from 'typebox';
 import type { ProviderInfoSchema, ModelDirectorySchema } from './shared/endpoints.ts';

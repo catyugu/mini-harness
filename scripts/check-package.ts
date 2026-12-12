@@ -213,7 +213,7 @@ async function checkPackage() {
       import type { ProcessPort } from '@catyugu/mini-harness/process';
       import type { ConversationPort } from '@catyugu/mini-harness/conversation';
       import type { InputContext } from '@catyugu/mini-harness/conversation';
-      import type { ModelSelectionPolicy } from '@catyugu/mini-harness/llm/selection';
+      import type { ModelSelectionPolicy } from '@catyugu/mini-harness/llm';
       import type { FunctionComponent } from 'react';
       import type { SlotComponentPropsOf } from '@catyugu/mini-harness/ui-slots';
       import type { ComposerModel } from '@catyugu/mini-harness/conversation/client';

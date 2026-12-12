@@ -3,7 +3,7 @@ import {
   AssistantContentSchema,
   ModelOptionsProperties,
   ResolvedModelOptionsSchema,
-} from '@mini-harness/llm/schema';
+} from '@mini-harness/llm';
 import { AttachmentSchema, StoredAttachmentSchema, MessageOriginSchema } from '@mini-harness/input';
 import { messageModes } from './stream.ts';
 import { SessionRecordSchema } from '@mini-harness/sessions/identity';

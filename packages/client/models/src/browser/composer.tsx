@@ -1,9 +1,9 @@
 import css from './style.module.css';
 import type {} from '@mini-harness/client-conversation';
 import type { Context } from '@catyugu/mini-harness/cordis';
-import type { ModelChoice, ThinkingLevel } from '@mini-harness/llm/vocabulary';
+import type { ModelChoice, ThinkingLevel } from '@mini-harness/llm';
 import { ModelPicker } from './model-picker-view.tsx';
-import { thinkingPreference } from '@mini-harness/llm/selection';
+import { thinkingPreference } from '@mini-harness/llm';
 import type { ModelPickerHandle } from '../index.ts';
 import { previewModel } from './selection.ts';
 

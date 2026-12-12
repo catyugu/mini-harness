@@ -24,7 +24,7 @@ export const distribution = dirname(dirname(baseProfile));
 export const distributionManifest = join(distribution, 'package.json');
 // Canonical Client roots and shared configuration roots are browser-safe; other Host roots are not.
 export const compiledBrowserPath =
-  /^packages\/(?:(?:(?!src\/)[^/]+\/)+src\/(?:browser|shared)\/|(?:client\/[^/]+|agent\/agent|conversation\/(?:sending-mode|input)|model\/models|git-diff|questions|skills|subagents|workspaces|system\/terminal(?:\/approval)?)\/src\/index\.js$)/;
+  /^packages\/(?:(?:(?!src\/)[^/]+\/)+src\/(?:browser|shared)\/|(?:client\/[^/]+|agent\/agent|conversation\/(?:sending-mode|input)|model\/(?:llm|models)|git-diff|questions|skills|subagents|workspaces|system\/terminal(?:\/approval)?)\/src\/index\.js$)/;
 const mimeTypes = new Map([
   ['.js', 'text/javascript'],
   ['.mjs', 'text/javascript'],

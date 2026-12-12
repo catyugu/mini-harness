@@ -9,7 +9,7 @@ import {
   type NativeMessage,
   type ToolCallPart,
 } from '@mini-harness/llm';
-import type { ModelChoice, ResolvedModelOptions } from '@mini-harness/llm/vocabulary';
+import type { ModelChoice, ResolvedModelOptions } from '@mini-harness/llm';
 import {
   recordIn,
   type SessionLogPort,

@@ -8,7 +8,7 @@ import { PiCredentials } from '../src/server/credentials.ts';
 import { Provider } from '../src/server/provider.ts';
 import type { Paths } from '@mini-harness/platform';
 import { MiniHarnessRuntime } from '../../../../test/support/profile.ts';
-import type { ModelChoice } from '@mini-harness/llm/vocabulary';
+import type { ModelChoice } from '@mini-harness/llm';
 import { CredentialDocument } from '@mini-harness/plugin-api/credentials';
 import {
   createFixturePaths,

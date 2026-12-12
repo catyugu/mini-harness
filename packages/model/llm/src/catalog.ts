@@ -8,8 +8,8 @@ import {
   type ModelCatalogPort,
   type ModelSource,
   type ResolvedModel,
-} from './protocol.ts';
-import type { ModelChoice, ModelSummary } from './shared/vocabulary.ts';
+} from './shared/protocol.ts';
+import type { ModelChoice, ModelSummary } from './shared/schema.ts';
 
 type ContributionInput = {
   priority: number;

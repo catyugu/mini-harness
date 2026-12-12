@@ -8,7 +8,7 @@ import {
   type SessionLogPort,
 } from '@mini-harness/sessions/log-api';
 import type { NativeUserMessage } from '@mini-harness/llm';
-import type { ModelOptions, ResolvedModelOptions } from '@mini-harness/llm/vocabulary';
+import type { ModelOptions, ResolvedModelOptions } from '@mini-harness/llm';
 
 export interface SessionEvent extends ModelOptions {
   namespace: string;

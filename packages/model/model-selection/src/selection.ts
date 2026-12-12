@@ -1,5 +1,5 @@
 import type { Context } from '@catyugu/mini-harness/cordis';
-import { modelCandidates, resolveThinking, type ModelSelectionPolicy } from '@mini-harness/llm/selection';
+import { modelCandidates, resolveThinking, type ModelSelectionPolicy } from '@mini-harness/llm';
 
 const defaultSelection: ModelSelectionPolicy = ({ models, recent }, item, previous) => {
   const choices = modelCandidates(item.model, previous?.model, recent);

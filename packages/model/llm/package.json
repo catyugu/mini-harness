@@ -5,16 +5,10 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./vocabulary": "./src/shared/vocabulary.ts",
     "./request": "./src/request.ts",
-    "./selection": "./src/shared/selection.ts",
     "./plugin/llm": "./src/catalog.ts",
     "./sdk/llm": "./src/index.ts",
-    "./sdk/llm/vocabulary": "./src/shared/vocabulary.ts",
-    "./sdk/llm/selection": "./src/shared/selection.ts",
     "./locale/en.json": "./locale/en.json",
-    "./schema": "./src/shared/schema.ts",
-    "./sdk/llm/schema": "./src/shared/schema.ts",
     "./locale/zh.json": "./locale/zh.json"
   },
   "dependencies": {

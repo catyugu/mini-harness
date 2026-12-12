@@ -16,7 +16,7 @@ export type {
   ToolActivity,
 } from './execution-events.ts';
 import type { SessionCreation, SessionInitialization } from '@mini-harness/sessions';
-import type { ModelOptions } from '@mini-harness/llm/vocabulary';
+import type { ModelOptions } from '@mini-harness/llm';
 import type { ModelFailure } from '@mini-harness/llm/request';
 import type { Attachment, MessageOrigin } from '@mini-harness/input';
 import type { Context } from '@catyugu/mini-harness/cordis';

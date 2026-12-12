@@ -1,4 +1,4 @@
-import type { ModelChoice, ModelSelection } from '@mini-harness/llm/vocabulary';
+import type { ModelChoice, ModelSelection } from '@mini-harness/llm';
 import { Type, type Static } from 'typebox';
 export const AttachmentSchema = Type.Object({
   name: Type.String(),

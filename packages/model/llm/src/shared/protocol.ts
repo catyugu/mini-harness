@@ -1,26 +1,12 @@
-import type { ImagePart, ModelChoice, ThinkingLevel, ToolSchema } from './shared/vocabulary.ts';
+import type { Static } from 'typebox';
+import type { ImagePart, ModelChoice, ThinkingLevel, ToolSchema, TextPartSchema, ThinkingPartSchema, ToolCallPartSchema } from './schema.ts';
 
 /** Harness-owned transcript. Provider details stay opaque outside the adapter. */
-export interface TextPart {
-  readonly type: 'text';
-  readonly text: string;
-  readonly textSignature?: string;
-}
-export interface ThinkingPart {
-  readonly type: 'thinking';
-  readonly thinking: string;
-  readonly thinkingSignature?: string;
-  readonly redacted?: boolean;
-}
-export interface ToolCallPart {
-  readonly type: 'toolCall';
-  readonly id: string;
-  readonly name: string;
+export type TextPart = Readonly<Static<typeof TextPartSchema>>;
+export type ThinkingPart = Readonly<Static<typeof ThinkingPartSchema>>;
+export type ToolCallPart = Readonly<Omit<Static<typeof ToolCallPartSchema>, 'arguments'>> & {
   readonly arguments: Readonly<Record<string, unknown>>;
-  readonly thoughtSignature?: string;
-  readonly namespace?: string;
-  readonly argumentsError?: string;
-}
+};
 export type NativeContent = TextPart | ImagePart | ThinkingPart | ToolCallPart;
 
 export function isTextImageContent(value: unknown): value is (TextPart | ImagePart)[] {
@@ -230,7 +216,7 @@ export interface LlmAdapter {
   classifyError?(error: unknown): ModelErrorKind | undefined;
 }
 
-import type { ModelSelection, ModelSummary, ProviderModel } from './shared/vocabulary.ts';
+import type { ModelSelection, ModelSummary, ProviderModel } from './schema.ts';
 
 export interface ResolvedModel {
   model: ModelChoice;

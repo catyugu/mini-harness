@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import type { Context } from '@catyugu/mini-harness/cordis';
 import { isRunning } from '@mini-harness/conversation';
 import { transcriptSelection } from '@mini-harness/conversation/model-context';
-import type { ModelChoice, ModelSelection } from '@mini-harness/llm/vocabulary';
+import type { ModelChoice, ModelSelection } from '@mini-harness/llm';
 import { DomainError } from '@mini-harness/platform/errors';
 import type { SessionOrigin, SessionRecord } from '@mini-harness/sessions/identity';
 import type { SessionInitialization } from '@mini-harness/sessions';

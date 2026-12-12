@@ -2,7 +2,7 @@ import { branchEntries } from '@mini-harness/sessions/projection';
 import { randomUUID } from 'node:crypto';
 import { entryIdPattern, type SessionLogReader } from '@mini-harness/sessions/log-api';
 import { prepareInput } from '@mini-harness/input/prepare';
-import { isThinkingLevel, type ModelOptions } from '@mini-harness/llm/vocabulary';
+import { isThinkingLevel, type ModelOptions } from '@mini-harness/llm';
 import { DomainError } from '@mini-harness/platform/errors';
 import type { RevisionInput, RunSubmission } from './index.ts';
 import type { InboxItem } from './inbox.ts';

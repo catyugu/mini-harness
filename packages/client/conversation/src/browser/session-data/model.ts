@@ -9,7 +9,7 @@ import { remoteCall, stream, RemoteError, wait } from '@mini-harness/transport/c
 import { executionEndpoints as execution } from '@mini-harness/conversation/endpoints';
 import { conversationEndpoints as conversation } from '@mini-harness/conversation/endpoints';
 import type { RevisionTarget, RunSubmission } from '@mini-harness/conversation';
-import type { ModelOptions } from '@mini-harness/llm/vocabulary';
+import type { ModelOptions } from '@mini-harness/llm';
 import type { ClientSession, SessionState } from '../../index.ts';
 import { createNotifier } from '@mini-harness/ui-runtime';
 

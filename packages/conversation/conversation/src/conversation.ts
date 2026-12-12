@@ -2,7 +2,7 @@ import { branchEntries, defineProjection } from '@mini-harness/sessions/projecti
 import { searchSessions } from './search.ts';
 import { eventDelivery, hasEvent, pendingEvents, postEvent, type SessionEvent } from './session-events.ts';
 import type { SessionCreation, SessionInitialization } from '@mini-harness/sessions';
-import type { ModelOptions, ResolvedModelOptions } from '@mini-harness/llm/vocabulary';
+import type { ModelOptions, ResolvedModelOptions } from '@mini-harness/llm';
 import type { PreparedInput } from './execution-api.ts';
 import { attachmentLocation } from '@mini-harness/input/prepare';
 import { transcriptSelection } from './model-context.ts';

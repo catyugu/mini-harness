@@ -6,7 +6,7 @@ import type {
   ModelBinding,
   ModelAttemptMetrics,
   NativeAssistantMessage,
-} from '../src/protocol.ts';
+} from '../src/shared/protocol.ts';
 
 function request(signal: AbortSignal): LlmRequest {
   return { model: { provider: 'test', id: 'model' }, systemPrompt: '', messages: [], signal };

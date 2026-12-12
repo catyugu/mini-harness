@@ -1,7 +1,7 @@
 import type { LocalizedText } from '@mini-harness/plugin-api/descriptor';
 import type { ViewMessage } from '@mini-harness/conversation/message';
 import type { Attachment } from '@mini-harness/input';
-import type { ModelOptions } from '@mini-harness/llm/vocabulary';
+import type { ModelOptions } from '@mini-harness/llm';
 import type { RevisionTarget, RunSubmission } from '@mini-harness/conversation';
 import type { LiveRecord, SessionSummary, SessionSnapshot } from '@mini-harness/conversation/stream';
 import type { Observable } from '@mini-harness/ui-runtime';

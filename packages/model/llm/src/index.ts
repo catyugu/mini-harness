@@ -21,8 +21,6 @@ export {
   type LlmRequest,
   type ModelRequestSnapshot,
   type ModelRequestMetadata,
-  validateRequestMetadata,
-  validateToolSchemas,
   validateRequestSnapshot,
   RequestMessages,
   type LlmEvent,
@@ -32,4 +30,34 @@ export {
   type ModelBinding,
   type ModelCatalogPort,
   validateNativeMessage,
-} from './protocol.ts';
+} from './shared/protocol.ts';
+
+export {
+  type ModelSelection,
+  type ModelOptions,
+  type ResolvedModelOptions,
+  type ImagePart,
+  type ModelChoice,
+  type ToolSchema,
+  thinkingLevels,
+  type ThinkingLevel,
+  isThinkingLevel,
+  toolNamePattern,
+  type ModelSummary,
+  type ProviderModel,
+  ModelChoiceSchema,
+  ModelOptionsProperties,
+  ResolvedModelOptionsSchema,
+  ModelSummarySchema,
+  TextPartSchema,
+  AssistantContentSchema,
+} from './shared/schema.ts';
+export {
+  type ModelSelectionPolicy,
+  type ModelPreference,
+  modelCandidates,
+  thinkingPreference,
+  resolveThinking,
+  imageInputError,
+  prepareModelMessages,
+} from './shared/selection.ts';

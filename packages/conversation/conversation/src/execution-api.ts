@@ -1,6 +1,6 @@
 import type { Context } from '@catyugu/mini-harness/cordis';
 import type { MessageOrigin, PreparedMessage } from '@mini-harness/input';
-import type { ImagePart, ModelOptions, ResolvedModelOptions } from '@mini-harness/llm/vocabulary';
+import type { ImagePart, ModelOptions, ResolvedModelOptions } from '@mini-harness/llm';
 import type { TaskContext } from '@mini-harness/tasks';
 import type { AssistantStreamEvent, MessageMode } from './shared/stream.ts';
 import type { NativeAssistantMessage, NativeToolMessage, NativeUserMessage } from '@mini-harness/llm';

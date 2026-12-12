@@ -1,6 +1,6 @@
 import css from './style.module.css';
 import { useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type Ref } from 'react';
-import type { ModelChoice, ModelSummary, ThinkingLevel } from '@mini-harness/llm/vocabulary';
+import type { ModelChoice, ModelSummary, ThinkingLevel } from '@mini-harness/llm';
 import { Button, Icon, Input, Menu, MenuGroup, MenuItemButton } from '@mini-harness/ui-primitives';
 import type { ModelDirectory } from '@mini-harness/models';
 import type { PropsLocale, PropsRenderSlots } from '@mini-harness/ui-slots';

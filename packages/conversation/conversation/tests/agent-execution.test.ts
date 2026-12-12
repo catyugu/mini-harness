@@ -5,7 +5,7 @@ import { modelMessages } from '../src/model-context.ts';
 import { modelAuditEntries, requestSnapshot } from '@mini-harness/model-audit';
 import { modelRecord } from '../src/model-requests.ts';
 import { isViewMessage } from '../src/shared/message.ts';
-import type { ThinkingLevel } from '@mini-harness/llm/vocabulary';
+import type { ThinkingLevel } from '@mini-harness/llm';
 import { expectPresent } from '../../../../test/support/required.ts';
 import test, { type TestContext } from 'node:test';
 import assert from 'node:assert/strict';

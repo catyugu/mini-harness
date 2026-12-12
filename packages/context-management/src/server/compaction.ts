@@ -5,7 +5,7 @@ import type {
   NativeMessage,
   NativeUserMessage,
 } from '@mini-harness/llm';
-import { prepareModelMessages } from '@mini-harness/llm/selection';
+import { prepareModelMessages } from '@mini-harness/llm';
 import { DomainError } from '@mini-harness/platform/errors';
 import { measure, messageTokens, tokenPrefix, totalTokens } from './meter.ts';
 
