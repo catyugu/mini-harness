@@ -81,7 +81,6 @@ const statusLabel = (labels: ReadonlyMap<string, ToolLabel>, task: Work, t: Tran
 
 function setup(ctx: Context) {
   ctx.locale.register('background', { en, zh });
-  const t = ctx.locale.bind('background');
   const { miniSlots: slots, miniToolLabels: presentation } = ctx;
   const selection = ctx.miniSelection;
   const current = ctx.miniSessions.current.identity;
