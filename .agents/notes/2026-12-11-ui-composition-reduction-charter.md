@@ -7,7 +7,7 @@ Date: 2026-12-11
 
 The client UI grew by accumulation. `ui-layout` composes brand, title, navigation, page body, dialogs, the right panel and the mobile shell in one setup function, so every new region widens that function instead of adding a seat. Conversation records, tool records, picks, forms, disclosures, trees and Markdown each carry their own copy of the same behavior. The visual language lives inside feature CSS rather than in a shared contract.
 
-The result is not one bug. It is a composition model that makes every later change larger than the one before it, and a client source that is roughly fifteen percent larger than the same behavior needs.
+The result is not one bug. It is a composition model that makes every later change larger than the one before it, and a client source that carries more duplicated behavior than it needs.
 
 ## Decision
 
@@ -15,7 +15,9 @@ This note fixes the program. It is the authority for scope, constraints, sequenc
 
 ### Goal
 
-Remove the redundancy, not hit a quota. The direction is that the client becomes roughly fifteen percent smaller than its 2026-12-10 baseline of 676.7 KB, about 575 KB or less, and that the composition model becomes smaller and more explicit than the one it replaces. The measured reference point when stage 1 landed was 675.8 KB across 201 files at commit e093a3fd. Reduction and architecture move together: deleting code in a way that makes composition worse is out of scope, and restructuring code without ever deleting anything is out of scope.
+Remove the redundancy, not hit a quota. The direction is that the client loses the redundancy that actually exists, and that the composition model becomes smaller and more explicit than the one it replaces. Reduction and architecture move together: deleting code in a way that makes composition worse is out of scope, and restructuring code without ever deleting anything is out of scope.
+
+Measured on 2026-12-12 at main `f8efbd44`, client browser source is 676.8 KB. Consolidating the duplicate behavior that stages 4-8 reach can realistically remove 24-49 KB, landing at 628-653 KB. The remaining 53-78 KB needed to reach 575 KB can only come from deleting peripheral capabilities (plugins, subagents, terminal and git-diff are about 52.5 KB together; file-preview and context about 55.3 KB) or from a 50-80 KB rewrite, and both are excluded by the no-feature-deletion constraint.
 
 The number exists to keep the work honest and to stop the program from drifting into a rewrite. It is not a budget to be metered stage by stage: guessing each stage's byte count in advance is itself a source of unnecessary complexity, and a stage whose real reduction differs from the guess is normal, not a miss to be accounted for. What is not normal is a stage that adds more than it deletes and calls the addition architecture.
 
@@ -69,7 +71,7 @@ Each stage gate requires: the focused checks green, a one-paragraph statement of
 | 7   | `refactor/ui-07-sidebar-files` | sidebar, settings, files, icons                  | sidebar seat boilerplate; duplicate file icons; settings section scaffolding                                                                           |
 | 8   | `refactor/ui-08-visual-gates`  | CSS consolidation; visual gates; acceptance      | feature CSS that repeats the shared sheets                                                                                                             |
 
-The end number is a direction, and the honest figure is measured when the program lands. If the program lands above 575 KB with no feature removed, that is reported as the outcome, not papered over with an extra deletion or by moving CSS between stages.
+The end number is a direction, and the honest figure is measured when the program lands. The expected landing range is 628-653 KB with no feature removed; if the program lands above it, that is reported as the outcome, not papered over with an extra deletion or by moving CSS between stages.
 
 PR 4 is an absorption stage, not a construction stage: the pickers, form, select field and copy button already exist on `main` with consumers. A census rejected the merges that would grow the client (a picker covering all four callers, a disclosure component, a field component, merging the immediate-save select into the drafted form, a dialog primitive for two renames). Those rejections are recorded so they are not re-proposed: a shared surface with one prop per caller is not a reduction.
 
@@ -101,6 +103,7 @@ The program stops and reports to the user when any of these hold:
 - **Adopt every DSH mechanism.** Chain keys, HOC, scopes and Factory are proven in DSH, but this repository has no consumer for several of them. Adding them unused would grow the client, not reduce it.
 - **Extract the right panel into its own package.** It is 512 lines of geometry over a generic owner key; moving it changes no dependency and the frame still hosts it.
 - **Session scope providers.** Identity is already readable from `miniSessions.current` and `miniSelection`; a provider plus a hook would be a third channel for two fields.
+- **Reach fifteen percent by deleting a capability set.** The outer panels or the two large feature packages would supply the missing 53-78 KB, but this program forbids deleting user-visible capabilities, so the target moved rather than the scope.
 
 ## Consequences
 
