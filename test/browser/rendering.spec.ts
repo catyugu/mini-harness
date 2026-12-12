@@ -273,6 +273,85 @@ test('binds committed views, selects snapshots and inherits child slot lifetimes
         await settle();
         selections.push(container.textContent);
       }
+      core.declare('conversation.composer-view', 'chain');
+      const elections: string[] = [];
+      const releaseDecline = core.register(
+        'conversation.composer-view',
+        () => {
+          elections.push('decliner mounted');
+          return 'wrong';
+        },
+        { priority: -2, select: () => null },
+      );
+      const releaseThrow = core.register(
+        'conversation.composer-view',
+        () => 'wrong',
+        { priority: -1, select: () => { throw new Error('selector failure'); } },
+      );
+      const releaseWinner = core.register(
+        'conversation.composer-view',
+        ({ matched }: { matched: string }) => matched,
+        { select: ({ running }: { running: boolean }) => running ? 'Matched' : null },
+      );
+      const releaseLater = core.register(
+        'conversation.composer-view',
+        () => 'Later',
+        { select: ({ running }: { running: boolean }) => running ? true : null },
+      );
+      function chain(running: boolean) {
+        return createElement(Slot, {
+          core,
+          outlet: core.outlet('conversation.composer-view'),
+          owner: { running, hasInput: true },
+          fallback: 'Chain fallback',
+        });
+      }
+      root.render(chain(true));
+      await settle();
+      elections.push(container.textContent ?? '');
+      releaseWinner();
+      await settle();
+      elections.push(container.textContent ?? '');
+      root.render(chain(false));
+      await settle();
+      elections.push(container.textContent ?? '');
+      releaseDecline();
+      releaseThrow();
+      releaseLater();
+
+      core.declare('conversation.hero.frame', 'hoc');
+      const layer = (name: string) => ({ children }: { children: unknown }) =>
+        createElement('section', { 'data-layer': name }, children);
+      const releaseOuter = core.register('conversation.hero.frame', layer('outer'), { id: 'outer', order: -1 });
+      const releaseWildcard = core.register('conversation.hero.frame', layer('wildcard'), { id: 'inner' });
+      const releaseExact = core.register('conversation.hero.frame', layer('exact'), { id: 'inner', key: 'hero' });
+      const releaseShadow = core.register('conversation.hero.frame', layer('shadow'), { id: 'inner', key: 'hero', priority: -1 });
+      const hierarchy = () => Array.from(container.querySelectorAll<HTMLElement>('[data-layer]'), node => node.dataset.layer);
+      function frame(entryKey: string) {
+        return createElement(Slot, {
+          core,
+          outlet: core.outlet('conversation.hero.frame'),
+          owner: { hero: true },
+          entryKey,
+          children: 'Content',
+        });
+      }
+      const layers = [];
+      root.render(frame('hero'));
+      await settle();
+      layers.push(hierarchy());
+      releaseShadow();
+      await settle();
+      layers.push(hierarchy());
+      releaseExact();
+      await settle();
+      layers.push(hierarchy());
+      releaseWildcard();
+      releaseOuter();
+      await settle();
+      layers.push(hierarchy());
+      const hocContent = container.textContent;
+
       const factoryLifetime = new AbortController();
       const factorySignals = new Map<string, AbortSignal>();
       function DefaultLabel({ text }: { text: string }) {
@@ -376,6 +455,9 @@ test('binds committed views, selects snapshots and inherits child slot lifetimes
         undeclaredRejected,
         staleRejected,
         selections,
+        elections,
+        layers,
+        hocContent,
         subscriptions: notifications.size,
         released: acquired.length > 0 && acquired.every((signal) => signal.aborted),
       };
@@ -400,6 +482,9 @@ test('binds committed views, selects snapshots and inherits child slot lifetimes
     undeclaredRejected: true,
     staleRejected: true,
     selections: ['Exact', 'Wildcard', 'Default'],
+    elections: ['Matched', 'Later', 'Chain fallback'],
+    layers: [['outer', 'shadow'], ['outer', 'exact'], ['outer', 'wildcard'], []],
+    hocContent: 'Content',
     subscriptions: 0,
     released: true,
   });
