@@ -1,5 +1,12 @@
 import { endpoint, Type } from '@mini-harness/transport/endpoint';
-import { WorkspaceRecordSchema } from './record.ts';
+import type { Static } from 'typebox';
+export const WorkspaceRecordSchema = Type.Object({
+  id: Type.String(),
+  path: Type.String(),
+  name: Type.String(),
+});
+export type WorkspaceRecord = Static<typeof WorkspaceRecordSchema>;
+
 export const workspaceEndpoints = {
   list: endpoint({
     method: 'GET',

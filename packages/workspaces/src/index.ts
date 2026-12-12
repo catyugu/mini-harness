@@ -1,6 +1,6 @@
 import type { FileView } from '@mini-harness/file-access';
 import type { ScopeKey } from '@mini-harness/plugin-api/scopes';
-import type { WorkspaceRecord } from './shared/record.ts';
+import type { WorkspaceRecord } from './shared/endpoints.ts';
 
 export interface WorkspacePort {
   readonly defaultId: string | undefined;
@@ -33,3 +33,7 @@ declare module '@catyugu/mini-harness/cordis' {
     'workspace/files-changed'(workspaceId: string): void;
   }
 }
+
+export { WorkspaceRecordSchema, workspaceEndpoints, type WorkspaceRecord } from './shared/endpoints.ts';
+export { isCanonicalWorkspacePath, normalizeWorkspacePath } from './shared/path.ts';
+export { extension, codeExtensions } from './shared/file-type.ts';

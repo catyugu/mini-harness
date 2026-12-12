@@ -1,5 +1,5 @@
 import type { SessionSummary } from '@mini-harness/conversation/stream';
-import type { WorkspaceRecord } from '@mini-harness/workspaces/record';
+import type { WorkspaceRecord } from '@mini-harness/workspaces';
 
 function workspacePath(path: string) {
   return /^(?:[a-z]:|\\\\)/i.test(path) ? path.replaceAll('\\', '/').toLowerCase() : path;

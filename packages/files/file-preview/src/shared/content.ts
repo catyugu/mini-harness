@@ -1,4 +1,4 @@
-import { extension } from '@mini-harness/workspaces/file-type';
+import { extension } from '@mini-harness/workspaces';
 import type { Static } from '@mini-harness/transport/endpoint';
 import type { PreviewContentSchema } from './endpoints.ts';
 

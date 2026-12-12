@@ -8,7 +8,7 @@ import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:pat
 import { readJson, writeJson } from '@mini-harness/platform/json';
 import { type getPaths } from '@mini-harness/platform/paths';
 
-import type { WorkspaceRecord } from '../shared/record.ts';
+import type { WorkspaceRecord } from '../index.ts';
 import { canonicalWorkspacePath, workspaceId } from './identity.ts';
 
 const defaultWorkspaceName = 'default-workspace';

@@ -1,5 +1,5 @@
 import { remoteCall } from '@mini-harness/transport/client';
-import { workspaceEndpoints as endpoints } from '@mini-harness/workspaces/endpoints';
+import { workspaceEndpoints as endpoints } from '@mini-harness/workspaces';
 import type { Context } from '@catyugu/mini-harness/cordis';
 import type { WorkspacesData } from '../index.ts';
 import { RemoteStore } from '@mini-harness/ui-runtime';

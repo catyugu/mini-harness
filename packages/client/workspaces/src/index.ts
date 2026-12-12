@@ -1,6 +1,6 @@
-import type { WorkspaceRecord } from '@mini-harness/workspaces/record';
+import type { WorkspaceRecord } from '@mini-harness/workspaces';
 import type { OutputOf } from '@mini-harness/transport/endpoint';
-import type { workspaceEndpoints } from '@mini-harness/workspaces/endpoints';
+import type { workspaceEndpoints } from '@mini-harness/workspaces';
 
 export type DirectoryListing = OutputOf<typeof workspaceEndpoints.directories>;
 

@@ -4,7 +4,7 @@ Workspaces owns registered project roots, stable workspace identities, labels an
 
 ## Public API and usage
 
-The `@catyugu/mini-harness/workspaces` export declares `WorkspacePort` and `harnessWorkspaces`. A consumer injects that service and uses the catalog rather than deriving its own workspace IDs:
+The `@catyugu/mini-harness/workspaces` export declares `WorkspacePort`, `harnessWorkspaces`, workspace records and Endpoints, and shared path contracts. A consumer injects that service and uses the catalog rather than deriving its own workspace IDs:
 
 ```ts
 import type { Context } from '@catyugu/mini-harness/cordis';
@@ -21,7 +21,7 @@ The [server API](src/index.ts) also exposes listing, renaming, complete-order re
 
 ## Activation and projections
 
-The base bundle loads `@catyugu/mini-harness/plugins/workspaces` as `workspace`. The `workspace-web` adapter consumes the Workspace service. It adds HTTP routes and revision notices. The independent `ui-workspaces` Client consumes those routes and provides [`miniWorkspaces`](../client/workspaces/src/browser/index.ts). The browser service owns the catalog projection and directory browsing; mutations go through the Host API.
+The base bundle loads `@catyugu/mini-harness/plugins/workspaces` as `workspace`. The `workspace-web` adapter consumes the Workspace service. It adds HTTP routes and revision notices. The independent `ui-workspaces` Client consumes those routes and provides [`miniWorkspaces`](../client/workspaces/src/index.ts). The browser service owns the catalog projection and directory browsing; mutations go through the Host API.
 
 The adapter maps committed catalog changes to the `workspaces` projection and workspace file changes to the `files` projection. Membership changes also notify Profile scope composition. Plugins that need to offer workspace-scoped configuration can use the domain's `workspace:<id>` address instead of maintaining another identity table.
 
