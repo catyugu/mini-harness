@@ -1,7 +1,10 @@
 import type { ComponentProps } from 'react';
 import css from './switch.module.css';
 
-type SwitchProps = Omit<ComponentProps<'button'>, 'type' | 'role' | 'aria-checked' | 'aria-label' | 'onClick' | 'children'> & {
+type SwitchProps = Omit<
+  ComponentProps<'button'>,
+  'type' | 'role' | 'aria-checked' | 'aria-label' | 'onClick' | 'children'
+> & {
   label: string;
   checked: boolean;
   onChange(checked: boolean): void;
