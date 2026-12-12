@@ -380,10 +380,13 @@ function checkPublicIndex(source: ts.SourceFile) {
     assert.ok(!ts.isPrivateIdentifier(node), source.fileName + ' defines private members');
     if (ts.canHaveModifiers(node))
       assert.ok(
-        !ts.getModifiers(node)?.some(
-          (modifier) =>
-            modifier.kind === ts.SyntaxKind.PrivateKeyword || modifier.kind === ts.SyntaxKind.ProtectedKeyword,
-        ),
+        !ts
+          .getModifiers(node)
+          ?.some(
+            (modifier) =>
+              modifier.kind === ts.SyntaxKind.PrivateKeyword ||
+              modifier.kind === ts.SyntaxKind.ProtectedKeyword,
+          ),
         source.fileName + ' defines private or protected members',
       );
     ts.forEachChild(node, inspect);

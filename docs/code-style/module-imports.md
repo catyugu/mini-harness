@@ -5,7 +5,7 @@ Workspace package names come from package manifests and remain independent of di
 | Context                           | Import                                                              |
 | --------------------------------- | ------------------------------------------------------------------- |
 | Within the same workspace         | Relative path, such as `./state.ts`                                 |
-| Between workspace packages        | Declared export, such as `@mini-harness/prompt`                    |
+| Between workspace packages        | Declared export, such as `@mini-harness/prompt`                     |
 | External plugins and SDK examples | Installed root export, such as `@catyugu/mini-harness/conversation` |
 | Cordis                            | `@catyugu/mini-harness/cordis`                                      |
 | Node built-ins                    | `node:` prefix, such as `node:fs`                                   |
