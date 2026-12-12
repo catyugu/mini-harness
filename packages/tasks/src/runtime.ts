@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { Service, type Context } from '@catyugu/mini-harness/cordis';
+import { Service, type Context, type Plugin } from '@catyugu/mini-harness/cordis';
 import {
   terminal,
   TaskInterrupted,
@@ -9,7 +9,7 @@ import {
   type TaskOptions,
   type TaskPort,
   type TaskSnapshot,
-} from './api.ts';
+} from './index.ts';
 
 interface Entry {
   snapshot: TaskSnapshot;
@@ -20,7 +20,7 @@ interface Entry {
 
 const describe = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
-export class TaskRuntime implements TaskPort {
+class TaskRuntime implements TaskPort {
   private readonly entries = new Map<string, Entry>();
   private readonly removing = new Map<string, Promise<void>>();
   private closing = false;
@@ -262,3 +262,14 @@ export class TaskRuntime implements TaskPort {
     await this.drain([...this.entries.values()], new TaskInterrupted());
   }
 }
+
+export default {
+  provide: ['harnessTasks'],
+  apply(ctx) {
+    const runtime = new TaskRuntime(ctx);
+    ctx.provide('harnessTasks', Service.track(runtime));
+    ctx.on('harness/seal', () => runtime.seal());
+    ctx.on('harness/quiesce', () => runtime.stop());
+    ctx.effect(() => () => runtime.stop());
+  },
+} satisfies Plugin.Object;

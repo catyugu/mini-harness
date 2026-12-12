@@ -9,7 +9,7 @@ import type { Attachment, MessageOrigin } from '@mini-harness/input/message';
 import type { PluginRecord } from '@mini-harness/sessions/log-api';
 import type { HashedBytes } from '@mini-harness/platform/content-address';
 import type { Context } from '@catyugu/mini-harness/cordis';
-import type { TaskContext, TaskHandle, TaskOptions } from '@mini-harness/tasks/api';
+import type { TaskContext, TaskHandle, TaskOptions } from '@mini-harness/tasks';
 import type {
   MessageMode,
   QueueEntry,
