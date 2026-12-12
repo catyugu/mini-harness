@@ -68,7 +68,8 @@ export function apply(ctx: Context) {
     ctx.miniSlots.register(
       {
         name: 'app.root',
-        key: 'layout',
+        key: 'workbench',
+        priority: -1,
         inject: () => ({
           hooks: { draft: composer, session: sessions.current },
           send: () => void composer.send(),

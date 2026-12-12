@@ -653,11 +653,13 @@ async function checkPackage() {
           )
           .toBe(true);
         await replacement.fill('Preserve this draft');
+        // Acquire the replacement root before unloading the current layout: module activation is async.
+        await configure([{ id: 'workbench', disabled: false }]);
+        await expect(page.getByRole('heading', { name: 'Example workbench' })).toBeVisible();
         await configure([
           { id: 'browser-panel', disabled: true },
           { id: 'conversation', disabled: true },
           { id: 'layout', disabled: true },
-          { id: 'workbench', disabled: false },
         ]);
         await expect(page.getByRole('heading', { name: 'Example workbench' })).toBeVisible();
         const workbench = page.getByRole('textbox', { name: 'Workbench input' });
