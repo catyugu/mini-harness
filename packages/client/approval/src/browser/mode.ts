@@ -1,9 +1,8 @@
-import type { ApprovalMode } from '@mini-harness/approval';
+import { approvalEndpoints, type ApprovalMode } from '@mini-harness/approval';
 import type { Context } from '@catyugu/mini-harness/cordis';
 import { remoteCall } from '@mini-harness/transport/client';
 import { createResourceProvider, createNotifier } from '@mini-harness/ui-runtime';
 import type { ApprovalModeModel } from '../index.ts';
-import { approvalEndpoints } from '@mini-harness/approval/endpoints';
 
 /** Session resources and workspace drafts have separate, stable identities. */
 export function createApprovalMode(

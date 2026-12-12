@@ -1,9 +1,8 @@
 import { remoteCall } from '@mini-harness/transport/client';
-import { approvalEndpoints } from '@mini-harness/approval/endpoints';
 import type { Context } from '@catyugu/mini-harness/cordis';
 import { RemoteStore } from '@mini-harness/ui-runtime';
 import { Check } from 'typebox/value';
-import { ConfigSchema } from '@mini-harness/approval';
+import { ConfigSchema, approvalEndpoints } from '@mini-harness/approval';
 import { createApprovalMode } from './mode.ts';
 
 export async function setupApprovalData(ctx: Context) {
