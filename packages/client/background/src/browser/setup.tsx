@@ -9,7 +9,15 @@ import { remoteCall } from '@mini-harness/ui-runtime/remote';
 import { createResourceProvider } from '@mini-harness/ui-runtime/resource';
 import { createNotifier } from '@mini-harness/ui-runtime/observable';
 import { backgroundEndpoints } from '@mini-harness/background/endpoints';
-import { ActionButton, Button, Icon, StateDot, usePopover, type FloatingOptions, type StateDotState } from '@mini-harness/ui-components';
+import {
+  ActionButton,
+  Button,
+  Icon,
+  StateDot,
+  usePopover,
+  type FloatingOptions,
+  type StateDotState,
+} from '@mini-harness/ui-components';
 
 const statusDot = {
   queued: 'ongoing',
