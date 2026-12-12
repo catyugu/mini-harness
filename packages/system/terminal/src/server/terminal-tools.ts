@@ -2,7 +2,7 @@ import type { Context } from '@catyugu/mini-harness/cordis';
 import { defineTool, type ToolAccess, type ToolContext } from '@mini-harness/tools';
 import { DomainError } from '@mini-harness/platform/errors';
 import { Type, type Static, type TSchema } from 'typebox';
-import type {} from '@mini-harness/approval/api';
+import type {} from '@mini-harness/approval';
 import type { ApprovalGrant } from '@mini-harness/approval/shared';
 import { shellArgument, shellEnvironment, type Shells } from './dialects.ts';
 import { manageTerminals } from './terminals.ts';

@@ -17,7 +17,7 @@ import {
   deleteAttachments,
 } from './attachments.ts';
 import { createHash, randomUUID } from 'node:crypto';
-import type { WorkspacePort } from '@mini-harness/workspaces/api';
+import type { WorkspacePort } from '@mini-harness/workspaces';
 import type {
   PluginRecordQuery,
   RecordOwner,

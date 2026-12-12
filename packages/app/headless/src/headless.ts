@@ -6,7 +6,7 @@ import type { Paths } from '@mini-harness/platform/runtime-paths';
 import { waitFor } from '@mini-harness/platform/wait';
 import type { LaunchOptions } from '@mini-harness/plugin-api/profile';
 import type { Sessions } from '@mini-harness/sessions/records';
-import type { WorkspacePort } from '@mini-harness/workspaces/api';
+import type { WorkspacePort } from '@mini-harness/workspaces';
 
 function parseModel(value: string): NonNullable<RunSubmission['model']> {
   const separator = value.indexOf('/');

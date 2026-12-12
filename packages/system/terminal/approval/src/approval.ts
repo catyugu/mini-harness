@@ -6,7 +6,7 @@ import { DomainError } from '@mini-harness/platform/errors';
 import { ToolDenied } from '@mini-harness/tools';
 import type {} from '@mini-harness/conversation/api';
 import type { PluginRecord } from '@mini-harness/sessions/records';
-import type { ApprovalService } from './api.ts';
+import type { ApprovalService } from './index.ts';
 import {
   approvalChoices,
   type ApprovalChoice,

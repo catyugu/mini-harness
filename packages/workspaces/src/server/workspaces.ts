@@ -1,9 +1,9 @@
-import { Service, type Context } from '@catyugu/mini-harness/cordis';
+import { Service, type Context, type Plugin } from '@catyugu/mini-harness/cordis';
 import { applicationResources } from '@mini-harness/plugin-api/scopes';
 import { DomainError } from '@mini-harness/platform/errors';
 import { WorkspaceCatalog } from './catalog.ts';
 
-export function setup(ctx: Context) {
+function setup(ctx: Context) {
   const owner = applicationResources(ctx);
   const lifetime = ctx.fiber.signal;
   const catalog = new WorkspaceCatalog(ctx, {
@@ -29,3 +29,9 @@ export function setup(ctx: Context) {
   });
   ctx.on('harness/quiesce', () => catalog.close());
 }
+
+export default {
+  inject: ['harnessState', 'harnessProfileScopes', 'harnessProfile'],
+  provide: ['harnessWorkspaces'],
+  apply: setup,
+} satisfies Plugin.Object;
