@@ -52,7 +52,9 @@ test('typed Transport communicates without loading the UI graph', async ({ page,
   expect(requests).toContain('/api/models');
   expect(requests).toContain('/api/changes');
   expect(requests).not.toContain('/api/bootstrap');
-  expect(requests.filter((path) => path.startsWith('/packages/client/') || path.startsWith('/vendor/react/'))).toEqual([]);
+  expect(
+    requests.filter((path) => path.startsWith('/packages/client/') || path.startsWith('/vendor/react/')),
+  ).toEqual([]);
 });
 
 test('settings sections remain independent of the plugin catalog and release inactive occurrences', async ({
