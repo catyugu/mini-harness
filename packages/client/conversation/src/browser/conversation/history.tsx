@@ -3,9 +3,9 @@ import { Fragment, useCallback, useLayoutEffect, useMemo, useRef, useState } fro
 import type { Context } from 'mini-harness/cordis';
 import type { ViewMessage } from '@mini-harness/conversation/message';
 import type { LiveRecord, RunTermination, InputMessage } from '@mini-harness/conversation/stream';
-import { bindMarkdownNavigation, workspaceLinkIcon } from '@mini-harness/workspaces/navigation';
+import { bindMarkdownNavigation, workspaceLinkPath } from '@mini-harness/workspaces/navigation';
 import type { PreviewResource } from '@mini-harness/file-preview/preview';
-import { DisclosureRow, IconButton } from '@mini-harness/ui-components';
+import { DisclosureRow, FileTypeIcon, IconButton } from '@mini-harness/ui-components';
 import type { StoredAttachment } from '@mini-harness/input/message';
 import type { MountMarkdown, MarkdownRenderer } from '@mini-harness/ui-markdown';
 import type {
@@ -41,7 +41,7 @@ function MessageMarkdown({
   const host = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const lifetime = new AbortController();
-    const renderer = mountMarkdown(host.current!, lifetime.signal, assistant ? workspaceLinkIcon : undefined);
+    const renderer = mountMarkdown(host.current!, lifetime.signal, assistant ? workspaceLinkPath : undefined);
     renderer.render(text);
     return () => lifetime.abort();
   }, [text, mountMarkdown, assistant]);
@@ -169,6 +169,7 @@ function UserText({ text, open }: { text: string; open(path: string): void }) {
           onMouseDown={(event) => event.preventDefault()}
           onClick={() => open(path)}
         >
+          <FileTypeIcon path={path} />
           {path}
         </button>
       </Fragment>
@@ -196,7 +197,7 @@ export function registerHistory(ctx: Context) {
       const stream = useRef<{ markdown: MarkdownRenderer; turn?: symbol; offset: number }>(null);
       useLayoutEffect(() => {
         const lifetime = new AbortController();
-        const markdown = mountMarkdown(host.current!, lifetime.signal, workspaceLinkIcon);
+        const markdown = mountMarkdown(host.current!, lifetime.signal, workspaceLinkPath);
         stream.current = { markdown, offset: 0 };
         return () => {
           lifetime.abort();

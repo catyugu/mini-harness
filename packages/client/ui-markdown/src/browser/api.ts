@@ -1,6 +1,4 @@
-import type { icon } from '@mini-harness/ui-components';
-
-export type MarkdownLinkIcon = (href: string) => Parameters<typeof icon>[0] | undefined;
+export type MarkdownLinkPath = (href: string) => string | undefined;
 
 export interface MarkdownRenderer {
   render(text: string): void;
@@ -11,7 +9,7 @@ export interface MarkdownRenderer {
 export type MountMarkdown = (
   target: HTMLElement,
   signal: AbortSignal,
-  linkIcon?: MarkdownLinkIcon,
+  linkPath?: MarkdownLinkPath,
 ) => MarkdownRenderer;
 
 declare module 'mini-harness/cordis' {

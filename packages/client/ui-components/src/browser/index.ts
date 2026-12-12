@@ -13,4 +13,4 @@ export { SelectField } from './select-field.tsx';
 export { ActionButton } from './action-view.tsx';
 export { DisclosureRow } from './disclosure-row.tsx';
 export { Switch } from './switch.tsx';
-export { FileTypeIcon, classifyFileType } from './file-type-icon.tsx';
+export { FileTypeIcon, classifyFileType, fileTypeIcon } from './file-type-icon.tsx';

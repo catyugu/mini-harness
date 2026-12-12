@@ -69,7 +69,9 @@ test('workspace previews follow relative links and restore canonical tabs', asyn
   await expect(preview.locator('.file-preview')).toContainText('[Sibling](./detail%20file.txt)');
   await preview.getByRole('button', { name: 'View rendered', exact: true }).click();
   const sibling = preview.getByRole('link', { name: 'Sibling' });
-  await expect(sibling.locator('svg[aria-hidden="true"]')).toBeVisible();
+  const linkIcon = sibling.locator('img.file-type-icon');
+  await expect(linkIcon).toHaveAttribute('src', /\/text\.svg$/);
+  await expect.poll(() => linkIcon.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
   await sibling.click();
   const detail = panel.getByRole('tabpanel', { name: 'detail file.txt' });
   await expect(detail.getByText('Preview shows the first 512 KiB.')).toBeVisible();

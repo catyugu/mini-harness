@@ -1,4 +1,8 @@
 @layer components {
+  .file-type-icon {
+    flex: none;
+    object-fit: contain;
+  }
   .ui-nav-action {
     justify-content: flex-start;
     width: 100%;

@@ -14,7 +14,7 @@ import type { PreviewResource, PreviewTarget } from '@mini-harness/file-preview/
 import type {} from '@mini-harness/files/tree';
 import { imageMime, mediaType, type PreviewContent } from '@mini-harness/file-preview/content';
 import { blobUrl, copyFileText, downloadFile, fetchContent, nameOf } from './content.ts';
-import { bindMarkdownNavigation, workspaceLinkIcon } from '@mini-harness/workspaces/navigation';
+import { bindMarkdownNavigation, workspaceLinkPath } from '@mini-harness/workspaces/navigation';
 import { Source } from './source.tsx';
 
 interface PreviewProps extends PropsLocale<'preview'> {
@@ -152,7 +152,7 @@ function TextPreview({
     const renderer = mountMarkdown(
       content,
       AbortSignal.any([signal, own.signal]),
-      resource.kind === 'workspace' ? workspaceLinkIcon : undefined,
+      resource.kind === 'workspace' ? workspaceLinkPath : undefined,
     );
     renderer.render(body);
     bindMarkdownNavigation(content, AbortSignal.any([signal, own.signal]), {

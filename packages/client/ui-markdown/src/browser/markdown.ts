@@ -1,9 +1,9 @@
-import { actionFeedbackMs, icon } from '@mini-harness/ui-components';
+import { actionFeedbackMs, fileTypeIcon, icon } from '@mini-harness/ui-components';
 import katex from './vendor/katex.ts';
 import { Marked, type Token } from './vendor/marked.ts';
 import purify from './vendor/purify.ts';
 import type { LocaleFace } from '@mini-harness/ui-slots/browser/api';
-import type { MarkdownRenderer, MarkdownLinkIcon } from './api.ts';
+import type { MarkdownRenderer, MarkdownLinkPath } from './api.ts';
 
 // Stop display math at paragraph and fence boundaries when its closer is still missing.
 const blockMath =
@@ -49,7 +49,7 @@ export function createMarkdownRenderer(
   target: HTMLElement,
   locale: Pick<LocaleFace, 'resolveText' | 'subscribe'>,
   signal: AbortSignal,
-  linkIcon?: MarkdownLinkIcon,
+  linkPath?: MarkdownLinkPath,
 ): MarkdownRenderer {
   signal.throwIfAborted();
   target.classList.add('markdown');
@@ -124,7 +124,7 @@ export function createMarkdownRenderer(
         },
       ],
     });
-    const fragment = markdownFragment(parser.parser(parser.lexer(text)), labels, contentSignal, linkIcon);
+    const fragment = markdownFragment(parser.parser(parser.lexer(text)), labels, contentSignal, linkPath);
     for (const placeholder of fragment.querySelectorAll(`[title^="${marker}-"]`)) {
       const formula = formulas.get(placeholder.getAttribute('title') ?? '');
       if (!formula) continue;
@@ -179,7 +179,7 @@ export function createMarkdownRenderer(
         html,
         labels,
         AbortSignal.any([contentSignal, lifetime.signal]),
-        linkIcon,
+        linkPath,
       );
       next.push({ html, nodes: [...block.childNodes], lifetime });
       fragment.append(block);
@@ -236,7 +236,7 @@ function markdownFragment(
   html: string,
   labels: MarkdownLabels,
   signal: AbortSignal,
-  linkIcon?: MarkdownLinkIcon,
+  linkPath?: MarkdownLinkPath,
 ) {
   const fragment = purify.sanitize(html, {
     RETURN_DOM_FRAGMENT: true,
@@ -295,10 +295,10 @@ function markdownFragment(
   for (const link of fragment.querySelectorAll<HTMLAnchorElement>('a[href]')) {
     link.target = '_blank';
     link.rel = 'noopener noreferrer';
-    const spec = linkIcon?.(link.getAttribute('href')!);
-    if (spec) {
+    const path = linkPath?.(link.getAttribute('href')!);
+    if (path) {
       link.classList.add('markdown-link-with-icon');
-      link.prepend(icon(spec));
+      link.prepend(fileTypeIcon(path));
     }
   }
   for (const table of fragment.querySelectorAll('table')) {

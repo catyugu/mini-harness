@@ -93,3 +93,15 @@ export function FileTypeIcon({
     />
   );
 }
+
+/** Native counterpart for the editor widgets and sanitized Markdown DOM. */
+export function fileTypeIcon(path: string, kind: EntryKind = 'file', size = 16) {
+  const image = document.createElement('img');
+  image.src = fileTypeIconUrl(path, kind);
+  image.className = 'file-type-icon';
+  image.width = size;
+  image.height = size;
+  image.alt = '';
+  image.setAttribute('aria-hidden', 'true');
+  return image;
+}
