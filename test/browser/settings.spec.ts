@@ -7,7 +7,10 @@ import {
   openApp,
 } from '../support/browser.ts';
 
-test('settings and plugin configuration have distinct entries and persist changes', async ({ page, launch }) => {
+test('settings and plugin configuration have distinct entries and persist changes', async ({
+  page,
+  launch,
+}) => {
   const { host, paths } = await launch();
   const viewport = { width: 320, height: 568 };
   await page.setViewportSize(viewport);
