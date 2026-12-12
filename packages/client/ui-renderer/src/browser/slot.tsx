@@ -1,5 +1,6 @@
 import {
   Component,
+  createContext,
   useContext,
   useMemo,
   useSyncExternalStore,
@@ -20,6 +21,8 @@ import type {
   SlotView,
   SlotViewProps,
 } from '@mini-harness/ui-slots/browser/api';
+
+const FactoryAncestry = createContext<ReadonlySet<string>>(new Set());
 
 class ViewBoundary extends Component<{ children: ReactNode; fallback?: ReactNode }, { failed: boolean }> {
   override state = { failed: false };
@@ -127,6 +130,14 @@ function Outlet<P extends object>({
 }: OutletProps<P>) {
   const permitted = useContext(ChildSlots);
   const views = useSyncExternalStore(outlet.subscribe, outlet.getSnapshot);
+  const ancestors = useContext(FactoryAncestry);
+  const factory = outlet.kind === 'factory';
+  const nextAncestors = useMemo(
+    () => (factory ? new Set(ancestors).add(outlet.name) : ancestors),
+    [ancestors, factory, outlet.name],
+  );
+  if (factory && views.length && ancestors.has(outlet.name))
+    throw new Error('Recursive render of factory: ' + outlet.name);
   let selected = views;
   if (outlet.kind === 'keyed') {
     const keys = typeof entryKey === 'string' ? [entryKey] : entryKey;
@@ -138,8 +149,8 @@ function Outlet<P extends object>({
       break;
     }
   }
-  const items = selected.map((view) => (
-    <ViewBoundary key={view.id} fallback={fallback}>
+  const items = selected.map((view) => {
+    const mounted = (
       <MountedView
         view={view}
         composition={composition}
@@ -147,8 +158,13 @@ function Outlet<P extends object>({
         {...(signal ? { parent: signal } : {})}
         {...(permitted ? { ancestor: permitted.signal } : {})}
       />
-    </ViewBoundary>
-  ));
+    );
+    return (
+      <ViewBoundary key={view.id} fallback={fallback}>
+        {factory ? <FactoryAncestry value={nextAncestors}>{mounted}</FactoryAncestry> : mounted}
+      </ViewBoundary>
+    );
+  });
   if (place) return place(items);
   return items.length ? items : fallback;
 }

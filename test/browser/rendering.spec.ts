@@ -315,6 +315,15 @@ test('binds committed views, selects snapshots and inherits child slot lifetimes
           }) => {
             factorySignals.set(name, signal);
             const Label = useFactorySlot('label', DefaultLabel);
+            if (name === 'Recursive') return factory(name);
+            if (name === 'Cycle')
+              return createElement(FactorySlot, {
+                outlet: secondFactoryOutlet,
+                composition,
+                owner: { name: 'Return' },
+                fallback: 'Cycle rejected',
+              });
+            if (name === 'Return') return factory('Cycle');
             return createElement(Label, { text: name });
           },
         },
@@ -330,6 +339,7 @@ test('binds committed views, selects snapshots and inherits child slot lifetimes
           return () => factoryListeners.delete(notify);
         },
       };
+      const secondFactoryOutlet = { ...factoryOutlet, name: 'files.tree' };
       function factory(name: string, local = false) {
         return createElement(FactorySlot, {
           key: name,
@@ -352,16 +362,27 @@ test('binds committed views, selects snapshots and inherits child slot lifetimes
       root.render(createElement('div', null, factory('B')));
       await settle();
       const independentLifetime = firstSignal?.aborted && !secondSignal?.aborted;
+      root.render(factory('Recursive'));
+      await settle();
+      const recursiveFactory = container.textContent;
+      root.render(factory('Cycle'));
+      await settle();
+      const cyclicFactory = container.textContent;
+      root.render(factory('B'));
+      await settle();
+      const restoredSignal = factorySignals.get('B');
       factoryLifetime.abort();
       currentFactories = [];
       for (const notify of factoryListeners) notify();
       await settle();
-      const revokedFactory = secondSignal?.aborted && container.textContent === 'Unavailable';
+      const revokedFactory = restoredSignal?.aborted && container.textContent === 'Unavailable';
       root.unmount();
       container.remove();
       return {
         independentLabels,
         independentLifetime,
+        recursiveFactory,
+        cyclicFactory,
         revokedFactory,
         abandonedAcquisitions,
         unrelatedRenders,
@@ -381,6 +402,8 @@ test('binds committed views, selects snapshots and inherits child slot lifetimes
   expect(result).toEqual({
     independentLabels: 'A:1B',
     independentLifetime: true,
+    recursiveFactory: 'Unavailable',
+    cyclicFactory: 'Cycle rejected',
     revokedFactory: true,
     abandonedAcquisitions: 0,
     unrelatedRenders: 0,
