@@ -78,13 +78,13 @@ test('the composed browser graph serves its runtime dependencies and excludes se
     '/packages/conversation/sending-mode/src/manifest.js',
     '/packages/platform/src/local-secret.js',
     '/packages/conversation/input/src/prepare.js',
-    '/packages/settings/src/server/manager.js',
+    '/packages/settings/src/server/configuration.js',
     '/packages/transport/src/router.js',
     '/packages/system/terminal/src/server/setup.js',
-    '/packages/subagents/src/server/delegation.js',
+    '/packages/subagents/src/server/trajectory.js',
     '/vendor/cordis-include/src/index.js',
   ]) {
-    assert.ok(existsSync(join('dist', asset)), 'Missing private fixture: ' + asset);
+    assert.ok(existsSync(join('dist', asset.slice(1))), 'Missing private fixture: ' + asset);
     assert.equal((await fetch(base + asset)).status, 404, asset);
   }
 

@@ -1,7 +1,7 @@
 import { Type, Check } from '@mini-harness/transport/endpoint';
 import { createHash } from 'node:crypto';
 import { lstatSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
-import { basename, dirname, extname, join, relative, sep } from 'node:path';
+import { basename, dirname, extname, isAbsolute, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readPluginPackage, resolveClientModule } from '@mini-harness/platform/modules';
 import type { BrowserBootstrap } from '@mini-harness/transport/client-bootstrap';
@@ -150,7 +150,7 @@ function locateBrowser(options: EntryOptions, loaded: LoadedModule) {
   if (!client.startsWith('file:')) throw new Error('Client assets require a local file');
   const path = localPath(client);
   const packagePath = relativePath(distribution, path);
-  if (packagePath.startsWith('packages/')) return compiledAssets(packagePath);
+  if (!packagePath.startsWith('../') && !isAbsolute(packagePath)) return compiledAssets(packagePath);
   const { root, metadata: staticMetadata } = readPluginPackage(path);
   const metadata = { ...staticMetadata, ...record(loaded.metadata) };
   return readBrowserAssets(

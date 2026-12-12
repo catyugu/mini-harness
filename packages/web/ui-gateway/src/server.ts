@@ -19,7 +19,7 @@ import type { AddressInfo } from 'node:net';
 import type { Context } from '@catyugu/mini-harness/cordis';
 import { errorStatus, HttpError, type GatewayRequest } from '@mini-harness/transport';
 import { json } from '@mini-harness/transport/http';
-import { browserManifest, distribution, mimeTypes } from './browser-assets.ts';
+import { browserManifest, distribution, mimeTypes, type Asset } from './browser-assets.ts';
 
 declare module '@catyugu/mini-harness/cordis' {
   interface Events {
@@ -28,17 +28,19 @@ declare module '@catyugu/mini-harness/cordis' {
 }
 
 const WEB_DIR = fileURLToPath(new URL('./assets/', import.meta.url));
-const assets = new Map([
-  ['index.html', 'text/html'],
-  ['startup.css', 'text/css'],
-  ['logo.svg', 'image/svg+xml'],
-  ['manifest.webmanifest', 'application/manifest+json'],
-  ['icon-192.png', 'image/png'],
-  ['icon-512.png', 'image/png'],
-  ['favicon.ico', 'image/x-icon'],
-]);
-
-for (const file of browserManifest.files) assets.set(file, mimeTypes.get(extname(file))!);
+const assets = new Map<string, Asset>(
+  Object.entries({
+    'index.html': 'text/html',
+    'startup.css': 'text/css',
+    'logo.svg': 'image/svg+xml',
+    'manifest.webmanifest': 'application/manifest+json',
+    'icon-192.png': 'image/png',
+    'icon-512.png': 'image/png',
+    'favicon.ico': 'image/x-icon',
+  }).map(([file, mime]) => [file, { path: join(WEB_DIR, file), mime }]),
+);
+for (const file of browserManifest.files)
+  assets.set(file, { path: join(distribution, file), mime: mimeTypes.get(extname(file))! });
 const importMap = { imports: browserManifest.imports };
 
 function authorize(request: IncomingMessage, token: string) {
@@ -115,13 +117,9 @@ export function webServer(ctx: Context, token: () => string, shutdown: () => voi
           throw new HttpError('invalid_input', 'Invalid URL encoding');
         }
         const extension = gateway.asset(pathname);
-        const mime = extension?.mime ?? assets.get(requested);
-        if (!mime) throw new HttpError('not_found', 'Not found');
-        const path =
-          extension?.path ??
-          (requested.startsWith('packages/') || requested.startsWith('vendor/')
-            ? join(distribution, requested)
-            : join(WEB_DIR, requested));
+        const asset = extension ?? assets.get(requested);
+        if (!asset) throw new HttpError('not_found', 'Not found');
+        const { path, mime } = asset;
         const nonce = requested === 'index.html' ? randomBytes(18).toString('base64') : undefined;
         const csp =
           "default-src 'self'; script-src 'self'" +

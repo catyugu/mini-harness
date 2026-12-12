@@ -145,8 +145,8 @@ export async function copyAssets() {
     assets.push(file);
   }
   const imports = Object.fromEntries([
-    ...Object.entries(reactEntries).map(([module, file]) => [module, '/vendor/react/' + file + '.js']),
-    ...Object.entries(libraries).map(([module, file]) => [module, '/vendor/browser/' + file + '.js']),
+    ...Object.entries(reactEntries).map(([module, file]) => [module, '/vendor/react/' + file + '.js'] as const),
+    ...Object.entries(libraries).map(([module, file]) => [module, '/vendor/browser/' + file + '.js'] as const),
   ]);
   return { imports, assets };
 }

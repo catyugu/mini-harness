@@ -179,3 +179,4 @@ writeFileSync(
     imports: { ...sdkImports, ...imports },
   }),
 );
+console.log('Browser SDK audit: ' + JSON.stringify(Object.keys(sdkImports).sort()));

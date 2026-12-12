@@ -52,6 +52,13 @@ function workspaceTarget(specifier: string, file: string) {
 
 test('workspace packages use declared public dependencies without cycles', () => {
   const graph = new Map<string, Set<string>>();
+  const pluginTargets = new Set(
+    [...workspace.values()].flatMap(({ directory, exports: entries = {} }) =>
+      Object.entries(entries)
+        .filter(([key]) => key.startsWith('./plugin/'))
+        .map(([, target]) => resolve(root, directory, target)),
+    ),
+  );
   const support = join(root, 'test', 'support') + sep;
   for (const manifest of workspace.values()) {
     const dependencies = new Set(
@@ -88,7 +95,7 @@ test('workspace packages use declared public dependencies without cycles', () =>
             'Host depends on Client: ' + reason,
           );
           if (!typeOnly) {
-            assert.ok(!specifier.includes('/plugin/'), 'Static plugin activation: ' + reason);
+            assert.ok(!pluginTargets.has(target), 'Static dependency on a plugin implementation: ' + reason);
             assert.ok(
               !target.includes(sep + 'src' + sep + 'server' + sep),
               'Cross-package server implementation import: ' + reason,
