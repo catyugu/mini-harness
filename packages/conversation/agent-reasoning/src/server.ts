@@ -1,6 +1,6 @@
 import type { Plugin } from '@catyugu/mini-harness/cordis';
 import { randomUUID } from 'node:crypto';
-import type { AgentEvent } from '@mini-harness/agent/api';
+import type { AgentEvent } from '@mini-harness/agent';
 import type { RecordPublisher } from '@mini-harness/sessions/display-record';
 
 const owner = { pluginId: 'agent-reasoning', instanceId: 'agent-reasoning' };

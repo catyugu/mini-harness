@@ -1,8 +1,11 @@
 import { assistantFailed, validateNativeMessage, type ToolCallPart } from '@mini-harness/llm/api';
-import type { AgentEvent, AgentPort, AgentRun } from './api.ts';
+import type { AgentEvent, AgentPort, AgentRun } from './index.ts';
 import { requestModel } from '@mini-harness/llm/request';
+import { ConfigSchema } from './shared/config.ts';
+import { defineConfig } from '@mini-harness/plugin-api/configuration';
+import type { Plugin } from '@catyugu/mini-harness/cordis';
 
-export class AgentLoop implements AgentPort {
+class AgentLoop implements AgentPort {
   constructor(private readonly limit: () => number) {}
 
   async run(input: AgentRun) {
@@ -81,3 +84,16 @@ export class AgentLoop implements AgentPort {
     throw new Error('Agent reached the configured turn limit (' + maxTurns + ')');
   }
 }
+
+const Config = defineConfig(ConfigSchema);
+
+export default {
+  Config,
+  provide: ['harnessAgent'],
+  apply(ctx) {
+    ctx.provide(
+      'harnessAgent',
+      new AgentLoop(() => (ctx.fiber.effectiveConfig as { maxTurns: number }).maxTurns),
+    );
+  },
+} satisfies Plugin.Object;

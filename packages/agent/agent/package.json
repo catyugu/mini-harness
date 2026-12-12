@@ -4,10 +4,9 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./api": "./src/api.ts",
-    "./limits": "./src/shared/limits.ts",
-    "./plugin/agent": "./src/manifests/agent.ts",
-    "./sdk/agent": "./src/api.ts",
+    ".": "./src/index.ts",
+    "./plugin/agent": "./src/agent.ts",
+    "./sdk/agent": "./src/index.ts",
     "./locale/en.json": "./locale/en.json",
     "./config": "./src/shared/config.ts",
     "./locale/zh.json": "./locale/zh.json"
