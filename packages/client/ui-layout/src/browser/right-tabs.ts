@@ -2,7 +2,14 @@ import type { ComponentType } from 'react';
 import type { LocalizedText } from '@mini-harness/plugin-api/descriptor';
 import { Service, type Context } from 'mini-harness/cordis';
 import { createNotifier } from '@mini-harness/ui-runtime/observable';
-import type { JsonValue, RightPanelEntry, RightTab, RightTabType, RightTabViewProps, RightTabTitleProps } from './api.ts';
+import type {
+  JsonValue,
+  RightPanelEntry,
+  RightTab,
+  RightTabType,
+  RightTabViewProps,
+  RightTabTitleProps,
+} from './api.ts';
 
 interface TabIdentity {
   type: string;
@@ -330,7 +337,11 @@ export function createRightTabs(panelChanged: (focus: boolean) => void, ctx: Con
         key: type,
       });
       if (Title)
-        caller.miniSlots.register('panel.tab.title', Title as ComponentType<RightTabTitleProps<unknown> & { signal: AbortSignal }>, { key: type });
+        caller.miniSlots.register(
+          'panel.tab.title',
+          Title as ComponentType<RightTabTitleProps<unknown> & { signal: AbortSignal }>,
+          { key: type },
+        );
       types.set(type, metadata as Omit<RightTabType<unknown>, 'View' | 'Title'>);
       owner.effect(() => () => {
         types.delete(type);

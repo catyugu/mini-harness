@@ -11,7 +11,15 @@ type PanelProps = Pick<PropsLocale<'layout'>, 't' | 'text'> & {
   closePanel(): void;
 };
 
-export function RightTabsHeader({ state, select, closeTab, closePanel, t, text, outlet }: PanelProps & { outlet: SlotOutlet<SlotViewProps & RightTabTitleProps<unknown>> }) {
+export function RightTabsHeader({
+  state,
+  select,
+  closeTab,
+  closePanel,
+  t,
+  text,
+  outlet,
+}: PanelProps & { outlet: SlotOutlet<SlotViewProps & RightTabTitleProps<unknown>> }) {
   const list = useRef<HTMLDivElement>(null);
   const seenFocus = useRef(state.focus);
   const active = useRef<HTMLButtonElement>(null);
@@ -94,7 +102,13 @@ export function RightTabsHeader({ state, select, closeTab, closePanel, t, text, 
                 tabIndex={selected || (!state.active && index === 0) ? 0 : -1}
                 onClick={() => select(id)}
               >
-                <Slot outlet={outlet} entryKey={type} owner={{ data, title: text(title) }} fallback={text(title)} place={(items) => items.length ? items : text(title)} />
+                <Slot
+                  outlet={outlet}
+                  entryKey={type}
+                  owner={{ data, title: text(title) }}
+                  fallback={text(title)}
+                  place={(items) => (items.length ? items : text(title))}
+                />
               </Button>
               <IconButton
                 id={id + '-close'}

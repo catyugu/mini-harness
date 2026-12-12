@@ -95,7 +95,12 @@ function setup(ctx: Context) {
       zh: '差异：' + (path.split('/').at(-1) ?? path),
     }),
     Title({ data: path, title }) {
-      return <><FileTypeIcon path={path} />{title}</>;
+      return (
+        <>
+          <FileTypeIcon path={path} />
+          {title}
+        </>
+      );
     },
     View: slots.bind(
       (owner: RightTabViewProps<string>) => {
@@ -165,7 +170,9 @@ function setup(ctx: Context) {
                     >
                       <FileTypeIcon path={path} />
                       <span className="ui-fill ui-truncate">{path}</span>
-                      <span className="git-status" title={summary}>{status}</span>
+                      <span className="git-status" title={summary}>
+                        {status}
+                      </span>
                     </Button>
                   );
                 })}

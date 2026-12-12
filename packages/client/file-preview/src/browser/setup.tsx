@@ -433,7 +433,12 @@ function setup(ctx: Context) {
     },
     title: nameOf,
     Title({ data, title }) {
-      return <><FileTypeIcon path={data.kind === 'workspace' ? data.path : data.name} />{title}</>;
+      return (
+        <>
+          <FileTypeIcon path={data.kind === 'workspace' ? data.path : data.name} />
+          {title}
+        </>
+      );
     },
     View: TabView,
   });
