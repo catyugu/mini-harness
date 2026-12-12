@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Context, Service } from '@catyugu/mini-harness/cordis';
+import { browserModules } from '../src/browser/modules.ts';
 import { BrowserProjections } from '../src/browser/projections.ts';
 import { RemoteStore } from '../src/browser/remote-store.ts';
 
@@ -110,4 +111,30 @@ test('accepted command results survive an older catalog request and admission do
   await stale;
   assert.deepEqual(store.getSnapshot(), authoritative);
   assert.deepEqual(published, [authoritative], 'the stale read never replaces the accepted result');
+});
+
+test('concurrent browser snapshots reconcile configuration and plugin lifetimes in order', async () => {
+  const ctx = new Context();
+  const modules = browserModules(ctx);
+  const empty = { ui: [], settings: {} };
+  await modules.sync(empty);
+  const browser =
+    'data:text/javascript,' +
+    encodeURIComponent(`
+      export function apply(ctx) {
+        if (ctx.miniConfig.resolve('example').getSnapshot()?.version !== 'first')
+          throw new Error('Activation observed the wrong configuration revision');
+      }
+    `);
+  const activation = modules.sync({
+    ui: [{ id: 'example', browser }],
+    settings: { example: { config: {}, version: 'first' } },
+  });
+  const removal = modules.sync(empty);
+  assert.equal((await activation).size, 0);
+  assert.equal((await removal).size, 0);
+  assert.equal(ctx.miniConfig.resolve('example').getSnapshot(), undefined);
+  for (const runtime of ctx.registry.values())
+    for (const fiber of runtime.fibers) assert.notEqual(fiber.entry?.options.id, 'example');
+  await ctx.fiber.dispose();
 });

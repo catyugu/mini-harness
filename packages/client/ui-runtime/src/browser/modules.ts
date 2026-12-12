@@ -72,35 +72,35 @@ export function browserModules(ctx: Context) {
     },
   }));
   return {
-    async sync(snapshot: BrowserBootstrap) {
-      const retry = new Set<string>();
-      for (const id of new Set([...configurations.keys(), ...Object.keys(snapshot.settings)])) {
-        let source = configurations.get(id);
-        const value = snapshot.settings[id];
-        if (!source) {
-          if (failures.has(id)) retry.add(id);
-          configurations.set(id, { value, listeners: new Set() });
-          continue;
-        }
-        if (
-          source.value?.version === value?.version &&
-          JSON.stringify(source.value?.config) === JSON.stringify(value?.config)
-        )
-          continue;
-        if (failures.has(id)) retry.add(id);
-        source.value = value;
-        for (const listener of source.listeners) {
-          try {
-            listener();
-          } catch (error) {
-            ctx.logger.error(error);
+    sync(snapshot: BrowserBootstrap) {
+      return entries.run(async (composition) => {
+        const retry = new Set<string>();
+        for (const id of new Set([...configurations.keys(), ...Object.keys(snapshot.settings)])) {
+          let source = configurations.get(id);
+          const value = snapshot.settings[id];
+          if (!source) {
+            if (failures.has(id)) retry.add(id);
+            configurations.set(id, { value, listeners: new Set() });
+            continue;
           }
+          if (
+            source.value?.version === value?.version &&
+            JSON.stringify(source.value?.config) === JSON.stringify(value?.config)
+          )
+            continue;
+          if (failures.has(id)) retry.add(id);
+          source.value = value;
+          for (const listener of source.listeners) {
+            try {
+              listener();
+            } catch (error) {
+              ctx.logger.error(error);
+            }
+          }
+          if (!value && !source.listeners.size) configurations.delete(id);
         }
-        if (!value && !source.listeners.size) configurations.delete(id);
-      }
-      const next = JSON.stringify(snapshot.ui);
-      if (roster === next && !retry.size) return failures;
-      failures = await entries.run(async (composition) => {
+        const next = JSON.stringify(snapshot.ui);
+        if (roster === next && !retry.size) return failures;
         if (retry.size) await composition.update(snapshot.ui.filter(({ id }) => !retry.has(id)).map(entry));
         const activationErrors = await composition.update(snapshot.ui.map(entry));
         const errors = new Map<string, unknown>();
@@ -110,10 +110,10 @@ export function browserModules(ctx: Context) {
             errors.set(id, new Error('Browser setup failed: ' + String(error), { cause: error }));
           }
         }
-        return errors;
+        failures = errors;
+        roster = next;
+        return failures;
       });
-      roster = next;
-      return failures;
     },
   };
 }

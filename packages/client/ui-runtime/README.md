@@ -4,12 +4,7 @@ Starts the browser Cordis graph and connects public configuration mirrors and fe
 
 ## Public contracts
 
-| Import                             | Responsibility                                                                                                                              |
-| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@catyugu/mini-harness/ui-runtime` | `browserPluginId`, schema-derived `clientConfig`, and `SettingsFormModel` field staging for an explicit Host Entry and Profile/Home target. |
-| `@catyugu/mini-harness/ui-runtime` | The plain `getSnapshot` / `subscribe` read contract and scoped callback notifications used by Renderer injection.                           |
-| `@catyugu/mini-harness/ui-runtime` | Register feature-owned projections with `miniProjections`.                                                                                  |
-| `@catyugu/mini-harness/ui-runtime` | `createResourceProvider` shares asynchronous resource reads by typed identity within the owning plugin.                                     |
+Import the public contracts from `@catyugu/mini-harness/ui-runtime`: configuration editors, observable sources and scoped notifications, feature projection registration, and shared resource providers.
 
 Authenticated calls and change-feed reconnection belong to [Transport](../../transport/README.md). UI Runtime consumes its notices and owns projection dispatch.
 
@@ -17,7 +12,7 @@ Authenticated calls and change-feed reconnection belong to [Transport](../../tra
 
 ## Configuration and graph lifetime
 
-[`modules.ts`](src/browser/modules.ts) maintains a read-only `miniConfig.resolve(entryId)` source independently of the Client roster. Removing a Host configuration owner publishes absence to that source. Changes to public values update only affected sources. The native `EntryTree` reconciles when the roster or its asset identity changes, so an ordinary configuration save does not dispose unrelated plugins, dialogs or stylesheet effects.
+[`modules.ts`](src/browser/modules.ts) maintains a read-only `miniConfig.resolve(entryId)` source independently of the Client roster. Removing a Host configuration owner publishes absence to that source. Changes to public values update only affected sources. Configuration publication and roster reconciliation run in the same native `EntryTree` queue. The tree reconciles when the roster or its asset identity changes, so an ordinary configuration save does not dispose unrelated plugins, dialogs or stylesheet effects.
 
 [`clientConfig`](src/browser/config.ts) builds an editor around that source and a shared object schema. The schema determines the consumer's type through runtime validation. Its snapshot separates current, inherited and authored values from version/editability metadata. `save(config, baselineVersion)` and `restore(baselineVersion)` call the versioned Host editor, refresh the authoritative mirror and return the accepted snapshot. The caller owns its transient draft baseline; a later mirror version never silently upgrades a stale form's write. A read overtaken by a newer version refreshes and retries instead of leaving the editor stuck. React receives selector hooks and commands through the contribution’s `store` and `inject` shares. `SettingsFormModel` stages field text over that accepted source, captures its first-edit version, and owns save/restore progress and feedback. It preserves untouched override fields and retains invalid or rejected drafts. A registration can appear in both Plugins and Settings: closing either surface retains the shared draft while another reader remains. The final reader leaving discards it and invalidates pending form feedback, so a late write cannot replace a reopened draft. Shared form components only render that state.
 
