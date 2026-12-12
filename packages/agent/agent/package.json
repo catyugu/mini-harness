@@ -8,7 +8,6 @@
     "./plugin/agent": "./src/agent.ts",
     "./sdk/agent": "./src/index.ts",
     "./locale/en.json": "./locale/en.json",
-    "./config": "./src/shared/config.ts",
     "./locale/zh.json": "./locale/zh.json"
   },
   "dependencies": {

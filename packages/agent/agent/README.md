@@ -39,7 +39,7 @@ The caller supplies the request and its tool schemas; the executor delivers tool
 
 ## Configuration, lifetime and failures
 
-The base Profile mounts separate `agent`, `prompt` and `prompt-defaults` entries. [Agent configuration](src/shared/config.ts) bounds a run's model steps. The Web Profile attaches the Agent browser view to the Agent entry. [Context Management](../../context-management/README.md) prepares and repairs persistent conversation requests.
+The base Profile mounts separate `agent`, `prompt` and `prompt-defaults` entries. [Agent configuration](src/index.ts) bounds a run's model steps. The Web Profile attaches the Agent browser view to the Agent entry. [Context Management](../../context-management/README.md) prepares and repairs persistent conversation requests.
 
 The caller's signal owns cancellation. `AgentTurn.onRequest` observes request versions and their attempts through the [LLM request lifecycle](../../model/llm/README.md#native-protocol). `onEvent` reports assistant starts, text and thinking deltas, and assistant messages. Replacement Agent implementations emit an `assistant` event for each completed assistant message, including the final answer. Conversation persists the messages delivered by that event. The optional Agent Reasoning plugin publishes reasoning for conversation-bound runs. Model errors, invalid tool calls and exhausting the turn limit reject the run. Transient retry applies before streamed output. A normalized context-limit error can invoke the caller’s recovery callback to replace the request for the same step.
 

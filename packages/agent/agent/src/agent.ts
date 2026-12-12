@@ -1,7 +1,7 @@
 import { assistantFailed, validateNativeMessage, type ToolCallPart } from '@mini-harness/llm';
 import type { AgentEvent, AgentPort, AgentRun } from './index.ts';
 import { requestModel } from '@mini-harness/llm/request';
-import { ConfigSchema } from './shared/config.ts';
+import { ConfigSchema } from './index.ts';
 import { defineConfig } from '@mini-harness/plugin-api/configuration';
 import type { Plugin } from '@catyugu/mini-harness/cordis';
 
