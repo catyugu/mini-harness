@@ -4,7 +4,7 @@ Models owns the Pi adapter, independently configured provider Entries and their 
 
 ## Model contributions
 
-[`@catyugu/mini-harness/llm`](../llm/src/api.ts) exposes `ModelSource` and `ModelCatalogPort`. A source lists discoverable models and resolves a choice together with its capabilities; optional `available()` can wait for asynchronous availability information. [`@catyugu/mini-harness/llm`](../llm/src/shared/schema.ts) defines model choices and capability records.
+[`@catyugu/mini-harness/llm`](../llm/src/index.ts) exposes `ModelSource` and `ModelCatalogPort`. A source lists discoverable models and resolves a choice together with its capabilities; optional `available()` can wait for asynchronous availability information. [`@catyugu/mini-harness/llm`](../llm/src/index.ts) defines model choices and capability records.
 
 Inject `harnessModels` and register a source with its matching [LLM adapter](../llm/README.md):
 
@@ -73,7 +73,7 @@ One Provider instance owns one authentication task. Activation or a committed cr
 
 ## Model selection and preferences
 
-[`@catyugu/mini-harness/llm`](../llm/src/shared/selection.ts) provides model, thinking-level and image-capability selection helpers. An explicit unknown model is an error. An inherited thinking level is retained only when supported; explicit `null` clears it. New images require an image-capable model, while historical images can be presented as text placeholders.
+[`@catyugu/mini-harness/llm`](../llm/src/index.ts) provides model, thinking-level and image-capability selection helpers. An explicit unknown model is an error. An inherited thinking level is retained only when supported; explicit `null` clears it. New images require an image-capable model, while historical images can be presented as text placeholders.
 
 The `model-selection` entry provides `harnessModelSelection` through `ModelSelectionPolicy` from `@catyugu/mini-harness/llm`. Selection prefers explicit options, then the selected branch's model, then the application preference. The policy returns the resolved model binding and thinking level, or a reason why the selection is unavailable. The default Conversation strategy passes explicit `{ models, recent }` values from the actual scope, along with requested options and the branch selection. Policies consume these read-only capabilities instead of an arbitrary Cordis Context; a replacement can capture other dependencies declared by its own plugin. Admission and execution share the same choice semantics.
 

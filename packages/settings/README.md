@@ -1,6 +1,6 @@
 # Settings and configuration
 
-The Profile service in [Cordis Include](../../vendor/cordis-include/README.md) is the sole owner of persisted configuration. This Host package exposes its editor through [typed configuration endpoints](../transport/src/shared/configuration.ts). The [composition endpoint](src/shared/endpoints.ts) applies Profile patch commands. The Client Settings plugin owns the dialog and slot declarations; public configuration delivery remains independent of that dialog.
+The Profile service in [Cordis Include](../../vendor/cordis-include/README.md) is the sole owner of persisted configuration. This Host package exposes its editor through [typed configuration endpoints](../transport/src/shared/configuration.ts). The [composition endpoint](src/index.ts) applies Profile patch commands. The Client Settings plugin owns the dialog and slot declarations; public configuration delivery remains independent of that dialog.
 
 ## Configuration contract
 
