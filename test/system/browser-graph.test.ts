@@ -1,6 +1,6 @@
 import { parse } from 'yaml';
 import assert from 'node:assert/strict';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 import ts from 'typescript';
@@ -70,13 +70,11 @@ test('the composed browser graph serves its runtime dependencies and excludes se
   assert.ok(declaredStyle);
   assert.equal((await fetch(base + declaredStyle)).status, 200);
 
+  // These files are present in the installed layout but must not be public browser resources.
   for (const asset of [
     '/packages/app/host/src/application.js',
     '/packages/app/host/src/index.js',
-    '/packages/conversation/conversation/src/index.js',
     '/packages/client/ui-theme/src/manifest.js',
-    '/packages/client/conversation/src/manifest.js',
-    '/packages/client/ui-layout/src/manifest.js',
     '/packages/conversation/sending-mode/src/manifest.js',
     '/packages/platform/src/local-secret.js',
     '/packages/conversation/input/src/prepare.js',
@@ -84,9 +82,12 @@ test('the composed browser graph serves its runtime dependencies and excludes se
     '/packages/transport/src/router.js',
     '/packages/system/terminal/src/server/setup.js',
     '/packages/subagents/src/server/delegation.js',
-    '/packages/session/sessions/tests/log.test.js',
-  ])
+    '/vendor/cordis-include/src/index.js',
+  ]) {
+    assert.ok(existsSync(join('dist', asset)), 'Missing private fixture: ' + asset);
     assert.equal((await fetch(base + asset)).status, 404, asset);
+  }
+
 
   const html = await (await fetch(base)).text();
   const boot = html.match(/<script type="module" src="([^"]+)"><\/script>/)?.[1];
@@ -103,6 +104,7 @@ test('the composed browser graph serves its runtime dependencies and excludes se
     pending.push(path);
   }
   for (const { browser } of snapshot.ui) pending.push(browser);
+  for (const path of Object.values(imports)) pending.push(path);
   const seenModules = new Set<string>();
   for (const path of pending) {
     if (seenModules.has(path)) continue;
