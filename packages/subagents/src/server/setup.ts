@@ -11,11 +11,9 @@ import { defineTool, type ToolContext } from '@mini-harness/tools';
 import { Type, type Static } from 'typebox';
 import { trajectoryLimits, trajectorySteps } from './trajectory.ts';
 
-interface SubagentPolicy {
-  maxDepth: number;
-  maxParallel: number;
-  model: ModelChoice | null;
-}
+import type { ConfigSchema } from '../shared/index.ts';
+
+type SubagentPolicy = Static<typeof ConfigSchema>;
 
 const creationTools = {
   spawn: { label: 'Spawn', context: 'Start a child agent with empty history.' },
@@ -114,7 +112,7 @@ export function setup(ctx: Context) {
           key: managedKey,
           data: true,
         },
-        prepared.record,
+        ...prepared.records,
       ],
       attachments: prepared.attachments,
     };

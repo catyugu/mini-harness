@@ -1,7 +1,7 @@
 import { branchEntries, defineProjection } from '@mini-harness/sessions/projection';
 import { searchSessions } from './search.ts';
 import { eventDelivery, hasEvent, pendingEvents, postEvent, type SessionEvent } from './session-events.ts';
-import type { SessionCreation } from '@mini-harness/sessions';
+import type { SessionCreation, SessionInitialization } from '@mini-harness/sessions';
 import type { ModelOptions, ResolvedModelOptions } from '@mini-harness/llm/vocabulary';
 import type { PreparedInput } from './execution-api.ts';
 import { attachmentLocation } from '@mini-harness/input/prepare';
@@ -36,13 +36,7 @@ import { recordRun, runAnswer, runProjection, runNamespace } from './run-records
 import { withExecutionInput } from './execution-input.ts';
 import { retryPolicy } from './retry-policy.ts';
 import { entryIdPattern } from '@mini-harness/sessions/log-api';
-import type {
-  BranchSelectionInput,
-  ConversationPort,
-  PreparedSubmission,
-  RevisionInput,
-  RunSubmission,
-} from './index.ts';
+import type { BranchSelectionInput, ConversationPort, RevisionInput, RunSubmission } from './index.ts';
 
 const lanePrefix = 'conversation:';
 const interruptReason = new DOMException('Interrupted by a new message', 'AbortError');
@@ -413,7 +407,9 @@ class Conversation implements ConversationPort {
     const origin = message.origin ?? { source: 'user' as const };
     const scope = workspaceId ? this.ctx.harnessProfileScopes.context(`workspace:${workspaceId}`) : this.ctx;
     const mode = message.mode ?? this.ctx.bail(scope, 'runs/default-message-mode') ?? 'interrupt';
-    const prepared = this.prepare({ ...message, origin, mode });
+    this.assertOpen();
+    const submission = { ...message, origin, mode };
+    const prepared = prepareInboxSubmission(submission, mode, submissionIdentity(submission));
     const session = await this.registry.createInitialized(
       {
         ...(workspaceId === undefined ? {} : { workspaceId }),
@@ -442,11 +438,12 @@ class Conversation implements ConversationPort {
 
   prepare(
     input: Omit<RunSubmission, 'target'> & { mode: NonNullable<RunSubmission['mode']> },
-  ): PreparedSubmission {
+  ): Pick<SessionInitialization, 'records' | 'attachments'> {
     this.assertOpen();
     const identity = submissionIdentity(input);
     if (input.mode === undefined) throw new DomainError('invalid_input', 'Invalid message mode');
-    return prepareInboxSubmission(input, input.mode, identity);
+    const { record, attachments } = prepareInboxSubmission(input, input.mode, identity);
+    return { records: [record], attachments };
   }
 
   inputRestriction(id: string) {

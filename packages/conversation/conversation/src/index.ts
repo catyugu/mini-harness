@@ -1,13 +1,10 @@
-import type { InboxItem } from './inbox.ts';
 import type { SessionEvent } from './session-events.ts';
 export { sessionEvent } from './session-events.ts';
 export type { SessionEvent } from './session-events.ts';
-import type { SessionCreation } from '@mini-harness/sessions';
+import type { SessionCreation, SessionInitialization } from '@mini-harness/sessions';
 import type { ModelOptions } from '@mini-harness/llm/vocabulary';
 import type { ModelFailure } from '@mini-harness/llm/request';
 import type { Attachment, MessageOrigin } from '@mini-harness/input/message';
-import type { PluginRecord } from '@mini-harness/sessions/log-api';
-import type { HashedBytes } from '@mini-harness/platform/content-address';
 import type { Context } from '@catyugu/mini-harness/cordis';
 import type { TaskContext, TaskHandle, TaskOptions } from '@mini-harness/tasks';
 import type {
@@ -52,12 +49,6 @@ export interface Branches {
   heads: string[];
 }
 
-export interface PreparedSubmission {
-  messageId: string;
-  record: PluginRecord<{ type: 'enqueue'; item: InboxItem }>;
-  attachments: readonly HashedBytes[];
-}
-
 export interface ConversationPort {
   /** Bind model retries to the execution scope and its lifetime. */
   retryPolicy(scope: Context, sessionId: string): (failure: ModelFailure) => Promise<number | undefined>;
@@ -80,8 +71,10 @@ export interface ConversationPort {
   /** Publish an asynchronous, idempotent plugin event independently of the Inbox. */
   postEvent(id: string, event: SessionEvent): void;
   hasEvent(id: string, event: Pick<SessionEvent, 'namespace' | 'key'>): boolean;
-  /** Prepare an ordinary Inbox record for atomic session initialization. */
-  prepare(input: Omit<RunSubmission, 'target'> & { mode: MessageMode }): PreparedSubmission;
+  /** Prepare records and uploads for atomic session initialization. */
+  prepare(
+    input: Omit<RunSubmission, 'target'> & { mode: MessageMode },
+  ): Pick<SessionInitialization, 'records' | 'attachments'>;
   /** Dispatch pending input when unrestricted and return the live Run. */
   wake(id: string): TaskHandle<void> | undefined;
   /** Pause the Inbox and cancel only the matching live Run. */
