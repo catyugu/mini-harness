@@ -1,7 +1,7 @@
 import css from './style.module.css';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { SessionSearchResult } from '@mini-harness/sessions/identity';
-import type { PropsLocale, TranslateNS } from '@mini-harness/ui-slots/browser/api';
+import type { PropsLocale, TranslateNS } from '@mini-harness/ui-slots';
 import type { Context } from '@catyugu/mini-harness/cordis';
 import type { SessionSummary } from '@mini-harness/conversation/stream';
 import type { WorkspaceRecord } from '@mini-harness/workspaces/record';

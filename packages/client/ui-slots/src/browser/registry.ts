@@ -13,7 +13,7 @@ import type {
   Injection,
   LocaleNamespace,
   StoreDefinition,
-} from './api.ts';
+} from './contracts.ts';
 
 type View = ComponentType<SlotViewProps>;
 type Entry = {

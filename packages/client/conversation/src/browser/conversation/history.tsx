@@ -24,7 +24,7 @@ import type {
   SnapshotSelector,
   PropsLocale,
   TranslateNS,
-} from '@mini-harness/ui-slots/browser/api';
+} from '@mini-harness/ui-slots';
 import { imageMimeType } from '@mini-harness/input/attachment';
 import { FileAttachment } from './attachment-view.tsx';
 import { references } from './file-references.ts';

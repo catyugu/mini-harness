@@ -18,7 +18,7 @@ export const zh: Record<keyof typeof en, string> = {
   noChanges: '没有 Git 更改。',
   truncatedStatus: 'Git 状态已截断。',
 };
-declare module '@mini-harness/ui-slots/browser/api' {
+declare module '@mini-harness/ui-slots' {
   interface LocaleNamespaceMap {
     git: keyof typeof en;
   }

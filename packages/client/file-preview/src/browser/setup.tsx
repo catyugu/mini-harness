@@ -3,7 +3,7 @@ import type {} from '@mini-harness/ui-layout';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createResourceProvider, type ResourceProvider } from '@mini-harness/ui-runtime/resource';
 import { createNotifier, type Observable } from '@mini-harness/ui-runtime/observable';
-import type { InjectFace, PropsLocale } from '@mini-harness/ui-slots/browser/api';
+import type { InjectFace, PropsLocale } from '@mini-harness/ui-slots';
 import { en, zh } from './locale.ts';
 import { isCanonicalWorkspacePath, normalizeWorkspacePath } from '@mini-harness/workspaces/path';
 import { Button, FileTypeIcon, Modal, PathLabel, MarkdownText, CodeBlock } from '@mini-harness/ui-primitives';

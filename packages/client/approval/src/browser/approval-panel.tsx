@@ -5,7 +5,7 @@ import type { Context } from '@catyugu/mini-harness/cordis';
 import { approvalChoices, type ApprovalChoice } from '@mini-harness/approval/shared';
 import type { ApprovalView } from './approval-data.ts';
 import { isRunning } from '@mini-harness/conversation/stream';
-import type { PropsLocale, TranslateNS } from '@mini-harness/ui-slots/browser/api';
+import type { PropsLocale, TranslateNS } from '@mini-harness/ui-slots';
 
 function ApprovalCard({
   approval,

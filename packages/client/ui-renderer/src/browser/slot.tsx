@@ -33,7 +33,7 @@ import type {
   SlotViewProps,
   LocaleFace,
   SlotScope,
-} from '@mini-harness/ui-slots/browser/api';
+} from '@mini-harness/ui-slots';
 
 const FactoryAncestry = createContext<ReadonlySet<string>>(new Set());
 const emptySubscribe = () => () => {};

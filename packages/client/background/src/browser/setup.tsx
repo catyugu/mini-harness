@@ -3,7 +3,7 @@ import type {} from '@mini-harness/client-conversation/browser/session-data';
 import type {} from '@mini-harness/client-conversation/browser/selection';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { ToolCard, toolView as readToolView } from '@mini-harness/ui-tool';
-import type { PropsLocale, TranslateNS } from '@mini-harness/ui-slots/browser/api';
+import type { PropsLocale, TranslateNS } from '@mini-harness/ui-slots';
 import { en, zh } from './locale.ts';
 import type { Context } from '@catyugu/mini-harness/cordis';
 import type { Work } from '@mini-harness/background/work';

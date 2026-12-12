@@ -1,5 +1,5 @@
 import css from './style.module.css';
-import type { TranslateNS } from '@mini-harness/ui-slots/browser/api';
+import type { TranslateNS } from '@mini-harness/ui-slots';
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { remoteCall } from '@mini-harness/ui-runtime/remote';
 import type { Context } from '@catyugu/mini-harness/cordis';

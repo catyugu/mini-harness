@@ -54,7 +54,7 @@ export const zh: Record<keyof typeof en, string> = {
   submit: '提交',
   openQuestions: '打开问题',
 };
-declare module '@mini-harness/ui-slots/browser/api' {
+declare module '@mini-harness/ui-slots' {
   interface LocaleNamespaceMap {
     questions: keyof typeof en;
   }

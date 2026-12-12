@@ -8,7 +8,7 @@ import type {
   PropsLocale,
   InjectFace,
   TranslateNS,
-} from '@mini-harness/ui-slots/browser/api';
+} from '@mini-harness/ui-slots';
 import { en, zh } from './locale.ts';
 import { registerConfiguration } from './configuration.tsx';
 import type { Context } from '@catyugu/mini-harness/cordis';

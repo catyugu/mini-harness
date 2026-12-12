@@ -1,6 +1,6 @@
 import { useMemo, useSyncExternalStore } from 'react';
-import type { Injection, SnapshotSelector } from '@mini-harness/ui-slots/browser/api';
-import type { Observable } from '@mini-harness/ui-slots/browser/api';
+import type { Injection, SnapshotSelector } from '@mini-harness/ui-slots';
+import type { Observable } from '@mini-harness/ui-slots';
 
 const selectors = new WeakMap<Observable<unknown>, SnapshotSelector<unknown>>();
 

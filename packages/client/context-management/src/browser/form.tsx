@@ -1,6 +1,6 @@
 import css from './style.module.css';
 import { useState } from 'react';
-import type { Translate } from '@mini-harness/ui-slots/browser/api';
+import type { Translate } from '@mini-harness/ui-slots';
 import type { ModelDirectory } from '@mini-harness/models/providers';
 import type { SettingsFieldSpec, SettingsFieldState } from '@mini-harness/ui-runtime/config';
 import { Button, ConfigField, Switch } from '@mini-harness/ui-primitives';

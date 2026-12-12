@@ -183,7 +183,7 @@ export const zh: Record<keyof typeof en, string> = {
   deleteWorkspaceConfirm: '永久删除工作区“{name}”及其中 {count} 个对话（包括子对话）？工作区文件会保留。',
   openToExport: '请先打开要导出的对话。',
 };
-declare module '@mini-harness/ui-slots/browser/api' {
+declare module '@mini-harness/ui-slots' {
   interface LocaleNamespaceMap {
     conversation: keyof typeof en;
   }

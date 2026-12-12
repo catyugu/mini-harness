@@ -84,7 +84,7 @@ declare module '@catyugu/mini-harness/cordis' {
   }
 }
 
-declare module '@mini-harness/ui-slots/browser/api' {
+declare module '@mini-harness/ui-slots' {
   interface SlotMap {
     'conversation.composer': { kind: 'list'; scope: 'session-maybe' };
     'conversation.composer-policy': { kind: 'single'; scope: 'session-maybe' };

@@ -5,7 +5,7 @@ import type {
   LocaleNamespace,
   Translate,
   TranslateNS,
-} from '@mini-harness/ui-slots/browser/api';
+} from '@mini-harness/ui-slots';
 import type { LocaleId, LocaleService, LocaleSnapshot } from './index.ts';
 import { errorKeys } from '@mini-harness/ui-slots/browser/common';
 import { createNotifier } from '@mini-harness/ui-runtime/observable';

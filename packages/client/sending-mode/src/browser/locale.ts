@@ -12,7 +12,7 @@ export const zh: Record<keyof typeof en, string> = {
   queue: '排队',
   messageMode: '消息发送模式',
 };
-declare module '@mini-harness/ui-slots/browser/api' {
+declare module '@mini-harness/ui-slots' {
   interface LocaleNamespaceMap {
     'sending-mode': keyof typeof en;
   }

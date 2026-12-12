@@ -76,7 +76,7 @@ declare module '@catyugu/mini-harness/cordis' {
   }
 }
 
-declare module '@mini-harness/ui-slots/browser/api' {
+declare module '@mini-harness/ui-slots' {
   interface SlotMap {
     'sidebar.primary': { kind: 'list'; scope: 'root' };
     'sidebar.actions': { kind: 'list'; scope: 'root' };

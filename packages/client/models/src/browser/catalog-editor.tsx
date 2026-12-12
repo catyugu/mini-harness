@@ -1,5 +1,5 @@
 import css from './style.module.css';
-import type { TranslateNS } from '@mini-harness/ui-slots/browser/api';
+import type { TranslateNS } from '@mini-harness/ui-slots';
 import { useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import { Input, Button, Checkbox, Icon, Modal, Switch } from '@mini-harness/ui-primitives';
 import { maxModelTokens, modelDefaults, type ProviderModelDefinition } from '@mini-harness/models/providers';

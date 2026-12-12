@@ -3,7 +3,7 @@ import type {
   LocaleFace,
   LocaleNamespace,
   TranslateNS,
-} from '@mini-harness/ui-slots/browser/api';
+} from '@mini-harness/ui-slots';
 import type { LocalizedText } from '@mini-harness/plugin-api/descriptor';
 
 export type LocaleId = 'en' | 'zh';

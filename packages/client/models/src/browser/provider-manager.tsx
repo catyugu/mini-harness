@@ -1,6 +1,6 @@
 import css from './style.module.css';
 import { useLayoutEffect, useRef, useState } from 'react';
-import type { TranslateNS } from '@mini-harness/ui-slots/browser/api';
+import type { TranslateNS } from '@mini-harness/ui-slots';
 import type { ProviderActions } from './administration.tsx';
 import { Button, Icon } from '@mini-harness/ui-primitives';
 import type { ProviderInfo, ProtocolInfo } from '@mini-harness/models/providers';
