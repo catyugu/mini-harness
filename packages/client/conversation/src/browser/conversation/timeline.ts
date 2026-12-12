@@ -64,7 +64,7 @@ export function createTimeline(
   let previous: Readonly<SessionState>['data'];
   let definitions: readonly { key: string; metadata?: RecordPlacement }[] = [];
   const { notify, subscribe } = createNotifier(signal);
-  function update() {
+  function read() {
     const data = session.getSnapshot()?.data;
     const views = renderers.getSnapshot();
     const placementChanged = views !== definitions;
@@ -76,7 +76,7 @@ export function createTimeline(
       Boolean(data?.partial) === Boolean(previous?.partial) &&
       data?.run?.id === previous?.run?.id
     )
-      return;
+      return rows;
     const entries = data?.timeline ?? [];
     let count = entries.length;
     while (entries[count - 1]?.type === 'input') count--;
@@ -149,21 +149,41 @@ export function createTimeline(
     turn = active;
     rows = [...prefix, ...tail, ...entries.slice(count).filter((entry) => entry.type === 'input')];
     previous = data;
+    return rows;
+  }
+  let published = read();
+  function update() {
+    const next = read();
+    if (published === next) return;
+    published = next;
     notify();
   }
-  update();
-  const stopSession = session.subscribe(update);
-  const stopRenderers = renderers.subscribe(update);
-  signal.addEventListener(
-    'abort',
-    () => {
-      stopSession();
-      stopRenderers();
-    },
-    { once: true },
-  );
+  let readers = 0;
+  let stopSession: (() => void) | undefined;
+  let stopRenderers: (() => void) | undefined;
+  function stop() {
+    stopSession?.();
+    stopRenderers?.();
+    stopSession = stopRenderers = undefined;
+  }
+  signal.addEventListener('abort', stop, { once: true });
   return {
-    getSnapshot: () => rows,
-    subscribe,
+    getSnapshot: read,
+    subscribe(listener: () => void) {
+      signal.throwIfAborted();
+      const unsubscribe = subscribe(listener);
+      if (readers++ === 0) {
+        stopSession = session.subscribe(update);
+        stopRenderers = renderers.subscribe(update);
+        update();
+      }
+      let released = false;
+      return () => {
+        if (released) return;
+        released = true;
+        unsubscribe();
+        if (--readers === 0) stop();
+      };
+    },
   };
 }

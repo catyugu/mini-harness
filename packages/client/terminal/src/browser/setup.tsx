@@ -1,11 +1,11 @@
-import './style.css';
-import type { ToolView } from '@mini-harness/client-conversation/browser/tool-presentation';
-import type { TranslateNS } from '@mini-harness/ui-slots/browser/api';
+import { CodeBlock, Tag } from '@mini-harness/ui-primitives';
+import { ToolCard, ToolOutput, toolView, type ToolView } from '@mini-harness/ui-tool';
+import type { SlotComponentPropsOf, PropsLocale, TranslateNS } from '@mini-harness/ui-slots/browser/api';
 import { en, zh } from './locale.ts';
 import type { Context } from 'mini-harness/cordis';
 
 function outputBlock(text: string) {
-  return <pre className="code-block">{text}</pre>;
+  return <CodeBlock code={text} highlight={false} />;
 }
 
 function renderOutput(tool: ToolView, format: (result: Record<string, unknown>) => string) {
@@ -44,35 +44,25 @@ function renderResult(tool: ToolView, t: TranslateNS<'terminal'>) {
 function renderExitCode({ details }: ToolView, t: TranslateNS<'terminal'>) {
   const code = details?.exitCode;
   if (typeof code !== 'number') return;
-  return (
-    <span className="tool-exit-code" data-failed={code !== 0 ? 'true' : undefined}>
-      {t('exit', { code })}
-    </span>
-  );
+  return <Tag tone={code === 0 ? 'neutral' : 'danger'}>{t('exit', { code })}</Tag>;
 }
 
 function registerToolViews(ctx: Context) {
   ctx.locale.register('terminal', { en, zh });
-  const t = ctx.locale.bind('terminal');
-  const presentation = ctx.miniToolPresentation;
-  presentation.register('shell', {
-    output: (tool) => renderResult(tool, t),
-    summary: (tool) => renderExitCode(tool, t),
-  });
-  for (const name of ['terminal_send', 'terminal_read'])
-    presentation.register(name, { output: (tool) => renderTerminalOutput(tool, t) });
-  presentation.registerLabel('input:shell', ({ arguments: args }) => {
-    if (args && typeof args === 'object' && 'command' in args && typeof args.command === 'string')
-      return args.command;
-  });
-  presentation.registerLabel('summary:shell', ({ details }) => {
-    if (typeof details?.exitCode === 'number') return t('exit', { code: details.exitCode });
-  });
-  presentation.registerLabel('diagnostics:shell', ({ details }) => {
-    const paths = [details?.stdoutOverflow, details?.stderrOverflow].filter(
-      (path) => typeof path === 'string',
+  const slots = ctx.miniSlots;
+  function View(props: SlotComponentPropsOf<'conversation.tool-view'> & PropsLocale<'terminal'>) {
+    const tool = toolView(props);
+    return (
+      <ToolCard {...props} summaryContent={renderExitCode(tool, props.t)}>
+        {(tool.name === 'shell' ? renderResult(tool, props.t) : renderTerminalOutput(tool, props.t)) ?? (
+          <ToolOutput tool={tool} text={props.text} />
+        )}
+      </ToolCard>
     );
-    if (paths.length) return paths.join(' · ');
-  });
+  }
+  for (const key of ['shell', 'terminal_send', 'terminal_read'])
+    slots.inject('conversation.tool-view', () =>
+      slots.register({ name: 'conversation.tool-view', key, locale: 'terminal' }, View),
+    );
 }
-export default { inject: ['miniToolPresentation', 'miniSlots', 'locale'], apply: registerToolViews };
+export default { inject: ['miniSlots', 'locale'], apply: registerToolViews };

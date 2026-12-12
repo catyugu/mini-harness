@@ -84,6 +84,8 @@ test('streaming updates keep completed groups and do not reread committed messag
   const owner = new AbortController();
   const timeline = createTimeline(source, renderers, owner.signal);
   const first = timeline.getSnapshot()[1];
+  assert.equal(source.listeners.size, 0, 'snapshot reads do not acquire upstream sources');
+  assert.equal(renderers.listeners.size, 0);
   const baseline = reads;
   let current = snapshot(entries);
   for (let index = 0; index < 50; index++) {
@@ -111,7 +113,20 @@ test('streaming updates keep completed groups and do not reread committed messag
   source.set(state(snapshot([user('branch')])));
   assert.equal(timeline.getSnapshot().length, 1);
   assert.equal(timeline.getSnapshot()[0]?.id, 'branch');
+  let notifications = 0;
+  const unsubscribe = timeline.subscribe(() => notifications++);
+  assert.equal(source.listeners.size, 1);
+  assert.equal(renderers.listeners.size, 1);
+  const baselineNotifications = notifications;
+  source.set(state(snapshot([user('subscribed')])));
+  assert.equal(notifications, baselineNotifications + 1);
+  assert.equal(timeline.getSnapshot()[0]?.id, 'subscribed');
+  unsubscribe();
+  assert.equal(source.listeners.size, 0);
+  assert.equal(renderers.listeners.size, 0);
+  const release = timeline.subscribe(() => {});
   owner.abort();
+  release();
   assert.equal(source.listeners.size, 0);
   assert.equal(renderers.listeners.size, 0);
 });

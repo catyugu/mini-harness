@@ -1,8 +1,0 @@
-{
-  "meta": {
-    "mini-harness/plugins/ui-markdown": {
-      "title": "Markdown renderer",
-      "description": "Markdown and mathematical notation rendering"
-    }
-  }
-}

@@ -1,7 +1,8 @@
+import css from './style.module.css';
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { TranslateNS } from '@mini-harness/ui-slots/browser/api';
 import type { ProviderActions } from './administration.tsx';
-import { Button, Icon, IconButton } from '@mini-harness/ui-components';
+import { Button, Icon } from '@mini-harness/ui-primitives';
 import type { ProviderInfo, ProtocolInfo } from '@mini-harness/models/providers';
 import { ProviderEditor } from './provider-editor.tsx';
 
@@ -95,18 +96,18 @@ export function ProviderManager({
   }
 
   return (
-    <div className="model-settings" ref={root}>
-      <div className="provider-list ui-stack">
+    <div ref={root}>
+      <div className={css['provider-list']!}>
         {visible.map((provider) => (
-          <article className="ui-card provider-card" key={provider.entryId}>
-            <div className="provider-row ui-row">
+          <article key={provider.entryId}>
+            <div className={css['provider-row']!}>
               <div>
                 <strong>{provider.name}</strong>
-                <small className="provider-state">{providerStatus(provider, t)}</small>
+                <small className={css['provider-state']!}>{providerStatus(provider, t)}</small>
               </div>
-              <div className="ui-actions">
+              <div>
                 <Button
-                  variant="quiet"
+                  variant="ghost"
                   aria-label={t('editProvider', { name: provider.name })}
                   data-provider={provider.entryId}
                   disabled={editing !== undefined || removing !== undefined}
@@ -118,8 +119,8 @@ export function ProviderManager({
                   {t('edit')}
                 </Button>
                 {removable(provider) && (
-                  <IconButton
-                    name="trash"
+                  <Button
+                    icon="trash"
                     label={t('removeNamed', { name: provider.name })}
                     disabled={editing !== undefined || removing !== undefined}
                     onClick={() => void remove(provider)}
@@ -130,12 +131,12 @@ export function ProviderManager({
             {editing === provider.entryId && editor(provider)}
           </article>
         ))}
-        {!visible.length && <p className="hint">{t('emptyProviders')}</p>}
+        {!visible.length && <p>{t('emptyProviders')}</p>}
       </div>
-      <div className="provider-add">
+      <div className={css['provider-add']!}>
         {editing === undefined && (
           <Button
-            variant="quiet"
+            variant="ghost"
             data-add-provider
             disabled={removing !== undefined}
             onClick={() => {
@@ -149,7 +150,7 @@ export function ProviderManager({
         )}
         {editing === '' && editor()}
       </div>
-      <p className="hint provider-status" role="status">
+      <p className={css['provider-status']!} role="status">
         {status &&
           ('error' in status ? (
             formatError(status.error)

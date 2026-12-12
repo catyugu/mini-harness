@@ -1,0 +1,21 @@
+@layer components {
+  .tag {
+    display: inline-flex;
+    align-items: center;
+    border-radius: 999px;
+    corner-shape: round;
+    padding: 1px 8px;
+    font-size: var(--font-caption);
+    line-height: 17px;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+  .tag[data-tone='neutral'] {
+    background: var(--hover);
+    color: var(--muted);
+  }
+  .tag[data-tone='danger'] {
+    background: color-mix(in srgb, var(--danger) 10%, transparent);
+    color: var(--danger);
+  }
+}

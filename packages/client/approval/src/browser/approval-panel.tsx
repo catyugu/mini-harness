@@ -1,11 +1,11 @@
+import css from './style.module.css';
 import { useEffect, useState } from 'react';
-import { Button, IconButton } from '@mini-harness/ui-components';
+import { Button, CodeBlock } from '@mini-harness/ui-primitives';
 import type { Context } from 'mini-harness/cordis';
-import type { CurrentSession } from '@mini-harness/client-conversation/browser/session-data';
 import { approvalChoices, type ApprovalChoice } from '@mini-harness/approval/shared';
 import type { ApprovalView } from './approval-data.ts';
 import { isRunning } from '@mini-harness/conversation/stream';
-import type { SlotViewProps, PropsLocale, TranslateNS } from '@mini-harness/ui-slots/browser/api';
+import type { PropsLocale, TranslateNS } from '@mini-harness/ui-slots/browser/api';
 
 function ApprovalCard({
   approval,
@@ -13,14 +13,17 @@ function ApprovalCard({
   decide,
   t,
   text,
+  formatError,
 }: {
   approval: ApprovalView;
   signal: AbortSignal;
   decide(approval: ApprovalView, choice: ApprovalChoice): Promise<void>;
   t: TranslateNS<'approval'>;
   text: PropsLocale<'approval'>['text'];
+  formatError(error: unknown): string;
 }) {
   const [sending, setSending] = useState(false);
+  const [error, setError] = useState<unknown>();
   const [now, setNow] = useState(() => performance.now());
   useEffect(() => {
     const timer = setInterval(() => setNow(performance.now()), 250);
@@ -28,24 +31,29 @@ function ApprovalCard({
   }, []);
   const remaining = Math.max(0, Math.ceil((approval.deadline - now) / 1000));
   return (
-    <section className="approval-card ui-card ui-stack">
-      <header className="approval-heading">
+    <section data-approval={approval.id} className={css['approval-card']!}>
+      <header className={css['approval-heading']!}>
         <strong>{text(approval.title)}</strong>
-        <small className="ui-meta">{approval.source}</small>
-        <small className="ui-meta approval-countdown">{t('remaining', { seconds: remaining })}</small>
+        <small>{approval.source}</small>
+        <small role="timer" className={css['approval-countdown']!}>
+          {t('remaining', { seconds: remaining })}
+        </small>
       </header>
-      <pre className="code-block">{approval.message}</pre>
-      <div className="approval-actions">
+      <CodeBlock className={css.message!} code={approval.message} highlight={false} />
+      <div className={css['approval-actions']!}>
         {approvalChoices.map((choice) => (
           <Button
             key={choice}
             disabled={sending}
-            variant={choice === 'once' ? 'primary' : 'secondary'}
+            variant={choice === 'once' ? 'primary' : 'outline'}
             onClick={async () => {
               if (signal.aborted) return;
               setSending(true);
+              setError(undefined);
               try {
                 await decide(approval, choice);
+              } catch (error) {
+                if (!signal.aborted) setError(error);
               } finally {
                 if (!signal.aborted) setSending(false);
               }
@@ -55,79 +63,79 @@ function ApprovalCard({
           </Button>
         ))}
       </div>
+      {error ? <p role="alert">{formatError(error)}</p> : null}
     </section>
   );
 }
 
-export function approvalHeader(ctx: Context) {
-  const { miniSelection: selection, miniApprovals: approvals, miniComposer: composer } = ctx;
-  const current: CurrentSession = ctx.miniSessions.current;
-  const report = (error: unknown) => ctx.emit('conversation/feedback', error);
-  return ctx.miniSlots.bind(
-    (owner: SlotViewProps) => ({
-      hooks: { selection, approvals, session: current, composer },
-      decide: async (approval: ApprovalView, choice: ApprovalChoice) => {
-        if (selection.activeConversation !== approval.sessionId) return;
-        try {
-          await approvals.decide(approval.id, choice);
-        } catch (error) {
-          if (selection.activeConversation === approval.sessionId) report(error);
-        }
+export function registerApprovals(ctx: Context) {
+  const { miniApprovals: approvals, miniComposer: composer } = ctx;
+  return ctx.miniSlots.inject('conversation.composer-header', () =>
+    ctx.miniSlots.register(
+      {
+        name: 'conversation.composer-header',
+        id: 'approval',
+        inject: (sessionId) => ({
+          hooks: { approvals, session: ctx.miniSessions.source(sessionId), composer },
+          decide: (approval: ApprovalView, choice: ApprovalChoice) => approvals.decide(approval.id, choice),
+          cancel: async (signal: AbortSignal) => {
+            if (sessionId) await ctx.miniSessions.acquire(sessionId, signal).cancel();
+          },
+        }),
+        locale: 'approval',
       },
-      cancel: () => {
-        const visit = current.signal;
-        void current
-          .current()
-          ?.cancel()
-          .catch((error) => {
-            if (!owner.signal.aborted && !visit.aborted) report(error);
-          });
-      },
-    }),
-    function Approvals({
-      signal,
-      useSelection,
-      useApprovals,
-      useSession,
-      useComposer,
-      decide,
-      cancel,
-      t,
-      text,
-    }) {
-      const active = useSelection((value) => value.sessionId);
-      const pending = useApprovals((value) => value.filter(({ sessionId }) => sessionId === active));
-      const run = useSession((value) => value);
-      const hasInput = useComposer((value) => value.hasInput);
-      const running = isRunning(run?.data?.run);
-      const showStop = pending.length > 0 && running && hasInput;
-      return (
-        <>
-          <div className="approval-list ui-stack" hidden={!pending.length}>
-            {pending.map((approval) => (
-              <ApprovalCard
-                key={approval.id}
-                approval={approval}
-                signal={signal}
-                decide={decide}
-                t={t}
-                text={text}
-              />
-            ))}
-          </div>
-          {showStop && run && (
-            <div className="ui-row approval-actions">
-              <IconButton
-                name="stop"
-                label={t('stopResponse')}
-                disabled={run.operation === 'cancel'}
-                onClick={cancel}
-              />
+      function Approvals({
+        signal,
+        sessionId,
+        useApprovals,
+        useSession,
+        useComposer,
+        decide,
+        cancel,
+        t,
+        text,
+        formatError,
+      }) {
+        const [error, setError] = useState<unknown>();
+        const pending = useApprovals((value) => value.filter((approval) => approval.sessionId === sessionId));
+        const run = useSession((value) => value);
+        const hasInput = useComposer((value) => value.hasInput);
+        const running = isRunning(run?.data?.run);
+        const showStop = pending.length > 0 && running && hasInput;
+        return (
+          <>
+            <div className={css['approval-list']!} hidden={!pending.length}>
+              {pending.map((approval) => (
+                <ApprovalCard
+                  key={approval.id}
+                  approval={approval}
+                  signal={signal}
+                  decide={decide}
+                  t={t}
+                  text={text}
+                  formatError={formatError}
+                />
+              ))}
             </div>
-          )}
-        </>
-      );
-    },
-    'approval',
+            {error ? <p role="alert">{formatError(error)}</p> : null}
+            {showStop && run && (
+              <div data-approval-stop className={css['approval-actions']!}>
+                <Button
+                  icon="stop"
+                  label={t('stopResponse')}
+                  disabled={run.operation === 'cancel'}
+                  onClick={() => {
+                    setError(undefined);
+                    void cancel(signal).catch((error) => {
+                      if (!signal.aborted) setError(error);
+                    });
+                  }}
+                />
+              </div>
+            )}
+          </>
+        );
+      },
+    ),
   );
 }

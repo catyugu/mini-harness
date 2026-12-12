@@ -1,6 +1,7 @@
+import css from './style.module.css';
 import type { TranslateNS } from '@mini-harness/ui-slots/browser/api';
 import { useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
-import { Button, Icon, IconButton, ModalDialog } from '@mini-harness/ui-components';
+import { Input, Button, Checkbox, Icon, Modal, Switch } from '@mini-harness/ui-primitives';
 import { maxModelTokens, modelDefaults, type ProviderModelDefinition } from '@mini-harness/models/providers';
 
 interface Row {
@@ -68,7 +69,7 @@ export function CatalogEditor({
   }
 
   function dragged(event: PointerEvent) {
-    const handle = (event.target as Element).closest<HTMLElement>('.model-catalog-drag');
+    const handle = (event.target as Element).closest<HTMLElement>(`.${css['model-catalog-drag']!}`);
     if (handle)
       return {
         handle,
@@ -109,13 +110,13 @@ export function CatalogEditor({
   }
 
   return (
-    <section className="model-catalog-editor ui-stack">
-      <div className="model-catalog-heading ui-row ui-wrap">
+    <section className={css['model-catalog-editor']!}>
+      <div className={css['model-catalog-heading']!}>
         <h3>{t('modelCatalog')}</h3>
-        <div className="ui-actions">{actions}</div>
+        <div>{actions}</div>
       </div>
       <div
-        className="model-catalog-rows ui-stack"
+        className={css['catalog-rows']!}
         ref={root}
         onPointerDown={start}
         onPointerMove={move}
@@ -143,7 +144,7 @@ export function CatalogEditor({
         ))}
       </div>
       <Button
-        variant="quiet"
+        variant="ghost"
         ref={add}
         onClick={() => {
           const added = newRows([{ id: '', name: '', ...modelDefaults, input: ['text'], reasoning: false }]);
@@ -173,7 +174,7 @@ function ModelRow({
   const [expanded, setExpanded] = useState(!model.id);
   return (
     <div
-      className="model-catalog-entry"
+      className={css['model-catalog-entry']!}
       role="group"
       aria-label={t('model')}
       data-row-key={key}
@@ -181,12 +182,15 @@ function ModelRow({
       data-drop={drag?.drop?.key === key ? drag.drop.position : undefined}
       onInvalid={() => setExpanded(true)}
     >
-      <div className="model-catalog-row">
-        <span className="model-catalog-drag" title={t('dragToReorder')} aria-label={t('dragToReorder')}>
+      <div className={css['model-catalog-row']!}>
+        <span
+          className={css['model-catalog-drag']!}
+          title={t('dragToReorder')}
+          aria-label={t('dragToReorder')}
+        >
           <Icon name={{ path: 'M9 5h.01M15 5h.01M9 12h.01M15 12h.01M9 19h.01M15 19h.01' }} />
         </span>
-        <input
-          className="ui-input"
+        <Input
           aria-label={t('modelId')}
           placeholder={t('modelId')}
           maxLength={160}
@@ -194,33 +198,33 @@ function ModelRow({
           value={model.id}
           onChange={(event) => change({ id: event.currentTarget.value })}
         />
-        <input
-          className="ui-input model-catalog-name"
+        <Input
+          className={css['model-catalog-name']!}
           aria-label={t('displayName')}
           placeholder={t('displayName')}
           maxLength={160}
           value={model.name}
           onChange={(event) => change({ name: event.currentTarget.value })}
         />
-        <IconButton
-          name="chevron"
+        <Button
+          icon="chevron"
           label={t('advancedModelSettings')}
           aria-expanded={expanded}
           onClick={() => setExpanded(!expanded)}
         />
-        <IconButton name="trash" label={t('removeModel')} onClick={remove} />
+        <Button icon="trash" label={t('removeModel')} onClick={remove} />
       </div>
-      <div className="model-catalog-advanced ui-stack" hidden={!expanded}>
-        <div className="model-catalog-grid">
+      <div className={css['model-catalog-advanced']!} hidden={!expanded}>
+        <div className={css['model-catalog-grid']!}>
           {(
             [
               ['contextWindow', 'contextWindow'],
               ['maxTokens', 'maxOutputTokens'],
             ] as const
           ).map(([field, label]) => (
-            <label className="ui-field" key={field}>
+            <label key={field}>
               {t(label)}
-              <input
+              <Input
                 type="number"
                 min={1}
                 max={maxModelTokens}
@@ -231,33 +235,27 @@ function ModelRow({
             </label>
           ))}
         </div>
-        <div className="model-catalog-capabilities ui-row ui-wrap">
+        <div className={css['model-catalog-capabilities']!}>
           <span>{t('inputTypes')}</span>
           {(['text', 'image'] as const).map((type) => (
-            <label key={type}>
-              <input
-                type="checkbox"
-                checked={model.input.includes(type)}
-                onChange={(event) =>
-                  change({
-                    input: event.currentTarget.checked
-                      ? [...model.input, type]
-                      : model.input.filter((item) => item !== type),
-                  })
-                }
-              />
-              {t(type === 'text' ? 'inputText' : 'inputImage')}
-            </label>
+            <Checkbox
+              key={type}
+              label={t(type === 'text' ? 'inputText' : 'inputImage')}
+              checked={model.input.includes(type)}
+              onChange={(checked) =>
+                change({
+                  input: checked ? [...model.input, type] : model.input.filter((item) => item !== type),
+                })
+              }
+            />
           ))}
         </div>
-        <label className="ui-field ui-field-compact">
+        <label>
           {t('reasoning')}
-          <input
-            className="toggle"
-            role="switch"
-            type="checkbox"
+          <Switch
+            label={t('reasoning')}
             checked={model.reasoning}
-            onChange={(event) => change({ reasoning: event.currentTarget.checked })}
+            onChange={(reasoning) => change({ reasoning })}
           />
         </label>
       </div>
@@ -295,10 +293,16 @@ export function DiscoveryDialog({
     select(next);
   }
   return (
-    <ModalDialog title={t('selectModels')} closeLabel={t('close')} close={cancel} bodyClassName="ui-stack">
-      <label className="ui-field">
+    <Modal
+      open
+      title={t('selectModels')}
+      closeLabel={t('close')}
+      onClose={cancel}
+      contentClassName={css.discovery!}
+    >
+      <label>
         {t('searchModels')}
-        <input
+        <Input
           type="search"
           autoComplete="off"
           autoFocus
@@ -306,26 +310,21 @@ export function DiscoveryDialog({
           onChange={(event) => setQuery(event.currentTarget.value)}
         />
       </label>
-      <label className="discovery-all">
-        <input
-          type="checkbox"
-          disabled={!visible.length}
-          checked={visible.length > 0 && count === visible.length}
-          ref={(node) => {
-            if (node) node.indeterminate = count > 0 && count < visible.length;
-          }}
-          onChange={(event) =>
-            toggle(
-              visible.map(({ id }) => id),
-              event.currentTarget.checked,
-            )
-          }
-        />
-        {t('selectAll')}
-      </label>
-      <div className="discovery-list ui-scroll">
+      <Checkbox
+        label={t('selectAll')}
+        disabled={!visible.length}
+        checked={visible.length > 0 && count === visible.length}
+        indeterminate={count > 0 && count < visible.length}
+        onChange={(checked) =>
+          toggle(
+            visible.map(({ id }) => id),
+            checked,
+          )
+        }
+      />
+      <div className={css['discovery-list']!}>
         {visible.map((model) => (
-          <label className="ui-field ui-field-compact" title={model.name} key={model.id}>
+          <label title={model.name} key={model.id}>
             {model.id}
             <input
               type="checkbox"
@@ -335,14 +334,14 @@ export function DiscoveryDialog({
           </label>
         ))}
       </div>
-      <footer className="ui-actions">
-        <Button variant="quiet" onClick={cancel}>
+      <footer>
+        <Button variant="ghost" onClick={cancel}>
           {t('cancel')}
         </Button>
         <Button variant="primary" onClick={() => apply(models.filter(({ id }) => selected.has(id)))}>
           {t('applySelection')}
         </Button>
       </footer>
-    </ModalDialog>
+    </Modal>
   );
 }

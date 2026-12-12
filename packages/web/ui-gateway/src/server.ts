@@ -42,6 +42,7 @@ const assets = new Map([
 const browserMime = new Map([
   ['.js', 'text/javascript'],
   ['.woff2', 'font/woff2'],
+  ['.svg', 'image/svg+xml'],
 ]);
 for (const area of ['packages', 'vendor']) {
   for (const file of readdirSync(join(distribution, area), { recursive: true, withFileTypes: true })) {

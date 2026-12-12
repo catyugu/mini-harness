@@ -1,8 +1,0 @@
-{
-  "meta": {
-    "mini-harness/plugins/ui-components": {
-      "title": "UI components",
-      "description": "Shared controls and icons"
-    }
-  }
-}

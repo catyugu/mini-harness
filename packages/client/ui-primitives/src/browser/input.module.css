@@ -1,0 +1,32 @@
+@layer components {
+  .input {
+    width: 100%;
+    min-width: 0;
+    min-height: var(--control);
+    padding: 6px 9px;
+    border: 1px solid var(--border);
+    border-radius: var(--control-radius);
+    background: var(--surface);
+    color: var(--ink);
+    font: var(--font-ui) / var(--line-ui) var(--font-sans);
+  }
+  .input:focus {
+    border-color: var(--focus);
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+  .input:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+  .input::placeholder {
+    color: var(--muted);
+    opacity: 1;
+  }
+  @media (max-width: 860px) {
+    .input {
+      min-height: var(--control-touch);
+      font-size: 16px;
+    }
+  }
+}

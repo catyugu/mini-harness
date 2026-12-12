@@ -1,0 +1,31 @@
+.form,
+.fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-inline-size: 0;
+}
+.fields {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--space);
+}
+.notice,
+.error {
+  margin: 0;
+  font-size: var(--font-meta);
+  line-height: var(--line-ui);
+}
+.notice {
+  color: var(--muted);
+}
+.error {
+  color: var(--danger);
+}

@@ -38,7 +38,7 @@ export interface EditInput {
   expectedLeafId: string | null;
 }
 
-export type DraftAttachment = Readonly<Attachment> & { readonly key: number };
+export type DraftAttachment = Readonly<Attachment> & { readonly key: string };
 
 export interface ComposerDraft {
   readonly text: string;
@@ -86,12 +86,21 @@ declare module 'mini-harness/cordis' {
 
 declare module '@mini-harness/ui-slots/browser/api' {
   interface SlotMap {
-    'conversation.composer': { kind: 'list' };
-    'conversation.composer-policy': { kind: 'single' };
-    'conversation.composer-submit': { kind: 'single'; props: { disabled: boolean; label: string } };
-    'conversation.composer-primary': { kind: 'single' };
-    'conversation.composer-header': { kind: 'list' };
-    'conversation.composer-footer': { kind: 'list' };
-    'conversation.composer-view': { kind: 'single' };
+    'conversation.composer': { kind: 'list'; scope: 'session-maybe' };
+    'conversation.composer-policy': { kind: 'single'; scope: 'session-maybe' };
+    'conversation.composer-submit': {
+      kind: 'single';
+      scope: 'session-maybe';
+      props: { disabled: boolean; label: string };
+    };
+    'conversation.composer-primary': { kind: 'single'; scope: 'session-maybe' };
+    'conversation.composer-header': { kind: 'list'; scope: 'session-maybe' };
+    'conversation.composer-footer': { kind: 'list'; scope: 'session-maybe' };
+    'conversation.composer-view': {
+      kind: 'chain';
+      scope: 'session-maybe';
+      props: { running: boolean; hasInput: boolean };
+    };
+    'conversation.hero.frame': { kind: 'hoc'; scope: 'session-maybe'; props: { hero: boolean } };
   }
 }

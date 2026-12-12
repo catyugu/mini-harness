@@ -107,8 +107,8 @@ async function checkPackage() {
         files.some((file) => file.path === path),
         'Missing vendored framework file: ' + path,
       );
-    const { target: markdown } = workspaceExport(workspacePackages(), '@mini-harness/ui-markdown');
-    const markdownVendor = markdown.slice(0, markdown.lastIndexOf('/') + 1) + 'vendor/';
+    const { target: primitives } = workspaceExport(workspacePackages(), '@mini-harness/ui-primitives');
+    const markdownVendor = primitives.slice(0, primitives.lastIndexOf('/') + 1) + 'vendor/';
     for (const asset of [
       'katex.js',
       'katex.min.css',
@@ -211,8 +211,8 @@ async function checkPackage() {
       import type { ConversationPort } from 'mini-harness/conversation';
       import type { InputContext } from 'mini-harness/conversation/events';
       import type { ModelSelectionPolicy } from 'mini-harness/llm/selection';
-      import type { ComponentType } from 'react';
-      import type { SlotViewProps } from 'mini-harness/ui-slots';
+      import type { FunctionComponent } from 'react';
+      import type { SlotComponentPropsOf } from 'mini-harness/ui-slots';
       import type { ComposerModel } from 'mini-harness/conversation/composer';
       import type { RightTabsPort } from 'mini-harness/ui-layout';
 
@@ -220,10 +220,10 @@ async function checkPackage() {
         interface Context { example: { greet(name: string): string } }
       }
       declare module 'mini-harness/ui-slots' {
-        interface SlotMap { 'example.panel': { kind: 'single' } }
+        interface SlotMap { 'example.panel': { kind: 'single'; scope: 'root' } }
       }
       declare const ctx: Context;
-      declare const View: ComponentType<SlotViewProps>;
+      declare const View: FunctionComponent<SlotComponentPropsOf<'example.panel'>>;
 
       const plugin: Plugin = {
         apply(ctx) { ctx.provide('example', { greet: (name: string) => name.toUpperCase() }); }
@@ -273,18 +273,29 @@ async function checkPackage() {
       };
       ctx.harnessUpgrades.register('/api/example/updates', upgrade);
 
-      ctx.miniSlots.register('example.panel', View, { key: 'example' });
+      ctx.miniSlots.inject('main', () => ctx.miniSlots.register({
+        name: 'main',
+        key: 'example',
+        children: { 'example.panel': { kind: 'single', scope: 'root' } },
+      }, function ExamplePage({ renderSlot }) {
+        return renderSlot('example.panel', {});
+      }));
+      ctx.miniSlots.inject('example.panel', () =>
+        ctx.miniSlots.register({ name: 'example.panel' }, View));
       // @ts-expect-error The contribution must be a React component.
-      ctx.miniSlots.register('sidebar.primary', 'example', { key: 'example' });
+      ctx.miniSlots.register({ name: 'sidebar.primary', id: 'example' }, 'example');
       const tabs: RightTabsPort = ctx.miniTabs;
       const preview = tabs.register('example.preview', {
         title: (name: string) => ({ en: name }),
-        View: ({ data, signal }) => {
-          const name: string = data;
-          signal.throwIfAborted();
-          return null;
-        },
       });
+      ctx.miniSlots.inject('panel.tab', () => ctx.miniSlots.register({
+        name: 'panel.tab', key: 'example.preview',
+      }, function Preview({ data, signal }) {
+        if (typeof data !== 'string') throw new TypeError('Preview data must be a string');
+        const name: string = data;
+        signal.throwIfAborted();
+        return name;
+      }));
       ctx.on('layout/tab-scope-changed', () =>
         preview.open({ owner: 'session', key: 'preview', data: 'Preview', signal: ctx.fiber.signal }));
       const composer: ComposerModel = ctx.miniComposer;
@@ -642,11 +653,13 @@ async function checkPackage() {
           )
           .toBe(true);
         await replacement.fill('Preserve this draft');
+        // Acquire the replacement root before unloading the current layout: module activation is async.
+        await configure([{ id: 'workbench', disabled: false }]);
+        await expect(page.getByRole('heading', { name: 'Example workbench' })).toBeVisible();
         await configure([
           { id: 'browser-panel', disabled: true },
           { id: 'conversation', disabled: true },
           { id: 'layout', disabled: true },
-          { id: 'workbench', disabled: false },
         ]);
         await expect(page.getByRole('heading', { name: 'Example workbench' })).toBeVisible();
         const workbench = page.getByRole('textbox', { name: 'Workbench input' });

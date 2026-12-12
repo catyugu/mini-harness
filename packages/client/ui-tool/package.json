@@ -1,0 +1,19 @@
+{
+  "name": "@mini-harness/ui-tool",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/browser/tool-view.tsx",
+    "./sdk/ui-tool": "./src/browser/tool-view.tsx",
+    "./plugin/tool-presentation/client": "./src/browser/setup.tsx"
+  },
+  "dependencies": {
+    "react": "19.3.1",
+    "@mini-harness/client-conversation": "workspace:*",
+    "@mini-harness/conversation": "workspace:*",
+    "@mini-harness/input": "workspace:*",
+    "@mini-harness/ui-primitives": "workspace:*",
+    "@mini-harness/ui-slots": "workspace:*"
+  }
+}

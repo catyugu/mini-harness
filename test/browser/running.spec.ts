@@ -32,7 +32,7 @@ for (const skew of [3_600_000, -3_600_000]) {
     await openApp(page, host);
     const prompt = page.getByRole('textbox', { name: 'Message', exact: true });
     const send = page.getByRole('button', { name: 'Send', exact: true });
-    const countdown = page.locator('.approval-countdown');
+    const countdown = page.locator('[role=timer]');
     const openApproval = async () => {
       await prompt.fill('Request approval');
       await send.click();
@@ -106,14 +106,14 @@ export function apply(ctx) {
   };
   ctx.effect(() => current.identity.subscribe(retain));
   retain();
-  const remove = ctx.miniSlots.register('conversation.history', ctx.miniSlots.bind(() => ({ hooks: { session: current } }), function History({ useSession }) {
+  const remove = ctx.miniSlots.inject('conversation.history', () => ctx.miniSlots.register({ name: 'conversation.history', key: 'history', priority: -1, inject: (sessionId) => ({ hooks: { session: ctx.miniSessions.source(sessionId) } }) }, function History({ useSession }) {
     return jsx('div', { 'aria-label': 'Replacement history', children: useSession(value => value?.data?.partial) });
-  }, 'common'), { key: 'history', priority: 1 });
+  }));
   window.addEventListener('restore-history', remove, { once: true, signal: ctx.fiber.signal });
   window.addEventListener('replace-composer', () => {
-    const restore = ctx.miniSlots.register('conversation.composer-view', function Composer() {
+    const restore = ctx.miniSlots.register({ name: 'conversation.composer-view', select: ({ running }) => running ? true : null, priority: -1 }, function Composer() {
       return jsx('div', { children: 'Replacement composer' });
-    }, { key: 'composer', priority: 1 });
+    });
     window.addEventListener('restore-composer', restore, { once: true, signal: ctx.fiber.signal });
   }, { signal: ctx.fiber.signal });
 }
@@ -173,7 +173,7 @@ export function apply(ctx) {
     await expect(replacement).not.toContainText('MUST NOT APPEAR');
     await page.evaluate(() => window.dispatchEvent(new Event('restore-history')));
     const heading = history.getByRole('heading', { name: 'Beginning of the response' });
-    const answers = history.locator('.message.assistant');
+    const answers = history.locator('[data-message-role=assistant]');
     const formula = answers.locator('.katex');
     const reference = history.getByRole('link', { name: 'reference', exact: true });
     await expect(heading).toBeVisible();
@@ -201,7 +201,7 @@ export function apply(ctx) {
     await answers.getByRole('button', { name: 'Copy', exact: true }).click();
     await expect(answers.getByRole('button', { name: 'Copied', exact: true })).toBeVisible();
     expect(await page.evaluate(async () => (await navigator.clipboard.readText()).trimEnd())).toBe(code);
-    await page.clock.fastForward(1499);
+    await page.clock.fastForward(999);
     await expect(answers.getByRole('button', { name: 'Copied', exact: true })).toBeVisible();
     await page.clock.fastForward(1);
     await expect(answers.getByRole('button', { name: 'Copy', exact: true })).toBeVisible();
@@ -223,10 +223,13 @@ export function apply(ctx) {
     await expect(heading).toBeVisible();
     await expect(page.getByRole('button', { name: 'Stop response' })).toBeVisible();
     await prompt.fill('Draft during streaming');
+    const originalEditor = await prompt.elementHandle();
     await page.evaluate(() => window.dispatchEvent(new Event('replace-composer')));
     await expect(page.getByText('Replacement composer')).toBeVisible();
+    await expect(prompt).toBeHidden();
     await page.evaluate(() => window.dispatchEvent(new Event('restore-composer')));
     await expect(prompt).toHaveText('Draft during streaming');
+    expect(await prompt.evaluate((node, original) => node === original, originalEditor)).toBe(true);
     await prompt.fill('');
     finish();
     await expect(page.getByLabel('Latest run')).toHaveAttribute('data-state', 'completed');
@@ -296,13 +299,17 @@ test('the composer can queue, stop and interrupt responses without mixing their 
     const setMode = async (value: 'queue' | 'interrupt') => {
       await page.getByRole('button', { name: 'Settings', exact: true }).click();
       await settingsSection(page, 'General').click();
-      const mode = page.getByRole('combobox', { name: 'Message sending mode' });
-      await mode.selectOption(value);
+      const mode = page.getByRole('button', { name: /^Message sending mode:/ });
+      await mode.click();
+      await page
+        .getByRole('listbox', { name: 'Message sending mode' })
+        .getByRole('option', { name: new RegExp('^' + value + '$', 'i') })
+        .click();
       await expect(mode).toBeEnabled();
       await page.getByRole('button', { name: 'Close settings' }).click();
     };
     const stop = page.getByRole('button', { name: 'Stop response' });
-    const answers = page.locator('.message.assistant');
+    const answers = page.locator('[data-message-role=assistant]');
     await prompt.fill('Wait for the queue');
     await page.getByRole('button', { name: 'Send', exact: true }).click();
     await expect.poll(() => waitingForQueue).toBe(true);
@@ -404,7 +411,7 @@ test('an open tab recovers credentials and reconnects to the same instance after
   await openApp(page, host);
   const composer = page.getByRole('textbox', { name: 'Message' });
   const send = page.getByRole('button', { name: 'Send', exact: true });
-  const answers = page.locator('.message.assistant');
+  const answers = page.locator('[data-message-role=assistant]');
   await page.evaluate(() => (location.hash = 'token=invalid-credential'));
   await expect(page.locator('#startupStatus')).toContainText('Session authorization expired');
   await page.evaluate((token) => (location.hash = 'token=' + token), host.token);
@@ -465,20 +472,24 @@ test('accepted steering is visible once in history and clearing the queue preser
     const mode = async (value: 'steer' | 'queue') => {
       await page.getByRole('button', { name: 'Settings', exact: true }).click();
       await settingsSection(page, 'General').click();
-      const setting = page.getByRole('combobox', { name: 'Message sending mode' });
-      await setting.selectOption(value);
+      const setting = page.getByRole('button', { name: /^Message sending mode:/ });
+      await setting.click();
+      await page
+        .getByRole('listbox', { name: 'Message sending mode' })
+        .getByRole('option', { name: new RegExp('^' + value + '$', 'i') })
+        .click();
       await expect(setting).toBeEnabled();
       await page.getByRole('button', { name: 'Close settings' }).click();
     };
     await prompt.fill('Start steering');
     await send.click();
-    await expect(page.locator('.message.assistant')).toHaveText('Working');
+    await expect(page.locator('[data-message-role=assistant]')).toHaveText('Working');
     await mode('steer');
     for (const text of ['First steer', 'Second steer']) {
       await prompt.fill(text);
       await expect(stop).toHaveCount(0);
       await send.click();
-      await expect(page.locator('.message.user').filter({ hasText: text })).toHaveCount(1);
+      await expect(page.locator('[data-message-role=user]').filter({ hasText: text })).toHaveCount(1);
     }
     await expect(page.locator('#queuedMessages')).toBeHidden();
     await prompt.press('Enter');
@@ -491,10 +502,18 @@ test('accepted steering is visible once in history and clearing the queue preser
     }
     await page.getByRole('button', { name: 'Clear queue', exact: true }).click();
     await expect(page.locator('#queuedMessages')).toBeHidden();
-    await expect(page.locator('.message.user')).toHaveText(['Start steering', 'First steer', 'Second steer']);
+    await expect(page.locator('[data-message-role=user]')).toHaveText([
+      'Start steering',
+      'First steer',
+      'Second steer',
+    ]);
     held.resolve();
     await expect(page.getByLabel('Latest run')).toHaveAttribute('data-state', 'completed');
-    await expect(page.locator('.message.user')).toHaveText(['Start steering', 'First steer', 'Second steer']);
+    await expect(page.locator('[data-message-role=user]')).toHaveText([
+      'Start steering',
+      'First steer',
+      'Second steer',
+    ]);
     const messages = mock.requests.at(-1)?.messages;
     expect(JSON.stringify(messages)).toContain('First steer');
     expect(JSON.stringify(messages)).toContain('Second steer');
@@ -530,13 +549,24 @@ test('terminal indicators acknowledge visible results, persist receipts, and ign
     await prompt.fill('Complete unseen');
     await send.click();
     const session = page.getByRole('button', { name: 'Complete unseen', exact: true });
-    const indicator = session.locator('..').locator('.session-indicator');
-    await expect(indicator).toHaveAttribute('data-state', 'running');
-    await expect(page.locator('.message.assistant')).toContainText('Working on Complete unseen');
+    const indicator = session.locator('..').locator('[role=img]');
+    await expect(indicator).toHaveAccessibleName('Running');
+    await expect(indicator.locator('[data-state]')).toHaveAttribute('data-state', 'ongoing');
+    await expect
+      .poll(() =>
+        indicator
+          .locator('[data-state]')
+          .evaluate((node) =>
+            node.getAnimations({ subtree: true }).map((animation) => animation.effect?.getTiming().duration),
+          ),
+      )
+      .toEqual([1500, 1500, 1500]);
+    await expect(page.locator('[data-message-role=assistant]')).toContainText('Working on Complete unseen');
     await page.getByRole('button', { name: 'Settings', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Close settings' })).toBeVisible();
     finish();
-    await expect(indicator).toHaveAttribute('data-state', 'completed');
+    await expect(indicator).toHaveAccessibleName('Completed');
+    await expect(indicator.locator('[data-state]')).toHaveAttribute('data-state', 'done');
     await page.getByRole('button', { name: 'Close settings' }).click();
     await expect(indicator).toHaveCount(0);
     await page.reload();
@@ -544,16 +574,19 @@ test('terminal indicators acknowledge visible results, persist receipts, and ign
     await expect(indicator).toHaveCount(0);
     await prompt.fill('Fail unseen');
     await send.click();
-    await expect(page.locator('.message.assistant').last()).toContainText('Working on Fail unseen');
+    await expect(page.locator('[data-message-role=assistant]').last()).toContainText(
+      'Working on Fail unseen',
+    );
     await page.getByRole('button', { name: 'New conversation', exact: true }).click();
     finish();
-    await expect(indicator).toHaveAttribute('data-state', 'failed');
+    await expect(indicator).toHaveAccessibleName('Failed');
+    await expect(indicator.locator('[data-state]')).toHaveAttribute('data-state', 'error');
     await session.click();
-    await expect(page.locator('.run-termination[data-state=failed]')).toBeVisible();
+    await expect(page.locator('[data-run-termination][data-state=failed]')).toBeVisible();
     await expect(indicator).toHaveCount(0);
     await prompt.fill('Stop this');
     await send.click();
-    await expect(page.locator('.message.assistant').last()).toContainText('Working on Stop this');
+    await expect(page.locator('[data-message-role=assistant]').last()).toContainText('Working on Stop this');
     await page.getByRole('button', { name: 'Stop response' }).click();
     await expect(page.getByLabel('Latest run')).toHaveAttribute('data-state', 'cancelled');
     await page.getByRole('button', { name: 'New conversation', exact: true }).click();

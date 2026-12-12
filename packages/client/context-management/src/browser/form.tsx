@@ -1,48 +1,145 @@
+import css from './style.module.css';
 import { useState } from 'react';
-import { Slot } from '@mini-harness/ui-slots/browser/slot';
-import type { ModelPickerProps } from '@mini-harness/client-models/browser/api';
-import type { SlotOutlet, SlotViewProps, Translate } from '@mini-harness/ui-slots/browser/api';
-import { Button } from '@mini-harness/ui-components';
+import type { Translate } from '@mini-harness/ui-slots/browser/api';
+import type { ModelDirectory } from '@mini-harness/models/providers';
+import type { SettingsFieldSpec, SettingsFieldState } from '@mini-harness/ui-runtime/config';
+import { Button, ConfigField, Switch } from '@mini-harness/ui-primitives';
 import { ratioIssue, type ContextSettings } from '@mini-harness/context-management/state';
-import { en, zh } from './locale.ts';
 
-const ratios = ['triggerRatio', 'targetRatio', 'retainRatio'] as const;
+export const ratios = ['triggerRatio', 'targetRatio', 'retainRatio'] as const;
+type Field = keyof ContextSettings;
+export const contextFields: readonly SettingsFieldSpec<Field>[] = [
+  {
+    field: 'autoCompact',
+    format: (value) => String(value),
+    parse: (text) =>
+      text === 'true' || text === 'false' ? { kind: 'set', value: text === 'true' } : undefined,
+  },
+  ...ratios.map((field) => ({
+    field,
+    format: (value: unknown) => (typeof value === 'number' ? String(Number((value * 100).toFixed(4))) : ''),
+    parse: (text: string) => {
+      const value = Number(text) / 100;
+      return text.trim() && value > 0 && value < 1 ? { kind: 'set' as const, value } : undefined;
+    },
+  })),
+  {
+    field: 'summaryModel',
+    format: (value) => JSON.stringify(value ?? null),
+    parse: (text) => ({ kind: 'set', value: JSON.parse(text) }),
+  },
+];
+export function contextValues(fields: Readonly<Record<Field, SettingsFieldState>>): ContextSettings {
+  return {
+    autoCompact: fields.autoCompact.text === 'true',
+    triggerRatio: Number(fields.triggerRatio.text) / 100,
+    targetRatio: Number(fields.targetRatio.text) / 100,
+    retainRatio: Number(fields.retainRatio.text) / 100,
+    summaryModel: JSON.parse(fields.summaryModel.text) as ContextSettings['summaryModel'],
+  };
+}
 
-export function ContextSettingsForm({
-  picker,
+export function ContextFields({
+  fields,
+  models,
+  edit,
   t,
-  disabled = false,
-  reason,
+}: {
+  fields: Readonly<Record<Field, SettingsFieldState>>;
+  models: ModelDirectory;
+  edit(field: Field, value: string): void;
+  t: Translate<keyof typeof import('./locale.ts').en | 'apply' | 'restore'>;
+}) {
+  const choices = [
+    { value: 'null', label: t('currentModel') },
+    ...models.models
+      .filter((model) => model.configured)
+      .map((model) => ({
+        value: JSON.stringify({ provider: model.provider, id: model.id }),
+        label:
+          (models.providers.find((provider) => provider.id === model.provider)?.name ?? model.provider) +
+          ' / ' +
+          model.name,
+      })),
+  ];
+  const selected = fields.summaryModel.text;
+  if (!choices.some(({ value }) => value === selected)) {
+    const model = JSON.parse(selected) as NonNullable<ContextSettings['summaryModel']>;
+    choices.push({ value: selected, label: model.provider + ' / ' + model.id });
+  }
+  return (
+    <>
+      <h4>{t('compaction')}</h4>
+      <label className={css['auto-compact']}>
+        <span>{t('autoCompact')}</span>
+        <Switch
+          label={t('autoCompact')}
+          checked={fields.autoCompact.text === 'true'}
+          onChange={(value) => edit('autoCompact', String(value))}
+        />
+      </label>
+      {ratios.map((key) => (
+        <ConfigField
+          key={key}
+          label={t(key)}
+          type="number"
+          min={0.1}
+          max={99.9}
+          step="0.1"
+          value={fields[key].text}
+          invalid={fields[key].invalid}
+          onChange={(text) => edit(key, text)}
+        />
+      ))}
+      <ConfigField
+        label={t('summaryModel')}
+        value={selected}
+        choices={choices}
+        onChange={(text) => edit('summaryModel', text)}
+      />
+    </>
+  );
+}
+
+/** A conversation's unsaved popover controls; accepted settings stay with the domain owner. */
+export function ContextSettingsForm({
+  t,
   formatError,
   initial,
   signal,
   write,
   restore,
-  canRestore = true,
+  canRestore,
+  models,
 }: {
-  picker: SlotOutlet<SlotViewProps & ModelPickerProps>;
   t: Translate<keyof typeof import('./locale.ts').en | 'apply' | 'restore'>;
-  disabled?: boolean;
-  reason?: unknown;
   formatError(error: unknown): string;
   initial: ContextSettings;
   signal: AbortSignal;
   write(value: ContextSettings): Promise<Readonly<ContextSettings>>;
   restore(): Promise<Readonly<ContextSettings>>;
-  canRestore?: boolean;
+  canRestore: boolean;
+  models: ModelDirectory;
 }) {
-  const [draft, setDraft] = useState(initial);
+  const fieldsOf = (values: ContextSettings) =>
+    Object.fromEntries(
+      contextFields.map((spec) => [
+        spec.field,
+        { text: spec.format(values[spec.field]), overridden: false, invalid: false },
+      ]),
+    ) as Record<Field, SettingsFieldState>;
+  const [fields, setFields] = useState(() => fieldsOf(initial));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>();
+  const draft = contextValues(fields);
+  const invalid = Boolean(ratioIssue(draft));
   async function submit(operation: () => Promise<Readonly<ContextSettings>>) {
-    if (signal.aborted || busy || disabled) return;
+    if (signal.aborted || busy) return;
     setBusy(true);
     setError(undefined);
     try {
       const accepted = await operation();
-      if (!signal.aborted) {
-        setDraft(accepted);
-      }
+      if (!signal.aborted) setFields(fieldsOf(accepted));
     } catch (failure) {
       if (!signal.aborted) setError(failure);
     } finally {
@@ -50,65 +147,18 @@ export function ContextSettingsForm({
     }
   }
   return (
-    <section className="context-settings">
-      <h4>{t('compaction')}</h4>
-      <fieldset className="context-fields" disabled={busy || disabled}>
-        <label className="ui-field ui-field-compact">
-          <span>{t('autoCompact')}</span>
-          <input
-            type="checkbox"
-            role="switch"
-            name="autoCompact"
-            aria-label={t('autoCompact')}
-            className="toggle"
-            checked={draft.autoCompact}
-            onChange={({ currentTarget }) => {
-              const checked = currentTarget.checked;
-              setDraft({ ...draft, autoCompact: checked });
-            }}
-          />
-        </label>
-        {ratios.map((key) => (
-          <label key={key} className="ui-field ui-field-compact">
-            <span>{t(key)}</span>
-            <input
-              type="number"
-              aria-label={t(key)}
-              min={0.1}
-              max={99.9}
-              step="0.1"
-              value={Number.isFinite(draft[key]) ? Number((draft[key] * 100).toFixed(4)) : ''}
-              onChange={({ currentTarget }) =>
-                setDraft({ ...draft, [key]: currentTarget.valueAsNumber / 100 })
-              }
-            />
-          </label>
-        ))}
-        <div className="ui-field ui-field-compact">
-          <span>{t('summaryModel')}</span>
-          <Slot
-            outlet={picker}
-            signal={signal}
-            owner={{
-              choice: draft.summaryModel,
-              label: t('summaryModel'),
-              emptyLabel: t('currentModel'),
-              select: (summaryModel) => setDraft({ ...draft, summaryModel }),
-              clear: () => setDraft({ ...draft, summaryModel: null }),
-            }}
-          />
-        </div>
-        <div className="context-actions ui-stack">
-          <Button
-            variant="primary"
-            onClick={() =>
-              void submit(async () => {
-                const issue = ratioIssue(draft);
-                if (issue) throw { en: en.ratioIssue, zh: zh.ratioIssue };
-                return write(draft);
-              })
-            }
-          >
+    <section className={css['context-settings']}>
+      <fieldset className={css['context-fields']} disabled={busy}>
+        <ContextFields
+          fields={fields}
+          models={models}
+          t={t}
+          edit={(field, text) => {
+            setFields({ ...fields, [field]: { text, overridden: false, invalid: false } });
+          }}
+        />
+        <div className={css['context-actions']}>
+          <Button variant="primary" disabled={invalid} onClick={() => void submit(() => write(draft))}>
             {t('apply')}
           </Button>
           <Button disabled={!canRestore} onClick={() => void submit(restore)}>
@@ -116,10 +166,8 @@ export function ContextSettingsForm({
           </Button>
         </div>
       </fieldset>
-      {reason ? <p className="hint">{formatError(reason)}</p> : null}
-      <p className="hint form-error" role="alert" hidden={!error}>
-        {error ? formatError(error) : null}
-      </p>
+      {invalid && <p role="status">{t('ratioIssue')}</p>}
+      {error ? <p role="alert">{formatError(error)}</p> : null}
     </section>
   );
 }

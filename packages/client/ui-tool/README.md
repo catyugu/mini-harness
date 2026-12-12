@@ -1,0 +1,11 @@
+# UI Tool
+
+UI Tool owns tool-record presentation, the keyed tool-view contract and the ordinary `ToolCard` fallback. This is the same responsibility as DSH's pinned [UI Tool registration](https://github.com/deepseek-ai/deepseek-harness/blob/741a7ae1a55f760398cf93ae3fd9dbd97cb07e90/packages/client/ui-tool/src/client/apply.ts) and [GenericToolCard](https://github.com/deepseek-ai/deepseek-harness/blob/741a7ae1a55f760398cf93ae3fd9dbd97cb07e90/packages/client/ui-tool/src/client/tool/toolviews/GenericToolCard.tsx). The existing `tool-presentation` Host entry activates its Client export; there is no additional Profile entry.
+
+[`setup.tsx`](src/browser/setup.tsx) contributes the generic tool-record view to `conversation.record` and owns its `conversation.tool-view` child declaration. A specialized tool plugin registers an ordinary keyed view there. Removing the owner releases those child contributions through UI Slots' existing lifetime. Tools without a specialized view use `ToolCard` directly.
+
+[`tool-view.tsx`](src/browser/tool-view.tsx) exports `ToolCard`, `ToolOutput`, `toolView` and `ToolView`. The published SDK entry is `mini-harness/ui-tool`; [Task notes](../../../docs/examples/task-notes/web.tsx) demonstrates direct component composition. Features supply their own commands, subscriptions, localization and specialized summary, status, input or output. The card owns only its local disclosure state. Tool output reads text and image content directly from the public tool record, with streamed text used before final content arrives.
+
+The library imports the [Conversation history contract](../conversation/src/browser/history-api.tsx) only as a type. Its runtime dependencies are shared tool/input vocabulary and UI Primitives. It does not load Conversation's timeline or another Client feature. Its [CSS Module](src/browser/style.module.css) owns tool-card presentation; Conversation owns history ordering and surrounding layout.
+
+Existing [browser rendering](../../../test/browser/rendering.spec.ts), [extension activation](../../../test/plugins/extensions.test.ts) and [architecture](../../../test/system/architecture.test.ts) checks cover keyed rendering, the original feature switch and dependency direction. Specialized tool behavior remains covered by its feature's tests.

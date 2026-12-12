@@ -35,10 +35,9 @@ test('child conversations can be opened, exported and deleted with their parent'
   await openApp(page, host);
   await page.getByRole('button', { name: 'Browse plugins' }).click();
   await page.getByRole('button', { name: 'Subagents settings' }).click();
-  const childModel = page.getByRole('button', { name: 'Child model' });
-  await expect(childModel).toHaveText('Inherit parent model');
-  await childModel.click();
-  await page.getByRole('option', { name: /Mock Model/ }).click();
+  const childModel = page.getByRole('combobox', { name: 'Child model', exact: true });
+  await expect(childModel).toHaveValue('null');
+  await childModel.selectOption(JSON.stringify({ provider: 'local-mock', id: 'mock-model' }));
   await page.getByRole('button', { name: 'Save configuration' }).click();
   await expect(page.getByText('Saved.', { exact: true })).toBeVisible();
   expect(readWebProfile(paths).configuration('subagents')).toMatchObject({
@@ -55,21 +54,19 @@ test('child conversations can be opened, exported and deleted with their parent'
   const ancestors = page.getByRole('navigation', { name: 'Parent conversations' });
   await expect(ancestors.getByRole('button')).toHaveText(['Parent task', 'Child task']);
   await ancestors.getByRole('button', { name: 'Child task', exact: true }).click();
-  await page.locator('.subagent-tasks').getByRole('button', { name: 'Subagents', exact: true }).click();
+  await page.getByRole('button', { name: 'Subagents', exact: true }).click();
   await page.getByRole('button', { name: 'Open conversation: Leaf task', exact: true }).click();
   const history = page.getByRole('region', { name: 'Messages' });
   await expect(history.getByText(/^Run failed/)).toBeVisible();
-  await chooseModel(page, 'local-mock mock-model');
+  await chooseModel(page, 'mock-model');
   const draft = page.getByRole('textbox', { name: 'Message', exact: true });
   await draft.fill('Unsent leaf draft');
   await history.getByRole('button', { name: 'Retry', exact: true }).click();
-  const instruction = history.locator('.async-message').filter({
-    has: page.getByText('Leaf task', { exact: true }),
-  });
+  const instruction = history.locator('[data-notification]');
   await expect(instruction).toHaveCount(1);
-  await instruction.locator('summary').click();
+  await instruction.locator('[data-disclosure-row]').click();
   await expect(history.getByText('Leaf task', { exact: true })).toBeVisible();
-  await expect(history.locator('.message.assistant')).toHaveText('Leaf result');
+  await expect(history.locator('[data-message-role=assistant]')).toHaveText('Leaf result');
   await expect(draft).toHaveText('Unsent leaf draft');
   expect(leafRequests).toBe(1);
 
@@ -90,7 +87,7 @@ test('child conversations can be opened, exported and deleted with their parent'
     .getByRole('dialog', { name: 'Delete conversations' })
     .getByRole('button', { name: 'Delete', exact: true })
     .click();
-  await expect(page.locator('.session-row')).toHaveCount(0);
+  await expect(page.locator('[data-session-id]')).toHaveCount(0);
   expect(titleAtDeletion).toBe('New conversation');
 });
 
@@ -115,11 +112,14 @@ test('forked history shows past child receipts without navigation to a sibling',
   const send = page.getByRole('button', { name: 'Send', exact: true });
   const history = page.getByRole('region', { name: 'Messages' });
   const toolName = (operation: string) => page.getByText(operation, { exact: true });
-  const receipt = (operation: string) => history.locator('.tool-card').filter({ has: toolName(operation) });
+  const receipt = (operation: string) =>
+    history.locator('[data-tool-call]').filter({ has: toolName(operation) });
   const openReceipt = async (operation: string) => {
     const card = receipt(operation);
-    const summary = card.locator(':scope > summary');
-    await expect(summary).toHaveText(new RegExp(operation + '.*Accepted'));
+    const summary = card.locator('[data-disclosure-row]').first();
+    await expect(card.locator('[data-disclosure-header]').first()).toHaveText(
+      new RegExp(operation + '.*Accepted'),
+    );
     await summary.click();
     return card;
   };

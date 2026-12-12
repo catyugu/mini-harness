@@ -15,17 +15,29 @@ declare module 'mini-harness/cordis' {
 export interface ModelPickerHandle {
   open(): void;
 }
-export interface ModelPickerProps {
-  choice: import('@mini-harness/llm/vocabulary').ModelChoice | null;
-  select(model: import('@mini-harness/llm/vocabulary').ModelChoice): void;
-  clear?(): void;
-  emptyLabel?: string;
-  label?: string;
-  variant?: 'quiet' | 'secondary';
-  ref?: import('react').Ref<ModelPickerHandle>;
+export interface ModelLabelOwner {
+  provider: { id: string; name: string };
+  model: ModelDirectory['models'][number];
+  placement: 'trigger' | 'menu' | 'option';
+  selected: boolean;
 }
+export interface ModelMenuPaneRef {
+  key: string;
+  title: string;
+}
+export interface ModelMenuControls {
+  locked: boolean;
+  dismiss(): void;
+  reportFailure(message: string): void;
+}
+export interface ModelMenuOptions extends ModelMenuControls {
+  openPane(pane: ModelMenuPaneRef): void;
+}
+
 declare module '@mini-harness/ui-slots/browser/api' {
   interface SlotMap {
-    'models.picker': { kind: 'single'; props: ModelPickerProps };
+    'conversation.model.label': { kind: 'single'; scope: 'session-maybe'; props: ModelLabelOwner };
+    'conversation.model.options': { kind: 'list'; scope: 'session-maybe'; props: ModelMenuOptions };
+    'conversation.model.pane': { kind: 'keyed'; scope: 'session-maybe'; props: ModelMenuControls };
   }
 }

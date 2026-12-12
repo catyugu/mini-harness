@@ -1,0 +1,20 @@
+.git-inspection-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  overflow-wrap: anywhere;
+}
+.git-change {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  width: 100%;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.git-change .git-status {
+  color: var(--focus);
+  font-family: var(--font-mono);
+  white-space: pre;
+}

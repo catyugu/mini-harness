@@ -8,14 +8,12 @@
       required: true
       config:
         port: 3837
-    - id: core:slots
-      name: mini-harness/plugins/ui-slots
+    - id: core:renderer
+      name: mini-harness/plugins/ui-renderer
     - id: theme
       name: mini-harness/plugins/ui-theme
-    - id: core:components
-      name: mini-harness/plugins/ui-components
-    - id: core:markdown
-      name: mini-harness/plugins/ui-markdown
+    - id: core:primitives
+      name: mini-harness/plugins/ui-primitives
     - id: layout
       name: mini-harness/plugins/ui-layout
     - id: workspace-web

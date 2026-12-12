@@ -1,7 +1,5 @@
-import { codeExtensions, extension } from './file-type.ts';
-
 // An empty path is a local link without a usable destination. Undefined leaves navigation to the browser.
-function localLinkPath(
+export function workspaceLinkPath(
   href: string,
   report?: (message: string) => void,
   labels?: { invalidLink: string; anchorsUnsupported: string },
@@ -18,13 +16,6 @@ function localLinkPath(
   if (!path && target.includes('#'))
     report?.(labels?.anchorsUnsupported ?? 'Document anchors are not supported.');
   return /(?:^|\/)\.{1,2}$/.test(path) ? path + '/' : path;
-}
-
-export function workspaceLinkIcon(href: string) {
-  const path = localLinkPath(href);
-  if (!path) return;
-  if (path.endsWith('/')) return 'folder';
-  return codeExtensions.has(extension(path)) ? 'file-code' : 'file-text';
 }
 
 export function bindMarkdownNavigation(
@@ -46,7 +37,7 @@ export function bindMarkdownNavigation(
     if (event.defaultPrevented || event.button > 1 || !(event.target instanceof Element)) return;
     const href = event.target.closest(selector)?.getAttribute('href');
     if (href == null) return;
-    const path = localLinkPath(href, report, labels);
+    const path = workspaceLinkPath(href, report, labels);
     if (path === undefined) return;
     event.preventDefault();
     if (path) open(path);

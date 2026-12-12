@@ -1,14 +1,14 @@
 import type { ApprovalMode } from '@mini-harness/approval/shared';
 import type { Context } from 'mini-harness/cordis';
 import { remoteCall } from '@mini-harness/ui-runtime/remote';
-import { createResourceProvider } from '@mini-harness/ui-runtime/resource';
-import { createNotifier } from '@mini-harness/ui-runtime/observable';
+import { createResourceProvider, type ResourceProvider } from '@mini-harness/ui-runtime/resource';
+import { createNotifier, type Observable } from '@mini-harness/ui-runtime/observable';
 import { approvalEndpoints } from '@mini-harness/approval/endpoints';
 
 export interface ApprovalModeModel {
-  getSnapshot(): ApprovalMode | undefined;
-  subscribe(listener: () => void): () => void;
-  set(mode: ApprovalMode): Promise<void>;
+  source: ResourceProvider<string, ApprovalMode>['source'];
+  draft: Observable<ApprovalMode>;
+  set(sessionId: string | undefined, mode: ApprovalMode): Promise<void>;
 }
 
 /** Session resources and workspace drafts have separate, stable identities. */
@@ -27,8 +27,6 @@ export function createApprovalMode(
     ctx.fiber,
     (error) => ctx.logger.error(error),
   );
-  const resource = provider.follow(ctx.miniSessions.current.identity, ctx.fiber.signal);
-  ctx.effect(() => resource.subscribe(changed));
   ctx.effect(() => selection.subscribe(changed));
 
   ctx.miniProjections.register('approval-mode', {
@@ -44,13 +42,9 @@ export function createApprovalMode(
     if (options['approval-mode'] === drafts.get(workspace) && drafts.delete(workspace)) changed();
   });
   return {
-    getSnapshot: () =>
-      selection.activeConversation
-        ? resource.getSnapshot().data
-        : (drafts.get(selection.selectedWorkspace ?? '') ?? initial()),
-    subscribe,
-    async set(mode) {
-      const id = selection.activeConversation;
+    source: provider.source,
+    draft: { getSnapshot: () => drafts.get(selection.selectedWorkspace ?? '') ?? initial(), subscribe },
+    async set(id, mode) {
       if (id) {
         await remoteCall(ctx, approvalEndpoints.writeMode, { id, mode });
         await provider.invalidate((key) => key === id);

@@ -1,9 +1,8 @@
-import { Slot } from '@mini-harness/ui-slots/browser/slot';
+import css from './style.module.css';
 import { useLayoutEffect, useRef } from 'react';
-import { Button, Icon, IconButton } from '@mini-harness/ui-components';
+import { Button, Icon } from '@mini-harness/ui-primitives';
 import type { PanelView } from './right-tabs.ts';
-import type { PropsLocale, SlotOutlet, SlotViewProps } from '@mini-harness/ui-slots/browser/api';
-import type { RightTabViewProps } from './api.ts';
+import type { PropsLocale, RenderSlot } from '@mini-harness/ui-slots/browser/api';
 type PanelProps = Pick<PropsLocale<'layout'>, 't' | 'text'> & {
   state: PanelView;
   select(id?: string): void;
@@ -11,7 +10,15 @@ type PanelProps = Pick<PropsLocale<'layout'>, 't' | 'text'> & {
   closePanel(): void;
 };
 
-export function RightTabsHeader({ state, select, closeTab, closePanel, t, text }: PanelProps) {
+export function RightTabsHeader({
+  state,
+  select,
+  closeTab,
+  closePanel,
+  t,
+  text,
+  renderSlot,
+}: PanelProps & { renderSlot: RenderSlot }) {
   const list = useRef<HTMLDivElement>(null);
   const seenFocus = useRef(state.focus);
   const active = useRef<HTMLButtonElement>(null);
@@ -29,28 +36,30 @@ export function RightTabsHeader({ state, select, closeTab, closePanel, t, text }
 
   useLayoutEffect(() => {
     const observer = new ResizeObserver(reveal);
-    observer.observe(list.current!);
+    const bar = list.current!;
+    observer.observe(bar);
+    for (const tab of bar.children) observer.observe(tab);
     return () => observer.disconnect();
-  }, [state.open]);
+  }, [state.open, state.tabs]);
   useLayoutEffect(() => {
     reveal();
     if (seenFocus.current === state.focus) return;
     seenFocus.current = state.focus;
     const home = close.current
-      ?.closest('.right-panel')
-      ?.querySelector<HTMLButtonElement>('.right-start-menu button');
+      ?.closest(`.${css['right-panel']!}`)
+      ?.querySelector<HTMLButtonElement>(`.${css['right-start-menu']!} button`);
     (active.current ?? home ?? close.current)?.focus({ preventScroll: true });
   }, [state]);
 
   return (
     <header>
-      <span className="right-start-title" hidden={Boolean(state.active)}>
+      <span className={css['right-start-title']!} hidden={Boolean(state.active)}>
         {t('start')}
       </span>
       <div
         ref={list}
         id="rightTabList"
-        className="right-tab-list"
+        className={css['right-tab-list']!}
         role="tablist"
         aria-label={t('workspaceTabs')}
         onKeyDown={(event) => {
@@ -78,26 +87,38 @@ export function RightTabsHeader({ state, select, closeTab, closePanel, t, text }
           select(state.tabs[next]?.id);
         }}
       >
-        {state.tabs.map(({ id, title }, index) => {
+        {state.tabs.map(({ id, title, type, data }, index) => {
           const selected = id === state.active;
           return (
-            <div className="right-tab" key={id}>
+            <div className={css['right-tab']!} key={id}>
               <Button
+                size="sm"
                 ref={selected ? active : undefined}
-                variant="quiet"
+                variant="ghost"
                 id={id + '-select'}
                 title={text(title)}
+                aria-label={text(title)}
+                className={css['tab-select']!}
                 role="tab"
                 aria-selected={selected}
                 aria-controls={id}
                 tabIndex={selected || (!state.active && index === 0) ? 0 : -1}
                 onClick={() => select(id)}
               >
-                {text(title)}
+                {renderSlot(
+                  'panel.tab.title',
+                  { data, title: text(title) },
+                  {
+                    entryKey: type,
+                    fallback: text(title),
+                  },
+                )}
               </Button>
-              <IconButton
+              <Button
+                size="sm"
                 id={id + '-close'}
-                name="close"
+                className={css['tab-close']!}
+                icon="close"
                 label={t('closeTab', { title: text(title) })}
                 onClick={() => closeTab(id)}
               />
@@ -105,17 +126,21 @@ export function RightTabsHeader({ state, select, closeTab, closePanel, t, text }
           );
         })}
       </div>
-      <IconButton
+      <Button
+        size="sm"
         id="inspectorHome"
-        name="plus"
+        className={css['panel-action']!}
+        icon="plus"
         label={t('panelHome')}
         hidden={!state.tabs.length}
         onClick={() => select()}
       />
-      <IconButton
+      <Button
+        size="sm"
         ref={close}
         id="inspectorClose"
-        name="close"
+        className={css['panel-action']!}
+        icon="close"
         label={t('closePanel')}
         onClick={() => closePanel()}
       />
@@ -125,20 +150,20 @@ export function RightTabsHeader({ state, select, closeTab, closePanel, t, text }
 
 export function RightTabsBody({
   state,
-  outlet,
+  renderSlot,
   t,
   text,
 }: Pick<PropsLocale<'layout'>, 't' | 'text'> & {
   state: PanelView;
-  outlet: SlotOutlet<SlotViewProps & Omit<RightTabViewProps<unknown>, 'signal'>>;
+  renderSlot: RenderSlot;
 }) {
   return (
-    <div id="inspectorContent" className="right-content">
-      <div className="right-start" hidden={Boolean(state.active)}>
-        <div className="right-start-menu">
+    <div id="inspectorContent" className={css['right-content']!}>
+      <div className={css['right-start']!} hidden={Boolean(state.active)}>
+        <div className={css['right-start-menu']!}>
           {state.scope &&
             state.entries.map(([id, entry]) => (
-              <Button key={id} onClick={() => entry.open(state.scope!)}>
+              <Button className={css['start-action']!} key={id} onClick={() => entry.open(state.scope!)}>
                 <Icon name={entry.icon} />
                 <span>
                   <strong>{text(entry.title)}</strong>
@@ -155,18 +180,20 @@ export function RightTabsBody({
               <section
                 key={id}
                 id={id}
-                className="right-tab-content"
+                className={css['right-tab-content']!}
                 role="tabpanel"
                 aria-labelledby={id + '-select'}
                 hidden={state.active !== id}
               >
-                <Slot
-                  outlet={outlet}
-                  entryKey={type}
-                  signal={signal}
-                  owner={{ data, scope: state.scope!, active: state.open && state.active === id }}
-                  fallback={<p role="alert">{t('tabError')}</p>}
-                />
+                {renderSlot(
+                  'panel.tab',
+                  { data, scope: state.scope!, active: state.open && state.active === id },
+                  {
+                    entryKey: type,
+                    signal,
+                    fallback: <p role="alert">{t('tabError')}</p>,
+                  },
+                )}
               </section>
             ),
         )}

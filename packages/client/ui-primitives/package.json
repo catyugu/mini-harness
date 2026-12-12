@@ -1,0 +1,18 @@
+{
+  "name": "@mini-harness/ui-primitives",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/browser/index.ts",
+    "./plugin/ui-primitives": "./src/manifest.ts",
+    "./sdk/ui-primitives": "./src/browser/index.ts",
+    "./locale/en.json": "./locale/en.json",
+    "./plugin/ui-primitives/client": "./src/browser/setup.ts",
+    "./locale/zh.json": "./locale/zh.json"
+  },
+  "dependencies": {
+    "react": "19.3.1",
+    "@mini-harness/plugin-api": "workspace:*"
+  }
+}

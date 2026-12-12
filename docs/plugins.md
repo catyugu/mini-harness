@@ -4,7 +4,7 @@ Expose compiled JavaScript files in your npm package's `exports`. Declare every 
 
 ## React browser runtime
 
-The Web host supplies React and React DOM 19.3.1. Import Hooks and types from `react`. Only UI Slots imports `createRoot` from `react-dom/client`; plugin views render through their registered contribution. TypeScript browser entries use `jsx: "react-jsx"`; the generated `react/jsx-runtime` import resolves through the host too.
+The Web host supplies React and React DOM 19.3.1. Import Hooks and types from `react`. Only UI Renderer imports `createRoot` from `react-dom/client`; plugin views render through their registered contribution. TypeScript browser entries use `jsx: "react-jsx"`; the generated `react/jsx-runtime` import resolves through the host too.
 
 Build browser ESM and declare a compatible `mini-harness` peer dependency. Use matching React types in development. If you bundle the plugin, mark the React entry points you use, the automatic JSX runtime, and `mini-harness/*` external. The host Import Map resolves these modules to the shared runtime. See the [installed composer example](examples/browser-panel/web/composer.tsx).
 
@@ -20,7 +20,7 @@ A plugin package exports its Host module at `.` (or an ordinary subpath such as 
 
 The Host owns configuration validation and persistence. Its Config schema marks public fields with `x-public: true` and editable fields with `x-editable: true`; `publicConfigSchema` marks an explicitly public object. Public values are mirrored separately from the Client roster, keyed by actual Entry identity. Client setup uses `clientConfig(ctx, schema, entryId?, target?)`, or the read-only `miniConfig.resolve(entryId)` source. Client plugins do not receive Host configuration as their `apply` argument. A form writes a complete editable subset with a version, and restores inheritance through the same Profile owner. Keep secrets outside public schemas.
 
-Register views through `miniSlots.bind`: setup injects observable hook sources and explicit command callbacks, and components receive `useName(selector)`, `t`, `text` and business props. Business components do not import or subscribe to services. A slot declaration states `single`, `list` or `keyed`; identity, priority and lifetime belong to the Renderer.
+Register components directly through `miniSlots.register({ name, inject, locale, store, children }, View)`, inside `miniSlots.inject(name, effect)` when the declaration belongs to another plugin. Components receive derived owner/runtime, child-render, Factory-render, store and business shares. Passive `hooks` and `keyedHooks` become selector hooks; locale supplies `t`, `text` and `formatError`. Each declaration states its kind and root/session/session-maybe scope. The Renderer owns identity, selection, subscription and supervision; feature components do not import service owners.
 
 Independent API adapters register shared endpoint descriptors through `harnessRoutes.register(endpoint, handler)`. A Client Host face may declare those same descriptors in `metadata.clientEndpoints`; Gateway publishes it only while the required endpoints are active, independently of API provider Entry IDs. Client calls use `remoteCall(ctx, endpoint, input, signal?)`, and the transport validates the declared response.
 
@@ -47,4 +47,4 @@ The [package index](packages.md) lists the rest of the shipped capabilities. The
 
 Host 的 Config schema 同时声明校验、公开字段和可编辑字段；客户端镜像按真实 Entry ID 建立。`clientConfig` 的类型来自实际 schema 校验，配置保存必须带版本，恢复操作移除写入目标的覆盖。Client `apply` 不接收 Host 配置副本。
 
-客户端入口在 setup 中通过 `miniSlots.bind` 注入快照来源和命令，组件只使用自动生成的选择器 hook、业务 props、`t` 与 `text`。静态元数据保留中英文 `LocalizedText`，功能字典通过类型化命名空间声明。远程调用只使用共享 endpoint 描述符，不自行拼接业务 URL 或把未知 JSON 断言为 DTO。
+客户端入口直接声明 `miniSlots.register({ name, inject, locale, store, children }, View)`；外部声明依赖通过 `miniSlots.inject` 管理。组件接收运行时、子插槽、Factory、store 与业务注入各自的 props，使用自动生成的选择器 hook、`t` 与 `text`。静态元数据保留中英文 `LocalizedText`，功能字典通过类型化命名空间声明。远程调用只使用共享 endpoint 描述符，不自行拼接业务 URL 或把未知 JSON 断言为 DTO。

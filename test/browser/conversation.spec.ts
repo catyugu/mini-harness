@@ -63,7 +63,7 @@ test('workspace references and uploaded files stay with their conversation draft
     { name: 'upload.zip', mimeType: 'application/zip', buffer: archive },
   ]);
   await page.getByRole('button', { name: 'Send', exact: true }).click();
-  await expect(page.locator('.message.assistant')).toHaveText('Mock response');
+  await expect(page.locator('[data-message-role=assistant]')).toHaveText('Mock response');
   await expect(page.getByRole('button', { name: 'Preview task.txt' })).toBeVisible();
   expect(JSON.stringify(mock.requests[0])).toContain('Review carefully.');
 
@@ -119,6 +119,8 @@ test('the model picker filters providers and restores an accepted choice after r
         name: 'Second Model',
         reasoning: true,
       });
+      for (let index = 1; index <= 3; index++)
+        models.models.push({ ...first, id: 'extra-model-' + index, name: 'Extra Model ' + index });
       writeProviderConfiguration(paths.home, {
         id: 'unconfigured-fixture',
         name: 'Unconfigured fixture',
@@ -131,31 +133,38 @@ test('the model picker filters providers and restores an accepted choice after r
   });
   await openApp(page, host);
   await modelButton(page).click();
+  const rootMenu = page.getByRole('menu', { name: 'Choose model', exact: true });
+  await rootMenu.locator('[data-model-root]').click();
   await modelSearch(page).fill('private-only');
   await expect(page.getByText('No matching models.')).toBeVisible();
   await modelSearch(page).press('Escape');
+  await expect(rootMenu).toBeVisible();
+  await expect(rootMenu.locator('[data-model-root]')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(rootMenu).toHaveCount(0);
+  await expect(modelButton(page)).toBeFocused();
   await chooseModel(page, 'local-mock second-model');
-  await expect(modelButton(page)).toHaveText('Second Model');
-  const thinking = page.getByRole('button', { name: /^Thinking level:/ });
-  await expect(thinking).toHaveAttribute('aria-label', 'Thinking level: Default');
+  await expect(modelButton(page)).toHaveAccessibleName('Model: Second Model');
+  await expect(modelButton(page).getByText('Default', { exact: true })).toBeVisible();
   const modelBounds = await modelButton(page).boundingBox();
-  const thinkingBounds = await thinking.boundingBox();
   const sendBounds = await page.getByRole('button', { name: 'Send', exact: true }).boundingBox();
-  expect(thinkingBounds!.x - modelBounds!.x - modelBounds!.width).toBeLessThan(16);
-  expect(sendBounds!.x - thinkingBounds!.x - thinkingBounds!.width).toBeLessThan(16);
-  await thinking.click();
-  const levels = page.getByRole('listbox', { name: 'Thinking level', exact: true });
+  expect(sendBounds!.x - modelBounds!.x - modelBounds!.width).toBeLessThan(16);
+  await modelButton(page).click();
+  await rootMenu.getByRole('menuitem', { name: /^Thinking level/ }).click();
+  const levels = page.getByRole('menu', { name: 'Thinking level', exact: true });
   await expect(levels).toBeVisible();
-  await levels.getByRole('option', { name: 'High', exact: true }).click();
-  await expect(thinking).toHaveAttribute('aria-label', 'Thinking level: High');
+  await expect(levels.getByRole('menuitemradio', { name: 'Default', exact: true })).toBeChecked();
+  await levels.getByRole('menuitemradio', { name: 'High', exact: true }).click();
+  await expect(modelButton(page).getByText('High', { exact: true })).toBeVisible();
   await page.getByRole('textbox', { name: 'Message' }).fill('New model conversation');
   await page.getByRole('button', { name: 'Send', exact: true }).click();
-  await expect(page.locator('.message.assistant')).toHaveText('Mock response', firstAnswerTimeout);
+  await expect(page.locator('[data-message-role=assistant]')).toHaveText('Mock response', firstAnswerTimeout);
   await expect(page.getByRole('button', { name: 'Send', exact: true })).toBeVisible();
   expect(mock.requests.at(-1)?.model).toBe('second-model');
-  await expect(thinking).toHaveAttribute('aria-label', 'Thinking level: High');
+  await expect(modelButton(page).getByText('High', { exact: true })).toBeVisible();
   await page.reload();
-  await expect(modelButton(page)).toHaveText('Second Model');
+  await expect(modelButton(page)).toHaveAccessibleName('Model: Second Model');
+  await expect(modelButton(page).getByText('High', { exact: true })).toBeVisible();
 });
 
 test('video attachments play in a dialog and workspace references play in the panel', async ({
@@ -206,7 +215,7 @@ test('video attachments play in a dialog and workspace references play in the pa
   await reference.click();
   const panel = page.getByRole('dialog', { name: 'Workspace panel' });
   await expect(panel.locator('video[controls]')).toBeVisible();
-  await expect(page.locator('.file-media-dialog')).toHaveCount(0);
+  await expect(page.locator('[data-media-preview]')).toHaveCount(0);
 });
 
 test('a profile can send and observe a run through a replacement conversation view', async ({
@@ -229,18 +238,18 @@ export const inject = [
 export function apply(ctx) {
   const { miniComposer, miniModels } = ctx;
   const current = ctx.miniSessions.current;
-  globalThis.__disposeReplacementTitle = ctx.miniSlots.register('header.title',
+  globalThis.__disposeReplacementTitle = ctx.miniSlots.inject('header.title', () => ctx.miniSlots.register({ name: 'header.title' },
     function ReplacementTitle() {
       return jsx('strong', { id: 'viewTitle', children: 'Replacement conversation' });
-    });
-  ctx.miniSlots.register('main', ctx.miniSlots.bind(() => ({
+    }));
+  ctx.miniSlots.inject('main', () => ctx.miniSlots.register({ name: 'main', key: ctx.miniPages.mainKey, locale: 'common', inject: () => ({
     hooks: { session: current, models: miniModels },
     async send() {
-      await ctx.miniPermissions.set('readOnly');
+      await ctx.miniPermissions.set(ctx.miniSelection.activeConversation, 'readOnly');
       miniComposer.setText('Replacement view input');
       await miniComposer.send();
     },
-  }), function Replacement({ signal, useSession, useModels, send }) {
+  }) }, function Replacement({ signal, useSession, useModels, send }) {
     const response = useSession(value => value?.data?.timeline.findLast(
       entry => entry.type === 'message' && entry.role === 'assistant',
     )?.content[0]?.text);
@@ -252,7 +261,7 @@ export function apply(ctx) {
       } }),
       jsx('output', { children: response }),
     ] });
-  }, 'common'), { key: ctx.miniPages.mainKey });
+  }));
 }
 `,
       );
@@ -286,7 +295,7 @@ test('unavailable conversation permissions do not appear as Normal', async ({ pa
   await openApp(page, host);
   await page.getByRole('textbox', { name: 'Message', exact: true }).fill('Permission test');
   await page.getByRole('button', { name: 'Send', exact: true }).click();
-  await expect(page.locator('.message.assistant')).toHaveText('Mock response');
+  await expect(page.locator('[data-message-role=assistant]')).toHaveText('Mock response');
   const headers = { Authorization: 'Bearer ' + host.token };
   const id = await page.evaluate(() => sessionStorage.getItem('mini-harness-active'));
   const permission = host.url + '/api/sessions/' + id + '/permissions';
@@ -323,7 +332,20 @@ test('unavailable conversation permissions do not appear as Normal', async ({ pa
     resolve();
   }
   await expect(page.getByRole('button', { name: 'Tool access: Read-only' })).toBeEnabled();
-  await expect(page.getByRole('button', { name: 'Tool access: Read-only' })).toHaveText('');
+  const access = page.getByRole('button', { name: 'Tool access: Read-only' });
+  await expect(access).toHaveText('');
+  await access.focus();
+  await page.keyboard.press('ArrowDown');
+  const accessOptions = page.getByRole('listbox', { name: 'Tool access' });
+  await expect(accessOptions.getByRole('option', { name: /Read-only/ })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  await page.keyboard.press('ArrowUp');
+  await expect(accessOptions.getByRole('option', { name: /Normal/ })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(accessOptions).toBeHidden();
+  await expect(access).toBeFocused();
   await page.unroute(permission);
   await page.route(permission, (route) =>
     route.fulfill({ status: 503, json: { error: 'Permission read failed' } }),
@@ -334,9 +356,10 @@ test('unavailable conversation permissions do not appear as Normal', async ({ pa
   await page.unroute(permission);
   await page.getByRole('button', { name: 'Browse plugins' }).click();
   await page.getByRole('button', { name: 'Approval settings', exact: true }).click();
-  const defaultMode = page.getByRole('combobox', { name: 'Default approval mode' });
+  const defaultMode = page.getByRole('combobox', { name: 'Default approval mode', exact: true });
   await expect(defaultMode).toHaveValue('standard');
   await defaultMode.selectOption('automatic');
+  await expect(defaultMode).toHaveValue('automatic');
   const saved = page.waitForResponse(
     (response) =>
       response.request().method() === 'PUT' && response.url().endsWith('/settings/plugins/approval'),

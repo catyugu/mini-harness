@@ -1,18 +1,15 @@
+import css from './style.module.css';
+import type {} from '@mini-harness/client-conversation/browser/composer-api';
 import type { Context } from 'mini-harness/cordis';
-import type { CurrentSession } from '@mini-harness/client-conversation/browser/session-data';
 import type { ModelChoice, ThinkingLevel } from '@mini-harness/llm/vocabulary';
-import { ChoicePicker } from '@mini-harness/ui-components';
-import { Slot } from '@mini-harness/ui-slots/browser/slot';
-import type { SlotViewProps } from '@mini-harness/ui-slots/browser/api';
+import { ModelPicker } from './model-picker-view.tsx';
 import { thinkingPreference } from '@mini-harness/llm/selection';
 import type { ModelPickerHandle } from './api.ts';
 import { previewModel } from './selection.ts';
 
 export function registerModelControls(ctx: Context) {
   const { miniComposer: model, miniSelection: selection, miniModels: catalog } = ctx;
-  const current: CurrentSession = ctx.miniSessions.current;
   const picker = { current: null as ModelPickerHandle | null };
-  const outlet = ctx.miniSlots.outlet('models.picker');
   model.command({
     name: 'model',
     group: { en: 'Conversation', zh: '对话' },
@@ -22,70 +19,80 @@ export function registerModelControls(ctx: Context) {
       picker.current.open();
     },
   });
-  const View = ctx.miniSlots.bind(
-    (_owner: SlotViewProps) => ({
-      hooks: { composer: model, selection, catalog, session: current },
-      outlet,
-      picker,
-      select: (next: ModelChoice) => {
-        const old = model.getSnapshot().options.model;
-        if (old?.provider !== next.provider || old?.id !== next.id) model.setOptions({ model: next });
+
+  ctx.miniSlots.inject('conversation.composer-primary', () =>
+    ctx.miniSlots.register(
+      {
+        name: 'conversation.composer-primary',
+        key: 'primary',
+        children: {
+          'conversation.model.label': { kind: 'single', scope: 'session-maybe' },
+          'conversation.model.options': { kind: 'list', scope: 'session-maybe' },
+          'conversation.model.pane': { kind: 'keyed', scope: 'session-maybe' },
+        },
+        inject: (sessionId) => ({
+          hooks: { composer: model, selection, catalog, session: ctx.miniSessions.source(sessionId) },
+          picker,
+          select: (next: ModelChoice) => {
+            const old = model.getSnapshot().options.model;
+            if (old?.provider !== next.provider || old?.id !== next.id) model.setOptions({ model: next });
+          },
+          think: (thinkingLevel: ThinkingLevel | null) => {
+            const options = model.getSnapshot().options;
+            if (options.thinkingLevel !== thinkingLevel) model.setOptions({ ...options, thinkingLevel });
+          },
+        }),
+        locale: 'models',
       },
-      think: (thinkingLevel: ThinkingLevel | null) => {
-        const options = model.getSnapshot().options;
-        if (options.thinkingLevel !== thinkingLevel) model.setOptions({ ...options, thinkingLevel });
+      function ModelControls({
+        signal,
+        useComposer,
+        useSelection,
+        useCatalog,
+        useSession,
+        renderSlot,
+        renderSlotChain,
+        SessionProvider,
+        picker,
+        select,
+        think,
+        t,
+        text,
+        formatError,
+      }) {
+        useSelection((value) => value.sessionId);
+        const draft = useComposer((value) => value);
+        const options = draft.options;
+        const directory = useCatalog((value) => value);
+        const state = useSession((value) => value);
+        const choice = previewModel(directory, state?.data?.selection?.model, options);
+        const thinking = thinkingPreference(options.thinkingLevel, state?.data?.selection?.thinkingLevel);
+        const levels: ThinkingLevel[] = [
+          'off',
+          ...(choice?.thinkingLevels ?? []).filter((level) => level !== 'off'),
+        ];
+        return (
+          <div className={css['model-controls']!}>
+            <ModelPicker
+              directory={directory}
+              choice={choice ?? null}
+              select={select}
+              think={think}
+              thinking={thinking && levels.includes(thinking) ? thinking : null}
+              levels={levels}
+              locked={draft.loading || draft.awaitingAcceptance}
+              signal={signal}
+              ref={picker}
+              renderSlot={renderSlot}
+              renderSlotChain={renderSlotChain}
+              SessionProvider={SessionProvider}
+              t={t}
+              text={text}
+              formatError={formatError}
+            />
+          </div>
+        );
       },
-    }),
-    function ModelControls({
-      signal,
-      useComposer,
-      useSelection,
-      useCatalog,
-      useSession,
-      outlet,
-      picker,
-      select,
-      think,
-      t,
-    }) {
-      useSelection((value) => value.sessionId);
-      const options = useComposer((value) => value.options);
-      const directory = useCatalog((value) => value);
-      const state = useSession((value) => value);
-      const choice = previewModel(directory, state?.data?.selection?.model, options);
-      const thinking = thinkingPreference(options.thinkingLevel, state?.data?.selection?.thinkingLevel);
-      const levels: ThinkingLevel[] = [
-        'off',
-        ...(choice?.thinkingLevels ?? []).filter((level) => level !== 'off'),
-      ];
-      return (
-        <div className="model-controls ui-row">
-          <Slot
-            outlet={outlet}
-            signal={signal}
-            owner={{ choice: choice ?? null, select, variant: 'quiet', ref: picker }}
-          />
-          <ChoicePicker
-            label={t('thinking')}
-            signal={signal}
-            choices={
-              levels.length > 1
-                ? [
-                    { value: null, label: t('default') },
-                    ...levels.map((value) => ({ value, label: t(value) })),
-                  ]
-                : []
-            }
-            value={thinking && levels.includes(thinking) ? thinking : null}
-            onSelect={think}
-          />
-        </div>
-      );
-    },
-    'models',
+    ),
   );
-  ctx.miniSlots.register('conversation.composer-primary', View, {
-    key: 'primary',
-    children: ['models.picker'],
-  });
 }

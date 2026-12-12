@@ -7,7 +7,6 @@
     "./http": "./src/browser/http.ts",
     "./projection-api": "./src/browser/projection-api.ts",
     "./remote-store": "./src/browser/remote-store.ts",
-    "./keyed-registry": "./src/browser/keyed-registry.ts",
     "./sdk/ui-runtime/http": "./src/browser/http.ts",
     "./sdk/ui-runtime/projections": "./src/browser/projection-api.ts",
     "./observable": "./src/browser/observable.ts",

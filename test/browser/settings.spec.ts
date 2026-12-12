@@ -14,7 +14,7 @@ test('settings apply theme and context defaults and restore them after reload', 
   await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
   await openApp(page, host);
   const dialog = page.getByRole('dialog', { name: 'Settings' });
-  const theme = dialog.getByRole('combobox', { name: 'Theme', exact: true });
+  const theme = dialog.getByRole('group', { name: 'Theme', exact: true });
   const openSettings = async () => {
     await page.getByRole('button', { name: 'Toggle navigation' }).click();
     await page.getByRole('button', { name: 'Settings', exact: true }).click();
@@ -31,27 +31,44 @@ test('settings apply theme and context defaults and restore them after reload', 
   await expect(close).toBeFocused();
   await settingsSection(page, 'General').click();
   await expect(page.locator('html')).toHaveCSS('color-scheme', 'dark');
-  await theme.selectOption('light');
+  await expectInViewport(theme, viewport);
+  await expect(theme.getByRole('button', { name: 'System', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  const light = theme.getByRole('button', { name: 'Light', exact: true });
+  await expect(light).toHaveAttribute('aria-pressed', 'false');
+  await light.focus();
+  await page.keyboard.press('Space');
   await expect(page.locator('html')).toHaveCSS('color-scheme', 'light');
-  await expect(theme).toBeEnabled();
+  await expect(light).toHaveAttribute('aria-pressed', 'true');
+  await expect(light).toBeEnabled();
+  await expect(dialog).toBeVisible();
   await dialog.getByRole('button', { name: 'All settings' }).click();
   await expect(settingsSection(page, 'General')).toBeFocused();
   await settingsSection(page, 'Context').click();
   const autoCompact = dialog.getByRole('switch', { name: 'Auto compaction' });
   const threshold = dialog.getByRole('spinbutton', { name: 'Trigger threshold (%)' });
-  const summary = dialog.getByRole('button', { name: 'Summary model' });
+  const summary = dialog.getByRole('combobox', { name: 'Summary model', exact: true });
+  await expect(threshold).toHaveValue('80');
+  await threshold.fill('95');
+  await dialog.getByRole('button', { name: 'All settings' }).click();
+  await settingsSection(page, 'General').click();
+  await expect(threshold).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'All settings' }).click();
+  await settingsSection(page, 'Context').click();
   await expect(threshold).toHaveValue('80');
   await threshold.fill('90');
-  await autoCompact.uncheck();
-  await summary.click();
-  await page.keyboard.press('Escape');
-  await expect(dialog).toBeVisible();
-  await expect(summary).toBeFocused();
-  await summary.click();
-  await dialog.getByRole('option', { name: /Mock Model/ }).click();
+  await expect(autoCompact).toBeChecked();
+  await autoCompact.click();
+  await expect(autoCompact).not.toBeChecked();
+  await expect(summary).toHaveValue('null');
+  await summary.selectOption(JSON.stringify({ provider: 'local-mock', id: 'mock-model' }));
+  await expect(summary).toHaveValue(JSON.stringify({ provider: 'local-mock', id: 'mock-model' }));
   const apply = dialog.getByRole('button', { name: 'Apply', exact: true });
   await apply.click();
-  await expect(apply).toBeEnabled();
+  await expect(dialog.getByRole('status').filter({ hasText: /^Saved$/ })).toBeVisible();
+  await expect(apply).toBeDisabled();
   expect(readWebProfile(paths).configuration('context-management')).toMatchObject({
     autoCompact: false,
     triggerRatio: 0.9,
@@ -64,11 +81,11 @@ test('settings apply theme and context defaults and restore them after reload', 
   await settingsSection(page, 'Context').click();
   await expect(autoCompact).not.toBeChecked();
   await expect(threshold).toHaveValue('90');
-  await expect(summary).toHaveText('Mock Model');
+  await expect(summary).toHaveValue(JSON.stringify({ provider: 'local-mock', id: 'mock-model' }));
   await dialog.getByRole('button', { name: 'Restore inherited' }).click();
   await expect(autoCompact).toBeChecked();
   await expect(threshold).toHaveValue('80');
-  await expect(summary).toHaveText('Current model');
+  await expect(summary).toHaveValue('null');
 
   await threshold.fill('95');
   await threshold.evaluate((node) => {
@@ -98,7 +115,7 @@ test('settings apply theme and context defaults and restore them after reload', 
   await expect(threshold).toHaveAttribute('data-draft-identity', 'retained');
   await expect(apply).toBeEnabled();
   await apply.click();
-  await expect(dialog.getByRole('alert')).toContainText('This item changed');
+  await expect(dialog.getByRole('status').filter({ hasText: 'This item changed' })).toBeVisible();
   await expect(threshold).toHaveValue('95');
   expect(readWebProfile(paths).configuration('context-management').triggerRatio).toBe(0.85);
   await dialog.getByRole('button', { name: 'Close settings' }).click();
@@ -115,6 +132,8 @@ test('primary settings actions preserve their colors on hover in both themes', a
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await settingsSection(page, 'Context').click();
   const apply = page.getByRole('button', { name: 'Apply', exact: true });
+  await expect(apply).toBeDisabled();
+  await page.getByRole('spinbutton', { name: 'Trigger threshold (%)' }).fill('85');
   await expect(apply).toBeEnabled();
   for (const colorScheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme });

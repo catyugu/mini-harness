@@ -6,7 +6,7 @@ The browser runs its own Cordis graph. Start with the build-checked [Example pan
 
 Use [UI Layout](../../packages/client/ui-layout/README.md) for pages, dialogs and workspace tabs; [Conversation](../../packages/conversation/conversation/README.md) for message actions, history renderers and composer state; and [UI Slots](../../packages/client/ui-slots/README.md) for a declared outlet. The [frontend reference](../subsystems/frontend.md) maps these owners.
 
-The example injects only the services it uses, imports controls from `mini-harness/ui-components`, and registers contributions directly; native registration owns its calling Fiber. Its page and dialog live with the browser plugin. A slot component receives a signal for its selected instance. Bind observable hook sources and explicit callbacks through `miniSlots.bind`. The component reads injected selector hooks, receives locale helpers and uses its signal for view resources.
+The example injects only the services it uses, imports controls from `mini-harness/ui-primitives`, and registers contributions directly; native registration owns its calling Fiber. Its page and dialog live with the browser plugin. A slot component receives a signal for its selected instance. Declare observable hook sources, explicit callbacks and locale in the registration options; wait for another owner with `miniSlots.inject`. The component reads injected selector hooks, receives locale helpers and uses its signal for view resources.
 
 ## 2. Publish the browser entry
 
@@ -26,7 +26,7 @@ The panel's `plugin.json` declares its public `web/` build directory so the Clie
 
 Open **Example panel** in the sidebar and use **Preview** to open its dialog. Open **Settings → Browser panel** for its informational category. On an assistant turn, **Use message in draft** inserts the raw turn text through the existing composer model.
 
-Set `replaceComposer: true` to select the example's renderer for `conversation.composer-view`. It uses the same `composer` key at a higher priority, so it replaces that contribution. Type a draft, switch conversations, and remove the example: the standard renderer returns with controller/draft state intact. [UI Slots](../../packages/client/ui-slots/README.md) owns priority, conflict and disposal rules.
+Set `replaceComposer: true` to select the example's renderer for `conversation.composer-view`. Its chain selector elects the alternative presentation at a lower numeric priority while preserving the default editor as the overlay fallback. Type a draft, switch conversations, and remove the example: the standard renderer returns with controller/draft state intact. [UI Slots](../../packages/client/ui-slots/README.md) owns priority, conflict and disposal rules.
 
 ## 4. Check layout and disposal
 

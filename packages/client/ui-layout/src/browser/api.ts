@@ -1,4 +1,3 @@
-import type { ComponentType } from 'react';
 import type { LocalizedText } from '@mini-harness/plugin-api/descriptor';
 
 export interface RightTab<T> {
@@ -17,6 +16,11 @@ export interface RightTabViewProps<T> {
   active: boolean;
 }
 
+export interface RightTabTitleProps<T> {
+  data: T;
+  title: string;
+}
+
 export interface RightTabType<T> {
   title(data: T): LocalizedText;
   /** Opt in to restoration. Return undefined for transient or invalid resources. */
@@ -24,7 +28,6 @@ export interface RightTabType<T> {
     save(data: T): JsonValue | undefined;
     restore(data: JsonValue, scope: string): T | undefined;
   };
-  View: ComponentType<RightTabViewProps<T>>;
 }
 
 export interface RightPanelEntry {
@@ -41,29 +44,13 @@ export interface RightTabsPort {
   contribute(id: string, entry: RightPanelEntry): void;
 }
 
-export interface PageViewProps {
-  signal: AbortSignal;
-}
-
-/** The `main` key rendered when no page is open; the conversation contribution registers under it. */
+/** The conversation contribution rendered when no page is open. */
 export const MAIN_CONVERSATION_KEY = '';
-
-export interface PageContribution {
-  title: LocalizedText;
-  View: ComponentType<PageViewProps>;
-  order?: number;
-}
 
 export interface ConfirmationOptions {
   signal: AbortSignal;
   title?: LocalizedText;
   confirmLabel?: LocalizedText;
-}
-
-export interface DialogViewProps<T> {
-  data: T;
-  signal: AbortSignal;
-  close(): void;
 }
 
 declare module 'mini-harness/cordis' {
@@ -78,8 +65,6 @@ declare module 'mini-harness/cordis' {
       getSnapshot(): string | undefined;
       subscribe(listener: () => void): () => void;
       open(id?: string): void;
-      register(id: string, View: ComponentType<PageViewProps>): () => void;
-      contribute(id: string, entry: PageContribution): () => void;
     };
     miniTabs: RightTabsPort & {
       selectScope(id?: string): void;
@@ -87,30 +72,22 @@ declare module 'mini-harness/cordis' {
     };
     miniDialogs: {
       confirm(message: LocalizedText, options: ConfirmationOptions): Promise<boolean>;
-      create<T>(
-        title: LocalizedText,
-        View: ComponentType<DialogViewProps<T>>,
-        className?: string,
-      ): {
-        open(data: T): void;
-        close(): void;
-        dispose(): void;
-      };
     };
   }
 }
 
 declare module '@mini-harness/ui-slots/browser/api' {
   interface SlotMap {
-    'sidebar.primary': { kind: 'list' };
-    'sidebar.actions': { kind: 'list' };
-    'sidebar.navigation': { kind: 'list' };
-    'sidebar.footer': { kind: 'list' };
-    'header.title': { kind: 'single' };
-    'header.actions': { kind: 'list' };
-    'header.context': { kind: 'list' };
-    main: { kind: 'keyed' };
-    'dialog.root': { kind: 'list' };
-    'panel.tab': { kind: 'keyed'; props: Omit<RightTabViewProps<unknown>, 'signal'> };
+    'sidebar.primary': { kind: 'list'; scope: 'root' };
+    'sidebar.actions': { kind: 'list'; scope: 'root' };
+    'sidebar.navigation': { kind: 'list'; scope: 'root' };
+    'sidebar.footer': { kind: 'list'; scope: 'root' };
+    'header.title': { kind: 'single'; scope: 'root' };
+    'header.actions': { kind: 'list'; scope: 'root' };
+    'header.context': { kind: 'list'; scope: 'root' };
+    main: { kind: 'keyed'; scope: 'root' };
+    'dialog.root': { kind: 'list'; scope: 'root' };
+    'panel.tab': { kind: 'keyed'; scope: 'root'; props: Omit<RightTabViewProps<unknown>, 'signal'> };
+    'panel.tab.title': { kind: 'keyed'; scope: 'root'; props: RightTabTitleProps<unknown> };
   }
 }

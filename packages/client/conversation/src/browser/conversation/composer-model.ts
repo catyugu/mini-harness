@@ -46,8 +46,7 @@ export function createComposerModel(ctx: Context): ComposerModel {
   const selected = sessions.current;
   const commands = new Map<string, ComposerCommand>(),
     completions = new Map<string, Completer>([['/', completeCommands]]);
-  let nextAttachment = 0;
-  const identify = (file: Attachment) => Object.freeze({ ...file, key: ++nextAttachment });
+  const identify = (file: Attachment) => Object.freeze({ ...file, key: crypto.randomUUID() });
   const blank = (content: Partial<DraftContent> = {}): Draft => ({
     content: {
       options: Object.freeze({}),

@@ -1,8 +1,9 @@
+import css from './style.module.css';
 import { useLayoutEffect } from 'react';
 import type { Context } from 'mini-harness/cordis';
-import { Button, ModalDialog } from '@mini-harness/ui-components';
+import { Button, Modal } from '@mini-harness/ui-primitives';
 import type { LocalizedText } from '@mini-harness/plugin-api/descriptor';
-import type { PropsLocale, SlotViewProps } from '@mini-harness/ui-slots/browser/api';
+import type { PropsLocale } from '@mini-harness/ui-slots/browser/api';
 import { createNotifier } from '@mini-harness/ui-runtime/observable';
 import type { ConfirmationOptions } from './api.ts';
 
@@ -21,23 +22,23 @@ function ConfirmDialog({
 }: { request: Confirmation } & Pick<PropsLocale<'layout'>, 't' | 'text'>) {
   useLayoutEffect(() => () => request.finish(false), [request]);
   return (
-    <ModalDialog
+    <Modal
+      open
       title={text(request.title)}
       closeLabel={t('close')}
-      close={(value) => request.finish(value === 'confirmed')}
+      onClose={() => request.finish(false)}
+      contentClassName={css.confirmation!}
     >
-      <form className="ui-confirm" method="dialog">
-        <p>{text(request.message)}</p>
-        <div className="ui-actions">
-          <Button type="submit" value="cancelled" variant="quiet" data-initial-focus>
-            {t('cancel')}
-          </Button>
-          <Button type="submit" value="confirmed" variant="danger">
-            {text(request.label)}
-          </Button>
-        </div>
-      </form>
-    </ModalDialog>
+      <p>{text(request.message)}</p>
+      <footer>
+        <Button variant="ghost" data-modal-autofocus onClick={() => request.finish(false)}>
+          {t('cancel')}
+        </Button>
+        <Button data-danger onClick={() => request.finish(true)}>
+          {text(request.label)}
+        </Button>
+      </footer>
+    </Modal>
   );
 }
 
@@ -51,16 +52,22 @@ export function registerConfirmations(ctx: Context) {
     requests = next;
     notify();
   }
-  const View = ctx.miniSlots.bind(
-    (_owner: SlotViewProps) => ({ hooks: { confirmations: { getSnapshot: read, subscribe } } }),
-    function Confirmations({ useConfirmations, t, text }) {
-      return useConfirmations((value) => value).map((request) => (
-        <ConfirmDialog key={request.id} request={request} t={t} text={text} />
-      ));
-    },
-    'layout',
+
+  ctx.miniSlots.inject('dialog.root', () =>
+    ctx.miniSlots.register(
+      {
+        name: 'dialog.root',
+        id: 'confirmation',
+        inject: () => ({ hooks: { confirmations: { getSnapshot: read, subscribe } } }),
+        locale: 'layout',
+      },
+      function Confirmations({ useConfirmations, t, text }) {
+        return useConfirmations((value) => value).map((request) => (
+          <ConfirmDialog key={request.id} request={request} t={t} text={text} />
+        ));
+      },
+    ),
   );
-  ctx.miniSlots.register('dialog.root', View, { key: 'confirmation' });
 
   return (
     message: LocalizedText,

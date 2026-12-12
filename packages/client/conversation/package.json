@@ -16,10 +16,7 @@
     "./sdk/conversation/feedback": "./src/browser/feedback.ts",
     "./locale/en.json": "./locale/en.json",
     "./plugin/conversation/client": "./src/browser/conversation/setup.tsx",
-    "./plugin/tool-presentation/client": "./src/browser/tool-record.tsx",
     "./plugin/conversation-services/client": "./src/browser/services.ts",
-    "./browser/tool-presentation": "./src/browser/tool-api.ts",
-    "./sdk/conversation/tool-presentation": "./src/browser/tool-api.ts",
     "./locale/zh.json": "./locale/zh.json"
   },
   "dependencies": {
@@ -30,9 +27,8 @@
     "@mini-harness/llm": "workspace:*",
     "@mini-harness/plugin-api": "workspace:*",
     "@mini-harness/sessions": "workspace:*",
-    "@mini-harness/ui-components": "workspace:*",
+    "@mini-harness/ui-primitives": "workspace:*",
     "@mini-harness/ui-layout": "workspace:*",
-    "@mini-harness/ui-markdown": "workspace:*",
     "@mini-harness/ui-runtime": "workspace:*",
     "@mini-harness/ui-slots": "workspace:*",
     "@mini-harness/workspaces": "workspace:*",

@@ -3,7 +3,7 @@ import type { ComposerDraft } from 'mini-harness/conversation/composer';
 import type { SessionState } from 'mini-harness/conversation/session-data';
 import type {} from 'mini-harness/conversation/selection';
 import type {} from 'mini-harness/locale';
-import { Button } from 'mini-harness/ui-components';
+import { Button } from 'mini-harness/ui-primitives';
 import type { SlotViewProps, SnapshotSelector, PropsLocale } from 'mini-harness/ui-slots';
 
 declare module 'mini-harness/ui-slots' {
@@ -64,17 +64,20 @@ export function apply(ctx: Context) {
     zh: { title: '示例工作台', input: '工作台输入', send: '发送' },
   });
   const { miniComposer: composer, miniSessions: sessions } = ctx;
-  ctx.miniSlots.register(
-    'app.root',
-    ctx.miniSlots.bind(
-      (_: SlotViewProps) => ({
-        hooks: { draft: composer, session: sessions.current },
-        send: () => void composer.send(),
-        setText: (text: string) => composer.setText(text),
-      }),
+  ctx.miniSlots.inject('app.root', () =>
+    ctx.miniSlots.register(
+      {
+        name: 'app.root',
+        key: 'workbench',
+        priority: -1,
+        inject: () => ({
+          hooks: { draft: composer, session: sessions.current },
+          send: () => void composer.send(),
+          setText: (text: string) => composer.setText(text),
+        }),
+        locale: 'example-workbench',
+      },
       Workbench,
-      'example-workbench',
     ),
-    { key: 'layout' },
   );
 }

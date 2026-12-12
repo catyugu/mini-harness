@@ -1,5 +1,6 @@
 export const en = {
   chooseModel: 'Choose model',
+  back: 'Back',
   searchModels: 'Search models',
   configuredModels: 'Configured models',
   modelLabel: 'Model: {name}',
@@ -19,6 +20,7 @@ export const en = {
 } as const;
 export const zh: Record<keyof typeof en, string> = {
   chooseModel: '选择模型',
+  back: '返回',
   searchModels: '搜索模型',
   configuredModels: '已配置的模型',
   modelLabel: '模型：{name}',

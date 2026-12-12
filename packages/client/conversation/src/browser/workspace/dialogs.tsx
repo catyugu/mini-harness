@@ -1,227 +1,205 @@
+import css from '../style.module.css';
 import { useEffect, useRef, useState } from 'react';
-import type { Context } from 'mini-harness/cordis';
 import type { WorkspaceRecord } from '@mini-harness/workspaces/record';
-import type { DirectoryListing } from '@mini-harness/client-workspaces/browser/api';
-import type { DialogViewProps } from '@mini-harness/ui-layout/browser/api';
-import { Button, Icon } from '@mini-harness/ui-components';
-import { en, zh } from '../locale.ts';
-import { createNotifier } from '@mini-harness/ui-runtime/observable';
+import type { DirectoryListing, WorkspacesData } from '@mini-harness/client-workspaces/browser/api';
+import type { PropsLocale } from '@mini-harness/ui-slots/browser/api';
+import { Button, FileTypeIcon, Input, MenuItemButton, Modal } from '@mini-harness/ui-primitives';
 
-type AddWorkspace = (record: WorkspaceRecord) => void;
-type PickerProps = DialogViewProps<{ path: string; onAdd: AddWorkspace }>;
+type Copy = Pick<PropsLocale<'conversation'>, 't' | 'formatError'>;
 
-export function workspaceDialogs(ctx: Context, sessions: () => readonly { workspaceId: string | null }[]) {
-  const { miniWorkspaces: workspaces, miniDialogs: dialogs, miniSlots: slots } = ctx;
-  const signal = ctx.fiber.signal;
-  const t = ctx.locale.bind('conversation');
-  function createPicker(owner: PickerProps) {
-    let state: {
-      path: string;
-      listing: DirectoryListing | undefined;
-      busy: boolean;
-      saving: boolean;
-      status: unknown;
-    } = {
-      path: owner.data.path,
-      listing: undefined,
-      busy: false,
-      saving: false,
-      status: undefined,
-    };
-    let browsing: AbortController | undefined;
-    const { notify, subscribe } = createNotifier(owner.signal, (error) => ctx.logger.error(error));
-    function update(patch: Partial<typeof state>) {
-      if (owner.signal.aborted) return;
-      state = { ...state, ...patch };
-      notify();
-    }
-    async function browse(path: string) {
-      browsing?.abort();
-      browsing = new AbortController();
-      const lifetime = AbortSignal.any([browsing.signal, owner.signal]);
-      update({ busy: true, status: undefined });
-      try {
-        const listing = await workspaces.browse(path, lifetime);
-        if (!lifetime.aborted) update({ listing, path: listing.path });
-      } catch (error) {
-        if (!lifetime.aborted) update({ status: error });
-      } finally {
-        if (!lifetime.aborted) update({ busy: false });
+export function WorkspacePicker({
+  path: initialPath,
+  create,
+  browse,
+  close,
+  onAdd,
+  t,
+  formatError,
+}: Copy &
+  Pick<WorkspacesData, 'create' | 'browse'> & {
+    path: string;
+    close(): void;
+    onAdd(record: WorkspaceRecord): void;
+  }) {
+  const [path, setPath] = useState(initialPath);
+  const [listing, setListing] = useState<DirectoryListing>();
+  const [busy, setBusy] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [status, setStatus] = useState<unknown>();
+  const lifetime = useRef<AbortController>(undefined);
+  const request = useRef<AbortController>(undefined);
+  async function load(path: string) {
+    request.current?.abort();
+    request.current = new AbortController();
+    const signal = AbortSignal.any([lifetime.current!.signal, request.current.signal]);
+    setBusy(true);
+    setStatus(undefined);
+    try {
+      const next = await browse(path, signal);
+      if (!signal.aborted) {
+        setListing(next);
+        setPath(next.path);
       }
+    } catch (error) {
+      if (!signal.aborted) setStatus(error);
+    } finally {
+      if (!signal.aborted) setBusy(false);
     }
-    void browse(owner.data.path);
-    return {
-      getSnapshot: () => state,
-      subscribe,
-      browse,
-      edit(path: string) {
-        browsing?.abort();
-        update({ path, listing: undefined, busy: false });
-      },
-      async save() {
-        if (owner.signal.aborted || state.saving) return;
-        update({ saving: true, status: undefined });
-        try {
-          const record = await workspaces.create(state.path.trim());
-          if (!owner.signal.aborted) {
-            owner.close();
-            owner.data.onAdd(record);
-          }
-        } catch (error) {
-          update({ status: error });
-        } finally {
-          update({ saving: false });
-        }
-      },
-    };
   }
-  const models = new WeakMap<AbortSignal, ReturnType<typeof createPicker>>();
-  const picker = dialogs.create<{ path: string; onAdd: AddWorkspace }>(
-    { en: en.addWorkspace, zh: zh.addWorkspace },
-    slots.bind(
-      (owner: PickerProps, viewSignal) => {
-        let model = models.get(viewSignal);
-        if (!model) {
-          model = createPicker({ ...owner, signal: viewSignal });
-          models.set(viewSignal, model);
-        }
-        return { hooks: { picker: model }, browse: model.browse, edit: model.edit, save: model.save };
-      },
-      function WorkspacePicker({ usePicker, browse, edit, save, t, formatError }) {
-        const { path, listing, busy, saving, status } = usePicker((value) => value);
-        return (
-          <form
-            className="workspace-form"
-            onSubmit={(event) => {
-              event.preventDefault();
-              void save();
+  useEffect(() => {
+    const current = new AbortController();
+    lifetime.current = current;
+    void load(initialPath);
+    return () => current.abort();
+  }, []);
+  return (
+    <Modal open title={t('addWorkspace')} closeLabel={t('close')} onClose={close}>
+      <form
+        className={css['workspace-form']!}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter' && event.nativeEvent.isComposing) event.preventDefault();
+        }}
+        onSubmit={async (event) => {
+          event.preventDefault();
+          const signal = lifetime.current!.signal;
+          if (signal.aborted || saving) return;
+          setSaving(true);
+          setStatus(undefined);
+          try {
+            const record = await create(path.trim());
+            if (!signal.aborted) {
+              close();
+              onAdd(record);
+            }
+          } catch (error) {
+            if (!signal.aborted) setStatus(error);
+          } finally {
+            if (!signal.aborted) setSaving(false);
+          }
+        }}
+      >
+        <label>
+          <span>{t('absolutePath')}</span>
+          <Input
+            name="path"
+            required
+            value={path}
+            onChange={({ currentTarget }) => {
+              request.current?.abort();
+              setPath(currentTarget.value);
+              setListing(undefined);
+              setBusy(false);
+            }}
+          />
+        </label>
+        <footer>
+          <Button
+            variant="ghost"
+            disabled={!listing?.parent}
+            onClick={() => {
+              if (listing?.parent) void load(listing.parent);
             }}
           >
-            <label className="ui-field">
-              <span>{t('absolutePath')}</span>
-              <input
-                name="path"
-                required
-                value={path}
-                onChange={({ currentTarget }) => edit(currentTarget.value)}
-              />
-            </label>
-            <div className="ui-actions">
-              <Button
-                variant="quiet"
-                disabled={!listing?.parent}
-                onClick={() => {
-                  if (listing?.parent) void browse(listing.parent);
-                }}
-              >
-                {t('up')}
-              </Button>
-              <Button onClick={() => void browse(path)}>{t('browse')}</Button>
-            </div>
-            <div className="directory-list" aria-label={t('subdirectories')} aria-busy={busy || undefined}>
-              {listing?.directories.map((entry) => (
-                <Button
-                  key={entry.path}
-                  variant="quiet"
-                  className="file-entry"
-                  onClick={() => void browse(entry.path)}
-                >
-                  <Icon name="folder" />
-                  <span>{entry.name}</span>
-                </Button>
-              ))}
-              {listing && !listing.directories.length && t('noSubdirectories')}
-            </div>
-            <p className="form-error" role="status">
-              {status === undefined ? '' : formatError(status)}
-            </p>
-            <Button variant="primary" type="submit" disabled={saving}>
-              {t('addWorkspace')}
-            </Button>
-          </form>
-        );
-      },
-      'conversation',
-    ),
+            {t('up')}
+          </Button>
+          <Button onClick={() => void load(path)}>{t('browse')}</Button>
+        </footer>
+        <div
+          className={css['directory-list']!}
+          aria-label={t('subdirectories')}
+          aria-busy={busy || undefined}
+        >
+          {listing?.directories.map((entry) => (
+            <MenuItemButton key={entry.path} onClick={() => void load(entry.path)}>
+              <FileTypeIcon path={entry.path} kind="folder" />
+              <span>{entry.name}</span>
+            </MenuItemButton>
+          ))}
+          {listing && !listing.directories.length && t('noSubdirectories')}
+        </div>
+        <p role="status">{status === undefined ? '' : formatError(status)}</p>
+        <Button variant="primary" type="submit" disabled={saving}>
+          {t('addWorkspace')}
+        </Button>
+      </form>
+    </Modal>
   );
+}
 
-  const editor = dialogs.create<WorkspaceRecord>(
-    { en: en.renameWorkspace, zh: zh.renameWorkspace },
-    slots.bind(
-      (owner: DialogViewProps<WorkspaceRecord>) => ({
-        save: (name: string) => workspaces.rename(owner.data.id, name),
-      }),
-      function RenameWorkspace({ data, signal, close, save, t, formatError }) {
-        const [name, setName] = useState(data.name);
-        const [status, setStatus] = useState<unknown>();
-        const [saving, setSaving] = useState(false);
-        const field = useRef<HTMLInputElement>(null);
-        useEffect(() => field.current?.select(), []);
-        const disabled = saving || !name.trim() || name.trim() === data.name;
-        return (
-          <form
-            className="workspace-rename-form"
-            onSubmit={async (event) => {
-              event.preventDefault();
-              if (disabled || signal.aborted) return;
-              setSaving(true);
-              try {
-                await save(name.trim());
-                if (!signal.aborted) close();
-              } catch (error) {
-                if (!signal.aborted) setStatus(error);
-              } finally {
-                if (!signal.aborted) setSaving(false);
-              }
-            }}
-          >
-            <input
-              ref={field}
-              className="ui-input"
-              name="name"
-              required
-              maxLength={140}
-              autoComplete="off"
-              aria-label={t('workspaceName')}
-              value={name}
-              onChange={({ currentTarget }) => {
-                setName(currentTarget.value);
-                setStatus(undefined);
-              }}
-            />
-            <p className="form-error" role="status">
-              {status === undefined ? '' : formatError(status)}
-            </p>
-            <div className="ui-actions">
-              <Button variant="quiet" onClick={close}>
-                {t('cancel')}
-              </Button>
-              <Button variant="primary" type="submit" disabled={disabled}>
-                {t('rename')}
-              </Button>
-            </div>
-          </form>
-        );
-      },
-      'conversation',
-    ),
-    'workspace-rename-dialog',
+export function RenameWorkspace({
+  record,
+  save,
+  close,
+  t,
+  formatError,
+}: Copy & {
+  record: WorkspaceRecord;
+  save(id: string, name: string): Promise<void>;
+  close(): void;
+}) {
+  const [name, setName] = useState(record.name);
+  const [status, setStatus] = useState<unknown>();
+  const [saving, setSaving] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  const lifetime = useRef<AbortController>(undefined);
+  useEffect(() => {
+    const current = new AbortController();
+    lifetime.current = current;
+    input.current?.select();
+    return () => current.abort();
+  }, []);
+  const disabled = saving || !name.trim() || name.trim() === record.name;
+  return (
+    <Modal
+      open
+      title={t('renameWorkspace')}
+      closeLabel={t('close')}
+      onClose={close}
+      className={css['workspace-rename-dialog']!}
+    >
+      <form
+        className={css['workspace-rename-form']!}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter' && event.nativeEvent.isComposing) event.preventDefault();
+        }}
+        onSubmit={async (event) => {
+          event.preventDefault();
+          const signal = lifetime.current!.signal;
+          if (disabled || signal.aborted) return;
+          setSaving(true);
+          try {
+            await save(record.id, name.trim());
+            if (!signal.aborted) close();
+          } catch (error) {
+            if (!signal.aborted) setStatus(error);
+          } finally {
+            if (!signal.aborted) setSaving(false);
+          }
+        }}
+      >
+        <Input
+          ref={input}
+          name="name"
+          required
+          maxLength={140}
+          autoComplete="off"
+          aria-label={t('workspaceName')}
+          value={name}
+          onChange={({ currentTarget }) => {
+            setName(currentTarget.value);
+            setStatus(undefined);
+          }}
+        />
+        <p role="status">{status === undefined ? '' : formatError(status)}</p>
+        <footer>
+          <Button variant="ghost" onClick={close}>
+            {t('cancel')}
+          </Button>
+          <Button variant="primary" type="submit" disabled={disabled}>
+            {t('rename')}
+          </Button>
+        </footer>
+      </form>
+    </Modal>
   );
-
-  return {
-    open(record: WorkspaceRecord | undefined, onAdd: AddWorkspace) {
-      picker.open({ path: record?.path ?? '', onAdd });
-    },
-    rename: editor.open,
-    async remove(record: WorkspaceRecord) {
-      const count = sessions().filter((session) => session.workspaceId === record.id).length;
-      if (
-        await dialogs.confirm(t('deleteWorkspaceConfirm', { name: record.name, count }), {
-          title: t('deleteWorkspace'),
-          signal,
-        })
-      )
-        await workspaces.remove(record.id);
-    },
-  };
 }

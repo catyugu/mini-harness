@@ -1,7 +1,9 @@
+import css from '../style.module.css';
+import type { ReactNode } from 'react';
 import type { StoredAttachment } from '@mini-harness/input/message';
 import type { TranslateNS } from '@mini-harness/ui-slots/browser/api';
 import { imageMimeType } from '@mini-harness/input/attachment';
-import { Icon } from '@mini-harness/ui-components';
+import { FileTypeIcon, ImagePreview } from '@mini-harness/ui-primitives';
 
 function sizeLabel(size: number) {
   if (size < 1024) return size + ' B';
@@ -14,7 +16,7 @@ function attachmentCardLabel({ name, mimeType, size }: Pick<StoredAttachment, 'n
   const pdf = mimeType === 'application/pdf' || /\.pdf$/i.test(name);
   const extension = name.match(/\.([a-z0-9]{1,10})$/i)?.[1]?.toUpperCase();
   const detail = (pdf ? 'PDF' : (extension ?? 'FILE')) + ' · ' + sizeLabel(size);
-  return { pdf, detail };
+  return detail;
 }
 
 type AttachmentLabel = Pick<StoredAttachment, 'name' | 'mimeType' | 'size'>;
@@ -36,17 +38,30 @@ export function FileAttachment({
 }) {
   const label = t('previewFile', { name: file.name });
   if (imageMimeType.test(file.mimeType)) {
-    const image = (
-      <img
-        alt={error ? t('loadFileFailed', { name: file.name }) : file.name}
-        title={error}
-        src={data ? 'data:' + file.mimeType + ';base64,' + data : undefined}
-      />
-    );
+    let image: ReactNode;
+    if (data) {
+      image = (
+        <ImagePreview
+          className={css['message-image']!}
+          src={'data:' + file.mimeType + ';base64,' + data}
+          alt={file.name}
+          loadingLabel={t('loading')}
+          failedLabel={t('loadFileFailed', { name: file.name })}
+        />
+      );
+    } else {
+      let message = t('loading');
+      if (error) message = t('loadFileFailed', { name: file.name });
+      image = (
+        <span role="status" title={error}>
+          {message}
+        </span>
+      );
+    }
     return open ? (
       <button
         type="button"
-        className="message-image-trigger"
+        className={css['message-image-trigger']!}
         title={file.name}
         aria-label={label}
         aria-haspopup={popup}
@@ -58,23 +73,27 @@ export function FileAttachment({
       image
     );
   }
-  const { pdf, detail } = attachmentCardLabel(file);
+  const detail = attachmentCardLabel(file);
   const contents = (
     <>
-      <span className={pdf ? 'file-card-icon pdf' : 'file-card-icon'} aria-hidden="true">
-        {pdf ? 'PDF' : <Icon name="file" />}
-      </span>
-      <span className="file-card-meta">
+      <FileTypeIcon path={file.name} size={30} />
+      <span className={css['file-card-meta']!}>
         <strong title={file.name}>{file.name}</strong>
         <small>{detail}</small>
       </span>
     </>
   );
   return open ? (
-    <button type="button" className="file-card" aria-label={label} aria-haspopup={popup} onClick={open}>
+    <button
+      type="button"
+      className={css['file-card']!}
+      aria-label={label}
+      aria-haspopup={popup}
+      onClick={open}
+    >
       {contents}
     </button>
   ) : (
-    <div className="file-card">{contents}</div>
+    <div className={css['file-card']!}>{contents}</div>
   );
 }

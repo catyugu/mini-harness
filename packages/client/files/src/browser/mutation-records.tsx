@@ -1,18 +1,20 @@
-import type { ToolView } from '@mini-harness/client-conversation/browser/tool-presentation';
-import type { TranslateNS } from '@mini-harness/ui-slots/browser/api';
-import { DiffBlock, type DiffPart } from '@mini-harness/ui-components';
+import css from './style.module.css';
+import { ToolCard, toolView, type ToolView } from '@mini-harness/ui-tool';
+import type { SlotComponentPropsOf, PropsLocale, TranslateNS } from '@mini-harness/ui-slots/browser/api';
+import { CodeBlock, DiffBlock, FileTypeIcon, PathLabel, type DiffPart } from '@mini-harness/ui-primitives';
 import type { Context } from 'mini-harness/cordis';
 
 function recordedArgs(args: unknown) {
   return args && typeof args === 'object' ? (args as Record<string, unknown>) : {};
 }
 
-function fileSummary(tool: ToolView) {
+function FileSummary({ tool }: { tool: ToolView }) {
   const { path } = recordedArgs(tool.arguments);
-  if (typeof path !== 'string') return;
+  if (typeof path !== 'string') return null;
   return (
-    <span className="ui-truncate ui-fill" title={path}>
-      {path}
+    <span className={css['mutation-path']!}>
+      <FileTypeIcon path={path} />
+      <PathLabel path={path} />
     </span>
   );
 }
@@ -20,7 +22,7 @@ function fileSummary(tool: ToolView) {
 function writeInput({ arguments: args }: ToolView) {
   const { content } = recordedArgs(args);
   if (typeof content !== 'string') return;
-  return <pre className="code-block">{content}</pre>;
+  return <CodeBlock code={content} />;
 }
 
 function replacement(before: string, after: string): DiffPart[] {
@@ -73,17 +75,17 @@ function editInput({ arguments: args }: ToolView, t: TranslateNS<'files'>) {
 }
 
 export function registerMutationRecords(ctx: Context) {
-  const t = ctx.locale.bind('files');
-  for (const [name, input] of Object.entries({
-    write: writeInput,
-    edit: (tool: ToolView) => editInput(tool, t),
-  })) {
-    ctx.miniToolPresentation.register(name, {
-      summary: fileSummary,
-      input: (tool) => {
-        if (tool.state === 'running') return null;
-        if (tool.state === 'finished') return input(tool);
-      },
-    });
+  const slots = ctx.miniSlots;
+  function View(props: SlotComponentPropsOf<'conversation.tool-view'> & PropsLocale<'files'>) {
+    const tool = toolView(props);
+    let input;
+    if (tool.state === 'running') input = null;
+    else if (tool.state === 'finished')
+      input = tool.name === 'write' ? writeInput(tool) : editInput(tool, props.t);
+    return <ToolCard {...props} summaryContent={<FileSummary tool={tool} />} input={input} />;
   }
+  for (const key of ['write', 'edit'])
+    slots.inject('conversation.tool-view', () =>
+      slots.register({ name: 'conversation.tool-view', key, locale: 'files' }, View),
+    );
 }

@@ -17,9 +17,10 @@ const workspace = workspacePackages(root);
 const features = [...workspace.values()].filter(({ directory }) => directory.startsWith('packages/'));
 const clientLibraries = new Set([
   '@mini-harness/ui-runtime',
-  '@mini-harness/ui-components',
+  '@mini-harness/ui-primitives',
   '@mini-harness/ui-slots',
-  '@mini-harness/ui-markdown',
+  '@mini-harness/ui-renderer',
+  '@mini-harness/ui-tool',
 ]);
 const browserExternals = new Set([
   'typebox',
@@ -170,7 +171,7 @@ test('workspace dependencies are acyclic and browser imports are browser-safe', 
       const dependencies = manifest.dependencies ?? {};
       if (area === 'browser') {
         assert.ok(client, 'Browser implementation outside Client: ' + file);
-        if (name !== '@mini-harness/ui-slots') {
+        if (name !== '@mini-harness/ui-renderer') {
           const source = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);
           checkComponentBoundary(source);
           assert.ok(

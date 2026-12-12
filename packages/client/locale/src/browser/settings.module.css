@@ -1,0 +1,36 @@
+.field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space);
+  min-inline-size: 0;
+}
+.label {
+  display: grid;
+  gap: 4px;
+  font-size: var(--font-ui);
+  line-height: var(--line-ui);
+}
+.label small,
+.notice,
+.error {
+  margin: 0;
+  font-size: var(--font-meta);
+  line-height: var(--line-ui);
+}
+.label small,
+.notice {
+  color: var(--muted);
+}
+.notice,
+.error {
+  grid-column: 1 / -1;
+}
+.error {
+  color: var(--danger);
+}
+@container (inline-size < 225px) {
+  .field {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

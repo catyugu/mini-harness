@@ -1,8 +1,8 @@
-import { clientConfig } from 'mini-harness/ui-runtime/config';
-import { SelectField } from 'mini-harness/ui-components';
+import { useEffect, useState } from 'react';
+import { clientConfig, SettingsFormModel, settingsTextField } from 'mini-harness/ui-runtime/config';
+import { Button, Icon, Menu } from 'mini-harness/ui-primitives';
 import type { Context } from 'mini-harness/cordis';
 import type {} from 'mini-harness/locale';
-import type { SlotViewProps } from 'mini-harness/ui-slots';
 import { ConfigSchema } from './shared.ts';
 
 declare module 'mini-harness/ui-slots' {
@@ -16,35 +16,66 @@ export function apply(ctx: Context) {
     en: { label: 'Example tool policy', readOnly: 'Read-only', standard: 'Standard' },
     zh: { label: '示例工具策略', readOnly: '只读', standard: '标准' },
   });
-  const form = clientConfig(ctx, ConfigSchema);
-  ctx.miniSlots.register(
-    'conversation.composer-policy',
-    ctx.miniSlots.bind(
-      (_: SlotViewProps) => ({
-        hooks: { config: form },
-        save: form.save,
-      }),
-      function Policy({ useConfig, save, t, signal, formatError }) {
-        const state = useConfig((value) => value);
+  const configuration = clientConfig(ctx, ConfigSchema);
+  const form = new SettingsFormModel(configuration, [settingsTextField('mode')], ctx.fiber.signal);
+  ctx.miniSlots.inject('conversation.composer-policy', () =>
+    ctx.miniSlots.register(
+      {
+        name: 'conversation.composer-policy',
+        key: 'example-tool-policy',
+        store: form,
+        locale: 'example-policy',
+      },
+      function Policy({ useStore, actions, t, formatError }) {
+        const state = useStore((value) => value);
+        const [open, setOpen] = useState(false);
+        useEffect(() => actions.discard, [actions]);
+        const items = [
+          { id: 'read-only', label: t('readOnly') },
+          { id: 'standard', label: t('standard') },
+        ];
+        const selected = state.fields.mode.text;
+        const label = t('label');
+        const caption = items.find(({ id }) => id === selected)!.label;
         return (
-          <SelectField
-            signal={signal}
-            name="mode"
-            label={t('label')}
-            value={state.config.mode}
-            disabled={!state.editable}
-            reason={state.reason}
-            formatError={formatError}
-            save={(mode) => save({ mode }, state.version)}
-            options={[
-              { value: 'read-only', label: t('readOnly') },
-              { value: 'standard', label: t('standard') },
-            ]}
-          />
+          <>
+            <Menu
+              open={open}
+              onClose={() => setOpen(false)}
+              role="listbox"
+              label={label}
+              autoFocus
+              items={items}
+              selectedId={selected}
+              side="top"
+              onSelect={(mode) => {
+                actions.edit('mode', mode);
+                void actions.save();
+              }}
+              anchor={
+                <Button
+                  disabled={!state.writable || state.saving}
+                  aria-label={label + ': ' + caption}
+                  aria-haspopup="listbox"
+                  aria-expanded={open}
+                  onClick={() => setOpen(!open)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                      event.preventDefault();
+                      setOpen(true);
+                    }
+                  }}
+                >
+                  {caption}
+                  <Icon name="chevron" />
+                </Button>
+              }
+            />
+            {state.reason ? <p role="status">{formatError(state.reason)}</p> : null}
+            {state.error ? <p role="alert">{formatError(state.error)}</p> : null}
+          </>
         );
       },
-      'example-policy',
     ),
-    { key: 'example-tool-policy' },
   );
 }

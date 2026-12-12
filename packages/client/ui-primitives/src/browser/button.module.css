@@ -1,0 +1,78 @@
+@layer components {
+  .button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space);
+    min-height: var(--control);
+    padding: 5px 12px;
+    border: 0;
+    border-radius: var(--control-radius);
+    background: transparent;
+    color: inherit;
+    font: var(--font-ui) / var(--line-ui) var(--font-sans);
+    transition:
+      background-color var(--motion-button),
+      color var(--motion-button),
+      opacity var(--motion-button);
+  }
+  .button[data-variant='primary'] {
+    background: var(--accent);
+    color: var(--on-accent);
+  }
+  .button[data-variant='outline'] {
+    background: var(--surface);
+    box-shadow: inset 0 0 0 1px var(--border);
+  }
+  .button[data-variant='toolbar'] {
+    color: var(--muted);
+  }
+  .button[data-icon-only] {
+    min-width: var(--control);
+    padding: var(--space);
+  }
+  .button[data-size='sm'] {
+    min-height: var(--control-compact);
+    padding: 2px 8px;
+    font-size: var(--font-meta);
+  }
+  .button[data-size='sm'][data-icon-only] {
+    min-width: var(--control-compact);
+    padding: var(--space-1);
+  }
+  .button[data-danger] {
+    color: var(--danger);
+  }
+  .button:disabled {
+    cursor: not-allowed;
+    opacity: 0.4;
+  }
+  .button:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+  .button:active:enabled:not([data-variant='primary']) {
+    background: var(--selected);
+  }
+  @media (hover: hover) {
+    .button:hover:enabled:not([data-variant='primary']) {
+      background: var(--hover);
+    }
+    .button[data-variant='primary']:hover:enabled {
+      opacity: 0.88;
+    }
+  }
+  @media (pointer: coarse) {
+    .button {
+      min-height: var(--control-touch);
+    }
+    .button[data-size='sm'] {
+      min-height: var(--control-touch);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .button {
+      transition: none;
+    }
+  }
+}

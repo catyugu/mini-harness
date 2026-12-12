@@ -35,27 +35,35 @@ test('editing and forking preserve the selected attachments', async ({ page, lau
   await chooseModel(page, 'vision-model');
   const prompt = page.getByRole('textbox', { name: 'Message', exact: true });
   const send = page.getByRole('button', { name: 'Send', exact: true });
-  const user = page.locator('.message-row.user');
-  const assistant = page.locator('.message.assistant');
+  const user = page.locator('[data-message-row=user]');
+  const assistant = page.locator('[data-message-role=assistant]');
   const thumbnail = user.getByRole('button', { name: 'Preview icon-192.png' });
   await prompt.fill('Original prompt');
   await page.locator('#composer input[type=file]').setInputFiles(picture);
   await send.click();
   await expect(assistant).toHaveText('Response: Original prompt', firstAnswerTimeout);
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
-  const actions = page.locator('.assistant-turn');
+  const actions = page.locator('[data-message-row=assistant]');
   const copy = actions.getByRole('button', { name: 'Copy message', exact: true });
   const originalIcon = expectPresent(await copy.locator('svg path').getAttribute('d'), 'Copy icon');
+  const tooltip = page.getByRole('tooltip');
+  await copy.hover();
+  await expect(tooltip).toHaveText('Copy message');
+  await expect(tooltip).toBeVisible();
   await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
   await copy.click();
   const copied = actions.getByRole('button', { name: 'Copied', exact: true });
-  await expect(copied).toHaveAttribute('title', 'Copied');
+  await expect(copied).toHaveAccessibleName('Copied');
+  await expect(copied).toBeDisabled();
+  await expect(tooltip).toHaveCount(0);
   await expect(copied.locator('svg path')).not.toHaveAttribute('d', originalIcon);
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('Response: Original prompt');
-  await page.clock.fastForward(1499);
-  await expect(copied).toHaveAttribute('title', 'Copied');
+  await page.clock.fastForward(999);
+  await expect(copied).toHaveAccessibleName('Copied');
+  await expect(copied).toBeDisabled();
   await page.clock.fastForward(1);
   await expect(copy.locator('svg path')).toHaveAttribute('d', originalIcon);
+  await expect(copy).toBeEnabled();
   await page.clock.resume();
   await page.evaluate(() =>
     Object.defineProperty(navigator.clipboard, 'writeText', {
@@ -64,14 +72,21 @@ test('editing and forking preserve the selected attachments', async ({ page, lau
     }),
   );
   await copy.click();
-  const failed = actions.getByRole('button', { name: 'Action failed: Clipboard rejected' });
+  const failed = actions.getByRole('button', { name: 'Copy unavailable' });
   await expect(failed.locator('svg path')).toHaveAttribute('d', originalIcon);
+  await page.mouse.move(0, 0);
+  await failed.hover();
+  await expect(tooltip).toHaveText('Copy unavailable');
+  await expect(tooltip).toBeVisible();
   await page.evaluate(() => Reflect.deleteProperty(navigator.clipboard, 'writeText'));
 
   await expect(thumbnail.locator('img')).toHaveJSProperty('naturalWidth', 192);
   await thumbnail.click();
   const preview = page.getByRole('dialog', { name: 'icon-192.png' });
   await expect(preview.getByRole('img', { name: 'icon-192.png' })).toHaveJSProperty('naturalWidth', 192);
+  await expect(preview.getByRole('button', { name: 'Close preview' })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(preview.getByRole('button', { name: 'Actual size' })).toBeFocused();
   const download = page.waitForEvent('download');
   await preview.getByRole('button', { name: 'Download file' }).click();
   const saved = await download;
@@ -79,6 +94,7 @@ test('editing and forking preserve the selected attachments', async ({ page, lau
   expect(readFileSync(await saved.path()).equals(readFileSync(picture))).toBe(true);
   await page.keyboard.press('Escape');
   await expect(preview).toBeHidden();
+  await expect(thumbnail).toBeFocused();
 
   const edit = user.getByRole('button', { name: 'Edit message' });
   const remove = page.getByRole('button', { name: 'Remove icon-192.png' });
@@ -104,7 +120,10 @@ test('editing and forking preserve the selected attachments', async ({ page, lau
   });
   const forkResponse = page.waitForResponse((response) => response.url().endsWith('/fork'));
   try {
-    await page.locator('.assistant-turn').getByRole('button', { name: 'Fork conversation here' }).click();
+    await page
+      .locator('[data-message-row=assistant]')
+      .getByRole('button', { name: 'Fork conversation here' })
+      .click();
     await forked.promise;
     await page.getByRole('button', { name: 'New conversation', exact: true }).click();
     await prompt.fill('Independent fork draft');
@@ -137,7 +156,7 @@ test('a rejected image draft stays with its conversation and can be sent again',
   const send = page.getByRole('button', { name: 'Send', exact: true });
   await prompt.fill('Original conversation');
   await send.click();
-  await expect(page.locator('.message.assistant')).toHaveText('Mock response');
+  await expect(page.locator('[data-message-role=assistant]')).toHaveText('Mock response');
 
   await prompt.fill('Read the picture');
   await page.locator('#composer input[type=file]').setInputFiles(picture);
@@ -225,8 +244,10 @@ test('a rejected image draft stays with its conversation and can be sent again',
       }),
     )
     .toBe('');
-  await expect(page.locator('.message.assistant')).toHaveCount(2);
-  await expect(page.locator('.message-row.user').getByRole('img', { name: 'icon-192.png' })).toBeVisible();
+  await expect(page.locator('[data-message-role=assistant]')).toHaveCount(2);
+  await expect(
+    page.locator('[data-message-row=user]').getByRole('img', { name: 'icon-192.png' }),
+  ).toBeVisible();
   expect(mock.requests).toHaveLength(2);
   expect(mock.requests.at(-1)?.model).toBe('vision-model');
   expect(JSON.stringify(mock.requests.at(-1))).toContain('image_url');
@@ -252,23 +273,31 @@ test('unbound draft and stored attachments open the same preview dialog', async 
   await page.getByRole('button', { name: 'Preview note.txt' }).click();
   await expect(preview.getByText('Preview this note')).toBeVisible();
   await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Remove note.txt' }).click();
+  await page
+    .locator('#composer input[type=file]')
+    .setInputFiles({ name: 'note.txt', mimeType: 'text/plain', buffer: Buffer.from('Replacement note') });
+  await page.getByRole('button', { name: 'Preview note.txt' }).click();
+  await expect(preview.getByText('Replacement note', { exact: true })).toBeVisible();
+  await expect(preview).not.toContainText('Preview this note');
+  await page.keyboard.press('Escape');
   await enablePreview(false);
   await expect(page.getByRole('button', { name: 'Preview note.txt' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Remove note.txt' })).toBeVisible();
   await enablePreview(true);
   await page.getByRole('button', { name: 'Preview note.txt' }).click();
-  await expect(preview.getByText('Preview this note')).toBeVisible();
+  await expect(preview.getByText('Replacement note', { exact: true })).toBeVisible();
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Send', exact: true }).click();
-  await expect(page.locator('.message.assistant')).toHaveText('Mock response');
-  await page.locator('.message-row.user').getByRole('button', { name: 'Preview note.txt' }).click();
-  await expect(preview.getByText('Preview this note')).toBeVisible();
+  await expect(page.locator('[data-message-role=assistant]')).toHaveText('Mock response');
+  await page.locator('[data-message-row=user]').getByRole('button', { name: 'Preview note.txt' }).click();
+  await expect(preview.getByText('Replacement note', { exact: true })).toBeVisible();
   await enablePreview(false);
   await expect(preview).toHaveCount(0);
   await expect(
-    page.locator('.message-row.user').getByRole('button', { name: 'Preview note.txt' }),
+    page.locator('[data-message-row=user]').getByRole('button', { name: 'Preview note.txt' }),
   ).toHaveCount(0);
   await enablePreview(true);
-  await page.locator('.message-row.user').getByRole('button', { name: 'Preview note.txt' }).click();
-  await expect(preview.getByText('Preview this note')).toBeVisible();
+  await page.locator('[data-message-row=user]').getByRole('button', { name: 'Preview note.txt' }).click();
+  await expect(preview.getByText('Replacement note', { exact: true })).toBeVisible();
 });

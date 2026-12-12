@@ -1,0 +1,110 @@
+.pane {
+  min-inline-size: 0;
+  padding: var(--space);
+  border: 0.5px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  font-size: var(--font-ui);
+  line-height: var(--line-ui);
+  overflow-wrap: anywhere;
+}
+.pane + .pane {
+  margin-top: var(--space);
+}
+.body,
+.question-page {
+  display: grid;
+  gap: var(--space);
+}
+.pane small,
+.pane [role='timer'],
+.pane [role='status'],
+.pane [role='alert'],
+.question-page > span,
+.question-navigation span {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--font-meta);
+  font-variant-numeric: tabular-nums;
+}
+.pane [role='timer'] {
+  flex: none;
+}
+.question-page {
+  padding: 0;
+  margin: 0;
+  border: 0;
+  min-inline-size: 0;
+}
+.question-page legend {
+  padding: 0;
+  font-weight: 600;
+  font-size: var(--font-body);
+  margin-block-end: var(--space-1);
+}
+.question-page > label {
+  display: grid;
+  gap: 5px;
+}
+.question-options {
+  display: grid;
+  gap: var(--space-1);
+}
+.option {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space);
+  min-block-size: var(--control);
+  padding: var(--space);
+  border-radius: var(--control-radius);
+  cursor: pointer;
+}
+.option input {
+  margin: 0;
+}
+.option:has(:checked) {
+  background: var(--selected);
+}
+.option:focus-within {
+  background: var(--hover);
+}
+@media (hover: hover) {
+  .option:hover {
+    background: var(--hover);
+  }
+}
+@media (pointer: coarse) {
+  .option {
+    min-block-size: var(--control-touch);
+  }
+}
+.option > span > span,
+.question-footer,
+.question-footer > div,
+.question-navigation {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space);
+}
+.question-footer {
+  position: sticky;
+  bottom: 0;
+  background: var(--surface);
+  border-top: 0.5px solid var(--border);
+  padding-block-start: var(--space);
+  justify-content: space-between;
+}
+.question-footer > div:last-child {
+  justify-content: flex-end;
+}
+.question-navigation {
+  flex-wrap: nowrap;
+  gap: var(--space-1);
+}
+.question-reply {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

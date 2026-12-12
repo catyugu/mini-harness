@@ -1,0 +1,8 @@
+{
+  "meta": {
+    "mini-harness/plugins/ui-renderer": {
+      "title": "UI slots",
+      "description": "Mount browser plugin contributions in shared outlets"
+    }
+  }
+}

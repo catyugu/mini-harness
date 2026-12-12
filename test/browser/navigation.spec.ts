@@ -5,7 +5,7 @@ test('mobile navigation searches, renames and switches conversations', async ({ 
   const { host } = await launch();
   await openApp(page, host);
   const prompt = page.getByRole('textbox', { name: 'Message', exact: true });
-  const assistant = page.locator('.message.assistant');
+  const assistant = page.locator('[data-message-role=assistant]');
   const send = page.getByRole('button', { name: 'Send', exact: true });
   await prompt.fill('Find the violet-sparrow detail');
   await send.click();
@@ -25,7 +25,7 @@ test('mobile navigation searches, renames and switches conversations', async ({ 
   const drawer = page.getByRole('dialog', { name: 'Conversations' });
   const searchToggle = drawer.getByRole('button', { name: 'Search workspaces and conversations' });
   const search = drawer.getByRole('searchbox', { name: 'Search workspaces and conversations' });
-  const results = drawer.locator('.session-name');
+  const results = drawer.locator('button[id^=session-]');
   await searchToggle.click();
   await expect(search).toBeFocused();
   await search.fill('violet-sparrow');
@@ -37,7 +37,7 @@ test('mobile navigation searches, renames and switches conversations', async ({ 
   await drawer.getByRole('checkbox', { name: 'Select Renamed chat', exact: true }).check();
   await expect(drawer.getByText('1 selected')).toBeVisible();
   await drawer.getByRole('button', { name: 'Cancel', exact: true }).click();
-  const statistics = page.locator('.context-status');
+  const statistics = page.locator('#contextStatus');
   const composerBottom = () =>
     page.locator('#composer').evaluate((node) => node.getBoundingClientRect().bottom);
   await expect(statistics).toBeVisible();
@@ -55,7 +55,7 @@ test('mobile navigation searches, renames and switches conversations', async ({ 
   } finally {
     resolve();
   }
-  await expect(page.locator('.message.user')).toHaveText('Find the violet-sparrow detail');
+  await expect(page.locator('[data-message-role=user]')).toHaveText('Find the violet-sparrow detail');
   await expect(statistics).toBeVisible();
   expect(await composerBottom()).toBeCloseTo(bottom, 0);
 });

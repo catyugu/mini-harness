@@ -1,0 +1,42 @@
+@layer components {
+  .plainRun {
+    font-size: inherit;
+    line-height: inherit;
+  }
+  .chip {
+    display: inline;
+    max-width: 100%;
+    margin: 0 2px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--link);
+    font: inherit;
+    font-weight: 500;
+    white-space: inherit;
+    overflow-wrap: anywhere;
+    text-align: inherit;
+  }
+  button.chip {
+    cursor: pointer;
+  }
+  button.chip:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+    border-radius: var(--control-radius);
+  }
+  .icon {
+    margin-inline-end: 4px;
+  }
+  .icon > * {
+    width: 1em;
+    height: 1em;
+    vertical-align: -0.125em;
+  }
+  @media (hover: hover) {
+    button.chip:hover {
+      text-decoration: underline dotted;
+      text-underline-offset: 3px;
+    }
+  }
+}

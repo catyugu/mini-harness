@@ -1,10 +1,10 @@
-import './style.css';
+import css from './style.module.css';
+import type {} from '@mini-harness/ui-layout/browser/api';
 import { isCanonicalWorkspacePath, normalizeWorkspacePath } from '@mini-harness/workspaces/path';
-import { Button, DiffBlock, IconButton, type DiffPart } from '@mini-harness/ui-components';
+import { Button, DiffBlock, FileTypeIcon, PathLabel, type DiffPart } from '@mini-harness/ui-primitives';
 import { remoteCall } from '@mini-harness/ui-runtime/remote';
 import { createResourceProvider } from '@mini-harness/ui-runtime/resource';
 import { gitEndpoints } from '@mini-harness/git-diff/endpoints';
-import type { RightTabViewProps } from '@mini-harness/ui-layout/browser/api';
 import type { TranslateNS } from '@mini-harness/ui-slots/browser/api';
 import type { Context } from 'mini-harness/cordis';
 import type { ReactNode } from 'react';
@@ -30,9 +30,9 @@ function Inspection<T>({
   else if (result.data !== undefined) content = children(result.data);
   return (
     <section>
-      <header className="git-inspection-header">
+      <header className={css['git-inspection-header']!}>
         <strong>{title}</strong>
-        <IconButton label={t('refreshTitle', { title })} name="refresh" onClick={refresh} />
+        <Button label={t('refreshTitle', { title })} icon="refresh" onClick={refresh} />
       </header>
       <div aria-busy={result.pending || undefined}>{content}</div>
     </section>
@@ -53,7 +53,7 @@ function GitDiff({ content, truncated, t }: { content: string; truncated?: boole
 
 function setup(ctx: Context) {
   ctx.locale.register('git', { en, zh });
-  const { miniTabs: tabs, miniSlots: slots } = ctx;
+  const { miniTabs: tabs } = ctx;
   function resource<D, T>(load: (owner: { scope: string; data: D }, signal: AbortSignal) => Promise<T>) {
     const provider = createResourceProvider(
       {
@@ -76,11 +76,7 @@ function setup(ctx: Context) {
       },
       { signal: ctx.fiber.signal },
     );
-    return (owner: RightTabViewProps<D>) => {
-      const model = provider.acquire({ scope: owner.scope, data: owner.data }, owner.signal);
-      model.setActive(owner.active);
-      return model;
-    };
+    return provider;
   }
   const readDiff = resource((owner: { scope: string; data: string }, signal) =>
     remoteCall(ctx, gitEndpoints.diff, { id: owner.scope, path: owner.data }, signal),
@@ -94,17 +90,23 @@ function setup(ctx: Context) {
       en: 'Diff: ' + (path.split('/').at(-1) ?? path),
       zh: '差异：' + (path.split('/').at(-1) ?? path),
     }),
-    View: slots.bind(
-      (owner: RightTabViewProps<string>) => {
-        const model = readDiff(owner);
-        return { hooks: { result: model }, refresh: model.refresh };
+  });
+  ctx.miniSlots.inject('panel.tab', () =>
+    ctx.miniSlots.register(
+      {
+        name: 'panel.tab',
+        key: 'git-diff.diff',
+        inject: () => ({ keyedHooks: { result: readDiff.source }, refresh: readDiff.refresh }),
+        locale: 'git',
       },
-      function Diff({ data: path, useResult, refresh, t, formatError }) {
+      function Diff({ data, scope, active, useResult, refresh, t, formatError }) {
+        const path = data as string;
+        const descriptor = { scope, data: path };
         return (
           <Inspection
             title={path}
-            result={useResult((value) => value)}
-            refresh={refresh}
+            result={useResult(active ? descriptor : undefined, (value) => value)}
+            refresh={() => refresh(descriptor)}
             t={t}
             formatError={formatError}
           >
@@ -112,32 +114,52 @@ function setup(ctx: Context) {
           </Inspection>
         );
       },
-      'git',
     ),
-  });
+  );
+
+  ctx.miniSlots.inject('panel.tab.title', () =>
+    ctx.miniSlots.register(
+      { name: 'panel.tab.title', key: 'git-diff.diff' },
+      function Title({ data, title }) {
+        const path = data as string;
+        return (
+          <>
+            <FileTypeIcon path={path} />
+            {title}
+          </>
+        );
+      },
+    ),
+  );
+
   const readChanges = resource((owner: { scope: string; data: null }, signal) =>
     remoteCall(ctx, gitEndpoints.changes, { id: owner.scope }, signal),
   );
   const changes = tabs.register<null>('git-diff.changes', {
     persistence: { save: () => null, restore: (data) => (data === null ? null : undefined) },
     title: () => ({ en: en.changes, zh: zh.changes }),
-    View: slots.bind(
-      (owner: RightTabViewProps<null>) => {
-        const model = readChanges(owner);
-        return {
-          hooks: { result: model },
-          refresh: model.refresh,
-          open(path: string) {
-            if (!owner.signal.aborted) diff.open({ owner: owner.scope, key: path, data: path });
+  });
+  ctx.miniSlots.inject('panel.tab', () =>
+    ctx.miniSlots.register(
+      {
+        name: 'panel.tab',
+        key: 'git-diff.changes',
+        inject: () => ({
+          keyedHooks: { result: readChanges.source },
+          refresh: readChanges.refresh,
+          open: (scope: string, path: string, signal: AbortSignal) => {
+            if (!signal.aborted) diff.open({ owner: scope, key: path, data: path });
           },
-        };
+        }),
+        locale: 'git',
       },
-      function Changes({ useResult, refresh, open, t, formatError }) {
+      function Changes({ scope, active, signal, useResult, refresh, open, t, formatError }) {
+        const descriptor = { scope, data: null };
         return (
           <Inspection
             title={t('changes')}
-            result={useResult((value) => value)}
-            refresh={refresh}
+            result={useResult(active ? descriptor : undefined, (value) => value)}
+            refresh={() => refresh(descriptor)}
             t={t}
             formatError={formatError}
           >
@@ -155,13 +177,16 @@ function setup(ctx: Context) {
                   return (
                     <Button
                       key={path}
-                      variant="quiet"
-                      className="git-change"
+                      variant="ghost"
+                      className={css['git-change']!}
                       title={path}
-                      onClick={() => open(path)}
+                      onClick={() => open(scope, path, signal)}
                     >
-                      {path}
-                      <span title={summary}>{status}</span>
+                      <FileTypeIcon path={path} />
+                      <PathLabel path={path} />
+                      <span className={css['git-status']!} title={summary}>
+                        {status}
+                      </span>
                     </Button>
                   );
                 })}
@@ -172,9 +197,9 @@ function setup(ctx: Context) {
           </Inspection>
         );
       },
-      'git',
     ),
-  });
+  );
+
   tabs.contribute('changes', {
     title: { en: en.changes, zh: zh.changes },
     icon: 'list-checks',

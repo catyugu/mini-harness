@@ -6,7 +6,7 @@ declare module 'mini-harness/cordis' {
 
 declare module '@mini-harness/ui-slots/browser/api' {
   interface SlotMap {
-    'workspace.welcome': { kind: 'single' };
+    'workspace.welcome': { kind: 'single'; scope: 'root' };
   }
 }
 

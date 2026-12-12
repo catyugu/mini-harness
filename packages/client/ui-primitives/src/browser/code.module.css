@@ -1,0 +1,77 @@
+@layer components {
+  .block {
+    min-width: 0;
+    max-width: 100%;
+    margin: 0;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    color: var(--ink);
+    background: var(--code);
+    overflow: hidden;
+  }
+  pre.block,
+  .block pre {
+    margin: 0;
+    padding: 12px;
+    overflow: auto;
+    font: var(--font-code) / 1.5 var(--font-mono);
+  }
+  .block pre > code,
+  pre.block > code {
+    font: inherit;
+  }
+  .diff > span {
+    display: block;
+    min-height: 1lh;
+    width: max-content;
+    min-width: 100%;
+  }
+  .diff > [data-tone='added'] {
+    color: var(--diff-added-text);
+    background: var(--diff-added-fill);
+  }
+  .diff > [data-tone='removed'] {
+    color: var(--danger);
+    background: var(--diff-removed-fill);
+  }
+  .diff > [data-tone='muted'] {
+    color: var(--muted);
+  }
+  .string {
+    color: var(--syntax-string);
+  }
+  .comment {
+    color: var(--muted);
+  }
+  .keyword {
+    color: var(--syntax-keyword);
+  }
+  .number {
+    color: var(--syntax-number);
+  }
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space);
+    border-bottom: 1px solid var(--border);
+    color: var(--muted);
+    padding: 4px 12px;
+    font-size: var(--font-meta);
+  }
+  .line {
+    display: block;
+    min-height: 1.5em;
+  }
+  .lineNumber::before {
+    content: attr(data-number);
+  }
+  .lineNumber {
+    display: inline-block;
+    min-width: 4ch;
+    margin-inline-end: 1.5ch;
+    color: var(--muted);
+    text-align: end;
+    user-select: none;
+  }
+}

@@ -1,24 +1,35 @@
-import './style.css';
-import { Slot } from '@mini-harness/ui-slots/browser/slot';
-import { useLayoutEffect, useRef } from 'react';
-import { Service, type Context } from 'mini-harness/cordis';
-import { Button, openModal, Icon, IconButton } from '@mini-harness/ui-components';
-import type { SlotViewProps } from '@mini-harness/ui-slots/browser/api';
+import css from './style.module.css';
+import { useCallback, useLayoutEffect, useRef } from 'react';
+import type { Context } from 'mini-harness/cordis';
+import type { PluginIcon } from '@mini-harness/plugin-api/descriptor';
+import { Button, Modal, Icon } from '@mini-harness/ui-primitives';
+import type { FactoryComponentPropsOf } from '@mini-harness/ui-slots/browser/api';
 import { createNotifier } from '@mini-harness/ui-runtime/observable';
-import { SettingsSections } from './registry.ts';
-import type { SettingsSection } from './api.ts';
 import { en, zh } from './locale.ts';
 
 interface DialogState {
   selected: string | undefined;
   detail: boolean;
-  lifetime: AbortController;
 }
 
 function setup(ctx: Context) {
   ctx.locale.register('settings', { en, zh });
-  const sections = new SettingsSections(ctx);
-  const plugins = ctx.miniSlots.declare('settings.plugin', 'keyed');
+  const { miniSlots: slots, locale } = ctx;
+  slots.registerFactory(
+    {
+      name: 'settings.section.view',
+      scope: 'root',
+      children: { 'settings.section': { kind: 'list', scope: 'root' } },
+    },
+    function SettingsSectionView({
+      id,
+      close,
+      renderSlot,
+    }: FactoryComponentPropsOf<'settings.section.view', 'settings.section'>) {
+      return renderSlot('settings.section', { close }, { only: id });
+    },
+  );
+  const sections = slots.outlet('settings.section');
   const { subscribe, notify } = createNotifier(ctx.fiber.signal, (error) => ctx.logger.error(error));
   let state: DialogState | undefined;
   const source = {
@@ -29,145 +40,182 @@ function setup(ctx: Context) {
     state = next;
     notify();
   }
-  function open(id?: string) {
-    const selected = sections.getSnapshot().some(({ section }) => section.id === id) ? id : undefined;
-    update({ selected, detail: selected !== undefined, lifetime: state?.lifetime ?? new AbortController() });
-  }
-  function close(lifetime: AbortController) {
-    if (state?.lifetime !== lifetime) return;
-    lifetime.abort();
-    update();
-  }
-  ctx.provide(
-    'miniSettings',
-    Service.track({
-      sections,
-      plugins,
-      open,
-      registerSection(section: SettingsSection) {
-        sections.registerSection(Service.caller(this), section);
-      },
-    }),
-  );
-  ctx.miniSettings.registerSection({
-    id: 'general',
-    title: { en: 'General', zh: '通用' },
-    icon: 'settings',
-    order: 10,
-  });
 
-  const Launcher = ctx.miniSlots.bind(
-    (_owner: SlotViewProps) => ({
-      open: () => {
-        ctx.miniLayout.closeDrawer();
-        open();
-      },
-    }),
-    function SettingsLauncher({ open, t }) {
-      return (
-        <Button className="ui-nav-action" variant="quiet" aria-label={t('settings')} onClick={open}>
-          <Icon name="settings" />
-          <span className="ui-nav-label ui-truncate">{t('settings')}</span>
-        </Button>
-      );
+  type NavigationRow = { id: string; label: string; icon: PluginIcon };
+  let entries = sections.getSnapshot();
+  let revision = -1;
+  let rows: readonly NavigationRow[] = [];
+  const navigationRows = {
+    getSnapshot() {
+      const nextEntries = sections.getSnapshot();
+      const nextRevision = locale.getSnapshot().revision;
+      if (entries !== nextEntries || revision !== nextRevision) {
+        entries = nextEntries;
+        revision = nextRevision;
+        rows = entries.map(({ key, label, metadata }) => ({
+          id: key,
+          label: locale.resolveText(label ?? key),
+          icon: metadata?.icon ?? 'plugin',
+        }));
+      }
+      return rows;
     },
-    'settings',
+    subscribe(listener: () => void) {
+      const offSections = sections.subscribe(listener);
+      const offLocale = locale.subscribe(listener);
+      return () => {
+        offSections();
+        offLocale();
+      };
+    },
+  };
+  function open(id?: string) {
+    const rows = navigationRows.getSnapshot();
+    const requested = rows.find((row) => row.id === id);
+    update({ selected: requested?.id ?? rows[0]?.id, detail: requested !== undefined });
+  }
+  ctx.provide('miniSettings', { open });
+  slots.inject('settings.section', () =>
+    slots.register(
+      {
+        name: 'settings.section',
+        id: 'general',
+        label: { en: 'General', zh: '通用' },
+        metadata: { icon: 'settings' },
+        order: 10,
+        children: { 'settings.general.item': { kind: 'list', scope: 'root' } },
+      },
+      ({ renderSlot }) => renderSlot('settings.general.item', {}),
+    ),
   );
-  ctx.miniSlots.register('sidebar.footer', Launcher, { key: 'settings' });
 
-  const Dialog = ctx.miniSlots.bind(
-    (_owner: SlotViewProps) => ({ hooks: { dialog: source, sections }, close, update }),
-    function SettingsDialog({ useDialog, useSections, close, update, t, text }) {
-      const current = useDialog((value) => value);
-      const groups = useSections((value) => value);
-      const dialog = useRef<HTMLDialogElement>(null);
-      const back = useRef<HTMLButtonElement>(null);
-      const navigation = useRef<HTMLElement>(null);
-      const content = useRef<HTMLDivElement>(null);
-      useLayoutEffect(() => {
-        if (!current) return;
-        return openModal(dialog.current!);
-      }, [current?.lifetime]);
-      useLayoutEffect(() => {
-        if (content.current) content.current.scrollTop = 0;
-      }, [current?.selected]);
-      if (!current) return null;
-      const { selected, detail, lifetime } = current;
-      const active = groups.some(({ section }) => section.id === selected) ? selected : groups[0]?.section.id;
-      return (
-        <dialog
-          id="settingsPanel"
-          className="settings-panel"
-          aria-labelledby="settingsTitle"
-          ref={dialog}
-          onClose={() => {
-            if (!dialog.current!.open) close(lifetime);
-          }}
-        >
-          <header className="ui-dialog-header">
-            <h2 id="settingsTitle">{t('settings')}</h2>
-            <IconButton
-              id="settingsClose"
-              name="close"
-              label={t('closeSettings')}
-              onClick={() => dialog.current?.close()}
-            />
-          </header>
-          <div className={detail ? 'settings-body settings-detail' : 'settings-body'}>
-            <nav className="settings-nav" aria-label={t('settingsSections')} ref={navigation}>
-              {groups.map(({ section }) => (
-                <button
-                  key={section.id}
-                  type="button"
-                  className="link-button"
-                  aria-current={section.id === active ? 'page' : undefined}
+  ctx.miniSlots.inject('sidebar.footer', () =>
+    ctx.miniSlots.register(
+      {
+        name: 'sidebar.footer',
+        id: 'settings',
+        inject: () => ({
+          open: () => {
+            ctx.miniLayout.closeDrawer();
+            open();
+          },
+        }),
+        locale: 'settings',
+      },
+      function SettingsLauncher({ open, t }) {
+        return (
+          <Button
+            className={css['settings-launcher']!}
+            variant="ghost"
+            aria-label={t('settings')}
+            onClick={open}
+          >
+            <Icon name="settings" />
+            <span>{t('settings')}</span>
+          </Button>
+        );
+      },
+    ),
+  );
+
+  slots.inject('dialog.root', () =>
+    slots.register(
+      {
+        name: 'dialog.root',
+        id: 'settings',
+        inject: () => ({ hooks: { dialog: source, navigationRows }, update }),
+        locale: 'settings',
+      },
+      function SettingsDialog({ useDialog, useNavigationRows, update, renderFactorySlot, t }) {
+        const current = useDialog((value) => value);
+        const rows = useNavigationRows((value) => value);
+        const active = rows.find((row) => row.id === current?.selected) ?? rows[0];
+        const open = current !== undefined;
+        const dialog = useRef<HTMLDialogElement>(null);
+        const back = useRef<HTMLButtonElement>(null);
+        const navigation = useRef<HTMLElement>(null);
+        const content = useRef<HTMLDivElement>(null);
+        const close = useCallback(() => update(), [update]);
+        useLayoutEffect(() => {
+          if (content.current) content.current.scrollTop = 0;
+        }, [open, active?.id]);
+        useLayoutEffect(() => {
+          const panel = dialog.current;
+          if (!panel?.open || panel.contains(document.activeElement)) return;
+          back.current?.focus();
+          if (document.activeElement !== back.current)
+            navigation.current?.querySelector<HTMLElement>('[aria-current="page"]')?.focus();
+        }, [active]);
+        if (!current) return null;
+        const { selected, detail } = current;
+        return (
+          <Modal
+            open={open}
+            headless
+            id="settingsPanel"
+            className={css['settings-panel']!}
+            title={t('settings')}
+            ref={dialog}
+            onClose={close}
+          >
+            <header className={css['settings-header']!}>
+              <h2 id="settingsTitle">{t('settings')}</h2>
+              <Button id="settingsClose" icon="close" label={t('closeSettings')} onClick={close} />
+            </header>
+            <div
+              className={
+                detail ? `${css['settings-body']!} ${css['settings-detail']!}` : css['settings-body']!
+              }
+            >
+              <nav className={css['settings-nav']!} aria-label={t('settingsSections')} ref={navigation}>
+                {rows.map((section) => (
+                  <Button
+                    variant="ghost"
+                    key={section.id}
+                    aria-current={section.id === active?.id ? 'page' : undefined}
+                    onClick={() => {
+                      update({ selected: section.id, detail: true });
+                      requestAnimationFrame(() => back.current?.focus());
+                    }}
+                  >
+                    <Icon name={section.icon} />
+                    <span>{section.label}</span>
+                  </Button>
+                ))}
+              </nav>
+              <div className={css['settings-content']!}>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  id="settingsBack"
+                  ref={back}
+                  className={css['settings-back']!}
                   onClick={() => {
-                    update({ lifetime, selected: section.id, detail: true });
-                    requestAnimationFrame(() => back.current?.focus());
+                    update({ selected, detail: false });
+                    requestAnimationFrame(() =>
+                      navigation.current?.querySelector<HTMLElement>('[aria-current="page"]')?.focus(),
+                    );
                   }}
                 >
-                  <Icon name={section.icon ?? 'plugin'} />
-                  <span className="ui-truncate">{text(section.title)}</span>
-                </button>
-              ))}
-            </nav>
-            <div className="settings-content">
-              <button
-                id="settingsBack"
-                ref={back}
-                type="button"
-                className="link-button settings-back"
-                onClick={() => {
-                  update({ lifetime, selected, detail: false });
-                  requestAnimationFrame(() =>
-                    navigation.current?.querySelector<HTMLElement>('[aria-current="page"]')?.focus(),
-                  );
-                }}
-              >
-                <Icon name="chevron" /> {t('allSettings')}
-              </button>
-              <div className="settings-scroll settings-sections" ref={content}>
-                {groups.map(({ section, outlet }) => (
-                  <section key={section.id} hidden={section.id !== active}>
-                    <h3>{text(section.title)}</h3>
-                    <div className="settings-contributions">
-                      <Slot outlet={outlet} signal={lifetime.signal} />
-                    </div>
-                  </section>
-                ))}
+                  <Icon name="chevron" /> {t('allSettings')}
+                </Button>
+                <div className={css['settings-sections']!} ref={content}>
+                  {active && (
+                    <section key={active.id}>
+                      <h3>{active.label}</h3>
+                      <div className={css['settings-contributions']!}>
+                        {renderFactorySlot('settings.section.view', { id: active.id, close })}
+                      </div>
+                    </section>
+                  )}
+                </div>
               </div>
             </div>
-          </div>
-        </dialog>
-      );
-    },
-    'settings',
+          </Modal>
+        );
+      },
+    ),
   );
-  ctx.miniSlots.register('dialog.root', Dialog, {
-    key: 'settings',
-    children: () => sections.getSnapshot().map(({ outlet }) => outlet.name),
-  });
-  ctx.effect(() => () => state?.lifetime.abort());
 }
 
 export default { inject: ['miniLayout', 'miniSlots', 'locale'], provide: ['miniSettings'], apply: setup };

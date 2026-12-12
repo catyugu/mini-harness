@@ -1,0 +1,8 @@
+{
+  "meta": {
+    "mini-harness/plugins/ui-renderer": {
+      "title": "界面扩展位",
+      "description": "将浏览器插件的界面贡献挂载到共用位置。"
+    }
+  }
+}

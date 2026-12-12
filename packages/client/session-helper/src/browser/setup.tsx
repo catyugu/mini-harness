@@ -1,93 +1,135 @@
+import { useState } from 'react';
 import type {
   MessageFooterContext,
   MessageFooterTarget,
 } from '@mini-harness/client-conversation/browser/history-api';
-import { ActionButton } from '@mini-harness/ui-components';
+import { Button, Tooltip, useClipboardCopy } from '@mini-harness/ui-primitives';
 import type { Context } from 'mini-harness/cordis';
 import { en, zh } from './locale.ts';
 
-const setup = (ctx: Context) => {
+function setup(ctx: Context) {
   ctx.locale.register('sessionHelper', { en, zh });
   const slots = ctx.miniSlots;
-  slots.register(
-    'conversation.message-footer',
-    slots.bind(
-      (owner: MessageFooterContext) => ({
-        run: () => navigator.clipboard.writeText(owner.target.rawText),
-      }),
-      ({ target, signal, run, t, formatError }) =>
-        target.rawText ? (
-          <ActionButton
-            id="session-helper:copy"
-            label={t('copyMessage')}
-            successLabel={t('copied')}
-            icon="copy"
-            signal={signal}
-            failureLabel={formatError}
-            run={run}
-          />
-        ) : null,
-      'sessionHelper',
+  const report = (error: unknown) => ctx.emit('conversation/feedback', error);
+  slots.inject('conversation.message-footer', () =>
+    slots.register(
+      { name: 'conversation.message-footer', id: 'session-helper:copy', order: 10, locale: 'sessionHelper' },
+      function CopyMessage({ target, t }) {
+        const { status, onCopy } = useClipboardCopy(target.rawText);
+        if (!target.rawText) return null;
+        let label = t('copyMessage');
+        if (status === 'copied') label = t('copied');
+        else if (status === 'error') label = t('copyUnavailable');
+        return (
+          <Tooltip label={label} side="bottom" disabled={status === 'pending' || status === 'copied'}>
+            <Button
+              size="sm"
+              data-message-action="session-helper:copy"
+              label={label}
+              title=""
+              icon={status === 'copied' ? 'check' : 'copy'}
+              disabled={status === 'pending' || status === 'copied'}
+              onClick={onCopy}
+            />
+          </Tooltip>
+        );
+      },
     ),
-    { key: 'session-helper:copy', order: 10 },
   );
-  slots.register(
-    'conversation.message-footer',
-    slots.bind(
-      (owner: MessageFooterContext, viewSignal) => ({
-        async run() {
-          if (owner.target.type !== 'user-message') return;
-          await ctx.miniComposer.beginEdit(
-            { sessionId: owner.sessionId, message: owner.target.message, expectedLeafId: owner.leafId },
-            viewSignal,
-          );
-        },
-      }),
-      ({ target, signal, run, t, formatError }) =>
-        target.type === 'user-message' ? (
-          <ActionButton
-            id="session-helper:edit"
-            label={t('editMessage')}
-            icon="edit"
-            signal={signal}
-            failureLabel={formatError}
-            run={run}
-          />
-        ) : null,
-      'sessionHelper',
+  slots.inject('conversation.message-footer', () =>
+    slots.register(
+      {
+        name: 'conversation.message-footer',
+        id: 'session-helper:edit',
+        order: 20,
+        locale: 'sessionHelper',
+        inject: () => ({
+          report,
+          async run(owner: MessageFooterContext) {
+            if (owner.target.type !== 'user-message') return;
+            await ctx.miniComposer.beginEdit(
+              { sessionId: owner.sessionId, message: owner.target.message, expectedLeafId: owner.leafId },
+              owner.signal,
+            );
+          },
+        }),
+      },
+      function EditMessage({ target, sessionId, leafId, signal, run, report, t }) {
+        const [pending, setPending] = useState(false);
+        if (target.type !== 'user-message') return null;
+        return (
+          <Tooltip label={t('editMessage')} side="bottom" disabled={pending}>
+            <Button
+              size="sm"
+              data-message-action="session-helper:edit"
+              label={t('editMessage')}
+              title=""
+              icon="edit"
+              disabled={pending}
+              onClick={async () => {
+                setPending(true);
+                try {
+                  await run({ target, sessionId, leafId, signal });
+                } catch (error) {
+                  if (!signal.aborted) report(error);
+                } finally {
+                  if (!signal.aborted) setPending(false);
+                }
+              }}
+            />
+          </Tooltip>
+        );
+      },
     ),
-    { key: 'session-helper:edit', order: 20 },
   );
-  slots.register(
-    'conversation.message-footer',
-    slots.bind(
-      (owner: MessageFooterContext, viewSignal) => ({
-        available: forkPoint(owner.target) !== undefined,
-        async run() {
-          const source = forkPoint(owner.target);
-          if (!source) return;
-          const visit = ctx.miniSessions.current.signal;
-          const fork = await ctx.miniSessions.acquire(owner.sessionId, owner.signal).fork(source);
-          await ctx.miniSessions.refresh(fork.id);
-          if (!visit.aborted && !viewSignal.aborted) ctx.miniSelection.selectConversation(fork.id);
-        },
-      }),
-      ({ available, signal, run, t, formatError }) =>
-        available ? (
-          <ActionButton
-            id="session-helper:fork"
-            label={t('forkHere')}
-            icon="git-branch"
-            signal={signal}
-            failureLabel={formatError}
-            run={run}
-          />
-        ) : null,
-      'sessionHelper',
+  slots.inject('conversation.message-footer', () =>
+    slots.register(
+      {
+        name: 'conversation.message-footer',
+        id: 'session-helper:fork',
+        order: 30,
+        locale: 'sessionHelper',
+        inject: () => ({
+          report,
+          async run(owner: MessageFooterContext) {
+            const source = forkPoint(owner.target);
+            if (!source) return;
+            const visit = ctx.miniSessions.current.signal;
+            const fork = await ctx.miniSessions.acquire(owner.sessionId, owner.signal).fork(source);
+            await ctx.miniSessions.refresh(fork.id);
+            if (!visit.aborted && !owner.signal.aborted) ctx.miniSelection.selectConversation(fork.id);
+          },
+        }),
+      },
+      function ForkMessage({ target, sessionId, leafId, signal, run, report, t }) {
+        const [pending, setPending] = useState(false);
+        if (forkPoint(target) === undefined) return null;
+        return (
+          <Tooltip label={t('forkHere')} side="bottom" disabled={pending}>
+            <Button
+              size="sm"
+              data-message-action="session-helper:fork"
+              label={t('forkHere')}
+              title=""
+              icon="git-branch"
+              disabled={pending}
+              onClick={async () => {
+                setPending(true);
+                try {
+                  await run({ target, sessionId, leafId, signal });
+                } catch (error) {
+                  if (!signal.aborted) report(error);
+                } finally {
+                  if (!signal.aborted) setPending(false);
+                }
+              }}
+            />
+          </Tooltip>
+        );
+      },
     ),
-    { key: 'session-helper:fork', order: 30 },
   );
-};
+}
 
 function forkPoint(target: MessageFooterTarget) {
   if (target.type !== 'assistant-turn') return;

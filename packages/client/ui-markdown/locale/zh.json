@@ -1,8 +1,0 @@
-{
-  "meta": {
-    "mini-harness/plugins/ui-markdown": {
-      "title": "Markdown 渲染",
-      "description": "渲染 Markdown 文本和数学公式。"
-    }
-  }
-}

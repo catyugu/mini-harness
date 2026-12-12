@@ -25,7 +25,7 @@ for (const { directory } of workspace.values()) {
   const locale = join(directory, 'locale');
   if (existsSync(locale)) cpSync(locale, join('dist', locale), { recursive: true });
   for (const asset of readdirSync(join(directory, 'src'), { recursive: true, withFileTypes: true })) {
-    if (!asset.isFile() || /\.tsx?$/.test(asset.name)) continue;
+    if (!asset.isFile() || /\.tsx?$/.test(asset.name) || asset.name.endsWith('.module.css')) continue;
     const file = join(asset.parentPath, asset.name);
     const target = join('dist', file);
     mkdirSync(dirname(target), { recursive: true });
@@ -81,17 +81,12 @@ writeFileSync(
   ),
 );
 
-const { target: markdown } = workspaceExport(workspace, '@mini-harness/ui-markdown');
-const markdownVendor = posix.join(posix.dirname(markdown), 'vendor');
+const { target: primitives } = workspaceExport(workspace, '@mini-harness/ui-primitives');
+const markdownVendor = posix.join(posix.dirname(primitives), 'vendor');
 const vendorOutput = join('dist', markdownVendor);
 mkdirSync(vendorOutput, { recursive: true });
 copyFileSync(join(dirname(require.resolve('marked')), 'marked.esm.js'), join(vendorOutput, 'marked.js'));
-copyFileSync(join(dirname(require.resolve('dompurify')), 'purify.es.mjs'), join(vendorOutput, 'purify.js'));
 copyFileSync(join(dirname(require.resolve('marked')), '..', 'LICENSE'), join(vendorOutput, 'marked.LICENSE'));
-copyFileSync(
-  join(dirname(require.resolve('dompurify')), '..', 'LICENSE'),
-  join(vendorOutput, 'purify.LICENSE'),
-);
 
 const katex = dirname(require.resolve('katex'));
 await build({

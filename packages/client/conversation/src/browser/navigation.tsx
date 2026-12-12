@@ -1,20 +1,17 @@
+import css from './style.module.css';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { SessionSearchResult } from '@mini-harness/sessions/identity';
-import type { SlotViewProps, TranslateNS } from '@mini-harness/ui-slots/browser/api';
-import type { DialogViewProps } from '@mini-harness/ui-layout/browser/api';
+import type { PropsLocale, TranslateNS } from '@mini-harness/ui-slots/browser/api';
 import type { Context } from 'mini-harness/cordis';
 import type { SessionSummary } from '@mini-harness/conversation/stream';
 import type { WorkspaceRecord } from '@mini-harness/workspaces/record';
 import type { ClientSessions } from './session-data/api.ts';
-import { Button, Icon, IconButton, usePopover, type FloatingOptions } from '@mini-harness/ui-components';
-import { en, zh } from './locale.ts';
-import { workspaceDialogs } from './workspace/dialogs.tsx';
+import { Button, Icon, FileTypeIcon, Menu, Input, Modal } from '@mini-harness/ui-primitives';
+import { WorkspacePicker, RenameWorkspace } from './workspace/dialogs.tsx';
 import { sessionHierarchy, workspaceTree } from './navigation-tree.ts';
 import { SessionTree, type SessionTreeOptions } from './sessions.tsx';
-import { createNotifier } from '@mini-harness/ui-runtime/observable';
 
 const collapseKey = 'mini-harness-collapsed-workspaces';
-const menuPlacement: FloatingOptions = {};
 
 function WorkspaceActions({
   record,
@@ -33,67 +30,70 @@ function WorkspaceActions({
   report(error: unknown): void;
   create(): void;
 }) {
-  const anchor = usePopover(signal, menuPlacement);
-  const rename = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
   return (
-    <div className="workspace-actions">
-      <IconButton
-        id={'workspace-more-' + record.id}
-        ref={anchor.trigger}
-        className="workspace-more"
-        label={t('actionsFor', { name: record.name })}
-        name="ellipsis"
-        aria-haspopup="menu"
-        aria-expanded={false}
-        onClick={() => {
-          if (anchor.isOpen()) anchor.hide();
-          else {
-            anchor.show();
-            rename.current?.focus({ preventScroll: true });
-          }
+    <div className={css['workspace-actions']!}>
+      <Menu
+        open={open}
+        onClose={() => setOpen(false)}
+        autoFocus
+        label={t('workspaceActions')}
+        listClassName={css['workspace-menu']!}
+        anchor={
+          <Button
+            size="sm"
+            id={'workspace-more-' + record.id}
+            className={css['workspace-more']!}
+            label={t('actionsFor', { name: record.name })}
+            icon="ellipsis"
+            aria-haspopup="menu"
+            aria-expanded={open}
+            onClick={() => setOpen(!open)}
+            onKeyDown={(event) => {
+              if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                event.preventDefault();
+                setOpen(true);
+              }
+            }}
+          />
+        }
+        items={[
+          {
+            id: 'rename',
+            label: (
+              <>
+                <Icon name="edit" />
+                {t('rename')}
+              </>
+            ),
+          },
+          {
+            id: 'delete',
+            label: (
+              <>
+                <Icon name="trash" />
+                {t('deleteWorkspace')}
+              </>
+            ),
+            danger: true,
+          },
+        ]}
+        onSelect={(action) => {
+          if (signal.aborted) return;
+          if (action === 'rename') renameWorkspace(record);
+          else void removeWorkspace(record).catch(report);
         }}
       />
-      <IconButton
+      <Button
+        size="sm"
         id={'workspace-new-' + record.id}
         label={t('newIn', { name: record.name })}
-        name="new-chat"
+        icon="new-chat"
         onClick={() => {
-          anchor.hide();
+          setOpen(false);
           create();
         }}
       />
-      <div
-        ref={anchor.panel}
-        className="ui-popover workspace-menu"
-        popover="auto"
-        role="menu"
-        aria-label={t('workspaceActions')}
-      >
-        <Button
-          ref={rename}
-          variant="quiet"
-          role="menuitem"
-          onClick={() => {
-            anchor.hide();
-            if (!signal.aborted) renameWorkspace(record);
-          }}
-        >
-          <Icon name="edit" />
-          {t('rename')}
-        </Button>
-        <Button
-          variant="quiet"
-          role="menuitem"
-          data-danger="true"
-          onClick={() => {
-            anchor.hide();
-            if (!signal.aborted) void removeWorkspace(record).catch(report);
-          }}
-        >
-          <Icon name="trash" />
-          {t('deleteWorkspace')}
-        </Button>
-      </div>
     </div>
   );
 }
@@ -106,6 +106,70 @@ interface WorkspaceBranch {
 
 type Drag = { id: string; target?: string; side?: 'before' | 'after' };
 
+function RenameSession({
+  record,
+  save,
+  close,
+  t,
+  formatError,
+}: Pick<PropsLocale<'conversation'>, 't' | 'formatError'> & {
+  record: SessionSummary;
+  save(id: string, title: string): Promise<void>;
+  close(): void;
+}) {
+  const [title, setTitle] = useState(record.title);
+  const [status, setStatus] = useState<unknown>();
+  const [saving, setSaving] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  const lifetime = useRef<AbortController>(undefined);
+  useEffect(() => {
+    const current = new AbortController();
+    lifetime.current = current;
+    input.current?.select();
+    return () => current.abort();
+  }, []);
+  return (
+    <Modal open title={t('renameConversation')} closeLabel={t('close')} onClose={close}>
+      <form
+        className={css['workspace-form']!}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter' && event.nativeEvent.isComposing) event.preventDefault();
+        }}
+        onSubmit={async (event) => {
+          event.preventDefault();
+          const signal = lifetime.current!.signal;
+          if (signal.aborted || saving) return;
+          setSaving(true);
+          try {
+            await save(record.id, title);
+            if (!signal.aborted) close();
+          } catch (error) {
+            if (!signal.aborted) setStatus(error);
+          } finally {
+            if (!signal.aborted) setSaving(false);
+          }
+        }}
+      >
+        <label>
+          <span>{t('title')}</span>
+          <Input
+            ref={input}
+            name="title"
+            required
+            maxLength={140}
+            value={title}
+            onChange={({ currentTarget }) => setTitle(currentTarget.value)}
+          />
+        </label>
+        <p role="status">{status === undefined ? '' : formatError(status)}</p>
+        <Button type="submit" variant="primary" disabled={saving}>
+          {t('rename')}
+        </Button>
+      </form>
+    </Modal>
+  );
+}
+
 export function sessionNavigation(ctx: Context) {
   const {
     miniSelection: state,
@@ -115,7 +179,6 @@ export function sessionNavigation(ctx: Context) {
     miniLayout: layout,
     miniPages: pages,
   } = ctx;
-  const workspace = workspaceDialogs(ctx, sessionStore.getSnapshot);
   const report = (error: unknown) => ctx.emit('conversation/feedback', error);
   const t = ctx.locale.bind('conversation');
   function selectWorkspace(id: string, draft = false) {
@@ -126,153 +189,67 @@ export function sessionNavigation(ctx: Context) {
     if (draft) ctx.emit('composer/focus');
   }
 
-  const rename = miniDialogs.create<SessionSummary>(
-    { en: en.renameConversation, zh: zh.renameConversation },
-    ctx.miniSlots.bind(
-      (owner: DialogViewProps<SessionSummary>) => ({
-        save: (title: string) => sessionStore.rename(owner.data.id, title),
-      }),
-      function Rename({ data, close, signal, save, t, formatError }) {
-        const [title, setTitle] = useState(data.title);
-        const [status, setStatus] = useState<unknown>();
-        const [saving, setSaving] = useState(false);
-        const input = useRef<HTMLInputElement>(null);
-        useEffect(() => input.current?.select(), []);
-        return (
-          <form
-            className="workspace-form"
-            onSubmit={async (event) => {
-              event.preventDefault();
-              if (signal.aborted || saving) return;
-              setSaving(true);
-              try {
-                await save(title);
-                if (!signal.aborted) close();
-              } catch (error) {
-                if (!signal.aborted) setStatus(error);
-              } finally {
-                if (!signal.aborted) setSaving(false);
-              }
-            }}
-          >
-            <label className="ui-field">
-              <span>{t('title')}</span>
-              <input
-                ref={input}
-                name="title"
-                required
-                maxLength={140}
-                value={title}
-                onChange={({ currentTarget }) => setTitle(currentTarget.value)}
-              />
-            </label>
-            <p className="form-error" role="status">
-              {status === undefined ? '' : formatError(status)}
-            </p>
-            <Button type="submit" variant="primary" disabled={saving}>
-              {t('rename')}
-            </Button>
-          </form>
-        );
-      },
-      'conversation',
-    ),
-  );
-
-  const searches = new WeakMap<AbortSignal, ReturnType<typeof createSearch>>();
-  function createSearch(signal: AbortSignal) {
-    let value: ReadonlyMap<string, SessionSearchResult> = new Map();
-    let request: AbortController | undefined;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const { notify, subscribe } = createNotifier(signal, (error) => ctx.logger.error(error));
-    signal.addEventListener(
-      'abort',
-      () => {
-        clearTimeout(timer);
-        request?.abort();
-      },
-      { once: true },
-    );
-    return {
-      getSnapshot: () => value,
-      subscribe,
-      search(text: string) {
-        clearTimeout(timer);
-        request?.abort();
-        value = new Map();
-        notify();
-        if (signal.aborted || text.trim().length < 2) return;
-        request = new AbortController();
-        const lifetime = AbortSignal.any([signal, request.signal]);
-        timer = setTimeout(() => {
-          void sessionStore.search(text.trim(), lifetime).then(
-            (hits) => {
-              if (!lifetime.aborted) {
-                value = new Map(hits.map((hit) => [hit.id, hit]));
-                notify();
-              }
-            },
-            (error) => {
-              if (!lifetime.aborted) report(error);
-            },
-          );
-        }, 250);
-      },
-    };
-  }
-
-  ctx.miniSlots.register(
-    'sidebar.navigation',
-    ctx.miniSlots.bind(
-      (owner: SlotViewProps) => {
-        let search = searches.get(owner.signal);
-        if (!search) {
-          search = createSearch(owner.signal);
-          searches.set(owner.signal, search);
-        }
-        return {
+  const signal = ctx.fiber.signal;
+  ctx.miniSlots.inject('sidebar.navigation', () =>
+    ctx.miniSlots.register(
+      {
+        name: 'sidebar.navigation',
+        id: 'conversation-navigation',
+        locale: 'conversation',
+        inject: () => ({
           hooks: {
             sessions: sessionStore,
             receipts: sessionStore.receipts,
             workspaces: workspaceStore,
             selection: state,
-            matches: search,
           },
-          search: search.search,
+          searchSessions: (text: string, signal: AbortSignal) => sessionStore.search(text, signal),
           selectWorkspace,
           report,
-          renameWorkspace: workspace.rename,
-          removeWorkspace: workspace.remove,
-          activate(id: string) {
-            if (!owner.signal.aborted) {
-              state.selectConversation(id);
-              pages.open();
-              layout.closeDrawer();
-            }
+          browseWorkspace: (path: string, signal: AbortSignal) => workspaceStore.browse(path, signal),
+          createWorkspace: (path: string) => workspaceStore.create(path),
+          saveWorkspace: (id: string, name: string) => workspaceStore.rename(id, name),
+          saveSession: (id: string, title: string) => sessionStore.rename(id, title),
+          async removeWorkspace(record: WorkspaceRecord) {
+            const count = sessionStore
+              .getSnapshot()
+              .filter((session) => session.workspaceId === record.id).length;
+            if (
+              await miniDialogs.confirm(t('deleteWorkspaceConfirm', { name: record.name, count }), {
+                title: t('deleteWorkspace'),
+                signal,
+              })
+            )
+              await workspaceStore.remove(record.id);
           },
-          rename: rename.open,
+          activate(id: string) {
+            state.selectConversation(id);
+            pages.open();
+            layout.closeDrawer();
+          },
           async remove(item: SessionSummary) {
             if (
               await miniDialogs.confirm(t('deleteConversationConfirm', { name: item.title }), {
                 title: t('deleteConversation'),
-                signal: owner.signal,
+                signal,
               })
             )
               await state.removeConversations([item.id]);
           },
           reorder: (order: string[]) => workspaceStore.reorder(order),
-          addWorkspace: (added: (record: WorkspaceRecord) => void) =>
-            workspace.open(workspaceStore.find(state.selectedWorkspace ?? ''), added),
-          exportSelection: (ids: string[]) => exportSessions(sessionStore, ids, owner.signal),
+          exportSelection: (ids: string[], signal: AbortSignal) => exportSessions(sessionStore, ids, signal),
           async removeSelection(ids: string[]) {
             const confirmed = await miniDialogs.confirm(
               t('deleteConversationsConfirm', { count: ids.length }),
-              { title: t('deleteConversations'), signal: owner.signal },
+              {
+                title: t('deleteConversations'),
+                signal,
+              },
             );
             if (confirmed) await state.removeConversations(ids);
             return confirmed;
           },
-        };
+        }),
       },
       function Navigation({
         signal,
@@ -280,27 +257,28 @@ export function sessionNavigation(ctx: Context) {
         useReceipts,
         useWorkspaces,
         useSelection,
-        useMatches,
-        search: searchQuery,
+        searchSessions,
         selectWorkspace,
         report,
-        renameWorkspace,
+        saveWorkspace,
+        saveSession,
+        browseWorkspace,
+        createWorkspace,
         removeWorkspace,
         activate,
-        rename,
         remove,
         reorder: reorderWorkspaces,
-        addWorkspace,
         exportSelection,
         removeSelection,
         t,
+        formatError,
       }) {
         const sessions = useSessions((value) => value);
         const receipts = useReceipts((value) => value);
         const workspaces = useWorkspaces((value) => value);
         const selectedLocation = useSelection((value) => value);
         const visit = selectedLocation.sessionId;
-        const matches = useMatches((value) => value);
+        const [matches, setMatches] = useState<ReadonlyMap<string, SessionSearchResult>>(new Map());
         const { children, grouped, labels, parents } = workspaceTree(workspaces, sessions);
         const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
         const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(
@@ -309,6 +287,29 @@ export function sessionNavigation(ctx: Context) {
         const [selection, setSelection] = useState<ReadonlySet<string>>();
         const [searching, setSearching] = useState(false);
         const [query, setQuery] = useState('');
+        const [workspaceToAdd, setWorkspaceToAdd] = useState<string>();
+        const [workspaceToRename, setWorkspaceToRename] = useState<WorkspaceRecord>();
+        const [sessionToRename, setSessionToRename] = useState<SessionSummary>();
+        useEffect(() => {
+          setMatches(new Map());
+          if (query.trim().length < 2) return;
+          const request = new AbortController();
+          const lifetime = AbortSignal.any([signal, request.signal]);
+          const timer = setTimeout(() => {
+            void searchSessions(query.trim(), lifetime).then(
+              (hits) => {
+                if (!lifetime.aborted) setMatches(new Map(hits.map((hit) => [hit.id, hit])));
+              },
+              (error) => {
+                if (!lifetime.aborted) report(error);
+              },
+            );
+          }, 250);
+          return () => {
+            clearTimeout(timer);
+            request.abort();
+          };
+        }, [query, signal, searchSessions, report]);
         const [drag, setDrag] = useState<Drag>();
         const search = useRef<HTMLInputElement>(null);
         const searchToggle = useRef<HTMLButtonElement>(null);
@@ -371,14 +372,9 @@ export function sessionNavigation(ctx: Context) {
             .map(({ id }) => id),
         );
 
-        function updateSearch(text: string) {
-          setQuery(text);
-          searchQuery(text);
-        }
-
         function toggleSearch() {
           if (searching) {
-            updateSearch('');
+            setQuery('');
             searchToggle.current?.focus();
           }
           setSearching(!searching);
@@ -405,7 +401,7 @@ export function sessionNavigation(ctx: Context) {
             setSelection(next);
           },
           activate,
-          rename,
+          rename: setSessionToRename,
           remove: (item) => {
             if (!signal.aborted) void remove(item).catch(report);
           },
@@ -436,14 +432,16 @@ export function sessionNavigation(ctx: Context) {
             return (
               <li key={id}>
                 <div
-                  className={'workspace-row ui-list-row' + (drag?.id === id ? ' workspace-dragging' : '')}
+                  className={
+                    css['workspace-row']! + (drag?.id === id ? ` ${css['workspace-dragging']!}` : '')
+                  }
                   data-workspace-id={id}
                   data-drop-side={drag?.target === id ? drag.side : undefined}
                   draggable={!selection && !term}
                   onDragStart={(event) => {
                     if (
                       event.target instanceof Element &&
-                      event.target.closest('.workspace-actions, .tree-button')
+                      event.target.closest(`.${css['workspace-actions']!}, .${css['tree-button']!}`)
                     ) {
                       event.preventDefault();
                       return;
@@ -476,10 +474,11 @@ export function sessionNavigation(ctx: Context) {
                   }}
                   onDragEnd={() => setDrag(undefined)}
                 >
-                  <IconButton
+                  <Button
+                    size="sm"
                     id={'workspace-toggle-' + id}
-                    name="triangle"
-                    className="tree-button"
+                    icon="triangle"
+                    className={css['tree-button']!}
                     label={t(open ? 'collapseWorkspace' : 'expandWorkspace', { name })}
                     aria-expanded={open}
                     onClick={() => {
@@ -490,9 +489,10 @@ export function sessionNavigation(ctx: Context) {
                     }}
                   />
                   <Button
+                    size="sm"
                     id={'workspace-name-' + id}
-                    variant="quiet"
-                    className="workspace-name"
+                    variant="ghost"
+                    className={css['workspace-name']!}
                     title={path}
                     aria-current={current ? 'location' : undefined}
                     onClick={() => {
@@ -501,7 +501,7 @@ export function sessionNavigation(ctx: Context) {
                       selectWorkspace(id);
                     }}
                   >
-                    <Icon name={open ? 'folder-open' : 'folder'} />
+                    <FileTypeIcon path={path} kind={open ? 'folder-open' : 'folder'} />
                     <span>{name}</span>
                     {(labels.get(name) ?? 0) > 1 && (
                       <small>{path.split(/[/\\]/).filter(Boolean).slice(-3).join('/')}</small>
@@ -509,7 +509,7 @@ export function sessionNavigation(ctx: Context) {
                   </Button>
                   <WorkspaceActions
                     record={record}
-                    renameWorkspace={renameWorkspace}
+                    renameWorkspace={setWorkspaceToRename}
                     removeWorkspace={removeWorkspace}
                     t={t}
                     signal={signal}
@@ -524,7 +524,7 @@ export function sessionNavigation(ctx: Context) {
                 {open && (
                   <>
                     <SessionTree children={conversations.children} options={sessionOptions} />
-                    <ul className="workspace-branch">{workspaceList(children)}</ul>
+                    <ul>{workspaceList(children)}</ul>
                   </>
                 )}
               </li>
@@ -533,51 +533,54 @@ export function sessionNavigation(ctx: Context) {
         }
 
         return (
-          <div className="session-navigation">
-            <div className="sidebar-caption">
+          <div className={css['session-navigation']!}>
+            <div className={css['sidebar-caption']!}>
               <span>{t('workspaces')}</span>
-              <div id="workspaceActions">
-                <IconButton
+              <div id="workspaceActions" className={css.workspaceActions!}>
+                <Button
+                  size="sm"
+                  className={css['workspace-control']!}
                   ref={searchToggle}
                   id="searchToggle"
-                  name="search"
+                  icon="search"
                   label={t('searchConversations')}
                   aria-controls="sessionSearch"
                   aria-expanded={searching}
                   onClick={toggleSearch}
                 />
-                <IconButton
+                <Button
+                  size="sm"
+                  className={css['workspace-control']!}
                   id="selectMode"
-                  name="list-checks"
+                  icon="list-checks"
                   label={t('selectConversations')}
                   aria-pressed={Boolean(selection)}
                   onClick={() => setSelection(selection ? undefined : new Set())}
                 />
-                <IconButton
-                  name="plus"
+                <Button
+                  size="sm"
+                  className={css['workspace-control']!}
+                  icon="plus"
                   label={t('addWorkspace')}
                   onClick={() => {
                     if (signal.aborted) return;
-                    addWorkspace((record) => {
-                      if (!signal.aborted) {
-                        revealWorkspace(record.id);
-                        selectWorkspace(record.id);
-                      }
-                    });
+                    setWorkspaceToAdd(
+                      workspaces.find((record) => record.id === selectedLocation.workspaceId)?.path ?? '',
+                    );
                   }}
                 />
               </div>
             </div>
-            <input
+            <Input
               ref={search}
               id="sessionSearch"
-              className="ui-input"
+              className={` ${css.sessionSearch!}`}
               type="search"
               placeholder={t('searchPlaceholder')}
               aria-label={t('searchConversations')}
               hidden={!searching}
               value={query}
-              onChange={({ currentTarget }) => updateSearch(currentTarget.value)}
+              onChange={({ currentTarget }) => setQuery(currentTarget.value)}
               onKeyDown={(event) => {
                 if (event.key === 'Escape') {
                   event.preventDefault();
@@ -585,21 +588,55 @@ export function sessionNavigation(ctx: Context) {
                 }
               }}
             />
-            <nav className="sessions" id="sessions" aria-label={t('conversationTree')}>
-              <ul className="workspace-branch">
+            <nav className={css.sessions!} id="sessions" aria-label={t('conversationTree')}>
+              <ul>
                 {workspaceList(tree)}
                 {unbound.visible.length > 0 && (
                   <li>
-                    <span className="workspace-name">{t('withoutWorkspace')}</span>
+                    <span className={css['workspace-name']!}>{t('withoutWorkspace')}</span>
                     <SessionTree children={unbound.children} options={sessionOptions} />
                   </li>
                 )}
               </ul>
               {!tree.length && !unbound.visible.length && (
-                <p className="hint workspace-empty">{term ? t('noMatches') : t('addWorkspaceHint')}</p>
+                <p className={css['workspace-empty']!}>{term ? t('noMatches') : t('addWorkspaceHint')}</p>
               )}
             </nav>
-            <div id="bulkActions" className="bulk-actions" hidden={!selection}>
+            {workspaceToAdd !== undefined && (
+              <WorkspacePicker
+                path={workspaceToAdd}
+                create={createWorkspace}
+                browse={browseWorkspace}
+                t={t}
+                formatError={formatError}
+                close={() => setWorkspaceToAdd(undefined)}
+                onAdd={(record) => {
+                  revealWorkspace(record.id);
+                  selectWorkspace(record.id);
+                }}
+              />
+            )}
+            {workspaceToRename && (
+              <RenameWorkspace
+                key={workspaceToRename.id}
+                record={workspaceToRename}
+                save={saveWorkspace}
+                close={() => setWorkspaceToRename(undefined)}
+                t={t}
+                formatError={formatError}
+              />
+            )}
+            {sessionToRename && (
+              <RenameSession
+                key={sessionToRename.id}
+                record={sessionToRename}
+                save={saveSession}
+                close={() => setSessionToRename(undefined)}
+                t={t}
+                formatError={formatError}
+              />
+            )}
+            <div id="bulkActions" className={css['bulk-actions']!} hidden={!selection}>
               <span id="selectedCount" aria-live="polite">
                 {t('selectedCount', { count: selected.size })}
               </span>
@@ -611,12 +648,12 @@ export function sessionNavigation(ctx: Context) {
               </Button>
               <Button
                 disabled={!selected.size}
-                onClick={() => void exportSelection([...selected]).catch(report)}
+                onClick={() => void exportSelection([...selected], signal).catch(report)}
               >
                 {t('export')}
               </Button>
               <Button
-                variant="danger"
+                data-danger
                 disabled={!selected.size}
                 onClick={() => {
                   if (signal.aborted) return;
@@ -630,16 +667,14 @@ export function sessionNavigation(ctx: Context) {
               >
                 {t('delete')}
               </Button>
-              <Button variant="quiet" onClick={() => setSelection(undefined)}>
+              <Button variant="ghost" onClick={() => setSelection(undefined)}>
                 {t('cancel')}
               </Button>
             </div>
           </div>
         );
       },
-      'conversation',
     ),
-    { key: 'conversation-navigation' },
   );
 }
 
