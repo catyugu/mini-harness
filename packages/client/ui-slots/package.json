@@ -5,9 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./sdk/ui-slots": "./src/index.ts",
-    "./browser/common": "./src/browser/common.ts",
-    "./browser/core": "./src/browser/registry.ts"
+    "./sdk/ui-slots": "./src/index.ts"
   },
   "dependencies": {
     "react": "19.3.1",

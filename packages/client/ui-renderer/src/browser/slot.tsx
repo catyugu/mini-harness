@@ -11,8 +11,8 @@ import {
 } from 'react';
 import { SessionProvider, SessionScope, ViewScope, useViewSignal } from './composition.ts';
 import { injectProps, observableHook } from './sources.ts';
-import type { SlotCore } from '@mini-harness/ui-slots/browser/core';
 import type {
+  SlotCore,
   FactoryComponentPropsOf,
   FactoryInput,
   FactoryName,

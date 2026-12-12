@@ -4,6 +4,8 @@ import type { LocalizedText } from '@mini-harness/plugin-api/descriptor';
 import type { Observable } from '@mini-harness/ui-runtime';
 import type { FactoryKit, ChainName, OrdinaryName, InjectArgs } from './browser/composition-types.ts';
 export type { Observable } from '@mini-harness/ui-runtime';
+export { en, zh, errorKeys } from './browser/common.ts';
+export { SlotCore } from './browser/registry.ts';
 
 /** Plugins declare the data and composition semantics of the positions they own. */
 export interface SlotMap {
