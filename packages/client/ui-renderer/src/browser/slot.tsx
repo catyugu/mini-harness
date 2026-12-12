@@ -3,11 +3,10 @@ import {
   useContext,
   useMemo,
   useSyncExternalStore,
-  type ReactElement,
   type ReactNode,
 } from 'react';
 import { ChildSlots, useViewSignal } from './composition.ts';
-import type { SlotOutlet, SlotView, SlotViewProps } from '@mini-harness/ui-slots/browser/api';
+import type { RenderSlotOptions, SlotOutlet, SlotView, SlotViewProps } from '@mini-harness/ui-slots/browser/api';
 
 export class ViewBoundary extends Component<
   { children: ReactNode; fallback?: ReactNode },
@@ -60,11 +59,7 @@ export function Slot<P extends object = SlotViewProps>({
 }: {
   outlet: SlotOutlet<P, unknown>;
   owner?: Omit<P, 'signal'>;
-  entryKey?: string | readonly string[];
-  signal?: AbortSignal;
-  fallback?: ReactNode;
-  place?(items: readonly ReactElement[]): ReactNode;
-}) {
+} & RenderSlotOptions) {
   const permitted = useContext(ChildSlots);
   const children = typeof permitted?.children === 'function' ? permitted.children() : permitted?.children;
   if (children && !children.includes(outlet.name)) throw new Error('Undeclared child slot: ' + outlet.name);

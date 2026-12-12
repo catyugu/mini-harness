@@ -15,6 +15,8 @@ import type {
   LocaleFace,
   LocaleNamespace,
   PropsLocale,
+  PropsRenderSlots,
+  RenderSlot,
   SnapshotSelector,
   ObservableSource,
   SlotChildren,
@@ -50,8 +52,9 @@ export function bindSnapshot<T>(source: ObservableSource<T>): SnapshotSelector<T
 /** Acquire injected business resources only after a view commits. */
 export function bindView<P extends object, I extends Injection, N extends LocaleNamespace>(
   inject: (props: P, viewSignal: AbortSignal) => I,
-  View: ComponentType<P & BoundProps<I> & PropsLocale<N>>,
+  View: ComponentType<P & BoundProps<I> & PropsLocale<N> & PropsRenderSlots>,
   locale: { face: LocaleFace; namespace: N },
+  renderSlot: RenderSlot,
   children?: SlotChildren,
 ): ComponentType<P> {
   const translate = locale.face.bind(locale.namespace);
@@ -92,6 +95,7 @@ export function bindView<P extends object, I extends Injection, N extends Locale
       ...bound.owner,
       signal: bound.signal,
       ...values,
+      renderSlot,
       t: translate,
       text,
       formatError,
@@ -99,7 +103,7 @@ export function bindView<P extends object, I extends Injection, N extends Locale
     };
     for (const [name, source] of Object.entries(hooks))
       props['use' + name[0]!.toUpperCase() + name.slice(1)] = bindSnapshot(source);
-    const element = createElement(View, props as P & BoundProps<I> & PropsLocale<N>);
+    const element = createElement(View, props as P & BoundProps<I> & PropsLocale<N> & PropsRenderSlots);
     return composition ? <ChildSlots value={composition}>{element}</ChildSlots> : element;
   });
 }

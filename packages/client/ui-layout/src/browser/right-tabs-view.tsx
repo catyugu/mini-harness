@@ -1,9 +1,7 @@
-import { Slot } from '@mini-harness/ui-renderer/browser/slot';
 import { useLayoutEffect, useRef } from 'react';
 import { Button, Icon, IconButton } from '@mini-harness/ui-components';
 import type { PanelView } from './right-tabs.ts';
-import type { PropsLocale, SlotOutlet, SlotViewProps } from '@mini-harness/ui-slots/browser/api';
-import type { RightTabViewProps, RightTabTitleProps } from './api.ts';
+import type { PropsLocale, RenderSlot } from '@mini-harness/ui-slots/browser/api';
 type PanelProps = Pick<PropsLocale<'layout'>, 't' | 'text'> & {
   state: PanelView;
   select(id?: string): void;
@@ -18,8 +16,8 @@ export function RightTabsHeader({
   closePanel,
   t,
   text,
-  outlet,
-}: PanelProps & { outlet: SlotOutlet<SlotViewProps & RightTabTitleProps<unknown>> }) {
+  renderSlot,
+}: PanelProps & { renderSlot: RenderSlot }) {
   const list = useRef<HTMLDivElement>(null);
   const seenFocus = useRef(state.focus);
   const active = useRef<HTMLButtonElement>(null);
@@ -102,12 +100,10 @@ export function RightTabsHeader({
                 tabIndex={selected || (!state.active && index === 0) ? 0 : -1}
                 onClick={() => select(id)}
               >
-                <Slot
-                  outlet={outlet}
-                  entryKey={type}
-                  owner={{ data, title: text(title) }}
-                  fallback={text(title)}
-                />
+                {renderSlot('panel.tab.title', { data, title: text(title) }, {
+                  entryKey: type,
+                  fallback: text(title),
+                })}
               </Button>
               <IconButton
                 id={id + '-close'}
@@ -139,12 +135,12 @@ export function RightTabsHeader({
 
 export function RightTabsBody({
   state,
-  outlet,
+  renderSlot,
   t,
   text,
 }: Pick<PropsLocale<'layout'>, 't' | 'text'> & {
   state: PanelView;
-  outlet: SlotOutlet<SlotViewProps & Omit<RightTabViewProps<unknown>, 'signal'>>;
+  renderSlot: RenderSlot;
 }) {
   return (
     <div id="inspectorContent" className="right-content">
@@ -174,13 +170,11 @@ export function RightTabsBody({
                 aria-labelledby={id + '-select'}
                 hidden={state.active !== id}
               >
-                <Slot
-                  outlet={outlet}
-                  entryKey={type}
-                  signal={signal}
-                  owner={{ data, scope: state.scope!, active: state.open && state.active === id }}
-                  fallback={<p role="alert">{t('tabError')}</p>}
-                />
+                {renderSlot('panel.tab', { data, scope: state.scope!, active: state.open && state.active === id }, {
+                  entryKey: type,
+                  signal,
+                  fallback: <p role="alert">{t('tabError')}</p>,
+                })}
               </section>
             ),
         )}

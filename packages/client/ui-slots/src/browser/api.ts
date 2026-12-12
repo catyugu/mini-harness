@@ -1,4 +1,4 @@
-import type { ComponentType } from 'react';
+import type { ComponentType, ReactElement, ReactNode } from 'react';
 import type { en } from './common.ts';
 import type { LocalizedText } from '@mini-harness/plugin-api/descriptor';
 import type { Observable } from '@mini-harness/ui-runtime/observable';
@@ -26,7 +26,7 @@ export interface SlotView<P extends object = SlotViewProps, M = never> {
 export interface SlotOutlet<P extends object = SlotViewProps, M = never>
   extends Observable<readonly SlotView<P, M>[]> {
   readonly name: SlotName;
-  readonly kind: SlotKind;
+  readonly kind: SlotKind | undefined;
 }
 export type SlotOptions<N extends SlotName = SlotName> = {
   children?: SlotChildren;
@@ -35,6 +35,23 @@ export type SlotOptions<N extends SlotName = SlotName> = {
   /** Lower priority wins within a cell. Equal priorities conflict. */
   priority?: number;
 } & (SlotMap[N]['kind'] extends 'keyed' ? { key: string } : { key?: string });
+
+export interface RenderSlotOptions {
+  entryKey?: string | readonly string[];
+  signal?: AbortSignal;
+  fallback?: ReactNode;
+  place?(items: readonly ReactElement[]): ReactNode;
+}
+
+export type RenderSlot = <N extends SlotName>(
+  name: N,
+  owner: Omit<SlotViewProps & SlotOwnerProps<N>, 'signal'>,
+  options?: RenderSlotOptions,
+) => ReactNode;
+
+export interface PropsRenderSlots {
+  renderSlot: RenderSlot;
+}
 
 export type SnapshotSelector<T> = <S>(select: (snapshot: T) => S) => S;
 export type ObservableSource<T> = Observable<T> | (() => Observable<T>);
@@ -93,7 +110,7 @@ declare module 'mini-harness/cordis' {
       /** Bindings own injected resources; the second argument supplies the stable view lifetime. */
       bind<P extends object, I extends Injection, N extends LocaleNamespace>(
         inject: (owner: P, viewSignal: AbortSignal) => I,
-        View: ComponentType<P & BoundProps<I> & PropsLocale<N>>,
+        View: ComponentType<P & BoundProps<I> & PropsLocale<N> & PropsRenderSlots>,
         namespace: N,
         children?: SlotChildren,
       ): ComponentType<P>;

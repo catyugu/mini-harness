@@ -1,7 +1,6 @@
 import './frame.css';
 import './responsive.css';
 import './panels.css';
-import { Slot } from '@mini-harness/ui-renderer/browser/slot';
 import { useLayoutEffect, useRef, type ComponentType, type CSSProperties } from 'react';
 import { Button, IconButton, ModalDialog, OverflowActions } from '@mini-harness/ui-components';
 import type { LocalizedText } from '@mini-harness/plugin-api/descriptor';
@@ -31,15 +30,15 @@ function setup(ctx: Context) {
   const tabs = createRightTabs((focus): void => layout.panelChanged(focus), ctx);
   const layout = createLayout(tabs, ctx.fiber.signal, (error) => ctx.logger.error(error));
   const slotRegistry = ctx.miniSlots;
-  const sidebarPrimary = slotRegistry.declare('sidebar.primary', 'list');
-  const sidebarActions = slotRegistry.declare('sidebar.actions', 'list');
-  const navigation = slotRegistry.declare('sidebar.navigation', 'list');
-  const sidebarFooter = slotRegistry.declare('sidebar.footer', 'list');
-  const headerActions = slotRegistry.declare('header.actions', 'list');
-  const headerContext = slotRegistry.declare('header.context', 'list');
-  const headerTitle = slotRegistry.declare('header.title', 'single');
+  slotRegistry.declare('sidebar.primary', 'list');
+  slotRegistry.declare('sidebar.actions', 'list');
+  slotRegistry.declare('sidebar.navigation', 'list');
+  slotRegistry.declare('sidebar.footer', 'list');
+  slotRegistry.declare('header.actions', 'list');
+  slotRegistry.declare('header.context', 'list');
+  slotRegistry.declare('header.title', 'single');
   const mainOutlet = slotRegistry.declare('main', 'keyed');
-  const dialogOutlet = slotRegistry.declare('dialog.root', 'list');
+  slotRegistry.declare('dialog.root', 'list');
   let active: string | undefined;
   const { subscribe, notify } = createNotifier(ctx.fiber.signal, (error) => ctx.logger.error(error));
   const hasPage = (id: string) => mainOutlet.getSnapshot().some((view) => view.key === id);
@@ -220,19 +219,6 @@ function setup(ctx: Context) {
         frame: layout,
         tabs,
       },
-      outlets: {
-        sidebarPrimary,
-        sidebarActions,
-        navigation,
-        sidebarFooter,
-        headerTitle,
-        headerActions,
-        headerContext,
-        mainOutlet,
-        dialogOutlet,
-        tabs: tabs.outlet,
-        tabTitles: tabs.titleOutlet,
-      },
       focus: layout.focus,
       keydown: layout.keydown,
       sidebarHandle: layout.handle('sidebar'),
@@ -251,7 +237,7 @@ function setup(ctx: Context) {
       useMain,
       useFrame,
       useTabs,
-      outlets,
+      renderSlot,
       focus,
       keydown,
       sidebarHandle,
@@ -338,16 +324,16 @@ function setup(ctx: Context) {
               />
             </div>
             <div id="sidebarPrimary">
-              <Slot outlet={outlets.sidebarPrimary} />
+              {renderSlot('sidebar.primary', {})}
             </div>
             <div id="sidebarExtensions">
-              <Slot outlet={outlets.sidebarActions} />
+              {renderSlot('sidebar.actions', {})}
             </div>
             <div id="navigationSlot">
-              <Slot outlet={outlets.navigation} />
+              {renderSlot('sidebar.navigation', {})}
             </div>
             <div className="sidebar-bottom" id="sidebarFooter">
-              <Slot outlet={outlets.sidebarFooter} />
+              {renderSlot('sidebar.footer', {})}
             </div>
           </aside>
           <button
@@ -370,14 +356,13 @@ function setup(ctx: Context) {
                 onClick={toggleSidebar}
               />
               <div className="title-block" id="titleBlock" hidden={active !== undefined}>
-                <Slot outlet={outlets.headerTitle} />
+                {renderSlot('header.title', {})}
                 <div className="header-meta" id="headerMeta">
                   <div className="header-context" id="headerContext">
-                    <Slot outlet={outlets.headerContext} />
+                    {renderSlot('header.context', {})}
                   </div>
-                  <Slot
-                    outlet={outlets.headerActions}
-                    place={(actions) => (
+                  {renderSlot('header.actions', {}, {
+                    place: (actions) => (
                       <OverflowActions
                         id="headerActions"
                         label={t('moreConversationControls')}
@@ -385,8 +370,8 @@ function setup(ctx: Context) {
                         available={headerWidth}
                         actions={actions}
                       />
-                    )}
-                  />
+                    ),
+                  })}
                 </div>
               </div>
               <IconButton
@@ -402,17 +387,13 @@ function setup(ctx: Context) {
             </header>
             <div id="mainSlot" data-page={active === undefined ? undefined : ''}>
               <div className="main-layer" hidden={active !== undefined}>
-                <Slot
-                  outlet={outlets.mainOutlet}
-                  entryKey={MAIN_CONVERSATION_KEY}
-                  owner={{ active: active === undefined }}
-                />
+                {renderSlot('main', { active: active === undefined }, { entryKey: MAIN_CONVERSATION_KEY })}
               </div>
               {main
                 .filter(({ key }) => key !== MAIN_CONVERSATION_KEY)
                 .map(({ key }) => (
                   <div className="main-layer" key={key} hidden={active !== key}>
-                    <Slot outlet={outlets.mainOutlet} entryKey={key} owner={{ active: active === key }} />
+                    {renderSlot('main', { active: active === key }, { entryKey: key })}
                   </div>
                 ))}
             </div>
@@ -441,17 +422,17 @@ function setup(ctx: Context) {
             />
             <RightTabsHeader
               state={panel}
-              outlet={outlets.tabTitles}
+              renderSlot={renderSlot}
               select={selectTab}
               closeTab={closeTab}
               closePanel={closePanel}
               t={t}
               text={text}
             />
-            <RightTabsBody state={panel} outlet={outlets.tabs} t={t} text={text} />
+            <RightTabsBody state={panel} renderSlot={renderSlot} t={t} text={text} />
           </aside>
           <div id="dialogSlot">
-            <Slot outlet={outlets.dialogOutlet} />
+            {renderSlot('dialog.root', {})}
           </div>
         </div>
       );

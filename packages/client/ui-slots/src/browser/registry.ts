@@ -25,16 +25,6 @@ type Entry = {
 };
 type Selected = SlotView<SlotViewProps, unknown>;
 
-interface Declaration {
-  outlet: SlotOutlet<SlotViewProps, unknown>;
-  update(entries: readonly Entry[]): void;
-}
-
-interface SlotRecord {
-  entries: readonly Entry[];
-  owner?: Declaration;
-}
-
 /** One ledger; single slots have one cell, list and keyed slots have one cell per key. */
 function select(entries: readonly Entry[], kind: SlotKind | undefined) {
   const cells = new Map<SlotKey, number>();
@@ -50,73 +40,100 @@ function select(entries: readonly Entry[], kind: SlotKind | undefined) {
   return winners.sort((a, b) => a.order - b.order);
 }
 
-/** Registry core: no renderer or Cordis runtime. Callers own the returned disposers. */
+class SlotRecord implements SlotOutlet<SlotViewProps, unknown> {
+  declaration?: { kind: SlotKind };
+  entries: readonly Entry[] = [];
+  private snapshot: readonly Selected[] = [];
+  private readonly active = new Map<Entry, { view: Selected; lifetime: AbortController }>();
+  private readonly notify: () => void;
+  readonly subscribe: ReturnType<typeof createNotifier>['subscribe'];
+
+  constructor(
+    readonly name: SlotName,
+    signal: AbortSignal,
+    report: (error: unknown) => void,
+    private readonly nextId: () => number,
+  ) {
+    const { subscribe, notify } = createNotifier(signal, report);
+    this.subscribe = subscribe;
+    this.notify = notify;
+  }
+
+  get kind() {
+    return this.declaration?.kind;
+  }
+
+  getSnapshot = () => this.snapshot;
+
+  update(entries: readonly Entry[]) {
+    for (const [entry, instance] of this.active) {
+      if (entries.includes(entry)) continue;
+      instance.lifetime.abort();
+      this.active.delete(entry);
+    }
+    const next = entries.map((entry) => {
+      const previous = this.active.get(entry);
+      if (previous) return previous.view;
+      const lifetime = new AbortController();
+      const { View, cell, children, metadata } = entry;
+      const view = {
+        id: this.nextId(),
+        key: typeof cell === 'string' ? cell : '',
+        View,
+        signal: lifetime.signal,
+        children,
+        ...(metadata === undefined ? {} : { metadata }),
+      };
+      this.active.set(entry, { view, lifetime });
+      return view;
+    });
+    if (next.length === this.snapshot.length && next.every((view, index) => view === this.snapshot[index])) return;
+    this.snapshot = next;
+    this.notify();
+  }
+
+  replace(entries: readonly Entry[]) {
+    const selected = select(entries, this.kind);
+    this.entries = entries;
+    if (this.declaration) this.update(selected);
+  }
+}
+
+/** Stable per-name sources outlive declarations; only selected view lifetimes are revoked. */
 export class SlotCore {
   private readonly records = new Map<SlotName, SlotRecord>();
   private nextId = 0;
 
-  declare<N extends SlotName>(name: N, kind: SlotMap[N]['kind'], report: (error: unknown) => void) {
-    const record: SlotRecord = this.records.get(name) ?? { entries: [] };
-    if (record.owner) throw new Error('Duplicate slot owner: ' + name);
+  constructor(
+    private readonly signal: AbortSignal,
+    private readonly report: (error: unknown) => void,
+  ) {}
+
+  private record(name: SlotName) {
+    let record = this.records.get(name);
+    if (!record) {
+      record = new SlotRecord(name, this.signal, this.report, () => this.nextId++);
+      this.records.set(name, record);
+    }
+    return record;
+  }
+
+  declare<N extends SlotName>(name: N, kind: SlotMap[N]['kind']) {
+    const record = this.record(name);
+    if (record.declaration) throw new Error('Duplicate slot owner: ' + name);
     const selected = select(record.entries, kind);
-    const active = new Map<Entry, { view: Selected; lifetime: AbortController }>();
-    const lifetime = new AbortController();
-    const { subscribe, notify } = createNotifier(lifetime.signal, report);
-    let snapshot: readonly Selected[] = [];
-    const outlet = {
-      name,
-      kind,
-      getSnapshot: () => snapshot,
-      subscribe,
-    };
-    const owner: Declaration = {
-      outlet,
-      update: (entries) => {
-        for (const [entry, instance] of active) {
-          if (entries.includes(entry)) continue;
-          instance.lifetime.abort();
-          active.delete(entry);
-        }
-        const next = entries.map((entry) => {
-          const previous = active.get(entry);
-          if (previous) return previous.view;
-          const lifetime = new AbortController();
-          const { View, cell, children, metadata } = entry;
-          const view = {
-            id: this.nextId++,
-            key: typeof cell === 'string' ? cell : '',
-            View,
-            signal: lifetime.signal,
-            children,
-            ...(metadata === undefined ? {} : { metadata }),
-          };
-          active.set(entry, { view, lifetime });
-          return view;
-        });
-        if (next.length === snapshot.length && next.every((view, index) => view === snapshot[index])) return;
-        snapshot = next;
-        notify();
-      },
-    };
-    record.owner = owner;
-    this.records.set(name, record);
-    owner.update(selected);
-    return {
-      outlet: outlet as SlotOutlet<SlotViewProps & SlotOwnerProps<N>, SlotMetadata<N>>,
-      dispose: () => {
-        if (record.owner !== owner) return;
-        delete record.owner;
-        if (!record.entries.length) this.records.delete(name);
-        owner.update([]);
-        lifetime.abort();
-      },
+    const declaration = { kind };
+    record.declaration = declaration;
+    record.update(selected);
+    return () => {
+      if (record.declaration !== declaration) return;
+      delete record.declaration;
+      record.update([]);
     };
   }
 
   outlet<N extends SlotName>(name: N): SlotOutlet<SlotViewProps & SlotOwnerProps<N>, SlotMetadata<N>> {
-    const outlet = this.records.get(name)?.owner?.outlet;
-    if (!outlet) throw new Error('Undeclared slot: ' + name);
-    return outlet as SlotOutlet<SlotViewProps & SlotOwnerProps<N>, SlotMetadata<N>>;
+    return this.record(name) as SlotOutlet<SlotViewProps & SlotOwnerProps<N>, SlotMetadata<N>>;
   }
 
   register<N extends SlotName>(
@@ -126,7 +143,7 @@ export class SlotCore {
   ) {
     if (typeof View !== 'function' && (!View || typeof View !== 'object' || !('$$typeof' in View)))
       throw new Error('Invalid slot component: ' + name);
-    const record: SlotRecord = this.records.get(name) ?? { entries: [] };
+    const record = this.record(name);
     const entry: Entry = {
       View: View as View,
       cell: option?.key ?? (View as View),
@@ -135,17 +152,9 @@ export class SlotCore {
       children: option?.children ?? [],
       ...(option?.metadata === undefined ? {} : { metadata: option.metadata }),
     };
-    const publish = (entries: readonly Entry[]) => {
-      const selected = select(entries, record.owner?.outlet.kind);
-      record.entries = entries;
-      record.owner?.update(selected);
-    };
-    publish([...record.entries, entry]);
-    this.records.set(name, record);
+    record.replace([...record.entries, entry]);
     return () => {
-      if (!record.entries.includes(entry)) return;
-      publish(record.entries.filter((item) => item !== entry));
-      if (!record.entries.length && !record.owner) this.records.delete(name);
+      if (record.entries.includes(entry)) record.replace(record.entries.filter((item) => item !== entry));
     };
   }
 }

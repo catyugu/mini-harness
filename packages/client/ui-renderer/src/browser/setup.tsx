@@ -4,7 +4,7 @@ import { SlotRegistry } from './renderer.ts';
 import { Slot } from './slot.tsx';
 
 function setup(ctx: Context) {
-  const registry = new SlotRegistry();
+  const registry = new SlotRegistry(ctx);
   ctx.provide('miniSlots', Service.track(registry));
   const outlet = ctx.miniSlots.declare('app.root', 'single');
   const report = (error: unknown) => {

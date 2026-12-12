@@ -708,9 +708,6 @@ importers:
       '@mini-harness/ui-components':
         specifier: workspace:*
         version: link:../ui-components
-      '@mini-harness/ui-renderer':
-        specifier: workspace:*
-        version: link:../ui-renderer
       "@mini-harness/ui-runtime":
         specifier: workspace:*
         version: link:../ui-runtime

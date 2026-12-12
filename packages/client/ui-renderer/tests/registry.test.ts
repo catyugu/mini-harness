@@ -18,7 +18,7 @@ function ViewC() {
 
 function setup() {
   const ctx = new Context();
-  ctx.provide('miniSlots', Service.track(new SlotRegistry()));
+  ctx.provide('miniSlots', Service.track(new SlotRegistry(ctx)));
   return ctx;
 }
 
@@ -30,9 +30,11 @@ test('slot contributions survive replacement of their outlet owner and follow th
   await contributor;
   const remove = ctx.miniSlots.register('sidebar.actions', ViewB, { order: 5 });
 
-  let outlet!: SlotOutlet;
+  const outlet: SlotOutlet = ctx.miniSlots.outlet('sidebar.actions');
+  const seen: number[] = [];
+  const unsubscribe = outlet.subscribe(() => seen.push(outlet.getSnapshot().length));
   const owner = ctx.inject(['miniSlots'], (caller) => {
-    outlet = caller.miniSlots.declare('sidebar.actions', 'list');
+    assert.equal(caller.miniSlots.declare('sidebar.actions', 'list'), outlet);
   });
   await owner;
   const selected = outlet.getSnapshot();
@@ -45,6 +47,9 @@ test('slot contributions survive replacement of their outlet owner and follow th
   assert.ok(selected.every(({ signal }) => signal.aborted));
 
   const replacement = ctx.miniSlots.declare('sidebar.actions', 'list');
+  assert.equal(replacement, outlet);
+  assert.deepEqual(seen, [2, 0, 2]);
+  unsubscribe();
   assert.deepEqual(
     replacement.getSnapshot().map(({ View }) => View),
     [ViewB, ViewA],

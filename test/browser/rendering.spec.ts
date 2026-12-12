@@ -179,6 +179,7 @@ test('binds committed views, selects snapshots and inherits child slot lifetimes
             formatError: String,
           },
         },
+        () => null,
       );
       function Pending(): never {
         throw new Promise(() => {});
