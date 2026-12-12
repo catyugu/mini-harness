@@ -296,8 +296,13 @@ test('the composer can queue, stop and interrupt responses without mixing their 
     const setMode = async (value: 'queue' | 'interrupt') => {
       await page.getByRole('button', { name: 'Settings', exact: true }).click();
       await settingsSection(page, 'General').click();
-      const mode = page.getByRole('combobox', { name: 'Message sending mode' });
-      await mode.selectOption(value);
+      const mode = page.getByRole('button', { name: /^Message sending mode:/ });
+      await mode.click();
+      await page
+        .getByRole('listbox', { name: 'Message sending mode' })
+        .getByRole('option', { name: new RegExp('^' + value + ')
+        .click();, 'i') })
+        .click();
       await expect(mode).toBeEnabled();
       await page.getByRole('button', { name: 'Close settings' }).click();
     };
@@ -465,8 +470,13 @@ test('accepted steering is visible once in history and clearing the queue preser
     const mode = async (value: 'steer' | 'queue') => {
       await page.getByRole('button', { name: 'Settings', exact: true }).click();
       await settingsSection(page, 'General').click();
-      const setting = page.getByRole('combobox', { name: 'Message sending mode' });
-      await setting.selectOption(value);
+      const setting = page.getByRole('button', { name: /^Message sending mode:/ });
+      await setting.click();
+      await page
+        .getByRole('listbox', { name: 'Message sending mode' })
+        .getByRole('option', { name: new RegExp('^' + value + ')
+        .click();, 'i') })
+        .click();
       await expect(setting).toBeEnabled();
       await page.getByRole('button', { name: 'Close settings' }).click();
     };

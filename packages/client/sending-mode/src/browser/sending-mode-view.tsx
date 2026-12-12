@@ -17,7 +17,6 @@ export function registerSendingModeView(ctx: Context) {
         <SelectField
           formatError={formatError}
           signal={signal}
-          name="messageMode"
           value={state.config.messageMode}
           label={t('messageMode')}
           description={t('description')}

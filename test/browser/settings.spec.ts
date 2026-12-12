@@ -14,7 +14,7 @@ test('settings apply theme and context defaults and restore them after reload', 
   await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
   await openApp(page, host);
   const dialog = page.getByRole('dialog', { name: 'Settings' });
-  const theme = dialog.getByRole('combobox', { name: 'Theme', exact: true });
+  const theme = dialog.getByRole('button', { name: /^Theme:/ });
   const openSettings = async () => {
     await page.getByRole('button', { name: 'Toggle navigation' }).click();
     await page.getByRole('button', { name: 'Settings', exact: true }).click();
@@ -31,7 +31,16 @@ test('settings apply theme and context defaults and restore them after reload', 
   await expect(close).toBeFocused();
   await settingsSection(page, 'General').click();
   await expect(page.locator('html')).toHaveCSS('color-scheme', 'dark');
-  await theme.selectOption('light');
+  await theme.focus();
+  await page.keyboard.press('ArrowDown');
+  const options = dialog.getByRole('listbox', { name: 'Theme' });
+  await expect(options).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(options).toBeHidden();
+  await expect(dialog).toBeVisible();
+  await expect(theme).toBeFocused();
+  await theme.click();
+  await options.getByRole('option', { name: 'Light', exact: true }).click();
   await expect(page.locator('html')).toHaveCSS('color-scheme', 'light');
   await expect(theme).toBeEnabled();
   await dialog.getByRole('button', { name: 'All settings' }).click();

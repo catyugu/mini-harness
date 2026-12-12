@@ -35,7 +35,6 @@ function setup(ctx: Context) {
         <SelectField
           formatError={formatError}
           signal={signal}
-          name="language"
           value={active}
           save={select}
           label={t('language')}

@@ -30,7 +30,6 @@ function setup(ctx: Context) {
         <SelectField
           formatError={formatError}
           signal={signal}
-          name="appearance"
           value={state.config.appearance}
           save={(appearance) => save(appearance, state.version)}
           label={t('theme')}

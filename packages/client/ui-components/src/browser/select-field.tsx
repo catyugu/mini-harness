@@ -1,8 +1,8 @@
 import { useState } from 'react';
+import { ChoicePicker } from './choice-view.tsx';
 
 export function SelectField<T extends string>({
   signal,
-  name,
   value,
   save,
   label,
@@ -13,7 +13,6 @@ export function SelectField<T extends string>({
   formatError,
 }: {
   signal: AbortSignal;
-  name: string;
   value: T;
   save(value: T): Promise<unknown>;
   label: string;
@@ -25,13 +24,12 @@ export function SelectField<T extends string>({
 }) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<unknown>();
-  async function select(next: string) {
-    const option = options.find((item) => item.value === next);
-    if (!option || option.value === value || pending || signal.aborted) return;
+  async function select(next: T) {
+    if (next === value || pending || signal.aborted) return;
     setPending(true);
     setError(undefined);
     try {
-      await save(option.value);
+      await save(next);
     } catch (failure) {
       if (!signal.aborted) setError(failure);
     } finally {
@@ -40,26 +38,21 @@ export function SelectField<T extends string>({
   }
   return (
     <div>
-      <label className="ui-field ui-field-wide">
+      <div className="ui-field ui-field-wide" aria-busy={pending || undefined}>
         <span>
           <strong>{label}</strong>
           {description && <small>{description}</small>}
         </span>
-        <select
-          name={name}
-          aria-label={label}
+        <ChoicePicker
+          signal={signal}
+          label={label}
+          choices={options}
           value={value}
-          disabled={pending || disabled}
-          aria-busy={pending || undefined}
-          onChange={({ currentTarget }) => void select(currentTarget.value)}
-        >
-          {options.map(({ value, label }) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
-        </select>
-      </label>
+          disabled={pending || disabled === true}
+          variant="secondary"
+          onSelect={select}
+        />
+      </div>
       {reason ? <p className="hint">{formatError(reason)}</p> : null}
       <p className="hint form-error" role="alert">
         {error ? formatError(error) : null}

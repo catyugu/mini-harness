@@ -14,7 +14,9 @@ export function ChoicePicker<T extends string | null>({
   onSelect,
   signal,
   triggerContent,
-  unavailableLabel,
+  unavailableLabel = label,
+  disabled = false,
+  variant = 'quiet',
 }: {
   label: string;
   choices: readonly { value: T; label: string }[];
@@ -22,7 +24,9 @@ export function ChoicePicker<T extends string | null>({
   onSelect(value: T): void;
   signal: AbortSignal;
   triggerContent?: ReactNode;
-  unavailableLabel: string;
+  unavailableLabel?: string;
+  disabled?: boolean;
+  variant?: 'quiet' | 'secondary';
 }) {
   const id = useId();
   const { trigger, panel, isOpen, show, hide } = usePopover(signal, placement);
@@ -30,7 +34,7 @@ export function ChoicePicker<T extends string | null>({
   const text = value === undefined ? unavailableLabel : (choices[index]?.label ?? label);
   const title = label + ': ' + text;
   const hidden = choices.length === 0;
-  const disabled = value === undefined;
+  const unavailable = disabled || value === undefined;
   function focusSelection() {
     const selected = panel.current?.querySelector<HTMLButtonElement>('[aria-selected="true"]');
     (selected ?? panel.current?.querySelector<HTMLButtonElement>('[role="option"]'))?.focus();
@@ -40,14 +44,14 @@ export function ChoicePicker<T extends string | null>({
     focusSelection();
   }
   useLayoutEffect(() => {
-    if (hidden || disabled) hide();
+    if (hidden || unavailable) hide();
     else if (isOpen()) focusSelection();
-  }, [hidden, disabled, index, value]);
+  }, [hidden, unavailable, index, value]);
 
   const triggerEvents = {
     ref: trigger,
     title,
-    disabled,
+    disabled: unavailable,
     'aria-label': title,
     'aria-haspopup': 'listbox' as const,
     'aria-controls': id,
@@ -61,8 +65,8 @@ export function ChoicePicker<T extends string | null>({
   return (
     <div className="ui-row" hidden={hidden}>
       {triggerContent === undefined ? (
-        <Button variant="quiet" className="ui-choice-trigger" {...triggerEvents}>
-          {text}
+        <Button variant={variant} className="ui-choice-trigger" {...triggerEvents}>
+          <span className="ui-truncate">{text}</span>
           <Icon name="chevron" />
         </Button>
       ) : (

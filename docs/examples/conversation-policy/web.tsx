@@ -29,7 +29,6 @@ export function apply(ctx: Context) {
         return (
           <SelectField
             signal={signal}
-            name="mode"
             label={t('label')}
             value={state.config.mode}
             disabled={!state.editable}
