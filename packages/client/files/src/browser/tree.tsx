@@ -1,4 +1,4 @@
-import { Fragment, type ReactNode } from 'react';
+import { Fragment, type ComponentType, type ReactNode } from 'react';
 import type { Context } from 'mini-harness/cordis';
 import type { ResourceProvider } from '@mini-harness/ui-runtime/resource';
 import { Button, FileTypeIcon, Icon } from '@mini-harness/ui-components';
@@ -19,6 +19,11 @@ declare module '@mini-harness/ui-slots/browser/api' {
   }
 }
 
+interface DirectoryRowsProps extends DirectoryProps {
+  signal: AbortSignal;
+  Accessory: ComponentType<{ entry: FileEntry }>;
+}
+
 function EmptyAccessory() {
   return null;
 }
@@ -28,7 +33,7 @@ export function registerDirectoryRows(
   directories: ResourceProvider<DirectoryResource, FileEntry[]>,
 ) {
   const Rows = ctx.miniSlots.bind(
-    (owner: FactoryComponentPropsOf<'files.tree'>) => {
+    (owner: DirectoryRowsProps) => {
       const resource = directories.acquire(
         { workspaceId: owner.workspaceId, path: owner.path },
         owner.signal,
@@ -40,17 +45,16 @@ export function registerDirectoryRows(
       useEntries,
       t,
       formatError,
-      renderFactorySlot,
-      useFactorySlot,
+      Accessory,
+      signal,
       workspaceId,
       active,
       expanded,
       preview,
       canPreview,
       toggle,
-    }) {
+    }): ReactNode {
       const { data, error, pending } = useEntries((value) => value);
-      const Accessory = useFactorySlot('accessory', EmptyAccessory);
       return (
         <div className="file-tree" aria-busy={pending || undefined}>
           {error !== undefined && (
@@ -83,21 +87,19 @@ export function registerDirectoryRows(
                   </button>
                   <Accessory entry={entry} />
                 </div>
-                {entry.directory &&
-                  open &&
-                  renderFactorySlot(
-                    'files.tree',
-                    {
-                      workspaceId,
-                      path: entry.path,
-                      active,
-                      expanded,
-                      preview,
-                      canPreview,
-                      toggle,
-                    },
-                    { slots: { accessory: Accessory } },
-                  )}
+                {entry.directory && open && (
+                  <Rows
+                    workspaceId={workspaceId}
+                    path={entry.path}
+                    active={active}
+                    expanded={expanded}
+                    preview={preview}
+                    canPreview={canPreview}
+                    toggle={toggle}
+                    signal={signal}
+                    Accessory={Accessory}
+                  />
+                )}
               </Fragment>
             );
           })}
@@ -111,7 +113,13 @@ export function registerDirectoryRows(
     },
     'files',
   );
-  ctx.miniSlots.registerFactory('files.tree', Rows);
+  ctx.miniSlots.registerFactory('files.tree', function FileTreeView({
+    useFactorySlot,
+    ...owner
+  }: FactoryComponentPropsOf<'files.tree'>) {
+    const Accessory = useFactorySlot('accessory', EmptyAccessory);
+    return <Rows {...owner} Accessory={Accessory} />;
+  });
 }
 
 export function FileTree({

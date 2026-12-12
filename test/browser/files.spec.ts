@@ -31,7 +31,8 @@ test('workspace previews follow relative links and restore canonical tabs', asyn
       const cwd = join(paths.home, 'default-workspace');
       mkdirSync(cwd, { recursive: true });
       addWebProfileEntries(paths, [{ id: 'conversation', disabled: true }]);
-      mkdirSync(join(cwd, 'docs'));
+      mkdirSync(join(cwd, 'docs', 'nested'), { recursive: true });
+      writeFileSync(join(cwd, 'docs', 'nested', 'child.txt'), 'Nested content');
       writeFileSync(join(cwd, 'docs', 'guide.md'), '\uFEFF' + guideText);
       writeFileSync(join(cwd, 'docs', 'detail file.txt'), largeText);
       writeFileSync(join(cwd, 'other.txt'), 'Parent content');
@@ -48,10 +49,18 @@ test('workspace previews follow relative links and restore canonical tabs', asyn
   await folder.click();
   await expect(folder).toHaveAttribute('aria-expanded', 'true');
   await expect(guideEntry).toBeVisible();
+  const nested = panel.getByRole('button', { name: 'nested', exact: true });
+  const child = panel.getByRole('button', { name: 'child.txt', exact: true });
+  await expect(child).toHaveCount(0);
+  await nested.click();
+  await expect(child).toBeVisible();
   await folder.press('Space');
   await expect(folder).toHaveAttribute('aria-expanded', 'false');
   await expect(guideEntry).toBeHidden();
+  await expect(child).toHaveCount(0);
   await folder.press('Enter');
+  await expect(nested).toHaveAttribute('aria-expanded', 'true');
+  await expect(child).toBeVisible();
   const artwork = guideEntry.locator('img.file-type-icon');
   await expect(artwork).toHaveAttribute('src', /\/markdown\.svg$/);
   await expect.poll(() => artwork.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);

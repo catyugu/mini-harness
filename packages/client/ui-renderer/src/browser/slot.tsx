@@ -78,29 +78,20 @@ export function Slot<P extends object = SlotViewProps & Composition>(props: Outl
   return <Outlet {...props} />;
 }
 
-// Cache component identities, not mounted instances or their error state.
-const supervised = new WeakMap<object, WeakMap<object, object>>();
-
-function supervise<P extends object>(View: ComponentType<P>, Fallback: ComponentType<P>): ComponentType<P> {
-  if (View === Fallback) return Fallback;
-  let choices = supervised.get(View);
-  if (!choices) {
-    choices = new WeakMap();
-    supervised.set(View, choices);
-  }
-  const previous = choices.get(Fallback);
-  if (previous) return previous as ComponentType<P>;
-  function LocalView(props: P) {
-    return (
-      <ViewBoundary fallback={<Fallback {...props} />}>
-        <View {...props} />
-      </ViewBoundary>
-    );
-  }
-  choices.set(Fallback, LocalView);
-  // A recursive factory may pass the selected component to another occurrence.
-  supervised.set(LocalView, new WeakMap([[Fallback, LocalView]]));
-  return LocalView;
+function useLocalComponent<P extends object>(
+  View: ComponentType<P>,
+  Fallback: ComponentType<P>,
+): ComponentType<P> {
+  return useMemo(() => {
+    if (View === Fallback) return Fallback;
+    return function LocalView(props: P) {
+      return (
+        <ViewBoundary fallback={<Fallback {...props} />}>
+          <View {...props} />
+        </ViewBoundary>
+      );
+    };
+  }, [View, Fallback]);
 }
 
 /** Local components are chosen at this call site, not registered in another ledger. */
@@ -114,10 +105,8 @@ export function FactorySlot<N extends FactoryName>({
   owner: FactoryInput<N>;
   composition: Composition;
 } & FactoryRenderOptions<N>) {
-  const useFactorySlot = useMemo<UseFactorySlot<N>>(
-    () => (name, fallback) => supervise(slots?.[name] ?? fallback, fallback),
-    [slots],
-  );
+  const useFactorySlot: UseFactorySlot<N> = (name, fallback) =>
+    useLocalComponent(slots?.[name] ?? fallback, fallback);
   return (
     <Outlet
       outlet={outlet}
