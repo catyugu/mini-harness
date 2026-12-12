@@ -1,6 +1,6 @@
 import { eventDelivery, eventMessage } from './session-events.ts';
 import { transcriptMessage } from './transcript.ts';
-import { toolFailure } from '@mini-harness/tools/execution';
+import { toolFailure } from '@mini-harness/tools';
 import { defineProjection } from '@mini-harness/sessions/projection';
 import { freezeJson } from '@mini-harness/platform/json';
 import {

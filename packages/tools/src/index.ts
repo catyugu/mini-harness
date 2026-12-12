@@ -3,7 +3,7 @@ import type { ImagePart } from '@mini-harness/llm';
 import type { Context } from '@catyugu/mini-harness/cordis';
 import type { ScopeKey } from '@mini-harness/plugin-api/scopes';
 import type { Static, TSchema } from 'typebox';
-import type { TextPart, ToolResultState } from '@mini-harness/llm';
+import type { NativeToolMessage, TextPart, ToolCallPart, ToolResultState } from '@mini-harness/llm';
 
 import type { ToolSchema } from '@mini-harness/llm';
 
@@ -98,6 +98,19 @@ export function defineTool<Schema extends TSchema>(
 ): ToolDefinition<Static<Schema>> {
   return definition;
 }
+
+export const toolFailure = (
+  call: Pick<ToolCallPart, 'name' | 'id'>,
+  reason: string,
+  state: Exclude<ToolResultState, 'finished'> = 'error',
+): NativeToolMessage => ({
+  role: 'toolResult',
+  toolCallId: call.id,
+  toolName: call.name,
+  content: [{ type: 'text', text: reason }],
+  state,
+  timestamp: Date.now(),
+});
 
 declare module '@catyugu/mini-harness/cordis' {
   interface Context {
