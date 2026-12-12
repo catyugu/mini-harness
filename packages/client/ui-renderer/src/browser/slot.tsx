@@ -6,6 +6,8 @@ import type {
   FactoryName,
   FactoryRenderOptions,
   RenderSlotOptions,
+  PropsRenderSlots,
+  PropsRenderFactorySlots,
   UseFactorySlot,
   SlotOutlet,
   SlotView,
@@ -28,14 +30,19 @@ export class ViewBoundary extends Component<
   }
 }
 
+type Composition = PropsRenderSlots & PropsRenderFactorySlots;
+type Owner<P> = Omit<P, 'signal' | keyof Composition>;
+
 function MountedView<P extends object>({
   view,
   owner,
   parent,
   ancestor,
+  composition,
 }: {
   view: SlotView<P, unknown>;
-  owner?: Omit<P, 'signal'>;
+  owner?: Owner<P>;
+  composition: Composition;
   parent?: AbortSignal;
   ancestor?: AbortSignal;
 }) {
@@ -48,17 +55,18 @@ function MountedView<P extends object>({
   const View = view.View;
   return (
     <ChildSlots value={scope}>
-      <View {...({ ...owner, signal: scope.signal } as P)} />
+      <View {...({ ...owner, ...composition, signal: scope.signal } as P)} />
     </ChildSlots>
   );
 }
 
 type OutletProps<P extends object> = {
   outlet: SlotOutlet<P, unknown>;
-  owner?: Omit<P, 'signal'>;
+  owner?: Owner<P>;
+  composition: Composition;
 } & RenderSlotOptions;
 
-export function Slot<P extends object = SlotViewProps>(props: OutletProps<P>) {
+export function Slot<P extends object = SlotViewProps & Composition>(props: OutletProps<P>) {
   const permitted = useContext(ChildSlots);
   const children = typeof permitted?.children === 'function' ? permitted.children() : permitted?.children;
   if (children && !children.some((name) => name === props.outlet.name))
@@ -75,6 +83,7 @@ export function FactorySlot<N extends FactoryName>({
 }: {
   outlet: SlotOutlet<FactoryComponentPropsOf<N>, unknown>;
   owner: FactoryInput<N>;
+  composition: Composition;
 } & FactoryRenderOptions<N>) {
   const useFactorySlot = useMemo<UseFactorySlot<N>>(
     () => (name, fallback) => slots?.[name] ?? fallback,
@@ -83,13 +92,13 @@ export function FactorySlot<N extends FactoryName>({
   return (
     <Outlet
       outlet={outlet}
-      owner={{ ...owner, useFactorySlot } as Omit<FactoryComponentPropsOf<N>, 'signal'>}
+      owner={{ ...owner, useFactorySlot } as Owner<FactoryComponentPropsOf<N>>}
       {...options}
     />
   );
 }
 
-function Outlet<P extends object>({ outlet, owner, entryKey = '', signal, fallback, place }: OutletProps<P>) {
+function Outlet<P extends object>({ outlet, owner, composition, entryKey = '', signal, fallback, place }: OutletProps<P>) {
   const permitted = useContext(ChildSlots);
   const views = useSyncExternalStore(outlet.subscribe, outlet.getSnapshot);
   let selected = views;
@@ -107,6 +116,7 @@ function Outlet<P extends object>({ outlet, owner, entryKey = '', signal, fallba
     <ViewBoundary key={view.id} fallback={fallback}>
       <MountedView
         view={view}
+        composition={composition}
         {...(owner ? { owner } : {})}
         {...(signal ? { parent: signal } : {})}
         {...(permitted ? { ancestor: permitted.signal } : {})}

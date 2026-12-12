@@ -2,7 +2,7 @@
 
 Cordis owns services and plugin resources. Renderer owns Slot composition, observable subscriptions, locale injection and view lifetime. React business views receive business props, injected selector hooks and command callbacks. Do not pass or capture Context, Service, ConfigForm, RemoteStore or another domain owner in a component.
 
-Use `miniSlots.bind(inject, View, namespace)` in plugin setup. Its `hooks` sources have only `getSnapshot` and `subscribe`; each becomes a typed `useName(selector)` hook. `t` uses the feature namespace with common fallback, and `text` resolves static `LocalizedText`. Components invoke commands passed as callbacks. Keep browser/network validation in the typed endpoint client and domain owners.
+All registered views receive their derived owner and composition props (`SlotComponentPropsOf<N>` / `FactoryComponentPropsOf<N>`); a pure composition view needs no binding. Use `miniSlots.bind(inject, View, namespace)` in plugin setup when business injection or locale is needed. Its `hooks` sources have only `getSnapshot` and `subscribe`; each becomes a typed `useName(selector)` hook. `t` uses the feature namespace with common fallback, and `text` resolves static `LocalizedText`. Components invoke commands passed as callbacks. Keep browser/network validation in the typed endpoint client and domain owners.
 
 | Prefer                                               | Avoid                                                                   |
 | ---------------------------------------------------- | ----------------------------------------------------------------------- |

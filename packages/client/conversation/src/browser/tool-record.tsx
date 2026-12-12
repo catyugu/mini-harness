@@ -1,12 +1,11 @@
 import { Service, type Context } from 'mini-harness/cordis';
 import type { ComponentType, ReactNode } from 'react';
 import type { ToolLabel, ToolPartProps, ToolView } from './tool-api.ts';
-import type { FactoryComponentPropsOf, PropsLocale, TranslateNS } from '@mini-harness/ui-slots/browser/api';
+import type { FactoryComponentPropsOf, SlotComponentPropsOf, PropsLocale, TranslateNS } from '@mini-harness/ui-slots/browser/api';
 import { toolRecordOwner, type ToolDisplay } from '@mini-harness/conversation/tool-record';
 import { DisclosureRow } from '@mini-harness/ui-components';
 import { ViewBoundary } from '@mini-harness/ui-renderer/browser/slot';
 import { imageMimeType } from '@mini-harness/input/attachment';
-import type { RecordViewProps } from './history-api.tsx';
 import { textOf } from './conversation/timeline.ts';
 import { createNotifier } from '@mini-harness/ui-runtime/observable';
 
@@ -150,17 +149,13 @@ export default {
     );
     slots.register(
       'conversation.record',
-      slots.bind(
-        (_owner: RecordViewProps) => ({}),
-        function ToolRecord({ record, sessionId, renderSlot, renderFactorySlot }) {
-          const owner = { record, sessionId };
-          return renderSlot('conversation.tool-view', owner, {
-            entryKey: record.kind,
-            fallback: renderFactorySlot('conversation.tool-card', owner),
-          });
-        },
-        'tools',
-      ),
+      function ToolRecord({ record, sessionId, renderSlot, renderFactorySlot }: SlotComponentPropsOf<'conversation.record'>) {
+        const owner = { record, sessionId };
+        return renderSlot('conversation.tool-view', owner, {
+          entryKey: record.kind,
+          fallback: renderFactorySlot('conversation.tool-card', owner),
+        });
+      },
       { key: toolRecordOwner + ':*', children: ['conversation.tool-view'] },
     );
   },

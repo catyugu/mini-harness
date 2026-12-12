@@ -115,6 +115,7 @@ test('binds committed views, selects snapshots and inherits child slot lifetimes
       const { createRoot } = await import('react-dom/client');
       const { bindView } = await import(binding);
       const { FactorySlot, Slot } = await import(slots);
+      const composition = { renderSlot: () => null, renderFactorySlot: () => null };
       const container = document.createElement('div');
       document.body.append(container);
       const root = createRoot(container);
@@ -249,7 +250,7 @@ test('binds committed views, selects snapshots and inherits child slot lifetimes
           key: 'parent',
           signal: ancestor.signal,
           children: ['dialog.root'],
-          View: () => createElement(Slot, { outlet: child }),
+          View: () => createElement(Slot, { outlet: child, composition }),
         },
       ];
       root.render(
@@ -257,6 +258,7 @@ test('binds committed views, selects snapshots and inherits child slot lifetimes
           StrictMode,
           null,
           createElement(Slot, {
+            composition,
             outlet: {
               name: 'app.root',
               kind: 'single',
@@ -283,7 +285,7 @@ test('binds committed views, selects snapshots and inherits child slot lifetimes
       const outlet = { ...keyed, getSnapshot: () => keyedViews };
       const selections = [];
       for (const entryKey of [['exact', 'wildcard'], ['missing', 'wildcard'], ['missing']]) {
-        root.render(createElement(Slot, { outlet, entryKey, fallback: 'Default' }));
+        root.render(createElement(Slot, { outlet, composition, entryKey, fallback: 'Default' }));
         await settle();
         selections.push(container.textContent);
       }
@@ -332,6 +334,7 @@ test('binds committed views, selects snapshots and inherits child slot lifetimes
         return createElement(FactorySlot, {
           key: name,
           outlet: factoryOutlet,
+          composition,
           owner: { name },
           slots: local ? { label: LocalLabel } : {},
           fallback: 'Unavailable',
@@ -581,7 +584,7 @@ Below display math`,
         join(folder, 'web.js'),
         `
     import { useEffect, useState } from "react";
-    export const inject = ["miniSlots", "locale"];
+    export const inject = ["miniSlots"];
 
     function BrokenOutput() {
       const [failed, setFailed] = useState(false);
@@ -598,12 +601,10 @@ Below display math`,
     }
 
     export function apply(ctx) {
-      ctx.miniSlots.register('conversation.tool-view', ctx.miniSlots.bind(
-        () => ({}),
+      ctx.miniSlots.register('conversation.tool-view',
         ({ record, sessionId, renderFactorySlot }) =>
           renderFactorySlot('conversation.tool-card', { record, sessionId }, { slots: { output: BrokenOutput } }),
-        'common'
-      ), { key: 'ls' });
+        { key: 'ls' });
     }
 
     `,

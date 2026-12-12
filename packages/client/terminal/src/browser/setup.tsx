@@ -1,6 +1,6 @@
 import './style.css';
 import type { ToolPartProps, ToolView } from '@mini-harness/client-conversation/browser/tool-presentation';
-import type { SlotOwnerProps, SlotViewProps, TranslateNS } from '@mini-harness/ui-slots/browser/api';
+import type { SlotComponentPropsOf, TranslateNS } from '@mini-harness/ui-slots/browser/api';
 import { en, zh } from './locale.ts';
 import type { Context } from 'mini-harness/cordis';
 
@@ -66,16 +66,9 @@ function registerToolViews(ctx: Context) {
     ({ tool, children, t }) => renderExitCode(tool, t) ?? children,
     'terminal',
   );
-  const View = slots.bind(
-    (_owner: SlotViewProps & SlotOwnerProps<'conversation.tool-view'>) => ({}),
-    ({ record, sessionId, renderFactorySlot }) =>
-      renderFactorySlot(
-        'conversation.tool-card',
-        { record, sessionId },
-        { slots: { output: Output, summary: Summary } },
-      ),
-    'terminal',
-  );
+  function View({ record, sessionId, renderFactorySlot }: SlotComponentPropsOf<'conversation.tool-view'>) {
+    return renderFactorySlot('conversation.tool-card', { record, sessionId }, { slots: { output: Output, summary: Summary } });
+  }
   for (const key of ['shell', 'terminal_send', 'terminal_read'])
     slots.register('conversation.tool-view', View, { key });
   const presentation = ctx.miniToolLabels;

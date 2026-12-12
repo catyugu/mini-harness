@@ -1,4 +1,4 @@
-import type { ComponentType, ReactElement, ReactNode } from 'react';
+import type { ComponentType, FunctionComponent, ReactElement, ReactNode } from 'react';
 import type { en } from './common.ts';
 import type { LocalizedText } from '@mini-harness/plugin-api/descriptor';
 import type { Observable } from '@mini-harness/ui-runtime/observable';
@@ -22,7 +22,7 @@ export type UseFactorySlot<N extends FactoryName> = <K extends keyof LocalProps<
   fallback: ComponentType<LocalProps<N>[K] & object>,
 ) => ComponentType<LocalProps<N>[K] & object>;
 export type FactoryComponentPropsOf<N extends FactoryName> = SlotViewProps &
-  FactoryInput<N> & {
+  FactoryInput<N> & PropsRenderSlots & PropsRenderFactorySlots & {
     useFactorySlot: UseFactorySlot<N>;
   };
 
@@ -33,6 +33,7 @@ export type SlotOwnerProps<N extends SlotName> = SlotMap[N] extends { props: inf
 export interface SlotViewProps {
   signal: AbortSignal;
 }
+export type SlotComponentPropsOf<N extends SlotName> = SlotViewProps & SlotOwnerProps<N> & PropsRenderSlots & PropsRenderFactorySlots;
 export type SlotMetadata<N extends SlotName> = SlotMap[N] extends { metadata: infer M } ? M : never;
 export type SlotChildren = readonly SlotName[] | (() => readonly SlotName[]);
 export interface SlotView<P extends object = SlotViewProps, M = never> {
@@ -43,7 +44,7 @@ export interface SlotView<P extends object = SlotViewProps, M = never> {
   metadata?: M;
   View: ComponentType<P>;
 }
-export interface SlotOutlet<P extends object = SlotViewProps, M = never>
+export interface SlotOutlet<P extends object = SlotViewProps & PropsRenderSlots & PropsRenderFactorySlots, M = never>
   extends Observable<readonly SlotView<P, M>[]> {
   readonly name: CompositionName;
   readonly kind: SlotKind | undefined;
@@ -130,11 +131,11 @@ declare module 'mini-harness/cordis' {
       declare<N extends SlotName>(
         name: N,
         kind: SlotMap[N]['kind'],
-      ): SlotOutlet<SlotViewProps & SlotOwnerProps<N>, SlotMetadata<N>>;
-      outlet<N extends SlotName>(name: N): SlotOutlet<SlotViewProps & SlotOwnerProps<N>, SlotMetadata<N>>;
+      ): SlotOutlet<SlotComponentPropsOf<N>, SlotMetadata<N>>;
+      outlet<N extends SlotName>(name: N): SlotOutlet<SlotComponentPropsOf<N>, SlotMetadata<N>>;
       register<N extends SlotName>(
         name: N,
-        view: ComponentType<SlotViewProps & SlotOwnerProps<N>>,
+        view: ComponentType<SlotComponentPropsOf<N>>,
         ...options: SlotMap[N]['kind'] extends 'keyed'
           ? [options: SlotOptions<N>]
           : [options?: SlotOptions<N>]
@@ -150,7 +151,7 @@ declare module 'mini-harness/cordis' {
         View: ComponentType<P & BoundProps<I> & PropsLocale<N> & PropsRenderSlots & PropsRenderFactorySlots>,
         namespace: N,
         children?: SlotChildren,
-      ): ComponentType<P>;
+      ): FunctionComponent<P>;
       installLocale(locale: LocaleFace): void;
     };
   }

@@ -1,5 +1,5 @@
 import type { ToolPartProps, ToolView } from '@mini-harness/client-conversation/browser/tool-presentation';
-import type { SlotOwnerProps, SlotViewProps, TranslateNS } from '@mini-harness/ui-slots/browser/api';
+import type { SlotComponentPropsOf, TranslateNS } from '@mini-harness/ui-slots/browser/api';
 import { DiffBlock, FileTypeIcon, type DiffPart } from '@mini-harness/ui-components';
 import type { Context } from 'mini-harness/cordis';
 
@@ -85,15 +85,8 @@ export function registerMutationRecords(ctx: Context) {
     },
     'files',
   );
-  const View = slots.bind(
-    (_owner: SlotViewProps & SlotOwnerProps<'conversation.tool-view'>) => ({}),
-    ({ record, sessionId, renderFactorySlot }) =>
-      renderFactorySlot(
-        'conversation.tool-card',
-        { record, sessionId },
-        { slots: { summary: FileSummary, input: Input } },
-      ),
-    'files',
-  );
+  function View({ record, sessionId, renderFactorySlot }: SlotComponentPropsOf<'conversation.tool-view'>) {
+    return renderFactorySlot('conversation.tool-card', { record, sessionId }, { slots: { summary: FileSummary, input: Input } });
+  }
   for (const key of ['write', 'edit']) slots.register('conversation.tool-view', View, { key });
 }

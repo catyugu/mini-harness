@@ -3,7 +3,7 @@ import type {} from 'mini-harness/locale';
 import type {} from 'mini-harness/ui-settings';
 import type { ToolPartProps } from 'mini-harness/conversation/tool-presentation';
 import type { RecordViewProps } from 'mini-harness/conversation/history';
-import type { SlotViewProps, SnapshotSelector, PropsLocale } from 'mini-harness/ui-slots';
+import type { SlotComponentPropsOf, SlotViewProps, SnapshotSelector, PropsLocale } from 'mini-harness/ui-slots';
 import { browserPluginId, clientConfig, type ConfigSnapshotView } from 'mini-harness/ui-runtime/config';
 import { ConfigurationForm } from 'mini-harness/ui-components';
 import { ConfigSchema } from './shared.ts';
@@ -37,12 +37,9 @@ export function apply(ctx: Context) {
   );
   ctx.miniSlots.register(
     'conversation.tool-view',
-    ctx.miniSlots.bind(
-      (_owner: RecordViewProps) => ({}),
-      ({ record, sessionId, renderFactorySlot }) =>
-        renderFactorySlot('conversation.tool-card', { record, sessionId }, { slots: { output: Output } }),
-      'example-notes',
-    ),
+    function ToolNote({ record, sessionId, renderFactorySlot }: SlotComponentPropsOf<'conversation.tool-view'>) {
+      return renderFactorySlot('conversation.tool-card', { record, sessionId }, { slots: { output: Output } });
+    },
     { key: 'save_task_note' },
   );
   const form = clientConfig(ctx, ConfigSchema);

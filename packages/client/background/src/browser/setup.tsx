@@ -5,7 +5,7 @@ import type {
   ToolLabel,
   ToolPartProps,
 } from '@mini-harness/client-conversation/browser/tool-presentation';
-import type { SlotOwnerProps, SlotViewProps, TranslateNS } from '@mini-harness/ui-slots/browser/api';
+import type { SlotComponentPropsOf, SlotViewProps, TranslateNS } from '@mini-harness/ui-slots/browser/api';
 import { en, zh } from './locale.ts';
 import type { Context } from 'mini-harness/cordis';
 import type { Work } from '@mini-harness/background/work';
@@ -494,16 +494,9 @@ function setup(ctx: Context) {
   );
   slots.register(
     'conversation.tool-view',
-    slots.bind(
-      (_owner: SlotViewProps & SlotOwnerProps<'conversation.tool-view'>) => ({}),
-      ({ record, sessionId, renderFactorySlot }) =>
-        renderFactorySlot(
-          'conversation.tool-card',
-          { record, sessionId },
-          { slots: { output: Output, status: Status } },
-        ),
-      'background',
-    ),
+    function View({ record, sessionId, renderFactorySlot }: SlotComponentPropsOf<'conversation.tool-view'>) {
+      return renderFactorySlot('conversation.tool-card', { record, sessionId }, { slots: { output: Output, status: Status } });
+    },
     { key: 'start_background' },
   );
 }

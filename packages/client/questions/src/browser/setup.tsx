@@ -5,7 +5,7 @@ import type {} from '@mini-harness/client-conversation/browser/composer-api';
 import type {} from '@mini-harness/client-conversation/browser/session-data';
 import type {} from '@mini-harness/client-conversation/browser/selection';
 import type { ToolPartProps } from '@mini-harness/client-conversation/browser/tool-presentation';
-import type { SlotOwnerProps, SlotViewProps } from '@mini-harness/ui-slots/browser/api';
+import type { SlotComponentPropsOf, SlotViewProps } from '@mini-harness/ui-slots/browser/api';
 import { toolRecordId } from '@mini-harness/conversation/tool-record';
 import type {} from '@mini-harness/client-settings/browser/api';
 import { remoteCall } from '@mini-harness/ui-runtime/remote';
@@ -251,18 +251,9 @@ function setup(ctx: Context) {
   }
   ctx.miniSlots.register(
     'conversation.tool-view',
-    ctx.miniSlots.bind(
-      (_owner: SlotViewProps & SlotOwnerProps<'conversation.tool-view'>) => ({}),
-      ({ record, sessionId, renderFactorySlot }) =>
-        renderFactorySlot(
-          'conversation.tool-card',
-          { record, sessionId },
-          {
-            slots: { input: HiddenInput, output: QuestionResult, status: QuestionStatus },
-          },
-        ),
-      'questions',
-    ),
+    function View({ record, sessionId, renderFactorySlot }: SlotComponentPropsOf<'conversation.tool-view'>) {
+      return renderFactorySlot('conversation.tool-card', { record, sessionId }, { slots: { input: HiddenInput, output: QuestionResult, status: QuestionStatus } });
+    },
     { key: toolName },
   );
 }

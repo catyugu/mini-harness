@@ -8,6 +8,7 @@ import {
   useState,
   useSyncExternalStore,
   type ComponentType,
+  type FunctionComponent,
 } from 'react';
 import type {
   BoundProps,
@@ -59,7 +60,7 @@ export function bindView<P extends object, I extends Injection, N extends Locale
   renderSlot: RenderSlot,
   renderFactorySlot: RenderFactorySlot,
   children?: SlotChildren,
-): ComponentType<P> {
+): FunctionComponent<P> {
   const translate = locale.face.bind(locale.namespace);
   const text = (value: Parameters<LocaleFace['resolveText']>[0]) => locale.face.resolveText(value);
   const formatError = (error: unknown) => locale.face.formatError(error);

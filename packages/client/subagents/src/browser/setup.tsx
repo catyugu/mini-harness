@@ -1,7 +1,7 @@
 import './style.css';
 import { useEffect, useLayoutEffect, useState } from 'react';
 import type { ToolPartProps, ToolView } from '@mini-harness/client-conversation/browser/tool-presentation';
-import type { SlotOwnerProps, SlotViewProps, TranslateNS } from '@mini-harness/ui-slots/browser/api';
+import type { SlotComponentPropsOf, SlotViewProps, TranslateNS } from '@mini-harness/ui-slots/browser/api';
 import { en, zh } from './locale.ts';
 import { registerConfiguration } from './configuration.tsx';
 import type { Context } from 'mini-harness/cordis';
@@ -81,16 +81,9 @@ function registerChildToolViews(ctx: Context) {
     ({ tool, children, t }) => (childReceipt(tool) ? t('accepted') : children),
     'subagents',
   );
-  const View = ctx.miniSlots.bind(
-    (_owner: SlotViewProps & SlotOwnerProps<'conversation.tool-view'>) => ({}),
-    ({ record, sessionId, renderFactorySlot }) =>
-      renderFactorySlot(
-        'conversation.tool-card',
-        { record, sessionId },
-        { slots: { output: Output, status: Status } },
-      ),
-    'subagents',
-  );
+  function View({ record, sessionId, renderFactorySlot }: SlotComponentPropsOf<'conversation.tool-view'>) {
+    return renderFactorySlot('conversation.tool-card', { record, sessionId }, { slots: { output: Output, status: Status } });
+  }
   for (const key of ['spawn', 'fork']) ctx.miniSlots.register('conversation.tool-view', View, { key });
 }
 

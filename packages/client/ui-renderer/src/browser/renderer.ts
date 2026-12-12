@@ -1,4 +1,4 @@
-import { createElement, type ComponentType } from 'react';
+import { createElement, type ComponentType, type FunctionComponent } from 'react';
 import { Service, type Context } from 'mini-harness/cordis';
 import type {
   BoundProps,
@@ -16,6 +16,7 @@ import type {
   RenderSlot,
   RenderSlotOptions,
   SlotChildren,
+  SlotComponentPropsOf,
   SlotMap,
   SlotMetadata,
   SlotName,
@@ -37,12 +38,13 @@ export class SlotRegistry {
     this.core = new SlotCore(ctx.fiber.signal, (error) => ctx.logger.error(error));
   }
 
-  private readonly renderSlot: RenderSlot = <N extends SlotName>(
+  readonly renderSlot: RenderSlot = <N extends SlotName>(
     name: N,
     owner: Omit<SlotViewProps & SlotOwnerProps<N>, 'signal'>,
     options?: RenderSlotOptions,
   ) =>
-    createElement(Slot<SlotViewProps & SlotOwnerProps<N>>, {
+    createElement(Slot<SlotComponentPropsOf<N>>, {
+      composition: this.composition,
       outlet: this.outlet(name),
       owner,
       ...options,
@@ -54,10 +56,13 @@ export class SlotRegistry {
     options?: FactoryRenderOptions<N>,
   ) =>
     createElement(FactorySlot<N>, {
+      composition: this.composition,
       outlet: this.core.outlet<FactoryComponentPropsOf<N>, unknown>(name),
       owner,
       ...options,
     });
+
+  private readonly composition = { renderSlot: this.renderSlot, renderFactorySlot: this.renderFactorySlot };
 
   installLocale(locale: LocaleFace) {
     Service.caller(this).effect(() => {
@@ -74,7 +79,7 @@ export class SlotRegistry {
     View: ComponentType<P & BoundProps<I> & PropsLocale<N> & PropsRenderSlots & PropsRenderFactorySlots>,
     namespace: N,
     children?: SlotChildren,
-  ): ComponentType<P> {
+  ): FunctionComponent<P> {
     const locale = this.locale;
     if (!locale) throw new Error('A localized view requires the locale service');
     return bindView(
@@ -90,12 +95,12 @@ export class SlotRegistry {
   declare<N extends SlotName>(
     name: N,
     kind: SlotMap[N]['kind'],
-  ): SlotOutlet<SlotViewProps & SlotOwnerProps<N>, SlotMetadata<N>> {
+  ): SlotOutlet<SlotComponentPropsOf<N>, SlotMetadata<N>> {
     Service.caller(this).effect(() => this.core.declare(name, kind));
     return this.outlet(name);
   }
 
-  outlet<N extends SlotName>(name: N): SlotOutlet<SlotViewProps & SlotOwnerProps<N>, SlotMetadata<N>> {
+  outlet<N extends SlotName>(name: N): SlotOutlet<SlotComponentPropsOf<N>, SlotMetadata<N>> {
     return this.core.outlet(name);
   }
 
@@ -121,7 +126,7 @@ export class SlotRegistry {
 
   register<N extends SlotName>(
     name: N,
-    View: ComponentType<SlotViewProps & SlotOwnerProps<N>>,
+    View: ComponentType<SlotComponentPropsOf<N>>,
     ...options: SlotMap[N]['kind'] extends 'keyed' ? [options: SlotOptions<N>] : [options?: SlotOptions<N>]
   ) {
     return Service.caller(this).effect(() => this.core.register(name, View, options[0]));
