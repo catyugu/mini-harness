@@ -1,5 +1,5 @@
 import type { Context } from 'mini-harness/cordis';
-import { ConfigurationForm, DraftChoiceField } from '@mini-harness/ui-components';
+import { ConfigurationForm, DraftChoiceField } from '@mini-harness/ui-primitives';
 import { clientConfig } from '@mini-harness/ui-runtime/config';
 import { ConfigSchema } from '@mini-harness/approval/config';
 import { approvalTimeout } from '@mini-harness/approval/shared';

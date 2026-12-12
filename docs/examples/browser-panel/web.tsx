@@ -1,5 +1,5 @@
 import type { Context } from 'mini-harness/cordis';
-import { Button } from 'mini-harness/ui-components';
+import { Button } from 'mini-harness/ui-primitives';
 import type { DialogViewProps } from 'mini-harness/ui-layout';
 import type {} from 'mini-harness/ui-settings';
 import type {} from 'mini-harness/locale';

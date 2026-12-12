@@ -1,5 +1,5 @@
 import { clientConfig } from 'mini-harness/ui-runtime/config';
-import { SelectField } from 'mini-harness/ui-components';
+import { SelectField } from 'mini-harness/ui-primitives';
 import type { Context } from 'mini-harness/cordis';
 import type {} from 'mini-harness/locale';
 import type { SlotViewProps } from 'mini-harness/ui-slots';

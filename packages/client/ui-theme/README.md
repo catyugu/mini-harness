@@ -30,4 +30,4 @@ Use `--font-body` and `--line-body` for readable prose, `--font-ui` and `--line-
 
 ## Verification
 
-[Settings tests](../../../test/browser/settings.spec.ts) cover live theme changes, persistence and reachable controls across viewport sizes. [File-view tests](../../../test/browser/files.spec.ts) exercise themed responsive panels. See [UI Components](../ui-components/README.md) for shared controls and [Settings](../../settings/README.md) for the contribution contract.
+[Settings tests](../../../test/browser/settings.spec.ts) cover live theme changes, persistence and reachable controls across viewport sizes. [File-view tests](../../../test/browser/files.spec.ts) exercise themed responsive panels. See [UI Primitives](../ui-primitives/README.md) for shared controls and [Settings](../../settings/README.md) for the contribution contract.

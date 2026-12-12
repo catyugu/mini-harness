@@ -8,7 +8,7 @@ import {
   MenuSurface,
   usePopover,
   type FloatingOptions,
-} from '@mini-harness/ui-components';
+} from '@mini-harness/ui-primitives';
 import type {} from './api.ts';
 import type { ModelDirectory } from '@mini-harness/models/providers';
 import type {

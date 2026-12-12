@@ -21,7 +21,7 @@ import {
   usePopover,
   type FloatingOptions,
   type StateDotState,
-} from '@mini-harness/ui-components';
+} from '@mini-harness/ui-primitives';
 
 const statusDot = {
   queued: 'ongoing',

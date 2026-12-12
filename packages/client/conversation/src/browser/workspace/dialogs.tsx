@@ -3,7 +3,7 @@ import type { Context } from 'mini-harness/cordis';
 import type { WorkspaceRecord } from '@mini-harness/workspaces/record';
 import type { DirectoryListing } from '@mini-harness/client-workspaces/browser/api';
 import type { DialogViewProps } from '@mini-harness/ui-layout/browser/api';
-import { Button, Icon } from '@mini-harness/ui-components';
+import { Button, Icon } from '@mini-harness/ui-primitives';
 import { en, zh } from '../locale.ts';
 import { createNotifier } from '@mini-harness/ui-runtime/observable';
 

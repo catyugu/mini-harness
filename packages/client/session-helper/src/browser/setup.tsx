@@ -2,7 +2,7 @@ import type {
   MessageFooterContext,
   MessageFooterTarget,
 } from '@mini-harness/client-conversation/browser/history-api';
-import { ActionButton } from '@mini-harness/ui-components';
+import { ActionButton } from '@mini-harness/ui-primitives';
 import type { Context } from 'mini-harness/cordis';
 import { en, zh } from './locale.ts';
 

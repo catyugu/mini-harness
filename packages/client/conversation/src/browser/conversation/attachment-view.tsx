@@ -1,7 +1,7 @@
 import type { StoredAttachment } from '@mini-harness/input/message';
 import type { TranslateNS } from '@mini-harness/ui-slots/browser/api';
 import { imageMimeType } from '@mini-harness/input/attachment';
-import { FileTypeIcon } from '@mini-harness/ui-components';
+import { FileTypeIcon } from '@mini-harness/ui-primitives';
 
 function sizeLabel(size: number) {
   if (size < 1024) return size + ' B';

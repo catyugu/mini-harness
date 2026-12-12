@@ -17,7 +17,7 @@ const workspace = workspacePackages(root);
 const features = [...workspace.values()].filter(({ directory }) => directory.startsWith('packages/'));
 const clientLibraries = new Set([
   '@mini-harness/ui-runtime',
-  '@mini-harness/ui-components',
+  '@mini-harness/ui-primitives',
   '@mini-harness/ui-slots',
   '@mini-harness/ui-renderer',
   '@mini-harness/ui-markdown',

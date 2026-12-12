@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { SlotViewProps } from '@mini-harness/ui-slots/browser/api';
 import type { Context } from 'mini-harness/cordis';
 import { clientConfig } from '@mini-harness/ui-runtime/config';
-import { ConfigurationForm } from '@mini-harness/ui-components';
+import { ConfigurationForm } from '@mini-harness/ui-primitives';
 import { childLimits } from '@mini-harness/subagents/limits';
 import { ConfigSchema } from '@mini-harness/subagents/config';
 

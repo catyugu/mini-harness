@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from 'react';
-import { FileTypeIcon, Icon, Button, MenuItemButton, OverflowActions } from '@mini-harness/ui-components';
+import { FileTypeIcon, Icon, Button, MenuItemButton, OverflowActions } from '@mini-harness/ui-primitives';
 import type { SlotViewProps, TranslateNS, PropsLocale } from '@mini-harness/ui-slots/browser/api';
 import type { Context } from 'mini-harness/cordis';
 import { createComposer, emptySuggestions, type Suggestions } from './composer.ts';

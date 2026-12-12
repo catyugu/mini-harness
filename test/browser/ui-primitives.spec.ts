@@ -17,7 +17,7 @@ test('overflow preserves controls and follows an anchor moved by container layou
         `
 import { jsx, jsxs } from 'react/jsx-runtime';
 import { useRef, useState } from 'react';
-import { Button, OverflowActions, usePopover } from 'mini-harness/ui-components';
+import { Button, OverflowActions, usePopover } from 'mini-harness/ui-primitives';
 export const inject = ['miniSlots'];
 const placement = { prefer: 'above' };
 function Details({ signal }) {

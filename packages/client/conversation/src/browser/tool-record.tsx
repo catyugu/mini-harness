@@ -7,7 +7,7 @@ import type {
   TranslateNS,
 } from '@mini-harness/ui-slots/browser/api';
 import { toolRecordOwner, type ToolDisplay } from '@mini-harness/conversation/tool-record';
-import { DisclosureRow } from '@mini-harness/ui-components';
+import { DisclosureRow } from '@mini-harness/ui-primitives';
 import { imageMimeType } from '@mini-harness/input/attachment';
 import { textOf } from './conversation/timeline.ts';
 import { createNotifier } from '@mini-harness/ui-runtime/observable';

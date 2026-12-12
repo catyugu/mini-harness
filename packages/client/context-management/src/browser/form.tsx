@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { RenderFactorySlot, Translate } from '@mini-harness/ui-slots/browser/api';
-import { Button, Switch } from '@mini-harness/ui-components';
+import { Button, Switch } from '@mini-harness/ui-primitives';
 import { ratioIssue, type ContextSettings } from '@mini-harness/context-management/state';
 import { en, zh } from './locale.ts';
 

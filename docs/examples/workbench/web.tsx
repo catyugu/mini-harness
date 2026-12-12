@@ -3,7 +3,7 @@ import type { ComposerDraft } from 'mini-harness/conversation/composer';
 import type { SessionState } from 'mini-harness/conversation/session-data';
 import type {} from 'mini-harness/conversation/selection';
 import type {} from 'mini-harness/locale';
-import { Button } from 'mini-harness/ui-components';
+import { Button } from 'mini-harness/ui-primitives';
 import type { SlotViewProps, SnapshotSelector, PropsLocale } from 'mini-harness/ui-slots';
 
 declare module 'mini-harness/ui-slots' {

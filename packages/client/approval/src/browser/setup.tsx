@@ -1,6 +1,6 @@
 import './style.css';
 import type { Context } from 'mini-harness/cordis';
-import { ChoicePicker, Icon } from '@mini-harness/ui-components';
+import { ChoicePicker, Icon } from '@mini-harness/ui-primitives';
 import type { SlotViewProps } from '@mini-harness/ui-slots/browser/api';
 import { approvalHeader } from './approval-panel.tsx';
 import { setupApprovalData } from './approval-data.ts';

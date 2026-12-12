@@ -19,7 +19,7 @@ test('plugin settings share a page across surfaces and release inactive occurren
         `
 export const inject = ['miniSlots', 'miniSettings', 'locale'];
 import { jsx, jsxs } from 'react/jsx-runtime';
-import * as ui from 'mini-harness/ui-components';
+import * as ui from 'mini-harness/ui-primitives';
 export function apply(ctx) {
   ctx.locale.register('example', {
     en: { open: 'Open example settings', displayName: 'Display name', translate: 'Translate section' },
@@ -227,7 +227,7 @@ export const provide = ["retryFixture"];
         join(dependent, 'web.js'),
         `
 import { jsx } from 'react/jsx-runtime';
-import { Button } from 'mini-harness/ui-components';
+import { Button } from 'mini-harness/ui-primitives';
 export const inject = ['miniSlots', 'retryFixture'];
 export function apply(ctx) {
   const source = ctx.retryFixture;
@@ -287,7 +287,7 @@ test('unmounting browser plugins releases pages and restores replaced slot contr
         `
 import { useEffect } from 'react';
 import { jsx } from 'react/jsx-runtime';
-import { Button } from 'mini-harness/ui-components';
+import { Button } from 'mini-harness/ui-primitives';
 export const inject = ['miniSlots'];
 export function apply(ctx) {
   ctx.miniSlots.register('sidebar.primary', function Replacement({ signal }) {

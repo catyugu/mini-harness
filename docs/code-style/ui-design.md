@@ -8,4 +8,4 @@
 - Keep data and decisions with their existing owner. Components receive values and callbacks or native event handlers; slots own mounting. Do not introduce parallel shared state for UI.
 - Review the assembled interface, not just the isolated controls: compare alignment, density, hierarchy, repeated controls, overflow, dark/light theme and touch interaction in context. Component conformance alone cannot establish visual quality.
 
-See [Theme](../../packages/client/ui-theme/README.md), [Components](../../packages/client/ui-components/README.md) and [frontend composition](../subsystems/frontend.md).
+See [Theme](../../packages/client/ui-theme/README.md), [Components](../../packages/client/ui-primitives/README.md) and [frontend composition](../subsystems/frontend.md).

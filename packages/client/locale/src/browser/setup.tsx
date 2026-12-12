@@ -1,7 +1,7 @@
 import { Service, type Context } from 'mini-harness/cordis';
 import { clientConfig } from '@mini-harness/ui-runtime/config';
 import { LocaleConfigSchema } from '@mini-harness/settings/config';
-import { SelectField } from '@mini-harness/ui-components';
+import { SelectField } from '@mini-harness/ui-primitives';
 import type { SlotViewProps } from '@mini-harness/ui-slots/browser/api';
 import { LocaleRuntime } from './runtime.ts';
 import { en, zh } from '@mini-harness/ui-slots/browser/common';

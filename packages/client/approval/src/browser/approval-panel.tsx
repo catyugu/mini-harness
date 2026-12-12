@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Button } from '@mini-harness/ui-components';
+import { Button } from '@mini-harness/ui-primitives';
 import type { Context } from 'mini-harness/cordis';
 import type { CurrentSession } from '@mini-harness/client-conversation/browser/session-data';
 import { approvalChoices, type ApprovalChoice } from '@mini-harness/approval/shared';

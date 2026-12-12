@@ -8,7 +8,7 @@ import type {
   RecordViewProps,
 } from '@mini-harness/client-conversation/browser/history-api';
 import type { SlotViewProps, TranslateNS } from '@mini-harness/ui-slots/browser/api';
-import { DisclosureRow, Button, usePopover, type FloatingOptions } from '@mini-harness/ui-components';
+import { DisclosureRow, Button, usePopover, type FloatingOptions } from '@mini-harness/ui-primitives';
 import { remoteCall } from '@mini-harness/ui-runtime/remote';
 import { createResourceProvider } from '@mini-harness/ui-runtime/resource';
 import { createNotifier } from '@mini-harness/ui-runtime/observable';

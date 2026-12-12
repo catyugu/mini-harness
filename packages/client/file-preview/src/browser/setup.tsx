@@ -14,7 +14,7 @@ import {
   ModalDialog,
   openModal,
   PathLabel,
-} from '@mini-harness/ui-components';
+} from '@mini-harness/ui-primitives';
 import type { Context } from 'mini-harness/cordis';
 import { codeExtensions, extension } from '@mini-harness/workspaces/file-type';
 import type { PreviewResource, PreviewTarget } from '@mini-harness/file-preview/preview';

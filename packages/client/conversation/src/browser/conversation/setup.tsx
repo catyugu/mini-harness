@@ -1,7 +1,7 @@
 import './style.css';
 import '../navigation/style.css';
 import '../workspace/style.css';
-import { Button, Icon } from '@mini-harness/ui-components';
+import { Button, Icon } from '@mini-harness/ui-primitives';
 import type { SlotViewProps } from '@mini-harness/ui-slots/browser/api';
 import type { Context } from 'mini-harness/cordis';
 import { mountConversationLayout } from './view.tsx';

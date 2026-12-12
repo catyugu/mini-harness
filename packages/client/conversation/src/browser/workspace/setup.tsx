@@ -1,6 +1,6 @@
 import type { Context } from 'mini-harness/cordis';
 import type { SlotViewProps } from '@mini-harness/ui-slots/browser/api';
-import { Icon } from '@mini-harness/ui-components';
+import { Icon } from '@mini-harness/ui-primitives';
 
 export function registerWorkspaceBadges(ctx: Context) {
   const { miniSelection: selection, miniWorkspaces: workspaces, miniSlots: slots } = ctx;

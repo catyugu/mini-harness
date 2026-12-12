@@ -12,7 +12,7 @@
   "dependencies": {
     "react": "19.3.1",
     "@mini-harness/client-conversation": "workspace:*",
-    "@mini-harness/ui-components": "workspace:*",
+    "@mini-harness/ui-primitives": "workspace:*",
     "@mini-harness/ui-slots": "workspace:*"
   }
 }

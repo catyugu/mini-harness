@@ -12,7 +12,7 @@
     "./sdk/ui-markdown": "./src/browser/api.ts"
   },
   "dependencies": {
-    "@mini-harness/ui-components": "workspace:*",
+    "@mini-harness/ui-primitives": "workspace:*",
     "@mini-harness/client-locale": "workspace:*",
     "@mini-harness/ui-slots": "workspace:*"
   }

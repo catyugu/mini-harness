@@ -3,7 +3,7 @@ import type { Context } from 'mini-harness/cordis';
 import { clientConfig } from '@mini-harness/ui-runtime/config';
 import { remoteCall } from '@mini-harness/ui-runtime/remote';
 import { createNotifier } from '@mini-harness/ui-runtime/observable';
-import { ConfigurationForm, DraftChoiceField } from '@mini-harness/ui-components';
+import { ConfigurationForm, DraftChoiceField } from '@mini-harness/ui-primitives';
 import { ConfigSchema } from '@mini-harness/terminal/config';
 import { terminalEndpoints } from '@mini-harness/terminal/endpoints';
 import { defaultShell, type ShellInfo } from '@mini-harness/terminal/dialects';

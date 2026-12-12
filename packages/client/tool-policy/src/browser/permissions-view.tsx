@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { Context } from 'mini-harness/cordis';
-import { ChoicePicker, Icon } from '@mini-harness/ui-components';
+import { ChoicePicker, Icon } from '@mini-harness/ui-primitives';
 import type { ConversationPermission } from '@mini-harness/tool-policy/permissions';
 import type { SlotViewProps } from '@mini-harness/ui-slots/browser/api';
 

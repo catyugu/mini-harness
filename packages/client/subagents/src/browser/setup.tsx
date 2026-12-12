@@ -13,7 +13,7 @@ import {
   usePopover,
   type FloatingOptions,
   type StateDotState,
-} from '@mini-harness/ui-components';
+} from '@mini-harness/ui-primitives';
 
 function runStatus(run: RunSummary | undefined, waitingForUser: boolean, t: TranslateNS<'subagents'>) {
   return t(waitingForUser ? 'waiting' : (run?.state ?? 'idle'));

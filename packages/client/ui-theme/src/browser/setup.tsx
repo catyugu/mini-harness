@@ -1,6 +1,6 @@
 import './style.css';
 import './foundation.css';
-import { SelectField } from '@mini-harness/ui-components';
+import { SelectField } from '@mini-harness/ui-primitives';
 import { clientConfig } from '@mini-harness/ui-runtime/config';
 import { ConfigSchema } from '../shared/config.ts';
 import type { SlotViewProps } from '@mini-harness/ui-slots/browser/api';

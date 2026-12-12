@@ -6,7 +6,7 @@ The architecture is informed by DeepSeek Harness, which is distributed under the
 
 Copyright (c) 2026 DeepSeek
 
-The folder, settings, disclosure triangle, new-chat and ellipsis icon contours in `packages/client/ui-components/src/browser/icons.ts` are adapted from the DeepSeek Harness icon artwork (MIT), without its product branding.
+The folder, settings, disclosure triangle, new-chat and ellipsis icon contours in `packages/client/ui-primitives/src/browser/icons.ts` are adapted from the DeepSeek Harness icon artwork (MIT), without its product branding.
 
 The Pi model transport package (`@earendil-works/pi-ai`) is distributed under the MIT License. Copyright notices and licenses from Pi and its transitive dependencies remain in their respective npm packages. The shared Cordis runtime is based on the DeepSeek Harness fork of Cordis (MIT), including a small set of Cosmokit helpers (MIT). Its source origins and changes are recorded in [vendor/cordis](vendor/cordis/README.md), with the original notices at [Cordis LICENSE](vendor/cordis/LICENSE), [Cordis Loader LICENSE](vendor/cordis-loader/LICENSE), and [Cosmokit LICENSE](vendor/cosmokit/LICENSE).
 
@@ -22,4 +22,4 @@ Native terminal support uses the `@lydell/node-pty` distribution of Microsoft no
 
 The Cordis patch evaluator and YAML expression tag, and the credentials document parser/editor, are adapted from DeepSeek Harness (MIT, Copyright (c) 2026 DeepSeek), pinned at `da0d9842537f4ce472691d53ad9467eaa5a0b0a8`. The full MIT notice is included in [vendor/cordis-include/LICENSE](vendor/cordis-include/LICENSE).
 
-The curated file and folder artwork is from [Catppuccin Icons](https://github.com/catppuccin/vscode-icons) (MIT, Copyright 2023 Catppuccin and thang-nm), via Iconify's normalized SVG data. See the [source and license](packages/client/ui-components/src/browser/file-icons/README.md). No DSH file icon set is used.
+The curated file and folder artwork is from [Catppuccin Icons](https://github.com/catppuccin/vscode-icons) (MIT, Copyright 2023 Catppuccin and thang-nm), via Iconify's normalized SVG data. See the [source and license](packages/client/ui-primitives/src/browser/file-icons/README.md). No DSH file icon set is used.

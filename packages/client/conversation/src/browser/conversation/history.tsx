@@ -4,7 +4,7 @@ import type { ViewMessage } from '@mini-harness/conversation/message';
 import type { LiveRecord, RunTermination, InputMessage } from '@mini-harness/conversation/stream';
 import { bindMarkdownNavigation, workspaceLinkPath } from '@mini-harness/workspaces/navigation';
 import type { PreviewResource } from '@mini-harness/file-preview/preview';
-import { DisclosureRow, FileTypeIcon, Button } from '@mini-harness/ui-components';
+import { DisclosureRow, FileTypeIcon, Button } from '@mini-harness/ui-primitives';
 import type { StoredAttachment } from '@mini-harness/input/message';
 import type { MountMarkdown, MarkdownRenderer } from '@mini-harness/ui-markdown';
 import type { MessageFooterTarget } from '../history-api.tsx';

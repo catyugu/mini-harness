@@ -1,14 +1,14 @@
 {
-  "name": "@mini-harness/ui-components",
+  "name": "@mini-harness/ui-primitives",
   "version": "0.0.0",
   "private": true,
   "type": "module",
   "exports": {
     ".": "./src/browser/index.ts",
-    "./plugin/ui-components": "./src/manifest.ts",
-    "./sdk/ui-components": "./src/browser/index.ts",
+    "./plugin/ui-primitives": "./src/manifest.ts",
+    "./sdk/ui-primitives": "./src/browser/index.ts",
     "./locale/en.json": "./locale/en.json",
-    "./plugin/ui-components/client": "./src/browser/setup.ts",
+    "./plugin/ui-primitives/client": "./src/browser/setup.ts",
     "./locale/zh.json": "./locale/zh.json"
   },
   "dependencies": {

@@ -1,4 +1,4 @@
-import { fileTypeIcon } from '@mini-harness/ui-components';
+import { fileTypeIcon } from '@mini-harness/ui-primitives';
 
 // A normalized reference is a standalone @ followed by a JSON string.
 export function references(text: string) {

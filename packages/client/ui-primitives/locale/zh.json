@@ -1,6 +1,6 @@
 {
   "meta": {
-    "mini-harness/plugins/ui-components": {
+    "mini-harness/plugins/ui-primitives": {
       "title": "界面组件",
       "description": "提供共用控件和图标。"
     }

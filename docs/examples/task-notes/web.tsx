@@ -10,7 +10,7 @@ import type {
   PropsLocale,
 } from 'mini-harness/ui-slots';
 import { browserPluginId, clientConfig, type ConfigSnapshotView } from 'mini-harness/ui-runtime/config';
-import { ConfigurationForm } from 'mini-harness/ui-components';
+import { ConfigurationForm } from 'mini-harness/ui-primitives';
 import { ConfigSchema } from './shared.ts';
 declare module 'mini-harness/ui-slots' {
   interface LocaleNamespaceMap {

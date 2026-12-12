@@ -13,7 +13,7 @@ import {
   MenuItemButton,
   usePopover,
   type FloatingOptions,
-} from '@mini-harness/ui-components';
+} from '@mini-harness/ui-primitives';
 import { en, zh } from './locale.ts';
 import { workspaceDialogs } from './workspace/dialogs.tsx';
 import { sessionHierarchy, workspaceTree } from './navigation-tree.ts';

@@ -1,6 +1,6 @@
 import type { ToolPartProps, ToolView } from '@mini-harness/client-conversation/browser/tool-presentation';
 import type { SlotComponentPropsOf, TranslateNS } from '@mini-harness/ui-slots/browser/api';
-import { DiffBlock, FileTypeIcon, PathLabel, type DiffPart } from '@mini-harness/ui-components';
+import { DiffBlock, FileTypeIcon, PathLabel, type DiffPart } from '@mini-harness/ui-primitives';
 import type { Context } from 'mini-harness/cordis';
 
 function recordedArgs(args: unknown) {

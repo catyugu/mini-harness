@@ -1,6 +1,6 @@
 import type { TranslateNS } from '@mini-harness/ui-slots/browser/api';
 import { useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
-import { Button, Icon, ModalDialog, Switch } from '@mini-harness/ui-components';
+import { Button, Icon, ModalDialog, Switch } from '@mini-harness/ui-primitives';
 import { maxModelTokens, modelDefaults, type ProviderModelDefinition } from '@mini-harness/models/providers';
 
 interface Row {

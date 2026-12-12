@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import type { TranslateNS } from '@mini-harness/ui-slots/browser/api';
 import type { ProviderActions } from './administration.tsx';
-import { Button, ChoicePicker, DisclosureRow } from '@mini-harness/ui-components';
+import { Button, ChoicePicker, DisclosureRow } from '@mini-harness/ui-primitives';
 import type { ProtocolInfo, ProviderInfo, ProviderModelDefinition } from '@mini-harness/models/providers';
 import { CatalogEditor, DiscoveryDialog, type CatalogDraft } from './catalog-editor.tsx';
 import { en, zh } from './provider-locale.ts';

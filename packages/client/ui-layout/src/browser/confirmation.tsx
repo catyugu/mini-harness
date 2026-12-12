@@ -1,6 +1,6 @@
 import { useLayoutEffect } from 'react';
 import type { Context } from 'mini-harness/cordis';
-import { Button, ModalDialog } from '@mini-harness/ui-components';
+import { Button, ModalDialog } from '@mini-harness/ui-primitives';
 import type { LocalizedText } from '@mini-harness/plugin-api/descriptor';
 import type { PropsLocale, SlotViewProps } from '@mini-harness/ui-slots/browser/api';
 import { createNotifier } from '@mini-harness/ui-runtime/observable';

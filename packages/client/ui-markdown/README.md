@@ -1,6 +1,6 @@
 # UI Markdown
 
-Owns Markdown parsing, sanitization, mathematical notation, incremental rendering and the localization of its own controls. The `miniMarkdown` capability binds Locale once at plugin activation. Consumers inject its `mount` action into views; History, Checkpoint and File Preview supply content and their DOM lifetime without passing translated copy-button or table labels. Content styling is independent of business views; code surfaces and icons reuse [UI Components](../ui-components/README.md).
+Owns Markdown parsing, sanitization, mathematical notation, incremental rendering and the localization of its own controls. The `miniMarkdown` capability binds Locale once at plugin activation. Consumers inject its `mount` action into views; History, Checkpoint and File Preview supply content and their DOM lifetime without passing translated copy-button or table labels. Content styling is independent of business views; code surfaces and icons reuse [UI Primitives](../ui-primitives/README.md).
 
 The public [`mini-harness/ui-markdown`](src/browser/api.ts) contract exposes `mount(target, signal, linkIcon?)`, which returns `render(text)`, `append(chunk)` and `reset()`. Mount the renderer from the view's DOM Effect. Locale changes re-render its current content using the new labels. Aborting the view or unloading the Markdown plugin removes the locale subscription, clears feedback timers, detaches controls and releases the rendered DOM. The optional icon callback remains a rendering option; workspace navigation stays with its owning feature.
 

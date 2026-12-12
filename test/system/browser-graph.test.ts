@@ -16,7 +16,7 @@ test('the composed browser graph serves its runtime dependencies and excludes se
   assert.ok(snapshot.ui.length);
   assert.equal(snapshot.errors, undefined);
   assert.deepEqual(
-    mounted.get('core:components')?.styles?.map((path) => path.split('/').at(-1)),
+    mounted.get('core:primitives')?.styles?.map((path) => path.split('/').at(-1)),
     [
       'button.css',
       'field.css',
@@ -36,7 +36,7 @@ test('the composed browser graph serves its runtime dependencies and excludes se
   );
   for (const id of [
     'core:renderer',
-    'core:components',
+    'core:primitives',
     'core:markdown',
     'layout',
     'conversation',

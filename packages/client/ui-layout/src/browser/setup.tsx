@@ -2,7 +2,7 @@ import './frame.css';
 import './responsive.css';
 import './panels.css';
 import { useLayoutEffect, useRef, type ComponentType, type CSSProperties } from 'react';
-import { Button, ModalDialog, OverflowActions } from '@mini-harness/ui-components';
+import { Button, ModalDialog, OverflowActions } from '@mini-harness/ui-primitives';
 import type { LocalizedText } from '@mini-harness/plugin-api/descriptor';
 import type { PropsLocale, SlotViewProps } from '@mini-harness/ui-slots/browser/api';
 import { en, zh } from './locale.ts';

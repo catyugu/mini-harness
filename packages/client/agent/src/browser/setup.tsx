@@ -1,7 +1,7 @@
 import './style.css';
 import type { Context } from 'mini-harness/cordis';
 import { clientConfig } from '@mini-harness/ui-runtime/config';
-import { ConfigurationForm } from '@mini-harness/ui-components';
+import { ConfigurationForm } from '@mini-harness/ui-primitives';
 import { ConfigSchema } from '@mini-harness/agent/config';
 import { turnLimit } from '@mini-harness/agent/limits';
 import type { SlotViewProps } from '@mini-harness/ui-slots/browser/api';

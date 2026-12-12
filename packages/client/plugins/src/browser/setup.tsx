@@ -8,7 +8,7 @@ import { pluginEndpoints } from '@mini-harness/plugins/endpoints';
 import { patchSettings } from '@mini-harness/settings/endpoints';
 import { RemoteStore } from '@mini-harness/ui-runtime/remote-store';
 import { createNotifier } from '@mini-harness/ui-runtime/observable';
-import { Button, Icon, Switch } from '@mini-harness/ui-components';
+import { Button, Icon, Switch } from '@mini-harness/ui-primitives';
 import { en, zh } from './locale.ts';
 
 const optional = (item: PluginMetadata) => !item.id.startsWith('core:');

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Button, DisclosureRow, Icon } from '@mini-harness/ui-components';
+import { Button, DisclosureRow, Icon } from '@mini-harness/ui-primitives';
 import { type QuestionBatch, callKey, maxCustomLength } from '@mini-harness/questions/questions';
 import type { Answer } from '@mini-harness/questions/schema';
 

@@ -4,7 +4,7 @@ import { skillEndpoints } from '@mini-harness/skills/endpoints';
 import type { SlotViewProps } from '@mini-harness/ui-slots/browser/api';
 import { en, zh } from './locale.ts';
 import type { Context } from 'mini-harness/cordis';
-import { Button } from '@mini-harness/ui-components';
+import { Button } from '@mini-harness/ui-primitives';
 
 const setup = (ctx: Context) => {
   ctx.locale.register('skills', { en, zh });

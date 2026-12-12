@@ -1,4 +1,4 @@
-import { trapTab } from '@mini-harness/ui-components';
+import { trapTab } from '@mini-harness/ui-primitives';
 import type { KeyboardEvent as ReactKeyEvent, PointerEvent as ReactPointerEvent } from 'react';
 import { createNotifier } from '@mini-harness/ui-runtime/observable';
 

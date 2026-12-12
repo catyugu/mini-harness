@@ -207,9 +207,9 @@ importers:
       '@mini-harness/agent':
         specifier: workspace:*
         version: link:../../agent/agent
-      '@mini-harness/ui-components':
+      '@mini-harness/ui-primitives':
         specifier: workspace:*
-        version: link:../ui-components
+        version: link:../ui-primitives
       '@mini-harness/ui-runtime':
         specifier: workspace:*
         version: link:../ui-runtime
@@ -225,9 +225,9 @@ importers:
       '@mini-harness/client-conversation':
         specifier: workspace:*
         version: link:../conversation
-      '@mini-harness/ui-components':
+      '@mini-harness/ui-primitives':
         specifier: workspace:*
-        version: link:../ui-components
+        version: link:../ui-primitives
       '@mini-harness/ui-slots':
         specifier: workspace:*
         version: link:../ui-slots
@@ -246,9 +246,9 @@ importers:
       '@mini-harness/conversation':
         specifier: workspace:*
         version: link:../../conversation/conversation
-      '@mini-harness/ui-components':
+      '@mini-harness/ui-primitives':
         specifier: workspace:*
-        version: link:../ui-components
+        version: link:../ui-primitives
       '@mini-harness/ui-runtime':
         specifier: workspace:*
         version: link:../ui-runtime
@@ -267,9 +267,9 @@ importers:
       '@mini-harness/client-conversation':
         specifier: workspace:*
         version: link:../conversation
-      '@mini-harness/ui-components':
+      '@mini-harness/ui-primitives':
         specifier: workspace:*
-        version: link:../ui-components
+        version: link:../ui-primitives
       '@mini-harness/ui-runtime':
         specifier: workspace:*
         version: link:../ui-runtime
@@ -288,9 +288,9 @@ importers:
       '@mini-harness/context-management':
         specifier: workspace:*
         version: link:../../context-management
-      '@mini-harness/ui-components':
+      '@mini-harness/ui-primitives':
         specifier: workspace:*
-        version: link:../ui-components
+        version: link:../ui-primitives
       '@mini-harness/ui-markdown':
         specifier: workspace:*
         version: link:../ui-markdown
@@ -327,9 +327,9 @@ importers:
       '@mini-harness/sessions':
         specifier: workspace:*
         version: link:../../session/sessions
-      '@mini-harness/ui-components':
+      '@mini-harness/ui-primitives':
         specifier: workspace:*
-        version: link:../ui-components
+        version: link:../ui-primitives
       '@mini-harness/ui-layout':
         specifier: workspace:*
         version: link:../ui-layout
@@ -360,9 +360,9 @@ importers:
       '@mini-harness/files':
         specifier: workspace:*
         version: link:../../files/files
-      '@mini-harness/ui-components':
+      '@mini-harness/ui-primitives':
         specifier: workspace:*
-        version: link:../ui-components
+        version: link:../ui-primitives
       '@mini-harness/ui-layout':
         specifier: workspace:*
         version: link:../ui-layout
@@ -396,9 +396,9 @@ importers:
       '@mini-harness/files':
         specifier: workspace:*
         version: link:../../files/files
-      '@mini-harness/ui-components':
+      '@mini-harness/ui-primitives':
         specifier: workspace:*
-        version: link:../ui-components
+        version: link:../ui-primitives
       '@mini-harness/ui-layout':
         specifier: workspace:*
         version: link:../ui-layout
@@ -420,9 +420,9 @@ importers:
       '@mini-harness/git-diff':
         specifier: workspace:*
         version: link:../../git-diff
-      '@mini-harness/ui-components':
+      '@mini-harness/ui-primitives':
         specifier: workspace:*
-        version: link:../ui-components
+        version: link:../ui-primitives
       '@mini-harness/ui-layout':
         specifier: workspace:*
         version: link:../ui-layout
@@ -447,9 +447,9 @@ importers:
       '@mini-harness/settings':
         specifier: workspace:*
         version: link:../../settings
-      '@mini-harness/ui-components':
+      '@mini-harness/ui-primitives':
         specifier: workspace:*
-        version: link:../ui-components
+        version: link:../ui-primitives
       '@mini-harness/ui-runtime':
         specifier: workspace:*
         version: link:../ui-runtime
@@ -474,9 +474,9 @@ importers:
       '@mini-harness/transport':
         specifier: workspace:*
         version: link:../../transport
-      '@mini-harness/ui-components':
+      '@mini-harness/ui-primitives':
         specifier: workspace:*
-        version: link:../ui-components
+        version: link:../ui-primitives
       '@mini-harness/ui-runtime':
         specifier: workspace:*
         version: link:../ui-runtime
@@ -495,9 +495,9 @@ importers:
       '@mini-harness/settings':
         specifier: workspace:*
         version: link:../../settings
-      '@mini-harness/ui-components':
+      '@mini-harness/ui-primitives':
         specifier: workspace:*
-        version: link:../ui-components
+        version: link:../ui-primitives
       '@mini-harness/ui-runtime':
         specifier: workspace:*
         version: link:../ui-runtime
@@ -522,9 +522,9 @@ importers:
       '@mini-harness/questions':
         specifier: workspace:*
         version: link:../../questions
-      '@mini-harness/ui-components':
+      '@mini-harness/ui-primitives':
         specifier: workspace:*
-        version: link:../ui-components
+        version: link:../ui-primitives
       '@mini-harness/ui-runtime':
         specifier: workspace:*
         version: link:../ui-runtime
@@ -543,9 +543,9 @@ importers:
       '@mini-harness/sending-mode':
         specifier: workspace:*
         version: link:../../conversation/sending-mode
-      '@mini-harness/ui-components':
+      '@mini-harness/ui-primitives':
         specifier: workspace:*
-        version: link:../ui-components
+        version: link:../ui-primitives
       '@mini-harness/ui-runtime':
         specifier: workspace:*
         version: link:../ui-runtime
@@ -561,9 +561,9 @@ importers:
       '@mini-harness/client-conversation':
         specifier: workspace:*
         version: link:../conversation
-      '@mini-harness/ui-components':
+      '@mini-harness/ui-primitives':
         specifier: workspace:*
-        version: link:../ui-components
+        version: link:../ui-primitives
       '@mini-harness/ui-slots':
         specifier: workspace:*
         version: link:../ui-slots
@@ -576,9 +576,9 @@ importers:
       '@mini-harness/plugin-api':
         specifier: workspace:*
         version: link:../../plugins/plugin-api
-      '@mini-harness/ui-components':
+      '@mini-harness/ui-primitives':
         specifier: workspace:*
-        version: link:../ui-components
+        version: link:../ui-primitives
       '@mini-harness/ui-runtime':
         specifier: workspace:*
         version: link:../ui-runtime
@@ -594,9 +594,9 @@ importers:
       '@mini-harness/skills':
         specifier: workspace:*
         version: link:../../skills
-      '@mini-harness/ui-components':
+      '@mini-harness/ui-primitives':
         specifier: workspace:*
-        version: link:../ui-components
+        version: link:../ui-primitives
       '@mini-harness/ui-runtime':
         specifier: workspace:*
         version: link:../ui-runtime
@@ -618,9 +618,9 @@ importers:
       '@mini-harness/subagents':
         specifier: workspace:*
         version: link:../../subagents
-      '@mini-harness/ui-components':
+      '@mini-harness/ui-primitives':
         specifier: workspace:*
-        version: link:../ui-components
+        version: link:../ui-primitives
       '@mini-harness/ui-runtime':
         specifier: workspace:*
         version: link:../ui-runtime
@@ -639,9 +639,9 @@ importers:
       '@mini-harness/terminal':
         specifier: workspace:*
         version: link:../../system/terminal
-      '@mini-harness/ui-components':
+      '@mini-harness/ui-primitives':
         specifier: workspace:*
-        version: link:../ui-components
+        version: link:../ui-primitives
       '@mini-harness/ui-runtime':
         specifier: workspace:*
         version: link:../ui-runtime
@@ -657,9 +657,9 @@ importers:
       '@mini-harness/tool-policy':
         specifier: workspace:*
         version: link:../../conversation/tool-policy
-      '@mini-harness/ui-components':
+      '@mini-harness/ui-primitives':
         specifier: workspace:*
-        version: link:../ui-components
+        version: link:../ui-primitives
       '@mini-harness/ui-runtime':
         specifier: workspace:*
         version: link:../ui-runtime
@@ -670,7 +670,7 @@ importers:
         specifier: 19.3.1
         version: 19.3.1
 
-  packages/client/ui-components:
+  packages/client/ui-primitives:
     dependencies:
       '@mini-harness/plugin-api':
         specifier: workspace:*
@@ -684,9 +684,9 @@ importers:
       '@mini-harness/plugin-api':
         specifier: workspace:*
         version: link:../../plugins/plugin-api
-      '@mini-harness/ui-components':
+      '@mini-harness/ui-primitives':
         specifier: workspace:*
-        version: link:../ui-components
+        version: link:../ui-primitives
       "@mini-harness/ui-runtime":
         specifier: workspace:*
         version: link:../ui-runtime
@@ -702,9 +702,9 @@ importers:
       '@mini-harness/client-locale':
         specifier: workspace:*
         version: link:../locale
-      '@mini-harness/ui-components':
+      '@mini-harness/ui-primitives':
         specifier: workspace:*
-        version: link:../ui-components
+        version: link:../ui-primitives
       '@mini-harness/ui-slots':
         specifier: workspace:*
         version: link:../ui-slots
@@ -750,9 +750,9 @@ importers:
       '@mini-harness/plugin-api':
         specifier: workspace:*
         version: link:../../plugins/plugin-api
-      '@mini-harness/ui-components':
+      '@mini-harness/ui-primitives':
         specifier: workspace:*
-        version: link:../ui-components
+        version: link:../ui-primitives
       '@mini-harness/ui-runtime':
         specifier: workspace:*
         version: link:../ui-runtime

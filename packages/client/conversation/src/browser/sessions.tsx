@@ -1,5 +1,5 @@
 import type { SessionSearchResult } from '@mini-harness/sessions/identity';
-import { Button, StateDot } from '@mini-harness/ui-components';
+import { Button, StateDot } from '@mini-harness/ui-primitives';
 import type { TranslateNS } from '@mini-harness/ui-slots/browser/api';
 import type { SessionSummary } from '@mini-harness/conversation/stream';
 import { isRunning } from '@mini-harness/conversation/stream';

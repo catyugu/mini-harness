@@ -30,7 +30,7 @@
     "@mini-harness/llm": "workspace:*",
     "@mini-harness/plugin-api": "workspace:*",
     "@mini-harness/sessions": "workspace:*",
-    "@mini-harness/ui-components": "workspace:*",
+    "@mini-harness/ui-primitives": "workspace:*",
     "@mini-harness/ui-layout": "workspace:*",
     "@mini-harness/ui-markdown": "workspace:*",
     "@mini-harness/ui-runtime": "workspace:*",

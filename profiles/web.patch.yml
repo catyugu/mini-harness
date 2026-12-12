@@ -12,8 +12,8 @@
       name: mini-harness/plugins/ui-renderer
     - id: theme
       name: mini-harness/plugins/ui-theme
-    - id: core:components
-      name: mini-harness/plugins/ui-components
+    - id: core:primitives
+      name: mini-harness/plugins/ui-primitives
     - id: core:markdown
       name: mini-harness/plugins/ui-markdown
     - id: layout

@@ -1,7 +1,7 @@
 import { Fragment, type ComponentType, type ReactNode } from 'react';
 import type { Context } from 'mini-harness/cordis';
 import type { ResourceProvider } from '@mini-harness/ui-runtime/resource';
-import { Button, FileTypeIcon, Icon } from '@mini-harness/ui-components';
+import { Button, FileTypeIcon, Icon } from '@mini-harness/ui-primitives';
 import type { FactoryComponentPropsOf, TranslateNS } from '@mini-harness/ui-slots/browser/api';
 import type { FileEntry, DirectoryResource } from './data.ts';
 

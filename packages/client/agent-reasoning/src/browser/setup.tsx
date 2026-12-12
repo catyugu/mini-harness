@@ -1,5 +1,5 @@
 import './style.css';
-import { DisclosureRow } from '@mini-harness/ui-components';
+import { DisclosureRow } from '@mini-harness/ui-primitives';
 import type { Context } from 'mini-harness/cordis';
 import type { RecordViewProps } from '@mini-harness/client-conversation/browser/history-api';
 import { en, zh } from './locale.ts';

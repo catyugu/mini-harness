@@ -1,7 +1,7 @@
 import type { Context } from 'mini-harness/cordis';
 import type { CurrentSession } from '@mini-harness/client-conversation/browser/session-data';
 import type { ModelChoice, ThinkingLevel } from '@mini-harness/llm/vocabulary';
-import { ChoicePicker } from '@mini-harness/ui-components';
+import { ChoicePicker } from '@mini-harness/ui-primitives';
 import type { SlotViewProps } from '@mini-harness/ui-slots/browser/api';
 import { thinkingPreference } from '@mini-harness/llm/selection';
 import type { ModelPickerHandle } from './api.ts';
