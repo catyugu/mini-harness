@@ -5,7 +5,7 @@ Workspace package names come from package manifests and remain independent of di
 | Context                           | Import                                                              |
 | --------------------------------- | ------------------------------------------------------------------- |
 | Within the same workspace         | Relative path, such as `./state.ts`                                 |
-| Between workspace packages        | Declared export, such as `@mini-harness/conversation/api`           |
+| Between workspace packages        | Declared export, such as `@mini-harness/prompt`           |
 | External plugins and SDK examples | Installed root export, such as `@catyugu/mini-harness/conversation` |
 | Cordis                            | `@catyugu/mini-harness/cordis`                                      |
 | Node built-ins                    | `node:` prefix, such as `node:fs`                                   |
@@ -17,6 +17,10 @@ Use explicit `.ts` extensions for TypeScript source references and `import type`
 - Unit tests follow the same boundaries, including when using shared fixtures from `test/support/`. Prefer the service contract over another package's concrete implementation. See [Tests](testing.md).
 - Profile `name` resolves a standard Host module specifier; the optional `/client` export is discovered by Gateway. The installed manifest exports shipped entries under `@catyugu/mini-harness/plugins/` and Profile bundles under `@catyugu/mini-harness/profiles/`. See [Distribution](../development.md#distribution).
 - Resolve file-system paths with `node:path` and module-relative URLs with `import.meta.url`. Do not mix file paths, browser URLs, and module specifiers.
+
+The workspace package is the default encapsulation boundary. Prefer a meaningful `src/index.ts` root export, or `src/browser/index.ts` for a browser-only primary consumer and `src/shared/index.ts` for a shared-only contract. Keep independent Host, Client, Loader, SDK and resource mappings distinct. Ordinary subpaths require an actual independent contract or environment boundary.
+
+Every authored index is public-only, including nested, shared and browser indexes and JSX variants. Use genuine public declarations, explicit named re-exports of the owning implementation, Cordis public augmentations and direct Loader composition. Private module declarations, private or protected members and implementation-specific logic belong in cohesive, semantically named implementation modules. Do not make private declarations public to pass the architecture gate. No wildcard barrels, new facades or static activation of another plugin. Keep related private implementation together rather than creating files by code category. This is stricter than DSH's public runtime export convention.
 
 Plugin entry modules export what the Loader consumes; domain contracts have deliberate public exports. Do not statically import another Feature's plugin entry to bypass activation. Keep implementation-only helpers and test conveniences private.
 

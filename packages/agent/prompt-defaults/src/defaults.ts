@@ -35,7 +35,7 @@ async function instructions(file: string) {
   }
 }
 
-const plugin: Plugin.Object = {
+export default {
   inject: ['harnessState', 'harnessPrompt'],
   apply(ctx) {
     const home = ctx.harnessState.paths.home;
@@ -70,5 +70,4 @@ const plugin: Plugin.Object = {
     ];
     for (const section of sections) ctx.harnessPrompt.register({ ...section, priority: -1 });
   },
-};
-export default plugin;
+} satisfies Plugin.Object;

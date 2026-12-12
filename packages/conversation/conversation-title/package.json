@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./plugin/conversation-title": "./src/manifest.ts",
+    ".": "./src/index.ts",
+    "./plugin/conversation-title": "./src/index.ts",
     "./locale/en.json": "./locale/en.json",
     "./plugin/default-conversation-title": "./src/default.ts",
     "./locale/zh.json": "./locale/zh.json"

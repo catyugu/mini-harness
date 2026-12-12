@@ -327,6 +327,69 @@ test('Core Guidelines reject nested conditionals and direct assertions to unknow
   assert.deepEqual(violations, [], 'Core Guidelines violations:\n' + violations.join('\n'));
 });
 
+function checkPublicIndex(source: ts.SourceFile) {
+  const exported = new Set<string>();
+  for (const statement of source.statements) {
+    if (ts.isExportDeclaration(statement)) {
+      assert.ok(
+        statement.exportClause && ts.isNamedExports(statement.exportClause),
+        source.fileName + ' must explicitly name public exports',
+      );
+      if (!statement.moduleSpecifier)
+        for (const element of statement.exportClause.elements)
+          exported.add((element.propertyName ?? element.name).text);
+    }
+    if (ts.isExportAssignment(statement) && ts.isIdentifier(statement.expression))
+      exported.add(statement.expression.text);
+  }
+  for (const statement of source.statements) {
+    if (
+      ts.isImportDeclaration(statement) ||
+      ts.isExportDeclaration(statement) ||
+      ts.isExportAssignment(statement) ||
+      (ts.isModuleDeclaration(statement) && ts.isStringLiteral(statement.name))
+    )
+      continue;
+    if (ts.canHaveModifiers(statement) && ts.getModifiers(statement)?.some(
+      (modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword,
+    ))
+      continue;
+    if (ts.isVariableStatement(statement)) {
+      assert.ok(
+        statement.declarationList.declarations.every(
+          ({ name }) => ts.isIdentifier(name) && exported.has(name.text),
+        ),
+        source.fileName + ' defines private module state',
+      );
+      continue;
+    }
+    if (
+      ts.isClassDeclaration(statement) ||
+      ts.isFunctionDeclaration(statement) ||
+      ts.isInterfaceDeclaration(statement) ||
+      ts.isTypeAliasDeclaration(statement) ||
+      ts.isEnumDeclaration(statement) ||
+      ts.isModuleDeclaration(statement)
+    ) {
+      if (statement.name && ts.isIdentifier(statement.name) && exported.has(statement.name.text)) continue;
+    }
+    assert.fail(source.fileName + ' defines a private module declaration: ' + statement.getText(source));
+  }
+  function inspect(node: ts.Node) {
+    assert.ok(!ts.isPrivateIdentifier(node), source.fileName + ' defines private members');
+    if (ts.canHaveModifiers(node))
+      assert.ok(
+        !ts.getModifiers(node)?.some(
+          (modifier) =>
+            modifier.kind === ts.SyntaxKind.PrivateKeyword || modifier.kind === ts.SyntaxKind.ProtectedKeyword,
+        ),
+        source.fileName + ' defines private or protected members',
+      );
+    ts.forEachChild(node, inspect);
+  }
+  inspect(source);
+}
+
 test('public exports, capability ownership and architectural review signals', (context) => {
   const consumers = new Set<string>();
   const capabilities = new Map<
@@ -360,6 +423,7 @@ test('public exports, capability ownership and architectural review signals', (c
     const path = relative(root, file).split(sep).join('/');
     for (const { literal } of moduleReferences(source)) consumers.add(literal.text);
     if (!path.startsWith('packages/')) continue;
+    if (/(?:^|\\/)index\\.tsx?$/.test(path)) checkPublicIndex(source);
     lines += text.split('\n').length - 1;
     const review = {
       file: path,
@@ -476,6 +540,13 @@ test('public exports, capability ownership and architectural review signals', (c
       reviews.push(review);
   }
   for (const { name, directory, exports: entries = {} } of features) {
+    if (entries['.'])
+      assert.match(entries['.'], /^\\.\\/src\\/(?:(?:shared|browser)\\/)?index\\.tsx?$/, name + ' root');
+    const loader = new Set(
+      Object.entries(entries)
+        .filter(([key]) => key.startsWith('./plugin/'))
+        .map(([, value]) => value),
+    );
     const published = new Set(
       Object.entries(entries)
         .filter(([key]) => key.startsWith('./sdk/'))
@@ -490,7 +561,7 @@ test('public exports, capability ownership and architectural review signals', (c
       if (key.startsWith('./plugin/') || key.startsWith('./locale/') || key.startsWith('./sdk/')) continue;
       const specifier = name + (key === '.' ? '' : key.slice(1));
       assert.ok(
-        consumers.has(specifier) || published.has(target),
+        consumers.has(specifier) || published.has(target) || (key === '.' && loader.has(target)),
         specifier + ' is unused or exported only for tests',
       );
     }

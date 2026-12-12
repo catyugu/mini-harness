@@ -4,7 +4,7 @@ import { assistantFailed, type NativeAssistantMessage } from '@mini-harness/llm/
 import { thinkingLevels } from '@mini-harness/llm/vocabulary';
 import { firstInputText } from './input.ts';
 
-const plugin: Plugin.Object = {
+export default {
   inject: ['harnessSessions', 'harnessProfileScopes'],
   apply(ctx) {
     const sessions = ctx.harnessSessions;
@@ -53,6 +53,4 @@ const plugin: Plugin.Object = {
       }),
     );
   },
-};
-
-export default plugin;
+} satisfies Plugin.Object;
