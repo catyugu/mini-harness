@@ -116,7 +116,7 @@ declare module '@mini-harness/ui-slots/browser/api' {
     'header.title': { kind: 'single' };
     'header.actions': { kind: 'list' };
     'header.context': { kind: 'list' };
-    main: { kind: 'keyed' };
+    main: { kind: 'keyed'; props: { active: boolean } };
     'dialog.root': { kind: 'list' };
     'panel.tab': { kind: 'keyed'; props: Omit<RightTabViewProps<unknown>, 'signal'> };
     'panel.tab.title': { kind: 'keyed'; props: RightTabTitleProps<unknown> };

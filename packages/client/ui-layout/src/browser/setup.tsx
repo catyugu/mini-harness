@@ -8,6 +8,7 @@ import type { LocalizedText } from '@mini-harness/plugin-api/descriptor';
 import type { PropsLocale, SlotViewProps } from '@mini-harness/ui-slots/browser/api';
 import { en, zh } from './locale.ts';
 import { Service, type Context } from 'mini-harness/cordis';
+import { createNotifier } from '@mini-harness/ui-runtime/observable';
 import type { DialogViewProps, PageContribution, PageViewProps } from './api.ts';
 import { MAIN_CONVERSATION_KEY } from './api.ts';
 import { createLayout } from './layout.ts';
@@ -25,16 +26,10 @@ const headerWidth = (space: HTMLElement) => {
   );
 };
 
-interface Page {
-  id: string;
-  title?: LocalizedText;
-}
-
 function setup(ctx: Context) {
   ctx.locale.register('layout', { en, zh });
   const tabs = createRightTabs((focus): void => layout.panelChanged(focus), ctx);
   const layout = createLayout(tabs, ctx.fiber.signal, (error) => ctx.logger.error(error));
-  const updates = new EventTarget();
   const slotRegistry = ctx.miniSlots;
   const sidebarPrimary = slotRegistry.declare('sidebar.primary', 'list');
   const sidebarActions = slotRegistry.declare('sidebar.actions', 'list');
@@ -45,34 +40,34 @@ function setup(ctx: Context) {
   const headerTitle = slotRegistry.declare('header.title', 'single');
   const mainOutlet = slotRegistry.declare('main', 'keyed');
   const dialogOutlet = slotRegistry.declare('dialog.root', 'list');
-  let snapshot: { active: string | undefined; pages: readonly Page[] } = { active: undefined, pages: [] };
-  const subscribe = (notify: () => void) => {
-    updates.addEventListener('change', notify);
-    return () => updates.removeEventListener('change', notify);
+  let active: string | undefined;
+  const { subscribe, notify } = createNotifier(ctx.fiber.signal, (error) => ctx.logger.error(error));
+  const hasPage = (id: string) => mainOutlet.getSnapshot().some((view) => view.key === id);
+  const publish = (id?: string) => {
+    if (id === active) return;
+    active = id;
+    notify();
   };
-  const readPages = () => snapshot;
-  function publish(next: typeof snapshot) {
-    snapshot = next;
-    updates.dispatchEvent(new Event('change'));
-  }
+  ctx.effect(() => mainOutlet.subscribe(() => {
+    if (active !== undefined && !hasPage(active)) publish();
+  }));
   function selectPage(id?: string) {
-    if (id && !snapshot.pages.some((page) => page.id === id)) throw new Error('Unknown page: ' + id);
-    if (id) {
+    if (id !== undefined) {
+      if (!id || !hasPage(id)) throw new Error('Unknown page: ' + id);
       tabs.setPanel(false);
       layout.closeDrawer(false);
     }
-    if (id !== snapshot.active) publish({ ...snapshot, active: id });
+    publish(id);
   }
-  function registerPage(caller: Context, page: Page, View: ComponentType<PageViewProps>) {
-    if (snapshot.pages.some(({ id }) => id === page.id)) throw new Error('Duplicate page: ' + page.id);
-    const { title } = page;
+  function registerPage(caller: Context, id: string, View: ComponentType<PageViewProps>, title?: LocalizedText) {
+    if (!id) throw new Error('A page requires an id');
     const PageView = caller.miniSlots.bind(
-      (_owner: SlotViewProps) => ({}),
+      (_owner: SlotViewProps & { active: boolean }) => ({}),
       function PageView({
         signal,
         active,
         text,
-      }: SlotViewProps & PropsLocale<'layout'> & { active?: boolean }) {
+      }: SlotViewProps & PropsLocale<'layout'> & { active: boolean }) {
         const ref = useRef<HTMLElement>(null);
         useLayoutEffect(() => {
           if (!active) return;
@@ -102,29 +97,21 @@ function setup(ctx: Context) {
       },
       'layout',
     );
-    const release = caller.miniSlots.register('main', PageView, { key: page.id });
-    publish({ ...snapshot, pages: [...snapshot.pages, page] });
-    return () => {
-      release();
-      publish({
-        active: snapshot.active === page.id ? undefined : snapshot.active,
-        pages: snapshot.pages.filter((item) => item !== page),
-      });
-    };
+    return caller.miniSlots.register('main', PageView, { key: id });
   }
   const pages = {
     mainKey: MAIN_CONVERSATION_KEY,
-    getSnapshot: () => snapshot.active,
+    getSnapshot: () => active,
     subscribe,
     open: selectPage,
     register(id: string, View: ComponentType<PageViewProps>) {
       const caller = Service.caller(this);
-      return caller.effect(() => registerPage(caller, { id }, View));
+      return registerPage(caller, id, View);
     },
     contribute(id: string, { View, title, order }: PageContribution) {
       const caller = Service.caller(this);
       return caller.effect(function* () {
-        yield registerPage(caller, { id, title }, View);
+        yield registerPage(caller, id, View, title);
         const ButtonView = caller.miniSlots.bind(
           (_owner: SlotViewProps) => ({ hooks: { page: pages }, title, activate: () => selectPage(id), id }),
           function PageButton({ signal, usePage, title, activate, id, text }) {
@@ -157,19 +144,15 @@ function setup(ctx: Context) {
     create<T>(title: LocalizedText, View: ComponentType<DialogViewProps<T>>, className?: string) {
       const caller = Service.caller(this);
       const registration = new AbortController();
-      const events = new EventTarget();
+      const { subscribe, notify } = createNotifier(registration.signal, (error) => caller.logger.error(error));
       let request: { data: T; lifetime: AbortController; id: number } | undefined;
       let nextId = 0;
-      const subscribe = (notify: () => void) => {
-        events.addEventListener('change', notify);
-        return () => events.removeEventListener('change', notify);
-      };
       const read = () => request;
       const close = () => {
         if (!request) return;
         request.lifetime.abort();
         request = undefined;
-        events.dispatchEvent(new Event('change'));
+        notify();
       };
       const Dialog = caller.miniSlots.bind(
         (_owner: SlotViewProps) => ({
@@ -208,7 +191,7 @@ function setup(ctx: Context) {
           if (registration.signal.aborted || caller.fiber.signal.aborted) return;
           request?.lifetime.abort();
           request = { data, lifetime: new AbortController(), id: nextId++ };
-          events.dispatchEvent(new Event('change'));
+          notify();
         },
         close,
         dispose,
@@ -223,8 +206,8 @@ function setup(ctx: Context) {
   const AppFrame = ctx.miniSlots.bind(
     (_owner: SlotViewProps) => ({
       hooks: {
-        pages: { getSnapshot: readPages, subscribe },
-        title: headerTitle,
+        page: pages,
+        main: mainOutlet,
         frame: layout,
         tabs,
       },
@@ -255,8 +238,8 @@ function setup(ctx: Context) {
     }),
     function AppFrame({
       signal,
-      usePages,
-      useTitle,
+      usePage,
+      useMain,
       useFrame,
       useTabs,
       outlets,
@@ -275,9 +258,8 @@ function setup(ctx: Context) {
       text,
     }) {
       const root = useRef<HTMLDivElement>(null);
-      const active = usePages((value) => value.active);
-      const pages = usePages((value) => value.pages);
-      const hasTitle = useTitle((views) => views.length > 0);
+      const active = usePage((value) => value);
+      const main = useMain((views) => views);
       const frame = useFrame((value) => value);
       const panel = useTabs((value) => value);
       const sidebarModal = frame.modal === 'sidebar';
@@ -379,7 +361,7 @@ function setup(ctx: Context) {
                 onClick={toggleSidebar}
               />
               <div className="title-block" id="titleBlock" hidden={active !== undefined}>
-                {hasTitle && <Slot outlet={outlets.headerTitle} />}
+                <Slot outlet={outlets.headerTitle} />
                 <div className="header-meta" id="headerMeta">
                   <div className="header-context" id="headerContext">
                     <Slot outlet={outlets.headerContext} />
@@ -411,15 +393,11 @@ function setup(ctx: Context) {
             </header>
             <div id="mainSlot" data-page={active === undefined ? undefined : ''}>
               <div className="main-layer" hidden={active !== undefined}>
-                <Slot outlet={outlets.mainOutlet} entryKey={MAIN_CONVERSATION_KEY} />
+                <Slot outlet={outlets.mainOutlet} entryKey={MAIN_CONVERSATION_KEY} owner={{ active: active === undefined }} />
               </div>
-              {pages.map((page) => (
-                <div className="main-layer" key={page.id} hidden={active !== page.id}>
-                  <Slot
-                    outlet={outlets.mainOutlet}
-                    entryKey={page.id}
-                    owner={{ active: active === page.id }}
-                  />
+              {main.filter(({ key }) => key !== MAIN_CONVERSATION_KEY).map(({ key }) => (
+                <div className="main-layer" key={key} hidden={active !== key}>
+                  <Slot outlet={outlets.mainOutlet} entryKey={key} owner={{ active: active === key }} />
                 </div>
               ))}
             </div>
