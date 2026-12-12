@@ -17,7 +17,12 @@ declare module '@mini-harness/ui-slots/browser/api' {
     };
   }
   interface SlotMap {
-    'settings.section': { kind: 'list'; scope: 'root'; props: { close(): void }; metadata?: { icon: PluginIcon } };
+    'settings.section': {
+      kind: 'list';
+      scope: 'root';
+      props: { close(): void };
+      metadata?: { icon: PluginIcon };
+    };
     'settings.general.item': { kind: 'list'; scope: 'root' };
     'settings.plugin': { kind: 'keyed'; scope: 'root' };
   }
