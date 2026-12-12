@@ -1,25 +1,34 @@
-import { Fragment, type ComponentType, type ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import type { Context } from 'mini-harness/cordis';
 import type { ResourceProvider } from '@mini-harness/ui-runtime/resource';
 import { Button, FileTypeIcon, Icon, IconButton } from '@mini-harness/ui-components';
-import type { TranslateNS } from '@mini-harness/ui-slots/browser/api';
+import type { FactoryComponentPropsOf, TranslateNS } from '@mini-harness/ui-slots/browser/api';
 import type { FileEntry, DirectoryResource } from './data.ts';
 
 interface DirectoryProps extends DirectoryResource {
   active: boolean;
-  signal: AbortSignal;
   expanded: ReadonlySet<string>;
   preview(path: string): void;
   canPreview: boolean;
   toggle(path: string, open: boolean): void;
 }
 
-export function bindDirectoryRows(
+declare module '@mini-harness/ui-slots/browser/api' {
+  interface SlotFactoryMap {
+    'files.tree': { props: DirectoryProps; slots: { accessory: { entry: FileEntry } } };
+  }
+}
+
+function EmptyAccessory() {
+  return null;
+}
+
+export function registerDirectoryRows(
   ctx: Context,
   directories: ResourceProvider<DirectoryResource, FileEntry[]>,
 ) {
-  const Rows: ComponentType<DirectoryProps> = ctx.miniSlots.bind(
-    (owner: DirectoryProps) => {
+  const Rows = ctx.miniSlots.bind(
+    (owner: FactoryComponentPropsOf<'files.tree'>) => {
       const resource = directories.acquire(
         { workspaceId: owner.workspaceId, path: owner.path },
         owner.signal,
@@ -27,9 +36,9 @@ export function bindDirectoryRows(
       resource.setActive(owner.active);
       return { hooks: { entries: resource } };
     },
-    function DirectoryRows({ useEntries, t, formatError, ...owner }) {
+    function DirectoryRows({ useEntries, t, formatError, renderFactorySlot, useFactorySlot, workspaceId, active, expanded, preview, canPreview, toggle }) {
       const { data, error, pending } = useEntries((value) => value);
-      const { expanded, preview, canPreview, toggle } = owner;
+      const Accessory = useFactorySlot('accessory', EmptyAccessory);
       return (
         <div className="file-tree" aria-busy={pending || undefined}>
           {error !== undefined && (
@@ -43,36 +52,28 @@ export function bindDirectoryRows(
             </p>
           )}
           {data?.map((entry) => {
-            if (!entry.directory)
-              return (
-                <button
-                  key={entry.path}
-                  type="button"
-                  className="file-entry"
-                  title={entry.path}
-                  disabled={!canPreview}
-                  onClick={() => preview(entry.path)}
-                >
-                  <FileTypeIcon path={entry.path} size={15} />
-                  <span>{entry.name}</span>
-                </button>
-              );
             const open = expanded.has(entry.path);
             return (
-              <details
-                key={entry.path}
-                open={open}
-                onToggle={({ currentTarget }) => {
-                  if (currentTarget.open !== open) toggle(entry.path, currentTarget.open);
-                }}
-              >
-                <summary title={entry.path}>
-                  <Icon name="chevron" />
-                  <FileTypeIcon path={entry.path} kind={open ? 'folder-open' : 'folder'} size={15} />
-                  <span>{entry.name}</span>
-                </summary>
-                {open && <Rows {...owner} path={entry.path} />}
-              </details>
+              <Fragment key={entry.path}>
+                <div className="file-row">
+                  <button
+                    type="button"
+                    className="file-entry"
+                    title={entry.path}
+                    aria-expanded={entry.directory ? open : undefined}
+                    disabled={!entry.directory && !canPreview}
+                    onClick={() => entry.directory ? toggle(entry.path, !open) : preview(entry.path)}
+                  >
+                    {entry.directory && <Icon name="chevron" />}
+                    <FileTypeIcon path={entry.path} {...(entry.directory ? {kind: open ? 'folder-open' : 'folder'} as const : {})} size={15} />
+                    <span>{entry.name}</span>
+                  </button>
+                  <Accessory entry={entry} />
+                </div>
+                {entry.directory && open && renderFactorySlot('files.tree', {
+                  workspaceId, path: entry.path, active, expanded, preview, canPreview, toggle
+                }, { slots: { accessory: Accessory } })}
+              </Fragment>
             );
           })}
           {data?.length === 0 && (
@@ -85,7 +86,7 @@ export function bindDirectoryRows(
     },
     'files',
   );
-  return Rows;
+  ctx.miniSlots.registerFactory('files.tree', Rows);
 }
 
 export function FileTree({

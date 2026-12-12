@@ -9,7 +9,7 @@ import type { RightTabViewProps } from '@mini-harness/ui-layout/browser/api';
 import { createExpansion, readDirectory, type Directory, type DirectoryResource } from './data.ts';
 import { createResourceProvider } from '@mini-harness/ui-runtime/resource';
 import { en, zh } from './locale.ts';
-import { bindDirectoryRows, FileTree } from './tree.tsx';
+import { registerDirectoryRows, FileTree } from './tree.tsx';
 import { registerMutationRecords } from './mutation-records.tsx';
 
 function setup(ctx: Context) {
@@ -37,7 +37,7 @@ function setup(ctx: Context) {
     { signal: ctx.fiber.signal },
   );
   const expansions = new WeakMap<AbortSignal, ReturnType<typeof createExpansion>>();
-  const Rows = bindDirectoryRows(ctx, directories);
+  registerDirectoryRows(ctx, directories);
   const preview = {
     getSnapshot: () => Boolean(ctx.get('miniFilePreview')),
     subscribe: (listener: () => void) =>
@@ -60,7 +60,6 @@ function setup(ctx: Context) {
         }
         return {
           hooks: { expanded, workspaces: ctx.miniWorkspaces, preview },
-          Rows,
           refresh: () =>
             directories.invalidate(
               ({ workspaceId, path }) =>
@@ -81,11 +80,10 @@ function setup(ctx: Context) {
         data: { path },
         scope,
         active,
-        signal,
         useExpanded,
         useWorkspaces,
         usePreview,
-        Rows,
+        renderFactorySlot,
         refresh,
         toggle,
         open,
@@ -96,16 +94,12 @@ function setup(ctx: Context) {
           useWorkspaces((values) => values.find((item) => item.id === scope)?.name) ?? t('workspace');
         return (
           <FileTree path={path} name={name} refresh={refresh} open={open} t={t}>
-            <Rows
-              path={path}
-              workspaceId={scope}
-              active={active}
-              signal={signal}
-              expanded={useExpanded((value) => value)}
-              canPreview={usePreview((value) => value)}
-              toggle={toggle}
-              preview={preview}
-            />
+            {renderFactorySlot('files.tree', {
+              path, workspaceId: scope, active,
+              expanded: useExpanded((value) => value),
+              canPreview: usePreview((value) => value),
+              toggle, preview,
+            })}
           </FileTree>
         );
       },

@@ -590,3 +590,10 @@ button.file-card:hover {
   display: block;
   height: 1px;
 }
+
+.folder-chevron {
+  transition: transform var(--motion-tree) ease-out;
+}
+.folder-chevron.expanded {
+  transform: rotate(90deg);
+}
