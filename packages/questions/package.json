@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./plugin/questions": "./src/manifest.ts",
+    ".": "./src/index.ts",
+    "./plugin/questions": "./src/index.ts",
     "./locale/en.json": "./locale/en.json",
     "./questions": "./src/shared/questions.ts",
     "./schema": "./src/shared/schema.ts",

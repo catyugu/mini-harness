@@ -1,20 +1,18 @@
 import { modelMessages, storedMessage } from '@mini-harness/conversation/model-context';
 import type { ConversationPort, RequestPreparation } from '@mini-harness/conversation';
 import { latestRequestSettings } from '@mini-harness/conversation/model-requests';
-import type { Context, Plugin } from '@catyugu/mini-harness/cordis';
+import type { Context } from '@catyugu/mini-harness/cordis';
 import type { ModelRequestSnapshot } from '@mini-harness/llm';
 import { prepareModelMessages } from '@mini-harness/llm/selection';
 import { defineTool } from '@mini-harness/tools';
 import { DomainError } from '@mini-harness/platform/errors';
 import { Type } from 'typebox';
 import type { ContextSettings, ContextState } from '../shared/state.ts';
-import { Config, validateSettings } from './config.ts';
+import { validateSettings } from './config.ts';
 import { configuration, ContextManagement } from './management.ts';
 import { statistics } from './statistics.ts';
 
-export const metadata = {};
-
-function setup(ctx: Context) {
+export function setup(ctx: Context) {
   const sessions = ctx.harnessSessions;
   const execution: ConversationPort = ctx.harnessConversation;
   const defaults = () => ctx.fiber.effectiveConfig as ContextSettings;
@@ -185,23 +183,4 @@ function setup(ctx: Context) {
         },
       }),
   });
-}
-
-const plugin: Plugin.Object = {
-  Config,
-  inject: ['harnessSessions', 'harnessModels', 'harnessTools', 'harnessConversation'],
-  provide: ['harnessContextManagement'],
-  apply: setup,
-};
-
-export default plugin;
-
-declare module '@catyugu/mini-harness/cordis' {
-  interface Context {
-    harnessContextManagement: {
-      compact(id: string): Promise<boolean>;
-      inspect(id: string): ContextState;
-      configure(id: string, value: unknown): void;
-    };
-  }
 }

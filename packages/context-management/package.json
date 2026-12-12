@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./plugin/context-management": "./src/server/manifest.ts",
+    ".": "./src/index.ts",
+    "./plugin/context-management": "./src/index.ts",
     "./plugin/context-management-web": "./src/server/web.ts",
     "./locale/en.json": "./locale/en.json",
     "./state": "./src/shared/state.ts",

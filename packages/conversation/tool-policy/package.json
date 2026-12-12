@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./permissions": "./src/shared/permissions.ts",
+    ".": "./src/index.ts",
     "./plugin/tool-policy": "./src/manifest.ts",
     "./plugin/tool-policy-web": "./src/web.ts",
     "./locale/en.json": "./locale/en.json",

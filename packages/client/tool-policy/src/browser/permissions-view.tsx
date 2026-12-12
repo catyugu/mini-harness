@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { Context } from '@catyugu/mini-harness/cordis';
 import { Button, Menu } from '@mini-harness/ui-primitives';
-import type { ConversationPermission } from '@mini-harness/tool-policy/permissions';
+import type { ConversationPermission } from '@mini-harness/tool-policy';
 
 const choices = ['normal', 'readOnly'] as const;
 const descriptions = { normal: 'useEnabled', readOnly: 'hideTools' } as const;
