@@ -20,11 +20,7 @@ import { contextEndpoints } from '@mini-harness/context-management';
 import { Check } from 'typebox/value';
 import { ConfigSchema } from '@mini-harness/context-management';
 import { en, zh } from './locale.ts';
-import {
-  type ContextSettings,
-  type ContextState,
-  type TokenTotals,
-} from '@mini-harness/context-management';
+import { type ContextSettings, type ContextState, type TokenTotals } from '@mini-harness/context-management';
 import { ContextSettingsForm } from './form.tsx';
 
 const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
