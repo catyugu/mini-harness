@@ -1,5 +1,5 @@
 import type { SessionSearchResult } from '@mini-harness/sessions/identity';
-import { Button, StateDot } from '@mini-harness/ui-primitives';
+import { Button, StateDot, type StateDotState } from '@mini-harness/ui-primitives';
 import type { TranslateNS } from '@mini-harness/ui-slots/browser/api';
 import type { SessionSummary } from '@mini-harness/conversation/stream';
 import { isRunning } from '@mini-harness/conversation/stream';
@@ -55,23 +55,14 @@ export function SessionTree({
           title = highlight(item.title, start, start + options.query.length);
         const result = terminalResult(item.run);
         const unread = result !== undefined && options.receipts.get(item.id) !== result;
-        let status: 'waiting' | 'running' | NonNullable<typeof item.run>['state'] | undefined;
-        if (item.waitingForUser) status = 'waiting';
-        else if (isRunning(item.run)) status = 'running';
-        else if (unread) status = item.run?.state;
+        let status: { state: StateDotState; label: string } | undefined;
+        if (item.waitingForUser) status = { state: 'warning', label: t('waiting') };
+        else if (isRunning(item.run)) status = { state: 'ongoing', label: t('running') };
+        else if (unread && item.run)
+          status = { state: item.run.state === 'completed' ? 'done' : 'error', label: t(item.run.state) };
         const indicator = status && (
-          <span className="session-indicator" role="img" aria-label={t(status)} title={t(status)}>
-            <StateDot
-              state={
-                status === 'waiting'
-                  ? 'warning'
-                  : status === 'running'
-                    ? 'ongoing'
-                    : status === 'completed'
-                      ? 'done'
-                      : 'error'
-              }
-            />
+          <span className="session-indicator" role="img" aria-label={status.label} title={status.label}>
+            <StateDot state={status.state} />
           </span>
         );
         const current = active ? 'page' : undefined;
