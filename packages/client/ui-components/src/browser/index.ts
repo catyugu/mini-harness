@@ -6,7 +6,7 @@ export { usePopover } from './use-popover.ts';
 export { openModal, trapTab } from './dialog.ts';
 export { ModalDialog } from './dialog-view.tsx';
 export { DiffBlock, type DiffPart } from './code.tsx';
-export { positionFloating, bindPopover, type FloatingOptions } from './popover.ts';
+export { bindPopover, type FloatingOptions } from './popover.ts';
 export { OverflowActions } from './overflow-view.tsx';
 export { icon } from './icons.ts';
 export { SelectField } from './select-field.tsx';

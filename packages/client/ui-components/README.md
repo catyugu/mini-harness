@@ -18,10 +18,10 @@ export function Actions({ save }: { save(): void }) {
 | --------------- | ---------------------------------------------------------------------- |
 | Button and icon | `Button` (including icon-only actions), `Icon`, `FileTypeIcon`         |
 | Form            | `ConfigurationForm`, `Switch`, `ui-field`, `ui-input`, native controls |
-| Selection       | `ChoicePicker`, `ui-option`, `ui-list-row`                             |
+| Selection       | `ChoicePicker`, `DraftChoiceField`, `SelectField`, `Menu`, `MenuItemButton`, `MenuGroup`                             |
 | Dialog          | `ModalDialog`, `openModal`, `trapTab`                                  |
 | Disclosure      | `DisclosureRow`, `ui-record`, `ui-card`, `ui-pane-list`                |
-| Popover         | `usePopover`, `positionFloating`, `ui-popover`                         |
+| Popover         | `usePopover`, `ui-popover`                         |
 | Actions         | `OverflowActions`, `ui-actions`                                        |
 | Code            | `DiffBlock`, `code-block`                                              |
 

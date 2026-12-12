@@ -6,7 +6,7 @@ import { en, zh } from './locale.ts';
 import { registerConfiguration } from './configuration.tsx';
 import type { Context } from 'mini-harness/cordis';
 import { isRunning, type RunSummary } from '@mini-harness/conversation/stream';
-import { Icon, usePopover, type FloatingOptions } from '@mini-harness/ui-components';
+import { Button, Icon, usePopover, type FloatingOptions } from '@mini-harness/ui-components';
 
 function runStatus(run: RunSummary | undefined, waitingForUser: boolean, t: TranslateNS<'subagents'>) {
   return t(waitingForUser ? 'waiting' : (run?.state ?? 'idle'));
@@ -49,16 +49,15 @@ function childToolParts(ctx: Context): ToolParts {
               : t('receipt', { sessionId, runId })}
           </span>
           {child && (
-            <button
-              type="button"
-              className="link-button"
+            <Button variant="quiet" data-size="compact"
+              
               onClick={() => {
                 if (!signal.aborted) open(sessionId, ownerId);
               }}
             >
               <Icon name="chevron" />
               {t('openChild')}
-            </button>
+            </Button>
           )}
         </div>
       );
@@ -107,16 +106,15 @@ const setup = (ctx: Context) => {
         <nav className="parent-conversations" aria-label={t('parents')}>
           {parents.map(({ id, title }) => (
             <span key={id}>
-              <button
-                type="button"
-                className="link-button"
+              <Button variant="quiet" data-size="compact"
+                
                 title={title}
                 onClick={() => {
                   if (!signal.aborted) select(id);
                 }}
               >
                 {title}
-              </button>
+              </Button>
               <Icon name="chevron" />
             </span>
           ))}
@@ -149,10 +147,9 @@ const setup = (ctx: Context) => {
       }, [open]);
       return (
         <div className="subagent-tasks" hidden={!children.length}>
-          <button
+          <Button variant="quiet" data-size="compact"
             ref={trigger}
-            type="button"
-            className="link-button ui-disclosure-trigger"
+            className="ui-disclosure-trigger"
             aria-label={t('subagents')}
             aria-expanded={false}
             aria-controls="subagentTasks"
@@ -162,7 +159,7 @@ const setup = (ctx: Context) => {
           >
             <span>{t('count', { count: children.length })}</span>
             <Icon name="chevron" />
-          </button>
+          </Button>
           <div
             ref={panel}
             id="subagentTasks"

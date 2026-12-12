@@ -5,11 +5,6 @@ export interface FloatingOptions {
   prefer?: 'above' | 'below';
 }
 
-/** Position an already visible floating surface relative to its anchor. */
-export function positionFloating(anchor: HTMLElement, panel: HTMLElement, options: FloatingOptions = {}) {
-  placeFloating(anchor.getBoundingClientRect(), viewportBounds(), panel, options);
-}
-
 function viewportBounds() {
   const viewport = window.visualViewport;
   return new DOMRectReadOnly(

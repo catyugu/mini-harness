@@ -134,9 +134,9 @@ function Termination({
     <div className="run-termination" data-state={run.state}>
       <div className={run.state === 'failed' ? 'message error' : 'hint'}>{title}</div>
       {retry && (
-        <button className="link-button" type="button" onClick={retry}>
+        <Button variant="quiet" data-size="compact" onClick={retry}>
           {t('retry')}
-        </button>
+        </Button>
       )}
     </div>
   );

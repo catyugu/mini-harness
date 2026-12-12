@@ -115,10 +115,10 @@ function setup(ctx: Context) {
           <div className={detail ? 'settings-body settings-detail' : 'settings-body'}>
             <nav className="settings-nav" aria-label={t('settingsSections')} ref={navigation}>
               {groups.map(({ section }) => (
-                <button
+                <Button
+                  variant="quiet"
+                  className="ui-nav-action"
                   key={section.id}
-                  type="button"
-                  className="link-button"
                   aria-current={section.id === active ? 'page' : undefined}
                   onClick={() => {
                     update({ lifetime, selected: section.id, detail: true });
@@ -127,15 +127,14 @@ function setup(ctx: Context) {
                 >
                   <Icon name={section.icon ?? 'plugin'} />
                   <span className="ui-truncate">{text(section.title)}</span>
-                </button>
+                </Button>
               ))}
             </nav>
             <div className="settings-content">
-              <button
+              <Button variant="quiet" data-size="compact"
                 id="settingsBack"
                 ref={back}
-                type="button"
-                className="link-button settings-back"
+                className="settings-back"
                 onClick={() => {
                   update({ lifetime, selected, detail: false });
                   requestAnimationFrame(() =>
@@ -144,7 +143,7 @@ function setup(ctx: Context) {
                 }}
               >
                 <Icon name="chevron" /> {t('allSettings')}
-              </button>
+              </Button>
               <div className="settings-scroll settings-sections" ref={content}>
                 {groups.map(({ section }) => (
                   <section key={section.id} hidden={section.id !== active}>

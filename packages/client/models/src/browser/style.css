@@ -71,7 +71,7 @@
   color: var(--muted);
   font-size: var(--font-meta);
 }
-.provider-editor :is(input, select) {
+.provider-editor input {
   color: var(--ink);
 }
 .model-catalog-editor > button {

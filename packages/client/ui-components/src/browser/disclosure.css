@@ -7,8 +7,6 @@
   }
 
   .ui-disclosure-trigger {
-    display: flex;
-    align-items: center;
     gap: 4px;
     white-space: nowrap;
     font-size: var(--font-meta);

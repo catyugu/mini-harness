@@ -66,7 +66,7 @@
   min-width: 0;
   flex: 0 1 auto;
 }
-.parent-conversations .link-button {
+.parent-conversations .ui-button {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -80,7 +80,7 @@
   color: var(--muted);
 }
 @media (max-width: 860px) {
-  .parent-conversations .link-button {
+  .parent-conversations .ui-button {
     min-height: 32px;
   }
 }

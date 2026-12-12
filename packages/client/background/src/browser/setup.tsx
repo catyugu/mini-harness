@@ -367,10 +367,9 @@ function setup(ctx: Context) {
           ));
         return (
           <div className="background-tasks" hidden={hidden}>
-            <button
+            <Button variant="quiet" data-size="compact"
               ref={trigger}
-              type="button"
-              className="link-button ui-disclosure-trigger"
+              className="ui-disclosure-trigger"
               aria-label={t('tasks')}
               aria-expanded={false}
               aria-controls="backgroundTasks"
@@ -382,7 +381,7 @@ function setup(ctx: Context) {
                 {t(total === 1 ? 'taskCount' : 'tasksCount', { count: total })}
               </span>
               <Icon name="chevron" />
-            </button>
+            </Button>
             <div
               ref={panel}
               id="backgroundTasks"

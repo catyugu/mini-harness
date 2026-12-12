@@ -70,17 +70,16 @@ function Statistic({
   const { trigger, panel, isOpen, hide, show } = usePopover(signal, detailsPlacement);
   return (
     <div className={className}>
-      <button
+      <Button variant="quiet" data-size="compact"
         ref={trigger}
-        type="button"
-        className="context-statistic link-button"
+        className="context-statistic"
         aria-label={label}
         title={title}
         aria-haspopup="dialog"
         onClick={() => (isOpen() ? hide() : show())}
       >
         {caption}
-      </button>
+      </Button>
       <div ref={panel} className="ui-popover context-details" popover="auto" role="dialog" aria-label={label}>
         {children}
       </div>

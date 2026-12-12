@@ -52,20 +52,11 @@
   border-right: 1px solid var(--border);
 }
 .settings-nav button {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  text-align: left;
   padding: 8px 9px;
   color: var(--ink);
   white-space: nowrap;
 }
-.settings-nav svg {
-  flex: 0 0 16px;
-  height: 16px;
-}
 .settings-nav button[aria-current='page'] {
-  background: var(--selected);
   font-weight: 600;
 }
 .settings-content {

@@ -1,7 +1,6 @@
 @layer components {
   .ui-button,
-  .icon-button,
-  .link-button {
+  .icon-button {
     border-radius: var(--control-radius);
   }
   .ui-button,
@@ -11,8 +10,7 @@
     justify-content: center;
     min-height: var(--control);
   }
-  .icon-button,
-  .link-button {
+  .icon-button {
     border: 0;
     background: transparent;
   }
@@ -20,11 +18,6 @@
     min-width: var(--control);
     font-size: 18px;
     color: var(--muted);
-  }
-  .link-button {
-    padding: 4px 6px;
-    font-size: var(--font-ui);
-    line-height: var(--line-ui);
   }
 
   .ui-button {
@@ -55,7 +48,7 @@
     padding: var(--space-1);
   }
   @media (hover: hover) {
-    :is(.ui-button, .icon-button, .link-button):hover:not(:disabled, [data-variant='primary']) {
+    :is(.ui-button, .icon-button):hover:not(:disabled, [data-variant='primary']) {
       background: var(--hover);
     }
     :is(.ui-button, .icon-button)[data-variant='primary']:hover:not(:disabled) {
@@ -89,7 +82,6 @@
 
   @media (max-width: 860px) {
     .icon-button,
-    .link-button,
     :is(.ui-button, .icon-button)[data-size='compact'] {
       min-height: var(--control-touch);
     }
