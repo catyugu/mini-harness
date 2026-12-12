@@ -6,7 +6,7 @@ import { isCanonicalWorkspacePath, normalizeWorkspacePath } from '@mini-harness/
 import type { Context } from 'mini-harness/cordis';
 import { fileCompletion } from './completion.ts';
 import type { RightTabViewProps } from '@mini-harness/ui-layout/browser/api';
-import { createExpansion, readDirectory, type Directory, type DirectoryResource } from './data.ts';
+import { createDirectory, readDirectory, type Directory, type DirectoryResource } from './data.ts';
 import { createResourceProvider } from '@mini-harness/ui-runtime/resource';
 import { en, zh } from './locale.ts';
 import { registerDirectoryRows, FileTree } from './tree.tsx';
@@ -36,7 +36,6 @@ function setup(ctx: Context) {
     },
     { signal: ctx.fiber.signal },
   );
-  const expansions = new WeakMap<AbortSignal, ReturnType<typeof createExpansion>>();
   registerDirectoryRows(ctx, directories);
   const preview = {
     getSnapshot: () => Boolean(ctx.get('miniFilePreview')),
@@ -48,18 +47,13 @@ function setup(ctx: Context) {
   const tab = ctx.miniTabs.register<Directory>('files.directory', {
     persistence: {
       save: ({ path }) => path,
-      restore: (data) => (isCanonicalWorkspacePath(data) ? { path: data, expanded: new Set() } : undefined),
+      restore: (data) => (isCanonicalWorkspacePath(data) ? createDirectory(ctx, data) : undefined),
     },
     title: ({ path }) => (path === '.' ? { en: 'Files', zh: '文件' } : (path.split('/').at(-1) ?? path)),
     View: ctx.miniSlots.bind(
-      (owner: RightTabViewProps<Directory>, viewSignal) => {
-        let expanded = expansions.get(viewSignal);
-        if (!expanded) {
-          expanded = createExpansion(ctx, owner.data, viewSignal);
-          expansions.set(viewSignal, expanded);
-        }
+      (owner: RightTabViewProps<Directory>) => {
         return {
-          hooks: { expanded, workspaces: ctx.miniWorkspaces, preview },
+          hooks: { expanded: owner.data, workspaces: ctx.miniWorkspaces, preview },
           refresh: () =>
             directories.invalidate(
               ({ workspaceId, path }) =>
@@ -68,7 +62,9 @@ function setup(ctx: Context) {
                   path === owner.data.path ||
                   path.startsWith(owner.data.path + '/')),
             ),
-          toggle: expanded.toggle,
+          toggle: (path: string, open: boolean) => {
+            if (!owner.signal.aborted) owner.data.toggle(path, open);
+          },
           open: (path: string) => open(path, { workspaceId: owner.scope }),
           preview: (path: string) => {
             if (!owner.signal.aborted)
@@ -111,7 +107,7 @@ function setup(ctx: Context) {
   });
   function open(path: string, { workspaceId }: DirectoryScope) {
     path = normalizeWorkspacePath(path);
-    tab.open({ owner: workspaceId, key: path, data: { path, expanded: new Set() } });
+    tab.open({ owner: workspaceId, key: path, data: createDirectory(ctx, path) });
   }
   ctx.provide('miniFileTree', { open });
   ctx.miniTabs.contribute('files', {

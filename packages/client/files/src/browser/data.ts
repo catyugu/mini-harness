@@ -28,23 +28,22 @@ export interface DirectoryResource {
   workspaceId: string;
   path: string;
 }
-export interface Directory {
-  path: string;
-  expanded: Set<string>;
-}
-/** Expansion intent belongs to the tab; directory data remains in the resource provider. */
-export function createExpansion(ctx: Context, directory: Directory, signal: AbortSignal) {
-  const { subscribe, notify } = createNotifier(signal, (error) => ctx.logger.error(error));
+/** The tab payload owns its expansion snapshot and commands for the tab's lifetime. */
+export function createDirectory(ctx: Context, path: string) {
+  let expanded: ReadonlySet<string> = new Set();
+  const { subscribe, notify } = createNotifier(ctx.fiber.signal, (error) => ctx.logger.error(error));
   return {
-    getSnapshot: () => directory.expanded,
+    path,
+    getSnapshot: () => expanded,
     subscribe,
     toggle(path: string, open: boolean) {
-      if (signal.aborted) return;
-      const expanded = new Set(directory.expanded);
-      if (open) expanded.add(path);
-      else expanded.delete(path);
-      directory.expanded = expanded;
+      if (expanded.has(path) === open) return;
+      const next = new Set(expanded);
+      if (open) next.add(path);
+      else next.delete(path);
+      expanded = next;
       notify();
     },
   };
 }
+export type Directory = ReturnType<typeof createDirectory>;
