@@ -1,11 +1,16 @@
-import './style.css';
-import type { ToolPartProps, ToolView } from '@mini-harness/client-conversation/browser/tool-presentation';
-import type { SlotComponentPropsOf, TranslateNS } from '@mini-harness/ui-slots/browser/api';
+import { CodeBlock, Tag } from '@mini-harness/ui-primitives';
+import {
+  ToolCard,
+  ToolOutput,
+  toolView,
+  type ToolView,
+} from '@mini-harness/client-conversation/browser/tool-presentation';
+import type { SlotComponentPropsOf, PropsLocale, TranslateNS } from '@mini-harness/ui-slots/browser/api';
 import { en, zh } from './locale.ts';
 import type { Context } from 'mini-harness/cordis';
 
 function outputBlock(text: string) {
-  return <pre className="code-block">{text}</pre>;
+  return <CodeBlock code={text} highlight={false} />;
 }
 
 function renderOutput(tool: ToolView, format: (result: Record<string, unknown>) => string) {
@@ -44,50 +49,25 @@ function renderResult(tool: ToolView, t: TranslateNS<'terminal'>) {
 function renderExitCode({ details }: ToolView, t: TranslateNS<'terminal'>) {
   const code = details?.exitCode;
   if (typeof code !== 'number') return;
-  return (
-    <span className="tool-exit-code" data-failed={code !== 0 ? 'true' : undefined}>
-      {t('exit', { code })}
-    </span>
-  );
+  return <Tag tone={code === 0 ? 'neutral' : 'danger'}>{t('exit', { code })}</Tag>;
 }
 
 function registerToolViews(ctx: Context) {
   ctx.locale.register('terminal', { en, zh });
-  const t = ctx.locale.bind('terminal');
   const slots = ctx.miniSlots;
-  const Output = slots.bind(
-    (_owner: ToolPartProps) => ({}),
-    ({ tool, children, t }) =>
-      (tool.name === 'shell' ? renderResult(tool, t) : renderTerminalOutput(tool, t)) ?? children,
-    'terminal',
-  );
-  const Summary = slots.bind(
-    (_owner: ToolPartProps) => ({}),
-    ({ tool, children, t }) => renderExitCode(tool, t) ?? children,
-    'terminal',
-  );
-  function View({ record, sessionId, renderFactorySlot }: SlotComponentPropsOf<'conversation.tool-view'>) {
-    return renderFactorySlot(
-      'conversation.tool-card',
-      { record, sessionId },
-      { slots: { output: Output, summary: Summary } },
+  function View(props: SlotComponentPropsOf<'conversation.tool-view'> & PropsLocale<'terminal'>) {
+    const tool = toolView(props);
+    return (
+      <ToolCard {...props} summaryContent={renderExitCode(tool, props.t)}>
+        {(tool.name === 'shell' ? renderResult(tool, props.t) : renderTerminalOutput(tool, props.t)) ?? (
+          <ToolOutput tool={tool} text={props.text} />
+        )}
+      </ToolCard>
     );
   }
   for (const key of ['shell', 'terminal_send', 'terminal_read'])
-    slots.register('conversation.tool-view', View, { key });
-  const presentation = ctx.miniToolLabels;
-  presentation.register('input:shell', ({ arguments: args }) => {
-    if (args && typeof args === 'object' && 'command' in args && typeof args.command === 'string')
-      return args.command;
-  });
-  presentation.register('summary:shell', ({ details }) => {
-    if (typeof details?.exitCode === 'number') return t('exit', { code: details.exitCode });
-  });
-  presentation.register('diagnostics:shell', ({ details }) => {
-    const paths = [details?.stdoutOverflow, details?.stderrOverflow].filter(
-      (path) => typeof path === 'string',
+    slots.inject('conversation.tool-view', () =>
+      slots.register({ name: 'conversation.tool-view', key, locale: 'terminal' }, View),
     );
-    if (paths.length) return paths.join(' · ');
-  });
 }
-export default { inject: ['miniToolLabels', 'miniSlots', 'locale'], apply: registerToolViews };
+export default { inject: ['miniSlots', 'locale'], apply: registerToolViews };

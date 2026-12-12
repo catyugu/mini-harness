@@ -1,5 +1,6 @@
 export const en = {
   compaction: 'Compaction',
+  saved: 'Saved',
   autoCompact: 'Auto compaction',
   triggerRatio: 'Trigger threshold (%)',
   targetRatio: 'Target threshold (%)',
@@ -45,6 +46,7 @@ export const en = {
 } as const;
 export const zh: Record<keyof typeof en, string> = {
   compaction: '上下文压缩',
+  saved: '已保存',
   autoCompact: '自动压缩',
   triggerRatio: '触发阈值（%）',
   targetRatio: '目标阈值（%）',

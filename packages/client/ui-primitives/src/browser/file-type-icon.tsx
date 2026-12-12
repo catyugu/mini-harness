@@ -61,7 +61,7 @@ const byName: Readonly<Record<string, FileType>> = {
   'yarn.lock': 'lock',
 };
 
-export function classifyFileType(path: string, kind: EntryKind = 'file'): string {
+function classifyFileType(path: string, kind: EntryKind = 'file'): string {
   if (kind !== 'file') return kind;
   if (/[\\/]$/.test(path)) return 'folder';
   const name = path.split(/[\\/]/).at(-1)!.toLowerCase();
@@ -88,7 +88,7 @@ export function FileTypeIcon({
     <img
       src={fileTypeIconUrl(path, kind)}
       className={className ? `${css.icon} ${className}` : css.icon}
-      data-file-type-icon
+      data-file-type-icon=""
       width={size}
       height={size}
       alt=""
@@ -97,11 +97,11 @@ export function FileTypeIcon({
   );
 }
 
-/** Native counterpart for the editor widgets and sanitized Markdown DOM. */
+/** Native counterpart for CodeMirror editor widgets. */
 export function fileTypeIcon(path: string, kind: EntryKind = 'file', size = 16) {
   const image = document.createElement('img');
   image.src = fileTypeIconUrl(path, kind);
-  image.className = css.icon;
+  image.className = css.icon!;
   image.dataset.fileTypeIcon = '';
   image.width = size;
   image.height = size;

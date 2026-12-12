@@ -6,7 +6,7 @@ import { ViewBoundary } from './slot.tsx';
 function setup(ctx: Context) {
   const registry = new SlotRegistry(ctx);
   ctx.provide('miniSlots', Service.track(registry));
-  ctx.miniSlots.declare('app.root', 'single');
+  ctx.miniSlots.declare('app.root', 'single', 'root');
   const report = (error: unknown, origin = 'root') => {
     console.error('Browser view failed: ' + origin, error);
     ctx.emit('browser/error', error instanceof Error ? error : new Error(String(error)));

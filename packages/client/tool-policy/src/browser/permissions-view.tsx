@@ -1,54 +1,80 @@
 import { useState } from 'react';
 import type { Context } from 'mini-harness/cordis';
-import { ChoicePicker, Icon } from '@mini-harness/ui-primitives';
+import { Button, Menu } from '@mini-harness/ui-primitives';
 import type { ConversationPermission } from '@mini-harness/tool-policy/permissions';
-import type { SlotViewProps } from '@mini-harness/ui-slots/browser/api';
 
 const choices = ['normal', 'readOnly'] as const;
 const descriptions = { normal: 'useEnabled', readOnly: 'hideTools' } as const;
 
 export function registerPermissionsView(ctx: Context) {
   const permissions = ctx.miniPermissions;
-  const View = ctx.miniSlots.bind(
-    (_owner: SlotViewProps) => ({
-      hooks: { permissions },
-      select: (value: ConversationPermission) =>
-        permissions.set(value).catch((error) => ctx.emit('conversation/feedback', error)),
-    }),
-    function ToolAccess({ signal, usePermissions, select, t }) {
-      const current = usePermissions((value) => value);
-      const [saving, setSaving] = useState(false);
-      const inherited = current === 'inheritedReadOnly';
-      const mode = inherited ? 'readOnly' : current;
-      const label = t('accessLabel', { label: t(mode ?? 'unavailable') });
-      return (
-        <ChoicePicker
-          label={t('toolAccess')}
-          signal={signal}
-          triggerContent={<Icon name={current === 'normal' ? 'unlock' : 'lock'} />}
-          triggerLabel={label}
-          title={inherited ? t('inheritedLabel') : label}
-          choices={choices.map((value) => ({
-            value,
-            label: t(value),
-            description: t(inherited && value === 'normal' ? 'restricted' : descriptions[value]),
-            disabled: inherited,
-          }))}
-          value={mode}
-          disabled={saving}
-          onSelect={async (value) => {
-            if (value === mode || saving || signal.aborted) return;
-            setSaving(true);
-            try {
-              await select(value);
-            } finally {
-              if (!signal.aborted) setSaving(false);
+
+  ctx.miniSlots.inject('conversation.composer-policy', () =>
+    ctx.miniSlots.register(
+      {
+        name: 'conversation.composer-policy',
+        key: 'permissions',
+        inject: (sessionId) => ({
+          hooks: { permissions: permissions.source(sessionId), draft: permissions.draft },
+          select: (value: ConversationPermission) =>
+            permissions.set(sessionId, value).catch((error) => ctx.emit('conversation/feedback', error)),
+        }),
+        locale: 'permissions',
+      },
+      function ToolAccess({ signal, sessionId, usePermissions, useDraft, select, t }) {
+        const stored = usePermissions((value) => value.data);
+        const draft = useDraft((value) => value);
+        const current = sessionId === undefined ? draft : stored;
+        const [saving, setSaving] = useState(false);
+        const [open, setOpen] = useState(false);
+        const inherited = current === 'inheritedReadOnly';
+        const mode = inherited ? 'readOnly' : current;
+        const label = t('accessLabel', { label: t(mode ?? 'unavailable') });
+        return (
+          <Menu
+            open={open}
+            onClose={() => setOpen(false)}
+            autoFocus
+            role="listbox"
+            side="top"
+            label={t('toolAccess')}
+            anchor={
+              <Button
+                variant="toolbar"
+                icon={current === 'normal' ? 'unlock' : 'lock'}
+                label={label}
+                title={inherited ? t('inheritedLabel') : label}
+                disabled={saving || mode === undefined}
+                aria-haspopup="listbox"
+                aria-expanded={open}
+                onClick={() => setOpen(!open)}
+                onKeyDown={(event) => {
+                  if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                    event.preventDefault();
+                    setOpen(true);
+                  }
+                }}
+              />
             }
-          }}
-        />
-      );
-    },
-    'permissions',
+            items={choices.map((value) => ({
+              id: value,
+              label: t(value),
+              description: t(inherited && value === 'normal' ? 'restricted' : descriptions[value]),
+              disabled: inherited,
+            }))}
+            selectedId={mode ?? ''}
+            onSelect={async (value) => {
+              if (value === mode || saving || signal.aborted) return;
+              setSaving(true);
+              try {
+                await select(value as ConversationPermission);
+              } finally {
+                if (!signal.aborted) setSaving(false);
+              }
+            }}
+          />
+        );
+      },
+    ),
   );
-  ctx.miniSlots.register('conversation.composer-policy', View, { key: 'permissions' });
 }

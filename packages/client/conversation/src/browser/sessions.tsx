@@ -1,3 +1,4 @@
+import css from './style.module.css';
 import type { SessionSearchResult } from '@mini-harness/sessions/identity';
 import { Button, StateDot, type StateDotState } from '@mini-harness/ui-primitives';
 import type { TranslateNS } from '@mini-harness/ui-slots/browser/api';
@@ -42,7 +43,7 @@ export function SessionTree({
 }) {
   const { t } = options;
   return (
-    <ul className="session-branch">
+    <ul className={css['session-branch']!}>
       {children.get(parent)?.map((item) => {
         const active = item.id === options.active;
         const open = options.expanded.has(item.id) || Boolean(options.query);
@@ -61,20 +62,26 @@ export function SessionTree({
         else if (unread && item.run)
           status = { state: item.run.state === 'completed' ? 'done' : 'error', label: t(item.run.state) };
         const indicator = status && (
-          <span className="session-indicator" role="img" aria-label={status.label} title={status.label}>
+          <span
+            className={css['session-indicator']!}
+            role="img"
+            aria-label={status.label}
+            title={status.label}
+          >
             <StateDot state={status.state} />
           </span>
         );
         const current = active ? 'page' : undefined;
         return (
-          <li key={item.id}>
-            <div className={'session-row ui-list-row' + (active ? ' active' : '')}>
+          <li key={item.id} data-session-id={item.id}>
+            <div className={css['session-row']! + (active ? ` ${css.active!}` : '')}>
               {children.has(item.id) && (
                 <Button
+                  size="sm"
                   id={'tree-' + item.id}
                   label={t(open ? 'collapseItem' : 'expandItem', { name: item.title })}
                   icon="chevron"
-                  className="tree-button"
+                  className={css['tree-button']!}
                   aria-expanded={open}
                   onClick={() => options.toggle(item.id)}
                 />
@@ -99,22 +106,24 @@ export function SessionTree({
                   {indicator}
                   <Button
                     id={'session-' + item.id}
-                    variant="quiet"
-                    className="session-name ui-fill ui-truncate"
+                    variant="ghost"
+                    className={css['session-name']!}
                     title={item.title}
                     aria-current={current}
                     onClick={() => options.activate(item.id)}
                   >
-                    <span className="ui-truncate">{title}</span>
+                    <span>{title}</span>
                   </Button>
-                  <div className="session-actions">
+                  <div className={css['session-actions']!}>
                     <Button
+                      size="sm"
                       id={'rename-' + item.id}
                       label={t('renameItem', { name: item.title })}
                       icon="edit"
                       onClick={() => options.rename(item)}
                     />
                     <Button
+                      size="sm"
                       id={'delete-' + item.id}
                       label={t('deleteItem', { name: item.title })}
                       icon="trash"
@@ -125,7 +134,7 @@ export function SessionTree({
               )}
             </div>
             {hit?.field === 'message' && (
-              <div className="session-match">{highlight(hit.snippet, ...hit.match)}</div>
+              <div className={css['session-match']!}>{highlight(hit.snippet, ...hit.match)}</div>
             )}
             {open && children.has(item.id) && (
               <SessionTree children={children} options={options} parent={item.id} />

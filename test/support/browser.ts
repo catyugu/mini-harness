@@ -182,9 +182,20 @@ export const suggestions = (page: Page) => page.getByRole('listbox', { name: 'In
 
 export async function chooseModel(page: Page, query: string) {
   await modelButton(page).click();
-  await modelSearch(page).fill(query);
-  await expect(page.getByRole('listbox', { name: 'Configured models' }).getByRole('option')).toHaveCount(1);
-  await modelSearch(page).press('Enter');
+  await page.getByRole('menu', { name: 'Choose model', exact: true }).locator('[data-model-root]').click();
+  const models = page.getByRole('menu', { name: 'Configured models', exact: true });
+  await expect(models).toBeVisible();
+  const search = modelSearch(page);
+  if (await search.count()) {
+    await search.fill(query);
+    await expect(models.getByRole('menuitemradio')).toHaveCount(1);
+    await search.press('Enter');
+  } else {
+    const choice = models.getByRole('menuitemradio').filter({ hasText: query });
+    await expect(choice).toHaveCount(1);
+    await choice.click();
+  }
+  await expect(models).toHaveCount(0);
 }
 
 export async function expectInViewport(

@@ -1,0 +1,43 @@
+@layer components {
+  .bubble {
+    display: inline-flex;
+    align-items: safe center;
+    position: fixed;
+    z-index: 100;
+    width: max-content;
+    box-sizing: border-box;
+    max-width: min(50vw, calc(100vw - 24px));
+    max-height: calc(100vh - 24px);
+    overflow: auto;
+    padding: 3px 7px;
+    border-radius: var(--control-radius);
+    background: var(--tooltip-fill);
+    color: var(--tooltip-text);
+    font-size: var(--font-ui);
+    line-height: 20px;
+    white-space: pre-line;
+    overflow-wrap: break-word;
+    pointer-events: none;
+    animation: tooltip-in var(--motion-tree) ease-in-out;
+  }
+  .bubble[data-side='right'],
+  .bubble[data-side='left'] {
+    transform: translateY(-50%);
+  }
+  .bubble[data-side='bottom'] {
+    transform: translateX(-50%);
+  }
+  .bubble[data-side='top'] {
+    transform: translate(-50%, -100%);
+  }
+  @keyframes tooltip-in {
+    from {
+      opacity: 0;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .bubble {
+      animation: none;
+    }
+  }
+}

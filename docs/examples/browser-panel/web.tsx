@@ -1,10 +1,11 @@
+import { useState } from 'react';
 import type { Context } from 'mini-harness/cordis';
-import { Button } from 'mini-harness/ui-primitives';
-import type { DialogViewProps } from 'mini-harness/ui-layout';
+import { Button, Modal } from 'mini-harness/ui-primitives';
+import type {} from 'mini-harness/ui-layout';
 import type {} from 'mini-harness/ui-settings';
 import type {} from 'mini-harness/locale';
-import type { MessageFooterContext } from 'mini-harness/conversation/history';
-import type { SlotViewProps, PropsLocale } from 'mini-harness/ui-slots';
+import type {} from 'mini-harness/conversation/history';
+import type {} from 'mini-harness/ui-slots';
 import { browserPluginId } from 'mini-harness/ui-runtime/config';
 import { remoteCall } from 'mini-harness/ui-runtime/remote';
 import { statusEndpoint } from './web/shared.ts';
@@ -13,6 +14,8 @@ import { replaceComposer } from './web/composer.tsx';
 declare module 'mini-harness/ui-slots' {
   interface LocaleNamespaceMap {
     'example-panel':
+      | 'title'
+      | 'previewTitle'
       | 'ready'
       | 'preview'
       | 'dialog'
@@ -25,10 +28,12 @@ declare module 'mini-harness/ui-slots' {
       | 'send';
   }
 }
-export const inject = ['miniDialogs', 'miniPages', 'miniComposer', 'miniSlots', 'locale'];
+export const inject = ['miniPages', 'miniComposer', 'miniSlots', 'locale'];
 export async function apply(ctx: Context) {
   ctx.locale.register('example-panel', {
     en: {
+      title: 'Example panel',
+      previewTitle: 'Example preview',
       ready: 'Example panel is ready.',
       preview: 'Preview',
       dialog: 'This dialog belongs to the example panel.',
@@ -41,6 +46,8 @@ export async function apply(ctx: Context) {
       send: 'Send replacement message',
     },
     zh: {
+      title: '示例面板',
+      previewTitle: '示例预览',
       ready: '示例面板已就绪。',
       preview: '预览',
       dialog: '此对话框由示例面板提供。',
@@ -56,61 +63,67 @@ export async function apply(ctx: Context) {
   const id = browserPluginId(ctx);
   const status = await remoteCall(ctx, statusEndpoint(id), {});
   if (status.replaceComposer) replaceComposer(ctx);
-  const modal = ctx.miniDialogs.create<void>(
-    { en: 'Example preview', zh: '示例预览' },
-    ctx.miniSlots.bind(
-      (_owner: DialogViewProps<void>) => ({}),
-      function Preview({ t }) {
-        return <p role="status">{t('dialog')}</p>;
+  const page = id + ':example';
+  ctx.miniSlots.inject('sidebar.actions', () =>
+    ctx.miniSlots.register(
+      {
+        name: 'sidebar.actions',
+        id: page,
+        locale: 'example-panel',
+        inject: () => ({ open: () => ctx.miniPages.open(page) }),
       },
-      'example-panel',
+      function Launcher({ open, t }) {
+        return <Button onClick={open}>{t('title')}</Button>;
+      },
     ),
   );
-  ctx.miniPages.contribute(id + ':example', {
-    title: { en: 'Example panel', zh: '示例面板' },
-    View: ctx.miniSlots.bind(
-      (_: SlotViewProps) => ({ preview: () => modal.open() }),
-      function Panel({ t, preview }: SlotViewProps & PropsLocale<'example-panel'> & { preview(): void }) {
-        return (
-          <section>
-            <p role="status">{t('ready')}</p>
-            <Button variant="primary" onClick={preview}>
-              {t('preview')}
-            </Button>
-          </section>
-        );
+  ctx.miniSlots.inject('main', () =>
+    ctx.miniSlots.register({ name: 'main', key: page, locale: 'example-panel' }, function Panel({ t }) {
+      const [open, setOpen] = useState(false);
+      return (
+        <section>
+          <p role="status">{t('ready')}</p>
+          <Button variant="primary" onClick={() => setOpen(true)}>
+            {t('preview')}
+          </Button>
+          {open && (
+            <Modal open title={t('previewTitle')} closeLabel={t('close')} onClose={() => setOpen(false)}>
+              <p role="status">{t('dialog')}</p>
+            </Modal>
+          )}
+        </section>
+      );
+    }),
+  );
+  ctx.miniSlots.inject('settings.section', () =>
+    ctx.miniSlots.register(
+      {
+        name: 'settings.section',
+        id: 'browser-panel',
+        label: { en: 'Browser panel', zh: '浏览器面板' },
+        inject: () => ({ enabled: status.replaceComposer }),
+        locale: 'example-panel',
       },
-      'example-panel',
-    ),
-  });
-  ctx.miniSlots.register(
-    'settings.section',
-    ctx.miniSlots.bind(
-      (_: SlotViewProps) => ({ enabled: status.replaceComposer }),
-      function Settings({ enabled, t }: SlotViewProps & PropsLocale<'example-panel'> & { enabled: boolean }) {
+      function Settings({ enabled, t }) {
         return <p role="status">{t(enabled ? 'enabled' : 'optional')}</p>;
       },
-      'example-panel',
     ),
-    { id: 'browser-panel', label: { en: 'Browser panel', zh: '浏览器面板' } },
   );
-  ctx.miniSlots.register(
-    'conversation.message-footer',
-    ctx.miniSlots.bind(
-      (owner: MessageFooterContext) => ({ insert: () => ctx.miniComposer.insert(owner.target.rawText) }),
-      function Footer({
-        target,
-        insert,
-        t,
-      }: MessageFooterContext & PropsLocale<'example-panel'> & { insert(): void }) {
+  ctx.miniSlots.inject('conversation.message-footer', () =>
+    ctx.miniSlots.register(
+      {
+        name: 'conversation.message-footer',
+        id: id + ':use-message',
+        locale: 'example-panel',
+        inject: () => ({ insert: (text: string) => ctx.miniComposer.insert(text) }),
+      },
+      function Footer({ target, insert, t }) {
         return target.type === 'assistant-turn' && target.rawText ? (
-          <Button title={t('useMessage')} onClick={insert}>
+          <Button title={t('useMessage')} onClick={() => insert(target.rawText)}>
             {t('useMessage')}
           </Button>
         ) : null;
       },
-      'example-panel',
     ),
-    { id: id + ':use-message' },
   );
 }

@@ -90,6 +90,7 @@ export async function setupSessionData(ctx: Context) {
 
   const selection = selectedSession(ctx);
   const receipts = createReceipts(ctx);
+  const absent = { getSnapshot: () => undefined, subscribe: () => () => {} };
   const service: ClientSessions = {
     receipts,
     markViewed(id, result) {
@@ -111,11 +112,27 @@ export async function setupSessionData(ctx: Context) {
       }
       return entry.model;
     },
+    source(id) {
+      if (id === undefined) return absent;
+      return {
+        getSnapshot: () => models.get(id)?.model.getSnapshot(),
+        subscribe(listener) {
+          const lifetime = new AbortController();
+          const model = service.acquire(id, lifetime.signal);
+          const unsubscribe = model.subscribe(listener);
+          return () => {
+            unsubscribe();
+            lifetime.abort();
+          };
+        },
+      };
+    },
     find: (id) => sessions.getSnapshot().find((item) => item.id === id),
     refresh: (id) => sessions.refreshIds([id]),
     async submit(id, input, revision) {
       return getModel(id).model.submit(input, revision);
     },
+    attachmentSource: attachments.source,
     attachment: (sessionId, attachmentId, signal) => attachments.acquire({ sessionId, attachmentId }, signal),
     subscribe: (listener) => sessions.subscribe(listener, ctx.fiber.signal),
     async create(workspaceId, input) {

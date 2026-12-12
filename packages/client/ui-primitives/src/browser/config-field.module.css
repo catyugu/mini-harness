@@ -1,0 +1,37 @@
+.field {
+  display: grid;
+  gap: 5px;
+  min-inline-size: 0;
+  font-size: var(--font-ui);
+  line-height: var(--line-ui);
+}
+.head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space);
+}
+.description {
+  color: var(--muted);
+  font-size: var(--font-meta);
+  line-height: var(--line-ui);
+}
+.select {
+  width: 100%;
+  min-inline-size: 0;
+  min-block-size: var(--control);
+  padding: 6px 9px;
+  border: 0.5px solid var(--border);
+  border-radius: var(--control-radius);
+  background: var(--surface);
+}
+.select:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+@media (pointer: coarse) {
+  .select {
+    min-block-size: var(--control-touch);
+    font-size: 16px;
+  }
+}

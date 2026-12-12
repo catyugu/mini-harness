@@ -3,7 +3,7 @@ import css from './switch.module.css';
 
 type SwitchProps = Omit<
   ComponentProps<'button'>,
-  'type' | 'role' | 'aria-checked' | 'aria-label' | 'onClick' | 'children'
+  'type' | 'role' | 'aria-checked' | 'aria-label' | 'onClick' | 'onChange' | 'children'
 > & {
   label: string;
   checked: boolean;

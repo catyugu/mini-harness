@@ -1,3 +1,4 @@
+import css from '../style.module.css';
 import { useEffect, useState } from 'react';
 import { isRunning } from '@mini-harness/conversation/stream';
 import type { SessionState } from '../session-data/api.ts';
@@ -49,7 +50,7 @@ export function RunSummary({
   return (
     <div
       id="runSummary"
-      className="run-summary ui-content-width"
+      className={css['run-summary']!}
       aria-label={t('latestRun')}
       data-state={waitingForUser ? 'waiting' : run?.state}
     >

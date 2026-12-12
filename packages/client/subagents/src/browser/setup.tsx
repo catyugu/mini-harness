@@ -1,19 +1,21 @@
-import './style.css';
-import { useEffect, useLayoutEffect, useState } from 'react';
-import type { ToolPartProps, ToolView } from '@mini-harness/client-conversation/browser/tool-presentation';
-import type { SlotComponentPropsOf, SlotViewProps, TranslateNS } from '@mini-harness/ui-slots/browser/api';
+import css from './style.module.css';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import {
+  ToolCard,
+  toolView,
+  type ToolView,
+} from '@mini-harness/client-conversation/browser/tool-presentation';
+import type {
+  SlotComponentPropsOf,
+  PropsLocale,
+  InjectFace,
+  TranslateNS,
+} from '@mini-harness/ui-slots/browser/api';
 import { en, zh } from './locale.ts';
 import { registerConfiguration } from './configuration.tsx';
 import type { Context } from 'mini-harness/cordis';
 import { isRunning, type RunSummary } from '@mini-harness/conversation/stream';
-import {
-  Button,
-  Icon,
-  StateDot,
-  usePopover,
-  type FloatingOptions,
-  type StateDotState,
-} from '@mini-harness/ui-primitives';
+import { Button, Icon, StateDot, type StateDotState } from '@mini-harness/ui-primitives';
 
 function runStatus(run: RunSummary | undefined, waitingForUser: boolean, t: TranslateNS<'subagents'>) {
   return t(waitingForUser ? 'waiting' : (run?.state ?? 'idle'));
@@ -37,61 +39,53 @@ function childReceipt({ details }: ToolView) {
 
 function registerChildToolViews(ctx: Context) {
   const { miniSessions: sessions, miniSelection: selection } = ctx;
-  const Receipt = ctx.miniSlots.bind(
-    (_owner: SlotViewProps & { sessionId: string; runId: string; ownerId: string }) => ({
-      hooks: { sessions },
-      open: (id: string, owner: string) => {
-        if (sessions.find(id)?.ownerId === owner) selection.selectConversation(id);
-      },
-    }),
-    function Receipt({ sessionId, runId, ownerId, signal, useSessions, open, t }) {
-      const child = useSessions((entries) =>
-        entries.find((item) => item.id === sessionId && item.ownerId === ownerId),
-      );
-      return (
-        <div>
-          <span className="subagent-receipt">
-            {child
-              ? child.title + ' · ' + runStatus(child.run, child.waitingForUser, t)
-              : t('receipt', { sessionId, runId })}
-          </span>
-          {child && (
-            <Button
-              variant="quiet"
-              data-size="compact"
-              onClick={() => {
-                if (!signal.aborted) open(sessionId, ownerId);
-              }}
-            >
-              <Icon name="chevron" />
-              {t('openChild')}
-            </Button>
-          )}
-        </div>
-      );
+  const inject = () => ({
+    hooks: { sessions },
+    open: (id: string, owner: string) => {
+      if (sessions.find(id)?.ownerId === owner) selection.selectConversation(id);
     },
-    'subagents',
-  );
-  function Output({ tool, sessionId, signal, children }: ToolPartProps) {
-    const receipt = childReceipt(tool);
-    return receipt ? <Receipt {...receipt} ownerId={sessionId} signal={signal} /> : children;
-  }
-  const Status = ctx.miniSlots.bind(
-    (_owner: ToolPartProps) => ({}),
-    ({ tool, children, t }) => (childReceipt(tool) ? t('accepted') : children),
-    'subagents',
-  );
-  function View({ record, sessionId, renderFactorySlot }: SlotComponentPropsOf<'conversation.tool-view'>) {
-    return renderFactorySlot(
-      'conversation.tool-card',
-      { record, sessionId },
-      { slots: { output: Output, status: Status } },
+  });
+  function View(
+    props: SlotComponentPropsOf<'conversation.tool-view'> &
+      InjectFace<ReturnType<typeof inject>> &
+      PropsLocale<'subagents'>,
+  ) {
+    const { sessionId: ownerId, signal, useSessions, open, t } = props;
+    const receipt = childReceipt(toolView(props));
+    const child = useSessions((entries) =>
+      entries.find((item) => item.id === receipt?.sessionId && item.ownerId === ownerId),
+    );
+    return (
+      <ToolCard {...props} status={receipt ? t('accepted') : undefined}>
+        {receipt ? (
+          <div>
+            <span className={css['subagent-receipt']!}>
+              {child
+                ? child.title + ' · ' + runStatus(child.run, child.waitingForUser, t)
+                : t('receipt', receipt)}
+            </span>
+            {child && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  if (!signal.aborted) open(receipt.sessionId, ownerId);
+                }}
+              >
+                <Icon name="chevron" />
+                {t('openChild')}
+              </Button>
+            )}
+          </div>
+        ) : undefined}
+      </ToolCard>
     );
   }
-  for (const key of ['spawn', 'fork']) ctx.miniSlots.register('conversation.tool-view', View, { key });
+  for (const key of ['spawn', 'fork'])
+    ctx.miniSlots.inject('conversation.tool-view', () =>
+      ctx.miniSlots.register({ name: 'conversation.tool-view', key, inject, locale: 'subagents' }, View),
+    );
 }
-
-const placement: FloatingOptions = {};
 
 function stateDot(run: RunSummary | undefined, waiting: boolean): StateDotState {
   if (waiting || run?.state === 'cancelled') return 'warning';
@@ -106,123 +100,133 @@ const setup = (ctx: Context) => {
   const { miniSessions: sessions, miniSelection: selection } = ctx;
   const hooks = { sessions, selection };
   const select = (id: string) => selection.selectConversation(id);
-  const Ancestors = ctx.miniSlots.bind(
-    (_owner: SlotViewProps) => ({ hooks, select }),
-    function Ancestors({ signal, useSessions, useSelection, select, t }) {
-      const entries = useSessions((value) => value);
-      const selected = useSelection((value) => value.sessionId);
-      const find = (id: string | undefined) => entries.find((item) => item.id === id);
-      const parents = [];
-      for (let id = find(selected)?.ownerId; id; ) {
-        const parent = find(id);
-        if (!parent) break;
-        parents.unshift(parent);
-        id = parent.ownerId;
-      }
-      if (!parents.length) return null;
-      return (
-        <nav className="parent-conversations" aria-label={t('parents')}>
-          {parents.map(({ id, title }) => (
-            <span key={id}>
-              <Button
-                variant="quiet"
-                data-size="compact"
-                title={title}
-                onClick={() => {
-                  if (!signal.aborted) select(id);
-                }}
-              >
-                {title}
-              </Button>
-              <Icon name="chevron" />
-            </span>
-          ))}
-        </nav>
-      );
-    },
-    'subagents',
-  );
-  ctx.miniSlots.register('header.context', Ancestors, { id: 'parent-conversations' });
 
-  const View = ctx.miniSlots.bind(
-    (_owner: SlotViewProps) => ({ hooks, select }),
-    function Subagents({ signal, useSessions, useSelection, select, t }) {
-      const entries = useSessions((value) => value);
-      const selected = useSelection((value) => value.sessionId);
-      const children = selected ? entries.filter(({ ownerId }) => ownerId === selected) : [];
-      const waiting = children.filter(({ waitingForUser }) => waitingForUser).length;
-      const running = children.filter(({ run, waitingForUser }) => !waitingForUser && isRunning(run)).length;
-      let summaryTone = 'neutral';
-      if (waiting) summaryTone = 'warning';
-      else if (running) summaryTone = 'info';
-      const { trigger, panel, hide } = usePopover(signal, placement);
-      const [open, setOpen] = useState(false);
-      const [now, setNow] = useState(Date.now);
-      useLayoutEffect(hide, [selected]);
-      useEffect(() => {
-        if (!open) return;
-        const timer = setInterval(() => setNow(Date.now()), 1000);
-        return () => clearInterval(timer);
-      }, [open]);
-      return (
-        <div className="subagent-tasks" hidden={!children.length}>
-          <Button
-            variant="quiet"
-            data-size="compact"
-            ref={trigger}
-            className="ui-disclosure-trigger"
-            aria-label={t('subagents')}
-            aria-expanded={false}
-            aria-controls="subagentTasks"
-            popoverTarget="subagentTasks"
-            data-tone={summaryTone}
-            title={t('summary', { running, waiting, finished: children.length - running - waiting })}
-          >
-            <span>{t('count', { count: children.length })}</span>
-            <Icon name="chevron" />
-          </Button>
-          <div
-            ref={panel}
-            id="subagentTasks"
-            className="ui-popover subagent-list"
-            popover="auto"
-            role="region"
-            aria-label={t('subagents')}
-            onToggle={({ currentTarget }) => {
-              const visible = currentTarget.matches(':popover-open');
-              if (visible) setNow(Date.now());
-              setOpen(visible);
-            }}
-          >
-            {children.map(({ id, title, run, waitingForUser }) => (
-              <button
-                key={id}
-                type="button"
-                className="subagent-row"
-                title={title}
-                aria-label={t('openConversation', { title })}
-                data-child-session={id}
-                data-state={waitingForUser ? 'waiting-for-user' : (run?.state ?? 'idle')}
-                onClick={() => {
-                  if (signal.aborted) return;
-                  hide();
-                  select(id);
-                }}
-              >
-                <StateDot className="subagent-dot" state={stateDot(run, waitingForUser)} />
-                <span className="subagent-title ui-truncate">{title}</span>
-                <span className="subagent-status ui-meta">{runStatus(run, waitingForUser, t)}</span>
-                <time>{run && duration(run, now, t)}</time>
+  ctx.miniSlots.inject('header.context', () =>
+    ctx.miniSlots.register(
+      {
+        name: 'header.context',
+        id: 'parent-conversations',
+        inject: () => ({ hooks, select }),
+        locale: 'subagents',
+      },
+      function Ancestors({ signal, useSessions, useSelection, select, t }) {
+        const entries = useSessions((value) => value);
+        const selected = useSelection((value) => value.sessionId);
+        const find = (id: string | undefined) => entries.find((item) => item.id === id);
+        const parents = [];
+        for (let id = find(selected)?.ownerId; id; ) {
+          const parent = find(id);
+          if (!parent) break;
+          parents.unshift(parent);
+          id = parent.ownerId;
+        }
+        if (!parents.length) return null;
+        return (
+          <nav className={css['parent-conversations']!} aria-label={t('parents')}>
+            {parents.map(({ id, title }) => (
+              <span key={id}>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  title={title}
+                  className={css['parent-conversation']!}
+                  onClick={() => {
+                    if (!signal.aborted) select(id);
+                  }}
+                >
+                  {title}
+                </Button>
                 <Icon name="chevron" />
-              </button>
+              </span>
             ))}
-          </div>
-        </div>
-      );
-    },
-    'subagents',
+          </nav>
+        );
+      },
+    ),
   );
-  ctx.miniSlots.register('header.actions', View, { id: 'subagents' });
+
+  ctx.miniSlots.inject('header.actions', () =>
+    ctx.miniSlots.register(
+      { name: 'header.actions', id: 'subagents', inject: () => ({ hooks, select }), locale: 'subagents' },
+      function Subagents({ signal, useSessions, useSelection, select, t }) {
+        const entries = useSessions((value) => value);
+        const selected = useSelection((value) => value.sessionId);
+        const children = selected ? entries.filter(({ ownerId }) => ownerId === selected) : [];
+        const waiting = children.filter(({ waitingForUser }) => waitingForUser).length;
+        const running = children.filter(
+          ({ run, waitingForUser }) => !waitingForUser && isRunning(run),
+        ).length;
+        let summaryTone = 'neutral';
+        if (waiting) summaryTone = 'warning';
+        else if (running) summaryTone = 'info';
+        const panel = useRef<HTMLDivElement>(null);
+        const [open, setOpen] = useState(false);
+        const [now, setNow] = useState(Date.now);
+        useLayoutEffect(() => {
+          if (panel.current?.matches(':popover-open')) panel.current.hidePopover();
+        }, [selected]);
+        useEffect(() => {
+          if (!open) return;
+          const timer = setInterval(() => setNow(Date.now()), 1000);
+          return () => clearInterval(timer);
+        }, [open]);
+        return (
+          <div className={css['subagent-tasks']!} hidden={!children.length}>
+            <Button
+              variant="ghost"
+              size="sm"
+              className={css['subagent-trigger']!}
+              aria-label={t('subagents')}
+              aria-expanded={open}
+              aria-controls="subagentTasks"
+              popoverTarget="subagentTasks"
+              data-tone={summaryTone}
+              title={t('summary', { running, waiting, finished: children.length - running - waiting })}
+            >
+              <span>{t('count', { count: children.length })}</span>
+              <Icon name="chevron" />
+            </Button>
+            <div
+              ref={panel}
+              id="subagentTasks"
+              className={css['subagent-list']!}
+              popover="auto"
+              role="region"
+              aria-label={t('subagents')}
+              onToggle={({ currentTarget }) => {
+                const visible = currentTarget.matches(':popover-open');
+                if (visible) setNow(Date.now());
+                setOpen(visible);
+              }}
+            >
+              {children.map(({ id, title, run, waitingForUser }) => (
+                <button
+                  key={id}
+                  type="button"
+                  className={css['subagent-row']!}
+                  title={title}
+                  aria-label={t('openConversation', { title })}
+                  data-child-session={id}
+                  data-state={waitingForUser ? 'waiting-for-user' : (run?.state ?? 'idle')}
+                  onClick={() => {
+                    if (signal.aborted) return;
+                    panel.current?.hidePopover();
+                    select(id);
+                  }}
+                >
+                  <StateDot className={css['subagent-dot']!} state={stateDot(run, waitingForUser)} />
+                  <span className={css['subagent-title']!}>{title}</span>
+                  <span className={css['subagent-status']!}>{runStatus(run, waitingForUser, t)}</span>
+                  <time>{run && duration(run, now, t)}</time>
+                  <Icon name="chevron" />
+                </button>
+              ))}
+            </div>
+          </div>
+        );
+      },
+    ),
+  );
   registerChildToolViews(ctx);
 };
 export default {

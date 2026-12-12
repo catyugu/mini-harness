@@ -14,8 +14,6 @@
       name: mini-harness/plugins/ui-theme
     - id: core:primitives
       name: mini-harness/plugins/ui-primitives
-    - id: core:markdown
-      name: mini-harness/plugins/ui-markdown
     - id: layout
       name: mini-harness/plugins/ui-layout
     - id: workspace-web

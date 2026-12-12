@@ -6,12 +6,12 @@ Owns the responsive application frame: navigation drawer, main page area, header
 
 Browser plugins import [`mini-harness/ui-layout`](src/browser/api.ts) and inject the services they use:
 
-| Service       | Contract                                                                                                      |
-| ------------- | ------------------------------------------------------------------------------------------------------------- |
-| `miniPages`   | Register a page, contribute a page with navigation, and open a registered page or return to the conversation. |
-| `miniTabs`    | Register a typed tab renderer, contribute a workspace-panel entry, and open or inspect content.               |
-| `miniDialogs` | Create a mounted dialog or request a confirmation.                                                            |
-| `miniLayout`  | Close the navigation drawer.                                                                                  |
+| Service       | Contract                                                                              |
+| ------------- | ------------------------------------------------------------------------------------- |
+| `miniPages`   | Observe or select the active `main` page; omit its key to return to the conversation. |
+| `miniTabs`    | Register typed tab metadata, contribute a workspace-panel entry, and open content.    |
+| `miniDialogs` | Request a lifetime-bound confirmation.                                                |
+| `miniLayout`  | Close the navigation drawer.                                                          |
 
 The [browser panel example](../../../docs/examples/browser-panel/web.tsx) is a build-checked example of a page and dialog. For a workspace tab, register the type once in the plugin's lifetime and retain the returned handle:
 
@@ -22,24 +22,26 @@ const notes = ctx.miniTabs.register<{ text: string }>('example.notes', {
     restore: (data) => (typeof data === 'string' ? { text: data } : undefined),
   },
   title: () => 'Notes',
-  View({ data }) {
-    return <p>{data.text}</p>;
-  },
 });
+ctx.miniSlots.inject('panel.tab', () =>
+  ctx.miniSlots.register({ name: 'panel.tab', key: 'example.notes' }, function Notes({ data }) {
+    return <p>{(data as { text: string }).text}</p>;
+  }),
+);
 
 // workspaceId comes from the workspace being displayed.
 notes.open({ owner: workspaceId, key: 'notes', data: { text: 'Ready' } });
 ```
 
-The fragment assumes a browser plugin injecting `miniTabs` and a valid workspace ID. Use the renderer's `signal` for listeners and requests when the view needs them.
+The fragment assumes a browser plugin injecting `miniTabs` and `miniSlots`, with a valid workspace ID. Use the renderer's `signal` for listeners and requests when the view needs them.
 
 ## Ownership and lifecycle
 
-`layout` in the [web Profile](../../../profiles/web.yml) injects `miniSlots` and imports shared components and publishes the frame services. It declares application outlets such as `sidebar.actions`, `header.title`, `header.actions`, `main` and `dialog.root`; see the [slot declarations](src/browser/api.ts) for names and cardinality. `main` is the keyed body seat: the conversation contribution registers under `MAIN_CONVERSATION_KEY` (`''`, exposed to contributors as `miniPages.mainKey`), and each page registers under its page ID. The frame renders every registered key and hides the inactive entries. The conversation stays mounted and hidden while a page is open, so its local view state and Composer draft persist; page views likewise stay mounted and keep their local state when another entry is selected. `header.title` is the single title seat and has no layout fallback: the title element is rendered only by a contribution and is absent when no contribution is registered. Conversation contributes `#viewTitle`, and the title block is hidden while a page is open. In the desktop frame, the sidebar brand, main title and workspace panel controls share the same first-row alignment. The main header has a separate second row for context and actions. `header.context` contains flexible context and navigation content; `header.actions` contains independent action contributions. Both accept React contributions; contributors own their visibility. Layout gives the header's remaining width to the shared action group. Contributions that do not fit are available through an ellipsis button. Only the overflowing suffix becomes a native popover; the same mounted controls return inline as space becomes available. The frame derives actual widths and drawer modes from viewport space and user preferences, then projects those values to CSS and ARIA.
+`layout` in the [web Profile](../../../profiles/web.yml) injects `miniSlots` and imports shared components and publishes the frame services. It declares application outlets such as `sidebar.actions`, `header.title`, `header.actions`, `main` and `dialog.root`; see the [slot declarations](src/browser/api.ts) for names and cardinality. `main` is the keyed body seat: the conversation contribution registers under `MAIN_CONVERSATION_KEY` (`''`, exposed to contributors as `miniPages.mainKey`), and each page registers under its page ID. The frame renders only the active page. Changing pages unmounts the previous occurrence and releases its subscriptions and local form drafts. Conversation business state and the Composer draft remain with their domain owners, so returning to the conversation restores its accepted history and unsent input. `header.title` is the single title seat and has no layout fallback: the title element is rendered only by a contribution and is absent when no contribution is registered. Conversation contributes `#viewTitle`, and the title block is hidden while a page is open. In the desktop frame, the sidebar brand, main title and workspace panel controls share the same first-row alignment. The main header has a separate second row for context and actions. `header.context` contains flexible context and navigation content; `header.actions` contains independent action contributions. Both accept React contributions; contributors own their visibility. The header owns a direct wrapping action row, so controls remain visible as its width changes. The frame derives actual widths and drawer modes from viewport space and user preferences, then projects those values to CSS and ARIA.
 
-Page IDs occupy the `main` keyed slot. `miniPages.contribute` adds a titled page with a sidebar action. A page that owns its full presentation can register in `main` directly. The calling Fiber owns each registration. Removing the selected page returns to the conversation. A dialog accepts a component and exposes `open(data)` and `close()`. The caller owns the contribution and React owns the mounted content. Use `miniDialogs.confirm(message, { signal, title, confirmLabel })` for a confirmation; it resolves to `false` on cancellation or lifetime end.
+Page IDs occupy the `main` keyed slot. Features register their page and sidebar action directly with their own locale and injected capabilities. The calling Fiber owns each registration. Removing the selected page returns to the conversation. Features compose `Modal` directly and own its open state and pending interaction; no separate dialog registration wraps their view. Use `miniDialogs.confirm(message, { signal, title, confirmLabel })` for a confirmation; it resolves to `false` on cancellation or lifetime end.
 
-A tab type can supply a `Title` component in addition to its body `View`. The keyed `panel.tab.title` seat renders that component with the current data and localized title; without a contribution it renders the title string. Like the body seat, the title can be replaced independently through `miniSlots.register`. Titles are presentation-only and must not contain interactive controls.
+Register tab content directly in `panel.tab` and optional title content in `panel.tab.title`, using the tab type as their key. The title seat receives current data and the localized title; without a contribution it renders the title string. Each ordinary registration supplies its own injection and locale and can be replaced independently through `miniSlots.register`. Titles are presentation-only and must not contain interactive controls.
 
 Tab types and panel entries belong to the registering Cordis fiber. Choose a stable, namespaced string for each type. A tab is identified by workspace, type and key. Opening the same identity selects the existing tab. An optional `signal` bounds the lifetime of a temporary tab.
 

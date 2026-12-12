@@ -1,0 +1,112 @@
+@layer components {
+  .anchor {
+    display: inline-flex;
+    position: relative;
+    min-width: 0;
+    anchor-name: var(--menu-anchor);
+  }
+  .surface {
+    position-anchor: var(--menu-anchor);
+    position-area: bottom span-right;
+    position-try-fallbacks: flip-block, flip-inline;
+    align-self: start;
+    justify-self: start;
+    position: fixed;
+    inset: auto;
+    margin: 6px 0;
+    max-width: calc(100vw - 16px);
+    max-height: min(65dvh, 520px);
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding: var(--space);
+    border: 0;
+    border-radius: var(--radius);
+    color: var(--ink);
+    background: var(--menu-surface-fill);
+    backdrop-filter: var(--menu-backdrop-filter);
+    box-shadow: var(--shadow-popover);
+    font-size: var(--font-ui);
+  }
+  .surface[data-side='top'] {
+    position-area: top span-right;
+    align-self: end;
+  }
+  .surface[data-align='end'] {
+    position-area: bottom span-left;
+    justify-self: end;
+  }
+  .surface[data-side='top'][data-align='end'] {
+    position-area: top span-left;
+  }
+  .item {
+    display: flex;
+    align-items: center;
+    gap: var(--space);
+    width: 100%;
+    min-height: var(--control);
+    padding: 8px 10px;
+    border: 0;
+    border-radius: var(--control-radius);
+    background: transparent;
+    color: inherit;
+    text-align: left;
+    font: inherit;
+  }
+  .item > svg {
+    flex: 0 0 16px;
+    height: 16px;
+  }
+  .item:is(
+    [aria-selected='true'],
+    [role='menuitemradio'][aria-checked='true'],
+    [role='menuitemcheckbox'][aria-checked='true']
+  ) {
+    background: var(--selected);
+  }
+  .item:is(
+      [aria-selected='true'],
+      [role='menuitemradio'][aria-checked='true'],
+      [role='menuitemcheckbox'][aria-checked='true']
+    )::after {
+    content: '✓';
+    margin-inline-start: auto;
+    color: var(--focus);
+  }
+  .item:is(:hover, :focus-visible, [data-highlighted]) {
+    background: var(--hover);
+  }
+  .item[data-danger] {
+    color: var(--danger);
+  }
+  .item[aria-disabled='true'] {
+    opacity: 0.65;
+    cursor: default;
+  }
+  .label {
+    display: grid;
+    gap: 3px;
+    min-width: 0;
+    flex: 1;
+    white-space: normal;
+  }
+  .label strong {
+    font-weight: 600;
+  }
+  .label small {
+    font-size: var(--font-meta);
+    color: var(--muted);
+  }
+  .group {
+    position: sticky;
+    top: calc(-1 * var(--space));
+    margin: 12px 10px 5px;
+    color: var(--muted);
+    font-size: var(--font-caption);
+    line-height: 1.4;
+  }
+  @media (pointer: coarse) {
+    .item {
+      min-height: var(--control-touch);
+    }
+  }
+}

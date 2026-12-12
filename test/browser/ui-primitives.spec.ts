@@ -4,7 +4,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { addWebProfileEntries, browserTest as test, openApp } from '../support/browser.ts';
 
-test('overflow preserves controls and follows an anchor moved by container layout', async ({
+test('controlled menus, tooltips and modals retain native action identity and focus', async ({
   page,
   launch,
 }) => {
@@ -17,39 +17,45 @@ test('overflow preserves controls and follows an anchor moved by container layou
         `
 import { jsx, jsxs } from 'react/jsx-runtime';
 import { useRef, useState } from 'react';
-import { Button, OverflowActions, usePopover } from 'mini-harness/ui-primitives';
+import { Button, Input, Menu, MenuItemButton, Modal, Tooltip } from 'mini-harness/ui-primitives';
 export const inject = ['miniSlots'];
-const placement = { prefer: 'above' };
-function Details({ signal }) {
-  const [expanded, setExpanded] = useState(false);
-  const action = useRef(null);
-  const popup = usePopover(signal, placement);
-  return jsxs('div', { children: [
-    jsx(Button, { ref: popup.trigger, children: 'Open details', onClick: () => {
-      if (popup.isOpen()) popup.hide();
-      else { popup.show(); action.current.focus(); }
-    } }),
-    jsxs('div', { ref: popup.panel, popover: 'auto', className: 'ui-popover',
-      role: 'region', 'aria-label': 'Details', children: [
-        jsx(Button, { ref: action, onClick: () => setExpanded(!expanded), children: 'Detail action' }),
-        jsx('div', { hidden: !expanded, style: { height: '48px' }, children: 'Expanded details' }),
-      ] }),
-  ] });
-}
 export function apply(ctx) {
-  ctx.miniSlots.register('dialog.root', function Fixture({ signal }) {
-    return jsx('section', {
+  ctx.miniSlots.register({ name: 'dialog.root', id: 'primitive-fixture' }, function Fixture() {
+    const [open, setOpen] = useState(false);
+    const [modal, setModal] = useState(false);
+    const [selected, setSelected] = useState('first');
+    const hintAnchor = useRef(null);
+    return jsxs('section', {
       'aria-label': 'Action fixture',
-      style: { position: 'fixed', top: '50px', left: '16px', width: '560px', zIndex: 5 },
-      children: jsx(OverflowActions, { id: 'fixture-actions', label: 'More actions', actions: [
-        jsx(Button, { children: 'A' }, 'a'),
-        jsx('input', { style: { width: '100%' }, size: 16, 'aria-label': 'Draft' }, 'draft'),
-        jsx(Details, { signal }, 'details'),
-      ] }),
+      style: { position: 'fixed', top: '50px', left: '16px', width: '560px', zIndex: 5,
+        display: 'flex', flexWrap: 'wrap', gap: '8px' },
+      children: [
+        jsx(Tooltip, { label: 'Action explanation', side: 'left', disabled: selected === 'radio',
+          children: jsx(Button, { ref: hintAnchor, title: '', children: 'A',
+            onClick: () => { hintAnchor.current.dataset.activated = 'yes'; } }),
+        }),
+        jsx(Input, { style: { width: '160px', maxWidth: '100%' }, 'aria-label': 'Draft' }),
+        jsx(Menu, { open, onClose: () => setOpen(false), autoFocus: true, label: 'Details',
+          selectedId: selected,
+          anchor: jsx(Button, { children: 'Open details', 'aria-haspopup': 'menu', 'aria-expanded': open,
+            onClick: () => setOpen(!open) }),
+          items: [
+            { id: 'first', label: 'First' },
+            { id: 'unavailable', label: 'Unavailable', description: 'Disabled reason', disabled: true },
+            { id: 'dialog', label: 'Open dialog' },
+          ],
+          onSelect: (id) => { setSelected(id); if (id === 'dialog') setModal(true); },
+          children: jsx(MenuItemButton, { role: 'menuitemradio', 'aria-checked': selected === 'radio',
+            onClick: () => { setSelected('radio'); setOpen(false); }, children: 'Radio choice' }),
+        }),
+        jsx(Modal, { open: modal, onClose: () => setModal(false), title: 'Example dialog', closeLabel: 'Close example',
+          children: jsx(Input, { 'aria-label': 'Modal draft', 'data-modal-autofocus': true }),
+          footer: jsx(Button, { onClick: () => setModal(false), children: 'Done' }),
+        }),
+      ],
     });
-  }, { id: 'primitive-fixture' });
+  });
 }
-
 `,
       );
       installClientFixture(paths, 'primitive-fixture');
@@ -58,43 +64,87 @@ export function apply(ctx) {
   });
   await openApp(page, host);
   const area = page.getByRole('region', { name: 'Action fixture' });
-  const draft = page.getByRole('textbox', { name: 'Draft' });
-  const more = page.getByRole('button', { name: 'More actions' });
-  await draft.fill('Unsaved input');
-  await area.evaluate((node) => (node.style.width = '145px'));
-  await expect(more).toBeFocused();
-  await expect(area.getByRole('button', { name: 'A', exact: true })).toBeVisible();
-  await expect(draft).toBeHidden();
-  await more.click();
-  const overflow = page.getByRole('region', { name: 'More actions' });
-  await expect(overflow.getByRole('button', { name: 'A', exact: true })).toHaveCount(0);
-  await expect(overflow.getByRole('textbox', { name: 'Draft' })).toHaveValue('Unsaved input');
+  const draft = page.getByRole('textbox', { name: 'Draft', exact: true });
   const details = page.getByRole('button', { name: 'Open details' });
-  await details.click();
-  const action = page.getByRole('button', { name: 'Detail action' });
+  const action = area.getByRole('button', { name: 'A', exact: true });
+  const tooltip = page.getByRole('tooltip');
+  await action.evaluate((node) => {
+    node.dataset.retained = 'yes';
+  });
+  await action.hover();
+  await expect(tooltip).toHaveText('Action explanation');
+  await expect(tooltip).toHaveAttribute('data-side', 'right');
+  await expect(tooltip).toBeVisible();
+  expect((await tooltip.boundingBox())!.x).toBeGreaterThanOrEqual(12);
+  await action.click();
+  await expect(tooltip).toHaveCount(0);
+  await expect(action).toHaveAttribute('data-activated', 'yes');
+  await page.mouse.move(0, 0);
+  await action.dispatchEvent('pointerenter', { pointerType: 'touch' });
+  await expect(tooltip).toHaveCount(0);
+  await draft.focus();
+  await page.keyboard.press('Shift+Tab');
   await expect(action).toBeFocused();
-  const initial = (await action.boundingBox())!.y;
+  await expect(tooltip).toBeVisible();
+  await page.keyboard.press('Tab');
+  await expect(tooltip).toHaveCount(0);
+  await draft.fill('Unsaved input');
+  await draft.evaluate((node) => {
+    node.dataset.retained = 'yes';
+  });
+  await area.evaluate((node) => (node.style.width = '145px'));
+  await expect(draft).toBeVisible();
+  await expect(draft).toBeFocused();
+  await expect(area.getByRole('button', { name: 'A', exact: true })).toBeVisible();
+  await details.click();
+  const first = page.getByRole('menuitem', { name: 'First', exact: true });
+  await expect(first).toBeFocused();
+  const initial = (await first.boundingBox())!.y;
   await area.evaluate((node) => (node.style.top = '100px'));
-  await expect.poll(async () => (await action.boundingBox())?.y ?? 0).toBeGreaterThan(initial + 30);
-  await page.keyboard.press('Escape');
+  await expect.poll(async () => (await first.boundingBox())?.y ?? 0).toBeGreaterThan(initial + 30);
+  await page.keyboard.press('ArrowDown');
+  const unavailable = page.getByRole('menuitem', { name: /Unavailable/ });
+  await expect(unavailable).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('menu', { name: 'Details' })).toBeVisible();
+  await page.keyboard.press('End');
+  await expect(page.getByRole('menuitemradio', { name: 'Radio choice' })).toBeFocused();
+  await page.keyboard.press('Tab');
   await expect(details).toBeFocused();
-  const anchor = overflow.locator('button', { hasText: 'Open details' });
+  await details.click();
+  const radio = page.getByRole('menuitemradio', { name: 'Radio choice' });
+  await expect(radio).toBeFocused();
+  await expect(radio).toHaveAttribute('aria-checked', 'true');
+  await expect.poll(() => radio.evaluate((node) => getComputedStyle(node, '::after').content)).toBe('"✓"');
+  await page.keyboard.press('ArrowUp');
+  await expect(page.getByRole('menuitem', { name: 'Open dialog' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'Example dialog' });
+  await expect(dialog.getByRole('textbox', { name: 'Modal draft' })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(dialog.getByRole('button', { name: 'Done', exact: true })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(dialog.getByRole('button', { name: 'Close example' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(details).toBeFocused();
   for (const blockedBy of ['inert', 'visibility']) {
     await details.click();
-    await expect(action).toBeFocused();
-    await anchor.evaluate((node, reason) => {
+    await expect(first).toBeFocused();
+    await details.evaluate((node, reason) => {
       if (reason === 'inert') node.setAttribute('inert', '');
       else node.style.visibility = 'hidden';
     }, blockedBy);
-    await expect(action).toBeHidden();
-    await anchor.evaluate((node) => {
+    await expect(page.getByRole('menu', { name: 'Details' })).toHaveCount(0);
+    await details.evaluate((node) => {
       node.removeAttribute('inert');
       node.style.removeProperty('visibility');
     });
   }
   await details.focus();
   await area.evaluate((node) => (node.style.width = '560px'));
-  await expect(more).toBeHidden();
   await expect(details).toBeFocused();
   await expect(draft).toHaveValue('Unsaved input');
+  await expect(draft).toHaveAttribute('data-retained', 'yes');
+  await expect(action).toHaveAttribute('data-retained', 'yes');
 });

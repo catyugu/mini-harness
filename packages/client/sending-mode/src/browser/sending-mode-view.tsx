@@ -1,33 +1,80 @@
-import { clientConfig } from '@mini-harness/ui-runtime/config';
+import { clientConfig, SettingsFormModel, settingsTextField } from '@mini-harness/ui-runtime/config';
 import { ConfigSchema } from '@mini-harness/sending-mode/config';
 import { messageModes } from '@mini-harness/conversation/stream';
-import { SelectField } from '@mini-harness/ui-primitives';
+import { Button, Icon, Menu } from '@mini-harness/ui-primitives';
+import { useEffect, useState } from 'react';
+import css from './settings.module.css';
 import type { Context } from 'mini-harness/cordis';
-import type { SlotViewProps } from '@mini-harness/ui-slots/browser/api';
 import { en, zh } from './locale.ts';
 
 export function registerSendingModeView(ctx: Context) {
   ctx.locale.register('sending-mode', { en, zh });
   const config = clientConfig(ctx, ConfigSchema);
-  const Settings = ctx.miniSlots.bind(
-    (_owner: SlotViewProps) => ({ hooks: { config }, save: config.save }),
-    function SendingSettings({ signal, useConfig, save, t, formatError }) {
-      const state = useConfig((value) => value);
-      return (
-        <SelectField
-          formatError={formatError}
-          signal={signal}
-          value={state.config.messageMode}
-          label={t('messageMode')}
-          description={t('description')}
-          options={messageModes.map((value) => ({ value, label: t(value) }))}
-          save={(messageMode) => save({ messageMode }, state.version)}
-          disabled={!state.editable}
-          reason={state.reason}
-        />
-      );
-    },
-    'sending-mode',
+
+  const form = new SettingsFormModel(config, [settingsTextField('messageMode')], ctx.fiber.signal);
+  ctx.miniSlots.inject('settings.general.item', () =>
+    ctx.miniSlots.register(
+      {
+        name: 'settings.general.item',
+        id: config.id,
+        locale: 'sending-mode',
+        store: form,
+      },
+      function SendingSettings({ useStore, actions, t, formatError }) {
+        const state = useStore((value) => value);
+        const [open, setOpen] = useState(false);
+        useEffect(() => actions.discard, [actions]);
+        const options = messageModes.map((id) => ({ id, label: t(id) }));
+        const selected = state.fields.messageMode.text;
+        const label = t('messageMode');
+        const caption = options.find(({ id }) => id === selected)!.label;
+        return (
+          <div className={css.field!} aria-busy={state.saving || undefined}>
+            <span className={css.label!}>
+              <strong>{label}</strong>
+              <small>{t('description')}</small>
+            </span>
+            <Menu
+              open={open}
+              onClose={() => setOpen(false)}
+              role="listbox"
+              label={label}
+              autoFocus
+              items={options}
+              selectedId={selected}
+              onSelect={(value) => {
+                actions.edit('messageMode', value);
+                void actions.save();
+              }}
+              anchor={
+                <Button
+                  variant="outline"
+                  disabled={!state.writable || state.saving}
+                  aria-label={label + ': ' + caption}
+                  aria-haspopup="listbox"
+                  aria-expanded={open}
+                  onClick={() => setOpen(!open)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                      event.preventDefault();
+                      setOpen(true);
+                    }
+                  }}
+                >
+                  {caption}
+                  <Icon name="chevron" />
+                </Button>
+              }
+            />
+            {state.reason ? <p className={css.notice!}>{formatError(state.reason)}</p> : null}
+            {state.error ? (
+              <p className={css.error!} role="alert">
+                {formatError(state.error)}
+              </p>
+            ) : null}
+          </div>
+        );
+      },
+    ),
   );
-  ctx.miniSlots.register('settings.general.item', Settings, { id: config.id });
 }

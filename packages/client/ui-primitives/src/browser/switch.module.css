@@ -15,6 +15,14 @@
   .switch[aria-busy='true'] {
     cursor: progress;
   }
+  .switch:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+  .switch:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 3px;
+  }
   .thumb {
     display: block;
     width: 16px;
@@ -36,6 +44,11 @@
     .thumb {
       width: 20px;
       height: 20px;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .thumb {
+      transition: none;
     }
   }
 }

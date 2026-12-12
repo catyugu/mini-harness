@@ -18,15 +18,15 @@ See [Profiles](../../../docs/profiles.md) for editing an existing Entry and laye
 
 The host plugin supplies the initial color scheme to the Web listener. [`setup.tsx`](src/browser/setup.tsx) applies `data-theme` to the document root and subscribes to accepted updates. The [stylesheet](src/browser/style.css) defines the tokens and system-color-scheme behavior. There is no separate theme service or public SDK module. Tokens include semantic colors, typography, spacing, control and icon sizes, shadows and motion. Native CSS layers are ordered by the startup stylesheet; unlayered custom styles can override these defaults.
 
-When `miniSettings` is available, Theme registers a bound selector in `settings.general.item` and reads the same typed Entry mirror. Theme activation and changes also work without Settings. Unloading Theme releases the subscription, removes the document attribute and removes its Entry-owned stylesheet; the optional Settings contribution follows its injected lifetime.
+Theme contributes three native Light, Dark, and System buttons in `settings.general.item`, following DSH’s Appearance row, and reads the same typed Entry mirror through its registration-owned settings model. Theme activation and changes also work without Settings. Unloading Theme releases the subscription, removes the document attribute and removes its Entry-owned stylesheet; the optional Settings contribution follows its injected lifetime.
 
 ## Design foundation
 
-`style.css` defines a static color palette and semantic tokens mapped directly to that palette. `foundation.css` defines the native reset and shared layout utilities. Theme-dependent colors use `light-dark()` with the active `color-scheme`. Components consume semantic colors; do not add intermediate forwarding aliases or compatibility names. Keep local geometry and one-off decorative colors beside their owner.
+`style.css` defines a static color palette and semantic tokens mapped directly to that palette. `foundation.css` defines only the native reset. Components and features import their own CSS Modules for layout and surface styles; there is no global feature utility stylesheet. Theme-dependent colors use `light-dark()` with the active `color-scheme`. Components consume semantic colors; do not add intermediate forwarding aliases or compatibility names. Keep local geometry and one-off decorative colors beside their owner.
 
 ## Typography
 
-Use `--font-body` and `--line-body` for readable prose, `--font-ui` and `--line-ui` for controls and navigation, `--font-meta` for secondary information, `--font-caption` for timestamps and compact annotations, and `--font-code` with `--font-mono` for code. The default title scale is `--font-title`, `--font-heading`, and `--font-section`. These are shared defaults; contributed views may override them locally. Text sizing is independent of control and icon sizing.
+Use `--font-body` and `--line-body` for readable prose, `--font-ui` and `--line-ui` for controls and navigation, `--font-meta` for secondary information, `--font-caption` for timestamps and compact annotations, and `--font-code` with `--font-mono` for code. The default title scale is `--font-title`, `--font-heading`, and `--font-section`. These are shared defaults; contributed views may override them locally. Text sizing is independent of control and icon sizing. Both proportional and monospace stacks include Chinese platform fallbacks; the monospace generic family is last so an installed CJK face can handle Chinese code comments before a system fallback. Check the fonts actually installed in the target browser when reviewing Chinese text.
 
 ## Verification
 

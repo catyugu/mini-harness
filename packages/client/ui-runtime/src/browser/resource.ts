@@ -9,11 +9,11 @@ export interface ResourceSnapshot<T> {
 export interface Resource<T> extends Observable<ResourceSnapshot<T>> {
   read(): Promise<T>;
   refresh(): Promise<void>;
-  setActive(active: boolean): void;
 }
 export interface ResourceProvider<D, T> {
+  source(descriptor: D | undefined): Observable<ResourceSnapshot<T>>;
+  refresh(descriptor: D): Promise<void>;
   acquire(descriptor: D, signal: AbortSignal): Resource<T>;
-  follow(descriptors: Observable<D | undefined>, signal: AbortSignal): Resource<T | undefined>;
   invalidate(matches?: (descriptor: D) => boolean): Promise<void>;
 }
 
@@ -37,12 +37,10 @@ export function createResourceProvider<D, T>(
 ): ResourceProvider<D, T> {
   const activation = owner.signal;
   function resource(descriptor: D) {
-    const lifetime = new AbortController();
-    const signal = AbortSignal.any([activation, lifetime.signal]);
-    const consumers = new Map<AbortSignal, { active: boolean; lease: Resource<T> }>();
+    const signal = activation;
+    const consumers = new Map<AbortSignal, Resource<T>>();
     const notifications = createNotifier(signal, report);
     let snapshot: ResourceSnapshot<T> = { pending: true };
-    let active = false;
     let request: AbortController | undefined;
     let current = Promise.resolve();
     const publish = (next: ResourceSnapshot<T>) => {
@@ -50,7 +48,7 @@ export function createResourceProvider<D, T>(
       notifications.notify();
     };
     const refresh = () => {
-      if (!active || signal.aborted) return current;
+      if (!consumers.size || signal.aborted) return current;
       request?.abort();
       request = new AbortController();
       const own = AbortSignal.any([signal, request.signal]);
@@ -70,132 +68,85 @@ export function createResourceProvider<D, T>(
         );
       return current;
     };
-    const update = () => {
-      const next = [...consumers.values()].some((consumer) => consumer.active);
-      if (active === next) return;
-      active = next;
-      if (active) void refresh();
-      else request?.abort();
-    };
-    return {
+    const entry = {
       descriptor,
       refresh,
+      source: {
+        getSnapshot: () => snapshot,
+        subscribe(listener: () => void) {
+          const lifetime = new AbortController();
+          entry.acquire(lifetime.signal);
+          const unsubscribe = notifications.subscribe(listener);
+          return () => {
+            unsubscribe();
+            lifetime.abort();
+          };
+        },
+      },
       acquire(consumer: AbortSignal) {
+        signal.throwIfAborted();
+        consumer.throwIfAborted();
         const previous = consumers.get(consumer);
-        if (previous) return previous.lease;
+        if (previous) return previous;
         const scope = AbortSignal.any([signal, consumer]);
-        const retained = {
-          active: true,
-          lease: {
-            getSnapshot: () => snapshot,
-            subscribe: (listener: () => void) => notifications.subscribe(listener, scope),
-            async read() {
-              scope.throwIfAborted();
-              let task;
-              do {
-                task = current;
-                await reading(task, scope);
-              } while (task !== current);
-              scope.throwIfAborted();
-              if ('error' in snapshot) throw snapshot.error;
-              if (!('data' in snapshot)) throw new Error('Resource has not been activated');
-              return snapshot.data;
-            },
-            refresh() {
-              scope.throwIfAborted();
-              return reading(refresh(), scope);
-            },
-            setActive(next: boolean) {
-              if (scope.aborted) return;
-              retained.active = next;
-              update();
-            },
+        const lease: Resource<T> = {
+          getSnapshot: () => snapshot,
+          subscribe: (listener: () => void) => notifications.subscribe(listener, scope),
+          async read() {
+            scope.throwIfAborted();
+            let task;
+            do {
+              task = current;
+              await reading(task, scope);
+            } while (task !== current);
+            scope.throwIfAborted();
+            if ('error' in snapshot) throw snapshot.error;
+            if (!('data' in snapshot)) throw new Error('Resource has not been activated');
+            return snapshot.data;
+          },
+          refresh() {
+            scope.throwIfAborted();
+            return reading(refresh(), scope);
           },
         };
-        consumers.set(consumer, retained);
+        consumers.set(consumer, lease);
         scope.addEventListener(
           'abort',
           () => {
             consumers.delete(consumer);
-            if (consumers.size) update();
-            else {
-              entries.delete(definition.key(descriptor));
-              lifetime.abort();
+            if (!consumers.size) {
+              request?.abort();
+              current = Promise.resolve();
+              publish({ pending: true });
             }
           },
           { once: true },
         );
-        update();
-        return retained.lease;
+        if (consumers.size === 1) void refresh();
+        return lease;
       },
     };
+    return entry;
   }
   const entries = new Map<string, ReturnType<typeof resource>>();
+  function record(descriptor: D) {
+    const key = definition.key(descriptor);
+    let entry = entries.get(key);
+    if (!entry) {
+      entry = resource(descriptor);
+      entries.set(key, entry);
+    }
+    return entry;
+  }
+  const idle: Observable<ResourceSnapshot<T>> = { getSnapshot: () => empty, subscribe: () => () => {} };
+  const empty: ResourceSnapshot<T> = { pending: false };
   const provider: ResourceProvider<D, T> = {
+    source: (descriptor) => (descriptor === undefined ? idle : record(descriptor).source),
+    refresh: (descriptor) => record(descriptor).refresh(),
     acquire(descriptor, consumer) {
       activation.throwIfAborted();
       consumer.throwIfAborted();
-      const key = definition.key(descriptor);
-      let entry = entries.get(key);
-      if (!entry) {
-        entry = resource(descriptor);
-        entries.set(key, entry);
-      }
-      return entry.acquire(consumer);
-    },
-    follow(descriptors, signal) {
-      const consumer = AbortSignal.any([activation, signal]);
-      consumer.throwIfAborted();
-      const notifications = createNotifier(consumer, report);
-      let selection: AbortController | undefined;
-      let current: Resource<T> | undefined;
-      let key: string | undefined;
-      let active = true;
-      const empty: ResourceSnapshot<T | undefined> = {
-        data: undefined,
-        pending: false,
-      };
-      const sync = () => {
-        const descriptor = descriptors.getSnapshot();
-        const next = descriptor === undefined ? undefined : definition.key(descriptor);
-        if (next === key) return;
-        selection?.abort();
-        key = next;
-        current = undefined;
-        if (descriptor !== undefined) {
-          selection = new AbortController();
-          current = provider.acquire(descriptor, AbortSignal.any([consumer, selection.signal]));
-          current.setActive(active);
-          current.subscribe(notifications.notify);
-        }
-        notifications.notify();
-      };
-      sync();
-      const unfollow = descriptors.subscribe(sync);
-      consumer.addEventListener(
-        'abort',
-        () => {
-          unfollow();
-          selection?.abort();
-        },
-        { once: true },
-      );
-      return {
-        getSnapshot: () => current?.getSnapshot() ?? empty,
-        subscribe: notifications.subscribe,
-        async read() {
-          consumer.throwIfAborted();
-          return current?.read();
-        },
-        async refresh() {
-          consumer.throwIfAborted();
-          await current?.refresh();
-        },
-        setActive(next) {
-          active = next;
-          current?.setActive(next);
-        },
-      };
+      return record(descriptor).acquire(consumer);
     },
     async invalidate(matches = () => true) {
       await Promise.all(

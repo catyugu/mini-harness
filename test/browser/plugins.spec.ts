@@ -25,43 +25,39 @@ export function apply(ctx) {
     en: { open: 'Open example settings', displayName: 'Display name', translate: 'Translate section' },
     zh: { open: '打开示例设置', displayName: '显示名称', translate: '切换语言' },
   });
-  ctx.miniSlots.register('sidebar.actions', ctx.miniSlots.bind(() => ({
+  ctx.miniSlots.inject('sidebar.actions', () => ctx.miniSlots.register({ name: 'sidebar.actions', id: 'open-example-settings', locale: 'example', inject: () => ({
     open: () => ctx.miniSettings.open('example'),
-  }), function Open({ open, t }) {
+  }) }, function Open({ open, t }) {
     return jsx(ui.Button, { children: t('open'), onClick: open });
-  }, 'example'), { id: 'open-example-settings' });
+  }));
   const stats = { acquired: 0, released: 0, subscribed: 0 };
   globalThis.__settingsOccurrences = stats;
   const observed = {
     getSnapshot: () => 'Accepted name',
     subscribe() {
-      stats.subscribed++;
-      return () => { stats.subscribed--; };
+      stats.subscribed++; stats.acquired++;
+      return () => { stats.subscribed--; stats.released++; };
     },
   };
-  const Preferences = ctx.miniSlots.bind((owner) => {
-    stats.acquired++;
-    owner.signal.addEventListener('abort', () => { stats.released++; }, { once: true });
-    return {
+  const injection = () => ({
       hooks: { observed },
       translate: () => ctx.locale.setLocale('zh'),
       replace: () => {
-        const restore = ctx.miniSlots.register('settings.section', () =>
-          jsx(ui.Button, { onClick: () => restore(), children: 'Restore example page' }),
-          { id: 'example', priority: -1, label: 'Replacement settings', order: 50 });
+        const restore = ctx.miniSlots.register({ name: 'settings.section', id: 'example', priority: -1, label: 'Replacement settings', order: 50 }, () =>
+          jsx(ui.Button, { onClick: () => restore(), children: 'Restore example page' }));
       },
-    };
-  }, function Preferences({ useObserved, close, replace, translate, t }) {
+  });
+  function Preferences({ useObserved, close, replace, translate, t }) {
     const accepted = useObserved(value => value);
     return jsxs('div', { children: [
-      jsxs('label', { className: 'ui-field', children: [jsx('span', { children: t('displayName') }), jsx('input', { defaultValue: accepted })] }),
+      jsxs('label', { style: { display: 'grid', gap: 8 }, children: [jsx('span', { children: t('displayName') }), jsx(ui.Input, { defaultValue: accepted })] }),
       jsx(ui.Button, { onClick: translate, children: t('translate') }),
       jsx(ui.Button, { onClick: replace, children: 'Replace example page' }),
       jsx(ui.Button, { onClick: close, children: 'Leave example page' }),
     ] });
-  }, 'example');
-  ctx.miniSlots.register('settings.section', Preferences,
-    { id: 'example', label: { en: 'Example settings', zh: '示例设置' }, order: 50 });
+  }
+  ctx.miniSlots.inject('settings.section', () => ctx.miniSlots.register(
+    { name: 'settings.section', inject: injection, locale: 'example', id: 'example', label: { en: 'Example settings', zh: '示例设置' }, order: 50 }, Preferences));
 }
 `,
       );
@@ -112,7 +108,7 @@ export function apply(ctx) {
   await expect.poll(occurrences).toEqual({ acquired: 0, released: 0, subscribed: 0 });
   const dialog = page.getByRole('dialog');
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
-  await expect(dialog.getByRole('button', { name: /^Theme:/ })).toBeVisible();
+  await expect(dialog.getByRole('group', { name: 'Theme', exact: true })).toBeVisible();
   await expect.poll(occurrences).toEqual({ acquired: 0, released: 0, subscribed: 0 });
   await settingsSection(page, 'Example settings').click();
   const input = dialog.getByRole('textbox', { name: 'Display name' });
@@ -216,7 +212,7 @@ export const provide = ["retryFixture"];
             document.body.dataset.retryEffect = 'released';
           };
         });
-        ctx.miniSlots.register('conversation.composer', () => jsx('button', { children: state.label }), { id: 'retry-ui' });
+        ctx.miniSlots.inject('conversation.composer', () => ctx.miniSlots.register({ name: 'conversation.composer', id: 'retry-ui' }, () => jsx('button', { children: state.label })));
         if (!config.ready) throw new Error('Not ready');
         ctx.provide('retryFixture', state);
       };
@@ -233,7 +229,7 @@ import { Button } from 'mini-harness/ui-primitives';
 export const inject = ['miniSlots', 'retryFixture'];
 export function apply(ctx) {
   const source = ctx.retryFixture;
-  ctx.miniSlots.register('sidebar.actions', () => jsx(Button, { children: 'Depends on ' + source.label }), { id: 'retry-dependent' });
+  ctx.miniSlots.inject('sidebar.actions', () => ctx.miniSlots.register({ name: 'sidebar.actions', id: 'retry-dependent' }, () => jsx(Button, { children: 'Depends on ' + source.label })));
   ctx.effect(() => () => {
     document.body.dataset.retryDependent = source.active ? 'released first' : 'released late';
   });
@@ -294,7 +290,7 @@ import { jsx } from 'react/jsx-runtime';
 import { Button } from 'mini-harness/ui-primitives';
 export const inject = ['miniSlots'];
 export function apply(ctx) {
-  ctx.miniSlots.register('sidebar.primary', function Replacement({ signal }) {
+  ctx.miniSlots.inject('sidebar.primary', () => ctx.miniSlots.register({ name: 'sidebar.primary', id: 'new-conversation', priority: -1 }, function Replacement({ signal }) {
     useEffect(() => {
       const controller = new AbortController();
       window.addEventListener('slot-test', () => {
@@ -305,8 +301,8 @@ export function apply(ctx) {
         document.body.dataset.slotDisposed = 'yes';
       };
     }, [signal]);
-    return jsx(Button, { variant: 'quiet', children: 'Replacement conversation' });
-  }, { id: 'new-conversation', priority: -1 });
+    return jsx(Button, { variant: 'ghost', children: 'Replacement conversation' });
+  }));
 }
 `,
       );
@@ -337,7 +333,7 @@ export function apply(ctx) {
   await expect(page.getByRole('button', { name: 'New conversation', exact: true })).toHaveCount(0);
   await replacement.fill('Hello from replacement');
   await page.getByRole('button', { name: 'Send replacement message' }).click();
-  await expect(page.locator('.message.assistant')).toHaveText('Mock response');
+  await expect(page.locator('[data-message-role=assistant]')).toHaveText('Mock response');
   await expect(replacement).toHaveValue('');
   await replacement.fill('Keep this draft on unmount');
   await page.getByLabel('Replacement attachments').setInputFiles({
@@ -371,41 +367,42 @@ export function apply(ctx) {
   await expect(replacement).toHaveCount(0);
   await expect(native).toHaveText('Keep this draft on unmount');
   await expect(page.getByRole('button', { name: 'Remove notes.txt' })).toBeVisible();
-  await expect(page.locator('.message.user')).toHaveText('Hello from replacement');
+  await expect(page.locator('[data-message-role=user]')).toHaveText('Hello from replacement');
   await expect(page.getByRole('button', { name: 'New conversation', exact: true })).toBeVisible();
   await expect(page.locator('body')).toHaveAttribute('data-slot-disposed', 'yes');
   await page.evaluate(() => window.dispatchEvent(new Event('slot-test')));
   await expect(page.locator('body')).toHaveAttribute('data-slot-events', '1');
 });
 
-test('the plugins page keeps its selected plugin and draft while hidden', async ({ page, launch }) => {
+test('inactive pages unmount and discard form edits while Composer retains its authoritative draft', async ({
+  page,
+  launch,
+}) => {
   const { host } = await launch();
   await openApp(page, host);
   const prompt = page.getByRole('textbox', { name: 'Message', exact: true });
-  const editor = page.locator('#promptEditor');
   await prompt.fill('First conversation');
   await page.getByRole('button', { name: 'Send', exact: true }).click();
-  await expect(page.locator('.message.assistant')).toHaveText('Mock response');
+  await expect(page.locator('[data-message-role=assistant]')).toHaveText('Mock response');
   await prompt.fill('Composer draft across pages');
   const browse = page.getByRole('button', { name: 'Browse plugins', exact: true });
   await browse.click();
   await page.locator('button[data-plugin-row="agent"]').click();
   const turns = page.locator('input[name="maxTurns"]');
   await expect(turns).toBeVisible();
+  const acceptedTurns = await turns.inputValue();
   await turns.fill('25');
-  await expect(page.locator('.conversation')).toHaveCount(1);
-  await expect(page.locator('.conversation')).toBeHidden();
-  await expect(editor).toHaveText('Composer draft across pages');
+  await expect(page.locator('#conversation')).toHaveCount(0);
   await page
     .getByRole('navigation', { name: 'Conversation tree' })
     .getByRole('button', { name: 'First conversation', exact: true })
     .click();
-  await expect(page.locator('.conversation')).toBeVisible();
-  await expect(page.locator('#pluginCatalog')).toHaveCount(1);
-  await expect(page.locator('#pluginCatalog')).toBeHidden();
+  await expect(page.locator('#conversation')).toBeVisible();
+  await expect(page.locator('#pluginCatalog')).toHaveCount(0);
   await expect(prompt).toHaveText('Composer draft across pages');
   await browse.click();
-  await expect(page.getByRole('button', { name: 'All plugins', exact: true })).toBeVisible();
-  await expect(turns).toHaveValue('25');
-  await expect(page.locator('.catalog-status')).toHaveText('');
+  await expect(page.getByRole('heading', { name: 'Plugins', exact: true })).toBeVisible();
+  await page.locator('button[data-plugin-row="agent"]').click();
+  await expect(turns).toHaveValue(acceptedTurns);
+  await expect(page.locator('[data-plugin-status]')).toHaveText('');
 });

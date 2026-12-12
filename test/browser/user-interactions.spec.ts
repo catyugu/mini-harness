@@ -45,11 +45,11 @@ test('mobile approvals render above the composer and retain message, attachment 
         await send.click();
       };
       await sendPrompt('Ask questions');
-      const panes = page.locator('#composerHeader details');
+      const panes = page.locator('#composerHeader [data-disclosure]');
       await expect(panes).toHaveCount(2);
-      await expect(panes.first().locator('summary')).toContainText('to answer');
-      await expect(panes.nth(1).locator('summary')).toContainText('to answer');
-      await panes.nth(1).locator('summary').click();
+      await expect(panes.first().locator('[data-disclosure-header]')).toContainText('to answer');
+      await expect(panes.nth(1).locator('[data-disclosure-header]')).toContainText('to answer');
+      await panes.nth(1).locator('[data-disclosure-row]').click();
       const custom = panes.first().getByRole('textbox', { name: 'Custom answer' });
       await expect(panes.first().getByRole('radio').last()).toHaveAccessibleName(/Recommended choice/);
       await panes.first().getByRole('button', { name: 'Add a custom answer' }).click();
@@ -70,8 +70,8 @@ test('mobile approvals render above the composer and retain message, attachment 
 
       const deny = page.getByRole('button', { name: 'Deny', exact: true });
       await expect(deny).toBeVisible();
-      await expect(page.locator('#composerHeader .approval-card')).toBeVisible();
-      const countdown = page.locator('.approval-countdown');
+      await expect(page.locator('#composerHeader [data-approval]')).toBeVisible();
+      const countdown = page.locator('[role=timer]');
       await expect(countdown).toHaveText(/^\d+ s remaining$/);
       const before = Number.parseInt(await countdown.innerText());
       await expect.poll(async () => Number.parseInt(await countdown.innerText())).toBeLessThan(before);
@@ -79,7 +79,7 @@ test('mobile approvals render above the composer and retain message, attachment 
       await expect(indicator.locator('[data-state]')).toHaveAttribute('data-state', 'warning');
       await expect(prompt).toBeVisible();
       await expect(prompt).toHaveText('Keep this message');
-      await expect(page.locator('#composerHeader > .approval-actions')).toBeVisible();
+      await expect(page.locator('#composerHeader > [data-approval-stop]')).toBeVisible();
       await expect(page.locator('#stop')).toHaveCount(0);
       await expect(panes.first().getByRole('button', { name: 'Submit', exact: true })).toBeDisabled();
       await deny.click();
@@ -109,7 +109,7 @@ test('the composer and approval swap the stop control by input state', async ({ 
   await openApp(page, host);
   const prompt = page.getByRole('textbox', { name: 'Message', exact: true });
   const send = page.getByRole('button', { name: 'Send', exact: true });
-  const approvalStop = page.locator('#composerHeader > .approval-actions');
+  const approvalStop = page.locator('#composerHeader > [data-approval-stop]');
   const composerStop = page.locator('#stop');
 
   await prompt.fill('Wait for release');
@@ -119,7 +119,7 @@ test('the composer and approval swap the stop control by input state', async ({ 
   await expect(composerStop).toHaveCount(0);
   await expect(approvalStop).toHaveCount(0);
   release();
-  await expect(page.locator('.message.assistant').last()).toHaveText('Waited');
+  await expect(page.locator('[data-message-role=assistant]').last()).toHaveText('Waited');
 
   await prompt.fill('Request approval');
   await send.click();
@@ -127,7 +127,7 @@ test('the composer and approval swap the stop control by input state', async ({ 
   await expect(composerStop).toBeVisible();
   await expect(approvalStop).toHaveCount(0);
   await page.getByRole('button', { name: 'Deny', exact: true }).click();
-  await expect(page.locator('.message.assistant').last()).toHaveText('After approval');
+  await expect(page.locator('[data-message-role=assistant]').last()).toHaveText('After approval');
 
   await prompt.fill('Request approval');
   await send.click();
@@ -136,6 +136,6 @@ test('the composer and approval swap the stop control by input state', async ({ 
   await expect(approvalStop).toBeVisible();
   await expect(composerStop).toHaveCount(0);
   await approvalStop.getByRole('button', { name: 'Stop response' }).click();
-  await expect(page.locator('.approval-card')).toHaveCount(0);
+  await expect(page.locator('[data-approval]')).toHaveCount(0);
   await expect(composerStop).toHaveCount(0);
 });

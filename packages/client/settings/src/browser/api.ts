@@ -14,11 +14,15 @@ declare module 'mini-harness/cordis' {
 
 declare module '@mini-harness/ui-slots/browser/api' {
   interface SlotFactoryMap {
-    'settings.section.view': { props: SectionOwner & { id: string } };
+    'settings.section.view': {
+      scope: 'root';
+      props: SectionOwner & { id: string };
+      children: { 'settings.section': { kind: 'list'; scope: 'root' } };
+    };
   }
   interface SlotMap {
-    'settings.section': { kind: 'list'; props: SectionOwner; metadata?: { icon: PluginIcon } };
-    'settings.general.item': { kind: 'list' };
-    'settings.plugin': { kind: 'keyed' };
+    'settings.section': { kind: 'list'; scope: 'root'; props: SectionOwner; metadata?: { icon: PluginIcon } };
+    'settings.general.item': { kind: 'list'; scope: 'root' };
+    'settings.plugin': { kind: 'keyed'; scope: 'root' };
   }
 }

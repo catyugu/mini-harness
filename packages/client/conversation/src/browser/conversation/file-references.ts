@@ -1,3 +1,4 @@
+import css from '../style.module.css';
 import { fileTypeIcon } from '@mini-harness/ui-primitives';
 
 // A normalized reference is a standalone @ followed by a JSON string.
@@ -18,9 +19,9 @@ export function references(text: string) {
 export function referenceButton(path: string, open: (path: string) => void) {
   const button = document.createElement('button');
   button.type = 'button';
-  button.className = 'file-reference';
+  button.className = css['file-reference']!;
   const icon = fileTypeIcon(path);
-  icon.classList.add('file-reference-icon');
+  icon.classList.add(css['file-reference-icon']!);
   button.append(icon, path);
   button.title = path;
   button.addEventListener('mousedown', (event) => event.preventDefault());

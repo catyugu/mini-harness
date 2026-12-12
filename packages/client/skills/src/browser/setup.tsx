@@ -1,7 +1,6 @@
 import { remoteCall } from '@mini-harness/ui-runtime/remote';
 import { createResourceProvider } from '@mini-harness/ui-runtime/resource';
 import { skillEndpoints } from '@mini-harness/skills/endpoints';
-import type { SlotViewProps } from '@mini-harness/ui-slots/browser/api';
 import { en, zh } from './locale.ts';
 import type { Context } from 'mini-harness/cordis';
 import { Button } from '@mini-harness/ui-primitives';
@@ -25,10 +24,7 @@ const setup = (ctx: Context) => {
     ctx.fiber,
     (error) => ctx.logger.error(error),
   );
-  const resource = resources.follow(
-    { getSnapshot: () => selection.scope(), subscribe: selection.subscribe },
-    signal,
-  );
+  let resource = resources.source(undefined);
   let commands: (() => void)[] = [];
   let previous: ReturnType<typeof resource.getSnapshot>['data'];
   const update = () => {
@@ -45,38 +41,59 @@ const setup = (ctx: Context) => {
       }),
     );
   };
-  ctx.effect(() => resource.subscribe(update));
-  ctx.effect(() => () => {
-    for (const dispose of commands) dispose();
+  ctx.effect(() => {
+    let release = () => {};
+    const select = () => {
+      const next = resources.source(selection.scope());
+      if (next === resource) return;
+      const previous = release;
+      resource = next;
+      release = resource.subscribe(update);
+      previous();
+      update();
+    };
+    const unselect = selection.subscribe(select);
+    select();
+    return () => {
+      unselect();
+      release();
+      for (const dispose of commands) dispose();
+    };
   });
-  update();
 
-  const View = ctx.miniSlots.bind(
-    (_owner: SlotViewProps) => ({
-      hooks: { selection },
-      choose: () => {
-        const visit = selection.getSnapshot();
-        void resource.refresh().then(() => {
-          if (selection.getSnapshot() === visit && !signal.aborted) ctx.miniComposer.insert('/skill:');
-        });
+  ctx.miniSlots.inject('conversation.composer', () =>
+    ctx.miniSlots.register(
+      {
+        name: 'conversation.composer',
+        id: 'skills',
+        inject: () => ({
+          hooks: { selection },
+          choose: () => {
+            const visit = selection.getSnapshot();
+            const scope = selection.scope();
+            if (!scope) return;
+            void resources.refresh(scope).then(() => {
+              if (selection.getSnapshot() === visit && !signal.aborted) ctx.miniComposer.insert('/skill:');
+            });
+          },
+        }),
+        locale: 'skills',
       },
-    }),
-    function SkillPicker({ signal, useSelection, choose, t }) {
-      const available = useSelection((value) => Boolean(value.workspaceId));
-      return (
-        <Button
-          icon="skills"
-          label={t('chooseSkill')}
-          hidden={!available}
-          onClick={() => {
-            if (!signal.aborted) choose();
-          }}
-        />
-      );
-    },
-    'skills',
+      function SkillPicker({ signal, useSelection, choose, t }) {
+        const available = useSelection((value) => Boolean(value.workspaceId));
+        return (
+          <Button
+            icon="skills"
+            label={t('chooseSkill')}
+            hidden={!available}
+            onClick={() => {
+              if (!signal.aborted) choose();
+            }}
+          />
+        );
+      },
+    ),
   );
-  ctx.miniSlots.register('conversation.composer', View, { id: 'skills' });
   ctx.miniProjections.register('plugins', { sync: () => resources.invalidate() });
 };
 export default {

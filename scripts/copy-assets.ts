@@ -81,17 +81,12 @@ writeFileSync(
   ),
 );
 
-const { target: markdown } = workspaceExport(workspace, '@mini-harness/ui-markdown');
-const markdownVendor = posix.join(posix.dirname(markdown), 'vendor');
+const { target: primitives } = workspaceExport(workspace, '@mini-harness/ui-primitives');
+const markdownVendor = posix.join(posix.dirname(primitives), 'vendor');
 const vendorOutput = join('dist', markdownVendor);
 mkdirSync(vendorOutput, { recursive: true });
 copyFileSync(join(dirname(require.resolve('marked')), 'marked.esm.js'), join(vendorOutput, 'marked.js'));
-copyFileSync(join(dirname(require.resolve('dompurify')), 'purify.es.mjs'), join(vendorOutput, 'purify.js'));
 copyFileSync(join(dirname(require.resolve('marked')), '..', 'LICENSE'), join(vendorOutput, 'marked.LICENSE'));
-copyFileSync(
-  join(dirname(require.resolve('dompurify')), '..', 'LICENSE'),
-  join(vendorOutput, 'purify.LICENSE'),
-);
 
 const katex = dirname(require.resolve('katex'));
 await build({

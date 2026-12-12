@@ -1,7 +1,8 @@
+import css from '../style.module.css';
 import type { StoredAttachment } from '@mini-harness/input/message';
 import type { TranslateNS } from '@mini-harness/ui-slots/browser/api';
 import { imageMimeType } from '@mini-harness/input/attachment';
-import { FileTypeIcon } from '@mini-harness/ui-primitives';
+import { FileTypeIcon, ImagePreview } from '@mini-harness/ui-primitives';
 
 function sizeLabel(size: number) {
   if (size < 1024) return size + ' B';
@@ -36,17 +37,23 @@ export function FileAttachment({
 }) {
   const label = t('previewFile', { name: file.name });
   if (imageMimeType.test(file.mimeType)) {
-    const image = (
-      <img
-        alt={error ? t('loadFileFailed', { name: file.name }) : file.name}
-        title={error}
-        src={data ? 'data:' + file.mimeType + ';base64,' + data : undefined}
+    const image = data ? (
+      <ImagePreview
+        className={css['message-image']!}
+        src={'data:' + file.mimeType + ';base64,' + data}
+        alt={file.name}
+        loadingLabel={t('loading')}
+        failedLabel={t('loadFileFailed', { name: file.name })}
       />
+    ) : (
+      <span role="status" title={error}>
+        {error ? t('loadFileFailed', { name: file.name }) : t('loading')}
+      </span>
     );
     return open ? (
       <button
         type="button"
-        className="message-image-trigger"
+        className={css['message-image-trigger']!}
         title={file.name}
         aria-label={label}
         aria-haspopup={popup}
@@ -62,17 +69,23 @@ export function FileAttachment({
   const contents = (
     <>
       <FileTypeIcon path={file.name} size={30} />
-      <span className="file-card-meta">
+      <span className={css['file-card-meta']!}>
         <strong title={file.name}>{file.name}</strong>
         <small>{detail}</small>
       </span>
     </>
   );
   return open ? (
-    <button type="button" className="file-card" aria-label={label} aria-haspopup={popup} onClick={open}>
+    <button
+      type="button"
+      className={css['file-card']!}
+      aria-label={label}
+      aria-haspopup={popup}
+      onClick={open}
+    >
       {contents}
     </button>
   ) : (
-    <div className="file-card">{contents}</div>
+    <div className={css['file-card']!}>{contents}</div>
   );
 }

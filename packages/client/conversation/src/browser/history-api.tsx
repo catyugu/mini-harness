@@ -35,8 +35,17 @@ export interface RecordViewProps {
 
 declare module '@mini-harness/ui-slots/browser/api' {
   interface SlotMap {
-    'conversation.history': { kind: 'single' };
-    'conversation.record': { kind: 'keyed'; props: RecordViewProps; metadata?: RecordPlacement };
-    'conversation.message-footer': { kind: 'list'; props: MessageFooterContext };
+    'conversation.history': { kind: 'single'; scope: 'session' };
+    'conversation.record': {
+      kind: 'keyed';
+      scope: 'session';
+      props: Pick<RecordViewProps, 'record'>;
+      metadata?: RecordPlacement;
+    };
+    'conversation.message-footer': {
+      kind: 'list';
+      scope: 'session';
+      props: Omit<MessageFooterContext, 'signal' | 'sessionId'>;
+    };
   }
 }

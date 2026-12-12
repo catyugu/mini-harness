@@ -106,49 +106,66 @@ test('native Fiber keeps shared work, releases one subscription, and drains on p
   assert.equal(finished, true);
   assert.throws(() => draining.acquire('pending', new AbortController().signal), { name: 'AbortError' });
 });
-test('following changes resource identity and rejects late results', async () => {
-  const owner = new Context(),
-    first = deferred<string>(),
-    second = deferred<string>();
-  const requests = new Map<string, AbortSignal>();
+test('passive sources share holders, retain identity and reject stale request generations', async () => {
+  const owner = new Context();
+  const requests: { id: string; signal: AbortSignal; work: ReturnType<typeof deferred<string>> }[] = [];
   const provider = createResourceProvider(
     {
       key: (id: string) => id,
       load(id, signal) {
-        requests.set(id, signal);
-        return id === 'first' ? first.promise : second.promise;
+        const work = deferred<string>();
+        requests.push({ id, signal, work });
+        return work.promise;
       },
     },
     owner.fiber,
   );
-  let id: string | undefined = 'first';
-  const listeners = new Set<() => void>();
-  const followed = provider.follow(
-    {
-      getSnapshot: () => id,
-      subscribe(notify) {
-        listeners.add(notify);
-        return () => {
-          listeners.delete(notify);
-        };
-      },
-    },
-    owner.fiber.signal,
+  const source = provider.source('first');
+  const idle = provider.source(undefined);
+  assert.equal(provider.source('first'), source);
+  assert.equal(provider.source(undefined), idle);
+  assert.deepEqual(source.getSnapshot(), { pending: true });
+  assert.deepEqual(idle.getSnapshot(), { pending: false });
+  const stopIdle = idle.subscribe(() => assert.fail('The absent address does not publish'));
+  assert.equal(requests.length, 0);
+  stopIdle();
+
+  let notices = 0;
+  const stopFirst = source.subscribe(() => notices++);
+  await Promise.resolve();
+  assert.equal(requests.length, 1);
+  const stopReplacement = source.subscribe(() => notices++);
+  stopFirst();
+  assert.equal(requests[0]!.signal.aborted, false);
+  assert.equal(requests.length, 1);
+  stopReplacement();
+  assert.equal(requests[0]!.signal.aborted, true);
+  assert.deepEqual(source.getSnapshot(), { pending: true });
+
+  const stopReopened = source.subscribe(() => notices++);
+  const other = provider.source('second');
+  const stopOther = other.subscribe(() => notices++);
+  await Promise.resolve();
+  assert.deepEqual(
+    requests.map(({ id }) => id),
+    ['first', 'first', 'second'],
   );
-  await Promise.resolve();
-  id = 'second';
-  for (const notify of listeners) notify();
-  assert.equal(requests.get('first')?.aborted, true);
-  first.resolve('stale');
-  await first.promise;
-  assert.equal(followed.getSnapshot().data, undefined);
-  const reading = followed.read();
-  await Promise.resolve();
-  second.resolve('current');
-  assert.equal(await reading, 'current');
-  id = undefined;
-  for (const notify of listeners) notify();
-  assert.deepEqual(followed.getSnapshot(), { data: undefined, pending: false });
+  assert.equal(provider.source('first'), source);
+  requests[0]!.work.resolve('late');
+  await new Promise<void>(setImmediate);
+  assert.equal(source.getSnapshot().data, undefined);
+  requests[1]!.work.resolve('first value');
+  requests[2]!.work.resolve('second value');
+  await new Promise<void>(setImmediate);
+  assert.equal(source.getSnapshot().data, 'first value');
+  assert.equal(other.getSnapshot().data, 'second value');
+  assert.equal(notices, 2);
+  stopReopened();
+  assert.equal(requests[1]!.signal.aborted, true);
+  assert.equal(requests[2]!.signal.aborted, false);
+  assert.deepEqual(source.getSnapshot(), { pending: true });
+  stopOther();
   await owner.fiber.dispose();
-  assert.equal(listeners.size, 0);
+  assert.throws(() => source.subscribe(() => {}), { name: 'AbortError' });
+  assert.equal(requests.length, 3);
 });

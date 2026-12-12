@@ -24,6 +24,206 @@ export interface ConfigForm<T> extends Observable<ConfigSnapshotView<T>> {
   restore(version: string): Promise<ConfigSnapshotView<T>>;
 }
 
+export type SettingsFieldWrite = { kind: 'set'; value: unknown } | { kind: 'clear' };
+
+export interface SettingsFieldSpec<K extends string = string> {
+  field: K;
+  format(value: unknown): string;
+  parse(text: string): SettingsFieldWrite | undefined;
+}
+
+export interface SettingsFieldState {
+  text: string;
+  overridden: boolean;
+  invalid: boolean;
+}
+
+export interface SettingsFormState<K extends string = string> {
+  fields: Readonly<Record<K, SettingsFieldState>>;
+  writable: boolean;
+  dirty: boolean;
+  invalid: boolean;
+  saving: boolean;
+  saved: boolean;
+  reason: unknown;
+  error: unknown;
+}
+
+export function settingsNumberField<K extends string>(field: K): SettingsFieldSpec<K> {
+  return {
+    field,
+    format: (value) => (typeof value === 'number' ? String(value) : ''),
+    parse: (text) => {
+      if (!text.trim()) return { kind: 'clear' };
+      const value = Number(text);
+      return Number.isFinite(value) ? { kind: 'set', value } : undefined;
+    },
+  };
+}
+
+export function settingsTextField<K extends string>(field: K): SettingsFieldSpec<K> {
+  return {
+    field,
+    format: (value) => (typeof value === 'string' ? value : ''),
+    parse: (text) => (text.trim() ? { kind: 'set', value: text.trim() } : { kind: 'clear' }),
+  };
+}
+
+/** One plugin form stages field text over the accepted document; only save writes. */
+export class SettingsFormModel<T, K extends keyof T & string> implements Observable<SettingsFormState<K>> {
+  private readonly specs: Map<K, SettingsFieldSpec<K>>;
+  private readonly staged = new Map<K, { text: string; clear: boolean }>();
+  private readonly notifications: ReturnType<typeof createNotifier>;
+  private readers = 0;
+  private baseline: ConfigSnapshotView<T> | undefined;
+  private operation: object | undefined;
+  private saved = false;
+  private error: unknown;
+  private snapshot: SettingsFormState<K>;
+
+  constructor(
+    private readonly source: ConfigForm<T>,
+    specs: readonly SettingsFieldSpec<K>[],
+    private readonly signal: AbortSignal,
+  ) {
+    this.specs = new Map(specs.map((spec) => [spec.field, spec]));
+    this.notifications = createNotifier(signal);
+    this.snapshot = this.read();
+    if (!signal.aborted) {
+      const unsubscribe = source.subscribe(() => this.publish());
+      signal.addEventListener('abort', unsubscribe, { once: true });
+    }
+  }
+
+  getSnapshot = () => this.snapshot;
+
+  subscribe = (listener: () => void) => {
+    if (this.signal.aborted) return () => {};
+    const unsubscribe = this.notifications.subscribe(listener);
+    this.readers += 1;
+    let active = true;
+    const release = () => {
+      if (!active) return;
+      active = false;
+      unsubscribe();
+      this.signal.removeEventListener('abort', release);
+      this.readers -= 1;
+      if (!this.readers) this.actions.discard();
+    };
+    this.signal.addEventListener('abort', release, { once: true });
+    return release;
+  };
+
+  readonly actions = {
+    edit: (field: K, text: string) => this.stage(field, { text, clear: false }),
+    resetField: (field: K) =>
+      this.stage(field, {
+        text: this.spec(field).format(this.source.getSnapshot().inherited?.[field]),
+        clear: true,
+      }),
+    save: () => this.save(false),
+    restore: () => this.save(true),
+    discard: () => {
+      // Another settings surface can still be reading this registration-owned draft.
+      if (this.readers) return;
+      if (!this.staged.size && !this.operation && !this.error && !this.saved) return;
+      this.staged.clear();
+      this.baseline = undefined;
+      this.operation = undefined;
+      this.error = undefined;
+      this.saved = false;
+      this.publish();
+    },
+  };
+
+  private stage(field: K, edit: { text: string; clear: boolean }) {
+    if (this.operation || !this.source.getSnapshot().editable) return;
+    this.spec(field);
+    this.baseline ??= this.source.getSnapshot();
+    this.staged.set(field, edit);
+    this.error = undefined;
+    this.saved = false;
+    this.publish();
+  }
+
+  private spec(field: K) {
+    const spec = this.specs.get(field);
+    if (!spec) throw new Error('Unknown settings field: ' + field);
+    return spec;
+  }
+
+  private read(): SettingsFormState<K> {
+    const accepted = this.source.getSnapshot();
+    const fields = Object.fromEntries(
+      [...this.specs].map(([field, spec]) => {
+        const staged = this.staged.get(field);
+        const write = staged && (staged.clear ? { kind: 'clear' as const } : spec.parse(staged.text));
+        return [
+          field,
+          {
+            text: staged?.text ?? spec.format(accepted.config[field]),
+            overridden: staged ? write?.kind === 'set' : Object.hasOwn(accepted.override ?? {}, field),
+            invalid: Boolean(staged && !write),
+          },
+        ];
+      }),
+    ) as Record<K, SettingsFieldState>;
+    return {
+      fields,
+      writable: accepted.editable,
+      dirty: [...this.staged].some(([field, edit]) =>
+        edit.clear
+          ? Object.hasOwn(this.baseline?.override ?? {}, field)
+          : edit.text !== this.spec(field).format(this.baseline?.config[field]),
+      ),
+      invalid: [...this.specs.keys()].some((field) => fields[field].invalid),
+      saving: this.operation !== undefined,
+      saved: this.saved,
+      reason: accepted.reason,
+      error: this.error,
+    };
+  }
+
+  private async save(restore: boolean) {
+    const state = this.snapshot;
+    if (this.operation || !state.writable || (!restore && (!state.dirty || state.invalid))) return;
+    const baseline = this.baseline ?? this.source.getSnapshot();
+    const operation = {};
+    this.operation = operation;
+    this.error = undefined;
+    this.saved = false;
+    this.publish();
+    try {
+      if (restore) await this.source.restore(baseline.version);
+      else {
+        const next = { ...baseline.override };
+        for (const [field, edit] of this.staged) {
+          const write = edit.clear ? { kind: 'clear' as const } : this.spec(field).parse(edit.text);
+          if (write?.kind === 'set') next[field] = write.value;
+          else if (write?.kind === 'clear') delete next[field];
+        }
+        await this.source.save(next as Partial<T>, baseline.version);
+      }
+      if (this.operation !== operation) return;
+      this.staged.clear();
+      this.baseline = undefined;
+      this.saved = true;
+    } catch (error) {
+      if (this.operation === operation) this.error = error;
+    } finally {
+      if (this.operation === operation) {
+        this.operation = undefined;
+        this.publish();
+      }
+    }
+  }
+
+  private publish() {
+    this.snapshot = this.read();
+    this.notifications.notify();
+  }
+}
+
 declare module 'mini-harness/cordis' {
   interface Context {
     /** Read-only projection of active Host Entries, independent of their Client modules. */

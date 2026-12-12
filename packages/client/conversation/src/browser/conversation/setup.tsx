@@ -1,8 +1,5 @@
-import './style.css';
-import '../navigation/style.css';
-import '../workspace/style.css';
+import css from '../style.module.css';
 import { Button, Icon } from '@mini-harness/ui-primitives';
-import type { SlotViewProps } from '@mini-harness/ui-slots/browser/api';
 import type { Context } from 'mini-harness/cordis';
 import { mountConversationLayout } from './view.tsx';
 import { registerComposer } from './composer-view.tsx';
@@ -20,20 +17,25 @@ const setup = (ctx: Context) => {
     layout.closeDrawer();
     ctx.emit('composer/focus');
   }
-  ctx.miniSlots.register(
-    'sidebar.primary',
-    ctx.miniSlots.bind(
-      (_owner: SlotViewProps) => ({
-        newConversation() {
-          pages.open();
-          state.clearConversation();
-          focusDraft();
-        },
-      }),
+  ctx.miniSlots.inject('sidebar.primary', () =>
+    ctx.miniSlots.register(
+      {
+        name: 'sidebar.primary',
+        id: 'new-conversation',
+        order: -1,
+        inject: () => ({
+          newConversation() {
+            pages.open();
+            state.clearConversation();
+            focusDraft();
+          },
+        }),
+        locale: 'conversation',
+      },
       function NewConversation({ signal, newConversation, t }) {
         return (
           <Button
-            className="ui-nav-action"
+            className={css['new-conversation']!}
             aria-label={t('newConversation')}
             onClick={() => {
               if (signal.aborted) return;
@@ -41,13 +43,11 @@ const setup = (ctx: Context) => {
             }}
           >
             <Icon name="plus" />
-            <span className="ui-nav-label ui-truncate">{t('newConversation')}</span>
+            <span>{t('newConversation')}</span>
           </Button>
         );
       },
-      'conversation',
     ),
-    { id: 'new-conversation', order: -1 },
   );
   let active = state.activeConversation;
   ctx.on('selection/changed', () => {
@@ -67,7 +67,6 @@ export default {
     'miniLayout',
     'miniPages',
     'miniSlots',
-    'miniMarkdown',
     'miniComposer',
     'locale',
     'miniWorkspaces',

@@ -1,0 +1,134 @@
+.auto-compact {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space);
+  font-size: var(--font-ui);
+}
+.context-settings > p {
+  margin: 0;
+  color: var(--danger);
+  font-size: var(--font-meta);
+  line-height: var(--line-ui);
+}
+.context-status {
+  min-width: 0;
+  display: flex;
+  justify-content: safe center;
+  overflow-x: auto;
+  scrollbar-width: none;
+  gap: 0.65rem;
+  padding-top: 0.2rem;
+}
+.context-statistic {
+  font-size: var(--font-caption);
+  line-height: var(--line-ui);
+  color: var(--muted);
+  padding: 0.15rem 0.2rem;
+  display: flex;
+  gap: 0.25rem;
+  align-items: center;
+  white-space: nowrap;
+}
+.context-status .context-statistic:focus-visible {
+  outline-offset: -2px;
+}
+.context-ring {
+  display: inline-block;
+  inline-size: 0.7rem;
+  block-size: 0.7rem;
+  border-radius: 50%;
+  corner-shape: round;
+  background: conic-gradient(currentColor var(--context-fill), transparent 0);
+  outline: 1px solid currentColor;
+  outline-offset: -1px;
+  mask-image: radial-gradient(transparent 48%, black 52%);
+}
+.context-details dl {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.35rem 0.75rem;
+  margin: 0.25rem 0;
+}
+.context-details dd {
+  margin: 0;
+  text-align: end;
+  max-width: 14rem;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.context-bar {
+  display: flex;
+  overflow: hidden;
+  border-radius: 1rem;
+  corner-shape: round;
+  background: var(--border);
+  height: 0.4rem;
+  margin: 0.25rem 0 0.65rem;
+}
+.context-bar span {
+  flex-shrink: 0;
+}
+.context-segment-0 {
+  background: var(--chart-primary);
+}
+.context-segment-1 {
+  background: var(--chart-secondary);
+}
+.context-segment-2 {
+  background: var(--chart-tertiary);
+}
+@media (max-width: 480px) {
+  .context-status {
+    gap: 0.15rem;
+  }
+  .context-statistic {
+    padding-inline: 0.1rem;
+  }
+  .context-speed {
+    display: none;
+  }
+}
+.context-settings {
+  display: grid;
+  gap: 0.6rem;
+}
+.context-settings h4 {
+  margin: 0.65rem 0 0.15rem;
+}
+.context-fields {
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+  margin: 0;
+  border: 0;
+  padding: 0;
+}
+.context-actions {
+  display: grid;
+  gap: var(--space);
+  margin-top: 0.75rem;
+}
+
+.context-details {
+  position: absolute;
+  position-area: top span-left;
+  position-try-fallbacks: flip-block, flip-inline;
+  inset: auto;
+  margin: 6px;
+  width: min(340px, calc(100vw - 20px));
+  max-height: min(65dvh, 510px);
+  box-sizing: border-box;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--menu-surface-fill);
+  backdrop-filter: var(--menu-backdrop-filter);
+  color: var(--ink);
+  border: 0;
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-popover);
+  padding: 6px;
+  white-space: normal;
+  font-size: var(--font-meta);
+  line-height: var(--line-ui);
+}

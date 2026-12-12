@@ -1,7 +1,8 @@
-import { useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import css from './style.module.css';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import type { TranslateNS } from '@mini-harness/ui-slots/browser/api';
 import type { ProviderActions } from './administration.tsx';
-import { Button, ChoicePicker, DisclosureRow } from '@mini-harness/ui-primitives';
+import { Input, Button, DisclosureRow, SegmentedControl } from '@mini-harness/ui-primitives';
 import type { ProtocolInfo, ProviderInfo, ProviderModelDefinition } from '@mini-harness/models/providers';
 import { CatalogEditor, DiscoveryDialog, type CatalogDraft } from './catalog-editor.tsx';
 import { en, zh } from './provider-locale.ts';
@@ -17,6 +18,8 @@ interface EditorProps {
   saved(id: string, signal: AbortSignal): Promise<void>;
 }
 
+type AddMode = 'catalog' | 'custom';
+
 export function ProviderEditor({
   available,
   ...props
@@ -24,61 +27,84 @@ export function ProviderEditor({
   available: readonly ProviderInfo[];
 }) {
   const { provider, t } = props;
-  const [custom, setCustom] = useState(provider?.custom ?? false);
+  const [mode, setMode] = useState<AddMode>('catalog');
+  const [visited, setVisited] = useState<ReadonlySet<AddMode>>(() => new Set(['catalog']));
+  const [catalogBusy, setCatalogBusy] = useState(false);
+  const [customBusy, setCustomBusy] = useState(false);
   const [selected, select] = useState<ProviderInfo>();
-  const builtin = provider ?? selected;
+  const id = useId();
   const choices =
     selected && !available.some(({ entryId }) => entryId === selected.entryId)
       ? [...available, selected]
       : available;
-  const draft = custom ? provider : builtin;
+
+  if (provider) return <EditorForm {...props} selected={provider} custom={provider.custom} />;
+
   return (
-    <EditorForm
-      key={custom ? 'custom' : (draft?.entryId ?? '')}
-      {...props}
-      selected={draft}
-      custom={custom}
-      chooser={
-        !provider && (
-          <>
-            <fieldset className="provider-mode ui-row ui-wrap" aria-label={t('providerType')}>
-              <label className="ui-button">
-                <input
-                  type="radio"
-                  name="provider-type"
-                  checked={!custom}
-                  onChange={() => setCustom(false)}
-                />
-                {t('builtInProvider')}
-              </label>
-              <label className="ui-button">
-                <input type="radio" name="provider-type" checked={custom} onChange={() => setCustom(true)} />
-                {t('customApi')}
-              </label>
-            </fieldset>
-            {!custom && (
-              <div className="ui-field">
-                <span>{t('provider')}</span>
-                <ChoicePicker
-                  signal={props.signal}
-                  label={t('provider')}
+    <div className={css['provider-add-card']!}>
+      <SegmentedControl
+        id={id}
+        label={t('providerType')}
+        value={mode}
+        options={[
+          { value: 'catalog', label: t('builtInProvider') },
+          { value: 'custom', label: t('customApi') },
+        ]}
+        disabled={catalogBusy || customBusy}
+        onChange={(next) => {
+          setMode(next);
+          setVisited((previous) => new Set([...previous, next]));
+        }}
+      />
+      {visited.has('catalog') && (
+        <div
+          id={`${id}-catalog-panel`}
+          role="tabpanel"
+          aria-labelledby={`${id}-catalog`}
+          hidden={mode !== 'catalog'}
+        >
+          <EditorForm
+            key={selected?.entryId ?? ''}
+            {...props}
+            selected={selected}
+            custom={false}
+            onBusyChange={setCatalogBusy}
+            chooser={
+              <label>
+                {t('provider')}
+                <select
+                  aria-label={t('provider')}
                   value={selected?.entryId ?? ''}
-                  choices={[
-                    { value: '', label: t('chooseProvider') },
-                    ...[...choices]
-                      .sort((a, b) => a.name.localeCompare(b.name))
-                      .map(({ entryId, name }) => ({ value: entryId, label: name })),
-                  ]}
-                  variant="secondary"
                   autoFocus
-                  onSelect={(id) => select(choices.find(({ entryId }) => entryId === id))}
-                />
-              </div>
-            )}
-          </>
-        )
-      }
-    />
+                  onChange={(event) =>
+                    select(choices.find(({ entryId }) => entryId === event.currentTarget.value))
+                  }
+                >
+                  <option value="">{t('chooseProvider')}</option>
+                  {[...choices]
+                    .sort((a, b) => a.name.localeCompare(b.name))
+                    .map(({ entryId, name }) => (
+                      <option key={entryId} value={entryId}>
+                        {name}
+                      </option>
+                    ))}
+                </select>
+              </label>
+            }
+          />
+        </div>
+      )}
+      {visited.has('custom') && (
+        <div
+          id={`${id}-custom-panel`}
+          role="tabpanel"
+          aria-labelledby={`${id}-custom`}
+          hidden={mode !== 'custom'}
+        >
+          <EditorForm {...props} selected={undefined} custom onBusyChange={setCustomBusy} />
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -94,11 +120,14 @@ function EditorForm({
   cancel,
   saved,
   chooser,
+  onBusyChange,
 }: EditorProps & {
   selected: ProviderInfo | undefined;
   custom: boolean;
-  chooser: ReactNode;
+  chooser?: ReactNode;
+  onBusyChange?(busy: boolean): void;
 }) {
+  const [customOpen, setCustomOpen] = useState(false);
   const [selected] = useState(currentSelection);
   const [endpoint, setEndpoint] = useState(
     custom || selected?.endpointCustomized ? (selected?.baseUrl ?? '') : '',
@@ -122,6 +151,7 @@ function EditorForm({
   const baseUrl = endpoint.trim() || selected?.defaultBaseUrl || '';
   const connection = { baseUrl, api };
   const busy = pending !== undefined || found !== undefined;
+  useEffect(() => onBusyChange?.(busy), [busy, onBusyChange]);
   const validProtocol = protocols.some((protocol) => protocol.api === api);
   const models = () =>
     catalog.customized
@@ -235,10 +265,14 @@ function EditorForm({
   }
 
   const body = (
-    <div className="provider-options-body ui-stack">
-      <label className="ui-field">
+    <div
+      className={css['provider-options-body']!}
+      hidden={!custom && !customOpen}
+      onInvalid={() => setCustomOpen(true)}
+    >
+      <label>
         {t('apiEndpoint')}
-        <input
+        <Input
           name="endpoint"
           type="url"
           required={custom}
@@ -248,17 +282,20 @@ function EditorForm({
         />
       </label>
       {custom && (
-        <div className="ui-field">
-          <span>{t('apiProtocol')}</span>
-          <ChoicePicker<string>
-            signal={signal}
-            label={t('apiProtocol')}
+        <label>
+          {t('apiProtocol')}
+          <select
+            aria-label={t('apiProtocol')}
             value={api}
-            choices={protocols.map(({ api, label }) => ({ value: api, label }))}
-            variant="secondary"
-            onSelect={setApi}
-          />
-        </div>
+            onChange={(event) => setApi(event.currentTarget.value)}
+          >
+            {protocols.map(({ api, label }) => (
+              <option key={api} value={api}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
       )}
       <CatalogEditor
         t={t}
@@ -269,7 +306,7 @@ function EditorForm({
           <>
             {!custom && selected && (
               <Button
-                variant="quiet"
+                variant="ghost"
                 onClick={() =>
                   void run('restore', async (own) => {
                     const defaults = await actions.defaults(selected.id, own);
@@ -281,7 +318,7 @@ function EditorForm({
               </Button>
             )}
             {validProtocol && (
-              <Button variant="quiet" disabled={!baseUrl} onClick={discover}>
+              <Button variant="ghost" disabled={!baseUrl} onClick={discover}>
                 {t(pending === 'discover' ? 'fetchingModels' : 'fetchModels')}
               </Button>
             )}
@@ -294,20 +331,20 @@ function EditorForm({
   return (
     <>
       <form
-        className="provider-editor ui-stack"
+        className={css['provider-editor']!}
         aria-label={provider ? t('editProvider', { name: provider.name }) : t('addProvider')}
         ref={form}
         onSubmit={submit}
       >
-        <fieldset className="provider-draft ui-stack" disabled={busy}>
+        <fieldset className={css['provider-draft']!} disabled={busy}>
           {chooser}
           {(custom || selected) && (
-            <div className="provider-fields ui-stack">
+            <>
               {custom && (
                 <>
-                  <label className="ui-field">
+                  <label>
                     {t('providerId')}
-                    <input
+                    <Input
                       name="id"
                       placeholder="my-provider"
                       pattern="[a-z0-9](?:[a-z0-9]|-){0,63}"
@@ -316,9 +353,9 @@ function EditorForm({
                       readOnly={!!selected}
                     />
                   </label>
-                  <label className="ui-field">
+                  <label>
                     {t('displayName')}
-                    <input
+                    <Input
                       name="name"
                       maxLength={160}
                       placeholder={t('providerNamePlaceholder')}
@@ -328,9 +365,9 @@ function EditorForm({
                 </>
               )}
               {(custom || selected?.canSetKey) && (
-                <label className="ui-field">
+                <label>
                   {t('apiKey')}
-                  <input
+                  <Input
                     name="key"
                     type="password"
                     autoComplete="new-password"
@@ -338,26 +375,20 @@ function EditorForm({
                   />
                 </label>
               )}
-              {custom ? (
-                body
-              ) : (
+              {!custom && (
                 <DisclosureRow
                   title={t('customSettings')}
-                  onInvalid={(event) => {
-                    event.currentTarget.open = true;
-                  }}
-                >
-                  {body}
-                </DisclosureRow>
+                  open={customOpen}
+                  onToggle={() => setCustomOpen(!customOpen)}
+                />
               )}
-            </div>
+              {body}
+            </>
           )}
         </fieldset>
-        <p className="form-error" role="alert">
-          {error !== undefined && formatError(error)}
-        </p>
-        <footer className="ui-actions">
-          <Button variant="quiet" disabled={pending === 'save'} onClick={cancel}>
+        <p role="alert">{error !== undefined && formatError(error)}</p>
+        <footer>
+          <Button variant="ghost" disabled={pending === 'save'} onClick={cancel}>
             {t('cancel')}
           </Button>
           <Button variant="primary" type="submit" disabled={busy || (custom ? !validProtocol : !selected)}>

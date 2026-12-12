@@ -1,3 +1,4 @@
+import css from './style.module.css';
 import { useLayoutEffect, useRef } from 'react';
 import { Button, Icon } from '@mini-harness/ui-primitives';
 import type { PanelView } from './right-tabs.ts';
@@ -45,20 +46,20 @@ export function RightTabsHeader({
     if (seenFocus.current === state.focus) return;
     seenFocus.current = state.focus;
     const home = close.current
-      ?.closest('.right-panel')
-      ?.querySelector<HTMLButtonElement>('.right-start-menu button');
+      ?.closest(`.${css['right-panel']!}`)
+      ?.querySelector<HTMLButtonElement>(`.${css['right-start-menu']!} button`);
     (active.current ?? home ?? close.current)?.focus({ preventScroll: true });
   }, [state]);
 
   return (
     <header>
-      <span className="right-start-title" hidden={Boolean(state.active)}>
+      <span className={css['right-start-title']!} hidden={Boolean(state.active)}>
         {t('start')}
       </span>
       <div
         ref={list}
         id="rightTabList"
-        className="right-tab-list"
+        className={css['right-tab-list']!}
         role="tablist"
         aria-label={t('workspaceTabs')}
         onKeyDown={(event) => {
@@ -89,13 +90,15 @@ export function RightTabsHeader({
         {state.tabs.map(({ id, title, type, data }, index) => {
           const selected = id === state.active;
           return (
-            <div className="right-tab" key={id}>
+            <div className={css['right-tab']!} key={id}>
               <Button
+                size="sm"
                 ref={selected ? active : undefined}
-                variant="quiet"
+                variant="ghost"
                 id={id + '-select'}
                 title={text(title)}
                 aria-label={text(title)}
+                className={css['tab-select']!}
                 role="tab"
                 aria-selected={selected}
                 aria-controls={id}
@@ -112,7 +115,9 @@ export function RightTabsHeader({
                 )}
               </Button>
               <Button
+                size="sm"
                 id={id + '-close'}
+                className={css['tab-close']!}
                 icon="close"
                 label={t('closeTab', { title: text(title) })}
                 onClick={() => closeTab(id)}
@@ -122,15 +127,19 @@ export function RightTabsHeader({
         })}
       </div>
       <Button
+        size="sm"
         id="inspectorHome"
+        className={css['panel-action']!}
         icon="plus"
         label={t('panelHome')}
         hidden={!state.tabs.length}
         onClick={() => select()}
       />
       <Button
+        size="sm"
         ref={close}
         id="inspectorClose"
+        className={css['panel-action']!}
         icon="close"
         label={t('closePanel')}
         onClick={() => closePanel()}
@@ -149,12 +158,12 @@ export function RightTabsBody({
   renderSlot: RenderSlot;
 }) {
   return (
-    <div id="inspectorContent" className="right-content">
-      <div className="right-start" hidden={Boolean(state.active)}>
-        <div className="right-start-menu">
+    <div id="inspectorContent" className={css['right-content']!}>
+      <div className={css['right-start']!} hidden={Boolean(state.active)}>
+        <div className={css['right-start-menu']!}>
           {state.scope &&
             state.entries.map(([id, entry]) => (
-              <Button key={id} onClick={() => entry.open(state.scope!)}>
+              <Button className={css['start-action']!} key={id} onClick={() => entry.open(state.scope!)}>
                 <Icon name={entry.icon} />
                 <span>
                   <strong>{text(entry.title)}</strong>
@@ -171,7 +180,7 @@ export function RightTabsBody({
               <section
                 key={id}
                 id={id}
-                className="right-tab-content"
+                className={css['right-tab-content']!}
                 role="tabpanel"
                 aria-labelledby={id + '-select'}
                 hidden={state.active !== id}

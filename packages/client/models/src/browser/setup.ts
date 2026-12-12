@@ -1,10 +1,9 @@
-import './style.css';
 import { remoteCall } from '@mini-harness/ui-runtime/remote';
 import { modelEndpoints } from '@mini-harness/models/endpoints';
 import type { Context } from 'mini-harness/cordis';
 import { RemoteStore } from '@mini-harness/ui-runtime/remote-store';
 import type {} from './api.ts';
-import { registerModelPicker } from './picker.tsx';
+import { en, zh } from './locale.ts';
 import { registerModelControls } from './composer.tsx';
 import { registerModelSettings } from './administration.tsx';
 
@@ -17,7 +16,7 @@ const setup = async (ctx: Context) => {
     subscribe: (listener: () => void) => state.subscribe(listener, ctx.fiber.signal),
     refresh: () => state.refresh(),
   };
-  registerModelPicker(ctx, catalog);
+  ctx.locale.register('models', { en, zh });
   ctx.provide('miniModels', catalog);
   ctx.inject(['miniComposer', 'miniSessions', 'miniSelection', 'miniSlots', 'locale'], registerModelControls);
   ctx.inject(['miniSettings', 'miniSlots', 'miniDialogs', 'locale'], registerModelSettings);

@@ -1,5 +1,6 @@
+import css from './style.module.css';
 import { useEffect, useRef, useState } from 'react';
-import { Button, DisclosureRow, Icon } from '@mini-harness/ui-primitives';
+import { Input, Button, DisclosureRow, Icon } from '@mini-harness/ui-primitives';
 import { type QuestionBatch, callKey, maxCustomLength } from '@mini-harness/questions/questions';
 import type { Answer } from '@mini-harness/questions/schema';
 
@@ -30,7 +31,7 @@ function Deadline({
   }, [deadline]);
   const remaining = Math.max(0, Math.ceil((deadline - time - Math.max(0, now - received)) / 1000));
   return (
-    <span className="ui-meta ui-fixed" role="timer" hidden={!remaining}>
+    <span role="timer" hidden={!remaining}>
       {remaining > 0 && t('secondsLeft', { seconds: remaining })}
     </span>
   );
@@ -58,16 +59,15 @@ function QuestionPage({
   const input = useRef<HTMLInputElement>(null);
   const instruction = t(single ? 'selectOne' : 'selectMany');
   return (
-    <fieldset className="question-page ui-stack">
+    <fieldset className={css['question-page']!}>
       <legend>{text}</legend>
-      <span className="ui-meta">{answer === null ? t('skipped') : instruction}</span>
+      <span>{answer === null ? t('skipped') : instruction}</span>
       {answer !== null && (
         <>
-          <div className="question-options ui-stack">
+          <div className={css['question-options']!}>
             {options.map(({ label, description }, index) => (
-              <label className="ui-list-row" key={index}>
+              <label className={css.option!} key={index}>
                 <input
-                  className="ui-fixed"
                   type={single ? 'radio' : 'checkbox'}
                   name={callKey(batch)}
                   value={index}
@@ -81,18 +81,18 @@ function QuestionPage({
                     else setAnswer(undefined);
                   }}
                 />
-                <span className="ui-fill">
-                  <span className="ui-row ui-wrap">
+                <span>
+                  <span>
                     <span>{label}</span>
-                    {recommended.includes(index) && <small className="ui-meta">{t('recommended')}</small>}
+                    {recommended.includes(index) && <small>{t('recommended')}</small>}
                   </span>
-                  {description && <small className="ui-meta">{description}</small>}
+                  {description && <small>{description}</small>}
                 </span>
               </label>
             ))}
           </div>
           <Button
-            variant="quiet"
+            variant="ghost"
             hidden={customOpen}
             onClick={() => {
               setAnswer({ options: answer?.options ?? [], custom: '' });
@@ -102,9 +102,9 @@ function QuestionPage({
             <Icon name="plus" />
             {t('addCustom')}
           </Button>
-          <label className="ui-field" hidden={!customOpen}>
+          <label hidden={!customOpen}>
             <span>{t('customAnswer')}</span>
-            <input
+            <Input
               ref={input}
               type="text"
               maxLength={maxCustomLength}
@@ -178,80 +178,73 @@ export function QuestionPane({
   return (
     <DisclosureRow
       id={id}
-      className="ui-card ui-pane"
+      className={css.pane!}
+      bodyClassName={css.body!}
       title={title}
       open={open}
-      onToggle={({ currentTarget }) => {
-        if (!signal.aborted && currentTarget.open !== open) update({ open: currentTarget.open });
+      onToggle={() => {
+        if (!signal.aborted) update({ open: !open });
       }}
-      summaryContent={
+      headerAccessory={
         <Deadline deadline={state === 'waiting' ? batch.deadline : 0} time={time} received={received} t={t} />
       }
     >
-      <div className="ui-stack">
-        <span className="ui-meta" role="status" hidden={!blocked}>
-          {t('blocked')}
-        </span>
-        <QuestionPage
-          key={page + ':' + (current === null)}
-          batch={batch}
-          index={page}
-          answer={current}
-          setAnswer={setAnswer}
-          t={t}
-        />
-        <p className="hint" role="alert">
-          {error ? formatError(error) : null}
-        </p>
-        <footer className="question-footer ui-row ui-wrap">
-          <div className="ui-row ui-wrap">
-            <div className="question-navigation ui-row" hidden={single}>
-              <Button
-                icon={{ path: 'm15 5-7 7 7 7' }}
-                label={t('previousQuestion')}
-                data-size="compact"
-                disabled={page === 0}
-                onClick={() => update({ page: page - 1 })}
-              />
-              <span className="ui-meta">{t('page', { page: page + 1, count: questions.length })}</span>
-              <Button
-                icon="chevron"
-                label={t('nextQuestion')}
-                data-size="compact"
-                disabled={page === questions.length - 1}
-                onClick={() => update({ page: page + 1 })}
-              />
-            </div>
-            <Button variant="quiet" onClick={() => setAnswer(current === null ? undefined : null)}>
-              {t(current === null ? 'undoSkip' : 'skipQuestion')}
-            </Button>
+      <span role="status" hidden={!blocked}>
+        {t('blocked')}
+      </span>
+      <QuestionPage
+        key={page + ':' + (current === null)}
+        batch={batch}
+        index={page}
+        answer={current}
+        setAnswer={setAnswer}
+        t={t}
+      />
+      <p role="alert">{error ? formatError(error) : null}</p>
+      <footer className={css['question-footer']!}>
+        <div>
+          <div className={css['question-navigation']!} hidden={single}>
+            <Button
+              icon={{ path: 'm15 5-7 7 7 7' }}
+              label={t('previousQuestion')}
+              size="sm"
+              disabled={page === 0}
+              onClick={() => update({ page: page - 1 })}
+            />
+            <span>{t('page', { page: page + 1, count: questions.length })}</span>
+            <Button
+              icon="chevron"
+              label={t('nextQuestion')}
+              size="sm"
+              disabled={page === questions.length - 1}
+              onClick={() => update({ page: page + 1 })}
+            />
           </div>
-          <div className="ui-actions">
-            <Button
-              variant="quiet"
-              disabled={disabled}
-              onClick={() => void answer(questions.map(() => null))}
-            >
-              {t('skipAll')}
-            </Button>
-            <Button
-              disabled={disabled}
-              onClick={() => void answer(questions.map(({ recommended }) => ({ options: recommended })))}
-            >
-              {t('useRecommended')}
-            </Button>
-            <Button
-              variant="primary"
-              disabled={disabled || !complete}
-              onClick={() => {
-                if (answers.every((value) => value !== undefined)) void answer(answers);
-              }}
-            >
-              {t('submit')}
-            </Button>
-          </div>
-        </footer>
-      </div>
+          <Button variant="ghost" onClick={() => setAnswer(current === null ? undefined : null)}>
+            {t(current === null ? 'undoSkip' : 'skipQuestion')}
+          </Button>
+        </div>
+        <div>
+          <Button variant="ghost" disabled={disabled} onClick={() => void answer(questions.map(() => null))}>
+            {t('skipAll')}
+          </Button>
+          <Button
+            disabled={disabled}
+            onClick={() => void answer(questions.map(({ recommended }) => ({ options: recommended })))}
+          >
+            {t('useRecommended')}
+          </Button>
+          <Button
+            variant="primary"
+            disabled={disabled || !complete}
+            onClick={() => {
+              if (answers.every((value) => value !== undefined)) void answer(answers);
+            }}
+          >
+            {t('submit')}
+          </Button>
+        </div>
+      </footer>
     </DisclosureRow>
   );
 }

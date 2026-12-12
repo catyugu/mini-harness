@@ -1,5 +1,5 @@
 import type { Observable } from '@mini-harness/ui-runtime/observable';
-import type { Resource } from '@mini-harness/ui-runtime/resource';
+import type { Resource, ResourceSnapshot } from '@mini-harness/ui-runtime/resource';
 import type { SessionSummary } from '@mini-harness/conversation/stream';
 import type { SessionRecord, SessionSearchResult } from '@mini-harness/sessions/identity';
 import type { ModelOptions } from '@mini-harness/llm/vocabulary';
@@ -44,12 +44,16 @@ export interface ClientSessions {
   find(id: string | undefined): SessionSummary | undefined;
   /** Retain one shared model until the consumer aborts. Commands also retain it until they settle. */
   acquire(id: string, consumer: AbortSignal): ClientSession;
+  source(id: string | undefined): Observable<Readonly<SessionState> | undefined>;
   refresh(id: string): Promise<void>;
   submit(
     id: string,
     input: Omit<RunSubmission, 'target'>,
     revision?: RevisionTarget,
   ): Promise<{ messageId: string }>;
+  attachmentSource(
+    descriptor: { sessionId: string; attachmentId: string } | undefined,
+  ): Observable<ResourceSnapshot<string>>;
   attachment(sessionId: string, attachmentId: string, signal: AbortSignal): Resource<string>;
   subscribe(listener: () => void): () => void;
   create(workspaceId: string, input: Omit<RunSubmission, 'target'>): Promise<SessionRecord>;

@@ -52,9 +52,9 @@ Run from the repository root.
 - Approval timeout and denial do not terminate the run. The model sees a result that says the operation was not executed and must not be retried; the server still makes the decision.
 - Do not store absolute paths, usernames, host names, ports, tokens, or installed locations in the repository.
 
-## Active program
+## Client UI architecture
 
-The UI composition reduction program is paused after stage 3. Its goal, constraints and stop rule are fixed in [the charter](../../../notes/2026-12-11-ui-composition-reduction-charter.md). Read that note before touching a client UI package; it overrides a locally convenient reduction.
+Read the authoritative [UI design guideline](../../../../docs/code-style/ui-design.md) before changing client UI. Follow DSH's corresponding component, composition, lifetime and styling design. Remove obsolete wrappers, caches and compatibility APIs with their callers; record a concrete DSH counterpart for each abstraction retained or introduced.
 
 ## Open decisions
 

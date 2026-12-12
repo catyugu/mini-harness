@@ -15,36 +15,17 @@ test('the composed browser graph serves its runtime dependencies and excludes se
   assert.equal(mounted.size, snapshot.ui.length);
   assert.ok(snapshot.ui.length);
   assert.equal(snapshot.errors, undefined);
-  assert.deepEqual(
-    mounted.get('core:primitives')?.styles?.map((path) => path.split('/').at(-1)),
-    [
-      'button.css',
-      'field.css',
-      'dialog.css',
-      'feedback.css',
-      'selection.css',
-      'popover.css',
-      'disclosure.css',
-      'actions.css',
-      'code.css',
-      'switch.module.css',
-      'file-type-icon.module.css',
-      'state-dot.module.css',
-      'path-label.module.css',
-    ],
-  );
-  assert.deepEqual(
-    mounted.get('core:markdown')?.styles?.map((path) => path.split('/').at(-1)),
-    ['style.css', 'katex.min.css'],
-  );
-  for (const id of [
-    'core:renderer',
-    'core:primitives',
-    'core:markdown',
-    'layout',
-    'conversation',
-    'session-helper',
-  ]) {
+  const primitiveStyles = mounted.get('core:primitives')?.styles ?? [];
+  for (const name of ['button.module.css', 'modal.module.css', 'markdown-text.module.css', 'katex.min.css'])
+    assert.ok(
+      primitiveStyles.some((path) => path.endsWith('/' + name)),
+      name,
+    );
+  for (const style of primitiveStyles) {
+    assert.match(style, /(?:\.module\.css|\/katex\.min\.css)$/);
+    assert.equal((await fetch(base + style)).status, 200, style);
+  }
+  for (const id of ['core:renderer', 'core:primitives', 'layout', 'conversation', 'session-helper']) {
     assert.ok(app.runtime.loader.get(id)?.active, id);
     assert.ok(mounted.has(id), id);
   }

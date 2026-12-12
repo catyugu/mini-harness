@@ -152,18 +152,29 @@ export function createTimeline(
     notify();
   }
   update();
-  const stopSession = session.subscribe(update);
-  const stopRenderers = renderers.subscribe(update);
-  signal.addEventListener(
-    'abort',
-    () => {
-      stopSession();
-      stopRenderers();
-    },
-    { once: true },
-  );
+  let readers = 0;
+  let stopSession: (() => void) | undefined;
+  let stopRenderers: (() => void) | undefined;
   return {
     getSnapshot: () => rows,
-    subscribe,
+    subscribe(listener: () => void) {
+      signal.throwIfAborted();
+      const unsubscribe = subscribe(listener);
+      if (readers++ === 0) {
+        stopSession = session.subscribe(update);
+        stopRenderers = renderers.subscribe(update);
+        update();
+      }
+      let released = false;
+      return () => {
+        if (released) return;
+        released = true;
+        unsubscribe();
+        if (--readers === 0) {
+          stopSession?.();
+          stopRenderers?.();
+        }
+      };
+    },
   };
 }

@@ -1,26 +1,34 @@
+import css from '../style.module.css';
 import type { Context } from 'mini-harness/cordis';
-import type { SlotViewProps } from '@mini-harness/ui-slots/browser/api';
-import { Icon } from '@mini-harness/ui-primitives';
+import { FileTypeIcon } from '@mini-harness/ui-primitives';
 
 export function registerWorkspaceBadges(ctx: Context) {
   const { miniSelection: selection, miniWorkspaces: workspaces, miniSlots: slots } = ctx;
-  function badge(inHeader: boolean) {
-    return slots.bind(
-      (_owner: SlotViewProps) => ({ hooks: { selection, workspaces }, inHeader }),
-      function WorkspaceBadge({ useSelection, useWorkspaces, inHeader }) {
-        const selected = useSelection((value) => value);
-        const workspace = useWorkspaces((values) => values.find((item) => item.id === selected.workspaceId));
-        if (!workspace || Boolean(selected.sessionId) !== inHeader) return null;
-        return (
-          <div className="workspace-button ui-row" title={workspace.path}>
-            <Icon name="folder" />
-            <small className="ui-truncate ui-meta">{workspace.path}</small>
-          </div>
-        );
-      },
-      'conversation',
+  const inject = () => ({ hooks: { selection, workspaces } });
+  for (const name of ['header.context', 'workspace.welcome'] as const) {
+    slots.inject(name, () =>
+      slots.register(
+        {
+          name,
+          ...(name === 'header.context' ? { id: 'workspace' } : { key: 'workspace' }),
+          order: -100,
+          locale: 'conversation',
+          inject,
+        },
+        function WorkspaceBadge({ useSelection, useWorkspaces }) {
+          const selected = useSelection((value) => value);
+          const workspace = useWorkspaces((values) =>
+            values.find((item) => item.id === selected.workspaceId),
+          );
+          if (!workspace || Boolean(selected.sessionId) !== (name === 'header.context')) return null;
+          return (
+            <div className={css['workspace-button']!} title={workspace.path}>
+              <FileTypeIcon path={workspace.path} kind="folder" />
+              <small>{workspace.path}</small>
+            </div>
+          );
+        },
+      ),
     );
   }
-  slots.register('header.context', badge(true), { id: 'workspace', order: -100 });
-  slots.register('workspace.welcome', badge(false), { key: 'workspace', order: -100 });
 }

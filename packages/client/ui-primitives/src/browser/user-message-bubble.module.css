@@ -1,0 +1,17 @@
+@layer components {
+  .bubble {
+    max-width: 100%;
+    min-width: 0;
+    padding: 10px 16px;
+    border-radius: var(--radius-lg);
+    background: var(--bubble);
+    color: var(--ink);
+    font-size: var(--font-body);
+    line-height: var(--line-body);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .bubble:empty {
+    display: none;
+  }
+}

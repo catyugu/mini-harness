@@ -9,6 +9,7 @@ export type PreviewResource =
   | ({ kind: 'attachment'; sessionId: string; id: string } & FileLabel)
   | ({
       kind: 'memory';
+      /** Stable unique identity assigned by the content owner. */
       key: string;
       data: string;
       signal: AbortSignal;

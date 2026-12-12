@@ -1,9 +1,10 @@
 import './style.css';
 import './foundation.css';
-import { SelectField } from '@mini-harness/ui-primitives';
-import { clientConfig } from '@mini-harness/ui-runtime/config';
+import { Icon } from '@mini-harness/ui-primitives';
+import { useEffect } from 'react';
+import css from './settings.module.css';
+import { clientConfig, SettingsFormModel, settingsTextField } from '@mini-harness/ui-runtime/config';
 import { ConfigSchema } from '../shared/config.ts';
-import type { SlotViewProps } from '@mini-harness/ui-slots/browser/api';
 import type { Context } from 'mini-harness/cordis';
 import { en, zh } from './locale.ts';
 
@@ -18,33 +19,53 @@ function setup(ctx: Context) {
   ctx.effect(() => () => {
     delete document.documentElement.dataset.theme;
   });
-  const View = ctx.miniSlots.bind(
-    (_owner: SlotViewProps) => ({
-      hooks: { config: configuration },
-      save: (appearance: 'system' | 'light' | 'dark', version: string) =>
-        configuration.save({ appearance }, version),
-    }),
-    function Theme({ signal, useConfig, save, t, formatError }) {
-      const state = useConfig((value) => value);
-      return (
-        <SelectField
-          formatError={formatError}
-          signal={signal}
-          value={state.config.appearance}
-          save={(appearance) => save(appearance, state.version)}
-          label={t('theme')}
-          options={[
-            { label: t('system'), value: 'system' },
-            { label: t('light'), value: 'light' },
-            { label: t('dark'), value: 'dark' },
-          ]}
-          disabled={!state.editable}
-          reason={state.reason}
-        />
-      );
-    },
-    'theme',
+
+  const form = new SettingsFormModel(configuration, [settingsTextField('appearance')], ctx.fiber.signal);
+  ctx.miniSlots.inject('settings.general.item', () =>
+    ctx.miniSlots.register(
+      {
+        name: 'settings.general.item',
+        id: configuration.id,
+        order: -10,
+        locale: 'theme',
+        store: form,
+      },
+      function Theme({ useStore, actions, t, formatError }) {
+        const state = useStore((value) => value);
+        useEffect(() => actions.discard, [actions]);
+        return (
+          <fieldset
+            className={css.appearance!}
+            disabled={!state.writable || state.saving}
+            aria-busy={state.saving || undefined}
+          >
+            <legend>{t('theme')}</legend>
+            <div className={css.choices!}>
+              {(['light', 'dark', 'system'] as const).map((id) => (
+                <button
+                  key={id}
+                  type="button"
+                  aria-pressed={state.fields.appearance.text === id}
+                  onClick={() => {
+                    actions.edit('appearance', id);
+                    void actions.save();
+                  }}
+                >
+                  <Icon name={id} weight="medium" />
+                  {t(id)}
+                </button>
+              ))}
+            </div>
+            {state.reason ? <p className={css.notice!}>{formatError(state.reason)}</p> : null}
+            {state.error ? (
+              <p className={css.error!} role="alert">
+                {formatError(state.error)}
+              </p>
+            ) : null}
+          </fieldset>
+        );
+      },
+    ),
   );
-  ctx.miniSlots.register('settings.general.item', View, { id: configuration.id, order: -10 });
 }
 export default { inject: ['miniSlots', 'miniConfig', 'locale'], apply: setup };

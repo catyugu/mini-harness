@@ -1,46 +1,70 @@
-import './style.css';
 import type { Context } from 'mini-harness/cordis';
-import { ChoicePicker, Icon } from '@mini-harness/ui-primitives';
-import type { SlotViewProps } from '@mini-harness/ui-slots/browser/api';
-import { approvalHeader } from './approval-panel.tsx';
+import { useState } from 'react';
+import { Button, Menu } from '@mini-harness/ui-primitives';
+import { registerApprovals } from './approval-panel.tsx';
 import { setupApprovalData } from './approval-data.ts';
 import { en, zh } from './locale.ts';
 
 function registerControl(ctx: Context) {
   const { mode } = ctx.miniApprovals;
-  const View = ctx.miniSlots.bind(
-    (_owner: SlotViewProps) => ({
-      hooks: { mode },
-      select: (value: 'standard' | 'automatic') => {
-        if (value !== mode.getSnapshot())
-          void mode.set(value).catch((error) => ctx.emit('conversation/feedback', error));
+
+  ctx.miniSlots.inject('conversation.composer', () =>
+    ctx.miniSlots.register(
+      {
+        name: 'conversation.composer',
+        id: 'approval',
+        order: -100,
+        inject: (sessionId) => ({
+          hooks: { mode: mode.source(sessionId), draft: mode.draft },
+          select: (value: 'standard' | 'automatic') => {
+            void mode.set(sessionId, value).catch((error) => ctx.emit('conversation/feedback', error));
+          },
+        }),
+        locale: 'approval',
       },
-    }),
-    function ApprovalModePicker({ signal, useMode, select, t }) {
-      const selected = useMode((value) => value);
-      return (
-        <ChoicePicker
-          label={t('approval')}
-          unavailableLabel={t('unavailable')}
-          value={selected}
-          signal={signal}
-          triggerContent={<Icon name="shield" />}
-          choices={[
-            { value: 'standard', label: t('standard') },
-            { value: 'automatic', label: t('automatic') },
-          ]}
-          onSelect={select}
-        />
-      );
-    },
-    'approval',
+      function ApprovalModePicker({ sessionId, useMode, useDraft, select, t }) {
+        const stored = useMode((value) => value.data);
+        const draft = useDraft((value) => value);
+        const selected = sessionId === undefined ? draft : stored;
+        const [open, setOpen] = useState(false);
+        return (
+          <Menu
+            open={open}
+            onClose={() => setOpen(false)}
+            autoFocus
+            role="listbox"
+            side="top"
+            label={t('approval')}
+            selectedId={selected ?? ''}
+            anchor={
+              <Button
+                variant="toolbar"
+                icon="shield"
+                label={t('approval') + ': ' + t(selected ?? 'unavailable')}
+                disabled={selected === undefined}
+                aria-haspopup="listbox"
+                aria-expanded={open}
+                onClick={() => setOpen(!open)}
+                onKeyDown={(event) => {
+                  if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                    event.preventDefault();
+                    setOpen(true);
+                  }
+                }}
+              />
+            }
+            items={[
+              { id: 'standard', label: t('standard') },
+              { id: 'automatic', label: t('automatic') },
+            ]}
+            onSelect={(value) => select(value as 'standard' | 'automatic')}
+          />
+        );
+      },
+    ),
   );
-  ctx.miniSlots.register('conversation.composer', View, { id: 'approval', order: -100 });
 }
 
-function registerApprovals(ctx: Context) {
-  ctx.miniSlots.register('conversation.composer-header', approvalHeader(ctx), { id: 'approval' });
-}
 export default {
   inject: ['miniSelection', 'miniSessions', 'miniProjections', 'miniConfig', 'miniComposer', 'locale'],
   provide: ['miniApprovals'],

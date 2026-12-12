@@ -1,3 +1,4 @@
+import css from '../style.module.css';
 import type { Context } from 'mini-harness/cordis';
 import type { Dispatch, SetStateAction, KeyboardEvent } from 'react';
 import { promptState } from './prompt-editor.ts';
@@ -263,6 +264,6 @@ function positionSuggestions(form: HTMLFormElement, suggestions: HTMLDivElement)
   const above = Math.max(0, bounds.top - 14);
   const below = Math.max(0, (window.visualViewport?.height ?? innerHeight) - bounds.bottom - 14);
   const openBelow = below > above && above < 230;
-  suggestions.classList.toggle('suggestions-below', openBelow);
+  suggestions.classList.toggle(css['suggestions-below']!, openBelow);
   suggestions.style.maxHeight = Math.min(285, openBelow ? below : above) + 'px';
 }

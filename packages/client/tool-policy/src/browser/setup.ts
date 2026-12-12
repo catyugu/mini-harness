@@ -3,14 +3,14 @@ import type { Context } from 'mini-harness/cordis';
 import type { ConversationPermission, EffectivePermission } from '@mini-harness/tool-policy/permissions';
 import { permissionEndpoints } from '@mini-harness/tool-policy/endpoints';
 import { remoteCall } from '@mini-harness/ui-runtime/remote';
-import { createResourceProvider } from '@mini-harness/ui-runtime/resource';
-import { createNotifier } from '@mini-harness/ui-runtime/observable';
+import { createResourceProvider, type ResourceProvider } from '@mini-harness/ui-runtime/resource';
+import { createNotifier, type Observable } from '@mini-harness/ui-runtime/observable';
 import { en, zh } from './locale.ts';
 
 export interface PermissionsData {
-  getSnapshot(): EffectivePermission | undefined;
-  subscribe(listener: () => void): () => void;
-  set(mode: ConversationPermission): Promise<void>;
+  source: ResourceProvider<string, EffectivePermission>['source'];
+  draft: Observable<ConversationPermission>;
+  set(sessionId: string | undefined, mode: ConversationPermission): Promise<void>;
 }
 declare module 'mini-harness/cordis' {
   interface Context {
@@ -31,14 +31,8 @@ function setup(ctx: Context) {
     ctx.fiber,
     (error) => ctx.logger.error(error),
   );
-  const resource = provider.follow(ctx.miniSessions.current.identity, ctx.fiber.signal);
-  ctx.effect(() => resource.subscribe(publish));
   ctx.effect(() => selection.subscribe(publish));
 
-  const getSnapshot = () =>
-    selection.activeConversation
-      ? resource.getSnapshot().data
-      : (drafts.get(selection.selectedWorkspace ?? '') ?? 'normal');
   ctx.miniProjections.register('conversation-permissions', {
     sync(_revision, reconnect, id) {
       return provider.invalidate((key) => reconnect || !id || key === id);
@@ -49,15 +43,13 @@ function setup(ctx: Context) {
     if (mode !== undefined) options.permissions = mode;
   });
   ctx.on('conversation/created', (workspace, options) => {
-    if (options.permissions === drafts.get(workspace)) drafts.delete(workspace);
+    if (options.permissions === drafts.get(workspace) && drafts.delete(workspace)) publish();
   });
   ctx.provide('miniPermissions', {
-    getSnapshot,
-    subscribe,
-    async set(mode) {
-      const id = selection.activeConversation;
+    source: provider.source,
+    draft: { getSnapshot: () => drafts.get(selection.selectedWorkspace ?? '') ?? 'normal', subscribe },
+    async set(id, mode) {
       if (id) {
-        if (getSnapshot() === undefined) throw new Error(ctx.locale.bind('permissions')('modeUnavailable'));
         await remoteCall(ctx, permissionEndpoints.write, { id, mode });
         await provider.invalidate((key) => key === id);
       } else if (selection.selectedWorkspace) {
@@ -69,7 +61,7 @@ function setup(ctx: Context) {
   ctx.inject(['miniSlots'], registerPermissionsView);
 }
 export default {
-  inject: ['miniSelection', 'miniSessions', 'miniProjections', 'locale'],
+  inject: ['miniSelection', 'miniProjections', 'locale'],
   provide: ['miniPermissions'],
   apply: setup,
 };

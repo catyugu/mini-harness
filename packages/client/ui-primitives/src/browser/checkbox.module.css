@@ -1,0 +1,79 @@
+@layer components {
+  .checkbox {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space);
+    min-width: 0;
+    font-size: var(--font-body);
+    line-height: 20px;
+    color: var(--ink);
+    cursor: pointer;
+  }
+  .control {
+    position: relative;
+    display: inline-flex;
+    flex: none;
+  }
+  .control > input {
+    appearance: none;
+    box-sizing: border-box;
+    flex: 0 0 auto;
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    border: 0.5px solid var(--border);
+    border-radius: var(--space-1);
+    background: var(--bg);
+    cursor: inherit;
+  }
+  .control > input:checked,
+  .control > input:indeterminate {
+    border-color: var(--accent);
+    background: var(--accent);
+  }
+  .mark {
+    position: absolute;
+    inset: 0;
+    margin: auto;
+    display: flex;
+    width: 12px;
+    height: 12px;
+    visibility: hidden;
+    pointer-events: none;
+    color: var(--on-accent);
+  }
+  .control > input:checked:not(:indeterminate) + .mark {
+    visibility: visible;
+  }
+  .dash {
+    position: absolute;
+    inset: 0;
+    margin: auto;
+    width: 8px;
+    height: 2px;
+    border-radius: 1px;
+    visibility: hidden;
+    pointer-events: none;
+    background: var(--on-accent);
+  }
+  .control > input:indeterminate ~ .dash {
+    visibility: visible;
+  }
+  .checkbox:has(input:disabled) {
+    cursor: default;
+    opacity: 0.5;
+  }
+  .control > input:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+  @media (forced-colors: active) {
+    .control > input {
+      appearance: auto;
+    }
+    .control > input:checked:not(:indeterminate) + .mark,
+    .control > input:indeterminate ~ .dash {
+      visibility: hidden;
+    }
+  }
+}

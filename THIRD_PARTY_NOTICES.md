@@ -12,7 +12,7 @@ The Pi model transport package (`@earendil-works/pi-ai`) is distributed under th
 
 No bundled DeepSeek commercial integrations or branding assets are used in mini-harness. When importing upstream source code into this repository, preserve its required copyright notices and license text. Installing mini-harness with npm also installs standard third-party runtime dependencies subject to their own licenses.
 
-The npm tarball includes the framework notices under `vendor/`. The licenses for Marked (MIT), DOMPurify (Apache-2.0 OR MPL-2.0), KaTeX (MIT), and the KaTeX fonts ([SIL Open Font License 1.1](https://openfontlicense.org/open-font-license-official-text/)) are in `packages/client/ui-markdown/src/browser/vendor/`.
+The npm tarball includes the framework notices under `vendor/`. The licenses for Marked (MIT), KaTeX (MIT), and the KaTeX fonts ([SIL Open Font License 1.1](https://openfontlicense.org/open-font-license-official-text/)) are in `packages/client/ui-primitives/src/browser/vendor/`.
 
 The shared browser runtime bundles React, React DOM, and Scheduler (MIT). Their licenses are in `vendor/react/` in the tarball.
 
