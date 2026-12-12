@@ -1,9 +1,4 @@
-import type {
-  LocaleDictOf,
-  LocaleFace,
-  LocaleNamespace,
-  TranslateNS,
-} from '@mini-harness/ui-slots';
+import type { LocaleDictOf, LocaleFace, LocaleNamespace, TranslateNS } from '@mini-harness/ui-slots';
 import type { LocalizedText } from '@mini-harness/plugin-api/descriptor';
 
 export type LocaleId = 'en' | 'zh';

@@ -3,12 +3,7 @@ import type {} from '@mini-harness/client-conversation/browser/session-data';
 import type {} from '@mini-harness/client-conversation/browser/selection';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ToolCard, toolView, type ToolView } from '@mini-harness/ui-tool';
-import type {
-  SlotComponentPropsOf,
-  PropsLocale,
-  InjectFace,
-  TranslateNS,
-} from '@mini-harness/ui-slots';
+import type { SlotComponentPropsOf, PropsLocale, InjectFace, TranslateNS } from '@mini-harness/ui-slots';
 import { en, zh } from './locale.ts';
 import { registerConfiguration } from './configuration.tsx';
 import type { Context } from '@catyugu/mini-harness/cordis';
