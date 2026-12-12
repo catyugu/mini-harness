@@ -8,7 +8,13 @@ export type {
   RunExecutionInput,
   RunExecution,
 } from './execution-api.ts';
-export type { StepContext, InputContext, RequestPreparation, ToolProjection, ToolActivity } from './execution-events.ts';
+export type {
+  StepContext,
+  InputContext,
+  RequestPreparation,
+  ToolProjection,
+  ToolActivity,
+} from './execution-events.ts';
 import type { SessionCreation, SessionInitialization } from '@mini-harness/sessions';
 import type { ModelOptions } from '@mini-harness/llm/vocabulary';
 import type { ModelFailure } from '@mini-harness/llm/request';
