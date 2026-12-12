@@ -1,46 +1,9 @@
 import { Fragment, type ComponentType, type ReactNode } from 'react';
 import type { Context } from 'mini-harness/cordis';
 import type { ResourceProvider } from '@mini-harness/ui-runtime/resource';
-import { Button, Icon, IconButton } from '@mini-harness/ui-components';
+import { Button, FileTypeIcon, Icon, IconButton } from '@mini-harness/ui-components';
 import type { TranslateNS } from '@mini-harness/ui-slots/browser/api';
 import type { FileEntry, DirectoryResource } from './data.ts';
-
-const base = (path: string) => path.split('/').at(-1) ?? '';
-const extension = (path: string) => (base(path).split('.').at(-1) ?? '').toLowerCase();
-const code = new Set([
-  'ts',
-  'tsx',
-  'js',
-  'jsx',
-  'mjs',
-  'py',
-  'rs',
-  'go',
-  'c',
-  'cpp',
-  'h',
-  'hpp',
-  'java',
-  'cs',
-  'css',
-  'html',
-  'json',
-  'yaml',
-  'yml',
-  'toml',
-  'sh',
-  'sql',
-]);
-const images = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg']);
-const documents = new Set(['md', 'markdown', 'txt', 'rst', 'log']);
-
-function fileIcon(path: string) {
-  const ext = extension(path);
-  if (images.has(ext)) return 'file-image';
-  if (code.has(ext)) return 'file-code';
-  if (documents.has(ext)) return 'file-text';
-  return 'file';
-}
 
 interface DirectoryProps extends DirectoryResource {
   active: boolean;
@@ -90,7 +53,7 @@ export function bindDirectoryRows(
                   disabled={!canPreview}
                   onClick={() => preview(entry.path)}
                 >
-                  <Icon name={fileIcon(entry.path)} />
+                  <FileTypeIcon path={entry.path} size={15} />
                   <span>{entry.name}</span>
                 </button>
               );
@@ -105,7 +68,7 @@ export function bindDirectoryRows(
               >
                 <summary title={entry.path}>
                   <Icon name="chevron" />
-                  <Icon name={open ? 'folder-open' : 'folder'} />
+                  <FileTypeIcon path={entry.path} kind={open ? 'folder-open' : 'folder'} size={15} />
                   <span>{entry.name}</span>
                 </summary>
                 {open && <Rows {...owner} path={entry.path} />}

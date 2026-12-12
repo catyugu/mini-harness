@@ -10,9 +10,7 @@
   background: transparent;
   padding: 4px 6px;
   text-align: left;
-  font:
-    12px/1.5 ui-monospace,
-    monospace;
+  font: var(--font-meta) / var(--line-ui) var(--font-sans);
   border-radius: 6px;
 }
 .file-entry:hover,

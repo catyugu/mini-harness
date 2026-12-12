@@ -21,3 +21,5 @@ The prompt editor bundles CodeMirror and its browser dependencies. Their notices
 Native terminal support uses the `@lydell/node-pty` distribution of Microsoft node-pty (MIT). Its license is provided by the npm packages.
 
 The Cordis patch evaluator and YAML expression tag, and the credentials document parser/editor, are adapted from DeepSeek Harness (MIT, Copyright (c) 2026 DeepSeek), pinned at `da0d9842537f4ce472691d53ad9467eaa5a0b0a8`. The full MIT notice is included in [vendor/cordis-include/LICENSE](vendor/cordis-include/LICENSE).
+
+The curated file and folder artwork is from [Catppuccin Icons](https://github.com/catppuccin/vscode-icons) (MIT, Copyright 2023 Catppuccin and thang-nm), via Iconify's normalized SVG data. See the [source and license](packages/client/ui-components/src/browser/file-icons/README.md). No DSH file icon set is used.

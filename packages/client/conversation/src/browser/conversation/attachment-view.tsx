@@ -1,7 +1,7 @@
 import type { StoredAttachment } from '@mini-harness/input/message';
 import type { TranslateNS } from '@mini-harness/ui-slots/browser/api';
 import { imageMimeType } from '@mini-harness/input/attachment';
-import { Icon } from '@mini-harness/ui-components';
+import { FileTypeIcon } from '@mini-harness/ui-components';
 
 function sizeLabel(size: number) {
   if (size < 1024) return size + ' B';
@@ -14,7 +14,7 @@ function attachmentCardLabel({ name, mimeType, size }: Pick<StoredAttachment, 'n
   const pdf = mimeType === 'application/pdf' || /\.pdf$/i.test(name);
   const extension = name.match(/\.([a-z0-9]{1,10})$/i)?.[1]?.toUpperCase();
   const detail = (pdf ? 'PDF' : (extension ?? 'FILE')) + ' · ' + sizeLabel(size);
-  return { pdf, detail };
+  return detail;
 }
 
 type AttachmentLabel = Pick<StoredAttachment, 'name' | 'mimeType' | 'size'>;
@@ -58,12 +58,10 @@ export function FileAttachment({
       image
     );
   }
-  const { pdf, detail } = attachmentCardLabel(file);
+  const detail = attachmentCardLabel(file);
   const contents = (
     <>
-      <span className={pdf ? 'file-card-icon pdf' : 'file-card-icon'} aria-hidden="true">
-        {pdf ? 'PDF' : <Icon name="file" />}
-      </span>
+      <FileTypeIcon path={file.name} size={30} />
       <span className="file-card-meta">
         <strong title={file.name}>{file.name}</strong>
         <small>{detail}</small>

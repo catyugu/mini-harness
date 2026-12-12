@@ -245,19 +245,12 @@
 button.file-card:hover {
   background: var(--hover);
 }
-.file-card > .file-card-icon,
 .file-card > img {
   width: 30px;
   height: 30px;
   flex: 0 0 30px;
   border-radius: 5px;
   object-fit: cover;
-}
-.file-card-icon {
-  display: grid;
-  place-items: center;
-  color: var(--muted);
-  background: var(--hover);
 }
 .file-card-meta {
   display: flex;
