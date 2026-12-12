@@ -43,7 +43,7 @@ export type SlotRenderOwner<N extends SlotName> = Omit<
   SlotComponentPropsOf<N>,
   'signal' | keyof PropsRenderSlots | keyof PropsRenderFactorySlots
 >;
-export type SlotMetadata<N extends SlotName> = SlotMap[N] extends { metadata: infer M } ? M : never;
+export type SlotMetadata<N extends SlotName> = SlotMap[N] extends { metadata?: infer M } ? M : never;
 export type SlotChildren = readonly SlotName[] | (() => readonly SlotName[]);
 export interface SlotView<P extends object = SlotViewProps, M = never> {
   id: number;
@@ -62,11 +62,11 @@ export interface SlotOutlet<
 }
 export type SlotOptions<N extends SlotName = SlotName> = {
   children?: SlotChildren;
-  metadata?: SlotMetadata<N>;
   order?: number;
   /** Lower priority wins within a cell. Equal priorities conflict. */
   priority?: number;
-} & (SlotMap[N]['kind'] extends 'keyed' ? { key: string } : { key?: string });
+} & Pick<SlotMap[N], 'metadata' & keyof SlotMap[N]> &
+  (SlotMap[N]['kind'] extends 'keyed' ? { key: string } : { key?: string });
 
 export interface RenderSlotOptions {
   entryKey?: string | readonly string[];

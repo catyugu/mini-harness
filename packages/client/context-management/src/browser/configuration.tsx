@@ -10,12 +10,6 @@ import { en, zh } from './locale.ts';
 function setup(ctx: Context) {
   ctx.locale.register('context-settings', { en, zh });
   const configuration = clientConfig(ctx, ConfigSchema);
-  ctx.miniSettings.registerSection({
-    id: 'context',
-    title: { en: 'Context', zh: '上下文' },
-    icon: 'file-text',
-    order: 40,
-  });
   const View = ctx.miniSlots.bind(
     (_owner: SlotViewProps) => ({
       hooks: { config: configuration },
@@ -50,9 +44,10 @@ function setup(ctx: Context) {
     },
     'context-settings',
   );
-  ctx.miniSlots.register('settings.section.context', View, {
-    key: configuration.id,
-    order: 10,
+  ctx.miniSlots.register('settings.section', View, {
+    key: 'context',
+    order: 40,
+    metadata: { title: { en: 'Context', zh: '上下文' }, icon: 'file-text' },
   });
 }
-export default { inject: ['miniSettings', 'miniSlots', 'miniModels', 'miniConfig', 'locale'], apply: setup };
+export default { inject: ['miniSlots', 'miniModels', 'miniConfig', 'locale'], apply: setup };

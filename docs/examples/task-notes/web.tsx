@@ -17,7 +17,7 @@ declare module 'mini-harness/ui-slots' {
     'example-notes': 'saved' | 'label';
   }
 }
-export const inject = ['miniSlots', 'miniSettings', 'locale'];
+export const inject = ['miniSlots', 'locale'];
 export function apply(ctx: Context) {
   const id = browserPluginId(ctx);
   ctx.locale.register('example-notes', {
@@ -56,9 +56,8 @@ export function apply(ctx: Context) {
     { key: 'save_task_note' },
   );
   const form = clientConfig(ctx, ConfigSchema);
-  ctx.miniSettings.registerSection({ id: 'task-notes', title: { en: 'Task notes', zh: '任务笔记' } });
   ctx.miniSlots.register(
-    'settings.section.task-notes',
+    'settings.section',
     ctx.miniSlots.bind(
       (_: SlotViewProps) => ({
         hooks: { config: form },
@@ -68,7 +67,7 @@ export function apply(ctx: Context) {
       Configuration,
       'example-notes',
     ),
-    { key: id },
+    { key: 'task-notes', metadata: { title: { en: 'Task notes', zh: '任务笔记' } } },
   );
 }
 function Configuration({

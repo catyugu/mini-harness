@@ -25,7 +25,7 @@ declare module 'mini-harness/ui-slots' {
       | 'send';
   }
 }
-export const inject = ['miniDialogs', 'miniPages', 'miniSettings', 'miniComposer', 'miniSlots', 'locale'];
+export const inject = ['miniDialogs', 'miniPages', 'miniComposer', 'miniSlots', 'locale'];
 export async function apply(ctx: Context) {
   ctx.locale.register('example-panel', {
     en: {
@@ -83,9 +83,8 @@ export async function apply(ctx: Context) {
       'example-panel',
     ),
   });
-  ctx.miniSettings.registerSection({ id: 'browser-panel', title: { en: 'Browser panel', zh: '浏览器面板' } });
   ctx.miniSlots.register(
-    'settings.section.browser-panel',
+    'settings.section',
     ctx.miniSlots.bind(
       (_: SlotViewProps) => ({ enabled: status.replaceComposer }),
       function Settings({ enabled, t }: SlotViewProps & PropsLocale<'example-panel'> & { enabled: boolean }) {
@@ -93,7 +92,7 @@ export async function apply(ctx: Context) {
       },
       'example-panel',
     ),
-    { key: id + ':info' },
+    { key: 'browser-panel', metadata: { title: { en: 'Browser panel', zh: '浏览器面板' } } },
   );
   ctx.miniSlots.register(
     'conversation.message-footer',

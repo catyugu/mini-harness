@@ -49,6 +49,6 @@ function setup(ctx: Context) {
     },
     'common',
   );
-  ctx.miniSlots.register('settings.section.general', Language, { key: 'locale', order: -20 });
+  ctx.miniSlots.register('settings.general.item', Language, { key: 'locale', order: -20 });
 }
 export default { inject: ['miniSlots', 'miniConfig'], provide: ['locale'], apply: setup };

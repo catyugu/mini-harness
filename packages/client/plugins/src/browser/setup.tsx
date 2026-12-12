@@ -58,7 +58,7 @@ function Toggle({
 
 const setup = async (ctx: Context) => {
   ctx.locale.register('plugins', { en, zh });
-  const { miniPages: pages, miniSettings: settings, miniBrowserProfile: browserProfile } = ctx;
+  const { miniPages: pages, miniBrowserProfile: browserProfile } = ctx;
   const plugins = new RemoteStore(ctx.fiber.signal, () => remoteCall(ctx, pluginEndpoints.list, {}));
   await plugins.refresh();
   ctx.miniProjections.register('plugins', plugins);
@@ -167,7 +167,7 @@ const setup = async (ctx: Context) => {
     'plugins',
   );
 
-  const configuration = settings.plugins;
+  const configuration = ctx.miniSlots.declare('settings.plugin', 'keyed');
   const Catalog = ctx.miniSlots.bind(
     (_owner: SlotViewProps) => ({
       hooks: { plugins, controls, configuration, failures: browserProfile.failures },
@@ -325,16 +325,14 @@ const setup = async (ctx: Context) => {
   );
   ctx.miniSlots.register('sidebar.actions', ButtonView, { key: 'plugins', order: -10 });
   pages.register('plugins', Catalog);
-  settings.registerSection({
-    id: 'built-in-plugins',
-    title: { en: 'Built-in plugins', zh: '内置插件' },
-    icon: 'plugin',
+  ctx.miniSlots.register('settings.section', Builtins, {
+    key: 'built-in-plugins',
+    metadata: { title: { en: 'Built-in plugins', zh: '内置插件' }, icon: 'plugin' },
     order: 30,
   });
-  ctx.miniSlots.register('settings.section.built-in-plugins', Builtins, { key: 'built-in-plugins' });
 };
 
 export default {
-  inject: ['miniProjections', 'miniSettings', 'miniPages', 'miniBrowserProfile', 'miniSlots', 'locale'],
+  inject: ['miniProjections', 'miniPages', 'miniBrowserProfile', 'miniSlots', 'locale'],
   apply: setup,
 };

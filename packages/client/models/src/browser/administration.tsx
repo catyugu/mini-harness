@@ -55,7 +55,6 @@ export type ProviderActions = ReturnType<typeof createProviderActions>;
 export function registerModelSettings(ctx: Context) {
   ctx.locale.register('providers', { en, zh });
   const { miniSettings: settings, miniModels: models } = ctx;
-  settings.registerSection({ id: 'model', title: { en: 'Model', zh: '模型' }, icon: 'model', order: 20 });
   const View = ctx.miniSlots.bind(
     (_owner: SlotViewProps) => ({ hooks: { models }, actions: createProviderActions(ctx) }),
     function ModelsSettings({ signal, useModels, actions, t, formatError }) {
@@ -74,6 +73,10 @@ export function registerModelSettings(ctx: Context) {
     },
     'providers',
   );
-  ctx.miniSlots.register('settings.section.model', View, { key: 'providers' });
+  ctx.miniSlots.register('settings.section', View, {
+    key: 'model',
+    order: 20,
+    metadata: { title: { en: 'Model', zh: '模型' }, icon: 'model' },
+  });
   if (!models.getSnapshot().models.some((model) => model.configured)) settings.open('model');
 }

@@ -1,11 +1,9 @@
 import './style.css';
 import { useLayoutEffect, useRef } from 'react';
-import { Service, type Context } from 'mini-harness/cordis';
+import type { Context } from 'mini-harness/cordis';
 import { Button, openModal, Icon } from '@mini-harness/ui-components';
 import type { SlotViewProps } from '@mini-harness/ui-slots/browser/api';
 import { createNotifier } from '@mini-harness/ui-runtime/observable';
-import { SettingsSections } from './registry.ts';
-import type { SettingsSection } from './api.ts';
 import { en, zh } from './locale.ts';
 
 interface DialogState {
@@ -16,8 +14,8 @@ interface DialogState {
 
 function setup(ctx: Context) {
   ctx.locale.register('settings', { en, zh });
-  const sections = new SettingsSections(ctx);
-  const plugins = ctx.miniSlots.declare('settings.plugin', 'keyed');
+  const sections = ctx.miniSlots.declare('settings.section', 'keyed');
+  ctx.miniSlots.declare('settings.general.item', 'list');
   const { subscribe, notify } = createNotifier(ctx.fiber.signal, (error) => ctx.logger.error(error));
   let state: DialogState | undefined;
   const source = {
@@ -29,7 +27,7 @@ function setup(ctx: Context) {
     notify();
   }
   function open(id?: string) {
-    const selected = sections.getSnapshot().some(({ section }) => section.id === id) ? id : undefined;
+    const selected = sections.getSnapshot().some((entry) => entry.key === id && entry.metadata !== undefined) ? id : undefined;
     update({ selected, detail: selected !== undefined, lifetime: state?.lifetime ?? new AbortController() });
   }
   function close(lifetime: AbortController) {
@@ -37,23 +35,17 @@ function setup(ctx: Context) {
     lifetime.abort();
     update();
   }
-  ctx.provide(
-    'miniSettings',
-    Service.track({
-      sections,
-      plugins,
-      open,
-      registerSection(section: SettingsSection) {
-        sections.registerSection(Service.caller(this), section);
-      },
-    }),
+  ctx.provide('miniSettings', { open });
+  ctx.miniSlots.register(
+    'settings.section',
+    ({ renderSlot }) => renderSlot('settings.general.item', {}),
+    {
+      key: 'general',
+      metadata: { title: { en: 'General', zh: '通用' }, icon: 'settings' },
+      order: 10,
+      children: ['settings.general.item'],
+    },
   );
-  ctx.miniSettings.registerSection({
-    id: 'general',
-    title: { en: 'General', zh: '通用' },
-    icon: 'settings',
-    order: 10,
-  });
 
   const Launcher = ctx.miniSlots.bind(
     (_owner: SlotViewProps) => ({
@@ -78,7 +70,9 @@ function setup(ctx: Context) {
     (_owner: SlotViewProps) => ({ hooks: { dialog: source, sections }, close, update }),
     function SettingsDialog({ useDialog, useSections, close, update, renderSlot, t, text }) {
       const current = useDialog((value) => value);
-      const groups = useSections((value) => value);
+      const groups = useSections((value) => value).flatMap(({ key, metadata }) =>
+        metadata ? [{ id: key, ...metadata }] : [],
+      );
       const dialog = useRef<HTMLDialogElement>(null);
       const back = useRef<HTMLButtonElement>(null);
       const navigation = useRef<HTMLElement>(null);
@@ -92,7 +86,7 @@ function setup(ctx: Context) {
       }, [current?.selected]);
       if (!current) return null;
       const { selected, detail, lifetime } = current;
-      const active = groups.some(({ section }) => section.id === selected) ? selected : groups[0]?.section.id;
+      const active = groups.some((section) => section.id === selected) ? selected : groups[0]?.id;
       return (
         <dialog
           id="settingsPanel"
@@ -114,7 +108,7 @@ function setup(ctx: Context) {
           </header>
           <div className={detail ? 'settings-body settings-detail' : 'settings-body'}>
             <nav className="settings-nav" aria-label={t('settingsSections')} ref={navigation}>
-              {groups.map(({ section }) => (
+              {groups.map((section) => (
                 <Button
                   variant="quiet"
                   className="ui-nav-action"
@@ -147,11 +141,11 @@ function setup(ctx: Context) {
                 <Icon name="chevron" /> {t('allSettings')}
               </Button>
               <div className="settings-scroll settings-sections" ref={content}>
-                {groups.map(({ section }) => (
+                {groups.map((section) => (
                   <section key={section.id} hidden={section.id !== active}>
                     <h3>{text(section.title)}</h3>
                     <div className="settings-contributions">
-                      {renderSlot(`settings.section.${section.id}`, {}, { signal: lifetime.signal })}
+                      {renderSlot('settings.section', {}, { entryKey: section.id, signal: lifetime.signal })}
                     </div>
                   </section>
                 ))}
@@ -165,7 +159,7 @@ function setup(ctx: Context) {
   );
   ctx.miniSlots.register('dialog.root', Dialog, {
     key: 'settings',
-    children: () => sections.getSnapshot().map(({ section }) => `settings.section.${section.id}` as const),
+    children: ['settings.section'],
   });
   ctx.effect(() => () => state?.lifetime.abort());
 }

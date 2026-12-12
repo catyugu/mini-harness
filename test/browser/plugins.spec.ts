@@ -25,20 +25,19 @@ export function apply(ctx) {
     en: { open: 'Open example settings', displayName: 'Display name', translate: 'Translate section' },
     zh: { open: '打开示例设置', displayName: '显示名称', translate: '切换语言' },
   });
-  ctx.miniSettings.registerSection({ id: 'example', title: { en: 'Example settings', zh: '示例设置' } });
   ctx.miniSlots.register('sidebar.actions', ctx.miniSlots.bind(() => ({
     open: () => ctx.miniSettings.open('example'),
   }), function Open({ open, t }) {
     return jsx(ui.Button, { children: t('open'), onClick: open });
   }, 'example'));
-  ctx.miniSlots.register('settings.section.example', ctx.miniSlots.bind(() => ({
+  ctx.miniSlots.register('settings.section', ctx.miniSlots.bind(() => ({
     translate: () => ctx.locale.setLocale('zh'),
   }), function Preferences({ translate, t }) {
     return jsxs('div', { children: [
       jsxs('label', { className: 'ui-field', children: [jsx('span', { children: t('displayName') }), jsx('input', { 'data-example-name': '' })] }),
       jsx(ui.Button, { onClick: translate, children: t('translate') }),
     ] });
-  }, 'example'), { key: 'preferences' });
+  }, 'example'), { key: 'example', metadata: { title: { en: 'Example settings', zh: '示例设置' } } });
 }
 `,
       );
