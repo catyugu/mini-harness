@@ -14,19 +14,23 @@ export function MenuSurface({ className, onKeyDown, ...props }: ComponentProps<'
         );
         if (!items.length) return;
         const current = items.findIndex((item) => item === document.activeElement);
-        const next =
-          event.key === 'Home'
-            ? 0
-            : event.key === 'End'
-              ? items.length - 1
-              : event.key === 'ArrowDown'
-                ? (current + 1) % items.length
-                : event.key === 'ArrowUp'
-                  ? current <= 0
-                    ? items.length - 1
-                    : current - 1
-                  : -1;
-        if (next < 0) return;
+        let next: number;
+        switch (event.key) {
+          case 'Home':
+            next = 0;
+            break;
+          case 'End':
+            next = items.length - 1;
+            break;
+          case 'ArrowDown':
+            next = (current + 1) % items.length;
+            break;
+          case 'ArrowUp':
+            next = current <= 0 ? items.length - 1 : current - 1;
+            break;
+          default:
+            return;
+        }
         event.preventDefault();
         items[next]?.focus();
       }}
