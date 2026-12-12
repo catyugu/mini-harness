@@ -154,13 +154,7 @@ export function FactorySlot<N extends FactoryName>({
 } & FactoryRenderOptions<N>) {
   const useFactorySlot: UseFactorySlot<N> = (name, fallback) =>
     useLocalComponent(slots?.[name] ?? fallback, fallback);
-  return (
-    <Slot
-      outlet={outlet}
-      owner={{ ...owner, useFactorySlot }}
-      {...options}
-    />
-  );
+  return <Slot outlet={outlet} owner={{ ...owner, useFactorySlot }} {...options} />;
 }
 
 export function Slot<P extends object = SlotViewProps & Composition>({
