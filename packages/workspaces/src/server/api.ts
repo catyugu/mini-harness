@@ -1,4 +1,4 @@
-import type { FileView } from '@mini-harness/file-access/api';
+import type { FileView } from '@mini-harness/file-access';
 import type { ScopeKey } from '@mini-harness/plugin-api/scopes';
 import type { WorkspaceRecord } from '../shared/record.ts';
 

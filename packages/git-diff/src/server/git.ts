@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process';
 import { realpath } from 'node:fs/promises';
 import { DomainError } from '@mini-harness/platform/errors';
 import { relative } from 'node:path';
-import type { FileView } from '@mini-harness/file-access/api';
+import type { FileView } from '@mini-harness/file-access';
 
 const diffLimit = 1024 * 1024;
 const statusLimit = 8 * 1024 * 1024;

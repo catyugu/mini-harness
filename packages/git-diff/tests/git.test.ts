@@ -1,4 +1,4 @@
-import { fileView } from '@mini-harness/file-access/api';
+import { fileView } from '@mini-harness/file-access';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { realpathSync, writeFileSync, symlinkSync } from 'node:fs';

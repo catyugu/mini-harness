@@ -1,6 +1,6 @@
 import { DomainError } from '@mini-harness/platform/errors';
 import { basename, dirname, matchesGlob, relative, resolve, sep } from 'node:path';
-import type { FileView } from '@mini-harness/file-access/api';
+import type { FileView } from '@mini-harness/file-access';
 import { RE2 } from 're2-wasm';
 import ignore from 'ignore';
 

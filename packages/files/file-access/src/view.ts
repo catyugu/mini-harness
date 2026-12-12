@@ -2,7 +2,7 @@ import { DomainError } from '@mini-harness/platform/errors';
 import { randomUUID } from 'node:crypto';
 import { constants } from 'node:fs';
 import { basename, dirname, parse, resolve } from 'node:path';
-import type { FileAccessPort, FileView } from './api.ts';
+import type { FileAccessPort, FileView } from './index.ts';
 import {
   checkType,
   directoryEntries,

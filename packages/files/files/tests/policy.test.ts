@@ -1,4 +1,4 @@
-import { explicitFileReader, fileView } from '@mini-harness/file-access/api';
+import { explicitFileReader, fileView } from '@mini-harness/file-access';
 import { ToolDenied, type ToolDefinition } from '@mini-harness/tools/api';
 import test from 'node:test';
 import { fileTools } from '../src/server/tools.ts';

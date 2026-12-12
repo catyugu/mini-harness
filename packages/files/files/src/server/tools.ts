@@ -2,7 +2,7 @@ import { dirname, resolve } from 'node:path';
 import { TextDecoder } from 'node:util';
 import { Type } from 'typebox';
 import { defineTool, type ToolDefinition, type ToolResult } from '@mini-harness/tools/api';
-import { FileTypeError, type FileReader, type FileView } from '@mini-harness/file-access/api';
+import { FileTypeError, type FileReader, type FileView } from '@mini-harness/file-access';
 import { DomainError } from '@mini-harness/platform/errors';
 import { detectImageMimeType } from '@mini-harness/platform/media';
 import { FileSearch, readLimited } from './search.ts';
