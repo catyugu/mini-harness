@@ -65,22 +65,22 @@ export function bindView<P extends object, I extends Injection, N extends Locale
     const scope = useContext(ViewScope);
     if (!scope) throw new Error('Bound view is outside a Slot or Factory');
     const signal = useViewSignal(parent, scope.signal);
-    type Binding = { owner: P; injection: I; signal: AbortSignal; lifetime: AbortController };
+    type Binding = { owner: P; injection: I; signal: AbortSignal };
     const [bound, setBound] = useState<Binding>();
-    const committed = useRef<Binding>(undefined);
+    const lease = useRef<AbortController>(undefined);
     useLayoutEffect(() => {
       if (!signal || signal.aborted) return;
       const lifetime = new AbortController();
-      const previous = committed.current;
+      const previous = lease.current;
       try {
         const injection = inject({ ...owner, signal: AbortSignal.any([signal, lifetime.signal]) }, signal);
-        committed.current = { owner, injection, signal, lifetime };
-        setBound(committed.current);
+        lease.current = lifetime;
+        setBound({ owner, injection, signal });
       } catch (error) {
         lifetime.abort();
         throw error;
       } finally {
-        previous?.lifetime.abort();
+        previous?.abort();
       }
     }, [owner, signal]);
     const snapshot = useSyncExternalStore(subscribe, read);
