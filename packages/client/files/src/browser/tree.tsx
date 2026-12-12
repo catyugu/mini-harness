@@ -113,13 +113,13 @@ export function registerDirectoryRows(
     },
     'files',
   );
-  ctx.miniSlots.registerFactory('files.tree', function FileTreeView({
-    useFactorySlot,
-    ...owner
-  }: FactoryComponentPropsOf<'files.tree'>) {
-    const Accessory = useFactorySlot('accessory', EmptyAccessory);
-    return <Rows {...owner} Accessory={Accessory} />;
-  });
+  ctx.miniSlots.registerFactory(
+    'files.tree',
+    function FileTreeView({ useFactorySlot, ...owner }: FactoryComponentPropsOf<'files.tree'>) {
+      const Accessory = useFactorySlot('accessory', EmptyAccessory);
+      return <Rows {...owner} Accessory={Accessory} />;
+    },
+  );
 }
 
 export function FileTree({
