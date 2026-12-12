@@ -18,7 +18,7 @@ function setup(ctx: Context) {
       onUncaughtError: report,
       onRecoverableError: report,
     });
-    const dispose = ctx.once('loader/settled', () => root.render(registry.renderSlot('app.root', {})));
+    const dispose = ctx.once('loader/settled', () => root.render(registry.renderRoot()));
     return () => {
       dispose();
       root.unmount();

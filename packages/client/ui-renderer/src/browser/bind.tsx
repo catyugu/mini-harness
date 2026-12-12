@@ -18,12 +18,10 @@ import type {
   PropsLocale,
   PropsRenderSlots,
   PropsRenderFactorySlots,
-  RenderFactorySlot,
-  RenderSlot,
   SnapshotSelector,
   ObservableSource,
 } from '@mini-harness/ui-slots/browser/api';
-import { ChildSlots, useViewSignal } from './composition.ts';
+import { ViewScope, useViewSignal } from './composition.ts';
 
 const selectors = new WeakMap<ObservableSource<unknown>, SnapshotSelector<unknown>>();
 
@@ -56,8 +54,6 @@ export function bindView<P extends object, I extends Injection, N extends Locale
   inject: (props: P, viewSignal: AbortSignal) => I,
   View: ComponentType<P & BoundProps<I> & PropsLocale<N> & PropsRenderSlots & PropsRenderFactorySlots>,
   locale: { face: LocaleFace; namespace: N },
-  renderSlot: RenderSlot,
-  renderFactorySlot: RenderFactorySlot,
 ): FunctionComponent<P> {
   const translate = locale.face.bind(locale.namespace);
   const text = (value: Parameters<LocaleFace['resolveText']>[0]) => locale.face.resolveText(value);
@@ -66,8 +62,9 @@ export function bindView<P extends object, I extends Injection, N extends Locale
   const read = () => locale.face.getSnapshot();
   return memo(function BoundView(owner: P) {
     const parent = 'signal' in owner && owner.signal instanceof AbortSignal ? owner.signal : undefined;
-    const inherited = useContext(ChildSlots)?.signal;
-    const signal = useViewSignal(parent, inherited);
+    const scope = useContext(ViewScope);
+    if (!scope) throw new Error('Bound view is outside a Slot or Factory');
+    const signal = useViewSignal(parent, scope.signal);
     type Binding = { owner: P; injection: I; signal: AbortSignal; lifetime: AbortController };
     const [bound, setBound] = useState<Binding>();
     const committed = useRef<Binding>(undefined);
@@ -93,8 +90,8 @@ export function bindView<P extends object, I extends Injection, N extends Locale
       ...bound.owner,
       signal: bound.signal,
       ...values,
-      renderSlot,
-      renderFactorySlot,
+      renderSlot: scope.renderSlot,
+      renderFactorySlot: scope.renderFactorySlot,
       t: translate,
       text,
       formatError,

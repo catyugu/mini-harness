@@ -1,9 +1,9 @@
 import { createContext, useLayoutEffect, useState } from 'react';
-import type { SlotDeclarations } from '@mini-harness/ui-slots/browser/api';
+import type { PropsRenderSlots, PropsRenderFactorySlots } from '@mini-harness/ui-slots/browser/api';
 
-export const ChildSlots = createContext<{ children: SlotDeclarations; signal: AbortSignal } | undefined>(
-  undefined,
-);
+export const ViewScope = createContext<
+  (PropsRenderSlots & PropsRenderFactorySlots & { signal: AbortSignal }) | undefined
+>(undefined);
 
 /** Renderer call sites provide a fixed set of parent lifetimes. Abandoned renders own no work. */
 export function useViewSignal(...parents: (AbortSignal | undefined)[]) {

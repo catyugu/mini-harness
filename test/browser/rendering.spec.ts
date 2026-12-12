@@ -110,12 +110,17 @@ test('binds committed views, selects snapshots and inherits child slot lifetimes
   const { host } = await launch();
   await page.goto(host.url);
   const result = await page.evaluate(
-    async ({ binding, slots }) => {
+    async ({ binding, slots, registry }) => {
       const { createElement, StrictMode, Suspense, useState } = await import('react');
       const { createRoot } = await import('react-dom/client');
       const { bindView } = await import(binding);
       const { FactorySlot, Slot } = await import(slots);
-      const composition = { renderSlot: () => null, renderFactorySlot: () => null };
+      const { SlotCore } = await import(registry);
+      const lifetime = new AbortController();
+      const core = new SlotCore(lifetime.signal, (error: unknown) => {
+        throw error;
+      });
+      core.declare('app.root', 'single');
       const container = document.createElement('div');
       document.body.append(container);
       const root = createRoot(container);
@@ -180,26 +185,24 @@ test('binds committed views, selects snapshots and inherits child slot lifetimes
             formatError: String,
           },
         },
-        () => null,
-        () => null,
       );
+      const releaseBound = core.register('app.root', Bound);
+      const boundRoot = (resource: string) =>
+        createElement(Slot, { core, outlet: core.outlet('app.root'), owner: { resource } });
       function Pending(): never {
         throw new Promise(() => {});
       }
-      const lifetime = new AbortController();
       root.render(
         createElement(
           Suspense,
           { fallback: null },
-          createElement(Bound, { signal: lifetime.signal, resource: 'A' }),
+          boundRoot('A'),
           createElement(Pending),
         ),
       );
       await settle();
       const abandonedAcquisitions = acquired.length;
-      root.render(
-        createElement(StrictMode, null, createElement(Bound, { signal: lifetime.signal, resource: 'A' })),
-      );
+      root.render(createElement(StrictMode, null, boundRoot('A')));
       await settle();
       const committedRenders = renders;
       snapshot = { ...snapshot, unrelated: 1 };
@@ -213,9 +216,7 @@ test('binds committed views, selects snapshots and inherits child slot lifetimes
       container.querySelector('span')!.click();
       await settle();
       const beforeReplacement = viewSignal;
-      root.render(
-        createElement(StrictMode, null, createElement(Bound, { signal: lifetime.signal, resource: 'B' })),
-      );
+      root.render(createElement(StrictMode, null, boundRoot('B')));
       await settle();
       const replacement = {
         leases: Object.fromEntries(leases),
@@ -224,53 +225,43 @@ test('binds committed views, selects snapshots and inherits child slot lifetimes
         paired,
       };
 
-      const ancestor = new AbortController();
+      releaseBound();
       let descendant: AbortSignal | undefined;
-      const childViews = [
-        {
-          id: 2,
-          key: 'child',
-          signal: new AbortController().signal,
-          children: {},
-          View: ({ signal }: { signal: AbortSignal }) => {
-            descendant = signal;
-            return null;
-          },
+      let renderChild: ((name: string, owner: object) => unknown) | undefined;
+      const releaseParent = core.register(
+        'app.root',
+        ({ renderSlot }: { renderSlot: (name: string, owner: object) => unknown }) => {
+          renderChild = renderSlot;
+          return renderSlot('dialog.root', {});
         },
-      ];
-      const child = {
-        name: 'dialog.root',
-        kind: 'list',
-        getSnapshot: () => childViews,
-        subscribe: () => () => {},
-      };
-      const parentViews = [
-        {
-          id: 1,
-          key: 'parent',
-          signal: ancestor.signal,
-          children: { 'dialog.root': { kind: 'list' } },
-          View: () => createElement(Slot, { outlet: child, composition }),
+        { children: { 'dialog.root': { kind: 'list' } } },
+      );
+      core.register(
+        'dialog.root',
+        ({ signal }: { signal: AbortSignal }) => {
+          descendant = signal;
+          return null;
         },
-      ];
+        { id: 'child' },
+      );
       root.render(
-        createElement(
-          StrictMode,
-          null,
-          createElement(Slot, {
-            composition,
-            outlet: {
-              name: 'app.root',
-              kind: 'single',
-              getSnapshot: () => parentViews,
-              subscribe: () => () => {},
-            },
-          }),
-        ),
+        createElement(StrictMode, null, createElement(Slot, { core, outlet: core.outlet('app.root') })),
       );
       await settle();
-      ancestor.abort();
+      let undeclaredRejected = false;
+      try {
+        renderChild!('main', {});
+      } catch (error) {
+        undeclaredRejected = error instanceof Error && error.message === 'Undeclared child slot: main';
+      }
+      releaseParent();
       const childRevoked = descendant?.aborted;
+      let staleRejected = false;
+      try {
+        renderChild!('dialog.root', {});
+      } catch (error) {
+        staleRejected = error instanceof Error && error.message.includes('disposed Slot registration');
+      }
       const keyed = {
         name: 'conversation.record',
         kind: 'keyed',
@@ -285,7 +276,7 @@ test('binds committed views, selects snapshots and inherits child slot lifetimes
       const outlet = { ...keyed, getSnapshot: () => keyedViews };
       const selections = [];
       for (const entryKey of [['exact', 'wildcard'], ['missing', 'wildcard'], ['missing']]) {
-        root.render(createElement(Slot, { outlet, composition, entryKey, fallback: 'Default' }));
+        root.render(createElement(Slot, { outlet, core, entryKey, fallback: 'Default' }));
         await settle();
         selections.push(container.textContent);
       }
@@ -319,7 +310,7 @@ test('binds committed views, selects snapshots and inherits child slot lifetimes
             if (name === 'Cycle')
               return createElement(FactorySlot, {
                 outlet: secondFactoryOutlet,
-                composition,
+                core,
                 owner: { name: 'Return' },
                 fallback: 'Cycle rejected',
               });
@@ -344,7 +335,7 @@ test('binds committed views, selects snapshots and inherits child slot lifetimes
         return createElement(FactorySlot, {
           key: name,
           outlet: factoryOutlet,
-          composition,
+          core,
           owner: { name },
           slots: local ? { label: LocalLabel } : {},
           fallback: 'Unavailable',
@@ -389,6 +380,8 @@ test('binds committed views, selects snapshots and inherits child slot lifetimes
         selectedText,
         replacement,
         childRevoked,
+        undeclaredRejected,
+        staleRejected,
         selections,
         subscriptions: notifications.size,
         released: acquired.length > 0 && acquired.every((signal) => signal.aborted),
@@ -397,6 +390,7 @@ test('binds committed views, selects snapshots and inherits child slot lifetimes
     {
       binding: '/packages/client/ui-renderer/src/browser/bind.js',
       slots: '/packages/client/ui-renderer/src/browser/slot.js',
+      registry: '/packages/client/ui-slots/src/browser/registry.js',
     },
   );
   expect(result).toEqual({
@@ -410,6 +404,8 @@ test('binds committed views, selects snapshots and inherits child slot lifetimes
     selectedText: 'Changed',
     replacement: { leases: { A: 0, B: 1 }, local: '1', stableView: true, paired: true },
     childRevoked: true,
+    undeclaredRejected: true,
+    staleRejected: true,
     selections: ['Exact', 'Wildcard', 'Default'],
     subscriptions: 0,
     released: true,

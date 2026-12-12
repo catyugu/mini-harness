@@ -4,17 +4,12 @@ import type {
   BoundProps,
   FactoryComponentPropsOf,
   FactoryName,
-  FactoryInput,
-  FactoryRenderOptions,
   PropsRenderFactorySlots,
-  RenderFactorySlot,
   Injection,
   LocaleFace,
   LocaleNamespace,
   PropsLocale,
   PropsRenderSlots,
-  RenderSlot,
-  RenderSlotOptions,
   SlotDeclarations,
   SlotComponentPropsOf,
   SlotMap,
@@ -22,12 +17,11 @@ import type {
   SlotName,
   SlotOptions,
   SlotOutlet,
-  SlotRenderOwner,
 } from '@mini-harness/ui-slots/browser/api';
 import { entryFiber } from '@mini-harness/plugin-api/plugin-configuration';
 import { SlotCore } from '@mini-harness/ui-slots/browser/core';
 import { bindView } from './bind.tsx';
-import { FactorySlot, Slot } from './slot.tsx';
+import { Slot } from './slot.tsx';
 
 /** Renderer service attaches plugin lifetimes and binds observables to React. */
 export class SlotRegistry {
@@ -38,31 +32,12 @@ export class SlotRegistry {
     this.core = new SlotCore(ctx.fiber.signal, (error) => ctx.logger.error(error));
   }
 
-  readonly renderSlot: RenderSlot = <N extends SlotName>(
-    name: N,
-    owner: SlotRenderOwner<N>,
-    options?: RenderSlotOptions,
-  ) =>
-    createElement(Slot<SlotComponentPropsOf<N>>, {
-      composition: this.composition,
-      outlet: this.outlet(name),
-      owner,
-      ...options,
+  renderRoot() {
+    return createElement(Slot<SlotComponentPropsOf<'app.root'>>, {
+      core: this.core,
+      outlet: this.outlet('app.root'),
     });
-
-  private readonly renderFactorySlot: RenderFactorySlot = <N extends FactoryName>(
-    name: N,
-    owner: FactoryInput<N>,
-    options?: FactoryRenderOptions<N>,
-  ) =>
-    createElement(FactorySlot<N>, {
-      composition: this.composition,
-      outlet: this.core.outlet<FactoryComponentPropsOf<N>, unknown>(name),
-      owner,
-      ...options,
-    });
-
-  private readonly composition = { renderSlot: this.renderSlot, renderFactorySlot: this.renderFactorySlot };
+  }
 
   installLocale(locale: LocaleFace) {
     Service.caller(this).effect(() => {
@@ -81,7 +56,7 @@ export class SlotRegistry {
   ): FunctionComponent<P> {
     const locale = this.locale;
     if (!locale) throw new Error('A localized view requires the locale service');
-    return bindView(inject, View, { face: locale, namespace }, this.renderSlot, this.renderFactorySlot);
+    return bindView(inject, View, { face: locale, namespace });
   }
 
   declare<N extends SlotName>(

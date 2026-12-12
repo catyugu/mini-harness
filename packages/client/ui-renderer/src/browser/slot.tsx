@@ -1,5 +1,6 @@
 import {
   Component,
+  createElement,
   createContext,
   useContext,
   useMemo,
@@ -7,13 +8,19 @@ import {
   type ComponentType,
   type ReactNode,
 } from 'react';
-import { ChildSlots, useViewSignal } from './composition.ts';
+import { ViewScope, useViewSignal } from './composition.ts';
+import type { SlotCore } from '@mini-harness/ui-slots/browser/core';
 import type {
   FactoryComponentPropsOf,
   FactoryInput,
   FactoryName,
   FactoryRenderOptions,
   RenderSlotOptions,
+  RenderSlot,
+  RenderFactorySlot,
+  SlotComponentPropsOf,
+  SlotName,
+  SlotRenderOwner,
   PropsRenderSlots,
   PropsRenderFactorySlots,
   UseFactorySlot,
@@ -39,46 +46,77 @@ class ViewBoundary extends Component<{ children: ReactNode; fallback?: ReactNode
 
 type Composition = PropsRenderSlots & PropsRenderFactorySlots;
 type Owner<P> = Omit<P, 'signal' | keyof Composition>;
+type Registration = Pick<SlotView, 'children' | 'signal'>;
+
+// The render shares belong to the selected registration, not the React position.
+const renderShares = new WeakMap<Registration, Composition>();
+
+function boundComposition(core: SlotCore, entry: Registration): Composition {
+  let composition = renderShares.get(entry);
+  if (!composition) {
+    const renderSlot: RenderSlot = <N extends SlotName>(
+      name: N,
+      owner: SlotRenderOwner<N>,
+      options?: RenderSlotOptions,
+    ) => {
+      if (entry.signal.aborted) throw new Error('Render from a disposed Slot registration: ' + name);
+      if (!Object.hasOwn(entry.children, name)) throw new Error('Undeclared child slot: ' + name);
+      return createElement(Slot<SlotComponentPropsOf<N>>, {
+        core,
+        outlet: core.outlet<SlotComponentPropsOf<N>, unknown>(name),
+        owner,
+        ...options,
+      });
+    };
+    const renderFactorySlot: RenderFactorySlot = <N extends FactoryName>(
+      name: N,
+      owner: FactoryInput<N>,
+      options?: FactoryRenderOptions<N>,
+    ) => {
+      if (entry.signal.aborted) throw new Error('Render from a disposed Factory caller: ' + name);
+      return createElement(FactorySlot<N>, {
+        core,
+        outlet: core.outlet<FactoryComponentPropsOf<N>, unknown>(name),
+        owner,
+        ...options,
+      });
+    };
+    composition = { renderSlot, renderFactorySlot };
+    renderShares.set(entry, composition);
+  }
+  return composition;
+}
 
 function MountedView<P extends object>({
   view,
   owner,
   parent,
   ancestor,
-  composition,
+  core,
 }: {
   view: SlotView<P, unknown>;
   owner?: Owner<P>;
-  composition: Composition;
+  core: SlotCore;
   parent?: AbortSignal;
   ancestor?: AbortSignal;
 }) {
   const signal = useViewSignal(view.signal, parent, ancestor);
-  const scope = useMemo(
-    () => (signal ? { children: view.children, signal } : undefined),
-    [view.children, signal],
-  );
+  const composition = boundComposition(core, view);
+  const scope = useMemo(() => (signal ? { ...composition, signal } : undefined), [composition, signal]);
   if (!scope) return null;
   const View = view.View;
   return (
-    <ChildSlots value={scope}>
-      <View {...({ ...owner, ...composition, signal: scope.signal } as P)} />
-    </ChildSlots>
+    <ViewScope value={scope}>
+      <View {...({ ...owner, ...scope } as P)} />
+    </ViewScope>
   );
 }
 
 type OutletProps<P extends object> = {
   outlet: SlotOutlet<P, unknown>;
   owner?: Owner<P>;
-  composition: Composition;
+  core: SlotCore;
 } & RenderSlotOptions;
-
-export function Slot<P extends object = SlotViewProps & Composition>(props: OutletProps<P>) {
-  const permitted = useContext(ChildSlots);
-  if (permitted && !Object.hasOwn(permitted.children, props.outlet.name))
-    throw new Error('Undeclared child slot: ' + props.outlet.name);
-  return <Outlet {...props} />;
-}
 
 function useLocalComponent<P extends object>(
   View: ComponentType<P>,
@@ -105,12 +143,12 @@ export function FactorySlot<N extends FactoryName>({
 }: {
   outlet: SlotOutlet<FactoryComponentPropsOf<N>, unknown>;
   owner: FactoryInput<N>;
-  composition: Composition;
+  core: SlotCore;
 } & FactoryRenderOptions<N>) {
   const useFactorySlot: UseFactorySlot<N> = (name, fallback) =>
     useLocalComponent(slots?.[name] ?? fallback, fallback);
   return (
-    <Outlet
+    <Slot
       outlet={outlet}
       owner={{ ...owner, useFactorySlot } as Owner<FactoryComponentPropsOf<N>>}
       {...options}
@@ -118,17 +156,17 @@ export function FactorySlot<N extends FactoryName>({
   );
 }
 
-function Outlet<P extends object>({
+export function Slot<P extends object = SlotViewProps & Composition>({
   outlet,
   owner,
-  composition,
+  core,
   entryKey = '',
   only,
   signal,
   fallback,
   place,
 }: OutletProps<P>) {
-  const permitted = useContext(ChildSlots);
+  const scope = useContext(ViewScope);
   const views = useSyncExternalStore(outlet.subscribe, outlet.getSnapshot);
   const ancestors = useContext(FactoryAncestry);
   const factory = outlet.kind === 'factory';
@@ -155,10 +193,10 @@ function Outlet<P extends object>({
     const mounted = (
       <MountedView
         view={view}
-        composition={composition}
+        core={core}
         {...(owner ? { owner } : {})}
         {...(signal ? { parent: signal } : {})}
-        {...(permitted ? { ancestor: permitted.signal } : {})}
+        {...(scope ? { ancestor: scope.signal } : {})}
       />
     );
     return (
