@@ -17,7 +17,7 @@ This note fixes the program. It is the authority for scope, constraints, sequenc
 
 Remove the redundancy, not hit a quota. The direction is that the client loses the redundancy that actually exists, and that the composition model becomes smaller and more explicit than the one it replaces. Reduction and architecture move together: deleting code in a way that makes composition worse is out of scope, and restructuring code without ever deleting anything is out of scope.
 
-Measured on 2026-12-12 at main `f8efbd44`, client browser source is 676.8 KB. Consolidating the duplicate behavior that stages 4-8 reach can realistically remove 24-49 KB, landing at 628-653 KB. The remaining 53-78 KB needed to reach 575 KB can only come from deleting peripheral capabilities (plugins, subagents, terminal and git-diff are about 52.5 KB together; file-preview and context about 55.3 KB) or from a 50-80 KB rewrite, and both are excluded by the no-feature-deletion constraint.
+The consolidation left after stage 3 was estimated at 24-49 KB, landing at 628-653 KB, and reaching 575 KB would need deleting peripheral capabilities or a 50-80 KB rewrite, so the target moved rather than the scope.
 
 The number exists to keep the work honest and to stop the program from drifting into a rewrite. It is not a budget to be metered stage by stage: guessing each stage's byte count in advance is itself a source of unnecessary complexity, and a stage whose real reduction differs from the guess is normal, not a miss to be accounted for. What is not normal is a stage that adds more than it deletes and calls the addition architecture.
 
@@ -60,20 +60,13 @@ Each stage is a pull request against `main`, with its own gate. CI runs on the s
 
 Each stage gate requires: the focused checks green, a one-paragraph statement of what got simpler and what disappeared, and architect review. A gate that fails blocks the next stage rather than being carried.
 
-| PR  | Branch                         | Content                                          | What disappears                                                                                                                                        |
-| --- | ------------------------------ | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 1   | `refactor/ui-01-records`       | tool record registration; record key owned once  | per-plugin record key composition; the renderer-then-register two-step                                                                                 |
-| 2   | `refactor/ui-02-main`          | keyed `main` seat; `header.title`; lifecycle fix | the split `app.body` / `page.body` seats; the single-consumer `miniHeader` service                                                                     |
-| 3   | `refactor/ui-03-approval`      | approval renders inside the composer it blocks   | the composer-view takeover, its `priority: 1` key and the pending remove/re-register dance                                                             |
-| 4   | `refactor/ui-04-primitives`    | absorb holdouts into existing primitives         | the second form contract; own pickers, copy buttons, disclosure CSS                                                                                    |
-| 5   | `refactor/ui-05-history`       | history records; code block as a wrapper         | record branches duplicated between row kinds; Markdown copy code                                                                                       |
-| 6   | `refactor/ui-06-composer-nav`  | composer, navigation, identity                   | conversation identity props (`sessionId`, `leafId`, `visit`) read from the existing session and selection services; duplicated composer and nav wiring |
-| 7   | `refactor/ui-07-sidebar-files` | sidebar, settings, files, icons                  | sidebar seat boilerplate; duplicate file icons; settings section scaffolding                                                                           |
-| 8   | `refactor/ui-08-visual-gates`  | CSS consolidation; visual gates; acceptance      | feature CSS that repeats the shared sheets                                                                                                             |
+| PR  | Branch                    | Content                                          | What disappears                                                                            |
+| --- | ------------------------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------ |
+| 1   | `refactor/ui-01-records`  | tool record registration; record key owned once  | per-plugin record key composition; the renderer-then-register two-step                     |
+| 2   | `refactor/ui-02-main`     | keyed `main` seat; `header.title`; lifecycle fix | the split `app.body` / `page.body` seats; the single-consumer `miniHeader` service         |
+| 3   | `refactor/ui-03-approval` | approval renders inside the composer it blocks   | the composer-view takeover, its `priority: 1` key and the pending remove/re-register dance |
 
-The end number is a direction, and the honest figure is measured when the program lands. The expected landing range is 628-653 KB with no feature removed; if the program lands above it, that is reported as the outcome, not papered over with an extra deletion or by moving CSS between stages.
-
-PR 4 is an absorption stage, not a construction stage: the pickers, form, select field and copy button already exist on `main` with consumers. A census rejected the merges that would grow the client (a picker covering all four callers, a disclosure component, a field component, merging the immediate-save select into the drafted form, a dialog primitive for two renames). Those rejections are recorded so they are not re-proposed: a shared surface with one prop per caller is not a reduction.
+The end number is a direction, and the honest figure is measured when work lands; a later cycle reports it as it stands, not padded with an extra deletion or by moving CSS between stages.
 
 Each stage pull request carries its own delta and acceptance evidence; it does not restate the history of the stages before it.
 
@@ -110,3 +103,9 @@ The program stops and reports to the user when any of these hold:
 - The program is bounded by stages, so a wrong direction costs one stage rather than the whole budget.
 - The composition model resists the next feature instead of absorbing it: new regions register, they do not widen `ui-layout`.
 - The trend is visible without pretending to predict it: the reduction is measured when work lands, and a program that ends above the intended number says so.
+
+## Status
+
+Stages 1-3 landed on `main`: the tool record key is owned once, the main view is a single keyed seat with a `header.title` contribution, and approval renders inside the composer it blocks. The stage 4-8 plans are withdrawn as of 2026-12-12, and the program is paused: the direction is reconsidered before more work is written. The table above records what landed; a later cycle decides whether to resume, re-aim, or replace the approach.
+
+Two defects found along the way were fixed outside the stage sequence: Windows instance credentials no longer go through DPAPI, and terminal close is bounded and kills the Windows process tree.
