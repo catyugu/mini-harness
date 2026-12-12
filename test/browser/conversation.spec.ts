@@ -350,7 +350,10 @@ test('unavailable conversation permissions do not appear as Normal', async ({ pa
   const defaultMode = page.getByRole('button', { name: /^Default approval mode:/ });
   await expect(defaultMode).toHaveAccessibleName('Default approval mode: Ask when needed');
   await defaultMode.click();
-  await page.getByRole('listbox', { name: 'Default approval mode' }).getByRole('option', { name: 'Auto-approve' }).click();
+  await page
+    .getByRole('listbox', { name: 'Default approval mode' })
+    .getByRole('option', { name: 'Auto-approve' })
+    .click();
   await expect(defaultMode).toHaveAccessibleName('Default approval mode: Auto-approve');
   const saved = page.waitForResponse(
     (response) =>
