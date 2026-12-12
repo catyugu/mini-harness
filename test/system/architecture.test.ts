@@ -453,8 +453,9 @@ function auditExports(context: import('node:test').TestContext) {
       if (!/\.tsx?$/.test(file)) continue;
       const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
       for (const { literal } of moduleReferences(source)) {
-        const specifier = literal.text;
-        if (!specifier.startsWith(prefix) && !specifier.startsWith(installed)) continue;
+        const specifier = literal.text.startsWith('.') ? resolve(dirname(file), literal.text) : literal.text;
+        if (!specifier.startsWith(prefix) && !specifier.startsWith(installed) && !specifier.startsWith(root))
+          continue;
         const node = literal.parent;
         let names: string[] = [];
         if (ts.isImportDeclaration(node)) {
@@ -503,7 +504,17 @@ function auditExports(context: import('node:test').TestContext) {
                 symbols.push(
                   ...statement.declarationList.declarations.map(({ name }) => name.getText(source)),
                 );
-              else if ('name' in statement && statement.name && ts.isIdentifier(statement.name))
+              else if (
+                (ts.isClassDeclaration(statement) ||
+                  ts.isFunctionDeclaration(statement) ||
+                  ts.isInterfaceDeclaration(statement) ||
+                  ts.isTypeAliasDeclaration(statement) ||
+                  ts.isEnumDeclaration(statement) ||
+                  ts.isModuleDeclaration(statement) ||
+                  ts.isImportEqualsDeclaration(statement)) &&
+                statement.name &&
+                ts.isIdentifier(statement.name)
+              )
                 symbols.push(statement.name.text);
             }
           }
