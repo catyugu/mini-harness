@@ -10,8 +10,8 @@ export default {
   provide: ['miniMarkdown'],
   apply(ctx: Context) {
     ctx.provide('miniMarkdown', {
-      mount: (target, signal, linkIcon) =>
-        createMarkdownRenderer(target, ctx.locale, AbortSignal.any([ctx.fiber.signal, signal]), linkIcon),
+      mount: (target, signal, linkPath) =>
+        createMarkdownRenderer(target, ctx.locale, AbortSignal.any([ctx.fiber.signal, signal]), linkPath),
     });
   },
 };

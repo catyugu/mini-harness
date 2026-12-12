@@ -628,7 +628,7 @@ Below display math`,
     await shell.click();
     await list.click();
   }
-  await expect(page.locator('.message img, .message .overlay')).toHaveCount(0);
+  await expect(page.locator('.message img:not(.file-type-icon), .message .overlay')).toHaveCount(0);
   await expect(page.getByText('A tool note')).toBeVisible();
   const tasks = page.locator('.message').getByRole('checkbox');
   await expect(tasks).toHaveCount(2);

@@ -1,4 +1,4 @@
-import { actionFeedbackMs, fileTypeIcon, icon } from '@mini-harness/ui-components';
+import { actionFeedbackMs, fileTypeIcon } from '@mini-harness/ui-components';
 import katex from './vendor/katex.ts';
 import { Marked, type Token } from './vendor/marked.ts';
 import purify from './vendor/purify.ts';
