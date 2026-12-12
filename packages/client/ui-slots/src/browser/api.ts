@@ -39,7 +39,10 @@ export type SlotComponentPropsOf<N extends SlotName> = SlotViewProps &
   SlotOwnerProps<N> &
   PropsRenderSlots &
   PropsRenderFactorySlots;
-export type SlotRenderOwner<N extends SlotName> = Omit<SlotComponentPropsOf<N>, 'signal' | keyof PropsRenderSlots | keyof PropsRenderFactorySlots>;
+export type SlotRenderOwner<N extends SlotName> = Omit<
+  SlotComponentPropsOf<N>,
+  'signal' | keyof PropsRenderSlots | keyof PropsRenderFactorySlots
+>;
 export type SlotMetadata<N extends SlotName> = SlotMap[N] extends { metadata: infer M } ? M : never;
 export type SlotChildren = readonly SlotName[] | (() => readonly SlotName[]);
 export interface SlotView<P extends object = SlotViewProps, M = never> {
