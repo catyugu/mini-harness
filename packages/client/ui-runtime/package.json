@@ -5,7 +5,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./sdk/ui-runtime": "./src/index.ts"
+    "./sdk/ui-runtime": "./src/index.ts",
+    "./boot": "./src/browser/boot.ts"
   },
   "dependencies": {
     "@mini-harness/plugin-api": "workspace:*",

@@ -1,16 +1,6 @@
-import {
-  Compartment,
-  Decoration,
-  defaultKeymap,
-  EditorState,
-  EditorView,
-  history,
-  historyKeymap,
-  keymap,
-  placeholder,
-  ViewPlugin,
-  WidgetType,
-} from './editor-vendor.ts';
+import { Compartment, EditorState } from '@codemirror/state';
+import { Decoration, EditorView, WidgetType, keymap, placeholder, ViewPlugin } from '@codemirror/view';
+import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
 import { referenceButton, references } from './file-references.ts';
 
 export function promptState(
