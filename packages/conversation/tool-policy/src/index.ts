@@ -5,7 +5,10 @@ export type ConversationPermission = Static<typeof ConversationPermissionSchema>
 
 /** A derived UI mode; inherited restriction is never persisted. */
 export type EffectivePermission = Static<typeof EffectivePermissionSchema>;
-export const EffectivePermissionSchema = Type.Union([ConversationPermissionSchema, Type.Literal('inheritedReadOnly')]);
+export const EffectivePermissionSchema = Type.Union([
+  ConversationPermissionSchema,
+  Type.Literal('inheritedReadOnly'),
+]);
 
 export interface ConversationPermissions {
   get(sessionId: string): ConversationPermission;

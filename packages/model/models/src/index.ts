@@ -28,4 +28,9 @@ export type ModelDirectory = Omit<Static<typeof ModelDirectorySchema>, 'models' 
   providers: ProviderInfo[];
 };
 
-export { modelEndpoints, ProviderModelSchema, ProviderInfoSchema, ModelDirectorySchema } from './shared/endpoints.ts';
+export {
+  modelEndpoints,
+  ProviderModelSchema,
+  ProviderInfoSchema,
+  ModelDirectorySchema,
+} from './shared/endpoints.ts';
