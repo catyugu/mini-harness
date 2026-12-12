@@ -36,7 +36,19 @@ export function registerDirectoryRows(
       resource.setActive(owner.active);
       return { hooks: { entries: resource } };
     },
-    function DirectoryRows({ useEntries, t, formatError, renderFactorySlot, useFactorySlot, workspaceId, active, expanded, preview, canPreview, toggle }) {
+    function DirectoryRows({
+      useEntries,
+      t,
+      formatError,
+      renderFactorySlot,
+      useFactorySlot,
+      workspaceId,
+      active,
+      expanded,
+      preview,
+      canPreview,
+      toggle,
+    }) {
       const { data, error, pending } = useEntries((value) => value);
       const Accessory = useFactorySlot('accessory', EmptyAccessory);
       return (
@@ -63,7 +75,7 @@ export function registerDirectoryRows(
                     title={entry.path}
                     aria-expanded={entry.directory ? open : undefined}
                     disabled={!entry.directory && !canPreview}
-                    onClick={() => entry.directory ? toggle(entry.path, !open) : preview(entry.path)}
+                    onClick={() => (entry.directory ? toggle(entry.path, !open) : preview(entry.path))}
                   >
                     {entry.directory && <Icon name="chevron" />}
                     <FileTypeIcon path={entry.path} kind={entry.directory ? folderKind : 'file'} size={15} />
@@ -71,9 +83,21 @@ export function registerDirectoryRows(
                   </button>
                   <Accessory entry={entry} />
                 </div>
-                {entry.directory && open && renderFactorySlot('files.tree', {
-                  workspaceId, path: entry.path, active, expanded, preview, canPreview, toggle
-                }, { slots: { accessory: Accessory } })}
+                {entry.directory &&
+                  open &&
+                  renderFactorySlot(
+                    'files.tree',
+                    {
+                      workspaceId,
+                      path: entry.path,
+                      active,
+                      expanded,
+                      preview,
+                      canPreview,
+                      toggle,
+                    },
+                    { slots: { accessory: Accessory } },
+                  )}
               </Fragment>
             );
           })}

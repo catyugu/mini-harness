@@ -95,10 +95,13 @@ function setup(ctx: Context) {
         return (
           <FileTree path={path} name={name} refresh={refresh} open={open} t={t}>
             {renderFactorySlot('files.tree', {
-              path, workspaceId: scope, active,
+              path,
+              workspaceId: scope,
+              active,
               expanded: useExpanded((value) => value),
               canPreview: usePreview((value) => value),
-              toggle, preview,
+              toggle,
+              preview,
             })}
           </FileTree>
         );
