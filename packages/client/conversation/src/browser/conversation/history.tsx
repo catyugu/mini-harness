@@ -5,7 +5,7 @@ import type { ViewMessage } from '@mini-harness/conversation/message';
 import type { LiveRecord, RunTermination, InputMessage } from '@mini-harness/conversation/stream';
 import { bindMarkdownNavigation, workspaceLinkIcon } from '@mini-harness/workspaces/navigation';
 import type { PreviewResource } from '@mini-harness/file-preview/preview';
-import { Icon, IconButton } from '@mini-harness/ui-components';
+import { DisclosureRow, IconButton } from '@mini-harness/ui-components';
 import type { StoredAttachment } from '@mini-harness/input/message';
 import type { MountMarkdown, MarkdownRenderer } from '@mini-harness/ui-markdown';
 import type {
@@ -110,15 +110,11 @@ function RecordView({
     record.content === undefined ? (
       <p className="hint">{record.title}</p>
     ) : (
-      <details className="ui-record ui-disclosure">
-        <summary>
-          <Icon name="chevron" />
-          <span className="ui-record-label">{record.title}</span>
-        </summary>
+      <DisclosureRow className="ui-record" title={record.title}>
         <div className="ui-record-body">
           <MessageMarkdown text={content} mountMarkdown={mountMarkdown} />
         </div>
-      </details>
+      </DisclosureRow>
     );
   return (
     <div className="conversation-record" data-conversation-record={record.id}>
@@ -472,16 +468,12 @@ export function registerHistory(ctx: Context) {
             const sender = message.origin.senderSessionId;
             const title = sender ? sessions.find((item) => item.id === sender)?.title : undefined;
             return (
-              <details className="async-message ui-record ui-disclosure">
-                <summary>
-                  <Icon name="chevron" />
-                  <span className="ui-record-label">
-                    {notification}
-                    {title && ' · ' + title}
-                  </span>
-                </summary>
+              <DisclosureRow
+                className="async-message ui-record"
+                title={title ? notification + ' · ' + title : notification}
+              >
                 {body}
-              </details>
+              </DisclosureRow>
             );
           }
           let footer;
@@ -572,13 +564,13 @@ export function registerHistory(ctx: Context) {
                 return (
                   <div key={key} className="message-row assistant assistant-turn">
                     {execution.length > 0 && (
-                      <details className="ui-record ui-disclosure execution-group" open>
-                        <summary>
-                          <Icon name="chevron" />
-                          <span className="ui-record-label">{t('executionDetails')}</span>
-                        </summary>
+                      <DisclosureRow
+                        className="ui-record execution-group"
+                        title={t('executionDetails')}
+                        open
+                      >
                         <div className="ui-record-body">{execution.map(part)}</div>
-                      </details>
+                      </DisclosureRow>
                     )}
                     {reply.map(part)}
                     {messages && (

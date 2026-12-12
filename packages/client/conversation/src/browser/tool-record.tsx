@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import type { ToolLabel, ToolParts, ToolView } from './tool-api.ts';
 import type { TranslateNS } from '@mini-harness/ui-slots/browser/api';
 import { toolRecordOwner, type ToolDisplay } from '@mini-harness/conversation/tool-record';
-import { Icon } from '@mini-harness/ui-components';
+import { DisclosureRow } from '@mini-harness/ui-components';
 import { ViewBoundary } from '@mini-harness/ui-slots/browser/slot';
 import { imageMimeType } from '@mini-harness/input/attachment';
 import type { RecordViewProps } from './history-api.tsx';
@@ -77,26 +77,28 @@ function ToolCard(context: RecordViewProps & { parts: ToolParts; t: TranslateNS<
     );
   }
   return (
-    <details className="tool-card ui-record ui-disclosure" data-state={tool.state}>
-      <summary>
-        <Icon name="chevron" />
-        <strong className="ui-record-label" title={tool.name}>
-          {tool.name.replaceAll('_', ' ')}
-        </strong>
-        {part(parts.summary)}
-        {elapsed !== undefined && Number.isFinite(elapsed) && (
-          <span className="tool-duration">
-            {elapsed < 1000 ? Math.round(elapsed) + ' ms' : (elapsed / 1000).toFixed(1) + ' s'}
-          </span>
-        )}
-        <span className="tool-state">{part(parts.status, t(tool.state))}</span>
-      </summary>
+    <DisclosureRow
+      className="tool-card ui-record"
+      data-state={tool.state}
+      title={tool.name.replaceAll('_', ' ')}
+      summaryContent={
+        <>
+          {part(parts.summary)}
+          {elapsed !== undefined && Number.isFinite(elapsed) && (
+            <span className="tool-duration">
+              {elapsed < 1000 ? Math.round(elapsed) + ' ms' : (elapsed / 1000).toFixed(1) + ' s'}
+            </span>
+          )}
+          <span className="tool-state">{part(parts.status, t(tool.state))}</span>
+        </>
+      }
+    >
       <div className="tool-content">
         {part(parts.input, args)}
         {part(parts.output, <DefaultOutput tool={tool} t={t} />)}
         {part(parts.action)}
       </div>
-    </details>
+    </DisclosureRow>
   );
 }
 

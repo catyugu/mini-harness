@@ -20,7 +20,7 @@ export function Actions({ save }: { save(): void }) {
 | Form            | `ConfigurationForm`, `ui-field`, `ui-input`, native controls                            |
 | Selection       | `ChoicePicker`, `ui-option`, `ui-list-row`                                              |
 | Dialog          | `ModalDialog`, `openModal`, `trapTab`                                                   |
-| Disclosure      | Native `details` and `summary`, `ui-disclosure`, `ui-record`, `ui-card`, `ui-pane-list` |
+| Disclosure      | `DisclosureRow`, `ui-record`, `ui-card`, `ui-pane-list`                                  |
 | Popover         | `usePopover`, `positionFloating`, `ui-popover`                                          |
 | Actions         | `OverflowActions`, `ui-actions`                                                         |
 | Code            | `DiffBlock`, `code-block`                                                               |

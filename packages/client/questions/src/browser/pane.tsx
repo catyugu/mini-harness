@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Button, Icon, IconButton } from '@mini-harness/ui-components';
+import { Button, DisclosureRow, Icon, IconButton } from '@mini-harness/ui-components';
 import { type QuestionBatch, callKey, maxCustomLength } from '@mini-harness/questions/questions';
 import type { Answer } from '@mini-harness/questions/schema';
 
@@ -176,26 +176,23 @@ export function QuestionPane({
     }
   }
   return (
-    <details
+    <DisclosureRow
       id={id}
-      className="ui-card ui-disclosure ui-pane"
+      className="ui-card ui-pane"
+      title={title}
       open={open}
       onToggle={({ currentTarget }) => {
         if (!signal.aborted && currentTarget.open !== open) update({ open: currentTarget.open });
       }}
+      summaryContent={
+        <Deadline
+          deadline={state === 'waiting' ? batch.deadline : 0}
+          time={time}
+          received={received}
+          t={t}
+        />
+      }
     >
-      <summary>
-        <Icon name="chevron" />
-        <span className="ui-row ui-fill">
-          <strong className="ui-fill">{title}</strong>
-          <Deadline
-            deadline={state === 'waiting' ? batch.deadline : 0}
-            time={time}
-            received={received}
-            t={t}
-          />
-        </span>
-      </summary>
       <div className="ui-stack">
         <span className="ui-meta" role="status" hidden={!blocked}>
           {t('blocked')}
@@ -260,6 +257,6 @@ export function QuestionPane({
           </div>
         </footer>
       </div>
-    </details>
+    </DisclosureRow>
   );
 }

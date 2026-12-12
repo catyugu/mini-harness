@@ -77,9 +77,6 @@
 .message.assistant > :last-child {
   margin-bottom: 0;
 }
-.tool-card > summary > .ui-record-label {
-  font-weight: 500;
-}
 .tool-duration {
   flex-shrink: 0;
   color: var(--muted);

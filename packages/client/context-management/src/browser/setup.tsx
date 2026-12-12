@@ -8,7 +8,7 @@ import type {
   RecordViewProps,
 } from '@mini-harness/client-conversation/browser/history-api';
 import type { SlotViewProps, TranslateNS } from '@mini-harness/ui-slots/browser/api';
-import { Icon, IconButton, usePopover, type FloatingOptions } from '@mini-harness/ui-components';
+import { DisclosureRow, IconButton, usePopover, type FloatingOptions } from '@mini-harness/ui-components';
 import { remoteCall } from '@mini-harness/ui-runtime/remote';
 import { createResourceProvider } from '@mini-harness/ui-runtime/resource';
 import { createNotifier } from '@mini-harness/ui-runtime/observable';
@@ -405,13 +405,9 @@ function setup(ctx: Context) {
         return () => lifetime.abort();
       }, [content, mountMarkdown]);
       return (
-        <details className="ui-record ui-disclosure">
-          <summary>
-            <Icon name="chevron" />
-            <span className="ui-record-label">{t('checkpoint')}</span>
-          </summary>
+        <DisclosureRow className="ui-record" title={t('checkpoint')}>
           <div className="ui-record-body" ref={body} />
-        </details>
+        </DisclosureRow>
       );
     },
     'context',

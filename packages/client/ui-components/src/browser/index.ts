@@ -11,3 +11,4 @@ export { OverflowActions } from './overflow-view.tsx';
 export { icon } from './icons.ts';
 export { SelectField } from './select-field.tsx';
 export { ActionButton } from './action-view.tsx';
+export { DisclosureRow } from './disclosure-row.tsx';

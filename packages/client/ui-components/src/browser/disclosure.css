@@ -81,7 +81,10 @@
     line-height: var(--line-ui);
     overflow-wrap: anywhere;
   }
-  .ui-pane > summary strong {
+  .ui-disclosure-title {
+    min-width: 0;
+    margin-inline-end: auto;
+    overflow-wrap: anywhere;
     font-weight: 600;
   }
   .ui-pane > :not(summary) {
@@ -107,12 +110,9 @@
       color: var(--ink);
     }
   }
-  .ui-record > summary > .ui-record-label {
+  .ui-record > summary > .ui-disclosure-title {
     color: inherit;
-    font: var(--font-meta) / var(--line-ui) var(--font-mono);
-    min-width: 0;
-    overflow-wrap: anywhere;
-    margin-right: auto;
+    font-weight: 400;
   }
   .ui-record-body {
     padding: 5px 0 8px 20px;
