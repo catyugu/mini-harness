@@ -1,6 +1,5 @@
 import type {
   FactoryName,
-  FactoryLocalSpecs,
   SlotViewProps,
   PropsRenderFactorySlots,
   PropsRenderSlots,
