@@ -72,6 +72,9 @@ test('editing and forking preserve the selected attachments', async ({ page, lau
   await thumbnail.click();
   const preview = page.getByRole('dialog', { name: 'icon-192.png' });
   await expect(preview.getByRole('img', { name: 'icon-192.png' })).toHaveJSProperty('naturalWidth', 192);
+  await expect(preview.getByRole('button', { name: 'Close preview' })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(preview.getByRole('button', { name: 'Actual size' })).toBeFocused();
   const download = page.waitForEvent('download');
   await preview.getByRole('button', { name: 'Download file' }).click();
   const saved = await download;
@@ -79,6 +82,7 @@ test('editing and forking preserve the selected attachments', async ({ page, lau
   expect(readFileSync(await saved.path()).equals(readFileSync(picture))).toBe(true);
   await page.keyboard.press('Escape');
   await expect(preview).toBeHidden();
+  await expect(thumbnail).toBeFocused();
 
   const edit = user.getByRole('button', { name: 'Edit message' });
   const remove = page.getByRole('button', { name: 'Remove icon-192.png' });

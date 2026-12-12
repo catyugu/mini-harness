@@ -7,7 +7,7 @@ import type { RightTabViewProps } from '@mini-harness/ui-layout/browser/api';
 import { en, zh } from './locale.ts';
 import { isCanonicalWorkspacePath, normalizeWorkspacePath } from '@mini-harness/workspaces/path';
 import type { MountMarkdown } from '@mini-harness/ui-markdown';
-import { ActionButton, Button, FileTypeIcon, IconButton, ModalDialog } from '@mini-harness/ui-components';
+import { ActionButton, Button, FileTypeIcon, IconButton, ModalDialog, openModal } from '@mini-harness/ui-components';
 import type { Context } from 'mini-harness/cordis';
 import { codeExtensions, extension } from '@mini-harness/workspaces/file-type';
 import type { PreviewResource, PreviewTarget } from '@mini-harness/file-preview/preview';
@@ -234,22 +234,12 @@ function SidebarView(props: PreviewProps) {
 function MediaDialogView(props: PreviewProps & { close(): void }) {
   const { resource, signal, close, useContent, t, formatError } = props;
   const ref = useRef<HTMLDialogElement>(null);
-  const closeButton = useRef<HTMLButtonElement>(null);
   const [actual, setActual] = useState(false);
   const [mediaError, setMediaError] = useState(false);
   const [actionError, setActionError] = useState<unknown>();
   const { data, error, pending } = useContent((value) => value);
   const name = nameOf(resource);
-  useLayoutEffect(() => {
-    const dialog = ref.current!;
-    const restore = document.activeElement;
-    dialog.showModal();
-    closeButton.current?.focus();
-    return () => {
-      dialog.close();
-      if (restore instanceof HTMLElement && restore.isConnected) restore.focus();
-    };
-  }, []);
+  useLayoutEffect(() => openModal(ref.current!), []);
   let status = '';
   if (pending) status = t('loadingPreview');
   else if (error !== undefined) status = formatError(error);
@@ -260,12 +250,8 @@ function MediaDialogView(props: PreviewProps & { close(): void }) {
       ref={ref}
       className="file-media-dialog"
       aria-label={name}
-      onCancel={(event) => {
-        event.preventDefault();
-        close();
-      }}
-      onClick={(event) => {
-        if (event.target === event.currentTarget) close();
+      onClose={({ currentTarget }) => {
+        if (!currentTarget.open) close();
       }}
     >
       <div className={'file-media-viewport' + (actual ? ' actual-size' : '')}>
@@ -289,7 +275,12 @@ function MediaDialogView(props: PreviewProps & { close(): void }) {
           </Button>
         )}
         <FileActions {...props} report={setActionError} />
-        <IconButton ref={closeButton} label={t('closePreview')} name="close" onClick={close} />
+        <IconButton
+          data-initial-focus
+          label={t('closePreview')}
+          name="close"
+          onClick={() => ref.current!.close()}
+        />
       </div>
     </dialog>
   );
