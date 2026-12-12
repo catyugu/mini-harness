@@ -26,7 +26,8 @@ test('the composed browser graph serves its runtime dependencies and excludes se
     assert.equal((await fetch(base + style)).status, 200, style);
   }
   for (const id of ['core:renderer', 'core:primitives', 'layout', 'conversation', 'session-helper']) {
-    assert.ok(app.runtime.loader.get(id)?.active, id);
+    assert.ok(app.runtime.loader.get(id)?.ready, id);
+    assert.equal(app.runtime.loader.get(id)?.fiber, undefined, id);
     assert.ok(mounted.has(id), id);
   }
   assert.ok(app.runtime.loader.get('theme')?.active);
@@ -51,7 +52,8 @@ test('the composed browser graph serves its runtime dependencies and excludes se
   await app.runtime.configuration.update([{ id: 'files-web', disabled: true }]);
   assert.equal(app.runtime.loader.get('files')?.fiber, filesProvider);
   assert.ok(!app.runtime.ctx.harnessGateway.bootstrap().ui.some(({ id }) => id === 'ui-files'));
-  assert.ok(app.runtime.loader.get('ui-files')?.active);
+  assert.ok(app.runtime.loader.get('ui-files')?.ready);
+  assert.equal(app.runtime.loader.get('ui-files')?.fiber, undefined);
   assert.ok(!app.runtime.ctx.harnessRoutes.has('GET', '/api/workspaces/:id/files/tree'));
   await app.runtime.configuration.update([{ id: 'files-web', disabled: false }]);
   assert.ok(app.runtime.ctx.harnessGateway.bootstrap().ui.some(({ id }) => id === 'ui-files'));
@@ -207,7 +209,6 @@ test('client export discovery never imports browser code in Node and limits exte
         exports: {
           '.': './paired.mjs',
           './client': './web/paired.mjs',
-          './standalone': './paired.mjs',
           './standalone/client': './web/standalone.mjs',
           './invalid': './server.mjs',
           './invalid/client': './web/missing.mjs',
@@ -250,7 +251,14 @@ test('client export discovery never imports browser code in Node and limits exte
   assert.ok(app.runtime.loader.get('invalid-assets')?.active);
   assert.ok(app.runtime.loader.get('metadata-free')?.active);
   assert.equal(published.errors?.['metadata-free'], undefined);
-  assert.ok(app.runtime.loader.get('standalone')?.active);
+  assert.ok(app.runtime.loader.get('standalone')?.ready);
+  assert.equal(app.runtime.loader.get('standalone')?.fiber, undefined);
+  await assert.rejects(
+    app.runtime.configuration.update([{ id: 'standalone', config: { invalid: true } }]),
+    /discovery-only entry cannot own configuration/,
+  );
+  assert.ok(app.runtime.loader.get('standalone')?.ready);
+  assert.equal(app.runtime.loader.get('standalone')?.fiber, undefined);
   assert.ok(published.errors?.['invalid-assets']);
   assert.equal(
     published.ui.some(({ id }) => id === 'invalid-assets'),

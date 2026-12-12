@@ -1,5 +1,5 @@
 import { Context, EntryTree, pluginModule } from '@catyugu/mini-harness/cordis';
-import { bindSdk, resolveModule } from '@mini-harness/platform/modules';
+import { bindSdk, resolveOptionalModule, resolveClientModule } from '@mini-harness/platform/modules';
 import type { Paths } from '@mini-harness/platform';
 import type { LaunchOptions } from '@mini-harness/plugin-api/profile';
 import { profileFile } from './profile.ts';
@@ -8,7 +8,13 @@ export async function bootProfile(name: string, paths: Paths, launch: LaunchOpti
   const ctx = new Context();
   const releaseSdk = bindSdk();
   const loader = new EntryTree(ctx, async ({ name, source }) => {
-    const url = resolveModule(name, source);
+    const url = resolveOptionalModule(name, source);
+    if (!url) {
+      const client = resolveClientModule(name, source);
+      if (!client) throw new Error('No Host or Client export: ' + name);
+      const descriptor = resolveOptionalModule(name + '/metadata', source);
+      return { url: client, metadata: descriptor ? (await import(descriptor)).metadata : undefined };
+    }
     const namespace = await import(url);
     return {
       url,

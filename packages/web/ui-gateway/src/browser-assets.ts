@@ -1,9 +1,9 @@
 import { Type, Check } from '@mini-harness/transport/endpoint';
 import { createHash } from 'node:crypto';
 import { lstatSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
-import { basename, dirname, extname, isAbsolute, join, relative, sep } from 'node:path';
+import { basename, dirname, extname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { readPluginPackage, resolveModule } from '@mini-harness/platform/modules';
+import { readPluginPackage, resolveClientModule } from '@mini-harness/platform/modules';
 import type { BrowserBootstrap } from '@mini-harness/transport/client-bootstrap';
 import type { Context, EntryOptions, LoadedModule } from '@catyugu/mini-harness/cordis';
 import { configurationFields } from '@mini-harness/plugin-api/config-schema';
@@ -149,18 +149,8 @@ function stylesheetPaths(value: unknown): string[] | undefined {
   return value;
 }
 
-function clientExport({ name, source }: EntryOptions) {
-  if (name.startsWith('.') || isAbsolute(name) || name.includes(':')) return;
-  try {
-    return resolveModule(name + '/client', source);
-  } catch (error) {
-    const code = (error as NodeJS.ErrnoException).code;
-    if (code !== 'ERR_PACKAGE_PATH_NOT_EXPORTED' && code !== 'ERR_MODULE_NOT_FOUND') throw error;
-  }
-}
-
 function locateBrowser(options: EntryOptions, loaded: LoadedModule) {
-  const client = clientExport(options);
+  const client = loaded.plugin ? resolveClientModule(options.name, options.source) : loaded.url;
   if (!client) return;
   if (!client.startsWith('file:')) throw new Error('Client assets require a local file');
   const path = localPath(client);
@@ -185,13 +175,13 @@ export function browserPublication(ctx: Context) {
   const settings = new Map<string, BrowserBootstrap['settings'][string]>();
   for (const { id, declaration } of profileEntries(ctx.harnessProfile.settings.plugins)) {
     const entry = loader.get(id);
-    if (!entry?.active || !entry.module) continue;
+    if (!entry?.ready || !entry.module) continue;
     try {
-      const schema = entry.module.plugin.Config;
+      const schema = entry.module.plugin?.Config;
       const jsonSchema = schema && 'jsonSchema' in schema ? schema.jsonSchema : undefined;
       const fields = configurationFields(jsonSchema);
       const target = record(jsonSchema)['x-config-target'] === 'home' ? 'home' : 'profile';
-      if (entry.module.plugin.Config && fields.length) {
+      if (entry.module.plugin?.Config && fields.length) {
         const config = Object.fromEntries(
           Object.entries(record(entry.fiber?.effectiveConfig)).filter(([key]) => fields.includes(key)),
         );

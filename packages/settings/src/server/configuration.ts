@@ -13,7 +13,7 @@ function record(value: unknown): Record<string, unknown> {
 
 function owner(ctx: Context, id: string, target: ConfigTarget) {
   const entry = ctx.harnessLoader.get(id);
-  if (!entry?.module?.plugin.Config)
+  if (!entry?.module?.plugin?.Config)
     throw new DomainError('not_found', 'Plugin configuration not found: ' + id);
   const schema = entry.module.plugin.Config;
   const jsonSchema: unknown = 'jsonSchema' in schema ? schema.jsonSchema : undefined;

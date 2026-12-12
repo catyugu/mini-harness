@@ -364,7 +364,8 @@ async function checkPackage() {
       const directory = join(examples, id);
       let exports: string | Record<string, string> = './plugin.js';
       if (id === 'model-provider') exports = { '.': './plugin.js', './transport': './transport.js' };
-      else if (id === 'browser-panel' || id === 'workbench' || id === 'conversation-policy')
+      else if (id === 'workbench') exports = { './client': './web.js' };
+      else if (id === 'browser-panel' || id === 'conversation-policy')
         exports = { '.': './plugin.js', './client': './web.js' };
       await writeFile(
         join(directory, 'package.json'),

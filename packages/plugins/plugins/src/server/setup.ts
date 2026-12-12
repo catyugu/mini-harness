@@ -102,7 +102,7 @@ export function setup(ctx: Context) {
       let state: PluginMetadata['state'] = 'inactive';
       if (disabled) state = 'disabled';
       else if (error) state = 'failed';
-      else if (entry?.active) state = 'ready';
+      else if (entry?.ready) state = 'ready';
       return {
         id,
         title,

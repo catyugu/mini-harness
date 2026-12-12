@@ -19,7 +19,13 @@ function publish(specifier: string, directory: string, target: string, sdk = fal
       : output;
 }
 
-for (const { directory, exports: entries = {} } of workspacePackages().values()) {
+const workspace = [...workspacePackages().values()];
+const pluginEntries = new Set(
+  workspace.flatMap(({ exports: entries = {} }) =>
+    Object.keys(entries).filter((key) => key.startsWith('./plugin/')),
+  ),
+);
+for (const { directory, exports: entries = {} } of workspace) {
   const locale = Object.entries(entries).filter(([key]) => key.startsWith('./locale/'));
   for (const [key, target] of Object.entries(entries)) {
     const match = /^\.\/(plugin|sdk)\/(.+)$/.exec(key);
@@ -27,8 +33,11 @@ for (const { directory, exports: entries = {} } of workspacePackages().values())
     const [, kind, alias] = match;
     const specifier = kind === 'plugin' ? './plugins/' + alias : './' + alias;
     publish(specifier, directory, target, kind === 'sdk');
-    if (kind === 'plugin' && !key.endsWith('/client'))
-      for (const [resource, file] of locale) publish(specifier + resource.slice(1), directory, file);
+    if (kind !== 'plugin' || key.endsWith('/metadata')) continue;
+    const logical = key.endsWith('/client') ? key.slice(0, -'/client'.length) : key;
+    if (logical !== key && pluginEntries.has(logical)) continue;
+    for (const [resource, file] of locale)
+      publish('./plugins/' + logical.slice('./plugin/'.length) + resource.slice(1), directory, file);
   }
 }
 

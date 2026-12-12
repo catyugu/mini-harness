@@ -37,7 +37,8 @@ test('Web runs with management disabled and persists edits to the sole user laye
     );
     assert.ok(app.ctx.get('harnessWeb'));
     assert.ok(app.ctx.harnessGateway.bootstrap().ui.some(({ id }) => id === 'ui-files'));
-    assert.ok(loader.get('layout')?.active);
+    assert.ok(loader.get('layout')?.ready);
+    assert.equal(loader.get('layout')?.fiber, undefined);
     assert.ok(app.ctx.harnessGateway.bootstrap().ui.some(({ id }) => id === 'layout'));
     await profile.update([
       { id: 'layout', disabled: true },

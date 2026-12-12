@@ -5,7 +5,6 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./plugin/ui-layout": "./src/manifest.ts",
     "./sdk/ui-layout": "./src/index.ts",
     "./locale/en.json": "./locale/en.json",
     "./plugin/ui-layout/client": "./src/browser/setup.tsx",

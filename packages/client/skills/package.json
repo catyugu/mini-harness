@@ -13,9 +13,9 @@
   },
   "exports": {
     ".": "./src/index.ts",
-    "./plugin/ui-skills": "./src/manifest.ts",
     "./plugin/ui-skills/client": "./src/index.ts",
     "./locale/en.json": "./locale/en.json",
-    "./locale/zh.json": "./locale/zh.json"
+    "./locale/zh.json": "./locale/zh.json",
+    "./plugin/ui-skills/metadata": "./src/metadata.ts"
   }
 }
