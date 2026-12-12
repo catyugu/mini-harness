@@ -142,3 +142,95 @@ test('the composer and approval swap the stop control by input state', async ({ 
   await expect(page.locator('[data-approval]')).toHaveCount(0);
   await expect(composerStop).toHaveCount(0);
 });
+
+test('single answers and skips advance through questions without submitting', async ({ page, launch }) => {
+  await page.setViewportSize({ width: 390, height: 720 });
+  const { host } = await launch({
+    reply: ({ messages }) => {
+      if (messages.at(-1)?.role !== 'user') return 'Continued after answers';
+      return {
+        tool: 'ask_user_question',
+        args: {
+          questions: [
+            {
+              text: 'Choose scope',
+              selection: 'single',
+              options: [{ label: 'Scope A' }, { label: 'Scope B' }],
+              recommended: [1],
+            },
+            {
+              text: 'Choose features',
+              selection: 'multiple',
+              options: [{ label: 'Feature A' }, { label: 'Feature B' }],
+              recommended: [0],
+            },
+            {
+              text: 'Choose custom output',
+              selection: 'single',
+              options: [{ label: 'Default output' }],
+              recommended: [0],
+            },
+            {
+              text: 'Choose final answer',
+              selection: 'single',
+              options: [{ label: 'Final choice' }],
+              recommended: [0],
+            },
+          ],
+        },
+      };
+    },
+  });
+  await openApp(page, host);
+  await page.getByRole('textbox', { name: 'Message', exact: true }).fill('Ask questions');
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
+
+  const pane = page.locator('#composerHeader [data-disclosure]');
+  const previous = pane.getByRole('button', { name: 'Previous question', exact: true });
+  const next = pane.getByRole('button', { name: 'Next question', exact: true });
+  const skip = pane.getByRole('button', { name: 'Skip question', exact: true });
+  const undo = pane.getByRole('button', { name: 'Undo skip', exact: true });
+  const submit = pane.getByRole('button', { name: 'Submit', exact: true });
+  const pageNumber = (number: number) => pane.getByText(`${number} of 4`, { exact: true });
+
+  await expect(pageNumber(1)).toBeVisible();
+  await pane.getByRole('radio', { name: 'Scope A', exact: true }).click();
+  await expect(pageNumber(2)).toBeVisible();
+  await pane.getByRole('checkbox', { name: /Feature A/ }).check();
+  await pane.getByRole('checkbox', { name: 'Feature B', exact: true }).check();
+  await expect(pageNumber(2)).toBeVisible();
+  await previous.click();
+  await expect(pane.getByRole('radio', { name: 'Scope A', exact: true })).toBeChecked();
+  await next.click();
+  await expect(pane.getByRole('checkbox', { name: /Feature A/ })).toBeChecked();
+  await expect(pane.getByRole('checkbox', { name: 'Feature B', exact: true })).toBeChecked();
+  await skip.click();
+  await expect(pageNumber(3)).toBeVisible();
+  await previous.click();
+  await expect(undo).toBeVisible();
+  await undo.click();
+  await expect(pageNumber(2)).toBeVisible();
+  await skip.click();
+  await expect(pageNumber(3)).toBeVisible();
+
+  await pane.getByRole('button', { name: 'Add a custom answer', exact: true }).click();
+  await pane.getByRole('textbox', { name: 'Custom answer' }).fill('My output');
+  await expect(pageNumber(3)).toBeVisible();
+  await next.click();
+  await expect(pageNumber(4)).toBeVisible();
+  await pane.getByRole('radio', { name: /Final choice/ }).check();
+  await expect(pageNumber(4)).toBeVisible();
+  await expect(submit).toBeEnabled();
+  await skip.click();
+  await expect(undo).toBeVisible();
+  await expect(pageNumber(4)).toBeVisible();
+  await expect(submit).toBeEnabled();
+  await undo.click();
+  await expect(pageNumber(4)).toBeVisible();
+  await expect(submit).toBeDisabled();
+  await pane.getByRole('radio', { name: /Final choice/ }).check();
+  await expect(next).toBeDisabled();
+  await expect(submit).toBeEnabled();
+  await submit.click();
+  await expect(page.getByText('Continued after answers', { exact: true })).toBeVisible();
+});
