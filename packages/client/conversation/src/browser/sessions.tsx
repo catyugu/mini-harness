@@ -1,5 +1,5 @@
 import type { SessionSearchResult } from '@mini-harness/sessions/identity';
-import { Button, IconButton } from '@mini-harness/ui-components';
+import { Button } from '@mini-harness/ui-components';
 import type { TranslateNS } from '@mini-harness/ui-slots/browser/api';
 import type { SessionSummary } from '@mini-harness/conversation/stream';
 import { isRunning } from '@mini-harness/conversation/stream';
@@ -73,10 +73,10 @@ export function SessionTree({
           <li key={item.id}>
             <div className={'session-row ui-list-row' + (active ? ' active' : '')}>
               {children.has(item.id) && (
-                <IconButton
+                <Button
                   id={'tree-' + item.id}
                   label={t(open ? 'collapseItem' : 'expandItem', { name: item.title })}
-                  name="chevron"
+                  icon="chevron"
                   className="tree-button"
                   aria-expanded={open}
                   onClick={() => options.toggle(item.id)}
@@ -111,16 +111,16 @@ export function SessionTree({
                     <span className="ui-truncate">{title}</span>
                   </Button>
                   <div className="session-actions">
-                    <IconButton
+                    <Button
                       id={'rename-' + item.id}
                       label={t('renameItem', { name: item.title })}
-                      name="edit"
+                      icon="edit"
                       onClick={() => options.rename(item)}
                     />
-                    <IconButton
+                    <Button
                       id={'delete-' + item.id}
                       label={t('deleteItem', { name: item.title })}
-                      name="trash"
+                      icon="trash"
                       onClick={() => options.remove(item)}
                     />
                   </div>

@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { TranslateNS } from '@mini-harness/ui-slots/browser/api';
 import type { ProviderActions } from './administration.tsx';
-import { Button, Icon, IconButton } from '@mini-harness/ui-components';
+import { Button, Icon } from '@mini-harness/ui-components';
 import type { ProviderInfo, ProtocolInfo } from '@mini-harness/models/providers';
 import { ProviderEditor } from './provider-editor.tsx';
 
@@ -118,8 +118,8 @@ export function ProviderManager({
                   {t('edit')}
                 </Button>
                 {removable(provider) && (
-                  <IconButton
-                    name="trash"
+                  <Button
+                    icon="trash"
                     label={t('removeNamed', { name: provider.name })}
                     disabled={editing !== undefined || removing !== undefined}
                     onClick={() => void remove(provider)}

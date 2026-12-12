@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from 'react';
-import { FileTypeIcon, Icon, IconButton, MenuItemButton, OverflowActions } from '@mini-harness/ui-components';
+import { FileTypeIcon, Icon, Button, MenuItemButton, OverflowActions } from '@mini-harness/ui-components';
 import type { SlotViewProps, TranslateNS, PropsLocale } from '@mini-harness/ui-slots/browser/api';
 import type { Context } from 'mini-harness/cordis';
 import { createComposer, emptySuggestions, type Suggestions } from './composer.ts';
@@ -94,7 +94,7 @@ export function registerComposer(ctx: Context) {
     slots.bind(
       (_owner: SlotViewProps) => ({ openAttachments }),
       ({ openAttachments, t }) => (
-        <IconButton name="attach" label={t('attachFiles')} onClick={openAttachments} />
+        <Button icon="attach" label={t('attachFiles')} onClick={openAttachments} />
       ),
       'conversation',
     ),
@@ -104,12 +104,12 @@ export function registerComposer(ctx: Context) {
     'conversation.composer-submit',
     function SendButton({ disabled, label }) {
       return (
-        <IconButton
+        <Button
           id="send"
-          name="send"
+          icon="send"
           label={label}
           type="submit"
-          data-variant="primary"
+          variant="primary"
           disabled={disabled}
         />
       );
@@ -158,7 +158,7 @@ export function registerComposer(ctx: Context) {
             popup={target && target !== 'tab' ? 'dialog' : undefined}
             t={t}
           />
-          <IconButton name="close" label={t('removeFile', { name: file.name })} onClick={remove} />
+          <Button icon="close" label={t('removeFile', { name: file.name })} onClick={remove} />
         </div>
       );
     },
@@ -337,11 +337,11 @@ export function registerComposer(ctx: Context) {
                   {renderSlot('conversation.composer-primary', {})}
                 </div>
                 {showStop ? (
-                  <IconButton
+                  <Button
                     id="stop"
-                    name="stop"
+                    icon="stop"
                     label={t('stopResponse')}
-                    data-variant="primary"
+                    variant="primary"
                     disabled={run?.operation === 'cancel'}
                     onClick={() => {
                       if (!signal.aborted) cancel();

@@ -22,7 +22,7 @@ const setup = (ctx: Context) => {
             data-message-action="session-helper:copy"
             label={t('copyMessage')}
             successLabel={t('copied')}
-            name="copy"
+            icon="copy"
             signal={signal}
             failureLabel={formatError}
             run={run}
@@ -50,7 +50,7 @@ const setup = (ctx: Context) => {
             className="message-action"
             data-message-action="session-helper:edit"
             label={t('editMessage')}
-            name="edit"
+            icon="edit"
             signal={signal}
             failureLabel={formatError}
             run={run}
@@ -80,7 +80,7 @@ const setup = (ctx: Context) => {
             className="message-action"
             data-message-action="session-helper:fork"
             label={t('forkHere')}
-            name="git-branch"
+            icon="git-branch"
             signal={signal}
             failureLabel={formatError}
             run={run}

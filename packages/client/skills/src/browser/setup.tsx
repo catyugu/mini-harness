@@ -4,7 +4,7 @@ import { skillEndpoints } from '@mini-harness/skills/endpoints';
 import type { SlotViewProps } from '@mini-harness/ui-slots/browser/api';
 import { en, zh } from './locale.ts';
 import type { Context } from 'mini-harness/cordis';
-import { IconButton } from '@mini-harness/ui-components';
+import { Button } from '@mini-harness/ui-components';
 
 const setup = (ctx: Context) => {
   ctx.locale.register('skills', { en, zh });
@@ -64,8 +64,8 @@ const setup = (ctx: Context) => {
     function SkillPicker({ signal, useSelection, choose, t }) {
       const available = useSelection((value) => Boolean(value.workspaceId));
       return (
-        <IconButton
-          name="skills"
+        <Button
+          icon="skills"
           label={t('chooseSkill')}
           hidden={!available}
           onClick={() => {

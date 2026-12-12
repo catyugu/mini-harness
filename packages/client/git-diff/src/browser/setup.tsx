@@ -1,6 +1,6 @@
 import './style.css';
 import { isCanonicalWorkspacePath, normalizeWorkspacePath } from '@mini-harness/workspaces/path';
-import { Button, DiffBlock, FileTypeIcon, IconButton, type DiffPart } from '@mini-harness/ui-components';
+import { Button, DiffBlock, FileTypeIcon, type DiffPart } from '@mini-harness/ui-components';
 import { remoteCall } from '@mini-harness/ui-runtime/remote';
 import { createResourceProvider } from '@mini-harness/ui-runtime/resource';
 import { gitEndpoints } from '@mini-harness/git-diff/endpoints';
@@ -32,7 +32,7 @@ function Inspection<T>({
     <section>
       <header className="git-inspection-header">
         <strong>{title}</strong>
-        <IconButton label={t('refreshTitle', { title })} name="refresh" onClick={refresh} />
+        <Button label={t('refreshTitle', { title })} icon="refresh" onClick={refresh} />
       </header>
       <div aria-busy={result.pending || undefined}>{content}</div>
     </section>

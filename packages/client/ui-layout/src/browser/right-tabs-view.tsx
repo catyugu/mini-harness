@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef } from 'react';
-import { Button, Icon, IconButton } from '@mini-harness/ui-components';
+import { Button, Icon } from '@mini-harness/ui-components';
 import type { PanelView } from './right-tabs.ts';
 import type { PropsLocale, RenderSlot } from '@mini-harness/ui-slots/browser/api';
 type PanelProps = Pick<PropsLocale<'layout'>, 't' | 'text'> & {
@@ -111,9 +111,9 @@ export function RightTabsHeader({
                   },
                 )}
               </Button>
-              <IconButton
+              <Button
                 id={id + '-close'}
-                name="close"
+                icon="close"
                 label={t('closeTab', { title: text(title) })}
                 onClick={() => closeTab(id)}
               />
@@ -121,17 +121,17 @@ export function RightTabsHeader({
           );
         })}
       </div>
-      <IconButton
+      <Button
         id="inspectorHome"
-        name="plus"
+        icon="plus"
         label={t('panelHome')}
         hidden={!state.tabs.length}
         onClick={() => select()}
       />
-      <IconButton
+      <Button
         ref={close}
         id="inspectorClose"
-        name="close"
+        icon="close"
         label={t('closePanel')}
         onClick={() => closePanel()}
       />

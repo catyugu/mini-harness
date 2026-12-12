@@ -8,7 +8,7 @@ import {
   type ReactNode,
 } from 'react';
 import { bindPopover } from './popover.ts';
-import { IconButton } from './icon-view.tsx';
+import { Button } from './button-view.tsx';
 
 const ownSpace = (host: HTMLElement) => host;
 
@@ -127,8 +127,8 @@ export function OverflowActions({
       ref={ref}
     >
       {content}
-      <IconButton
-        name="ellipsis"
+      <Button
+        icon="ellipsis"
         label={label}
         className="ui-action-more"
         ref={more}

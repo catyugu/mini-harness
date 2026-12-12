@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
-import { IconButton } from './icon-view.tsx';
+import { Button } from './button-view.tsx';
 import { openModal } from './dialog.ts';
 
 export function ModalDialog({
@@ -31,7 +31,7 @@ export function ModalDialog({
     >
       <header className="ui-dialog-header">
         <h2>{title}</h2>
-        <IconButton name="close" label={closeLabel} onClick={() => ref.current!.close()} />
+        <Button icon="close" label={closeLabel} onClick={() => ref.current!.close()} />
       </header>
       <div className={bodyClassName ? 'ui-dialog-body ' + bodyClassName : 'ui-dialog-body'}>{children}</div>
     </dialog>

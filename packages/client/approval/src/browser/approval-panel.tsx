@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Button, IconButton } from '@mini-harness/ui-components';
+import { Button } from '@mini-harness/ui-components';
 import type { Context } from 'mini-harness/cordis';
 import type { CurrentSession } from '@mini-harness/client-conversation/browser/session-data';
 import { approvalChoices, type ApprovalChoice } from '@mini-harness/approval/shared';
@@ -117,8 +117,8 @@ export function approvalHeader(ctx: Context) {
           </div>
           {showStop && run && (
             <div className="ui-row approval-actions">
-              <IconButton
-                name="stop"
+              <Button
+                icon="stop"
                 label={t('stopResponse')}
                 disabled={run.operation === 'cancel'}
                 onClick={cancel}

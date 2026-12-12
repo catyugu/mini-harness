@@ -1,18 +1,23 @@
 @layer components {
+  .ui-button,
+  .icon-button,
+  .link-button {
+    border-radius: var(--control-radius);
+  }
+  .ui-button,
   .icon-button {
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    min-height: var(--control);
   }
   .icon-button,
   .link-button {
     border: 0;
     background: transparent;
-    border-radius: var(--control-radius);
   }
   .icon-button {
     min-width: var(--control);
-    min-height: var(--control);
     font-size: 18px;
     color: var(--muted);
   }
@@ -23,14 +28,9 @@
   }
 
   .ui-button {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
     gap: var(--space);
-    min-height: var(--control);
     padding: 5px 12px;
     border: 1px solid var(--border);
-    border-radius: var(--control-radius);
     background: var(--surface);
     font-size: var(--font-ui);
     line-height: var(--line-ui);

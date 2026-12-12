@@ -1,6 +1,6 @@
 import type { TranslateNS } from '@mini-harness/ui-slots/browser/api';
 import { useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
-import { Button, Icon, IconButton, ModalDialog, Switch } from '@mini-harness/ui-components';
+import { Button, Icon, ModalDialog, Switch } from '@mini-harness/ui-components';
 import { maxModelTokens, modelDefaults, type ProviderModelDefinition } from '@mini-harness/models/providers';
 
 interface Row {
@@ -202,13 +202,13 @@ function ModelRow({
           value={model.name}
           onChange={(event) => change({ name: event.currentTarget.value })}
         />
-        <IconButton
-          name="chevron"
+        <Button
+          icon="chevron"
           label={t('advancedModelSettings')}
           aria-expanded={expanded}
           onClick={() => setExpanded(!expanded)}
         />
-        <IconButton name="trash" label={t('removeModel')} onClick={remove} />
+        <Button icon="trash" label={t('removeModel')} onClick={remove} />
       </div>
       <div className="model-catalog-advanced ui-stack" hidden={!expanded}>
         <div className="model-catalog-grid">

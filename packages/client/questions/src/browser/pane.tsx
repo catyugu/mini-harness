@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Button, DisclosureRow, Icon, IconButton } from '@mini-harness/ui-components';
+import { Button, DisclosureRow, Icon } from '@mini-harness/ui-components';
 import { type QuestionBatch, callKey, maxCustomLength } from '@mini-harness/questions/questions';
 import type { Answer } from '@mini-harness/questions/schema';
 
@@ -206,16 +206,16 @@ export function QuestionPane({
         <footer className="question-footer ui-row ui-wrap">
           <div className="ui-row ui-wrap">
             <div className="question-navigation ui-row" hidden={single}>
-              <IconButton
-                name={{ path: 'm15 5-7 7 7 7' }}
+              <Button
+                icon={{ path: 'm15 5-7 7 7 7' }}
                 label={t('previousQuestion')}
                 data-size="compact"
                 disabled={page === 0}
                 onClick={() => update({ page: page - 1 })}
               />
               <span className="ui-meta">{t('page', { page: page + 1, count: questions.length })}</span>
-              <IconButton
-                name="chevron"
+              <Button
+                icon="chevron"
                 label={t('nextQuestion')}
                 data-size="compact"
                 disabled={page === questions.length - 1}

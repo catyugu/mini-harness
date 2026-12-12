@@ -1,7 +1,7 @@
 import './style.css';
 import { useLayoutEffect, useRef } from 'react';
 import { Service, type Context } from 'mini-harness/cordis';
-import { Button, openModal, Icon, IconButton } from '@mini-harness/ui-components';
+import { Button, openModal, Icon } from '@mini-harness/ui-components';
 import type { SlotViewProps } from '@mini-harness/ui-slots/browser/api';
 import { createNotifier } from '@mini-harness/ui-runtime/observable';
 import { SettingsSections } from './registry.ts';
@@ -105,9 +105,9 @@ function setup(ctx: Context) {
         >
           <header className="ui-dialog-header">
             <h2 id="settingsTitle">{t('settings')}</h2>
-            <IconButton
+            <Button
               id="settingsClose"
-              name="close"
+              icon="close"
               label={t('closeSettings')}
               onClick={() => dialog.current?.close()}
             />

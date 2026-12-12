@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState, type ComponentProps } from 'react';
-import { actionFeedbackMs } from './button-view.tsx';
-import { IconButton } from './icon-view.tsx';
+import { actionFeedbackMs, Button } from './button-view.tsx';
 
-type ActionButtonProps = Omit<ComponentProps<typeof IconButton>, 'onClick' | 'disabled'> & {
+type ActionButtonProps = Omit<Extract<ComponentProps<typeof Button>, { icon: unknown }>, 'onClick' | 'disabled'> & {
   successLabel?: string;
   run(): void | Promise<void>;
   signal: AbortSignal;
@@ -17,7 +16,7 @@ export function ActionButton({
   successLabel,
   failureLabel,
   report,
-  name,
+  icon,
   run,
   signal,
   ...props
@@ -30,10 +29,10 @@ export function ActionButton({
   if (feedback === 'success') currentLabel = successLabel ?? label;
   else if (feedback && failureLabel) currentLabel = failureLabel(feedback.error);
   return (
-    <IconButton
+    <Button
       {...props}
       label={currentLabel}
-      name={feedback === 'success' ? 'check' : name}
+      icon={feedback === 'success' ? 'check' : icon}
       disabled={pending}
       onClick={async () => {
         if (signal.aborted) return;

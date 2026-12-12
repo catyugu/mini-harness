@@ -11,7 +11,6 @@ import {
   ActionButton,
   Button,
   FileTypeIcon,
-  IconButton,
   ModalDialog,
   openModal,
 } from '@mini-harness/ui-components';
@@ -53,7 +52,7 @@ function FileActions({
     <>
       <ActionButton
         label={t('downloadFile')}
-        name="download"
+        icon="download"
         signal={signal}
         report={report}
         run={() => {
@@ -65,7 +64,7 @@ function FileActions({
         <ActionButton
           label={t('copyFile')}
           successLabel={t('copied')}
-          name="copy"
+          icon="copy"
           signal={signal}
           report={report}
           run={() => {
@@ -188,14 +187,14 @@ function SidebarView(props: PreviewProps) {
         <FileTypeIcon path={path} kind={data?.kind === 'directory' ? 'folder' : 'file'} />
         <span title={path}>{path}</span>
         {markdown && (
-          <IconButton
+          <Button
             label={t(showSource ? 'viewRendered' : 'viewSource')}
-            name={showSource ? 'eye' : 'code'}
+            icon={showSource ? 'eye' : 'code'}
             onClick={() => setShowSource(!showSource)}
           />
         )}
         {resource.kind === 'workspace' && (
-          <IconButton label={t('refreshFile')} name="refresh" onClick={refresh} />
+          <Button label={t('refreshFile')} icon="refresh" onClick={refresh} />
         )}
         {data && data.kind !== 'directory' && (
           <FileActions {...props} copy={data.kind === 'text'} report={setActionError} />
@@ -282,10 +281,10 @@ function MediaDialogView(props: PreviewProps & { close(): void }) {
           </Button>
         )}
         <FileActions {...props} report={setActionError} />
-        <IconButton
+        <Button
           data-initial-focus
           label={t('closePreview')}
-          name="close"
+          icon="close"
           onClick={() => ref.current!.close()}
         />
       </div>

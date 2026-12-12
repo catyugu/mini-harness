@@ -2,7 +2,7 @@ import './frame.css';
 import './responsive.css';
 import './panels.css';
 import { useLayoutEffect, useRef, type ComponentType, type CSSProperties } from 'react';
-import { Button, IconButton, ModalDialog, OverflowActions } from '@mini-harness/ui-components';
+import { Button, ModalDialog, OverflowActions } from '@mini-harness/ui-components';
 import type { LocalizedText } from '@mini-harness/plugin-api/descriptor';
 import type { PropsLocale, SlotViewProps } from '@mini-harness/ui-slots/browser/api';
 import { en, zh } from './locale.ts';
@@ -315,9 +315,9 @@ function setup(ctx: Context) {
                 <img src="/logo.svg" width="28" height="28" alt="" />
                 <span>mini-harness</span>
               </div>
-              <IconButton
+              <Button
                 id="sidebarClose"
-                name="close"
+                icon="close"
                 label={t('closeNavigation')}
                 hidden={!frame.mobile}
                 onClick={() => closeDrawer()}
@@ -341,9 +341,9 @@ function setup(ctx: Context) {
           />
           <main className="main" id="main" inert={frame.modal !== undefined}>
             <header className="topbar">
-              <IconButton
+              <Button
                 id="sidebarOpen"
-                name="menu"
+                icon="menu"
                 label={t('toggleNavigation')}
                 aria-controls="sidebar"
                 aria-expanded={frame.mobile ? frame.drawer : frame.desktopSidebar}
@@ -372,9 +372,9 @@ function setup(ctx: Context) {
                   )}
                 </div>
               </div>
-              <IconButton
+              <Button
                 id="inspectorOpen"
-                name="panel-right"
+                icon="panel-right"
                 label={t('openPanel')}
                 aria-controls="inspector"
                 aria-expanded={frame.panelOpen}

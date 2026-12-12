@@ -9,7 +9,6 @@ import type { ClientSessions } from './session-data/api.ts';
 import {
   Button,
   Icon,
-  IconButton,
   Menu,
   MenuItemButton,
   usePopover,
@@ -45,12 +44,12 @@ function WorkspaceActions({
   const rename = useRef<HTMLButtonElement>(null);
   return (
     <div className="workspace-actions">
-      <IconButton
+      <Button
         id={'workspace-more-' + record.id}
         ref={anchor.trigger}
         className="workspace-more"
         label={t('actionsFor', { name: record.name })}
-        name="ellipsis"
+        icon="ellipsis"
         aria-haspopup="menu"
         aria-expanded={false}
         onClick={() => {
@@ -61,10 +60,10 @@ function WorkspaceActions({
           }
         }}
       />
-      <IconButton
+      <Button
         id={'workspace-new-' + record.id}
         label={t('newIn', { name: record.name })}
-        name="new-chat"
+        icon="new-chat"
         onClick={() => {
           anchor.hide();
           create();
@@ -474,9 +473,9 @@ export function sessionNavigation(ctx: Context) {
                   }}
                   onDragEnd={() => setDrag(undefined)}
                 >
-                  <IconButton
+                  <Button
                     id={'workspace-toggle-' + id}
-                    name="triangle"
+                    icon="triangle"
                     className="tree-button"
                     label={t(open ? 'collapseWorkspace' : 'expandWorkspace', { name })}
                     aria-expanded={open}
@@ -535,24 +534,24 @@ export function sessionNavigation(ctx: Context) {
             <div className="sidebar-caption">
               <span>{t('workspaces')}</span>
               <div id="workspaceActions">
-                <IconButton
+                <Button
                   ref={searchToggle}
                   id="searchToggle"
-                  name="search"
+                  icon="search"
                   label={t('searchConversations')}
                   aria-controls="sessionSearch"
                   aria-expanded={searching}
                   onClick={toggleSearch}
                 />
-                <IconButton
+                <Button
                   id="selectMode"
-                  name="list-checks"
+                  icon="list-checks"
                   label={t('selectConversations')}
                   aria-pressed={Boolean(selection)}
                   onClick={() => setSelection(selection ? undefined : new Set())}
                 />
-                <IconButton
-                  name="plus"
+                <Button
+                  icon="plus"
                   label={t('addWorkspace')}
                   onClick={() => {
                     if (signal.aborted) return;

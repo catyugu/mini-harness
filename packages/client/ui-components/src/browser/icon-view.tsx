@@ -1,5 +1,4 @@
 import type { PluginIcon } from '@mini-harness/plugin-api/descriptor';
-import type { ComponentProps } from 'react';
 import { iconGeometry } from './icons.ts';
 
 export function Icon({ name = 'plugin', className }: { name?: PluginIcon; className?: string }) {
@@ -24,28 +23,5 @@ export function Icon({ name = 'plugin', className }: { name?: PluginIcon; classN
         stroke={value.filled ? 'none' : undefined}
       />
     </svg>
-  );
-}
-
-export function IconButton({
-  name,
-  label,
-  className,
-  title = label,
-  ...props
-}: Omit<ComponentProps<'button'>, 'children' | 'name'> & {
-  name: PluginIcon;
-  label: string;
-}) {
-  return (
-    <button
-      type="button"
-      {...props}
-      aria-label={label}
-      title={title}
-      className={className ? 'icon-button ' + className : 'icon-button'}
-    >
-      <Icon name={name} />
-    </button>
   );
 }

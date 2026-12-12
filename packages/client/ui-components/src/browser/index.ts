@@ -1,5 +1,5 @@
 export { Button, actionFeedbackMs } from './button-view.tsx';
-export { Icon, IconButton } from './icon-view.tsx';
+export { Icon } from './icon-view.tsx';
 export { ConfigurationForm } from './config-form.tsx';
 export { ChoicePicker } from './choice-view.tsx';
 export { usePopover } from './use-popover.ts';

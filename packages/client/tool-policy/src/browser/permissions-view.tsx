@@ -1,6 +1,6 @@
 import { useLayoutEffect, useState } from 'react';
 import type { Context } from 'mini-harness/cordis';
-import { IconButton, usePopover, type FloatingOptions } from '@mini-harness/ui-components';
+import { Button, usePopover, type FloatingOptions } from '@mini-harness/ui-components';
 import type { ConversationPermission } from '@mini-harness/tool-policy/permissions';
 import type { SlotViewProps } from '@mini-harness/ui-slots/browser/api';
 
@@ -28,9 +28,9 @@ export function registerPermissionsView(ctx: Context) {
       }, [current]);
       return (
         <div>
-          <IconButton
+          <Button
             id="permissionSelect"
-            name={current === 'normal' ? 'unlock' : 'lock'}
+            icon={current === 'normal' ? 'unlock' : 'lock'}
             ref={trigger}
             aria-haspopup="listbox"
             aria-expanded={false}

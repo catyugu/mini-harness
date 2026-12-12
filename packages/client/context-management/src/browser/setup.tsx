@@ -8,7 +8,7 @@ import type {
   RecordViewProps,
 } from '@mini-harness/client-conversation/browser/history-api';
 import type { SlotViewProps, TranslateNS } from '@mini-harness/ui-slots/browser/api';
-import { DisclosureRow, IconButton, usePopover, type FloatingOptions } from '@mini-harness/ui-components';
+import { DisclosureRow, Button, usePopover, type FloatingOptions } from '@mini-harness/ui-components';
 import { remoteCall } from '@mini-harness/ui-runtime/remote';
 import { createResourceProvider } from '@mini-harness/ui-runtime/resource';
 import { createNotifier } from '@mini-harness/ui-runtime/observable';
@@ -314,9 +314,9 @@ function mountStats(ctx: Context, defaults: () => ContextSettings) {
       const disabled = Boolean(id && !state) || status === 'loading' || submitting;
       return (
         <div>
-          <IconButton
+          <Button
             ref={trigger}
-            name="settings"
+            icon="settings"
             label={t('contextSettings')}
             disabled={disabled}
             onClick={() => (isOpen() ? hide() : show())}

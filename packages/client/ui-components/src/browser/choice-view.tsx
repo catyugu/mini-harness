@@ -70,9 +70,9 @@ export function ChoicePicker<T extends string | null>({
           <Icon name="chevron" />
         </Button>
       ) : (
-        <button className="icon-button" type="button" {...triggerEvents}>
+        <Button variant="toolbar" {...triggerEvents}>
           {triggerContent}
-        </button>
+        </Button>
       )}
       <Menu ref={panel} id={id} role="listbox" aria-label={label}>
         {choices.map((item, i) => (
