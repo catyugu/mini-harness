@@ -54,7 +54,6 @@ export function ContextSettingsForm({
         <label className="ui-field ui-field-compact">
           <span>{t('autoCompact')}</span>
           <Switch
-            name="autoCompact"
             label={t('autoCompact')}
             checked={draft.autoCompact}
             onChange={(autoCompact) => setDraft({ ...draft, autoCompact })}

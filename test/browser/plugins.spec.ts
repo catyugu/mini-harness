@@ -167,7 +167,9 @@ export function apply(ctx) {
   await expect(general).toBeFocused();
   await expect.poll(occurrences).toEqual({ acquired: 5, released: 5, subscribed: 0 });
   await dialog.getByRole('button', { name: '关闭设置' }).click();
-  await toggle.check();
+  await expect(toggle).not.toBeChecked();
+  await toggle.click();
+  await expect(toggle).toBeChecked();
   await openExample.click();
   await expect(dialog.getByRole('textbox', { name: '显示名称' })).toHaveValue('Accepted name');
   await expect.poll(occurrences).toEqual({ acquired: 1, released: 0, subscribed: 1 });
@@ -249,7 +251,8 @@ export function apply(ctx) {
   await openApp(page, host);
   await page.getByRole('button', { name: 'Browse plugins' }).click();
   const control = page.getByRole('switch', { name: 'Retry Ui' });
-  await control.check();
+  await expect(control).not.toBeChecked();
+  await control.click();
   await expect(page.getByText('Saved on the server. Browser plugins failed: retry-ui')).toBeVisible();
   await expect(control).toBeChecked();
   await expect(
@@ -269,7 +272,8 @@ export function apply(ctx) {
   const dependent = page.getByRole('button', { name: 'Depends on Recovered UI' });
   await expect(dependent).toBeVisible();
   await page.getByRole('button', { name: 'Browse plugins' }).click();
-  await control.uncheck();
+  await control.click();
+  await expect(control).not.toBeChecked();
   await expect(dependent).toHaveCount(0);
   await expect(page.locator('body')).toHaveAttribute('data-retry-dependent', 'released first');
 });

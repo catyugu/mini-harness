@@ -15,7 +15,7 @@
   .markdown .markdown-link-with-icon:is(:hover, :focus-visible) {
     text-decoration: underline;
   }
-  .markdown-link-with-icon > .file-type-icon {
+  .markdown-file-icon {
     width: 1em;
     height: 1em;
     margin-inline-end: 0.2em;

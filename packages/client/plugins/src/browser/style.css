@@ -86,9 +86,6 @@
   width: 20px;
   height: 20px;
 }
-.catalog-row > .toggle {
-  margin-inline: 0;
-}
 .catalog-back.ui-button {
   padding: 4px 2px;
   gap: 6px;
@@ -147,7 +144,4 @@
   font-size: var(--font-meta);
   line-height: 1.4;
   margin-top: 3px;
-}
-.builtin-row > input {
-  flex-shrink: 0;
 }

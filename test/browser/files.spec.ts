@@ -61,12 +61,12 @@ test('workspace previews follow relative links and restore canonical tabs', asyn
   await folder.press('Enter');
   await expect(nested).toHaveAttribute('aria-expanded', 'true');
   await expect(child).toBeVisible();
-  const artwork = guideEntry.locator('img.file-type-icon');
+  const artwork = guideEntry.locator('img[data-file-type-icon]');
   await expect(artwork).toHaveAttribute('src', /\/markdown\.svg$/);
   await expect.poll(() => artwork.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
   await guideEntry.click();
   const guide = panel.getByRole('tab', { name: 'guide.md', exact: true });
-  await expect(guide.locator('img.file-type-icon')).toHaveAttribute('src', /\/markdown\.svg$/);
+  await expect(guide.locator('img[data-file-type-icon]')).toHaveAttribute('src', /\/markdown\.svg$/);
   const preview = panel.getByRole('tabpanel', { name: 'guide.md' });
   await expect(preview.getByRole('heading', { name: 'Guide' })).toBeVisible();
   await expect(preview.locator('[data-path-label]')).toHaveAttribute('title', 'docs/guide.md');
@@ -88,7 +88,7 @@ test('workspace previews follow relative links and restore canonical tabs', asyn
   await expect(preview.locator('.file-preview')).toContainText('[Sibling](./detail%20file.txt)');
   await preview.getByRole('button', { name: 'View rendered', exact: true }).click();
   const sibling = preview.getByRole('link', { name: 'Sibling' });
-  const linkIcon = sibling.locator('img.file-type-icon');
+  const linkIcon = sibling.locator('img[data-file-type-icon]');
   await expect(linkIcon).toHaveAttribute('src', /\/text\.svg$/);
   await expect.poll(() => linkIcon.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
   await sibling.click();

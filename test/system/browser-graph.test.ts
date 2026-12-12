@@ -27,6 +27,8 @@ test('the composed browser graph serves its runtime dependencies and excludes se
       'disclosure.css',
       'actions.css',
       'code.css',
+      'switch.module.css',
+      'file-type-icon.module.css',
       'state-dot.module.css',
       'path-label.module.css',
     ],

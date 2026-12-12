@@ -298,7 +298,9 @@ function markdownFragment(
     const path = linkPath?.(link.getAttribute('href')!);
     if (path) {
       link.classList.add('markdown-link-with-icon');
-      link.prepend(fileTypeIcon(path));
+      const icon = fileTypeIcon(path);
+      icon.classList.add('markdown-file-icon');
+      link.prepend(icon);
     }
   }
   for (const table of fragment.querySelectorAll('table')) {

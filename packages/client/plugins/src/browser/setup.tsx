@@ -40,7 +40,6 @@ function Toggle({
 }) {
   return (
     <Switch
-      name={plugin.id}
       label={title}
       aria-busy={pending?.id === plugin.id || undefined}
       disabled={Boolean(pending)}

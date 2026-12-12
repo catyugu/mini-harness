@@ -58,7 +58,9 @@ test('settings apply theme and context defaults and restore them after reload', 
   await settingsSection(page, 'Context').click();
   await expect(threshold).toHaveValue('80');
   await threshold.fill('90');
-  await autoCompact.uncheck();
+  await expect(autoCompact).toBeChecked();
+  await autoCompact.click();
+  await expect(autoCompact).not.toBeChecked();
   await summary.click();
   await page.keyboard.press('Escape');
   await expect(dialog).toBeVisible();

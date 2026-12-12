@@ -565,7 +565,7 @@ button.file-card:hover {
   cursor: pointer;
   overflow-wrap: anywhere;
 }
-.file-reference > .file-type-icon {
+.file-reference-icon {
   width: 1em;
   height: 1em;
   margin-inline-end: 0.2em;

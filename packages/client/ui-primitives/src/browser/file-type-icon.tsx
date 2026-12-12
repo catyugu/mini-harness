@@ -1,3 +1,5 @@
+import css from './file-type-icon.module.css';
+
 const extensions = {
   text: 'txt text rst log',
   markdown: 'md markdown mdx',
@@ -85,7 +87,8 @@ export function FileTypeIcon({
   return (
     <img
       src={fileTypeIconUrl(path, kind)}
-      className={className ? 'file-type-icon ' + className : 'file-type-icon'}
+      className={className ? `${css.icon} ${className}` : css.icon}
+      data-file-type-icon
       width={size}
       height={size}
       alt=""
@@ -98,7 +101,8 @@ export function FileTypeIcon({
 export function fileTypeIcon(path: string, kind: EntryKind = 'file', size = 16) {
   const image = document.createElement('img');
   image.src = fileTypeIconUrl(path, kind);
-  image.className = 'file-type-icon';
+  image.className = css.icon;
+  image.dataset.fileTypeIcon = '';
   image.width = size;
   image.height = size;
   image.alt = '';

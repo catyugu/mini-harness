@@ -1,25 +1,24 @@
 import type { ComponentProps } from 'react';
+import css from './switch.module.css';
 
-type SwitchProps = Omit<
-  ComponentProps<'input'>,
-  'type' | 'role' | 'checked' | 'defaultChecked' | 'onChange' | 'aria-label'
-> & {
+type SwitchProps = Omit<ComponentProps<'button'>, 'type' | 'role' | 'aria-checked' | 'aria-label' | 'onClick' | 'children'> & {
   label: string;
   checked: boolean;
   onChange(checked: boolean): void;
 };
 
-/** A controlled switch with native checkbox, keyboard and form semantics. */
 export function Switch({ label, checked, onChange, className, ...props }: SwitchProps) {
   return (
-    <input
+    <button
       {...props}
-      type="checkbox"
+      type="button"
       role="switch"
       aria-label={label}
-      className={className ? 'toggle ' + className : 'toggle'}
-      checked={checked}
-      onChange={({ currentTarget }) => onChange(currentTarget.checked)}
-    />
+      aria-checked={checked}
+      className={className ? `${css.switch} ${className}` : css.switch}
+      onClick={() => onChange(!checked)}
+    >
+      <span className={css.thumb} />
+    </button>
   );
 }
