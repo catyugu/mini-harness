@@ -7,7 +7,7 @@ import {
   openApp,
 } from '../support/browser.ts';
 
-test('settings apply theme and context defaults and restore them after reload', async ({ page, launch }) => {
+test('settings and plugin configuration have distinct entries and persist changes', async ({ page, launch }) => {
   const { host, paths } = await launch();
   const viewport = { width: 320, height: 568 };
   await page.setViewportSize(viewport);
@@ -46,17 +46,31 @@ test('settings apply theme and context defaults and restore them after reload', 
   await expect(dialog).toBeVisible();
   await dialog.getByRole('button', { name: 'All settings' }).click();
   await expect(settingsSection(page, 'General')).toBeFocused();
-  await settingsSection(page, 'Context').click();
-  const autoCompact = dialog.getByRole('switch', { name: 'Auto compaction' });
-  const threshold = dialog.getByRole('spinbutton', { name: 'Trigger threshold (%)' });
-  const summary = dialog.getByRole('combobox', { name: 'Summary model', exact: true });
+  await expect(settingsSection(page, 'Context')).toHaveCount(0);
+  await expect(settingsSection(page, 'Model')).toBeVisible();
+  await expect(settingsSection(page, 'Built-in plugins')).toBeVisible();
+  await close.click();
+  const catalog = page.locator('#pluginCatalog');
+  const context = catalog.locator('button[data-plugin-row="context-management"]');
+  const allPlugins = catalog.getByRole('button', { name: 'All plugins', exact: true });
+  const openContext = async () => {
+    await page.getByRole('button', { name: 'Toggle navigation' }).click();
+    await page.getByRole('button', { name: 'Browse plugins', exact: true }).click();
+    await expect(context).toBeVisible();
+    for (const id of ['settings', 'model-admin', 'plugins']) {
+      await expect(catalog.locator('button[data-plugin-row="' + id + '"]')).toHaveCount(0);
+    }
+    await context.click();
+  };
+  await openContext();
+  const autoCompact = catalog.getByRole('switch', { name: 'Auto compaction' });
+  const threshold = catalog.getByRole('spinbutton', { name: 'Trigger threshold (%)' });
+  const summary = catalog.getByRole('combobox', { name: 'Summary model', exact: true });
   await expect(threshold).toHaveValue('80');
   await threshold.fill('95');
-  await dialog.getByRole('button', { name: 'All settings' }).click();
-  await settingsSection(page, 'General').click();
+  await allPlugins.click();
   await expect(threshold).toHaveCount(0);
-  await dialog.getByRole('button', { name: 'All settings' }).click();
-  await settingsSection(page, 'Context').click();
+  await context.click();
   await expect(threshold).toHaveValue('80');
   await threshold.fill('90');
   await expect(autoCompact).toBeChecked();
@@ -65,9 +79,9 @@ test('settings apply theme and context defaults and restore them after reload', 
   await expect(summary).toHaveValue('null');
   await summary.selectOption(JSON.stringify({ provider: 'local-mock', id: 'mock-model' }));
   await expect(summary).toHaveValue(JSON.stringify({ provider: 'local-mock', id: 'mock-model' }));
-  const apply = dialog.getByRole('button', { name: 'Apply', exact: true });
+  const apply = catalog.getByRole('button', { name: 'Apply', exact: true });
   await apply.click();
-  await expect(dialog.getByRole('status').filter({ hasText: /^Saved$/ })).toBeVisible();
+  await expect(catalog.getByRole('status').filter({ hasText: /^Saved$/ })).toBeVisible();
   await expect(apply).toBeDisabled();
   expect(readWebProfile(paths).configuration('context-management')).toMatchObject({
     autoCompact: false,
@@ -77,12 +91,11 @@ test('settings apply theme and context defaults and restore them after reload', 
 
   await page.reload();
   await expect(page.locator('html')).toHaveCSS('color-scheme', 'light');
-  await openSettings();
-  await settingsSection(page, 'Context').click();
+  await openContext();
   await expect(autoCompact).not.toBeChecked();
   await expect(threshold).toHaveValue('90');
   await expect(summary).toHaveValue(JSON.stringify({ provider: 'local-mock', id: 'mock-model' }));
-  await dialog.getByRole('button', { name: 'Restore inherited' }).click();
+  await catalog.getByRole('button', { name: 'Restore inherited' }).click();
   await expect(autoCompact).toBeChecked();
   await expect(threshold).toHaveValue('80');
   await expect(summary).toHaveValue('null');
@@ -115,13 +128,12 @@ test('settings apply theme and context defaults and restore them after reload', 
   await expect(threshold).toHaveAttribute('data-draft-identity', 'retained');
   await expect(apply).toBeEnabled();
   await apply.click();
-  await expect(dialog.getByRole('status').filter({ hasText: 'This item changed' })).toBeVisible();
+  await expect(catalog.getByRole('status').filter({ hasText: 'This item changed' })).toBeVisible();
   await expect(threshold).toHaveValue('95');
   expect(readWebProfile(paths).configuration('context-management').triggerRatio).toBe(0.85);
-  await dialog.getByRole('button', { name: 'Close settings' }).click();
-  await expect(dialog).toHaveCount(0);
-  await openSettings();
-  await settingsSection(page, 'Context').click();
+  await allPlugins.click();
+  await expect(threshold).toHaveCount(0);
+  await context.click();
   await expect(threshold).toHaveValue('85');
 });
 
@@ -129,8 +141,8 @@ test('primary settings actions preserve their colors on hover in both themes', a
   const { host } = await launch();
   await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
   await openApp(page, host);
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
-  await settingsSection(page, 'Context').click();
+  await page.getByRole('button', { name: 'Browse plugins', exact: true }).click();
+  await page.locator('button[data-plugin-row="context-management"]').click();
   const apply = page.getByRole('button', { name: 'Apply', exact: true });
   await expect(apply).toBeDisabled();
   await page.getByRole('spinbutton', { name: 'Trigger threshold (%)' }).fill('85');

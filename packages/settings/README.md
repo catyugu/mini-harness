@@ -20,7 +20,7 @@ Create a registration-owned `SettingsFormModel` over that accepted source and th
 
 Settings pages contribute to the `settings.section` list with a stable `id`, localized `label`, optional `order` and optional icon metadata. Settings projects navigation from the selected slot entries and locale revision. The `settings.section.view` Factory renders the matching entry and supplies the surface's `close()` action. The dialog mounts its active page only. Switching pages or closing settings releases page resources and discards local unsaved edits. Locale changes retain the active page and its draft.
 
-General preferences contribute to the General page's `settings.general.item` list. Per-Entry configuration views contribute to the keyed `settings.plugin` slot under the Entry ID. Where an Entry has no dedicated configuration view, its Plugins detail uses the same section Factory for pages contributed by that Entry. Cordis owns registration lifetime, and the renderer isolates failed views.
+General preferences contribute to the General page's `settings.general.item` list. Per-Entry configuration views contribute to the keyed `settings.plugin` slot under the Entry ID. The Plugins catalog displays built-in configuration only for entries with an explicit `settings.plugin` contribution; Settings sections are not configuration views. Cordis owns registration lifetime, and the renderer isolates failed views.
 
 ## Language preference
 
