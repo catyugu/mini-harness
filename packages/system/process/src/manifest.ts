@@ -1,4 +1,4 @@
-import type { Plugin } from 'mini-harness/cordis';
+import type { Plugin } from '@catyugu/mini-harness/cordis';
 import type { ProcessPort } from './api.ts';
 import { startProcess } from './executor.ts';
 import { startTerminal } from './terminal.ts';

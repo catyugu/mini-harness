@@ -1,4 +1,4 @@
-import { Context } from 'mini-harness/cordis';
+import { Context } from '@catyugu/mini-harness/cordis';
 
 /** Opaque, identity-compared runtime scope. Scope routing is not an access boundary. */
 export type ScopeKey = object;

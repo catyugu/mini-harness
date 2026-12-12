@@ -1,6 +1,6 @@
 {
   "meta": {
-    "mini-harness/plugins/transport-runtime": {
+    "@catyugu/mini-harness/plugins/transport-runtime": {
       "title": "Transport",
       "description": "Notify the browser when server data changes."
     }

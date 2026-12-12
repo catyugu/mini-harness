@@ -1,6 +1,6 @@
 {
   "meta": {
-    "mini-harness/plugins/session-fs": {
+    "@catyugu/mini-harness/plugins/session-fs": {
       "title": "Session FS",
       "description": "Local storage for conversation history and uploads"
     }

@@ -12,7 +12,7 @@ export interface PluginSecrets {
   remove(name: string): void;
 }
 
-declare module 'mini-harness/cordis' {
+declare module '@catyugu/mini-harness/cordis' {
   interface Context {
     harnessCredentials: CredentialDocument;
     harnessPluginData: PluginData;

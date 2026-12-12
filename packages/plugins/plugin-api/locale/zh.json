@@ -1,10 +1,10 @@
 {
   "meta": {
-    "mini-harness/plugins/plugin-data": {
+    "@catyugu/mini-harness/plugins/plugin-data": {
       "title": "插件数据",
       "description": "存储插件拥有的状态与密钥。"
     },
-    "mini-harness/plugins/profile-scopes": {
+    "@catyugu/mini-harness/plugins/profile-scopes": {
       "title": "配置作用域",
       "description": "提供限定作用域的插件绑定与应用资源。"
     }

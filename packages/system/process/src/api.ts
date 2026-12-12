@@ -50,7 +50,7 @@ export interface ProcessPort {
   startTerminal?(command: ProcessLaunch, signal?: AbortSignal): RunningTerminal;
 }
 
-declare module 'mini-harness/cordis' {
+declare module '@catyugu/mini-harness/cordis' {
   interface Context {
     harnessProcess: ProcessPort;
   }

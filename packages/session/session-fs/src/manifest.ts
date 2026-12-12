@@ -1,4 +1,4 @@
-import type { Plugin } from 'mini-harness/cordis';
+import type { Plugin } from '@catyugu/mini-harness/cordis';
 import { SessionFS } from './persistence.ts';
 
 const plugin: Plugin.Object = {

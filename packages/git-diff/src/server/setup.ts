@@ -1,6 +1,6 @@
 import { gitEndpoints as endpoints } from '../shared/endpoints.ts';
 import type {} from '@mini-harness/workspaces/api';
-import type { Context } from 'mini-harness/cordis';
+import type { Context } from '@catyugu/mini-harness/cordis';
 import { GitInspection } from './git.ts';
 
 export function setup(ctx: Context) {

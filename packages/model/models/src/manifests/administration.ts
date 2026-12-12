@@ -1,4 +1,4 @@
-import type { Plugin } from 'mini-harness/cordis';
+import type { Plugin } from '@catyugu/mini-harness/cordis';
 import { setupAdministration } from '../server/administration.ts';
 
 export default {

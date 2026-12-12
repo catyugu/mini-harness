@@ -1,4 +1,4 @@
-import type { Context } from 'mini-harness/cordis';
+import type { Context } from '@catyugu/mini-harness/cordis';
 import { entryFiber } from '@mini-harness/plugin-api/plugin-configuration';
 
 export type Transform<Value, Input> = (

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { Context } from 'mini-harness/cordis';
+import { Context } from '@catyugu/mini-harness/cordis';
 import { createResourceProvider } from '../src/browser/resource.ts';
 import { createNotifier } from '../src/browser/observable.ts';
 

@@ -1,4 +1,4 @@
-import type { Context } from 'mini-harness/cordis';
+import type { Context } from '@catyugu/mini-harness/cordis';
 import type {} from '@mini-harness/client-conversation/browser/composer-api';
 import { useState } from 'react';
 import { Button, Menu } from '@mini-harness/ui-primitives';

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { Context } from 'mini-harness/cordis';
+import type { Context } from '@catyugu/mini-harness/cordis';
 import { Button, Menu } from '@mini-harness/ui-primitives';
 import type { ConversationPermission } from '@mini-harness/tool-policy/permissions';
 

@@ -17,7 +17,7 @@ test('controlled menus, tooltips and modals retain native action identity and fo
         `
 import { jsx, jsxs } from 'react/jsx-runtime';
 import { useRef, useState } from 'react';
-import { Button, Input, Menu, MenuItemButton, Modal, Tooltip } from 'mini-harness/ui-primitives';
+import { Button, Input, Menu, MenuItemButton, Modal, Tooltip } from '@catyugu/mini-harness/ui-primitives';
 export const inject = ['miniSlots'];
 export function apply(ctx) {
   ctx.miniSlots.inject('dialog.root', () => ctx.miniSlots.register({ name: 'dialog.root', id: 'primitive-fixture' }, function Fixture() {

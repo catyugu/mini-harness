@@ -2,7 +2,7 @@ import { scopeComposition, scopeDeclarations } from '../support/profile.ts';
 import { toolRecords, conversationHistory, sendRun } from '../support/runs.ts';
 import { runTool } from '@mini-harness/tools/execution';
 import { expectPresent } from '../support/required.ts';
-import { Context } from 'mini-harness/cordis';
+import { Context } from '@catyugu/mini-harness/cordis';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -37,7 +37,7 @@ test('configured scopes share application resource owners', async (t) => {
         scopeComposition({
           [address]: {
             isolate: { [service]: true },
-            config: [{ id: 'duplicate', name: 'mini-harness/plugins/' + name, disabled: false }],
+            config: [{ id: 'duplicate', name: '@catyugu/mini-harness/plugins/' + name, disabled: false }],
           },
         }),
       ]),
@@ -154,7 +154,7 @@ test('scoped plugins inherit services and contributions and release their own re
     `
 export const provide = ["exampleGreeting"];
 export const inject = ["harnessSessions","harnessWorkspaces","harnessRoutes","harnessPluginData","harnessTools"];
-import { scopeOf } from 'mini-harness/scopes';
+import { scopeOf } from '@catyugu/mini-harness/scopes';
 import { appendFileSync } from 'node:fs';
 export const apply = (ctx, config) => {
       if (config.fail) throw new Error('Scoped setup failed');
@@ -615,7 +615,7 @@ test('scoped model catalogs govern explicit runs and inherited or model-selected
     'scoped-models',
     {},
     `
-import { resolveThinking } from 'mini-harness/llm/selection';
+import { resolveThinking } from '@catyugu/mini-harness/llm/selection';
 export const inject = ["harnessModels"];
 export const provide = ["harnessModelSelection"];
 export const apply = (ctx) => {
@@ -679,7 +679,7 @@ export const apply = (ctx) => {
         ['session:' + parent.id]: {
           isolate: { harnessModels: true, harnessModelSelection: true },
           config: [
-            { id: 'scoped-model-runtime', name: 'mini-harness/plugins/llm', disabled: false },
+            { id: 'scoped-model-runtime', name: '@catyugu/mini-harness/plugins/llm', disabled: false },
             { id: 'scoped-models', name: '../../plugins/scoped-models/plugin.js', disabled: false },
           ],
         },
@@ -839,8 +839,8 @@ export function apply(ctx) {
         [`workspace:${workspace}`]: {
           isolate: { harnessTools: true, harnessPrompt: true },
           config: [
-            { id: 'scoped-tools', name: 'mini-harness/plugins/tools', disabled: false },
-            { id: 'scoped-prompt', name: 'mini-harness/plugins/agent-prompt', disabled: false },
+            { id: 'scoped-tools', name: '@catyugu/mini-harness/plugins/tools', disabled: false },
+            { id: 'scoped-prompt', name: '@catyugu/mini-harness/plugins/agent-prompt', disabled: false },
           ],
         },
       }),

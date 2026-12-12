@@ -1,10 +1,10 @@
 {
   "meta": {
-    "mini-harness/plugins/workspaces": {
+    "@catyugu/mini-harness/plugins/workspaces": {
       "title": "工作区",
       "description": "管理工作区身份与目录。"
     },
-    "mini-harness/plugins/workspaces-web": {
+    "@catyugu/mini-harness/plugins/workspaces-web": {
       "title": "工作区 API",
       "description": "提供工作区列表与目录操作接口。"
     }

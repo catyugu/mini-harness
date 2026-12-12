@@ -1,4 +1,4 @@
-import type { Context } from 'mini-harness/cordis';
+import type { Context } from '@catyugu/mini-harness/cordis';
 import { Type } from 'typebox';
 import { DomainError } from '@mini-harness/platform/errors';
 import { defineTool } from '@mini-harness/tools/api';

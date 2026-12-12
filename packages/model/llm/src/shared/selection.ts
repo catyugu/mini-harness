@@ -82,7 +82,7 @@ export function prepareModelMessages(
   });
 }
 
-declare module 'mini-harness/cordis' {
+declare module '@catyugu/mini-harness/cordis' {
   interface Context {
     harnessModelPreference: ModelPreference;
     harnessModelSelection: ModelSelectionPolicy;

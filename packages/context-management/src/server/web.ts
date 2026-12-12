@@ -1,5 +1,5 @@
 import { contextEndpoints as endpoints } from '../shared/endpoints.ts';
-import type { Context, Plugin } from 'mini-harness/cordis';
+import type { Context, Plugin } from '@catyugu/mini-harness/cordis';
 import type { RoutePort } from '@mini-harness/transport/routes';
 
 export default {

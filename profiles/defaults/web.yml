@@ -1,4 +1,4 @@
 bundles:
-  - mini-harness/profiles/base.patch.yml
-  - mini-harness/profiles/web.patch.yml
+  - '@catyugu/mini-harness/profiles/base.patch.yml'
+  - '@catyugu/mini-harness/profiles/web.patch.yml'
 detached: true

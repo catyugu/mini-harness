@@ -1,6 +1,6 @@
 {
   "meta": {
-    "mini-harness/plugins/agent": {
+    "@catyugu/mini-harness/plugins/agent": {
       "title": "智能体",
       "description": "运行模型与工具执行循环。"
     }

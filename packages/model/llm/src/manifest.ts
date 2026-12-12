@@ -1,4 +1,4 @@
-import { Service, type Context, type Plugin } from 'mini-harness/cordis';
+import { Service, type Context, type Plugin } from '@catyugu/mini-harness/cordis';
 import { rankScoped, sameRank, scopeOf, type ScopeKey } from '@mini-harness/plugin-api/scopes';
 import {
   ModelStreamError,

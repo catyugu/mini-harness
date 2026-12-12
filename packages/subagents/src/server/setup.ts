@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import type { Context } from 'mini-harness/cordis';
+import type { Context } from '@catyugu/mini-harness/cordis';
 import { isRunning } from '@mini-harness/conversation/api';
 import { transcriptSelection } from '@mini-harness/conversation/model-context';
 import type { ModelChoice, ModelSelection } from '@mini-harness/llm/vocabulary';

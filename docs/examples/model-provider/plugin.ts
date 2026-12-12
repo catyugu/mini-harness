@@ -1,7 +1,7 @@
-import type { Context } from 'mini-harness/cordis';
-import type { LlmAdapter } from 'mini-harness/llm';
-import type { ModelChoice, ProviderModel } from 'mini-harness/llm/vocabulary';
-import type { ModelSource } from 'mini-harness/llm';
+import type { Context } from '@catyugu/mini-harness/cordis';
+import type { LlmAdapter } from '@catyugu/mini-harness/llm';
+import type { ModelChoice, ProviderModel } from '@catyugu/mini-harness/llm/vocabulary';
+import type { ModelSource } from '@catyugu/mini-harness/llm';
 
 export const inject = ['harnessModels'];
 

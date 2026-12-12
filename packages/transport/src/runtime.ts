@@ -1,4 +1,4 @@
-import { Service, type Context } from 'mini-harness/cordis';
+import { Service, type Context } from '@catyugu/mini-harness/cordis';
 import { RouteRegistry } from './router.ts';
 import { Upgrades } from './upgrade.ts';
 import { RequestWork } from './request-work.ts';

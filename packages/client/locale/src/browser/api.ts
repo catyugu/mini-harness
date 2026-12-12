@@ -22,7 +22,7 @@ export interface LocaleService extends LocaleFace {
   setLocale(locale: LocaleId): Promise<void>;
 }
 
-declare module 'mini-harness/cordis' {
+declare module '@catyugu/mini-harness/cordis' {
   interface Context {
     locale: LocaleService;
   }

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import type { Context } from 'mini-harness/cordis';
+import type { Context } from '@catyugu/mini-harness/cordis';
 import type { RunSubmission } from '@mini-harness/conversation/api';
 import type { RunHistoryEntry, StreamEvent, SessionEvent } from '@mini-harness/conversation/stream';
 import { toolRecordOwner, type ToolDisplay } from '@mini-harness/conversation/tool-record';

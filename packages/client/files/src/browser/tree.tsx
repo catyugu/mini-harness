@@ -1,6 +1,6 @@
 import css from './style.module.css';
 import { Fragment, type ComponentType, type ReactNode } from 'react';
-import type { Context } from 'mini-harness/cordis';
+import type { Context } from '@catyugu/mini-harness/cordis';
 import { Button, FileTypeIcon, Icon } from '@mini-harness/ui-primitives';
 import type { FactoryComponentPropsOf, PropsLocale, TranslateNS } from '@mini-harness/ui-slots/browser/api';
 import type { FileEntry, DirectorySnapshot } from './data.ts';

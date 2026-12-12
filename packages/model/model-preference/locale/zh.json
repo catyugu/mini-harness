@@ -1,6 +1,6 @@
 {
   "meta": {
-    "mini-harness/plugins/models": {
+    "@catyugu/mini-harness/plugins/models": {
       "title": "最近使用的模型",
       "description": "记录已接受的用户模型选择。"
     }

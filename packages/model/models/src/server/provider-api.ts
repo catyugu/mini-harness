@@ -1,6 +1,6 @@
 import type { Api, Credential, Model } from '@earendil-works/pi-ai';
 import type { ModelSummary } from '@mini-harness/llm/vocabulary';
-import type { Context } from 'mini-harness/cordis';
+import type { Context } from '@catyugu/mini-harness/cordis';
 import type { ProtocolInfo, ProviderInfo, ProviderModelDefinition } from '../shared/providers.ts';
 import type { ProviderConnection } from './provider-settings.ts';
 import type { PiModels } from './pi-adapter.ts';
@@ -32,7 +32,7 @@ export interface ProviderAdministrationPort {
   discoverModels(input: unknown, signal: AbortSignal): Promise<ProviderModelDefinition[]>;
 }
 
-declare module 'mini-harness/cordis' {
+declare module '@catyugu/mini-harness/cordis' {
   interface Context {
     harnessPiModels: PiModels;
     harnessProviderAdministration: ProviderAdministrationPort;

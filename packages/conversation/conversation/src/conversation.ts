@@ -5,7 +5,7 @@ import type { SessionCreation } from '@mini-harness/sessions/records';
 import type { ModelOptions, ResolvedModelOptions } from '@mini-harness/llm/vocabulary';
 import type { PreparedInput } from './execution-api.ts';
 import { transcriptSelection } from './model-context.ts';
-import type { Context } from 'mini-harness/cordis';
+import type { Context } from '@catyugu/mini-harness/cordis';
 import { DomainError } from '@mini-harness/platform/errors';
 import type { SessionCommit, SessionHistoryPosition, Sessions } from '@mini-harness/sessions/records';
 import { tagScope, scopeTarget } from '@mini-harness/plugin-api/scopes';

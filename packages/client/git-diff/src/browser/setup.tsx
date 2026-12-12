@@ -6,7 +6,7 @@ import { remoteCall } from '@mini-harness/ui-runtime/remote';
 import { createResourceProvider } from '@mini-harness/ui-runtime/resource';
 import { gitEndpoints } from '@mini-harness/git-diff/endpoints';
 import type { TranslateNS } from '@mini-harness/ui-slots/browser/api';
-import type { Context } from 'mini-harness/cordis';
+import type { Context } from '@catyugu/mini-harness/cordis';
 import type { ReactNode } from 'react';
 import { en, zh } from './locale.ts';
 

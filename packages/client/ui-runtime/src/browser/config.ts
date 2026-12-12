@@ -1,4 +1,4 @@
-import type { Context } from 'mini-harness/cordis';
+import type { Context } from '@catyugu/mini-harness/cordis';
 import { Type, type Static, type TObject } from 'typebox';
 import { Check } from 'typebox/value';
 import { pluginEntryFiber } from '@mini-harness/plugin-api/plugin-configuration';
@@ -224,7 +224,7 @@ export class SettingsFormModel<T, K extends keyof T & string> implements Observa
   }
 }
 
-declare module 'mini-harness/cordis' {
+declare module '@catyugu/mini-harness/cordis' {
   interface Context {
     /** Read-only projection of active Host Entries, independent of their Client modules. */
     miniConfig: {

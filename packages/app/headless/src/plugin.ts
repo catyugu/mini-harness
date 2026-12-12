@@ -1,6 +1,6 @@
 import { parseArgs } from 'node:util';
 import { addAbortSignal } from 'node:stream';
-import type { Context } from 'mini-harness/cordis';
+import type { Context } from '@catyugu/mini-harness/cordis';
 import type { ConversationPort, RunSubmission } from '@mini-harness/conversation/api';
 import type { Paths } from '@mini-harness/platform/runtime-paths';
 import { waitFor } from '@mini-harness/platform/wait';

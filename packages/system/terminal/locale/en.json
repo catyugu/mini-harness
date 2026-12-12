@@ -1,11 +1,11 @@
 {
   "meta": {
-    "mini-harness/plugins/terminal": {
+    "@catyugu/mini-harness/plugins/terminal": {
       "title": "Terminal",
       "description": "Run commands and persistent interactive terminals with the host user’s permissions.",
       "icon": "terminal"
     },
-    "mini-harness/plugins/terminal-web": {
+    "@catyugu/mini-harness/plugins/terminal-web": {
       "title": "Terminal API",
       "description": "Expose available shell interpreters.",
       "icon": "terminal"

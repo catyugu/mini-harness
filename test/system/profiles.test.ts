@@ -83,7 +83,7 @@ test('bundle and home patches use declaration paths while CLI overrides stay tem
   writeAtomic(
     join(bundle, 'provider.mjs'),
     `
-    import { Context } from 'mini-harness/cordis';
+    import { Context } from '@catyugu/mini-harness/cordis';
     export default function(ctx, config) {
       if (!(ctx instanceof Context)) throw new Error('Duplicated Cordis runtime');
       ctx.provide('profileValue', config.value ?? 'default');
@@ -350,15 +350,15 @@ test('a third-party plugin uses tools, models and subprocesses from a Profile wi
     join(directory, 'cordis.patch.yml'),
     `- insert:
     - id: tasks
-      name: mini-harness/plugins/tasks
+      name: '@catyugu/mini-harness/plugins/tasks'
     - id: tools
-      name: mini-harness/plugins/tools
+      name: '@catyugu/mini-harness/plugins/tools'
     - id: llm
-      name: mini-harness/plugins/llm
+      name: '@catyugu/mini-harness/plugins/llm'
     - id: process
-      name: mini-harness/plugins/process
+      name: '@catyugu/mini-harness/plugins/process'
     - id: agent
-      name: mini-harness/plugins/agent
+      name: '@catyugu/mini-harness/plugins/agent'
     - id: consumer
       name: ./consumer.mjs
 `,
@@ -366,8 +366,8 @@ test('a third-party plugin uses tools, models and subprocesses from a Profile wi
   writeAtomic(
     join(directory, 'consumer.mjs'),
     `
-    import { defineTool } from 'mini-harness/tools';
-    import { executeTools } from 'mini-harness/tools/execution';
+    import { defineTool } from '@catyugu/mini-harness/tools';
+    import { executeTools } from '@catyugu/mini-harness/tools/execution';
     export const provide = ['harnessToolExecutor'];
     export const inject = ['harnessTools', 'harnessModels', 'harnessProcess', 'harnessState'];
     export function apply(ctx) {

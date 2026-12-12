@@ -1,10 +1,10 @@
 {
   "meta": {
-    "mini-harness/plugins/background": {
+    "@catyugu/mini-harness/plugins/background": {
       "title": "Background work",
       "description": "Run eligible tools independently and manage their output."
     },
-    "mini-harness/plugins/background-web": {
+    "@catyugu/mini-harness/plugins/background-web": {
       "title": "Background work API",
       "description": "Expose independent work, output and cancellation."
     }

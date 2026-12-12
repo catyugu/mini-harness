@@ -1,4 +1,4 @@
-import { Service, type Fiber } from 'mini-harness/cordis';
+import { Service, type Fiber } from '@catyugu/mini-harness/cordis';
 import type { ProjectionNotice } from '@mini-harness/transport/projection-notice';
 import type { BrowserProjection, BrowserProjectionPort } from './projection-api.ts';
 

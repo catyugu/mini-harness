@@ -1,4 +1,4 @@
-import { Service, type Plugin } from 'mini-harness/cordis';
+import { Service, type Plugin } from '@catyugu/mini-harness/cordis';
 import { Prompt } from './prompt.ts';
 
 const plugin: Plugin.Object = {

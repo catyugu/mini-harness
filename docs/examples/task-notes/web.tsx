@@ -1,17 +1,17 @@
-import type { Context } from 'mini-harness/cordis';
-import type {} from 'mini-harness/locale';
-import type {} from 'mini-harness/ui-settings';
-import { ToolCard, toolView } from 'mini-harness/ui-tool';
+import type { Context } from '@catyugu/mini-harness/cordis';
+import type {} from '@catyugu/mini-harness/locale';
+import type {} from '@catyugu/mini-harness/ui-settings';
+import { ToolCard, toolView } from '@catyugu/mini-harness/ui-tool';
 import {
   browserPluginId,
   clientConfig,
   SettingsFormModel,
   settingsTextField,
-} from 'mini-harness/ui-runtime/config';
-import { ConfigField, SettingsForm } from 'mini-harness/ui-primitives';
+} from '@catyugu/mini-harness/ui-runtime/config';
+import { ConfigField, SettingsForm } from '@catyugu/mini-harness/ui-primitives';
 import { ConfigSchema } from './shared.ts';
 
-declare module 'mini-harness/ui-slots' {
+declare module '@catyugu/mini-harness/ui-slots' {
   interface LocaleNamespaceMap {
     'example-notes': 'saved' | 'label';
   }

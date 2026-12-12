@@ -1,6 +1,6 @@
 {
   "meta": {
-    "mini-harness/plugins/ui-layout": {
+    "@catyugu/mini-harness/plugins/ui-layout": {
       "title": "Layout",
       "description": "Arrange the application frame, navigation and workspace panel"
     }

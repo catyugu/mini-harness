@@ -1057,7 +1057,7 @@ Below display math`,
         join(folder, 'web.js'),
         `
     import { useEffect, useState } from "react";
-    import { ToolCard } from 'mini-harness/ui-tool';
+    import { ToolCard } from '@catyugu/mini-harness/ui-tool';
     export const inject = ["miniSlots", "locale"];
 
     function BrokenOutput() {

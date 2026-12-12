@@ -2,12 +2,12 @@ import { randomUUID } from 'node:crypto';
 import { profileEntries } from '@mini-harness/plugin-api/configuration';
 import { isDeepStrictEqual } from 'node:util';
 import type { BrowserProfile } from '@mini-harness/transport/client-bootstrap';
-import type { Context, Fiber } from 'mini-harness/cordis';
+import type { Context, Fiber } from '@catyugu/mini-harness/cordis';
 import { bootstrapEndpoint } from '@mini-harness/transport/client-bootstrap';
 import { changesEndpoint } from '@mini-harness/transport/projection-notice';
 import { browserPublication, type Asset } from './browser-assets.ts';
 
-declare module 'mini-harness/cordis' {
+declare module '@catyugu/mini-harness/cordis' {
   interface Context {
     harnessGateway: {
       bootstrap(): BrowserProfile;

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { Service, type Context } from 'mini-harness/cordis';
+import { Service, type Context } from '@catyugu/mini-harness/cordis';
 import {
   terminal,
   TaskInterrupted,

@@ -1,5 +1,5 @@
 import css from '../style.module.css';
-import type { Context } from 'mini-harness/cordis';
+import type { Context } from '@catyugu/mini-harness/cordis';
 import { isRunning } from '@mini-harness/conversation/stream';
 import { Composer, type registerComposer } from './composer-view.tsx';
 import { hasContent } from './timeline.ts';

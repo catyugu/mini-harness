@@ -22,7 +22,7 @@ export function profileDirectory(name: string, paths: Paths) {
 
 function defaultFile(name: string) {
   if (!profileName.test(name)) throw new Error('Invalid Profile template name: ' + name);
-  return fileURLToPath(import.meta.resolve('mini-harness/profiles/defaults/' + name + '.yml'));
+  return fileURLToPath(import.meta.resolve('@catyugu/mini-harness/profiles/defaults/' + name + '.yml'));
 }
 
 export function initializeProfile(name: string, paths: Paths, bundles: readonly string[] = []) {

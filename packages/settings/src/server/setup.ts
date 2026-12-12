@@ -1,4 +1,4 @@
-import type { Context } from 'mini-harness/cordis';
+import type { Context } from '@catyugu/mini-harness/cordis';
 import { assertData } from '@mini-harness/plugin-api/configuration';
 import { readConfig, writeConfig, restoreConfig } from '@mini-harness/transport/configuration';
 import { patchSettings } from '../shared/endpoints.ts';

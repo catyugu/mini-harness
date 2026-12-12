@@ -1,12 +1,12 @@
-import type { Context } from 'mini-harness/cordis';
-import type { ComposerDraft } from 'mini-harness/conversation/composer';
-import type { SessionState } from 'mini-harness/conversation/session-data';
-import type {} from 'mini-harness/conversation/selection';
-import type {} from 'mini-harness/locale';
-import { Button } from 'mini-harness/ui-primitives';
-import type { SlotViewProps, SnapshotSelector, PropsLocale } from 'mini-harness/ui-slots';
+import type { Context } from '@catyugu/mini-harness/cordis';
+import type { ComposerDraft } from '@catyugu/mini-harness/conversation/composer';
+import type { SessionState } from '@catyugu/mini-harness/conversation/session-data';
+import type {} from '@catyugu/mini-harness/conversation/selection';
+import type {} from '@catyugu/mini-harness/locale';
+import { Button } from '@catyugu/mini-harness/ui-primitives';
+import type { SlotViewProps, SnapshotSelector, PropsLocale } from '@catyugu/mini-harness/ui-slots';
 
-declare module 'mini-harness/ui-slots' {
+declare module '@catyugu/mini-harness/ui-slots' {
   interface LocaleNamespaceMap {
     'example-workbench': 'title' | 'input' | 'send';
   }

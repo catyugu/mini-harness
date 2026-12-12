@@ -2,7 +2,7 @@ import { CodeBlock, Tag } from '@mini-harness/ui-primitives';
 import { ToolCard, ToolOutput, toolView, type ToolView } from '@mini-harness/ui-tool';
 import type { SlotComponentPropsOf, PropsLocale, TranslateNS } from '@mini-harness/ui-slots/browser/api';
 import { en, zh } from './locale.ts';
-import type { Context } from 'mini-harness/cordis';
+import type { Context } from '@catyugu/mini-harness/cordis';
 
 function outputBlock(text: string) {
   return <CodeBlock code={text} highlight={false} />;

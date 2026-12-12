@@ -1,11 +1,11 @@
-import { defineConfig } from 'mini-harness/configuration';
-import type { Context } from 'mini-harness/cordis';
+import { defineConfig } from '@catyugu/mini-harness/configuration';
+import type { Context } from '@catyugu/mini-harness/cordis';
 
 export interface Greeting {
   greet(name: string): string;
 }
 
-declare module 'mini-harness/cordis' {
+declare module '@catyugu/mini-harness/cordis' {
   interface Context {
     exampleGreeting: Greeting;
     exampleSuffix?: string;

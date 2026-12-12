@@ -69,7 +69,7 @@ test('native Cordis Config applies defaults and rejects invalid changes before s
     `
 export const inject = ["harnessProfile","harnessTools"];
 
-import { defineConfig } from 'mini-harness/configuration';
+import { defineConfig } from '@catyugu/mini-harness/configuration';
 import { readFileSync } from 'node:fs';
 export const Config = defineConfig(JSON.parse(readFileSync(new URL('./schema.json', import.meta.url), 'utf8')), (config) => config.count === 5 ? 'Five is reserved' : undefined);
 

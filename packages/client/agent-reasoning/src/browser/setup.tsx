@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type {} from '@mini-harness/client-conversation/browser/history-api';
 import css from './style.module.css';
 import { DisclosureRow } from '@mini-harness/ui-primitives';
-import type { Context } from 'mini-harness/cordis';
+import type { Context } from '@catyugu/mini-harness/cordis';
 import { en, zh } from './locale.ts';
 
 function setup(ctx: Context) {

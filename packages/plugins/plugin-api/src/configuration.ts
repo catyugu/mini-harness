@@ -1,4 +1,4 @@
-import type { Context } from 'mini-harness/cordis';
+import type { Context } from '@catyugu/mini-harness/cordis';
 import type { ScopeKey } from './scopes.ts';
 import { Check } from 'typebox/value';
 import type { Static, TSchema } from 'typebox';
@@ -26,7 +26,7 @@ export interface ProfileScopes {
   forget(keys: readonly ScopeAddress[], signal: AbortSignal): Promise<void>;
 }
 
-declare module 'mini-harness/cordis' {
+declare module '@catyugu/mini-harness/cordis' {
   interface Context {
     harnessProfileScopes: ProfileScopes;
   }

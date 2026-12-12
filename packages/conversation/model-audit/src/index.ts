@@ -10,7 +10,7 @@ import {
   type ModelRequestSnapshot,
   type NativeMessage,
 } from '@mini-harness/llm/api';
-import type { Plugin } from 'mini-harness/cordis';
+import type { Plugin } from '@catyugu/mini-harness/cordis';
 import { modelRecord, requestSettings } from '@mini-harness/conversation/model-requests';
 import {
   recordIn,
@@ -117,7 +117,7 @@ const audit = {
   diagnostic: recordModelDiagnostic,
 };
 
-declare module 'mini-harness/cordis' {
+declare module '@catyugu/mini-harness/cordis' {
   interface Context {
     harnessModelAudit: typeof audit;
   }

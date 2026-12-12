@@ -1,6 +1,6 @@
 {
   "meta": {
-    "mini-harness/plugins/conversation-sending-mode": {
+    "@catyugu/mini-harness/plugins/conversation-sending-mode": {
       "title": "Sending mode",
       "description": "Choose how input is delivered during a conversation run"
     }

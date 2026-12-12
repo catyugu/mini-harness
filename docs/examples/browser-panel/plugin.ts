@@ -1,5 +1,5 @@
-import { defineConfig } from 'mini-harness/configuration';
-import type { Context } from 'mini-harness/cordis';
+import { defineConfig } from '@catyugu/mini-harness/configuration';
+import type { Context } from '@catyugu/mini-harness/cordis';
 import { ConfigSchema, statusEndpoint } from './web/shared.ts';
 export const inject = ['harnessRoutes'];
 export const Config = defineConfig(ConfigSchema);

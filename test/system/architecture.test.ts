@@ -203,7 +203,7 @@ test('workspace dependencies are acyclic and browser imports are browser-safe', 
           } else if (!typeOnly) imports.push(target);
           continue;
         }
-        if (specifier === 'mini-harness/cordis' || specifier.startsWith('@codemirror/')) continue;
+        if (specifier === '@catyugu/mini-harness/cordis' || specifier.startsWith('@codemirror/')) continue;
         if (/^react(?:-dom)?(?:\/|$)/.test(specifier)) {
           const dependency = specifier.startsWith('react-dom') ? 'react-dom' : 'react';
           assert.ok(dependencies[dependency], reason + ' without a declared dependency');
@@ -421,7 +421,7 @@ test('public exports, capability ownership and architectural review signals', (c
           owner &&
           ts.isModuleDeclaration(owner) &&
           ts.isStringLiteral(owner.name) &&
-          owner.name.text === 'mini-harness/cordis'
+          owner.name.text === '@catyugu/mini-harness/cordis'
         )
           for (const member of node.members) {
             if (member.name && (ts.isIdentifier(member.name) || ts.isStringLiteral(member.name)))

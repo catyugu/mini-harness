@@ -2,7 +2,7 @@ import { fileEndpoints } from '@mini-harness/files/endpoints';
 import { remoteCall } from '@mini-harness/ui-runtime/remote';
 import type { Suggestion } from '@mini-harness/client-conversation/browser/composer-api';
 import { wait } from '@mini-harness/ui-runtime/http';
-import type { Context } from 'mini-harness/cordis';
+import type { Context } from '@catyugu/mini-harness/cordis';
 import { readDirectory } from './data.ts';
 
 export function fileCompletion(ctx: Context) {

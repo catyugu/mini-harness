@@ -1,10 +1,10 @@
 {
   "meta": {
-    "mini-harness/plugins/ui-settings": {
+    "@catyugu/mini-harness/plugins/ui-settings": {
       "title": "设置",
       "description": "应用设置"
     },
-    "mini-harness/plugins/locale": {
+    "@catyugu/mini-harness/plugins/locale": {
       "title": "语言",
       "description": "选择此 Harness Home 的界面语言。"
     }

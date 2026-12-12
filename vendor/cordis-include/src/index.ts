@@ -13,7 +13,7 @@ import {
   type Context,
   type EntryOptions,
   type Plugin,
-} from 'mini-harness/cordis';
+} from '@catyugu/mini-harness/cordis';
 import { waitFor } from '@mini-harness/platform/wait';
 import { DomainError } from '@mini-harness/platform/errors';
 import { writeAtomic } from '@mini-harness/platform/json';
@@ -61,7 +61,7 @@ export function readProfileManifest(directory: string): ProfileManifest {
 
 function bundleFiles(name: string, source: string): string[] {
   // The single npm distribution exports its shipped bundles as patch files.
-  if (name.startsWith('mini-harness/profiles/') && name.endsWith('.patch.yml'))
+  if (name.startsWith('@catyugu/mini-harness/profiles/') && name.endsWith('.patch.yml'))
     return [fileURLToPath(resolveModule(name, source))];
   const locations = createRequire(source).resolve.paths(name) ?? [];
   const manifest = locations.map((directory) => join(directory, name, 'package.json')).find(existsSync);

@@ -1,4 +1,4 @@
-import type { Context } from 'mini-harness/cordis';
+import type { Context } from '@catyugu/mini-harness/cordis';
 import type { ModelFailure } from '@mini-harness/llm/request';
 import { scopeTarget } from '@mini-harness/plugin-api/scopes';
 

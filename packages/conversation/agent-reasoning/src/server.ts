@@ -1,4 +1,4 @@
-import type { Plugin } from 'mini-harness/cordis';
+import type { Plugin } from '@catyugu/mini-harness/cordis';
 import { randomUUID } from 'node:crypto';
 import type { AgentEvent } from '@mini-harness/agent/api';
 import type { RecordPublisher } from '@mini-harness/sessions/display-record';

@@ -1,6 +1,6 @@
 import { pluginEndpoints as endpoints, PluginMetadataSchema } from '../shared/endpoints.ts';
 import { Type, Check } from '@mini-harness/transport/endpoint';
-import { Context } from 'mini-harness/cordis';
+import { Context } from '@catyugu/mini-harness/cordis';
 import { readFileSync } from 'node:fs';
 import { isAbsolute } from 'node:path';
 import { resolveModule } from '@mini-harness/platform/modules';
@@ -85,7 +85,7 @@ export function setup(ctx: Context) {
           ),
           provides: [...fiber.provisions].map(({ name }) => name),
           scope: entryAddress(fiber).scope?.split(':')[0] ?? 'application',
-          source: options.name.startsWith('mini-harness/plugins/') ? 'built-in' : 'local',
+          source: options.name.startsWith('@catyugu/mini-harness/plugins/') ? 'built-in' : 'local',
         },
       ];
     }),
@@ -110,7 +110,7 @@ export function setup(ctx: Context) {
         ...(icon === undefined ? {} : { icon }),
         ...(module === undefined ? {} : { module }),
         ...(diagnostic === undefined ? {} : { error: diagnostic }),
-        external: !(module || '').startsWith('mini-harness/plugins/'),
+        external: !(module || '').startsWith('@catyugu/mini-harness/plugins/'),
         state,
       };
     });

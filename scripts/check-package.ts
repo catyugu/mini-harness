@@ -202,24 +202,24 @@ async function checkPackage() {
     await writeFile(
       join(installed, 'sdk-types.mts'),
       `
-      import type { Context, Plugin } from 'mini-harness/cordis';
-      import { createScopeKey } from 'mini-harness/scopes';
-      import type { ProfileScopes } from 'mini-harness/configuration';
-      import type { Sessions } from 'mini-harness/sessions';
-      import type { UpgradeHandler } from 'mini-harness/transport';
-      import type { ProcessPort } from 'mini-harness/process';
-      import type { ConversationPort } from 'mini-harness/conversation';
-      import type { InputContext } from 'mini-harness/conversation/events';
-      import type { ModelSelectionPolicy } from 'mini-harness/llm/selection';
+      import type { Context, Plugin } from '@catyugu/mini-harness/cordis';
+      import { createScopeKey } from '@catyugu/mini-harness/scopes';
+      import type { ProfileScopes } from '@catyugu/mini-harness/configuration';
+      import type { Sessions } from '@catyugu/mini-harness/sessions';
+      import type { UpgradeHandler } from '@catyugu/mini-harness/transport';
+      import type { ProcessPort } from '@catyugu/mini-harness/process';
+      import type { ConversationPort } from '@catyugu/mini-harness/conversation';
+      import type { InputContext } from '@catyugu/mini-harness/conversation/events';
+      import type { ModelSelectionPolicy } from '@catyugu/mini-harness/llm/selection';
       import type { FunctionComponent } from 'react';
-      import type { SlotComponentPropsOf } from 'mini-harness/ui-slots';
-      import type { ComposerModel } from 'mini-harness/conversation/composer';
-      import type { RightTabsPort } from 'mini-harness/ui-layout';
+      import type { SlotComponentPropsOf } from '@catyugu/mini-harness/ui-slots';
+      import type { ComposerModel } from '@catyugu/mini-harness/conversation/composer';
+      import type { RightTabsPort } from '@catyugu/mini-harness/ui-layout';
 
-      declare module 'mini-harness/cordis' {
+      declare module '@catyugu/mini-harness/cordis' {
         interface Context { example: { greet(name: string): string } }
       }
-      declare module 'mini-harness/ui-slots' {
+      declare module '@catyugu/mini-harness/ui-slots' {
         interface SlotMap { 'example.panel': { kind: 'single'; scope: 'root' } }
       }
       declare const ctx: Context;
@@ -308,7 +308,7 @@ async function checkPackage() {
     const provider = await readFile(resolve('test/support/session-persistence.ts'), 'utf8');
     await writeFile(
       join(installed, persistence + '.ts'),
-      provider.replace('@mini-harness/sessions/persistence', 'mini-harness/sessions/persistence'),
+      provider.replace('@mini-harness/sessions/persistence', '@catyugu/mini-harness/sessions/persistence'),
     );
     await execFile(
       process.execPath,
@@ -370,7 +370,7 @@ async function checkPackage() {
           version: '1.0.0',
           type: 'module',
           exports,
-          peerDependencies: { 'mini-harness': '^0.4.0' },
+          peerDependencies: { [name]: '^' + manifest.version },
         }),
       );
       const packed = parseNpmPackResult(
@@ -385,12 +385,12 @@ async function checkPackage() {
     const webDump: ProfileEntry[] = parse(
       (await cli('web', '--from-default-profile', 'web', '--dump-config')).stdout,
     );
-    assert.ok(webDump.some(({ name }) => name === 'mini-harness/plugins/web-server'));
+    assert.ok(webDump.some(({ name }) => name === '@catyugu/mini-harness/plugins/web-server'));
     const headlessDump: ProfileEntry[] = parse(
       (await cli('headless', '--from-default-profile', 'headless', '--dump-config')).stdout,
     );
-    assert.ok(headlessDump.some(({ name }) => name === 'mini-harness/plugins/headless'));
-    assert.ok(headlessDump.some(({ name }) => name === 'mini-harness/plugins/conversation-runtime'));
+    assert.ok(headlessDump.some(({ name }) => name === '@catyugu/mini-harness/plugins/headless'));
+    assert.ok(headlessDump.some(({ name }) => name === '@catyugu/mini-harness/plugins/conversation-runtime'));
     assert.ok(headlessDump.every(({ id }) => id !== 'core:web-server'));
     const headlessHome = join(work, 'headless-home');
     await mkdir(headlessHome, { mode: 0o700 });
@@ -401,7 +401,7 @@ async function checkPackage() {
       stringify([
         {
           insert: [
-            { id: 'provider-local-mock', name: 'mini-harness/plugins/model-provider', config: modelConfig },
+            { id: 'provider-local-mock', name: '@catyugu/mini-harness/plugins/model-provider', config: modelConfig },
           ],
         },
       ]),

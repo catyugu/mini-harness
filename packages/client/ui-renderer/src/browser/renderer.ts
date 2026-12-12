@@ -1,5 +1,5 @@
 import { createElement, type ComponentType } from 'react';
-import { Service, type Context } from 'mini-harness/cordis';
+import { Service, type Context } from '@catyugu/mini-harness/cordis';
 import type {
   InjectFace,
   FactoryComponentPropsOf,

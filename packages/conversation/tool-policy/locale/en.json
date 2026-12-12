@@ -1,10 +1,10 @@
 {
   "meta": {
-    "mini-harness/plugins/tool-policy": {
+    "@catyugu/mini-harness/plugins/tool-policy": {
       "title": "Tool access",
       "description": "Restrict tools that require normal access"
     },
-    "mini-harness/plugins/tool-policy-web": {
+    "@catyugu/mini-harness/plugins/tool-policy-web": {
       "title": "Tool access API",
       "description": "Expose effective conversation tool access and permission updates."
     }

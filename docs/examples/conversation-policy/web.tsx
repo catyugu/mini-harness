@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
-import { clientConfig, SettingsFormModel, settingsTextField } from 'mini-harness/ui-runtime/config';
-import { Button, Icon, Menu } from 'mini-harness/ui-primitives';
-import type { Context } from 'mini-harness/cordis';
-import type {} from 'mini-harness/locale';
+import { clientConfig, SettingsFormModel, settingsTextField } from '@catyugu/mini-harness/ui-runtime/config';
+import { Button, Icon, Menu } from '@catyugu/mini-harness/ui-primitives';
+import type { Context } from '@catyugu/mini-harness/cordis';
+import type {} from '@catyugu/mini-harness/locale';
 import { ConfigSchema } from './shared.ts';
 
-declare module 'mini-harness/ui-slots' {
+declare module '@catyugu/mini-harness/ui-slots' {
   interface LocaleNamespaceMap {
     'example-policy': 'label' | 'readOnly' | 'standard';
   }

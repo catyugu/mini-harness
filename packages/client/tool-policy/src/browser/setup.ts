@@ -1,5 +1,5 @@
 import { registerPermissionsView } from './permissions-view.tsx';
-import type { Context } from 'mini-harness/cordis';
+import type { Context } from '@catyugu/mini-harness/cordis';
 import type { ConversationPermission, EffectivePermission } from '@mini-harness/tool-policy/permissions';
 import { permissionEndpoints } from '@mini-harness/tool-policy/endpoints';
 import { remoteCall } from '@mini-harness/ui-runtime/remote';
@@ -12,7 +12,7 @@ export interface PermissionsData {
   draft: Observable<ConversationPermission>;
   set(sessionId: string | undefined, mode: ConversationPermission): Promise<void>;
 }
-declare module 'mini-harness/cordis' {
+declare module '@catyugu/mini-harness/cordis' {
   interface Context {
     miniPermissions: PermissionsData;
   }

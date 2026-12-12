@@ -1,4 +1,4 @@
-import type { Context, Plugin } from 'mini-harness/cordis';
+import type { Context, Plugin } from '@catyugu/mini-harness/cordis';
 import { HttpError } from '@mini-harness/transport/routes';
 import { Check } from '@mini-harness/transport/endpoint';
 import { waitFor } from '@mini-harness/platform/wait';

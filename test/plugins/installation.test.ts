@@ -152,13 +152,13 @@ test(
     const files = {
       'server/entry.mjs': `
 export const inject = ["harnessRoutes"];
-import { defineConfig } from 'mini-harness/configuration';
+import { defineConfig } from '@catyugu/mini-harness/configuration';
 export const Config = defineConfig({ type: 'object', properties: { greeting: { type: 'string', 'x-public': true, 'x-editable': true } } });
 import { label } from 'mini-setup-helper';
 export const apply = (ctx) => { ctx.harnessRoutes.raw('GET', '/api/extensions/npm-plugin/label', () => label); };
 `,
       'server/standalone.mjs': `
-import { defineConfig } from 'mini-harness/configuration';
+import { defineConfig } from '@catyugu/mini-harness/configuration';
 export const Config = defineConfig({ type: 'object', properties: { label: { type: 'string', 'x-public': true, 'x-editable': true } } });
 export function apply() {}
 `,
@@ -344,7 +344,7 @@ test('browser entries receive and edit only their public configuration', async (
   writeFileSync(join(folder, 'web.js'), 'export default () => {}');
   writeFileSync(
     join(folder, 'plugin.js'),
-    "import { defineConfig } from 'mini-harness/configuration';\nimport { readFileSync } from 'node:fs';\nexport const Config = defineConfig(JSON.parse(readFileSync(new URL('./schema.json', import.meta.url), 'utf8')));\nexport function apply() {}\n",
+    "import { defineConfig } from '@catyugu/mini-harness/configuration';\nimport { readFileSync } from 'node:fs';\nexport const Config = defineConfig(JSON.parse(readFileSync(new URL('./schema.json', import.meta.url), 'utf8')));\nexport function apply() {}\n",
   );
   writeFileSync(
     join(folder, 'schema.json'),

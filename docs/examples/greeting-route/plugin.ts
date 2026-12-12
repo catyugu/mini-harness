@@ -1,6 +1,6 @@
-import { endpoint, Type } from 'mini-harness/endpoint';
-import type { Context } from 'mini-harness/cordis';
-import type { RoutePort } from 'mini-harness/transport';
+import { endpoint, Type } from '@catyugu/mini-harness/endpoint';
+import type { Context } from '@catyugu/mini-harness/cordis';
+import type { RoutePort } from '@catyugu/mini-harness/transport';
 import type { Greeting } from '../greeting-service/plugin.ts';
 
 export const inject = ['exampleGreeting', 'harnessRoutes'];

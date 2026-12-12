@@ -1,5 +1,5 @@
-import { endpoint, Type } from 'mini-harness/endpoint';
-import { publicConfigSchema } from 'mini-harness/config-schema';
+import { endpoint, Type } from '@catyugu/mini-harness/endpoint';
+import { publicConfigSchema } from '@catyugu/mini-harness/config-schema';
 export const ConfigSchema = publicConfigSchema(
   Type.Object({ replaceComposer: Type.Boolean({ default: false }) }, { additionalProperties: false }),
 );

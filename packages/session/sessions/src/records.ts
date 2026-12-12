@@ -105,7 +105,7 @@ export interface Sessions {
   readAttachment(id: string, attachmentId: string): Buffer | undefined;
 }
 
-declare module 'mini-harness/cordis' {
+declare module '@catyugu/mini-harness/cordis' {
   interface Events {
     /** Session metadata or committed history changed. */
     'session/changed'(change: SessionChange): void;

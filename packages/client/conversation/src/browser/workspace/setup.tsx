@@ -1,5 +1,5 @@
 import css from '../style.module.css';
-import type { Context } from 'mini-harness/cordis';
+import type { Context } from '@catyugu/mini-harness/cordis';
 import { FileTypeIcon } from '@mini-harness/ui-primitives';
 
 export function registerWorkspaceBadges(ctx: Context) {

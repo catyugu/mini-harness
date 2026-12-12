@@ -2,7 +2,7 @@ import { remoteCall } from '@mini-harness/ui-runtime/remote';
 import { createResourceProvider } from '@mini-harness/ui-runtime/resource';
 import { skillEndpoints } from '@mini-harness/skills/endpoints';
 import { en, zh } from './locale.ts';
-import type { Context } from 'mini-harness/cordis';
+import type { Context } from '@catyugu/mini-harness/cordis';
 import { Button } from '@mini-harness/ui-primitives';
 
 const setup = (ctx: Context) => {

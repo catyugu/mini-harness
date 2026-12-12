@@ -1,17 +1,17 @@
 import { useState } from 'react';
-import type { Context } from 'mini-harness/cordis';
-import { Button, Modal } from 'mini-harness/ui-primitives';
-import type {} from 'mini-harness/ui-layout';
-import type {} from 'mini-harness/ui-settings';
-import type {} from 'mini-harness/locale';
-import type {} from 'mini-harness/conversation/history';
-import type {} from 'mini-harness/ui-slots';
-import { browserPluginId } from 'mini-harness/ui-runtime/config';
-import { remoteCall } from 'mini-harness/ui-runtime/remote';
+import type { Context } from '@catyugu/mini-harness/cordis';
+import { Button, Modal } from '@catyugu/mini-harness/ui-primitives';
+import type {} from '@catyugu/mini-harness/ui-layout';
+import type {} from '@catyugu/mini-harness/ui-settings';
+import type {} from '@catyugu/mini-harness/locale';
+import type {} from '@catyugu/mini-harness/conversation/history';
+import type {} from '@catyugu/mini-harness/ui-slots';
+import { browserPluginId } from '@catyugu/mini-harness/ui-runtime/config';
+import { remoteCall } from '@catyugu/mini-harness/ui-runtime/remote';
 import { statusEndpoint } from './web/shared.ts';
 import { replaceComposer } from './web/composer.tsx';
 
-declare module 'mini-harness/ui-slots' {
+declare module '@catyugu/mini-harness/ui-slots' {
   interface LocaleNamespaceMap {
     'example-panel':
       | 'title'

@@ -1,6 +1,6 @@
 {
   "meta": {
-    "mini-harness/plugins/model-audit": {
+    "@catyugu/mini-harness/plugins/model-audit": {
       "title": "模型审计",
       "description": "记录可重放的模型请求与执行诊断信息。"
     }

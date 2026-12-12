@@ -1,5 +1,5 @@
 import type { DeliveredInput } from '@mini-harness/input/message';
-import type { Plugin } from 'mini-harness/cordis';
+import type { Plugin } from '@catyugu/mini-harness/cordis';
 import { firstInputText } from './input.ts';
 
 const plugin: Plugin.Object = {

@@ -2,7 +2,7 @@ import { explicitFileReader, fileView, type FileView } from '@mini-harness/file-
 import { DomainError } from '@mini-harness/platform/errors';
 import type { Sessions } from '@mini-harness/sessions/records';
 import { resolve } from 'node:path';
-import type { Context } from 'mini-harness/cordis';
+import type { Context } from '@catyugu/mini-harness/cordis';
 import { fileTools } from './tools.ts';
 import { FileSearch } from './search.ts';
 
@@ -43,7 +43,7 @@ interface WorkspaceFiles {
   files: FileView;
 }
 
-declare module 'mini-harness/cordis' {
+declare module '@catyugu/mini-harness/cordis' {
   interface Context {
     harnessFiles: {
       tree(workspace: WorkspaceFiles, path: string): ReturnType<FileView['entries']>;

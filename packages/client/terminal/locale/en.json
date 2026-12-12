@@ -1,6 +1,6 @@
 {
   "meta": {
-    "mini-harness/plugins/ui-terminal": {
+    "@catyugu/mini-harness/plugins/ui-terminal": {
       "title": "Terminal UI",
       "description": "Inspect and interact with persistent terminals in the browser.",
       "icon": "terminal"

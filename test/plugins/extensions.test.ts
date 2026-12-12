@@ -85,7 +85,7 @@ export const apply = (ctx) => {
   const siblingPrompt = await prompt(sibling.id);
   assert.deepEqual(contributions(siblingPrompt), ['[Plan]', '[Extra]', '[App status]']);
   assert.match(siblingPrompt, /^\[Custom base\]/);
-  assert.doesNotMatch(siblingPrompt, /You are mini-harness/);
+  assert.doesNotMatch(siblingPrompt, /You are @catyugu/mini-harness);
   assert.equal(
     (
       await request('/settings', 'PATCH', {

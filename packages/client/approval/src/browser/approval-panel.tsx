@@ -1,7 +1,7 @@
 import css from './style.module.css';
 import { useEffect, useState } from 'react';
 import { Button, CodeBlock } from '@mini-harness/ui-primitives';
-import type { Context } from 'mini-harness/cordis';
+import type { Context } from '@catyugu/mini-harness/cordis';
 import { approvalChoices, type ApprovalChoice } from '@mini-harness/approval/shared';
 import type { ApprovalView } from './approval-data.ts';
 import { isRunning } from '@mini-harness/conversation/stream';

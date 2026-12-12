@@ -1,4 +1,4 @@
-import type { Context } from 'mini-harness/cordis';
+import type { Context } from '@catyugu/mini-harness/cordis';
 import type { MessageOrigin, PreparedMessage } from '@mini-harness/input/message';
 import type { ImagePart, ModelOptions, ResolvedModelOptions } from '@mini-harness/llm/vocabulary';
 import type { TaskContext } from '@mini-harness/tasks/api';
@@ -52,7 +52,7 @@ export interface RunExecution {
   execute(ctx: Context, sessionId: string, input: RunExecutionInput): Promise<void>;
 }
 
-declare module 'mini-harness/cordis' {
+declare module '@catyugu/mini-harness/cordis' {
   interface Context {
     harnessRunExecution: RunExecution;
     /** Available only inside a live conversation Run. */

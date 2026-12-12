@@ -4,5 +4,5 @@
   disabled: true
 - insert:
     - id: headless
-      name: mini-harness/plugins/headless
+      name: '@catyugu/mini-harness/plugins/headless'
       required: true

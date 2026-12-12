@@ -1,4 +1,4 @@
-import { EntryTree, pluginModule, type Context, type EntryOptions } from 'mini-harness/cordis';
+import { EntryTree, pluginModule, type Context, type EntryOptions } from '@catyugu/mini-harness/cordis';
 import type {
   BrowserBootstrap,
   BrowserEntry,

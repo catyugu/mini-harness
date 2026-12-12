@@ -1,5 +1,5 @@
 import { useLayoutEffect } from 'react';
-import type { Context } from 'mini-harness/cordis';
+import type { Context } from '@catyugu/mini-harness/cordis';
 import { Button, Modal } from '@mini-harness/ui-primitives';
 import type { LocalizedText } from '@mini-harness/plugin-api/descriptor';
 import type { PropsLocale } from '@mini-harness/ui-slots/browser/api';

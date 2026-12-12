@@ -1,6 +1,6 @@
 {
   "meta": {
-    "mini-harness/plugins/ui-layout": {
+    "@catyugu/mini-harness/plugins/ui-layout": {
       "title": "界面布局",
       "description": "组织应用框架、导航和工作区面板。"
     }

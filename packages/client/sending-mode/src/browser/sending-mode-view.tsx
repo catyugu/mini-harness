@@ -4,7 +4,7 @@ import { messageModes } from '@mini-harness/conversation/stream';
 import { Button, Icon, Menu } from '@mini-harness/ui-primitives';
 import { useEffect, useState } from 'react';
 import css from './settings.module.css';
-import type { Context } from 'mini-harness/cordis';
+import type { Context } from '@catyugu/mini-harness/cordis';
 import { en, zh } from './locale.ts';
 
 export function registerSendingModeView(ctx: Context) {

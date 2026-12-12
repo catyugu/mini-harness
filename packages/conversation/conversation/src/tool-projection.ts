@@ -1,4 +1,4 @@
-import type { Context } from 'mini-harness/cordis';
+import type { Context } from '@catyugu/mini-harness/cordis';
 import { isTextImageContent, type NativeToolMessage } from '@mini-harness/llm/api';
 import type { SessionDisplayRecord } from '@mini-harness/sessions/display-record';
 import type { ToolProjection } from './execution-events.ts';

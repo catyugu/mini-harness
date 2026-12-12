@@ -1,6 +1,6 @@
 {
   "meta": {
-    "mini-harness/plugins/process": {
+    "@catyugu/mini-harness/plugins/process": {
       "title": "进程",
       "description": "启动子进程和原生终端，支持流式输出与取消。"
     }

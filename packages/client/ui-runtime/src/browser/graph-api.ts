@@ -1,7 +1,7 @@
 import type { BrowserProfile } from '@mini-harness/transport/client-bootstrap';
 import type { Observable } from './observable.ts';
 
-declare module 'mini-harness/cordis' {
+declare module '@catyugu/mini-harness/cordis' {
   interface Context {
     miniBrowserProfile: {
       apply(profile: BrowserProfile): Promise<ReadonlyMap<string, unknown>>;
