@@ -70,12 +70,7 @@ function WorkspaceActions({
           create();
         }}
       />
-      <Menu
-        ref={anchor.panel}
-        className="workspace-menu"
-        role="menu"
-        aria-label={t('workspaceActions')}
-      >
+      <Menu ref={anchor.panel} className="workspace-menu" role="menu" aria-label={t('workspaceActions')}>
         <MenuItemButton
           ref={rename}
           onClick={() => {

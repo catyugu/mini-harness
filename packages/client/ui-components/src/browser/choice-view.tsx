@@ -70,12 +70,7 @@ export function ChoicePicker<T extends string | null>({
           {triggerContent}
         </button>
       )}
-      <Menu
-        ref={panel}
-        id={id}
-        role="listbox"
-        aria-label={label}
-      >
+      <Menu ref={panel} id={id} role="listbox" aria-label={label}>
         {choices.map((item, i) => (
           <MenuItemButton
             key={item.value ?? ''}

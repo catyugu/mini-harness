@@ -114,7 +114,13 @@ function RecordView({
     );
   return (
     <div className="conversation-record" data-conversation-record={record.id}>
-      <Slot outlet={outlet} entryKey={[exact, wildcard]} owner={owner} signal={visit.signal} fallback={fallback} />
+      <Slot
+        outlet={outlet}
+        entryKey={[exact, wildcard]}
+        owner={owner}
+        signal={visit.signal}
+        fallback={fallback}
+      />
     </div>
   );
 }
