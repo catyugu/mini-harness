@@ -99,6 +99,15 @@ export async function buildBrowser(workspace: ReturnType<typeof workspacePackage
             export const { ${Object.keys(require(path)).join(', ')} } = runtime;`,
             resolveDir: process.cwd(),
           }));
+          // The supported browser baseline reads WOFF2. Keep other font formats when a WOFF2
+          // source for the same font is unavailable.
+          onLoad({ filter: /\.min\.css$/ }, ({ path }) => {
+            const source = readFileSync(path, 'utf8');
+            const fontSources =
+              /(url\(([^(),;]+)\.woff2\)\s*format\(["']woff2["']\))((?:,\s*url\(\2\.(?:woff|ttf)\)\s*format\(["'](?:woff|truetype)["']\))+)/g;
+            const contents = source.replace(fontSources, '$1');
+            if (contents !== source) return { contents, loader: 'css', resolveDir: dirname(path) };
+          });
           onResolve(
             { filter: /^(?:@mini-harness\/|@catyugu\/mini-harness\/cordis$|\.)/ },
             ({ path, importer, kind }) => {

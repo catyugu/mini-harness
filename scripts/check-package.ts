@@ -129,6 +129,10 @@ async function checkPackage() {
         asset,
       );
     }
+    assert.ok(
+      files.every(({ path }) => !/\/KaTeX_.*\.(?:woff|ttf)$/.test(path)),
+      'KaTeX ships the supported WOFF2 fonts',
+    );
     assert.equal(
       files.filter(({ path }) => /\/KaTeX_Main-Regular-[^/]+\.woff2$/.test(path)).length,
       1,
