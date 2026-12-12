@@ -10,7 +10,13 @@ The example injects only the services it uses, imports controls from `@catyugu/m
 
 ## 2. Publish the browser entry
 
-Build the repository, then package the compiled panel with a package manifest that exports `.` as `./plugin.js` and `./client` as `./web.js`. Install it in the example Profile using the plugin CLI. The Host exports the native `Config` that validates `replaceComposer`.
+Compile the Host against the installed SDK declarations. From the example panel directory, bundle the Client using esbuild. The Host exports the native `Config` that validates `replaceComposer`.
+
+```sh
+esbuild web.tsx --bundle --platform=browser --format=esm --splitting --outdir=browser --packages=external --jsx=automatic
+```
+
+Export `.` as `./plugin.js` and `./client` as `./browser/web.js` in the package manifest. Install the package into the example Profile using the plugin CLI.
 
 ```yaml
 - insert:
@@ -20,7 +26,7 @@ Build the repository, then package the compiled panel with a package manifest th
         replaceComposer: false
 ```
 
-The panel's `plugin.json` declares its public `web/` build directory so the Client can import the composer renderer. Use dedicated browser output and browser-safe SDK imports. See [SDK packaging](../plugins.md).
+The panel imports its CSS in the Client source. Esbuild emits `browser/web.css` alongside the entry. See [SDK packaging](../plugins.md) for the publication and shared dependency contract.
 
 ## 3. Exercise the contributions
 

@@ -12,11 +12,15 @@
     "./sdk/transport": "./src/index.ts",
     "./locale/en.json": "./locale/en.json",
     "./endpoint": "./src/shared/endpoint.ts",
-    "./sdk/endpoint": "./src/shared/endpoint.ts",
+    "./sdk/endpoint": {
+      "browser": "./src/shared/endpoint.ts"
+    },
     "./locale/zh.json": "./locale/zh.json",
     "./configuration": "./src/shared/configuration.ts",
     "./client": "./src/browser/client.ts",
-    "./sdk/transport/client": "./src/browser/client.ts"
+    "./sdk/transport/client": {
+      "browser": "./src/browser/client.ts"
+    }
   },
   "dependencies": {
     "@mini-harness/platform": "workspace:*"

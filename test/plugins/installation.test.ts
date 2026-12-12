@@ -1,4 +1,4 @@
-import { installClientFixture } from '../support/plugin-fixture.ts';
+import { writeClientFixture, installClientFixture } from '../support/plugin-fixture.ts';
 import { fixture, editConfiguration } from '../support/api-fixture.ts';
 import { expectPresent } from '../support/required.ts';
 import test from 'node:test';
@@ -115,10 +115,10 @@ test(
       if (!files['index.js']) {
         exports = {};
         if (files['server/entry.mjs']) exports['.'] = './server/entry.mjs';
-        if (files['web/main.js']) exports['./client'] = './web/main.js';
+        if (files['browser/main.js']) exports['./client'] = './browser/main.js';
         if (files['server/standalone.mjs']) {
           exports['./standalone'] = './server/standalone.mjs';
-          exports['./standalone/client'] = './web/main.js';
+          exports['./standalone/client'] = './browser/main.js';
           exports['./standalone/locale/en.json'] = './locale/en.json';
         }
         if (files['locale/en.json']) {
@@ -162,17 +162,16 @@ import { defineConfig } from '@catyugu/mini-harness/configuration';
 export const Config = defineConfig({ type: 'object', properties: { label: { type: 'string', 'x-public': true, 'x-editable': true } } });
 export function apply() {}
 `,
-      'plugin.json': JSON.stringify({ browserDirectory: 'web' }),
       'locale/en.json': JSON.stringify({
         meta: {
           [name]: { title: 'Fixture plugin', description: 'Static package text' },
           [name + '/standalone']: { title: 'Fixture client' },
         },
       }),
-      'web/main.js': "export const inject = ['miniPages']; export function apply() {}",
-      'web/panel.css': '.panel { color: inherit; }',
+      'browser/main.js': "export const inject = ['miniPages']; export function apply() {}",
+      'browser/main.css': '.panel { color: inherit; }',
       'private.js': 'export const privateValue = "not published";',
-      'web/chunks/feature.mjs': 'export const feature = true;',
+      'browser/chunks/feature.mjs': 'export const feature = true;',
     };
     await publish('mini-setup-helper', '1.0.0', {
       'index.js': 'export const label = "From dependency";',
@@ -230,14 +229,14 @@ export function apply() {}
     const entry = bootstrap.ui.find((entry: { id: string }) => entry.id === id);
     assert.deepEqual(bootstrap.settings[id].config, { greeting: 'preserved' });
     const asset = (path: string) => fetch('http://127.0.0.1:' + port + path);
-    assert.equal(await (await asset(entry.browser)).text(), files['web/main.js']);
+    assert.equal(await (await asset(entry.browser)).text(), files['browser/main.js']);
     const css = await asset(entry.styles[0]);
     assert.match(css.headers.get('Content-Type') ?? '', /^text\/css/);
-    assert.equal(await css.text(), files['web/panel.css']);
-    assert.equal((await asset(entry.browser.replace(/web\/main\.js$/, 'private.js'))).status, 404);
+    assert.equal(await css.text(), files['browser/main.css']);
+    assert.equal((await asset(entry.browser.replace(/main\.js$/, 'private.js'))).status, 404);
     assert.equal(
       await (await asset(entry.browser.replace(/main\.js$/, 'chunks/feature.mjs'))).text(),
-      files['web/chunks/feature.mjs'],
+      files['browser/chunks/feature.mjs'],
     );
     assert.equal(
       (await request('/settings', 'PATCH', { patches: [{ id: id, disabled: true }] })).status,
@@ -289,7 +288,6 @@ test('local modules mount and unmount without a separate installer', async (t) =
   const { paths, request, base } = await fixture(t);
   const folder = join(paths.plugins, 'local-module');
   mkdirSync(folder);
-  writeJson(join(folder, 'plugin.json'), {});
   writeFileSync(
     join(folder, 'plugin.js'),
     `
@@ -300,7 +298,7 @@ export function apply(ctx, config) {
 }
 `,
   );
-  writeFileSync(join(folder, 'web.js'), 'export function apply() {}');
+  writeClientFixture(folder, 'export function apply() {}');
   installClientFixture(paths, 'local-module');
   const route = '/extensions/local-module/echo';
   const id = 'local-module';
@@ -341,7 +339,7 @@ test('browser entries receive and edit only their public configuration', async (
   const { paths, request } = await fixture(t);
   const folder = join(paths.plugins, 'config-visibility');
   mkdirSync(folder);
-  writeFileSync(join(folder, 'web.js'), 'export default () => {}');
+  writeClientFixture(folder, 'export default () => {}');
   writeFileSync(
     join(folder, 'plugin.js'),
     "import { defineConfig } from '@catyugu/mini-harness/configuration';\nimport { readFileSync } from 'node:fs';\nexport const Config = defineConfig(JSON.parse(readFileSync(new URL('./schema.json', import.meta.url), 'utf8')));\nexport function apply() {}\n",
@@ -356,7 +354,6 @@ test('browser entries receive and edit only their public configuration', async (
       },
     }),
   );
-  writeJson(join(folder, 'plugin.json'), {});
   installClientFixture(paths, 'config-visibility');
   assert.equal(
     (

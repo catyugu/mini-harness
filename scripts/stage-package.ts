@@ -1,19 +1,26 @@
-import { cpSync, existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
-import { join, posix } from 'node:path';
-import ts from 'typescript';
-import { moduleReferences } from './module-references.ts';
+import { copyFileSync, cpSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { resolveImports } from './resolve-imports.ts';
-import { copyAssets } from './copy-assets.ts';
-import { workspaceExport, workspacePackages } from './workspace.ts';
+import { buildBrowser } from './build-browser.ts';
+import { workspacePackages } from './workspace.ts';
 
 const workspace = workspacePackages();
-const entries = await resolveImports(workspace);
-const { imports, assets } = await copyAssets(workspace);
+resolveImports(workspace);
 
 const { name, version, description, license, type, engines, dependencies, repository, keywords } = JSON.parse(
   readFileSync('package.json', 'utf8'),
 );
-const exports: Record<string, string | { types: string; default: string }> = {
+const browser = await buildBrowser(workspace, name);
+for (const { directory } of workspace.values()) {
+  const locale = join(directory, 'locale');
+  if (existsSync(locale)) cpSync(locale, join('dist', locale), { recursive: true });
+  if (directory.startsWith('vendor/'))
+    for (const notice of ['LICENSE', 'README.md']) {
+      const source = join(directory, notice);
+      if (existsSync(source)) copyFileSync(source, join('dist', source));
+    }
+}
+const exports: Record<string, string | { types: string; browser?: string; default?: string }> = {
   './profiles/*': './profiles/*',
 };
 function publish(specifier: string, directory: string, target: string, sdk = false) {
@@ -21,10 +28,17 @@ function publish(specifier: string, directory: string, target: string, sdk = fal
   const path = directory + '/' + target.slice(2).replace(/\.tsx?$/, '.js');
   const output = './' + path;
   if (!existsSync(join('dist', output))) throw new Error('Missing staged export: ' + output);
-  exports[specifier] =
-    sdk && /\.tsx?$/.test(target)
-      ? { types: './types/' + path.replace(/\.js$/, '.d.ts'), default: output }
-      : output;
+  const client = browser.clients.get(specifier);
+  if (client) exports[specifier] = './' + client.file;
+  else if (sdk && /\.tsx?$/.test(target)) {
+    const types = './types/' + path.replace(/\.js$/, '.d.ts');
+    const url = browser.imports[name + specifier.slice(1)];
+    exports[specifier] = {
+      types,
+      ...(url === undefined ? {} : { browser: './public' + url }),
+      ...(directory.startsWith('packages/client/') ? {} : { default: output }),
+    };
+  } else exports[specifier] = output;
 }
 
 const packages = [...workspace.values()];
@@ -40,12 +54,13 @@ for (const { directory, exports: entries = {} } of packages) {
     if (!match) continue;
     const [, kind, alias] = match;
     const specifier = kind === 'plugin' ? './plugins/' + alias : './' + alias;
-    publish(specifier, directory, target, kind === 'sdk');
+    publish(specifier, directory, typeof target === 'string' ? target : target.browser, kind === 'sdk');
     if (kind !== 'plugin' || key.endsWith('/metadata')) continue;
     const logical = key.endsWith('/client') ? key.slice(0, -'/client'.length) : key;
     if (logical !== key && pluginEntries.has(logical)) continue;
     for (const [resource, file] of locale)
-      publish('./plugins/' + logical.slice('./plugin/'.length) + resource.slice(1), directory, file);
+      if (typeof file === 'string')
+        publish('./plugins/' + logical.slice('./plugin/'.length) + resource.slice(1), directory, file);
   }
 }
 
@@ -63,6 +78,8 @@ const manifest = {
   files: [
     'bin/',
     'browser-assets.json',
+    'browser-licenses/',
+    'public/',
     'packages/',
     'profiles/',
     'vendor/',
@@ -71,6 +88,7 @@ const manifest = {
     'docs/',
     '!**/tests/**',
     '!packages/**/package.json',
+    '!packages/client/**/src/browser/**',
     '!vendor/**/package.json',
     '!**/*.test.js',
     '!**/*.spec.js',
@@ -85,96 +103,3 @@ const manifest = {
   exports,
 };
 writeFileSync('dist/package.json', JSON.stringify(manifest, null, 2) + '\n');
-
-const boot = workspaceExport(workspace, '@mini-harness/ui-runtime/boot').target.replace(/\.ts$/, '.js');
-const hostEntries = new Set(
-  packages.flatMap(({ directory, exports: entries = {} }) =>
-    Object.entries(entries)
-      .filter(([key]) => key.startsWith('./plugin/') && !key.endsWith('/client'))
-      .map(([, target]) => posix.join(directory, target.replace(/\.tsx?$/, '.js'))),
-  ),
-);
-const modules = new Set<string>();
-const resources = new Set(assets);
-function include(file: string, importer = 'browser entry') {
-  if (modules.has(file)) return;
-  if (
-    !/^(?:packages|vendor)\/.+\.js$/.test(file) ||
-    /\/(?:tests|node_modules)\//.test(file) ||
-    /\.(?:test|spec)\.js$/.test(file) ||
-    hostEntries.has(file) ||
-    !existsSync(join('dist', file))
-  )
-    throw new Error('Invalid browser module ' + file + ' imported by ' + importer);
-  modules.add(file);
-  const source = ts.createSourceFile(
-    file,
-    readFileSync(join('dist', file), 'utf8'),
-    ts.ScriptTarget.Latest,
-    true,
-    ts.ScriptKind.JS,
-  );
-  for (const { literal, typeOnly } of moduleReferences(source)) {
-    if (typeOnly) continue;
-    const specifier = literal.text;
-    const mapped = imports[specifier];
-    if (mapped) include(mapped.slice(1), file);
-    else if (specifier.startsWith('.')) include(posix.join(posix.dirname(file), specifier), file);
-    else throw new Error('Unpublished browser import ' + specifier + ' in ' + file);
-  }
-  // Module-relative asset URLs declare public non-code resources, including icon directories.
-  function visit(node: ts.Node) {
-    if (ts.isNewExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === 'URL') {
-      const [path, base] = node.arguments ?? [];
-      if (
-        path &&
-        ts.isStringLiteral(path) &&
-        path.text.startsWith('./') &&
-        base?.getText(source) === 'import.meta.url'
-      ) {
-        const target = posix.join(posix.dirname(file), path.text);
-        if (!/^(?:packages|vendor)\//.test(target)) throw new Error('Invalid browser resource ' + target);
-        if (path.text.endsWith('/')) {
-          for (const asset of readdirSync(join('dist', target), { withFileTypes: true }))
-            if (asset.isFile() && /\.(?:svg|woff2|png|webp|jpg)$/.test(asset.name))
-              resources.add(posix.join(target, asset.name));
-        } else if (/\.(?:svg|woff2|png|webp|jpg)$/.test(target)) {
-          if (!existsSync(join('dist', target))) throw new Error('Missing browser resource ' + target);
-          resources.add(target);
-        }
-      }
-    }
-    ts.forEachChild(node, visit);
-  }
-  visit(source);
-}
-
-include(boot);
-for (const entry of Object.keys(entries)) include(entry);
-for (const path of Object.values(imports)) include(path.slice(1));
-// SDK entries of Client plugin packages are independently importable, even when no built-in view consumes them.
-for (const { directory, exports: entries = {} } of packages) {
-  if (!Object.keys(entries).some((key) => key.startsWith('./plugin/') && key.endsWith('/client'))) continue;
-  for (const [key, target] of Object.entries(entries))
-    if (key.startsWith('./sdk/')) include(posix.join(directory, target.replace(/\.tsx?$/, '.js')));
-}
-for (const [entry, styles] of Object.entries(entries))
-  for (const style of styles)
-    if (!style.endsWith('.css') || !existsSync(join('dist', style)))
-      throw new Error('Missing stylesheet ' + style + ' for ' + entry);
-
-const sdkImports = Object.fromEntries(
-  Object.entries(exports).flatMap(([key, value]) => {
-    const path = (typeof value === 'string' ? value : value.default).slice(2);
-    return modules.has(path) ? [[name + key.slice(1), '/' + path]] : [];
-  }),
-);
-writeFileSync(
-  'dist/browser-assets.json',
-  JSON.stringify({
-    boot: '/' + boot,
-    files: [...modules, ...resources].sort(),
-    entries,
-    imports: { ...sdkImports, ...imports },
-  }),
-);

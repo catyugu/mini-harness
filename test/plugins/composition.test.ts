@@ -87,7 +87,6 @@ test('external services and their declared consumers compose through Cordis serv
   writePlugin(
     paths.plugins,
     'suffix',
-    {},
     "export const provide = [\"exampleSuffix\"];\nexport const apply = (ctx) => { ctx.provide('exampleSuffix', '!'); };",
   );
   assert.equal(
@@ -100,7 +99,6 @@ test('external services and their declared consumers compose through Cordis serv
   writePlugin(
     paths.plugins,
     'greeting-alt',
-    {},
     "export const provide = [\"exampleGreeting\"];\nexport const apply = (ctx) => { ctx.provide('exampleGreeting', { greet: (name) => 'Welcome, ' + name }); };",
   );
   assert.match(
@@ -150,7 +148,6 @@ test('scoped plugins inherit services and contributions and release their own re
   writePlugin(
     paths.plugins,
     'workspace-greeting',
-    {},
     `
 export const provide = ["exampleGreeting"];
 export const inject = ["harnessSessions","harnessWorkspaces","harnessRoutes","harnessPluginData","harnessTools"];
@@ -301,7 +298,6 @@ test('read-only tool declarations follow the same policy for every plugin', asyn
   writePlugin(
     paths.plugins,
     'replacement',
-    {},
     `
 export const inject = ["harnessTools"];
 export const apply = (ctx) => {
@@ -358,7 +354,6 @@ test('explicit Profile composition can replace the default tool policy without a
   writePlugin(
     paths.plugins,
     'deny-tools',
-    {},
     `
 export const provide = ['harnessToolPolicy'];
 export function apply(ctx) {
@@ -411,7 +406,6 @@ test('file tools and HTTP preview consume the same selected File Access provider
   writePlugin(
     paths.plugins,
     'virtual-files',
-    {},
     `
 import { fileProvider } from ${JSON.stringify(providerFixture)};
 export const provide = ["harnessFileAccess"];
@@ -446,7 +440,6 @@ test('native runs use the nearest scoped LLM provider while siblings retain the 
   writePlugin(
     paths.plugins,
     'scoped-llm',
-    {},
     `
 export const inject = ["harnessModels"];
 export const apply = (ctx, config) => { ctx.harnessModels.registerOverride({
@@ -520,7 +513,6 @@ test('native file and shell tools use scoped file and process services without c
   writePlugin(
     paths.plugins,
     'application-process',
-    {},
     `
 import { processProvider } from ${JSON.stringify(providerFixture)};
 export const provide = ["harnessProcess"];
@@ -530,7 +522,6 @@ export const apply = (ctx) => { ctx.provide('harnessProcess', processProvider('a
   writePlugin(
     paths.plugins,
     'scoped-environment',
-    {},
     `
 import { fileProvider, processProvider } from ${JSON.stringify(providerFixture)};
 export const provide = ["harnessFileAccess","harnessProcess"];
@@ -543,7 +534,6 @@ export const apply = (ctx) => {
   writePlugin(
     paths.plugins,
     'scoped-process',
-    {},
     `
 import { processProvider } from ${JSON.stringify(providerFixture)};
 export const provide = ["harnessProcess"];
@@ -613,7 +603,6 @@ test('scoped model catalogs govern explicit runs and inherited or model-selected
   writePlugin(
     paths.plugins,
     'scoped-models',
-    {},
     `
 import { resolveThinking } from '@catyugu/mini-harness/llm';
 export const inject = ["harnessModels"];
@@ -749,7 +738,6 @@ test('a replacement Agent runs within the configured session scope', async (t) =
   writePlugin(
     paths.plugins,
     'custom-agent',
-    {},
     `
 import { appendFileSync } from 'node:fs';
 export const provide = ['harnessAgent', 'agentMarker'];
@@ -801,7 +789,6 @@ test('Agent setup contributes to the Run’s resolved Tools and Prompt services'
   writePlugin(
     paths.plugins,
     'run-capabilities',
-    {},
     `
 export function apply(ctx) {
   ctx.on('runs/setup', (run, id) => {
@@ -865,7 +852,6 @@ test('existing sessions inherit workspace contributions after the workspace plug
   writePlugin(
     paths.plugins,
     'workspace-reload',
-    {},
     `
 export const inject = ['harnessPrompt', 'harnessTools'];
 export function apply(ctx) {

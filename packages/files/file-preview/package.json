@@ -8,7 +8,9 @@
     "./plugin/file-preview": "./src/server/setup.ts",
     "./locale/en.json": "./locale/en.json",
     "./locale/zh.json": "./locale/zh.json",
-    "./sdk/file-preview": "./src/index.ts"
+    "./sdk/file-preview": {
+      "browser": "./src/index.ts"
+    }
   },
   "dependencies": {
     "@mini-harness/file-access": "workspace:*",

@@ -9,7 +9,9 @@
     "./plugin/tool-policy-web": "./src/web.ts",
     "./locale/en.json": "./locale/en.json",
     "./locale/zh.json": "./locale/zh.json",
-    "./sdk/tool-policy": "./src/index.ts"
+    "./sdk/tool-policy": {
+      "browser": "./src/index.ts"
+    }
   },
   "dependencies": {
     "@mini-harness/sessions": "workspace:*",

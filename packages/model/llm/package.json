@@ -7,7 +7,9 @@
     ".": "./src/index.ts",
     "./request": "./src/request.ts",
     "./plugin/llm": "./src/catalog.ts",
-    "./sdk/llm": "./src/index.ts",
+    "./sdk/llm": {
+      "browser": "./src/index.ts"
+    },
     "./locale/en.json": "./locale/en.json",
     "./locale/zh.json": "./locale/zh.json"
   },

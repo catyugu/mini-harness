@@ -72,3 +72,9 @@ export async function setup(ctx: Context) {
   ctx.inject(['miniSlots'], registerControl);
   ctx.inject(['miniSlots'], registerApprovals);
 }
+
+export default {
+  inject: ['miniSelection', 'miniSessions', 'miniProjections', 'miniConfig', 'miniComposer', 'locale'],
+  provide: ['miniApprovals'],
+  apply: setup,
+};

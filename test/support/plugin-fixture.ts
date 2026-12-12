@@ -1,12 +1,17 @@
 import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-export function writePlugin(directory: string, id: string, descriptor: object, source: string) {
+export function writePlugin(directory: string, id: string, source: string) {
   const folder = join(directory, id);
   mkdirSync(folder);
-  writeFileSync(join(folder, 'plugin.json'), JSON.stringify(descriptor));
   writeFileSync(join(folder, 'plugin.js'), source);
   return folder;
+}
+
+export function writeClientFixture(folder: string, source: string) {
+  const directory = join(folder, 'browser');
+  mkdirSync(directory, { recursive: true });
+  writeFileSync(join(directory, 'web.js'), source);
 }
 
 /** Install a local browser fixture as an ordinary package with a separate Client export. */
@@ -22,7 +27,7 @@ export function installClientFixture(
     JSON.stringify({
       name,
       type: 'module',
-      exports: { '.': './' + host, './client': './web.js' },
+      exports: { '.': './' + host, './client': './browser/web.js' },
     }),
   );
   const target = join(paths.home, 'profiles', 'web', 'node_modules', name);

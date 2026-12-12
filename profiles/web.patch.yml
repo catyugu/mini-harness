@@ -12,8 +12,6 @@
       name: '@catyugu/mini-harness/plugins/ui-renderer'
     - id: theme
       name: '@catyugu/mini-harness/plugins/ui-theme'
-    - id: core:primitives
-      name: '@catyugu/mini-harness/plugins/ui-primitives'
     - id: layout
       name: '@catyugu/mini-harness/plugins/ui-layout'
     - id: workspace-web
@@ -62,8 +60,6 @@
       name: '@catyugu/mini-harness/plugins/ui-models'
     - id: plugins
       name: '@catyugu/mini-harness/plugins/ui-plugins'
-    - id: core:ui
-      name: '@catyugu/mini-harness/plugins/web-gateway'
     - id: file-preview
       name: '@catyugu/mini-harness/plugins/file-preview'
     - id: git-diff

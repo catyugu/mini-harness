@@ -9,7 +9,9 @@
     "./plugin/background-web": "./src/server/web.ts",
     "./locale/en.json": "./locale/en.json",
     "./locale/zh.json": "./locale/zh.json",
-    "./sdk/background": "./src/index.ts"
+    "./sdk/background": {
+      "browser": "./src/index.ts"
+    }
   },
   "dependencies": {
     "@mini-harness/conversation": "workspace:*",

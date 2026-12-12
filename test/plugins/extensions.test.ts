@@ -27,7 +27,6 @@ test('prompt contributions coexist, override within a session tree and are remov
   writePlugin(
     paths.plugins,
     'app-prompt',
-    {},
     `
 export const inject = ["harnessPrompt"];
 export const apply = (ctx) => {
@@ -40,7 +39,6 @@ export const apply = (ctx) => {
   writePlugin(
     paths.plugins,
     'more-prompt',
-    {},
     `
 export const inject = ["harnessPrompt"];
 export const apply = (ctx) => {
@@ -51,7 +49,6 @@ export const apply = (ctx) => {
   writePlugin(
     paths.plugins,
     'child-prompt',
-    {},
     `
 export const inject = ["harnessPrompt"];
 export const apply = (ctx) => {
@@ -110,7 +107,6 @@ test('input contributions run at delivery in stable order and keep the submitted
   writePlugin(
     paths.plugins,
     'input-z',
-    {},
     `
 import { appendFileSync } from 'node:fs';
 export const provide = ['inputTransform'];
@@ -127,7 +123,6 @@ export const apply = (ctx) => {
   writePlugin(
     paths.plugins,
     'input-a',
-    {},
     `
 export const inject = ['inputTransform'];
 export const apply = (ctx) => {
@@ -198,7 +193,6 @@ test('an application plugin registers an LLM adapter and composes execution hook
   writePlugin(
     paths.plugins,
     'transport',
-    {},
     `
 export const inject = ["harnessModels"];
 export const apply = (ctx) => {
@@ -230,7 +224,6 @@ export const apply = (ctx) => {
   writePlugin(
     paths.plugins,
     'pipeline',
-    {},
     `
 export const inject = ["harnessTools"];
 export const apply = (ctx) => {
@@ -422,7 +415,6 @@ test('a failed model-visible transform preserves the execution and never sends t
   writePlugin(
     paths.plugins,
     'redaction',
-    {},
     `
 export const inject = ["harnessTools"];
 export const apply = (ctx) => {
@@ -479,7 +471,6 @@ test('an invalid transformed request fails before the provider is invoked', asyn
   writePlugin(
     paths.plugins,
     'invalid-request',
-    {},
     `
 export const apply = (ctx) => {
     ctx.on("runs/project-messages", () => [{ role: 'toolResult', toolCallId: 'missing',
@@ -546,7 +537,6 @@ test('unloading a request hook signals cancellation and waits for cleanup', { ti
   writePlugin(
     paths.plugins,
     'slow-transform',
-    {},
     `
 export const apply = (ctx) => {
     const state = globalThis[Symbol.for('mini-harness-test-hook-drain')];
@@ -596,7 +586,6 @@ test('Web runs with an independent model contribution and no Pi model store', as
   writePlugin(
     paths.plugins,
     'independent-model',
-    {},
     `
 export const inject = ['harnessModels'];
 export function apply(ctx) {
@@ -661,7 +650,6 @@ test('model contributions select matching capabilities and transport, and reject
     writePlugin(
       paths.plugins,
       name,
-      {},
       `
 export const inject = ['harnessModels'];
 export function apply(ctx) {
@@ -758,7 +746,6 @@ export function apply(ctx) {
   writePlugin(
     paths.plugins,
     'reject-model-update',
-    {},
     `
 export const inject = ['harnessProviderAdministration'];
 export async function apply(ctx) {

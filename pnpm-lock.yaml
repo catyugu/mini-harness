@@ -1243,7 +1243,7 @@ importers:
         specifier: workspace:*
         version: link:../platform
 
-  packages/web/ui-gateway:
+  packages/web/web-server:
     dependencies:
       '@mini-harness/platform':
         specifier: workspace:*

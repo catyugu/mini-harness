@@ -441,7 +441,6 @@ test(
     writePlugin(
       paths.plugins,
       'pipes-only',
-      {},
       `
       import { processProvider } from ${JSON.stringify(providers)};
       export const provide = ['harnessProcess'];

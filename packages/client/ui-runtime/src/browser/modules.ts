@@ -6,31 +6,6 @@ import type {
 } from '@mini-harness/transport/client-bootstrap';
 import type {} from './config.ts';
 
-function stylesheet(href: string, ctx: Context) {
-  const signal = AbortSignal.any([ctx.fiber.signal, AbortSignal.timeout(8000)]);
-  return new Promise<void>((resolve, reject) => {
-    const link = document.createElement('link');
-    link.rel = 'stylesheet';
-    link.href = href;
-    const abort = () => reject(signal.reason);
-    const settle = (error?: Error) => {
-      signal.removeEventListener('abort', abort);
-      if (error) reject(error);
-      else resolve();
-    };
-    ctx.effect(() => {
-      signal.addEventListener('abort', abort, { once: true });
-      link.onload = () => settle();
-      link.onerror = () => settle(new Error('Could not load browser stylesheet ' + href));
-      document.head.append(link);
-      return () => {
-        signal.removeEventListener('abort', abort);
-        link.remove();
-      };
-    });
-  });
-}
-
 function entry({ id, browser, styles }: BrowserEntry): EntryOptions {
   return { id, name: browser, ...(styles === undefined ? {} : { resources: styles }) };
 }
@@ -63,6 +38,37 @@ export function browserModules(ctx: Context) {
       };
     },
   });
+  const stylesheets = new Map<string, { link: HTMLLinkElement; ready: Promise<void>; owners: number }>();
+  function stylesheet(href: string, context: Context) {
+    const signal = AbortSignal.any([context.fiber.signal, AbortSignal.timeout(8000)]);
+    signal.throwIfAborted();
+    let sheet = stylesheets.get(href);
+    if (!sheet) {
+      const link = document.createElement('link');
+      link.rel = 'stylesheet';
+      link.href = href;
+      const ready = new Promise<void>((resolve, reject) => {
+        link.onload = () => resolve();
+        link.onerror = () => reject(new Error('Could not load browser stylesheet ' + href));
+      });
+      document.head.append(link);
+      sheet = { link, ready, owners: 0 };
+      stylesheets.set(href, sheet);
+    }
+    const resource = sheet;
+    resource.owners++;
+    context.effect(() => () => {
+      if (--resource.owners === 0) {
+        stylesheets.delete(href);
+        resource.link.remove();
+      }
+    });
+    return new Promise<void>((resolve, reject) => {
+      const abort = () => reject(signal.reason);
+      signal.addEventListener('abort', abort, { once: true });
+      void resource.ready.then(resolve, reject).finally(() => signal.removeEventListener('abort', abort));
+    });
+  }
   const entries = new EntryTree(ctx, async ({ name, resources = [] }) => ({
     plugin: pluginModule(await import(name)),
     async prepare(context) {

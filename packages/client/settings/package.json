@@ -5,7 +5,9 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./sdk/ui-settings": "./src/index.ts",
+    "./sdk/ui-settings": {
+      "browser": "./src/index.ts"
+    },
     "./plugin/ui-settings/client": "./src/browser/setup.tsx"
   },
   "dependencies": {

@@ -1,3 +1,4 @@
+import { build } from 'esbuild';
 import { scopeComposition } from '../test/support/profile.ts';
 import assert from 'node:assert/strict';
 import ts from 'typescript';
@@ -90,9 +91,9 @@ async function checkPackage() {
       'profiles/defaults/web.yml',
       'profiles/defaults/headless.yml',
       'browser-assets.json',
-      'vendor/react/react.LICENSE',
-      'vendor/react/react-dom.LICENSE',
-      'vendor/react/scheduler.LICENSE',
+      'browser-licenses/react.LICENSE',
+      'browser-licenses/react-dom.LICENSE',
+      'browser-licenses/scheduler.LICENSE',
       'vendor/cordis/LICENSE',
       'vendor/cordis-loader/LICENSE',
       'vendor/cordis-include/LICENSE',
@@ -107,24 +108,14 @@ async function checkPackage() {
         files.some((file) => file.path === path),
         'Missing vendored framework file: ' + path,
       );
-    for (const asset of [
-      'vendor/browser/katex.js',
-      'vendor/browser/katex.LICENSE',
-      'vendor/browser/marked.LICENSE',
-      'vendor/katex/dist/katex.min.css',
-      'vendor/katex/dist/fonts/KaTeX_Main-Regular.woff2',
-      'vendor/katex/dist/KaTeX-fonts.OFL',
-    ])
+    for (const asset of ['katex.LICENSE', 'marked.LICENSE', 'KaTeX-fonts.OFL']) {
       assert.ok(
-        files.some((file) => file.path === asset),
-        'Missing browser dependency asset: ' + asset,
+        files.some((file) => file.path === 'browser-licenses/' + asset),
+        asset,
       );
-    assert.ok(
-      files.every(({ path }) => !/\/fonts\/KaTeX_.*\.(?:woff|ttf)$/.test(path)),
-      'Only WOFF2 KaTeX fonts should be shipped',
-    );
+    }
     assert.equal(
-      files.filter(({ path }) => path.endsWith('/fonts/KaTeX_Main-Regular.woff2')).length,
+      files.filter(({ path }) => /\/KaTeX_Main-Regular-[^/]+\.woff2$/.test(path)).length,
       1,
       'KaTeX fonts should be shipped once',
     );
@@ -138,6 +129,9 @@ async function checkPackage() {
       ),
       'Published package must exclude private manifests and test artifacts',
     );
+    const publicFiles = files.filter(({ path }) => path.startsWith('public/'));
+    assert.ok(publicFiles.length);
+    assert.ok(publicFiles.every(({ path }) => !/\.(?:ts|tsx|map)$/.test(path)));
     await mkdir(installed);
     const tarball = 'file:../' + filename;
     const { version: nodeTypes } = JSON.parse(
@@ -173,7 +167,7 @@ async function checkPackage() {
     );
     for (const section of ['dependencies', 'optionalDependencies', 'peerDependencies'])
       assert.doesNotMatch(JSON.stringify(manifest[section] ?? {}), /@mini-harness\/|workspace:\*/);
-    const publicExports: Record<string, string | { types: string; default: string }> = manifest.exports;
+    const publicExports: Record<string, string | Record<string, string>> = manifest.exports;
     assert.equal(publicExports['./profiles/*'], './profiles/*');
     assert.equal(manifest.bin['mini-harness'], './bin/mini-harness.js');
     assert.equal(manifest.private, undefined);
@@ -182,7 +176,7 @@ async function checkPackage() {
     }
     for (const [specifier, target] of Object.entries(publicExports)) {
       if (specifier === './profiles/*') continue;
-      for (const path of typeof target === 'string' ? [target] : [target.types, target.default]) {
+      for (const path of typeof target === 'string' ? [target] : Object.values(target)) {
         assert.ok(
           files.some((file) => file.path === path.slice(2)),
           'Missing public export: ' + path,
@@ -360,9 +354,9 @@ async function checkPackage() {
       const directory = join(examples, id);
       let exports: string | Record<string, string> = './plugin.js';
       if (id === 'model-provider') exports = { '.': './plugin.js', './transport': './transport.js' };
-      else if (id === 'workbench') exports = { './client': './web.js' };
+      else if (id === 'workbench') exports = { './client': './browser/web.js' };
       else if (id === 'browser-panel' || id === 'conversation-policy')
-        exports = { '.': './plugin.js', './client': './web.js' };
+        exports = { '.': './plugin.js', './client': './browser/web.js' };
       await writeFile(
         join(directory, 'package.json'),
         JSON.stringify({
@@ -373,6 +367,20 @@ async function checkPackage() {
           peerDependencies: { [name]: '^' + manifest.version },
         }),
       );
+      if (typeof exports === 'object' && './client' in exports) {
+        await build({
+          absWorkingDir: directory,
+          entryPoints: id === 'browser-panel' ? ['web.tsx', 'web/composer.tsx'] : ['web.tsx'],
+          outdir: 'browser',
+          outbase: '.',
+          bundle: true,
+          platform: 'browser',
+          format: 'esm',
+          splitting: true,
+          packages: 'external',
+          jsx: 'automatic',
+        });
+      }
       const packed = parseNpmPackResult(
         (await npm(['pack', '--json', '--pack-destination', work], { cwd: directory })).stdout,
       );
@@ -530,7 +538,13 @@ async function checkPackage() {
     const panel = bootstrap.ui.find(({ id }) => id === 'browser-panel');
     assert.ok(panel?.browser);
     assert.equal((await get('/')).status, 200);
-    assert.equal((await get(new URL('web/composer.js', origin + panel.browser).pathname)).status, 200);
+    const panelStylesheet = panel.styles?.[0];
+    assert.ok(panelStylesheet);
+    assert.equal((await get(panelStylesheet)).status, 200);
+    const bundledPanel = await (await get(panel.browser)).text();
+    const chunk = bundledPanel.match(/["'](\.\/chunk-[^"']+\.js)["']/)?.[1];
+    assert.ok(chunk);
+    assert.equal((await get(new URL(chunk, origin + panel.browser).pathname)).status, 200);
 
     const runIn = async (
       sessionId: string,
@@ -646,6 +660,8 @@ async function checkPackage() {
         await page.goto(origin + '/#token=' + token);
         const replacement = page.getByRole('textbox', { name: 'Replacement message' });
         await expect(replacement).toBeVisible();
+        const panelStyle = page.locator('link[href="' + panelStylesheet + '"]');
+        await expect(panelStyle).toHaveCount(1);
         await replacement.fill(mathPrompt);
         await page.getByRole('button', { name: 'Send replacement message' }).click();
         await expect(page.locator('math mfrac')).toHaveText('12');
@@ -666,6 +682,7 @@ async function checkPackage() {
           { id: 'layout', disabled: true },
         ]);
         await expect(page.getByRole('heading', { name: 'Example workbench' })).toBeVisible();
+        await expect(panelStyle).toHaveCount(0);
         const workbench = page.getByRole('textbox', { name: 'Workbench input' });
         await expect(workbench).toHaveValue('Preserve this draft');
         await page.getByRole('button', { name: 'Send', exact: true }).click();

@@ -6,7 +6,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./sdk/conversation/permissions": "./src/index.ts",
-    "./plugin/ui-tool-policy/client": "./src/index.ts",
+    "./plugin/ui-tool-policy/client": "./src/browser/setup.ts",
     "./locale/en.json": "./locale/en.json",
     "./locale/zh.json": "./locale/zh.json",
     "./plugin/ui-tool-policy/metadata": "./src/metadata.ts"

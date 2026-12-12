@@ -1,3 +1,4 @@
+import './panel.css';
 import { useState } from 'react';
 import type { Context } from '@catyugu/mini-harness/cordis';
 import { Button, Modal } from '@catyugu/mini-harness/ui-primitives';
@@ -81,7 +82,7 @@ export async function apply(ctx: Context) {
     ctx.miniSlots.register({ name: 'main', key: page, locale: 'example-panel' }, function Panel({ t }) {
       const [open, setOpen] = useState(false);
       return (
-        <section>
+        <section className="example-panel">
           <p role="status">{t('ready')}</p>
           <Button variant="primary" onClick={() => setOpen(true)}>
             {t('preview')}

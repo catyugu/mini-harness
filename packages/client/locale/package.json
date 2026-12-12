@@ -6,7 +6,9 @@
   "exports": {
     ".": "./src/index.ts",
     "./plugin/locale/client": "./src/browser/setup.tsx",
-    "./sdk/locale": "./src/index.ts"
+    "./sdk/locale": {
+      "browser": "./src/index.ts"
+    }
   },
   "dependencies": {
     "react": "19.3.1",

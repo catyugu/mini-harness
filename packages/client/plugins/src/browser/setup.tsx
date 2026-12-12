@@ -77,14 +77,10 @@ export const setup = async (ctx: Context) => {
     try {
       // Runtime IDs include group ancestors; Profile patches address globally unique source IDs.
       const sourceId = id.split('/').at(-1)!;
-      const profile = await remoteCall(
-        ctx,
-        patchSettings,
-        { patches: [{ id: sourceId, disabled: !enabled }] },
-        signal,
-      );
+      await remoteCall(ctx, patchSettings, { patches: [{ id: sourceId, disabled: !enabled }] }, signal);
       try {
-        const [failed] = await Promise.all([browserProfile.apply(profile), plugins.refresh()]);
+        await Promise.all([browserProfile.refresh(), plugins.refresh()]);
+        const failed = browserProfile.failures.getSnapshot();
         if (failed.size) {
           const names = [...failed.keys()].join(', ');
           return {

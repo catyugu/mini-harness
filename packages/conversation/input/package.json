@@ -6,7 +6,9 @@
   "exports": {
     ".": "./src/index.ts",
     "./prepare": "./src/prepare.ts",
-    "./sdk/input": "./src/index.ts"
+    "./sdk/input": {
+      "browser": "./src/index.ts"
+    }
   },
   "dependencies": {
     "@mini-harness/llm": "workspace:*",

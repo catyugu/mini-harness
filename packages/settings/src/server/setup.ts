@@ -16,12 +16,12 @@ function setup(ctx: Context) {
   routes.register(patchSettings, async ({ patches }, { signal }) => {
     assertData(patches);
     await ctx.harnessProfile.update(patches, signal);
-    return ctx.harnessGateway.bootstrap();
+    return {};
   });
 }
 
 const plugin: Plugin.Object = {
-  inject: ['harnessProfile', 'harnessRoutes', 'harnessGateway'],
+  inject: ['harnessProfile', 'harnessRoutes'],
   apply: setup,
 };
 

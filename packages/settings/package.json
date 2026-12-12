@@ -9,7 +9,9 @@
     "./locale/en.json": "./locale/en.json",
     "./plugin/locale": "./src/locale.ts",
     "./locale/zh.json": "./locale/zh.json",
-    "./sdk/settings": "./src/index.ts"
+    "./sdk/settings": {
+      "browser": "./src/index.ts"
+    }
   },
   "dependencies": {
     "@mini-harness/platform": "workspace:*",

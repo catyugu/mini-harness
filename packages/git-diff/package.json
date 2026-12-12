@@ -8,7 +8,9 @@
     "./plugin/git-diff": "./src/server/setup.ts",
     "./locale/en.json": "./locale/en.json",
     "./locale/zh.json": "./locale/zh.json",
-    "./sdk/git-diff": "./src/index.ts"
+    "./sdk/git-diff": {
+      "browser": "./src/index.ts"
+    }
   },
   "dependencies": {
     "@mini-harness/file-access": "workspace:*",

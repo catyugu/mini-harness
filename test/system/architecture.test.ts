@@ -56,7 +56,7 @@ test('workspace packages use declared public dependencies without cycles', () =>
     features.flatMap(({ directory, exports: entries = {} }) =>
       Object.entries(entries)
         .filter(([key]) => key.startsWith('./plugin/'))
-        .map(([, target]) => resolve(root, directory, target)),
+        .map(([, target]) => resolve(root, directory, typeof target === 'string' ? target : target.browser)),
     ),
   );
   const support = join(root, 'test', 'support') + sep;
@@ -132,7 +132,7 @@ test('workspace entry points belong to their owning package', () => {
   for (const { name, directory, exports: entries = {} } of workspace.values()) {
     assert.equal(entries['.'], './src/index.ts', name + ' root');
     for (const [key, target] of Object.entries(entries)) {
-      const file = resolve(root, directory, target);
+      const file = resolve(root, directory, typeof target === 'string' ? target : target.browser);
       assert.ok(file.startsWith(resolve(root, directory) + sep) && existsSync(file), name + key);
     }
   }

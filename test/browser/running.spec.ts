@@ -1,4 +1,4 @@
-import { installClientFixture } from '../support/plugin-fixture.ts';
+import { writeClientFixture, installClientFixture } from '../support/plugin-fixture.ts';
 import { expect } from '@playwright/test';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { parse } from 'yaml';
@@ -85,8 +85,8 @@ test('live Markdown survives reconnection and history remounting, then finalizes
       writeFileSync(join(cwd, 'stream.txt'), 'Preview during generation');
       const folder = join(paths.plugins, 'stream-observer');
       mkdirSync(folder);
-      writeFileSync(
-        join(folder, 'web.js'),
+      writeClientFixture(
+        folder,
         `
 import { jsx } from 'react/jsx-runtime';
 export const inject = ['miniSessions', 'miniSelection', 'miniSlots', 'locale'];

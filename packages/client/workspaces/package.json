@@ -9,7 +9,9 @@
     "./locale/en.json": "./locale/en.json",
     "./locale/zh.json": "./locale/zh.json",
     "./plugin/ui-workspaces/metadata": "./src/metadata.ts",
-    "./sdk/workspaces/client": "./src/index.ts"
+    "./sdk/workspaces/client": {
+      "browser": "./src/index.ts"
+    }
   },
   "dependencies": {
     "react": "19.3.1",

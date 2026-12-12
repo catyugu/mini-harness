@@ -35,16 +35,20 @@ test('Web runs with management disabled and persists edits to the sole user laye
       profile.update([{ id: 'core:transport', disabled: true }]),
       /Required plugin core:web-server is inactive/,
     );
-    assert.ok(app.ctx.get('harnessWeb'));
-    assert.ok(app.ctx.harnessGateway.bootstrap().ui.some(({ id }) => id === 'ui-files'));
+    const web = app.ctx.harnessWeb;
+    const base = 'http://127.0.0.1:' + (await web.listen(0));
+    const readBootstrap = async (): Promise<
+      import('@mini-harness/transport/client-bootstrap').BrowserBootstrap
+    > => (await fetch(base + '/api/bootstrap', { headers: { Authorization: 'Bearer ' + web.token } })).json();
+    assert.ok((await readBootstrap()).ui.some(({ id }) => id === 'ui-files'));
     assert.ok(loader.get('layout')?.ready);
     assert.equal(loader.get('layout')?.fiber, undefined);
-    assert.ok(app.ctx.harnessGateway.bootstrap().ui.some(({ id }) => id === 'layout'));
+    assert.ok((await readBootstrap()).ui.some(({ id }) => id === 'layout'));
     await profile.update([
       { id: 'layout', disabled: true },
       { id: 'file-preview', disabled: true },
     ]);
-    assert.ok(!app.ctx.harnessGateway.bootstrap().ui.some(({ id }) => id === 'layout'));
+    assert.ok(!(await readBootstrap()).ui.some(({ id }) => id === 'layout'));
     const saved = parse(readFileSync(file, 'utf8'));
     assert.deepEqual(
       saved

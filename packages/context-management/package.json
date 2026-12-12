@@ -9,7 +9,9 @@
     "./plugin/context-management-web": "./src/server/web.ts",
     "./locale/en.json": "./locale/en.json",
     "./locale/zh.json": "./locale/zh.json",
-    "./sdk/context-management": "./src/index.ts"
+    "./sdk/context-management": {
+      "browser": "./src/index.ts"
+    }
   },
   "dependencies": {
     "@mini-harness/conversation": "workspace:*",

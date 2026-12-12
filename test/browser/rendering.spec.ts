@@ -5,7 +5,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { checkpointFixture } from '../support/mock-provider.ts';
 import { join } from 'node:path';
 import { addWebProfileEntries, browserTest as test, openApp } from '../support/browser.ts';
-import { installClientFixture, writePlugin } from '../support/plugin-fixture.ts';
+import { writeClientFixture, installClientFixture, writePlugin } from '../support/plugin-fixture.ts';
 
 interface BindingProbe {
   record: { injected: number; aborted: number };
@@ -885,7 +885,6 @@ test('keeps record and message-footer occurrences across History re-renders', as
       const folder = writePlugin(
         paths.plugins,
         'binding-probe',
-        {},
         `
         import { existsSync } from 'node:fs';
         import { setTimeout } from 'node:timers/promises';
@@ -913,8 +912,8 @@ test('keeps record and message-footer occurrences across History re-renders', as
         };
         `,
       );
-      writeFileSync(
-        join(folder, 'web.js'),
+      writeClientFixture(
+        folder,
         `
         import { useEffect, useState } from 'react';
         import { jsx } from 'react/jsx-runtime';
@@ -1041,7 +1040,6 @@ Below display math`,
       const folder = writePlugin(
         paths.plugins,
         'bad-renderer',
-        {},
         `
     export const inject = ["harnessSessions"];
     export const apply = (ctx) => {
@@ -1053,8 +1051,8 @@ Below display math`,
         };
     `,
       );
-      writeFileSync(
-        join(folder, 'web.js'),
+      writeClientFixture(
+        folder,
         `
     import { useEffect, useState } from "react";
     import { ToolCard } from '@catyugu/mini-harness/ui-tool';
@@ -1283,7 +1281,6 @@ test('keeps process cards open when parallel tools finish out of order', async (
       writePlugin(
         paths.plugins,
         'parallel-probes',
-        {},
         `
         import { existsSync } from 'node:fs';
         import { join } from 'node:path';

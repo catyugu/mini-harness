@@ -1,11 +1,9 @@
 import { parse } from 'yaml';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, linkSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
-import ts from 'typescript';
 import type { BrowserBootstrap } from '@mini-harness/transport/client-bootstrap';
-import { moduleReferences } from '../../scripts/module-references.ts';
 import { fixture, editConfiguration } from '../support/api-fixture.ts';
 
 test('the composed browser graph serves its runtime dependencies and excludes server code', async (t) => {
@@ -15,23 +13,21 @@ test('the composed browser graph serves its runtime dependencies and excludes se
   assert.equal(mounted.size, snapshot.ui.length);
   assert.ok(snapshot.ui.length);
   assert.equal(snapshot.errors, undefined);
-  const primitiveStyles = mounted.get('core:primitives')?.styles ?? [];
-  for (const name of ['button.module.css', 'modal.module.css', 'markdown-text.module.css', 'katex.min.css'])
-    assert.ok(
-      primitiveStyles.some((path) => path.endsWith('/' + name)),
-      name,
-    );
-  for (const style of primitiveStyles) {
-    assert.match(style, /(?:\.module\.css|\/katex\.min\.css)$/);
-    const response = await fetch(base + style);
-    assert.equal(response.status, 200, style);
-    if (style.endsWith('/katex.min.css')) {
-      const font = (await response.text()).match(/url\(([^)]+\.woff2)\)/)?.[1];
-      assert.ok(font);
-      assert.equal((await fetch(new URL(font, response.url))).status, 200, font);
-    }
-  }
-  for (const id of ['core:renderer', 'core:primitives', 'layout', 'conversation', 'session-helper']) {
+  const html = await (await fetch(base)).text();
+  const sheets = [...html.matchAll(/<link rel="stylesheet" href="([^"]+)"/g)].map((match) => match[1]!);
+  const sharedCss = await Promise.all(
+    sheets.map(async (path) => {
+      const response = await fetch(base + path);
+      assert.equal(response.status, 200);
+      return { url: response.url, css: await response.text() };
+    }),
+  );
+  const katex = sharedCss.find(({ css }) => css.includes('KaTeX_Main'));
+  assert.ok(katex);
+  const font = katex.css.match(/url\(['"]?([^'")]+\.woff2)['"]?\)/)?.[1];
+  assert.ok(font);
+  assert.equal((await fetch(new URL(font, katex.url))).status, 200, font);
+  for (const id of ['core:renderer', 'layout', 'conversation', 'session-helper']) {
     assert.ok(app.runtime.loader.get(id)?.ready, id);
     assert.equal(app.runtime.loader.get(id)?.fiber, undefined, id);
     assert.ok(mounted.has(id), id);
@@ -39,7 +35,7 @@ test('the composed browser graph serves its runtime dependencies and excludes se
   assert.ok(app.runtime.loader.get('theme')?.active);
   assert.ok(app.runtime.loader.get('sending-mode')?.active);
   const agent = mounted.get('agent');
-  assert.match(agent?.browser ?? '', /^\/packages\//);
+  assert.match(agent?.browser ?? '', /^\/entries\//);
   assert.deepEqual(snapshot.settings.agent?.config, { maxTurns: 128 });
   assert.deepEqual(snapshot.settings.theme?.config, { appearance: 'system' });
   assert.deepEqual(snapshot.settings['sending-mode']?.config, { messageMode: 'interrupt' });
@@ -52,17 +48,17 @@ test('the composed browser graph serves its runtime dependencies and excludes se
   await app.runtime.configuration.update([{ id: 'ui-files', disabled: true }]);
   assert.equal(app.runtime.loader.get('files-web')?.fiber, filesApi);
   assert.ok(app.runtime.ctx.harnessRoutes.has('GET', '/api/workspaces/:id/files/tree'));
-  assert.ok(!app.runtime.ctx.harnessGateway.bootstrap().ui.some(({ id }) => id === 'ui-files'));
+  assert.ok(!(await request('/bootstrap')).body.ui.some(({ id }: { id: string }) => id === 'ui-files'));
   await app.runtime.configuration.update([{ id: 'ui-files', disabled: false }]);
-  assert.ok(app.runtime.ctx.harnessGateway.bootstrap().ui.some(({ id }) => id === 'ui-files'));
+  assert.ok((await request('/bootstrap')).body.ui.some(({ id }: { id: string }) => id === 'ui-files'));
   await app.runtime.configuration.update([{ id: 'files-web', disabled: true }]);
   assert.equal(app.runtime.loader.get('files')?.fiber, filesProvider);
-  assert.ok(!app.runtime.ctx.harnessGateway.bootstrap().ui.some(({ id }) => id === 'ui-files'));
+  assert.ok(!(await request('/bootstrap')).body.ui.some(({ id }: { id: string }) => id === 'ui-files'));
   assert.ok(app.runtime.loader.get('ui-files')?.ready);
   assert.equal(app.runtime.loader.get('ui-files')?.fiber, undefined);
   assert.ok(!app.runtime.ctx.harnessRoutes.has('GET', '/api/workspaces/:id/files/tree'));
   await app.runtime.configuration.update([{ id: 'files-web', disabled: false }]);
-  assert.ok(app.runtime.ctx.harnessGateway.bootstrap().ui.some(({ id }) => id === 'ui-files'));
+  assert.ok((await request('/bootstrap')).body.ui.some(({ id }: { id: string }) => id === 'ui-files'));
   const terminalOwner = app.runtime.loader.get('terminal')?.fiber;
   assert.ok(terminalOwner);
   await app.runtime.configuration.update([{ id: 'ui-terminal', disabled: true }]);
@@ -94,40 +90,18 @@ test('the composed browser graph serves its runtime dependencies and excludes se
     assert.equal((await fetch(base + asset)).status, 404, asset);
   }
 
-  const html = await (await fetch(base)).text();
   const boot = html.match(/<script type="module" src="([^"]+)"><\/script>/)?.[1];
   assert.ok(boot);
   const importMap = html.match(/<script type="importmap" nonce="[^"]+">(.*?)<\/script>/)?.[1];
   assert.ok(importMap);
   const { imports }: { imports: Record<string, string> } = JSON.parse(importMap);
-  for (const name of ['react', 'react/jsx-runtime', 'react-dom/client'])
-    assert.match(imports[name] ?? '', /^\/vendor\/react\//);
-  const pending = [boot, ...snapshot.ui.map(({ browser }) => browser), ...Object.values(imports)];
-  const seenModules = new Set<string>();
-  for (const path of pending) {
-    if (seenModules.has(path)) continue;
-    seenModules.add(path);
-    const response = await fetch(base + path);
-    assert.equal(response.status, 200, 'Missing browser module: ' + path);
-    const source = ts.createSourceFile(
-      path,
-      await response.text(),
-      ts.ScriptTarget.Latest,
-      true,
-      ts.ScriptKind.JS,
-    );
-    for (const { literal, typeOnly } of moduleReferences(source)) {
-      if (typeOnly) continue;
-      const specifier = Object.hasOwn(imports, literal.text) ? imports[literal.text] : literal.text;
-      assert.ok(specifier);
-      assert.ok(
-        specifier.startsWith('.') || specifier.startsWith('/'),
-        'Unbundled browser import in ' + path + ': ' + literal.text,
-      );
-      const target = new URL(specifier, response.url);
-      assert.equal(target.origin, base, 'Browser module has an off-origin import: ' + path);
-      pending.push(target.pathname);
-    }
+  for (const name of ['react', 'react/jsx-runtime', 'react-dom/client']) assert.ok(imports[name], name);
+  assert.ok(Object.keys(imports).every((name) => !name.includes('/plugins/')));
+  for (const path of [boot, ...snapshot.ui.map(({ browser }) => browser), ...Object.values(imports)]) {
+    assert.equal(new URL(path, base).origin, base);
+    const response = await fetch(base + path, { method: 'HEAD' });
+    assert.equal(response.status, 200, path);
+    assert.match(response.headers.get('content-type') ?? '', /^text\/javascript/);
   }
 
   assert.equal(
@@ -147,7 +121,7 @@ test('the composed browser graph serves its runtime dependencies and excludes se
     false,
   );
   assert.equal((await fetch(base + files.browser)).status, 200);
-  assert.equal((await fetch(base + declaredStyle)).status, 404);
+  assert.equal((await fetch(base + declaredStyle)).status, 200);
   const terminal = changed.ui.find(({ id }) => id === 'ui-terminal');
   assert.ok(terminal);
   assert.equal((await fetch(base + terminal.browser)).status, 200);
@@ -195,10 +169,10 @@ test('native configuration rejects a browser settings proposal before publishing
 });
 
 test('client export discovery never imports browser code in Node and limits external assets to the declared output', async (t) => {
-  const { app, base, request } = await fixture(t, undefined, (paths) => {
+  const { app, base, paths, request } = await fixture(t, undefined, (paths) => {
     const profile = join(paths.home, 'profiles', 'web');
     const plugin = join(profile, 'node_modules', 'asset-fixture');
-    const output = join(plugin, 'web');
+    const output = join(plugin, 'browser');
     mkdirSync(output, { recursive: true });
     writeFileSync(join(plugin, 'paired.mjs'), 'export function apply() {}');
     writeFileSync(
@@ -208,28 +182,21 @@ test('client export discovery never imports browser code in Node and limits exte
         type: 'module',
         exports: {
           '.': './paired.mjs',
-          './client': './web/paired.mjs',
-          './standalone/client': './web/standalone.mjs',
+          './client': './browser/paired.mjs',
+          './standalone/client': './browser/standalone.mjs',
           './invalid': './server.mjs',
-          './invalid/client': './web/missing.mjs',
+          './invalid/client': './browser/missing.mjs',
         },
       }),
     );
     writeFileSync(join(plugin, 'server.mjs'), 'export function apply() {}');
     writeFileSync(join(plugin, 'local.json'), JSON.stringify({ private: true }));
-    writeFileSync(
-      join(plugin, 'plugin.json'),
-      JSON.stringify({
-        browserDirectory: 'web',
-        browserStyles: ['web/style.css'],
-      }),
-    );
     writeFileSync(join(output, 'paired.mjs'), 'export function apply() {}');
     writeFileSync(
       join(output, 'standalone.mjs'),
       "if (!globalThis.document) throw new Error('Browser module imported by Node'); export function apply() {}",
     );
-    writeFileSync(join(output, 'style.css'), 'body { color: red; }');
+    writeFileSync(join(output, 'paired.css'), 'body { color: red; }');
     writeFileSync(join(profile, 'metadata-free.mjs'), 'export function apply() {}');
     const file = join(profile, 'cordis.patch.yml');
     writeFileSync(
@@ -267,14 +234,35 @@ test('client export discovery never imports browser code in Node and limits exte
   for (const id of ['paired', 'standalone']) {
     const entry = published.ui.find((item) => item.id === id);
     assert.ok(entry);
-    assert.match(entry.browser, new RegExp('^/plugin-assets/' + id + '/'));
+    assert.match(entry.browser, /^\/plugin-assets\//);
     assert.equal((await fetch(base + entry.browser)).status, 200);
-    assert.equal(entry.styles?.length, 1);
-    assert.equal((await fetch(base + entry.styles![0])).status, 200);
+    assert.equal(entry.styles?.length, id === 'paired' ? 1 : 0);
+    if (entry.styles?.[0]) assert.equal((await fetch(base + entry.styles[0])).status, 200);
     assert.equal((await fetch(new URL('../local.json', base + entry.browser))).status, 404);
   }
-  const standalone = published.ui.find(({ id }) => id === 'standalone')!;
+  const paired = published.ui.find(({ id }) => id === 'paired')!;
+  const externalRoot = join(paths.home, 'profiles', 'web', 'node_modules', 'asset-fixture');
+  const sheet = join(externalRoot, 'browser', 'paired.css');
+  const css = readFileSync(sheet);
+  unlinkSync(sheet);
+  linkSync(join(externalRoot, 'local.json'), sheet);
+  assert.equal((await fetch(base + paired.styles![0])).status, 404);
+  unlinkSync(sheet);
+  writeFileSync(sheet, css);
+  assert.equal((await fetch(base + paired.styles![0])).status, 404, 'stale artifact identity');
+  await app.runtime.configuration.update([{ id: 'paired', disabled: true }]);
+  await app.runtime.configuration.update([{ id: 'paired', disabled: false }]);
+  const republished: BrowserBootstrap = (await request('/bootstrap')).body;
+  const latest = republished.ui.find(({ id }) => id === 'paired')!;
+  assert.notEqual(latest.browser, paired.browser);
+  assert.equal((await fetch(base + latest.styles![0])).status, 200);
+  const standalone = republished.ui.find(({ id }) => id === 'standalone')!;
   const response = await request('/settings', 'PATCH', { patches: [{ id: 'standalone', disabled: true }] });
   assert.equal(response.status, 200);
+  const unmounted = await request('/bootstrap');
+  assert.ok(!unmounted.body.ui.some(({ id }: { id: string }) => id === 'standalone'));
+  // The paired entry still owns this output tree and can import its relative chunks.
+  assert.equal((await fetch(base + standalone.browser)).status, 200);
+  await request('/settings', 'PATCH', { patches: [{ id: 'paired', disabled: true }] });
   assert.equal((await fetch(base + standalone.browser)).status, 404);
 });

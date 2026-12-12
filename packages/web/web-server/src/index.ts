@@ -14,7 +14,9 @@ const plugin: Plugin.Object = {
     'harnessWebToken',
     'harnessRoutes',
     'harnessUpgrades',
-    'harnessGateway',
+    'harnessProfile',
+    'harnessLoader',
+    'harnessChanges',
   ],
   provide: ['harnessWeb', 'harnessNetwork'],
   async apply(ctx: Context, config: { port?: number }) {

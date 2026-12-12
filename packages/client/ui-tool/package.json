@@ -5,7 +5,9 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./sdk/ui-tool": "./src/index.ts",
+    "./sdk/ui-tool": {
+      "browser": "./src/index.ts"
+    },
     "./plugin/tool-presentation/client": "./src/browser/setup.tsx"
   },
   "dependencies": {

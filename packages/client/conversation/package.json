@@ -9,7 +9,9 @@
     "./plugin/conversation/client": "./src/browser/conversation/setup.tsx",
     "./plugin/conversation-services/client": "./src/browser/services.ts",
     "./locale/zh.json": "./locale/zh.json",
-    "./sdk/conversation/client": "./src/index.ts"
+    "./sdk/conversation/client": {
+      "browser": "./src/index.ts"
+    }
   },
   "dependencies": {
     "react": "19.3.1",

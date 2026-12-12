@@ -5,7 +5,9 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./sdk/cordis": "./src/index.ts"
+    "./sdk/cordis": {
+      "browser": "./src/index.ts"
+    }
   },
   "dependencies": {
     "@mini-harness/cordis": "workspace:*",

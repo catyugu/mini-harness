@@ -4,7 +4,7 @@ import { parse } from 'yaml';
 
 export interface WorkspaceManifest {
   name: string;
-  exports?: Record<string, string>;
+  exports?: Record<string, string | { browser: string }>;
   dependencies?: Record<string, string>;
 }
 
@@ -40,5 +40,8 @@ export function workspaceExport(workspace: ReturnType<typeof workspacePackages>,
   const manifest = workspace.get(owner);
   const target = manifest?.exports?.[parts.length ? './' + parts.join('/') : '.'];
   if (!manifest || !target) throw new Error('Missing workspace export: ' + specifier);
-  return { owner, target: posix.join(manifest.directory, target) };
+  return {
+    owner,
+    target: posix.join(manifest.directory, typeof target === 'string' ? target : target.browser),
+  };
 }

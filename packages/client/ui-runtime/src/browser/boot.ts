@@ -68,8 +68,6 @@ async function boot() {
     return applying;
   };
   ctx.provide('miniBrowserProfile', {
-    apply: (profile: BrowserProfile) =>
-      latest && latest.epoch !== profile.epoch ? latest.applying : apply(profile),
     failures: { getSnapshot: () => currentFailures, subscribe: failureChanges.subscribe },
     refresh,
   });

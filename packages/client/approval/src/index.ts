@@ -1,12 +1,5 @@
 import type { ApprovalChoice, ApprovalMode, PendingApproval } from '@mini-harness/approval';
 import type { ResourceProvider, Observable } from '@mini-harness/ui-runtime';
-import { setup } from './browser/setup.tsx';
-
-export default {
-  inject: ['miniSelection', 'miniSessions', 'miniProjections', 'miniConfig', 'miniComposer', 'locale'],
-  provide: ['miniApprovals'],
-  apply: setup,
-};
 
 export interface ApprovalModeModel {
   source: ResourceProvider<string, ApprovalMode>['source'];

@@ -2,7 +2,7 @@
 
 Route, upgrade and projection-domain registrations are owned by the calling Fiber. Register directly; early withdrawal drains accepted work. A single Transport request registry tracks HTTP and upgrade work, including withdrawn registrations until their work settles. A configuration request can withdraw its own route without joining itself.
 
-Provides HTTP route and upgrade registration, request lifetimes, and projection-change notices. Transport owns routing and request lifetimes. Feature plugins own the shared input/output schemas and domain operations; Transport performs boundary validation. [UI Gateway](../web/ui-gateway/README.md) owns the Web listener and authentication.
+Provides HTTP route and upgrade registration, request lifetimes, and projection-change notices. Transport owns routing and request lifetimes. Feature plugins own the shared input/output schemas and domain operations; Transport performs boundary validation. [Web Server](../web/web-server/README.md) owns the Web listener and authentication.
 
 ## Native composition and public API
 
@@ -28,7 +28,7 @@ export function apply(ctx: Context) {
 
 The [greeting route example](../../docs/examples/greeting-route/plugin.ts) shows a route consuming another plugin's service.
 
-The internal [`client-bootstrap` contract](src/shared/client-bootstrap.ts) is the wire format a browser host reads from `GET /api/bootstrap`: the published browser entries, their per-entry publication errors and the epoch/revision a browser reconciles. Its TypeBox schema derives the wire type and validates the boundary; [UI Gateway](../web/ui-gateway/README.md) produces it and [UI Runtime](../client/ui-runtime/README.md) consumes it.
+The internal [`client-bootstrap` contract](src/shared/client-bootstrap.ts) is the wire format a browser host reads from `GET /api/bootstrap`: the published browser entries, their per-entry publication errors and the epoch/revision a browser reconciles. Its TypeBox schema derives the wire type and validates the boundary; [Web Server](../web/web-server/README.md) produces it and [UI Runtime](../client/ui-runtime/README.md) consumes it.
 
 ## Routes, errors and cancellation
 

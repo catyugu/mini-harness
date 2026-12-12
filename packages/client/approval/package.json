@@ -5,7 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./plugin/ui-approval/client": "./src/index.ts",
+    "./plugin/ui-approval/client": "./src/browser/setup.tsx",
     "./locale/en.json": "./locale/en.json",
     "./plugin/approval/client": "./src/browser/configuration.tsx",
     "./locale/zh.json": "./locale/zh.json",

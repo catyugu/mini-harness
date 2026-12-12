@@ -4,7 +4,7 @@ import { sendRun } from '../support/runs.ts';
 import { runTool } from '@mini-harness/tools/execution';
 import { request as httpRequest } from 'node:http';
 import { fixture, waitUntil } from '../support/api-fixture.ts';
-import { installClientFixture, writePlugin } from '../support/plugin-fixture.ts';
+import { writeClientFixture, installClientFixture, writePlugin } from '../support/plugin-fixture.ts';
 import { expectPresent } from '../support/required.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -16,9 +16,8 @@ import { writeJson } from '@mini-harness/platform/json';
 
 test('server plugin activation does not depend on display metadata', async (t) => {
   const { app, paths } = await fixture(t);
-  writePlugin(paths.plugins, 'invalid-module', {}, 'export const setup = () => {};');
-  writePlugin(paths.plugins, 'invalid-metadata', {}, 'export function apply() {}');
-  writeFileSync(join(paths.plugins, 'invalid-metadata', 'plugin.json'), '{');
+  writePlugin(paths.plugins, 'invalid-module', 'export const setup = () => {};');
+  writePlugin(paths.plugins, 'invalid-metadata', 'export function apply() {}');
   const { configuration, loader } = app.runtime;
   await assert.rejects(
     configuration.update([
@@ -63,7 +62,6 @@ test('native Cordis Config applies defaults and rejects invalid changes before s
       },
     }),
   );
-  writeFileSync(join(folder, 'plugin.json'), JSON.stringify({}));
   writeFileSync(
     join(folder, 'plugin.js'),
     `
@@ -155,7 +153,6 @@ test('dependent plugins restart in order and partial setup or persistence failur
   for (const id of ['base', 'dependent']) {
     const folder = join(paths.plugins, id);
     mkdirSync(folder);
-    writeFileSync(join(folder, 'plugin.json'), JSON.stringify({}));
     writeFileSync(
       join(folder, 'plugin.js'),
       `
@@ -236,7 +233,6 @@ test('cyclic services stay waiting without activating either plugin', async (t) 
   ] as const) {
     const folder = join(paths.plugins, id);
     mkdirSync(folder);
-    writeFileSync(join(folder, 'plugin.json'), JSON.stringify({}));
     writeFileSync(
       join(folder, 'plugin.js'),
       `export const inject = [${JSON.stringify(dependency)}]; export const provide = [${JSON.stringify(id)}]; export function apply() { throw new Error('Should not mount'); }`,
@@ -297,9 +293,8 @@ test('an optional plugin that fails at startup reports its state without blockin
   const folder = join(paths.plugins, 'fails-to-start');
   mkdirSync(folder);
   writeFileSync(join(folder, 'plugin.js'), "export default () => { throw new Error('Startup failed'); };");
-  writeFileSync(join(folder, 'web.js'), 'export default () => {};');
+  writeClientFixture(folder, 'export default () => {};');
   installClientFixture(paths, 'fails-to-start');
-  writeFileSync(join(folder, 'plugin.json'), JSON.stringify({}));
   writeJson(join(paths.home, 'profiles', 'web', 'cordis.patch.yml'), [
     ...parse(readFileSync(join(paths.home, 'profiles', 'web', 'cordis.patch.yml'), 'utf8')),
     {
@@ -319,7 +314,14 @@ test('an optional plugin that fails at startup reports its state without blockin
   });
   await restarted.start();
   assert.match(String(restarted.loader.get('fails-to-start')?.error), /Startup failed/);
-  assert.ok(!restarted.ctx.harnessGateway.bootstrap().ui.some(({ id }) => id === 'fails-to-start'));
+  const port = await restarted.ctx.harnessWeb.listen(0);
+  const response = await fetch('http://127.0.0.1:' + port + '/api/bootstrap', {
+    headers: { Authorization: 'Bearer ' + restarted.ctx.harnessWeb.token },
+  });
+  assert.equal(response.status, 200);
+  const bootstrap: import('@mini-harness/transport/client-bootstrap').BrowserBootstrap =
+    await response.json();
+  assert.ok(!bootstrap.ui.some(({ id }) => id === 'fails-to-start'));
   await restarted.configuration.update([{ id: 'theme', config: { appearance: 'dark' } }]);
   assert.equal(restarted.settings.plugins.find(({ id }) => id === 'theme')?.config?.appearance, 'dark');
   await restarted.configuration.update([{ id: 'fails-to-start', disabled: true }]);
@@ -342,7 +344,6 @@ test('ordinary routes and upgrades drain on unload and can request their own rem
   writePlugin(
     paths.plugins,
     'drain',
-    {},
     lifecycle +
       `
 export const inject = ["harnessRoutes","harnessUpgrades","harnessProfile"];
@@ -368,7 +369,6 @@ export const apply = (ctx) => {
   writePlugin(
     paths.plugins,
     'scoped-drain',
-    {},
     lifecycle +
       `
 export const inject = ["harnessRoutes"];
@@ -472,7 +472,6 @@ test('an update cannot await another Profile transaction from a live callback', 
   writePlugin(
     paths.plugins,
     'reentrant',
-    {},
     `
     export const inject = ['harnessProfile'];
     export function apply(ctx) {

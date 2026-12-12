@@ -1,4 +1,8 @@
-import { shutdownEndpoint } from '@mini-harness/transport/client-bootstrap';
+import {
+  bootstrapEndpoint,
+  shutdownEndpoint,
+  type BrowserProfile,
+} from '@mini-harness/transport/client-bootstrap';
 import { DomainError } from '@mini-harness/platform/errors';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import {
@@ -10,38 +14,30 @@ import {
   lstatSync,
   readFileSync,
   realpathSync,
-  statSync,
 } from 'node:fs';
 import { extname, join, relative } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { randomBytes, timingSafeEqual } from 'node:crypto';
+import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import type { AddressInfo } from 'node:net';
-import type { Context } from '@catyugu/mini-harness/cordis';
+import type { Context, Fiber } from '@catyugu/mini-harness/cordis';
 import { errorStatus, HttpError, type GatewayRequest } from '@mini-harness/transport';
 import { json } from '@mini-harness/transport/http';
-import { browserManifest, distribution, mimeTypes, type Asset } from './browser-assets.ts';
+import { isDeepStrictEqual } from 'node:util';
+import { profileEntries } from '@mini-harness/plugin-api/configuration';
+import {
+  browserBuild,
+  browserPublication,
+  matchesAsset,
+  mimeTypes,
+  publicPath,
+  publicRoot,
+  type PublishedAsset,
+} from './browser-assets.ts';
 
 declare module '@catyugu/mini-harness/cordis' {
   interface Events {
     'web/theme'(): 'system' | 'light' | 'dark' | undefined;
   }
 }
-
-const WEB_DIR = fileURLToPath(new URL('./assets/', import.meta.url));
-const assets = new Map<string, Asset>(
-  Object.entries({
-    'index.html': 'text/html',
-    'startup.css': 'text/css',
-    'logo.svg': 'image/svg+xml',
-    'manifest.webmanifest': 'application/manifest+json',
-    'icon-192.png': 'image/png',
-    'icon-512.png': 'image/png',
-    'favicon.ico': 'image/x-icon',
-  }).map(([file, mime]) => [file, { path: join(WEB_DIR, file), mime }]),
-);
-for (const file of browserManifest.files)
-  assets.set(file, { path: join(distribution, file), mime: mimeTypes.get(extname(file))! });
-const importMap = { imports: browserManifest.imports };
 
 function authorize(request: IncomingMessage, token: string) {
   const auth = request.headers.authorization;
@@ -51,9 +47,14 @@ function authorize(request: IncomingMessage, token: string) {
   return supplied.length === expected.length && timingSafeEqual(supplied, expected);
 }
 
-function openAsset(path: string) {
+function openAsset(path: string, published?: PublishedAsset) {
   const before = lstatSync(path, { throwIfNoEntry: false });
-  if (!before?.isFile() || before.nlink !== 1 || relative(path, realpathSync(path)))
+  if (
+    !before?.isFile() ||
+    before.nlink !== 1 ||
+    relative(path, realpathSync(path)) ||
+    (published && !matchesAsset(before, published))
+  )
     throw new HttpError('not_found', 'Not found');
   const fd = openSync(path, constants.O_RDONLY | (process.platform === 'win32' ? 0 : constants.O_NOFOLLOW));
   try {
@@ -61,6 +62,8 @@ function openAsset(path: string) {
     const after = lstatSync(path);
     if (
       !after.isFile() ||
+      opened.nlink !== 1 ||
+      (published && !matchesAsset(opened, published)) ||
       opened.ino !== after.ino ||
       opened.dev !== after.dev ||
       opened.ino !== before.ino ||
@@ -83,7 +86,43 @@ export function webServer(ctx: Context, token: () => string, shutdown: () => voi
     return { pid: process.pid };
   });
   const upgrades = ctx.harnessUpgrades;
-  const gateway = ctx.harnessGateway;
+  const build = browserBuild();
+  const importMap = JSON.stringify({ imports: build.imports });
+  const sharedStyles = build.styles.map((url) => '<link rel="stylesheet" href="' + url + '">').join('');
+  const epoch = randomUUID();
+  const { harnessLoader: loader, harnessChanges: changes } = ctx;
+  const signal = ctx.fiber.signal;
+  let publication = browserPublication(ctx, build);
+  let queued = false;
+  function refresh(graphSettled = false) {
+    if (loader.reconciling || signal.aborted) return;
+    const next = browserPublication(ctx, build);
+    const changed = !isDeepStrictEqual(publication.bootstrap, next.bootstrap);
+    publication = next;
+    if (changed || graphSettled) changes.invalidate('plugins');
+  }
+  function refreshAfterStatus(fiber: Fiber) {
+    const id = fiber.entry?.options.id;
+    if (queued || loader.reconciling || id === undefined) return;
+    if (!profileEntries(ctx.harnessProfile.settings.plugins).some((entry) => entry.id === id)) return;
+    queued = true;
+    queueMicrotask(() => {
+      queued = false;
+      refresh();
+    });
+  }
+  changes.register('plugins');
+  ctx.on('internal/status', refreshAfterStatus, { global: true });
+  ctx.on('loader/settled', () => refresh(true));
+  routes.register(
+    bootstrapEndpoint,
+    (): BrowserProfile => ({
+      ...publication.bootstrap,
+      epoch,
+      revision: changes.snapshot().revisions.plugins ?? 0,
+    }),
+  );
+
   ctx.provide('harnessNetwork', {
     async forward(req, res, access) {
       if (access.signal.aborted) {
@@ -110,16 +149,16 @@ export function webServer(ctx: Context, token: () => string, shutdown: () => voi
       if (!pathname.startsWith('/api/')) {
         if (req.method !== 'GET' && req.method !== 'HEAD')
           return json(res, 405, { error: 'Method not allowed' });
-        let requested: string;
-        try {
-          requested = pathname === '/' ? 'index.html' : decodeURIComponent(pathname.slice(1));
-        } catch {
-          throw new HttpError('invalid_input', 'Invalid URL encoding');
-        }
-        const extension = gateway.asset(pathname);
-        const asset = extension ?? assets.get(requested);
-        if (!asset) throw new HttpError('not_found', 'Not found');
-        const { path, mime } = asset;
+        const requested = pathname === '/' ? 'index.html' : pathname.slice(1);
+        if (!publicPath(requested) || (req.url ?? '/').split('?')[0] !== pathname)
+          throw new HttpError('not_found', 'Not found');
+        const extension = publication.assets.get(pathname);
+        if (requested.startsWith('plugin-assets/') && !extension)
+          throw new HttpError('not_found', 'Not found');
+        const path = extension?.path ?? join(publicRoot, requested);
+        const mime = mimeTypes.get(extname(path));
+        if (!mime) throw new HttpError('not_found', 'Not found');
+        const opened = openAsset(path, extension);
         const nonce = requested === 'index.html' ? randomBytes(18).toString('base64') : undefined;
         const csp =
           "default-src 'self'; script-src 'self'" +
@@ -130,13 +169,20 @@ export function webServer(ctx: Context, token: () => string, shutdown: () => voi
         if (nonce) {
           const theme = ctx.bail('web/theme');
           const themeAttribute = theme === 'light' || theme === 'dark' ? ' data-theme="' + theme + '"' : '';
-          const page = readFileSync(path, 'utf8')
+          let template: string;
+          try {
+            template = readFileSync(opened.fd, 'utf8');
+          } finally {
+            closeSync(opened.fd);
+          }
+          const page = template
             .replace('<html lang="en">', '<html lang="en"' + themeAttribute + '>')
             .replace('EDITOR_STYLE_NONCE', nonce)
-            .replace('MINI_HARNESS_BOOT', browserManifest.boot)
+            .replace('MINI_HARNESS_BOOT', build.boot)
+            .replace('<!-- MINI_HARNESS_SHARED_STYLES -->', sharedStyles)
             .replace(
               '<!-- MINI_HARNESS_IMPORT_MAP -->',
-              '<script type="importmap" nonce="' + nonce + '">' + JSON.stringify(importMap) + '</script>',
+              '<script type="importmap" nonce="' + nonce + '">' + importMap + '</script>',
             );
           res.writeHead(200, {
             'Content-Type': 'text/html; charset=utf-8',
@@ -149,16 +195,14 @@ export function webServer(ctx: Context, token: () => string, shutdown: () => voi
           res.end(req.method === 'HEAD' ? undefined : page);
           return;
         }
-        const opened = extension ? openAsset(path) : undefined;
-        const size = opened?.size ?? statSync(path).size;
-        const stream = req.method === 'HEAD' ? undefined : createReadStream(path, { fd: opened?.fd });
+        const stream = req.method === 'HEAD' ? undefined : createReadStream(path, { fd: opened.fd });
         if (stream) {
           stream.on('error', (error) => res.destroy(error));
           res.once('close', () => stream.destroy());
-        } else if (opened) closeSync(opened.fd);
+        } else closeSync(opened.fd);
         res.writeHead(200, {
           'Content-Type': mime + '; charset=utf-8',
-          'Content-Length': size,
+          'Content-Length': opened.size,
           'Cache-Control': 'no-cache',
           'X-Content-Type-Options': 'nosniff',
           'Content-Security-Policy': csp,

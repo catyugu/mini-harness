@@ -69,7 +69,6 @@ function presentation(declaration: ProfileEntry): PluginInfo & { metadataError?:
 function setup(ctx: Context) {
   const loader = ctx.harnessLoader;
   const profile = ctx.harnessProfile;
-  const gateway = ctx.harnessGateway;
 
   ctx.harnessRoutes.register(endpoints.diagnostics, () =>
     [...loader.values()].flatMap(({ active, options, fiber }) => {
@@ -91,12 +90,11 @@ function setup(ctx: Context) {
     }),
   );
   ctx.harnessRoutes.register(endpoints.list, (): PluginMetadata[] => {
-    const { errors } = gateway.bootstrap();
     return profileEntries(profile.settings.plugins).map(({ id, declaration }) => {
       const { name: module } = declaration;
       const entry = loader.get(id);
       const disabled = entry ? entry.disabled : declaration.disabled === true;
-      const error = entry?.error !== undefined ? String(entry.error) : errors?.[id];
+      const error = entry?.error !== undefined ? String(entry.error) : undefined;
       const { title, description, icon, metadataError } = presentation(declaration);
       const diagnostic = error ?? metadataError;
       let state: PluginMetadata['state'] = 'inactive';
@@ -118,7 +116,7 @@ function setup(ctx: Context) {
 }
 
 const plugin: Plugin.Object = {
-  inject: ['harnessProfile', 'harnessLoader', 'harnessRoutes', 'harnessGateway'],
+  inject: ['harnessProfile', 'harnessLoader', 'harnessRoutes'],
   apply: setup,
 };
 
