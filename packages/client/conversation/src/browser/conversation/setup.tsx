@@ -1,7 +1,7 @@
 import css from '../style.module.css';
 import { Button, Icon } from '@mini-harness/ui-primitives';
 import type { Context } from '@catyugu/mini-harness/cordis';
-import type {} from '@mini-harness/ui-layout/browser/api';
+import type {} from '@mini-harness/ui-layout';
 import { mountConversationLayout } from './view.tsx';
 import { registerComposer } from './composer-view.tsx';
 import { registerHistory } from './history.tsx';

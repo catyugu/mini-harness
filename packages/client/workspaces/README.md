@@ -8,7 +8,7 @@ The workspace browser contract is installed for external plugins and shared with
 
 | Import                                                                              | Purpose                                                  |
 | ----------------------------------------------------------------------------------- | -------------------------------------------------------- |
-| `@catyugu/mini-harness/workspaces/browser` ([`browser/api.ts`](src/browser/api.ts)) | `miniWorkspaces` browser service and `DirectoryListing`. |
+| `@catyugu/mini-harness/workspaces/browser` ([`browser/api.ts`](src/browser/index.ts)) | `miniWorkspaces` browser service and `DirectoryListing`. |
 
 Extension parsing stays with the host package as `@mini-harness/workspaces/file-type`, because the server graph reaches it through the shared file-preview content module.
 

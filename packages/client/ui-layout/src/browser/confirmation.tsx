@@ -4,7 +4,7 @@ import { Button, Modal } from '@mini-harness/ui-primitives';
 import type { LocalizedText } from '@mini-harness/plugin-api/descriptor';
 import type { PropsLocale } from '@mini-harness/ui-slots/browser/api';
 import { createNotifier } from '@mini-harness/ui-runtime/observable';
-import type { ConfirmationOptions } from './api.ts';
+import type { ConfirmationOptions } from './index.ts';
 
 interface Confirmation {
   id: number;

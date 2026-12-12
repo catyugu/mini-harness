@@ -4,8 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./browser/api": "./src/browser/api.ts",
-    "./sdk/workspaces/browser": "./src/browser/api.ts",
+    ".": "./src/browser/index.ts",
+    "./sdk/workspaces/browser": "./src/browser/index.ts",
     "./plugin/ui-workspaces": "./src/manifest.ts",
     "./plugin/ui-workspaces/client": "./src/browser/setup.ts",
     "./locale/en.json": "./locale/en.json",

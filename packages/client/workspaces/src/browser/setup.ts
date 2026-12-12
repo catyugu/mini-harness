@@ -1,7 +1,7 @@
 import { remoteCall } from '@mini-harness/ui-runtime/remote';
 import { workspaceEndpoints as endpoints } from '@mini-harness/workspaces/endpoints';
 import type { Context } from '@catyugu/mini-harness/cordis';
-import type { WorkspacesData } from './api.ts';
+import type { WorkspacesData } from './index.ts';
 import { RemoteStore } from '@mini-harness/ui-runtime/remote-store';
 
 const setup = async (ctx: Context) => {
