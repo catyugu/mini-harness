@@ -27,7 +27,9 @@ function setup(ctx: Context) {
     notify();
   }
   function open(id?: string) {
-    const selected = sections.getSnapshot().some((entry) => entry.key === id && entry.metadata !== undefined) ? id : undefined;
+    const selected = sections.getSnapshot().some((entry) => entry.key === id && entry.metadata !== undefined)
+      ? id
+      : undefined;
     update({ selected, detail: selected !== undefined, lifetime: state?.lifetime ?? new AbortController() });
   }
   function close(lifetime: AbortController) {
@@ -36,16 +38,12 @@ function setup(ctx: Context) {
     update();
   }
   ctx.provide('miniSettings', { open });
-  ctx.miniSlots.register(
-    'settings.section',
-    ({ renderSlot }) => renderSlot('settings.general.item', {}),
-    {
-      key: 'general',
-      metadata: { title: { en: 'General', zh: '通用' }, icon: 'settings' },
-      order: 10,
-      children: ['settings.general.item'],
-    },
-  );
+  ctx.miniSlots.register('settings.section', ({ renderSlot }) => renderSlot('settings.general.item', {}), {
+    key: 'general',
+    metadata: { title: { en: 'General', zh: '通用' }, icon: 'settings' },
+    order: 10,
+    children: ['settings.general.item'],
+  });
 
   const Launcher = ctx.miniSlots.bind(
     (_owner: SlotViewProps) => ({
