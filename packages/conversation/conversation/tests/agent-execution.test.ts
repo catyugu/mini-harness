@@ -2,7 +2,7 @@ import { messageRecord, transcriptMessage } from '../src/transcript.ts';
 import { prepareInput } from '@mini-harness/input/prepare';
 import { createTimelineProjection } from '../src/history.ts';
 import { modelMessages } from '../src/model-context.ts';
-import { modelAuditEntries, requestSnapshot } from '@mini-harness/model-audit/api';
+import { modelAuditEntries, requestSnapshot } from '@mini-harness/model-audit';
 import { modelRecord } from '../src/model-requests.ts';
 import { isViewMessage } from '../src/shared/message.ts';
 import type { ThinkingLevel } from '@mini-harness/llm/vocabulary';
