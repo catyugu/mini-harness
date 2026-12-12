@@ -1,4 +1,5 @@
 import type { ComponentType } from 'react';
+import { createNotifier } from '@mini-harness/ui-runtime/observable';
 import type {
   SlotChildren,
   SlotKind,
@@ -17,7 +18,6 @@ type SlotKey = string | View;
 type Entry = {
   View: View;
   cell: SlotKey;
-  key: string;
   priority: number;
   order: number;
   children: SlotChildren;
@@ -60,16 +60,14 @@ export class SlotCore {
     if (record.owner) throw new Error('Duplicate slot owner: ' + name);
     const selected = select(record.entries, kind);
     const active = new Map<Entry, { view: Selected; lifetime: AbortController }>();
-    const listeners = new Set<() => void>();
+    const lifetime = new AbortController();
+    const { subscribe, notify } = createNotifier(lifetime.signal, report);
     let snapshot: readonly Selected[] = [];
     const outlet = {
       name,
       kind,
       getSnapshot: () => snapshot,
-      subscribe(listener: () => void) {
-        listeners.add(listener);
-        return () => listeners.delete(listener);
-      },
+      subscribe,
     };
     const owner: Declaration = {
       outlet,
@@ -83,10 +81,10 @@ export class SlotCore {
           const previous = active.get(entry);
           if (previous) return previous.view;
           const lifetime = new AbortController();
-          const { View, key, children, metadata } = entry;
+          const { View, cell, children, metadata } = entry;
           const view = {
             id: this.nextId++,
-            key,
+            key: typeof cell === 'string' ? cell : '',
             View,
             signal: lifetime.signal,
             children,
@@ -97,13 +95,7 @@ export class SlotCore {
         });
         if (next.length === snapshot.length && next.every((view, index) => view === snapshot[index])) return;
         snapshot = next;
-        for (const notify of listeners) {
-          try {
-            notify();
-          } catch (error) {
-            report(error);
-          }
-        }
+        notify();
       },
     };
     record.owner = owner;
@@ -116,6 +108,7 @@ export class SlotCore {
         delete record.owner;
         if (!record.entries.length) this.records.delete(name);
         owner.update([]);
+        lifetime.abort();
       },
     };
   }
@@ -137,7 +130,6 @@ export class SlotCore {
     const entry: Entry = {
       View: View as View,
       cell: option?.key ?? (View as View),
-      key: option?.key ?? '',
       priority: option?.priority ?? 0,
       order: option?.order ?? 0,
       children: option?.children ?? [],
