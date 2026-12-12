@@ -1,4 +1,3 @@
-import css from './style.module.css';
 import { useLayoutEffect } from 'react';
 import type { Context } from 'mini-harness/cordis';
 import { Button, Modal } from '@mini-harness/ui-primitives';
@@ -27,18 +26,18 @@ function ConfirmDialog({
       title={text(request.title)}
       closeLabel={t('close')}
       onClose={() => request.finish(false)}
-      contentClassName={css.confirmation!}
-    >
-      <p>{text(request.message)}</p>
-      <footer>
-        <Button variant="ghost" data-modal-autofocus onClick={() => request.finish(false)}>
-          {t('cancel')}
-        </Button>
-        <Button data-danger onClick={() => request.finish(true)}>
-          {text(request.label)}
-        </Button>
-      </footer>
-    </Modal>
+      description={text(request.message)}
+      footer={
+        <>
+          <Button variant="outline" data-modal-autofocus onClick={() => request.finish(false)}>
+            {t('cancel')}
+          </Button>
+          <Button variant="outline" data-danger onClick={() => request.finish(true)}>
+            {text(request.label)}
+          </Button>
+        </>
+      }
+    />
   );
 }
 

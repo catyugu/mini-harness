@@ -1,21 +1,3 @@
-@layer primitives {
-  .confirmation {
-    display: grid;
-    gap: 18px;
-  }
-  .confirmation p {
-    margin: 0;
-    line-height: 1.5;
-    overflow-wrap: anywhere;
-  }
-  .confirmation > footer {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    align-items: center;
-    gap: var(--space);
-  }
-}
 @layer layout {
   .app {
     --header-row-height: 48px;

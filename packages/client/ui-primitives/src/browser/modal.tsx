@@ -85,7 +85,7 @@ export function Modal({
           <div className={[css.content, contentClassName].filter(Boolean).join(' ')}>
             <header className={css.header}>
               <h2>{title}</h2>
-              <Button icon="close" label={closeLabel!} onClick={() => dialog.current!.close()} />
+              <Button size="sm" icon="close" label={closeLabel!} onClick={() => dialog.current!.close()} />
             </header>
             {description && <p className={css.description}>{description}</p>}
             {children !== undefined && <div className={css.body}>{children}</div>}

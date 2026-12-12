@@ -127,6 +127,7 @@ test('desktop navigation remembers its width and the workspace panel adapts arou
 
 test('deleting a conversation ends only the affected visit before the request', async ({ page, launch }) => {
   const { host } = await launch();
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await openApp(page, host);
   const title = page.locator('#viewTitle');
   const prompt = page.getByRole('textbox', { name: 'Message' });
@@ -153,10 +154,20 @@ test('deleting a conversation ends only the affected visit before the request', 
   for (const name of ['Earlier conversation', 'Current conversation']) {
     await page.getByRole('button', { name, exact: true }).hover();
     await page.getByRole('button', { name: 'Delete ' + name, exact: true }).click();
-    await page
-      .getByRole('dialog', { name: 'Delete conversation' })
-      .getByRole('button', { name: 'Delete', exact: true })
-      .click();
+    const dialog = page.getByRole('dialog', { name: 'Delete conversation' });
+    const cancel = dialog.getByRole('button', { name: 'Cancel', exact: true });
+    const confirm = dialog.getByRole('button', { name: 'Delete', exact: true });
+    await expect(cancel).toBeFocused();
+    const heading = (await dialog.getByRole('heading', { name: 'Delete conversation' }).boundingBox())!;
+    const message = (await dialog.getByText(/^Permanently delete/).boundingBox())!;
+    const left = (await cancel.boundingBox())!;
+    const right = (await confirm.boundingBox())!;
+    const bounds = (await dialog.boundingBox())!;
+    expect(message.y - heading.y - heading.height).toBeLessThanOrEqual(20);
+    expect(Math.abs(left.y - right.y)).toBeLessThanOrEqual(1);
+    expect(right.x - left.x - left.width).toBeGreaterThanOrEqual(4);
+    expect(bounds.x + bounds.width - right.x - right.width).toBeCloseTo(16, 0);
+    await confirm.click();
     await expect(page.getByRole('button', { name, exact: true })).toHaveCount(0);
   }
   expect(titlesAtDeletion).toEqual(['Current conversation', 'New conversation']);
