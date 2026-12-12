@@ -318,19 +318,21 @@ export function registerComposer(ctx: Context) {
             <div id="promptEditor" ref={editorHost} />
             <div className="composer-footer ui-row">
               <div className="ui-row ui-fill">
-                <div id="composerPolicy">
-                  {renderSlot('conversation.composer-policy', {})}
-                </div>
-                {renderSlot('conversation.composer', {}, {
-                  place: (actions) => (
-                    <OverflowActions
-                      id="composerTools"
-                      className="ui-fill"
-                      label={t('moreComposer')}
-                      actions={actions}
-                    />
-                  ),
-                })}
+                <div id="composerPolicy">{renderSlot('conversation.composer-policy', {})}</div>
+                {renderSlot(
+                  'conversation.composer',
+                  {},
+                  {
+                    place: (actions) => (
+                      <OverflowActions
+                        id="composerTools"
+                        className="ui-fill"
+                        label={t('moreComposer')}
+                        actions={actions}
+                      />
+                    ),
+                  },
+                )}
               </div>
               <div className="composer-secondary ui-row">
                 <div id="composerPrimary" className="ui-row">
