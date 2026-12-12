@@ -225,7 +225,11 @@ export function Slot<P extends object = SlotViewProps & Composition>({
       />
     );
     return (
-      <ViewBoundary key={view.id} origin={outlet.name + ' (' + (view.registrant ?? 'unknown') + ')'} fallback={failure}>
+      <ViewBoundary
+        key={view.id}
+        origin={outlet.name + ' (' + (view.registrant ?? 'unknown') + ')'}
+        fallback={failure}
+      >
         {factory ? <FactoryAncestry value={nextAncestors}>{mounted}</FactoryAncestry> : mounted}
       </ViewBoundary>
     );
