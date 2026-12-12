@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'nod
 import * as fs from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fileView } from '../src/api.ts';
+import { fileView } from '../src/index.ts';
 
 test('failed or superseded atomic writes preserve the existing file and remove the temporary file', async (t) => {
   const root = realpathSync.native(mkdtempSync(join(tmpdir(), 'mini-harness-atomic-')));

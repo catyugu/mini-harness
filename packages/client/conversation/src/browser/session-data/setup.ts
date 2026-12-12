@@ -1,15 +1,14 @@
-import { api } from '@mini-harness/ui-runtime/http';
-import { remoteCall } from '@mini-harness/ui-runtime/remote';
+import { api, remoteCall } from '@mini-harness/transport/client';
 import { sessionEndpoints } from '@mini-harness/sessions/endpoints';
 import { conversationEndpoints } from '@mini-harness/conversation/endpoints';
 import type { Context } from '@catyugu/mini-harness/cordis';
 import type { SessionSummary } from '@mini-harness/conversation/stream';
-import type { ClientSessions } from './api.ts';
+import type { ClientSessions } from '../../index.ts';
 import { createSession } from './model.ts';
 import { selectedSession } from './current.ts';
 import { createReceipts, terminalResult } from './receipts.ts';
-import { createResourceProvider } from '@mini-harness/ui-runtime/resource';
-import { RemoteStore } from '@mini-harness/ui-runtime/remote-store';
+import { createResourceProvider } from '@mini-harness/ui-runtime';
+import { RemoteStore } from '@mini-harness/ui-runtime';
 
 export async function setupSessionData(ctx: Context) {
   const byRecent = (a: SessionSummary, b: SessionSummary) => b.updatedAt.localeCompare(a.updatedAt);

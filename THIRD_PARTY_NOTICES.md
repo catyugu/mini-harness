@@ -12,11 +12,11 @@ The Pi model transport package (`@earendil-works/pi-ai`) is distributed under th
 
 No bundled DeepSeek commercial integrations or branding assets are used in mini-harness. When importing upstream source code into this repository, preserve its required copyright notices and license text. Installing mini-harness with npm also installs standard third-party runtime dependencies subject to their own licenses.
 
-The npm tarball includes the framework notices under `vendor/`. The licenses for Marked (MIT), KaTeX (MIT), and the KaTeX fonts ([SIL Open Font License 1.1](https://openfontlicense.org/open-font-license-official-text/)) are in `packages/client/ui-primitives/src/browser/vendor/`.
+The npm tarball includes the framework notices under `vendor/`. The licenses for Marked (MIT) and KaTeX (MIT) are in `vendor/browser/` in the tarball. The KaTeX font license ([SIL Open Font License 1.1](https://openfontlicense.org/open-font-license-official-text/)) is in `vendor/katex/dist/`.
 
 The shared browser runtime bundles React, React DOM, and Scheduler (MIT). Their licenses are in `vendor/react/` in the tarball.
 
-The prompt editor bundles CodeMirror and its browser dependencies. Their notices are included in `packages/conversation/conversation/src/browser/vendor/` in the tarball. Profile parsing uses the `yaml` npm package (ISC).
+The prompt editor bundles CodeMirror and its browser dependencies. Their notices are included in `vendor/browser/` in the tarball. Profile parsing uses the `yaml` npm package (ISC).
 
 Native terminal support uses the `@lydell/node-pty` distribution of Microsoft node-pty (MIT). Its license is provided by the npm packages.
 

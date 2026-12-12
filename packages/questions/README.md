@@ -2,6 +2,8 @@
 
 Questions lets the main Agent ask a batch of multiple-choice questions in the Web Profile. The built-in entry is enabled by default and can be turned off in Built-in plugins. The tool stays available in Read-only mode.
 
+The public question, answer, configuration and Endpoint contracts are available from `@catyugu/mini-harness/questions`.
+
 ## Tool and timing
 
 `ask_user_question` takes a `questions` array. Each question contains text, a `single` or `multiple` selection mode, labeled options and recommended zero-based option indices. Single selection requires one recommended option. Multiple selection requires at least one. Users can choose a custom answer or skip a question.

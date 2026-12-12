@@ -63,9 +63,7 @@ export class RemoteStore<T> {
   }
 
   private schedule() {
-    this.pending ??= this.load().finally(() => {
-      delete this.pending;
-    });
+    this.pending ??= Promise.resolve().then(() => this.load());
     return this.pending;
   }
 
@@ -89,11 +87,16 @@ export class RemoteStore<T> {
           next = this.snapshot;
           this.full = true;
         }
+        if (!this.full && !this.dirty.size && next !== undefined) {
+          this.publish(next);
+          next = this.snapshot;
+        }
       }
-      if (next !== undefined) this.publish(next);
     } catch (error) {
       this.full = true;
       throw error;
+    } finally {
+      delete this.pending;
     }
   }
 }

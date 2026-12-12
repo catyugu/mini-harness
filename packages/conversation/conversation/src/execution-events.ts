@@ -1,9 +1,9 @@
 import type { Context } from '@catyugu/mini-harness/cordis';
-import type { AgentEvent } from '@mini-harness/agent/api';
+import type { AgentEvent } from '@mini-harness/agent';
 import type { ModelFailure } from '@mini-harness/llm/request';
 import type { RecordPresentation, RecordPublisher } from '@mini-harness/sessions/display-record';
-import type { ModelChoice } from '@mini-harness/llm/vocabulary';
-import type { InputSource, PreparedMessage } from '@mini-harness/input/message';
+import type { ModelChoice } from '@mini-harness/llm';
+import type { InputSource, PreparedMessage } from '@mini-harness/input';
 import type {
   NativeUserMessage,
   NativeToolMessage,
@@ -12,7 +12,7 @@ import type {
   ModelBinding,
   LlmRequest,
   ToolCallPart,
-} from '@mini-harness/llm/api';
+} from '@mini-harness/llm';
 
 import type { MessageMode } from './shared/stream.ts';
 

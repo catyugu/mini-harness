@@ -6,7 +6,7 @@ import type {
   LlmRequest,
   NativeContent,
   NativeMessage,
-} from '@mini-harness/llm/api';
+} from '@mini-harness/llm';
 import type { SessionLogReader } from '@mini-harness/sessions/log-api';
 import { defineProjection } from '@mini-harness/sessions/projection';
 import { DomainError } from '@mini-harness/platform/errors';

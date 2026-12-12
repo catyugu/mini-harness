@@ -4,7 +4,7 @@ import type { Context } from '@catyugu/mini-harness/cordis';
 import type { ViewMessage } from '@mini-harness/conversation/message';
 import type { LiveRecord, RunTermination, InputMessage } from '@mini-harness/conversation/stream';
 import { bindMarkdownNavigation, workspaceLinkPath } from '@mini-harness/workspaces/navigation';
-import type { PreviewResource } from '@mini-harness/file-preview/preview';
+import type { PreviewResource } from '@mini-harness/file-preview';
 import {
   DisclosureRow,
   FileTypeIcon,
@@ -15,17 +15,12 @@ import {
   ReferenceChip,
   type MarkdownLabels,
 } from '@mini-harness/ui-primitives';
-import type { SessionState } from '../session-data/api.ts';
-import type { ResourceSnapshot } from '@mini-harness/ui-runtime/resource';
-import type { StoredAttachment } from '@mini-harness/input/message';
-import type { MessageFooterTarget } from '../history-api.tsx';
-import type {
-  RenderSlot,
-  SnapshotSelector,
-  PropsLocale,
-  TranslateNS,
-} from '@mini-harness/ui-slots/browser/api';
-import { imageMimeType } from '@mini-harness/input/attachment';
+import type { SessionState } from '../../index.ts';
+import type { ResourceSnapshot } from '@mini-harness/ui-runtime';
+import type { StoredAttachment } from '@mini-harness/input';
+import type { MessageFooterTarget } from '../../index.ts';
+import type { RenderSlot, SnapshotSelector, PropsLocale, TranslateNS } from '@mini-harness/ui-slots';
+import { imageMimeType } from '@mini-harness/input';
 import { FileAttachment } from './attachment-view.tsx';
 import { references } from './file-references.ts';
 import { notificationLabel } from './notification.ts';

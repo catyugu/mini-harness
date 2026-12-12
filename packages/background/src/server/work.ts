@@ -1,12 +1,12 @@
 import type { Context } from '@catyugu/mini-harness/cordis';
-import type { ConversationPort } from '@mini-harness/conversation/api';
-import type { PluginRecordQuery, SessionLogPort } from '@mini-harness/sessions/records';
+import type { ConversationPort } from '@mini-harness/conversation';
+import type { PluginRecordQuery, SessionLogPort } from '@mini-harness/sessions';
 import { DomainError } from '@mini-harness/platform/errors';
 import { waitFor } from '@mini-harness/platform/wait';
-import { terminal, type TaskHandle } from '@mini-harness/tasks/api';
+import { terminal, type TaskHandle } from '@mini-harness/tasks';
 import { executePreparedTool, prepareTool } from '@mini-harness/tools/invocation';
-import type { ToolContext, ToolResult, ToolUpdate } from '@mini-harness/tools/api';
-import type { Work, WorkOutput } from '../shared/work.ts';
+import type { ToolContext, ToolResult, ToolUpdate } from '@mini-harness/tools';
+import type { Work, WorkOutput } from '../index.ts';
 import { WorkOutputRing, readWorkOutput } from './output.ts';
 
 const namespace = 'background/work';
@@ -246,13 +246,4 @@ function projectResult({ content, summary, state, displayDetails }: ToolResult) 
     toolState: state,
     ...(displayDetails === undefined ? {} : { details: displayDetails }),
   };
-}
-
-declare module '@catyugu/mini-harness/cordis' {
-  interface Context {
-    harnessBackground: Pick<Background, 'list' | 'output' | 'cancel'>;
-  }
-  interface Events {
-    'background/changed'(sessionId: string): void;
-  }
 }

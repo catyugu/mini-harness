@@ -69,8 +69,10 @@ function classifyFileType(path: string, kind: EntryKind = 'file'): string {
   return (Object.hasOwn(byName, name) ? byName[name] : undefined) ?? byExtension.get(extension) ?? 'file';
 }
 
+const iconDirectory = new URL('./file-icons/', import.meta.url);
+
 function fileTypeIconUrl(path: string, kind: EntryKind) {
-  return new URL('./file-icons/' + classifyFileType(path, kind) + '.svg', import.meta.url).href;
+  return new URL(classifyFileType(path, kind) + '.svg', iconDirectory).href;
 }
 
 export function FileTypeIcon({

@@ -1,4 +1,4 @@
-import { backgroundEndpoints as endpoints } from '../shared/endpoints.ts';
+import { backgroundEndpoints as endpoints } from '../index.ts';
 import type { Context, Plugin } from '@catyugu/mini-harness/cordis';
 
 export default {

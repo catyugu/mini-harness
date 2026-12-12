@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./plugin/session-fs": "./src/manifest.ts",
+    ".": "./src/index.ts",
+    "./plugin/session-fs": "./src/index.ts",
     "./locale/en.json": "./locale/en.json",
     "./locale/zh.json": "./locale/zh.json"
   },

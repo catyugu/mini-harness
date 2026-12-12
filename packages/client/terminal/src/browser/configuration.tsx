@@ -5,14 +5,13 @@ import {
   SettingsFormModel,
   settingsNumberField,
   settingsTextField,
-} from '@mini-harness/ui-runtime/config';
-import { remoteCall } from '@mini-harness/ui-runtime/remote';
-import { createNotifier } from '@mini-harness/ui-runtime/observable';
+} from '@mini-harness/ui-runtime';
+import { remoteCall } from '@mini-harness/transport/client';
+import { createNotifier } from '@mini-harness/ui-runtime';
 import { ConfigField, SettingsForm } from '@mini-harness/ui-primitives';
-import { ConfigSchema } from '@mini-harness/terminal/config';
-import { terminalEndpoints } from '@mini-harness/terminal/endpoints';
-import { defaultShell, type ShellInfo } from '@mini-harness/terminal/dialects';
-import { shellLimits } from '@mini-harness/terminal/limits';
+import { ConfigSchema, shellLimits } from '@mini-harness/terminal';
+import { terminalEndpoints } from '@mini-harness/terminal';
+import { defaultShell, type ShellInfo } from '@mini-harness/terminal';
 import { en, zh } from './locale.ts';
 
 function registerConfiguration(ctx: Context) {

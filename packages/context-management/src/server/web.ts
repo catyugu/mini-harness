@@ -1,6 +1,6 @@
-import { contextEndpoints as endpoints } from '../shared/endpoints.ts';
+import { contextEndpoints as endpoints } from '../index.ts';
 import type { Context, Plugin } from '@catyugu/mini-harness/cordis';
-import type { RoutePort } from '@mini-harness/transport/routes';
+import type { RoutePort } from '@mini-harness/transport';
 
 export default {
   inject: ['harnessRoutes', 'harnessChanges', 'harnessContextManagement'],

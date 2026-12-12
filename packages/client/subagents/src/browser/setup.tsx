@@ -1,14 +1,8 @@
 import css from './style.module.css';
-import type {} from '@mini-harness/client-conversation/browser/session-data';
-import type {} from '@mini-harness/client-conversation/browser/selection';
+import type {} from '@mini-harness/client-conversation';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ToolCard, toolView, type ToolView } from '@mini-harness/ui-tool';
-import type {
-  SlotComponentPropsOf,
-  PropsLocale,
-  InjectFace,
-  TranslateNS,
-} from '@mini-harness/ui-slots/browser/api';
+import type { SlotComponentPropsOf, PropsLocale, InjectFace, TranslateNS } from '@mini-harness/ui-slots';
 import { en, zh } from './locale.ts';
 import { registerConfiguration } from './configuration.tsx';
 import type { Context } from '@catyugu/mini-harness/cordis';
@@ -90,7 +84,7 @@ function stateDot(run: RunSummary | undefined, waiting: boolean): StateDotState 
   return run?.state === 'failed' || run?.state === 'interrupted' ? 'error' : 'idle';
 }
 
-const setup = (ctx: Context) => {
+export const setup = (ctx: Context) => {
   ctx.locale.register('subagents', { en, zh });
   ctx.inject(['miniConfig', 'miniModels'], registerConfiguration);
   const { miniSessions: sessions, miniSelection: selection } = ctx;
@@ -224,9 +218,4 @@ const setup = (ctx: Context) => {
     ),
   );
   registerChildToolViews(ctx);
-};
-export default {
-  inject: ['miniSelection', 'miniSessions', 'miniSlots', 'locale'],
-  provide: [],
-  apply: setup,
 };

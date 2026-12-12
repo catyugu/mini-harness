@@ -1,4 +1,4 @@
-import { ConfigSchema } from '../shared/config.ts';
+import { ConfigSchema } from '../shared/state.ts';
 import { DomainError } from '@mini-harness/platform/errors';
 import { defineConfig } from '@mini-harness/plugin-api/configuration';
 import { Check } from 'typebox/value';

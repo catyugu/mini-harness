@@ -4,7 +4,7 @@ Workspaces owns registered project roots, stable workspace identities, labels an
 
 ## Public API and usage
 
-The `@catyugu/mini-harness/workspaces` export declares `WorkspacePort` and `harnessWorkspaces`. A consumer injects that service and uses the catalog rather than deriving its own workspace IDs:
+The `@catyugu/mini-harness/workspaces` export declares `WorkspacePort`, `harnessWorkspaces`, workspace records and Endpoints, and shared path contracts. A consumer injects that service and uses the catalog rather than deriving its own workspace IDs:
 
 ```ts
 import type { Context } from '@catyugu/mini-harness/cordis';
@@ -17,11 +17,11 @@ export function registerProject(ctx: Context, absolutePath: string) {
 
 Registration canonicalizes an existing absolute directory, reuses its identity if already registered, and persists a new catalog record otherwise. `get` reports a missing workspace; `resolveRoot` verifies that a root still resolves to the registered identity. Consumers should call `assertAvailable` before starting work that must not race workspace removal.
 
-The [server API](src/server/api.ts) also exposes listing, renaming, complete-order replacement, browsing and removal participation. `reorder` requires every currently registered ID exactly once. `remove` reserves the workspace and calls its current `harnessWorkspaceSessionRemoval` provider before updating the catalog.
+The [server API](src/index.ts) also exposes listing, renaming, complete-order replacement, browsing and removal participation. `reorder` requires every currently registered ID exactly once. `remove` reserves the workspace and calls its current `harnessWorkspaceSessionRemoval` provider before updating the catalog.
 
 ## Activation and projections
 
-The base bundle loads `@catyugu/mini-harness/plugins/workspaces` as `workspace`. The `workspace-web` adapter consumes the Workspace service. It adds HTTP routes and revision notices. The independent `ui-workspaces` Client consumes those routes and provides [`miniWorkspaces`](../../client/workspaces/src/browser/api.ts). The browser service owns the catalog projection and directory browsing; mutations go through the Host API.
+The base bundle loads `@catyugu/mini-harness/plugins/workspaces` as `workspace`. The `workspace-web` adapter consumes the Workspace service. It adds HTTP routes and revision notices. The independent `ui-workspaces` Client consumes those routes and provides [`miniWorkspaces`](../client/workspaces/src/index.ts). The browser service owns the catalog projection and directory browsing; mutations go through the Host API.
 
 The adapter maps committed catalog changes to the `workspaces` projection and workspace file changes to the `files` projection. Membership changes also notify Profile scope composition. Plugins that need to offer workspace-scoped configuration can use the domain's `workspace:<id>` address instead of maintaining another identity table.
 
@@ -37,7 +37,7 @@ A disconnected HTTP client stops waiting for removal; the catalog still owns set
 
 File-facing features call `harnessWorkspaces.files` on the current Workspace provider: it verifies a requested session belongs to the workspace, prepares the selected resource scope and resolves the current File Access provider. [File Access](../files/file-access/README.md) owns that view; individual features own their content limits and presentation.
 
-The [File Preview capability](../files/file-preview/src/shared/preview.ts) and Workspaces' [file link navigation](src/shared/navigation.ts) let conversation views and file browsers use a replaceable preview provider without importing its implementation. File Preview owns its resource descriptors and presentation selection.
+The [File Preview capability](../files/file-preview/src/index.ts) and Workspaces' [file link navigation](src/shared/navigation.ts) let conversation views and file browsers use a replaceable preview provider without importing its implementation. File Preview owns its resource descriptors and presentation selection.
 
 Browser file views use [workspace-relative paths](src/shared/path.ts). The canonical form uses slash-separated components, removes redundant separators and dot segments, and represents the root as `.`. Unmatched parent components are retained for File Access to resolve; case, backslashes, and percent escapes are not rewritten. This is lexical identity, not physical file identity: symbolic links, hard links and filesystem-specific case aliases are not merged. Native absolute paths are outside the browser resource contract. Each file-view plugin normalizes its paths before opening tabs and rejects noncanonical stored paths on restoration.
 

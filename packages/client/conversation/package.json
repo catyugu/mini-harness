@@ -4,20 +4,12 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./browser/composer-api": "./src/browser/composer-api.ts",
-    "./browser/history-api": "./src/browser/history-api.tsx",
-    "./plugin/conversation": "./src/manifest.ts",
-    "./sdk/conversation/composer": "./src/browser/composer-api.ts",
-    "./sdk/conversation/history": "./src/browser/history-api.tsx",
-    "./browser/session-data": "./src/browser/session-data/api.ts",
-    "./browser/selection": "./src/browser/selection.ts",
-    "./sdk/conversation/session-data": "./src/browser/session-data/api.ts",
-    "./sdk/conversation/selection": "./src/browser/selection.ts",
-    "./sdk/conversation/feedback": "./src/browser/feedback.ts",
+    ".": "./src/index.ts",
     "./locale/en.json": "./locale/en.json",
     "./plugin/conversation/client": "./src/browser/conversation/setup.tsx",
     "./plugin/conversation-services/client": "./src/browser/services.ts",
-    "./locale/zh.json": "./locale/zh.json"
+    "./locale/zh.json": "./locale/zh.json",
+    "./sdk/conversation/client": "./src/index.ts"
   },
   "dependencies": {
     "react": "19.3.1",
@@ -32,6 +24,7 @@
     "@mini-harness/ui-runtime": "workspace:*",
     "@mini-harness/ui-slots": "workspace:*",
     "@mini-harness/workspaces": "workspace:*",
-    "@mini-harness/file-preview": "workspace:*"
+    "@mini-harness/file-preview": "workspace:*",
+    "@mini-harness/transport": "workspace:*"
   }
 }

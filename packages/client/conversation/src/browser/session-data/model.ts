@@ -5,14 +5,13 @@ import {
   type SessionEvent,
   type SessionSnapshot,
 } from '@mini-harness/conversation/stream';
-import { remoteCall, stream } from '@mini-harness/ui-runtime/remote';
-import { RemoteError, wait } from '@mini-harness/ui-runtime/http';
+import { remoteCall, stream, RemoteError, wait } from '@mini-harness/transport/client';
 import { executionEndpoints as execution } from '@mini-harness/conversation/endpoints';
 import { conversationEndpoints as conversation } from '@mini-harness/conversation/endpoints';
-import type { RevisionTarget, RunSubmission } from '@mini-harness/conversation/api';
-import type { ModelOptions } from '@mini-harness/llm/vocabulary';
-import type { ClientSession, SessionState } from './api.ts';
-import { createNotifier } from '@mini-harness/ui-runtime/observable';
+import type { RevisionTarget, RunSubmission } from '@mini-harness/conversation';
+import type { ModelOptions } from '@mini-harness/llm';
+import type { ClientSession, SessionState } from '../../index.ts';
+import { createNotifier } from '@mini-harness/ui-runtime';
 
 export function createSession(
   ctx: Context,

@@ -1,7 +1,5 @@
 import type { Context } from '@catyugu/mini-harness/cordis';
-import type { ComposerDraft } from '@catyugu/mini-harness/conversation/composer';
-import type { SessionState } from '@catyugu/mini-harness/conversation/session-data';
-import type {} from '@catyugu/mini-harness/conversation/selection';
+import type { ComposerDraft, SessionState } from '@catyugu/mini-harness/conversation/client';
 import type {} from '@catyugu/mini-harness/locale';
 import { Button } from '@catyugu/mini-harness/ui-primitives';
 import type { SlotViewProps, SnapshotSelector, PropsLocale } from '@catyugu/mini-harness/ui-slots';

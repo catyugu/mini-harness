@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Context, Service } from '@catyugu/mini-harness/cordis';
+import { browserModules } from '../src/browser/modules.ts';
 import { BrowserProjections } from '../src/browser/projections.ts';
 import { RemoteStore } from '../src/browser/remote-store.ts';
 
@@ -100,6 +101,7 @@ test('accepted command results survive an older catalog request and admission do
   await store.refresh();
   held = true;
   const stale = store.refresh();
+  await Promise.resolve();
   const published: string[][] = [];
   store.subscribe(() => published.push(store.getSnapshot()));
   store.accept(['new-session'], ['new-session']);
@@ -110,4 +112,57 @@ test('accepted command results survive an older catalog request and admission do
   await stale;
   assert.deepEqual(store.getSnapshot(), authoritative);
   assert.deepEqual(published, [authoritative], 'the stale read never replaces the accepted result');
+});
+
+test('refresh requests during and immediately after publication are drained', async () => {
+  const store = new RemoteStore(new AbortController().signal, async () => ['first'], {
+    fetch: async (ids) => ids,
+    merge: (current, updated, ids) => [...current.filter((id) => !ids.has(id)), ...updated],
+  });
+  let followUp: Promise<void> | undefined;
+  store.subscribe(() => {
+    const rows = store.getSnapshot();
+    if (!rows.includes('second')) void store.refreshIds(['second']);
+    else if (!rows.includes('third')) {
+      queueMicrotask(() => {
+        followUp = store.refreshIds(['third']);
+      });
+    }
+  });
+  await store.refresh();
+  await followUp;
+  assert.deepEqual(store.getSnapshot(), ['first', 'second', 'third']);
+});
+
+test('concurrent browser snapshots reconcile configuration and plugin lifetimes in order', async () => {
+  const ctx = new Context();
+  const modules = browserModules(ctx);
+  const empty = { ui: [], settings: {} };
+  await modules.sync(empty);
+  const browser =
+    'data:text/javascript,' +
+    encodeURIComponent(`
+      export function apply(ctx) {
+        if (ctx.miniConfig.resolve('example').getSnapshot()?.version !== 'first')
+          throw new Error('Activation observed the wrong configuration revision');
+      }
+    `);
+  const snapshot = {
+    ui: [{ id: 'example', browser }],
+    settings: { example: { config: {}, version: 'first' } },
+  };
+  const failed = await modules.sync({
+    ...snapshot,
+    settings: { example: { config: {}, version: 'rejected' } },
+  });
+  assert.match(String(failed.get('example')), /wrong configuration revision/);
+  const activation = modules.sync(snapshot);
+  const removal = modules.sync(empty);
+  assert.equal((await activation).size, 0);
+  assert.equal((await removal).size, 0);
+  assert.equal(ctx.miniConfig.resolve('example').getSnapshot(), undefined);
+  for (const runtime of ctx.registry.values())
+    for (const fiber of runtime.fibers) assert.notEqual(fiber.entry?.options.id, 'example');
+  await ctx.fiber.dispose();
+  await assert.rejects(modules.sync(empty), /Entry tree is closed/);
 });

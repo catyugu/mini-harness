@@ -3,8 +3,8 @@ import {
   AssistantContentSchema,
   ModelOptionsProperties,
   ResolvedModelOptionsSchema,
-} from '@mini-harness/llm/schema';
-import { AttachmentSchema, StoredAttachmentSchema, MessageOriginSchema } from '@mini-harness/input/schema';
+} from '@mini-harness/llm';
+import { AttachmentSchema, StoredAttachmentSchema, MessageOriginSchema } from '@mini-harness/input';
 import { messageModes } from './stream.ts';
 import { SessionRecordSchema } from '@mini-harness/sessions/identity';
 export const HistoryPositionSchema = Type.Union([Type.String(), Type.Null()]);

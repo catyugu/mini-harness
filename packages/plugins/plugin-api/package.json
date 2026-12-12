@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "exports": {
+    ".": "./src/index.ts",
     "./configuration": "./src/configuration.ts",
     "./entry-address": "./src/entry-address.ts",
     "./descriptor": "./src/descriptor.ts",
@@ -12,7 +13,7 @@
     "./profile": "./src/profile.ts",
     "./plugin/plugin-data": "./src/data.ts",
     "./plugin/profile-scopes": "./src/scope-binding.ts",
-    "./sdk/plugin-data": "./src/services.ts",
+    "./sdk/plugin-data": "./src/index.ts",
     "./sdk/configuration": "./src/configuration.ts",
     "./sdk/plugin-configuration": "./src/shared/plugin-configuration.ts",
     "./sdk/scopes": "./src/scopes.ts",

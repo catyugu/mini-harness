@@ -119,7 +119,7 @@ export const zh: Record<keyof typeof en, string> = {
   remove: '删除',
   edit: '编辑',
 };
-declare module '@mini-harness/ui-slots/browser/api' {
+declare module '@mini-harness/ui-slots' {
   interface LocaleNamespaceMap {
     providers: keyof typeof en;
   }

@@ -1,4 +1,4 @@
-import type { FileView } from '@mini-harness/file-access/api';
+import type { FileView } from '@mini-harness/file-access';
 import { DomainError } from '@mini-harness/platform/errors';
 import {
   decodeText,

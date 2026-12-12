@@ -1,6 +1,6 @@
 import { pluginEndpoints as endpoints, PluginMetadataSchema } from '../shared/endpoints.ts';
 import { Type, Check } from '@mini-harness/transport/endpoint';
-import { Context } from '@catyugu/mini-harness/cordis';
+import { Context, type Plugin } from '@catyugu/mini-harness/cordis';
 import { readFileSync } from 'node:fs';
 import { isAbsolute } from 'node:path';
 import { resolveModule } from '@mini-harness/platform/modules';
@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import type { PluginInfo } from '@mini-harness/plugin-api/descriptor';
 import { profileEntries, type ProfileEntry } from '@mini-harness/plugin-api/configuration';
 import { entryAddress } from '@mini-harness/plugin-api/entry-address';
-import type { PluginMetadata } from '../shared/metadata.ts';
+import type { PluginMetadata } from '../shared/endpoints.ts';
 
 function presentation(declaration: ProfileEntry): PluginInfo & { metadataError?: string } {
   const { id, name, source } = declaration;
@@ -66,7 +66,7 @@ function presentation(declaration: ProfileEntry): PluginInfo & { metadataError?:
   }
 }
 
-export function setup(ctx: Context) {
+function setup(ctx: Context) {
   const loader = ctx.harnessLoader;
   const profile = ctx.harnessProfile;
   const gateway = ctx.harnessGateway;
@@ -102,7 +102,7 @@ export function setup(ctx: Context) {
       let state: PluginMetadata['state'] = 'inactive';
       if (disabled) state = 'disabled';
       else if (error) state = 'failed';
-      else if (entry?.active) state = 'ready';
+      else if (entry?.ready) state = 'ready';
       return {
         id,
         title,
@@ -116,3 +116,10 @@ export function setup(ctx: Context) {
     });
   });
 }
+
+const plugin: Plugin.Object = {
+  inject: ['harnessProfile', 'harnessLoader', 'harnessRoutes', 'harnessGateway'],
+  apply: setup,
+};
+
+export default plugin;

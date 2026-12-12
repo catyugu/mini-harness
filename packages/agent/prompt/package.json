@@ -4,9 +4,9 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./api": "./src/api.ts",
-    "./plugin/agent-prompt": "./src/manifest.ts",
-    "./sdk/agent/prompt": "./src/api.ts",
+    ".": "./src/index.ts",
+    "./plugin/agent-prompt": "./src/prompt.ts",
+    "./sdk/agent/prompt": "./src/index.ts",
     "./locale/en.json": "./locale/en.json",
     "./locale/zh.json": "./locale/zh.json"
   },

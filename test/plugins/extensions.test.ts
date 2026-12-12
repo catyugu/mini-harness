@@ -2,7 +2,7 @@ import { scopeComposition } from '../support/profile.ts';
 import { modelRecord } from '@mini-harness/conversation/model-requests';
 import { toolRecord } from '@mini-harness/conversation/tool-journal';
 import { modelContext, modelMessages } from '@mini-harness/conversation/model-context';
-import { modelAuditEntries, requestSnapshot } from '@mini-harness/model-audit/api';
+import { modelAuditEntries, requestSnapshot } from '@mini-harness/model-audit';
 import { conversationHistory, sendRun, seedInbox, toolRecords, readEventsUntil } from '../support/runs.ts';
 import { isViewMessage } from '@mini-harness/conversation/message';
 import { expectPresent } from '../support/required.ts';
@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import { appendFileSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fixture, waitUntil } from '../support/api-fixture.ts';
-import { defineTool } from '@mini-harness/tools/api';
+import { defineTool } from '@mini-harness/tools';
 import type { StreamEvent } from '@mini-harness/conversation/stream';
 
 import { writePlugin } from '../support/plugin-fixture.ts';

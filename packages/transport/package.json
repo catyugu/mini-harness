@@ -4,17 +4,19 @@
   "private": true,
   "type": "module",
   "exports": {
+    ".": "./src/index.ts",
     "./client-bootstrap": "./src/shared/client-bootstrap.ts",
     "./http": "./src/http.ts",
     "./projection-notice": "./src/shared/projection-notice.ts",
-    "./routes": "./src/routes.ts",
     "./plugin/transport-runtime": "./src/runtime.ts",
-    "./sdk/transport": "./src/routes.ts",
+    "./sdk/transport": "./src/index.ts",
     "./locale/en.json": "./locale/en.json",
     "./endpoint": "./src/shared/endpoint.ts",
     "./sdk/endpoint": "./src/shared/endpoint.ts",
     "./locale/zh.json": "./locale/zh.json",
-    "./configuration": "./src/shared/configuration.ts"
+    "./configuration": "./src/shared/configuration.ts",
+    "./client": "./src/browser/client.ts",
+    "./sdk/transport/client": "./src/browser/client.ts"
   },
   "dependencies": {
     "@mini-harness/platform": "workspace:*"

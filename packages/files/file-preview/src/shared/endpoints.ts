@@ -1,5 +1,5 @@
 import { endpoint, Type } from '@mini-harness/transport/endpoint';
-import { WorkspaceFileInput } from '@mini-harness/files/endpoints';
+import { WorkspaceFileInput } from '@mini-harness/files';
 export const PreviewContentSchema = Type.Union([
   Type.Object({ kind: Type.Literal('text'), text: Type.String(), truncated: Type.Boolean() }),
   Type.Object({ kind: Type.Literal('bytes'), data: Type.String(), mimeType: Type.String() }),

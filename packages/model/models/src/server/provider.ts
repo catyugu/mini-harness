@@ -1,7 +1,7 @@
 import { getSupportedThinkingLevels } from '@earendil-works/pi-ai';
-import type { ModelSource } from '@mini-harness/llm/api';
-import type { ModelChoice } from '@mini-harness/llm/vocabulary';
-import type { ProviderInfo, ProviderModelDefinition } from '../shared/providers.ts';
+import type { ModelSource } from '@mini-harness/llm';
+import type { ModelChoice } from '@mini-harness/llm';
+import type { ProviderInfo, ProviderModelDefinition } from '../index.ts';
 import type { CatalogModel, CatalogProvider } from './provider-api.ts';
 import type { ProviderConfig } from './provider-settings.ts';
 import { credentialPrefix, type PiCredentials } from './credentials.ts';

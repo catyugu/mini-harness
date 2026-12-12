@@ -1,10 +1,10 @@
-import { previewEndpoints as endpoints } from '../shared/endpoints.ts';
-import type {} from '@mini-harness/workspaces/api';
-import type { PromptSection } from '@mini-harness/prompt/api';
-import type { Context } from '@catyugu/mini-harness/cordis';
+import { previewEndpoints as endpoints } from '../index.ts';
+import type {} from '@mini-harness/workspaces';
+import type { PromptSection } from '@mini-harness/prompt';
+import type { Context, Plugin } from '@catyugu/mini-harness/cordis';
 import { workspaceOriginal, workspacePreview } from './preview.ts';
 
-export function setup(ctx: Context) {
+function setup(ctx: Context) {
   const { harnessRoutes: routes } = ctx;
   ctx.inject(['harnessPrompt'], (prompt) => {
     const workspaceLinks: PromptSection = {
@@ -25,3 +25,10 @@ export function setup(ctx: Context) {
     return workspaceOriginal(files, path, signal);
   });
 }
+
+const plugin: Plugin.Object = {
+  inject: ['harnessRoutes', 'harnessWorkspaces', 'harnessProfileScopes', 'harnessFileAccess'],
+  apply: setup,
+};
+
+export default plugin;

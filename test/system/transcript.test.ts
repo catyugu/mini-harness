@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { scopeParentOf } from '@mini-harness/plugin-api/scopes';
 import test from 'node:test';
-import type { NativeAssistantMessage } from '@mini-harness/llm/api';
+import type { NativeAssistantMessage } from '@mini-harness/llm';
 import {
   modelContext,
   replaceContext,

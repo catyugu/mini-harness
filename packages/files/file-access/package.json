@@ -4,9 +4,9 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./api": "./src/api.ts",
-    "./plugin/file-access": "./src/manifest.ts",
-    "./sdk/file-access": "./src/api.ts",
+    ".": "./src/index.ts",
+    "./plugin/file-access": "./src/native.ts",
+    "./sdk/file-access": "./src/index.ts",
     "./locale/en.json": "./locale/en.json",
     "./locale/zh.json": "./locale/zh.json"
   },

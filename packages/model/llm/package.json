@@ -4,17 +4,11 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./api": "./src/api.ts",
-    "./vocabulary": "./src/shared/vocabulary.ts",
+    ".": "./src/index.ts",
     "./request": "./src/request.ts",
-    "./selection": "./src/shared/selection.ts",
-    "./plugin/llm": "./src/manifest.ts",
-    "./sdk/llm": "./src/api.ts",
-    "./sdk/llm/vocabulary": "./src/shared/vocabulary.ts",
-    "./sdk/llm/selection": "./src/shared/selection.ts",
+    "./plugin/llm": "./src/catalog.ts",
+    "./sdk/llm": "./src/index.ts",
     "./locale/en.json": "./locale/en.json",
-    "./schema": "./src/shared/schema.ts",
-    "./sdk/llm/schema": "./src/shared/schema.ts",
     "./locale/zh.json": "./locale/zh.json"
   },
   "dependencies": {

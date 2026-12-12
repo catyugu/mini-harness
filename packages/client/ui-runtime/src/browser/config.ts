@@ -5,8 +5,7 @@ import { pluginEntryFiber } from '@mini-harness/plugin-api/plugin-configuration'
 import type { PublicPluginConfig } from '@mini-harness/transport/client-bootstrap';
 import type { ConfigSnapshot, ConfigTarget } from '@mini-harness/transport/configuration';
 import { readConfig, writeConfig, restoreConfig } from '@mini-harness/transport/configuration';
-import { remoteCall } from './remote.ts';
-import { RemoteError } from './http.ts';
+import { remoteCall, RemoteError } from '@mini-harness/transport/client';
 import { createNotifier, type Observable } from './observable.ts';
 
 export function browserPluginId(ctx: Context) {

@@ -3,8 +3,8 @@ import { useCallback, useLayoutEffect, useRef } from 'react';
 import type { Context } from '@catyugu/mini-harness/cordis';
 import type { PluginIcon } from '@mini-harness/plugin-api/descriptor';
 import { Button, Modal, Icon } from '@mini-harness/ui-primitives';
-import type { FactoryComponentPropsOf } from '@mini-harness/ui-slots/browser/api';
-import { createNotifier } from '@mini-harness/ui-runtime/observable';
+import type { FactoryComponentPropsOf } from '@mini-harness/ui-slots';
+import { createNotifier } from '@mini-harness/ui-runtime';
 import { en, zh } from './locale.ts';
 
 interface DialogState {

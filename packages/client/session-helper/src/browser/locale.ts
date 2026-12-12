@@ -8,7 +8,7 @@ export const zh: Record<keyof typeof en, string> = {
   editMessage: '编辑消息',
   forkHere: '从此处分支对话',
 };
-declare module '@mini-harness/ui-slots/browser/api' {
+declare module '@mini-harness/ui-slots' {
   interface LocaleNamespaceMap {
     sessionHelper: keyof typeof en;
   }

@@ -1,9 +1,9 @@
 import { createElement, Fragment, memo, useMemo, useRef, type ComponentProps, type ReactNode } from 'react';
-import { Marked, type Token, type Tokens } from './vendor/marked.ts';
-import katex from './vendor/katex.ts';
+import { Marked, type Token, type Tokens } from 'marked';
+import katex from 'katex';
 import { CodeBlock, type CodeLabels } from './code.tsx';
 import { FileTypeIcon } from './file-type-icon.tsx';
-import './vendor/katex.min.css';
+import 'katex/dist/katex.min.css';
 import css from './markdown-text.module.css';
 
 export interface MarkdownLabels extends CodeLabels {

@@ -1,9 +1,9 @@
 import css from './style.module.css';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import type { TranslateNS } from '@mini-harness/ui-slots/browser/api';
+import type { TranslateNS } from '@mini-harness/ui-slots';
 import type { ProviderActions } from './administration.tsx';
 import { Input, Button, DisclosureRow, SegmentedControl } from '@mini-harness/ui-primitives';
-import type { ProtocolInfo, ProviderInfo, ProviderModelDefinition } from '@mini-harness/models/providers';
+import type { ProtocolInfo, ProviderInfo, ProviderModelDefinition } from '@mini-harness/models';
 import { CatalogEditor, DiscoveryDialog, type CatalogDraft } from './catalog-editor.tsx';
 import { en, zh } from './provider-locale.ts';
 

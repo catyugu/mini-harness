@@ -3,7 +3,7 @@ import test, { type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { Readable } from 'node:stream';
-import type { ProcessExit, RunningTerminal } from '@mini-harness/process/api';
+import type { ProcessExit, RunningTerminal } from '@mini-harness/process';
 import { Terminal, type TerminalCallbacks } from '../src/server/terminal.ts';
 import { TerminalOutput } from '../src/server/terminal-output.ts';
 

@@ -1,4 +1,4 @@
-import { ModelOptionsProperties } from '@mini-harness/llm/schema';
+import { ModelOptionsProperties } from '@mini-harness/llm';
 import { endpoint, Type } from '@mini-harness/transport/endpoint';
 import { SessionRecordSchema, SessionSearchResultSchema } from '@mini-harness/sessions/identity';
 import {

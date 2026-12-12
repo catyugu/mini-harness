@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Context } from '@catyugu/mini-harness/cordis';
 import { sessionPaths, MemorySessionPersistence } from '../../../../test/support/session-persistence.ts';
-import type { SessionHistoryPosition } from '../src/records.ts';
+import type { SessionHistoryPosition } from '../src/index.ts';
 import { branchEntries, defineProjection, displayRecords } from '../src/projection.ts';
 import { SessionRegistry } from '../src/registry.ts';
 import type { SessionLogReader } from '../src/log-api.ts';

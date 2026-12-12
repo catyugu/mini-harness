@@ -4,13 +4,12 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./plugin/ui-settings": "./src/manifest.ts",
+    ".": "./src/index.ts",
+    "./plugin/ui-settings": "./src/server/setup.ts",
     "./locale/en.json": "./locale/en.json",
-    "./config": "./src/shared/config.ts",
     "./plugin/locale": "./src/locale.ts",
-    "./endpoints": "./src/shared/endpoints.ts",
     "./locale/zh.json": "./locale/zh.json",
-    "./sdk/settings/endpoints": "./src/shared/endpoints.ts"
+    "./sdk/settings": "./src/index.ts"
   },
   "dependencies": {
     "@mini-harness/platform": "workspace:*",

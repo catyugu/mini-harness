@@ -1,18 +1,15 @@
 import { Context, Service } from '@catyugu/mini-harness/cordis';
-import { wait, AuthenticationError } from './http.ts';
-import { call, stream } from './remote.ts';
+import { AuthenticationError, call, observeChanges, setCredential } from '@mini-harness/transport/client';
 import { browserModules } from './modules.ts';
 import { BrowserProjections } from './projections.ts';
 import { bootstrapEndpoint, type BrowserProfile } from '@mini-harness/transport/client-bootstrap';
-import { changesEndpoint } from '@mini-harness/transport/projection-notice';
 import { createNotifier } from './observable.ts';
 
 /** A hash-only navigation does not reload ESM modules. Recover by reloading with the new credential. */
 function acceptTokenFromUrl() {
   const token = new URLSearchParams(location.hash.slice(1)).get('token');
   if (!token) return false;
-  const changed = sessionStorage.getItem('mini-harness-token') !== token;
-  sessionStorage.setItem('mini-harness-token', token);
+  const changed = setCredential(token);
   history.replaceState(null, '', location.pathname + location.search);
   return changed;
 }
@@ -22,26 +19,6 @@ function showAuthenticationError(error: AuthenticationError, ctx: Context) {
   if (!status) return;
   status.hidden = false;
   status.textContent = ctx.get('locale')?.formatError(error) ?? error.message;
-}
-
-async function observe(ctx: Context, projections: BrowserProjections, signal: AbortSignal) {
-  let backoff = 300;
-  while (!signal.aborted) {
-    try {
-      const connectedAt = performance.now();
-      for await (const event of stream(changesEndpoint, {}, signal)) await projections.dispatch(event);
-      if (performance.now() - connectedAt > 10000) backoff = 300;
-    } catch (error) {
-      if (signal.aborted) break;
-      if (error instanceof AuthenticationError) {
-        showAuthenticationError(error, ctx);
-        break; // A stale token will not heal through connection retries.
-      }
-      // Transient disconnections retry with a complete revision snapshot.
-    }
-    await wait(backoff, signal);
-    backoff = Math.min(5000, backoff * 2);
-  }
 }
 
 async function boot() {
@@ -107,9 +84,11 @@ async function boot() {
     await refresh();
     ctx.miniProjections.register('plugins', { sync: refresh });
     void ctx.fiber
-      .run((signal) => observe(ctx, projections, signal))
+      .run((signal) => observeChanges(signal, (event) => projections.dispatch(event)))
       .catch((error) => {
-        if (!signal.aborted) report(error);
+        if (signal.aborted) return;
+        if (error instanceof AuthenticationError) showAuthenticationError(error, ctx);
+        else report(error);
       });
     window.addEventListener(
       'pagehide',

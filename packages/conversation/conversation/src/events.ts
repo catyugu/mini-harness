@@ -1,7 +1,7 @@
 import type { SessionLogReader } from '@mini-harness/sessions/log-api';
 import { randomUUID } from 'node:crypto';
 import { freezeJson } from '@mini-harness/platform/json';
-import type { TaskHandle } from '@mini-harness/tasks/api';
+import type { TaskHandle } from '@mini-harness/tasks';
 import { applyActivity, type RunActivity, type SessionEvent, type StreamEvent } from './shared/stream.ts';
 
 interface ReplayListener {

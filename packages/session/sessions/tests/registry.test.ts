@@ -6,7 +6,7 @@ import { Context } from '@catyugu/mini-harness/cordis';
 import assert from 'node:assert/strict';
 import { sessionPaths, MemorySessionPersistence } from '../../../../test/support/session-persistence.ts';
 import { SessionRegistry } from '../src/registry.ts';
-import type { SessionChange } from '../src/records.ts';
+import type { SessionChange } from '../src/index.ts';
 import type { SessionCatalog, SessionEntry, SessionIdentity, SessionRecord } from '../src/persistence.ts';
 
 const record = (workspaceId: string | null, overrides: Partial<SessionRecord> = {}): SessionRecord => ({

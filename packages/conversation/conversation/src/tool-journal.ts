@@ -1,6 +1,6 @@
 import { branchEntries, defineProjection } from '@mini-harness/sessions/projection';
 import { freezeJson } from '@mini-harness/platform/json';
-import { validateNativeMessage, type NativeMessage, type NativeToolMessage } from '@mini-harness/llm/api';
+import { validateNativeMessage, type NativeMessage, type NativeToolMessage } from '@mini-harness/llm';
 import { transcriptMessage } from './transcript.ts';
 import {
   recordIn,

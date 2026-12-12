@@ -106,7 +106,7 @@ test('native Fiber keeps shared work, releases one subscription, and drains on p
   assert.equal(finished, true);
   assert.throws(() => draining.acquire('pending', new AbortController().signal), { name: 'AbortError' });
 });
-test('passive sources share holders, retain identity and reject stale request generations', async () => {
+test('passive sources do not retain inactive descriptors and share active resource generations', async () => {
   const owner = new Context();
   const requests: { id: string; signal: AbortSignal; work: ReturnType<typeof deferred<string>> }[] = [];
   const provider = createResourceProvider(
@@ -122,25 +122,40 @@ test('passive sources share holders, retain identity and reject stale request ge
   );
   const source = provider.source('first');
   const idle = provider.source(undefined);
-  assert.equal(provider.source('first'), source);
   assert.equal(provider.source(undefined), idle);
   assert.deepEqual(source.getSnapshot(), { pending: true });
   assert.deepEqual(idle.getSnapshot(), { pending: false });
   const stopIdle = idle.subscribe(() => assert.fail('The absent address does not publish'));
   assert.equal(requests.length, 0);
   stopIdle();
+  const invalidated: string[] = [];
+  const invalidate = () =>
+    provider.invalidate((id) => {
+      invalidated.push(id);
+      return false;
+    });
+  for (let i = 0; i < 20; i++) provider.source('abandoned-' + i).getSnapshot();
+  await provider.refresh('unheld');
+  await invalidate();
+  assert.deepEqual(invalidated, []);
+  assert.equal(requests.length, 0);
 
   let notices = 0;
   const stopFirst = source.subscribe(() => notices++);
   await Promise.resolve();
   assert.equal(requests.length, 1);
-  const stopReplacement = source.subscribe(() => notices++);
+  assert.equal(provider.source('first'), source);
+  await invalidate();
+  assert.deepEqual(invalidated.splice(0), ['first']);
+  const stopReplacement = provider.source('first').subscribe(() => notices++);
   stopFirst();
   assert.equal(requests[0]!.signal.aborted, false);
   assert.equal(requests.length, 1);
   stopReplacement();
   assert.equal(requests[0]!.signal.aborted, true);
   assert.deepEqual(source.getSnapshot(), { pending: true });
+  await invalidate();
+  assert.deepEqual(invalidated, []);
 
   const stopReopened = source.subscribe(() => notices++);
   const other = provider.source('second');
@@ -165,6 +180,8 @@ test('passive sources share holders, retain identity and reject stale request ge
   assert.equal(requests[2]!.signal.aborted, false);
   assert.deepEqual(source.getSnapshot(), { pending: true });
   stopOther();
+  await invalidate();
+  assert.deepEqual(invalidated, []);
   await owner.fiber.dispose();
   assert.throws(() => source.subscribe(() => {}), { name: 'AbortError' });
   assert.equal(requests.length, 3);

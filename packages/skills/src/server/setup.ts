@@ -1,12 +1,12 @@
-import type { Context } from '@catyugu/mini-harness/cordis';
-import type { PromptSection } from '@mini-harness/prompt/api';
-import type { InputContext } from '@mini-harness/conversation/execution-events';
-import type { Sessions } from '@mini-harness/sessions/records';
+import type { Context, Plugin } from '@catyugu/mini-harness/cordis';
+import type { PromptSection } from '@mini-harness/prompt';
+import type { InputContext } from '@mini-harness/conversation';
+import type { Sessions } from '@mini-harness/sessions';
 import { Type } from 'typebox';
-import { defineTool } from '@mini-harness/tools/api';
+import { defineTool } from '@mini-harness/tools';
 import { SkillLoader, defaultSkillRoots, skillInstruction } from './loader.ts';
 
-export function setup(ctx: Context) {
+function setup(ctx: Context) {
   const sessions: Sessions = ctx.harnessSessions;
   const loader = new SkillLoader(defaultSkillRoots(ctx.harnessState.paths.home), (path, error) =>
     ctx.logger.warn('Could not discover skill at %s: %s', path, String(error)),
@@ -56,8 +56,10 @@ export function setup(ctx: Context) {
   });
 }
 
-declare module '@catyugu/mini-harness/cordis' {
-  interface Context {
-    harnessSkills: Pick<SkillLoader, 'list'>;
-  }
-}
+const plugin: Plugin.Object = {
+  inject: ['harnessState', 'harnessSessions', 'harnessTools', 'harnessPrompt'],
+  provide: ['harnessSkills'],
+  apply: setup,
+};
+
+export default plugin;

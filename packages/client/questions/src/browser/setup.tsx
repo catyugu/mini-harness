@@ -1,21 +1,23 @@
 import css from './style.module.css';
 import { Button, ConfigField, SettingsForm } from '@mini-harness/ui-primitives';
 import type { Context } from '@catyugu/mini-harness/cordis';
-import type {} from '@mini-harness/client-conversation/browser/composer-api';
-import type {} from '@mini-harness/client-conversation/browser/session-data';
-import type {} from '@mini-harness/client-conversation/browser/selection';
+import type {} from '@mini-harness/client-conversation';
 import { ToolCard, toolView } from '@mini-harness/ui-tool';
 import { toolRecordId } from '@mini-harness/conversation/tool-record';
-import type {} from '@mini-harness/client-settings/browser/api';
-import { remoteCall } from '@mini-harness/ui-runtime/remote';
-import { questionEndpoints } from '@mini-harness/questions/endpoints';
-import { ConfigSchema } from '@mini-harness/questions/config';
-import type { Answer } from '@mini-harness/questions/schema';
+import type {} from '@mini-harness/client-settings';
+import { remoteCall } from '@mini-harness/transport/client';
+import {
+  questionEndpoints,
+  ConfigSchema,
+  toolName,
+  waitSeconds,
+  type Answer,
+  type QuestionBatch,
+} from '@mini-harness/questions';
 import { en, zh } from './locale.ts';
-import { clientConfig, SettingsFormModel, settingsNumberField } from '@mini-harness/ui-runtime/config';
-import { createResourceProvider } from '@mini-harness/ui-runtime/resource';
-import { createNotifier } from '@mini-harness/ui-runtime/observable';
-import { toolName, waitSeconds, type QuestionBatch } from '@mini-harness/questions/questions';
+import { clientConfig, SettingsFormModel, settingsNumberField } from '@mini-harness/ui-runtime';
+import { createResourceProvider } from '@mini-harness/ui-runtime';
+import { createNotifier } from '@mini-harness/ui-runtime';
 import { QuestionPane, type Draft } from './pane.tsx';
 
 function registerSettings(ctx: Context) {
@@ -61,7 +63,7 @@ function registerSettings(ctx: Context) {
   );
 }
 
-function setup(ctx: Context) {
+export function setup(ctx: Context) {
   ctx.locale.register('questions', { en, zh });
   const signal = ctx.fiber.signal;
   const drafts = new Map<string, Map<string, Draft>>();
@@ -236,8 +238,3 @@ function setup(ctx: Context) {
     ),
   );
 }
-
-export default {
-  inject: ['miniSessions', 'miniProjections', 'miniSlots', 'locale'],
-  apply: setup,
-};

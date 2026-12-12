@@ -1,13 +1,10 @@
 import { useState } from 'react';
-import type {
-  MessageFooterContext,
-  MessageFooterTarget,
-} from '@mini-harness/client-conversation/browser/history-api';
+import type { MessageFooterContext, MessageFooterTarget } from '@mini-harness/client-conversation';
 import { Button, Tooltip, useClipboardCopy } from '@mini-harness/ui-primitives';
 import type { Context } from '@catyugu/mini-harness/cordis';
 import { en, zh } from './locale.ts';
 
-function setup(ctx: Context) {
+export function setup(ctx: Context) {
   ctx.locale.register('sessionHelper', { en, zh });
   const slots = ctx.miniSlots;
   const report = (error: unknown) => ctx.emit('conversation/feedback', error);
@@ -136,8 +133,3 @@ function forkPoint(target: MessageFooterTarget) {
   const last = target.messages.reduce((_, message) => message);
   if (!last.content.some(({ type }) => type === 'toolCall')) return last.id;
 }
-
-export default {
-  inject: ['miniSlots', 'locale', 'miniComposer', 'miniSelection', 'miniSessions'],
-  apply: setup,
-};

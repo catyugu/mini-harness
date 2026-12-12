@@ -1,7 +1,7 @@
 import type { Api, Credential, Model } from '@earendil-works/pi-ai';
-import type { ModelSummary } from '@mini-harness/llm/vocabulary';
+import type { ModelSummary } from '@mini-harness/llm';
 import type { Context } from '@catyugu/mini-harness/cordis';
-import type { ProtocolInfo, ProviderInfo, ProviderModelDefinition } from '../shared/providers.ts';
+import type { ProtocolInfo, ProviderInfo, ProviderModelDefinition } from '../index.ts';
 import type { ProviderConnection } from './provider-settings.ts';
 import type { PiModels } from './pi-adapter.ts';
 import type { Provider } from './provider.ts';

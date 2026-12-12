@@ -1,6 +1,6 @@
 import { parse } from 'yaml';
 import assert from 'node:assert/strict';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 import ts from 'typescript';
@@ -23,10 +23,17 @@ test('the composed browser graph serves its runtime dependencies and excludes se
     );
   for (const style of primitiveStyles) {
     assert.match(style, /(?:\.module\.css|\/katex\.min\.css)$/);
-    assert.equal((await fetch(base + style)).status, 200, style);
+    const response = await fetch(base + style);
+    assert.equal(response.status, 200, style);
+    if (style.endsWith('/katex.min.css')) {
+      const font = (await response.text()).match(/url\(([^)]+\.woff2)\)/)?.[1];
+      assert.ok(font);
+      assert.equal((await fetch(new URL(font, response.url))).status, 200, font);
+    }
   }
   for (const id of ['core:renderer', 'core:primitives', 'layout', 'conversation', 'session-helper']) {
-    assert.ok(app.runtime.loader.get(id)?.active, id);
+    assert.ok(app.runtime.loader.get(id)?.ready, id);
+    assert.equal(app.runtime.loader.get(id)?.fiber, undefined, id);
     assert.ok(mounted.has(id), id);
   }
   assert.ok(app.runtime.loader.get('theme')?.active);
@@ -51,7 +58,8 @@ test('the composed browser graph serves its runtime dependencies and excludes se
   await app.runtime.configuration.update([{ id: 'files-web', disabled: true }]);
   assert.equal(app.runtime.loader.get('files')?.fiber, filesProvider);
   assert.ok(!app.runtime.ctx.harnessGateway.bootstrap().ui.some(({ id }) => id === 'ui-files'));
-  assert.ok(app.runtime.loader.get('ui-files')?.active);
+  assert.ok(app.runtime.loader.get('ui-files')?.ready);
+  assert.equal(app.runtime.loader.get('ui-files')?.fiber, undefined);
   assert.ok(!app.runtime.ctx.harnessRoutes.has('GET', '/api/workspaces/:id/files/tree'));
   await app.runtime.configuration.update([{ id: 'files-web', disabled: false }]);
   assert.ok(app.runtime.ctx.harnessGateway.bootstrap().ui.some(({ id }) => id === 'ui-files'));
@@ -68,21 +76,23 @@ test('the composed browser graph serves its runtime dependencies and excludes se
   assert.ok(declaredStyle);
   assert.equal((await fetch(base + declaredStyle)).status, 200);
 
+  // These files are present in the installed layout but must not be public browser resources.
   for (const asset of [
     '/packages/app/host/src/application.js',
+    '/packages/app/host/src/index.js',
     '/packages/client/ui-theme/src/manifest.js',
-    '/packages/client/conversation/src/manifest.js',
-    '/packages/client/ui-layout/src/manifest.js',
     '/packages/conversation/sending-mode/src/manifest.js',
     '/packages/platform/src/local-secret.js',
     '/packages/conversation/input/src/prepare.js',
-    '/packages/settings/src/server/manager.js',
+    '/packages/settings/src/server/configuration.js',
     '/packages/transport/src/router.js',
     '/packages/system/terminal/src/server/setup.js',
-    '/packages/subagents/src/server/delegation.js',
-    '/packages/session/sessions/tests/log.test.js',
-  ])
+    '/packages/subagents/src/server/trajectory.js',
+    '/vendor/cordis-include/src/index.js',
+  ]) {
+    assert.ok(existsSync(join('dist', asset.slice(1))), 'Missing private fixture: ' + asset);
     assert.equal((await fetch(base + asset)).status, 404, asset);
+  }
 
   const html = await (await fetch(base)).text();
   const boot = html.match(/<script type="module" src="([^"]+)"><\/script>/)?.[1];
@@ -90,15 +100,9 @@ test('the composed browser graph serves its runtime dependencies and excludes se
   const importMap = html.match(/<script type="importmap" nonce="[^"]+">(.*?)<\/script>/)?.[1];
   assert.ok(importMap);
   const { imports }: { imports: Record<string, string> } = JSON.parse(importMap);
-  const runtime = ['react', 'react/jsx-runtime', 'react-dom/client'];
-  const pending = [boot];
-  for (const name of runtime) {
-    const path = imports[name];
-    assert.ok(path, name);
-    assert.match(path, /^\/vendor\/react\//);
-    pending.push(path);
-  }
-  for (const { browser } of snapshot.ui) pending.push(browser);
+  for (const name of ['react', 'react/jsx-runtime', 'react-dom/client'])
+    assert.match(imports[name] ?? '', /^\/vendor\/react\//);
+  const pending = [boot, ...snapshot.ui.map(({ browser }) => browser), ...Object.values(imports)];
   const seenModules = new Set<string>();
   for (const path of pending) {
     if (seenModules.has(path)) continue;
@@ -205,7 +209,6 @@ test('client export discovery never imports browser code in Node and limits exte
         exports: {
           '.': './paired.mjs',
           './client': './web/paired.mjs',
-          './standalone': './paired.mjs',
           './standalone/client': './web/standalone.mjs',
           './invalid': './server.mjs',
           './invalid/client': './web/missing.mjs',
@@ -248,7 +251,14 @@ test('client export discovery never imports browser code in Node and limits exte
   assert.ok(app.runtime.loader.get('invalid-assets')?.active);
   assert.ok(app.runtime.loader.get('metadata-free')?.active);
   assert.equal(published.errors?.['metadata-free'], undefined);
-  assert.ok(app.runtime.loader.get('standalone')?.active);
+  assert.ok(app.runtime.loader.get('standalone')?.ready);
+  assert.equal(app.runtime.loader.get('standalone')?.fiber, undefined);
+  await assert.rejects(
+    app.runtime.configuration.update([{ id: 'standalone', config: { invalid: true } }]),
+    /discovery-only entry cannot own configuration/,
+  );
+  assert.ok(app.runtime.loader.get('standalone')?.ready);
+  assert.equal(app.runtime.loader.get('standalone')?.fiber, undefined);
   assert.ok(published.errors?.['invalid-assets']);
   assert.equal(
     published.ui.some(({ id }) => id === 'invalid-assets'),

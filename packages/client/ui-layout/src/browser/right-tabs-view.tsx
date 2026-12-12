@@ -2,7 +2,7 @@ import css from './style.module.css';
 import { useLayoutEffect, useRef } from 'react';
 import { Button, Icon } from '@mini-harness/ui-primitives';
 import type { PanelView } from './right-tabs.ts';
-import type { PropsLocale, RenderSlot } from '@mini-harness/ui-slots/browser/api';
+import type { PropsLocale, RenderSlot } from '@mini-harness/ui-slots';
 type PanelProps = Pick<PropsLocale<'layout'>, 't' | 'text'> & {
   state: PanelView;
   select(id?: string): void;

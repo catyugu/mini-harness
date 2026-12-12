@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./plugin/prompt-defaults": "./src/manifest.ts",
+    ".": "./src/index.ts",
+    "./plugin/prompt-defaults": "./src/index.ts",
     "./locale/en.json": "./locale/en.json",
     "./locale/zh.json": "./locale/zh.json"
   },

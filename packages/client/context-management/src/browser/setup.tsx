@@ -10,22 +10,17 @@ import {
   type ReactNode,
 } from 'react';
 import type { Context } from '@catyugu/mini-harness/cordis';
-import type { ComposerCommand } from '@mini-harness/client-conversation/browser/composer-api';
-import type {} from '@mini-harness/client-conversation/browser/history-api';
-import type { TranslateNS } from '@mini-harness/ui-slots/browser/api';
+import type { ComposerCommand } from '@mini-harness/client-conversation';
+import type { TranslateNS } from '@mini-harness/ui-slots';
 import { DisclosureRow, MarkdownText, Button } from '@mini-harness/ui-primitives';
-import { remoteCall } from '@mini-harness/ui-runtime/remote';
-import { createResourceProvider } from '@mini-harness/ui-runtime/resource';
-import { createNotifier } from '@mini-harness/ui-runtime/observable';
-import { contextEndpoints } from '@mini-harness/context-management/endpoints';
+import { remoteCall } from '@mini-harness/transport/client';
+import { createResourceProvider } from '@mini-harness/ui-runtime';
+import { createNotifier } from '@mini-harness/ui-runtime';
+import { contextEndpoints } from '@mini-harness/context-management';
 import { Check } from 'typebox/value';
-import { ConfigSchema } from '@mini-harness/context-management/config';
+import { ConfigSchema } from '@mini-harness/context-management';
 import { en, zh } from './locale.ts';
-import {
-  type ContextSettings,
-  type ContextState,
-  type TokenTotals,
-} from '@mini-harness/context-management/state';
+import { type ContextSettings, type ContextState, type TokenTotals } from '@mini-harness/context-management';
 import { ContextSettingsForm } from './form.tsx';
 
 const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
@@ -393,7 +388,7 @@ function mountStats(ctx: Context, defaults: () => ContextSettings) {
   });
 }
 
-function setup(ctx: Context) {
+export function setup(ctx: Context) {
   ctx.locale.register('context', { en, zh });
 
   ctx.miniSlots.inject('conversation.record', () =>
@@ -439,4 +434,3 @@ function setup(ctx: Context) {
     },
   );
 }
-export default { inject: ['miniSlots', 'locale'], apply: setup };

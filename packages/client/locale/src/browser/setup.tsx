@@ -1,11 +1,11 @@
 import { Service, type Context } from '@catyugu/mini-harness/cordis';
-import { clientConfig, SettingsFormModel, settingsTextField } from '@mini-harness/ui-runtime/config';
-import { LocaleConfigSchema } from '@mini-harness/settings/config';
+import { clientConfig, SettingsFormModel, settingsTextField } from '@mini-harness/ui-runtime';
+import { LocaleConfigSchema } from '@mini-harness/settings';
 import { Button, Icon, Menu } from '@mini-harness/ui-primitives';
 import { useEffect, useState } from 'react';
 import css from './settings.module.css';
 import { LocaleRuntime } from './runtime.ts';
-import { en, zh } from '@mini-harness/ui-slots/browser/common';
+import { en, zh } from '@mini-harness/ui-slots';
 
 function setup(ctx: Context) {
   const configuration = clientConfig(ctx, LocaleConfigSchema, 'locale', 'home');

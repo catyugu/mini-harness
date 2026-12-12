@@ -1,6 +1,22 @@
 import { Type, type Static } from 'typebox';
 import { Check } from 'typebox/value';
-import { maxCustomLength } from './questions.ts';
+import { publicConfigSchema } from '@mini-harness/plugin-api/config-schema';
+
+export const toolName = 'ask_user_question';
+
+interface QuestionCall {
+  runId: string;
+  callId: string;
+}
+
+export const callKey = ({ runId, callId }: QuestionCall) => JSON.stringify([runId, callId]);
+
+export const waitSeconds = { minimum: 1, maximum: 86400, default: 120 };
+export const maxCustomLength = 2000;
+
+export const ConfigSchema = publicConfigSchema(
+  Type.Object({ waitSeconds: Type.Integer(waitSeconds) }, { additionalProperties: false }),
+);
 
 const strict = { additionalProperties: false };
 const index = Type.Integer({ minimum: 0 });

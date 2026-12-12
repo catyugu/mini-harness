@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { rmSync } from 'node:fs';
 import { test } from 'node:test';
 import type { RecordPublisher } from '@mini-harness/sessions/display-record';
-import type { RunExecutionInput } from '@mini-harness/conversation/execution-api';
+import type { RunExecutionInput } from '@mini-harness/conversation';
 import { createFixturePaths } from '../support/mock-provider.ts';
 import { startTestProfile } from '../support/profile.ts';
 import { expectPresent } from '../support/required.ts';

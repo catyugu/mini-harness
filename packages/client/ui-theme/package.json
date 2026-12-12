@@ -4,9 +4,10 @@
   "private": true,
   "type": "module",
   "exports": {
+    ".": "./src/index.ts",
     "./plugin/ui-theme": "./src/manifest.ts",
     "./locale/en.json": "./locale/en.json",
-    "./plugin/ui-theme/client": "./src/browser/setup.tsx",
+    "./plugin/ui-theme/client": "./src/index.ts",
     "./locale/zh.json": "./locale/zh.json"
   },
   "dependencies": {

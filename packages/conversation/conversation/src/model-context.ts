@@ -1,6 +1,6 @@
 import { eventDelivery, eventMessage } from './session-events.ts';
 import { transcriptMessage } from './transcript.ts';
-import { toolFailure } from '@mini-harness/tools/execution';
+import { toolFailure } from '@mini-harness/tools';
 import { defineProjection } from '@mini-harness/sessions/projection';
 import { freezeJson } from '@mini-harness/platform/json';
 import {
@@ -8,8 +8,8 @@ import {
   type InputMeasurement,
   type NativeMessage,
   type ToolCallPart,
-} from '@mini-harness/llm/api';
-import type { ModelChoice, ResolvedModelOptions } from '@mini-harness/llm/vocabulary';
+} from '@mini-harness/llm';
+import type { ModelChoice, ResolvedModelOptions } from '@mini-harness/llm';
 import {
   recordIn,
   type SessionLogPort,

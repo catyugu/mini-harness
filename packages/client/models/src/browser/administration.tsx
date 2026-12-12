@@ -1,9 +1,9 @@
 import css from './style.module.css';
 import type { Context } from '@catyugu/mini-harness/cordis';
-import { remoteCall } from '@mini-harness/ui-runtime/remote';
+import { remoteCall } from '@mini-harness/transport/client';
 import type { InputOf } from '@mini-harness/transport/endpoint';
-import { modelEndpoints } from '@mini-harness/models/endpoints';
-import type { ProviderInfo } from '@mini-harness/models/providers';
+import { modelEndpoints } from '@mini-harness/models';
+import type { ProviderInfo } from '@mini-harness/models';
 import { ProviderManager } from './provider-manager.tsx';
 import { en, zh } from './provider-locale.ts';
 

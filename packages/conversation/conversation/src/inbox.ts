@@ -10,8 +10,8 @@ import {
 import { defaultMessageMode, messageModes, type MessageMode, type QueueEntry } from './shared/stream.ts';
 
 import { DomainError } from '@mini-harness/platform/errors';
-import type { ModelOptions } from '@mini-harness/llm/vocabulary';
-import type { MessageOrigin } from '@mini-harness/input/message';
+import type { ModelOptions } from '@mini-harness/llm';
+import type { MessageOrigin } from '@mini-harness/input';
 import type { PreparedInput } from './execution-api.ts';
 
 export interface InboxItem extends PreparedInput {

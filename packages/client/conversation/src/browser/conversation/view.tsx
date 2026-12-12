@@ -5,7 +5,7 @@ import { Composer, type registerComposer } from './composer-view.tsx';
 import { hasContent } from './timeline.ts';
 import { RunSummary } from './run-summary.tsx';
 import { QueueView } from './queue-view.tsx';
-import { createNotifier } from '@mini-harness/ui-runtime/observable';
+import { createNotifier } from '@mini-harness/ui-runtime';
 
 export function mountConversationLayout(ctx: Context, composerFace: ReturnType<typeof registerComposer>) {
   const { miniSelection: selection, miniSessions: sessions, miniComposer: composer } = ctx;

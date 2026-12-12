@@ -4,9 +4,9 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./api": "./src/api.ts",
-    "./plugin/tasks": "./src/manifest.ts",
-    "./sdk/tasks": "./src/api.ts",
+    ".": "./src/index.ts",
+    "./plugin/tasks": "./src/runtime.ts",
+    "./sdk/tasks": "./src/index.ts",
     "./locale/en.json": "./locale/en.json",
     "./locale/zh.json": "./locale/zh.json"
   },

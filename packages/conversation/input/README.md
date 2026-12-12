@@ -4,7 +4,7 @@ Input defines user-message and attachment contracts and validates submitted cont
 
 ## Public contracts and usage
 
-The browser-safe `@catyugu/mini-harness/input` export exposes the types in [message.ts](src/message.ts):
+The browser-safe `@catyugu/mini-harness/input` export exposes the data contracts and their schemas in [index.ts](src/index.ts):
 
 - `Attachment`: a name, MIME type and canonical base64 payload submitted by a client.
 - `StoredAttachment`: the original name, normalized MIME type, SHA-256 identity and byte count of a stored upload.

@@ -1,6 +1,6 @@
 import { CodeBlock, Tag } from '@mini-harness/ui-primitives';
 import { ToolCard, ToolOutput, toolView, type ToolView } from '@mini-harness/ui-tool';
-import type { SlotComponentPropsOf, PropsLocale, TranslateNS } from '@mini-harness/ui-slots/browser/api';
+import type { SlotComponentPropsOf, PropsLocale, TranslateNS } from '@mini-harness/ui-slots';
 import { en, zh } from './locale.ts';
 import type { Context } from '@catyugu/mini-harness/cordis';
 
@@ -47,7 +47,7 @@ function renderExitCode({ details }: ToolView, t: TranslateNS<'terminal'>) {
   return <Tag tone={code === 0 ? 'neutral' : 'danger'}>{t('exit', { code })}</Tag>;
 }
 
-function registerToolViews(ctx: Context) {
+export function registerToolViews(ctx: Context) {
   ctx.locale.register('terminal', { en, zh });
   const slots = ctx.miniSlots;
   function View(props: SlotComponentPropsOf<'conversation.tool-view'> & PropsLocale<'terminal'>) {
@@ -65,4 +65,3 @@ function registerToolViews(ctx: Context) {
       slots.register({ name: 'conversation.tool-view', key, locale: 'terminal' }, View),
     );
 }
-export default { inject: ['miniSlots', 'locale'], apply: registerToolViews };

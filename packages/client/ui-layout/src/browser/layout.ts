@@ -1,6 +1,6 @@
 import { trapTab } from '@mini-harness/ui-primitives';
 import type { KeyboardEvent as ReactKeyEvent, PointerEvent as ReactPointerEvent } from 'react';
-import { createNotifier } from '@mini-harness/ui-runtime/observable';
+import { createNotifier } from '@mini-harness/ui-runtime';
 
 const sidebarStateKey = 'mini-harness-sidebar';
 const sidebarWidthKey = 'mini-harness-sidebar-width';

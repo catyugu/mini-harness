@@ -22,7 +22,7 @@ export const zh: Record<keyof typeof en, string> = {
   restricted: '受父对话限制',
   modeUnavailable: '对话权限不可用',
 };
-declare module '@mini-harness/ui-slots/browser/api' {
+declare module '@mini-harness/ui-slots' {
   interface LocaleNamespaceMap {
     permissions: keyof typeof en;
   }

@@ -1,4 +1,4 @@
-import type { Sessions } from '@mini-harness/sessions/records';
+import type { Sessions } from '@mini-harness/sessions';
 import { defineProjection } from '@mini-harness/sessions/projection';
 import { isUserRecord, transcriptMessage } from '@mini-harness/conversation/transcript';
 

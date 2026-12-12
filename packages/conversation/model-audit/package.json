@@ -4,8 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./api": "./src/index.ts",
-    "./plugin/model-audit": "./src/index.ts",
+    ".": "./src/index.ts",
+    "./plugin/model-audit": "./src/audit.ts",
     "./sdk/conversation/model-audit": "./src/index.ts",
     "./locale/en.json": "./locale/en.json",
     "./locale/zh.json": "./locale/zh.json"

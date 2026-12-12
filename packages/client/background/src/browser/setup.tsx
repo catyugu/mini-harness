@@ -1,16 +1,15 @@
 import css from './style.module.css';
-import type {} from '@mini-harness/client-conversation/browser/session-data';
-import type {} from '@mini-harness/client-conversation/browser/selection';
+import type {} from '@mini-harness/client-conversation';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { ToolCard, toolView as readToolView } from '@mini-harness/ui-tool';
-import type { PropsLocale, TranslateNS } from '@mini-harness/ui-slots/browser/api';
+import type { PropsLocale, TranslateNS } from '@mini-harness/ui-slots';
 import { en, zh } from './locale.ts';
 import type { Context } from '@catyugu/mini-harness/cordis';
-import type { Work } from '@mini-harness/background/work';
-import { remoteCall } from '@mini-harness/ui-runtime/remote';
-import { createResourceProvider } from '@mini-harness/ui-runtime/resource';
-import { createNotifier } from '@mini-harness/ui-runtime/observable';
-import { backgroundEndpoints } from '@mini-harness/background/endpoints';
+import type { Work } from '@mini-harness/background';
+import { remoteCall } from '@mini-harness/transport/client';
+import { createResourceProvider } from '@mini-harness/ui-runtime';
+import { createNotifier } from '@mini-harness/ui-runtime';
+import { backgroundEndpoints } from '@mini-harness/background';
 import { useClipboardCopy, Button, Icon, StateDot, type StateDotState } from '@mini-harness/ui-primitives';
 
 const statusDot = {
@@ -247,7 +246,7 @@ function TaskRow({
   );
 }
 
-function setup(ctx: Context) {
+export function setup(ctx: Context) {
   ctx.locale.register('background', { en, zh });
   const slots = ctx.miniSlots;
   const selection = ctx.miniSelection;
@@ -493,8 +492,3 @@ function setup(ctx: Context) {
     ),
   );
 }
-
-export default {
-  inject: ['miniSelection', 'miniSessions', 'miniSlots', 'miniProjections', 'locale'],
-  apply: setup,
-};

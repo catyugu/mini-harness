@@ -1,8 +1,8 @@
-import type { ImagePart } from '@mini-harness/llm/vocabulary';
+import type { ImagePart } from '@mini-harness/llm';
 import { sha256, type HashedBytes } from '@mini-harness/platform/content-address';
 import { DomainError } from '@mini-harness/platform/errors';
 import { detectImageMimeType } from '@mini-harness/platform/media';
-import type { Attachment, StoredAttachment } from './message.ts';
+import type { Attachment, StoredAttachment } from './index.ts';
 
 import { attachmentLimits, imageMimeType } from './shared/attachment.ts';
 

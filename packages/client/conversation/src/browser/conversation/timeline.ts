@@ -1,8 +1,8 @@
 import type { InputMessage, LiveRecord, RunHistoryEntry } from '@mini-harness/conversation/stream';
 import type { MessageContent, ViewMessage } from '@mini-harness/conversation/message';
-import { createNotifier, type Observable } from '@mini-harness/ui-runtime/observable';
-import type { RecordPlacement } from '../history-api.tsx';
-import type { SessionState } from '../session-data/api.ts';
+import { createNotifier, type Observable } from '@mini-harness/ui-runtime';
+import type { RecordPlacement } from '../../index.ts';
+import type { SessionState } from '../../index.ts';
 
 export const textOf = (content: MessageContent = []) =>
   content

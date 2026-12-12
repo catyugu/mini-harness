@@ -1,12 +1,22 @@
 import { questionEndpoints as endpoints } from '../shared/endpoints.ts';
 import type { InputOf } from '@mini-harness/transport/endpoint';
-import type { Context } from '@catyugu/mini-harness/cordis';
-import { sessionEvent } from '@mini-harness/conversation/api';
-import type {} from '@mini-harness/transport/routes';
+import type { Context, Plugin } from '@catyugu/mini-harness/cordis';
+import { sessionEvent } from '@mini-harness/conversation';
+import type {} from '@mini-harness/transport';
 import { DomainError } from '@mini-harness/platform/errors';
-import { defineTool, type ToolResult } from '@mini-harness/tools/api';
-import { callKey, type QuestionsSnapshot, toolName } from '../shared/questions.ts';
-import { parameters, readAnswers, validQuestion, type Answer, type Question } from '../shared/schema.ts';
+import { defineTool, type ToolResult } from '@mini-harness/tools';
+import { defineConfig } from '@mini-harness/plugin-api/configuration';
+import type { QuestionsSnapshot } from '../shared/endpoints.ts';
+import {
+  ConfigSchema,
+  callKey,
+  toolName,
+  parameters,
+  readAnswers,
+  validQuestion,
+  type Answer,
+  type Question,
+} from '../shared/schema.ts';
 import {
   answerNamespace,
   projectQuestions,
@@ -37,7 +47,7 @@ function formatReply(questions: Question[], answers: Answer[]) {
   return 'Answers to your questions\n\n' + items.join('\n\n');
 }
 
-export function setupQuestions(ctx: Context) {
+function setupQuestions(ctx: Context) {
   ctx.on('internal/update', () => {});
   const {
     harnessSessions: sessions,
@@ -173,3 +183,9 @@ export function setupQuestions(ctx: Context) {
     return { ok: true as const };
   });
 }
+
+export default {
+  Config: defineConfig(ConfigSchema),
+  inject: ['harnessSessions', 'harnessConversation', 'harnessTools', 'harnessRoutes', 'harnessChanges'],
+  apply: setupQuestions,
+} satisfies Plugin.Object;

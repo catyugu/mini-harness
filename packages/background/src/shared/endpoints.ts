@@ -1,6 +1,7 @@
-import { endpoint, Type } from '@mini-harness/transport/endpoint';
+import { endpoint, Type, type Static } from '@mini-harness/transport/endpoint';
+import type { ToolUpdate } from '@mini-harness/tools';
 import { TaskStateSchema } from '@mini-harness/conversation/wire';
-import { TextPartSchema } from '@mini-harness/llm/schema';
+import { TextPartSchema } from '@mini-harness/llm';
 const content = Type.Array(
   Type.Union([
     TextPartSchema,
@@ -59,3 +60,7 @@ export const backgroundEndpoints = {
     output: Type.Object({ cancelled: Type.Boolean() }),
   }),
 };
+
+export type Work = Omit<Static<typeof WorkSchema>, 'progress'> & { progress?: ToolUpdate };
+export type WorkOutput = Static<typeof WorkOutputSchema>;
+export type OutputChunk = WorkOutput['chunks'][number];

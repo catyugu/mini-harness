@@ -1,8 +1,7 @@
-import { bootProfile } from '@mini-harness/host/application';
-import { initializeProfile, profileFile } from '@mini-harness/host/profile';
-import { readProfile } from '@mini-harness/cordis-include/plugin/profile-include';
+import { bootProfile, initializeProfile, profileFile } from '@mini-harness/host';
+import { readProfile } from '@mini-harness/cordis-include';
 import { writeJson } from '@mini-harness/platform/json';
-import type { Paths } from '@mini-harness/platform/runtime-paths';
+import type { Paths } from '@mini-harness/platform';
 import type { ProfileEntry } from '@mini-harness/plugin-api/configuration';
 import { join } from 'node:path';
 

@@ -3,10 +3,10 @@ import type { SessionLogReader } from '@mini-harness/sessions/log-api';
 import { transcriptMessage } from '@mini-harness/conversation/transcript';
 import { toolRecord } from '@mini-harness/conversation/tool-journal';
 import { recordIn, type SessionEntry } from '@mini-harness/sessions/log-api';
-import { sessionEvent, type RunInfo } from '@mini-harness/conversation/api';
-import type { NativeAssistantMessage, ToolCallPart } from '@mini-harness/llm/api';
-import { callKey, type QuestionBatch, toolName } from '../shared/questions.ts';
-import { readQuestions } from '../shared/schema.ts';
+import { sessionEvent, type RunInfo } from '@mini-harness/conversation';
+import type { NativeAssistantMessage, ToolCallPart } from '@mini-harness/llm';
+import type { QuestionBatch } from '../shared/endpoints.ts';
+import { callKey, toolName, readQuestions } from '../shared/schema.ts';
 
 export const answerNamespace = 'questions/answer';
 

@@ -1,4 +1,4 @@
-import type { DeliveredInput } from '@mini-harness/input/message';
+import type { DeliveredInput } from '@mini-harness/input';
 import type { Plugin } from '@catyugu/mini-harness/cordis';
 import { firstInputText } from './input.ts';
 

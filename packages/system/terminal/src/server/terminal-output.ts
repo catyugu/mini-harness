@@ -1,6 +1,6 @@
 import { createRequire } from 'node:module';
 import type { Terminal } from '@xterm/headless';
-import type { TerminalSize } from '@mini-harness/process/api';
+import type { TerminalSize } from '@mini-harness/process';
 
 // The published package reports an entry file it does not ship, so load the
 // CommonJS build it does ship (xtermjs/xterm.js#6052).

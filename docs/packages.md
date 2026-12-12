@@ -47,15 +47,15 @@ The source tree keeps related private packages together at any workspace depth. 
 
 ## Client layer
 
-Browser implementations live in `packages/client/`. Host domain packages own business state, configuration and API contracts; Host API adapters expose services and projections through Transport. Client packages consume those contracts and own browser interaction state, views and contributions. Host packages must not import Client packages. The architecture test enforces this dependency direction.
+UI implementations live in `packages/client/`; the UI-independent Transport browser face lives in `packages/transport/src/browser/`. Host domain packages own business state, configuration and API contracts; Host API adapters expose services and projections through Transport. Client packages consume those contracts and own browser interaction state, views and contributions. Host packages must not import Client packages. The architecture test enforces this dependency direction.
 
-Client entries may be composed independently of API entries: their Host face declares shared endpoint descriptors in `metadata.clientEndpoints`, and Gateway checks those descriptors against active registrations. Disabling the Client does not stop the domain service or API.
+Client entries may be composed independently of API entries: they need no Host activation. An optional metadata export declares shared endpoint descriptors in `metadata.clientEndpoints`, and Gateway checks those descriptors against active registrations. Disabling the Client does not stop the domain service or API.
 
 The Library/Feature rules in [Architecture](architecture.md#library-and-feature-boundaries) apply within packages as well as across them. Generic Runtime, Renderer and transport modules cannot import Feature implementations. Shared schemas are browser-safe vocabulary owned by the relevant contract; do not duplicate DTOs or use unchecked generics for remote data.
 
 ## UI infrastructure
 
-- [transport](../packages/transport/README.md): HTTP registration and projection revision transport.
+- [transport](../packages/transport/README.md): Host HTTP registration, authenticated Client calls and projection revision transport.
 - [ui-gateway](../packages/web/ui-gateway/README.md): Browser bootstrap and change feed.
 - [ui-runtime](../packages/client/ui-runtime/README.md): Browser Cordis graph and projection client.
 - [ui-slots](../packages/client/ui-slots/README.md): Outlets, ordered contributions and renderer lifetimes.

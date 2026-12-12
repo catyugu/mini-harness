@@ -50,7 +50,7 @@ export const zh: Record<keyof typeof en, string> = {
   hideFinished: '从此面板隐藏已结束的任务，保留其历史记录',
   viewTask: '查看任务',
 };
-declare module '@mini-harness/ui-slots/browser/api' {
+declare module '@mini-harness/ui-slots' {
   interface LocaleNamespaceMap {
     background: keyof typeof en;
   }

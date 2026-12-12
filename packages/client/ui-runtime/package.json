@@ -4,19 +4,9 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./http": "./src/browser/http.ts",
-    "./projection-api": "./src/browser/projection-api.ts",
-    "./remote-store": "./src/browser/remote-store.ts",
-    "./sdk/ui-runtime/http": "./src/browser/http.ts",
-    "./sdk/ui-runtime/projections": "./src/browser/projection-api.ts",
-    "./observable": "./src/browser/observable.ts",
-    "./sdk/ui-runtime/observable": "./src/browser/observable.ts",
-    "./remote": "./src/browser/remote.ts",
-    "./sdk/ui-runtime/remote": "./src/browser/remote.ts",
-    "./config": "./src/browser/config.ts",
-    "./sdk/ui-runtime/config": "./src/browser/config.ts",
-    "./resource": "./src/browser/resource.ts",
-    "./sdk/ui-runtime/resource": "./src/browser/resource.ts"
+    ".": "./src/index.ts",
+    "./sdk/ui-runtime": "./src/index.ts",
+    "./boot": "./src/browser/boot.ts"
   },
   "dependencies": {
     "@mini-harness/plugin-api": "workspace:*",

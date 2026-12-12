@@ -243,6 +243,9 @@ importers:
       '@mini-harness/conversation':
         specifier: workspace:*
         version: link:../../conversation/conversation
+      '@mini-harness/transport':
+        specifier: workspace:*
+        version: link:../../transport
       '@mini-harness/ui-primitives':
         specifier: workspace:*
         version: link:../ui-primitives
@@ -264,6 +267,9 @@ importers:
       '@mini-harness/client-conversation':
         specifier: workspace:*
         version: link:../conversation
+      '@mini-harness/transport':
+        specifier: workspace:*
+        version: link:../../transport
       '@mini-harness/ui-primitives':
         specifier: workspace:*
         version: link:../ui-primitives
@@ -291,6 +297,9 @@ importers:
       '@mini-harness/models':
         specifier: workspace:*
         version: link:../../model/models
+      '@mini-harness/transport':
+        specifier: workspace:*
+        version: link:../../transport
       '@mini-harness/ui-primitives':
         specifier: workspace:*
         version: link:../ui-primitives
@@ -327,6 +336,9 @@ importers:
       '@mini-harness/sessions':
         specifier: workspace:*
         version: link:../../session/sessions
+      '@mini-harness/transport':
+        specifier: workspace:*
+        version: link:../../transport
       '@mini-harness/ui-layout':
         specifier: workspace:*
         version: link:../ui-layout
@@ -357,6 +369,9 @@ importers:
       '@mini-harness/files':
         specifier: workspace:*
         version: link:../../files/files
+      '@mini-harness/transport':
+        specifier: workspace:*
+        version: link:../../transport
       '@mini-harness/ui-layout':
         specifier: workspace:*
         version: link:../ui-layout
@@ -390,6 +405,9 @@ importers:
       '@mini-harness/files':
         specifier: workspace:*
         version: link:../../files/files
+      '@mini-harness/transport':
+        specifier: workspace:*
+        version: link:../../transport
       '@mini-harness/ui-layout':
         specifier: workspace:*
         version: link:../ui-layout
@@ -417,6 +435,9 @@ importers:
       '@mini-harness/git-diff':
         specifier: workspace:*
         version: link:../../git-diff
+      '@mini-harness/transport':
+        specifier: workspace:*
+        version: link:../../transport
       '@mini-harness/ui-layout':
         specifier: workspace:*
         version: link:../ui-layout
@@ -492,6 +513,9 @@ importers:
       '@mini-harness/settings':
         specifier: workspace:*
         version: link:../../settings
+      '@mini-harness/transport':
+        specifier: workspace:*
+        version: link:../../transport
       '@mini-harness/ui-primitives':
         specifier: workspace:*
         version: link:../ui-primitives
@@ -519,6 +543,9 @@ importers:
       '@mini-harness/questions':
         specifier: workspace:*
         version: link:../../questions
+      '@mini-harness/transport':
+        specifier: workspace:*
+        version: link:../../transport
       '@mini-harness/ui-primitives':
         specifier: workspace:*
         version: link:../ui-primitives
@@ -594,6 +621,9 @@ importers:
       '@mini-harness/skills':
         specifier: workspace:*
         version: link:../../skills
+      '@mini-harness/transport':
+        specifier: workspace:*
+        version: link:../../transport
       '@mini-harness/ui-primitives':
         specifier: workspace:*
         version: link:../ui-primitives
@@ -639,6 +669,9 @@ importers:
       '@mini-harness/terminal':
         specifier: workspace:*
         version: link:../../system/terminal
+      '@mini-harness/transport':
+        specifier: workspace:*
+        version: link:../../transport
       '@mini-harness/ui-primitives':
         specifier: workspace:*
         version: link:../ui-primitives
@@ -660,6 +693,9 @@ importers:
       '@mini-harness/tool-policy':
         specifier: workspace:*
         version: link:../../conversation/tool-policy
+      '@mini-harness/transport':
+        specifier: workspace:*
+        version: link:../../transport
       '@mini-harness/ui-primitives':
         specifier: workspace:*
         version: link:../ui-primitives

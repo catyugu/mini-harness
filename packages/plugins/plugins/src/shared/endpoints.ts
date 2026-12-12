@@ -1,4 +1,4 @@
-import { endpoint, Type } from '@mini-harness/transport/endpoint';
+import { endpoint, Type, type Static } from '@mini-harness/transport/endpoint';
 const text = Type.Union([
   Type.String(),
   Type.Object({ en: Type.String(), zh: Type.Optional(Type.String()) }),
@@ -37,3 +37,5 @@ export const pluginEndpoints = {
     ),
   }),
 };
+
+export type PluginMetadata = Static<typeof PluginMetadataSchema>;

@@ -6,7 +6,7 @@ import { scopeTarget } from '@mini-harness/plugin-api/scopes';
 import type { SessionLogPort } from '@mini-harness/sessions/log-api';
 import { deliverEvents } from './session-events.ts';
 import { messageRecord } from './transcript.ts';
-import type { TaskContext } from '@mini-harness/tasks/api';
+import type { TaskContext } from '@mini-harness/tasks';
 import type { PrepareDelivery, PreparedDelivery, PreparedInput, RunExecutionInput } from './execution-api.ts';
 import { assertNoPendingInput, Inbox, type InboxItem } from './inbox.ts';
 import type { MessageMode, RunStreamEvent } from './shared/stream.ts';

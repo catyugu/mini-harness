@@ -1,5 +1,5 @@
 import { Service, type Context } from '@catyugu/mini-harness/cordis';
-import { fileView } from '@mini-harness/file-access/api';
+import { fileView } from '@mini-harness/file-access';
 import { createScopeKey, type ScopeKey } from '@mini-harness/plugin-api/scopes';
 import { DomainError } from '@mini-harness/platform/errors';
 import { lstatSync, mkdirSync, readdirSync, statSync } from 'node:fs';
@@ -8,7 +8,7 @@ import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:pat
 import { readJson, writeJson } from '@mini-harness/platform/json';
 import { type getPaths } from '@mini-harness/platform/paths';
 
-import type { WorkspaceRecord } from '../shared/record.ts';
+import type { WorkspaceRecord } from '../index.ts';
 import { canonicalWorkspacePath, workspaceId } from './identity.ts';
 
 const defaultWorkspaceName = 'default-workspace';

@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import tasksPlugin from '../src/manifest.ts';
+import tasksPlugin from '../src/runtime.ts';
 import { Context } from '@catyugu/mini-harness/cordis';
-import { TaskPool, type TaskHandle } from '../src/api.ts';
+import { TaskPool, type TaskHandle } from '../src/index.ts';
 
 async function runtimeIn(ctx = new Context()) {
   await ctx.plugin(tasksPlugin);

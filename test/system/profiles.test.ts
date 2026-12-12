@@ -1,6 +1,6 @@
 import { sendRun } from '../support/runs.ts';
 import { runTool } from '@mini-harness/tools/execution';
-import type { NativeMessage } from '@mini-harness/llm/api';
+import type { NativeMessage } from '@mini-harness/llm';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
@@ -10,8 +10,7 @@ import { execFileSync } from 'node:child_process';
 import { parse } from 'yaml';
 import { writeAtomic, writeJson } from '@mini-harness/platform/json';
 import { getPaths, ensurePaths } from '@mini-harness/platform/paths';
-import { allowsDetachment, initializeProfile } from '@mini-harness/host/profile';
-import { bootProfile } from '@mini-harness/host/application';
+import { allowsDetachment, initializeProfile, bootProfile } from '@mini-harness/host';
 import { createFixturePaths, createMockProvider } from '../support/mock-provider.ts';
 
 const launch = { interactive: false, shutdown() {} };
@@ -38,7 +37,8 @@ test('Web runs with management disabled and persists edits to the sole user laye
     );
     assert.ok(app.ctx.get('harnessWeb'));
     assert.ok(app.ctx.harnessGateway.bootstrap().ui.some(({ id }) => id === 'ui-files'));
-    assert.ok(loader.get('layout')?.active);
+    assert.ok(loader.get('layout')?.ready);
+    assert.equal(loader.get('layout')?.fiber, undefined);
     assert.ok(app.ctx.harnessGateway.bootstrap().ui.some(({ id }) => id === 'layout'));
     await profile.update([
       { id: 'layout', disabled: true },

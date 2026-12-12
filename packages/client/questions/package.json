@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./plugin/questions/client": "./src/browser/setup.tsx"
+    ".": "./src/index.ts",
+    "./plugin/questions/client": "./src/index.ts"
   },
   "dependencies": {
     "react": "19.3.1",
@@ -15,6 +16,7 @@
     "@mini-harness/ui-primitives": "workspace:*",
     "@mini-harness/ui-runtime": "workspace:*",
     "@mini-harness/ui-slots": "workspace:*",
-    "@mini-harness/ui-tool": "workspace:*"
+    "@mini-harness/ui-tool": "workspace:*",
+    "@mini-harness/transport": "workspace:*"
   }
 }

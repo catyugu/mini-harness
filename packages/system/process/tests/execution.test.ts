@@ -1,14 +1,14 @@
 /// <reference lib="es2024.promise" />
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import type { ProcessCommand } from '../src/api.ts';
+import type { ProcessCommand } from '../src/index.ts';
 import { startProcess } from '../src/executor.ts';
 import { text } from 'node:stream/consumers';
 import type { Readable } from 'node:stream';
 import { once } from 'node:events';
 import { setTimeout } from 'node:timers/promises';
 import { Context, EntryTree } from '@catyugu/mini-harness/cordis';
-import provider from '../src/manifest.ts';
+import provider from '../src/process.ts';
 
 const node = (code: string): ProcessCommand => ({
   file: process.execPath,

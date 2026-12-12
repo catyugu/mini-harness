@@ -1,4 +1,4 @@
-import type { WorkspacePort } from '@mini-harness/workspaces/api';
+import type { WorkspacePort } from '@mini-harness/workspaces';
 import { entryIdPattern } from './log-api.ts';
 import { sessionCatalogVersion, type SessionCatalog, type SessionRecord } from './persistence.ts';
 

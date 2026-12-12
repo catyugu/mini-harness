@@ -27,12 +27,11 @@ export type EntryOptions = FiberEntry['options'] & {
   placement?: { key: object, extend(ctx: Context): Context }
 }
 
-export interface LoadedModule {
-  plugin: Plugin
+export type LoadedModule = {
   url?: string
   metadata?: unknown
   prepare?: (ctx: Context) => void | Promise<void>
-}
+} & ({ plugin: Plugin } | { plugin?: never, url: string })
 
 export type ModuleResolver = (entry: EntryOptions) => LoadedModule | Promise<LoadedModule>
 
@@ -72,6 +71,11 @@ export class Entry implements FiberEntry {
 
   get active() {
     return this.fiber?.state === FiberState.ACTIVE
+  }
+
+  // Discovery-only entries resolve a module address but never own a runtime Fiber.
+  get ready() {
+    return this.active || (!!this.module && !this.module.plugin && this.error === undefined)
   }
 
   get error() {
@@ -137,6 +141,10 @@ export class Entry implements FiberEntry {
     try {
       this.module = await resolve(this.options)
       if (signal.aborted) return
+      if (!this.module.plugin) {
+        if (!sameData(this.options.config ?? {}, {})) throw new TypeError('A discovery-only entry cannot own configuration')
+        return
+      }
       this.fiber = this.context.registry.plugin(this.module.plugin, this.options.config ?? {}, undefined, this).ctx.fiber
     } catch (error) {
       this.failure = error ?? new Error('Plugin import failed')

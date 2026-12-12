@@ -11,9 +11,8 @@ import { dirname, join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { parse, stringify } from 'yaml';
 import type { ProfileEntry } from '@mini-harness/plugin-api/configuration';
-import type { PluginMetadata } from '@mini-harness/plugins/metadata';
+import type { PluginMetadata } from '@mini-harness/plugins';
 import { parseNpmPackResult } from './npm-pack.ts';
-import { workspaceExport, workspacePackages } from './workspace.ts';
 import { readEventsUntil, toolRecords } from '../test/support/runs.ts';
 import { isRunning, type SessionSnapshot } from '@mini-harness/conversation/stream';
 import {
@@ -90,6 +89,7 @@ async function checkPackage() {
       'profiles/headless.patch.yml',
       'profiles/defaults/web.yml',
       'profiles/defaults/headless.yml',
+      'browser-assets.json',
       'vendor/react/react.LICENSE',
       'vendor/react/react-dom.LICENSE',
       'vendor/react/scheduler.LICENSE',
@@ -107,18 +107,17 @@ async function checkPackage() {
         files.some((file) => file.path === path),
         'Missing vendored framework file: ' + path,
       );
-    const { target: primitives } = workspaceExport(workspacePackages(), '@mini-harness/ui-primitives');
-    const markdownVendor = primitives.slice(0, primitives.lastIndexOf('/') + 1) + 'vendor/';
     for (const asset of [
-      'katex.js',
-      'katex.min.css',
-      'fonts/KaTeX_Main-Regular.woff2',
-      'katex.LICENSE',
-      'KaTeX-fonts.OFL',
+      'vendor/browser/katex.js',
+      'vendor/browser/katex.LICENSE',
+      'vendor/browser/marked.LICENSE',
+      'vendor/katex/dist/katex.min.css',
+      'vendor/katex/dist/fonts/KaTeX_Main-Regular.woff2',
+      'vendor/katex/dist/KaTeX-fonts.OFL',
     ])
       assert.ok(
-        files.some((file) => file.path === markdownVendor + asset),
-        'Missing KaTeX asset: ' + asset,
+        files.some((file) => file.path === asset),
+        'Missing browser dependency asset: ' + asset,
       );
     assert.ok(
       files.every(({ path }) => !/\/fonts\/KaTeX_.*\.(?:woff|ttf)$/.test(path)),
@@ -209,11 +208,11 @@ async function checkPackage() {
       import type { UpgradeHandler } from '@catyugu/mini-harness/transport';
       import type { ProcessPort } from '@catyugu/mini-harness/process';
       import type { ConversationPort } from '@catyugu/mini-harness/conversation';
-      import type { InputContext } from '@catyugu/mini-harness/conversation/events';
-      import type { ModelSelectionPolicy } from '@catyugu/mini-harness/llm/selection';
+      import type { InputContext } from '@catyugu/mini-harness/conversation';
+      import type { ModelSelectionPolicy } from '@catyugu/mini-harness/llm';
       import type { FunctionComponent } from 'react';
       import type { SlotComponentPropsOf } from '@catyugu/mini-harness/ui-slots';
-      import type { ComposerModel } from '@catyugu/mini-harness/conversation/composer';
+      import type { ComposerModel } from '@catyugu/mini-harness/conversation/client';
       import type { RightTabsPort } from '@catyugu/mini-harness/ui-layout';
 
       declare module '@catyugu/mini-harness/cordis' {
@@ -361,7 +360,8 @@ async function checkPackage() {
       const directory = join(examples, id);
       let exports: string | Record<string, string> = './plugin.js';
       if (id === 'model-provider') exports = { '.': './plugin.js', './transport': './transport.js' };
-      else if (id === 'browser-panel' || id === 'workbench' || id === 'conversation-policy')
+      else if (id === 'workbench') exports = { './client': './web.js' };
+      else if (id === 'browser-panel' || id === 'conversation-policy')
         exports = { '.': './plugin.js', './client': './web.js' };
       await writeFile(
         join(directory, 'package.json'),

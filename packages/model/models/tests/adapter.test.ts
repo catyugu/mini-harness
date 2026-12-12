@@ -6,9 +6,9 @@ import { parse } from 'yaml';
 import { PiModels } from '../src/server/pi-adapter.ts';
 import { PiCredentials } from '../src/server/credentials.ts';
 import { Provider } from '../src/server/provider.ts';
-import type { Paths } from '@mini-harness/platform/runtime-paths';
+import type { Paths } from '@mini-harness/platform';
 import { MiniHarnessRuntime } from '../../../../test/support/profile.ts';
-import type { ModelChoice } from '@mini-harness/llm/vocabulary';
+import type { ModelChoice } from '@mini-harness/llm';
 import { CredentialDocument } from '@mini-harness/plugin-api/credentials';
 import {
   createFixturePaths,
@@ -17,7 +17,7 @@ import {
   readProviderConfiguration,
 } from '../../../../test/support/mock-provider.ts';
 import { parseProvider } from '../src/server/provider-settings.ts';
-import type { LlmEvent, LlmRequest, NativeMessage } from '@mini-harness/llm/api';
+import type { LlmEvent, LlmRequest, NativeMessage } from '@mini-harness/llm';
 
 async function fixtureModels(paths: Paths) {
   const runtime = new MiniHarnessRuntime(paths);

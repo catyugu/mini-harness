@@ -4,7 +4,7 @@ Tasks schedules independently managed async work. It owns opaque resource owners
 
 ## Public API
 
-Inject `harnessTasks` and use [`@catyugu/mini-harness/tasks`](src/api.ts).
+Inject `harnessTasks` and use [`@catyugu/mini-harness/tasks`](src/index.ts).
 
 ```ts
 const pool = new TaskPool(4);

@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./plugin/agent-reasoning": "./src/server.ts",
+    ".": "./src/index.ts",
+    "./plugin/agent-reasoning": "./src/index.ts",
     "./locale/en.json": "./locale/en.json",
     "./locale/zh.json": "./locale/zh.json"
   },

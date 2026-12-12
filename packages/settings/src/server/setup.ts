@@ -1,10 +1,10 @@
-import type { Context } from '@catyugu/mini-harness/cordis';
+import type { Context, Plugin } from '@catyugu/mini-harness/cordis';
 import { assertData } from '@mini-harness/plugin-api/configuration';
 import { readConfig, writeConfig, restoreConfig } from '@mini-harness/transport/configuration';
-import { patchSettings } from '../shared/endpoints.ts';
+import { patchSettings } from '../index.ts';
 import { readConfiguration, saveConfiguration } from './configuration.ts';
 
-export function setup(ctx: Context) {
+function setup(ctx: Context) {
   const routes = ctx.harnessRoutes;
   routes.register(readConfig, ({ id, target }) => readConfiguration(ctx, id, target));
   routes.register(writeConfig, ({ id, target, version, config }, { signal }) =>
@@ -19,3 +19,10 @@ export function setup(ctx: Context) {
     return ctx.harnessGateway.bootstrap();
   });
 }
+
+const plugin: Plugin.Object = {
+  inject: ['harnessProfile', 'harnessRoutes', 'harnessGateway'],
+  apply: setup,
+};
+
+export default plugin;

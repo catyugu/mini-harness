@@ -615,7 +615,7 @@ test('scoped model catalogs govern explicit runs and inherited or model-selected
     'scoped-models',
     {},
     `
-import { resolveThinking } from '@catyugu/mini-harness/llm/selection';
+import { resolveThinking } from '@catyugu/mini-harness/llm';
 export const inject = ["harnessModels"];
 export const provide = ["harnessModelSelection"];
 export const apply = (ctx) => {

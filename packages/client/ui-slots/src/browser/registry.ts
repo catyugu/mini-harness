@@ -1,6 +1,6 @@
 import type { ComponentType } from 'react';
 import type { LocalizedText } from '@mini-harness/plugin-api/descriptor';
-import { createNotifier } from '@mini-harness/ui-runtime/observable';
+import { createNotifier } from '@mini-harness/ui-runtime';
 import type {
   SlotDeclarations,
   SlotKind,
@@ -13,7 +13,7 @@ import type {
   Injection,
   LocaleNamespace,
   StoreDefinition,
-} from './api.ts';
+} from '../index.ts';
 
 type View = ComponentType<SlotViewProps>;
 type Entry = {

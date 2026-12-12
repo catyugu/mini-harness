@@ -12,9 +12,11 @@
     "@mini-harness/ui-slots": "workspace:*",
     "@mini-harness/workspaces": "workspace:*",
     "@mini-harness/client-conversation": "workspace:*",
-    "@mini-harness/files": "workspace:*"
+    "@mini-harness/files": "workspace:*",
+    "@mini-harness/transport": "workspace:*"
   },
   "exports": {
-    "./plugin/file-preview/client": "./src/browser/setup.tsx"
+    ".": "./src/index.ts",
+    "./plugin/file-preview/client": "./src/index.ts"
   }
 }

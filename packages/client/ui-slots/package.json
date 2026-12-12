@@ -4,10 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./browser/api": "./src/browser/api.ts",
-    "./sdk/ui-slots": "./src/browser/api.ts",
-    "./browser/common": "./src/browser/common.ts",
-    "./browser/core": "./src/browser/registry.ts"
+    ".": "./src/index.ts",
+    "./sdk/ui-slots": "./src/index.ts"
   },
   "dependencies": {
     "react": "19.3.1",

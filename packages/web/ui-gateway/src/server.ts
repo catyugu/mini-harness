@@ -9,18 +9,17 @@ import {
   openSync,
   lstatSync,
   readFileSync,
-  readdirSync,
   realpathSync,
   statSync,
 } from 'node:fs';
-import { extname, join, relative, sep } from 'node:path';
+import { extname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import type { AddressInfo } from 'node:net';
 import type { Context } from '@catyugu/mini-harness/cordis';
-import { errorStatus, HttpError, type GatewayRequest } from '@mini-harness/transport/routes';
+import { errorStatus, HttpError, type GatewayRequest } from '@mini-harness/transport';
 import { json } from '@mini-harness/transport/http';
-import { compiledBrowserPath, distribution, distributionManifest } from './browser-assets.ts';
+import { browserManifest, distribution, mimeTypes, type Asset } from './browser-assets.ts';
 
 declare module '@catyugu/mini-harness/cordis' {
   interface Events {
@@ -29,55 +28,20 @@ declare module '@catyugu/mini-harness/cordis' {
 }
 
 const WEB_DIR = fileURLToPath(new URL('./assets/', import.meta.url));
-const assets = new Map([
-  ['index.html', 'text/html'],
-  ['startup.css', 'text/css'],
-  ['logo.svg', 'image/svg+xml'],
-  ['manifest.webmanifest', 'application/manifest+json'],
-  ['icon-192.png', 'image/png'],
-  ['icon-512.png', 'image/png'],
-  ['favicon.ico', 'image/x-icon'],
-]);
-
-const browserMime = new Map([
-  ['.js', 'text/javascript'],
-  ['.woff2', 'font/woff2'],
-  ['.svg', 'image/svg+xml'],
-]);
-for (const area of ['packages', 'vendor']) {
-  for (const file of readdirSync(join(distribution, area), { recursive: true, withFileTypes: true })) {
-    if (!file.isFile() || /\.(?:test|spec)\.js$/.test(file.name)) continue;
-    const path = relative(distribution, join(file.parentPath, file.name)).split(sep).join('/');
-    const mime = browserMime.get(extname(path));
-    if (mime && (area === 'vendor' ? path.endsWith('.js') : compiledBrowserPath.test(path)))
-      assets.set(path, mime);
-  }
-}
-
-const { name: packageName, exports: publicModules } = JSON.parse(
-  readFileSync(distributionManifest, 'utf8'),
-) as {
-  name: string;
-  exports: Record<string, string | { default: string }>;
-};
-const reactImports: Record<string, string> = JSON.parse(
-  readFileSync(join(distribution, 'vendor/react/imports.json'), 'utf8'),
+const assets = new Map<string, Asset>(
+  Object.entries({
+    'index.html': 'text/html',
+    'startup.css': 'text/css',
+    'logo.svg': 'image/svg+xml',
+    'manifest.webmanifest': 'application/manifest+json',
+    'icon-192.png': 'image/png',
+    'icon-512.png': 'image/png',
+    'favicon.ico': 'image/x-icon',
+  }).map(([file, mime]) => [file, { path: join(WEB_DIR, file), mime }]),
 );
-const importMap = {
-  imports: {
-    ...Object.fromEntries(
-      Object.entries(publicModules).flatMap(([name, target]) => {
-        const path = (typeof target === 'string' ? target : target.default).slice(2);
-        return assets.has(path) ? [[packageName + name.slice(1), '/' + path]] : [];
-      }),
-    ),
-    ...reactImports,
-    typebox: '/vendor/typebox/typebox.js',
-    'typebox/value': '/vendor/typebox/value.js',
-    '@earendil-works/pi-ai/providers/model-schema': '/vendor/typebox/pi-model-schema.js',
-    '@earendil-works/pi-ai/providers/compat-schema': '/vendor/typebox/pi-compat-schema.js',
-  },
-};
+for (const file of browserManifest.files)
+  assets.set(file, { path: join(distribution, file), mime: mimeTypes.get(extname(file))! });
+const importMap = { imports: browserManifest.imports };
 
 function authorize(request: IncomingMessage, token: string) {
   const auth = request.headers.authorization;
@@ -153,13 +117,9 @@ export function webServer(ctx: Context, token: () => string, shutdown: () => voi
           throw new HttpError('invalid_input', 'Invalid URL encoding');
         }
         const extension = gateway.asset(pathname);
-        const mime = extension?.mime ?? assets.get(requested);
-        if (!mime) throw new HttpError('not_found', 'Not found');
-        const path =
-          extension?.path ??
-          (requested.startsWith('packages/') || requested.startsWith('vendor/')
-            ? join(distribution, requested)
-            : join(WEB_DIR, requested));
+        const asset = extension ?? assets.get(requested);
+        if (!asset) throw new HttpError('not_found', 'Not found');
+        const { path, mime } = asset;
         const nonce = requested === 'index.html' ? randomBytes(18).toString('base64') : undefined;
         const csp =
           "default-src 'self'; script-src 'self'" +
@@ -173,6 +133,7 @@ export function webServer(ctx: Context, token: () => string, shutdown: () => voi
           const page = readFileSync(path, 'utf8')
             .replace('<html lang="en">', '<html lang="en"' + themeAttribute + '>')
             .replace('EDITOR_STYLE_NONCE', nonce)
+            .replace('MINI_HARNESS_BOOT', browserManifest.boot)
             .replace(
               '<!-- MINI_HARNESS_IMPORT_MAP -->',
               '<script type="importmap" nonce="' + nonce + '">' + JSON.stringify(importMap) + '</script>',

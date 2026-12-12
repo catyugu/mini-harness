@@ -1,4 +1,4 @@
-import type { NativeToolMessage, ToolResultState } from '@mini-harness/llm/api';
+import type { NativeToolMessage, ToolResultState } from '@mini-harness/llm';
 
 export interface ToolDisplay {
   name: string;

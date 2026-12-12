@@ -1,7 +1,15 @@
 #!/usr/bin/env node
-import { bootProfile } from '@mini-harness/host/application';
-import { allowsDetachment, dumpProfile, ensureProfile, recreateProfile } from '@mini-harness/host/profile';
-import { profileSchema } from '@mini-harness/cordis-include/plugin/profile-include';
+import {
+  bootProfile,
+  allowsDetachment,
+  dumpProfile,
+  ensureProfile,
+  recreateProfile,
+  instanceHolder,
+  lockInstance,
+  requestInstance,
+} from '@mini-harness/host';
+import { profileSchema } from '@mini-harness/cordis-include';
 import { spawn } from 'node:child_process';
 import { openSync, closeSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -10,7 +18,6 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { readJson } from '@mini-harness/platform/json';
 import { readLocalSecret } from '@mini-harness/platform/local-secret';
 import { getPaths, ensurePaths } from '@mini-harness/platform/paths';
-import { instanceHolder, lockInstance, requestInstance } from '@mini-harness/host/process';
 
 const executable = fileURLToPath(import.meta.url);
 /** The Web plugin's credential store, encrypted for the current user by `writeLocalSecret`. */

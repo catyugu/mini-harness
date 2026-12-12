@@ -2,10 +2,10 @@ import css from './style.module.css';
 import { useEffect, useState } from 'react';
 import { Button, CodeBlock } from '@mini-harness/ui-primitives';
 import type { Context } from '@catyugu/mini-harness/cordis';
-import { approvalChoices, type ApprovalChoice } from '@mini-harness/approval/shared';
-import type { ApprovalView } from './approval-data.ts';
+import { approvalChoices, type ApprovalChoice } from '@mini-harness/approval';
+import type { ApprovalView } from '../index.ts';
 import { isRunning } from '@mini-harness/conversation/stream';
-import type { PropsLocale, TranslateNS } from '@mini-harness/ui-slots/browser/api';
+import type { PropsLocale, TranslateNS } from '@mini-harness/ui-slots';
 
 function ApprovalCard({
   approval,

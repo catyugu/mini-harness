@@ -8,7 +8,7 @@ export const zh: Record<keyof typeof en, string> = {
   saveConfiguration: '保存配置',
   saved: '已保存。',
 };
-declare module '@mini-harness/ui-slots/browser/api' {
+declare module '@mini-harness/ui-slots' {
   interface LocaleNamespaceMap {
     agent: keyof typeof en;
   }

@@ -1,4 +1,4 @@
-import type { ShellDialect } from '../shared/dialects.ts';
+import type { ShellDialect } from '../index.ts';
 
 // Recognize simple literal commands for accident prevention, not containment.
 // Unsupported shell grammar is deliberately left to the shell.

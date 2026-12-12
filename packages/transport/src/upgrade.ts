@@ -1,7 +1,7 @@
 import { Service } from '@catyugu/mini-harness/cordis';
 import type { IncomingMessage } from 'node:http';
 import type { Duplex } from 'node:stream';
-import type { UpgradeHandler } from './routes.ts';
+import type { UpgradeHandler } from './index.ts';
 import { RequestWork } from './request-work.ts';
 
 export class Upgrades {

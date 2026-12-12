@@ -2,23 +2,23 @@ import { modelMessages, transcriptSelection } from './model-context.ts';
 import { recordToolExecution } from './tool-journal.ts';
 import { FiberState, type Context, type Plugin } from '@catyugu/mini-harness/cordis';
 import { scopeTarget } from '@mini-harness/plugin-api/scopes';
-import type { ModelOptions, ResolvedModelOptions } from '@mini-harness/llm/vocabulary';
-import type { AgentTurn } from '@mini-harness/agent/api';
+import type { ModelOptions, ResolvedModelOptions } from '@mini-harness/llm';
+import type { AgentTurn } from '@mini-harness/agent';
 import type { InputContext, StepContext, RequestPreparation, ToolActivity } from './execution-events.ts';
 import { DomainError } from '@mini-harness/platform/errors';
-import type { Sessions } from '@mini-harness/sessions/records';
+import type { Sessions } from '@mini-harness/sessions';
 import {
   isTextImageContent,
   validateNativeMessage,
   type NativeMessage,
   type NativeUserMessage,
-} from '@mini-harness/llm/api';
+} from '@mini-harness/llm';
 import type { RecordPresentation } from '@mini-harness/sessions/display-record';
 import { recordModelRequests } from './model-requests.ts';
 import { retryPolicy } from './retry-policy.ts';
 import { applyTransforms, recoverRequest } from './transforms.ts';
 import type { PreparedInput, RunExecutionInput } from './execution-api.ts';
-import { prepareModelMessages, resolveThinking, imageInputError } from '@mini-harness/llm/selection';
+import { prepareModelMessages, resolveThinking, imageInputError } from '@mini-harness/llm';
 
 function selectInput(
   ctx: Context,

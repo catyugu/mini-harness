@@ -1,13 +1,13 @@
 import css from './style.module.css';
-import type { TranslateNS } from '@mini-harness/ui-slots/browser/api';
+import type { TranslateNS } from '@mini-harness/ui-slots';
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
-import { remoteCall } from '@mini-harness/ui-runtime/remote';
+import { remoteCall } from '@mini-harness/transport/client';
 import type { Context } from '@catyugu/mini-harness/cordis';
-import type { PluginMetadata } from '@mini-harness/plugins/metadata';
-import { pluginEndpoints } from '@mini-harness/plugins/endpoints';
-import { patchSettings } from '@mini-harness/settings/endpoints';
-import { RemoteStore } from '@mini-harness/ui-runtime/remote-store';
-import { createNotifier } from '@mini-harness/ui-runtime/observable';
+import type { PluginMetadata } from '@mini-harness/plugins';
+import { pluginEndpoints } from '@mini-harness/plugins';
+import { patchSettings } from '@mini-harness/settings';
+import { RemoteStore } from '@mini-harness/ui-runtime';
+import { createNotifier } from '@mini-harness/ui-runtime';
 import { Button, Icon, Switch } from '@mini-harness/ui-primitives';
 import { en, zh } from './locale.ts';
 
@@ -55,7 +55,7 @@ function Toggle({
   );
 }
 
-const setup = async (ctx: Context) => {
+export const setup = async (ctx: Context) => {
   ctx.locale.register('plugins', { en, zh });
   const { miniPages: pages, miniBrowserProfile: browserProfile } = ctx;
   const plugins = new RemoteStore(ctx.fiber.signal, () => remoteCall(ctx, pluginEndpoints.list, {}));
@@ -348,9 +348,4 @@ const setup = async (ctx: Context) => {
       },
     ),
   );
-};
-
-export default {
-  inject: ['miniProjections', 'miniPages', 'miniBrowserProfile', 'miniSlots', 'locale'],
-  apply: setup,
 };

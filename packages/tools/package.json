@@ -4,12 +4,12 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./api": "./src/api.ts",
+    ".": "./src/index.ts",
     "./execution": "./src/execution.ts",
     "./invocation": "./src/invocation.ts",
     "./plugin/tool-executor": "./src/execution.ts",
-    "./plugin/tools": "./src/manifest.ts",
-    "./sdk/tools": "./src/api.ts",
+    "./plugin/tools": "./src/registry.ts",
+    "./sdk/tools": "./src/index.ts",
     "./sdk/tools/execution": "./src/execution.ts",
     "./locale/en.json": "./locale/en.json",
     "./locale/zh.json": "./locale/zh.json"

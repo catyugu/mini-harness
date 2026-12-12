@@ -8,7 +8,7 @@ export const zh: Record<keyof typeof en, string> = {
   settingsSections: '设置分类',
   allSettings: '全部设置',
 };
-declare module '@mini-harness/ui-slots/browser/api' {
+declare module '@mini-harness/ui-slots' {
   interface LocaleNamespaceMap {
     settings: keyof typeof en;
   }

@@ -3,14 +3,14 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
 import { writeJson, writeAtomic } from '@mini-harness/platform/json';
-import type { Paths } from '@mini-harness/platform/runtime-paths';
+import type { Paths } from '@mini-harness/platform';
 import {
   exportProfile,
   readProfile,
   readProfileManifest,
   PROFILE_PATCH_FILENAME,
   type ProfileManifest,
-} from '@mini-harness/cordis-include/plugin/profile-include';
+} from '@mini-harness/cordis-include';
 
 const profileName = /^[a-z0-9][a-z0-9._-]*$/i;
 

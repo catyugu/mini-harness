@@ -1,7 +1,7 @@
 import { ConfigSchema } from './shared.ts';
 import { defineConfig } from '@catyugu/mini-harness/configuration';
 import type { Context } from '@catyugu/mini-harness/cordis';
-import type { StepContext } from '@catyugu/mini-harness/conversation/events';
+import type { StepContext } from '@catyugu/mini-harness/conversation';
 import type { NativeMessage } from '@catyugu/mini-harness/llm';
 import type { ToolDefinition } from '@catyugu/mini-harness/tools';
 

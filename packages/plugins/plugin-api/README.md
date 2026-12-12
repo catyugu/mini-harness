@@ -11,7 +11,7 @@ External plugins import the following root-package exports. The workspace packag
 | `@catyugu/mini-harness/config-schema`        | Browser-safe public/editable Config schema annotations.                                                          |
 | `@catyugu/mini-harness/configuration`        | [Native configuration validation](src/configuration.ts), persistent `ScopeAddress` and `ProfileScopes` bindings. |
 | `@catyugu/mini-harness/scopes`               | [Opaque scope identities](src/scopes.ts), ancestry, contribution ranking and event targeting.                    |
-| `@catyugu/mini-harness/plugin-data`          | [PluginData, PluginSecrets and service declarations](src/services.ts).                                           |
+| `@catyugu/mini-harness/plugin-data`          | [PluginData, PluginSecrets and service declarations](src/index.ts).                                              |
 | `@catyugu/mini-harness/plugin-configuration` | [Helpers](src/shared/plugin-configuration.ts) for finding the owning Entry's Fiber.                              |
 
 Use `defineConfig` as a plugin's native Cordis `Config` export. It clones the candidate, applies JSON Schema defaults, validates synchronously, then runs an optional semantic refinement. Its `jsonSchema` describes validation and public/editable fields. `publicConfigSchema` marks an explicitly public object. Client types derive from the same object schema, and browser views remain plugin-owned. The [settings cookbook](../../../docs/cookbook/adding-a-settings-page.md) and [greeting example](../../../docs/examples/greeting-service/plugin.ts) show complete declarations.

@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import type { ProcessCommand, ProcessExit, RunningProcess } from './api.ts';
+import type { ProcessCommand, ProcessExit, RunningProcess } from './index.ts';
 
 export function cancelWith(signal: AbortSignal | undefined, terminate: () => void) {
   signal?.addEventListener('abort', terminate, { once: true });

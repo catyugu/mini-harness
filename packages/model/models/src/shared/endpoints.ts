@@ -1,8 +1,8 @@
 import { endpoint, Type } from '@mini-harness/transport/endpoint';
-import { ModelChoiceSchema, ModelSummarySchema } from '@mini-harness/llm/schema';
+import { ModelChoiceSchema, ModelSummarySchema } from '@mini-harness/llm';
 import { ThinkingLevelMapSchema, ModelCostSchema } from '@earendil-works/pi-ai/providers/model-schema';
 import { ProviderCompatSchema } from '@earendil-works/pi-ai/providers/compat-schema';
-import type { ProviderModelDefinition } from './providers.ts';
+import type { ProviderModelDefinition } from '../index.ts';
 // Pi owns these JSON schemas and types; TypeBox validates their actual schema at the wire boundary.
 const thinkingLevelMap =
   Type.Unsafe<NonNullable<ProviderModelDefinition['thinkingLevelMap']>>(ThinkingLevelMapSchema);

@@ -1,12 +1,12 @@
-import { explicitFileReader, fileView, type FileView } from '@mini-harness/file-access/api';
+import { explicitFileReader, fileView, type FileView } from '@mini-harness/file-access';
 import { DomainError } from '@mini-harness/platform/errors';
-import type { Sessions } from '@mini-harness/sessions/records';
+import type { Sessions } from '@mini-harness/sessions';
 import { resolve } from 'node:path';
-import type { Context } from '@catyugu/mini-harness/cordis';
+import type { Context, Plugin } from '@catyugu/mini-harness/cordis';
 import { fileTools } from './tools.ts';
 import { FileSearch } from './search.ts';
 
-export function setup(ctx: Context) {
+function setup(ctx: Context) {
   const sessions: Sessions = ctx.harnessSessions;
 
   for (const [name, bind] of Object.entries(fileTools)) {
@@ -55,3 +55,11 @@ declare module '@catyugu/mini-harness/cordis' {
     };
   }
 }
+
+const plugin: Plugin.Object = {
+  inject: ['harnessFileAccess', 'harnessState', 'harnessSessions', 'harnessTools'],
+  provide: ['harnessFiles'],
+  apply: setup,
+};
+
+export default plugin;

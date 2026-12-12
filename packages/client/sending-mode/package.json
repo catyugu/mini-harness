@@ -4,8 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./sdk/conversation/sending-mode": "./src/browser/setup.ts",
-    "./plugin/conversation-sending-mode/client": "./src/browser/setup.ts"
+    ".": "./src/index.ts",
+    "./plugin/conversation-sending-mode/client": "./src/index.ts"
   },
   "dependencies": {
     "react": "19.3.1",

@@ -1,6 +1,6 @@
 # Tools
 
-Tools owns scoped registration, resolution, validation and execution of tool definitions. Inject `harnessTools` and use [`@catyugu/mini-harness/tools`](src/api.ts) to register typed tools or resource-specific factories.
+Tools owns scoped registration, resolution, validation and execution of tool definitions. Inject `harnessTools` and use [`@catyugu/mini-harness/tools`](src/index.ts) to register typed tools or resource-specific factories.
 
 ## Invocation
 
@@ -17,7 +17,7 @@ Tool execution uses the providing Cordis Fiber. Registration uses the caller’s
 
 An executor delivers tool results and does not build the model request or transform conversation messages. Conversation owns the system prompt, tool schemas and message projection, with scoped hooks for request preparation and projection.
 
-`ToolExecution` supplies cancellation, admission and result delivery. The default executor runs concurrency-safe calls in bounded groups, with serial calls acting as barriers. It drains started calls before returning. Tool failures and skipped calls close the model protocol through tool results.
+`ToolExecution` supplies cancellation, admission and result delivery. The default executor runs concurrency-safe calls in bounded groups, with serial calls acting as barriers. It drains started calls before returning. Tool failures and skipped calls close the model protocol through tool results. The `toolFailure` helper is exported from the root Tools contract so model projections need not load the executor.
 
 Tool results supply public presentation metadata directly in `displayDetails`. Tool-specific business results belong in `content`; durable plugin state belongs to its owning plugin. The execution layer transports `ToolContext.write(text, channel)` for both foreground and background work; consumers own the output buffers.
 

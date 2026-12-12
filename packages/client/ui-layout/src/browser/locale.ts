@@ -30,7 +30,7 @@ export const zh: Record<keyof typeof en, string> = {
   closePanel: '关闭工作区面板',
   tabError: '无法显示此标签页。',
 };
-declare module '@mini-harness/ui-slots/browser/api' {
+declare module '@mini-harness/ui-slots' {
   interface LocaleNamespaceMap {
     layout: keyof typeof en;
   }

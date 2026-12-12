@@ -1,4 +1,4 @@
-import type { ModelBinding, ModelCatalogPort, NativeMessage } from '../api.ts';
+import type { ModelBinding, ModelCatalogPort, NativeMessage } from './protocol.ts';
 import {
   isThinkingLevel,
   type ModelChoice,
@@ -7,7 +7,7 @@ import {
   type ProviderModel,
   type ResolvedModelOptions,
   type ThinkingLevel,
-} from './vocabulary.ts';
+} from './schema.ts';
 
 /** Pure choice over supplied catalog capabilities and preferences, independent of the caller's DI context. */
 export type ModelSelectionPolicy = (

@@ -22,7 +22,7 @@ export const zh: Record<keyof typeof en, string> = {
   emptyCompletion: '此目录为空。',
   truncatedEdit: '… 编辑预览已截断。',
 };
-declare module '@mini-harness/ui-slots/browser/api' {
+declare module '@mini-harness/ui-slots' {
   interface LocaleNamespaceMap {
     files: keyof typeof en;
   }

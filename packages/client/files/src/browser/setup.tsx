@@ -1,8 +1,8 @@
-import type { DirectoryScope } from '@mini-harness/files/tree';
-import type {} from '@mini-harness/ui-layout/browser/api';
-import type {} from '@mini-harness/client-workspaces/browser/api';
-import type {} from '@mini-harness/file-preview/preview';
-import { isCanonicalWorkspacePath, normalizeWorkspacePath } from '@mini-harness/workspaces/path';
+import type { DirectoryScope } from '@mini-harness/files';
+import type {} from '@mini-harness/ui-layout';
+import type {} from '@mini-harness/client-workspaces';
+import type {} from '@mini-harness/file-preview';
+import { isCanonicalWorkspacePath, normalizeWorkspacePath } from '@mini-harness/workspaces';
 import type { Context } from '@catyugu/mini-harness/cordis';
 import { fileCompletion } from './completion.ts';
 import {
@@ -12,12 +12,12 @@ import {
   type DirectoryResource,
   type DirectorySnapshot,
 } from './data.ts';
-import { createResourceProvider } from '@mini-harness/ui-runtime/resource';
+import { createResourceProvider } from '@mini-harness/ui-runtime';
 import { en, zh } from './locale.ts';
 import { registerDirectoryRows, FileTree } from './tree.tsx';
 import { registerMutationRecords } from './mutation-records.tsx';
 
-function setup(ctx: Context) {
+export function setup(ctx: Context) {
   ctx.locale.register('files', { en, zh });
   const directories = createResourceProvider(
     {
@@ -139,17 +139,3 @@ function setup(ctx: Context) {
   fileCompletion(ctx);
   ctx.inject(['miniSlots'], registerMutationRecords);
 }
-
-export default {
-  inject: [
-    'miniSelection',
-    'miniWorkspaces',
-    'miniProjections',
-    'miniTabs',
-    'miniComposer',
-    'miniSlots',
-    'locale',
-  ],
-  provide: ['miniFileTree'],
-  apply: setup,
-};

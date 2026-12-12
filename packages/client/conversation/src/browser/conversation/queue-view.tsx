@@ -3,7 +3,7 @@ import { Button } from '@mini-harness/ui-primitives';
 import type { QueueEntry } from '@mini-harness/conversation/stream';
 import { notificationLabel } from './notification.ts';
 
-import type { TranslateNS } from '@mini-harness/ui-slots/browser/api';
+import type { TranslateNS } from '@mini-harness/ui-slots';
 
 export function QueueView({
   queue,

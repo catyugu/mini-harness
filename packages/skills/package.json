@@ -4,12 +4,12 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./plugin/skills": "./src/manifest.ts",
+    ".": "./src/index.ts",
+    "./plugin/skills": "./src/server/setup.ts",
     "./plugin/skills-web": "./src/server/web.ts",
     "./locale/en.json": "./locale/en.json",
-    "./endpoints": "./src/shared/endpoints.ts",
-    "./sdk/skills/endpoints": "./src/shared/endpoints.ts",
-    "./locale/zh.json": "./locale/zh.json"
+    "./locale/zh.json": "./locale/zh.json",
+    "./sdk/skills": "./src/index.ts"
   },
   "dependencies": {
     "@mini-harness/conversation": "workspace:*",

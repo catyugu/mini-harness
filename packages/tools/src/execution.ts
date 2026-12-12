@@ -1,9 +1,9 @@
 import type { Context } from '@catyugu/mini-harness/cordis';
-import { type ResolvedTool, type ToolInvocation, type ToolUpdate } from './api.ts';
+import { toolFailure, type ResolvedTool, type ToolInvocation, type ToolUpdate } from './index.ts';
 import { runBatch } from './batch.ts';
 import { invokeTool, prepareTool, type PreparedTool } from './invocation.ts';
 export { runTool } from './invocation.ts';
-import type { NativeToolMessage, ToolCallPart, ToolResultState } from '@mini-harness/llm/api';
+import type { NativeToolMessage, ToolCallPart } from '@mini-harness/llm';
 
 export interface ToolExecution {
   readonly signal: AbortSignal;
@@ -55,19 +55,6 @@ export const executeTools: ToolExecutor = async (calls, tools, execution) => {
   }
   await runBatch(jobs(), { signal, limit: parallelLimit });
 };
-
-export const toolFailure = (
-  call: Pick<ToolCallPart, 'name' | 'id'>,
-  reason: string,
-  state: Exclude<ToolResultState, 'finished'> = 'error',
-): NativeToolMessage => ({
-  role: 'toolResult',
-  toolCallId: call.id,
-  toolName: call.name,
-  content: [{ type: 'text', text: reason }],
-  state,
-  timestamp: Date.now(),
-});
 
 async function executeTool(
   call: ToolCallPart,

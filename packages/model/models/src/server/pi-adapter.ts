@@ -17,7 +17,7 @@ import type {
   ModelErrorKind,
   NativeAssistantMessage,
   NativeMessage,
-} from '@mini-harness/llm/api';
+} from '@mini-harness/llm';
 import type { CatalogProvider } from './provider-api.ts';
 import { invalid, resolveModel, type ProviderConfig } from './provider-settings.ts';
 import type { PiCredentials } from './credentials.ts';

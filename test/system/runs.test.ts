@@ -1,5 +1,5 @@
 import { modelMessages } from '@mini-harness/conversation/model-context';
-import { sessionEvent } from '@mini-harness/conversation/api';
+import { sessionEvent } from '@mini-harness/conversation';
 import { messageRecord } from '@mini-harness/conversation/transcript';
 import {
   toolRecords,

@@ -1215,6 +1215,9 @@ Below display math`,
   for (const artwork of await markdown.locator('img').all()) {
     await expect(artwork).toHaveAttribute('data-file-type-icon', '');
     await expect(artwork).toHaveAttribute('src', /\/file-icons\/text\.svg$/);
+    await expect
+      .poll(() => artwork.evaluate((img) => img instanceof HTMLImageElement && img.naturalWidth > 0))
+      .toBe(true);
   }
   await expect(page.getByText('A tool note')).toBeVisible();
   const tasks = page.locator('[data-message-role]').getByRole('checkbox');

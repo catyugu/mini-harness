@@ -2,8 +2,8 @@ import css from '../style.module.css';
 import type { Context } from '@catyugu/mini-harness/cordis';
 import type { Dispatch, SetStateAction, KeyboardEvent } from 'react';
 import { promptState } from './prompt-editor.ts';
-import { EditorView } from './editor-vendor.ts';
-import type { Suggestion } from '../composer-api.ts';
+import { EditorView } from '@codemirror/view';
+import type { Suggestion } from '../../index.ts';
 
 export interface Suggestions {
   entries: readonly Suggestion[];

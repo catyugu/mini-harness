@@ -14,12 +14,14 @@
     "@mini-harness/ui-slots": "workspace:*",
     "@mini-harness/workspaces": "workspace:*",
     "@mini-harness/file-preview": "workspace:*",
-    "@mini-harness/ui-tool": "workspace:*"
+    "@mini-harness/ui-tool": "workspace:*",
+    "@mini-harness/transport": "workspace:*"
   },
   "exports": {
-    "./plugin/ui-files": "./src/manifest.ts",
-    "./plugin/ui-files/client": "./src/browser/setup.tsx",
+    ".": "./src/index.ts",
+    "./plugin/ui-files/client": "./src/index.ts",
     "./locale/en.json": "./locale/en.json",
-    "./locale/zh.json": "./locale/zh.json"
+    "./locale/zh.json": "./locale/zh.json",
+    "./plugin/ui-files/metadata": "./src/metadata.ts"
   }
 }

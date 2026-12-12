@@ -1,4 +1,4 @@
-import { sessionEvent } from '@mini-harness/conversation/api';
+import { sessionEvent } from '@mini-harness/conversation';
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';

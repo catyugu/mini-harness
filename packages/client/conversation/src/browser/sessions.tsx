@@ -1,7 +1,7 @@
 import css from './style.module.css';
 import type { SessionSearchResult } from '@mini-harness/sessions/identity';
 import { Button, StateDot, type StateDotState } from '@mini-harness/ui-primitives';
-import type { TranslateNS } from '@mini-harness/ui-slots/browser/api';
+import type { TranslateNS } from '@mini-harness/ui-slots';
 import type { SessionSummary } from '@mini-harness/conversation/stream';
 import { isRunning } from '@mini-harness/conversation/stream';
 import { terminalResult } from './session-data/receipts.ts';

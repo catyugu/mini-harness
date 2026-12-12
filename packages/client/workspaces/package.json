@@ -4,12 +4,12 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./browser/api": "./src/browser/api.ts",
-    "./sdk/workspaces/browser": "./src/browser/api.ts",
-    "./plugin/ui-workspaces": "./src/manifest.ts",
+    ".": "./src/index.ts",
     "./plugin/ui-workspaces/client": "./src/browser/setup.ts",
     "./locale/en.json": "./locale/en.json",
-    "./locale/zh.json": "./locale/zh.json"
+    "./locale/zh.json": "./locale/zh.json",
+    "./plugin/ui-workspaces/metadata": "./src/metadata.ts",
+    "./sdk/workspaces/client": "./src/index.ts"
   },
   "dependencies": {
     "react": "19.3.1",

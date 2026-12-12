@@ -3,12 +3,12 @@ import './foundation.css';
 import { Icon } from '@mini-harness/ui-primitives';
 import { useEffect } from 'react';
 import css from './settings.module.css';
-import { clientConfig, SettingsFormModel, settingsTextField } from '@mini-harness/ui-runtime/config';
+import { clientConfig, SettingsFormModel, settingsTextField } from '@mini-harness/ui-runtime';
 import { ConfigSchema } from '../shared/config.ts';
 import type { Context } from '@catyugu/mini-harness/cordis';
 import { en, zh } from './locale.ts';
 
-function setup(ctx: Context) {
+export function setup(ctx: Context) {
   ctx.locale.register('theme', { en, zh });
   const configuration = clientConfig(ctx, ConfigSchema);
   const sync = () => {
@@ -68,4 +68,3 @@ function setup(ctx: Context) {
     ),
   );
 }
-export default { inject: ['miniSlots', 'miniConfig', 'locale'], apply: setup };

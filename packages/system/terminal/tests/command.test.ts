@@ -1,6 +1,6 @@
 import test, { type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
-import type { ProcessCommand } from '@mini-harness/process/api';
+import type { ProcessCommand } from '@mini-harness/process';
 import { startTestProfile } from '../../../../test/support/profile.ts';
 import { createFixturePaths } from '../../../../test/support/mock-provider.ts';
 import { createShellRunner } from '../src/server/command.ts';
@@ -11,7 +11,7 @@ import { TerminalOutput } from '../src/server/terminal-output.ts';
 import { psreadline } from './fixtures/psreadline.ts';
 import { readFile, rm } from 'node:fs/promises';
 import { dirname } from 'node:path';
-import type { ShellDialect } from '../src/shared/dialects.ts';
+import type { ShellDialect } from '../src/index.ts';
 
 const node = (code: string): ProcessCommand => ({
   file: process.execPath,

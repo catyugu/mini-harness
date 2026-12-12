@@ -1,17 +1,17 @@
 import css from './style.module.css';
-import type {} from '@mini-harness/ui-layout/browser/api';
+import type {} from '@mini-harness/ui-layout';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { createResourceProvider, type ResourceProvider } from '@mini-harness/ui-runtime/resource';
-import { createNotifier, type Observable } from '@mini-harness/ui-runtime/observable';
-import type { InjectFace, PropsLocale } from '@mini-harness/ui-slots/browser/api';
+import { createResourceProvider, type ResourceProvider } from '@mini-harness/ui-runtime';
+import { createNotifier, type Observable } from '@mini-harness/ui-runtime';
+import type { InjectFace, PropsLocale } from '@mini-harness/ui-slots';
 import { en, zh } from './locale.ts';
-import { isCanonicalWorkspacePath, normalizeWorkspacePath } from '@mini-harness/workspaces/path';
+import { isCanonicalWorkspacePath, normalizeWorkspacePath } from '@mini-harness/workspaces';
 import { Button, FileTypeIcon, Modal, PathLabel, MarkdownText, CodeBlock } from '@mini-harness/ui-primitives';
 import type { Context } from '@catyugu/mini-harness/cordis';
-import { codeExtensions, extension } from '@mini-harness/workspaces/file-type';
-import type { PreviewResource, PreviewTarget } from '@mini-harness/file-preview/preview';
-import type {} from '@mini-harness/files/tree';
-import { imageMime, mediaType, type PreviewContent } from '@mini-harness/file-preview/content';
+import { codeExtensions, extension } from '@mini-harness/workspaces';
+import type { PreviewResource, PreviewTarget } from '@mini-harness/file-preview';
+import type {} from '@mini-harness/files';
+import { imageMime, mediaType, type PreviewContent } from '@mini-harness/file-preview';
 import { blobUrl, copyFileText, downloadFile, fetchContent, nameOf } from './content.ts';
 import { bindMarkdownNavigation, workspaceLinkPath } from '@mini-harness/workspaces/navigation';
 
@@ -333,7 +333,7 @@ function previewTarget(resource: PreviewResource, owner?: string): PreviewTarget
   return owner ? ({ kind: 'tab', owner } as const) : ({ kind: 'dialog' } as const);
 }
 
-function setup(ctx: Context) {
+export function setup(ctx: Context) {
   ctx.locale.register('preview', { en, zh });
   function identity(resource: PreviewResource) {
     if (resource.kind === 'workspace')
@@ -517,9 +517,3 @@ function setup(ctx: Context) {
   }
   ctx.provide('miniFilePreview', { target: previewTarget, open });
 }
-
-export default {
-  inject: ['miniTabs', 'miniProjections', 'miniSlots', 'miniSessions', 'locale'],
-  provide: ['miniFilePreview'],
-  apply: setup,
-};

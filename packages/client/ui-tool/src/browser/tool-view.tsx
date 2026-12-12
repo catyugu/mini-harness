@@ -1,14 +1,14 @@
 import { useState, type ReactNode } from 'react';
 import { DisclosureRow, CodeBlock, ImagePreview } from '@mini-harness/ui-primitives';
-import type { PropsLocale } from '@mini-harness/ui-slots/browser/api';
-import { imageMimeType } from '@mini-harness/input/attachment';
+import type { PropsLocale } from '@mini-harness/ui-slots';
+import { imageMimeType } from '@mini-harness/input';
 import css from './style.module.css';
 import type { ToolDisplay } from '@mini-harness/conversation/tool-record';
-import type { RecordViewProps } from '@mini-harness/client-conversation/browser/history-api';
+import type { RecordViewProps } from '@mini-harness/client-conversation';
 
 export type ToolView = ToolDisplay & { streams?: Readonly<Record<string, string>> };
 
-declare module '@mini-harness/ui-slots/browser/api' {
+declare module '@mini-harness/ui-slots' {
   interface SlotMap {
     'conversation.tool-view': { kind: 'keyed'; scope: 'session'; props: Pick<RecordViewProps, 'record'> };
   }
