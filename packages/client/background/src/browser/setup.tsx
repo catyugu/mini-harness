@@ -1,7 +1,7 @@
 import './style.css';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import type { ToolView, ToolLabel } from '@mini-harness/client-conversation/browser/tool-presentation';
-import type { SlotViewProps, TranslateNS } from '@mini-harness/ui-slots/browser/api';
+import type { ToolView, ToolLabel, ToolPartProps } from '@mini-harness/client-conversation/browser/tool-presentation';
+import type { SlotOwnerProps, SlotViewProps, TranslateNS } from '@mini-harness/ui-slots/browser/api';
 import { en, zh } from './locale.ts';
 import type { Context } from 'mini-harness/cordis';
 import type { Work } from '@mini-harness/background/work';
@@ -78,7 +78,7 @@ const statusLabel = (labels: ReadonlyMap<string, ToolLabel>, task: Work, t: Tran
 function setup(ctx: Context) {
   ctx.locale.register('background', { en, zh });
   const t = ctx.locale.bind('background');
-  const { miniSlots: slots, miniToolPresentation: presentation } = ctx;
+  const { miniSlots: slots, miniToolLabels: presentation } = ctx;
   const selection = ctx.miniSelection;
   const current = ctx.miniSessions.current.identity;
   const report = (error: unknown) => ctx.emit('conversation/feedback', error);
@@ -477,16 +477,29 @@ function setup(ctx: Context) {
     'background',
   );
 
-  presentation.register('start_background', {
-    output: ({ details }, { signal, sessionId }) =>
-      typeof details?.workId === 'string' ? (
-        <Receipt taskId={details.workId} sessionId={sessionId} signal={signal} />
-      ) : undefined,
-    status: ({ details }) => (details?.state === 'accepted' ? t('accepted') : undefined),
-  });
+  function Output({ tool: { details }, signal, sessionId, children }: ToolPartProps) {
+    return typeof details?.workId === 'string' ? (
+      <Receipt taskId={details.workId} sessionId={sessionId} signal={signal} />
+    ) : children;
+  }
+  const Status = slots.bind(
+    (_owner: ToolPartProps) => ({}),
+    ({ tool: { details }, children, t }) => (details?.state === 'accepted' ? t('accepted') : children),
+    'background',
+  );
+  slots.register(
+    'conversation.tool-view',
+    slots.bind(
+      (_owner: SlotViewProps & SlotOwnerProps<'conversation.tool-view'>) => ({}),
+      ({ record, sessionId, renderFactorySlot }) =>
+        renderFactorySlot('conversation.tool-card', { record, sessionId }, { slots: { output: Output, status: Status } }),
+      'background',
+    ),
+    { key: 'start_background' },
+  );
 }
 
 export default {
-  inject: ['miniSelection', 'miniSessions', 'miniSlots', 'miniProjections', 'miniToolPresentation', 'locale'],
+  inject: ['miniSelection', 'miniSessions', 'miniSlots', 'miniProjections', 'miniToolLabels', 'locale'],
   apply: setup,
 };

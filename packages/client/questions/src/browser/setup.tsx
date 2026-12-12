@@ -4,8 +4,8 @@ import type { Context } from 'mini-harness/cordis';
 import type {} from '@mini-harness/client-conversation/browser/composer-api';
 import type {} from '@mini-harness/client-conversation/browser/session-data';
 import type {} from '@mini-harness/client-conversation/browser/selection';
-import type { ToolView } from '@mini-harness/client-conversation/browser/tool-presentation';
-import type { SlotViewProps } from '@mini-harness/ui-slots/browser/api';
+import type { ToolPartProps } from '@mini-harness/client-conversation/browser/tool-presentation';
+import type { SlotOwnerProps, SlotViewProps } from '@mini-harness/ui-slots/browser/api';
 import { toolRecordId } from '@mini-harness/conversation/tool-record';
 import type {} from '@mini-harness/client-settings/browser/api';
 import { remoteCall } from '@mini-harness/ui-runtime/remote';
@@ -194,25 +194,25 @@ function setup(ctx: Context) {
   );
   ctx.miniSlots.register('conversation.composer-header', View, { key: 'questions' });
   const QuestionStatus = ctx.miniSlots.bind(
-    (_owner: SlotViewProps & { id: string; sessionId: string; running: boolean }) => ({
+    (_owner: ToolPartProps) => ({
       hooks: { questions: store },
     }),
-    function QuestionStatus({ id, sessionId, running, useQuestions, t }) {
+    function QuestionStatus({ record: { id }, sessionId, tool, useQuestions, t }) {
       const batch = useQuestions((snapshot) =>
         snapshot?.id === sessionId
           ? snapshot.batches.find(({ runId, callId }) => toolRecordId(runId, callId) === id)
           : undefined,
       );
-      return t(batch?.state ?? (running ? 'waiting' : 'closed'));
+      return t(batch?.state ?? (tool.state === 'running' ? 'waiting' : 'closed'));
     },
     'questions',
   );
   const QuestionResult = ctx.miniSlots.bind(
-    (_owner: SlotViewProps & { tool: ToolView; id: string; sessionId: string }) => ({
+    (_owner: ToolPartProps) => ({
       hooks: { questions: store },
       updateDraft,
     }),
-    function QuestionResult({ tool, id, sessionId, signal, useQuestions, updateDraft, t }) {
+    function QuestionResult({ tool, record: { id }, sessionId, signal, useQuestions, updateDraft, t }) {
       const batch = useQuestions((snapshot) =>
         snapshot?.id === sessionId
           ? snapshot.batches.find(({ runId, callId }) => toolRecordId(runId, callId) === id)
@@ -246,23 +246,24 @@ function setup(ctx: Context) {
     },
     'questions',
   );
-  ctx.miniToolPresentation.register(toolName, {
-    input: () => null,
-    output: (tool, { record, sessionId, signal }) => (
-      <QuestionResult tool={tool} id={record.id} sessionId={sessionId} signal={signal} />
+  function HiddenInput() {
+    return null;
+  }
+  ctx.miniSlots.register(
+    'conversation.tool-view',
+    ctx.miniSlots.bind(
+      (_owner: SlotViewProps & SlotOwnerProps<'conversation.tool-view'>) => ({}),
+      ({ record, sessionId, renderFactorySlot }) =>
+        renderFactorySlot('conversation.tool-card', { record, sessionId }, {
+          slots: { input: HiddenInput, output: QuestionResult, status: QuestionStatus },
+        }),
+      'questions',
     ),
-    status: (tool, { record, sessionId, signal }) => (
-      <QuestionStatus
-        id={record.id}
-        sessionId={sessionId}
-        running={tool.state === 'running'}
-        signal={signal}
-      />
-    ),
-  });
+    { key: toolName },
+  );
 }
 
 export default {
-  inject: ['miniSelection', 'miniSessions', 'miniProjections', 'miniSlots', 'miniToolPresentation', 'locale'],
+  inject: ['miniSelection', 'miniSessions', 'miniProjections', 'miniSlots', 'locale'],
   apply: setup,
 };

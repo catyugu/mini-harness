@@ -581,8 +581,7 @@ Below display math`,
         join(folder, 'web.js'),
         `
     import { useEffect, useState } from "react";
-    import { jsx } from "react/jsx-runtime";
-    export const inject = ["miniToolPresentation", "miniSlots"];
+    export const inject = ["miniSlots", "locale"];
 
     function BrokenOutput() {
       const [failed, setFailed] = useState(false);
@@ -599,7 +598,12 @@ Below display math`,
     }
 
     export function apply(ctx) {
-      ctx.miniToolPresentation.register('ls', { output: () => jsx(BrokenOutput, {}) });
+      ctx.miniSlots.register('conversation.tool-view', ctx.miniSlots.bind(
+        () => ({}),
+        ({ record, sessionId, renderFactorySlot }) =>
+          renderFactorySlot('conversation.tool-card', { record, sessionId }, { slots: { output: BrokenOutput } }),
+        'common'
+      ), { key: 'ls' });
     }
 
     `,

@@ -121,7 +121,7 @@ function setup(ctx: Context) {
     open: (workspaceId) => open('.', { workspaceId }),
   });
   fileCompletion(ctx);
-  ctx.inject(['miniToolPresentation', 'miniSlots'], registerMutationRecords);
+  ctx.inject(['miniSlots'], registerMutationRecords);
 }
 
 export default {

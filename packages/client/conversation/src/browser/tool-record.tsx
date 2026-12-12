@@ -1,7 +1,7 @@
 import { Service, type Context } from 'mini-harness/cordis';
-import type { ReactNode } from 'react';
-import type { ToolLabel, ToolParts, ToolView } from './tool-api.ts';
-import type { TranslateNS } from '@mini-harness/ui-slots/browser/api';
+import type { ComponentType, ReactNode } from 'react';
+import type { ToolLabel, ToolPartProps, ToolView } from './tool-api.ts';
+import type { FactoryComponentPropsOf, PropsLocale, TranslateNS } from '@mini-harness/ui-slots/browser/api';
 import { toolRecordOwner, type ToolDisplay } from '@mini-harness/conversation/tool-record';
 import { DisclosureRow } from '@mini-harness/ui-components';
 import { ViewBoundary } from '@mini-harness/ui-renderer/browser/slot';
@@ -9,8 +9,6 @@ import { imageMimeType } from '@mini-harness/input/attachment';
 import type { RecordViewProps } from './history-api.tsx';
 import { textOf } from './conversation/timeline.ts';
 import { createNotifier } from '@mini-harness/ui-runtime/observable';
-
-type Renderer = (tool: ToolView, context: RecordViewProps) => ReactNode;
 
 const en = {
   output: 'Tool output',
@@ -44,36 +42,34 @@ function DefaultOutput({ tool, t }: { tool: ToolView; t: TranslateNS<'tools'> })
   );
 }
 
-function Part({
-  render,
-  tool,
-  context,
-  fallback,
-}: {
-  render: Renderer;
-  tool: ToolView;
-  context: RecordViewProps;
-  fallback?: ReactNode;
-}) {
-  const content = render(tool, context);
-  return content === undefined ? fallback : content;
+function DefaultPart({ children }: ToolPartProps) {
+  return children;
 }
 
-function ToolCard(context: RecordViewProps & { parts: ToolParts; t: TranslateNS<'tools'> }) {
-  const { parts, t } = context;
-  const { content, streams } = context.record;
+function ToolCard({
+  record,
+  sessionId,
+  signal,
+  useFactorySlot,
+  t,
+}: FactoryComponentPropsOf<'conversation.tool-card'> & PropsLocale<'tools'>) {
+  const { content, streams } = record;
   const tool: ToolView = { ...(content as ToolDisplay), ...(streams === undefined ? {} : { streams }) };
   const elapsed = tool.elapsedMs;
+  const Summary = useFactorySlot('summary', DefaultPart);
+  const Status = useFactorySlot('status', DefaultPart);
+  const Input = useFactorySlot('input', DefaultPart);
+  const Output = useFactorySlot('output', DefaultPart);
   const args = tool.arguments !== undefined && (
     <pre className="tool-arguments code-block">{JSON.stringify(tool.arguments, null, 2)}</pre>
   );
-  function part(render: Renderer | undefined, fallback?: ReactNode) {
-    return render ? (
-      <ViewBoundary fallback={fallback}>
-        <Part render={render} tool={tool} context={context} fallback={fallback} />
+  function part(View: ComponentType<ToolPartProps>, children?: ReactNode) {
+    return (
+      <ViewBoundary fallback={children}>
+        <View record={record} sessionId={sessionId} signal={signal} tool={tool}>
+          {children}
+        </View>
       </ViewBoundary>
-    ) : (
-      fallback
     );
   }
   return (
@@ -83,20 +79,19 @@ function ToolCard(context: RecordViewProps & { parts: ToolParts; t: TranslateNS<
       title={tool.name.replaceAll('_', ' ')}
       summaryContent={
         <>
-          {part(parts.summary)}
+          {part(Summary)}
           {elapsed !== undefined && Number.isFinite(elapsed) && (
             <span className="tool-duration">
               {elapsed < 1000 ? Math.round(elapsed) + ' ms' : (elapsed / 1000).toFixed(1) + ' s'}
             </span>
           )}
-          <span className="tool-state">{part(parts.status, t(tool.state))}</span>
+          <span className="tool-state">{part(Status, t(tool.state))}</span>
         </>
       }
     >
       <div className="tool-content">
-        {part(parts.input, args)}
-        {part(parts.output, <DefaultOutput tool={tool} t={t} />)}
-        {part(parts.action)}
+        {part(Input, args)}
+        {part(Output, <DefaultOutput tool={tool} t={t} />)}
       </div>
     </DisclosureRow>
   );
@@ -117,7 +112,7 @@ declare module '@mini-harness/ui-slots/browser/api' {
   }
 }
 
-class ToolPresentation {
+class ToolLabels {
   private labels: ReadonlyMap<string, ToolLabel> = new Map();
   private readonly changes: ReturnType<typeof createNotifier>;
   readonly subscribe: ReturnType<typeof createNotifier>['subscribe'];
@@ -126,12 +121,7 @@ class ToolPresentation {
     this.changes = createNotifier(ctx.fiber.signal, (error) => ctx.logger.error(error));
     this.subscribe = this.changes.subscribe;
   }
-  register(kind: string, parts: ToolParts = {}) {
-    const caller = Service.caller(this);
-    const view = caller.miniSlots.bind((_owner: RecordViewProps) => ({ parts }), ToolCard, 'tools');
-    return caller.miniSlots.register('conversation.record', view, { key: toolRecordOwner + ':' + kind });
-  }
-  registerLabel(kind: string, label: ToolLabel) {
+  register(kind: string, label: ToolLabel) {
     return Service.caller(this).effect(() => {
       if (this.labels.has(kind)) throw new Error('Duplicate tool label: ' + kind);
       this.labels = new Map(this.labels).set(kind, label);
@@ -148,11 +138,30 @@ class ToolPresentation {
 
 export default {
   inject: ['miniSlots', 'locale'],
-  provide: ['miniToolPresentation'],
+  provide: ['miniToolLabels'],
   apply(ctx: Context) {
     ctx.locale.register('tools', { en, zh });
-    const presentation = Service.track(new ToolPresentation(ctx));
-    ctx.provide('miniToolPresentation', presentation);
-    ctx.miniToolPresentation.register('*');
+    ctx.provide('miniToolLabels', Service.track(new ToolLabels(ctx)));
+    const slots = ctx.miniSlots;
+    slots.declare('conversation.tool-view', 'keyed');
+    slots.registerFactory(
+      'conversation.tool-card',
+      slots.bind((_owner: FactoryComponentPropsOf<'conversation.tool-card'>) => ({}), ToolCard, 'tools'),
+    );
+    slots.register(
+      'conversation.record',
+      slots.bind(
+        (_owner: RecordViewProps) => ({}),
+        function ToolRecord({ record, sessionId, renderSlot, renderFactorySlot }) {
+          const owner = { record, sessionId };
+          return renderSlot('conversation.tool-view', owner, {
+            entryKey: record.kind,
+            fallback: renderFactorySlot('conversation.tool-card', owner),
+          });
+        },
+        'tools',
+      ),
+      { key: toolRecordOwner + ':*', children: ['conversation.tool-view'] },
+    );
   },
 };

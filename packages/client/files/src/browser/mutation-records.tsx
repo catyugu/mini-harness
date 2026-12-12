@@ -1,5 +1,5 @@
-import type { ToolView } from '@mini-harness/client-conversation/browser/tool-presentation';
-import type { TranslateNS } from '@mini-harness/ui-slots/browser/api';
+import type { ToolPartProps, ToolView } from '@mini-harness/client-conversation/browser/tool-presentation';
+import type { SlotOwnerProps, SlotViewProps, TranslateNS } from '@mini-harness/ui-slots/browser/api';
 import { DiffBlock, FileTypeIcon, type DiffPart } from '@mini-harness/ui-components';
 import type { Context } from 'mini-harness/cordis';
 
@@ -7,9 +7,9 @@ function recordedArgs(args: unknown) {
   return args && typeof args === 'object' ? (args as Record<string, unknown>) : {};
 }
 
-function fileSummary(tool: ToolView) {
+function FileSummary({ tool, children }: ToolPartProps) {
   const { path } = recordedArgs(tool.arguments);
-  if (typeof path !== 'string') return;
+  if (typeof path !== 'string') return children;
   return (
     <span className="ui-row ui-fill" title={path}>
       <FileTypeIcon path={path} />
@@ -74,17 +74,22 @@ function editInput({ arguments: args }: ToolView, t: TranslateNS<'files'>) {
 }
 
 export function registerMutationRecords(ctx: Context) {
-  const t = ctx.locale.bind('files');
-  for (const [name, input] of Object.entries({
-    write: writeInput,
-    edit: (tool: ToolView) => editInput(tool, t),
-  })) {
-    ctx.miniToolPresentation.register(name, {
-      summary: fileSummary,
-      input: (tool) => {
-        if (tool.state === 'running') return null;
-        if (tool.state === 'finished') return input(tool);
-      },
-    });
-  }
+  const slots = ctx.miniSlots;
+  const Input = slots.bind(
+    (_owner: ToolPartProps) => ({}),
+    function MutationInput({ tool, children, t }) {
+      if (tool.state === 'running') return null;
+      if (tool.state !== 'finished') return children;
+      const result = tool.name === 'write' ? writeInput(tool) : editInput(tool, t);
+      return result === undefined ? children : result;
+    },
+    'files',
+  );
+  const View = slots.bind(
+    (_owner: SlotViewProps & SlotOwnerProps<'conversation.tool-view'>) => ({}),
+    ({ record, sessionId, renderFactorySlot }) =>
+      renderFactorySlot('conversation.tool-card', { record, sessionId }, { slots: { summary: FileSummary, input: Input } }),
+    'files',
+  );
+  for (const key of ['write', 'edit']) slots.register('conversation.tool-view', View, { key });
 }

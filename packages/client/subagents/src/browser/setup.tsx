@@ -1,7 +1,7 @@
 import './style.css';
 import { useEffect, useLayoutEffect, useState } from 'react';
-import type { ToolParts, ToolView } from '@mini-harness/client-conversation/browser/tool-presentation';
-import type { SlotViewProps, TranslateNS } from '@mini-harness/ui-slots/browser/api';
+import type { ToolPartProps, ToolView } from '@mini-harness/client-conversation/browser/tool-presentation';
+import type { SlotOwnerProps, SlotViewProps, TranslateNS } from '@mini-harness/ui-slots/browser/api';
 import { en, zh } from './locale.ts';
 import { registerConfiguration } from './configuration.tsx';
 import type { Context } from 'mini-harness/cordis';
@@ -35,7 +35,7 @@ function childReceipt({ details }: ToolView) {
   if (typeof sessionId === 'string' && typeof runId === 'string') return { sessionId, runId };
 }
 
-function childToolParts(ctx: Context): ToolParts {
+function registerChildToolViews(ctx: Context) {
   const { miniSessions: sessions, miniSelection: selection } = ctx;
   const Receipt = ctx.miniSlots.bind(
     (_owner: SlotViewProps & { sessionId: string; runId: string; ownerId: string }) => ({
@@ -72,13 +72,22 @@ function childToolParts(ctx: Context): ToolParts {
     },
     'subagents',
   );
-  return {
-    output(tool, { sessionId, signal }) {
-      const receipt = childReceipt(tool);
-      if (receipt) return <Receipt {...receipt} ownerId={sessionId} signal={signal} />;
-    },
-    status: (tool) => (childReceipt(tool) ? ctx.locale.bind('subagents')('accepted') : undefined),
-  };
+  function Output({ tool, sessionId, signal, children }: ToolPartProps) {
+    const receipt = childReceipt(tool);
+    return receipt ? <Receipt {...receipt} ownerId={sessionId} signal={signal} /> : children;
+  }
+  const Status = ctx.miniSlots.bind(
+    (_owner: ToolPartProps) => ({}),
+    ({ tool, children, t }) => (childReceipt(tool) ? t('accepted') : children),
+    'subagents',
+  );
+  const View = ctx.miniSlots.bind(
+    (_owner: SlotViewProps & SlotOwnerProps<'conversation.tool-view'>) => ({}),
+    ({ record, sessionId, renderFactorySlot }) =>
+      renderFactorySlot('conversation.tool-card', { record, sessionId }, { slots: { output: Output, status: Status } }),
+    'subagents',
+  );
+  for (const key of ['spawn', 'fork']) ctx.miniSlots.register('conversation.tool-view', View, { key });
 }
 
 const placement: FloatingOptions = {};
@@ -213,11 +222,10 @@ const setup = (ctx: Context) => {
     'subagents',
   );
   ctx.miniSlots.register('header.actions', View, { key: 'subagents' });
-  const childTool = childToolParts(ctx);
-  for (const name of ['spawn', 'fork']) ctx.miniToolPresentation.register(name, childTool);
+  registerChildToolViews(ctx);
 };
 export default {
-  inject: ['miniSelection', 'miniSessions', 'miniToolPresentation', 'miniSlots', 'locale'],
+  inject: ['miniSelection', 'miniSessions', 'miniSlots', 'locale'],
   provide: [],
   apply: setup,
 };
