@@ -1,4 +1,3 @@
-import { Slot } from '@mini-harness/ui-renderer/browser/slot';
 import { Fragment, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Context } from 'mini-harness/cordis';
 import type { ViewMessage } from '@mini-harness/conversation/message';
@@ -8,13 +7,8 @@ import type { PreviewResource } from '@mini-harness/file-preview/preview';
 import { DisclosureRow, FileTypeIcon, IconButton } from '@mini-harness/ui-components';
 import type { StoredAttachment } from '@mini-harness/input/message';
 import type { MountMarkdown, MarkdownRenderer } from '@mini-harness/ui-markdown';
-import type {
-  MessageFooterContext,
-  MessageFooterTarget,
-  RecordViewProps,
-  RecordPlacement,
-} from '../history-api.tsx';
-import type { SlotOutlet, SlotViewProps, TranslateNS } from '@mini-harness/ui-slots/browser/api';
+import type { MessageFooterTarget } from '../history-api.tsx';
+import type { RenderSlot, SlotViewProps, TranslateNS } from '@mini-harness/ui-slots/browser/api';
 import { imageMimeType } from '@mini-harness/input/attachment';
 import { FileAttachment } from './attachment-view.tsx';
 import { references } from './file-references.ts';
@@ -49,12 +43,12 @@ function MessageMarkdown({
 }
 
 function Footer({
-  outlet,
+  renderSlot,
   visit,
   target,
   t,
 }: {
-  outlet: SlotOutlet<MessageFooterContext>;
+  renderSlot: RenderSlot;
   visit: Visit;
   target: MessageFooterTarget;
   t: TranslateNS<'conversation'>;
@@ -81,18 +75,18 @@ function Footer({
             minute: '2-digit',
           })}
       </time>
-      <Slot outlet={outlet} owner={owner} signal={visit.signal} />
+      {renderSlot('conversation.message-footer', owner, { signal: visit.signal })}
     </div>
   );
 }
 
 function RecordView({
-  outlet,
+  renderSlot,
   record,
   visit,
   mountMarkdown,
 }: {
-  outlet: SlotOutlet<RecordViewProps, RecordPlacement>;
+  renderSlot: RenderSlot;
   record: LiveRecord;
   visit: Visit;
   mountMarkdown: MountMarkdown;
@@ -114,13 +108,11 @@ function RecordView({
     );
   return (
     <div className="conversation-record" data-conversation-record={record.id}>
-      <Slot
-        outlet={outlet}
-        entryKey={[exact, wildcard]}
-        owner={owner}
-        signal={visit.signal}
-        fallback={fallback}
-      />
+      {renderSlot('conversation.record', owner, {
+        entryKey: [exact, wildcard],
+        signal: visit.signal,
+        fallback,
+      })}
     </div>
   );
 }
@@ -184,7 +176,7 @@ function UserText({ text, open }: { text: string; open(path: string): void }) {
 export function registerHistory(ctx: Context) {
   const { miniSelection: selection, miniComposer: composer, miniSessions: sessions, miniSlots: slots } = ctx;
   const current = ctx.miniSessions.current;
-  const footerOutlet = slots.declare('conversation.message-footer', 'list');
+  slots.declare('conversation.message-footer', 'list');
   const recordOutlet = slots.declare('conversation.record', 'keyed');
   const LiveMarkdown = slots.bind(
     (_owner: SlotViewProps) => ({ hooks: { session: current }, mountMarkdown: ctx.miniMarkdown.mount }),
@@ -289,8 +281,6 @@ export function registerHistory(ctx: Context) {
           sessions,
         },
         mountMarkdown: ctx.miniMarkdown.mount,
-        footerOutlet,
-        recordOutlet,
         StoredFile,
         openPath,
         report,
@@ -314,8 +304,7 @@ export function registerHistory(ctx: Context) {
         useSelection,
         useComposer,
         useSessions,
-        footerOutlet,
-        recordOutlet,
+        renderSlot,
         StoredFile,
         openPath,
         report,
@@ -476,7 +465,7 @@ export function registerHistory(ctx: Context) {
           if (message.type === 'message') {
             footer = (
               <Footer
-                outlet={footerOutlet}
+                renderSlot={renderSlot}
                 t={t}
                 visit={visit}
                 target={{ type: 'user-message', message, rawText: text }}
@@ -503,7 +492,7 @@ export function registerHistory(ctx: Context) {
               return (
                 <RecordView
                   key={'record:' + entry.id}
-                  outlet={recordOutlet}
+                  renderSlot={renderSlot}
                   record={entry}
                   visit={visit}
                   mountMarkdown={mountMarkdown}
@@ -529,7 +518,7 @@ export function registerHistory(ctx: Context) {
                 return (
                   <RecordView
                     key={key}
-                    outlet={recordOutlet}
+                    renderSlot={renderSlot}
                     record={row}
                     visit={visit}
                     mountMarkdown={mountMarkdown}
@@ -565,7 +554,7 @@ export function registerHistory(ctx: Context) {
                     {reply.map(part)}
                     {messages && (
                       <Footer
-                        outlet={footerOutlet}
+                        renderSlot={renderSlot}
                         t={t}
                         visit={visit}
                         target={{

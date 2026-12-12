@@ -1,4 +1,3 @@
-import { Slot } from '@mini-harness/ui-renderer/browser/slot';
 import { useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from 'react';
 import { FileTypeIcon, Icon, IconButton, OverflowActions } from '@mini-harness/ui-components';
 import type { SlotViewProps, TranslateNS, PropsLocale } from '@mini-harness/ui-slots/browser/api';
@@ -86,10 +85,10 @@ export function registerComposer(ctx: Context) {
   const report = (error: unknown) => ctx.emit('conversation/feedback', error);
 
   const slots = ctx.miniSlots;
-  const policy = slots.declare('conversation.composer-policy', 'single');
-  const primary = slots.declare('conversation.composer-primary', 'single');
-  const submit = slots.declare('conversation.composer-submit', 'single');
-  const tools = slots.declare('conversation.composer', 'list');
+  slots.declare('conversation.composer-policy', 'single');
+  slots.declare('conversation.composer-primary', 'single');
+  slots.declare('conversation.composer-submit', 'single');
+  slots.declare('conversation.composer', 'list');
   const input = { current: null as HTMLInputElement | null };
   const openAttachments = () => input.current?.click();
   slots.register(
@@ -174,7 +173,6 @@ export function registerComposer(ctx: Context) {
       (owner: SlotViewProps) => ({
         hooks: { draft: model, session: current, selection },
         Attachment,
-        outlets: { policy, primary, submit, tools },
         input,
         mountEditor: (
           nodes: Parameters<typeof createComposer>[1],
@@ -202,7 +200,7 @@ export function registerComposer(ctx: Context) {
         useSession,
         useSelection,
         Attachment,
-        outlets,
+        renderSlot,
         input,
         mountEditor,
         send,
@@ -219,7 +217,6 @@ export function registerComposer(ctx: Context) {
         const { attachments, revision } = draft;
         useSelection((value) => value);
         const run = useSession((value) => value);
-        const { policy, primary, submit, tools } = outlets;
         const showStop = isRunning(run?.data?.run) && !draft.hasInput;
         const disabled =
           !draft.hasInput ||
@@ -322,23 +319,22 @@ export function registerComposer(ctx: Context) {
             <div className="composer-footer ui-row">
               <div className="ui-row ui-fill">
                 <div id="composerPolicy">
-                  <Slot outlet={policy} />
+                  {renderSlot('conversation.composer-policy', {})}
                 </div>
-                <Slot
-                  outlet={tools}
-                  place={(actions) => (
+                {renderSlot('conversation.composer', {}, {
+                  place: (actions) => (
                     <OverflowActions
                       id="composerTools"
                       className="ui-fill"
                       label={t('moreComposer')}
                       actions={actions}
                     />
-                  )}
-                />
+                  ),
+                })}
               </div>
               <div className="composer-secondary ui-row">
                 <div id="composerPrimary" className="ui-row">
-                  <Slot outlet={primary} />
+                  {renderSlot('conversation.composer-primary', {})}
                 </div>
                 {showStop ? (
                   <IconButton
@@ -353,7 +349,7 @@ export function registerComposer(ctx: Context) {
                   />
                 ) : (
                   <div id="composerSubmit">
-                    <Slot outlet={submit} owner={{ disabled, label: t('send') }} />
+                    {renderSlot('conversation.composer-submit', { disabled, label: t('send') })}
                   </div>
                 )}
               </div>
