@@ -4,7 +4,7 @@ import type { Context } from '@catyugu/mini-harness/cordis';
 import type { ModelChoice, ThinkingLevel } from '@mini-harness/llm/vocabulary';
 import { ModelPicker } from './model-picker-view.tsx';
 import { thinkingPreference } from '@mini-harness/llm/selection';
-import type { ModelPickerHandle } from './api.ts';
+import type { ModelPickerHandle } from './index.ts';
 import { previewModel } from './selection.ts';
 
 export function registerModelControls(ctx: Context) {

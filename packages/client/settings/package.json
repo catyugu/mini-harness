@@ -4,8 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./browser/api": "./src/browser/api.ts",
-    "./sdk/ui-settings": "./src/browser/api.ts",
+    ".": "./src/browser/index.ts",
+    "./sdk/ui-settings": "./src/browser/index.ts",
     "./plugin/ui-settings/client": "./src/browser/setup.tsx"
   },
   "dependencies": {

@@ -4,9 +4,9 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./api": "./src/browser/api.ts",
+    ".": "./src/browser/index.ts",
     "./plugin/locale/client": "./src/browser/setup.tsx",
-    "./sdk/locale": "./src/browser/api.ts"
+    "./sdk/locale": "./src/browser/index.ts"
   },
   "dependencies": {
     "react": "19.3.1",

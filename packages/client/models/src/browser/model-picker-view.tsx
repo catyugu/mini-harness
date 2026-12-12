@@ -4,7 +4,7 @@ import type { ModelChoice, ModelSummary, ThinkingLevel } from '@mini-harness/llm
 import { Button, Icon, Input, Menu, MenuGroup, MenuItemButton } from '@mini-harness/ui-primitives';
 import type { ModelDirectory } from '@mini-harness/models/providers';
 import type { PropsLocale, PropsRenderSlots } from '@mini-harness/ui-slots/browser/api';
-import type { ModelPickerHandle, ModelMenuPaneRef } from './api.ts';
+import type { ModelPickerHandle, ModelMenuPaneRef } from './index.ts';
 
 type Pane = 'root' | 'models' | 'thinking' | ModelMenuPaneRef;
 type ModelSlots = 'conversation.model.label' | 'conversation.model.options' | 'conversation.model.pane';
