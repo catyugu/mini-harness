@@ -185,12 +185,7 @@ export function QuestionPane({
         if (!signal.aborted && currentTarget.open !== open) update({ open: currentTarget.open });
       }}
       summaryContent={
-        <Deadline
-          deadline={state === 'waiting' ? batch.deadline : 0}
-          time={time}
-          received={received}
-          t={t}
-        />
+        <Deadline deadline={state === 'waiting' ? batch.deadline : 0} time={time} received={received} t={t} />
       }
     >
       <div className="ui-stack">

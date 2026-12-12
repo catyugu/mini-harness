@@ -14,16 +14,16 @@ export function Actions({ save }: { save(): void }) {
 }
 ```
 
-| Family          | Controls and styles                                                                     |
-| --------------- | --------------------------------------------------------------------------------------- |
-| Button and icon | `Button`, `IconButton`, `Icon`                                                          |
-| Form            | `ConfigurationForm`, `ui-field`, `ui-input`, native controls                            |
-| Selection       | `ChoicePicker`, `ui-option`, `ui-list-row`                                              |
-| Dialog          | `ModalDialog`, `openModal`, `trapTab`                                                   |
-| Disclosure      | `DisclosureRow`, `ui-record`, `ui-card`, `ui-pane-list`                                  |
-| Popover         | `usePopover`, `positionFloating`, `ui-popover`                                          |
-| Actions         | `OverflowActions`, `ui-actions`                                                         |
-| Code            | `DiffBlock`, `code-block`                                                               |
+| Family          | Controls and styles                                          |
+| --------------- | ------------------------------------------------------------ |
+| Button and icon | `Button`, `IconButton`, `Icon`                               |
+| Form            | `ConfigurationForm`, `ui-field`, `ui-input`, native controls |
+| Selection       | `ChoicePicker`, `ui-option`, `ui-list-row`                   |
+| Dialog          | `ModalDialog`, `openModal`, `trapTab`                        |
+| Disclosure      | `DisclosureRow`, `ui-record`, `ui-card`, `ui-pane-list`      |
+| Popover         | `usePopover`, `positionFloating`, `ui-popover`               |
+| Actions         | `OverflowActions`, `ui-actions`                              |
+| Code            | `DiffBlock`, `code-block`                                    |
 
 Use native elements and the [Theme](../ui-theme/README.md) semantic tokens. Button variants share the normal control size; use `data-size="compact"` for compact controls. Feature views own their own content, event handlers and styles. Use the `miniDialogs` service for confirmations and contributed dialogs. DOM-only renderers such as Markdown use the native `icon` helper. Action groups retain the leading controls that fit and place only the overflowing suffix in a native popover. Resizing preserves the mounted controls and their DOM identity.
 

@@ -564,11 +564,7 @@ export function registerHistory(ctx: Context) {
                 return (
                   <div key={key} className="message-row assistant assistant-turn">
                     {execution.length > 0 && (
-                      <DisclosureRow
-                        className="ui-record execution-group"
-                        title={t('executionDetails')}
-                        open
-                      >
+                      <DisclosureRow className="ui-record execution-group" title={t('executionDetails')} open>
                         <div className="ui-record-body">{execution.map(part)}</div>
                       </DisclosureRow>
                     )}

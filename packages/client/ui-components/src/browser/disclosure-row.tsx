@@ -7,13 +7,7 @@ type DisclosureRowProps = Omit<ComponentProps<'details'>, 'title'> & {
 };
 
 /** The native disclosure owns local open state; a caller may control it through open and onToggle. */
-export function DisclosureRow({
-  title,
-  summaryContent,
-  className,
-  children,
-  ...props
-}: DisclosureRowProps) {
+export function DisclosureRow({ title, summaryContent, className, children, ...props }: DisclosureRowProps) {
   return (
     <details {...props} className={className ? 'ui-disclosure ' + className : 'ui-disclosure'}>
       <summary>
