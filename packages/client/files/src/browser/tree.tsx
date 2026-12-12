@@ -53,6 +53,7 @@ export function registerDirectoryRows(
           )}
           {data?.map((entry) => {
             const open = expanded.has(entry.path);
+            const folderKind = open ? 'folder-open' : 'folder';
             return (
               <Fragment key={entry.path}>
                 <div className="file-row">
@@ -65,7 +66,7 @@ export function registerDirectoryRows(
                     onClick={() => entry.directory ? toggle(entry.path, !open) : preview(entry.path)}
                   >
                     {entry.directory && <Icon name="chevron" />}
-                    <FileTypeIcon path={entry.path} {...(entry.directory ? {kind: open ? 'folder-open' : 'folder'} as const : {})} size={15} />
+                    <FileTypeIcon path={entry.path} kind={entry.directory ? folderKind : 'file'} size={15} />
                     <span>{entry.name}</span>
                   </button>
                   <Accessory entry={entry} />
