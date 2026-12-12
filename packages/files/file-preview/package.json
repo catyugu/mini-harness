@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./plugin/file-preview": "./src/manifest.ts",
+    ".": "./src/index.ts",
+    "./plugin/file-preview": "./src/index.ts",
     "./locale/en.json": "./locale/en.json",
     "./content": "./src/shared/content.ts",
     "./endpoints": "./src/shared/endpoints.ts",

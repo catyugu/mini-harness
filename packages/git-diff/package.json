@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./plugin/git-diff": "./src/manifest.ts",
+    ".": "./src/index.ts",
+    "./plugin/git-diff": "./src/index.ts",
     "./locale/en.json": "./locale/en.json",
     "./endpoints": "./src/shared/endpoints.ts",
     "./sdk/git-diff/endpoints": "./src/shared/endpoints.ts",

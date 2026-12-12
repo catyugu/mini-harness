@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./plugin/background": "./src/manifest.ts",
+    ".": "./src/index.ts",
+    "./plugin/background": "./src/index.ts",
     "./plugin/background-web": "./src/server/web.ts",
     "./locale/en.json": "./locale/en.json",
     "./work": "./src/shared/work.ts",
