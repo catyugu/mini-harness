@@ -27,7 +27,8 @@ test('the composed browser graph serves its runtime dependencies and excludes se
       'disclosure.css',
       'actions.css',
       'code.css',
-      'path-label.css',
+      'state-dot.module.css',
+      'path-label.module.css',
     ],
   );
   assert.deepEqual(

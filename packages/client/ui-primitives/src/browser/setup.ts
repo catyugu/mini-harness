@@ -7,6 +7,6 @@ import './popover.css';
 import './disclosure.css';
 import './actions.css';
 import './code.css';
-import './path-label.css';
+import './index.ts';
 // The browser Entry owns the shared component styles.
 export function apply() {}

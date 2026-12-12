@@ -1,5 +1,5 @@
 @layer components {
-  .ui-path-label {
+  .label {
     display: flex;
     flex: 1 1 auto;
     justify-content: flex-end;
@@ -8,17 +8,17 @@
     font-size: var(--font-meta);
     white-space: nowrap;
   }
-  .ui-path-label[data-path-clipped] {
+  .label[data-path-clipped] {
     mask-image: linear-gradient(to right, transparent, black 28px);
   }
-  .ui-path-text {
+  .text {
     flex: none;
     margin-right: auto;
   }
-  .ui-path-directory {
+  .directory {
     color: var(--muted);
   }
-  .ui-path-name {
+  .name {
     color: var(--ink);
   }
 }

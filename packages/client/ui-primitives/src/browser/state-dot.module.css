@@ -1,0 +1,44 @@
+@layer components {
+  .dot {
+    display: inline-grid;
+    flex: none;
+    place-items: center;
+    width: 14px;
+    height: 14px;
+    color: var(--muted);
+  }
+  .dot::before {
+    content: '';
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+  .dot[data-state='done'] {
+    color: var(--success);
+  }
+  .dot[data-state='warning'] {
+    color: var(--warning);
+  }
+  .dot[data-state='error'] {
+    color: var(--danger);
+  }
+  .dot[data-state='ongoing']::before {
+    width: 10px;
+    height: 10px;
+    background: transparent;
+    border: 1.5px solid currentColor;
+    border-right-color: transparent;
+    animation: spin 1.2s linear infinite;
+  }
+  @keyframes spin {
+    to {
+      transform: rotate(1turn);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .dot[data-state='ongoing']::before {
+      animation: none;
+    }
+  }
+}

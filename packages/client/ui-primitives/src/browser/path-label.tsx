@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, type ComponentProps } from 'react';
+import css from './path-label.module.css';
 
 /** Keep the filename visible when the path cannot fit its available width. */
 export function PathLabel({
@@ -25,13 +26,13 @@ export function PathLabel({
     <span
       {...attributes}
       ref={box}
-      className={className ? 'ui-path-label ' + className : 'ui-path-label'}
+      className={className ? `${css.label} ${className}` : css.label}
       title={path}
       data-path-label
     >
-      <span ref={text} className="ui-path-text">
-        <span className="ui-path-directory">{value.slice(0, cut)}</span>
-        <span className="ui-path-name">{value.slice(cut)}</span>
+      <span ref={text} className={css.text}>
+        <span className={css.directory}>{value.slice(0, cut)}</span>
+        <span className={css.name} data-path-name>{value.slice(cut)}</span>
       </span>
     </span>
   );

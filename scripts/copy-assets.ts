@@ -25,7 +25,7 @@ for (const { directory } of workspace.values()) {
   const locale = join(directory, 'locale');
   if (existsSync(locale)) cpSync(locale, join('dist', locale), { recursive: true });
   for (const asset of readdirSync(join(directory, 'src'), { recursive: true, withFileTypes: true })) {
-    if (!asset.isFile() || /\.tsx?$/.test(asset.name)) continue;
+    if (!asset.isFile() || /\.tsx?$/.test(asset.name) || asset.name.endsWith('.module.css')) continue;
     const file = join(asset.parentPath, asset.name);
     const target = join('dist', file);
     mkdirSync(dirname(target), { recursive: true });

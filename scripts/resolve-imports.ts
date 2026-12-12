@@ -1,5 +1,6 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, relative, resolve, sep } from 'node:path';
+import { basename, dirname, relative, resolve, sep } from 'node:path';
+import { build } from 'esbuild';
 import ts from 'typescript';
 import { moduleReferences } from './module-references.ts';
 import { workspaceExport, workspacePackages } from './workspace.ts';
@@ -7,6 +8,8 @@ import { workspaceExport, workspacePackages } from './workspace.ts';
 const prefix = '@mini-harness/';
 const cordis = 'mini-harness/cordis';
 const workspace = workspacePackages();
+const modules = new Map<string, { styles: string[]; imports: string[] }>();
+const cssModules = new Set<string>();
 
 function rewrite(file: string) {
   const original = readFileSync(file, 'utf8');
@@ -15,24 +18,35 @@ function rewrite(file: string) {
   const ast = ts.createSourceFile(file, original, ts.ScriptTarget.Latest, true);
   const edits: { from: number; to: number; value: string }[] = [];
   const styles: string[] = [];
-  for (const { literal } of moduleReferences(ast)) {
+  const imports: string[] = [];
+  for (const { literal, typeOnly } of moduleReferences(ast)) {
     if (literal.text.startsWith('.') && literal.text.endsWith('.css')) {
       const statement = literal.parent;
+      const module = literal.text.endsWith('.module.css');
       if (
         !ts.isImportDeclaration(statement) ||
-        statement.importClause ||
+        Boolean(statement.importClause) !== module ||
         !/[/\\]src[/\\]browser[/\\]/.test(file)
       )
-        throw new Error('Expected a browser stylesheet side-effect import: ' + file);
-      if (!declaration)
-        styles.push(
-          relative(resolve(output), resolve(dirname(file), literal.text))
-            .split(sep)
-            .join('/'),
-        );
+        throw new Error('Invalid browser stylesheet import: ' + file);
+      if (!declaration) {
+        const style = relative(resolve(output), resolve(dirname(file), literal.text)).split(sep).join('/');
+        styles.push(style);
+        if (module) {
+          cssModules.add(style);
+          edits.push({
+            from: literal.getStart(ast),
+            to: literal.end,
+            value: JSON.stringify(literal.text.replace(/\.css$/, '.js')),
+          });
+          continue;
+        }
+      }
       edits.push({ from: statement.getFullStart(), to: statement.end, value: '' });
       continue;
     }
+    if (!declaration && !typeOnly && literal.text.startsWith('.') && /\.(?:js|tsx?)$/.test(literal.text))
+      imports.push(resolve(dirname(file), literal.text.replace(/\.tsx?$/, '.js')));
     if (literal.text.startsWith('.') && /\.tsx?$/.test(literal.text)) {
       edits.push({
         from: literal.getStart(ast),
@@ -60,7 +74,7 @@ function rewrite(file: string) {
   for (const { from, to, value } of edits.reverse())
     content = content.slice(0, from) + value + content.slice(to);
   if (edits.length) writeFileSync(file, content);
-  if (styles.length) writeFileSync(file + '.styles.json', JSON.stringify(styles));
+  if (!declaration) modules.set(file, { styles, imports });
 }
 
 function emit(directory: string) {
@@ -71,3 +85,48 @@ function emit(directory: string) {
   }
 }
 emit('dist');
+
+/** Publish the owning client Entry's styles from its local module graph. */
+for (const { directory, exports } of workspace.values()) {
+  for (const [name, target] of Object.entries(exports ?? {})) {
+    if (!name.endsWith('/client') || !target.includes('/browser/')) continue;
+    const entry = resolve('dist', directory, target.replace(/\.tsx?$/, '.js'));
+    const visited = new Set<string>();
+    const styles = new Set<string>();
+    function visit(file: string) {
+      if (visited.has(file)) return;
+      visited.add(file);
+      const module = modules.get(file);
+      if (!module) return;
+      for (const style of module.styles) styles.add(style);
+      for (const dependency of module.imports) visit(dependency);
+    }
+    visit(entry);
+    if (styles.size) writeFileSync(entry + '.styles.json', JSON.stringify([...styles]));
+  }
+}
+
+// Compile CSS Modules together so class names are unique across the client.
+if (cssModules.size)
+  await build({
+    entryPoints: [...cssModules].map((file) => ({ in: file, out: file.slice(0, -4) })),
+    outdir: 'dist',
+    format: 'esm',
+    bundle: true,
+    loader: { '.css': 'local-css' },
+    plugins: [
+      {
+        name: 'css-module-entry',
+        setup({ onResolve, onLoad }) {
+          onResolve({ filter: /\.module\.css$/ }, ({ path, kind }) =>
+            kind === 'entry-point' ? { path: resolve(path), namespace: 'css-module-entry' } : undefined,
+          );
+          onLoad({ filter: /.*/, namespace: 'css-module-entry' }, ({ path }) => ({
+            contents: 'export { default } from ' + JSON.stringify('./' + basename(path)) + ';',
+            resolveDir: dirname(path),
+            loader: 'js',
+          }));
+        },
+      },
+    ],
+  });

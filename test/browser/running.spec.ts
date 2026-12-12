@@ -543,13 +543,13 @@ test('terminal indicators acknowledge visible results, persist receipts, and ign
     const session = page.getByRole('button', { name: 'Complete unseen', exact: true });
     const indicator = session.locator('..').locator('.session-indicator');
     await expect(indicator).toHaveAccessibleName('Running');
-    await expect(indicator.locator('.ui-state-dot')).toHaveAttribute('data-state', 'ongoing');
+    await expect(indicator.locator('[data-state]')).toHaveAttribute('data-state', 'ongoing');
     await expect(page.locator('.message.assistant')).toContainText('Working on Complete unseen');
     await page.getByRole('button', { name: 'Settings', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Close settings' })).toBeVisible();
     finish();
     await expect(indicator).toHaveAccessibleName('Completed');
-    await expect(indicator.locator('.ui-state-dot')).toHaveAttribute('data-state', 'done');
+    await expect(indicator.locator('[data-state]')).toHaveAttribute('data-state', 'done');
     await page.getByRole('button', { name: 'Close settings' }).click();
     await expect(indicator).toHaveCount(0);
     await page.reload();
@@ -561,7 +561,7 @@ test('terminal indicators acknowledge visible results, persist receipts, and ign
     await page.getByRole('button', { name: 'New conversation', exact: true }).click();
     finish();
     await expect(indicator).toHaveAccessibleName('Failed');
-    await expect(indicator.locator('.ui-state-dot')).toHaveAttribute('data-state', 'error');
+    await expect(indicator.locator('[data-state]')).toHaveAttribute('data-state', 'error');
     await session.click();
     await expect(page.locator('.run-termination[data-state=failed]')).toBeVisible();
     await expect(indicator).toHaveCount(0);

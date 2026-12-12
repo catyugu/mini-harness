@@ -255,7 +255,7 @@ test('file tool cards replay mutations and refresh workspace views', async ({ pa
     .poll(() =>
       pathLabel.evaluate((label) => {
         const box = label.getBoundingClientRect();
-        const name = label.querySelector('.ui-path-name')!.getBoundingClientRect();
+        const name = label.querySelector('[data-path-name]')!.getBoundingClientRect();
         return name.left >= box.left && name.right <= box.right + 1;
       }),
     )
