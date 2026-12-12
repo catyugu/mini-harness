@@ -54,7 +54,7 @@ Run from the repository root.
 
 ## Active program
 
-The UI composition reduction program is running. Its goal, constraints, stage sequence and stop rule are fixed in [the charter](../../../notes/2026-12-11-ui-composition-reduction-charter.md). Read that note before touching a client UI package; it overrides a locally convenient reduction.
+The UI composition reduction program is paused after stage 3. Its goal, constraints and stop rule are fixed in [the charter](../../../notes/2026-12-11-ui-composition-reduction-charter.md). Read that note before touching a client UI package; it overrides a locally convenient reduction.
 
 ## Open decisions
 
