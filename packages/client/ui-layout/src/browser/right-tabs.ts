@@ -1,4 +1,4 @@
-import type { ComponentType } from 'react';
+import type { FunctionComponent } from 'react';
 import type { LocalizedText } from '@mini-harness/plugin-api/descriptor';
 import { Service, type Context } from 'mini-harness/cordis';
 import { createNotifier } from '@mini-harness/ui-runtime/observable';
@@ -331,13 +331,13 @@ export function createRightTabs(panelChanged: (focus: boolean) => void, ctx: Con
       const caller = Service.caller(this);
       const owner = caller.fiber;
       const { View, Title, ...metadata } = definition;
-      caller.miniSlots.register('panel.tab', View as ComponentType<RightTabViewProps<unknown>>, {
+      caller.miniSlots.register('panel.tab', View as FunctionComponent<RightTabViewProps<unknown>>, {
         key: type,
       });
       if (Title)
         caller.miniSlots.register(
           'panel.tab.title',
-          Title as ComponentType<RightTabTitleProps<unknown> & { signal: AbortSignal }>,
+          Title as FunctionComponent<RightTabTitleProps<unknown> & { signal: AbortSignal }>,
           { key: type },
         );
       types.set(type, metadata as Omit<RightTabType<unknown>, 'View' | 'Title'>);

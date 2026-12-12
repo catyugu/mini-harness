@@ -22,8 +22,7 @@ import type {
   SlotName,
   SlotOptions,
   SlotOutlet,
-  SlotOwnerProps,
-  SlotViewProps,
+  SlotRenderOwner,
 } from '@mini-harness/ui-slots/browser/api';
 import { SlotCore } from '@mini-harness/ui-slots/browser/core';
 import { bindView } from './bind.tsx';
@@ -40,7 +39,7 @@ export class SlotRegistry {
 
   readonly renderSlot: RenderSlot = <N extends SlotName>(
     name: N,
-    owner: Omit<SlotViewProps & SlotOwnerProps<N>, 'signal'>,
+    owner: SlotRenderOwner<N>,
     options?: RenderSlotOptions,
   ) =>
     createElement(Slot<SlotComponentPropsOf<N>>, {

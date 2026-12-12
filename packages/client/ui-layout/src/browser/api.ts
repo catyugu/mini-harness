@@ -1,4 +1,4 @@
-import type { ComponentType } from 'react';
+import type { ComponentType, FunctionComponent } from 'react';
 import type { LocalizedText } from '@mini-harness/plugin-api/descriptor';
 
 export interface RightTab<T> {
@@ -25,13 +25,13 @@ export interface RightTabTitleProps<T> {
 export interface RightTabType<T> {
   title(data: T): LocalizedText;
   /** The title seat may be replaced separately from the tab body. */
-  Title?: ComponentType<RightTabTitleProps<T> & { signal: AbortSignal }>;
+  Title?: FunctionComponent<RightTabTitleProps<T> & { signal: AbortSignal }>;
   /** Opt in to restoration. Return undefined for transient or invalid resources. */
   persistence?: {
     save(data: T): JsonValue | undefined;
     restore(data: JsonValue, scope: string): T | undefined;
   };
-  View: ComponentType<RightTabViewProps<T>>;
+  View: FunctionComponent<RightTabViewProps<T>>;
 }
 
 export interface RightPanelEntry {
