@@ -192,14 +192,7 @@ test('binds committed views, selects snapshots and inherits child slot lifetimes
       function Pending(): never {
         throw new Promise(() => {});
       }
-      root.render(
-        createElement(
-          Suspense,
-          { fallback: null },
-          boundRoot('A'),
-          createElement(Pending),
-        ),
-      );
+      root.render(createElement(Suspense, { fallback: null }, boundRoot('A'), createElement(Pending)));
       await settle();
       const abandonedAcquisitions = acquired.length;
       root.render(createElement(StrictMode, null, boundRoot('A')));
