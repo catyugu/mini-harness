@@ -171,7 +171,9 @@ test('workspace dependencies are acyclic and browser imports are browser-safe', 
       let area = segment;
       if (segment === 'index.ts') {
         if (client) area = 'browser';
-        else if (['@mini-harness/sending-mode', '@mini-harness/subagents', '@mini-harness/terminal'].includes(name))
+        else if (
+          ['@mini-harness/sending-mode', '@mini-harness/subagents', '@mini-harness/terminal'].includes(name)
+        )
           area = 'shared';
       }
       const dependencies = manifest.dependencies ?? {};
