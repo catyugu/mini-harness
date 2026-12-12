@@ -9,7 +9,7 @@ import {
   type CSSProperties,
   type ReactNode,
 } from 'react';
-import type { Context } from 'mini-harness/cordis';
+import type { Context } from '@catyugu/mini-harness/cordis';
 import type { ComposerCommand } from '@mini-harness/client-conversation/browser/composer-api';
 import type {} from '@mini-harness/client-conversation/browser/history-api';
 import type { TranslateNS } from '@mini-harness/ui-slots/browser/api';

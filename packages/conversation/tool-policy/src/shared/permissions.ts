@@ -9,7 +9,7 @@ export interface ConversationPermissions {
   set(sessionId: string, permission: ConversationPermission): void;
 }
 
-declare module 'mini-harness/cordis' {
+declare module '@catyugu/mini-harness/cordis' {
   interface Events {
     'conversation/permission-changed'(sessionId: string, effectiveMode: ConversationPermission): void;
   }

@@ -1,4 +1,4 @@
-import type { Fiber } from 'mini-harness/cordis';
+import type { Fiber } from '@catyugu/mini-harness/cordis';
 import { createNotifier, type Observable } from './observable.ts';
 
 export interface ResourceSnapshot<T> {

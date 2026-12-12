@@ -8,7 +8,7 @@ import type { ModelFailure } from '@mini-harness/llm/request';
 import type { Attachment, MessageOrigin } from '@mini-harness/input/message';
 import type { PluginRecord } from '@mini-harness/sessions/log-api';
 import type { HashedBytes } from '@mini-harness/platform/content-address';
-import type { Context } from 'mini-harness/cordis';
+import type { Context } from '@catyugu/mini-harness/cordis';
 import type { TaskContext, TaskHandle, TaskOptions } from '@mini-harness/tasks/api';
 import type {
   MessageMode,
@@ -119,7 +119,7 @@ export interface ConversationPort {
   cancelQueue(id: string, itemId?: string, signal?: AbortSignal): QueueEntry[];
 }
 
-declare module 'mini-harness/cordis' {
+declare module '@catyugu/mini-harness/cordis' {
   interface Context {
     harnessConversation: ConversationPort;
   }

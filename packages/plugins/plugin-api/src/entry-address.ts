@@ -1,4 +1,4 @@
-import type { Context, Fiber } from 'mini-harness/cordis';
+import type { Context, Fiber } from '@catyugu/mini-harness/cordis';
 import type { ScopeAddress } from './configuration.ts';
 
 export const scopeEntryPath = Symbol('mini-harness.scope-entry');

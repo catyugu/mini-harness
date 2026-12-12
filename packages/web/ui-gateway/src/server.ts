@@ -17,12 +17,12 @@ import { extname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import type { AddressInfo } from 'node:net';
-import type { Context } from 'mini-harness/cordis';
+import type { Context } from '@catyugu/mini-harness/cordis';
 import { errorStatus, HttpError, type GatewayRequest } from '@mini-harness/transport/routes';
 import { json } from '@mini-harness/transport/http';
 import { compiledBrowserPath, distribution, distributionManifest } from './browser-assets.ts';
 
-declare module 'mini-harness/cordis' {
+declare module '@catyugu/mini-harness/cordis' {
   interface Events {
     'web/theme'(): 'system' | 'light' | 'dark' | undefined;
   }
@@ -54,7 +54,10 @@ for (const area of ['packages', 'vendor']) {
   }
 }
 
-const { exports: publicModules } = JSON.parse(readFileSync(distributionManifest, 'utf8')) as {
+const { name: packageName, exports: publicModules } = JSON.parse(
+  readFileSync(distributionManifest, 'utf8'),
+) as {
+  name: string;
   exports: Record<string, string | { default: string }>;
 };
 const reactImports: Record<string, string> = JSON.parse(
@@ -65,7 +68,7 @@ const importMap = {
     ...Object.fromEntries(
       Object.entries(publicModules).flatMap(([name, target]) => {
         const path = (typeof target === 'string' ? target : target.default).slice(2);
-        return assets.has(path) ? [['mini-harness' + name.slice(1), '/' + path]] : [];
+        return assets.has(path) ? [[packageName + name.slice(1), '/' + path]] : [];
       }),
     ),
     ...reactImports,

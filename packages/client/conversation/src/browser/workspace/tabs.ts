@@ -1,4 +1,4 @@
-import type { Context } from 'mini-harness/cordis';
+import type { Context } from '@catyugu/mini-harness/cordis';
 
 export function syncWorkspaceTabs(ctx: Context) {
   const { miniSelection: selection, miniWorkspaces: workspaces, miniTabs: tabs } = ctx;

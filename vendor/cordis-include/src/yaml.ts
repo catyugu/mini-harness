@@ -1,5 +1,5 @@
 // Adapted from DSH vendor/include/src/index.ts (da0d9842537f4ce472691d53ad9467eaa5a0b0a8).
-import { isJsExpr } from 'mini-harness/cordis';
+import { isJsExpr } from '@catyugu/mini-harness/cordis';
 import { Scalar, parseDocument, stringify, type ScalarTag, type SchemaOptions } from 'yaml';
 import { stringifyString } from 'yaml/util';
 

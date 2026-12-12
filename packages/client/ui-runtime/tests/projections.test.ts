@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { Context, Service } from 'mini-harness/cordis';
+import { Context, Service } from '@catyugu/mini-harness/cordis';
 import { BrowserProjections } from '../src/browser/projections.ts';
 import { RemoteStore } from '../src/browser/remote-store.ts';
 

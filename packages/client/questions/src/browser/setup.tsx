@@ -1,6 +1,6 @@
 import css from './style.module.css';
 import { Button, ConfigField, SettingsForm } from '@mini-harness/ui-primitives';
-import type { Context } from 'mini-harness/cordis';
+import type { Context } from '@catyugu/mini-harness/cordis';
 import type {} from '@mini-harness/client-conversation/browser/composer-api';
 import type {} from '@mini-harness/client-conversation/browser/session-data';
 import type {} from '@mini-harness/client-conversation/browser/selection';

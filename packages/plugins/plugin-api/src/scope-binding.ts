@@ -5,7 +5,7 @@ import {
   type EntryComposition,
   type EntryOptions,
   type Plugin,
-} from 'mini-harness/cordis';
+} from '@catyugu/mini-harness/cordis';
 import { DomainError } from '@mini-harness/platform/errors';
 import { waitFor } from '@mini-harness/platform/wait';
 import type { ProfileScopes, ScopeAddress, ScopeBinding, ScopeResolver } from './configuration.ts';

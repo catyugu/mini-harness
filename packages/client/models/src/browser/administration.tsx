@@ -1,5 +1,5 @@
 import css from './style.module.css';
-import type { Context } from 'mini-harness/cordis';
+import type { Context } from '@catyugu/mini-harness/cordis';
 import { remoteCall } from '@mini-harness/ui-runtime/remote';
 import type { InputOf } from '@mini-harness/transport/endpoint';
 import { modelEndpoints } from '@mini-harness/models/endpoints';

@@ -6,7 +6,7 @@ import {
   type SessionLogPort,
   type SessionLogReader,
 } from './log-api.ts';
-import type { Context } from 'mini-harness/cordis';
+import type { Context } from '@catyugu/mini-harness/cordis';
 import { DomainError } from '@mini-harness/platform/errors';
 import { freezeJson } from '@mini-harness/platform/json';
 import type { Paths } from '@mini-harness/platform/runtime-paths';

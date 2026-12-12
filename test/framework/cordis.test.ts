@@ -9,9 +9,9 @@ import {
   pluginModule,
   type EntryOptions,
   type Plugin,
-} from 'mini-harness/cordis';
+} from '@catyugu/mini-harness/cordis';
 
-declare module 'mini-harness/cordis' {
+declare module '@catyugu/mini-harness/cordis' {
   interface Context {
     fixtureService: string;
   }

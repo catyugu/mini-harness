@@ -5,7 +5,7 @@ import { basename, dirname, extname, isAbsolute, join, relative, sep } from 'nod
 import { fileURLToPath } from 'node:url';
 import { readPluginPackage, resolveModule } from '@mini-harness/platform/modules';
 import type { BrowserBootstrap } from '@mini-harness/transport/client-bootstrap';
-import type { Context, EntryOptions, LoadedModule } from 'mini-harness/cordis';
+import type { Context, EntryOptions, LoadedModule } from '@catyugu/mini-harness/cordis';
 import { configurationFields } from '@mini-harness/plugin-api/config-schema';
 import { profileEntries } from '@mini-harness/plugin-api/configuration';
 
@@ -19,7 +19,7 @@ function localPath(url: string) {
   return join(realpathSync(dirname(path)), basename(path));
 }
 
-const baseProfile = localPath(import.meta.resolve('mini-harness/profiles/base.patch.yml'));
+const baseProfile = localPath(import.meta.resolve('@catyugu/mini-harness/profiles/base.patch.yml'));
 export const distribution = dirname(dirname(baseProfile));
 export const distributionManifest = join(distribution, 'package.json');
 export const compiledBrowserPath = /^packages\/(?:(?!src\/)[^/]+\/)+src\/(?:browser|shared)\//;

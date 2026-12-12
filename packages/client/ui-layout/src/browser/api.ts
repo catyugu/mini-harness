@@ -53,7 +53,7 @@ export interface ConfirmationOptions {
   confirmLabel?: LocalizedText;
 }
 
-declare module 'mini-harness/cordis' {
+declare module '@catyugu/mini-harness/cordis' {
   interface Events {
     'layout/tab-scope-changed'(): void;
   }

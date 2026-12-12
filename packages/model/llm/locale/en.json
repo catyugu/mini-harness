@@ -1,6 +1,6 @@
 {
   "meta": {
-    "mini-harness/plugins/llm": {
+    "@catyugu/mini-harness/plugins/llm": {
       "title": "Model runtime",
       "description": "Resolve model definitions and stream through their selected adapters"
     }

@@ -4,7 +4,7 @@ Process owns subprocess and native terminal creation, I/O and termination. Calle
 
 ## SDK
 
-Import [`mini-harness/process`](src/api.ts) and inject `harnessProcess`.
+Import [`@catyugu/mini-harness/process`](src/api.ts) and inject `harnessProcess`.
 
 - `start(command, signal?)` returns writable stdin, independent readable stdout and stderr, and `finished`. Consume both output streams concurrently and end stdin when input is complete. Direct executable and stream access also supports clients using stdio protocols.
 - When the provider supplies the optional `startTerminal(command, signal?)` capability, it returns a native PTY with one UTF-8 output stream, `size`, `write`, `terminate` and `finished`. Drain the output as the process runs. Write `\x03` to interrupt the foreground program. `write` returns false once the native terminal stopped accepting input, which also covers a process that exited before its output was consumed. The terminal size is fixed when it starts because the harness never resizes one, and `size` reports it to the consumer.

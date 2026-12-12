@@ -210,7 +210,7 @@ export function writeProviderConfiguration(home: string, configuration: FixtureP
       insert: [
         {
           id: 'provider-' + configuration.id,
-          name: 'mini-harness/plugins/model-provider',
+          name: '@catyugu/mini-harness/plugins/model-provider',
           config: configuration,
         },
       ],
@@ -249,7 +249,11 @@ export function createFixturePaths(mockUrl: string) {
     { id: 'conversation-title', disabled: true },
     {
       insert: [
-        { id: 'provider-local-mock', name: 'mini-harness/plugins/model-provider', config: configuration },
+        {
+          id: 'provider-local-mock',
+          name: '@catyugu/mini-harness/plugins/model-provider',
+          config: configuration,
+        },
       ],
     },
     { id: 'recent-model', config: { model: { provider: 'local-mock', id: 'mock-model' } } },
@@ -262,7 +266,10 @@ export function createFixturePaths(mockUrl: string) {
       type: 'module',
       miniHarness: {
         profile: {
-          bundles: ['mini-harness/profiles/base.patch.yml', 'mini-harness/profiles/' + name + '.patch.yml'],
+          bundles: [
+            '@catyugu/mini-harness/profiles/base.patch.yml',
+            '@catyugu/mini-harness/profiles/' + name + '.patch.yml',
+          ],
           detached: name === 'web',
         },
       },

@@ -9,7 +9,7 @@ export interface LaunchOptions {
   interactive: boolean;
 }
 
-declare module 'mini-harness/cordis' {
+declare module '@catyugu/mini-harness/cordis' {
   interface Context {
     harnessLaunch: LaunchOptions;
   }

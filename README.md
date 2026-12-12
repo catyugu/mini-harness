@@ -4,14 +4,18 @@ A minimal local Web harness with a native Agent, shipped as one npm package. App
 
 ## Start
 
+Public alpha: the SDK, configuration and stored data formats may change incompatibly before 1.0. Windows and Linux are covered by CI; macOS is not yet verified.
+
 Requires Node.js 22.19 or later.
 
 ```sh
-npm install -g mini-harness
+npm install -g @catyugu/mini-harness@alpha
 mini-harness --detached
 ```
 
 Configure a provider in Settings → Model, register a workspace and start a conversation. Each provider is an independently managed plugin Entry. Settings → General offers English and Chinese; the language preference is shared through the Harness Home patch. The detached command prints the local URL. See the [user guide](docs/user/getting-started.md) for installation, process controls, tools, skills, permissions and conversation management.
+
+**Security:** mini-harness runs locally without a sandbox. Shell commands and trusted plugins have the operating-system permissions of your account. Review the [security model](SECURITY.md) before using it with sensitive files or credentials.
 
 ## Documentation
 

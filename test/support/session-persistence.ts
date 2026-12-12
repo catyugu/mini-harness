@@ -1,4 +1,4 @@
-import type { Plugin } from 'mini-harness/cordis';
+import type { Plugin } from '@catyugu/mini-harness/cordis';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';

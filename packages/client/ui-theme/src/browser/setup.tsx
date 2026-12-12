@@ -5,7 +5,7 @@ import { useEffect } from 'react';
 import css from './settings.module.css';
 import { clientConfig, SettingsFormModel, settingsTextField } from '@mini-harness/ui-runtime/config';
 import { ConfigSchema } from '../shared/config.ts';
-import type { Context } from 'mini-harness/cordis';
+import type { Context } from '@catyugu/mini-harness/cordis';
 import { en, zh } from './locale.ts';
 
 function setup(ctx: Context) {

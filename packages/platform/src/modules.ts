@@ -6,7 +6,7 @@ import { pathToFileURL } from 'node:url';
 /** Use Node's ESM package exports and the declaring file's package environment. */
 export function resolveModule(name: string, source?: string) {
   const specifier = isAbsolute(name) ? pathToFileURL(name).href : name;
-  if (!source || specifier.startsWith('mini-harness/')) return import.meta.resolve(specifier);
+  if (!source || specifier.startsWith('@catyugu/mini-harness/')) return import.meta.resolve(specifier);
   const parentURL = pathToFileURL(source).href;
   const hook = registerHooks({
     resolve(request, context, next) {
@@ -28,7 +28,7 @@ export function bindSdk() {
     resolve(name, context, next) {
       return next(
         name,
-        name.startsWith('mini-harness/') ? { ...context, parentURL: import.meta.url } : context,
+        name.startsWith('@catyugu/mini-harness/') ? { ...context, parentURL: import.meta.url } : context,
       );
     },
   });

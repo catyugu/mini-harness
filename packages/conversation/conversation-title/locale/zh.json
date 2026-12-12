@@ -1,10 +1,10 @@
 {
   "meta": {
-    "mini-harness/plugins/conversation-title": {
+    "@catyugu/mini-harness/plugins/conversation-title": {
       "title": "智能对话标题",
       "description": "使用对话模型，根据首条用户消息生成简短标题。"
     },
-    "mini-harness/plugins/default-conversation-title": {
+    "@catyugu/mini-harness/plugins/default-conversation-title": {
       "title": "对话标题",
       "description": "使用首条用户输入命名对话。"
     }

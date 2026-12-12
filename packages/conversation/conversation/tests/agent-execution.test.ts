@@ -55,17 +55,17 @@ async function fixture(
 ) {
   const { root, paths } = createFixturePaths('http://127.0.0.1:1/v1');
   const app = await startTestProfile(paths, 'execution', [
-    { id: 'profile-scopes', name: 'mini-harness/plugins/profile-scopes' },
-    { id: 'workspaces', name: 'mini-harness/plugins/workspaces' },
-    { id: 'session-fs', name: 'mini-harness/plugins/session-fs' },
-    { id: 'sessions', name: 'mini-harness/plugins/sessions' },
-    { id: 'tasks', name: 'mini-harness/plugins/tasks' },
-    { id: 'tools', name: 'mini-harness/plugins/tools' },
-    { id: 'tool-policy', name: 'mini-harness/plugins/tool-policy' },
-    { id: 'llm', name: 'mini-harness/plugins/llm' },
-    { id: 'model-selection', name: 'mini-harness/plugins/model-selection' },
-    { id: 'model-audit', name: 'mini-harness/plugins/model-audit' },
-    { id: 'agent', name: 'mini-harness/plugins/agent', config: { maxTurns: 8 } },
+    { id: 'profile-scopes', name: '@catyugu/mini-harness/plugins/profile-scopes' },
+    { id: 'workspaces', name: '@catyugu/mini-harness/plugins/workspaces' },
+    { id: 'session-fs', name: '@catyugu/mini-harness/plugins/session-fs' },
+    { id: 'sessions', name: '@catyugu/mini-harness/plugins/sessions' },
+    { id: 'tasks', name: '@catyugu/mini-harness/plugins/tasks' },
+    { id: 'tools', name: '@catyugu/mini-harness/plugins/tools' },
+    { id: 'tool-policy', name: '@catyugu/mini-harness/plugins/tool-policy' },
+    { id: 'llm', name: '@catyugu/mini-harness/plugins/llm' },
+    { id: 'model-selection', name: '@catyugu/mini-harness/plugins/model-selection' },
+    { id: 'model-audit', name: '@catyugu/mini-harness/plugins/model-audit' },
+    { id: 'agent', name: '@catyugu/mini-harness/plugins/agent', config: { maxTurns: 8 } },
   ]);
   t.after(async () => {
     await app.close();

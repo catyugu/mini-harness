@@ -1,7 +1,7 @@
 import { DomainError } from '@mini-harness/platform/errors';
 import { entryAddress } from '@mini-harness/plugin-api/entry-address';
 import { profileEntries, type ProfileEntry } from '@mini-harness/plugin-api/configuration';
-import { isJsExpr, type Context } from 'mini-harness/cordis';
+import { isJsExpr, type Context } from '@catyugu/mini-harness/cordis';
 import type { CatalogProvider, ProviderAdministrationPort } from './provider-api.ts';
 import type { PiModels } from './pi-adapter.ts';
 import { definition, providerDetails, type Provider } from './provider.ts';
@@ -60,7 +60,7 @@ export class ProviderAdministration implements ProviderAdministrationPort {
         if (!entry.disabled && Array.isArray(entry.config)) yield* this.disabled(entry.config, entryId + '/');
         continue;
       }
-      if (!entry.disabled || entry.name !== 'mini-harness/plugins/model-provider') continue;
+      if (!entry.disabled || entry.name !== '@catyugu/mini-harness/plugins/model-provider') continue;
       try {
         const config = parseProvider(entry.config);
         if (!this.pi.templates.has(config.id)) continue;
@@ -136,7 +136,11 @@ export class ProviderAdministration implements ProviderAdministrationPort {
       });
       this.pi.create(config);
       await this.ctx.harnessProfile.update(
-        [{ insert: [{ id: 'provider-' + id, name: 'mini-harness/plugins/model-provider', config }] }],
+        [
+          {
+            insert: [{ id: 'provider-' + id, name: '@catyugu/mini-harness/plugins/model-provider', config }],
+          },
+        ],
         signal,
       );
     } else {
@@ -187,7 +191,10 @@ export class ProviderAdministration implements ProviderAdministrationPort {
         () =>
           [...this.entries.values()].some(({ provider }) => provider.catalog.id === id) ||
           profileEntries(this.ctx.harnessProfile.settings.plugins).some(({ declaration }) => {
-            if (declaration.id === current.id || declaration.name !== 'mini-harness/plugins/model-provider')
+            if (
+              declaration.id === current.id ||
+              declaration.name !== '@catyugu/mini-harness/plugins/model-provider'
+            )
               return false;
             const config = record(declaration.config);
             return config?.id === id || isJsExpr(declaration.config) || isJsExpr(config?.id);

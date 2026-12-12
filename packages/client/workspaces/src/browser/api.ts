@@ -15,7 +15,7 @@ export interface WorkspacesData {
   browse(path: string, signal: AbortSignal): Promise<DirectoryListing>;
 }
 
-declare module 'mini-harness/cordis' {
+declare module '@catyugu/mini-harness/cordis' {
   interface Context {
     miniWorkspaces: WorkspacesData;
   }

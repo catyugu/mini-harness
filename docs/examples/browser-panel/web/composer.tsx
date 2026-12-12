@@ -1,7 +1,7 @@
-import type { Context } from 'mini-harness/cordis';
-import type { ComposerDraft } from 'mini-harness/conversation/composer';
-import { Button } from 'mini-harness/ui-primitives';
-import type { SlotViewProps, SnapshotSelector, PropsLocale } from 'mini-harness/ui-slots';
+import type { Context } from '@catyugu/mini-harness/cordis';
+import type { ComposerDraft } from '@catyugu/mini-harness/conversation/composer';
+import { Button } from '@catyugu/mini-harness/ui-primitives';
+import type { SlotViewProps, SnapshotSelector, PropsLocale } from '@catyugu/mini-harness/ui-slots';
 
 export function replaceComposer(ctx: Context) {
   const model = ctx.miniComposer;

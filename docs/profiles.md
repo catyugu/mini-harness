@@ -24,7 +24,10 @@ A custom Profile manifest can declare:
   "type": "module",
   "miniHarness": {
     "profile": {
-      "bundles": ["mini-harness/profiles/base.patch.yml", "mini-harness/profiles/web.patch.yml"],
+      "bundles": [
+        "@catyugu/mini-harness/profiles/base.patch.yml",
+        "@catyugu/mini-harness/profiles/web.patch.yml"
+      ],
       "detached": true
     }
   }

@@ -4,18 +4,18 @@ This standalone TypeScript plugin records progress in the active conversation br
 
 ## Build and activate
 
-Copy this directory into an independent project named `task-notes`. Its [`package.json`](package.json) declares the `mini-harness` peer dependency, entry exports and TypeScript build. Install dependencies and compile both entry points.
+Copy this directory into an independent project named `task-notes`. Its [`package.json`](package.json) declares the `@catyugu/mini-harness` peer dependency, entry exports and TypeScript build. Install `@catyugu/mini-harness@alpha` globally as described in the [user guide](../../user/getting-started.md), then install dependencies and compile both entry points.
 
 ```sh
 npm install
 npm run build
-npx mini-harness docs-task-notes --from-default-profile web --dump-config
+mini-harness docs-task-notes --from-default-profile web --dump-config
 ```
 
 Use a fresh Profile name because `--from-default-profile` replaces the selected directory. Install the compiled package into that Profile:
 
 ```sh
-npx mini-harness plugin --profile docs-task-notes add /absolute/path/to/task-notes
+mini-harness plugin --profile docs-task-notes add /absolute/path/to/task-notes
 ```
 
 Add this insert patch to `~/.mini-harness/profiles/docs-task-notes/cordis.patch.yml`:
@@ -26,7 +26,7 @@ Add this insert patch to `~/.mini-harness/profiles/docs-task-notes/cordis.patch.
       name: mini-harness-task-notes
 ```
 
-Keep the Entry ID `task-notes` for this example because its server records use that explicit owner. Start with `npx mini-harness --profile docs-task-notes`. Configure a tool-capable model, send a parent conversation message, and ask it to save a task note. Change **Task note label** under Settings → Task notes; new notes use the accepted label. A blank label is rejected.
+Keep the Entry ID `task-notes` for this example because its server records use that explicit owner. Start with `mini-harness --profile docs-task-notes`. Configure a tool-capable model, send a parent conversation message, and ask it to save a task note. Change **Task note label** under Settings → Task notes; new notes use the accepted label. A blank label is rejected.
 
 ## Try the server capabilities
 
@@ -41,7 +41,7 @@ These authenticated endpoints are relative to `/api/extensions/task-notes`. [Tra
 
 The follow-up route passes its request signal to Tasks. Closing that request ends the wait. The child Run continues in its own conversation. The [child-run cookbook](../../cookbook/adding-a-subagent-provider.md) explains how to select the required lifetime.
 
-Disable the plugin to release its tool, routes and browser contributions. Previously committed records remain in the conversation; the history view falls back to their saved display metadata after the custom renderer is removed. Stop the example with `npx mini-harness stop`.
+Disable the plugin to release its tool, routes and browser contributions. Previously committed records remain in the conversation; the history view falls back to their saved display metadata after the custom renderer is removed. Stop the example with `mini-harness stop`.
 
 ## Read the implementation
 

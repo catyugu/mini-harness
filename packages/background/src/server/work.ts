@@ -1,4 +1,4 @@
-import type { Context } from 'mini-harness/cordis';
+import type { Context } from '@catyugu/mini-harness/cordis';
 import type { ConversationPort } from '@mini-harness/conversation/api';
 import type { PluginRecordQuery, SessionLogPort } from '@mini-harness/sessions/records';
 import { DomainError } from '@mini-harness/platform/errors';
@@ -248,7 +248,7 @@ function projectResult({ content, summary, state, displayDetails }: ToolResult) 
   };
 }
 
-declare module 'mini-harness/cordis' {
+declare module '@catyugu/mini-harness/cordis' {
   interface Context {
     harnessBackground: Pick<Background, 'list' | 'output' | 'cancel'>;
   }

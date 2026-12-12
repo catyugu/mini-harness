@@ -1,10 +1,10 @@
 {
   "meta": {
-    "mini-harness/plugins/context-management": {
+    "@catyugu/mini-harness/plugins/context-management": {
       "title": "Context Management",
       "description": "Prepare model context, compact history and track conversation usage"
     },
-    "mini-harness/plugins/context-management-web": {
+    "@catyugu/mini-harness/plugins/context-management-web": {
       "title": "Context management API",
       "description": "Expose context inspection, configuration and compaction."
     }

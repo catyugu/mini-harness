@@ -1,6 +1,6 @@
 import { ConfigSchema, endpoints } from './shared.ts';
-import type { Context } from 'mini-harness/cordis';
-import { defineConfig } from 'mini-harness/configuration';
+import type { Context } from '@catyugu/mini-harness/cordis';
+import { defineConfig } from '@catyugu/mini-harness/configuration';
 export const provide = ['taskNotes'];
 export const inject = [
   'harnessSessions',
@@ -14,15 +14,15 @@ export const inject = [
   'harnessModels',
   'harnessProfileScopes',
 ];
-import { HttpError } from 'mini-harness/transport';
-import type { Sessions, SessionRecords } from 'mini-harness/sessions';
-import type { ConversationPort } from 'mini-harness/conversation';
-import type { PluginData, PluginSecrets } from 'mini-harness/plugin-data';
-import type { PromptPort } from 'mini-harness/agent/prompt';
-import type { ToolDefinition } from 'mini-harness/tools';
-import type { ModelCatalogPort } from 'mini-harness/llm';
-import type { RoutePort } from 'mini-harness/transport';
-declare module 'mini-harness/cordis' {
+import { HttpError } from '@catyugu/mini-harness/transport';
+import type { Sessions, SessionRecords } from '@catyugu/mini-harness/sessions';
+import type { ConversationPort } from '@catyugu/mini-harness/conversation';
+import type { PluginData, PluginSecrets } from '@catyugu/mini-harness/plugin-data';
+import type { PromptPort } from '@catyugu/mini-harness/agent/prompt';
+import type { ToolDefinition } from '@catyugu/mini-harness/tools';
+import type { ModelCatalogPort } from '@catyugu/mini-harness/llm';
+import type { RoutePort } from '@catyugu/mini-harness/transport';
+declare module '@catyugu/mini-harness/cordis' {
   interface Context {
     taskNotes: { label(): string };
   }

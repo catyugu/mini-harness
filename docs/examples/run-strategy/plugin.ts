@@ -1,6 +1,6 @@
-import type { Context } from 'mini-harness/cordis';
-import type { Sessions } from 'mini-harness/sessions';
-import type { RunExecution } from 'mini-harness/conversation/strategy';
+import type { Context } from '@catyugu/mini-harness/cordis';
+import type { Sessions } from '@catyugu/mini-harness/sessions';
+import type { RunExecution } from '@catyugu/mini-harness/conversation/strategy';
 
 export const inject = ['harnessSessions'];
 export const provide = ['harnessRunExecution'];

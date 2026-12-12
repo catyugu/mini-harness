@@ -1,6 +1,6 @@
 {
   "meta": {
-    "mini-harness/plugins/tasks": {
+    "@catyugu/mini-harness/plugins/tasks": {
       "title": "任务运行时",
       "description": "管理异步任务及其生命周期。"
     }

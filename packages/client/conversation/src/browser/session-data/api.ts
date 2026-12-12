@@ -63,7 +63,7 @@ export interface ClientSessions {
   export(ids: string[], signal: AbortSignal): Promise<Blob>;
 }
 
-declare module 'mini-harness/cordis' {
+declare module '@catyugu/mini-harness/cordis' {
   interface Context {
     miniSessions: ClientSessions;
   }

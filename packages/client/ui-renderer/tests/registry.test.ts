@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Context, Service } from 'mini-harness/cordis';
+import { Context, Service } from '@catyugu/mini-harness/cordis';
 import { SlotRegistry } from '../src/browser/renderer.ts';
 
 function ViewA() {

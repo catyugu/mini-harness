@@ -1,6 +1,6 @@
 import { ConfigSchema } from './shared/config.ts';
 import { randomUUID } from 'node:crypto';
-import type { Context, Plugin } from 'mini-harness/cordis';
+import type { Context, Plugin } from '@catyugu/mini-harness/cordis';
 import { defineConfig } from '@mini-harness/plugin-api/configuration';
 import { DomainError } from '@mini-harness/platform/errors';
 import { ToolDenied } from '@mini-harness/tools/api';

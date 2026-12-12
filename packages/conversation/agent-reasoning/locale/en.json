@@ -1,6 +1,6 @@
 {
   "meta": {
-    "mini-harness/plugins/agent-reasoning": {
+    "@catyugu/mini-harness/plugins/agent-reasoning": {
       "title": "Agent reasoning",
       "description": "Record reasoning returned by the model in conversation history."
     }

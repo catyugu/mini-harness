@@ -1,6 +1,6 @@
 import { questionEndpoints as endpoints } from '../shared/endpoints.ts';
 import type { InputOf } from '@mini-harness/transport/endpoint';
-import type { Context } from 'mini-harness/cordis';
+import type { Context } from '@catyugu/mini-harness/cordis';
 import { sessionEvent } from '@mini-harness/conversation/api';
 import type {} from '@mini-harness/transport/routes';
 import { DomainError } from '@mini-harness/platform/errors';

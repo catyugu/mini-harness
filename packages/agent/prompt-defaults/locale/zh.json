@@ -1,6 +1,6 @@
 {
   "meta": {
-    "mini-harness/plugins/prompt-defaults": {
+    "@catyugu/mini-harness/plugins/prompt-defaults": {
       "title": "默认提示词",
       "description": "将内置指引、工具指引以及用户和工作区说明加入智能体提示词。"
     }

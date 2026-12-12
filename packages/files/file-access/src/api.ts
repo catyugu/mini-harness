@@ -30,7 +30,7 @@ export interface FileView extends FileReader {
   stat(path: string): Promise<Stats>;
 }
 
-declare module 'mini-harness/cordis' {
+declare module '@catyugu/mini-harness/cordis' {
   interface Context {
     harnessFileAccess: FileAccessPort;
   }

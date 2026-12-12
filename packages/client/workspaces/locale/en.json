@@ -1,6 +1,6 @@
 {
   "meta": {
-    "mini-harness/plugins/ui-workspaces": {
+    "@catyugu/mini-harness/plugins/ui-workspaces": {
       "title": "Workspace UI",
       "description": "Expose workspace navigation and management to the browser."
     }

@@ -5,7 +5,7 @@ SlotCore owns declarations, registrations, cell selection and revocation without
 Register the component directly, with options first. `miniSlots.inject(name, effect)` installs an effect for each lifetime of the named declaration. It runs synchronously when the declaration already exists; withdrawing that declaration disposes the effect, and redeclaring it installs a fresh effect. The calling plugin owns both pending and installed effects.
 
 ```tsx
-import type { Context } from 'mini-harness/cordis';
+import type { Context } from '@catyugu/mini-harness/cordis';
 
 export const inject = ['miniSlots'];
 export function apply(ctx: Context) {

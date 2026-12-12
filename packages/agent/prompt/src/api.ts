@@ -1,4 +1,4 @@
-import type { Context } from 'mini-harness/cordis';
+import type { Context } from '@catyugu/mini-harness/cordis';
 
 export interface PromptContext {
   readonly signal: AbortSignal;
@@ -20,7 +20,7 @@ export interface PromptPort {
   register(section: PromptSection, provider?: Context): () => void;
 }
 
-declare module 'mini-harness/cordis' {
+declare module '@catyugu/mini-harness/cordis' {
   interface Context {
     harnessPrompt: PromptPort;
   }

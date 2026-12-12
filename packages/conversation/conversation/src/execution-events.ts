@@ -1,4 +1,4 @@
-import type { Context } from 'mini-harness/cordis';
+import type { Context } from '@catyugu/mini-harness/cordis';
 import type { AgentEvent } from '@mini-harness/agent/api';
 import type { ModelFailure } from '@mini-harness/llm/request';
 import type { RecordPresentation, RecordPublisher } from '@mini-harness/sessions/display-record';
@@ -72,7 +72,7 @@ export type ToolActivity =
   | { type: 'progress'; call: ToolCallPart; content?: NativeToolMessage['content'] }
   | { type: 'output'; callId: string; text: string; channel: string };
 
-declare module 'mini-harness/cordis' {
+declare module '@catyugu/mini-harness/cordis' {
   interface Events {
     /** Synchronous observer; presentations belong to the committed assistant message. */
     'runs/agent-event'(event: AgentEvent, sink: RecordPublisher): readonly RecordPresentation[] | void;

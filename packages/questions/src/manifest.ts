@@ -1,5 +1,5 @@
 import { ConfigSchema } from './shared/config.ts';
-import type { Plugin } from 'mini-harness/cordis';
+import type { Plugin } from '@catyugu/mini-harness/cordis';
 import { defineConfig } from '@mini-harness/plugin-api/configuration';
 import { setupQuestions } from './server/questions.ts';
 

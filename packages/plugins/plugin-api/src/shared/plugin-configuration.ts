@@ -1,4 +1,4 @@
-import type { Context, Fiber } from 'mini-harness/cordis';
+import type { Context, Fiber } from '@catyugu/mini-harness/cordis';
 export function entryFiber(ctx: Context) {
   for (let fiber = ctx.fiber; fiber.runtime; fiber = fiber.parent.fiber) {
     if (fiber.entry) return fiber;

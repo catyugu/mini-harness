@@ -1,4 +1,4 @@
-import type { Context } from 'mini-harness/cordis';
+import type { Context } from '@catyugu/mini-harness/cordis';
 import type { PromptSection } from '@mini-harness/prompt/api';
 import type { InputContext } from '@mini-harness/conversation/execution-events';
 import type { Sessions } from '@mini-harness/sessions/records';
@@ -56,7 +56,7 @@ export function setup(ctx: Context) {
   });
 }
 
-declare module 'mini-harness/cordis' {
+declare module '@catyugu/mini-harness/cordis' {
   interface Context {
     harnessSkills: Pick<SkillLoader, 'list'>;
   }

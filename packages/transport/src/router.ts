@@ -1,4 +1,4 @@
-import { Service } from 'mini-harness/cordis';
+import { Service } from '@catyugu/mini-harness/cordis';
 import { METHODS, type IncomingMessage, type ServerResponse } from 'node:http';
 import { RequestWork } from './request-work.ts';
 import { HttpError, HttpReply, type EndpointHandler, type RouteHandler, type RoutePort } from './routes.ts';

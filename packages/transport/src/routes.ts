@@ -68,7 +68,7 @@ export interface RoutePort {
   has(method: string, path: string): boolean;
   dispatch(req: IncomingMessage, res: ServerResponse, url: URL): Promise<void> | undefined;
 }
-declare module 'mini-harness/cordis' {
+declare module '@catyugu/mini-harness/cordis' {
   interface Context {
     harnessRoutes: RoutePort;
   }
@@ -92,7 +92,7 @@ export interface NetworkPort {
   forward(request: IncomingMessage, response: ServerResponse, access: GatewayRequest): Promise<void>;
 }
 
-declare module 'mini-harness/cordis' {
+declare module '@catyugu/mini-harness/cordis' {
   interface Context {
     harnessNetwork: NetworkPort;
   }
@@ -110,7 +110,7 @@ export interface UpgradePort {
   close(): void;
 }
 
-declare module 'mini-harness/cordis' {
+declare module '@catyugu/mini-harness/cordis' {
   interface Context {
     harnessUpgrades: UpgradePort;
   }

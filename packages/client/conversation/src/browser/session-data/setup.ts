@@ -2,7 +2,7 @@ import { api } from '@mini-harness/ui-runtime/http';
 import { remoteCall } from '@mini-harness/ui-runtime/remote';
 import { sessionEndpoints } from '@mini-harness/sessions/endpoints';
 import { conversationEndpoints } from '@mini-harness/conversation/endpoints';
-import type { Context } from 'mini-harness/cordis';
+import type { Context } from '@catyugu/mini-harness/cordis';
 import type { SessionSummary } from '@mini-harness/conversation/stream';
 import type { ClientSessions } from './api.ts';
 import { createSession } from './model.ts';

@@ -1,5 +1,5 @@
 import { scopeComposition } from '../support/profile.ts';
-import type { Context } from 'mini-harness/cordis';
+import type { Context } from '@catyugu/mini-harness/cordis';
 import { runTool } from '@mini-harness/tools/execution';
 import { seedInboxPause, sendRun, toolJson, toolRecords } from '../support/runs.ts';
 import { expectPresent } from '../support/required.ts';

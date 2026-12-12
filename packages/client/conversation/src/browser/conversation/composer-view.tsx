@@ -8,7 +8,7 @@ import type {
   InjectFace,
   PropsRenderSlots,
 } from '@mini-harness/ui-slots/browser/api';
-import type { Context } from 'mini-harness/cordis';
+import type { Context } from '@catyugu/mini-harness/cordis';
 import { createComposer, emptySuggestions, type Suggestions } from './composer.ts';
 import { isRunning } from '@mini-harness/conversation/stream';
 import { decodedSize } from '@mini-harness/input/attachment';

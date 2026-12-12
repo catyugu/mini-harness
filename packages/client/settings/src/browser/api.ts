@@ -4,7 +4,7 @@ interface SectionOwner {
   close(): void;
 }
 
-declare module 'mini-harness/cordis' {
+declare module '@catyugu/mini-harness/cordis' {
   interface Context {
     miniSettings: {
       open(sectionId?: string): void;

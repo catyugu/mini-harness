@@ -24,7 +24,7 @@ export interface ApprovalService {
   decide(id: string, choice: unknown): void;
 }
 
-declare module 'mini-harness/cordis' {
+declare module '@catyugu/mini-harness/cordis' {
   interface Context {
     harnessApprovals: ApprovalService;
   }

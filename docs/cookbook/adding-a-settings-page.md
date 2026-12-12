@@ -4,13 +4,13 @@ Use one shared object schema for Host validation, public-field declaration and t
 
 ## 1. Declare public configuration
 
-The [Task notes shared schema](../examples/task-notes/shared.ts) wraps a TypeBox object with `publicConfigSchema` from `mini-harness/config-schema`. The Host passes that object to `defineConfig` from `mini-harness/configuration`; its optional refinement enforces semantic rules. The helper marks properties as public and editable. Annotate fields individually when only part of the Config is public or writable. Keep credentials private.
+The [Task notes shared schema](../examples/task-notes/shared.ts) wraps a TypeBox object with `publicConfigSchema` from `@catyugu/mini-harness/config-schema`. The Host passes that object to `defineConfig` from `@catyugu/mini-harness/configuration`; its optional refinement enforces semantic rules. The helper marks properties as public and editable. Annotate fields individually when only part of the Config is public or writable. Keep credentials private.
 
 Host `apply(ctx, config)` receives the validated native value. An in-place Host update handler may read `ctx.fiber.effectiveConfig`. The Client obtains a mirror of public values by Entry identity, not by receiving another Config argument.
 
 ## 2. Bind the view
 
-In Client setup call `clientConfig(ctx, ConfigSchema)` from `mini-harness/ui-runtime/config`. Use the explicit `entryId` and `target` arguments when editing another declared owner or Harness Home. The returned form exposes current/inherited values, authored override, version, editability and a read-only reason.
+In Client setup call `clientConfig(ctx, ConfigSchema)` from `@catyugu/mini-harness/ui-runtime/config`. Use the explicit `entryId` and `target` arguments when editing another declared owner or Harness Home. The returned form exposes current/inherited values, authored override, version, editability and a read-only reason.
 
 Create one `SettingsFormModel(config, fieldSpecs, ctx.fiber.signal)` in plugin setup and pass it through the registration’s `store` share. Each field spec names a field and formats/parses its draft text; `settingsNumberField` and `settingsTextField` cover ordinary numeric and text fields. The component receives `useStore(selector)`, `actions`, and locale helpers. Register a page in `settings.section` with `{ id, label: { en, zh }, metadata: { icon }, order }`, an additive General preference in `settings.general.item` with a stable `id`, or an Entry detail in `settings.plugin` with `key: config.id`. Use the outlet’s `miniSlots.inject` scope when its owner is optional.
 

@@ -1,11 +1,11 @@
 {
   "meta": {
-    "mini-harness/plugins/approval": {
+    "@catyugu/mini-harness/plugins/approval": {
       "title": "Approval",
       "description": "Confirm dangerous commands and interactive terminals. Disabling this plugin removes approval prompts.",
       "icon": "shield"
     },
-    "mini-harness/plugins/approval-web": {
+    "@catyugu/mini-harness/plugins/approval-web": {
       "title": "Approval API",
       "description": "Expose pending requests, decisions and conversation approval mode.",
       "icon": "shield"

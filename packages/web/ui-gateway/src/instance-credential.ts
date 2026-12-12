@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { join } from 'node:path';
-import type { Context, Plugin } from 'mini-harness/cordis';
+import type { Context, Plugin } from '@catyugu/mini-harness/cordis';
 import { readLocalSecret, writeLocalSecret } from '@mini-harness/platform/local-secret';
 
 const authentication: Plugin.Object = {
@@ -33,7 +33,7 @@ function newToken() {
 
 export default authentication;
 
-declare module 'mini-harness/cordis' {
+declare module '@catyugu/mini-harness/cordis' {
   interface Context {
     harnessWebToken(reset?: boolean): string;
   }

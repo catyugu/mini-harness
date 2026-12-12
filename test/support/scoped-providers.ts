@@ -2,7 +2,7 @@ import * as fs from 'node:fs/promises';
 import type { Stats, BigIntStats } from 'node:fs';
 import { basename } from 'node:path';
 import { PassThrough, Readable } from 'node:stream';
-import type { Context } from 'mini-harness/cordis';
+import type { Context } from '@catyugu/mini-harness/cordis';
 
 /** Map one logical file to fixture bytes, retaining ordinary filesystem operations otherwise. */
 export function fileProvider(name: string, backingFile: string): Context['harnessFileAccess'] {

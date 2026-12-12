@@ -1,10 +1,10 @@
 {
   "meta": {
-    "mini-harness/plugins/tool-executor": {
+    "@catyugu/mini-harness/plugins/tool-executor": {
       "title": "Tool execution",
       "description": "Invoke resolved tools and manage their execution results."
     },
-    "mini-harness/plugins/tools": {
+    "@catyugu/mini-harness/plugins/tools": {
       "title": "Tool registry",
       "description": "Register and resolve scoped tools."
     }

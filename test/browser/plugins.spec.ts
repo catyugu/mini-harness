@@ -19,7 +19,7 @@ test('settings sections remain independent of the plugin catalog and release ina
         `
 export const inject = ['miniSlots', 'miniSettings', 'locale'];
 import { jsx, jsxs } from 'react/jsx-runtime';
-import * as ui from 'mini-harness/ui-primitives';
+import * as ui from '@catyugu/mini-harness/ui-primitives';
 export function apply(ctx) {
   ctx.locale.register('example', {
     en: { open: 'Open example settings', displayName: 'Display name', translate: 'Translate section' },
@@ -101,7 +101,7 @@ export function apply(ctx) {
   expect(catalog.get('session-helper')?.state).toBe('disabled');
   expect(catalog.get('ui-example-group/ui-example')).toMatchObject({ title: 'Ui Example', description: '' });
   for (const plugin of plugins.filter(({ external }) => !external))
-    expect(english(plugin.description)).not.toMatch(/^\s*$|^mini-harness\//);
+    expect(english(plugin.description)).not.toMatch(/^\s*$|^@catyugu\/mini-harness\//);
 
   const occurrences = () =>
     page.evaluate(() => Reflect.get(globalThis, '__settingsOccurrences') as Record<string, number>);
@@ -178,7 +178,7 @@ test('a failed browser plugin reports the saved state and can be retried', async
       writeFileSync(
         join(folder, 'plugin.mjs'),
         `
-import { defineConfig } from 'mini-harness/configuration';
+import { defineConfig } from '@catyugu/mini-harness/configuration';
 import { readFileSync } from 'node:fs';
 export const Config = defineConfig(JSON.parse(readFileSync(new URL('./schema.json', import.meta.url), 'utf8')));
 export function apply() {}
@@ -224,7 +224,7 @@ export const provide = ["retryFixture"];
         join(dependent, 'web.js'),
         `
 import { jsx } from 'react/jsx-runtime';
-import { Button } from 'mini-harness/ui-primitives';
+import { Button } from '@catyugu/mini-harness/ui-primitives';
 export const inject = ['miniSlots', 'retryFixture'];
 export function apply(ctx) {
   const source = ctx.retryFixture;
@@ -286,7 +286,7 @@ test('unmounting browser plugins releases pages and restores replaced slot contr
         `
 import { useEffect } from 'react';
 import { jsx } from 'react/jsx-runtime';
-import { Button } from 'mini-harness/ui-primitives';
+import { Button } from '@catyugu/mini-harness/ui-primitives';
 export const inject = ['miniSlots'];
 export function apply(ctx) {
   ctx.miniSlots.inject('sidebar.primary', () => ctx.miniSlots.register({ name: 'sidebar.primary', id: 'new-conversation', priority: -1 }, function Replacement({ signal }) {

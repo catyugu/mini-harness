@@ -1,11 +1,11 @@
 {
   "meta": {
-    "mini-harness/plugins/files": {
+    "@catyugu/mini-harness/plugins/files": {
       "title": "工作区文件",
       "description": "读取、搜索和编辑工作区内的文件。",
       "icon": "files"
     },
-    "mini-harness/plugins/files-web": {
+    "@catyugu/mini-harness/plugins/files-web": {
       "title": "工作区文件 API",
       "description": "提供工作区文件树与文件搜索接口。",
       "icon": "files"

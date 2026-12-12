@@ -1,6 +1,6 @@
 {
   "meta": {
-    "mini-harness/plugins/subagents": {
+    "@catyugu/mini-harness/plugins/subagents": {
       "title": "Subagents",
       "description": "Create child agents and cooperate within the session ownership tree.",
       "icon": "delegate"

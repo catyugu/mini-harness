@@ -1,11 +1,11 @@
 {
   "meta": {
-    "mini-harness/plugins/skills": {
+    "@catyugu/mini-harness/plugins/skills": {
       "title": "Skills",
       "description": "Discover Agent Skills from home and the workspace.",
       "icon": "skills"
     },
-    "mini-harness/plugins/skills-web": {
+    "@catyugu/mini-harness/plugins/skills-web": {
       "title": "Skills API",
       "description": "Expose skills available in a workspace.",
       "icon": "skills"

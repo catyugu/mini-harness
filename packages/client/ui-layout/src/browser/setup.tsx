@@ -2,7 +2,7 @@ import css from './style.module.css';
 import { useLayoutEffect, useRef, type CSSProperties } from 'react';
 import { Button } from '@mini-harness/ui-primitives';
 import { en, zh } from './locale.ts';
-import type { Context } from 'mini-harness/cordis';
+import type { Context } from '@catyugu/mini-harness/cordis';
 import { createNotifier } from '@mini-harness/ui-runtime/observable';
 import { MAIN_CONVERSATION_KEY } from './api.ts';
 import { createLayout } from './layout.ts';

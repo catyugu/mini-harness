@@ -6,7 +6,7 @@ import { moduleReferences } from './module-references.ts';
 import { workspaceExport, workspacePackages } from './workspace.ts';
 
 const prefix = '@mini-harness/';
-const cordis = 'mini-harness/cordis';
+const cordis = '@catyugu/mini-harness/cordis';
 const workspace = workspacePackages();
 const modules = new Map<string, { styles: string[]; imports: string[] }>();
 const cssModules = new Set<string>();

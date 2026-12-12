@@ -1,4 +1,4 @@
-import { Service, type Context } from 'mini-harness/cordis';
+import { Service, type Context } from '@catyugu/mini-harness/cordis';
 import { clientConfig, SettingsFormModel, settingsTextField } from '@mini-harness/ui-runtime/config';
 import { LocaleConfigSchema } from '@mini-harness/settings/config';
 import { Button, Icon, Menu } from '@mini-harness/ui-primitives';

@@ -39,7 +39,7 @@ export interface SessionPersistence {
   remove(session: SessionIdentity): void;
 }
 
-declare module 'mini-harness/cordis' {
+declare module '@catyugu/mini-harness/cordis' {
   interface Context {
     harnessSessionPersistence: SessionPersistence;
   }

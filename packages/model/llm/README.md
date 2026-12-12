@@ -6,17 +6,19 @@ LLM owns the harness message protocol and scoped adapter selection. It translate
 
 ## Public API and usage
 
-[`mini-harness/llm`](src/api.ts) exports requests, native user/assistant/tool messages, stream events, validation helpers and the `LlmAdapter`, `ModelCatalogPort` and request-scoped `ModelBinding` contracts. Shared model choices, thinking levels and tool schemas are exported by [`mini-harness/llm/vocabulary`](src/shared/vocabulary.ts). [`mini-harness/llm/selection`](src/shared/selection.ts) exports model selection contracts and capability helpers independently of the concrete Models plugin.
+[`@catyugu/mini-harness/llm`](src/api.ts) exports requests, native user/assistant/tool messages, stream events, validation helpers and the `LlmAdapter`, `ModelCatalogPort` and request-scoped `ModelBinding` contracts. Shared model choices, thinking levels and tool schemas are exported by [`@catyugu/mini-harness/llm/vocabulary`](src/shared/vocabulary.ts). [`@catyugu/mini-harness/llm/selection`](src/shared/selection.ts) exports model selection contracts and capability helpers independently of the concrete Models plugin.
 
 An adapter implements `stream(request)`; a transport-only override also supplies a synchronous `accepts(model)` predicate. It can supply `countInputTokens(request)` for exact system, tool and message totals, and classify failures as transient, permanent, context overflow or image limit. Report known usage with uncached input, cached reads, cached writes and output as disjoint counts. For a transport-only replacement, inject `harnessModels` and bind its registration to the plugin's activation:
 
 ```ts
-import type { Context } from 'mini-harness/cordis';
-import type { LlmAdapter } from 'mini-harness/llm';
+import type { Context } from '@catyugu/mini-harness/cordis';
+import type { LlmAdapter } from '@catyugu/mini-harness/llm';
 
 export function registerTransport(
   ctx: Context,
-  adapter: LlmAdapter & { accepts(model: import('mini-harness/llm/vocabulary').ModelChoice): boolean },
+  adapter: LlmAdapter & {
+    accepts(model: import('@catyugu/mini-harness/llm/vocabulary').ModelChoice): boolean;
+  },
 ) {
   ctx.harnessModels.registerOverride(adapter);
 }

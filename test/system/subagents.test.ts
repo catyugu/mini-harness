@@ -8,7 +8,7 @@ import { messageRecord } from '@mini-harness/conversation/transcript';
 import { modelMessages } from '@mini-harness/conversation/model-context';
 import type { ToolDisplay } from '@mini-harness/conversation/tool-record';
 import { runTool } from '@mini-harness/tools/execution';
-import type { Context } from 'mini-harness/cordis';
+import type { Context } from '@catyugu/mini-harness/cordis';
 import { fixture, waitUntil } from '../support/api-fixture.ts';
 import { expectPresent } from '../support/required.ts';
 import { activeRunCount, seedInboxPause, sendRun, toolRecords } from '../support/runs.ts';

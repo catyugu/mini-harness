@@ -1,10 +1,10 @@
 {
   "meta": {
-    "mini-harness/plugins/workspaces": {
+    "@catyugu/mini-harness/plugins/workspaces": {
       "title": "Workspaces",
       "description": "Workspace identity and registry"
     },
-    "mini-harness/plugins/workspaces-web": {
+    "@catyugu/mini-harness/plugins/workspaces-web": {
       "title": "Workspace API",
       "description": "Expose workspace catalog and directory operations."
     }

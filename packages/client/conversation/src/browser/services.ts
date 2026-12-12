@@ -1,4 +1,4 @@
-import { Service, type Context } from 'mini-harness/cordis';
+import { Service, type Context } from '@catyugu/mini-harness/cordis';
 import { setupSessionData } from './session-data/setup.ts';
 import { Selection } from './selection.ts';
 import { createComposerModel } from './conversation/composer-model.ts';

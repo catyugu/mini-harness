@@ -1,4 +1,4 @@
-import type { Context, Plugin } from 'mini-harness/cordis';
+import type { Context, Plugin } from '@catyugu/mini-harness/cordis';
 import { approvalEndpoints as endpoints } from './shared/endpoints.ts';
 import type {} from '@mini-harness/transport/routes';
 

@@ -71,7 +71,7 @@ export interface ComposerModel {
   completion(trigger: string, complete: Completer): () => void;
 }
 
-declare module 'mini-harness/cordis' {
+declare module '@catyugu/mini-harness/cordis' {
   interface Context {
     miniComposer: ComposerModel;
   }

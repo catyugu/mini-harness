@@ -1,4 +1,4 @@
-declare module 'mini-harness/cordis' {
+declare module '@catyugu/mini-harness/cordis' {
   interface Events {
     'conversation/feedback'(message: unknown): void;
   }

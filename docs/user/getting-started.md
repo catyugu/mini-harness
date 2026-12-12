@@ -2,12 +2,14 @@
 
 ## Install and start
 
-Requires Node.js 22.19 or later, with npm available for plugin installation.
+Requires Node.js 22.19 or later, with npm available for plugin installation. Windows and Linux are covered by CI; macOS is not yet verified. The public alpha may introduce breaking changes to the SDK, configuration and persisted data.
 
 ```sh
-npm install -g mini-harness
+npm install -g @catyugu/mini-harness@alpha
 mini-harness --detached
 ```
+
+Use the same install command to update to the latest alpha. To uninstall, stop the instance and run `npm uninstall -g @catyugu/mini-harness`. Your application home is not removed by npm.
 
 Open the URL printed by the detached command. If that terminal is gone, `mini-harness status` prints the same address, credential included. Foreground startup (`mini-harness`) opens the browser automatically; `--no-open` keeps it closed. The server listens on `127.0.0.1`, and the browser keeps the access token in tab storage. For a source checkout, follow the [development guide](../development.md).
 

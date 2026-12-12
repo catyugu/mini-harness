@@ -1,6 +1,6 @@
 import css from './style.module.css';
 import type {} from '@mini-harness/client-conversation/browser/composer-api';
-import type { Context } from 'mini-harness/cordis';
+import type { Context } from '@catyugu/mini-harness/cordis';
 import type { ModelChoice, ThinkingLevel } from '@mini-harness/llm/vocabulary';
 import { ModelPicker } from './model-picker-view.tsx';
 import { thinkingPreference } from '@mini-harness/llm/selection';

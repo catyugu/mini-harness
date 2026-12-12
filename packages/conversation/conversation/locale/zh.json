@@ -1,18 +1,18 @@
 {
   "meta": {
-    "mini-harness/plugins/conversation-runtime": {
+    "@catyugu/mini-harness/plugins/conversation-runtime": {
       "title": "对话执行",
       "description": "协调对话运行与排队输入。"
     },
-    "mini-harness/plugins/run-execution": {
+    "@catyugu/mini-harness/plugins/run-execution": {
       "title": "运行执行",
       "description": "为一次对话运行执行智能体。"
     },
-    "mini-harness/plugins/tool-presentation": {
+    "@catyugu/mini-harness/plugins/tool-presentation": {
       "title": "工具调用展示",
       "description": "将工具活动与输出映射到对话记录。"
     },
-    "mini-harness/plugins/conversation-services": {
+    "@catyugu/mini-harness/plugins/conversation-services": {
       "title": "对话服务",
       "description": "向浏览器提供对话历史、状态和更新。"
     }

@@ -1,6 +1,6 @@
 {
   "meta": {
-    "mini-harness/plugins/session-helper": {
+    "@catyugu/mini-harness/plugins/session-helper": {
       "title": "消息操作",
       "description": "复制消息、修改输入或从对话历史创建分支。"
     }

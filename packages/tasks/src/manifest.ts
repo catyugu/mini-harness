@@ -1,4 +1,4 @@
-import { Service, type Plugin } from 'mini-harness/cordis';
+import { Service, type Plugin } from '@catyugu/mini-harness/cordis';
 import { TaskRuntime } from './runtime.ts';
 
 const plugin: Plugin.Object = {

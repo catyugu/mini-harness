@@ -1,0 +1,95 @@
+name: Release
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify release commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git merge-base --is-ancestor HEAD origin/main
+          sha=$(git rev-parse HEAD)
+          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=main&event=push&head_sha=$sha" \
+            --jq '.workflow_runs | any(.conclusion == "success")' | grep -Fx true
+      - name: Verify version
+        id: version
+        run: |
+          node --input-type=module <<'JS'
+          import { readFileSync, appendFileSync } from 'node:fs';
+          const { name, version } = JSON.parse(readFileSync('package.json', 'utf8'));
+          const match = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-(alpha|beta|rc)\.(0|[1-9]\d*))?$/.exec(version);
+          if (name !== '@catyugu/mini-harness' || !match || process.env.GITHUB_REF_NAME !== 'v' + version)
+            throw new Error('Release tag and package manifest must agree');
+          appendFileSync(process.env.GITHUB_OUTPUT, 'tag=' + (match[4] ?? 'latest') + '\n');
+          JS
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run build
+      - name: Verify and retain the release tarball
+        env:
+          MINI_HARNESS_PACK_OUTPUT: ${{ runner.temp }}/mini-harness.tgz
+        run: pnpm run pack:verify
+      - name: Smoke test global npm installation
+        run: |
+          prefix="$RUNNER_TEMP/global-install"
+          npm install --global --prefix "$prefix" "$RUNNER_TEMP/mini-harness.tgz"
+          test "$("$prefix/bin/mini-harness" --version)" = "${GITHUB_REF_NAME#v}"
+          npm uninstall --global --prefix "$prefix" @catyugu/mini-harness
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-tarball
+          path: ${{ runner.temp }}/mini-harness.tgz
+          if-no-files-found: error
+          retention-days: 7
+
+  stage:
+    needs: build
+    runs-on: ubuntu-24.04
+    environment: npm-release
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+      - run: npm install -g npm@11.21.0
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-tarball
+          path: release
+      - name: Verify staged manifest
+        run: |
+          tar -xOf release/mini-harness.tgz package/package.json | node -e '
+            const { name, version, private: isPrivate } = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
+            if (name !== "@catyugu/mini-harness" || "v" + version !== process.env.GITHUB_REF_NAME || isPrivate)
+              throw new Error("Unexpected release tarball");
+          '
+      - name: Stage package for maintainer approval
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_STAGE_TOKEN }}
+          DIST_TAG: ${{ needs.build.outputs.tag }}
+        run: |
+          test -n "$NODE_AUTH_TOKEN" || { echo 'Configure NPM_STAGE_TOKEN in the npm-release environment' >&2; exit 1; }
+          npm stage publish ./release/mini-harness.tgz --access public --tag "$DIST_TAG"

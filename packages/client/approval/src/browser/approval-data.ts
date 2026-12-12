@@ -1,6 +1,6 @@
 import { remoteCall } from '@mini-harness/ui-runtime/remote';
 import { approvalEndpoints } from '@mini-harness/approval/endpoints';
-import type { Context } from 'mini-harness/cordis';
+import type { Context } from '@catyugu/mini-harness/cordis';
 import type { ApprovalChoice, PendingApproval } from '@mini-harness/approval/shared';
 import { RemoteStore } from '@mini-harness/ui-runtime/remote-store';
 import { Check } from 'typebox/value';
@@ -17,7 +17,7 @@ export interface ApprovalsData {
   decide(id: string, choice: ApprovalChoice): Promise<void>;
 }
 
-declare module 'mini-harness/cordis' {
+declare module '@catyugu/mini-harness/cordis' {
   interface Context {
     miniApprovals: ApprovalsData;
   }

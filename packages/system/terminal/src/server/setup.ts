@@ -1,5 +1,5 @@
 import { defineTool, type ToolResult } from '@mini-harness/tools/api';
-import type { Context } from 'mini-harness/cordis';
+import type { Context } from '@catyugu/mini-harness/cordis';
 import { Type } from 'typebox';
 import { createShellRunner } from './command.ts';
 import type {} from '@mini-harness/approval/api';
@@ -111,7 +111,7 @@ export function setup(ctx: Context) {
   });
 }
 
-declare module 'mini-harness/cordis' {
+declare module '@catyugu/mini-harness/cordis' {
   interface Context {
     harnessTerminal: {
       dialects(): ShellInfo[];

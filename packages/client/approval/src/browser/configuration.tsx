@@ -1,4 +1,4 @@
-import type { Context } from 'mini-harness/cordis';
+import type { Context } from '@catyugu/mini-harness/cordis';
 import { ConfigField, SettingsForm } from '@mini-harness/ui-primitives';
 import {
   clientConfig,

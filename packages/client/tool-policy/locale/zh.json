@@ -1,6 +1,6 @@
 {
   "meta": {
-    "mini-harness/plugins/ui-tool-policy": {
+    "@catyugu/mini-harness/plugins/ui-tool-policy": {
       "title": "工具访问界面",
       "description": "在浏览器中设置对话的工具访问权限。"
     }

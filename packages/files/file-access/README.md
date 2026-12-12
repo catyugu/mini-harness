@@ -4,11 +4,11 @@ File Access supplies filesystem operations to plugins. It offers both native Nod
 
 ## Public API and usage
 
-Import `mini-harness/file-access` for `FileAccessPort`, `FileView`, `FileReader`, `fileView`, `explicitFileReader`, `FileTypeError` and the `harnessFileAccess` service declaration. Declare `harnessFileAccess` as an injected dependency:
+Import `@catyugu/mini-harness/file-access` for `FileAccessPort`, `FileView`, `FileReader`, `fileView`, `explicitFileReader`, `FileTypeError` and the `harnessFileAccess` service declaration. Declare `harnessFileAccess` as an injected dependency:
 
 ```ts
-import type { Context } from 'mini-harness/cordis';
-import { fileView } from 'mini-harness/file-access';
+import type { Context } from '@catyugu/mini-harness/cordis';
+import { fileView } from '@catyugu/mini-harness/file-access';
 
 export async function readProjectFile(ctx: Context, canonicalRoot: string, path: string) {
   const files = fileView(ctx.harnessFileAccess, canonicalRoot);
@@ -32,7 +32,7 @@ Writes prepare and sync a temporary file, recheck the destination, then publish 
 
 ## Activation and extension
 
-The base Profile activates `mini-harness/plugins/file-access` as `file-access`. The shipped provider has no Config schema and owns no workspace registry. Other providers implement only the underlying operations in `FileAccessPort`, not the directory view, and replace `harnessFileAccess` through native [scoped composition](../../../docs/scoped-providers.md). Consumers should resolve the service in the request's prepared scope.
+The base Profile activates `@catyugu/mini-harness/plugins/file-access` as `file-access`. The shipped provider has no Config schema and owns no workspace registry. Other providers implement only the underlying operations in `FileAccessPort`, not the directory view, and replace `harnessFileAccess` through native [scoped composition](../../../docs/scoped-providers.md). Consumers should resolve the service in the request's prepared scope.
 
 [Files](../files/README.md), [File Preview](../file-preview/README.md) and [Git Diff](../../git-diff/README.md) apply their own content policy and presentation. The current Workspace provider's `harnessWorkspaces.files` method selects the scoped File Access provider.
 

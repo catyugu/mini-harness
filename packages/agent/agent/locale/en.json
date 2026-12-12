@@ -1,6 +1,6 @@
 {
   "meta": {
-    "mini-harness/plugins/agent": {
+    "@catyugu/mini-harness/plugins/agent": {
       "title": "Agent",
       "description": "Model and tool execution loop"
     }

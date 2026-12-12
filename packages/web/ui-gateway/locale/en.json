@@ -1,14 +1,14 @@
 {
   "meta": {
-    "mini-harness/plugins/web-authentication": {
+    "@catyugu/mini-harness/plugins/web-authentication": {
       "title": "Web authentication",
       "description": "Issue and manage the browser access credential."
     },
-    "mini-harness/plugins/web-gateway": {
+    "@catyugu/mini-harness/plugins/web-gateway": {
       "title": "Browser gateway",
       "description": "Publish browser plugins, startup data and projections."
     },
-    "mini-harness/plugins/web-server": {
+    "@catyugu/mini-harness/plugins/web-server": {
       "title": "Web server",
       "description": "Serve browser assets and application HTTP requests."
     }

@@ -7,7 +7,7 @@ import { text } from 'node:stream/consumers';
 import type { Readable } from 'node:stream';
 import { once } from 'node:events';
 import { setTimeout } from 'node:timers/promises';
-import { Context, EntryTree } from 'mini-harness/cordis';
+import { Context, EntryTree } from '@catyugu/mini-harness/cordis';
 import provider from '../src/manifest.ts';
 
 const node = (code: string): ProcessCommand => ({

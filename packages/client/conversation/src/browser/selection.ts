@@ -1,4 +1,4 @@
-import type { Context } from 'mini-harness/cordis';
+import type { Context } from '@catyugu/mini-harness/cordis';
 
 const workspaceKey = 'mini-harness-workspace';
 const sessionKey = 'mini-harness-active';
@@ -113,7 +113,7 @@ export class Selection {
   }
 }
 
-declare module 'mini-harness/cordis' {
+declare module '@catyugu/mini-harness/cordis' {
   interface Events {
     'selection/changed'(): void;
   }

@@ -1,7 +1,7 @@
 import { modelMessages, storedMessage } from '@mini-harness/conversation/model-context';
 import type { ConversationPort } from '@mini-harness/conversation/api';
 import { latestRequestSettings } from '@mini-harness/conversation/model-requests';
-import type { Context, Plugin } from 'mini-harness/cordis';
+import type { Context, Plugin } from '@catyugu/mini-harness/cordis';
 import type { RequestPreparation } from '@mini-harness/conversation/execution-events';
 import type { ModelRequestSnapshot } from '@mini-harness/llm/api';
 import { prepareModelMessages } from '@mini-harness/llm/selection';
@@ -197,7 +197,7 @@ const plugin: Plugin.Object = {
 
 export default plugin;
 
-declare module 'mini-harness/cordis' {
+declare module '@catyugu/mini-harness/cordis' {
   interface Context {
     harnessContextManagement: {
       compact(id: string): Promise<boolean>;
