@@ -38,7 +38,9 @@ export interface RevisionTarget {
   expectedLeafId: string | null;
 }
 
-export type RevisionInput = Pick<RunSubmission, 'message' | 'attachments' | 'messageId'> & ModelOptions & RevisionTarget;
+export type RevisionInput = Pick<RunSubmission, 'message' | 'attachments' | 'messageId'> &
+  ModelOptions &
+  RevisionTarget;
 
 export interface BranchSelectionInput {
   leafId: string | null;
