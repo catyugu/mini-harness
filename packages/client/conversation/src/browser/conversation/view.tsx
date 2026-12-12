@@ -81,9 +81,7 @@ export function mountConversationLayout(ctx: Context) {
             <section id="welcome" className="welcome" hidden={!showWelcome}>
               <img src="/logo.svg" width="52" height="52" alt="" />
               <h1>{t('welcome')}</h1>
-              <div id="workspaceWelcome">
-                {renderSlot('workspace.welcome', {})}
-              </div>
+              <div id="workspaceWelcome">{renderSlot('workspace.welcome', {})}</div>
             </section>
             <div id="conversationHistory" hidden={showWelcome}>
               {renderSlot('conversation.history', {})}
@@ -113,12 +111,8 @@ export function mountConversationLayout(ctx: Context) {
               <div id="submissionError" className="status error" role="status">
                 {draft.submissionError === undefined ? '' : formatError(draft.submissionError)}
               </div>
-              <div id="composerOutlet">
-                {renderSlot('conversation.composer-view', {})}
-              </div>
-              <div id="composerFooter">
-                {renderSlot('conversation.composer-footer', {})}
-              </div>
+              <div id="composerOutlet">{renderSlot('conversation.composer-view', {})}</div>
+              <div id="composerFooter">{renderSlot('conversation.composer-footer', {})}</div>
             </div>
           </div>
         );
