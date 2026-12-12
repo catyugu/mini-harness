@@ -863,7 +863,9 @@ Below display math`,
   await expect(reasoning.locator('p')).toBeVisible();
   await reasonHeader.click();
   await expect(reasoning.locator('p')).toBeHidden();
-  expect(failures.some((message) => message.includes('conversation.tool-card:output (bad-renderer)'))).toBe(true);
+  expect(failures.some((message) => message.includes('conversation.tool-card:output (bad-renderer)'))).toBe(
+    true,
+  );
   expect(unhandled).toEqual([]);
   await expect(page.locator('body')).toHaveAttribute('data-active-failed-renderers', '0');
   expect(JSON.stringify(mock.requests[0])).toContain('Markdown links with workspace-relative paths');
