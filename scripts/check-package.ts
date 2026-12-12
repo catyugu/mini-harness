@@ -211,8 +211,8 @@ async function checkPackage() {
       import type { ConversationPort } from 'mini-harness/conversation';
       import type { InputContext } from 'mini-harness/conversation/events';
       import type { ModelSelectionPolicy } from 'mini-harness/llm/selection';
-      import type { ComponentType } from 'react';
-      import type { SlotViewProps } from 'mini-harness/ui-slots';
+      import type { FunctionComponent } from 'react';
+      import type { SlotComponentPropsOf } from 'mini-harness/ui-slots';
       import type { ComposerModel } from 'mini-harness/conversation/composer';
       import type { RightTabsPort } from 'mini-harness/ui-layout';
 
@@ -223,7 +223,7 @@ async function checkPackage() {
         interface SlotMap { 'example.panel': { kind: 'single' } }
       }
       declare const ctx: Context;
-      declare const View: ComponentType<SlotViewProps>;
+      declare const View: FunctionComponent<SlotComponentPropsOf<'example.panel'>>;
 
       const plugin: Plugin = {
         apply(ctx) { ctx.provide('example', { greet: (name: string) => name.toUpperCase() }); }
