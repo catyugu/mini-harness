@@ -101,6 +101,7 @@ test('accepted command results survive an older catalog request and admission do
   await store.refresh();
   held = true;
   const stale = store.refresh();
+  await Promise.resolve();
   const published: string[][] = [];
   store.subscribe(() => published.push(store.getSnapshot()));
   store.accept(['new-session'], ['new-session']);
@@ -111,6 +112,30 @@ test('accepted command results survive an older catalog request and admission do
   await stale;
   assert.deepEqual(store.getSnapshot(), authoritative);
   assert.deepEqual(published, [authoritative], 'the stale read never replaces the accepted result');
+});
+
+test('refresh requests during and immediately after publication are drained', async () => {
+  const store = new RemoteStore(
+    new AbortController().signal,
+    async () => ['first'],
+    {
+      fetch: async (ids) => ids,
+      merge: (current, updated, ids) => [...current.filter((id) => !ids.has(id)), ...updated],
+    },
+  );
+  let followUp: Promise<void> | undefined;
+  store.subscribe(() => {
+    const rows = store.getSnapshot();
+    if (!rows.includes('second')) void store.refreshIds(['second']);
+    else if (!rows.includes('third')) {
+      queueMicrotask(() => {
+        followUp = store.refreshIds(['third']);
+      });
+    }
+  });
+  await store.refresh();
+  await followUp;
+  assert.deepEqual(store.getSnapshot(), ['first', 'second', 'third']);
 });
 
 test('concurrent browser snapshots reconcile configuration and plugin lifetimes in order', async () => {
