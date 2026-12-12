@@ -1,5 +1,6 @@
 import { expectPresent } from '../support/required.ts';
 import { expect } from '@playwright/test';
+import type { ReactNode } from 'react';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { checkpointFixture } from '../support/mock-provider.ts';
 import { join } from 'node:path';
@@ -321,7 +322,7 @@ test('binds committed views, selects snapshots and inherits child slot lifetimes
       core.declare('conversation.hero.frame', 'hoc');
       const layer =
         (name: string) =>
-        ({ children }: { children: unknown }) =>
+        ({ children }: { children: ReactNode }) =>
           createElement('section', { 'data-layer': name }, children);
       const releaseOuter = core.register('conversation.hero.frame', layer('outer'), {
         id: 'outer',
