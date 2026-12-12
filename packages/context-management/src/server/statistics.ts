@@ -1,6 +1,6 @@
 import { modelRecord } from '@mini-harness/conversation/model-requests';
 import { contextSplice, storedMessage } from '@mini-harness/conversation/model-context';
-import type { ModelAttemptMetrics, NativeUsage } from '@mini-harness/llm/api';
+import type { ModelAttemptMetrics, NativeUsage } from '@mini-harness/llm';
 import type { SessionEntry, SessionLogReader } from '@mini-harness/sessions/log-api';
 import { defineProjection } from '@mini-harness/sessions/projection';
 import type { ContextOccupancy, ContextState, TokenTotals } from '../shared/state.ts';
@@ -35,7 +35,7 @@ function knownUsage(usage: NativeUsage | undefined): TokenTotals | undefined {
 }
 
 function occupancy(
-  counts: import('@mini-harness/llm/api').InputMeasurement,
+  counts: import('@mini-harness/llm').InputMeasurement,
   model: ContextOccupancy['model'],
 ): ContextOccupancy {
   const { uncalibratedTokens: _uncalibratedTokens, ...measured } = counts;

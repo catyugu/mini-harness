@@ -8,7 +8,7 @@ import {
   type InputMeasurement,
   type NativeMessage,
   type ToolCallPart,
-} from '@mini-harness/llm/api';
+} from '@mini-harness/llm';
 import type { ModelChoice, ResolvedModelOptions } from '@mini-harness/llm/vocabulary';
 import {
   recordIn,

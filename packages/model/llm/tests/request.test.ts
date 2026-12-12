@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { requestModel } from '../src/request.ts';
-import type { LlmRequest, ModelBinding, ModelAttemptMetrics, NativeAssistantMessage } from '../src/api.ts';
+import type { LlmRequest, ModelBinding, ModelAttemptMetrics, NativeAssistantMessage } from '../src/protocol.ts';
 
 function request(signal: AbortSignal): LlmRequest {
   return { model: { provider: 'test', id: 'model' }, systemPrompt: '', messages: [], signal };

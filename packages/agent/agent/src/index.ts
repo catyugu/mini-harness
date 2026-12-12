@@ -1,5 +1,5 @@
 import type { ModelFailure, ModelRequestLifecycle } from '@mini-harness/llm/request';
-import type { ModelRequestSnapshot, ModelBinding, NativeAssistantMessage } from '@mini-harness/llm/api';
+import type { ModelRequestSnapshot, ModelBinding, NativeAssistantMessage } from '@mini-harness/llm';
 import type { ResolvedTool } from '@mini-harness/tools';
 import type { ToolExecution, ToolExecutor } from '@mini-harness/tools/execution';
 

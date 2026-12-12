@@ -1,4 +1,4 @@
-import { assistantFailed, validateNativeMessage, type ToolCallPart } from '@mini-harness/llm/api';
+import { assistantFailed, validateNativeMessage, type ToolCallPart } from '@mini-harness/llm';
 import type { AgentEvent, AgentPort, AgentRun } from './index.ts';
 import { requestModel } from '@mini-harness/llm/request';
 import { ConfigSchema } from './shared/config.ts';

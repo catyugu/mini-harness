@@ -6,8 +6,8 @@ import {
   type ModelBinding,
   type LlmRequest,
   type NativeMessage,
-} from '@mini-harness/llm/api';
-import type { ModelCatalogPort } from '@mini-harness/llm/api';
+} from '@mini-harness/llm';
+import type { ModelCatalogPort } from '@mini-harness/llm';
 import type { RequestPreparation } from '@mini-harness/conversation/execution-events';
 import { requestModel, type ModelFailure } from '@mini-harness/llm/request';
 import { DomainError } from '@mini-harness/platform/errors';

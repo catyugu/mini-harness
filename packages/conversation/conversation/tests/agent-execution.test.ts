@@ -22,7 +22,7 @@ import { executeTools, type ToolExecutor } from '@mini-harness/tools/execution';
 import type { SessionChange, Sessions } from '@mini-harness/sessions';
 import { startTestProfile } from '../../../../test/support/profile.ts';
 import { defineTool } from '@mini-harness/tools';
-import type { LlmAdapter, NativeAssistantMessage, ToolCallPart } from '@mini-harness/llm/api';
+import type { LlmAdapter, NativeAssistantMessage, ToolCallPart } from '@mini-harness/llm';
 import { createFixturePaths } from '../../../../test/support/mock-provider.ts';
 
 const model = { provider: 'fixture', id: 'native' };

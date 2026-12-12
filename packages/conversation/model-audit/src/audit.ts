@@ -9,7 +9,7 @@ import {
   validateRequestSnapshot,
   type ModelRequestSnapshot,
   type NativeMessage,
-} from '@mini-harness/llm/api';
+} from '@mini-harness/llm';
 import type { Plugin } from '@catyugu/mini-harness/cordis';
 import { modelRecord, requestSettings } from '@mini-harness/conversation/model-requests';
 import {

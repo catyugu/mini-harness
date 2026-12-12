@@ -1,5 +1,5 @@
 import { setTimeout as sleep } from 'node:timers/promises';
-import { ModelStreamError, validateNativeMessage, validateRequestSnapshot } from './api.ts';
+import { ModelStreamError, validateNativeMessage, validateRequestSnapshot } from './protocol.ts';
 import type {
   ModelBinding,
   LlmRequest,
@@ -8,7 +8,7 @@ import type {
   ModelRequestSnapshot,
   NativeAssistantMessage,
   NativeUsage,
-} from './api.ts';
+} from './protocol.ts';
 
 /** Open a request version and optionally observe each settled stream attempt of that version. */
 export type ModelRequestLifecycle = (

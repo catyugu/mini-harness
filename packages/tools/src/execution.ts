@@ -3,7 +3,7 @@ import { type ResolvedTool, type ToolInvocation, type ToolUpdate } from './index
 import { runBatch } from './batch.ts';
 import { invokeTool, prepareTool, type PreparedTool } from './invocation.ts';
 export { runTool } from './invocation.ts';
-import type { NativeToolMessage, ToolCallPart, ToolResultState } from '@mini-harness/llm/api';
+import type { NativeToolMessage, ToolCallPart, ToolResultState } from '@mini-harness/llm';
 
 export interface ToolExecution {
   readonly signal: AbortSignal;

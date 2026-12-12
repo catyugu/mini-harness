@@ -12,7 +12,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Type } from 'typebox';
 import { defineTool } from '@mini-harness/tools';
-import { validateRequestSnapshot } from '@mini-harness/llm/api';
+import { validateRequestSnapshot } from '@mini-harness/llm';
 import {
   checkpointFixture,
   readProviderConfiguration,
@@ -23,7 +23,7 @@ import { conversationHistory, sendRun } from '../support/runs.ts';
 import { createMiniHarnessServer } from '../support/profile.ts';
 import { isViewMessage } from '@mini-harness/conversation/message';
 import type { SessionLogPort } from '@mini-harness/sessions/log-api';
-import type { InputTokenCounts } from '@mini-harness/llm/api';
+import type { InputTokenCounts } from '@mini-harness/llm';
 
 import type { MockProvider } from '../support/mock-provider.ts';
 

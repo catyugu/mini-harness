@@ -3,7 +3,7 @@ import type { MessageOrigin, PreparedMessage } from '@mini-harness/input/message
 import type { ImagePart, ModelOptions, ResolvedModelOptions } from '@mini-harness/llm/vocabulary';
 import type { TaskContext } from '@mini-harness/tasks';
 import type { AssistantStreamEvent, MessageMode } from './shared/stream.ts';
-import type { NativeAssistantMessage, NativeToolMessage, NativeUserMessage } from '@mini-harness/llm/api';
+import type { NativeAssistantMessage, NativeToolMessage, NativeUserMessage } from '@mini-harness/llm';
 import type { RecordPresentation, RecordPublisher } from '@mini-harness/sessions/display-record';
 
 export interface PreparedInput extends ModelOptions {

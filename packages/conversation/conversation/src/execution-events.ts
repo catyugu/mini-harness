@@ -12,7 +12,7 @@ import type {
   ModelBinding,
   LlmRequest,
   ToolCallPart,
-} from '@mini-harness/llm/api';
+} from '@mini-harness/llm';
 
 import type { MessageMode } from './shared/stream.ts';
 

@@ -4,7 +4,7 @@ import { transcriptMessage } from '@mini-harness/conversation/transcript';
 import { toolRecord } from '@mini-harness/conversation/tool-journal';
 import { recordIn, type SessionEntry } from '@mini-harness/sessions/log-api';
 import { sessionEvent, type RunInfo } from '@mini-harness/conversation';
-import type { NativeAssistantMessage, ToolCallPart } from '@mini-harness/llm/api';
+import type { NativeAssistantMessage, ToolCallPart } from '@mini-harness/llm';
 import { callKey, type QuestionBatch, toolName } from '../shared/questions.ts';
 import { readQuestions } from '../shared/schema.ts';
 

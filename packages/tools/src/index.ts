@@ -1,9 +1,9 @@
-import type { EventIdentity } from '@mini-harness/llm/api';
+import type { EventIdentity } from '@mini-harness/llm';
 import type { ImagePart } from '@mini-harness/llm/vocabulary';
 import type { Context } from '@catyugu/mini-harness/cordis';
 import type { ScopeKey } from '@mini-harness/plugin-api/scopes';
 import type { Static, TSchema } from 'typebox';
-import type { TextPart, ToolResultState } from '@mini-harness/llm/api';
+import type { TextPart, ToolResultState } from '@mini-harness/llm';
 
 import type { ToolSchema } from '@mini-harness/llm/vocabulary';
 

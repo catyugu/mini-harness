@@ -1,6 +1,6 @@
 import type { DeliveredInput } from '@mini-harness/input/message';
 import type { Plugin } from '@catyugu/mini-harness/cordis';
-import { assistantFailed, type NativeAssistantMessage } from '@mini-harness/llm/api';
+import { assistantFailed, type NativeAssistantMessage } from '@mini-harness/llm';
 import { thinkingLevels } from '@mini-harness/llm/vocabulary';
 import { firstInputText } from './input.ts';
 

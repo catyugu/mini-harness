@@ -3,7 +3,7 @@ import type { ConversationPort } from '@mini-harness/conversation';
 import { latestRequestSettings } from '@mini-harness/conversation/model-requests';
 import type { Context, Plugin } from '@catyugu/mini-harness/cordis';
 import type { RequestPreparation } from '@mini-harness/conversation/execution-events';
-import type { ModelRequestSnapshot } from '@mini-harness/llm/api';
+import type { ModelRequestSnapshot } from '@mini-harness/llm';
 import { prepareModelMessages } from '@mini-harness/llm/selection';
 import { defineTool } from '@mini-harness/tools';
 import { DomainError } from '@mini-harness/platform/errors';

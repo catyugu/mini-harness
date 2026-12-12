@@ -17,7 +17,7 @@ import {
   readProviderConfiguration,
 } from '../../../../test/support/mock-provider.ts';
 import { parseProvider } from '../src/server/provider-settings.ts';
-import type { LlmEvent, LlmRequest, NativeMessage } from '@mini-harness/llm/api';
+import type { LlmEvent, LlmRequest, NativeMessage } from '@mini-harness/llm';
 
 async function fixtureModels(paths: Paths) {
   const runtime = new MiniHarnessRuntime(paths);

@@ -12,7 +12,7 @@ import {
   validateNativeMessage,
   type NativeMessage,
   type NativeUserMessage,
-} from '@mini-harness/llm/api';
+} from '@mini-harness/llm';
 import type { RecordPresentation } from '@mini-harness/sessions/display-record';
 import { recordModelRequests } from './model-requests.ts';
 import { retryPolicy } from './retry-policy.ts';

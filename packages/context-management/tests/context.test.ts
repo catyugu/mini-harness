@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { LlmRequest, ModelBinding } from '@mini-harness/llm/api';
+import type { LlmRequest, ModelBinding } from '@mini-harness/llm';
 import { checkpoint, checkpointOutputLimit, nextExchange, splitPoint } from '../src/server/compaction.ts';
 import { estimate, totalTokens } from '../src/server/meter.ts';
 
@@ -21,7 +21,7 @@ test('retention includes the complete latest exchange even when it exceeds the m
       state: 'finished',
       timestamp: 0,
     },
-  ] satisfies import('@mini-harness/llm/api').NativeMessage[];
+  ] satisfies import('@mini-harness/llm').NativeMessage[];
   assert.equal(splitPoint(messages, 10), 1);
   assert.equal(nextExchange(messages, 1), messages.length);
 });

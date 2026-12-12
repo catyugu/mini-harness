@@ -8,7 +8,7 @@ import {
   type ModelCatalogPort,
   type ModelSource,
   type ResolvedModel,
-} from './api.ts';
+} from './protocol.ts';
 import type { ModelChoice, ModelSummary } from './shared/vocabulary.ts';
 
 type ContributionInput = {
@@ -31,7 +31,7 @@ async function* streamAdapter(adapter: LlmAdapter, request: LlmRequest) {
   }
 }
 
-const plugin: Plugin.Object = {
+export default {
   provide: ['harnessModels'],
   apply(ctx) {
     const contributions = new Set<Contribution>();
@@ -170,6 +170,4 @@ const plugin: Plugin.Object = {
       }),
     );
   },
-};
-
-export default plugin;
+} satisfies Plugin.Object;
