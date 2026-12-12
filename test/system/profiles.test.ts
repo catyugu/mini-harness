@@ -10,8 +10,7 @@ import { execFileSync } from 'node:child_process';
 import { parse } from 'yaml';
 import { writeAtomic, writeJson } from '@mini-harness/platform/json';
 import { getPaths, ensurePaths } from '@mini-harness/platform/paths';
-import { allowsDetachment, initializeProfile } from '@mini-harness/host/profile';
-import { bootProfile } from '@mini-harness/host/application';
+import { allowsDetachment, initializeProfile, bootProfile } from '@mini-harness/host';
 import { createFixturePaths, createMockProvider } from '../support/mock-provider.ts';
 
 const launch = { interactive: false, shutdown() {} };

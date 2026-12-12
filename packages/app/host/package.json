@@ -4,9 +4,7 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./application": "./src/application.ts",
-    "./process": "./src/process.ts",
-    "./profile": "./src/profile.ts"
+    ".": "./src/index.ts"
   },
   "dependencies": {
     "@mini-harness/cordis-include": "workspace:*",
