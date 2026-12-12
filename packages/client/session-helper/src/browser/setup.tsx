@@ -18,10 +18,11 @@ const setup = (ctx: Context) => {
       ({ target, signal, run, t, formatError }) =>
         target.rawText ? (
           <ActionButton
-            id="session-helper:copy"
+            className="message-action"
+            data-message-action="session-helper:copy"
             label={t('copyMessage')}
             successLabel={t('copied')}
-            icon="copy"
+            name="copy"
             signal={signal}
             failureLabel={formatError}
             run={run}
@@ -46,9 +47,10 @@ const setup = (ctx: Context) => {
       ({ target, signal, run, t, formatError }) =>
         target.type === 'user-message' ? (
           <ActionButton
-            id="session-helper:edit"
+            className="message-action"
+            data-message-action="session-helper:edit"
             label={t('editMessage')}
-            icon="edit"
+            name="edit"
             signal={signal}
             failureLabel={formatError}
             run={run}
@@ -75,9 +77,10 @@ const setup = (ctx: Context) => {
       ({ available, signal, run, t, formatError }) =>
         available ? (
           <ActionButton
-            id="session-helper:fork"
+            className="message-action"
+            data-message-action="session-helper:fork"
             label={t('forkHere')}
-            icon="git-branch"
+            name="git-branch"
             signal={signal}
             failureLabel={formatError}
             run={run}

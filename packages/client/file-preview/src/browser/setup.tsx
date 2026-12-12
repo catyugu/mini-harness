@@ -1,5 +1,5 @@
 import './style.css';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { createResourceProvider, type ResourceSnapshot } from '@mini-harness/ui-runtime/resource';
 import { createNotifier } from '@mini-harness/ui-runtime/observable';
 import type { SlotViewProps, SnapshotSelector, PropsLocale } from '@mini-harness/ui-slots/browser/api';
@@ -7,7 +7,7 @@ import type { RightTabViewProps } from '@mini-harness/ui-layout/browser/api';
 import { en, zh } from './locale.ts';
 import { isCanonicalWorkspacePath, normalizeWorkspacePath } from '@mini-harness/workspaces/path';
 import type { MountMarkdown } from '@mini-harness/ui-markdown';
-import { actionFeedbackMs, Button, FileTypeIcon, IconButton, ModalDialog } from '@mini-harness/ui-components';
+import { ActionButton, Button, FileTypeIcon, IconButton, ModalDialog } from '@mini-harness/ui-components';
 import type { Context } from 'mini-harness/cordis';
 import { codeExtensions, extension } from '@mini-harness/workspaces/file-type';
 import type { PreviewResource, PreviewTarget } from '@mini-harness/file-preview/preview';
@@ -42,50 +42,28 @@ function FileActions({
   copy?: boolean;
   report(message: unknown): void;
 }) {
-  const [copyState, setCopyState] = useState<'idle' | 'pending' | 'copied'>('idle');
-  const [downloading, setDownloading] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(() => () => clearTimeout(timer.current), []);
   return (
     <>
-      <IconButton
+      <ActionButton
         label={t('downloadFile')}
         name="download"
-        disabled={downloading}
-        onClick={async () => {
-          if (signal.aborted) return;
-          setDownloading(true);
+        signal={signal}
+        report={report}
+        run={() => {
           report('');
-          try {
-            await download();
-          } catch (error) {
-            if (!signal.aborted) report(error);
-          } finally {
-            if (!signal.aborted) setDownloading(false);
-          }
+          return download();
         }}
       />
       {copy && (
-        <IconButton
-          label={t(copyState === 'copied' ? 'copied' : 'copyFile')}
-          name={copyState === 'copied' ? 'check' : 'copy'}
-          disabled={copyState === 'pending'}
-          onClick={async () => {
-            if (signal.aborted) return;
-            clearTimeout(timer.current);
-            setCopyState('pending');
+        <ActionButton
+          label={t('copyFile')}
+          successLabel={t('copied')}
+          name="copy"
+          signal={signal}
+          report={report}
+          run={() => {
             report('');
-            try {
-              await copyFile();
-              if (signal.aborted) return;
-              setCopyState('copied');
-              timer.current = setTimeout(() => setCopyState('idle'), actionFeedbackMs);
-            } catch (error) {
-              if (!signal.aborted) {
-                report(error);
-                setCopyState('idle');
-              }
-            }
+            return copyFile();
           }}
         />
       )}

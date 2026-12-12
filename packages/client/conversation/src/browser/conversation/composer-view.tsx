@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from 'react';
-import { FileTypeIcon, Icon, IconButton, OverflowActions } from '@mini-harness/ui-components';
+import { FileTypeIcon, Icon, IconButton, MenuItemButton, OverflowActions } from '@mini-harness/ui-components';
 import type { SlotViewProps, TranslateNS, PropsLocale } from '@mini-harness/ui-slots/browser/api';
 import type { Context } from 'mini-harness/cordis';
 import { createComposer, emptySuggestions, type Suggestions } from './composer.ts';
@@ -37,12 +37,10 @@ function SuggestionList({
       {entries.map((entry, index) => {
         const action = entry.expanded ? t('collapseFolder') : t('expandFolder');
         return (
-          <button
-            type="button"
-            tabIndex={-1}
+          <MenuItemButton
             key={index}
             id={'input-option-' + index}
-            className={entry.icon ? 'ui-option reference-option' : 'ui-option'}
+            className={entry.icon ? 'reference-option' : undefined}
             role="option"
             aria-selected={index === selected}
             aria-label={entry.expanded === undefined ? undefined : entry.label + action}
@@ -63,7 +61,7 @@ function SuggestionList({
             <strong>{entry.label}</strong>
             {entry.group && <small className="suggestion-group">{text(entry.group)}</small>}
             {entry.description && <small className="suggestion-description">{text(entry.description)}</small>}
-          </button>
+          </MenuItemButton>
         );
       })}
       {!entries.length && notice && (
