@@ -35,9 +35,11 @@ export function RightTabsHeader({
 
   useLayoutEffect(() => {
     const observer = new ResizeObserver(reveal);
-    observer.observe(list.current!);
+    const bar = list.current!;
+    observer.observe(bar);
+    for (const tab of bar.children) observer.observe(tab);
     return () => observer.disconnect();
-  }, [state.open]);
+  }, [state.open, state.tabs]);
   useLayoutEffect(() => {
     reveal();
     if (seenFocus.current === state.focus) return;

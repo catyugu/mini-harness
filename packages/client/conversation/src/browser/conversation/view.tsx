@@ -1,5 +1,4 @@
 import type { Context } from 'mini-harness/cordis';
-import { Slot } from '@mini-harness/ui-renderer/browser/slot';
 import { isRunning } from '@mini-harness/conversation/stream';
 import type { SlotViewProps } from '@mini-harness/ui-slots/browser/api';
 import { hasContent } from './timeline.ts';
@@ -30,11 +29,11 @@ export function mountConversationLayout(ctx: Context) {
       'conversation',
     ),
   );
-  const welcomeOutlet = slots.declare('workspace.welcome', 'single');
-  const historyOutlet = slots.declare('conversation.history', 'single');
-  const headerOutlet = slots.declare('conversation.composer-header', 'list');
-  const composerOutlet = slots.declare('conversation.composer-view', 'single');
-  const footerOutlet = slots.declare('conversation.composer-footer', 'list');
+  slots.declare('workspace.welcome', 'single');
+  slots.declare('conversation.history', 'single');
+  slots.declare('conversation.composer-header', 'list');
+  slots.declare('conversation.composer-view', 'single');
+  slots.declare('conversation.composer-footer', 'list');
   const report = (error: unknown) => ctx.emit('conversation/feedback', error);
 
   let feedback: unknown;
@@ -54,9 +53,8 @@ export function mountConversationLayout(ctx: Context) {
   ctx.miniSlots.register(
     'main',
     slots.bind(
-      (owner: SlotViewProps) => ({
+      (owner: SlotViewProps & { active: boolean }) => ({
         hooks: { session: current, composer, feedback: feedbackSource },
-        outlets: { welcomeOutlet, historyOutlet, headerOutlet, composerOutlet, footerOutlet },
         cancel(id?: string) {
           const visit = current.signal;
           void current
@@ -67,7 +65,7 @@ export function mountConversationLayout(ctx: Context) {
             });
         },
       }),
-      function Conversation({ useSession, useComposer, useFeedback, outlets, cancel, t, formatError }) {
+      function Conversation({ useSession, useComposer, useFeedback, renderSlot, cancel, t, formatError }) {
         const state = useSession((value) => value);
         const draft = useComposer((value) => value);
         const session = state?.data?.summary;
@@ -76,7 +74,6 @@ export function mountConversationLayout(ctx: Context) {
         let feedback = '';
         if (typeof message === 'string') feedback = message;
         else if (message !== undefined) feedback = formatError(message);
-        const { welcomeOutlet, historyOutlet, headerOutlet, composerOutlet, footerOutlet } = outlets;
         const busy = state?.connection === 'loading' || draft.awaitingAcceptance;
         const showWelcome = !busy && !isRunning(state?.data?.run) && !state?.data?.timeline.some(hasContent);
         return (
@@ -85,16 +82,16 @@ export function mountConversationLayout(ctx: Context) {
               <img src="/logo.svg" width="52" height="52" alt="" />
               <h1>{t('welcome')}</h1>
               <div id="workspaceWelcome">
-                <Slot outlet={welcomeOutlet} />
+                {renderSlot('workspace.welcome', {})}
               </div>
             </section>
             <div id="conversationHistory" hidden={showWelcome}>
-              <Slot outlet={historyOutlet} />
+              {renderSlot('conversation.history', {})}
             </div>
             <RunSummary t={t} state={state} waitingForUser={session?.waitingForUser ?? false} />
             <div className="composer-wrap ui-content-width">
               <div id="composerHeader" className="ui-pane-list">
-                <Slot outlet={headerOutlet} />
+                {renderSlot('conversation.composer-header', {})}
               </div>
               <QueueView queue={state?.data?.queue ?? []} cancel={cancel} t={t} />
               <div id="runError" className="status error" role="status">
@@ -117,10 +114,10 @@ export function mountConversationLayout(ctx: Context) {
                 {draft.submissionError === undefined ? '' : formatError(draft.submissionError)}
               </div>
               <div id="composerOutlet">
-                <Slot outlet={composerOutlet} />
+                {renderSlot('conversation.composer-view', {})}
               </div>
               <div id="composerFooter">
-                <Slot outlet={footerOutlet} />
+                {renderSlot('conversation.composer-footer', {})}
               </div>
             </div>
           </div>
