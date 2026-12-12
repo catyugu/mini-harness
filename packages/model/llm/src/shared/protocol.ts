@@ -1,5 +1,13 @@
 import type { Static } from 'typebox';
-import type { ImagePart, ModelChoice, ThinkingLevel, ToolSchema, TextPartSchema, ThinkingPartSchema, ToolCallPartSchema } from './schema.ts';
+import type {
+  ImagePart,
+  ModelChoice,
+  ThinkingLevel,
+  ToolSchema,
+  TextPartSchema,
+  ThinkingPartSchema,
+  ToolCallPartSchema,
+} from './schema.ts';
 
 /** Harness-owned transcript. Provider details stay opaque outside the adapter. */
 export type TextPart = Readonly<Static<typeof TextPartSchema>>;
