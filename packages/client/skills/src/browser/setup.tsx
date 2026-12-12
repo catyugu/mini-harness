@@ -5,7 +5,7 @@ import { en, zh } from './locale.ts';
 import type { Context } from '@catyugu/mini-harness/cordis';
 import { Button } from '@mini-harness/ui-primitives';
 
-const setup = (ctx: Context) => {
+export const setup = (ctx: Context) => {
   ctx.locale.register('skills', { en, zh });
   const signal = ctx.fiber.signal;
   const selection = ctx.miniSelection;
@@ -95,9 +95,4 @@ const setup = (ctx: Context) => {
     ),
   );
   ctx.miniProjections.register('plugins', { sync: () => resources.invalidate() });
-};
-export default {
-  inject: ['miniSelection', 'miniProjections', 'miniComposer', 'miniSlots', 'locale'],
-  provide: [],
-  apply: setup,
 };

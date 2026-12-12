@@ -66,13 +66,9 @@ function registerControl(ctx: Context) {
   );
 }
 
-export default {
-  inject: ['miniSelection', 'miniSessions', 'miniProjections', 'miniConfig', 'miniComposer', 'locale'],
-  provide: ['miniApprovals'],
-  async apply(ctx: Context) {
-    ctx.locale.register('approval', { en, zh });
-    await setupApprovalData(ctx);
-    ctx.inject(['miniSlots'], registerControl);
-    ctx.inject(['miniSlots'], registerApprovals);
-  },
-};
+export async function setup(ctx: Context) {
+  ctx.locale.register('approval', { en, zh });
+  await setupApprovalData(ctx);
+  ctx.inject(['miniSlots'], registerControl);
+  ctx.inject(['miniSlots'], registerApprovals);
+}

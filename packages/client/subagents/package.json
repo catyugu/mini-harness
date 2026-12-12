@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./plugin/subagents/client": "./src/browser/setup.tsx"
+    ".": "./src/index.ts",
+    "./plugin/subagents/client": "./src/index.ts"
   },
   "dependencies": {
     "react": "19.3.1",

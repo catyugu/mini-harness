@@ -4,9 +4,10 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./sdk/conversation/permissions": "./src/browser/setup.ts",
+    ".": "./src/index.ts",
+    "./sdk/conversation/permissions": "./src/index.ts",
     "./plugin/ui-tool-policy": "./src/manifest.ts",
-    "./plugin/ui-tool-policy/client": "./src/browser/setup.ts",
+    "./plugin/ui-tool-policy/client": "./src/index.ts",
     "./locale/en.json": "./locale/en.json",
     "./locale/zh.json": "./locale/zh.json"
   },

@@ -4,8 +4,9 @@
   "private": true,
   "type": "module",
   "exports": {
+    ".": "./src/index.ts",
     "./plugin/ui-renderer": "./src/manifest.ts",
-    "./plugin/ui-renderer/client": "./src/browser/setup.tsx",
+    "./plugin/ui-renderer/client": "./src/index.ts",
     "./locale/en.json": "./locale/en.json",
     "./locale/zh.json": "./locale/zh.json"
   },

@@ -12,8 +12,9 @@
     "@mini-harness/transport": "workspace:*"
   },
   "exports": {
+    ".": "./src/index.ts",
     "./plugin/ui-skills": "./src/manifest.ts",
-    "./plugin/ui-skills/client": "./src/browser/setup.tsx",
+    "./plugin/ui-skills/client": "./src/index.ts",
     "./locale/en.json": "./locale/en.json",
     "./locale/zh.json": "./locale/zh.json"
   }

@@ -1,24 +1,13 @@
 import { registerPermissionsView } from './permissions-view.tsx';
 import type { Context } from '@catyugu/mini-harness/cordis';
-import type { ConversationPermission, EffectivePermission } from '@mini-harness/tool-policy';
+import type { ConversationPermission } from '@mini-harness/tool-policy';
 import { permissionEndpoints } from '@mini-harness/tool-policy/endpoints';
 import { remoteCall } from '@mini-harness/transport/client';
-import { createResourceProvider, type ResourceProvider } from '@mini-harness/ui-runtime/resource';
-import { createNotifier, type Observable } from '@mini-harness/ui-runtime/observable';
+import { createResourceProvider } from '@mini-harness/ui-runtime/resource';
+import { createNotifier } from '@mini-harness/ui-runtime/observable';
 import { en, zh } from './locale.ts';
 
-export interface PermissionsData {
-  source: ResourceProvider<string, EffectivePermission>['source'];
-  draft: Observable<ConversationPermission>;
-  set(sessionId: string | undefined, mode: ConversationPermission): Promise<void>;
-}
-declare module '@catyugu/mini-harness/cordis' {
-  interface Context {
-    miniPermissions: PermissionsData;
-  }
-}
-
-function setup(ctx: Context) {
+export function setup(ctx: Context) {
   ctx.locale.register('permissions', { en, zh });
   const selection = ctx.miniSelection;
   const drafts = new Map<string, ConversationPermission>();
@@ -60,8 +49,3 @@ function setup(ctx: Context) {
   });
   ctx.inject(['miniSlots'], registerPermissionsView);
 }
-export default {
-  inject: ['miniSelection', 'miniProjections', 'locale'],
-  provide: ['miniPermissions'],
-  apply: setup,
-};

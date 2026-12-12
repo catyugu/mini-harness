@@ -4,9 +4,10 @@
   "private": true,
   "type": "module",
   "exports": {
+    ".": "./src/index.ts",
     "./plugin/session-helper": "./src/manifest.ts",
     "./locale/en.json": "./locale/en.json",
-    "./plugin/session-helper/client": "./src/browser/setup.tsx",
+    "./plugin/session-helper/client": "./src/index.ts",
     "./locale/zh.json": "./locale/zh.json"
   },
   "dependencies": {

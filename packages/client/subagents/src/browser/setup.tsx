@@ -85,7 +85,7 @@ function stateDot(run: RunSummary | undefined, waiting: boolean): StateDotState 
   return run?.state === 'failed' || run?.state === 'interrupted' ? 'error' : 'idle';
 }
 
-const setup = (ctx: Context) => {
+export const setup = (ctx: Context) => {
   ctx.locale.register('subagents', { en, zh });
   ctx.inject(['miniConfig', 'miniModels'], registerConfiguration);
   const { miniSessions: sessions, miniSelection: selection } = ctx;
@@ -219,9 +219,4 @@ const setup = (ctx: Context) => {
     ),
   );
   registerChildToolViews(ctx);
-};
-export default {
-  inject: ['miniSelection', 'miniSessions', 'miniSlots', 'locale'],
-  provide: [],
-  apply: setup,
 };
