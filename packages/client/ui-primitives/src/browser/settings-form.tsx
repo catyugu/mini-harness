@@ -32,6 +32,16 @@ export function SettingsForm({
   const discard = useRef(onDiscard);
   discard.current = onDiscard;
   useEffect(() => () => discard.current(), []);
+  let status: ReactNode;
+  if (state.error || state.saved) {
+    let message = labels.saved;
+    if (state.error) message = formatError(state.error);
+    status = (
+      <p className={state.error ? css.error : css.notice} role="status">
+        {message}
+      </p>
+    );
+  }
   return (
     <form
       className={[css.form, className].filter(Boolean).join(' ')}
@@ -58,11 +68,7 @@ export function SettingsForm({
         )}
       </div>
       {state.reason ? <p className={css.notice}>{formatError(state.reason)}</p> : null}
-      {state.error || state.saved ? (
-        <p className={state.error ? css.error : css.notice} role="status">
-          {state.error ? formatError(state.error) : labels.saved}
-        </p>
-      ) : null}
+      {status}
     </form>
   );
 }

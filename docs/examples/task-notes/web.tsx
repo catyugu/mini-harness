@@ -1,7 +1,7 @@
 import type { Context } from 'mini-harness/cordis';
 import type {} from 'mini-harness/locale';
 import type {} from 'mini-harness/ui-settings';
-import { ToolCard, toolView } from 'mini-harness/conversation/tool-presentation';
+import { ToolCard, toolView } from 'mini-harness/ui-tool';
 import {
   browserPluginId,
   clientConfig,

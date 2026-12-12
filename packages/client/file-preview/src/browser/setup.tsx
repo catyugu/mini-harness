@@ -1,4 +1,5 @@
 import css from './style.module.css';
+import type {} from '@mini-harness/ui-layout/browser/api';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createResourceProvider, type ResourceProvider } from '@mini-harness/ui-runtime/resource';
 import { createNotifier, type Observable } from '@mini-harness/ui-runtime/observable';

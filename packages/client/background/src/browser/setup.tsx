@@ -1,9 +1,8 @@
 import css from './style.module.css';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import {
-  ToolCard,
-  toolView as readToolView,
-} from '@mini-harness/client-conversation/browser/tool-presentation';
+import type {} from '@mini-harness/client-conversation/browser/session-data';
+import type {} from '@mini-harness/client-conversation/browser/selection';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { ToolCard, toolView as readToolView } from '@mini-harness/ui-tool';
 import type { PropsLocale, TranslateNS } from '@mini-harness/ui-slots/browser/api';
 import { en, zh } from './locale.ts';
 import type { Context } from 'mini-harness/cordis';
@@ -31,7 +30,9 @@ function status(task: Work, t: TranslateNS<'background'>) {
   if (live(task)) return t(task.cancellationRequested ? 'cancelling' : task.state);
   const state = task.state === 'completed' && failedTool(task) ? 'failed' : task.state;
   const summary = task.result?.content[0]?.split('\n', 1)[0];
-  return summary ? (state === 'completed' ? summary : `${t(state)} · ${summary}`) : t(state);
+  if (!summary) return t(state);
+  if (state === 'completed') return summary;
+  return `${t(state)} · ${summary}`;
 }
 
 function duration(task: Work, now: number, t: TranslateNS<'background'>) {
@@ -63,7 +64,11 @@ type TaskProps = PropsLocale<'background'> & {
 };
 
 function Output({ task, sessionId, signal, readOutput, t, formatError }: TaskProps) {
-  const [content, setContent] = useState({ output: '', truncated: false, error: undefined as unknown });
+  const [content, setContent] = useState<{ output: string; truncated: boolean; error: unknown }>({
+    output: '',
+    truncated: false,
+    error: undefined,
+  });
   const cursor = useRef(0);
   const wanted = useRef(0);
   const loading = useRef(false);
@@ -466,16 +471,22 @@ function setup(ctx: Context) {
         const taskId = typeof tool.details?.workId === 'string' ? tool.details.workId : undefined;
         const data = useData((value) => value.data);
         const task = taskId ? data?.tasks.find(({ id }) => id === taskId) : undefined;
+        let receipt: ReactNode;
+        if (taskId) {
+          let summary = t('accepted');
+          if (task) summary = task.name + ' · ' + status(task, t);
+          receipt = (
+            <div className={css['task-receipt']!}>
+              <span>{summary}</span>
+              <Button variant="ghost" onClick={() => void inspect(taskId, signal)}>
+                {t('viewTask')}
+              </Button>
+            </div>
+          );
+        }
         return (
           <ToolCard {...props} status={tool.details?.state === 'accepted' ? t('accepted') : undefined}>
-            {taskId ? (
-              <div className={css['task-receipt']!}>
-                <span>{task ? task.name + ' · ' + status(task, t) : t('accepted')}</span>
-                <Button variant="ghost" onClick={() => void inspect(taskId, signal)}>
-                  {t('viewTask')}
-                </Button>
-              </div>
-            ) : undefined}
+            {receipt}
           </ToolCard>
         );
       },

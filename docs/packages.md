@@ -61,6 +61,7 @@ The Library/Feature rules in [Architecture](architecture.md#library-and-feature-
 - [ui-slots](../packages/client/ui-slots/README.md): Outlets, ordered contributions and renderer lifetimes.
 - [ui-layout](../packages/client/ui-layout/README.md): Responsive frame, pages, tabs and dialogs.
 - [ui-primitives](../packages/client/ui-primitives/README.md): Shared native controls and icons.
+- [ui-tool](../packages/client/ui-tool/README.md): Tool-record presentation, keyed tool views and the ordinary tool-card fallback.
 - [locale](../packages/client/locale/README.md): Typed English/Chinese namespaces, live metadata translation and the Home language preference.
 - [ui-theme](../packages/client/ui-theme/README.md): Visual tokens and appearance.
 

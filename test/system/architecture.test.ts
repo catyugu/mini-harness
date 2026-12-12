@@ -20,6 +20,7 @@ const clientLibraries = new Set([
   '@mini-harness/ui-primitives',
   '@mini-harness/ui-slots',
   '@mini-harness/ui-renderer',
+  '@mini-harness/ui-tool',
 ]);
 const browserExternals = new Set([
   'typebox',

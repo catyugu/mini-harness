@@ -16,10 +16,7 @@
     "./sdk/conversation/feedback": "./src/browser/feedback.ts",
     "./locale/en.json": "./locale/en.json",
     "./plugin/conversation/client": "./src/browser/conversation/setup.tsx",
-    "./plugin/tool-presentation/client": "./src/browser/tool-record.tsx",
     "./plugin/conversation-services/client": "./src/browser/services.ts",
-    "./browser/tool-presentation": "./src/browser/tool-api.tsx",
-    "./sdk/conversation/tool-presentation": "./src/browser/tool-api.tsx",
     "./locale/zh.json": "./locale/zh.json"
   },
   "dependencies": {

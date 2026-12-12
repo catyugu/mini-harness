@@ -6,6 +6,7 @@ import {
   type CSSProperties,
   type ReactNode,
 } from 'react';
+import { Icon } from './icon-view.tsx';
 import css from './menu.module.css';
 
 export function MenuSurface({ className, ...props }: ComponentProps<'div'>) {
@@ -201,6 +202,11 @@ export function MenuItemButton({
   children,
   ...props
 }: ComponentProps<'button'> & { description?: string }) {
+  const selected =
+    props['aria-selected'] === true ||
+    props['aria-selected'] === 'true' ||
+    ((role === 'menuitemradio' || role === 'menuitemcheckbox') &&
+      (props['aria-checked'] === true || props['aria-checked'] === 'true'));
   return (
     <button
       {...props}
@@ -218,6 +224,7 @@ export function MenuItemButton({
           <small>{description}</small>
         </span>
       )}
+      {selected && <Icon name="check" className={css.check!} />}
     </button>
   );
 }

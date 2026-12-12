@@ -7,6 +7,7 @@ The Web interface is a separate Cordis graph. Server services publish a bootstra
 | Visual tokens and scheme                                                          | [UI Theme](../../packages/client/ui-theme/README.md)               |
 | Shared controls and icons                                                         | [UI Primitives](../../packages/client/ui-primitives/README.md)     |
 | Markdown and math rendering                                                       | [UI Primitives](../../packages/client/ui-primitives/README.md)     |
+| Tool-record dispatch and shared tool cards                                        | [UI Tool](../../packages/client/ui-tool/README.md)                 |
 | Outlet registry and renderer selection                                            | [UI Slots](../../packages/client/ui-slots/README.md)               |
 | Responsive frame, pages, dialogs and workspace tabs                               | [UI Layout](../../packages/client/ui-layout/README.md)             |
 | Conversation selection, independent Session Models, drafts and composer contracts | [Conversation](../../packages/conversation/conversation/README.md) |
@@ -15,6 +16,8 @@ The Web interface is a separate Cordis graph. Server services publish a bootstra
 The Web Profile composes shared browser services separately from default views. Renderer injection provides business components with typed selectors, commands and locale; they do not hold Context or domain services. A feature can contribute a page, replace a keyed renderer, or use the same services from its own view. A keyed renderer can replace presentation while keeping drafts, selection and each independently retained Client Session Model. Mounting and disposal belong to the appropriate activation or view lifetime; do not retain a removed view's signal or listeners. Shared components and tokens are optional building blocks; features supply their own React views and owner-imported CSS Modules. Global CSS contains only the theme and native reset; one feature cannot depend on another component’s private selectors. Direct DOM rendering is limited to owned editor hosts such as CodeMirror and browser APIs that require DOM access. Markdown content is a pure React tree under `MarkdownText`. The startup stylesheet declares the reset, theme, primitives, components and layout layers. Feature modules place their rules in the declared component or layout layer; component names and geometry stay with their owner. Verify narrow and wide layouts.
 
 See the [UI design rules](../code-style/ui-design.md) for visual ownership and component reuse.
+
+UI Tool owns the tool-record contribution and its keyed child views under the existing `tool-presentation` Entry. Specialized tool features import its ordinary `ToolCard` and `ToolOutput` components directly. UI Tool references Conversation's public history types without loading its runtime implementation; timeline placement stays with Conversation, and tool-card styles stay with UI Tool.
 
 ## Ownership in the browser
 

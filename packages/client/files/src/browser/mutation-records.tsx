@@ -1,9 +1,5 @@
 import css from './style.module.css';
-import {
-  ToolCard,
-  toolView,
-  type ToolView,
-} from '@mini-harness/client-conversation/browser/tool-presentation';
+import { ToolCard, toolView, type ToolView } from '@mini-harness/ui-tool';
 import type { SlotComponentPropsOf, PropsLocale, TranslateNS } from '@mini-harness/ui-slots/browser/api';
 import { CodeBlock, DiffBlock, FileTypeIcon, PathLabel, type DiffPart } from '@mini-harness/ui-primitives';
 import type { Context } from 'mini-harness/cordis';

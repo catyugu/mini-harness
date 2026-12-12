@@ -16,10 +16,11 @@ function setup(ctx: Context) {
       { name: 'conversation.message-footer', id: 'session-helper:copy', order: 10, locale: 'sessionHelper' },
       function CopyMessage({ target, t }) {
         const { status, onCopy } = useClipboardCopy(target.rawText);
+        if (!target.rawText) return null;
         let label = t('copyMessage');
         if (status === 'copied') label = t('copied');
         else if (status === 'error') label = t('copyUnavailable');
-        return target.rawText ? (
+        return (
           <Tooltip label={label} side="bottom" disabled={status === 'pending' || status === 'copied'}>
             <Button
               size="sm"
@@ -31,7 +32,7 @@ function setup(ctx: Context) {
               onClick={onCopy}
             />
           </Tooltip>
-        ) : null;
+        );
       },
     ),
   );

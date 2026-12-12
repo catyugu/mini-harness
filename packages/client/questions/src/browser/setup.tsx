@@ -4,7 +4,7 @@ import type { Context } from 'mini-harness/cordis';
 import type {} from '@mini-harness/client-conversation/browser/composer-api';
 import type {} from '@mini-harness/client-conversation/browser/session-data';
 import type {} from '@mini-harness/client-conversation/browser/selection';
-import { ToolCard, toolView } from '@mini-harness/client-conversation/browser/tool-presentation';
+import { ToolCard, toolView } from '@mini-harness/ui-tool';
 import { toolRecordId } from '@mini-harness/conversation/tool-record';
 import type {} from '@mini-harness/client-settings/browser/api';
 import { remoteCall } from '@mini-harness/ui-runtime/remote';

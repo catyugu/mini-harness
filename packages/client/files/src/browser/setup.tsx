@@ -1,4 +1,5 @@
 import type { DirectoryScope } from '@mini-harness/files/tree';
+import type {} from '@mini-harness/ui-layout/browser/api';
 import type {} from '@mini-harness/client-workspaces/browser/api';
 import type {} from '@mini-harness/file-preview/preview';
 import { isCanonicalWorkspacePath, normalizeWorkspacePath } from '@mini-harness/workspaces/path';

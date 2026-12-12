@@ -68,10 +68,11 @@ test('mobile approvals render above the composer and retain message, attachment 
       await expect(page.getByText('draft.txt', { exact: true })).toBeVisible();
       promptReady();
 
-      const deny = page.getByRole('button', { name: 'Deny', exact: true });
+      const approval = page.locator('#composerHeader [data-approval]');
+      const deny = approval.getByRole('button', { name: 'Deny', exact: true });
       await expect(deny).toBeVisible();
-      await expect(page.locator('#composerHeader [data-approval]')).toBeVisible();
-      const countdown = page.locator('[role=timer]');
+      await expect(approval).toBeVisible();
+      const countdown = approval.getByRole('timer');
       await expect(countdown).toHaveText(/^\d+ s remaining$/);
       const before = Number.parseInt(await countdown.innerText());
       await expect.poll(async () => Number.parseInt(await countdown.innerText())).toBeLessThan(before);
@@ -87,7 +88,9 @@ test('mobile approvals render above the composer and retain message, attachment 
       await expect(page.getByText('draft.txt', { exact: true })).toBeVisible();
       await expect(custom).toHaveValue(' My scope ');
       await panes.first().getByRole('button', { name: 'Submit', exact: true }).click();
-      await expect(page.getByRole('region', { name: 'Messages' })).toContainText('My scope');
+      const history = page.getByRole('region', { name: 'Messages' });
+      await history.getByRole('button', { name: 'Question answered', exact: true }).click();
+      await expect(history).toContainText('My scope');
     } finally {
       promptReady();
     }

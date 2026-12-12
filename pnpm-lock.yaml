@@ -273,6 +273,9 @@ importers:
       '@mini-harness/ui-slots':
         specifier: workspace:*
         version: link:../ui-slots
+      '@mini-harness/ui-tool':
+        specifier: workspace:*
+        version: link:../ui-tool
       react:
         specifier: 19.3.1
         version: 19.3.1
@@ -285,6 +288,9 @@ importers:
       '@mini-harness/context-management':
         specifier: workspace:*
         version: link:../../context-management
+      '@mini-harness/models':
+        specifier: workspace:*
+        version: link:../../model/models
       '@mini-harness/ui-primitives':
         specifier: workspace:*
         version: link:../ui-primitives
@@ -399,6 +405,9 @@ importers:
       '@mini-harness/workspaces':
         specifier: workspace:*
         version: link:../../workspaces
+      '@mini-harness/ui-tool':
+        specifier: workspace:*
+        version: link:../ui-tool
       react:
         specifier: 19.3.1
         version: 19.3.1
@@ -519,6 +528,9 @@ importers:
       '@mini-harness/ui-slots':
         specifier: workspace:*
         version: link:../ui-slots
+      '@mini-harness/ui-tool':
+        specifier: workspace:*
+        version: link:../ui-tool
       react:
         specifier: 19.3.1
         version: 19.3.1
@@ -615,15 +627,15 @@ importers:
       '@mini-harness/ui-slots':
         specifier: workspace:*
         version: link:../ui-slots
+      '@mini-harness/ui-tool':
+        specifier: workspace:*
+        version: link:../ui-tool
       react:
         specifier: 19.3.1
         version: 19.3.1
 
   packages/client/terminal:
     dependencies:
-      '@mini-harness/client-conversation':
-        specifier: workspace:*
-        version: link:../conversation
       '@mini-harness/terminal':
         specifier: workspace:*
         version: link:../../system/terminal
@@ -636,6 +648,9 @@ importers:
       '@mini-harness/ui-slots':
         specifier: workspace:*
         version: link:../ui-slots
+      '@mini-harness/ui-tool':
+        specifier: workspace:*
+        version: link:../ui-tool
       react:
         specifier: 19.3.1
         version: 19.3.1
@@ -732,6 +747,27 @@ importers:
       '@mini-harness/ui-runtime':
         specifier: workspace:*
         version: link:../ui-runtime
+      '@mini-harness/ui-slots':
+        specifier: workspace:*
+        version: link:../ui-slots
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
+
+  packages/client/ui-tool:
+    dependencies:
+      '@mini-harness/client-conversation':
+        specifier: workspace:*
+        version: link:../conversation
+      '@mini-harness/conversation':
+        specifier: workspace:*
+        version: link:../../conversation/conversation
+      '@mini-harness/input':
+        specifier: workspace:*
+        version: link:../../conversation/input
+      '@mini-harness/ui-primitives':
+        specifier: workspace:*
+        version: link:../ui-primitives
       '@mini-harness/ui-slots':
         specifier: workspace:*
         version: link:../ui-slots

@@ -1,5 +1,5 @@
 import type { Context } from 'mini-harness/cordis';
-import { ToolCard } from './tool-api.tsx';
+import { ToolCard } from './tool-view.tsx';
 import type { SlotComponentPropsOf, PropsLocale } from '@mini-harness/ui-slots/browser/api';
 import { toolRecordOwner } from '@mini-harness/conversation/tool-record';
 

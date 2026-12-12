@@ -1,10 +1,8 @@
 import css from './style.module.css';
+import type {} from '@mini-harness/client-conversation/browser/session-data';
+import type {} from '@mini-harness/client-conversation/browser/selection';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import {
-  ToolCard,
-  toolView,
-  type ToolView,
-} from '@mini-harness/client-conversation/browser/tool-presentation';
+import { ToolCard, toolView, type ToolView } from '@mini-harness/ui-tool';
 import type {
   SlotComponentPropsOf,
   PropsLocale,
@@ -55,29 +53,27 @@ function registerChildToolViews(ctx: Context) {
     const child = useSessions((entries) =>
       entries.find((item) => item.id === receipt?.sessionId && item.ownerId === ownerId),
     );
+    if (!receipt) return <ToolCard {...props} status={undefined} />;
+    let summary: string;
+    if (child) summary = child.title + ' · ' + runStatus(child.run, child.waitingForUser, t);
+    else summary = t('receipt', receipt);
     return (
-      <ToolCard {...props} status={receipt ? t('accepted') : undefined}>
-        {receipt ? (
-          <div>
-            <span className={css['subagent-receipt']!}>
-              {child
-                ? child.title + ' · ' + runStatus(child.run, child.waitingForUser, t)
-                : t('receipt', receipt)}
-            </span>
-            {child && (
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => {
-                  if (!signal.aborted) open(receipt.sessionId, ownerId);
-                }}
-              >
-                <Icon name="chevron" />
-                {t('openChild')}
-              </Button>
-            )}
-          </div>
-        ) : undefined}
+      <ToolCard {...props} status={t('accepted')}>
+        <div>
+          <span className={css['subagent-receipt']!}>{summary}</span>
+          {child && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                if (!signal.aborted) open(receipt.sessionId, ownerId);
+              }}
+            >
+              <Icon name="chevron" />
+              {t('openChild')}
+            </Button>
+          )}
+        </div>
       </ToolCard>
     );
   }

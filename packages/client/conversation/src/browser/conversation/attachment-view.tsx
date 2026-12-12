@@ -1,4 +1,5 @@
 import css from '../style.module.css';
+import type { ReactNode } from 'react';
 import type { StoredAttachment } from '@mini-harness/input/message';
 import type { TranslateNS } from '@mini-harness/ui-slots/browser/api';
 import { imageMimeType } from '@mini-harness/input/attachment';
@@ -37,19 +38,26 @@ export function FileAttachment({
 }) {
   const label = t('previewFile', { name: file.name });
   if (imageMimeType.test(file.mimeType)) {
-    const image = data ? (
-      <ImagePreview
-        className={css['message-image']!}
-        src={'data:' + file.mimeType + ';base64,' + data}
-        alt={file.name}
-        loadingLabel={t('loading')}
-        failedLabel={t('loadFileFailed', { name: file.name })}
-      />
-    ) : (
-      <span role="status" title={error}>
-        {error ? t('loadFileFailed', { name: file.name }) : t('loading')}
-      </span>
-    );
+    let image: ReactNode;
+    if (data) {
+      image = (
+        <ImagePreview
+          className={css['message-image']!}
+          src={'data:' + file.mimeType + ';base64,' + data}
+          alt={file.name}
+          loadingLabel={t('loading')}
+          failedLabel={t('loadFileFailed', { name: file.name })}
+        />
+      );
+    } else {
+      let message = t('loading');
+      if (error) message = t('loadFileFailed', { name: file.name });
+      image = (
+        <span role="status" title={error}>
+          {message}
+        </span>
+      );
+    }
     return open ? (
       <button
         type="button"

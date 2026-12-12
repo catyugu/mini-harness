@@ -77,7 +77,9 @@ export function ModelPicker({
   );
   const keys = filtered.map(key);
   const chosen = choice ? key(choice) : '';
-  const highlighted = cursor && keys.includes(cursor) ? cursor : keys.includes(chosen) ? chosen : keys[0];
+  let highlighted = keys[0];
+  if (cursor && keys.includes(cursor)) highlighted = cursor;
+  else if (keys.includes(chosen)) highlighted = chosen;
   const groups = new Map<string, ModelSummary[]>();
   for (const model of filtered) groups.set(model.provider, [...(groups.get(model.provider) ?? []), model]);
   const label = (model: ModelSummary, placement: 'trigger' | 'menu' | 'option') =>
@@ -129,14 +131,11 @@ export function ModelPicker({
     setCursor(undefined);
   }
   const controls = { locked, dismiss, reportFailure: setNotice };
-  const title =
-    pane === 'root'
-      ? t('chooseModel')
-      : pane === 'models'
-        ? t('configuredModels')
-        : pane === 'thinking'
-          ? t('thinking')
-          : pane.title;
+  let title: string;
+  if (pane === 'root') title = t('chooseModel');
+  else if (pane === 'models') title = t('configuredModels');
+  else if (pane === 'thinking') title = t('thinking');
+  else title = pane.title;
   return (
     <div className={css['model-picker-control']}>
       <Menu

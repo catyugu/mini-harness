@@ -1,0 +1,27 @@
+.tool-duration {
+  flex-shrink: 0;
+  color: var(--muted);
+  font-size: var(--font-caption);
+  font-variant-numeric: tabular-nums;
+}
+.tool-state {
+  padding: 1px 3px;
+  color: var(--muted);
+  font-size: var(--font-caption);
+}
+.tool-card[data-state='running'] .tool-state {
+  color: var(--focus);
+}
+.tool-card[data-state='error'] .tool-state {
+  color: var(--danger);
+}
+.tool-card:is([data-state='denied'], [data-state='skipped'], [data-state='cancelled']) .tool-state {
+  color: var(--warning);
+}
+.tool-content:not(:empty) {
+  padding: 5px 0 8px 20px;
+}
+.tool-arguments {
+  border-bottom: 0.5px solid var(--border);
+  color: var(--muted);
+}

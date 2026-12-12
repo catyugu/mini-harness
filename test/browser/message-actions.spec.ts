@@ -46,16 +46,24 @@ test('editing and forking preserve the selected attachments', async ({ page, lau
   const actions = page.locator('[data-message-row=assistant]');
   const copy = actions.getByRole('button', { name: 'Copy message', exact: true });
   const originalIcon = expectPresent(await copy.locator('svg path').getAttribute('d'), 'Copy icon');
+  const tooltip = page.getByRole('tooltip');
+  await copy.hover();
+  await expect(tooltip).toHaveText('Copy message');
+  await expect(tooltip).toBeVisible();
   await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
   await copy.click();
   const copied = actions.getByRole('button', { name: 'Copied', exact: true });
-  await expect(copied).toHaveAttribute('title', 'Copied');
+  await expect(copied).toHaveAccessibleName('Copied');
+  await expect(copied).toBeDisabled();
+  await expect(tooltip).toHaveCount(0);
   await expect(copied.locator('svg path')).not.toHaveAttribute('d', originalIcon);
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('Response: Original prompt');
   await page.clock.fastForward(999);
-  await expect(copied).toHaveAttribute('title', 'Copied');
+  await expect(copied).toHaveAccessibleName('Copied');
+  await expect(copied).toBeDisabled();
   await page.clock.fastForward(1);
   await expect(copy.locator('svg path')).toHaveAttribute('d', originalIcon);
+  await expect(copy).toBeEnabled();
   await page.clock.resume();
   await page.evaluate(() =>
     Object.defineProperty(navigator.clipboard, 'writeText', {
@@ -66,6 +74,10 @@ test('editing and forking preserve the selected attachments', async ({ page, lau
   await copy.click();
   const failed = actions.getByRole('button', { name: 'Copy unavailable' });
   await expect(failed.locator('svg path')).toHaveAttribute('d', originalIcon);
+  await page.mouse.move(0, 0);
+  await failed.hover();
+  await expect(tooltip).toHaveText('Copy unavailable');
+  await expect(tooltip).toBeVisible();
   await page.evaluate(() => Reflect.deleteProperty(navigator.clipboard, 'writeText'));
 
   await expect(thumbnail.locator('img')).toHaveJSProperty('naturalWidth', 192);

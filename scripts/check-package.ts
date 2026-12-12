@@ -220,7 +220,7 @@ async function checkPackage() {
         interface Context { example: { greet(name: string): string } }
       }
       declare module 'mini-harness/ui-slots' {
-        interface SlotMap { 'example.panel': { kind: 'single' } }
+        interface SlotMap { 'example.panel': { kind: 'single'; scope: 'root' } }
       }
       declare const ctx: Context;
       declare const View: FunctionComponent<SlotComponentPropsOf<'example.panel'>>;
@@ -273,18 +273,29 @@ async function checkPackage() {
       };
       ctx.harnessUpgrades.register('/api/example/updates', upgrade);
 
-      ctx.miniSlots.register('example.panel', View, { key: 'example' });
+      ctx.miniSlots.inject('main', () => ctx.miniSlots.register({
+        name: 'main',
+        key: 'example',
+        children: { 'example.panel': { kind: 'single', scope: 'root' } },
+      }, function ExamplePage({ renderSlot }) {
+        return renderSlot('example.panel', {});
+      }));
+      ctx.miniSlots.inject('example.panel', () =>
+        ctx.miniSlots.register({ name: 'example.panel' }, View));
       // @ts-expect-error The contribution must be a React component.
-      ctx.miniSlots.register('sidebar.primary', 'example', { key: 'example' });
+      ctx.miniSlots.register({ name: 'sidebar.primary', id: 'example' }, 'example');
       const tabs: RightTabsPort = ctx.miniTabs;
       const preview = tabs.register('example.preview', {
         title: (name: string) => ({ en: name }),
-        View: ({ data, signal }) => {
-          const name: string = data;
-          signal.throwIfAborted();
-          return null;
-        },
       });
+      ctx.miniSlots.inject('panel.tab', () => ctx.miniSlots.register({
+        name: 'panel.tab', key: 'example.preview',
+      }, function Preview({ data, signal }) {
+        if (typeof data !== 'string') throw new TypeError('Preview data must be a string');
+        const name: string = data;
+        signal.throwIfAborted();
+        return name;
+      }));
       ctx.on('layout/tab-scope-changed', () =>
         preview.open({ owner: 'session', key: 'preview', data: 'Preview', signal: ctx.fiber.signal }));
       const composer: ComposerModel = ctx.miniComposer;

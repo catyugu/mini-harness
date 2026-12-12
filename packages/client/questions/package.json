@@ -14,6 +14,7 @@
     "@mini-harness/questions": "workspace:*",
     "@mini-harness/ui-primitives": "workspace:*",
     "@mini-harness/ui-runtime": "workspace:*",
-    "@mini-harness/ui-slots": "workspace:*"
+    "@mini-harness/ui-slots": "workspace:*",
+    "@mini-harness/ui-tool": "workspace:*"
   }
 }

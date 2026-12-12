@@ -72,8 +72,10 @@ export function Icon({
     'dark',
     'system',
   ].includes(key);
-  const viewBox =
-    custom?.viewBox ?? (key === 'settings' ? '.5 .5 15 15' : native16 ? '0 0 16 16' : '0 0 24 24');
+  let viewBox = '0 0 24 24';
+  if (key === 'settings') viewBox = '.5 .5 15 15';
+  else if (native16) viewBox = '0 0 16 16';
+  viewBox = custom?.viewBox ?? viewBox;
   const filled = key === 'ellipsis' || key === 'triangle';
   return (
     <svg

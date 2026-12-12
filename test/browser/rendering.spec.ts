@@ -959,7 +959,10 @@ test('keeps record and message-footer occurrences across History re-renders', as
   await footers.first().click();
   await expect(record).toHaveText('record:1');
   await expect(footers.first()).toHaveText('footer:1');
-  await expect(page.getByText('await probe', { exact: true })).toBeVisible();
+  const probeTool = page.getByRole('button', { name: 'await probe', exact: true });
+  await expect(probeTool).toHaveAttribute('aria-expanded', 'false');
+  await probeTool.click();
+  await expect(probeTool).toHaveAttribute('aria-expanded', 'true');
   const probeStats = () => page.evaluate(() => globalThis.__bindingProbe);
   const beforeTimelineUpdate = await probeStats();
   streamTool();
@@ -1054,7 +1057,7 @@ Below display math`,
         join(folder, 'web.js'),
         `
     import { useEffect, useState } from "react";
-    import { ToolCard } from 'mini-harness/conversation/tool-presentation';
+    import { ToolCard } from 'mini-harness/ui-tool';
     export const inject = ["miniSlots", "locale"];
 
     function BrokenOutput() {

@@ -58,8 +58,13 @@ export function Tooltip({
         gap: 8,
       });
       const horizontal = placement.side === 'right' || placement.side === 'left';
-      const offsetX = horizontal ? 0 : placement.width / 2;
-      const offsetY = horizontal ? placement.height / 2 : placement.side === 'top' ? placement.height : 0;
+      let offsetX = 0;
+      let offsetY = 0;
+      if (horizontal) offsetY = placement.height / 2;
+      else {
+        offsetX = placement.width / 2;
+        if (placement.side === 'top') offsetY = placement.height;
+      }
       element.style.left = `${placement.left + offsetX}px`;
       element.style.top = `${placement.top + offsetY}px`;
       element.dataset.side = placement.side;

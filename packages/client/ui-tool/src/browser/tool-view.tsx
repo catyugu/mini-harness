@@ -2,10 +2,9 @@ import { useState, type ReactNode } from 'react';
 import { DisclosureRow, CodeBlock, ImagePreview } from '@mini-harness/ui-primitives';
 import type { PropsLocale } from '@mini-harness/ui-slots/browser/api';
 import { imageMimeType } from '@mini-harness/input/attachment';
-import { textOf } from './conversation/timeline.ts';
 import css from './style.module.css';
 import type { ToolDisplay } from '@mini-harness/conversation/tool-record';
-import type { RecordViewProps } from './history-api.tsx';
+import type { RecordViewProps } from '@mini-harness/client-conversation/browser/history-api';
 
 export type ToolView = ToolDisplay & { streams?: Readonly<Record<string, string>> };
 
@@ -23,7 +22,9 @@ export function toolView({ record }: Pick<RecordViewProps, 'record'>): ToolView 
 }
 
 export function ToolOutput({ tool, text }: { tool: ToolView } & Pick<PropsLocale<'common'>, 'text'>) {
-  const output = textOf(tool.content) || Object.values(tool.streams ?? {}).join('');
+  const output =
+    tool.content?.flatMap((block) => (block.type === 'text' ? [block.text] : [])).join('\n') ||
+    Object.values(tool.streams ?? {}).join('');
   return (
     <>
       {output && <CodeBlock code={output} highlight={false} />}

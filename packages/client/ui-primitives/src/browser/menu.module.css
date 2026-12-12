@@ -63,12 +63,7 @@
   ) {
     background: var(--selected);
   }
-  .item:is(
-      [aria-selected='true'],
-      [role='menuitemradio'][aria-checked='true'],
-      [role='menuitemcheckbox'][aria-checked='true']
-    )::after {
-    content: '✓';
+  .check {
     margin-inline-start: auto;
     color: var(--focus);
   }

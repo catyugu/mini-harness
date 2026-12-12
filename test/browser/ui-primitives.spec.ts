@@ -20,7 +20,7 @@ import { useRef, useState } from 'react';
 import { Button, Input, Menu, MenuItemButton, Modal, Tooltip } from 'mini-harness/ui-primitives';
 export const inject = ['miniSlots'];
 export function apply(ctx) {
-  ctx.miniSlots.register({ name: 'dialog.root', id: 'primitive-fixture' }, function Fixture() {
+  ctx.miniSlots.inject('dialog.root', () => ctx.miniSlots.register({ name: 'dialog.root', id: 'primitive-fixture' }, function Fixture() {
     const [open, setOpen] = useState(false);
     const [modal, setModal] = useState(false);
     const [selected, setSelected] = useState('first');
@@ -54,7 +54,7 @@ export function apply(ctx) {
         }),
       ],
     });
-  });
+  }));
 }
 `,
       );
@@ -64,6 +64,7 @@ export function apply(ctx) {
   });
   await openApp(page, host);
   const area = page.getByRole('region', { name: 'Action fixture' });
+  await expect(area).toBeVisible();
   const draft = page.getByRole('textbox', { name: 'Draft', exact: true });
   const details = page.getByRole('button', { name: 'Open details' });
   const action = area.getByRole('button', { name: 'A', exact: true });
@@ -108,14 +109,15 @@ export function apply(ctx) {
   await page.keyboard.press('Enter');
   await expect(page.getByRole('menu', { name: 'Details' })).toBeVisible();
   await page.keyboard.press('End');
-  await expect(page.getByRole('menuitemradio', { name: 'Radio choice' })).toBeFocused();
+  await expect(page.getByRole('menuitemradio', { name: 'Radio choice', exact: true })).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(details).toBeFocused();
   await details.click();
-  const radio = page.getByRole('menuitemradio', { name: 'Radio choice' });
+  const radio = page.getByRole('menuitemradio', { name: 'Radio choice', exact: true });
   await expect(radio).toBeFocused();
   await expect(radio).toHaveAttribute('aria-checked', 'true');
-  await expect.poll(() => radio.evaluate((node) => getComputedStyle(node, '::after').content)).toBe('"✓"');
+  await expect(radio).toHaveAccessibleName('Radio choice');
+  await expect(radio.locator('svg[aria-hidden=true]')).toBeVisible();
   await page.keyboard.press('ArrowUp');
   await expect(page.getByRole('menuitem', { name: 'Open dialog' })).toBeFocused();
   await page.keyboard.press('Enter');
@@ -131,15 +133,17 @@ export function apply(ctx) {
   for (const blockedBy of ['inert', 'visibility']) {
     await details.click();
     await expect(first).toBeFocused();
-    await details.evaluate((node, reason) => {
+    const anchor = await details.evaluateHandle((node) => node);
+    await anchor.evaluate((node, reason) => {
       if (reason === 'inert') node.setAttribute('inert', '');
       else node.style.visibility = 'hidden';
     }, blockedBy);
     await expect(page.getByRole('menu', { name: 'Details' })).toHaveCount(0);
-    await details.evaluate((node) => {
+    await anchor.evaluate((node) => {
       node.removeAttribute('inert');
       node.style.removeProperty('visibility');
     });
+    await anchor.dispose();
   }
   await details.focus();
   await area.evaluate((node) => (node.style.width = '560px'));

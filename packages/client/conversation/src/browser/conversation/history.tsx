@@ -417,11 +417,13 @@ export function registerHistory(ctx: Context) {
           );
           observer.observe(target);
           document.addEventListener('visibilitychange', acknowledge);
+          document.addEventListener('focusin', acknowledge);
           document.addEventListener('close', acknowledge, true);
           document.addEventListener('toggle', acknowledge, true);
           return () => {
             observer.disconnect();
             document.removeEventListener('visibilitychange', acknowledge);
+            document.removeEventListener('focusin', acknowledge);
             document.removeEventListener('close', acknowledge, true);
             document.removeEventListener('toggle', acknowledge, true);
           };

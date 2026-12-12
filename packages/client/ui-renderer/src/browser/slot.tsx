@@ -221,7 +221,9 @@ function useScopeIdentity(scope: SlotScope | undefined, session: string | undefi
     adopted = session;
     setState({ adopted, epoch });
   }
-  return scope === 'session' ? session : scope === 'session-maybe' ? epoch : 'root';
+  if (scope === 'session') return session;
+  if (scope === 'session-maybe') return epoch;
+  return 'root';
 }
 
 type OutletProps<P extends object> = {
