@@ -1,6 +1,6 @@
 import { remoteCall } from '@mini-harness/transport/client';
 import { createResourceProvider } from '@mini-harness/ui-runtime';
-import { skillEndpoints } from '@mini-harness/skills/endpoints';
+import { skillEndpoints } from '@mini-harness/skills';
 import { en, zh } from './locale.ts';
 import type { Context } from '@catyugu/mini-harness/cordis';
 import { Button } from '@mini-harness/ui-primitives';

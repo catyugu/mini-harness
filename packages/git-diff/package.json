@@ -5,11 +5,10 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./plugin/git-diff": "./src/index.ts",
+    "./plugin/git-diff": "./src/server/setup.ts",
     "./locale/en.json": "./locale/en.json",
-    "./endpoints": "./src/shared/endpoints.ts",
-    "./sdk/git-diff/endpoints": "./src/shared/endpoints.ts",
-    "./locale/zh.json": "./locale/zh.json"
+    "./locale/zh.json": "./locale/zh.json",
+    "./sdk/git-diff": "./src/index.ts"
   },
   "dependencies": {
     "@mini-harness/file-access": "workspace:*",

@@ -1,4 +1,4 @@
-import { skillEndpoints as endpoints } from '../shared/endpoints.ts';
+import { skillEndpoints as endpoints } from '../index.ts';
 import type { Context, Plugin } from '@catyugu/mini-harness/cordis';
 import { DomainError } from '@mini-harness/platform/errors';
 import type { RoutePort } from '@mini-harness/transport';

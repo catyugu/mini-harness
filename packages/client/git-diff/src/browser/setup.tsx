@@ -4,7 +4,7 @@ import { isCanonicalWorkspacePath, normalizeWorkspacePath } from '@mini-harness/
 import { Button, DiffBlock, FileTypeIcon, PathLabel, type DiffPart } from '@mini-harness/ui-primitives';
 import { remoteCall } from '@mini-harness/transport/client';
 import { createResourceProvider } from '@mini-harness/ui-runtime';
-import { gitEndpoints } from '@mini-harness/git-diff/endpoints';
+import { gitEndpoints } from '@mini-harness/git-diff';
 import type { TranslateNS } from '@mini-harness/ui-slots';
 import type { Context } from '@catyugu/mini-harness/cordis';
 import type { ReactNode } from 'react';

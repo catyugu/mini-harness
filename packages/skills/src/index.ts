@@ -1,10 +1,19 @@
-import type { Plugin } from '@catyugu/mini-harness/cordis';
-import { setup } from './server/setup.ts';
-
-const plugin: Plugin.Object = {
-  inject: ['harnessState', 'harnessSessions', 'harnessTools', 'harnessPrompt'],
-  provide: ['harnessSkills'],
-  apply: setup,
+import { endpoint, Type, type OutputOf } from '@mini-harness/transport/endpoint';
+export const skillEndpoints = {
+  list: endpoint({
+    method: 'GET',
+    path: '/api/workspaces/:id/skills',
+    input: Type.Object({ id: Type.String(), sessionId: Type.Optional(Type.String()) }),
+    output: Type.Array(Type.Object({ name: Type.String(), description: Type.String() })),
+  }),
 };
 
-export default plugin;
+export interface Skills {
+  list(cwd: string): Promise<OutputOf<typeof skillEndpoints.list>>;
+}
+
+declare module '@catyugu/mini-harness/cordis' {
+  interface Context {
+    harnessSkills: Skills;
+  }
+}
