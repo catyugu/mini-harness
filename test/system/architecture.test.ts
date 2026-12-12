@@ -350,9 +350,10 @@ function checkPublicIndex(source: ts.SourceFile) {
       (ts.isModuleDeclaration(statement) && ts.isStringLiteral(statement.name))
     )
       continue;
-    if (ts.canHaveModifiers(statement) && ts.getModifiers(statement)?.some(
-      (modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword,
-    ))
+    if (
+      ts.canHaveModifiers(statement) &&
+      ts.getModifiers(statement)?.some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword)
+    )
       continue;
     if (ts.isVariableStatement(statement)) {
       assert.ok(
@@ -423,7 +424,7 @@ test('public exports, capability ownership and architectural review signals', (c
     const path = relative(root, file).split(sep).join('/');
     for (const { literal } of moduleReferences(source)) consumers.add(literal.text);
     if (!path.startsWith('packages/')) continue;
-    if (/(?:^|\\/)index\\.tsx?$/.test(path)) checkPublicIndex(source);
+    if (path.endsWith('/index.ts') || path.endsWith('/index.tsx')) checkPublicIndex(source);
     lines += text.split('\n').length - 1;
     const review = {
       file: path,
@@ -541,7 +542,7 @@ test('public exports, capability ownership and architectural review signals', (c
   }
   for (const { name, directory, exports: entries = {} } of features) {
     if (entries['.'])
-      assert.match(entries['.'], /^\\.\\/src\\/(?:(?:shared|browser)\\/)?index\\.tsx?$/, name + ' root');
+      assert.match(entries['.'], /^\.\/src\/(?:(?:shared|browser)\/)?index\.tsx?$/, name + ' root');
     const loader = new Set(
       Object.entries(entries)
         .filter(([key]) => key.startsWith('./plugin/'))
