@@ -10,7 +10,7 @@ import { executionEndpoints as execution } from '@mini-harness/conversation/endp
 import { conversationEndpoints as conversation } from '@mini-harness/conversation/endpoints';
 import type { RevisionTarget, RunSubmission } from '@mini-harness/conversation';
 import type { ModelOptions } from '@mini-harness/llm/vocabulary';
-import type { ClientSession, SessionState } from './api.ts';
+import type { ClientSession, SessionState } from '../../index.ts';
 import { createNotifier } from '@mini-harness/ui-runtime/observable';
 
 export function createSession(

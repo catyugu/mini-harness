@@ -1,5 +1,5 @@
 import type { SessionDisplayRecord } from '@mini-harness/sessions/display-record';
-import type { MessageOrigin, StoredAttachment } from '@mini-harness/input/message';
+import type { MessageOrigin, StoredAttachment } from '@mini-harness/input';
 import type { NativeAssistantMessage, NativeContent } from '@mini-harness/llm';
 
 export type MessageContent = readonly NativeContent[];

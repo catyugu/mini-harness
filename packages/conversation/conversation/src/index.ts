@@ -6,7 +6,7 @@ export type { InputContext, RequestPreparation } from './execution-events.ts';
 import type { SessionCreation, SessionInitialization } from '@mini-harness/sessions';
 import type { ModelOptions } from '@mini-harness/llm/vocabulary';
 import type { ModelFailure } from '@mini-harness/llm/request';
-import type { Attachment, MessageOrigin } from '@mini-harness/input/message';
+import type { Attachment, MessageOrigin } from '@mini-harness/input';
 import type { Context } from '@catyugu/mini-harness/cordis';
 import type { TaskContext, TaskHandle, TaskOptions } from '@mini-harness/tasks';
 import type {

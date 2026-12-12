@@ -18,7 +18,7 @@ import { fileURLToPath } from 'node:url';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import type { AddressInfo } from 'node:net';
 import type { Context } from '@catyugu/mini-harness/cordis';
-import { errorStatus, HttpError, type GatewayRequest } from '@mini-harness/transport/routes';
+import { errorStatus, HttpError, type GatewayRequest } from '@mini-harness/transport';
 import { json } from '@mini-harness/transport/http';
 import { compiledBrowserPath, distribution, distributionManifest } from './browser-assets.ts';
 

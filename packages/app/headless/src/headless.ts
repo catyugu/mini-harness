@@ -2,7 +2,7 @@ import { parseArgs } from 'node:util';
 import { addAbortSignal } from 'node:stream';
 import type { Context } from '@catyugu/mini-harness/cordis';
 import type { ConversationPort, RunSubmission } from '@mini-harness/conversation';
-import type { Paths } from '@mini-harness/platform/runtime-paths';
+import type { Paths } from '@mini-harness/platform';
 import { waitFor } from '@mini-harness/platform/wait';
 import type { LaunchOptions } from '@mini-harness/plugin-api/profile';
 import type { Sessions } from '@mini-harness/sessions';

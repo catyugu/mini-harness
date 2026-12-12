@@ -37,7 +37,7 @@ export interface RunActivity {
 }
 
 export type InputMessage = Omit<Static<typeof InputMessageSchema>, 'attachments'> & {
-  attachments: readonly import('@mini-harness/input/message').StoredAttachment[];
+  attachments: readonly import('@mini-harness/input').StoredAttachment[];
 };
 export type SessionSummary = Static<typeof SessionSummarySchema>;
 export type SessionSnapshot = Omit<Static<typeof SessionSnapshotSchema>, 'timeline' | 'records'> & {

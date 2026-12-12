@@ -3,7 +3,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, ty
 import type { TranslateNS } from '@mini-harness/ui-slots';
 import type { ProviderActions } from './administration.tsx';
 import { Input, Button, DisclosureRow, SegmentedControl } from '@mini-harness/ui-primitives';
-import type { ProtocolInfo, ProviderInfo, ProviderModelDefinition } from '@mini-harness/models/providers';
+import type { ProtocolInfo, ProviderInfo, ProviderModelDefinition } from '@mini-harness/models';
 import { CatalogEditor, DiscoveryDialog, type CatalogDraft } from './catalog-editor.tsx';
 import { en, zh } from './provider-locale.ts';
 

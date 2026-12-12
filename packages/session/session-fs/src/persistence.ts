@@ -1,7 +1,7 @@
 import { constants, unlinkSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { readJson, writeJson, syncDirectory } from '@mini-harness/platform/json';
-import type { Paths } from '@mini-harness/platform/runtime-paths';
+import type { Paths } from '@mini-harness/platform';
 import {
   sessionCatalogVersion,
   type SessionCatalog,

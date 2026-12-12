@@ -172,7 +172,7 @@ test('workspace dependencies are acyclic and browser imports are browser-safe', 
       if (segment === 'index.ts') {
         if (client) area = 'browser';
         else if (
-          ['@mini-harness/sending-mode', '@mini-harness/subagents', '@mini-harness/terminal'].includes(name)
+          ['@mini-harness/sending-mode', '@mini-harness/models', '@mini-harness/subagents', '@mini-harness/terminal'].includes(name)
         )
           area = 'shared';
       }
@@ -565,7 +565,7 @@ test('public exports, capability ownership and architectural review signals', (c
       reviews.push(review);
   }
   for (const { name, directory, exports: entries = {} } of features) {
-    if (entries['.']) assert.equal(entries['.'], './src/index.ts', name + ' root');
+    assert.equal(entries['.'], './src/index.ts', name + ' root');
     for (const file of sources(join(root, directory, 'src')))
       if (/[/\\]index\.tsx?$/.test(file)) assert.equal(file, join(root, directory, 'src/index.ts'));
     const loader = new Set(

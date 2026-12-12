@@ -8,7 +8,7 @@ Provides HTTP route and upgrade registration, request lifetimes, and projection-
 
 The Web bundle enables [`@catyugu/mini-harness/plugins/transport-runtime`](src/runtime.ts) for `harnessChanges`, `harnessRoutes` and `harnessUpgrades`.
 
-External server plugins import [`@catyugu/mini-harness/transport`](src/routes.ts) for `RoutePort`, `RouteRequest`, `HttpError`, `HttpReply`, upgrade contracts and the trusted network-forwarding contract. Register routes directly through the injected service:
+External server plugins import [`@catyugu/mini-harness/transport`](src/index.ts) for `RoutePort`, `RouteRequest`, `HttpError`, `HttpReply`, upgrade contracts and the trusted network-forwarding contract. Register routes directly through the injected service:
 
 ```ts
 import type { Context } from '@catyugu/mini-harness/cordis';

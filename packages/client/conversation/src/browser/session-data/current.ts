@@ -1,5 +1,5 @@
 import type { Context } from '@catyugu/mini-harness/cordis';
-import type { ClientSession, CurrentSession } from './api.ts';
+import type { ClientSession, CurrentSession } from '../../index.ts';
 import { createNotifier } from '@mini-harness/ui-runtime/observable';
 
 /** One visit binding shared by the default view and feature plugins. */

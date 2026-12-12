@@ -15,7 +15,7 @@ import { randomUUID } from 'node:crypto';
 import { Inbox, inboxRecord, inboxProjection, type InboxItem } from '../src/inbox.ts';
 import { postEvent } from '../src/session-events.ts';
 import { withExecutionInput } from '../src/execution-input.ts';
-import type { Attachment } from '@mini-harness/input/message';
+import type { Attachment } from '@mini-harness/input';
 import { recordPublisher, type RunStreamEvent } from '../src/shared/stream.ts';
 import { executeSession } from '../src/session-run.ts';
 import { executeTools, type ToolExecutor } from '@mini-harness/tools/execution';

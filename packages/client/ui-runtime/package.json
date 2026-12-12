@@ -4,9 +4,9 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./projection-api": "./src/browser/projection-api.ts",
+    ".": "./src/index.ts",
     "./remote-store": "./src/browser/remote-store.ts",
-    "./sdk/ui-runtime/projections": "./src/browser/projection-api.ts",
+    "./sdk/ui-runtime/projections": "./src/index.ts",
     "./observable": "./src/browser/observable.ts",
     "./sdk/ui-runtime/observable": "./src/browser/observable.ts",
     "./config": "./src/browser/config.ts",

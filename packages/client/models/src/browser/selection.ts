@@ -1,4 +1,4 @@
-import type { ModelDirectory } from '@mini-harness/models/providers';
+import type { ModelDirectory } from '@mini-harness/models';
 import type { ModelChoice } from '@mini-harness/llm/vocabulary';
 import type { ModelOptions } from '@mini-harness/llm/vocabulary';
 import { modelCandidates } from '@mini-harness/llm/selection';

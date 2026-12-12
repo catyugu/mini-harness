@@ -15,10 +15,10 @@ import {
   ReferenceChip,
   type MarkdownLabels,
 } from '@mini-harness/ui-primitives';
-import type { SessionState } from '../session-data/api.ts';
+import type { SessionState } from '../../index.ts';
 import type { ResourceSnapshot } from '@mini-harness/ui-runtime/resource';
-import type { StoredAttachment } from '@mini-harness/input/message';
-import type { MessageFooterTarget } from '../history-api.tsx';
+import type { StoredAttachment } from '@mini-harness/input';
+import type { MessageFooterTarget } from '../../index.ts';
 import type { RenderSlot, SnapshotSelector, PropsLocale, TranslateNS } from '@mini-harness/ui-slots';
 import { imageMimeType } from '@mini-harness/input/attachment';
 import { FileAttachment } from './attachment-view.tsx';

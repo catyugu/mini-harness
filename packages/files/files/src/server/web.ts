@@ -1,5 +1,5 @@
 import type { Context, Plugin } from '@catyugu/mini-harness/cordis';
-import type { RoutePort } from '@mini-harness/transport/routes';
+import type { RoutePort } from '@mini-harness/transport';
 import { fileEndpoints as endpoints } from '../shared/endpoints.ts';
 import type {} from '@mini-harness/workspaces';
 

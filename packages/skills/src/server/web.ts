@@ -1,7 +1,7 @@
 import { skillEndpoints as endpoints } from '../shared/endpoints.ts';
 import type { Context, Plugin } from '@catyugu/mini-harness/cordis';
 import { DomainError } from '@mini-harness/platform/errors';
-import type { RoutePort } from '@mini-harness/transport/routes';
+import type { RoutePort } from '@mini-harness/transport';
 
 export default {
   inject: ['harnessRoutes', 'harnessSkills', 'harnessWorkspaces', 'harnessProfileScopes', 'harnessSessions'],

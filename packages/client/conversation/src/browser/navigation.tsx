@@ -5,7 +5,7 @@ import type { PropsLocale, TranslateNS } from '@mini-harness/ui-slots';
 import type { Context } from '@catyugu/mini-harness/cordis';
 import type { SessionSummary } from '@mini-harness/conversation/stream';
 import type { WorkspaceRecord } from '@mini-harness/workspaces/record';
-import type { ClientSessions } from './session-data/api.ts';
+import type { ClientSessions } from '../index.ts';
 import { Button, Icon, FileTypeIcon, Menu, Input, Modal } from '@mini-harness/ui-primitives';
 import { WorkspacePicker, RenameWorkspace } from './workspace/dialogs.tsx';
 import { sessionHierarchy, workspaceTree } from './navigation-tree.ts';

@@ -13,7 +13,7 @@ import { createComposer, emptySuggestions, type Suggestions } from './composer.t
 import { isRunning } from '@mini-harness/conversation/stream';
 import { decodedSize } from '@mini-harness/input/attachment';
 import type { PreviewResource } from '@mini-harness/file-preview/preview';
-import type { DraftAttachment } from '../composer-api.ts';
+import type { DraftAttachment } from '../../index.ts';
 import { FileAttachment } from './attachment-view.tsx';
 
 function SuggestionList({

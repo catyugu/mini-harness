@@ -3,8 +3,8 @@ import test from 'node:test';
 import type { SessionSnapshot, InputMessage } from '@mini-harness/conversation/stream';
 import type { ViewMessage } from '@mini-harness/conversation/message';
 import { createTimeline } from '../src/browser/conversation/timeline.ts';
-import type { SessionState } from '../src/browser/session-data/api.ts';
-import type { RecordPlacement } from '../src/browser/history-api.tsx';
+import type { SessionState } from '../src/index.ts';
+import type { RecordPlacement } from '../src/index.ts';
 
 function observable<T>(value: T) {
   const listeners = new Set<() => void>();

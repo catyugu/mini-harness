@@ -2,7 +2,7 @@ import type { Api, Model } from '@earendil-works/pi-ai';
 import type { ModelSummary, ProviderModel } from '@mini-harness/llm/vocabulary';
 
 import type { Static } from 'typebox';
-import type { ProviderInfoSchema, ModelDirectorySchema } from './endpoints.ts';
+import type { ProviderInfoSchema, ModelDirectorySchema } from './shared/endpoints.ts';
 
 export const providerIdPattern = /^[a-z0-9][a-z0-9-]{0,63}$/;
 

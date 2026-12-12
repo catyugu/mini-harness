@@ -11,7 +11,7 @@ import { defaultMessageMode, messageModes, type MessageMode, type QueueEntry } f
 
 import { DomainError } from '@mini-harness/platform/errors';
 import type { ModelOptions } from '@mini-harness/llm/vocabulary';
-import type { MessageOrigin } from '@mini-harness/input/message';
+import type { MessageOrigin } from '@mini-harness/input';
 import type { PreparedInput } from './execution-api.ts';
 
 export interface InboxItem extends PreparedInput {

@@ -10,8 +10,7 @@ import {
   type ReactNode,
 } from 'react';
 import type { Context } from '@catyugu/mini-harness/cordis';
-import type { ComposerCommand } from '@mini-harness/client-conversation/browser/composer-api';
-import type {} from '@mini-harness/client-conversation/browser/history-api';
+import type { ComposerCommand } from '@mini-harness/client-conversation';
 import type { TranslateNS } from '@mini-harness/ui-slots';
 import { DisclosureRow, MarkdownText, Button } from '@mini-harness/ui-primitives';
 import { remoteCall } from '@mini-harness/transport/client';

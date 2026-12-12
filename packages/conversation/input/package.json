@@ -4,10 +4,10 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./message": "./src/message.ts",
+    ".": "./src/index.ts",
     "./prepare": "./src/prepare.ts",
     "./attachment": "./src/shared/attachment.ts",
-    "./sdk/input": "./src/message.ts",
+    "./sdk/input": "./src/index.ts",
     "./schema": "./src/shared/schema.ts",
     "./sdk/input/schema": "./src/shared/schema.ts"
   },

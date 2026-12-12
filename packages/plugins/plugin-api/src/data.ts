@@ -4,11 +4,11 @@ import { join, relative } from 'node:path';
 import { Service } from '@catyugu/mini-harness/cordis';
 import { pluginEntryFiber } from './shared/plugin-configuration.ts';
 import { entryAddress } from './entry-address.ts';
-import type { Paths } from '@mini-harness/platform/runtime-paths';
+import type { Paths } from '@mini-harness/platform';
 import { CredentialDocument } from './credentials.ts';
 import { readJson, writeJson } from '@mini-harness/platform/json';
 import type { ScopeAddress } from './configuration.ts';
-import type { PluginData, PluginSecrets } from './services.ts';
+import type { PluginData, PluginSecrets } from './index.ts';
 import type { Context } from '@catyugu/mini-harness/cordis';
 
 function storagePath(service: object, directory: string, name: string) {

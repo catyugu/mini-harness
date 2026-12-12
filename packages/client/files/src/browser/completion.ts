@@ -1,6 +1,6 @@
 import { fileEndpoints } from '@mini-harness/files/endpoints';
 import { remoteCall, wait } from '@mini-harness/transport/client';
-import type { Suggestion } from '@mini-harness/client-conversation/browser/composer-api';
+import type { Suggestion } from '@mini-harness/client-conversation';
 import type { Context } from '@catyugu/mini-harness/cordis';
 import { readDirectory } from './data.ts';
 

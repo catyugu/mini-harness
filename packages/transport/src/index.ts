@@ -27,20 +27,9 @@ export class HttpReply {
   ) {}
 }
 
-type ParameterNames<Path extends string> = Path extends `${infer Segment}/${infer Rest}`
-  ? ParameterNames<Segment> | ParameterNames<Rest>
-  : Path extends `:${infer Name}`
-    ? Name
-    : never;
+import type { RouteRequest } from './route-request.ts';
+export type { RouteRequest } from './route-request.ts';
 
-export interface RouteRequest<Path extends string = string> {
-  readonly url: URL;
-  readonly params: Readonly<Record<string extends Path ? string : ParameterNames<Path>, string>>;
-  readonly request: IncomingMessage;
-  readonly response: ServerResponse;
-  readonly signal: AbortSignal;
-  body(max?: number): Promise<unknown>;
-}
 export type RouteHandler<Path extends string = string> = (
   request: RouteRequest<Path>,
 ) => unknown | Promise<unknown>;

@@ -1,5 +1,5 @@
 import type { Context, Plugin } from '@catyugu/mini-harness/cordis';
-import { HttpError } from '@mini-harness/transport/routes';
+import { HttpError } from '@mini-harness/transport';
 import { Check } from '@mini-harness/transport/endpoint';
 import { waitFor } from '@mini-harness/platform/wait';
 import { sessionEndpoints as endpoints, ExportSelectionSchema } from './shared/endpoints.ts';

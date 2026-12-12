@@ -1,6 +1,6 @@
 import css from '../style.module.css';
 import type { ReactNode } from 'react';
-import type { StoredAttachment } from '@mini-harness/input/message';
+import type { StoredAttachment } from '@mini-harness/input';
 import type { TranslateNS } from '@mini-harness/ui-slots';
 import { imageMimeType } from '@mini-harness/input/attachment';
 import { FileTypeIcon, ImagePreview } from '@mini-harness/ui-primitives';

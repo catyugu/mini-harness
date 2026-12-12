@@ -5,7 +5,7 @@ import type { RunHistoryEntry, StreamEvent, SessionEvent } from '@mini-harness/c
 import { toolRecordOwner, type ToolDisplay } from '@mini-harness/conversation/tool-record';
 import type { SessionLogPort } from '@mini-harness/sessions';
 import type { ToolResult } from '@mini-harness/tools';
-import type { InputSource } from '@mini-harness/input/message';
+import type { InputSource } from '@mini-harness/input';
 
 export async function sendRun(
   { harnessConversation: execution }: Pick<Context, 'harnessConversation'>,

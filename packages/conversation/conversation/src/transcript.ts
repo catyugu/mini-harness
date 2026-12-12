@@ -5,7 +5,7 @@ import {
   type NativeUserMessage,
 } from '@mini-harness/llm';
 import { isThinkingLevel, type ResolvedModelOptions } from '@mini-harness/llm/vocabulary';
-import type { MessageOrigin, PreparedMessage } from '@mini-harness/input/message';
+import type { MessageOrigin, PreparedMessage } from '@mini-harness/input';
 import { recordIn, type SessionEntry, type StoredData } from '@mini-harness/sessions/log-api';
 import { sha256Pattern } from '@mini-harness/platform/content-address';
 import type { PluginRecord } from '@mini-harness/sessions';

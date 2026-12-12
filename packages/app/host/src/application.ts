@@ -1,6 +1,6 @@
 import { Context, EntryTree, pluginModule } from '@catyugu/mini-harness/cordis';
 import { bindSdk, resolveModule } from '@mini-harness/platform/modules';
-import type { Paths } from '@mini-harness/platform/runtime-paths';
+import type { Paths } from '@mini-harness/platform';
 import type { LaunchOptions } from '@mini-harness/plugin-api/profile';
 import { profileFile } from './profile.ts';
 

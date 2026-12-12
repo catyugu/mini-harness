@@ -1,4 +1,4 @@
-import { HttpError } from '@mini-harness/transport/routes';
+import { HttpError } from '@mini-harness/transport';
 import type { Plugin } from '@catyugu/mini-harness/cordis';
 import type { PluginRecord } from '@mini-harness/sessions/log-api';
 import type { ConversationPermission, EffectivePermission } from './index.ts';

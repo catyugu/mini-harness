@@ -1,4 +1,4 @@
-import type { ModelDirectory } from '@mini-harness/models/providers';
+import type { ModelDirectory } from '@mini-harness/models';
 
 export interface ModelsData {
   getSnapshot(): ModelDirectory;

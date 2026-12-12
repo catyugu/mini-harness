@@ -3,7 +3,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import type { TranslateNS } from '@mini-harness/ui-slots';
 import type { ProviderActions } from './administration.tsx';
 import { Button, Icon } from '@mini-harness/ui-primitives';
-import type { ProviderInfo, ProtocolInfo } from '@mini-harness/models/providers';
+import type { ProviderInfo, ProtocolInfo } from '@mini-harness/models';
 import { ProviderEditor } from './provider-editor.tsx';
 
 const removable = (provider: ProviderInfo) =>

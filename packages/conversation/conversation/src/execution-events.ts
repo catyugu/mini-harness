@@ -3,7 +3,7 @@ import type { AgentEvent } from '@mini-harness/agent';
 import type { ModelFailure } from '@mini-harness/llm/request';
 import type { RecordPresentation, RecordPublisher } from '@mini-harness/sessions/display-record';
 import type { ModelChoice } from '@mini-harness/llm/vocabulary';
-import type { InputSource, PreparedMessage } from '@mini-harness/input/message';
+import type { InputSource, PreparedMessage } from '@mini-harness/input';
 import type {
   NativeUserMessage,
   NativeToolMessage,

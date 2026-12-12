@@ -1,7 +1,7 @@
 import { lstatSync, mkdirSync, realpathSync } from 'node:fs';
 import { syncDirectory } from '@mini-harness/platform/json';
 import { basename, dirname, join, relative } from 'node:path';
-import type { Paths } from '@mini-harness/platform/runtime-paths';
+import type { Paths } from '@mini-harness/platform';
 import type { SessionRecord } from '@mini-harness/sessions/persistence';
 
 export const missing = (error: unknown) => (error as NodeJS.ErrnoException).code === 'ENOENT';

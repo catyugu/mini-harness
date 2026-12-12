@@ -3,7 +3,7 @@ import { sessionEndpoints } from '@mini-harness/sessions/endpoints';
 import { conversationEndpoints } from '@mini-harness/conversation/endpoints';
 import type { Context } from '@catyugu/mini-harness/cordis';
 import type { SessionSummary } from '@mini-harness/conversation/stream';
-import type { ClientSessions } from './api.ts';
+import type { ClientSessions } from '../../index.ts';
 import { createSession } from './model.ts';
 import { selectedSession } from './current.ts';
 import { createReceipts, terminalResult } from './receipts.ts';

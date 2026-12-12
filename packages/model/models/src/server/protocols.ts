@@ -1,6 +1,6 @@
 import type { ProviderStreams } from '@earendil-works/pi-ai';
 import { DomainError } from '@mini-harness/platform/errors';
-import { modelCapacity, modelDefaults, type ProviderModelDefinition } from '../shared/providers.ts';
+import { modelCapacity, modelDefaults, type ProviderModelDefinition } from '../index.ts';
 import type { ProviderConnection } from './provider-settings.ts';
 
 function record(value: unknown) {

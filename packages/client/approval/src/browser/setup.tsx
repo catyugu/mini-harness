@@ -1,5 +1,5 @@
 import type { Context } from '@catyugu/mini-harness/cordis';
-import type {} from '@mini-harness/client-conversation/browser/composer-api';
+import type {} from '@mini-harness/client-conversation';
 import { useState } from 'react';
 import { Button, Menu } from '@mini-harness/ui-primitives';
 import { registerApprovals } from './approval-panel.tsx';
