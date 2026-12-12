@@ -101,6 +101,18 @@
   .ui-menu-surface .ui-option[data-danger='true'] {
     color: var(--danger);
   }
+  .ui-menu-label {
+    display: grid;
+    gap: 3px;
+    min-width: 0;
+    flex: 1;
+    white-space: normal;
+    text-align: left;
+  }
+  .ui-menu-surface .ui-option[aria-disabled='true'] {
+    opacity: 0.65;
+    cursor: default;
+  }
   .ui-menu-group {
     margin: 12px 10px 5px;
     font-size: var(--font-caption);

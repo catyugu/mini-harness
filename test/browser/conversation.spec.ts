@@ -323,7 +323,17 @@ test('unavailable conversation permissions do not appear as Normal', async ({ pa
     resolve();
   }
   await expect(page.getByRole('button', { name: 'Tool access: Read-only' })).toBeEnabled();
-  await expect(page.getByRole('button', { name: 'Tool access: Read-only' })).toHaveText('');
+  const access = page.getByRole('button', { name: 'Tool access: Read-only' });
+  await expect(access).toHaveText('');
+  await access.focus();
+  await page.keyboard.press('ArrowDown');
+  const accessOptions = page.getByRole('listbox', { name: 'Tool access' });
+  await expect(accessOptions.getByRole('option', { name: /Read-only/ })).toHaveAttribute('aria-selected', 'true');
+  await page.keyboard.press('ArrowUp');
+  await expect(accessOptions.getByRole('option', { name: /Normal/ })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(accessOptions).toBeHidden();
+  await expect(access).toBeFocused();
   await page.unroute(permission);
   await page.route(permission, (route) =>
     route.fulfill({ status: 503, json: { error: 'Permission read failed' } }),

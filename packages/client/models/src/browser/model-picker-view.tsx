@@ -185,7 +185,7 @@ export function ModelPicker({
                 control(
                   key(model),
                   () => choose(model),
-                  <span className="model-option-label">
+                  <span className="ui-menu-label">
                     <strong>{model.name}</strong>
                     {model.id !== model.name && <small>{model.id}</small>}
                     <small>{t(model.input.includes('image') ? 'textImages' : 'textOnly')}</small>

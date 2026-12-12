@@ -210,12 +210,6 @@ fieldset:disabled .model-catalog-drag {
   overscroll-behavior: contain;
   padding-top: 4px;
 }
-.model-option-label {
-  display: grid;
-  gap: 3px;
-  min-width: 0;
-  flex: 1;
-}
 .model-results .model-option strong,
 .model-results .model-option small {
   display: block;

@@ -6,6 +6,7 @@ import { usePopover } from './use-popover.ts';
 import type { FloatingOptions } from './popover.ts';
 
 const placement: FloatingOptions = { width: 180, maxHeight: 320, align: 'end', prefer: 'above' };
+const detailedPlacement: FloatingOptions = { ...placement, width: 290 };
 
 export function ChoicePicker<T extends string | null>({
   label,
@@ -15,24 +16,31 @@ export function ChoicePicker<T extends string | null>({
   signal,
   triggerContent,
   unavailableLabel = label,
+  triggerLabel,
+  title,
   disabled = false,
   variant = 'quiet',
 }: {
   label: string;
-  choices: readonly { value: T; label: string }[];
+  choices: readonly { value: T; label: string; description?: string; disabled?: boolean }[];
   value: T | undefined;
   onSelect(value: T): void;
   signal: AbortSignal;
   triggerContent?: ReactNode;
   unavailableLabel?: string;
+  triggerLabel?: string;
+  title?: string;
   disabled?: boolean;
   variant?: 'quiet' | 'secondary';
 }) {
   const id = useId();
-  const { trigger, panel, isOpen, show, hide } = usePopover(signal, placement);
+  const { trigger, panel, isOpen, show, hide } = usePopover(
+    signal,
+    choices.some(({ description }) => description !== undefined) ? detailedPlacement : placement,
+  );
   const index = choices.findIndex((choice) => choice.value === value);
   const text = value === undefined ? unavailableLabel : (choices[index]?.label ?? label);
-  const title = label + ': ' + text;
+  const accessibleLabel = triggerLabel ?? label + ': ' + text;
   const hidden = choices.length === 0;
   const unavailable = disabled || value === undefined;
   function focusSelection() {
@@ -50,9 +58,9 @@ export function ChoicePicker<T extends string | null>({
 
   const triggerEvents = {
     ref: trigger,
-    title,
+    title: title ?? accessibleLabel,
     disabled: unavailable,
-    'aria-label': title,
+    'aria-label': accessibleLabel,
     'aria-haspopup': 'listbox' as const,
     'aria-controls': id,
     onClick: () => (isOpen() ? hide() : open()),
@@ -80,13 +88,22 @@ export function ChoicePicker<T extends string | null>({
             key={item.value ?? ''}
             role="option"
             aria-selected={i === index}
+            aria-disabled={item.disabled || undefined}
             onClick={() => {
+              if (item.disabled) return;
               hide();
               if (!signal.aborted) onSelect(item.value);
               trigger.current?.focus({ preventScroll: true });
             }}
           >
-            {item.label}
+            {item.description === undefined ? (
+              item.label
+            ) : (
+              <span className="ui-menu-label">
+                <strong>{item.label}</strong>
+                <small>{item.description}</small>
+              </span>
+            )}
           </MenuItemButton>
         ))}
       </Menu>
