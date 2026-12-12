@@ -430,6 +430,90 @@ function checkPublicIndex(source: ts.SourceFile) {
   inspect(source);
 }
 
+/** Report real import sites and installed/Loader references by public entry, not just export counts. */
+function auditExports(context: import('node:test').TestContext) {
+  const installed = readManifest(join(root, 'package.json')).name + '/';
+  const imports = new Map<string, Record<string, string[]>>();
+  const mentions = new Map<string, Set<string>>();
+  const directories = ['packages', 'vendor', 'bin', 'scripts', 'test', 'docs', 'profiles'];
+  for (const directory of directories) {
+    for (const entry of readdirSync(join(root, directory), { recursive: true, withFileTypes: true })) {
+      if (!entry.isFile() || !/\.(?:tsx?|md|ya?ml)$/.test(entry.name)) continue;
+      const file = join(entry.parentPath, entry.name);
+      const path = relative(root, file).split(sep).join('/');
+      if (path.split('/').includes('node_modules')) continue;
+      const text = readFileSync(file, 'utf8');
+      for (const [specifier] of text.matchAll(/@(?:mini-harness|catyugu\/mini-harness)\/[\w-]+(?:\/[\w.-]+)*/g)) {
+        let files = mentions.get(specifier);
+        if (!files) mentions.set(specifier, (files = new Set()));
+        files.add(path);
+      }
+      if (!/\.tsx?$/.test(file)) continue;
+      const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
+      for (const { literal } of moduleReferences(source)) {
+        const specifier = literal.text;
+        if (!specifier.startsWith(prefix) && !specifier.startsWith(installed)) continue;
+        const node = literal.parent;
+        let names: string[] = [];
+        if (ts.isImportDeclaration(node)) {
+          const clause = node.importClause;
+          if (clause?.name) names.push('default');
+          if (clause?.namedBindings) {
+            const bindings = clause.namedBindings;
+            if (ts.isNamedImports(bindings))
+              names.push(...bindings.elements.map((element) => (element.propertyName ?? element.name).text));
+            else names.push('*');
+          }
+        } else if (ts.isExportDeclaration(node) && node.exportClause && ts.isNamedExports(node.exportClause))
+          names = node.exportClause.elements.map((element) => (element.propertyName ?? element.name).text);
+        else if (ts.isLiteralTypeNode(node) && ts.isImportTypeNode(node.parent))
+          names = [node.parent.qualifier?.getText(source).split('.')[0] ?? '*'];
+        else if (ts.isCallExpression(node)) names = ['*'];
+        let files = imports.get(specifier);
+        if (!files) imports.set(specifier, (files = {}));
+        files[path] = [...new Set([...(files[path] ?? []), ...(names.length ? names : ['<module>'])])].sort();
+      }
+    }
+  }
+  for (const { name, directory, exports: entries = {} } of features) {
+    const targets = new Map<string, string[]>();
+    const rows = Object.entries(entries).map(([key, target]) => {
+      let symbols = targets.get(target);
+      if (!symbols) {
+        symbols = [];
+        if (/\.tsx?$/.test(target)) {
+          const file = join(root, directory, target);
+          const source = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);
+          for (const statement of source.statements) {
+            if (ts.isExportDeclaration(statement)) {
+              const clause = statement.exportClause;
+              if (clause && ts.isNamedExports(clause)) symbols.push(...clause.elements.map(({ name }) => name.text));
+              else if (clause && ts.isNamespaceExport(clause)) symbols.push(clause.name.text);
+              else symbols.push('*');
+            } else if (ts.isExportAssignment(statement)) symbols.push('default');
+            else if (ts.canHaveModifiers(statement)) {
+              const modifiers = ts.getModifiers(statement);
+              if (!modifiers?.some(({ kind }) => kind === ts.SyntaxKind.ExportKeyword)) continue;
+              if (modifiers.some(({ kind }) => kind === ts.SyntaxKind.DefaultKeyword)) symbols.push('default');
+              else if (ts.isVariableStatement(statement))
+                symbols.push(...statement.declarationList.declarations.map(({ name }) => name.getText(source)));
+              else if ('name' in statement && statement.name && ts.isIdentifier(statement.name))
+                symbols.push(statement.name.text);
+            }
+          }
+        }
+        targets.set(target, symbols.sort());
+      }
+      let specifier = name + (key === '.' ? '' : key.slice(1));
+      if (key.startsWith('./sdk/')) specifier = installed + key.slice(6);
+      if (key.startsWith('./plugin/')) specifier = installed + 'plugins/' + key.slice(9);
+      const logical = key.startsWith('./plugin/') ? specifier.replace(/\/(?:client|metadata)$/, '') : specifier;
+      return { key, target, consumers: imports.get(specifier) ?? {}, references: [...new Set([...(mentions.get(specifier) ?? []), ...(mentions.get(logical) ?? [])])].sort() };
+    });
+    context.diagnostic('Export inventory: ' + JSON.stringify({ name, symbols: Object.fromEntries(targets), entries: rows }));
+  }
+}
+
 test('public exports, capability ownership and architectural review signals', (context) => {
   const consumers = new Set<string>();
   const capabilities = new Map<
@@ -614,6 +698,7 @@ test('public exports, capability ownership and architectural review signals', (c
       );
     }
   }
+  auditExports(context);
   for (const [name, { declares }] of capabilities)
     assert.ok(
       declares.size <= 1,
