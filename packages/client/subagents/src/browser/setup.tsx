@@ -84,7 +84,11 @@ function registerChildToolViews(ctx: Context) {
   const View = ctx.miniSlots.bind(
     (_owner: SlotViewProps & SlotOwnerProps<'conversation.tool-view'>) => ({}),
     ({ record, sessionId, renderFactorySlot }) =>
-      renderFactorySlot('conversation.tool-card', { record, sessionId }, { slots: { output: Output, status: Status } }),
+      renderFactorySlot(
+        'conversation.tool-card',
+        { record, sessionId },
+        { slots: { output: Output, status: Status } },
+      ),
     'subagents',
   );
   for (const key of ['spawn', 'fork']) ctx.miniSlots.register('conversation.tool-view', View, { key });

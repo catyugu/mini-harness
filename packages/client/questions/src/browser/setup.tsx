@@ -254,9 +254,13 @@ function setup(ctx: Context) {
     ctx.miniSlots.bind(
       (_owner: SlotViewProps & SlotOwnerProps<'conversation.tool-view'>) => ({}),
       ({ record, sessionId, renderFactorySlot }) =>
-        renderFactorySlot('conversation.tool-card', { record, sessionId }, {
-          slots: { input: HiddenInput, output: QuestionResult, status: QuestionStatus },
-        }),
+        renderFactorySlot(
+          'conversation.tool-card',
+          { record, sessionId },
+          {
+            slots: { input: HiddenInput, output: QuestionResult, status: QuestionStatus },
+          },
+        ),
       'questions',
     ),
     { key: toolName },

@@ -1,6 +1,10 @@
 import './style.css';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import type { ToolView, ToolLabel, ToolPartProps } from '@mini-harness/client-conversation/browser/tool-presentation';
+import type {
+  ToolView,
+  ToolLabel,
+  ToolPartProps,
+} from '@mini-harness/client-conversation/browser/tool-presentation';
 import type { SlotOwnerProps, SlotViewProps, TranslateNS } from '@mini-harness/ui-slots/browser/api';
 import { en, zh } from './locale.ts';
 import type { Context } from 'mini-harness/cordis';
@@ -480,7 +484,9 @@ function setup(ctx: Context) {
   function Output({ tool: { details }, signal, sessionId, children }: ToolPartProps) {
     return typeof details?.workId === 'string' ? (
       <Receipt taskId={details.workId} sessionId={sessionId} signal={signal} />
-    ) : children;
+    ) : (
+      children
+    );
   }
   const Status = slots.bind(
     (_owner: ToolPartProps) => ({}),
@@ -492,7 +498,11 @@ function setup(ctx: Context) {
     slots.bind(
       (_owner: SlotViewProps & SlotOwnerProps<'conversation.tool-view'>) => ({}),
       ({ record, sessionId, renderFactorySlot }) =>
-        renderFactorySlot('conversation.tool-card', { record, sessionId }, { slots: { output: Output, status: Status } }),
+        renderFactorySlot(
+          'conversation.tool-card',
+          { record, sessionId },
+          { slots: { output: Output, status: Status } },
+        ),
       'background',
     ),
     { key: 'start_background' },

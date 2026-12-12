@@ -69,7 +69,11 @@ function registerToolViews(ctx: Context) {
   const View = slots.bind(
     (_owner: SlotViewProps & SlotOwnerProps<'conversation.tool-view'>) => ({}),
     ({ record, sessionId, renderFactorySlot }) =>
-      renderFactorySlot('conversation.tool-card', { record, sessionId }, { slots: { output: Output, summary: Summary } }),
+      renderFactorySlot(
+        'conversation.tool-card',
+        { record, sessionId },
+        { slots: { output: Output, summary: Summary } },
+      ),
     'terminal',
   );
   for (const key of ['shell', 'terminal_send', 'terminal_read'])

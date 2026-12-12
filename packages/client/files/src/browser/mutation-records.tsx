@@ -88,7 +88,11 @@ export function registerMutationRecords(ctx: Context) {
   const View = slots.bind(
     (_owner: SlotViewProps & SlotOwnerProps<'conversation.tool-view'>) => ({}),
     ({ record, sessionId, renderFactorySlot }) =>
-      renderFactorySlot('conversation.tool-card', { record, sessionId }, { slots: { summary: FileSummary, input: Input } }),
+      renderFactorySlot(
+        'conversation.tool-card',
+        { record, sessionId },
+        { slots: { summary: FileSummary, input: Input } },
+      ),
     'files',
   );
   for (const key of ['write', 'edit']) slots.register('conversation.tool-view', View, { key });
