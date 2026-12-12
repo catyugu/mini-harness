@@ -2,7 +2,6 @@ import type { Context } from 'mini-harness/cordis';
 import type { CurrentSession } from '@mini-harness/client-conversation/browser/session-data';
 import type { ModelChoice, ThinkingLevel } from '@mini-harness/llm/vocabulary';
 import { ChoicePicker } from '@mini-harness/ui-components';
-import { Slot } from '@mini-harness/ui-renderer/browser/slot';
 import type { SlotViewProps } from '@mini-harness/ui-slots/browser/api';
 import { thinkingPreference } from '@mini-harness/llm/selection';
 import type { ModelPickerHandle } from './api.ts';
@@ -12,7 +11,6 @@ export function registerModelControls(ctx: Context) {
   const { miniComposer: model, miniSelection: selection, miniModels: catalog } = ctx;
   const current: CurrentSession = ctx.miniSessions.current;
   const picker = { current: null as ModelPickerHandle | null };
-  const outlet = ctx.miniSlots.outlet('models.picker');
   model.command({
     name: 'model',
     group: { en: 'Conversation', zh: '对话' },
@@ -25,7 +23,6 @@ export function registerModelControls(ctx: Context) {
   const View = ctx.miniSlots.bind(
     (_owner: SlotViewProps) => ({
       hooks: { composer: model, selection, catalog, session: current },
-      outlet,
       picker,
       select: (next: ModelChoice) => {
         const old = model.getSnapshot().options.model;
@@ -42,7 +39,7 @@ export function registerModelControls(ctx: Context) {
       useSelection,
       useCatalog,
       useSession,
-      outlet,
+      renderSlot,
       picker,
       select,
       think,
@@ -60,11 +57,7 @@ export function registerModelControls(ctx: Context) {
       ];
       return (
         <div className="model-controls ui-row">
-          <Slot
-            outlet={outlet}
-            signal={signal}
-            owner={{ choice: choice ?? null, select, variant: 'quiet', ref: picker }}
-          />
+          {renderSlot('models.picker', { choice: choice ?? null, select, variant: 'quiet', ref: picker })}
           <ChoicePicker
             label={t('thinking')}
             unavailableLabel={t('unavailable')}

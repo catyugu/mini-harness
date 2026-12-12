@@ -1,5 +1,4 @@
 import './style.css';
-import { Slot } from '@mini-harness/ui-renderer/browser/slot';
 import type { SlotViewProps, TranslateNS } from '@mini-harness/ui-slots/browser/api';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { remoteCall } from '@mini-harness/ui-runtime/remote';
@@ -169,14 +168,10 @@ const setup = async (ctx: Context) => {
   );
 
   const configuration = settings.plugins;
-  const Configuration = ({ id, signal }: { id: string; signal: AbortSignal }) => (
-    <Slot outlet={configuration} entryKey={id} signal={signal} />
-  );
   const Catalog = ctx.miniSlots.bind(
     (_owner: SlotViewProps) => ({
       hooks: { plugins, controls, configuration, failures: browserProfile.failures },
       setEnabled,
-      Configuration,
     }),
     function Catalog({
       signal,
@@ -185,7 +180,7 @@ const setup = async (ctx: Context) => {
       useConfiguration,
       useFailures,
       setEnabled,
-      Configuration,
+      renderSlot,
       t,
       text,
       formatError,
@@ -250,7 +245,7 @@ const setup = async (ctx: Context) => {
                   <p className="hint">{text(entry.description)}</p>
                 </header>
                 <p className="hint">{failures.get(entry.id) ?? entry.error}</p>
-                <Configuration key={entry.id} id={entry.id} signal={signal} />
+                {renderSlot('settings.plugin', {}, { entryKey: entry.id })}
               </section>
             ) : (
               groups.map((group) => (

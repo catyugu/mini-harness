@@ -1,5 +1,4 @@
 import './style.css';
-import { Slot } from '@mini-harness/ui-renderer/browser/slot';
 import { useLayoutEffect, useRef } from 'react';
 import { Service, type Context } from 'mini-harness/cordis';
 import { Button, openModal, Icon, IconButton } from '@mini-harness/ui-components';
@@ -77,7 +76,7 @@ function setup(ctx: Context) {
 
   const Dialog = ctx.miniSlots.bind(
     (_owner: SlotViewProps) => ({ hooks: { dialog: source, sections }, close, update }),
-    function SettingsDialog({ useDialog, useSections, close, update, t, text }) {
+    function SettingsDialog({ useDialog, useSections, close, update, renderSlot, t, text }) {
       const current = useDialog((value) => value);
       const groups = useSections((value) => value);
       const dialog = useRef<HTMLDialogElement>(null);
@@ -147,11 +146,11 @@ function setup(ctx: Context) {
                 <Icon name="chevron" /> {t('allSettings')}
               </button>
               <div className="settings-scroll settings-sections" ref={content}>
-                {groups.map(({ section, outlet }) => (
+                {groups.map(({ section }) => (
                   <section key={section.id} hidden={section.id !== active}>
                     <h3>{text(section.title)}</h3>
                     <div className="settings-contributions">
-                      <Slot outlet={outlet} signal={lifetime.signal} />
+                      {renderSlot(`settings.section.${section.id}`, {}, { signal: lifetime.signal })}
                     </div>
                   </section>
                 ))}

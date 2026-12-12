@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { Slot } from '@mini-harness/ui-renderer/browser/slot';
 import type { SlotViewProps } from '@mini-harness/ui-slots/browser/api';
 import type { Context } from 'mini-harness/cordis';
 import { clientConfig } from '@mini-harness/ui-runtime/config';
@@ -9,15 +8,13 @@ import { ConfigSchema } from '@mini-harness/subagents/config';
 
 export function registerConfiguration(ctx: Context) {
   const configuration = clientConfig(ctx, ConfigSchema);
-  const picker = ctx.miniSlots.outlet('models.picker');
   const View = ctx.miniSlots.bind(
     (_owner: SlotViewProps) => ({
       hooks: { config: configuration },
-      picker,
       save: configuration.save,
       restore: configuration.restore,
     }),
-    function SubagentConfiguration({ signal, useConfig, picker, save, restore, t, formatError }) {
+    function SubagentConfiguration({ signal, useConfig, renderSlot, save, restore, t, formatError }) {
       const state = useConfig((value) => value);
       const [choice, select] = useState(state.config.model);
       const limits = [
@@ -68,17 +65,13 @@ export function registerConfiguration(ctx: Context) {
                 <h3>{t('modelSelection')}</h3>
                 <div className="ui-field">
                   <span>{t('childModel')}</span>
-                  <Slot
-                    outlet={picker}
-                    signal={signal}
-                    owner={{
-                      choice,
-                      select,
-                      clear: () => select(null),
-                      label: t('childModel'),
-                      emptyLabel: t('inheritModel'),
-                    }}
-                  />
+                  {renderSlot('models.picker', {
+                    choice,
+                    select,
+                    clear: () => select(null),
+                    label: t('childModel'),
+                    emptyLabel: t('inheritModel'),
+                  })}
                 </div>
               </section>
             </>

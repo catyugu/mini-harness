@@ -13,7 +13,6 @@
     "@mini-harness/plugin-api": "workspace:*",
     "@mini-harness/ui-components": "workspace:*",
     "@mini-harness/ui-runtime": "workspace:*",
-    "@mini-harness/ui-slots": "workspace:*",
-    "@mini-harness/ui-renderer": "workspace:*"
+    "@mini-harness/ui-slots": "workspace:*"
   }
 }

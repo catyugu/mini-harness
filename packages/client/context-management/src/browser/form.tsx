@@ -1,7 +1,5 @@
 import { useState } from 'react';
-import { Slot } from '@mini-harness/ui-renderer/browser/slot';
-import type { ModelPickerProps } from '@mini-harness/client-models/browser/api';
-import type { SlotOutlet, SlotViewProps, Translate } from '@mini-harness/ui-slots/browser/api';
+import type { RenderSlot, Translate } from '@mini-harness/ui-slots/browser/api';
 import { Button, Switch } from '@mini-harness/ui-components';
 import { ratioIssue, type ContextSettings } from '@mini-harness/context-management/state';
 import { en, zh } from './locale.ts';
@@ -9,7 +7,7 @@ import { en, zh } from './locale.ts';
 const ratios = ['triggerRatio', 'targetRatio', 'retainRatio'] as const;
 
 export function ContextSettingsForm({
-  picker,
+  renderSlot,
   t,
   disabled = false,
   reason,
@@ -20,7 +18,7 @@ export function ContextSettingsForm({
   restore,
   canRestore = true,
 }: {
-  picker: SlotOutlet<SlotViewProps & ModelPickerProps>;
+  renderSlot: RenderSlot;
   t: Translate<keyof typeof import('./locale.ts').en | 'apply' | 'restore'>;
   disabled?: boolean;
   reason?: unknown;
@@ -80,17 +78,17 @@ export function ContextSettingsForm({
         ))}
         <div className="ui-field ui-field-compact">
           <span>{t('summaryModel')}</span>
-          <Slot
-            outlet={picker}
-            signal={signal}
-            owner={{
+          {renderSlot(
+            'models.picker',
+            {
               choice: draft.summaryModel,
               label: t('summaryModel'),
               emptyLabel: t('currentModel'),
               select: (summaryModel) => setDraft({ ...draft, summaryModel }),
               clear: () => setDraft({ ...draft, summaryModel: null }),
-            }}
-          />
+            },
+            { signal },
+          )}
         </div>
         <div className="context-actions ui-stack">
           <Button
