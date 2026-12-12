@@ -267,6 +267,24 @@ test('binds committed views, selects snapshots and inherits child slot lifetimes
       await settle();
       ancestor.abort();
       const childRevoked = descendant?.aborted;
+      const keyed = {
+        name: 'conversation.record',
+        kind: 'keyed',
+        getSnapshot: () => [
+          { id: 3, key: 'wildcard', children: [], signal: lifetime.signal, View: () => 'Wildcard' },
+          { id: 4, key: 'exact', children: [], signal: lifetime.signal, View: () => 'Exact' },
+        ],
+        subscribe: () => () => {},
+      };
+      // Snapshot identity is part of the observable contract.
+      const keyedViews = keyed.getSnapshot();
+      const outlet = { ...keyed, getSnapshot: () => keyedViews };
+      const selections = [];
+      for (const entryKey of [['exact', 'wildcard'], ['missing', 'wildcard'], ['missing']]) {
+        root.render(createElement(Slot, { outlet, entryKey, fallback: 'Default' }));
+        await settle();
+        selections.push(container.textContent);
+      }
       root.unmount();
       container.remove();
       return {
@@ -275,6 +293,7 @@ test('binds committed views, selects snapshots and inherits child slot lifetimes
         selectedText,
         replacement,
         childRevoked,
+        selections,
         subscriptions: notifications.size,
         released: acquired.length > 0 && acquired.every((signal) => signal.aborted),
       };
@@ -290,6 +309,7 @@ test('binds committed views, selects snapshots and inherits child slot lifetimes
     selectedText: 'Changed',
     replacement: { leases: { A: 0, B: 1 }, local: '1', stableView: true, paired: true },
     childRevoked: true,
+    selections: ['Exact', 'Wildcard', 'Default'],
     subscriptions: 0,
     released: true,
   });

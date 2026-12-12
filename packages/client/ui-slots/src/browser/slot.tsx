@@ -53,14 +53,14 @@ function MountedView<P extends object>({
 export function Slot<P extends object = SlotViewProps>({
   outlet,
   owner,
-  entryKey,
+  entryKey = '',
   signal,
   fallback,
   place,
 }: {
   outlet: SlotOutlet<P, unknown>;
   owner?: Omit<P, 'signal'>;
-  entryKey?: string;
+  entryKey?: string | readonly string[];
   signal?: AbortSignal;
   fallback?: ReactNode;
   place?(items: readonly ReactElement[]): ReactNode;
@@ -69,17 +69,27 @@ export function Slot<P extends object = SlotViewProps>({
   const children = typeof permitted?.children === 'function' ? permitted.children() : permitted?.children;
   if (children && !children.includes(outlet.name)) throw new Error('Undeclared child slot: ' + outlet.name);
   const views = useSyncExternalStore(outlet.subscribe, outlet.getSnapshot);
-  const items = views
-    .filter((view) => outlet.kind !== 'keyed' || view.key === (entryKey ?? ''))
-    .map((view) => (
-      <ViewBoundary key={view.id} fallback={fallback}>
-        <MountedView
-          view={view}
-          {...(owner ? { owner } : {})}
-          {...(signal ? { parent: signal } : {})}
-          {...(permitted ? { ancestor: permitted.signal } : {})}
-        />
-      </ViewBoundary>
-    ));
-  return place ? place(items) : items;
+  let selected = views;
+  if (outlet.kind === 'keyed') {
+    const keys = typeof entryKey === 'string' ? [entryKey] : entryKey;
+    selected = [];
+    for (const key of keys) {
+      const view = views.find((entry) => entry.key === key);
+      if (!view) continue;
+      selected = [view];
+      break;
+    }
+  }
+  const items = selected.map((view) => (
+    <ViewBoundary key={view.id} fallback={fallback}>
+      <MountedView
+        view={view}
+        {...(owner ? { owner } : {})}
+        {...(signal ? { parent: signal } : {})}
+        {...(permitted ? { ancestor: permitted.signal } : {})}
+      />
+    </ViewBoundary>
+  ));
+  if (place) return place(items);
+  return items.length ? items : fallback;
 }

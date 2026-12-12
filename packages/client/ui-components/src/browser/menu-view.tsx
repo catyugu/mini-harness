@@ -1,17 +1,25 @@
 import type { ComponentProps, ReactNode } from 'react';
 
-export function MenuSurface({ className, onKeyDown, ...props }: ComponentProps<'div'>) {
+export function MenuSurface({ className, ...props }: ComponentProps<'div'>) {
   return (
     <div
       {...props}
       className={className ? 'ui-popover ui-menu-surface ' + className : 'ui-popover ui-menu-surface'}
       popover="auto"
+    />
+  );
+}
+
+export function Menu({ role, onKeyDown, ...props }: ComponentProps<'div'> & { role: 'menu' | 'listbox' }) {
+  return (
+    <MenuSurface
+      {...props}
+      role={role}
       onKeyDown={(event) => {
         onKeyDown?.(event);
-        if (event.defaultPrevented || props.role !== 'menu') return;
-        const items = Array.from(
-          event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:enabled'),
-        );
+        if (event.defaultPrevented || event.nativeEvent.isComposing) return;
+        const selector = role === 'menu' ? '[role="menuitem"]:enabled' : '[role="option"]:enabled';
+        const items = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>(selector));
         if (!items.length) return;
         const current = items.findIndex((item) => item === document.activeElement);
         let next: number;

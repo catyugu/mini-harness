@@ -10,7 +10,7 @@ import {
   Button,
   Icon,
   IconButton,
-  MenuSurface,
+  Menu,
   MenuItemButton,
   usePopover,
   type FloatingOptions,
@@ -70,7 +70,7 @@ function WorkspaceActions({
           create();
         }}
       />
-      <MenuSurface
+      <Menu
         ref={anchor.panel}
         className="workspace-menu"
         role="menu"
@@ -96,7 +96,7 @@ function WorkspaceActions({
           <Icon name="trash" />
           {t('deleteWorkspace')}
         </MenuItemButton>
-      </MenuSurface>
+      </Menu>
     </div>
   );
 }

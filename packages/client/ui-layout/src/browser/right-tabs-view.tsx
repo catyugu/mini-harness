@@ -107,7 +107,6 @@ export function RightTabsHeader({
                   entryKey={type}
                   owner={{ data, title: text(title) }}
                   fallback={text(title)}
-                  place={(items) => (items.length ? items : text(title))}
                 />
               </Button>
               <IconButton

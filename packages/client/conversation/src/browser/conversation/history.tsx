@@ -14,7 +14,7 @@ import type {
   RecordViewProps,
   RecordPlacement,
 } from '../history-api.tsx';
-import type { SlotOutlet, SlotView, SlotViewProps, TranslateNS } from '@mini-harness/ui-slots/browser/api';
+import type { SlotOutlet, SlotViewProps, TranslateNS } from '@mini-harness/ui-slots/browser/api';
 import { imageMimeType } from '@mini-harness/input/attachment';
 import { FileAttachment } from './attachment-view.tsx';
 import { references } from './file-references.ts';
@@ -88,21 +88,17 @@ function Footer({
 
 function RecordView({
   outlet,
-  views,
   record,
   visit,
   mountMarkdown,
 }: {
   outlet: SlotOutlet<RecordViewProps, RecordPlacement>;
-  views: readonly SlotView<RecordViewProps, RecordPlacement>[];
   record: LiveRecord;
   visit: Visit;
   mountMarkdown: MountMarkdown;
 }) {
   const exact = record.plugin + ':' + record.kind;
   const wildcard = record.plugin + ':*';
-  const key = views.some((view) => view.key === exact) ? exact : wildcard;
-  const available = views.some((view) => view.key === key);
   // Keep the binding stable while the record itself retains its identity.
   const owner = useMemo(() => ({ record, sessionId: visit.sessionId }), [record, visit.sessionId]);
   const content = typeof record.content === 'string' ? record.content : JSON.stringify(record.content);
@@ -118,11 +114,7 @@ function RecordView({
     );
   return (
     <div className="conversation-record" data-conversation-record={record.id}>
-      {available ? (
-        <Slot outlet={outlet} entryKey={key} owner={owner} signal={visit.signal} fallback={fallback} />
-      ) : (
-        fallback
-      )}
+      <Slot outlet={outlet} entryKey={[exact, wildcard]} owner={owner} signal={visit.signal} fallback={fallback} />
     </div>
   );
 }
@@ -289,7 +281,6 @@ export function registerHistory(ctx: Context) {
           selection,
           composer,
           sessions,
-          recordViews: recordOutlet,
         },
         mountMarkdown: ctx.miniMarkdown.mount,
         footerOutlet,
@@ -317,7 +308,6 @@ export function registerHistory(ctx: Context) {
         useSelection,
         useComposer,
         useSessions,
-        useRecordViews,
         footerOutlet,
         recordOutlet,
         StoredFile,
@@ -336,7 +326,6 @@ export function registerHistory(ctx: Context) {
         const visitSignal = readVisit();
         const sending = useComposer((value) => value.awaitingAcceptance);
         const sessions = useSessions((value) => value);
-        const recordViews = useRecordViews((value) => value);
         const viewport = useRef<HTMLElement>(null);
         const messages = useRef<HTMLDivElement>(null);
         const resultEnd = useRef<HTMLSpanElement>(null);
@@ -509,7 +498,6 @@ export function registerHistory(ctx: Context) {
                 <RecordView
                   key={'record:' + entry.id}
                   outlet={recordOutlet}
-                  views={recordViews}
                   record={entry}
                   visit={visit}
                   mountMarkdown={mountMarkdown}
@@ -536,7 +524,6 @@ export function registerHistory(ctx: Context) {
                   <RecordView
                     key={key}
                     outlet={recordOutlet}
-                    views={recordViews}
                     record={row}
                     visit={visit}
                     mountMarkdown={mountMarkdown}

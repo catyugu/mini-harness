@@ -1,7 +1,7 @@
-import { useId, useLayoutEffect, useRef, type KeyboardEvent, type ReactNode } from 'react';
+import { useId, useLayoutEffect, type KeyboardEvent, type ReactNode } from 'react';
 import { Button } from './button-view.tsx';
 import { Icon } from './icon-view.tsx';
-import { MenuSurface, MenuItemButton } from './menu-view.tsx';
+import { Menu, MenuItemButton } from './menu-view.tsx';
 import { usePopover } from './use-popover.ts';
 import type { FloatingOptions } from './popover.ts';
 
@@ -26,14 +26,14 @@ export function ChoicePicker<T extends string | null>({
 }) {
   const id = useId();
   const { trigger, panel, isOpen, show, hide } = usePopover(signal, placement);
-  const buttons = useRef<Array<HTMLButtonElement | null>>([]);
   const index = choices.findIndex((choice) => choice.value === value);
   const text = value === undefined ? unavailableLabel : (choices[index]?.label ?? label);
   const title = label + ': ' + text;
   const hidden = choices.length === 0;
   const disabled = value === undefined;
   function focusSelection() {
-    buttons.current[Math.max(0, index)]?.focus();
+    const selected = panel.current?.querySelector<HTMLButtonElement>('[aria-selected="true"]');
+    (selected ?? panel.current?.querySelector<HTMLButtonElement>('[role="option"]'))?.focus();
   }
   function open() {
     show();
@@ -70,42 +70,15 @@ export function ChoicePicker<T extends string | null>({
           {triggerContent}
         </button>
       )}
-      <MenuSurface
+      <Menu
         ref={panel}
         id={id}
         role="listbox"
         aria-label={label}
-        onKeyDown={(event) => {
-          if (!choices.length) return;
-          const current = buttons.current.findIndex((button) => button === document.activeElement);
-          const last = choices.length - 1;
-          let next: number;
-          switch (event.key) {
-            case 'ArrowDown':
-              next = (current + 1) % choices.length;
-              break;
-            case 'ArrowUp':
-              next = current <= 0 ? last : current - 1;
-              break;
-            case 'Home':
-              next = 0;
-              break;
-            case 'End':
-              next = last;
-              break;
-            default:
-              return;
-          }
-          event.preventDefault();
-          buttons.current[next]?.focus();
-        }}
       >
         {choices.map((item, i) => (
           <MenuItemButton
             key={item.value ?? ''}
-            ref={(button) => {
-              buttons.current[i] = button;
-            }}
             role="option"
             aria-selected={i === index}
             onClick={() => {
@@ -117,7 +90,7 @@ export function ChoicePicker<T extends string | null>({
             {item.label}
           </MenuItemButton>
         ))}
-      </MenuSurface>
+      </Menu>
     </div>
   );
 }
