@@ -1,4 +1,4 @@
-import { remoteCall } from '@mini-harness/ui-runtime/remote';
+import { remoteCall } from '@mini-harness/transport/client';
 import { previewEndpoints } from '@mini-harness/file-preview/endpoints';
 import type {} from '@mini-harness/client-conversation/browser/session-data';
 import type { Context } from '@catyugu/mini-harness/cordis';

@@ -170,7 +170,10 @@ test('workspace dependencies are acyclic and browser imports are browser-safe', 
       const area = relative(directory, file).split(sep)[1];
       const dependencies = manifest.dependencies ?? {};
       if (area === 'browser') {
-        assert.ok(client, 'Browser implementation outside Client: ' + file);
+        assert.ok(
+          client || name === '@mini-harness/transport',
+          'Browser implementation outside Client or Transport: ' + file,
+        );
         if (name !== '@mini-harness/ui-renderer') {
           const source = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);
           checkComponentBoundary(source);
@@ -197,6 +200,12 @@ test('workspace dependencies are acyclic and browser imports are browser-safe', 
         if (specifier.startsWith('.')) {
           const target = resolve(dirname(file), specifier);
           assert.ok(target.startsWith(directory + sep), reason);
+          if (name === '@mini-harness/transport') {
+            const face = relative(directory, target).split(sep)[1];
+            if (area === 'browser' || area === 'shared')
+              assert.ok(face === 'shared' || face === area, reason);
+            else assert.notEqual(face, 'browser', reason);
+          }
           if (specifier.endsWith('.css')) {
             assert.equal(area, 'browser', reason);
             assert.ok(existsSync(join(root, 'dist', relative(root, target))), reason);
@@ -212,11 +221,15 @@ test('workspace dependencies are acyclic and browser imports are browser-safe', 
             assert.match(specifier, /^(?:react(?:\/jsx-runtime)?|react-dom(?:\/client)?)$/, reason);
           continue;
         }
+        if (name === '@mini-harness/transport' && (area === 'browser' || area === 'shared'))
+          assert.ok(browserExternals.has(specifier), reason);
         if (!specifier.startsWith(prefix)) {
           if (!typeOnly) imports.push(specifier);
           continue;
         }
         const { owner, target } = workspaceTarget(specifier, file);
+        if (owner === '@mini-harness/transport' && target.includes(sep + 'src' + sep + 'browser' + sep))
+          assert.equal(area, 'browser', reason);
         assert.ok(
           client || !workspace.get(owner)!.directory.startsWith('packages/client/'),
           'Host depends on Client: ' + reason,

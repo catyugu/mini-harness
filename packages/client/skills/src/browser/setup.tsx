@@ -1,4 +1,4 @@
-import { remoteCall } from '@mini-harness/ui-runtime/remote';
+import { remoteCall } from '@mini-harness/transport/client';
 import { createResourceProvider } from '@mini-harness/ui-runtime/resource';
 import { skillEndpoints } from '@mini-harness/skills/endpoints';
 import { en, zh } from './locale.ts';

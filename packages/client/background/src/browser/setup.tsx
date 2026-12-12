@@ -7,7 +7,7 @@ import type { PropsLocale, TranslateNS } from '@mini-harness/ui-slots';
 import { en, zh } from './locale.ts';
 import type { Context } from '@catyugu/mini-harness/cordis';
 import type { Work } from '@mini-harness/background/work';
-import { remoteCall } from '@mini-harness/ui-runtime/remote';
+import { remoteCall } from '@mini-harness/transport/client';
 import { createResourceProvider } from '@mini-harness/ui-runtime/resource';
 import { createNotifier } from '@mini-harness/ui-runtime/observable';
 import { backgroundEndpoints } from '@mini-harness/background/endpoints';

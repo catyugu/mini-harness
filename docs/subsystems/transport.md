@@ -2,7 +2,7 @@
 
 [Transport](../../packages/transport/README.md) provides HTTP route registration, upgrades, response framing, the browser entry wire contract and revision notifications. The Web Profile selects the listener and authentication plugins. Feature packages own shared endpoint schemas and resource operations; Transport validates both sides of the boundary from those declarations.
 
-[UI Gateway](../../packages/web/ui-gateway/README.md) derives the browser bootstrap from the Profile and Loader and exposes the change feed from Transport. [UI Runtime](../../packages/client/ui-runtime/README.md) loads browser entries, makes schema-derived authenticated calls and refreshes projections when a revision changes or connectivity returns.
+[UI Gateway](../../packages/web/ui-gateway/README.md) derives the browser bootstrap from the Profile and Loader. Transport owns the authenticated Client calls, change-feed endpoint and reconnection policy. [UI Runtime](../../packages/client/ui-runtime/README.md) loads browser entries and refreshes projections when Transport delivers a revision notice.
 
 Revision notifications identify the affected projection domain and resource. A consumer reads the authoritative domain snapshot rather than treating the change stream as its data store. Session details use Conversation snapshots and ordered deltas across Run and idle intervals, with durable history from Sessions. Disconnecting a browser does not cancel execution.
 

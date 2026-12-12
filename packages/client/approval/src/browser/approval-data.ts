@@ -1,4 +1,4 @@
-import { remoteCall } from '@mini-harness/ui-runtime/remote';
+import { remoteCall } from '@mini-harness/transport/client';
 import { approvalEndpoints } from '@mini-harness/approval/endpoints';
 import type { Context } from '@catyugu/mini-harness/cordis';
 import type { ApprovalChoice, PendingApproval } from '@mini-harness/approval/shared';

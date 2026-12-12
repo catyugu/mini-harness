@@ -14,7 +14,8 @@
     "@mini-harness/ui-slots": "workspace:*",
     "@mini-harness/workspaces": "workspace:*",
     "@mini-harness/file-preview": "workspace:*",
-    "@mini-harness/ui-tool": "workspace:*"
+    "@mini-harness/ui-tool": "workspace:*",
+    "@mini-harness/transport": "workspace:*"
   },
   "exports": {
     "./plugin/ui-files": "./src/manifest.ts",

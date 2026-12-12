@@ -14,7 +14,7 @@ import type { ComposerCommand } from '@mini-harness/client-conversation/browser/
 import type {} from '@mini-harness/client-conversation/browser/history-api';
 import type { TranslateNS } from '@mini-harness/ui-slots';
 import { DisclosureRow, MarkdownText, Button } from '@mini-harness/ui-primitives';
-import { remoteCall } from '@mini-harness/ui-runtime/remote';
+import { remoteCall } from '@mini-harness/transport/client';
 import { createResourceProvider } from '@mini-harness/ui-runtime/resource';
 import { createNotifier } from '@mini-harness/ui-runtime/observable';
 import { contextEndpoints } from '@mini-harness/context-management/endpoints';

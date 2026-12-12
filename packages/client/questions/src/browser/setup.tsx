@@ -7,7 +7,7 @@ import type {} from '@mini-harness/client-conversation/browser/selection';
 import { ToolCard, toolView } from '@mini-harness/ui-tool';
 import { toolRecordId } from '@mini-harness/conversation/tool-record';
 import type {} from '@mini-harness/client-settings';
-import { remoteCall } from '@mini-harness/ui-runtime/remote';
+import { remoteCall } from '@mini-harness/transport/client';
 import { questionEndpoints } from '@mini-harness/questions/endpoints';
 import { ConfigSchema } from '@mini-harness/questions/config';
 import type { Answer } from '@mini-harness/questions/schema';

@@ -10,7 +10,8 @@
     "@mini-harness/ui-layout": "workspace:*",
     "@mini-harness/ui-runtime": "workspace:*",
     "@mini-harness/ui-slots": "workspace:*",
-    "@mini-harness/workspaces": "workspace:*"
+    "@mini-harness/workspaces": "workspace:*",
+    "@mini-harness/transport": "workspace:*"
   },
   "exports": {
     "./plugin/git-diff/client": "./src/browser/setup.tsx"

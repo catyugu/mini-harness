@@ -4,7 +4,6 @@ import { isDeepStrictEqual } from 'node:util';
 import type { BrowserProfile } from '@mini-harness/transport/client-bootstrap';
 import type { Context, Fiber } from '@catyugu/mini-harness/cordis';
 import { bootstrapEndpoint } from '@mini-harness/transport/client-bootstrap';
-import { changesEndpoint } from '@mini-harness/transport/projection-notice';
 import { browserPublication, type Asset } from './browser-assets.ts';
 
 declare module '@catyugu/mini-harness/cordis' {
@@ -56,10 +55,5 @@ export function setup(ctx: Context) {
     structuredClone({ ...publication.bootstrap, epoch, revision: changes.snapshot().revisions.plugins ?? 0 });
   ctx.provide('harnessGateway', { bootstrap, asset: (pathname) => publication.assets.get(pathname) });
   ctx.harnessRoutes.register(bootstrapEndpoint, bootstrap);
-  ctx.harnessRoutes.register(changesEndpoint, (_, { stream, response }) => {
-    response.once('close', changes.subscribe(stream.send));
-    stream.send(changes.snapshot());
-    return stream.closed;
-  });
   refresh();
 }

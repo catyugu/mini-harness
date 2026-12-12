@@ -30,7 +30,8 @@ The single endpoint declaration derives both Host handler input and Client resul
 flowchart TD
   Client[Client Feature] --> Shared[Shared endpoint and Config schemas]
   Host[Host Feature] --> Shared
-  Client --> Renderer[Library: Renderer and transport]
+  Client --> Renderer[Library: Renderer]
+  Client --> Transport[Library: Client Transport]
   Host --> Runtime[Library: Cordis and domain-neutral transport]
   View[React business view] --> Props[Injected props, hooks and commands]
   Renderer --> Props

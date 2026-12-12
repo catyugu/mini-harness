@@ -44,7 +44,7 @@ Handler work ends when its returned promise settles. A stream or upgraded connec
 
 The native [`harnessChanges` contract](src/projection-api.ts) registers domains, increments revisions on invalidation and publishes snapshots or change notices with an optional resource ID. Registering a domain and subscribing to notices both return disposers. Revision counters remain process-local; notices carry no authoritative feature payload and are not durable history.
 
-Features own the corresponding snapshot routes. [UI Gateway](../web/ui-gateway/README.md) streams notices, and [UI Runtime](../client/ui-runtime/README.md) routes them to browser projection owners. The internal [`eventStream`](src/http.ts) helper uses newline-delimited JSON with heartbeats and closes slow readers when buffered output exceeds its limit. Return its `closed` promise from a streaming route so route withdrawal closes and drains the stream. It is not a separate public SDK export.
+Features own the corresponding snapshot routes. Transport registers and streams `/api/changes`, and [UI Runtime](../client/ui-runtime/README.md) routes them to browser projection owners. The internal [`eventStream`](src/http.ts) helper uses newline-delimited JSON with heartbeats and closes slow readers when buffered output exceeds its limit. Return its `closed` promise from a streaming route so route withdrawal closes and drains the stream. It is not a separate public SDK export.
 
 ## Verification
 
@@ -54,7 +54,7 @@ See [Host](../app/host/README.md), [Platform](../platform/README.md), [security]
 
 ## Client boundary
 
-`remoteCall(ctx, endpoint, input, signal?)` derives its input and result types from that descriptor, uses the authenticated browser client and combines request and plugin lifetime. `stream` validates each event against the same declared output schema. Features do not use arbitrary `call<T>()` casts or maintain separate URL, input and output definitions. Actual third-party schemas may be adapted with their declared types; an empty or permissive schema does not validate a claimed DTO.
+Import `setCredential`, `api`, `call`, `remoteCall`, `stream` and `observeChanges` as needed from `@catyugu/mini-harness/transport/client`. The browser client owns the tab credential, authenticated requests and change-feed reconnection without importing UI infrastructure. The page owns launch-token acquisition. `remoteCall(ctx, endpoint, input, signal?)` derives its input and result types from that descriptor, uses the authenticated browser client and combines request and plugin lifetime. `stream` validates each event against the same declared output schema. Features do not use arbitrary `call<T>()` casts or maintain separate URL, input and output definitions. Actual third-party schemas may be adapted with their declared types; an empty or permissive schema does not validate a claimed DTO.
 
 ## 传输契约
 

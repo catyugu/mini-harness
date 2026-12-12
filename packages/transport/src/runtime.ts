@@ -3,6 +3,7 @@ import { RouteRegistry } from './router.ts';
 import { Upgrades } from './upgrade.ts';
 import { RequestWork } from './request-work.ts';
 import { ProjectionChanges } from './projections.ts';
+import { changesEndpoint } from './shared/projection-notice.ts';
 
 export default {
   provide: ['harnessRoutes', 'harnessUpgrades', 'harnessChanges'],
@@ -13,6 +14,12 @@ export default {
     ctx.provide('harnessChanges', Service.track(new ProjectionChanges()));
     ctx.provide('harnessRoutes', Service.track(routes));
     ctx.provide('harnessUpgrades', Service.track(upgrades));
+    const changes = ctx.harnessChanges;
+    ctx.harnessRoutes.register(changesEndpoint, (_, { stream, response }) => {
+      response.once('close', changes.subscribe(stream.send));
+      stream.send(changes.snapshot());
+      return stream.closed;
+    });
     const seal = () => {
       routes.seal();
       upgrades.close();

@@ -2,7 +2,7 @@ import { registerPermissionsView } from './permissions-view.tsx';
 import type { Context } from '@catyugu/mini-harness/cordis';
 import type { ConversationPermission, EffectivePermission } from '@mini-harness/tool-policy/permissions';
 import { permissionEndpoints } from '@mini-harness/tool-policy/endpoints';
-import { remoteCall } from '@mini-harness/ui-runtime/remote';
+import { remoteCall } from '@mini-harness/transport/client';
 import { createResourceProvider, type ResourceProvider } from '@mini-harness/ui-runtime/resource';
 import { createNotifier, type Observable } from '@mini-harness/ui-runtime/observable';
 import { en, zh } from './locale.ts';

@@ -1,6 +1,6 @@
 import type { ApprovalMode } from '@mini-harness/approval/shared';
 import type { Context } from '@catyugu/mini-harness/cordis';
-import { remoteCall } from '@mini-harness/ui-runtime/remote';
+import { remoteCall } from '@mini-harness/transport/client';
 import { createResourceProvider, type ResourceProvider } from '@mini-harness/ui-runtime/resource';
 import { createNotifier, type Observable } from '@mini-harness/ui-runtime/observable';
 import { approvalEndpoints } from '@mini-harness/approval/endpoints';

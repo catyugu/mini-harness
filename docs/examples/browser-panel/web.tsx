@@ -7,7 +7,7 @@ import type {} from '@catyugu/mini-harness/locale';
 import type {} from '@catyugu/mini-harness/conversation/history';
 import type {} from '@catyugu/mini-harness/ui-slots';
 import { browserPluginId } from '@catyugu/mini-harness/ui-runtime/config';
-import { remoteCall } from '@catyugu/mini-harness/ui-runtime/remote';
+import { remoteCall } from '@catyugu/mini-harness/transport/client';
 import { statusEndpoint } from './web/shared.ts';
 import { replaceComposer } from './web/composer.tsx';
 

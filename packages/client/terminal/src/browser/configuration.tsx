@@ -6,7 +6,7 @@ import {
   settingsNumberField,
   settingsTextField,
 } from '@mini-harness/ui-runtime/config';
-import { remoteCall } from '@mini-harness/ui-runtime/remote';
+import { remoteCall } from '@mini-harness/transport/client';
 import { createNotifier } from '@mini-harness/ui-runtime/observable';
 import { ConfigField, SettingsForm } from '@mini-harness/ui-primitives';
 import { ConfigSchema, shellLimits } from '@mini-harness/terminal';

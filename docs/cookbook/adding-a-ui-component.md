@@ -30,4 +30,4 @@ Set `replaceComposer: true` to select the example's renderer for `conversation.c
 
 ## 4. Check layout and disposal
 
-Inspect the component at desktop and mobile widths. Verify keyboard labels/focus, scrolling, and that disabling/re-enabling the entry leaves one set of controls and listeners. Use [browser composition tests](../../test/browser/plugins.spec.ts) for replacement scenarios. Declare shared endpoints and call them with `remoteCall` from `@catyugu/mini-harness/ui-runtime/remote`, so both wire validation and plugin/caller cancellation are applied.
+Inspect the component at desktop and mobile widths. Verify keyboard labels/focus, scrolling, and that disabling/re-enabling the entry leaves one set of controls and listeners. Use [browser composition tests](../../test/browser/plugins.spec.ts) for replacement scenarios. Declare shared endpoints and call them with `remoteCall` from `@catyugu/mini-harness/transport/client`, so both wire validation and plugin/caller cancellation are applied.
