@@ -65,6 +65,10 @@ function packageBrowserRoot(entry: string) {
   return join(root, 'browser');
 }
 
+function publishableExternalAsset(extension: string) {
+  return mimeTypes.has(extension) && !['.html', '.ico', '.webmanifest'].includes(extension);
+}
+
 function externalBuild(root: string) {
   const hash = createHash('sha256').update(root);
   const files = new Map<string, PublishedAsset>();
@@ -78,7 +82,7 @@ function externalBuild(root: string) {
       const info = lstatSync(path);
       if (info.isSymbolicLink()) throw new Error('Invalid Client asset: ' + file);
       if (info.isDirectory()) scan(path, file + '/');
-      else if (mimeTypes.has(extname(name))) {
+      else if (publishableExternalAsset(extname(name))) {
         if (!info.isFile() || info.nlink !== 1) throw new Error('Invalid Client asset: ' + file);
         const revision = version(info);
         hash.update(JSON.stringify([file, revision]));

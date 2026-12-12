@@ -1,11 +1,31 @@
+import { build } from 'esbuild';
 import { expectPresent } from '../support/required.ts';
-import { expect } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import type { ReactNode } from 'react';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { checkpointFixture } from '../support/mock-provider.ts';
 import { join } from 'node:path';
 import { addWebProfileEntries, browserTest as test, openApp } from '../support/browser.ts';
 import { writeClientFixture, installClientFixture, writePlugin } from '../support/plugin-fixture.ts';
+
+async function serveRendererFixture(page: Page, origin: string) {
+  const { outputFiles } = await build({
+    entryPoints: ['packages/client/ui-renderer/src/browser/slot.tsx'],
+    bundle: true,
+    format: 'esm',
+    platform: 'browser',
+    packages: 'external',
+    write: false,
+  });
+  const route = origin + '/renderer-fixture.js';
+  await page.route(route, (request) =>
+    request.fulfill({
+      contentType: 'text/javascript',
+      body: expectPresent(outputFiles[0], 'renderer fixture').text,
+    }),
+  );
+  return route;
+}
 
 interface BindingProbe {
   record: { injected: number; aborted: number };
@@ -99,7 +119,7 @@ test('renders and freezes Markdown blocks across streamed chunks', async ({ page
     const disposed = target.childElementCount === 0;
     target.remove();
     return { preview, finalizedStream, afterReset, localized, finalized, disposed };
-  }, '/packages/client/ui-primitives/src/browser/markdown-text.js');
+  }, '@catyugu/mini-harness/ui-primitives');
   expect(result).toEqual({
     preview: {
       heading: 'Heading',
@@ -507,9 +527,9 @@ test('composes registered views, subscribes committed sources and isolates occur
       };
     },
     {
-      resources: '/packages/client/ui-runtime/src/browser/resource.js',
-      slots: '/packages/client/ui-renderer/src/browser/slot.js',
-      registry: '/packages/client/ui-slots/src/browser/registry.js',
+      resources: '@catyugu/mini-harness/ui-runtime',
+      slots: await serveRendererFixture(page, host.url),
+      registry: '@catyugu/mini-harness/ui-slots',
     },
   );
   expect(result).toEqual({
@@ -835,8 +855,8 @@ test('inherits explicit scopes and five shares without cross-session state or su
       };
     },
     {
-      slotUrl: '/packages/client/ui-renderer/src/browser/slot.js',
-      registryUrl: '/packages/client/ui-slots/src/browser/registry.js',
+      slotUrl: await serveRendererFixture(page, host.url),
+      registryUrl: '@catyugu/mini-harness/ui-slots',
     },
   );
   expect(result).toEqual({

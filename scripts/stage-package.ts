@@ -14,11 +14,13 @@ const browser = await buildBrowser(workspace, name);
 for (const { directory } of workspace.values()) {
   const locale = join(directory, 'locale');
   if (existsSync(locale)) cpSync(locale, join('dist', locale), { recursive: true });
-  if (directory.startsWith('vendor/'))
-    for (const notice of ['LICENSE', 'README.md']) {
-      const source = join(directory, notice);
-      if (existsSync(source)) copyFileSync(source, join('dist', source));
-    }
+  const notices = directory.startsWith('vendor/')
+    ? ['LICENSE', 'README.md']
+    : ['LICENSE', 'THIRD_PARTY_NOTICES.md'];
+  for (const notice of notices) {
+    const source = join(directory, notice);
+    if (existsSync(source)) copyFileSync(source, join('dist', source));
+  }
 }
 const exports: Record<string, string | { types: string; browser?: string; default?: string }> = {
   './profiles/*': './profiles/*',

@@ -148,7 +148,7 @@ test('concurrent browser snapshots reconcile configuration and plugin lifetimes 
       }
     `);
   const snapshot = {
-    ui: [{ id: 'example', browser }],
+    ui: [{ id: 'example', browser, styles: [] }],
     settings: { example: { config: {}, version: 'first' } },
   };
   const failed = await modules.sync({

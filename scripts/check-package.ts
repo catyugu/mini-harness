@@ -39,6 +39,21 @@ await access(npmPath);
 const npm = (args: string[], options = {}) =>
   execFile(process.execPath, [npmPath, ...args], { timeout: 120000, ...options });
 
+async function bundleClient(directory: string, entryPoints: string[]) {
+  await build({
+    absWorkingDir: directory,
+    entryPoints,
+    outdir: 'browser',
+    outbase: '.',
+    bundle: true,
+    platform: 'browser',
+    format: 'esm',
+    splitting: true,
+    packages: 'external',
+    jsx: 'automatic',
+  });
+}
+
 async function availablePort() {
   const listener = createServer();
   await new Promise<void>((done) => listener.listen(0, '127.0.0.1', done));
@@ -322,6 +337,7 @@ async function checkPackage() {
     assert.equal((await cli('--version')).stdout.trim(), manifest.version);
     await cp(resolve('docs/examples/task-notes'), plugin, { recursive: true });
     await execFile(process.execPath, [tsc, '-p', 'tsconfig.json'], { cwd: plugin });
+    await bundleClient(plugin, ['web.tsx']);
     const examples = join(installed, 'sdk-examples');
     await mkdir(examples);
     const runtimeExamples = ['browser-panel', 'run-strategy', 'model-provider', 'workbench'];
@@ -367,20 +383,8 @@ async function checkPackage() {
           peerDependencies: { [name]: '^' + manifest.version },
         }),
       );
-      if (typeof exports === 'object' && './client' in exports) {
-        await build({
-          absWorkingDir: directory,
-          entryPoints: id === 'browser-panel' ? ['web.tsx', 'web/composer.tsx'] : ['web.tsx'],
-          outdir: 'browser',
-          outbase: '.',
-          bundle: true,
-          platform: 'browser',
-          format: 'esm',
-          splitting: true,
-          packages: 'external',
-          jsx: 'automatic',
-        });
-      }
+      if (typeof exports === 'object' && './client' in exports)
+        await bundleClient(directory, id === 'browser-panel' ? ['web.tsx', 'web/composer.tsx'] : ['web.tsx']);
       const packed = parseNpmPackResult(
         (await npm(['pack', '--json', '--pack-destination', work], { cwd: directory })).stdout,
       );

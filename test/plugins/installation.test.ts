@@ -379,10 +379,7 @@ test('browser entries receive and edit only their public configuration', async (
     patches: [{ id: 'config-visibility', config: { detail: 'Host-only data' } }],
   });
   assert.equal(update.status, 200);
-  assert.doesNotMatch(JSON.stringify(update.body), /Host-only data/);
-  assert.deepEqual(update.body.settings['config-visibility']?.config, {
-    label: 'Visible',
-  });
+  assert.doesNotMatch(JSON.stringify((await request('/bootstrap')).body), /Host-only data/);
   assert.deepEqual((await entry()).config, { label: 'Visible' });
   assert.equal((await editConfiguration(request, 'config-visibility', { detail: 'Updated' })).status, 400);
   assert.equal((await editConfiguration(request, 'config-visibility', { label: 'Updated' })).status, 200);

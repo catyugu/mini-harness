@@ -51,7 +51,13 @@ test(
     assert.equal((await fetch(base + '/api/bootstrap')).status, 401);
     const home = await fetch(base + '/');
     assert.equal(home.status, 200);
-    const bundle = await fetch(base + '/packages/transport/src/browser/client.js');
+    const page = await home.text();
+    const importMap = page.match(/<script type="importmap" nonce="[^"]+">(.*?)<\/script>/)?.[1];
+    assert.ok(importMap);
+    const { imports } = JSON.parse(importMap);
+    const client = imports['@catyugu/mini-harness/transport/client'];
+    assert.ok(client);
+    const bundle = await fetch(base + client);
     assert.equal(bundle.status, 200);
 
     const bootstrap = await (await get('/api/models')).json();

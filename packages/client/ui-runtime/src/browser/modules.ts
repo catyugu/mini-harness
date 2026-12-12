@@ -7,7 +7,7 @@ import type {
 import type {} from './config.ts';
 
 function entry({ id, browser, styles }: BrowserEntry): EntryOptions {
-  return { id, name: browser, ...(styles === undefined ? {} : { resources: styles }) };
+  return { id, name: browser, resources: styles };
 }
 
 export function browserModules(ctx: Context) {

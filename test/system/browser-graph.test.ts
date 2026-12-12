@@ -1,6 +1,14 @@
 import { parse } from 'yaml';
 import assert from 'node:assert/strict';
-import { existsSync, linkSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  linkSync,
+  mkdirSync,
+  readFileSync,
+  symlinkSync,
+  unlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 import type { BrowserBootstrap } from '@mini-harness/transport/client-bootstrap';
@@ -245,6 +253,11 @@ test('client export discovery never imports browser code in Node and limits exte
   const sheet = join(externalRoot, 'browser', 'paired.css');
   const css = readFileSync(sheet);
   unlinkSync(sheet);
+  if (process.platform !== 'win32') {
+    symlinkSync(join(externalRoot, 'local.json'), sheet);
+    assert.equal((await fetch(base + paired.styles[0]!)).status, 404);
+    unlinkSync(sheet);
+  }
   linkSync(join(externalRoot, 'local.json'), sheet);
   assert.equal((await fetch(base + paired.styles![0])).status, 404);
   unlinkSync(sheet);

@@ -4,7 +4,7 @@ This standalone TypeScript plugin records progress in the active conversation br
 
 ## Build and activate
 
-Copy this directory into an independent project named `task-notes`. Its [`package.json`](package.json) declares the `@catyugu/mini-harness` peer dependency, entry exports and TypeScript build. Install `@catyugu/mini-harness@alpha` globally as described in the [user guide](../../user/getting-started.md), then install dependencies and compile both entry points.
+Copy this directory into an independent project named `task-notes`. Its [`package.json`](package.json) declares the `@catyugu/mini-harness` peer dependency, entry exports and build commands. TypeScript validates both faces and esbuild emits the Client into `browser/`. Install `@catyugu/mini-harness@alpha` globally as described in the [user guide](../../user/getting-started.md), then install dependencies and compile both entry points.
 
 ```sh
 npm install
@@ -45,6 +45,6 @@ Disable the plugin to release its tool, routes and browser contributions. Previo
 
 ## Read the implementation
 
-[plugin.ts](plugin.ts) contains the schema, scoped tool factory, prompt contribution, private data/secrets and route examples. [web.ts](web.ts) binds the Entry configuration and registers record/tool renderers. [locale/en.json](locale/en.json) supplies optional catalog metadata through the package export. No private workspace imports are required.
+[plugin.ts](plugin.ts) contains the schema, scoped tool factory, prompt contribution, private data/secrets and route examples. [web.tsx](web.tsx) binds the Entry configuration and registers record/tool renderers. [locale/en.json](locale/en.json) supplies optional catalog metadata through the package export. No private workspace imports are required.
 
 The existing package verification builds this example against the installed SDK, packs it, installs it into a Profile and verifies activation, configuration, execution and removal. See [development](../../development.md) for the `pack:check` command and [SDK packaging](../../plugins.md) when adapting the example.
