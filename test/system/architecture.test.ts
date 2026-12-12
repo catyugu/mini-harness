@@ -206,7 +206,7 @@ test('workspace dependencies are acyclic and browser imports are browser-safe', 
         assert.ok(dependencies.react, file + ' requires react/jsx-runtime');
       }
       if (area === 'browser' || area === 'shared') browserFiles.add(file.replace(/\.d\.ts$/, '.ts'));
-      if (area === 'browser' && !file.endsWith('.d.ts')) browserRoots.push(file);
+      if ((area === 'browser' || area === 'shared') && !file.endsWith('.d.ts')) browserRoots.push(file);
       for (const {
         literal: { text: specifier },
         typeOnly,
@@ -264,6 +264,11 @@ test('workspace dependencies are acyclic and browser imports are browser-safe', 
           workspace.get(owner)!.directory.startsWith('packages/client/')
         )
           assert.ok(clientLibraries.has(owner), 'Client Feature statically loads another Feature: ' + reason);
+        if (!typeOnly && client && segment === 'metadata.ts')
+          assert.ok(
+            !workspace.get(owner)!.directory.startsWith('packages/client/'),
+            'Host discovery metadata loads Client implementation: ' + reason,
+          );
         if (!typeOnly) imports.push(target);
       }
     }
@@ -571,8 +576,11 @@ test('public exports, capability ownership and architectural review signals', (c
     )
       reviews.push(review);
   }
-  for (const { name, directory, exports: entries = {} } of features) {
+  for (const { name, directory, exports: entries = {} } of workspace.values()) {
     assert.equal(entries['.'], './src/index.ts', name + ' root');
+    assert.ok(existsSync(join(root, directory, 'src/index.ts')), name + ' root');
+  }
+  for (const { name, directory, exports: entries = {} } of features) {
     for (const file of sources(join(root, directory, 'src')))
       if (/[/\\]index\.tsx?$/.test(file)) assert.equal(file, join(root, directory, 'src/index.ts'));
     const loader = new Set(
@@ -585,6 +593,7 @@ test('public exports, capability ownership and architectural review signals', (c
         .filter(([key]) => key.startsWith('./sdk/'))
         .map(([, value]) => value),
     );
+    const ordinary = new Set<string>();
     for (const [key, target] of Object.entries(entries)) {
       const file = resolve(root, directory, target);
       assert.ok(
@@ -592,6 +601,9 @@ test('public exports, capability ownership and architectural review signals', (c
         name + key + ' has no owned implementation',
       );
       if (key.startsWith('./plugin/') || key.startsWith('./locale/') || key.startsWith('./sdk/')) continue;
+      assert.doesNotMatch(key, /^\.\/(?:browser|shared|server)(?:\/|$)/, name + key);
+      assert.ok(!ordinary.has(target), name + key + ' duplicates an ordinary export target');
+      ordinary.add(target);
       const specifier = name + (key === '.' ? '' : key.slice(1));
       assert.ok(
         consumers.has(specifier) || published.has(target) || (key === '.' && loader.has(target)),

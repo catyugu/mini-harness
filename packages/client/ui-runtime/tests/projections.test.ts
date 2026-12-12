@@ -126,10 +126,16 @@ test('concurrent browser snapshots reconcile configuration and plugin lifetimes 
           throw new Error('Activation observed the wrong configuration revision');
       }
     `);
-  const activation = modules.sync({
+  const snapshot = {
     ui: [{ id: 'example', browser }],
     settings: { example: { config: {}, version: 'first' } },
+  };
+  const failed = await modules.sync({
+    ...snapshot,
+    settings: { example: { config: {}, version: 'rejected' } },
   });
+  assert.match(String(failed.get('example')), /wrong configuration revision/);
+  const activation = modules.sync(snapshot);
   const removal = modules.sync(empty);
   assert.equal((await activation).size, 0);
   assert.equal((await removal).size, 0);
@@ -137,4 +143,5 @@ test('concurrent browser snapshots reconcile configuration and plugin lifetimes 
   for (const runtime of ctx.registry.values())
     for (const fiber of runtime.fibers) assert.notEqual(fiber.entry?.options.id, 'example');
   await ctx.fiber.dispose();
+  await assert.rejects(modules.sync(empty), /Entry tree is closed/);
 });
