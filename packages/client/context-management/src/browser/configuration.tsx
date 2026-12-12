@@ -10,14 +10,11 @@ function setup(ctx: Context) {
   ctx.locale.register('context-settings', { en, zh });
   const configuration = clientConfig(ctx, ConfigSchema);
   const form = new SettingsFormModel(configuration, contextFields, ctx.fiber.signal);
-  ctx.miniSlots.inject('settings.section', () =>
+  ctx.miniSlots.inject('settings.plugin', () =>
     ctx.miniSlots.register(
       {
-        name: 'settings.section',
-        id: 'context',
-        order: 40,
-        label: { en: 'Context', zh: '上下文' },
-        metadata: { icon: 'file-text' },
+        name: 'settings.plugin',
+        key: configuration.id,
         store: form,
         inject: () => ({ hooks: { models: ctx.miniModels } }),
         locale: 'context-settings',

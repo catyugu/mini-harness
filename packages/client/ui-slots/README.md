@@ -63,7 +63,7 @@ The occurrence's local choices do not enter the global registration ledger. Both
 
 A Factory may declare `store: () => model` for exclusive occurrence state. Its constructor and injection remain pure; subscriptions acquire external effects only after commit. Discarding a render therefore retains no external resources. Static store instances remain explicitly shared. Definition disposal revokes every occurrence and owned child declaration.
 
-`settings.section.view` reuses the same settings page in Settings and Plugins. `files.tree` is a controlled recursive tree with an occurrence-local accessory choice. Tool records use ordinary keyed views and a plain `ToolCard`; the composer's model menu uses ordinary label/options/pane children.
+`settings.section.view` renders the active page in the Settings dialog. `files.tree` is a controlled recursive tree with an occurrence-local accessory choice. Tool records use ordinary keyed views and a plain `ToolCard`; the composer's model menu uses ordinary label/options/pane children.
 
 ## Observable and locale injection
 

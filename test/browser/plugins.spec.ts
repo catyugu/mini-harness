@@ -5,7 +5,7 @@ import { join, resolve } from 'node:path';
 import { writeJson } from '@mini-harness/platform/json';
 import { addWebProfileEntries, browserTest as test, settingsSection, openApp } from '../support/browser.ts';
 
-test('plugin settings share a page across surfaces and release inactive occurrences', async ({
+test('settings sections remain independent of the plugin catalog and release inactive occurrences', async ({
   page,
   launch,
 }) => {
@@ -141,12 +141,11 @@ export function apply(ctx) {
 
   await page.getByRole('button', { name: '浏览插件' }).click();
   await page.locator('button[data-plugin-row="ui-example-group/ui-example"]').click();
-  await expect(page.getByRole('textbox', { name: '显示名称' })).toHaveValue('Accepted name');
-  await expect.poll(occurrences).toEqual({ acquired: 4, released: 3, subscribed: 1 });
-  await page.getByRole('button', { name: 'Leave example page' }).click();
+  await expect(page.getByRole('textbox', { name: '显示名称' })).toHaveCount(0);
+  await expect.poll(occurrences).toEqual({ acquired: 3, released: 3, subscribed: 0 });
+  await page.getByRole('button', { name: '全部插件', exact: true }).click();
   const toggle = page.getByRole('switch', { name: 'Ui Example', exact: true });
   await expect(toggle).toBeVisible();
-  await expect.poll(occurrences).toEqual({ acquired: 4, released: 4, subscribed: 0 });
   const openExample = page.getByRole('button', { name: '打开示例设置' });
   await openExample.click();
   const translatedInput = dialog.getByRole('textbox', { name: '显示名称' });
@@ -161,7 +160,7 @@ export function apply(ctx) {
   const general = settingsSection(page, '通用', '设置分类');
   await expect(general).toHaveAttribute('aria-current', 'page');
   await expect(general).toBeFocused();
-  await expect.poll(occurrences).toEqual({ acquired: 5, released: 5, subscribed: 0 });
+  await expect.poll(occurrences).toEqual({ acquired: 4, released: 4, subscribed: 0 });
   await dialog.getByRole('button', { name: '关闭设置' }).click();
   await expect(toggle).not.toBeChecked();
   await toggle.click();

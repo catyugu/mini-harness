@@ -1,6 +1,6 @@
 import css from './style.module.css';
 import type { TranslateNS } from '@mini-harness/ui-slots/browser/api';
-import { Fragment, useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { remoteCall } from '@mini-harness/ui-runtime/remote';
 import type { Context } from 'mini-harness/cordis';
 import type { PluginMetadata } from '@mini-harness/plugins/metadata';
@@ -111,7 +111,6 @@ const setup = async (ctx: Context) => {
   }
 
   const configuration = ctx.miniSlots.outlet('settings.plugin');
-  const sections = ctx.miniSlots.outlet('settings.section');
 
   ctx.miniSlots.inject('sidebar.actions', () =>
     ctx.miniSlots.register(
@@ -152,7 +151,7 @@ const setup = async (ctx: Context) => {
         key: 'plugins',
         children: { 'settings.plugin': { kind: 'keyed', scope: 'root' } },
         inject: () => ({
-          hooks: { plugins, controls, configuration, sections, failures: browserProfile.failures },
+          hooks: { plugins, controls, configuration, failures: browserProfile.failures },
           setEnabled,
         }),
         locale: 'plugins',
@@ -162,11 +161,9 @@ const setup = async (ctx: Context) => {
         usePlugins,
         useControls,
         useConfiguration,
-        useSections,
         useFailures,
         setEnabled,
         renderSlot,
-        renderFactorySlot,
         t,
         text,
         formatError,
@@ -175,7 +172,6 @@ const setup = async (ctx: Context) => {
         const { pending } = useControls((value) => value);
         const failures = useFailures((value) => value);
         const views = useConfiguration((value) => value);
-        const settings = useSections((value) => value);
         const [detail, setDetail] = useState<string>();
         const [status, setStatus] = useState<Outcome>(null);
         const close = useCallback(() => setDetail(undefined), []);
@@ -200,26 +196,11 @@ const setup = async (ctx: Context) => {
           {
             id: 'builtinConfiguration' as const,
             items: snapshot.filter(
-              (plugin) =>
-                !plugin.external &&
-                (views.some(({ key }) => key === plugin.id) ||
-                  settings.some(({ registrant }) => registrant === plugin.id)),
+              (plugin) => !plugin.external && views.some(({ key }) => key === plugin.id),
             ),
           },
           { id: 'localPlugins' as const, items: snapshot.filter((plugin) => plugin.external) },
         ];
-        let editor;
-        if (entry) {
-          editor = views.some(({ key }) => key === entry.id)
-            ? renderSlot('settings.plugin', {}, { entryKey: entry.id })
-            : settings
-                .filter(({ registrant }) => registrant === entry.id)
-                .map(({ key }) => (
-                  <Fragment key={key}>
-                    {renderFactorySlot('settings.section.view', { id: key, close })}
-                  </Fragment>
-                ));
-        }
         return (
           <section
             id="pluginCatalog"
@@ -250,7 +231,8 @@ const setup = async (ctx: Context) => {
                     <p>{text(entry.description)}</p>
                   </header>
                   <p>{failures.get(entry.id) ?? entry.error}</p>
-                  {editor}
+                  {views.some(({ key }) => key === entry.id) &&
+                    renderSlot('settings.plugin', {}, { entryKey: entry.id })}
                 </section>
               ) : (
                 groups.map((group) => (
