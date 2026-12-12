@@ -13,7 +13,7 @@ import type {
   SlotMap,
   StoreOf,
   SlotScope,
-} from './index.ts';
+} from '../index.ts';
 
 export type FactoryKit<N extends FactoryName> = SlotViewProps &
   PropsRenderFactorySlots &

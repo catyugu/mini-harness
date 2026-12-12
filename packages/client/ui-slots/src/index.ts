@@ -1,8 +1,8 @@
 import type { ComponentType, ReactElement, ReactNode } from 'react';
-import type { en } from './common.ts';
+import type { en } from './browser/common.ts';
 import type { LocalizedText } from '@mini-harness/plugin-api/descriptor';
 import type { Observable } from '@mini-harness/ui-runtime/observable';
-import type { FactoryKit, ChainName, OrdinaryName, InjectArgs } from './composition-types.ts';
+import type { FactoryKit, ChainName, OrdinaryName, InjectArgs } from './browser/composition-types.ts';
 export type { Observable } from '@mini-harness/ui-runtime/observable';
 
 /** Plugins declare the data and composition semantics of the positions they own. */

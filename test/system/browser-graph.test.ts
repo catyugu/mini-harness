@@ -70,6 +70,8 @@ test('the composed browser graph serves its runtime dependencies and excludes se
 
   for (const asset of [
     '/packages/app/host/src/application.js',
+    '/packages/app/host/src/index.js',
+    '/packages/conversation/conversation/src/index.js',
     '/packages/client/ui-theme/src/manifest.js',
     '/packages/client/conversation/src/manifest.js',
     '/packages/client/ui-layout/src/manifest.js',

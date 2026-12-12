@@ -1,5 +1,5 @@
 import { Type } from 'typebox';
-import { defaultShell, shellIds } from './dialects.ts';
+import { defaultShell, shellIds } from './shared/dialects.ts';
 import { publicConfigSchema } from '@mini-harness/plugin-api/config-schema';
 
 export const shellLimits = {

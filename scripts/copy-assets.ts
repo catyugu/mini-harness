@@ -81,7 +81,7 @@ writeFileSync(
   ),
 );
 
-const { target: primitives } = workspaceExport(workspace, '@mini-harness/ui-primitives');
+const { target: primitives } = workspaceExport(workspace, '@mini-harness/ui-primitives/plugin/ui-primitives/client');
 const markdownVendor = posix.join(posix.dirname(primitives), 'vendor');
 const vendorOutput = join('dist', markdownVendor);
 mkdirSync(vendorOutput, { recursive: true });

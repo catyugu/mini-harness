@@ -167,7 +167,13 @@ test('workspace dependencies are acyclic and browser imports are browser-safe', 
     for (const file of sources(join(directory, 'src'))) {
       const imports: string[] = [];
       browserModules.set(file, imports);
-      const area = relative(directory, file).split(sep)[1];
+      const segment = relative(directory, file).split(sep)[1];
+      let area = segment;
+      if (segment === 'index.ts') {
+        if (client) area = 'browser';
+        else if (['@mini-harness/sending-mode', '@mini-harness/subagents', '@mini-harness/terminal'].includes(name))
+          area = 'shared';
+      }
       const dependencies = manifest.dependencies ?? {};
       if (area === 'browser') {
         assert.ok(
@@ -557,8 +563,9 @@ test('public exports, capability ownership and architectural review signals', (c
       reviews.push(review);
   }
   for (const { name, directory, exports: entries = {} } of features) {
-    if (entries['.'])
-      assert.match(entries['.'], /^\.\/src\/(?:(?:shared|browser)\/)?index\.tsx?$/, name + ' root');
+    if (entries['.']) assert.equal(entries['.'], './src/index.ts', name + ' root');
+    for (const file of sources(join(root, directory, 'src')))
+      if (/[/\\]index\.tsx?$/.test(file)) assert.equal(file, join(root, directory, 'src/index.ts'));
     const loader = new Set(
       Object.entries(entries)
         .filter(([key]) => key.startsWith('./plugin/'))

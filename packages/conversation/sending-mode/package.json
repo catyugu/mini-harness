@@ -6,7 +6,7 @@
   "exports": {
     "./plugin/conversation-sending-mode": "./src/manifest.ts",
     "./locale/en.json": "./locale/en.json",
-    ".": "./src/shared/index.ts",
+    ".": "./src/index.ts",
     "./locale/zh.json": "./locale/zh.json"
   },
   "dependencies": {

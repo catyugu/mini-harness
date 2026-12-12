@@ -11,7 +11,7 @@ import { defineTool, type ToolContext } from '@mini-harness/tools';
 import { Type, type Static } from 'typebox';
 import { trajectoryLimits, trajectorySteps } from './trajectory.ts';
 
-import type { ConfigSchema } from '../shared/index.ts';
+import type { ConfigSchema } from '../index.ts';
 
 type SubagentPolicy = Static<typeof ConfigSchema>;
 
