@@ -6,8 +6,6 @@
   "exports": {
     ".": "./src/index.ts",
     "./stream": "./src/shared/stream.ts",
-    "./execution-api": "./src/execution-api.ts",
-    "./execution-events": "./src/execution-events.ts",
     "./model-context": "./src/model-context.ts",
     "./tool-journal": "./src/tool-journal.ts",
     "./message": "./src/shared/message.ts",

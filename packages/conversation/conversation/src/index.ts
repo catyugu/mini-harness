@@ -1,6 +1,8 @@
 import type { SessionEvent } from './session-events.ts';
 export { sessionEvent } from './session-events.ts';
 export type { SessionEvent } from './session-events.ts';
+export type { RunExecutionInput } from './execution-api.ts';
+export type { InputContext, RequestPreparation } from './execution-events.ts';
 import type { SessionCreation, SessionInitialization } from '@mini-harness/sessions';
 import type { ModelOptions } from '@mini-harness/llm/vocabulary';
 import type { ModelFailure } from '@mini-harness/llm/request';

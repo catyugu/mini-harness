@@ -8,7 +8,7 @@ import {
   type NativeMessage,
 } from '@mini-harness/llm';
 import type { ModelCatalogPort } from '@mini-harness/llm';
-import type { RequestPreparation } from '@mini-harness/conversation/execution-events';
+import type { RequestPreparation } from '@mini-harness/conversation';
 import { requestModel, type ModelFailure } from '@mini-harness/llm/request';
 import { DomainError } from '@mini-harness/platform/errors';
 import {
