@@ -1,5 +1,5 @@
 import { endpoint, Type } from '@mini-harness/transport/endpoint';
-import { WorkspaceFileInput } from '@mini-harness/files/endpoints';
+import { WorkspaceFileInput } from '@mini-harness/files';
 export const gitEndpoints = {
   changes: endpoint({
     method: 'GET',

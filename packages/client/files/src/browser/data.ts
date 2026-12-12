@@ -1,6 +1,6 @@
 import type { Context } from '@catyugu/mini-harness/cordis';
-import type { DirectoryScope } from '@mini-harness/files/tree';
-import { fileEndpoints } from '@mini-harness/files/endpoints';
+import type { DirectoryScope } from '@mini-harness/files';
+import { fileEndpoints } from '@mini-harness/files';
 import { remoteCall } from '@mini-harness/transport/client';
 import { createNotifier, type Observable } from '@mini-harness/ui-runtime';
 import type { ResourceProvider, ResourceSnapshot } from '@mini-harness/ui-runtime';

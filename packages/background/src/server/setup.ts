@@ -1,4 +1,4 @@
-import type { Context } from '@catyugu/mini-harness/cordis';
+import type { Context, Plugin } from '@catyugu/mini-harness/cordis';
 import { Type } from 'typebox';
 import { DomainError } from '@mini-harness/platform/errors';
 import { defineTool } from '@mini-harness/tools';
@@ -9,7 +9,7 @@ const json = (data: unknown) => ({
   content: [{ type: 'text' as const, text: JSON.stringify(data) }],
 });
 
-export function setup(ctx: Context) {
+function setup(ctx: Context) {
   const work = new Background(ctx);
   ctx.provide('harnessBackground', work);
   ctx.effect(() => {
@@ -72,3 +72,11 @@ export function setup(ctx: Context) {
       }),
   });
 }
+
+const plugin: Plugin.Object = {
+  inject: ['harnessTasks', 'harnessTools', 'harnessSessions', 'harnessConversation', 'harnessProfileScopes'],
+  provide: ['harnessBackground'],
+  apply: setup,
+};
+
+export default plugin;

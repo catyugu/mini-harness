@@ -1,9 +1,2 @@
-import type { Plugin } from '@catyugu/mini-harness/cordis';
-import { setup } from './server/setup.ts';
-
-const plugin: Plugin.Object = {
-  inject: ['harnessRoutes', 'harnessWorkspaces', 'harnessProfileScopes', 'harnessFileAccess'],
-  apply: setup,
-};
-
-export default plugin;
+export { mediaType, decodeText, textLimit, imageMime, type PreviewContent, type PreviewResource, type PreviewTarget } from './shared/content.ts';
+export { previewEndpoints } from './shared/endpoints.ts';

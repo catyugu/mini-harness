@@ -5,11 +5,11 @@ import { ToolCard, toolView as readToolView } from '@mini-harness/ui-tool';
 import type { PropsLocale, TranslateNS } from '@mini-harness/ui-slots';
 import { en, zh } from './locale.ts';
 import type { Context } from '@catyugu/mini-harness/cordis';
-import type { Work } from '@mini-harness/background/work';
+import type { Work } from '@mini-harness/background';
 import { remoteCall } from '@mini-harness/transport/client';
 import { createResourceProvider } from '@mini-harness/ui-runtime';
 import { createNotifier } from '@mini-harness/ui-runtime';
-import { backgroundEndpoints } from '@mini-harness/background/endpoints';
+import { backgroundEndpoints } from '@mini-harness/background';
 import { useClipboardCopy, Button, Icon, StateDot, type StateDotState } from '@mini-harness/ui-primitives';
 
 const statusDot = {

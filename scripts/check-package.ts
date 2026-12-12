@@ -11,7 +11,7 @@ import { dirname, join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { parse, stringify } from 'yaml';
 import type { ProfileEntry } from '@mini-harness/plugin-api/configuration';
-import type { PluginMetadata } from '@mini-harness/plugins/metadata';
+import type { PluginMetadata } from '@mini-harness/plugins';
 import { parseNpmPackResult } from './npm-pack.ts';
 import { workspaceExport, workspacePackages } from './workspace.ts';
 import { readEventsUntil, toolRecords } from '../test/support/runs.ts';

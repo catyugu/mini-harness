@@ -12,7 +12,7 @@ import type { Context } from '@catyugu/mini-harness/cordis';
 import { createComposer, emptySuggestions, type Suggestions } from './composer.ts';
 import { isRunning } from '@mini-harness/conversation/stream';
 import { decodedSize } from '@mini-harness/input';
-import type { PreviewResource } from '@mini-harness/file-preview/preview';
+import type { PreviewResource } from '@mini-harness/file-preview';
 import type { DraftAttachment } from '../../index.ts';
 import { FileAttachment } from './attachment-view.tsx';
 

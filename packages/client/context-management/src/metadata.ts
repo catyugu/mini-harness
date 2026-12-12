@@ -1,3 +1,3 @@
-import { contextEndpoints } from '@mini-harness/context-management/endpoints';
+import { contextEndpoints } from '@mini-harness/context-management';
 
 export const metadata = { clientEndpoints: Object.values(contextEndpoints) };

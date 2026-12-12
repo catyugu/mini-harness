@@ -4,7 +4,7 @@ import type { Translate } from '@mini-harness/ui-slots';
 import type { ModelDirectory } from '@mini-harness/models';
 import type { SettingsFieldSpec, SettingsFieldState } from '@mini-harness/ui-runtime';
 import { Button, ConfigField, Switch } from '@mini-harness/ui-primitives';
-import { ratioIssue, type ContextSettings } from '@mini-harness/context-management/state';
+import { ratioIssue, type ContextSettings } from '@mini-harness/context-management';
 
 export const ratios = ['triggerRatio', 'targetRatio', 'retainRatio'] as const;
 type Field = keyof ContextSettings;

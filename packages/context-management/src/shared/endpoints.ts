@@ -1,6 +1,6 @@
 import { endpoint, Type } from '@mini-harness/transport/endpoint';
 import { ModelChoiceSchema } from '@mini-harness/llm';
-import { ConfigSchema } from './config.ts';
+import { ConfigSchema } from './state.ts';
 const tokens = Type.Object({
   input: Type.Number(),
   cacheRead: Type.Number(),

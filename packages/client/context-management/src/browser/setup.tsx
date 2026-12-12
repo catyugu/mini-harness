@@ -16,15 +16,15 @@ import { DisclosureRow, MarkdownText, Button } from '@mini-harness/ui-primitives
 import { remoteCall } from '@mini-harness/transport/client';
 import { createResourceProvider } from '@mini-harness/ui-runtime';
 import { createNotifier } from '@mini-harness/ui-runtime';
-import { contextEndpoints } from '@mini-harness/context-management/endpoints';
+import { contextEndpoints } from '@mini-harness/context-management';
 import { Check } from 'typebox/value';
-import { ConfigSchema } from '@mini-harness/context-management/config';
+import { ConfigSchema } from '@mini-harness/context-management';
 import { en, zh } from './locale.ts';
 import {
   type ContextSettings,
   type ContextState,
   type TokenTotals,
-} from '@mini-harness/context-management/state';
+} from '@mini-harness/context-management';
 import { ContextSettingsForm } from './form.tsx';
 
 const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });

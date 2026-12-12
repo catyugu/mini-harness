@@ -1,8 +1,8 @@
 import type { Context } from '@catyugu/mini-harness/cordis';
 import { clientConfig, SettingsFormModel } from '@mini-harness/ui-runtime';
 import { SettingsForm } from '@mini-harness/ui-primitives';
-import { ConfigSchema } from '@mini-harness/context-management/config';
-import { ratioIssue } from '@mini-harness/context-management/state';
+import { ConfigSchema } from '@mini-harness/context-management';
+import { ratioIssue } from '@mini-harness/context-management';
 import { contextFields, contextValues, ContextFields } from './form.tsx';
 import { en, zh } from './locale.ts';
 

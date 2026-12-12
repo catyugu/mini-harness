@@ -5,13 +5,11 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./plugin/files": "./src/index.ts",
+    "./plugin/files": "./src/server/setup.ts",
     "./plugin/files-web": "./src/server/web.ts",
     "./locale/en.json": "./locale/en.json",
-    "./endpoints": "./src/shared/endpoints.ts",
-    "./sdk/files/endpoints": "./src/shared/endpoints.ts",
     "./locale/zh.json": "./locale/zh.json",
-    "./tree": "./src/shared/tree.ts"
+    "./sdk/files": "./src/index.ts"
   },
   "dependencies": {
     "@mini-harness/file-access": "workspace:*",
