@@ -250,7 +250,7 @@ function EditorForm({
       {custom && (
         <div className="ui-field">
           <span>{t('apiProtocol')}</span>
-          <ChoicePicker
+          <ChoicePicker<string>
             signal={signal}
             label={t('apiProtocol')}
             value={api}

@@ -135,7 +135,7 @@ export function DraftChoiceField({
     <div className="ui-field">
       <span>{label}</span>
       <input type="hidden" name={name} value={value} />
-      <ChoicePicker
+      <ChoicePicker<string>
         signal={signal}
         label={label}
         value={value}
