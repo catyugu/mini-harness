@@ -7,7 +7,14 @@ import type { RightTabViewProps } from '@mini-harness/ui-layout/browser/api';
 import { en, zh } from './locale.ts';
 import { isCanonicalWorkspacePath, normalizeWorkspacePath } from '@mini-harness/workspaces/path';
 import type { MountMarkdown } from '@mini-harness/ui-markdown';
-import { ActionButton, Button, FileTypeIcon, IconButton, ModalDialog, openModal } from '@mini-harness/ui-components';
+import {
+  ActionButton,
+  Button,
+  FileTypeIcon,
+  IconButton,
+  ModalDialog,
+  openModal,
+} from '@mini-harness/ui-components';
 import type { Context } from 'mini-harness/cordis';
 import { codeExtensions, extension } from '@mini-harness/workspaces/file-type';
 import type { PreviewResource, PreviewTarget } from '@mini-harness/file-preview/preview';
