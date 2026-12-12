@@ -1,5 +1,5 @@
 import { endpoint, Type } from '@mini-harness/transport/endpoint';
-import { approvalChoices } from './approval.ts';
+import { approvalChoices } from '../index.ts';
 const mode = Type.Enum(['standard', 'automatic']);
 export const approvalEndpoints = {
   list: endpoint({

@@ -5,12 +5,10 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./shared": "./src/shared/approval.ts",
     "./plugin/approval": "./src/approval.ts",
     "./plugin/approval-web": "./src/web.ts",
     "./sdk/approval": "./src/index.ts",
     "./locale/en.json": "./locale/en.json",
-    "./config": "./src/shared/config.ts",
     "./endpoints": "./src/shared/endpoints.ts",
     "./sdk/approval/endpoints": "./src/shared/endpoints.ts",
     "./locale/zh.json": "./locale/zh.json"

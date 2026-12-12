@@ -3,7 +3,7 @@ import { defineTool, type ToolAccess, type ToolContext } from '@mini-harness/too
 import { DomainError } from '@mini-harness/platform/errors';
 import { Type, type Static, type TSchema } from 'typebox';
 import type {} from '@mini-harness/approval';
-import type { ApprovalGrant } from '@mini-harness/approval/shared';
+import type { ApprovalGrant } from '@mini-harness/approval';
 import { shellArgument, shellEnvironment, type Shells } from './dialects.ts';
 import { manageTerminals } from './terminals.ts';
 
