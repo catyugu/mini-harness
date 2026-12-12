@@ -1,4 +1,11 @@
-import { Component, useContext, useMemo, useSyncExternalStore, type ComponentType, type ReactNode } from 'react';
+import {
+  Component,
+  useContext,
+  useMemo,
+  useSyncExternalStore,
+  type ComponentType,
+  type ReactNode,
+} from 'react';
 import { ChildSlots, useViewSignal } from './composition.ts';
 import type {
   FactoryComponentPropsOf,
@@ -14,10 +21,7 @@ import type {
   SlotViewProps,
 } from '@mini-harness/ui-slots/browser/api';
 
-class ViewBoundary extends Component<
-  { children: ReactNode; fallback?: ReactNode },
-  { failed: boolean }
-> {
+class ViewBoundary extends Component<{ children: ReactNode; fallback?: ReactNode }, { failed: boolean }> {
   override state = { failed: false };
 
   static getDerivedStateFromError() {

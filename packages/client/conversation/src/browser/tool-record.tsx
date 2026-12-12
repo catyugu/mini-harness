@@ -79,7 +79,9 @@ function ToolCard({
               {elapsed < 1000 ? Math.round(elapsed) + ' ms' : (elapsed / 1000).toFixed(1) + ' s'}
             </span>
           )}
-          <span className="tool-state"><Status {...part}>{t(tool.state)}</Status></span>
+          <span className="tool-state">
+            <Status {...part}>{t(tool.state)}</Status>
+          </span>
         </>
       }
     >
