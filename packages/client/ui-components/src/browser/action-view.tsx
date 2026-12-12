@@ -12,7 +12,16 @@ type ActionButtonProps = Omit<ComponentProps<typeof IconButton>, 'onClick' | 'di
   );
 
 /** Transient action feedback belongs to the button; the owner chooses how to present failures. */
-export function ActionButton({ label, successLabel, failureLabel, report, name, run, signal, ...props }: ActionButtonProps) {
+export function ActionButton({
+  label,
+  successLabel,
+  failureLabel,
+  report,
+  name,
+  run,
+  signal,
+  ...props
+}: ActionButtonProps) {
   const [pending, setPending] = useState(false);
   const [feedback, setFeedback] = useState<'success' | { error: unknown }>();
   const timer = useRef<number>(undefined);
