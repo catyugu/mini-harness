@@ -1,6 +1,6 @@
 import { DomainError } from '@mini-harness/platform/errors';
 import type { Context } from '@catyugu/mini-harness/cordis';
-import type { ProcessLaunch, ProcessPort } from '@mini-harness/process/api';
+import type { ProcessLaunch, ProcessPort } from '@mini-harness/process';
 import type { ShellDialect } from '../shared/dialects.ts';
 import type { ApprovalGrant } from '@mini-harness/approval/shared';
 import type {} from '@mini-harness/approval/api';

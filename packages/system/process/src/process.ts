@@ -1,9 +1,9 @@
 import type { Plugin } from '@catyugu/mini-harness/cordis';
-import type { ProcessPort } from './api.ts';
+import type { ProcessPort } from './index.ts';
 import { startProcess } from './executor.ts';
 import { startTerminal } from './terminal.ts';
 
-const plugin: Plugin.Object = {
+export default {
   provide: ['harnessProcess'],
   apply(ctx) {
     const owner = ctx.fiber.signal;
@@ -32,6 +32,4 @@ const plugin: Plugin.Object = {
     };
     ctx.provide('harnessProcess', port);
   },
-};
-
-export default plugin;
+} satisfies Plugin.Object;

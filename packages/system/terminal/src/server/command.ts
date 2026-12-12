@@ -1,7 +1,7 @@
 import { mkdtemp, open, rm, type FileHandle } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { ProcessCommand, ProcessPort } from '@mini-harness/process/api';
+import type { ProcessCommand, ProcessPort } from '@mini-harness/process';
 import { decodeOutput, systemAnsiEncoding } from './encoding.ts';
 
 async function capture(
