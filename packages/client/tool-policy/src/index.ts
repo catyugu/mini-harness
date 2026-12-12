@@ -1,6 +1,5 @@
 import type { ConversationPermission, EffectivePermission } from '@mini-harness/tool-policy';
-import type { ResourceProvider } from '@mini-harness/ui-runtime/resource';
-import type { Observable } from '@mini-harness/ui-runtime/observable';
+import type { Observable, ResourceProvider } from '@mini-harness/ui-runtime';
 import { setup } from './browser/setup.ts';
 
 export interface PermissionsData {
