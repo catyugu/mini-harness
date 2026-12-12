@@ -33,7 +33,10 @@ import type {
 
 const FactoryAncestry = createContext<ReadonlySet<string>>(new Set());
 
-class ViewBoundary extends Component<{ children: ReactNode; fallback?: ReactNode }, { failed: boolean }> {
+export class ViewBoundary extends Component<
+  { children: ReactNode; fallback?: ReactNode; origin: string },
+  { failed: boolean }
+> {
   override state = { failed: false };
 
   static getDerivedStateFromError() {
@@ -47,7 +50,7 @@ class ViewBoundary extends Component<{ children: ReactNode; fallback?: ReactNode
 }
 
 type Composition = PropsRenderSlots & PropsRenderFactorySlots;
-type Registration = Pick<SlotView, 'children' | 'signal'>;
+type Registration = Pick<SlotView, 'children' | 'signal' | 'registrant'>;
 
 // The render shares belong to the selected registration, not the React position.
 const renderShares = new WeakMap<Registration, Composition>();
@@ -83,6 +86,7 @@ function boundComposition(core: SlotCore, entry: Registration): Composition {
       return createElement(FactorySlot<N>, {
         core,
         outlet: core.outlet<FactoryComponentPropsOf<N>, unknown>(name),
+        caller: entry,
         owner,
         ...options,
       });
@@ -128,17 +132,26 @@ type OutletProps<P extends object> = {
 function useLocalComponent<P extends object>(
   View: ComponentType<P>,
   Fallback: ComponentType<P>,
+  core: SlotCore,
+  caller: Registration,
+  origin: string,
 ): ComponentType<P> {
   return useMemo(() => {
     if (View === Fallback) return Fallback;
     return function LocalView(props: P) {
+      const scope = useContext(ViewScope);
+      if (!scope) throw new Error('Local component is outside a Factory occurrence');
+      const { renderFactorySlot } = boundComposition(core, caller);
+      const supplied = useMemo(() => ({ ...scope, renderFactorySlot }), [scope, renderFactorySlot]);
       return (
-        <ViewBoundary fallback={<Fallback {...props} />}>
-          <View {...props} />
+        <ViewBoundary origin={origin} fallback={<Fallback {...props} />}>
+          <ViewScope value={supplied}>
+            <View {...props} />
+          </ViewScope>
         </ViewBoundary>
       );
     };
-  }, [View, Fallback]);
+  }, [View, Fallback, core, caller, origin]);
 }
 
 /** Local components are chosen at this call site, not registered in another ledger. */
@@ -146,15 +159,24 @@ export function FactorySlot<N extends FactoryName>({
   outlet,
   owner,
   slots,
+  core,
+  caller,
   ...options
 }: {
   outlet: SlotOutlet<FactoryComponentPropsOf<N>, unknown>;
   owner: FactoryInput<N>;
   core: SlotCore;
+  caller: Registration;
 } & FactoryRenderOptions<N>) {
   const useFactorySlot: UseFactorySlot<N> = (name, fallback) =>
-    useLocalComponent(slots?.[name] ?? fallback, fallback);
-  return <Slot outlet={outlet} owner={{ ...owner, useFactorySlot }} {...options} />;
+    useLocalComponent(
+      slots?.[name] ?? fallback,
+      fallback,
+      core,
+      caller,
+      outlet.name + ':' + String(name) + ' (' + (caller.registrant ?? 'unknown') + ')',
+    );
+  return <Slot core={core} outlet={outlet} owner={{ ...owner, useFactorySlot }} {...options} />;
 }
 
 export function Slot<P extends object = SlotViewProps & Composition>({
@@ -203,7 +225,7 @@ export function Slot<P extends object = SlotViewProps & Composition>({
       />
     );
     return (
-      <ViewBoundary key={view.id} fallback={failure}>
+      <ViewBoundary key={view.id} origin={outlet.name + ' (' + (view.registrant ?? 'unknown') + ')'} fallback={failure}>
         {factory ? <FactoryAncestry value={nextAncestors}>{mounted}</FactoryAncestry> : mounted}
       </ViewBoundary>
     );

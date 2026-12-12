@@ -365,6 +365,7 @@ test('binds committed views, selects snapshots and inherits child slot lifetimes
       layers.push(hierarchy());
       const hocContent = container.textContent;
 
+      const caller = { children: {}, signal: lifetime.signal, registrant: 'test-supplier' };
       const factoryLifetime = new AbortController();
       const factorySignals = new Map<string, AbortSignal>();
       function DefaultLabel({ text }: { text: string }) {
@@ -395,6 +396,7 @@ test('binds committed views, selects snapshots and inherits child slot lifetimes
             if (name === 'Cycle')
               return createElement(FactorySlot, {
                 outlet: secondFactoryOutlet,
+                caller,
                 core,
                 owner: { name: 'Return' },
                 fallback: 'Cycle rejected',
@@ -420,6 +422,7 @@ test('binds committed views, selects snapshots and inherits child slot lifetimes
         return createElement(FactorySlot, {
           key: name,
           outlet: factoryOutlet,
+          caller,
           core,
           owner: { name },
           slots: local ? { label: LocalLabel } : {},

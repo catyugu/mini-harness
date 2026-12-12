@@ -76,10 +76,12 @@ export class SlotRegistry {
     view: ComponentType<FactoryComponentPropsOf<N>>,
     options?: { children?: SlotDeclarations },
   ) {
-    return Service.caller(this).effect(() => {
+    const caller = Service.caller(this);
+    const registrant = entryFiber(caller)?.entry?.options.id;
+    return caller.effect(() => {
       const remove = this.core.declare(name, 'factory');
       try {
-        const unregister = this.core.register(name, view, options);
+        const unregister = this.core.register(name, view, options, registrant);
         return () => {
           unregister();
           remove();
