@@ -86,7 +86,9 @@ declare module 'mini-harness/cordis' {
       register<N extends SlotName>(
         name: N,
         view: ComponentType<SlotViewProps & SlotOwnerProps<N>>,
-        ...options: SlotMap[N]['kind'] extends 'keyed' ? [options: SlotOptions<N>] : [options?: SlotOptions<N>],
+        ...options: SlotMap[N]['kind'] extends 'keyed'
+          ? [options: SlotOptions<N>]
+          : [options?: SlotOptions<N>]
       ): () => void;
       /** Bindings own injected resources; the second argument supplies the stable view lifetime. */
       bind<P extends object, I extends Injection, N extends LocaleNamespace>(

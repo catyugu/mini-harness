@@ -74,7 +74,10 @@ test('single outlet has one cell and restores a shadowed contribution regardless
   assert.ok(selected);
   assert.equal(selected.View, ViewA);
   assert.throws(() => slots.declare('app.root', 'single'), /Duplicate slot owner/);
-  assert.throws(() => slots.register('app.root', ViewC, { key: 'other' }), /Conflicting contribution priority/);
+  assert.throws(
+    () => slots.register('app.root', ViewC, { key: 'other' }),
+    /Conflicting contribution priority/,
+  );
   assert.equal(outlet.getSnapshot(), first);
   assert.equal(selected.signal.aborted, false);
 

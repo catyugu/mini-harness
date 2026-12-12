@@ -55,11 +55,7 @@ export class SlotCore {
   private readonly records = new Map<SlotName, SlotRecord>();
   private nextId = 0;
 
-  declare<N extends SlotName>(
-    name: N,
-    kind: SlotMap[N]['kind'],
-    report: (error: unknown) => void,
-  ) {
+  declare<N extends SlotName>(name: N, kind: SlotMap[N]['kind'], report: (error: unknown) => void) {
     const record: SlotRecord = this.records.get(name) ?? { entries: [] };
     if (record.owner) throw new Error('Duplicate slot owner: ' + name);
     const selected = select(record.entries, kind);
