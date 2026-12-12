@@ -480,7 +480,7 @@ function setup(ctx: Context) {
     'background',
   );
 
-  function Output({ tool: { details }, signal, sessionId, children }: ToolPartProps) {
+  function ReceiptOutput({ tool: { details }, signal, sessionId, children }: ToolPartProps) {
     return typeof details?.workId === 'string' ? (
       <Receipt taskId={details.workId} sessionId={sessionId} signal={signal} />
     ) : (
@@ -495,7 +495,7 @@ function setup(ctx: Context) {
   slots.register(
     'conversation.tool-view',
     function View({ record, sessionId, renderFactorySlot }: SlotComponentPropsOf<'conversation.tool-view'>) {
-      return renderFactorySlot('conversation.tool-card', { record, sessionId }, { slots: { output: Output, status: Status } });
+      return renderFactorySlot('conversation.tool-card', { record, sessionId }, { slots: { output: ReceiptOutput, status: Status } });
     },
     { key: 'start_background' },
   );
