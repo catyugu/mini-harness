@@ -401,7 +401,11 @@ async function checkPackage() {
       stringify([
         {
           insert: [
-            { id: 'provider-local-mock', name: '@catyugu/mini-harness/plugins/model-provider', config: modelConfig },
+            {
+              id: 'provider-local-mock',
+              name: '@catyugu/mini-harness/plugins/model-provider',
+              config: modelConfig,
+            },
           ],
         },
       ]),
