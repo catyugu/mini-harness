@@ -457,7 +457,7 @@ Below display math`,
         String.raw`Broken math: $\frac{1}$.`,
         String.raw`Blocked math: \(\includegraphics{https://example.test/image.png}\).`,
         '- [x] Complete\n  - Plain nested item\n- [ ] Pending\n\n  A second paragraph\n- Plain item',
-        '<img src=x onerror="alert(1)">',
+        '<img src=x onerror="alert(1)"><img class="file-type-icon" src=x>',
         '<p class="overlay">A tool note</p><input type="checkbox" checked>',
         '<ul><li><input type="text" value="Removed">Another item</li></ul>',
       ].join('\n\n');
@@ -628,7 +628,12 @@ Below display math`,
     await shell.click();
     await list.click();
   }
-  await expect(page.locator('.message img:not(.file-type-icon), .message .overlay')).toHaveCount(0);
+  await expect(page.locator('.message .overlay')).toHaveCount(0);
+  await expect(markdown.locator('img')).toHaveCount(2);
+  for (const artwork of await markdown.locator('img').all()) {
+    await expect(artwork).toHaveClass('file-type-icon');
+    await expect(artwork).toHaveAttribute('src', /\/file-icons\/text\.svg$/);
+  }
   await expect(page.getByText('A tool note')).toBeVisible();
   const tasks = page.locator('.message').getByRole('checkbox');
   await expect(tasks).toHaveCount(2);
