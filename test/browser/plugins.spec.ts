@@ -228,7 +228,7 @@ export function apply(ctx) {
       };
     }, [signal]);
     return jsx(Button, { variant: 'quiet', children: 'Replacement conversation' });
-  }, { key: 'new-conversation', priority: 1 });
+  }, { key: 'new-conversation', priority: -1 });
 }
 `,
       );

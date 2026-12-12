@@ -32,7 +32,7 @@ export type SlotOptions<N extends SlotName = SlotName> = {
   children?: SlotChildren;
   metadata?: SlotMetadata<N>;
   order?: number;
-  /** Higher priority wins for the same key. Equal priorities conflict. */
+  /** Lower priority wins within a cell. Equal priorities conflict. */
   priority?: number;
 } & (SlotMap[N]['kind'] extends 'keyed' ? { key: string } : { key?: string });
 
@@ -86,7 +86,7 @@ declare module 'mini-harness/cordis' {
       register<N extends SlotName>(
         name: N,
         view: ComponentType<SlotViewProps & SlotOwnerProps<N>>,
-        options?: SlotOptions<N>,
+        ...options: SlotMap[N]['kind'] extends 'keyed' ? [options: SlotOptions<N>] : [options?: SlotOptions<N>],
       ): () => void;
       /** Bindings own injected resources; the second argument supplies the stable view lifetime. */
       bind<P extends object, I extends Injection, N extends LocaleNamespace>(

@@ -1,6 +1,6 @@
 # UI Slots
 
-UI Slots owns the Web application's React root and the selection and ordering of contributions. The root renders after the initial loader composition settles, so users cannot interact with a partially activated application. An outlet owner declares the outlet during activation. React mounts selected views and preserves component identity across ordinary updates.
+SlotCore owns the declaration and contribution ledger, cell selection and revocation without importing Cordis or React at runtime. The renderer service attaches registrations to their calling Fiber, owns bindings and mounts the React root. The root renders after the initial loader composition settles, so users cannot interact with a partially activated application. An outlet owner declares the outlet during activation. React mounts selected views and preserves component identity across ordinary updates.
 
 ```tsx
 import type { Context } from 'mini-harness/cordis';
@@ -13,16 +13,16 @@ export function apply(ctx: Context) {
     function ExampleLayout() {
       return <main>Example layout</main>;
     },
-    { key: 'layout', priority: 1 },
+    { priority: -1 },
   );
 }
 ```
 
-Use `miniSlots.declare(name, kind)` to obtain the outlet snapshot and render it with `Slot` from `mini-harness/ui-slots/slot`. Use TypeScript module augmentation of `SlotMap` to declare feature outlets. A `single` outlet selects one key, a `list` outlet renders its ordered keys, and a `keyed` outlet selects the requested business key. A keyed registration declares its key; a registration without a key is stored under the empty string, so a keyed outlet selects that default contribution by passing `''`; this is a key value, not a second selection mode. The declaration owns kind and owner-prop types.
+Use `miniSlots.declare(name, kind)` to obtain the outlet snapshot and render it with `Slot` from `mini-harness/ui-slots/slot`. Use TypeScript module augmentation of `SlotMap` to declare feature outlets. A `single` outlet has exactly one cell, regardless of contributor key; a `list` outlet renders its ordered cells, and a `keyed` outlet selects the requested business key. Keyed contributions must supply a key (including the empty string where that is an actual business key). The declaration owns kind and owner-prop types.
 
 Keyed outlets serve two composition patterns. A renderer-type lookup binds a record or tab kind to the view that renders it, so every occurrence of that kind shares one key and the occurrence identity stays in owner props. An active-instance selection binds one view per page and selects it with the active key. Replacing a key's contribution is a new instance: it remounts and drops local view state. A keyed outlet can receive an ordered list of candidate keys in `entryKey` when the product has a fallback key (for example exact record kind, then plugin wildcard). The renderer selects the first registered candidate. With no selected contribution or on a render error, it renders `fallback` if provided.
 
-The caller's Fiber owns both the declaration and each registration. A contribution may arrive before its outlet. Removing the outlet revokes its selected instances and preserves active registrations for a future outlet owner. Removing a registration restores the next eligible alternative. Higher priority wins for a key. Equal priorities for that key conflict. Order sorts selected contributions independently of priority.
+The caller's Fiber owns both the declaration and each registration. A contribution may arrive before its outlet. Removing the outlet revokes its selected instances and preserves active registrations for a future outlet owner. Removing a registration restores the next eligible alternative. Following DSH, lower numeric priority wins within a cell. Equal priorities in the same cell conflict. Candidate selection is validated before the ledger is changed. Order sorts selected contributions independently of priority.
 
 A contribution declares the outlets it renders in `register(..., { children: [...] })`. Bound views used by a page or tab can declare the same children in the fourth argument to `bind`. Dynamic composition owners can supply a getter over their owned declaration list. Rendering an undeclared child outlet fails inside that view's error boundary. Child views inherit their ancestor's lifetime automatically; callers can also supply a narrower signal.
 

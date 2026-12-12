@@ -1,6 +1,6 @@
 import { Service, type Context } from 'mini-harness/cordis';
 import { createRoot } from 'react-dom/client';
-import { SlotRegistry } from './registry.ts';
+import { SlotRegistry } from './renderer.ts';
 import { Slot } from './slot.tsx';
 
 function setup(ctx: Context) {
