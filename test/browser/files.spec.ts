@@ -251,11 +251,15 @@ test('file tool cards replay mutations and refresh workspace views', async ({ pa
   const pathLabel = failed.locator('[data-path-label]');
   await expect(pathLabel).toHaveAttribute('title', longPath);
   await expect(pathLabel).toHaveAttribute('data-path-clipped', '');
-  await expect.poll(() => pathLabel.evaluate((label) => {
-    const box = label.getBoundingClientRect();
-    const name = label.querySelector('.ui-path-name')!.getBoundingClientRect();
-    return name.left >= box.left && name.right <= box.right + 1;
-  })).toBe(true);
+  await expect
+    .poll(() =>
+      pathLabel.evaluate((label) => {
+        const box = label.getBoundingClientRect();
+        const name = label.querySelector('.ui-path-name')!.getBoundingClientRect();
+        return name.left >= box.left && name.right <= box.right + 1;
+      }),
+    )
+    .toBe(true);
   const openTool = async (item: Locator) => {
     await item.locator('summary').click();
   };
