@@ -11,6 +11,7 @@ import {
   modelButton,
   chooseModel,
   firstAnswerTimeout,
+  expectInViewport,
   openApp,
   patchSettings,
 } from '../support/browser.ts';
@@ -119,8 +120,12 @@ test('the model picker filters providers and restores an accepted choice after r
         name: 'Second Model',
         reasoning: true,
       });
-      for (let index = 1; index <= 3; index++)
-        models.models.push({ ...first, id: 'extra-model-' + index, name: 'Extra Model ' + index });
+      writeProviderConfiguration(paths.home, {
+        ...models,
+        id: 'alt-catalog',
+        name: 'Secondary Provider',
+        models: [{ ...first, name: 'Secondary Model' }],
+      });
       writeProviderConfiguration(paths.home, {
         id: 'unconfigured-fixture',
         name: 'Unconfigured fixture',
@@ -135,9 +140,34 @@ test('the model picker filters providers and restores an accepted choice after r
   await modelButton(page).click();
   const rootMenu = page.getByRole('menu', { name: 'Choose model', exact: true });
   await rootMenu.locator('[data-model-root]').click();
-  await modelSearch(page).fill('private-only');
+  const models = page.getByRole('menu', { name: 'Configured models', exact: true });
+  const search = modelSearch(page);
+  await expect(search).toBeFocused();
+  await expect(models.getByRole('menuitemradio')).toHaveCount(3);
+  await expect(models).toHaveCSS('width', '320px');
+  const mobile = { width: 320, height: 568 };
+  await page.setViewportSize(mobile);
+  await expectInViewport(models, mobile);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await search.fill('MOCK-MODEL');
+  await expect(models.getByRole('menuitemradio')).toHaveCount(2);
+  await search.fill('ALT-CATALOG');
+  await expect(models.getByRole('menuitemradio')).toHaveCount(1);
+  await expect(models.getByRole('menuitemradio')).toContainText('Secondary Model');
+  await search.fill('SECONDARY PROVIDER');
+  await expect(models.getByRole('menuitemradio')).toHaveCount(1);
+  await search.press('Enter');
+  await expect(modelButton(page)).toHaveAccessibleName('Model: Secondary Model');
+  await modelButton(page).click();
+  await rootMenu.locator('[data-model-root]').click();
+  await expect(search).toHaveValue('');
+  await expect(models.getByRole('menuitemradio', { name: /^Secondary Model/ })).toBeChecked();
+  await expect(models.getByRole('menuitemradio', { name: /^Mock Model/ })).not.toBeChecked();
+  await search.fill('private-only');
   await expect(page.getByText('No matching models.')).toBeVisible();
-  await modelSearch(page).press('Escape');
+  await search.fill('');
+  await expect(models.getByRole('menuitemradio')).toHaveCount(3);
+  await search.press('Escape');
   await expect(rootMenu).toBeVisible();
   await expect(rootMenu.locator('[data-model-root]')).toBeFocused();
   await page.keyboard.press('Escape');

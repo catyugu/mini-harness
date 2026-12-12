@@ -186,15 +186,9 @@ export async function chooseModel(page: Page, query: string) {
   const models = page.getByRole('menu', { name: 'Configured models', exact: true });
   await expect(models).toBeVisible();
   const search = modelSearch(page);
-  if (await search.count()) {
-    await search.fill(query);
-    await expect(models.getByRole('menuitemradio')).toHaveCount(1);
-    await search.press('Enter');
-  } else {
-    const choice = models.getByRole('menuitemradio').filter({ hasText: query });
-    await expect(choice).toHaveCount(1);
-    await choice.click();
-  }
+  await search.fill(query);
+  await expect(models.getByRole('menuitemradio')).toHaveCount(1);
+  await search.press('Enter');
   await expect(models).toHaveCount(0);
 }
 

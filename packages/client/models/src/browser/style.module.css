@@ -261,18 +261,45 @@ fieldset:disabled .model-catalog-drag {
   font-size: var(--font-meta);
 }
 .model-picker {
+  width: 320px;
   min-height: 0;
   overflow: hidden;
 }
-.model-picker:popover-open {
+.model-picker:popover-open,
+.model-pane {
   display: flex;
   flex-direction: column;
+}
+.model-pane {
+  min-height: 0;
+  overflow: auto;
+}
+.model-setting > span:first-child {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.model-value {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: right;
+  color: var(--muted);
+}
+.model-search {
+  flex-shrink: 0;
+  margin-block: var(--space-1);
 }
 .model-results {
   min-height: 0;
   overflow: auto;
   overscroll-behavior: contain;
   padding-top: 4px;
+}
+.model-option > span {
+  flex: 1;
+  min-width: 0;
 }
 .model-results .model-option strong,
 .model-results .model-option small {

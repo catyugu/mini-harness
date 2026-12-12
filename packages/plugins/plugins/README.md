@@ -8,4 +8,6 @@ The Web bundle loads `mini-harness/plugins/ui-plugins` as `plugins`. Set `disabl
 
 A plugin registers its own controls through [Settings](../../settings/README.md#contributing-controls). The Plugins page contains local entries and built-ins with a configuration view. **Settings → Built-in plugins** lists all bundled entries and offers switches for optional entries. The `core:` prefix groups infrastructure entries. Edit scoped entries and any plugin without an active configuration view in [Profile YAML](../../../docs/profiles.md).
 
+The catalog keeps the page-owned row and separate icon layout used by [DSH's PluginManagerPage](https://github.com/deepseek-ai/deepseek-harness/blob/741a7ae1a55f760398cf93ae3fd9dbd97cb07e90/packages/client/ui-plugin-manager/src/client/PluginManagerPage.tsx). Built-in configuration and local entries share rectangular row backgrounds with 12px horizontal padding while their icon frames retain rounded corners. The Built-in plugins settings list uses the same horizontal inset.
+
 The management endpoints read native Fiber state and configuration schemas. Exported locale dictionaries provide display names, descriptions and icons without activating plugins. See [Plugin SDK and packaging](../../../docs/plugins.md) for the metadata contract and [UI Gateway](../../web/ui-gateway/README.md) for browser resources.

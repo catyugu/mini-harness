@@ -9,13 +9,6 @@ import type { ModelPickerHandle, ModelMenuPaneRef } from './api.ts';
 type Pane = 'root' | 'models' | 'thinking' | ModelMenuPaneRef;
 type ModelSlots = 'conversation.model.label' | 'conversation.model.options' | 'conversation.model.pane';
 const key = ({ provider, id }: ModelChoice) => JSON.stringify([provider, id]);
-function matches(label: string, term: string) {
-  if (label.includes(term)) return true;
-  if (term.length < 3) return false;
-  let index = 0;
-  for (const character of label) if (term[index] === character && ++index === term.length) return true;
-  return false;
-}
 
 /** The composer owns its root/model/effort/detail panes; extensions contribute ordinary slots. */
 export function ModelPicker({
@@ -71,7 +64,7 @@ export function ModelPicker({
   const filtered = configured.filter((model) =>
     terms.every((term) =>
       [model.name, model.id, provider(model.provider), model.provider].some((label) =>
-        matches(label.toLowerCase(), term),
+        label.toLowerCase().includes(term),
       ),
     ),
   );
@@ -109,7 +102,7 @@ export function ModelPicker({
   useLayoutEffect(() => {
     if (!open) return;
     const mobile = matchMedia('(pointer: coarse)').matches;
-    if (pane === 'models' && configured.length > 4 && !mobile) input.current?.focus();
+    if (pane === 'models' && !mobile) input.current?.focus();
     else
       (
         body.current?.querySelector<HTMLElement>('[aria-checked="true"], [data-model-root], [autofocus]') ??
@@ -164,6 +157,7 @@ export function ModelPicker({
       >
         <div
           ref={body}
+          className={css['model-pane']}
           tabIndex={-1}
           data-model-pane={typeof pane === 'string' ? pane : pane.key}
           onKeyDown={(event) => {
@@ -182,15 +176,17 @@ export function ModelPicker({
           )}
           {pane === 'root' && (
             <>
-              <MenuItemButton data-model-root onClick={() => show('models')}>
+              <MenuItemButton className={css['model-setting']} data-model-root onClick={() => show('models')}>
                 <span>{t('model')}</span>
-                <span>{selected ? label(selected, 'menu') : t('chooseModel')}</span>
+                <span className={css['model-value']}>
+                  {selected ? label(selected, 'menu') : t('chooseModel')}
+                </span>
                 <Icon name="chevron" />
               </MenuItemButton>
               {levels.length > 1 && (
-                <MenuItemButton onClick={() => show('thinking')}>
+                <MenuItemButton className={css['model-setting']} onClick={() => show('thinking')}>
                   <span>{t('thinking')}</span>
-                  <span>{thinking ? t(thinking) : t('default')}</span>
+                  <span className={css['model-value']}>{thinking ? t(thinking) : t('default')}</span>
                   <Icon name="chevron" />
                 </MenuItemButton>
               )}
@@ -199,44 +195,43 @@ export function ModelPicker({
           )}
           {pane === 'models' && (
             <>
-              {configured.length > 4 && (
-                <Input
-                  ref={input}
-                  type="search"
-                  role="combobox"
-                  aria-label={t('searchModels')}
-                  aria-controls={listId}
-                  aria-autocomplete="list"
-                  aria-expanded
-                  aria-activedescendant={
-                    highlighted ? listId + '-' + encodeURIComponent(highlighted) : undefined
+              <Input
+                ref={input}
+                className={css['model-search']}
+                type="search"
+                role="combobox"
+                aria-label={t('searchModels')}
+                aria-controls={listId}
+                aria-autocomplete="list"
+                aria-expanded
+                aria-activedescendant={
+                  highlighted ? listId + '-' + encodeURIComponent(highlighted) : undefined
+                }
+                placeholder={t('searchModels')}
+                value={query}
+                onChange={({ currentTarget }) => {
+                  setQuery(currentTarget.value);
+                  setCursor(undefined);
+                }}
+                onKeyDown={(event) => {
+                  if (event.nativeEvent.isComposing || !keys.length) return;
+                  if (event.key === 'Enter' || (event.key === 'Tab' && !event.shiftKey)) {
+                    event.preventDefault();
+                    const model = filtered.find((model) => key(model) === highlighted);
+                    if (model) choose(model);
+                  } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                    event.preventDefault();
+                    const index = highlighted ? keys.indexOf(highlighted) : 0;
+                    const next =
+                      keys[(index + (event.key === 'ArrowDown' ? 1 : -1) + keys.length) % keys.length];
+                    setCursor(next);
+                    if (next)
+                      document
+                        .getElementById(listId + '-' + encodeURIComponent(next))
+                        ?.scrollIntoView({ block: 'nearest' });
                   }
-                  placeholder={t('searchModels')}
-                  value={query}
-                  onChange={({ currentTarget }) => {
-                    setQuery(currentTarget.value);
-                    setCursor(undefined);
-                  }}
-                  onKeyDown={(event) => {
-                    if (event.nativeEvent.isComposing || !keys.length) return;
-                    if (event.key === 'Enter' || (event.key === 'Tab' && !event.shiftKey)) {
-                      event.preventDefault();
-                      const model = filtered.find((model) => key(model) === highlighted);
-                      if (model) choose(model);
-                    } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-                      event.preventDefault();
-                      const index = highlighted ? keys.indexOf(highlighted) : 0;
-                      const next =
-                        keys[(index + (event.key === 'ArrowDown' ? 1 : -1) + keys.length) % keys.length];
-                      setCursor(next);
-                      if (next)
-                        document
-                          .getElementById(listId + '-' + encodeURIComponent(next))
-                          ?.scrollIntoView({ block: 'nearest' });
-                    }
-                  }}
-                />
-              )}
+                }}
+              />
               <div id={listId} className={css['model-results']}>
                 {[...groups].map(([id, entries]) => (
                   <MenuGroup key={id} label={provider(id)}>

@@ -87,14 +87,17 @@
   gap: var(--space-3);
   min-height: 64px;
   border: 0;
-  border-radius: var(--radius);
-  padding: var(--space) 0;
+  border-radius: 0;
+  padding: var(--space) var(--space-3);
   background: transparent;
 }
 @media (hover: hover) {
-  .catalog-description:hover {
+  .catalog-description:hover:not(:disabled) {
     background: var(--hover);
   }
+}
+.catalog-description:not(:disabled):is(:active, :focus-visible) {
+  background: var(--hover);
 }
 .catalog-description > span:last-child {
   min-width: 0;
@@ -165,7 +168,7 @@
   justify-content: space-between;
   gap: 12px;
   min-height: 48px;
-  padding-block: 8px;
+  padding: var(--space) var(--space-3);
 }
 .builtin-row > div {
   min-width: 0;
