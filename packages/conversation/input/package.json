@@ -6,10 +6,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./prepare": "./src/prepare.ts",
-    "./attachment": "./src/shared/attachment.ts",
-    "./sdk/input": "./src/index.ts",
-    "./schema": "./src/shared/schema.ts",
-    "./sdk/input/schema": "./src/shared/schema.ts"
+    "./sdk/input": "./src/index.ts"
   },
   "dependencies": {
     "@mini-harness/llm": "workspace:*",

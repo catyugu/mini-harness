@@ -1,5 +1,5 @@
 import { Service, type Context } from '@catyugu/mini-harness/cordis';
-import { attachmentLimits, decodedSize } from '@mini-harness/input/attachment';
+import { attachmentLimits, decodedSize } from '@mini-harness/input';
 import type { ModelOptions } from '@mini-harness/llm/vocabulary';
 import type { Attachment } from '@mini-harness/input';
 import type { RunSubmission, RevisionTarget } from '@mini-harness/conversation';

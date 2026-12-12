@@ -20,7 +20,7 @@ import type { ResourceSnapshot } from '@mini-harness/ui-runtime';
 import type { StoredAttachment } from '@mini-harness/input';
 import type { MessageFooterTarget } from '../../index.ts';
 import type { RenderSlot, SnapshotSelector, PropsLocale, TranslateNS } from '@mini-harness/ui-slots';
-import { imageMimeType } from '@mini-harness/input/attachment';
+import { imageMimeType } from '@mini-harness/input';
 import { FileAttachment } from './attachment-view.tsx';
 import { references } from './file-references.ts';
 import { notificationLabel } from './notification.ts';

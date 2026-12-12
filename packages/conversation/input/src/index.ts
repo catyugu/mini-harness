@@ -1,33 +1,35 @@
 import type { ModelChoice, ModelSelection } from '@mini-harness/llm/vocabulary';
-
-/** Browser-safe attachment and image input contract. */
-export interface Attachment {
-  name: string;
-  mimeType: string;
-  data: string;
-}
-export interface StoredAttachment {
-  readonly name: string;
-  readonly mimeType: string;
+import { Type, type Static } from 'typebox';
+export const AttachmentSchema = Type.Object({
+  name: Type.String(),
+  mimeType: Type.String(),
+  data: Type.String(),
+});
+export const StoredAttachmentSchema = Type.Object({
+  name: Type.String(),
+  mimeType: Type.String(),
   /** SHA-256 content identity of the original upload. */
-  readonly id: string;
+  id: Type.String(),
   /** Original size in bytes. */
-  readonly size: number;
-}
+  size: Type.Number(),
+});
+export const MessageOriginSchema = Type.Object({
+  source: Type.Enum(['user', 'agent', 'plugin', 'task']),
+  label: Type.Optional(Type.String()),
+  senderSessionId: Type.Optional(Type.String()),
+  taskId: Type.Optional(Type.String()),
+  /** Correlate user input submitted by a plugin with its originating record. */
+  contribution: Type.Optional(Type.Object({ plugin: Type.String(), key: Type.String() })),
+});
+
+export type Attachment = Static<typeof AttachmentSchema>;
+export type StoredAttachment = Readonly<Static<typeof StoredAttachmentSchema>>;
+export type MessageOrigin = Static<typeof MessageOriginSchema>;
+export type InputSource = MessageOrigin['source'];
+
 export interface PreparedMessage {
   readonly userText: string;
   readonly attachments: readonly StoredAttachment[];
-}
-
-export type InputSource = 'user' | 'agent' | 'plugin' | 'task';
-
-export interface MessageOrigin {
-  source: InputSource;
-  label?: string;
-  senderSessionId?: string;
-  taskId?: string;
-  /** Correlate user input submitted by a plugin with its originating record. */
-  contribution?: { plugin: string; key: string };
 }
 
 /** An input successfully committed to conversation history. */
@@ -45,3 +47,5 @@ declare module '@catyugu/mini-harness/cordis' {
     'conversation/input-delivered'(input: DeliveredInput): void | Promise<void>;
   }
 }
+
+export { attachmentLimits, imageMimeType, decodedSize } from './shared/attachment.ts';

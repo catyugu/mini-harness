@@ -174,6 +174,7 @@ test('workspace dependencies are acyclic and browser imports are browser-safe', 
         else if (
           [
             '@mini-harness/agent',
+            '@mini-harness/input',
             '@mini-harness/approval',
             '@mini-harness/sending-mode',
             '@mini-harness/models',
