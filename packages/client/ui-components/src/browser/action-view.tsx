@@ -1,10 +1,7 @@
 import { useEffect, useRef, useState, type ComponentProps } from 'react';
 import { actionFeedbackMs, Button } from './button-view.tsx';
 
-type ActionButtonProps = Omit<
-  Extract<ComponentProps<typeof Button>, { icon: unknown }>,
-  'onClick'
-> & {
+type ActionButtonProps = Omit<Extract<ComponentProps<typeof Button>, { icon: unknown }>, 'onClick'> & {
   successLabel?: string;
   run(): void | Promise<unknown>;
   signal: AbortSignal;
