@@ -16,7 +16,7 @@ export function Actions({ save }: { save(): void }) {
 
 | Family          | Controls and styles                                                    |
 | --------------- | ---------------------------------------------------------------------- |
-| Button and icon | `Button` (including icon-only actions), `Icon`, `FileTypeIcon`                         |
+| Button and icon | `Button` (including icon-only actions), `Icon`, `FileTypeIcon`         |
 | Form            | `ConfigurationForm`, `Switch`, `ui-field`, `ui-input`, native controls |
 | Selection       | `ChoicePicker`, `ui-option`, `ui-list-row`                             |
 | Dialog          | `ModalDialog`, `openModal`, `trapTab`                                  |

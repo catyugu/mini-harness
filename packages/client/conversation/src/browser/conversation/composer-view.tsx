@@ -93,9 +93,7 @@ export function registerComposer(ctx: Context) {
     'conversation.composer',
     slots.bind(
       (_owner: SlotViewProps) => ({ openAttachments }),
-      ({ openAttachments, t }) => (
-        <Button icon="attach" label={t('attachFiles')} onClick={openAttachments} />
-      ),
+      ({ openAttachments, t }) => <Button icon="attach" label={t('attachFiles')} onClick={openAttachments} />,
       'conversation',
     ),
     { key: 'attachments', order: -10 },
@@ -104,14 +102,7 @@ export function registerComposer(ctx: Context) {
     'conversation.composer-submit',
     function SendButton({ disabled, label }) {
       return (
-        <Button
-          id="send"
-          icon="send"
-          label={label}
-          type="submit"
-          variant="primary"
-          disabled={disabled}
-        />
+        <Button id="send" icon="send" label={label} type="submit" variant="primary" disabled={disabled} />
       );
     },
     { key: 'send' },
