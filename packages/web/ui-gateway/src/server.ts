@@ -54,7 +54,9 @@ for (const area of ['packages', 'vendor']) {
   }
 }
 
-const { name: packageName, exports: publicModules } = JSON.parse(readFileSync(distributionManifest, 'utf8')) as {
+const { name: packageName, exports: publicModules } = JSON.parse(
+  readFileSync(distributionManifest, 'utf8'),
+) as {
   name: string;
   exports: Record<string, string | { default: string }>;
 };
