@@ -47,7 +47,6 @@ class ViewBoundary extends Component<{ children: ReactNode; fallback?: ReactNode
 }
 
 type Composition = PropsRenderSlots & PropsRenderFactorySlots;
-type Owner<P> = Omit<P, 'signal' | keyof Composition>;
 type Registration = Pick<SlotView, 'children' | 'signal'>;
 
 // The render shares belong to the selected registration, not the React position.
@@ -69,7 +68,7 @@ function boundComposition(core: SlotCore, entry: Registration): Composition {
       return createElement(Slot<SlotComponentPropsOf<N>>, {
         core,
         outlet: core.outlet<SlotComponentPropsOf<N>, unknown>(name),
-        owner: owner as Owner<SlotComponentPropsOf<N>>,
+        owner,
         ...options,
       });
     };
@@ -102,7 +101,7 @@ function MountedView<P extends object>({
   core,
 }: {
   view: SlotView<P, unknown>;
-  owner?: Owner<P>;
+  owner?: object;
   core: SlotCore;
   parent?: AbortSignal;
   ancestor?: AbortSignal;
@@ -121,7 +120,7 @@ function MountedView<P extends object>({
 
 type OutletProps<P extends object> = {
   outlet: SlotOutlet<P, unknown>;
-  owner?: Owner<P>;
+  owner?: object;
   core: SlotCore;
 } & RenderSlotOptions &
   ChainRenderOptions & { children?: ReactNode };
@@ -158,7 +157,7 @@ export function FactorySlot<N extends FactoryName>({
   return (
     <Slot
       outlet={outlet}
-      owner={{ ...owner, useFactorySlot } as Owner<FactoryComponentPropsOf<N>>}
+      owner={{ ...owner, useFactorySlot }}
       {...options}
     />
   );
@@ -199,7 +198,7 @@ export function Slot<P extends object = SlotViewProps & Composition>({
       break;
     }
   }
-  function mount(view: SlotView<P, unknown>, props: Owner<P> | undefined, failure: ReactNode) {
+  function mount(view: SlotView<P, unknown>, props: object | undefined, failure: ReactNode) {
     const mounted = (
       <MountedView
         view={view}
@@ -226,7 +225,7 @@ export function Slot<P extends object = SlotViewProps & Composition>({
         continue;
       }
       if (matched === null) continue;
-      elected = mount(view, { ...owner, matched } as Owner<P>, overlay ? null : fallback);
+      elected = mount(view, { ...owner, matched }, overlay ? null : fallback);
       break;
     }
     if (!overlay) return elected ?? fallback;
@@ -247,7 +246,7 @@ export function Slot<P extends object = SlotViewProps & Composition>({
       view.dispatchKey === undefined ? !exact.has(view.key) : view.dispatchKey === entryKey,
     );
     return layers.reduceRight<ReactNode>(
-      (inner, view) => mount(view, { ...owner, children: inner } as Owner<P>, inner),
+      (inner, view) => mount(view, { ...owner, children: inner }, inner),
       children,
     );
   }
