@@ -1,8 +1,5 @@
 import { useState } from 'react';
-import type {
-  MessageFooterContext,
-  MessageFooterTarget,
-} from '@mini-harness/client-conversation';
+import type { MessageFooterContext, MessageFooterTarget } from '@mini-harness/client-conversation';
 import { Button, Tooltip, useClipboardCopy } from '@mini-harness/ui-primitives';
 import type { Context } from '@catyugu/mini-harness/cordis';
 import { en, zh } from './locale.ts';

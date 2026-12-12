@@ -172,7 +172,12 @@ test('workspace dependencies are acyclic and browser imports are browser-safe', 
       if (segment === 'index.ts') {
         if (client) area = 'browser';
         else if (
-          ['@mini-harness/sending-mode', '@mini-harness/models', '@mini-harness/subagents', '@mini-harness/terminal'].includes(name)
+          [
+            '@mini-harness/sending-mode',
+            '@mini-harness/models',
+            '@mini-harness/subagents',
+            '@mini-harness/terminal',
+          ].includes(name)
         )
           area = 'shared';
       }
