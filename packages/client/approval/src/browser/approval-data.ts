@@ -2,7 +2,7 @@ import { remoteCall } from '@mini-harness/transport/client';
 import { approvalEndpoints } from '@mini-harness/approval/endpoints';
 import type { Context } from '@catyugu/mini-harness/cordis';
 import type { ApprovalChoice, PendingApproval } from '@mini-harness/approval/shared';
-import { RemoteStore } from '@mini-harness/ui-runtime/remote-store';
+import { RemoteStore } from '@mini-harness/ui-runtime';
 import { Check } from 'typebox/value';
 import { ConfigSchema } from '@mini-harness/approval/config';
 import { createApprovalMode, type ApprovalModeModel } from './mode.ts';

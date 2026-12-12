@@ -6,8 +6,8 @@ import type { Context } from '@catyugu/mini-harness/cordis';
 import type { PluginMetadata } from '@mini-harness/plugins/metadata';
 import { pluginEndpoints } from '@mini-harness/plugins/endpoints';
 import { patchSettings } from '@mini-harness/settings/endpoints';
-import { RemoteStore } from '@mini-harness/ui-runtime/remote-store';
-import { createNotifier } from '@mini-harness/ui-runtime/observable';
+import { RemoteStore } from '@mini-harness/ui-runtime';
+import { createNotifier } from '@mini-harness/ui-runtime';
 import { Button, Icon, Switch } from '@mini-harness/ui-primitives';
 import { en, zh } from './locale.ts';
 

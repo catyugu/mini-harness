@@ -7,7 +7,7 @@ import {
   clientConfig,
   SettingsFormModel,
   settingsTextField,
-} from '@catyugu/mini-harness/ui-runtime/config';
+} from '@catyugu/mini-harness/ui-runtime';
 import { ConfigField, SettingsForm } from '@catyugu/mini-harness/ui-primitives';
 import { ConfigSchema } from './shared.ts';
 

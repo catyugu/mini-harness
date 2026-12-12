@@ -2,7 +2,7 @@ import css from './style.module.css';
 import { useState } from 'react';
 import type { Translate } from '@mini-harness/ui-slots';
 import type { ModelDirectory } from '@mini-harness/models';
-import type { SettingsFieldSpec, SettingsFieldState } from '@mini-harness/ui-runtime/config';
+import type { SettingsFieldSpec, SettingsFieldState } from '@mini-harness/ui-runtime';
 import { Button, ConfigField, Switch } from '@mini-harness/ui-primitives';
 import { ratioIssue, type ContextSettings } from '@mini-harness/context-management/state';
 

@@ -1,5 +1,5 @@
 import type { Context } from '@catyugu/mini-harness/cordis';
-import { clientConfig, SettingsFormModel, settingsNumberField } from '@mini-harness/ui-runtime/config';
+import { clientConfig, SettingsFormModel, settingsNumberField } from '@mini-harness/ui-runtime';
 import { ConfigField, SettingsForm } from '@mini-harness/ui-primitives';
 import { ConfigSchema, turnLimit } from '@mini-harness/agent/config';
 import { en, zh } from './locale.ts';

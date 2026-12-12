@@ -5,9 +5,9 @@ import {
   SettingsFormModel,
   settingsNumberField,
   settingsTextField,
-} from '@mini-harness/ui-runtime/config';
+} from '@mini-harness/ui-runtime';
 import { remoteCall } from '@mini-harness/transport/client';
-import { createNotifier } from '@mini-harness/ui-runtime/observable';
+import { createNotifier } from '@mini-harness/ui-runtime';
 import { ConfigField, SettingsForm } from '@mini-harness/ui-primitives';
 import { ConfigSchema, shellLimits } from '@mini-harness/terminal';
 import { terminalEndpoints } from '@mini-harness/terminal/endpoints';

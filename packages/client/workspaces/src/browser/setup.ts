@@ -2,7 +2,7 @@ import { remoteCall } from '@mini-harness/transport/client';
 import { workspaceEndpoints as endpoints } from '@mini-harness/workspaces/endpoints';
 import type { Context } from '@catyugu/mini-harness/cordis';
 import type { WorkspacesData } from '../index.ts';
-import { RemoteStore } from '@mini-harness/ui-runtime/remote-store';
+import { RemoteStore } from '@mini-harness/ui-runtime';
 
 const setup = async (ctx: Context) => {
   const store = new RemoteStore(ctx.fiber.signal, () => remoteCall(ctx, endpoints.list, {}));

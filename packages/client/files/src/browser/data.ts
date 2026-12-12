@@ -2,8 +2,8 @@ import type { Context } from '@catyugu/mini-harness/cordis';
 import type { DirectoryScope } from '@mini-harness/files/tree';
 import { fileEndpoints } from '@mini-harness/files/endpoints';
 import { remoteCall } from '@mini-harness/transport/client';
-import { createNotifier, type Observable } from '@mini-harness/ui-runtime/observable';
-import type { ResourceProvider, ResourceSnapshot } from '@mini-harness/ui-runtime/resource';
+import { createNotifier, type Observable } from '@mini-harness/ui-runtime';
+import type { ResourceProvider, ResourceSnapshot } from '@mini-harness/ui-runtime';
 
 export async function readDirectory(ctx: Context, scope: DirectoryScope, path: string, signal: AbortSignal) {
   const entries = await remoteCall(

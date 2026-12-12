@@ -12,7 +12,7 @@ import {
   type DirectoryResource,
   type DirectorySnapshot,
 } from './data.ts';
-import { createResourceProvider } from '@mini-harness/ui-runtime/resource';
+import { createResourceProvider } from '@mini-harness/ui-runtime';
 import { en, zh } from './locale.ts';
 import { registerDirectoryRows, FileTree } from './tree.tsx';
 import { registerMutationRecords } from './mutation-records.tsx';

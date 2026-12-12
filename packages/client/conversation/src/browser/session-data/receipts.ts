@@ -1,6 +1,6 @@
 import type { RunInfo } from '@mini-harness/conversation/stream';
 import type { Context } from '@catyugu/mini-harness/cordis';
-import { createNotifier } from '@mini-harness/ui-runtime/observable';
+import { createNotifier } from '@mini-harness/ui-runtime';
 
 export function terminalResult(run?: Pick<RunInfo, 'id' | 'state'>): string | undefined {
   return run && (run.state === 'completed' || run.state === 'failed' || run.state === 'interrupted')

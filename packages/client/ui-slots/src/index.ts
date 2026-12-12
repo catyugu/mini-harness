@@ -1,9 +1,9 @@
 import type { ComponentType, ReactElement, ReactNode } from 'react';
 import type { en } from './browser/common.ts';
 import type { LocalizedText } from '@mini-harness/plugin-api/descriptor';
-import type { Observable } from '@mini-harness/ui-runtime/observable';
+import type { Observable } from '@mini-harness/ui-runtime';
 import type { FactoryKit, ChainName, OrdinaryName, InjectArgs } from './browser/composition-types.ts';
-export type { Observable } from '@mini-harness/ui-runtime/observable';
+export type { Observable } from '@mini-harness/ui-runtime';
 
 /** Plugins declare the data and composition semantics of the positions they own. */
 export interface SlotMap {

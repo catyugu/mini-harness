@@ -10,9 +10,9 @@ import { questionEndpoints } from '@mini-harness/questions/endpoints';
 import { ConfigSchema } from '@mini-harness/questions/config';
 import type { Answer } from '@mini-harness/questions/schema';
 import { en, zh } from './locale.ts';
-import { clientConfig, SettingsFormModel, settingsNumberField } from '@mini-harness/ui-runtime/config';
-import { createResourceProvider } from '@mini-harness/ui-runtime/resource';
-import { createNotifier } from '@mini-harness/ui-runtime/observable';
+import { clientConfig, SettingsFormModel, settingsNumberField } from '@mini-harness/ui-runtime';
+import { createResourceProvider } from '@mini-harness/ui-runtime';
+import { createNotifier } from '@mini-harness/ui-runtime';
 import { toolName, waitSeconds, type QuestionBatch } from '@mini-harness/questions/questions';
 import { QuestionPane, type Draft } from './pane.tsx';
 

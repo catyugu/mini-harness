@@ -1,6 +1,6 @@
 import type { LocalizedText } from '@mini-harness/plugin-api/descriptor';
 import { Service, type Context } from '@catyugu/mini-harness/cordis';
-import { createNotifier } from '@mini-harness/ui-runtime/observable';
+import { createNotifier } from '@mini-harness/ui-runtime';
 import type { JsonValue, RightPanelEntry, RightTab, RightTabType } from '../index.ts';
 
 interface TabIdentity {

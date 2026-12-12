@@ -1,4 +1,4 @@
-import { clientConfig, SettingsFormModel, settingsTextField } from '@mini-harness/ui-runtime/config';
+import { clientConfig, SettingsFormModel, settingsTextField } from '@mini-harness/ui-runtime';
 import { ConfigSchema } from '@mini-harness/sending-mode';
 import { messageModes } from '@mini-harness/conversation/stream';
 import { Button, Icon, Menu } from '@mini-harness/ui-primitives';

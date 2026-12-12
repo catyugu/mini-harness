@@ -3,8 +3,8 @@ import type { Context } from '@catyugu/mini-harness/cordis';
 import type { ConversationPermission } from '@mini-harness/tool-policy';
 import { permissionEndpoints } from '@mini-harness/tool-policy/endpoints';
 import { remoteCall } from '@mini-harness/transport/client';
-import { createResourceProvider } from '@mini-harness/ui-runtime/resource';
-import { createNotifier } from '@mini-harness/ui-runtime/observable';
+import { createResourceProvider } from '@mini-harness/ui-runtime';
+import { createNotifier } from '@mini-harness/ui-runtime';
 import { en, zh } from './locale.ts';
 
 export function setup(ctx: Context) {

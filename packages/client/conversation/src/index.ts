@@ -4,8 +4,8 @@ import type { Attachment } from '@mini-harness/input';
 import type { ModelOptions } from '@mini-harness/llm/vocabulary';
 import type { RevisionTarget, RunSubmission } from '@mini-harness/conversation';
 import type { LiveRecord, SessionSummary, SessionSnapshot } from '@mini-harness/conversation/stream';
-import type { Observable } from '@mini-harness/ui-runtime/observable';
-import type { Resource, ResourceSnapshot } from '@mini-harness/ui-runtime/resource';
+import type { Observable } from '@mini-harness/ui-runtime';
+import type { Resource, ResourceSnapshot } from '@mini-harness/ui-runtime';
 import type { SessionRecord, SessionSearchResult } from '@mini-harness/sessions/identity';
 export type { Selection, SelectionState } from './browser/selection.ts';
 

@@ -1,6 +1,6 @@
 import type { InputMessage, LiveRecord, RunHistoryEntry } from '@mini-harness/conversation/stream';
 import type { MessageContent, ViewMessage } from '@mini-harness/conversation/message';
-import { createNotifier, type Observable } from '@mini-harness/ui-runtime/observable';
+import { createNotifier, type Observable } from '@mini-harness/ui-runtime';
 import type { RecordPlacement } from '../../index.ts';
 import type { SessionState } from '../../index.ts';
 

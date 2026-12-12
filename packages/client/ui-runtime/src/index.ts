@@ -13,3 +13,24 @@ declare module '@catyugu/mini-harness/cordis' {
     miniProjections: BrowserProjectionPort;
   }
 }
+
+export { createNotifier } from './browser/observable.ts';
+export type { Observable } from './browser/observable.ts';
+export { createResourceProvider } from './browser/resource.ts';
+export type { Resource, ResourceProvider, ResourceSnapshot } from './browser/resource.ts';
+export { RemoteStore } from './browser/remote-store.ts';
+export {
+  browserPluginId,
+  clientConfig,
+  settingsNumberField,
+  settingsTextField,
+  SettingsFormModel,
+} from './browser/config.ts';
+export type {
+  ConfigForm,
+  ConfigSnapshotView,
+  SettingsFieldSpec,
+  SettingsFieldState,
+  SettingsFieldWrite,
+  SettingsFormState,
+} from './browser/config.ts';

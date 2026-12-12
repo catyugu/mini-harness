@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { clientConfig, SettingsFormModel, settingsTextField } from '@catyugu/mini-harness/ui-runtime/config';
+import { clientConfig, SettingsFormModel, settingsTextField } from '@catyugu/mini-harness/ui-runtime';
 import { Button, Icon, Menu } from '@catyugu/mini-harness/ui-primitives';
 import type { Context } from '@catyugu/mini-harness/cordis';
 import type {} from '@catyugu/mini-harness/locale';

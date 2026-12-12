@@ -7,8 +7,8 @@ import type { ClientSessions } from '../../index.ts';
 import { createSession } from './model.ts';
 import { selectedSession } from './current.ts';
 import { createReceipts, terminalResult } from './receipts.ts';
-import { createResourceProvider } from '@mini-harness/ui-runtime/resource';
-import { RemoteStore } from '@mini-harness/ui-runtime/remote-store';
+import { createResourceProvider } from '@mini-harness/ui-runtime';
+import { RemoteStore } from '@mini-harness/ui-runtime';
 
 export async function setupSessionData(ctx: Context) {
   const byRecent = (a: SessionSummary, b: SessionSummary) => b.updatedAt.localeCompare(a.updatedAt);

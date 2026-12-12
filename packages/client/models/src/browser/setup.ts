@@ -1,7 +1,7 @@
 import { remoteCall } from '@mini-harness/transport/client';
 import { modelEndpoints } from '@mini-harness/models/endpoints';
 import type { Context } from '@catyugu/mini-harness/cordis';
-import { RemoteStore } from '@mini-harness/ui-runtime/remote-store';
+import { RemoteStore } from '@mini-harness/ui-runtime';
 import type {} from '../index.ts';
 import { en, zh } from './locale.ts';
 import { registerModelControls } from './composer.tsx';

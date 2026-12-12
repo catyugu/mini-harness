@@ -16,7 +16,7 @@ import {
   type MarkdownLabels,
 } from '@mini-harness/ui-primitives';
 import type { SessionState } from '../../index.ts';
-import type { ResourceSnapshot } from '@mini-harness/ui-runtime/resource';
+import type { ResourceSnapshot } from '@mini-harness/ui-runtime';
 import type { StoredAttachment } from '@mini-harness/input';
 import type { MessageFooterTarget } from '../../index.ts';
 import type { RenderSlot, SnapshotSelector, PropsLocale, TranslateNS } from '@mini-harness/ui-slots';

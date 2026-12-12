@@ -1,6 +1,6 @@
 import css from './style.module.css';
 import type { Context } from '@catyugu/mini-harness/cordis';
-import { clientConfig, SettingsFormModel, settingsNumberField } from '@mini-harness/ui-runtime/config';
+import { clientConfig, SettingsFormModel, settingsNumberField } from '@mini-harness/ui-runtime';
 import { ConfigField, SettingsForm } from '@mini-harness/ui-primitives';
 import { childLimits, ConfigSchema } from '@mini-harness/subagents';
 

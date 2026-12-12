@@ -5,14 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./remote-store": "./src/browser/remote-store.ts",
-    "./sdk/ui-runtime/projections": "./src/index.ts",
-    "./observable": "./src/browser/observable.ts",
-    "./sdk/ui-runtime/observable": "./src/browser/observable.ts",
-    "./config": "./src/browser/config.ts",
-    "./sdk/ui-runtime/config": "./src/browser/config.ts",
-    "./resource": "./src/browser/resource.ts",
-    "./sdk/ui-runtime/resource": "./src/browser/resource.ts"
+    "./sdk/ui-runtime": "./src/index.ts"
   },
   "dependencies": {
     "@mini-harness/plugin-api": "workspace:*",
