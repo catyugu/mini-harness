@@ -18,13 +18,8 @@
     "resolveJsonModule": true,
     "rewriteRelativeImportExtensions": true,
     "paths": {
-      "@catyugu/mini-harness/cordis": [
-        "./vendor/cordis-runtime/src/index.ts"
-      ]
+      "@catyugu/mini-harness/cordis": ["./vendor/cordis-runtime/src/index.ts"]
     }
   },
-  "exclude": [
-    "dist",
-    "node_modules"
-  ]
+  "exclude": ["dist", "node_modules"]
 }
