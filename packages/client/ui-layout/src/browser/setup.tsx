@@ -48,9 +48,11 @@ function setup(ctx: Context) {
     active = id;
     notify();
   };
-  ctx.effect(() => mainOutlet.subscribe(() => {
-    if (active !== undefined && !hasPage(active)) publish();
-  }));
+  ctx.effect(() =>
+    mainOutlet.subscribe(() => {
+      if (active !== undefined && !hasPage(active)) publish();
+    }),
+  );
   function selectPage(id?: string) {
     if (id !== undefined) {
       if (!id || !hasPage(id)) throw new Error('Unknown page: ' + id);
@@ -59,7 +61,12 @@ function setup(ctx: Context) {
     }
     publish(id);
   }
-  function registerPage(caller: Context, id: string, View: ComponentType<PageViewProps>, title?: LocalizedText) {
+  function registerPage(
+    caller: Context,
+    id: string,
+    View: ComponentType<PageViewProps>,
+    title?: LocalizedText,
+  ) {
     if (!id) throw new Error('A page requires an id');
     const PageView = caller.miniSlots.bind(
       (_owner: SlotViewProps & { active: boolean }) => ({}),
@@ -144,7 +151,9 @@ function setup(ctx: Context) {
     create<T>(title: LocalizedText, View: ComponentType<DialogViewProps<T>>, className?: string) {
       const caller = Service.caller(this);
       const registration = new AbortController();
-      const { subscribe, notify } = createNotifier(registration.signal, (error) => caller.logger.error(error));
+      const { subscribe, notify } = createNotifier(registration.signal, (error) =>
+        caller.logger.error(error),
+      );
       let request: { data: T; lifetime: AbortController; id: number } | undefined;
       let nextId = 0;
       const read = () => request;
@@ -393,13 +402,19 @@ function setup(ctx: Context) {
             </header>
             <div id="mainSlot" data-page={active === undefined ? undefined : ''}>
               <div className="main-layer" hidden={active !== undefined}>
-                <Slot outlet={outlets.mainOutlet} entryKey={MAIN_CONVERSATION_KEY} owner={{ active: active === undefined }} />
+                <Slot
+                  outlet={outlets.mainOutlet}
+                  entryKey={MAIN_CONVERSATION_KEY}
+                  owner={{ active: active === undefined }}
+                />
               </div>
-              {main.filter(({ key }) => key !== MAIN_CONVERSATION_KEY).map(({ key }) => (
-                <div className="main-layer" key={key} hidden={active !== key}>
-                  <Slot outlet={outlets.mainOutlet} entryKey={key} owner={{ active: active === key }} />
-                </div>
-              ))}
+              {main
+                .filter(({ key }) => key !== MAIN_CONVERSATION_KEY)
+                .map(({ key }) => (
+                  <div className="main-layer" key={key} hidden={active !== key}>
+                    <Slot outlet={outlets.mainOutlet} entryKey={key} owner={{ active: active === key }} />
+                  </div>
+                ))}
             </div>
           </main>
           <aside
