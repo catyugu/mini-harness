@@ -6,7 +6,14 @@ import { ToolCard, toolView } from '@mini-harness/ui-tool';
 import { toolRecordId } from '@mini-harness/conversation/tool-record';
 import type {} from '@mini-harness/client-settings';
 import { remoteCall } from '@mini-harness/transport/client';
-import { questionEndpoints, ConfigSchema, toolName, waitSeconds, type Answer, type QuestionBatch } from '@mini-harness/questions';
+import {
+  questionEndpoints,
+  ConfigSchema,
+  toolName,
+  waitSeconds,
+  type Answer,
+  type QuestionBatch,
+} from '@mini-harness/questions';
 import { en, zh } from './locale.ts';
 import { clientConfig, SettingsFormModel, settingsNumberField } from '@mini-harness/ui-runtime';
 import { createResourceProvider } from '@mini-harness/ui-runtime';
