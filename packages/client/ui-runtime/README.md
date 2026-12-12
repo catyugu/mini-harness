@@ -4,8 +4,8 @@ Starts the browser Cordis graph and connects typed remote calls, public configur
 
 ## Public contracts
 
-| Import                                | Responsibility                                                                                                                                                              |
-| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Import                                         | Responsibility                                                                                                                                                              |
+| ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `@catyugu/mini-harness/ui-runtime/remote`      | `remoteCall(ctx, endpoint, input, signal?)` combines plugin/caller cancellation and validates the declared response. `call` and `stream` support explicit caller lifetimes. |
 | `@catyugu/mini-harness/ui-runtime/config`      | `browserPluginId`, schema-derived `clientConfig`, and `SettingsFormModel` field staging for an explicit Host Entry and Profile/Home target.                                 |
 | `@catyugu/mini-harness/ui-runtime/observable`  | The plain `getSnapshot` / `subscribe` read contract and scoped callback notifications used by Renderer injection.                                                           |

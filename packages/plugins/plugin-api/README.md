@@ -6,8 +6,8 @@ Plugin API defines configuration, runtime scopes and plugin-private services. It
 
 External plugins import the following root-package exports. The workspace package name is not an installed SDK entry.
 
-| Import                              | Contract                                                                                                         |
-| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Import                                       | Contract                                                                                                         |
+| -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
 | `@catyugu/mini-harness/config-schema`        | Browser-safe public/editable Config schema annotations.                                                          |
 | `@catyugu/mini-harness/configuration`        | [Native configuration validation](src/configuration.ts), persistent `ScopeAddress` and `ProfileScopes` bindings. |
 | `@catyugu/mini-harness/scopes`               | [Opaque scope identities](src/scopes.ts), ancestry, contribution ranking and event targeting.                    |

@@ -16,7 +16,9 @@ import type { LlmAdapter } from '@catyugu/mini-harness/llm';
 
 export function registerTransport(
   ctx: Context,
-  adapter: LlmAdapter & { accepts(model: import('@catyugu/mini-harness/llm/vocabulary').ModelChoice): boolean },
+  adapter: LlmAdapter & {
+    accepts(model: import('@catyugu/mini-harness/llm/vocabulary').ModelChoice): boolean;
+  },
 ) {
   ctx.harnessModels.registerOverride(adapter);
 }

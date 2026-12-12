@@ -2,13 +2,13 @@
 
 Workspace package names come from package manifests and remain independent of directory depth. Use imports to express module dependencies, YAML Profiles to compose plugins, and Cordis Fibers to bind runtime lifetimes.
 
-| Context                           | Import                                                     |
-| --------------------------------- | ---------------------------------------------------------- |
-| Within the same workspace         | Relative path, such as `./state.ts`                        |
-| Between workspace packages        | Declared export, such as `@mini-harness/conversation/api`  |
+| Context                           | Import                                                              |
+| --------------------------------- | ------------------------------------------------------------------- |
+| Within the same workspace         | Relative path, such as `./state.ts`                                 |
+| Between workspace packages        | Declared export, such as `@mini-harness/conversation/api`           |
 | External plugins and SDK examples | Installed root export, such as `@catyugu/mini-harness/conversation` |
 | Cordis                            | `@catyugu/mini-harness/cordis`                                      |
-| Node built-ins                    | `node:` prefix, such as `node:fs`                          |
+| Node built-ins                    | `node:` prefix, such as `node:fs`                                   |
 
 Use explicit `.ts` extensions for TypeScript source references and `import type` with named types referenced in the importing module. Actual JavaScript assets use their actual extension. The existing build rewrites source imports for distribution; do not introduce aliases, alternative resolvers, or new barrels just to shorten paths.
 
