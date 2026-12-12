@@ -242,10 +242,9 @@ fieldset:disabled .model-catalog-drag {
   justify-content: space-between;
 }
 .model-picker-control {
+  display: flex;
+  flex-direction: column;
   min-width: 0;
-}
-.model-picker-control > .model-select {
-  width: 100%;
 }
 .model-controls .model-picker-control {
   max-width: 260px;

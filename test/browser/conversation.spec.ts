@@ -110,6 +110,7 @@ test('the model picker filters providers and restores an accepted choice after r
   page,
   launch,
 }) => {
+  const secondaryName = 'Secondary Model with extended context and reasoning preview';
   const { host, mock } = await launch({
     prepare(paths) {
       const models = readProviderConfiguration(paths.home);
@@ -124,7 +125,7 @@ test('the model picker filters providers and restores an accepted choice after r
         ...models,
         id: 'alt-catalog',
         name: 'Secondary Provider',
-        models: [{ ...first, name: 'Secondary Model' }],
+        models: [{ ...first, name: secondaryName }],
       });
       writeProviderConfiguration(paths.home, {
         id: 'unconfigured-fixture',
@@ -145,10 +146,6 @@ test('the model picker filters providers and restores an accepted choice after r
   await expect(search).toBeFocused();
   await expect(models.getByRole('menuitemradio')).toHaveCount(3);
   await expect(models).toHaveCSS('width', '320px');
-  const mobile = { width: 320, height: 568 };
-  await page.setViewportSize(mobile);
-  await expectInViewport(models, mobile);
-  await page.setViewportSize({ width: 1280, height: 720 });
   await search.fill('MOCK-MODEL');
   await expect(models.getByRole('menuitemradio')).toHaveCount(2);
   await search.fill('ALT-CATALOG');
@@ -157,9 +154,15 @@ test('the model picker filters providers and restores an accepted choice after r
   await search.fill('SECONDARY PROVIDER');
   await expect(models.getByRole('menuitemradio')).toHaveCount(1);
   await search.press('Enter');
-  await expect(modelButton(page)).toHaveAccessibleName('Model: Secondary Model');
+  await expect(modelButton(page)).toHaveAccessibleName('Model: ' + secondaryName);
+  const mobile = { width: 320, height: 568 };
+  await page.setViewportSize(mobile);
+  await expectInViewport(modelButton(page), mobile);
   await modelButton(page).click();
+  await expectInViewport(rootMenu, mobile);
   await rootMenu.locator('[data-model-root]').click();
+  await expectInViewport(models, mobile);
+  await page.setViewportSize({ width: 1280, height: 720 });
   await expect(search).toHaveValue('');
   await expect(models.getByRole('menuitemradio', { name: /^Secondary Model/ })).toBeChecked();
   await expect(models.getByRole('menuitemradio', { name: /^Mock Model/ })).not.toBeChecked();
