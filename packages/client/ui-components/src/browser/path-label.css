@@ -1,0 +1,24 @@
+@layer components {
+  .ui-path-label {
+    display: flex;
+    flex: 1 1 auto;
+    justify-content: flex-end;
+    min-width: 0;
+    overflow: hidden;
+    font-size: var(--font-meta);
+    white-space: nowrap;
+  }
+  .ui-path-label[data-path-clipped] {
+    mask-image: linear-gradient(to right, transparent, black 28px);
+  }
+  .ui-path-text {
+    flex: none;
+    margin-right: auto;
+  }
+  .ui-path-directory {
+    color: var(--muted);
+  }
+  .ui-path-name {
+    color: var(--ink);
+  }
+}

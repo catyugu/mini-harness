@@ -1,6 +1,6 @@
 import type { ToolPartProps, ToolView } from '@mini-harness/client-conversation/browser/tool-presentation';
 import type { SlotComponentPropsOf, TranslateNS } from '@mini-harness/ui-slots/browser/api';
-import { DiffBlock, FileTypeIcon, type DiffPart } from '@mini-harness/ui-components';
+import { DiffBlock, FileTypeIcon, PathLabel, type DiffPart } from '@mini-harness/ui-components';
 import type { Context } from 'mini-harness/cordis';
 
 function recordedArgs(args: unknown) {
@@ -11,9 +11,9 @@ function FileSummary({ tool, children }: ToolPartProps) {
   const { path } = recordedArgs(tool.arguments);
   if (typeof path !== 'string') return children;
   return (
-    <span className="ui-row ui-fill" title={path}>
+    <span className="ui-row ui-fill">
       <FileTypeIcon path={path} />
-      <span className="ui-truncate">{path}</span>
+      <PathLabel path={path} />
     </span>
   );
 }

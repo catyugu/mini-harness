@@ -3,15 +3,6 @@
   align-items: center;
   gap: 0.4rem;
 }
-.file-preview-header > span {
-  color: var(--muted);
-  font-size: var(--font-meta);
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 .file-preview-media {
   display: block;
   max-width: 100%;

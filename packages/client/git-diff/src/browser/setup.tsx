@@ -1,6 +1,6 @@
 import './style.css';
 import { isCanonicalWorkspacePath, normalizeWorkspacePath } from '@mini-harness/workspaces/path';
-import { Button, DiffBlock, FileTypeIcon, type DiffPart } from '@mini-harness/ui-components';
+import { Button, DiffBlock, FileTypeIcon, PathLabel, type DiffPart } from '@mini-harness/ui-components';
 import { remoteCall } from '@mini-harness/ui-runtime/remote';
 import { createResourceProvider } from '@mini-harness/ui-runtime/resource';
 import { gitEndpoints } from '@mini-harness/git-diff/endpoints';
@@ -169,7 +169,7 @@ function setup(ctx: Context) {
                       onClick={() => open(path)}
                     >
                       <FileTypeIcon path={path} />
-                      <span className="ui-fill ui-truncate">{path}</span>
+                      <PathLabel path={path} />
                       <span className="git-status" title={summary}>
                         {status}
                       </span>

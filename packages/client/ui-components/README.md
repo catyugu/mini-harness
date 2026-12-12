@@ -29,4 +29,4 @@ Use native elements and the [Theme](../ui-theme/README.md) semantic tokens. Icon
 
 The `core:components` Entry in the [Web Profile](../../../profiles/web.yml) owns the component styles. [UI Slots](../ui-slots/README.md) manages contribution selection and lifetime. See [UI design rules](../../../docs/code-style/ui-design.md).
 
-Use `FileTypeIcon` for file and folder presentation, rather than defining local artwork or extension maps. The curated Catppuccin SVG subset and its MIT license are in [file-icons](src/browser/file-icons/README.md).
+Use `PathLabel` for full paths in compact rows and toolbars: it preserves the filename at the trailing edge and exposes the complete path on hover. Use `FileTypeIcon` for file and folder presentation, rather than defining local artwork or extension maps. The curated Catppuccin SVG subset and its MIT license are in [file-icons](src/browser/file-icons/README.md).

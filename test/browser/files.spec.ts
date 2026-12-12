@@ -69,6 +69,7 @@ test('workspace previews follow relative links and restore canonical tabs', asyn
   await expect(guide.locator('img.file-type-icon')).toHaveAttribute('src', /\/markdown\.svg$/);
   const preview = panel.getByRole('tabpanel', { name: 'guide.md' });
   await expect(preview.getByRole('heading', { name: 'Guide' })).toBeVisible();
+  await expect(preview.locator('[data-path-label]')).toHaveAttribute('title', 'docs/guide.md');
   await expect(preview.getByRole('checkbox', { checked: true })).toBeDisabled();
   await expect(preview.getByRole('checkbox')).toHaveCount(2);
   await expect(preview.getByRole('checkbox', { checked: false })).toBeDisabled();
@@ -247,6 +248,14 @@ test('file tool cards replay mutations and refresh workspace views', async ({ pa
   await expect(source).toContainText('const updated = 3;');
   await send('Fail to edit');
   const failed = card('edit', 'Failed');
+  const pathLabel = failed.locator('[data-path-label]');
+  await expect(pathLabel).toHaveAttribute('title', longPath);
+  await expect(pathLabel).toHaveAttribute('data-path-clipped', '');
+  await expect.poll(() => pathLabel.evaluate((label) => {
+    const box = label.getBoundingClientRect();
+    const name = label.querySelector('.ui-path-name')!.getBoundingClientRect();
+    return name.left >= box.left && name.right <= box.right + 1;
+  })).toBe(true);
   const openTool = async (item: Locator) => {
     await item.locator('summary').click();
   };
