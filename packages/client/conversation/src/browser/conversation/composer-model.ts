@@ -110,11 +110,7 @@ export function createComposerModel(ctx: Context): ComposerModel {
     }
     if (entry() === owner) change();
   }
-  async function submit(
-    input: Submission,
-    options: ModelOptions,
-    revision?: RevisionTarget,
-  ) {
+  async function submit(input: Submission, options: ModelOptions, revision?: RevisionTarget) {
     const id = selection.activeConversation;
     input = { ...input, ...options };
     if (id) return sessions.submit(id, input, revision);

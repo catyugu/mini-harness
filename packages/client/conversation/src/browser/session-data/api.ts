@@ -7,7 +7,10 @@ import type { executionEndpoints } from '@mini-harness/conversation/endpoints';
 import type { InputOf } from '@mini-harness/transport/endpoint';
 
 export type Submission = Omit<InputOf<typeof executionEndpoints.submit>, 'id' | 'target'>;
-export type RevisionTarget = Pick<InputOf<typeof executionEndpoints.revise>, 'sourceEntryId' | 'expectedLeafId'>;
+export type RevisionTarget = Pick<
+  InputOf<typeof executionEndpoints.revise>,
+  'sourceEntryId' | 'expectedLeafId'
+>;
 
 export interface SessionState {
   data: Readonly<SessionSnapshot> | undefined;
@@ -49,11 +52,7 @@ export interface ClientSessions {
   acquire(id: string, consumer: AbortSignal): ClientSession;
   source(id: string | undefined): Observable<Readonly<SessionState> | undefined>;
   refresh(id: string): Promise<void>;
-  submit(
-    id: string,
-    input: Submission,
-    revision?: RevisionTarget,
-  ): Promise<{ messageId: string }>;
+  submit(id: string, input: Submission, revision?: RevisionTarget): Promise<{ messageId: string }>;
   attachmentSource(
     descriptor: { sessionId: string; attachmentId: string } | undefined,
   ): Observable<ResourceSnapshot<string>>;
