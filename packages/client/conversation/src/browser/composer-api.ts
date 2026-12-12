@@ -2,7 +2,7 @@ import type { LocalizedText } from '@mini-harness/plugin-api/descriptor';
 import type { ViewMessage } from '@mini-harness/conversation/message';
 import type { Attachment } from '@mini-harness/input/message';
 import type { ModelOptions } from '@mini-harness/llm/vocabulary';
-import type { RevisionTarget } from '@mini-harness/conversation/api';
+import type { RevisionTarget } from '@mini-harness/conversation';
 
 export interface ComposerCommand {
   name: string;

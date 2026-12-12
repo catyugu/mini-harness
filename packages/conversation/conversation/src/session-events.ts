@@ -1,5 +1,5 @@
 import { defineProjection } from '@mini-harness/sessions/projection';
-import type { Sessions } from '@mini-harness/sessions/records';
+import type { Sessions } from '@mini-harness/sessions';
 import { storedMessage } from './tool-journal.ts';
 import {
   recordIn,

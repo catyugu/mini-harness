@@ -1,6 +1,6 @@
 import { explicitFileReader, fileView, type FileView } from '@mini-harness/file-access';
 import { DomainError } from '@mini-harness/platform/errors';
-import type { Sessions } from '@mini-harness/sessions/records';
+import type { Sessions } from '@mini-harness/sessions';
 import { resolve } from 'node:path';
 import type { Context } from '@catyugu/mini-harness/cordis';
 import { fileTools } from './tools.ts';

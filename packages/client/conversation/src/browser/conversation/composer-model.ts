@@ -2,7 +2,7 @@ import { Service, type Context } from '@catyugu/mini-harness/cordis';
 import { attachmentLimits, decodedSize } from '@mini-harness/input/attachment';
 import type { ModelOptions } from '@mini-harness/llm/vocabulary';
 import type { Attachment } from '@mini-harness/input/message';
-import type { RunSubmission, RevisionTarget } from '@mini-harness/conversation/api';
+import type { RunSubmission, RevisionTarget } from '@mini-harness/conversation';
 import { en, zh } from '../locale.ts';
 import type {
   Completer,

@@ -4,7 +4,7 @@ import { entryIdPattern, type SessionLogReader } from '@mini-harness/sessions/lo
 import { prepareInput } from '@mini-harness/input/prepare';
 import { isThinkingLevel, type ModelOptions } from '@mini-harness/llm/vocabulary';
 import { DomainError } from '@mini-harness/platform/errors';
-import type { PreparedSubmission, RevisionInput, RunSubmission } from './api.ts';
+import type { PreparedSubmission, RevisionInput, RunSubmission } from './index.ts';
 import type { InboxItem } from './inbox.ts';
 import { messageModes, type MessageMode } from './shared/stream.ts';
 import { isInputOrigin, isUserRecord, transcriptMessage } from './transcript.ts';

@@ -2,7 +2,7 @@ import type { InboxItem } from './inbox.ts';
 import type { SessionEvent } from './session-events.ts';
 export { sessionEvent } from './session-events.ts';
 export type { SessionEvent } from './session-events.ts';
-import type { SessionCreation } from '@mini-harness/sessions/records';
+import type { SessionCreation } from '@mini-harness/sessions';
 import type { ModelOptions } from '@mini-harness/llm/vocabulary';
 import type { ModelFailure } from '@mini-harness/llm/request';
 import type { Attachment, MessageOrigin } from '@mini-harness/input/message';
@@ -23,12 +23,9 @@ import type {
 export { defaultMessageMode, messageModes, isRunning } from './shared/stream.ts';
 export type { MessageMode, QueueEntry, RunInfo } from './shared/stream.ts';
 
-interface MessageInput {
+export interface RunSubmission extends ModelOptions {
   message: string;
   attachments?: Attachment[];
-}
-
-export interface RunSubmission extends MessageInput, ModelOptions {
   mode?: MessageMode;
   origin?: MessageOrigin;
   messageId?: string;
@@ -41,7 +38,7 @@ export interface RevisionTarget {
   expectedLeafId: string | null;
 }
 
-export type RevisionInput = MessageInput & ModelOptions & RevisionTarget & { messageId?: string };
+export type RevisionInput = Pick<RunSubmission, 'message' | 'attachments' | 'messageId'> & ModelOptions & RevisionTarget;
 
 export interface BranchSelectionInput {
   leafId: string | null;
@@ -58,8 +55,6 @@ export interface PreparedSubmission {
   record: PluginRecord<{ type: 'enqueue'; item: InboxItem }>;
   attachments: readonly HashedBytes[];
 }
-
-type RunPolicy = Pick<TaskOptions, 'pool'>;
 
 export interface ConversationPort {
   /** Bind model retries to the execution scope and its lifetime. */
@@ -132,6 +127,6 @@ declare module '@catyugu/mini-harness/cordis' {
     'conversation/waiting-for-user-changed'(sessionId: string): void;
     'runs/ended'(run: RunInfo): void | Promise<void>;
     'runs/setup'(target: Context, sessionId: string, signal: AbortSignal): void | Promise<void>;
-    'runs/policy'(sessionId: string): RunPolicy | undefined;
+    'runs/policy'(sessionId: string): Pick<TaskOptions, 'pool'> | undefined;
   }
 }

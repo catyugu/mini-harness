@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import type { Context } from '@catyugu/mini-harness/cordis';
-import type { RunSubmission } from '@mini-harness/conversation/api';
+import type { RunSubmission } from '@mini-harness/conversation';
 import type { RunHistoryEntry, StreamEvent, SessionEvent } from '@mini-harness/conversation/stream';
 import { toolRecordOwner, type ToolDisplay } from '@mini-harness/conversation/tool-record';
-import type { SessionLogPort } from '@mini-harness/sessions/records';
+import type { SessionLogPort } from '@mini-harness/sessions';
 import type { ToolResult } from '@mini-harness/tools';
 import type { InputSource } from '@mini-harness/input/message';
 

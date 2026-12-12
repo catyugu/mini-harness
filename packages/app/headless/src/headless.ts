@@ -1,11 +1,11 @@
 import { parseArgs } from 'node:util';
 import { addAbortSignal } from 'node:stream';
 import type { Context } from '@catyugu/mini-harness/cordis';
-import type { ConversationPort, RunSubmission } from '@mini-harness/conversation/api';
+import type { ConversationPort, RunSubmission } from '@mini-harness/conversation';
 import type { Paths } from '@mini-harness/platform/runtime-paths';
 import { waitFor } from '@mini-harness/platform/wait';
 import type { LaunchOptions } from '@mini-harness/plugin-api/profile';
-import type { Sessions } from '@mini-harness/sessions/records';
+import type { Sessions } from '@mini-harness/sessions';
 import type { WorkspacePort } from '@mini-harness/workspaces';
 
 function parseModel(value: string): NonNullable<RunSubmission['model']> {

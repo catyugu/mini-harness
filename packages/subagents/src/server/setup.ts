@@ -1,11 +1,11 @@
 import { createHash } from 'node:crypto';
 import type { Context } from '@catyugu/mini-harness/cordis';
-import { isRunning } from '@mini-harness/conversation/api';
+import { isRunning } from '@mini-harness/conversation';
 import { transcriptSelection } from '@mini-harness/conversation/model-context';
 import type { ModelChoice, ModelSelection } from '@mini-harness/llm/vocabulary';
 import { DomainError } from '@mini-harness/platform/errors';
 import type { SessionOrigin, SessionRecord } from '@mini-harness/sessions/identity';
-import type { SessionInitialization } from '@mini-harness/sessions/records';
+import type { SessionInitialization } from '@mini-harness/sessions';
 import { TaskPool } from '@mini-harness/tasks';
 import { defineTool, type ToolContext } from '@mini-harness/tools';
 import { Type, type Static } from 'typebox';

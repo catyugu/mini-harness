@@ -6,7 +6,7 @@ import type { ModelOptions, ResolvedModelOptions } from '@mini-harness/llm/vocab
 import type { AgentTurn } from '@mini-harness/agent';
 import type { InputContext, StepContext, RequestPreparation, ToolActivity } from './execution-events.ts';
 import { DomainError } from '@mini-harness/platform/errors';
-import type { Sessions } from '@mini-harness/sessions/records';
+import type { Sessions } from '@mini-harness/sessions';
 import {
   isTextImageContent,
   validateNativeMessage,

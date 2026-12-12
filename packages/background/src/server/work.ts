@@ -1,6 +1,6 @@
 import type { Context } from '@catyugu/mini-harness/cordis';
-import type { ConversationPort } from '@mini-harness/conversation/api';
-import type { PluginRecordQuery, SessionLogPort } from '@mini-harness/sessions/records';
+import type { ConversationPort } from '@mini-harness/conversation';
+import type { PluginRecordQuery, SessionLogPort } from '@mini-harness/sessions';
 import { DomainError } from '@mini-harness/platform/errors';
 import { waitFor } from '@mini-harness/platform/wait';
 import { terminal, type TaskHandle } from '@mini-harness/tasks';
