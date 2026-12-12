@@ -75,7 +75,8 @@ test('mobile approvals render above the composer and retain message, attachment 
       await expect(countdown).toHaveText(/^\d+ s remaining$/);
       const before = Number.parseInt(await countdown.innerText());
       await expect.poll(async () => Number.parseInt(await countdown.innerText())).toBeLessThan(before);
-      await expect(page.locator('.session-indicator[data-state=waiting]')).toHaveCount(1);
+      const indicator = page.getByRole('img', { name: 'Waiting for user', exact: true });
+      await expect(indicator.locator('.ui-state-dot')).toHaveAttribute('data-state', 'warning');
       await expect(prompt).toBeVisible();
       await expect(prompt).toHaveText('Keep this message');
       await expect(page.locator('#composerHeader > .approval-actions')).toBeVisible();

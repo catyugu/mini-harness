@@ -1,5 +1,5 @@
 import type { SessionSearchResult } from '@mini-harness/sessions/identity';
-import { Button } from '@mini-harness/ui-components';
+import { Button, StateDot } from '@mini-harness/ui-components';
 import type { TranslateNS } from '@mini-harness/ui-slots/browser/api';
 import type { SessionSummary } from '@mini-harness/conversation/stream';
 import { isRunning } from '@mini-harness/conversation/stream';
@@ -60,13 +60,19 @@ export function SessionTree({
         else if (isRunning(item.run)) status = 'running';
         else if (unread) status = item.run?.state;
         const indicator = status && (
-          <span
-            className="session-indicator"
-            data-state={status}
-            role="img"
-            aria-label={t(status)}
-            title={t(status)}
-          />
+          <span className="session-indicator" role="img" aria-label={t(status)} title={t(status)}>
+            <StateDot
+              state={
+                status === 'waiting'
+                  ? 'warning'
+                  : status === 'running'
+                    ? 'ongoing'
+                    : status === 'completed'
+                      ? 'done'
+                      : 'error'
+              }
+            />
+          </span>
         );
         const current = active ? 'page' : undefined;
         return (

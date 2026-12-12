@@ -301,36 +301,6 @@
 }
 .session-indicator {
   margin-left: 6px;
-  display: inline-block;
-  flex: 0 0 7px;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--success);
-}
-.session-indicator[data-state='failed'],
-.session-indicator[data-state='interrupted'] {
-  background: var(--danger);
-}
-.session-indicator[data-state='waiting'] {
-  background: var(--warning);
-}
-.session-indicator[data-state='running'] {
-  flex-basis: 10px;
-  width: 10px;
-  height: 10px;
-  border: 1.5px solid var(--muted);
-  border-top-color: transparent;
-  background: transparent;
-  animation: session-spin 1s linear infinite;
-}
-@keyframes session-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .session-indicator[data-state='running'] {
-    animation: none;
-  }
+  display: inline-flex;
+  flex: none;
 }
