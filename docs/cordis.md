@@ -1,6 +1,6 @@
 # Cordis in mini-harness
 
-The [vendored implementation](../vendor/cordis/README.md) is shared by Node and the browser and is exported as `mini-harness/cordis`. Consult its source for exact framework contracts; the public plugin SDK adds product contracts, not a replacement lifecycle system.
+The [vendored implementation](../vendor/cordis/README.md) is shared by Node and the browser and is exported as `@catyugu/mini-harness/cordis`. Consult its source for exact framework contracts; the public plugin SDK adds product contracts, not a replacement lifecycle system.
 
 ## Native framework mechanisms
 

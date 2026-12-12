@@ -4,7 +4,7 @@ Owns the application's visual tokens and selected color scheme. Controls and fea
 
 ## Configuration and activation
 
-The [Web bundle](../../../profiles/web.patch.yml) enables `mini-harness/plugins/ui-theme` as the live Entry `theme`. The [configuration schema](src/manifest.ts) accepts `system`, `light`, and `dark` for `appearance` and defaults to `system`. Add an override to the Profile's `cordis.patch.yml` to select a scheme.
+The [Web bundle](../../../profiles/web.patch.yml) enables `@catyugu/mini-harness/plugins/ui-theme` as the live Entry `theme`. The [configuration schema](src/manifest.ts) accepts `system`, `light`, and `dark` for `appearance` and defaults to `system`. Add an override to the Profile's `cordis.patch.yml` to select a scheme.
 
 ```yaml
 - id: theme

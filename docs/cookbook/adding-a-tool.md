@@ -7,8 +7,8 @@ Start with a built [plugin entry](creating-a-plugin.md). A tool contributes a na
 This complete server module uses the public SDK and a JSON schema. Save it as `plugin.ts` in your plugin project and compile it using the same TypeScript setup as [Task notes](../examples/task-notes/README.md).
 
 ```ts
-import type { Context } from 'mini-harness/cordis';
-import type { ToolDefinition } from 'mini-harness/tools';
+import type { Context } from '@catyugu/mini-harness/cordis';
+import type { ToolDefinition } from '@catyugu/mini-harness/tools';
 
 export const inject = ['harnessTools'];
 

@@ -5,7 +5,7 @@ Shared React presentation, controls and content rendering. Components receive te
 The implementation follows the applicable components in [DSH ui-primitives at the pinned source](https://github.com/deepseek-ai/deepseek-harness/tree/741a7ae1a55f760398cf93ae3fd9dbd97cb07e90/packages/client/ui-primitives/src/client). Product-specific state remains with the feature that owns it.
 
 ```tsx
-import { Button, Menu } from 'mini-harness/ui-primitives';
+import { Button, Menu } from '@catyugu/mini-harness/ui-primitives';
 import { useState } from 'react';
 
 export function Choices({ choose }: { choose(id: string): void }) {

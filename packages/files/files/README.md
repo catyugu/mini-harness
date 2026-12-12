@@ -28,7 +28,7 @@ Agent `read`, `read_image` and `ls` use the selected provider's native filesyste
 
 The `files-web` adapter consumes the Files service. It serves `/api/workspaces/:id/files/tree` and `/api/workspaces/:id/files/search`. The independent `ui-files` Client entry uses those routes and owns the tree, completion and mutation records. Disabling the Client entry leaves the API and tools available. The routes use the same prepared workspace/session scope and File Access provider as other workspace views. Successful mutations emit `workspace/files-changed`. The Workspaces Web adapter turns those events into `files` projection revisions.
 
-There is no public `mini-harness/files` SDK constructor or Files Config schema. Extensions register their own tools through [Tools](../../tools/README.md), provide a File Access implementation, or contribute a view through [UI Layout](../../client/ui-layout/README.md). They should not import this package's private tool factory.
+There is no public `@catyugu/mini-harness/files` SDK constructor or Files Config schema. Extensions register their own tools through [Tools](../../tools/README.md), provide a File Access implementation, or contribute a view through [UI Layout](../../client/ui-layout/README.md). They should not import this package's private tool factory.
 
 ## Lifetime and testing
 

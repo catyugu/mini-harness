@@ -4,7 +4,7 @@ Owns the responsive application frame: navigation drawer, main page area, header
 
 ## Public services and usage
 
-Browser plugins import [`mini-harness/ui-layout`](src/browser/api.ts) and inject the services they use:
+Browser plugins import [`@catyugu/mini-harness/ui-layout`](src/browser/api.ts) and inject the services they use:
 
 | Service       | Contract                                                                              |
 | ------------- | ------------------------------------------------------------------------------------- |

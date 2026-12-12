@@ -2,7 +2,7 @@
 
 Plugin Manager is an optional Web plugin. It displays a Profile's entries, Cordis activation errors, service dependencies and available configuration views. Package installation and removal use the Profile's npm project. Enablement and configuration edits go through the Profile owner.
 
-The Web bundle loads `mini-harness/plugins/ui-plugins` as `plugins`. Set `disabled: true` on that ID to remove the management page and its endpoints. The Loader and Web Gateway continue to run independently.
+The Web bundle loads `@catyugu/mini-harness/plugins/ui-plugins` as `plugins`. Set `disabled: true` on that ID to remove the management page and its endpoints. The Loader and Web Gateway continue to run independently.
 
 ## Configuration views
 

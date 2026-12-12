@@ -9,7 +9,7 @@ workspace packages are built into the single `mini-harness` npm package.
 | `@mini-harness/cordis` | [cordis](./) | Context, services, injection, events and fibers |
 | `@mini-harness/cordis-loader` | [cordis-loader](../cordis-loader/) | Entry identity, reconciliation and scope groups |
 | `@mini-harness/cordis-include` | [cordis-include](../cordis-include/) | YAML layering and Profile persistence |
-| `@mini-harness/cordis-runtime` | [cordis-runtime](../cordis-runtime/) | The public `mini-harness/cordis` export |
+| `@mini-harness/cordis-runtime` | [cordis-runtime](../cordis-runtime/) | The public `@catyugu/mini-harness/cordis` export |
 
 The Loader depends on core. Core reads the fiber's entry metadata through a
 core-owned type. The Node-only Include owns YAML layering and Profile persistence.

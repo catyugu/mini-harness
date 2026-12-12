@@ -31,7 +31,7 @@ history node in the same log or is null. Unsupported catalog and log versions ar
 The [model request ledger](../packages/conversation/conversation/README.md) uses the `runs/model-requests` namespace. A `model-request` entry stores request settings, purpose and `taskId` before streaming. A manual compaction has a Task ID even when it runs outside a Conversation Run. Its parent identifies the active branch snapshot. Each `model-attempt` entry references its request ID and stores timing and provider usage when available. The optional Model Audit plugin stores replay data separately in `runs/model-audit`. Its `messagesPatch` splices only changed messages into the request's branch snapshot, including transforms and compaction inputs.
 A content-addressed `tool-schema` record stores each distinct advertised tool list once
 per conversation. Model requests refer to its SHA-256 hash via `toolSchema`.
-`requestSnapshot(log, id)` from `mini-harness/conversation/model-audit` reconstructs the validated exact model-visible
+`requestSnapshot(log, id)` from `@catyugu/mini-harness/conversation/model-audit` reconstructs the validated exact model-visible
 input for audit and retry. The session ID comes from the log header.
 
 The tool journal records a completed side effect as a history record before transforming the result. Acceptance appends a history record referencing that execution and stores only a reversible JSON splice if the content differs. Both records belong to the branch, so a fork retains the original result and the accepted representation without rewriting either. Chat and model projections expose only accepted content. Tool schemas and model request diagnostics are execution records, not inherited history.

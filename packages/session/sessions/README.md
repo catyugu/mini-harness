@@ -4,13 +4,13 @@ Sessions owns durable conversation identity, titles, ownership, provenance, bran
 
 ## Public API and usage
 
-Import `mini-harness/sessions` for `Sessions`, `SessionLogPort`, plugin records and the `harnessSessions` declaration. Browser-safe contracts are available from `mini-harness/sessions/identity` and `mini-harness/sessions/display-record`.
+Import `@catyugu/mini-harness/sessions` for `Sessions`, `SessionLogPort`, plugin records and the `harnessSessions` declaration. Browser-safe contracts are available from `@catyugu/mini-harness/sessions/identity` and `@catyugu/mini-harness/sessions/display-record`.
 
 A plugin declares `harnessSessions` in its injection list and obtains an existing session ID from its route or tool request. To store a branch-owned note:
 
 ```ts
-import type { Context } from 'mini-harness/cordis';
-import 'mini-harness/sessions';
+import type { Context } from '@catyugu/mini-harness/cordis';
+import '@catyugu/mini-harness/sessions';
 
 export async function saveNote(ctx: Context, sessionId: string, text: string) {
   const records = ctx.harnessSessions.records<{ text: string }>(sessionId, {
@@ -68,7 +68,7 @@ plugins:
     module: my-session-backend
 ```
 
-The plugin declares and provides `harnessSessionPersistence` through normal Cordis service injection. Import `SessionPersistence`, `SessionWriter`, and their data types from `mini-harness/sessions/persistence`. Assign one provider to the application Profile and restart the Profile to change providers.
+The plugin declares and provides `harnessSessionPersistence` through normal Cordis service injection. Import `SessionPersistence`, `SessionWriter`, and their data types from `@catyugu/mini-harness/sessions/persistence`. Assign one provider to the application Profile and restart the Profile to change providers.
 
 The [persistence contract](src/persistence.ts) is synchronous. Catalog replacement includes the complete cleanup journal. If a catalog commit throws, Sessions rejects new work and catalog changes until a Profile restart reloads the persisted catalog. Existing work can stop and settle through its open writer. A successful append confirms durability before Sessions advances the branch and publishes its commit. On an append error, Sessions closes the writer and recovers from the persisted history before accepting another write. A provider passes recovered entries to the supplied validator before applying any repairs. Indexed reads use record sequence numbers. The provider owns only catalog and history persistence. Sessions stores original uploads as native files named by SHA-256, verifies their content identity, and removes them through the same cleanup journal. `attachmentDirectory(id)` exposes the current absolute upload directory. Public attachment reads require a committed reference. Scoped File Access and Process providers must be able to access these native paths.
 
@@ -80,7 +80,7 @@ The [persistence contract](src/persistence.ts) is synchronous. Catalog replaceme
 
 ## Derived read models
 
-`mini-harness/sessions/projection` exports `defineProjection` for plugin-owned reducers. Its source selects physical log order (`log`), the selected history path (`branch`), or history plus operational records attached to that path (`branch-log`). The driver owns append cursors, branch ancestry, replay after a branch switch and cache lifetime; plugins own initial state, record interpretation and the projected view. `branchEntries` shares selected-path membership for transactional checks without repeated history scans.
+`@catyugu/mini-harness/sessions/projection` exports `defineProjection` for plugin-owned reducers. Its source selects physical log order (`log`), the selected history path (`branch`), or history plus operational records attached to that path (`branch-log`). The driver owns append cursors, branch ancestry, replay after a branch switch and cache lifetime; plugins own initial state, record interpretation and the projected view. `branchEntries` shares selected-path membership for transactional checks without repeated history scans.
 
 The returned reader also adapts the native namespace index through `indexed(position, read)`. `SessionHistoryPosition` supplies the stable source identity, selected leaf and append sequence. The callback receives the previous sequence and reads `pluginRecords` with `after`, which filters index addresses before reading payloads. This keeps catalog projections incremental without loading transcript history. Reopening or recovering storage replaces the position identity and rebuilds its projection. If a reducer or view throws, the driver discards that source's partial cache and rethrows; the next read rebuilds from records. Projection caches contain derived state only; the Session Log remains authoritative.
 

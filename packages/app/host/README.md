@@ -13,7 +13,7 @@ mini-harness web --no-open --port 3838
 
 The first command inspects the effective configuration without importing plugins. The second starts the Web Profile in the foreground. Use `--detached` for an independent process, then `mini-harness status` or `mini-harness stop` to inspect or stop it. All commands for an instance must use the same `MINI_HARNESS_HOME`.
 
-[Profiles](../../../docs/profiles.md) owns the named-package layout, YAML syntax, layer precedence and package-management workflow. [Getting started](../../../docs/user/getting-started.md) covers end-user setup. Host has no public `mini-harness/host` SDK export; plugins consume the services declared by their dependencies instead of booting another application.
+[Profiles](../../../docs/profiles.md) owns the named-package layout, YAML syntax, layer precedence and package-management workflow. [Getting started](../../../docs/user/getting-started.md) covers end-user setup. Host has no public `@catyugu/mini-harness/host` SDK export; plugins consume the services declared by their dependencies instead of booting another application.
 
 ## Composition and ownership
 

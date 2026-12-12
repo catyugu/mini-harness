@@ -4,12 +4,12 @@ Agent executes the native model-and-tool turn loop. The caller supplies a signal
 
 ## Public API and usage
 
-[`mini-harness/agent`](src/api.ts) exposes `AgentPort`, `AgentRun`, turn events and request observation. The caller owns the model-visible context. Inject `harnessAgent`, `harnessModels` and `harnessToolExecutor` to execute a single model turn without tools:
+[`@catyugu/mini-harness/agent`](src/api.ts) exposes `AgentPort`, `AgentRun`, turn events and request observation. The caller owns the model-visible context. Inject `harnessAgent`, `harnessModels` and `harnessToolExecutor` to execute a single model turn without tools:
 
 ```ts
-import type { Context } from 'mini-harness/cordis';
-import type { ModelRequestSnapshot } from 'mini-harness/llm';
-import 'mini-harness/agent';
+import type { Context } from '@catyugu/mini-harness/cordis';
+import type { ModelRequestSnapshot } from '@catyugu/mini-harness/llm';
+import '@catyugu/mini-harness/agent';
 
 export function respond(ctx: Context, request: ModelRequestSnapshot, signal: AbortSignal) {
   return ctx.harnessAgent.run({
@@ -35,7 +35,7 @@ The caller supplies the request and its tool schemas; the executor delivers tool
 
 ## Prompt capability
 
-[`mini-harness/agent/prompt`](../prompt/src/api.ts) declares `harnessPrompt`. Register named sections in an activation-owned effect. Selection uses the nearest scope, then the highest priority for the same section ID; equal winning priorities conflict. Selected sections render by ascending order and then ID. The caller supplies the fields required by each section, and rendering runs under the section provider's Fiber and the request signal.
+[`@catyugu/mini-harness/agent/prompt`](../prompt/src/api.ts) declares `harnessPrompt`. Register named sections in an activation-owned effect. Selection uses the nearest scope, then the highest priority for the same section ID; equal winning priorities conflict. Selected sections render by ascending order and then ID. The caller supplies the fields required by each section, and rendering runs under the section provider's Fiber and the request signal.
 
 ## Configuration, lifetime and failures
 

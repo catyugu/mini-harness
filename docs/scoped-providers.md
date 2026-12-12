@@ -8,7 +8,7 @@ The [plugin composition contracts](code-style/plugin-composition.md) distinguish
 
 At the application level, disable the existing provider and enable its replacement in one update. Two providers of the same service in one Context conflict.
 
-The shipped base Profile includes `mini-harness/plugins/profile-scopes`. Include this entry in custom Profiles that use scoped composition. Declare resource groups under the scope binding Entry with the actual workspace or session ID, and use `isolate` for the services the child overrides.
+The shipped base Profile includes `@catyugu/mini-harness/plugins/profile-scopes`. Include this entry in custom Profiles that use scoped composition. Declare resource groups under the scope binding Entry with the actual workspace or session ID, and use `isolate` for the services the child overrides.
 
 ```yaml
 - id: core:profile-scopes
@@ -32,10 +32,10 @@ The scope plugin binds configured resource addresses to Cordis groups. A scoped 
 In a runtime handler, wait for the requested address to settle before using its services:
 
 ```ts
-import type { Context } from 'mini-harness/cordis';
-import type { ScopeAddress } from 'mini-harness/configuration';
-import type { ModelChoice } from 'mini-harness/llm/vocabulary';
-import type { ModelCatalogPort } from 'mini-harness/llm';
+import type { Context } from '@catyugu/mini-harness/cordis';
+import type { ScopeAddress } from '@catyugu/mini-harness/configuration';
+import type { ModelChoice } from '@catyugu/mini-harness/llm/vocabulary';
+import type { ModelCatalogPort } from '@catyugu/mini-harness/llm';
 
 export async function resolveModel(
   ctx: Context,

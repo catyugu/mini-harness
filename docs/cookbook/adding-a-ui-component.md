@@ -6,7 +6,7 @@ The browser runs its own Cordis graph. Start with the build-checked [Example pan
 
 Use [UI Layout](../../packages/client/ui-layout/README.md) for pages, dialogs and workspace tabs; [Conversation](../../packages/conversation/conversation/README.md) for message actions, history renderers and composer state; and [UI Slots](../../packages/client/ui-slots/README.md) for a declared outlet. The [frontend reference](../subsystems/frontend.md) maps these owners.
 
-The example injects only the services it uses, imports controls from `mini-harness/ui-primitives`, and registers contributions directly; native registration owns its calling Fiber. Its page and dialog live with the browser plugin. A slot component receives a signal for its selected instance. Declare observable hook sources, explicit callbacks and locale in the registration options; wait for another owner with `miniSlots.inject`. The component reads injected selector hooks, receives locale helpers and uses its signal for view resources.
+The example injects only the services it uses, imports controls from `@catyugu/mini-harness/ui-primitives`, and registers contributions directly; native registration owns its calling Fiber. Its page and dialog live with the browser plugin. A slot component receives a signal for its selected instance. Declare observable hook sources, explicit callbacks and locale in the registration options; wait for another owner with `miniSlots.inject`. The component reads injected selector hooks, receives locale helpers and uses its signal for view resources.
 
 ## 2. Publish the browser entry
 
@@ -30,4 +30,4 @@ Set `replaceComposer: true` to select the example's renderer for `conversation.c
 
 ## 4. Check layout and disposal
 
-Inspect the component at desktop and mobile widths. Verify keyboard labels/focus, scrolling, and that disabling/re-enabling the entry leaves one set of controls and listeners. Use [browser composition tests](../../test/browser/plugins.spec.ts) for replacement scenarios. Declare shared endpoints and call them with `remoteCall` from `mini-harness/ui-runtime/remote`, so both wire validation and plugin/caller cancellation are applied.
+Inspect the component at desktop and mobile widths. Verify keyboard labels/focus, scrolling, and that disabling/re-enabling the entry leaves one set of controls and listeners. Use [browser composition tests](../../test/browser/plugins.spec.ts) for replacement scenarios. Declare shared endpoints and call them with `remoteCall` from `@catyugu/mini-harness/ui-runtime/remote`, so both wire validation and plugin/caller cancellation are applied.

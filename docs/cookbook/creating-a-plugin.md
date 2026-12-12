@@ -10,7 +10,7 @@ From a checkout, follow [development setup](../development.md), then run:
 pnpm run build
 ```
 
-The compiled entries are `dist/docs/examples/greeting-service/plugin.js` and `dist/docs/examples/greeting-route/plugin.js`. Keep the two example directories together: the source consumer imports the provider's service type. The output uses public `mini-harness/*` imports.
+The compiled entries are `dist/docs/examples/greeting-service/plugin.js` and `dist/docs/examples/greeting-route/plugin.js`. Keep the two example directories together: the source consumer imports the provider's service type. The output uses public `@catyugu/mini-harness/*` imports.
 
 ## 2. Declare the contract
 

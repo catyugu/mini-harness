@@ -4,13 +4,13 @@ A provider pairs model discovery with a streaming adapter. The complete [local e
 
 ## 1. Define discovery and capabilities
 
-Implement `ModelSource` from `mini-harness/llm`. The example lists `example/echo` and resolves that choice to its text-only capabilities. Use the optional `available` method when model discovery is asynchronous.
+Implement `ModelSource` from `@catyugu/mini-harness/llm`. The example lists `example/echo` and resolves that choice to its text-only capabilities. Use the optional `available` method when model discovery is asynchronous.
 
 Use the catalog to publish choices and capabilities. Keep connection details and credentials in the provider implementation. [LLM](../../packages/model/llm/README.md) owns catalog selection and the relationship between model sources and adapters.
 
 ## 2. Translate the native stream
 
-Implement `LlmAdapter` from `mini-harness/llm`. The example reads the last user message, emits a `text-delta`, then emits a `done` event containing the complete native assistant message.
+Implement `LlmAdapter` from `@catyugu/mini-harness/llm`. The example reads the last user message, emits a `text-delta`, then emits a `done` event containing the complete native assistant message.
 
 For a real provider, pass the request signal through to network I/O, translate tool calls and reasoning explicitly, and preserve required provider continuation/signature data. A terminal message includes the full response, not only its final chunk. Do not emit a completed answer after cancellation. [LLM](../../packages/model/llm/README.md) defines the supported content and failure contracts.
 
@@ -19,9 +19,9 @@ For a real provider, pass the request signal through to network I/O, translate t
 The example injects `harnessModels` and binds the pair to one activation:
 
 ```ts
-import type { Context } from 'mini-harness/cordis';
-import type { ModelSource } from 'mini-harness/llm';
-import type { LlmAdapter } from 'mini-harness/llm';
+import type { Context } from '@catyugu/mini-harness/cordis';
+import type { ModelSource } from '@catyugu/mini-harness/llm';
+import type { LlmAdapter } from '@catyugu/mini-harness/llm';
 
 export function registerProvider(ctx: Context, source: ModelSource, adapter: LlmAdapter) {
   ctx.harnessModels.register(source, adapter);
