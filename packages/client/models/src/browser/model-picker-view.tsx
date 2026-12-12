@@ -1,6 +1,14 @@
 import { useId, useImperativeHandle, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { ModelChoice } from '@mini-harness/llm/vocabulary';
-import { Button, Icon, MenuGroup, MenuItemButton, MenuSurface, usePopover, type FloatingOptions } from '@mini-harness/ui-components';
+import {
+  Button,
+  Icon,
+  MenuGroup,
+  MenuItemButton,
+  MenuSurface,
+  usePopover,
+  type FloatingOptions,
+} from '@mini-harness/ui-components';
 import type { ModelPickerProps } from './api.ts';
 import type { ModelDirectory } from '@mini-harness/models/providers';
 import type { PropsLocale, SnapshotSelector } from '@mini-harness/ui-slots/browser/api';

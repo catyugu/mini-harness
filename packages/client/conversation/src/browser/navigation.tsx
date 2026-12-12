@@ -6,7 +6,15 @@ import type { Context } from 'mini-harness/cordis';
 import type { SessionSummary } from '@mini-harness/conversation/stream';
 import type { WorkspaceRecord } from '@mini-harness/workspaces/record';
 import type { ClientSessions } from './session-data/api.ts';
-import { Button, Icon, IconButton, MenuSurface, MenuItemButton, usePopover, type FloatingOptions } from '@mini-harness/ui-components';
+import {
+  Button,
+  Icon,
+  IconButton,
+  MenuSurface,
+  MenuItemButton,
+  usePopover,
+  type FloatingOptions,
+} from '@mini-harness/ui-components';
 import { en, zh } from './locale.ts';
 import { workspaceDialogs } from './workspace/dialogs.tsx';
 import { sessionHierarchy, workspaceTree } from './navigation-tree.ts';
