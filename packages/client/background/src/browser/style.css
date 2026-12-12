@@ -99,12 +99,6 @@
   min-width: 0;
   padding: 0;
 }
-.task-detail .ui-button {
-  min-height: 24px;
-  padding: 2px 5px;
-  font-size: var(--font-caption);
-  flex: none;
-}
 .task-detail pre {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -150,7 +144,6 @@
   .task-kind {
     display: none;
   }
-  .task-detail .ui-button,
   .task-group-toggle,
   .task-clear {
     min-height: 32px;

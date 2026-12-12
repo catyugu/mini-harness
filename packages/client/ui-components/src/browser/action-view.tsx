@@ -3,10 +3,10 @@ import { actionFeedbackMs, Button } from './button-view.tsx';
 
 type ActionButtonProps = Omit<
   Extract<ComponentProps<typeof Button>, { icon: unknown }>,
-  'onClick' | 'disabled'
+  'onClick'
 > & {
   successLabel?: string;
-  run(): void | Promise<void>;
+  run(): void | Promise<unknown>;
   signal: AbortSignal;
 } & (
     | { failureLabel(error: unknown): string; report?: never }
@@ -22,6 +22,7 @@ export function ActionButton({
   icon,
   run,
   signal,
+  disabled,
   ...props
 }: ActionButtonProps) {
   const [pending, setPending] = useState(false);
@@ -36,7 +37,7 @@ export function ActionButton({
       {...props}
       label={currentLabel}
       icon={feedback === 'success' ? 'check' : icon}
-      disabled={pending}
+      disabled={pending || disabled}
       onClick={async () => {
         if (signal.aborted) return;
         clearTimeout(timer.current);

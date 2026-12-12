@@ -9,7 +9,7 @@ import { remoteCall } from '@mini-harness/ui-runtime/remote';
 import { createResourceProvider } from '@mini-harness/ui-runtime/resource';
 import { createNotifier } from '@mini-harness/ui-runtime/observable';
 import { backgroundEndpoints } from '@mini-harness/background/endpoints';
-import { Button, Icon, usePopover, type FloatingOptions } from '@mini-harness/ui-components';
+import { ActionButton, Button, Icon, usePopover, type FloatingOptions } from '@mini-harness/ui-components';
 
 const statusTone = {
   queued: 'info',
@@ -163,12 +163,11 @@ function setup(ctx: Context) {
       void output.load(owner.task.outputCursor);
       return {
         hooks: { content: output, labels: presentation },
-        copy: (value: string) => {
-          void navigator.clipboard.writeText(value).catch(report);
-        },
+        copy: (value: string) => navigator.clipboard.writeText(value),
+        report,
       };
     },
-    function Output({ task, useContent, useLabels, copy, t, formatError }) {
+    function Output({ task, signal, useContent, useLabels, copy, report, t, formatError }) {
       const content = useContent((value) => value);
       const labels = useLabels((value) => value);
       const output = useRef<HTMLPreElement>(null);
@@ -192,25 +191,27 @@ function setup(ctx: Context) {
         <div className="task-detail code-block">
           <div className="task-input" hidden={!command}>
             <pre>{command}</pre>
-            <Button
-              variant="quiet"
-              aria-label={t('copyInput')}
-              title={t('copyInput')}
-              onClick={() => copy(command)}
-            >
-              {t('copy')}
-            </Button>
+            <ActionButton
+              icon="copy"
+              label={t('copyInput')}
+              successLabel={t('copied')}
+              data-size="compact"
+              signal={signal}
+              run={() => copy(command)}
+              report={report}
+            />
           </div>
           <div className="task-output-heading">
             <span>{t('output')}</span>
-            <Button
-              variant="quiet"
-              aria-label={t('copyOutput')}
-              title={t('copyOutput')}
-              onClick={() => copy(text)}
-            >
-              {t('copy')}
-            </Button>
+            <ActionButton
+              icon="copy"
+              label={t('copyOutput')}
+              successLabel={t('copied')}
+              data-size="compact"
+              signal={signal}
+              run={() => copy(text)}
+              report={report}
+            />
           </div>
           <p className="task-notice" role="status">
             {warning}
@@ -254,7 +255,6 @@ function setup(ctx: Context) {
       t,
     }) {
       const labels = useLabels((value) => value);
-      const [cancelling, setCancelling] = useState(false);
       const title = label(labels, task);
       const name = title + ' · ' + statusLabel(labels, task, t);
       let tone = statusTone[task.state];
@@ -282,27 +282,17 @@ function setup(ctx: Context) {
                 <Icon name="chevron" />
               </span>
             </button>
-            <Button
-              variant="quiet"
+            <ActionButton
+              icon="stop"
               className="task-cancel"
               title={t('cancelTask')}
-              aria-label={t('cancelNamed', { name: title })}
+              label={t('cancelNamed', { name: title })}
               hidden={!live(task)}
-              disabled={cancelling || task.cancellationRequested}
-              onClick={async () => {
-                if (signal.aborted || !live(task) || task.cancellationRequested || cancelling) return;
-                setCancelling(true);
-                try {
-                  await cancel();
-                } catch (error) {
-                  if (!signal.aborted) report(error);
-                } finally {
-                  if (!signal.aborted) setCancelling(false);
-                }
-              }}
-            >
-              <Icon name="stop" />
-            </Button>
+              disabled={!live(task) || task.cancellationRequested}
+              signal={signal}
+              run={cancel}
+              report={report}
+            />
           </div>
           {expanded && <Output task={task} sessionId={sessionId} signal={signal} />}
         </div>
