@@ -6,8 +6,7 @@
   "exports": {
     "./plugin/subagents": "./src/manifest.ts",
     "./locale/en.json": "./locale/en.json",
-    "./limits": "./src/shared/limits.ts",
-    "./config": "./src/shared/config.ts",
+    ".": "./src/shared/index.ts",
     "./locale/zh.json": "./locale/zh.json"
   },
   "dependencies": {

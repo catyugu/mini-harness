@@ -1,6 +1,10 @@
 import { Type } from 'typebox';
-import { childLimits } from './limits.ts';
 import { publicConfigSchema } from '@mini-harness/plugin-api/config-schema';
+
+export const childLimits = {
+  maxDepth: { title: 'Maximum child depth', minimum: 0, maximum: 8, default: 1 },
+  maxParallel: { title: 'Parallel children', minimum: 1, maximum: 16, default: 4 },
+};
 
 export const ConfigSchema = publicConfigSchema(
   Type.Object(

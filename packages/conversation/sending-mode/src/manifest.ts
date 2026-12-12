@@ -1,4 +1,4 @@
-import { ConfigSchema } from './shared/config.ts';
+import { ConfigSchema } from './shared/index.ts';
 import { defineConfig } from '@mini-harness/plugin-api/configuration';
 import { type MessageMode } from '@mini-harness/conversation/stream';
 import type { Context } from '@catyugu/mini-harness/cordis';
