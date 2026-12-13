@@ -73,7 +73,8 @@ test('workspace packages use declared public dependencies without cycles', () =>
       if (!existsSync(path)) continue;
       for (const file of sources(path)) {
         const client =
-          manifest.directory.startsWith('packages/client/') || file.startsWith(join(directory, 'src', 'browser') + sep);
+          manifest.directory.startsWith('packages/client/') ||
+          file.startsWith(join(directory, 'src', 'browser') + sep);
         for (const { literal, typeOnly } of references(file)) {
           const specifier = literal.text;
           const reason = file + ' references ' + specifier;
