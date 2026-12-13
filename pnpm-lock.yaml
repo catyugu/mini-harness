@@ -348,6 +348,9 @@ importers:
 
   packages/client/files:
     dependencies:
+      '@mini-harness/client-locale':
+        specifier: workspace:*
+        version: link:../locale
       '@mini-harness/conversation':
         specifier: workspace:*
         version: link:../../conversation/conversation

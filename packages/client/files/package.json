@@ -6,6 +6,7 @@
   "dependencies": {
     "react": "19.3.1",
     "@mini-harness/files": "workspace:*",
+    "@mini-harness/client-locale": "workspace:*",
     "@mini-harness/ui-primitives": "workspace:*",
     "@mini-harness/ui-layout": "workspace:*",
     "@mini-harness/ui-runtime": "workspace:*",

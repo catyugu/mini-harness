@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import ts from 'typescript';
 import { moduleReferences } from '@mini-harness/build/assembly';
 import { execFile as exec } from 'node:child_process';
-import { access, cp, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
+import { access, cp, mkdir, mkdtemp, readFile, readdir, realpath, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -162,13 +162,17 @@ async function checkPackage() {
     const pi = createRequire(import.meta.resolve('@earendil-works/pi-ai'));
     const bedrock = createRequire(pi.resolve('@aws-sdk/client-bedrock-runtime'));
     const { version: websocketMiddleware } = bedrock('@aws-sdk/middleware-websocket/package.json');
+    const { version: typescript } = JSON.parse(
+      await readFile(resolve('node_modules/typescript/package.json'), 'utf8'),
+    );
+    const { version: vite } = JSON.parse(await readFile(resolve('node_modules/vite/package.json'), 'utf8'));
     const fixture = {
       name: 'mini-harness-install-check',
       private: true,
       type: 'module',
       version: '0.0.0',
       dependencies: { [name]: tarball },
-      devDependencies: { '@types/node': nodeTypes },
+      devDependencies: { '@types/node': nodeTypes, typescript, vite },
       overrides: { '@aws-sdk/middleware-websocket': websocketMiddleware },
     };
     await writeFile(join(installed, 'package.json'), JSON.stringify(fixture));
@@ -318,7 +322,7 @@ async function checkPackage() {
       composer.getSnapshot().text = 'Replace this';
     `,
     );
-    const tsc = resolve('node_modules/typescript/bin/tsc');
+    const tsc = join(installed, 'node_modules/typescript/bin/tsc');
     const persistence = 'memory-session-persistence';
     const persistenceReader = 'persistence-reader';
     const provider = await readFile(resolve('test/support/session-persistence.ts'), 'utf8');
@@ -366,8 +370,7 @@ async function checkPackage() {
     assert.match((await cli('--help')).stdout, /minimal native agent harness/);
     assert.equal((await cli('--version')).stdout.trim(), manifest.version);
     await cp(resolve('docs/examples/task-notes'), plugin, { recursive: true });
-    await execFile(process.execPath, [tsc, '-p', 'tsconfig.json'], { cwd: plugin });
-    await bundleClient(plugin, ['web.tsx']);
+    await npm(['run', 'build'], { cwd: plugin });
     const examples = join(installed, 'plugin-examples');
     await mkdir(examples);
     const runtimeExamples = ['browser-panel', 'run-strategy', 'model-provider', 'workbench'];
@@ -424,6 +427,59 @@ async function checkPackage() {
       );
       additional.push({ ...packed, id });
     }
+    // Extract the actual file browser without changing its business implementation.
+    const extracted = join(installed, 'extracted-files');
+    const extractedName = 'mini-harness-extracted-files';
+    await cp(resolve('packages/client/files/src'), join(extracted, 'src'), { recursive: true });
+    await cp(resolve('packages/client/css-modules.d.ts'), join(extracted, 'src/css-modules.d.ts'));
+    for (const entry of await readdir(join(extracted, 'src'), { recursive: true, withFileTypes: true })) {
+      if (!entry.isFile() || !/\.tsx?$/.test(entry.name)) continue;
+      const path = join(entry.parentPath, entry.name);
+      const source = await readFile(path, 'utf8');
+      await writeFile(
+        path,
+        source
+          .replaceAll('@mini-harness/', name + '/')
+          .replace(name + '/web-app/manifest', extractedName + '/client')
+          .replace(name + '/client-files/frontend/web', 'src/index.ts'),
+      );
+    }
+    await writeFile(
+      join(extracted, 'package.json'),
+      JSON.stringify({
+        name: extractedName,
+        version: '1.0.0',
+        type: 'module',
+        scripts: { build: 'tsc -p tsconfig.json && vite build' },
+        exports: { '.': './node/metadata.js', './client': './relocated/web/manifest.json' },
+        peerDependencies: { [name]: '^' + manifest.version },
+        devDependencies: { '@types/node': nodeTypes, typescript, vite },
+        files: ['node/metadata.js', 'relocated/web/'],
+      }),
+    );
+    await writeFile(
+      join(extracted, 'tsconfig.json'),
+      JSON.stringify({
+        extends: name + '/build/tsconfig.json',
+        compilerOptions: { jsx: 'react-jsx', rootDir: 'src', outDir: 'node' },
+        include: ['src/**/*.ts', 'src/**/*.tsx'],
+      }),
+    );
+    await writeFile(
+      join(extracted, 'vite.config.mjs'),
+      `import { browserLibrary } from '@catyugu/mini-harness/build';
+const config = browserLibrary({ files: './src/index.ts' }, [/^@catyugu\\/mini-harness\\//, /^react(?:-dom)?(?:\\/|$)/]);
+export default { ...config, build: { ...config.build, outDir: 'relocated/web' } };
+`,
+    );
+    await npm(['run', 'build'], { cwd: extracted });
+    additional.push({
+      ...parseNpmPackResult(
+        (await npm(['pack', '--json', '--pack-destination', work], { cwd: extracted })).stdout,
+      ),
+      id: 'extracted-files',
+    });
+
     const fixturePatches = parse(
       await readFile(join(paths.home, 'profiles', 'web', 'cordis.patch.yml'), 'utf8'),
     );
@@ -496,6 +552,7 @@ async function checkPackage() {
       profileFile,
       stringify([
         ...fixturePatches,
+        { id: 'ui-files', disabled: true },
         {
           insert: [
             { id: persistence, name: './' + persistence + '.js', disabled: true },
@@ -503,6 +560,7 @@ async function checkPackage() {
             { id: 'task-notes', name: pluginPack.name },
             ...additional.map(({ id, name }) => {
               if (id === 'browser-panel') return { id, name, config: { replaceComposer: true } };
+              if (id === 'extracted-files') return { id, name };
               if (id === 'workbench') {
                 return {
                   id,
@@ -597,6 +655,12 @@ async function checkPackage() {
     ).json();
     assert.doesNotMatch(JSON.stringify(bootstrap), new RegExp(secret));
     assert.equal(bootstrap.errors, undefined);
+    assert.ok(!bootstrap.ui.some(({ id }) => id === 'ui-files'));
+    const extractedFiles = bootstrap.ui.find(({ id }) => id === 'extracted-files');
+    assert.ok(extractedFiles?.styles?.[0]);
+    const extractedStyle = extractedFiles.styles[0];
+    assert.equal((await get(extractedFiles.browser)).status, 200);
+    assert.equal((await get(extractedStyle)).status, 200);
     const layout = bootstrap.ui.find(({ id }) => id === 'layout');
     assert.ok(layout?.browser && layout.styles?.[0]);
     assert.equal((await get(layout.browser)).status, 200);
@@ -720,6 +784,7 @@ async function checkPackage() {
       /Scoped model transport/,
     );
     if (process.argv.includes('--browser')) {
+      await writeFile(join(paths.cwd, 'extraction-proof.md'), '# Extracted file browser');
       await configure([scopeComposition({ [scope]: null }), { id: 'model-provider', disabled: true }]);
       await runIn(scopedId, {
         message: 'Select the mock model for the browser',
@@ -738,6 +803,35 @@ async function checkPackage() {
         await page.goto(origin + '/#token=' + token);
         const replacement = page.getByRole('textbox', { name: 'Replacement message' });
         await expect(replacement).toBeVisible({ timeout: 15000 });
+        const filesStyle = page.locator('link[href="' + extractedStyle + '"]');
+        await expect(filesStyle).toHaveCount(1);
+        const workspacePanel = page.getByRole('complementary', { name: 'Workspace panel' });
+        const browseFiles = workspacePanel.getByRole('button', { name: /Workspace files/ });
+        await page.getByRole('button', { name: 'Open workspace panel' }).click();
+        await browseFiles.click();
+        const proofFile = workspacePanel.getByRole('button', { name: 'extraction-proof.md', exact: true });
+        await expect(proofFile).toBeVisible();
+        await expect(proofFile).toHaveCSS('display', 'flex');
+        const artwork = proofFile.locator('img[data-file-type-icon]');
+        await expect.poll(() => artwork.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+        const icon = await page.request.get(await artwork.evaluate((img: HTMLImageElement) => img.src));
+        assert.equal(icon.status(), 200);
+        assert.deepEqual(
+          await icon.body(),
+          await readFile(resolve('packages/client/ui-primitives/public/file-icons/markdown.svg')),
+        );
+        await proofFile.click();
+        await expect(workspacePanel.getByRole('heading', { name: 'Extracted file browser' })).toBeVisible();
+        await configure([{ id: 'extracted-files', disabled: true }]);
+        await expect(filesStyle).toHaveCount(0);
+        assert.equal((await get(extractedFiles.browser)).status, 404);
+        await configure([{ id: 'extracted-files', disabled: false }]);
+        await expect(filesStyle).toHaveCount(1);
+        assert.equal((await get(extractedFiles.browser)).status, 200);
+        await expect(browseFiles).toBeVisible();
+        await browseFiles.click();
+        await expect(proofFile).toBeVisible();
+        await workspacePanel.getByRole('button', { name: 'Close workspace panel' }).click();
         const panelStyle = page.locator('link[href="' + panelStylesheet + '"]');
         await expect(panelStyle).toHaveCount(1);
         await replacement.fill(mathPrompt);

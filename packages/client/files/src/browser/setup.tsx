@@ -1,4 +1,5 @@
 import type { DirectoryScope } from '@mini-harness/files';
+import type {} from '@mini-harness/client-locale';
 import type {} from '@mini-harness/ui-layout';
 import type {} from '@mini-harness/workspaces/client';
 import type {} from '@mini-harness/file-preview';
