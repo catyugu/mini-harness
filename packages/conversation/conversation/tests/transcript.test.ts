@@ -1,4 +1,4 @@
-import { messageRecord, transcriptMessage } from '@mini-harness/conversation/transcript';
+import { messageRecord, transcriptMessage } from '../src/transcript.ts';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { scopeParentOf } from '@mini-harness/scopes';
@@ -9,12 +9,12 @@ import {
   replaceContext,
   modelMessages,
   storedMessage,
-} from '@mini-harness/conversation/model-context';
-import { acceptToolResult, recordToolExecution, toolRecord } from '@mini-harness/conversation/tool-journal';
-import { fixture } from '../support/api-fixture.ts';
-import { sendRun } from '../support/runs.ts';
-import { expectPresent } from '../support/required.ts';
-import { createMiniHarnessServer } from '../support/profile.ts';
+} from '../src/model-context.ts';
+import { acceptToolResult, recordToolExecution, toolRecord } from '../src/tool-journal.ts';
+import { fixture } from '../../../../test/support/api-fixture.ts';
+import { sendRun } from '../../../../test/support/runs.ts';
+import { expectPresent } from '../../../../test/support/required.ts';
+import { createMiniHarnessServer } from '../../../../test/support/profile.ts';
 
 const user = (content: string) => ({
   role: 'user' as const,

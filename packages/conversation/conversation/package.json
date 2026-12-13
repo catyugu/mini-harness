@@ -7,7 +7,6 @@
     ".": "./src/index.ts",
     "./stream": "./src/shared/stream.ts",
     "./model-context": "./src/model-context.ts",
-    "./tool-journal": "./src/tool-journal.ts",
     "./message": "./src/shared/message.ts",
     "./tool-record": "./src/shared/tool-record.ts",
     "./transcript": "./src/transcript.ts",

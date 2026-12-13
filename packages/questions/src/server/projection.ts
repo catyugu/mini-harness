@@ -1,7 +1,7 @@
 import { defineProjection } from '@mini-harness/sessions/projection';
 import type { SessionLogReader } from '@mini-harness/sessions/log-api';
 import { transcriptMessage } from '@mini-harness/conversation/transcript';
-import { toolRecord } from '@mini-harness/conversation/tool-journal';
+import { toolRecord } from '@mini-harness/conversation/model-context';
 import { recordIn, type SessionEntry } from '@mini-harness/sessions/log-api';
 import { sessionEvent, type RunInfo } from '@mini-harness/conversation';
 import type { NativeAssistantMessage, ToolCallPart } from '@mini-harness/llm';
