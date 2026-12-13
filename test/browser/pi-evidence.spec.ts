@@ -15,8 +15,7 @@ for (const viewport of [
       await page.setViewportSize({ width: viewport.width, height: viewport.height });
       await page.emulateMedia({ colorScheme: 'light' });
       await openApp(page, host);
-      if (viewport.label === 'mobile')
-        await page.getByRole('button', { name: 'Toggle navigation' }).click();
+      if (viewport.label === 'mobile') await page.getByRole('button', { name: 'Toggle navigation' }).click();
       await page.getByRole('button', { name: 'Settings', exact: true }).click();
       const settings = page.getByRole('dialog', { name: 'Settings' });
       await settings.getByRole('button', { name: section, exact: true }).click();
@@ -26,7 +25,9 @@ for (const viewport of [
         await pi.scrollIntoViewIfNeeded();
       } else {
         await settings.getByRole('button', { name: 'Add provider' }).click();
-        await settings.getByRole('combobox', { name: 'Provider', exact: true }).selectOption({ label: 'OpenAI' });
+        await settings
+          .getByRole('combobox', { name: 'Provider', exact: true })
+          .selectOption({ label: 'OpenAI' });
       }
       await page.screenshot({
         path: join(directory!, viewport.label + '-' + section.toLowerCase().replace(' ', '-') + '.png'),
