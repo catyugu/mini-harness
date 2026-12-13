@@ -1,5 +1,5 @@
 import { constants, unlinkSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { dirname, join } from 'node:path';
 import { readJson, writeJson, syncDirectory } from '@mini-harness/platform/json';
 import type { Paths } from '@mini-harness/platform';
 import {
@@ -14,14 +14,17 @@ import { missing, nativeFile } from './storage.ts';
 
 export class SessionFS implements SessionPersistence {
   private readonly histories = new Map<string, FileIndex>();
-  constructor(private readonly paths: Paths) {}
+  private readonly catalogFile: string;
+  constructor(private readonly paths: Paths) {
+    this.catalogFile = join(paths.home, 'sessions.json');
+  }
 
   loadCatalog() {
-    return readJson<SessionCatalog>(this.paths.registry, { version: sessionCatalogVersion, sessions: [] });
+    return readJson<SessionCatalog>(this.catalogFile, { version: sessionCatalogVersion, sessions: [] });
   }
 
   commitCatalog(catalog: SessionCatalog) {
-    writeJson(this.paths.registry, catalog);
+    writeJson(this.catalogFile, catalog);
     syncDirectory(this.paths.home);
   }
 

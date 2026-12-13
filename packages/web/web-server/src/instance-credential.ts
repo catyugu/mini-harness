@@ -9,9 +9,9 @@ const authentication: Plugin.Object = {
   apply(ctx: Context) {
     const launch = ctx.harnessLaunch;
     const file = join(ctx.harnessState.paths.home, 'instance-credential.json');
-    let token = launch.token;
+    let token: string | undefined;
     ctx.provide('harnessWebToken', (reset = false) => {
-      if (!launch.interactive || launch.token !== undefined) return (token ??= newToken());
+      if (!launch.interactive) return (token ??= newToken());
       if (!reset) {
         if (token) return token;
         const stored = readLocalSecret(file);

@@ -700,7 +700,7 @@ async function checkPackage() {
       }
       assert.equal((await get(panel.browser)).status, 404);
     }
-    await assert.rejects(access(paths.registry), { code: 'ENOENT' });
+    await assert.rejects(access(join(paths.home, 'sessions.json')), { code: 'ENOENT' });
     assert.match((await cli('status')).stdout, /is running/);
     assert.match((await cli('stop')).stdout, /stopped/);
     started = false;

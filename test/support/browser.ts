@@ -1,7 +1,7 @@
 import { expect, request as playwrightRequest, test, type Page } from '@playwright/test';
 import { parse } from 'yaml';
 import { spawn, type ChildProcess } from 'node:child_process';
-import { existsSync, readFileSync, rmSync } from 'node:fs';
+import { readFileSync, rmSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { join, resolve } from 'node:path';
 import { writeJson } from '@mini-harness/platform/json';
@@ -59,51 +59,48 @@ async function startHost(paths: ReturnType<typeof createFixturePaths>['paths'], 
   child.stderr?.on('data', (data) => {
     output += data.toString();
   });
-  const pidPath = join(paths.home, 'server.json');
+  const url = 'http://127.0.0.1:' + selected;
   for (let attempt = 0; attempt < 200; attempt++) {
-    if (existsSync(pidPath)) {
-      const info = JSON.parse(readFileSync(pidPath, 'utf8'));
-      const token = /#token=([a-f0-9]{64})/.exec(output)?.[1];
-      if (info.pid === child.pid && token) {
-        return {
-          url: info.url as string,
-          token,
-          async stop() {
+    const token = /#token=([a-f0-9]{64})/.exec(output)?.[1];
+    if (output.includes('mini-harness listening at ' + url + '/#token=') && token) {
+      return {
+        url: url,
+        token,
+        async stop() {
+          if (child.exitCode !== null || child.signalCode !== null) return closed;
+          const controller = new AbortController();
+          const timer = setTimeout(
+            () => controller.abort(new Error('mini-harness shutdown timed out')),
+            5000,
+          );
+          try {
+            const response = await fetch(url + '/api/shutdown', {
+              method: 'POST',
+              headers: { Authorization: 'Bearer ' + token },
+              signal: controller.signal,
+            });
+            await response.arrayBuffer();
+            if (!response.ok) throw new Error('mini-harness shutdown returned ' + response.status);
+            await Promise.race([
+              closed,
+              new Promise<never>((_, reject) => {
+                if (controller.signal.aborted) reject(controller.signal.reason);
+                else
+                  controller.signal.addEventListener('abort', () => reject(controller.signal.reason), {
+                    once: true,
+                  });
+              }),
+            ]);
+          } catch (error) {
             if (child.exitCode !== null || child.signalCode !== null) return closed;
-            const controller = new AbortController();
-            const timer = setTimeout(
-              () => controller.abort(new Error('mini-harness shutdown timed out')),
-              5000,
-            );
-            try {
-              const response = await fetch(info.url + '/api/shutdown', {
-                method: 'POST',
-                headers: { Authorization: 'Bearer ' + token },
-                signal: controller.signal,
-              });
-              await response.arrayBuffer();
-              if (!response.ok) throw new Error('mini-harness shutdown returned ' + response.status);
-              await Promise.race([
-                closed,
-                new Promise<never>((_, reject) => {
-                  if (controller.signal.aborted) reject(controller.signal.reason);
-                  else
-                    controller.signal.addEventListener('abort', () => reject(controller.signal.reason), {
-                      once: true,
-                    });
-                }),
-              ]);
-            } catch (error) {
-              if (child.exitCode !== null || child.signalCode !== null) return closed;
-              child.kill('SIGTERM');
-              await closed;
-              throw error;
-            } finally {
-              clearTimeout(timer);
-            }
-          },
-        };
-      }
+            child.kill('SIGTERM');
+            await closed;
+            throw error;
+          } finally {
+            clearTimeout(timer);
+          }
+        },
+      };
     }
     if (child.exitCode !== null) throw new Error('mini-harness exited before it was ready: ' + output);
     await new Promise((done) => setTimeout(done, 100));

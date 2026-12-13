@@ -77,7 +77,7 @@ test('the web Profile runs end to end with a replacement session backend', async
     deleted: [id, child.id],
   });
   assert.deepEqual(sessions.list(), []);
-  assert.equal(existsSync(paths.registry), false);
+  assert.equal(existsSync(join(paths.home, 'sessions.json')), false);
   assert.equal(existsSync(directory), false);
 });
 

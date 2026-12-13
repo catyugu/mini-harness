@@ -31,24 +31,23 @@ test('--detached starts an independent, accessible server', { timeout: 50000 }, 
   const env = { ...process.env, MINI_HARNESS_HOME: home };
   const command = (...args: string[]) => execute(process.execPath, [cli, ...args], { env, timeout: 35000 });
   mkdirSync(home, { mode: 0o700 });
-  const statePath = join(home, 'server.json');
-  writeFileSync(statePath, 'stale');
   await assert.rejects(command('status'), { code: 1, stdout: 'mini-harness is not running\n' });
-  assert.equal(readFileSync(statePath, 'utf8'), 'stale');
   const args = ['--detached', '--cwd', cwd, '--port', String(port)];
   const { stdout } = await command(...args);
   try {
-    const state = JSON.parse(readFileSync(statePath, 'utf8'));
-    assert.ok(Number.isInteger(state.pid) && state.pid > 0);
+    const pid = /started independently \(PID (\d+)\)/.exec(stdout)?.[1];
+    assert.ok(pid);
     const token = /#token=([a-f0-9]{64})/.exec(stdout)?.[1];
     assert.ok(token);
-    assert.equal(state.token, undefined);
+    assert.equal(existsSync(join(home, 'server.json')), false);
     assert.ok(!readFileSync(join(home, 'server.log'), 'utf8').includes(token));
     const announced = /http:\/\/\S+/.exec(stdout)?.[0];
     assert.ok(announced);
+    const base = new URL(announced).origin;
+    assert.equal(base, 'http://127.0.0.1:' + port);
     const reported = (await command('status')).stdout;
     assert.ok(reported.includes(' at ' + announced), reported);
-    assert.match(reported, new RegExp('PID ' + state.pid));
+    assert.match(reported, new RegExp('PID ' + pid));
     const shell = await fetch(announced);
     assert.equal(shell.status, 200);
     assert.match(await shell.text(), /<div id="viewRoot">/);
@@ -67,27 +66,25 @@ test('--detached starts an independent, accessible server', { timeout: 50000 }, 
     const data = await response.json();
     assert.ok(Array.isArray(data.ui));
     const bootstrap = () =>
-      fetch(state.url + '/api/bootstrap', {
+      fetch(base + '/api/bootstrap', {
         headers: { Authorization: 'Bearer ' + token },
       }).catch(() => undefined);
-    await fetch(state.url + '/api/settings', {
+    await fetch(base + '/api/settings', {
       method: 'PATCH',
       headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
       body: JSON.stringify({ patches: { plugins: [{ id: 'core:transport', disabled: true }] } }),
     }).catch(() => {});
     await waitUntil(bootstrap, (response) => response?.ok === true);
-    assert.equal(JSON.parse(readFileSync(statePath, 'utf8')).pid, state.pid);
     assert.doesNotMatch(
       readFileSync(join(home, 'profiles', 'web', 'cordis.patch.yml'), 'utf8'),
       /core:transport/,
     );
-    assert.match((await command('status')).stdout, new RegExp(String(state.pid)));
+    assert.match((await command('status')).stdout, new RegExp(String(pid)));
     const otherPort = await unusedPort();
     await assert.rejects(command('--cwd', cwd, '--port', String(otherPort)), /already running/);
-    assert.equal(JSON.parse(readFileSync(statePath, 'utf8')).pid, state.pid);
-    assert.equal((await fetch(state.url + '/api/shutdown', { method: 'POST' })).status, 401);
+    assert.equal((await fetch(base + '/api/shutdown', { method: 'POST' })).status, 401);
     assert.match((await command('stop')).stdout, /stopped/);
-    assert.equal(existsSync(statePath), false);
+    assert.equal(existsSync(join(home, 'server.json')), false);
     await assert.rejects(command('status'), /Command failed/);
     const restarted = await command(...args);
     assert.match(restarted.stdout, new RegExp('#token=' + token));
@@ -97,7 +94,7 @@ test('--detached starts an independent, accessible server', { timeout: 50000 }, 
     assert.ok(replacement);
     assert.notEqual(replacement, token);
     assert.equal(
-      (await fetch(state.url + '/api/bootstrap', { headers: { Authorization: 'Bearer ' + token } })).status,
+      (await fetch(base + '/api/bootstrap', { headers: { Authorization: 'Bearer ' + token } })).status,
       401,
     );
   } finally {

@@ -3,7 +3,6 @@ export interface LaunchOptions {
   patches?: readonly string[];
   detached?: boolean;
   signal?: AbortSignal;
-  token?: string;
   announce?(message: string): void;
   shutdown(exitCode?: number): void;
   interactive: boolean;

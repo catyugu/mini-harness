@@ -1,6 +1,6 @@
 # Security model
 
-mini-harness binds to `127.0.0.1` and requires a bearer credential on its API. The instance credential survives a restart and lives in a private file inside the application home, which only the current user can access. The server metadata and detached log omit the credential. The authenticated local instance-control channel returns the live Web address on a status request; it does not rely on the stored browser credential file. To rotate the browser credential, stop the instance with `mini-harness stop`, then run `mini-harness web --reset-token` and use the new launch URL.
+mini-harness binds to `127.0.0.1` and requires a bearer credential on its API. The instance credential survives a restart and lives in a private file inside the application home, which only the current user can access. The detached log omits the credential. The server address is not mirrored to a metadata file. The authenticated local instance-control channel returns the live Web address on a status request; it does not rely on the stored browser credential file. To rotate the browser credential, stop the instance with `mini-harness stop`, then run `mini-harness web --reset-token` and use the new launch URL.
 
 ## Workspace and execution
 

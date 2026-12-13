@@ -12,7 +12,7 @@ import {
 import { profileSchema } from '@mini-harness/cordis-include';
 import { spawn } from 'node:child_process';
 import { openSync, closeSync, readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { getPaths, ensurePaths } from '@mini-harness/platform/paths';
@@ -128,7 +128,8 @@ async function detached(
     throw new Error('Profile ' + profile + ' does not support --detached');
   const running = await requestInstance(paths.home, 'status');
   if (running) throw new Error(instanceHolder(paths.home, running));
-  const output = openSync(paths.log, 'a', 0o600);
+  const log = join(paths.home, 'server.log');
+  const output = openSync(log, 'a', 0o600);
   let child;
   try {
     child = spawn(
@@ -155,7 +156,7 @@ async function detached(
   } finally {
     closeSync(output);
   }
-  const failure = (reason: string) => new Error(reason + '. See ' + paths.log);
+  const failure = (reason: string) => new Error(reason + '. See ' + log);
   let timeout: NodeJS.Timeout | undefined;
   let announcements: string[];
   try {

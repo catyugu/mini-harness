@@ -1,16 +1,13 @@
 import type { Context, Plugin } from '@catyugu/mini-harness/cordis';
 import { spawn } from 'node:child_process';
-import { rmSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { DomainError } from '@mini-harness/platform/errors';
-import { writeJson } from '@mini-harness/platform/json';
 import { webServer } from './server.ts';
 
 const openedPorts = new WeakMap<Context['harnessLaunch'], number>();
 
 const plugin: Plugin.Object = {
   inject: [
-    'harnessState',
     'harnessLaunch',
     'harnessWebToken',
     'harnessRoutes',
@@ -25,7 +22,6 @@ const plugin: Plugin.Object = {
       throw new DomainError('conflict', 'Changing HTTP server configuration requires a Profile restart');
     });
     const launch = ctx.harnessLaunch;
-    const paths = ctx.harnessState.paths;
     const web = webServer(ctx, () => ctx.harnessWebToken(), launch.shutdown);
     ctx.provide('harnessWeb', web);
     ctx.on('harness/status', () => {
@@ -33,21 +29,11 @@ const plugin: Plugin.Object = {
       if (!address || typeof address === 'string') return;
       return `at http://127.0.0.1:${address.port}/#token=${web.token}`;
     });
-    let published = false;
-    ctx.effect(() => async () => {
-      try {
-        await web.close();
-      } finally {
-        if (published) rmSync(paths.pid, { force: true });
-      }
-    });
+    ctx.effect(() => () => web.close());
     async function listen(port: number) {
       try {
         const listening = await web.listen(port);
-        const url = 'http://127.0.0.1:' + listening;
-        writeJson(paths.pid, { pid: process.pid, url, startedAt: new Date().toISOString() });
-        published = true;
-        return url;
+        return 'http://127.0.0.1:' + listening;
       } catch (error) {
         if ((error as NodeJS.ErrnoException).code === 'EADDRINUSE')
           throw new Error('The requested HTTP port is already in use. Choose another with --port.');

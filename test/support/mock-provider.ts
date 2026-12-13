@@ -222,8 +222,10 @@ export function createFixturePaths(mockUrl: string) {
   const root = mkdtempSync(join(tmpdir(), 'mini-harness-e2e-'));
   const cwd = join(root, 'workspace');
   mkdirSync(cwd);
-  const paths = getPaths(cwd, { MINI_HARNESS_HOME: join(root, 'home') });
+  const home = getPaths(cwd, { MINI_HARNESS_HOME: join(root, 'home') });
+  const paths = { ...home, plugins: join(home.home, 'plugins') };
   ensurePaths(paths);
+  mkdirSync(paths.plugins, { mode: 0o700 });
   const configuration = {
     id: 'local-mock',
     name: 'local-mock',
