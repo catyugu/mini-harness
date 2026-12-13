@@ -188,14 +188,16 @@ Below display math`,
           tool: 'ls',
           args: { path: '.' },
           text: 'Checking the workspace ([intermediate file](<docs/Sample File.txt>)).',
-          ...(last.content.startsWith('Show a result') ? {
-            thinking: (async function* () {
-              yield firstThought;
-              await thinkingNext.promise;
-              yield nextThought;
-              await thinkingDone.promise;
-            })(),
-          } : {}),
+          ...(last.content.startsWith('Show a result')
+            ? {
+                thinking: (async function* () {
+                  yield firstThought;
+                  await thinkingNext.promise;
+                  yield nextThought;
+                  await thinkingDone.promise;
+                })(),
+              }
+            : {}),
           callId: 'reused-tool',
         };
       if (last.content.includes('sample.txt')) {
@@ -337,7 +339,9 @@ Below display math`,
       .locator('[data-message-row=assistant]')
       .getByRole('button', { name: 'Copy message', exact: true });
     await copy.click();
-    await expect.poll(() => page.evaluate(async () => (await navigator.clipboard.readText()).replace(/\r\n/g, '\n'))).toBe(finalMarkdown);
+    await expect
+      .poll(() => page.evaluate(async () => (await navigator.clipboard.readText()).replace(/\r\n/g, '\n')))
+      .toBe(finalMarkdown);
   };
   await expect(execution).toHaveAttribute('data-open', 'true');
   await copyFinal();

@@ -29,10 +29,7 @@ export function addWebProfileEntries(
   writeJson(webProfileFile(paths), [...readProfile(paths), ...patches]);
 }
 
-export async function startIsolatedHost(
-  paths: ReturnType<typeof createFixturePaths>['paths'],
-  port = 0,
-) {
+export async function startIsolatedHost(paths: ReturnType<typeof createFixturePaths>['paths'], port = 0) {
   const child: ChildProcess = spawn(
     process.execPath,
     [resolve('dist/bin/mini-harness.js'), '--cwd', paths.cwd, '--no-open', '--port', String(port)],
@@ -53,7 +50,9 @@ export async function startIsolatedHost(
     output += data.toString();
   });
   for (let attempt = 0; attempt < 200; attempt++) {
-    const listening = /mini-harness listening at (http:\/\/127\.0\.0\.1:\d+)\/#token=([a-f0-9]{64})/.exec(output);
+    const listening = /mini-harness listening at (http:\/\/127\.0\.0\.1:\d+)\/#token=([a-f0-9]{64})/.exec(
+      output,
+    );
     if (listening) {
       const url = listening[1]!;
       const token = listening[2]!;

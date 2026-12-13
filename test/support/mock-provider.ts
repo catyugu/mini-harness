@@ -28,7 +28,10 @@ type MockAnswer =
   | string
   | AsyncIterable<string>
   | { overflow: 'context' | 'image' }
-  | ((MockToolCall | { tools: MockToolCall[] }) & { text?: string; thinking?: string | AsyncIterable<string> });
+  | ((MockToolCall | { tools: MockToolCall[] }) & {
+      text?: string;
+      thinking?: string | AsyncIterable<string>;
+    });
 
 export const checkpointFixture = [
   '## Goal and constraints\nContinue the original task.',
