@@ -648,9 +648,13 @@ async function checkPackage() {
       }
     `,
     );
-    await execFile(process.execPath, [tsc, ...strict, '--noEmit', '--jsx', 'react-jsx', 'web.tsx', 'probe-consumer.ts'], {
-      cwd: consumerDirectory,
-    });
+    await execFile(
+      process.execPath,
+      [tsc, ...strict, '--noEmit', '--jsx', 'react-jsx', 'web.tsx', 'probe-consumer.ts'],
+      {
+        cwd: consumerDirectory,
+      },
+    );
     await bundleClient(consumerDirectory, { web: './web.tsx', probe: './probe-consumer.ts' });
     const consumerPack = parseNpmPackResult(
       (await npm(['pack', '--json', '--pack-destination', work], { cwd: consumerDirectory })).stdout,
@@ -736,7 +740,11 @@ async function checkPackage() {
             { id: 'task-notes', name: pluginPack.name },
             { id: 'alternate-files', name: providerName + '/files', disabled: true },
             { id: 'remote-probe', name: providerName + '/probe' },
-            { id: 'remote-probe-consumer', name: '@catyugu/mini-harness/web-app/frontend', config: { module: consumerName + '/frontend/probe' } },
+            {
+              id: 'remote-probe-consumer',
+              name: '@catyugu/mini-harness/web-app/frontend',
+              config: { module: consumerName + '/frontend/probe' },
+            },
             ...additional.map(({ id, name }) => {
               if (id === 'browser-panel') return { id, name, config: { replaceComposer: true } };
               if (id === 'greeting-service' || id === 'greeting-route') return { id, name };
