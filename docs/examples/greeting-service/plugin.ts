@@ -1,4 +1,4 @@
-import { defineConfig } from '@catyugu/mini-harness/configuration';
+import { defineConfig } from '@catyugu/mini-harness/plugin-api/configuration';
 import type { Context } from '@catyugu/mini-harness/cordis';
 
 export interface Greeting {

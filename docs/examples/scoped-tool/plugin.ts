@@ -1,4 +1,4 @@
-import { scopeOf } from '@catyugu/mini-harness/scopes';
+import { scopeOf } from '@catyugu/mini-harness/plugin-api/scopes';
 import type { Context } from '@catyugu/mini-harness/cordis';
 import type { Sessions } from '@catyugu/mini-harness/sessions';
 import type { ToolPort } from '@catyugu/mini-harness/tools';

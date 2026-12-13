@@ -1,4 +1,5 @@
-import { Context, EntryTree, pluginModule } from '@catyugu/mini-harness/cordis';
+import { Context } from '@catyugu/mini-harness/cordis';
+import { EntryTree, pluginModule } from '@catyugu/mini-harness/cordis-loader';
 import { bindSdk, resolveOptionalModule, resolveClientModule } from '@mini-harness/platform/modules';
 import type { Paths } from '@mini-harness/platform';
 import type { LaunchOptions } from './index.ts';

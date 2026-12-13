@@ -2,7 +2,7 @@
 
 The examples use public `@catyugu/mini-harness/*` imports. From the repository, run `pnpm run build` to compile all examples except the independently built Task notes package. The compiler writes JavaScript to `dist/docs/examples/`; the build copies each example's source and styles there.
 
-Add the compiled files to a Profile's `cordis.patch.yml`. Use `name` for all entries. Bundle Client examples into `browser/` and export their Client faces before installing the packages into the Profile. See [SDK packaging](../plugins.md#browser-entries). The [creation walkthrough](../cookbook/creating-a-plugin.md) shows how to initialize a Profile and start and remove entries.
+Add the compiled files to a Profile's `cordis.patch.yml`. Use `name` for all entries. Bundle Client examples into `browser/` and export their Client faces before installing the packages into the Profile. See [Plugin packaging](../plugins.md#browser-entries). The [creation walkthrough](../cookbook/creating-a-plugin.md) shows how to initialize a Profile and start and remove entries.
 
 | Example                                                                                       | What it demonstrates                                                                    | Activation                                                                                                                                                |
 | --------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |

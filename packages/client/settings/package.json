@@ -4,9 +4,9 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts",
-    "./sdk/ui-settings": {
-      "browser": "./src/index.ts"
+    ".": {
+      "browser": "./src/index.ts",
+      "default": "./src/index.ts"
     },
     "./plugin/ui-settings/client": "./src/browser/setup.tsx"
   },

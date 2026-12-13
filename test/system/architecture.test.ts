@@ -56,7 +56,7 @@ test('workspace packages use declared public dependencies without cycles', () =>
     features.flatMap(({ directory, exports: entries = {} }) =>
       Object.entries(entries)
         .filter(([key]) => key.startsWith('./plugin/'))
-        .map(([, target]) => resolve(root, directory, typeof target === 'string' ? target : target.browser)),
+        .map(([, target]) => resolve(root, directory, typeof target === 'string' ? target : target.default)),
     ),
   );
   const support = join(root, 'test', 'support') + sep;
@@ -130,9 +130,10 @@ test('workspace packages use declared public dependencies without cycles', () =>
 
 test('workspace entry points belong to their owning package', () => {
   for (const { name, directory, exports: entries = {} } of workspace.values()) {
-    assert.equal(entries['.'], './src/index.ts', name + ' root');
+    const entry = entries['.'];
+    assert.equal(typeof entry === 'string' ? entry : entry?.default, './src/index.ts', name + ' root');
     for (const [key, target] of Object.entries(entries)) {
-      const file = resolve(root, directory, typeof target === 'string' ? target : target.browser);
+      const file = resolve(root, directory, typeof target === 'string' ? target : target.default);
       assert.ok(file.startsWith(resolve(root, directory) + sep) && existsSync(file), name + key);
     }
   }

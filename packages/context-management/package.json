@@ -4,14 +4,14 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts",
+    ".": {
+      "browser": "./src/index.ts",
+      "default": "./src/index.ts"
+    },
     "./plugin/context-management": "./src/server/setup.ts",
     "./plugin/context-management-web": "./src/server/web.ts",
     "./locale/en.json": "./locale/en.json",
-    "./locale/zh.json": "./locale/zh.json",
-    "./sdk/context-management": {
-      "browser": "./src/index.ts"
-    }
+    "./locale/zh.json": "./locale/zh.json"
   },
   "dependencies": {
     "@mini-harness/conversation": "workspace:*",

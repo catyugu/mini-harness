@@ -33,7 +33,7 @@ In a runtime handler, wait for the requested address to settle before using its 
 
 ```ts
 import type { Context } from '@catyugu/mini-harness/cordis';
-import type { ScopeAddress } from '@catyugu/mini-harness/configuration';
+import type { ScopeAddress } from '@catyugu/mini-harness/plugin-api/configuration';
 import type { ModelChoice } from '@catyugu/mini-harness/llm';
 import type { ModelCatalogPort } from '@catyugu/mini-harness/llm';
 

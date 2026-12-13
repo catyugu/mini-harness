@@ -6,13 +6,8 @@ import test, { type TestContext } from 'node:test';
 import { initializeProfile } from '@mini-harness/host';
 import { writeJson } from '@mini-harness/platform/json';
 import { getPaths } from '@mini-harness/platform/paths';
-import {
-  Context,
-  EntryTree,
-  pluginModule,
-  type EntryOptions,
-  type Plugin,
-} from '@catyugu/mini-harness/cordis';
+import { Context, type Plugin } from '@catyugu/mini-harness/cordis';
+import { EntryTree, pluginModule, type EntryOptions } from '@catyugu/mini-harness/cordis-loader';
 import { defineConfig, type ScopeResolver } from '@mini-harness/plugin-api/configuration';
 import {
   createScopeKey,

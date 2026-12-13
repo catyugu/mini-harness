@@ -116,7 +116,6 @@ async function checkPackage() {
       'vendor/cordis/src/index.js',
       'vendor/cordis-loader/src/index.js',
       'vendor/cordis-include/src/index.js',
-      'vendor/cordis-runtime/src/index.js',
       'vendor/cosmokit/src/index.js',
     ])
       assert.ok(
@@ -215,8 +214,8 @@ async function checkPackage() {
       join(installed, 'sdk-types.mts'),
       `
       import type { Context, Plugin } from '@catyugu/mini-harness/cordis';
-      import { createScopeKey } from '@catyugu/mini-harness/scopes';
-      import type { ProfileScopes } from '@catyugu/mini-harness/configuration';
+      import { createScopeKey } from '@catyugu/mini-harness/plugin-api/scopes';
+      import type { ProfileScopes } from '@catyugu/mini-harness/plugin-api/configuration';
       import type { Sessions } from '@catyugu/mini-harness/sessions';
       import type { UpgradeHandler } from '@catyugu/mini-harness/transport';
       import type { ProcessPort } from '@catyugu/mini-harness/process';
@@ -225,7 +224,7 @@ async function checkPackage() {
       import type { ModelSelectionPolicy } from '@catyugu/mini-harness/llm';
       import type { FunctionComponent } from 'react';
       import type { SlotComponentPropsOf } from '@catyugu/mini-harness/ui-slots';
-      import type { ComposerModel } from '@catyugu/mini-harness/conversation/client';
+      import type { ComposerModel } from '@catyugu/mini-harness/client-conversation';
       import type { RightTabsPort } from '@catyugu/mini-harness/ui-layout';
 
       declare module '@catyugu/mini-harness/cordis' {

@@ -6,7 +6,6 @@
   "exports": {
     ".": "./src/index.ts",
     "./plugin/agent-prompt": "./src/prompt.ts",
-    "./sdk/agent/prompt": "./src/index.ts",
     "./locale/en.json": "./locale/en.json",
     "./locale/zh.json": "./locale/zh.json"
   },

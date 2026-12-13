@@ -24,7 +24,8 @@
     "declarationDir": "dist/types",
     "rewriteRelativeImportExtensions": true,
     "paths": {
-      "@catyugu/mini-harness/cordis": ["./vendor/cordis-runtime/src/index.ts"]
+      "@catyugu/mini-harness/cordis": ["./vendor/cordis/src/index.ts"],
+      "@catyugu/mini-harness/cordis-loader": ["./vendor/cordis-loader/src/index.ts"]
     }
   },
   "include": [

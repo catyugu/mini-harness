@@ -9,8 +9,6 @@
     "./invocation": "./src/invocation.ts",
     "./plugin/tool-executor": "./src/execution.ts",
     "./plugin/tools": "./src/registry.ts",
-    "./sdk/tools": "./src/index.ts",
-    "./sdk/tools/execution": "./src/execution.ts",
     "./locale/en.json": "./locale/en.json",
     "./locale/zh.json": "./locale/zh.json"
   },

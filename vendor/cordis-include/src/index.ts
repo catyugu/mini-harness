@@ -4,15 +4,8 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import { isMap, isSeq, isNode, type Document, type YAMLSeq } from 'yaml';
-import {
-  EntryUpdateError,
-  FiberState,
-  Service,
-  isJsExpr,
-  type Context,
-  type EntryOptions,
-  type Plugin,
-} from '@catyugu/mini-harness/cordis';
+import { FiberState, Service, type Context, type Plugin } from '@catyugu/mini-harness/cordis';
+import { EntryUpdateError, isJsExpr, type EntryOptions } from '@catyugu/mini-harness/cordis-loader';
 import { waitFor } from '@mini-harness/platform/wait';
 import { DomainError } from '@mini-harness/platform/errors';
 import { writeAtomic } from '@mini-harness/platform/json';

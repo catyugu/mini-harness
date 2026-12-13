@@ -1,5 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
-import type { EntryTree, EntryOptions } from '@catyugu/mini-harness/cordis';
+import type { EntryTree, EntryOptions } from '@catyugu/mini-harness/cordis-loader';
 import { DomainError } from '@mini-harness/platform/errors';
 
 /** Persistent address in a Profile, not a runtime scope key. */

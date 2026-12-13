@@ -6,7 +6,6 @@ import { workspaceExport, type workspacePackages } from './workspace.ts';
 
 export function resolveImports(workspace: ReturnType<typeof workspacePackages>) {
   const prefix = '@mini-harness/';
-  const cordis = '@catyugu/mini-harness/cordis';
   function rewrite(file: string) {
     const original = readFileSync(file, 'utf8');
     const declaration = file.endsWith('.d.ts');
@@ -22,11 +21,8 @@ export function resolveImports(workspace: ReturnType<typeof workspacePackages>) 
         });
         continue;
       }
-      if (literal.text !== cordis && !literal.text.startsWith(prefix)) continue;
-      const { target: source } = workspaceExport(
-        workspace,
-        literal.text === cordis ? '@mini-harness/cordis-runtime' : literal.text,
-      );
+      if (!literal.text.startsWith(prefix)) continue;
+      const { target: source } = workspaceExport(workspace, literal.text);
       const target = resolve(output, source.replace(/\.tsx?$/, '.js'));
       const emitted = declaration ? target.replace(/\.js$/, '.d.ts') : target;
       if (!existsSync(emitted)) throw new Error('Missing build output ' + emitted);

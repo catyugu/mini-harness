@@ -4,7 +4,7 @@ Use one shared object schema for Host validation, public-field declaration and t
 
 ## 1. Declare public configuration
 
-The [Task notes shared schema](../examples/task-notes/shared.ts) wraps a TypeBox object with `publicConfigSchema` from `@catyugu/mini-harness/config-schema`. The Host passes that object to `defineConfig` from `@catyugu/mini-harness/configuration`; its optional refinement enforces semantic rules. The helper marks properties as public and editable. Annotate fields individually when only part of the Config is public or writable. Keep credentials private.
+The [Task notes shared schema](../examples/task-notes/shared.ts) wraps a TypeBox object with `publicConfigSchema` from `@catyugu/mini-harness/plugin-api/config-schema`. The Host passes that object to `defineConfig` from `@catyugu/mini-harness/plugin-api/configuration`; its optional refinement enforces semantic rules. The helper marks properties as public and editable. Annotate fields individually when only part of the Config is public or writable. Keep credentials private.
 
 Host `apply(ctx, config)` receives the validated native value. An in-place Host update handler may read `ctx.fiber.effectiveConfig`. The Client obtains a mirror of public values by Entry identity, not by receiving another Config argument.
 

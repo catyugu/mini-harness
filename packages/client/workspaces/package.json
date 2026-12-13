@@ -4,14 +4,14 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts",
+    ".": {
+      "browser": "./src/index.ts",
+      "default": "./src/index.ts"
+    },
     "./plugin/ui-workspaces/client": "./src/browser/setup.ts",
     "./locale/en.json": "./locale/en.json",
     "./locale/zh.json": "./locale/zh.json",
-    "./plugin/ui-workspaces/metadata": "./src/metadata.ts",
-    "./sdk/workspaces/client": {
-      "browser": "./src/index.ts"
-    }
+    "./plugin/ui-workspaces/metadata": "./src/metadata.ts"
   },
   "dependencies": {
     "react": "19.3.1",

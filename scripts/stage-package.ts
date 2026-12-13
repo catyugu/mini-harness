@@ -2,7 +2,7 @@ import { copyFileSync, cpSync, existsSync, readFileSync, writeFileSync } from 'n
 import { join } from 'node:path';
 import { resolveImports } from './resolve-imports.ts';
 import { buildBrowser } from './build-browser.ts';
-import { workspacePackages } from './workspace.ts';
+import { installedAddress, workspacePackages } from './workspace.ts';
 
 const workspace = workspacePackages();
 resolveImports(workspace);
@@ -25,7 +25,7 @@ for (const { directory } of workspace.values()) {
 const exports: Record<string, string | { types: string; browser?: string; default?: string }> = {
   './profiles/*': './profiles/*',
 };
-function publish(specifier: string, directory: string, target: string, sdk = false) {
+function publish(specifier: string, directory: string, target: string) {
   if (Object.hasOwn(exports, specifier)) throw new Error('Duplicate installed export: ' + specifier);
   const path = directory + '/' + target.slice(2).replace(/\.tsx?$/, '.js');
   const output = './' + path;
@@ -40,11 +40,7 @@ function publish(specifier: string, directory: string, target: string, sdk = fal
   exports[specifier] = {
     types,
     ...(url === undefined ? {} : { browser: './public' + url }),
-    ...(client
-      ? { default: './' + client.file }
-      : sdk && directory.startsWith('packages/client/')
-        ? {}
-        : { default: output }),
+    default: client ? './' + client.file : output,
   };
 }
 
@@ -54,15 +50,13 @@ const pluginEntries = new Set(
     Object.keys(entries).filter((key) => key.startsWith('./plugin/')),
   ),
 );
-for (const { directory, exports: entries = {} } of packages) {
+for (const { name: owner, directory, exports: entries = {} } of packages) {
   const locale = Object.entries(entries).filter(([key]) => key.startsWith('./locale/'));
   for (const [key, target] of Object.entries(entries)) {
-    const match = /^\.\/(plugin|sdk)\/(.+)$/.exec(key);
-    if (!match) continue;
-    const [, kind, alias] = match;
-    const specifier = kind === 'plugin' ? './plugins/' + alias : './' + alias;
-    publish(specifier, directory, typeof target === 'string' ? target : target.browser, kind === 'sdk');
-    if (kind !== 'plugin' || key.endsWith('/metadata')) continue;
+    const plugin = key.startsWith('./plugin/');
+    const specifier = plugin ? './plugins/' + key.slice('./plugin/'.length) : installedAddress(owner, key);
+    publish(specifier, directory, typeof target === 'string' ? target : target.default);
+    if (!plugin || key.endsWith('/metadata')) continue;
     const logical = key.endsWith('/client') ? key.slice(0, -'/client'.length) : key;
     if (logical !== key && pluginEntries.has(logical)) continue;
     for (const [resource, file] of locale)
@@ -95,7 +89,6 @@ const manifest = {
     'docs/',
     '!**/tests/**',
     '!packages/**/package.json',
-    '!packages/client/**/src/browser/**',
     '!vendor/**/package.json',
     '!**/*.test.js',
     '!**/*.spec.js',

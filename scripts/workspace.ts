@@ -4,7 +4,7 @@ import { parse } from 'yaml';
 
 export interface WorkspaceManifest {
   name: string;
-  exports?: Record<string, string | { browser: string }>;
+  exports?: Record<string, string | { browser: string; default: string }>;
   dependencies?: Record<string, string>;
 }
 
@@ -34,7 +34,11 @@ export function workspacePackages(cwd = '.') {
   return workspace;
 }
 
-export function workspaceExport(workspace: ReturnType<typeof workspacePackages>, specifier: string) {
+export function workspaceExport(
+  workspace: ReturnType<typeof workspacePackages>,
+  specifier: string,
+  condition: 'default' | 'browser' = 'default',
+) {
   const [scope, name, ...parts] = specifier.split('/');
   const owner = scope + '/' + name;
   const manifest = workspace.get(owner);
@@ -42,6 +46,10 @@ export function workspaceExport(workspace: ReturnType<typeof workspacePackages>,
   if (!manifest || !target) throw new Error('Missing workspace export: ' + specifier);
   return {
     owner,
-    target: posix.join(manifest.directory, typeof target === 'string' ? target : target.browser),
+    target: posix.join(manifest.directory, typeof target === 'string' ? target : target[condition]),
   };
+}
+
+export function installedAddress(name: string, key: string) {
+  return './' + name.slice(name.indexOf('/') + 1) + (key === '.' ? '' : key.slice(1));
 }

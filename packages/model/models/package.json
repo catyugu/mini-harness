@@ -4,15 +4,15 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts",
+    ".": {
+      "browser": "./src/index.ts",
+      "default": "./src/index.ts"
+    },
     "./plugin/pi-adapter": "./src/manifests/pi-adapter.ts",
     "./plugin/ui-models": "./src/manifests/administration.ts",
     "./locale/en.json": "./locale/en.json",
     "./plugin/model-provider": "./src/manifests/provider.ts",
-    "./locale/zh.json": "./locale/zh.json",
-    "./sdk/models": {
-      "browser": "./src/index.ts"
-    }
+    "./locale/zh.json": "./locale/zh.json"
   },
   "dependencies": {
     "@mini-harness/llm": "workspace:*",

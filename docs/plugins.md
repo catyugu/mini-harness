@@ -1,8 +1,8 @@
-# Plugin SDK and packaging
+# Plugin composition and packaging
 
 Expose compiled JavaScript files in your npm package's `exports`. Declare the plugin's logical specifier in `name` in `cordis.patch.yml`. The Host face uses that specifier, and the Client face uses the same specifier followed by `/client`. Either face may be absent. Each face accepts a default Cordis plugin export or named `apply`, `inject` and `provide` exports; the Host owns the native `Config` schema. Review plugins before enabling them because they run trusted JavaScript with the application's permissions. See the [security model](../SECURITY.md).
 
-The public SDK is in alpha; its contracts may change incompatibly before 1.0. Declare a peer dependency on the alpha version you have verified.
+Public module and service contracts are in alpha; they may change incompatibly before 1.0. Declare a peer dependency on the alpha version you have verified.
 
 ## React browser runtime
 
@@ -14,7 +14,7 @@ Build browser ESM and declare a compatible `@catyugu/mini-harness` peer dependen
 
 Use a package name, an exported package subpath, or an explicit path to a compiled file. Package authors can also export a YAML patch resource using ordinary package exports and list its specifier in the Profile's `bundles`. Declare a compatible `@catyugu/mini-harness` peer dependency in npm plugins. See [Profiles](profiles.md), the [creation cookbook](cookbook/creating-a-plugin.md), and the [Task notes package](examples/task-notes/package.json).
 
-The installed `@catyugu/mini-harness` manifest defines the public SDK. The build collects shipped entries from the workspace packages and exports them under `@catyugu/mini-harness/plugins/*`. Host maps server SDK imports to the running installation, and the browser uses an import map for browser-safe SDK exports. See [Distribution](development.md#distribution) and [Cordis](cordis.md).
+The installed `@catyugu/mini-harness` manifest exposes the same ordinary package-public modules used by built-in plugins. The build collects shipped entries from the workspace packages and exports them under `@catyugu/mini-harness/plugins/*`. Host maps server module imports to the running installation, and the browser uses an import map for browser-safe public exports. See [Distribution](development.md#distribution) and [Cordis](cordis.md).
 
 ### Browser entries
 
@@ -30,9 +30,9 @@ Export JSON dictionaries at `<plugin specifier>/locale/en.json` and `/locale/zh.
 
 Build each Client face as browser ESM. Export its emitted JS inside the package's `browser/` directory. For instance, `"exports": { ".": "./plugin.js", "./client": "./browser/web.js" }` declares a paired plugin. Keep only public JS, chunks, styles and assets in `browser/`. A Client entry's stylesheet, when emitted, has the same basename and a `.css` suffix alongside its JS output. Write ordinary CSS imports and CSS Module imports in the source. Keep relative chunk and asset URLs in the bundler output. Give independently compiled CSS Modules package-specific file basenames and preserve their identifiers.
 
-Bundle your implementation and leave `react`, `react/jsx-runtime`, `react-dom/client`, and the browser SDK imports external. The page supplies those names from the running installation through a build-generated native import map. The installed SDK `browser` conditions identify available runtime exports. Type-only contracts compile against the installed declarations. The stylesheet of a shared host SDK is page-owned, while Client entry styles follow Cordis activation and disposal.
+Bundle your implementation and leave `react`, `react/jsx-runtime`, `react-dom/client`, and the browser public module imports external. The page supplies those names from the running installation through a build-generated native import map. The installed `browser` conditions identify available runtime exports. Type-only contracts compile against the installed declarations. The stylesheet of a shared browser module is page-owned, while Client entry styles follow Cordis activation and disposal.
 
-Each independent package output tree has a versioned URL. Multiple entries can load the same module and activate separately. Disabling an entry disposes its effects. Refresh the page when installing an incompatible browser dependency or upgrading an already loaded SDK since the browser caches ESM module instances for the page lifetime.
+Each independent package output tree has a versioned URL. Multiple entries can load the same module and activate separately. Disabling an entry disposes its effects. Refresh the page when installing an incompatible browser dependency or upgrading an already loaded module since the browser caches ESM module instances for the page lifetime.
 
 ## Find the owning contract
 
@@ -47,7 +47,7 @@ Each independent package output tree has a versioned URL. Multiple entries can l
 | HTTP and projection updates                                      | [Transport](../packages/transport/README.md), [UI Runtime](../packages/client/ui-runtime/README.md)                                                                                                                                                                           |
 | Browser contributions                                            | [UI Slots](../packages/client/ui-slots/README.md), [UI Layout](../packages/client/ui-layout/README.md), [Conversation](../packages/conversation/conversation/README.md), [File Preview](../packages/files/file-preview/README.md), [Settings](../packages/settings/README.md) |
 
-The [package index](packages.md) lists the rest of the shipped capabilities. The [examples](examples/README.md) use the public SDK; use them instead of importing private workspace modules.
+The [package index](packages.md) lists the rest of the shipped capabilities. The [examples](examples/README.md) use the ordinary public modules; use them instead of importing private workspace modules.
 
 ## 客户端开发约定
 

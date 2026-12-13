@@ -227,7 +227,7 @@ test('a failed browser plugin reports the saved state and can be retried', async
       writeFileSync(
         join(folder, 'plugin.mjs'),
         `
-import { defineConfig } from '@catyugu/mini-harness/configuration';
+import { defineConfig } from '@catyugu/mini-harness/plugin-api/configuration';
 import { readFileSync } from 'node:fs';
 export const Config = defineConfig(JSON.parse(readFileSync(new URL('./schema.json', import.meta.url), 'utf8')));
 export function apply() {}

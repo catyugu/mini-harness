@@ -4,12 +4,12 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts",
+    ".": {
+      "browser": "./src/index.ts",
+      "default": "./src/index.ts"
+    },
     "./plugin/approval": "./src/approval.ts",
     "./plugin/approval-web": "./src/web.ts",
-    "./sdk/approval": {
-      "browser": "./src/index.ts"
-    },
     "./locale/en.json": "./locale/en.json",
     "./locale/zh.json": "./locale/zh.json"
   },

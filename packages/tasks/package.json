@@ -6,7 +6,6 @@
   "exports": {
     ".": "./src/index.ts",
     "./plugin/tasks": "./src/runtime.ts",
-    "./sdk/tasks": "./src/index.ts",
     "./locale/en.json": "./locale/en.json",
     "./locale/zh.json": "./locale/zh.json"
   },

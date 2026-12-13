@@ -12,7 +12,7 @@ External server plugins import [`@catyugu/mini-harness/transport`](src/index.ts)
 
 ```ts
 import type { Context } from '@catyugu/mini-harness/cordis';
-import { endpoint, Type } from '@catyugu/mini-harness/endpoint';
+import { endpoint, Type } from '@catyugu/mini-harness/transport/endpoint';
 
 export const status = endpoint({
   method: 'GET',

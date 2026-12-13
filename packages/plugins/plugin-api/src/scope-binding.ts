@@ -1,11 +1,5 @@
-import {
-  Context,
-  FiberState,
-  Service,
-  type EntryComposition,
-  type EntryOptions,
-  type Plugin,
-} from '@catyugu/mini-harness/cordis';
+import { Context, FiberState, Service, type Plugin } from '@catyugu/mini-harness/cordis';
+import { type EntryComposition, type EntryOptions } from '@catyugu/mini-harness/cordis-loader';
 import { DomainError } from '@mini-harness/platform/errors';
 import { waitFor } from '@mini-harness/platform/wait';
 import type { ProfileScopes, ScopeAddress, ScopeBinding, ScopeResolver } from './configuration.ts';

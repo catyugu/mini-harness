@@ -11,7 +11,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { dirname, extname, join, posix, resolve } from 'node:path';
-import { workspaceExport, type workspacePackages } from './workspace.ts';
+import { installedAddress, workspaceExport, type workspacePackages } from './workspace.ts';
 
 function copyBundledLicenses(inputs: Record<string, unknown>, output: string) {
   mkdirSync(output, { recursive: true });
@@ -47,15 +47,16 @@ export async function buildBrowser(workspace: ReturnType<typeof workspacePackage
   const boot = workspaceExport(workspace, '@mini-harness/ui-runtime/boot').target;
   const entryPoints = [{ in: boot, out: 'boot' }];
   const clients = new Map<string, string>();
-  const sdk = new Map<string, string>();
+  const publicModules = new Map<string, string>();
   const hostEntries = new Set<string>();
-  for (const { directory, exports = {} } of workspace.values()) {
+  for (const { name: owner, directory, exports = {} } of workspace.values()) {
     for (const [key, value] of Object.entries(exports)) {
       if (typeof value !== 'string') {
         const source = posix.join(directory, value.browser);
-        const name = key.slice('./sdk/'.length);
-        sdk.set(source, packageName + '/' + name);
-        entryPoints.push({ in: source, out: 'sdk/' + name });
+        const address = installedAddress(owner, key);
+        if (publicModules.has(source)) throw new Error('Duplicate browser module: ' + source);
+        publicModules.set(source, packageName + address.slice(1));
+        entryPoints.push({ in: source, out: 'modules/' + address.slice(2) });
       } else if (key.startsWith('./plugin/')) {
         const source = posix.join(directory, value);
         if (key.endsWith('/client')) {
@@ -70,7 +71,7 @@ export async function buildBrowser(workspace: ReturnType<typeof workspacePackage
   const { metafile } = await build({
     entryPoints: [
       ...entryPoints,
-      ...runtimeExports.map((specifier) => ({ in: specifier, out: 'sdk/' + specifier })),
+      ...runtimeExports.map((specifier) => ({ in: specifier, out: 'modules/' + specifier })),
     ],
     outdir: root,
     entryNames: '[dir]/[name]-[hash]',
@@ -109,20 +110,22 @@ export async function buildBrowser(workspace: ReturnType<typeof workspacePackage
             if (contents !== source) return { contents, loader: 'css', resolveDir: dirname(path) };
           });
           onResolve(
-            { filter: /^(?:@mini-harness\/|@catyugu\/mini-harness\/cordis$|\.)/ },
+            { filter: /^(?:@mini-harness\/|@catyugu\/mini-harness\/|\.)/ },
             ({ path, importer, kind }) => {
               if (kind === 'entry-point') return;
               if (path.startsWith('.')) {
                 const source = posix.normalize(
                   posix.join(posix.dirname(importer.replaceAll('\\', '/')), path),
                 );
-                const name = sdk.get(posix.relative(process.cwd().replaceAll('\\', '/'), source));
+                const name = publicModules.get(posix.relative(process.cwd().replaceAll('\\', '/'), source));
                 if (name) return { path: name, external: true };
                 return;
               }
-              const specifier = path === packageName + '/cordis' ? '@mini-harness/cordis-runtime' : path;
-              const { target } = workspaceExport(workspace, specifier);
-              const name = sdk.get(target);
+              const specifier = path.startsWith(packageName + '/')
+                ? '@mini-harness/' + path.slice(packageName.length + 1)
+                : path;
+              const { target } = workspaceExport(workspace, specifier, 'browser');
+              const name = publicModules.get(target);
               return name ? { path: name, external: true } : { path: resolve(target) };
             },
           );
@@ -162,7 +165,7 @@ export async function buildBrowser(workspace: ReturnType<typeof workspacePackage
     }
     const client = clients.get(source);
     const name =
-      sdk.get(source) ?? (source.startsWith('runtime:') ? source.slice('runtime:'.length) : undefined);
+      publicModules.get(source) ?? (source.startsWith('runtime:') ? source.slice('runtime:'.length) : undefined);
     if (client) {
       entries.set(client, {
         file: file.slice('dist/'.length),
