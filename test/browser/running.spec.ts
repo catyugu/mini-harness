@@ -544,7 +544,7 @@ test('terminal indicators acknowledge visible results, persist receipts, and ign
       const last = messages.at(-1);
       const input = last?.content;
       if (last?.role === 'user' && input === 'Fail unseen')
-        return { tool: 'ls', args: { path: '.' }, text: 'Working on Fail unseen' };
+        return { tool: 'ls', args: { path: '.' }, text: 'Working on Fail unseen', thinking: 'Inspect the directory before continuing.' };
       return (async function* () {
         yield last?.role === 'tool' ? 'Provider checking result' : 'Working on ' + input;
         await new Promise<void>((resolve) => {
@@ -603,6 +603,7 @@ test('terminal indicators acknowledge visible results, persist receipts, and ign
     await session.click();
     await expect(page.locator('[data-run-termination][data-state=failed]')).toBeVisible();
     await expect(failedTurn.getByRole('group')).toBeVisible();
+    await expect(failedTurn.locator('[data-reasoning] [data-disclosure-preview]')).toHaveText('Inspect the directory before continuing.');
     await expect(indicator).toHaveCount(0);
     await prompt.fill('Stop this');
     await send.click();
