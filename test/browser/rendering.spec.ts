@@ -239,8 +239,8 @@ Below display math`,
 
     export function apply(ctx) {
       ctx.miniSlots.inject('conversation.tool-view', function* () {
-        yield ctx.miniSlots.register({ name: 'conversation.tool-view', key: 'ls', priority: 1, locale: 'common' }, ToolCard);
-        yield ctx.miniSlots.register({ name: 'conversation.tool-view', key: 'ls' }, BrokenOutput);
+        yield ctx.miniSlots.register({ name: 'conversation.tool-view', key: 'ls', priority: -1, locale: 'common' }, ToolCard);
+        yield ctx.miniSlots.register({ name: 'conversation.tool-view', key: 'ls', priority: -2 }, BrokenOutput);
       });
     }
 
