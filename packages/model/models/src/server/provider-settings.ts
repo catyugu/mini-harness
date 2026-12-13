@@ -185,8 +185,14 @@ export function parseProvider(value: unknown): ProviderConfig {
   if (enabled !== undefined && typeof enabled !== 'boolean') throw invalid('Invalid provider enablement');
   const state = { id, ...(enabled === false ? { enabled: false as const } : {}) };
   if (Object.hasOwn(configuration, 'api')) {
-    if (Object.keys(configuration).some((key) =>
-      !['id', 'enabled', 'name', 'api', 'baseUrl', 'models', 'apiKeyEnv', 'headers', 'apiKey'].includes(key)))
+    if (
+      Object.keys(configuration).some(
+        (key) =>
+          !['id', 'enabled', 'name', 'api', 'baseUrl', 'models', 'apiKeyEnv', 'headers', 'apiKey'].includes(
+            key,
+          ),
+      )
+    )
       throw invalid('Unsupported custom provider configuration field');
     return { ...state, ...parseCustom(id, configuration) };
   }
@@ -197,16 +203,17 @@ export function parseProvider(value: unknown): ProviderConfig {
 
 export function parsePi(value: unknown): PiConfig {
   const raw = record(value);
-  if (!raw || Object.keys(raw).some((key) => key !== 'providers'))
-    throw invalid('Invalid Pi configuration');
+  if (!raw || Object.keys(raw).some((key) => key !== 'providers')) throw invalid('Invalid Pi configuration');
   const providers = record(raw.providers ?? {});
   if (!providers) throw invalid('Invalid Pi provider collection');
   return {
-    providers: Object.fromEntries(Object.entries(providers).map(([id, value]) => {
-      const item = record(value);
-      if (!item || Object.hasOwn(item, 'id')) throw invalid('Invalid provider configuration: ' + id);
-      return [providerId(id), parseProvider({ ...item, id })];
-    })),
+    providers: Object.fromEntries(
+      Object.entries(providers).map(([id, value]) => {
+        const item = record(value);
+        if (!item || Object.hasOwn(item, 'id')) throw invalid('Invalid provider configuration: ' + id);
+        return [providerId(id), parseProvider({ ...item, id })];
+      }),
+    ),
   };
 }
 

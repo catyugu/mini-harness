@@ -34,9 +34,7 @@ export function ProviderEditor({
   const [selected, select] = useState<ProviderInfo>();
   const id = useId();
   const choices =
-    selected && !available.some(({ id }) => id === selected.id)
-      ? [...available, selected]
-      : available;
+    selected && !available.some(({ id }) => id === selected.id) ? [...available, selected] : available;
 
   if (provider) return <EditorForm {...props} selected={provider} custom={provider.custom} />;
 
@@ -76,9 +74,7 @@ export function ProviderEditor({
                   aria-label={t('provider')}
                   value={selected?.id ?? ''}
                   autoFocus
-                  onChange={(event) =>
-                    select(choices.find(({ id }) => id === event.currentTarget.value))
-                  }
+                  onChange={(event) => select(choices.find(({ id }) => id === event.currentTarget.value))}
                 >
                   <option value="">{t('chooseProvider')}</option>
                   {[...choices]

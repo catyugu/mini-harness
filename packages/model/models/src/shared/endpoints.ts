@@ -79,7 +79,7 @@ export const modelRemote = defineRemoteService('remote.models', {
     input: Type.Object(
       {
         id: Type.String(),
-          version: Type.Optional(Type.String()),
+        version: Type.Optional(Type.String()),
         create: Type.Optional(Type.Literal(true)),
         name: Type.Optional(Type.String()),
         api: Type.Optional(Type.String()),
