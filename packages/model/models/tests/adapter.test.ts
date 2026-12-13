@@ -143,7 +143,12 @@ test('model adapter streams native messages, tool calls and metadata through the
   assert.equal(capabilities.contextWindow, 32768);
   const builtin = builtinModels();
   assert.deepEqual(
-    new Set(adapter.providers().filter(({ custom }) => !custom).map(({ id }) => id)),
+    new Set(
+      adapter
+        .providers()
+        .filter(({ custom }) => !custom)
+        .map(({ id }) => id),
+    ),
     new Set(builtin.getProviders().map(({ id }) => id)),
   );
   const expected = builtin.getModels();
@@ -151,7 +156,8 @@ test('model adapter streams native messages, tool calls and metadata through the
   const requiredThinking = expected.find((model) => !getSupportedThinkingLevels(model).includes('off'));
   assert.ok(requiredThinking, 'Pi has a chat model that cannot disable reasoning');
   assert.deepEqual(
-    adapter.resolve({ provider: requiredThinking.provider, id: requiredThinking.id })?.capabilities.thinkingLevels,
+    adapter.resolve({ provider: requiredThinking.provider, id: requiredThinking.id })?.capabilities
+      .thinkingLevels,
     getSupportedThinkingLevels(requiredThinking),
   );
   const configured = adapter.list().find(({ provider }) => provider === 'local-mock');
