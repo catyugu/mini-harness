@@ -97,20 +97,15 @@ test('root, parent and directory links are followed once per file, including Win
   }
 });
 
-test('skill discovery ignores oversized files and invalid frontmatter', async (t) => {
-  const root = mkdtempSync(join(tmpdir(), 'mini-harness-skill-size-'));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
-  writeSkill(join(root, 'large'), 'large', 'x'.repeat(129 * 1024));
-  assert.deepEqual(await loaderFrom(root).discover(root), []);
-  assert.equal(parseSkill('---\nname: ../bad\ndescription: Bad\n---\nx', 'bad'), undefined);
-  assert.equal(parseSkill('no frontmatter', 'bad'), undefined);
-});
-
-test('a skill that grows after opening is rejected with an actual bounded read', async (t) => {
+test('skill discovery rejects invalid frontmatter and bounds both initial and racing oversized reads', async (t) => {
   const root = mkdtempSync(join(tmpdir(), 'mini-harness-skill-growth-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const skills = join(root, 'skills');
   mkdirSync(skills);
+  writeSkill(join(skills, 'large'), 'large', 'x'.repeat(129 * 1024));
+  assert.deepEqual(await loaderFrom(skills).discover(join(root, 'workspace')), []);
+  assert.equal(parseSkill('---\nname: ../bad\ndescription: Bad\n---\nx', 'bad'), undefined);
+  assert.equal(parseSkill('no frontmatter', 'bad'), undefined);
   const file = join(skills, 'SKILL.md');
   writeFileSync(file, '---\nname: growing\ndescription: Changes during reading\n---\nInitial content');
   const expected = fs.statSync(file, { bigint: true });

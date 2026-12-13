@@ -193,7 +193,7 @@ test('model adapter streams native messages, tool calls and metadata through the
   assert.equal(selected?.baseUrl, mock.url + '/new');
 });
 
-test('model discovery prefers the draft key and reuses the saved key for a changed connection', async (t) => {
+test('model discovery and validation preserve credentials and working model bindings', async (t) => {
   const mock = await createMockProvider();
   const draft = await createMockProvider();
   const { root, paths } = createFixturePaths(mock.url);
@@ -228,6 +228,29 @@ test('model discovery prefers the draft key and reuses the saved key for a chang
 
   await store.saveProvider({ ...changed, ...settings });
   assert.equal(readFileSync(authFile, 'utf8'), auth);
+  const model = { provider: 'local-mock', id: 'mock-model' };
+  const config = readProviderConfiguration(paths.home);
+  config.apiKeyEnv = '!run-a-command';
+  assert.throws(() => parseProvider(config), /credential reference/);
+  assert.deepEqual(store.resolve(model)?.model, model);
+  await assert.rejects(async () => {
+    for await (const _ of store.stream({
+      model,
+      systemPrompt: '',
+      signal: new AbortController().signal,
+      messages: [
+        {
+          role: 'user',
+          timestamp: Date.now(),
+          content: [{ type: 'image', mimeType: 'image/png', data: 'AA==' }],
+        },
+      ],
+    })) {
+      /* drain */
+    }
+  }, /does not support image/);
+  assert.equal(mock.requests.length + draft.requests.length, 0);
+
 });
 
 test('credential updates serialize across providers and survive adapter replacement without leaking keys', async (t) => {
@@ -387,40 +410,6 @@ test('built-in edits retain native routing and credentials, including after rest
   assert.equal(restored.baseUrl, restored.defaultBaseUrl);
   assert.deepEqual(restored.models, defaults);
   assert.equal(store.resolve(model), undefined);
-});
-
-test('invalid provider refresh leaves the working catalog intact and unsupported images never issue a request', async (t) => {
-  const mock = await createMockProvider();
-  const { root, paths } = createFixturePaths(mock.url);
-  const adapter = await fixtureModels(paths);
-  t.after(async () => {
-    await adapter.close();
-    await mock.close();
-    rmSync(root, { recursive: true, force: true });
-  });
-
-  const model = { provider: 'local-mock', id: 'mock-model' };
-  const config = readProviderConfiguration(paths.home);
-  config.apiKeyEnv = '!run-a-command';
-  assert.throws(() => parseProvider(config), /credential reference/);
-  assert.deepEqual(adapter.resolve(model)?.model, model);
-  await assert.rejects(async () => {
-    for await (const _ of adapter.stream({
-      model,
-      systemPrompt: '',
-      signal: new AbortController().signal,
-      messages: [
-        {
-          role: 'user',
-          timestamp: Date.now(),
-          content: [{ type: 'image', mimeType: 'image/png', data: 'AA==' }],
-        },
-      ],
-    })) {
-      /* drain */
-    }
-  }, /does not support image/);
-  assert.equal(mock.requests.length, 0);
 });
 
 test('abort reaches the model transport and yields a native terminal message without retrying', async (t) => {
