@@ -23,7 +23,7 @@ import { promisify } from 'node:util';
 import { parse, stringify } from 'yaml';
 import type { ProfileEntry } from '@mini-harness/cordis-include/profile';
 import type { PluginMetadata } from '@mini-harness/plugins';
-import { parseNpmPackResult } from './npm-pack.ts';
+import { parseNpmPackResult, type PackedArtifact } from './npm-pack.ts';
 import { readEventsUntil, toolRecords } from '../test/support/runs.ts';
 import { isRunning, type SessionSnapshot } from '@mini-harness/conversation/stream';
 import {
@@ -459,7 +459,7 @@ async function checkPackage() {
       }),
     );
     await execFile(process.execPath, [tsc, '-p', 'tsconfig.json'], { cwd: examples });
-    const additional = [];
+    const additional: (PackedArtifact & { id: string })[] = [];
     for (const id of runtimeExamples) {
       const directory = join(examples, id);
       let exports: string | Record<string, string> = './plugin.js';
