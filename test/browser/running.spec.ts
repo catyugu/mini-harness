@@ -13,43 +13,43 @@ import {
   openApp,
 } from '../support/browser.ts';
 
-for (const skew of [3_600_000, -3_600_000]) {
-  test(`approval countdown uses the server timeout when the browser clock is skewed by ${skew / 1000}s`, async ({
-    page,
-    launch,
-  }) => {
-    const { host } = await launch({
-      reply: ({ messages }) =>
-        messages.at(-1)?.role === 'tool' ? 'Continued after approval.' : { tool: 'terminal_open', args: {} },
-      prepare(paths) {
-        addWebProfileEntries(paths, [{ id: 'approval', config: { timeoutMs: 5000 } }]);
-      },
-    });
-    await page.addInitScript((offset) => {
-      const wallClock = Date.now;
-      Date.now = () => wallClock() + offset;
-    }, skew);
-    await openApp(page, host);
-    const prompt = page.getByRole('textbox', { name: 'Message', exact: true });
-    const send = page.getByRole('button', { name: 'Send', exact: true });
-    const countdown = page.locator('[role=timer]');
-    const openApproval = async () => {
-      await prompt.fill('Request approval');
-      await send.click();
-      await expect(countdown).toHaveText(/^\d+ s remaining$/);
-      return Number.parseInt(await countdown.innerText());
-    };
-    const initial = await openApproval();
-    expect(initial).toBeGreaterThanOrEqual(3);
-    expect(initial).toBeLessThanOrEqual(5);
-    await expect.poll(async () => Number.parseInt(await countdown.innerText())).toBeLessThan(initial);
-    await expect(countdown).toHaveCount(0, { timeout: 10000 });
-    const next = await openApproval();
-    expect(next).toBeGreaterThan(0);
-    await page.getByRole('button', { name: 'Allow once', exact: true }).click();
-    await expect(countdown).toHaveCount(0);
+test('approval countdown follows server timeout with clocks ahead and behind', async ({ page, launch }) => {
+  const { host } = await launch({
+    reply: ({ messages }) =>
+      messages.at(-1)?.role === 'tool' ? 'Continued after approval.' : { tool: 'terminal_open', args: {} },
+    prepare(paths) {
+      addWebProfileEntries(paths, [{ id: 'approval', config: { timeoutMs: 5000 } }]);
+    },
   });
-}
+  await page.addInitScript((offset) => {
+    const wallClock = Date.now;
+    Date.now = () => wallClock() + offset;
+  }, 3_600_000);
+  await openApp(page, host);
+  const prompt = page.getByRole('textbox', { name: 'Message', exact: true });
+  const send = page.getByRole('button', { name: 'Send', exact: true });
+  const countdown = page.locator('[role=timer]');
+  const openApproval = async () => {
+    await prompt.fill('Request approval');
+    await send.click();
+    await expect(countdown).toHaveText(/^\d+ s remaining$/);
+    return Number.parseInt(await countdown.innerText());
+  };
+  const initial = await openApproval();
+  expect(initial).toBeGreaterThanOrEqual(3);
+  expect(initial).toBeLessThanOrEqual(5);
+  await expect.poll(async () => Number.parseInt(await countdown.innerText())).toBeLessThan(initial);
+  await expect(countdown).toHaveCount(0, { timeout: 10000 });
+  await page.evaluate(() => {
+    const ahead = Date.now;
+    Date.now = () => ahead() - 7_200_000;
+  });
+  const next = await openApproval();
+  expect(next).toBeGreaterThanOrEqual(3);
+  expect(next).toBeLessThanOrEqual(5);
+  await page.getByRole('button', { name: 'Allow once', exact: true }).click();
+  await expect(countdown).toHaveCount(0);
+});
 
 test('live Markdown survives reconnection and history remounting, then finalizes from source', async ({
   page,

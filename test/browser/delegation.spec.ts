@@ -9,7 +9,7 @@ import {
 } from '../support/browser.ts';
 import { expectPresent } from '../support/required.ts';
 
-test('child conversations can be opened, exported and deleted with their parent', async ({
+test('child trees preserve fork ownership and can be opened, exported and deleted', async ({
   page,
   launch,
 }) => {
@@ -23,6 +23,8 @@ test('child conversations can be opened, exported and deleted with their parent'
       if (task === 'Child task')
         return { tool: 'spawn', args: { task: 'Leaf task', provider: 'missing-provider' } };
       if (task === 'Leaf task') leafRequests++;
+      if (task === 'Continue from history') return { tool: 'fork', args: { task: 'Fork child' } };
+      if (task === 'Fork child') return 'Fork child completed';
       if (last.content.includes('Child run ')) return 'Child report received';
       return 'Leaf result';
     },
@@ -70,47 +72,6 @@ test('child conversations can be opened, exported and deleted with their parent'
   await expect(draft).toHaveText('Unsent leaf draft');
   expect(leafRequests).toBe(1);
 
-  await page.getByRole('button', { name: 'Select conversations' }).click();
-  await page.getByRole('checkbox', { name: 'Select Parent task', exact: true }).check();
-  const download = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Export', exact: true }).click();
-  const exported = JSON.parse(readFileSync(await (await download).path(), 'utf8'));
-  expect(exported.sessions).toHaveLength(3);
-  const title = page.locator('#viewTitle');
-  let titleAtDeletion: string | null = null;
-  await page.route('**/api/sessions/delete', async (route) => {
-    titleAtDeletion = await title.textContent();
-    await route.continue();
-  });
-  await page.getByRole('button', { name: 'Delete', exact: true }).click();
-  await page
-    .getByRole('dialog', { name: 'Delete conversations' })
-    .getByRole('button', { name: 'Delete', exact: true })
-    .click();
-  await expect(page.locator('[data-session-id]')).toHaveCount(0);
-  expect(titleAtDeletion).toBe('New conversation');
-});
-
-test('forked history shows past child receipts without navigation to a sibling', async ({ page, launch }) => {
-  const { host } = await launch({
-    reply: ({ messages }) => {
-      const last = expectPresent(messages.at(-1), 'model message');
-      if (last.role === 'tool') return 'Child accepted';
-      const task = last.content.replace(/^\[agent[^\]]+\] /, '');
-      if (task === 'Begin cooperation') return { tool: 'spawn', args: { task: 'First child' } };
-      if (task === 'Continue from history') return { tool: 'fork', args: { task: 'Fork child' } };
-      if (task === 'First child') return 'First child completed';
-      if (task === 'Fork child') return 'Fork child completed';
-      return 'Child report received';
-    },
-    prepare(paths) {
-      addWebProfileEntries(paths, [{ id: 'subagents' }]);
-    },
-  });
-  await openApp(page, host);
-  const prompt = page.getByRole('textbox', { name: 'Message' });
-  const send = page.getByRole('button', { name: 'Send', exact: true });
-  const history = page.getByRole('region', { name: 'Messages' });
   const toolName = (operation: string) => page.getByText(operation, { exact: true });
   const receipt = (operation: string) =>
     history.locator('[data-tool-call]').filter({ has: toolName(operation) });
@@ -126,15 +87,13 @@ test('forked history shows past child receipts without navigation to a sibling',
   const openChild = (card: ReturnType<typeof receipt>) =>
     card.getByRole('button', { name: 'Open child conversation' });
 
-  await prompt.fill('Begin cooperation');
-  await send.click();
+  await page.getByRole('button', { name: 'Parent task', exact: true }).first().click();
   await expect(history.getByText('Child report received', { exact: true })).toBeVisible();
   const spawn = await openReceipt('spawn');
-  await expect(spawn.getByText('First child · Completed', { exact: true })).toBeVisible();
+  await expect(spawn.getByText('Child task · Completed', { exact: true })).toBeVisible();
   await expect(openChild(spawn)).toBeVisible();
-
-  await prompt.fill('Continue from history');
-  await send.click();
+  await draft.fill('Continue from history');
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
   const fork = await openReceipt('fork');
   await expect(fork.getByText('Fork child · Completed', { exact: true })).toBeVisible();
   await openChild(fork).click();
@@ -142,8 +101,28 @@ test('forked history shows past child receipts without navigation to a sibling',
 
   const inherited = await openReceipt('spawn');
   await expect(inherited.getByText(/^Session .+ · Run .+$/)).toBeVisible();
-  await expect(inherited.getByText('First child · Completed', { exact: true })).toHaveCount(0);
+  await expect(inherited.getByText('Child task · Completed', { exact: true })).toHaveCount(0);
   await expect(openChild(inherited)).toHaveCount(0);
   await expect(receipt('fork')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Subagents', exact: true })).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Select conversations' }).click();
+  await page.getByRole('checkbox', { name: 'Select Parent task', exact: true }).check();
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Export', exact: true }).click();
+  const exported = JSON.parse(readFileSync(await (await download).path(), 'utf8'));
+  expect(exported.sessions).toHaveLength(4);
+  const title = page.locator('#viewTitle');
+  let titleAtDeletion: string | null = null;
+  await page.route('**/api/sessions/delete', async (route) => {
+    titleAtDeletion = await title.textContent();
+    await route.continue();
+  });
+  await page.getByRole('button', { name: 'Delete', exact: true }).click();
+  await page
+    .getByRole('dialog', { name: 'Delete conversations' })
+    .getByRole('button', { name: 'Delete', exact: true })
+    .click();
+  await expect(page.locator('[data-session-id]')).toHaveCount(0);
+  expect(titleAtDeletion).toBe('New conversation');
 });

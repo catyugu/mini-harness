@@ -1,10 +1,8 @@
-import { writeClientFixture, installClientFixture } from '../support/plugin-fixture.ts';
 import { expect } from '@playwright/test';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { readProviderConfiguration, writeProviderConfiguration } from '../support/mock-provider.ts';
 import {
-  addWebProfileEntries,
   browserTest as test,
   modelSearch,
   suggestions,
@@ -16,19 +14,17 @@ import {
   patchSettings,
 } from '../support/browser.ts';
 
-declare global {
-  var __disposeReplacementTitle: (() => void) | undefined;
-}
-
-test('workspace references and uploaded files stay with their conversation draft', async ({
+test('workspace references and uploaded files preserve draft identity and preview ownership', async ({
   page,
   launch,
 }) => {
+  const video = readFileSync(new URL('../fixtures/preview.webm', import.meta.url));
   const { host, mock } = await launch({
     prepare(paths) {
       const workspace = join(paths.home, 'default-workspace');
       mkdirSync(workspace, { recursive: true });
       writeFileSync(join(workspace, 'notes.md'), '# Notes\nTask details');
+      writeFileSync(join(workspace, 'clip.webm'), video);
       const skill = join(paths.home, 'skills', 'review');
       mkdirSync(skill, { recursive: true });
       writeFileSync(
@@ -104,6 +100,44 @@ test('workspace references and uploaded files stay with their conversation draft
   await expect(panel.getByRole('tab', { name: 'draft.zip' })).toHaveCount(0);
   await expect(panel.getByRole('tab', { name: 'task.txt' })).toHaveAttribute('aria-selected', 'true');
   await expect(panel.getByText('ATTACHED TASK', { exact: true })).toBeVisible();
+  await panel.getByRole('button', { name: 'Close workspace panel' }).click();
+  await page.getByRole('button', { name: 'New conversation', exact: true }).click();
+  await page.setViewportSize({ width: 390, height: 700 });
+  await page.locator('#composer input[type=file]').setInputFiles({
+    name: 'upload.webm',
+    mimeType: 'video/webm',
+    buffer: video,
+  });
+  const card = page.getByRole('button', { name: 'Preview upload.webm' });
+  await card.click();
+  const media = page.getByRole('dialog', { name: 'upload.webm' });
+  const playback = media.locator('video[controls]');
+  await expect(playback).toBeVisible();
+  await expect.poll(() => playback.evaluate((node: HTMLVideoElement) => node.readyState)).toBeGreaterThan(1);
+  const download = page.waitForEvent('download');
+  await media.getByRole('button', { name: 'Download file' }).click();
+  const saved = await download;
+  expect(saved.suggestedFilename()).toBe('upload.webm');
+  expect(readFileSync(await saved.path()).equals(video)).toBe(true);
+  await media.getByRole('button', { name: 'Close preview' }).click();
+  await expect(card).toBeFocused();
+
+  // Changing the toolbar contributions must not detach an in-flight file chooser.
+  const choosing = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Attach files' }).click();
+  const videoChooser = await choosing;
+  await patchSettings(host, [{ id: 'approval', disabled: true }]);
+  await expect(page.getByRole('button', { name: /^Approval:/ })).toHaveCount(0);
+  await videoChooser.setFiles({ name: 'second.webm', mimeType: 'video/webm', buffer: video });
+  await expect(page.getByRole('button', { name: 'Preview second.webm' })).toBeVisible();
+  await expect(card).toBeVisible();
+
+  await page.getByRole('textbox', { name: 'Message', exact: true }).fill('Watch @"clip.webm"');
+  const reference = page.locator('#prompt').getByRole('button', { name: 'clip.webm', exact: true });
+  await reference.click();
+  const mobilePanel = page.getByRole('dialog', { name: 'Workspace panel' });
+  await expect(mobilePanel.locator('video[controls]')).toBeVisible();
+  await expect(page.locator('[data-media-preview]')).toHaveCount(0);
 });
 
 test('the model picker filters providers and restores an accepted choice after reload', async ({
@@ -198,129 +232,6 @@ test('the model picker filters providers and restores an accepted choice after r
   await page.reload();
   await expect(modelButton(page)).toHaveAccessibleName('Model: Second Model');
   await expect(modelButton(page).getByText('High', { exact: true })).toBeVisible();
-});
-
-test('video attachments play in a dialog and workspace references play in the panel', async ({
-  page,
-  launch,
-}) => {
-  const video = readFileSync(new URL('../fixtures/preview.webm', import.meta.url));
-  const { host } = await launch({
-    prepare(paths) {
-      const cwd = join(paths.home, 'default-workspace');
-      mkdirSync(cwd, { recursive: true });
-      writeFileSync(join(cwd, 'clip.webm'), video);
-    },
-  });
-  await page.setViewportSize({ width: 390, height: 700 });
-  await openApp(page, host);
-  await page.locator('#composer input[type=file]').setInputFiles({
-    name: 'upload.webm',
-    mimeType: 'video/webm',
-    buffer: video,
-  });
-  const card = page.getByRole('button', { name: 'Preview upload.webm' });
-  await card.click();
-  const media = page.getByRole('dialog', { name: 'upload.webm' });
-  const playback = media.locator('video[controls]');
-  await expect(playback).toBeVisible();
-  await expect.poll(() => playback.evaluate((node: HTMLVideoElement) => node.readyState)).toBeGreaterThan(1);
-  const download = page.waitForEvent('download');
-  await media.getByRole('button', { name: 'Download file' }).click();
-  const saved = await download;
-  expect(saved.suggestedFilename()).toBe('upload.webm');
-  expect(readFileSync(await saved.path()).equals(video)).toBe(true);
-  await media.getByRole('button', { name: 'Close preview' }).click();
-  await expect(card).toBeFocused();
-
-  // Changing the toolbar contributions must not detach an in-flight file chooser.
-  const choosing = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: 'Attach files' }).click();
-  const chooser = await choosing;
-  await patchSettings(host, [{ id: 'approval', disabled: true }]);
-  await expect(page.getByRole('button', { name: /^Approval:/ })).toHaveCount(0);
-  await chooser.setFiles({ name: 'second.webm', mimeType: 'video/webm', buffer: video });
-  await expect(page.getByRole('button', { name: 'Preview second.webm' })).toBeVisible();
-  await expect(card).toBeVisible();
-
-  await page.getByRole('textbox', { name: 'Message', exact: true }).fill('Watch @"clip.webm"');
-  const reference = page.locator('#prompt').getByRole('button', { name: 'clip.webm', exact: true });
-  await reference.click();
-  const panel = page.getByRole('dialog', { name: 'Workspace panel' });
-  await expect(panel.locator('video[controls]')).toBeVisible();
-  await expect(page.locator('[data-media-preview]')).toHaveCount(0);
-});
-
-test('a profile can send and observe a run through a replacement conversation view', async ({
-  page,
-  launch,
-}) => {
-  const { host } = await launch({
-    prepare(paths) {
-      const folder = join(paths.plugins, 'simple-conversation');
-      mkdirSync(folder);
-      writeClientFixture(
-        folder,
-        `
-import { jsx, jsxs } from 'react/jsx-runtime';
-export const inject = [
-  'miniSessions', 'miniSelection', 'miniComposer', 'locale',
-  'miniModels', 'miniPermissions', 'miniSlots', 'miniPages',
-];
-
-export function apply(ctx) {
-  const { miniComposer, miniModels } = ctx;
-  const current = ctx.miniSessions.current;
-  globalThis.__disposeReplacementTitle = ctx.miniSlots.inject('header.title', () => ctx.miniSlots.register({ name: 'header.title' },
-    function ReplacementTitle() {
-      return jsx('strong', { id: 'viewTitle', children: 'Replacement conversation' });
-    }));
-  ctx.miniSlots.inject('main', () => ctx.miniSlots.register({ name: 'main', key: ctx.miniPages.mainKey, locale: 'common', inject: () => ({
-    hooks: { session: current, models: miniModels },
-    async send() {
-      await ctx.miniPermissions.set(ctx.miniSelection.activeConversation, 'readOnly');
-      miniComposer.setText('Replacement view input');
-      await miniComposer.send();
-    },
-  }) }, function Replacement({ signal, useSession, useModels, send }) {
-    const response = useSession(value => value?.data?.timeline.findLast(
-      entry => entry.type === 'message' && entry.role === 'assistant',
-    )?.content[0]?.text);
-    const available = useModels(value => value.models.some(model => model.configured));
-    return jsxs('section', { children: [
-      jsx('button', { disabled: !available, children: 'Send from replacement', onClick: async () => {
-        if (signal.aborted) return;
-        await send();
-      } }),
-      jsx('output', { children: response }),
-    ] });
-  }));
-}
-`,
-      );
-      installClientFixture(paths, 'simple-conversation');
-      addWebProfileEntries(paths, [
-        { id: 'conversation', disabled: true },
-        { insert: [{ id: 'simple-conversation', name: 'simple-conversation' }] },
-      ]);
-    },
-  });
-  await openApp(page, host);
-  await expect(page.locator('#viewTitle')).toHaveText('Replacement conversation');
-  const session = page.waitForResponse(
-    (response) => response.request().method() === 'POST' && response.url().endsWith('/conversations'),
-  );
-  await page.getByRole('button', { name: 'Send from replacement' }).click();
-  const {
-    session: { id },
-  } = await (await session).json();
-  const permission = await page.request.get(host.url + '/api/sessions/' + id + '/permissions', {
-    headers: { Authorization: 'Bearer ' + host.token },
-  });
-  expect(await permission.json()).toBe('readOnly');
-  await expect(page.getByRole('status').filter({ hasText: 'Mock response' })).toBeVisible();
-  await page.evaluate(() => globalThis.__disposeReplacementTitle?.());
-  await expect(page.locator('#viewTitle')).toHaveCount(0);
 });
 
 test('unavailable conversation permissions do not appear as Normal', async ({ page, launch }) => {

@@ -20,7 +20,7 @@ function addVisionModel({ home }: { home: string }) {
   writeProviderConfiguration(home, config);
 }
 
-test('editing and forking preserve the selected attachments', async ({ page, launch }) => {
+test('editing and forking preserve unbound attachments and preview ownership', async ({ page, launch }) => {
   const { host, mock } = await launch({
     prepare: addVisionModel,
     reply: ({ messages }) =>
@@ -31,17 +31,61 @@ test('editing and forking preserve the selected attachments', async ({ page, lau
         ?.content.split('\n\n')[0],
   });
   await page.clock.install();
+  async function enablePreview(enabled: boolean) {
+    await patchSettings(host, [{ id: 'file-preview', disabled: !enabled }]);
+  }
+  const created = await page.request.post(host.url + '/api/sessions', {
+    headers: { Authorization: 'Bearer ' + host.token },
+    data: { workspaceId: null },
+  });
+  expect(created.status()).toBe(201);
+  const { id } = await created.json();
   await openApp(page, host);
+  await expect(page.locator('#session-' + id)).toHaveAttribute('aria-current', 'page');
   await chooseModel(page, 'vision-model');
   const prompt = page.getByRole('textbox', { name: 'Message', exact: true });
   const send = page.getByRole('button', { name: 'Send', exact: true });
   const user = page.locator('[data-message-row=user]');
   const assistant = page.locator('[data-message-role=assistant]');
   const thumbnail = user.getByRole('button', { name: 'Preview icon-192.png' });
+  await page
+    .locator('#composer input[type=file]')
+    .setInputFiles({ name: 'note.txt', mimeType: 'text/plain', buffer: Buffer.from('Preview this note') });
+  const notePreview = page.getByRole('dialog', { name: 'note.txt' });
+  await page.getByRole('button', { name: 'Preview note.txt' }).click();
+  await expect(notePreview.getByText('Preview this note')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Remove note.txt' }).click();
+  await page
+    .locator('#composer input[type=file]')
+    .setInputFiles({ name: 'note.txt', mimeType: 'text/plain', buffer: Buffer.from('Replacement note') });
+  await page.getByRole('button', { name: 'Preview note.txt' }).click();
+  await expect(notePreview.getByText('Replacement note', { exact: true })).toBeVisible();
+  await expect(notePreview).not.toContainText('Preview this note');
+  await page.keyboard.press('Escape');
+  await enablePreview(false);
+  await expect(page.getByRole('button', { name: 'Preview note.txt' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Remove note.txt' })).toBeVisible();
+  await enablePreview(true);
+  await page.getByRole('button', { name: 'Preview note.txt' }).click();
+  await expect(notePreview.getByText('Replacement note', { exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
   await prompt.fill('Original prompt');
   await page.locator('#composer input[type=file]').setInputFiles(picture);
   await send.click();
   await expect(assistant).toHaveText('Response: Original prompt', firstAnswerTimeout);
+  await page.locator('[data-message-row=user]').getByRole('button', { name: 'Preview note.txt' }).click();
+  await expect(notePreview.getByText('Replacement note', { exact: true })).toBeVisible();
+  await enablePreview(false);
+  await expect(notePreview).toHaveCount(0);
+  await expect(
+    page.locator('[data-message-row=user]').getByRole('button', { name: 'Preview note.txt' }),
+  ).toHaveCount(0);
+  await enablePreview(true);
+  await page.locator('[data-message-row=user]').getByRole('button', { name: 'Preview note.txt' }).click();
+  await expect(notePreview.getByText('Replacement note', { exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
+
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
   const actions = page.locator('[data-message-row=assistant]');
   const copy = actions.getByRole('button', { name: 'Copy message', exact: true });
@@ -251,53 +295,4 @@ test('a rejected image draft stays with its conversation and can be sent again',
   expect(mock.requests).toHaveLength(2);
   expect(mock.requests.at(-1)?.model).toBe('vision-model');
   expect(JSON.stringify(mock.requests.at(-1))).toContain('image_url');
-});
-
-test('unbound draft and stored attachments open the same preview dialog', async ({ page, launch }) => {
-  const { host } = await launch();
-  async function enablePreview(enabled: boolean) {
-    await patchSettings(host, [{ id: 'file-preview', disabled: !enabled }]);
-  }
-  const created = await page.request.post(host.url + '/api/sessions', {
-    headers: { Authorization: 'Bearer ' + host.token },
-    data: { workspaceId: null },
-  });
-  expect(created.status()).toBe(201);
-  const { id } = await created.json();
-  await openApp(page, host);
-  await expect(page.locator('#session-' + id)).toHaveAttribute('aria-current', 'page');
-  await page
-    .locator('#composer input[type=file]')
-    .setInputFiles({ name: 'note.txt', mimeType: 'text/plain', buffer: Buffer.from('Preview this note') });
-  const preview = page.getByRole('dialog', { name: 'note.txt' });
-  await page.getByRole('button', { name: 'Preview note.txt' }).click();
-  await expect(preview.getByText('Preview this note')).toBeVisible();
-  await page.keyboard.press('Escape');
-  await page.getByRole('button', { name: 'Remove note.txt' }).click();
-  await page
-    .locator('#composer input[type=file]')
-    .setInputFiles({ name: 'note.txt', mimeType: 'text/plain', buffer: Buffer.from('Replacement note') });
-  await page.getByRole('button', { name: 'Preview note.txt' }).click();
-  await expect(preview.getByText('Replacement note', { exact: true })).toBeVisible();
-  await expect(preview).not.toContainText('Preview this note');
-  await page.keyboard.press('Escape');
-  await enablePreview(false);
-  await expect(page.getByRole('button', { name: 'Preview note.txt' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Remove note.txt' })).toBeVisible();
-  await enablePreview(true);
-  await page.getByRole('button', { name: 'Preview note.txt' }).click();
-  await expect(preview.getByText('Replacement note', { exact: true })).toBeVisible();
-  await page.keyboard.press('Escape');
-  await page.getByRole('button', { name: 'Send', exact: true }).click();
-  await expect(page.locator('[data-message-role=assistant]')).toHaveText('Mock response');
-  await page.locator('[data-message-row=user]').getByRole('button', { name: 'Preview note.txt' }).click();
-  await expect(preview.getByText('Replacement note', { exact: true })).toBeVisible();
-  await enablePreview(false);
-  await expect(preview).toHaveCount(0);
-  await expect(
-    page.locator('[data-message-row=user]').getByRole('button', { name: 'Preview note.txt' }),
-  ).toHaveCount(0);
-  await enablePreview(true);
-  await page.locator('[data-message-row=user]').getByRole('button', { name: 'Preview note.txt' }).click();
-  await expect(preview.getByText('Replacement note', { exact: true })).toBeVisible();
 });

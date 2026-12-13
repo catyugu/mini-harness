@@ -138,20 +138,15 @@ test('settings and plugin configuration have distinct entries and persist change
   await expect(threshold).toHaveCount(0);
   await context.click();
   await expect(threshold).toHaveValue('85');
-});
-
-test('primary settings actions preserve their colors on hover in both themes', async ({ page, launch }) => {
-  const { host } = await launch();
-  await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
-  await openApp(page, host);
-  await page.getByRole('button', { name: 'Browse plugins', exact: true }).click();
-  await page.locator('button[data-plugin-row="context-management"]').click();
-  const apply = page.getByRole('button', { name: 'Apply', exact: true });
-  await expect(apply).toBeDisabled();
-  await page.getByRole('spinbutton', { name: 'Trigger threshold (%)' }).fill('85');
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await threshold.fill('95');
   await expect(apply).toBeEnabled();
   for (const colorScheme of ['light', 'dark'] as const) {
-    await page.emulateMedia({ colorScheme });
+    const changed = await page.request.patch(host.url + '/api/settings', {
+      headers,
+      data: { patches: [{ id: 'theme', config: { appearance: colorScheme } }] },
+    });
+    expect(changed.ok()).toBe(true);
     await expect(page.locator('html')).toHaveCSS('color-scheme', colorScheme);
     await page.mouse.move(0, 0);
     const { backgroundColor, color } = await apply.evaluate((node) => {
