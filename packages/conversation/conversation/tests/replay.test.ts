@@ -27,7 +27,7 @@ function snapshot(replay: SessionReplay, partial = ''): Extract<SessionEvent, { 
   };
 }
 
-test('watchers are registered during priming and preserve order across reentrant subscriptions', () => {
+test('watchers preserve reentrant publication order and skip cancelled deliveries', () => {
   const replay = new SessionReplay();
   let partial = '';
   const current = () => snapshot(replay, partial);
@@ -56,6 +56,11 @@ test('watchers are registered during priming and preserve order across reentrant
         publish('primed');
         return;
       }
+      if (event.sequence === 5) {
+        publish(' queued');
+        publish(' discarded');
+        stopSecond();
+      } else if (event.sequence === 6) replay.close();
       if (event.sequence !== 2) return;
       replay.watch(
         0,
@@ -87,10 +92,11 @@ test('watchers are registered during priming and preserve order across reentrant
     assert.equal(state.sequence, 4);
     assert.equal(state.partial, partial);
   }
-  stopFirst();
-  stopSecond();
-  replay.close();
+  publish(' shutdown');
+  assert.deepEqual(seen.first, [0, 1, 2, 3, 4, 5, 6]);
+  assert.deepEqual(seen.second, [2, 3, 4]);
   assert.equal(replay.watched, false);
+  stopFirst();
 });
 
 test('initial observer failure stays synchronous and drains accepted publications to other watchers', () => {
@@ -124,39 +130,6 @@ test('initial observer failure stays synchronous and drains accepted publication
   assert.deepEqual(seen, [1, 2]);
   assert.equal(calls, 1);
   stop();
-  assert.equal(replay.watched, false);
-});
-
-test('queued publications skip cancelled watchers and stop when the replay closes', () => {
-  const replay = new SessionReplay();
-  const first: number[] = [];
-  const second: number[] = [];
-  let ended = 0;
-  replay.watch(
-    0,
-    replay.epoch,
-    (event) => {
-      first.push(event.sequence);
-      if (event.sequence === 1) {
-        replay.publish({ type: 'delta', text: 'queued' });
-        replay.publish({ type: 'delta', text: 'discarded' });
-        stop();
-      } else replay.close();
-    },
-    () => snapshot(replay),
-    () => ended++,
-  );
-  const stop = replay.watch(
-    0,
-    replay.epoch,
-    (event) => second.push(event.sequence),
-    () => snapshot(replay),
-    () => ended++,
-  );
-  replay.publish({ type: 'delta', text: 'first' });
-  assert.deepEqual(first, [1, 2]);
-  assert.deepEqual(second, []);
-  assert.equal(ended, 1);
   assert.equal(replay.watched, false);
 });
 

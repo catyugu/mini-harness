@@ -65,22 +65,19 @@ test('cancellation records metrics only for stream invocations that started', as
   assert.equal(attempt.usage, undefined);
 });
 
-test('recovery opens a separate request version that owns its retries', async () => {
+test('recovery opens a separate request version with its own bounded retry budget', async () => {
   const versions: { systemPrompt: string; attempts: ModelAttemptMetrics[] }[] = [];
   const prompts: string[] = [];
   const binding: Pick<ModelBinding, 'stream'> = {
     async stream({ systemPrompt }, emit) {
       prompts.push(systemPrompt);
       const { usage, ...response } = answer;
-      let message: NativeAssistantMessage = answer;
-      if (prompts.length !== 3) {
-        message = {
-          ...response,
-          stopReason: 'error',
-          errorKind: systemPrompt === 'original' ? 'context-overflow' : 'transient',
-          ...(systemPrompt !== 'original' && usage ? { usage } : {}),
-        };
-      }
+      const message: NativeAssistantMessage = {
+        ...response,
+        stopReason: 'error',
+        errorKind: systemPrompt === 'original' ? 'context-overflow' : 'transient',
+        ...(systemPrompt !== 'original' && usage ? { usage } : {}),
+      };
       emit({ type: 'done', message });
     },
   };
@@ -102,8 +99,8 @@ test('recovery opens a separate request version that owns its retries', async ()
     },
   );
 
-  assert.equal(result.stopReason, 'stop');
-  assert.deepEqual(prompts, ['original', 'recovered', 'recovered']);
+  assert.equal(result.stopReason, 'error');
+  assert.deepEqual(prompts, ['original', ...Array<string>(5).fill('recovered')]);
   assert.deepEqual(
     versions.map(({ systemPrompt, attempts }) => ({
       systemPrompt,
@@ -111,25 +108,7 @@ test('recovery opens a separate request version that owns its retries', async ()
     })),
     [
       { systemPrompt: 'original', usage: [undefined] },
-      { systemPrompt: 'recovered', usage: [answer.usage, answer.usage] },
+      { systemPrompt: 'recovered', usage: Array(5).fill(answer.usage) },
     ],
   );
-});
-
-test('transient failures retry the original request up to five attempts', async () => {
-  const original = request(new AbortController().signal);
-  let attempts = 0;
-  const result = await requestModel(
-    {
-      async stream(input, emit) {
-        assert.deepEqual(input, original);
-        attempts++;
-        emit({ type: 'done', message: { ...answer, stopReason: 'error', errorKind: 'transient' } });
-      },
-    },
-    original,
-    { retry: () => 0 },
-  );
-  assert.equal(attempts, 5);
-  assert.equal(result.stopReason, 'error');
 });

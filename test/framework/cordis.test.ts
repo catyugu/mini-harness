@@ -9,7 +9,7 @@ declare module '@mini-harness/cordis' {
   }
 }
 
-test('Cordis activates consumers after their provider and drains them before it leaves', async () => {
+test('Cordis activates consumers after their provider and drains owned calls before provider replacement', async () => {
   const context = new Context();
   const effects: string[] = [];
   const consumer: EntryOptions = { id: 'consumer', name: 'consumer' };
@@ -44,47 +44,29 @@ test('Cordis activates consumers after their provider and drains them before it 
   const fiber = tree.get('consumer')?.fiber;
   assert.ok(fiber instanceof Fiber);
   assert.equal(fiber.state, FiberState.ACTIVE);
+  const lifetime = fiber.signal;
+  const entered = Promise.withResolvers<void>();
+  const call = fiber.run(async (signal) => {
+    entered.resolve();
+    await new Promise<void>((resolve) => signal.addEventListener('abort', () => resolve(), { once: true }));
+    effects.push('drained');
+  });
+  const cancelled = assert.rejects(call, { name: 'AbortError' });
+  await entered.promise;
   await tree.update([provider('second'), consumer]);
+  await cancelled;
+  assert.ok(lifetime.aborted);
+  assert.equal(fiber.signal.aborted, false);
   assert.equal(tree.get('consumer')?.fiber, fiber);
   assert.deepEqual(effects, [
     'consumer:first',
+    'drained',
     'release consumer:first',
     'release provider:first',
     'consumer:second',
   ]);
   await tree.close();
   assert.deepEqual(effects.slice(-2), ['release consumer:second', 'release provider:second']);
-});
-
-test('each Cordis activation aborts and drains owned calls before releasing effects', async () => {
-  const context = new Context();
-  const effects: string[] = [];
-  const fiber = context.plugin({
-    apply(ctx) {
-      ctx.effect(() => () => {
-        effects.push('cleanup');
-      });
-    },
-  });
-  await fiber.await();
-  const lifetime = fiber.signal;
-  let enter!: () => void;
-  const entered = new Promise<void>((resolve) => {
-    enter = resolve;
-  });
-  const active = fiber.run(async (signal) => {
-    enter();
-    await new Promise<void>((resolve) => signal.addEventListener('abort', () => resolve(), { once: true }));
-    effects.push('drained');
-  });
-  const cancelled = assert.rejects(active, { name: 'AbortError' });
-  await entered;
-  await fiber.restart();
-  await cancelled;
-  assert.deepEqual(effects, ['drained', 'cleanup']);
-  assert.ok(lifetime.aborted);
-  assert.equal(fiber.signal.aborted, false);
-  await fiber.dispose();
 });
 
 test('EntryTree reconciles configuration and dependencies, rejecting and rolling back failed candidates', async () => {

@@ -137,8 +137,13 @@ test('external writes and same-size file replacements are rejected for indexed h
   }
 });
 
-test('history and deletion reject symlinks and hardlinks outside managed storage', (t) => {
+test('history and deletion remain absent until written and reject links outside managed storage', (t) => {
   const { file, session, persistence, open } = fixture(t);
+  persistence.recoverHistory(session, (entries) => assert.deepEqual(entries, []));
+  assert.deepEqual(persistence.readHistory(session), []);
+  persistence.checkRemoval(session);
+  persistence.remove(session);
+  assert.equal(existsSync(file), false);
   open().close();
   renameSync(file, file + '.old');
   for (const link of [symlinkSync, linkSync]) {
@@ -149,12 +154,7 @@ test('history and deletion reject symlinks and hardlinks outside managed storage
     rmSync(file);
   }
   assert.ok(existsSync(file + '.old'));
-});
-
-test('missing histories stay absent and cleanup is repeatable', (t) => {
-  const { file, session, persistence } = fixture(t);
-  persistence.recoverHistory(session, (entries) => assert.deepEqual(entries, []));
-  assert.deepEqual(persistence.readHistory(session), []);
+  renameSync(file + '.old', file);
   persistence.checkRemoval(session);
   persistence.remove(session);
   persistence.remove(session);

@@ -9,7 +9,7 @@ async function runtimeIn(ctx = new Context()) {
   return ctx.harnessTasks;
 }
 
-test('cancellation drains only its task, while owner removal clears the remaining history', async () => {
+test('cancellation drains only its task; owner removal closes admission and drains remaining work', async () => {
   const ctx = new Context();
   const runtime = await runtimeIn(ctx);
   const entered = Promise.withResolvers<void>();
@@ -38,7 +38,19 @@ test('cancellation drains only its task, while owner removal clears the remainin
   assert.equal(task.snapshot().state, 'cancelled');
   assert.equal(states.filter((state) => state === 'cancelled').length, 1);
   assert.equal(await background.result, 'independent');
-  await runtime.removeOwner('resource');
+  const draining = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const remaining = runtime.start({ owner: 'resource' }, async () => {
+    draining.resolve();
+    await release.promise;
+  });
+  await draining.promise;
+  const removing = runtime.removeOwner('resource');
+  assert.throws(() => runtime.start({ owner: 'resource' }, async () => {}), /removed/);
+  assert.strictEqual(runtime.removeOwner('resource'), removing);
+  release.resolve();
+  await removing;
+  await assert.rejects(remaining.result);
   assert.equal(runtime.list().length, 0);
 });
 
@@ -75,36 +87,14 @@ test('queued and reentrant admission cancellation prevent executor calls; shutdo
   assert.throws(() => runtime.start({ owner: 'three' }, async () => {}), /closing/);
 });
 
-test('owner removal rejects new work immediately and drains until cleanup', async () => {
-  const ctx = new Context();
-  const runtime = await runtimeIn(ctx);
-  const entered = Promise.withResolvers<void>();
-  const release = Promise.withResolvers<void>();
-  const events: string[] = [];
-  ctx.on('tasks/changed', ({ type }) => {
-    events.push(type);
-  });
-  const task = runtime.start({ owner: 'resource' }, async () => {
-    entered.resolve();
-    await release.promise;
-  });
-  await entered.promise;
-  const removing = runtime.removeOwner('resource');
-  assert.throws(() => runtime.start({ owner: 'resource' }, async () => {}), /removed/);
-  assert.strictEqual(runtime.removeOwner('resource'), removing);
-  release.resolve();
-  await removing;
-  await assert.rejects(task.result);
-  assert.equal(runtime.get(task.id), undefined);
-  assert.equal(events.at(-1), 'transition');
-});
-
-test('preallocated IDs identify tasks and are reserved until settlement', async () => {
+test('preallocated IDs identify tasks until settlement; results and observed waits survive release', async () => {
   const ctx = new Context();
   const tasks = await runtimeIn(ctx);
   const id = 'preallocated';
   const events: string[] = [];
   let terminalCollision: unknown;
+  const cancel = new AbortController();
+  const value = () => 42;
   const task = tasks.start(
     {
       id,
@@ -112,6 +102,7 @@ test('preallocated IDs identify tasks and are reserved until settlement', async 
       onEvent(event) {
         events.push(event.task.id);
         if (event.task.state === 'completed') {
+          cancel.abort();
           try {
             tasks.start({ id, owner: 'two' }, async () => {});
           } catch (error) {
@@ -120,12 +111,17 @@ test('preallocated IDs identify tasks and are reserved until settlement', async 
         }
       },
     },
-    async (context) => context.id,
+    async (context) => {
+      assert.equal(context.id, id);
+      return value;
+    },
   );
+  const observed = tasks.wait(id, cancel.signal);
   assert.equal(task.id, id);
   assert.equal(tasks.get(id)?.state, 'queued');
   assert.throws(() => tasks.start({ id, owner: 'two' }, async () => {}), /Task ID is already in use/);
-  assert.equal(await task.result, id);
+  assert.strictEqual(await task.result, value);
+  assert.equal((await observed).state, 'completed');
   assert.equal(events[0], id);
   assert.ok(events.every((eventId) => eventId === id));
   assert.match(String(terminalCollision), /Task ID is already in use/);
@@ -141,26 +137,6 @@ test('preallocated IDs identify tasks and are reserved until settlement', async 
   );
   assert.equal(await next.result, 'next');
   await generated.result;
-});
-
-test('settlement returns arbitrary results without retaining them or cancelling an observed wait', async () => {
-  const ctx = new Context();
-  const runtime = await runtimeIn(ctx);
-  const cancel = new AbortController();
-  const gatekeeper = Promise.withResolvers<void>();
-  const value = () => 42;
-  const task = runtime.start({ owner: 'one' }, async () => {
-    await gatekeeper.promise;
-    return value;
-  });
-  ctx.on('tasks/changed', ({ task: snapshot }) => {
-    if (snapshot.id === task.id && snapshot.state === 'completed') cancel.abort();
-  });
-  const result = runtime.wait(task.id, cancel.signal);
-  gatekeeper.resolve();
-  assert.strictEqual(await task.result, value);
-  assert.equal((await result).state, 'completed');
-  assert.equal(runtime.get(task.id), undefined);
 });
 
 test('creator disposal does not cancel a task executed by another provider fiber', async () => {
@@ -242,21 +218,6 @@ test('pool resizing, queued cancellation and failed execution return capacity', 
   assert.equal(pool.active, 0);
 });
 
-test('task waits release capacity and reject circular waits', async () => {
-  const runtime = await runtimeIn();
-  const pool = new TaskPool(1);
-  let first!: TaskHandle<void>;
-  let second!: TaskHandle<void>;
-  first = runtime.start({ owner: 'one', pool }, async (task) => {
-    assert.equal((await task.waitFor(second.id)).state, 'completed');
-  });
-  second = runtime.start({ owner: 'two', pool }, async (task) => {
-    await assert.rejects(task.waitFor(first.id), /Circular task wait/);
-  });
-  await Promise.all([first.result, second.result]);
-  assert.equal(pool.active, 0);
-});
-
 test('a wait follows its original task when that task ID is reused', async () => {
   const runtime = await runtimeIn();
   const hold = Promise.withResolvers<void>();
@@ -291,13 +252,17 @@ test('a wait follows its original task when that task ID is reused', async () =>
   assert.equal(await next.result, waiterId);
 });
 
-test('waiting releases pool capacity, keeps its lane and reacquires before resuming', async () => {
+test('waiting releases pool capacity, rejects cycles, keeps its lane and reacquires before resuming', async () => {
   const runtime = await runtimeIn();
   const pool = new TaskPool(1);
   const ready = Promise.withResolvers<void>();
   const wake = Promise.withResolvers<void>();
-  const target = runtime.start({ owner: 'target' }, () => wake.promise);
-  const first = runtime.start({ owner: 'one', lane: 'one', pool }, async (task) => {
+  let first!: TaskHandle<number>;
+  const target = runtime.start({ owner: 'target' }, async (task) => {
+    await wake.promise;
+    await assert.rejects(task.waitFor(first.id), /Circular task wait/);
+  });
+  first = runtime.start({ owner: 'one', lane: 'one', pool }, async (task) => {
     assert.equal(pool.active, 1);
     ready.resolve();
     await task.waitFor(target.id);

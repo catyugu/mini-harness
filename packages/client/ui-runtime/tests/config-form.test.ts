@@ -57,7 +57,7 @@ function configuration() {
   return { source, model, publish, writes, lifetime };
 }
 
-test('settings drafts preserve invalid text, stage overrides and survive until the final reader leaves', async () => {
+test('settings drafts retain invalid text and rejected edits until the final reader leaves', async () => {
   const { model, writes, publish, lifetime } = configuration();
   let updates = 0;
   const listener = () => updates++;
@@ -96,16 +96,6 @@ test('settings drafts preserve invalid text, stage overrides and survive until t
   assert.equal(model.getSnapshot().fields.limit.overridden, false);
   await model.actions.save();
   assert.deepEqual(writes.at(-1), { label: 'Custom' });
-  reopen();
-  const last = model.getSnapshot();
-  lifetime.abort();
-  publish({ limit: 24 });
-  assert.equal(model.getSnapshot(), last);
-});
-
-test('accepted updates fence a draft without replacing it on save or restore refusal', async () => {
-  const { model, publish, lifetime } = configuration();
-  const release = model.subscribe(() => {});
   model.actions.edit('limit', '19');
   publish({ limit: 11, label: 'Remote' });
   await model.actions.save();
@@ -114,15 +104,18 @@ test('accepted updates fence a draft without replacing it on save or restore ref
   await model.actions.restore();
   assert.equal(model.getSnapshot().fields.limit.text, '19');
   assert.match(String(model.getSnapshot().error), /Configuration changed/);
-  release();
-  const reopen = model.subscribe(() => {});
+  reopen();
+  const refreshed = model.subscribe(() => {});
   assert.equal(model.getSnapshot().fields.limit.text, '11');
   assert.equal(model.getSnapshot().error, undefined);
   model.actions.edit('label', 'New label');
   await model.actions.save();
   assert.equal(model.getSnapshot().fields.label.text, 'New label');
-  reopen();
+  refreshed();
+  const last = model.getSnapshot();
   lifetime.abort();
+  publish({ limit: 24 });
+  assert.equal(model.getSnapshot(), last);
 });
 
 test('a closed form cannot publish an accepted or refused stale write into a reopened draft', async () => {
