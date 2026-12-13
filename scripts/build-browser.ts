@@ -198,7 +198,9 @@ export async function buildBrowser(workspace: ReturnType<typeof workspacePackage
       boot: bootUrl,
       styles,
       imports,
-      entries: Object.fromEntries([...entries.values()].map(({ file, styles }) => [posix.relative(root, 'dist/' + file), styles])),
+      entries: Object.fromEntries(
+        [...entries.values()].map(({ file, styles }) => [posix.relative(root, 'dist/' + file), styles]),
+      ),
     }),
   );
   return { root: root.slice('dist/'.length), clients: entries, imports };
