@@ -7,6 +7,7 @@ export {
   initializeProfile,
   profileFile,
   recreateProfile,
+  runPackageManager,
 } from './profile.ts';
 
 export interface LaunchOptions {

@@ -8,6 +8,7 @@ import {
   instanceHolder,
   lockInstance,
   requestInstance,
+  runPackageManager,
 } from '@mini-harness/host';
 import { profileSchema } from '@mini-harness/cordis-include';
 import { spawn } from 'node:child_process';
@@ -283,7 +284,6 @@ async function main() {
     ensurePaths(paths);
     const unlock = await lockInstance(paths.home);
     try {
-      const { runPackageManager } = await import('@mini-harness/plugins/registry-client');
       await runPackageManager(ensureProfile(name, paths), npmArgs);
     } finally {
       await unlock();
