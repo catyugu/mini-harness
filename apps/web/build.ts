@@ -68,7 +68,7 @@ function copyLicenses(modules: Iterable<string>) {
     let path: string;
     if (license) path = join(directory, license);
     else if (['@earendil-works/pi-ai', '@earendil-works/pi-schema'].includes(name))
-      // The Pi 1.6.0 npm tarballs omit the source repository license.
+      // The Pi npm tarballs omit the source repository license.
       path = 'scripts/licenses/pi.LICENSE';
     else throw new Error('Missing license for bundled dependency: ' + name);
     const filename = name.replace(/[^a-zA-Z0-9-]/g, '-');

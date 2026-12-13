@@ -4,6 +4,7 @@ import { DomainError } from '@mini-harness/platform/errors';
 import { entryAddress, scopeOf } from '@mini-harness/scopes';
 import type { Context } from '@mini-harness/cordis';
 import { isJsExpr } from '@mini-harness/cordis-loader';
+import type { ProviderInfo } from '../index.ts';
 import type { PiModels } from './pi-adapter.ts';
 import { definition, providerDetails, Provider } from './provider.ts';
 import {
@@ -109,7 +110,7 @@ export class ProviderCollection {
     return entryAddress(this.ctx.fiber).id;
   }
 
-  providers() {
+  providers(): ProviderInfo[] {
     const raw = rawProviders(this.ctx.harnessProfile.configuration(this.entryId).config, false);
     return [...this.configurations(this.config)].map(([id, config]) => {
       const native = this.pi.native(id);

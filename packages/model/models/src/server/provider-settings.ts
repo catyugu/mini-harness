@@ -3,7 +3,7 @@ import { Check } from 'typebox/value';
 import { ThinkingLevelMapSchema, ModelCostSchema } from '@earendil-works/pi-ai/providers/model-schema';
 import { CompatSchemasByApi, ProviderCompatSchema } from '@earendil-works/pi-ai/providers/compat-schema';
 import { modelCapacity, providerIdPattern, type ProviderModelDefinition } from '../index.ts';
-import type { CatalogModel } from './provider-api.ts';
+import type { CatalogModel } from './pi-adapter.ts';
 import { protocols } from './protocols.ts';
 
 export interface ProviderConnection {
