@@ -34,7 +34,7 @@ export interface CatalogProvider extends ProviderConnection {
   apiKeyEnv?: string;
   headers?: Record<string, string | null>;
   /** Must settle on abort, including the provider's authentication deadline. */
-  authStatus?(signal: AbortSignal): Promise<boolean>;
+  authStatus(signal: AbortSignal): Promise<boolean>;
   endpointOverride?: string;
   discoveryKey(credential: Credential | undefined, signal: AbortSignal): Promise<string | undefined>;
 }
@@ -93,15 +93,17 @@ export class PiModels {
       if (native) throw invalid('A native provider cannot replace its protocol: ' + id);
       const auth = envApiKeyAuth(id + ' API key', config.apiKeyEnv ? [config.apiKeyEnv] : []);
       const ctx = this.authContext();
+      const discoveryKey: CatalogProvider['discoveryKey'] = async (credential, signal) => {
+        if (credential?.type === 'oauth') return;
+        const result = await auth.resolve({ ctx, ...(credential ? { credential } : {}), signal });
+        return result?.auth.apiKey;
+      };
       return {
         ...config,
         canSetKey: true,
         models: config.models.map((model) => resolveModel(model, config)),
-        async discoveryKey(credential, signal) {
-          if (credential?.type === 'oauth') return;
-          const result = await auth.resolve({ ctx, ...(credential ? { credential } : {}), signal });
-          return result?.auth.apiKey;
-        },
+        discoveryKey,
+        authStatus: async (signal) => Boolean(await discoveryKey(this.credentials.stored(id), signal)),
       };
     }
     if (!native) throw invalid('Unknown native provider: ' + id);

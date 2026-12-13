@@ -1,14 +1,16 @@
 import { getSupportedThinkingLevels } from '@earendil-works/pi-ai';
-import type { ModelSource } from '@mini-harness/llm';
-import type { ModelChoice } from '@mini-harness/llm';
-import type { ProviderInfo, ProviderModelDefinition } from '../index.ts';
+import type { ModelChoice, ModelSource } from '@mini-harness/llm';
+import type { ProviderModelDefinition } from '../index.ts';
 import type { CatalogModel, CatalogProvider } from './pi-adapter.ts';
 import type { ProviderConfig } from './provider-settings.ts';
 import { credentialPrefix, type PiCredentials } from './credentials.ts';
 
 /** One provider owns one catalog generation and one bounded authentication task. */
 export class Provider implements ModelSource {
-  private configured = false;
+  private authenticated = false;
+  get configured() {
+    return this.authenticated;
+  }
   private readonly lifetime = new AbortController();
   private check: { controller: AbortController; work: Promise<void> } | undefined;
   private readonly unsubscribe: () => void;
@@ -16,7 +18,7 @@ export class Provider implements ModelSource {
   constructor(
     readonly catalog: CatalogProvider,
     readonly config: ProviderConfig,
-    private readonly credentials: PiCredentials,
+    credentials: PiCredentials,
     private readonly changed: () => void,
     private readonly report: (error: unknown) => void,
   ) {
@@ -29,25 +31,7 @@ export class Provider implements ModelSource {
     if (this.lifetime.signal.aborted) return;
     const previous = this.check;
     previous?.controller.abort();
-    const authStatus = this.catalog.authStatus;
-    if (!authStatus) {
-      try {
-        const stored = this.credentials.stored(this.catalog.id);
-        this.configured = Boolean(
-          stored?.type !== 'oauth' &&
-            (stored?.key ||
-              (this.catalog.apiKeyEnv && this.credentials.document.resolve(this.catalog.apiKeyEnv))),
-        );
-      } catch (error) {
-        this.configured = false;
-        this.report(
-          new Error('Could not determine authentication status for ' + this.catalog.id, { cause: error }),
-        );
-      }
-      this.changed();
-      return;
-    }
-    this.configured = false;
+    this.authenticated = false;
     const controller = new AbortController();
     const signal = AbortSignal.any([controller.signal, this.lifetime.signal]);
     const work = Promise.resolve()
@@ -57,7 +41,7 @@ export class Provider implements ModelSource {
         const deadline = AbortSignal.any([signal, AbortSignal.timeout(5000)]);
         let configured = false;
         try {
-          const authenticated = await authStatus.call(this.catalog, deadline);
+          const authenticated = await this.catalog.authStatus(deadline);
           deadline.throwIfAborted();
           configured = authenticated;
         } catch (error) {
@@ -72,7 +56,7 @@ export class Provider implements ModelSource {
             );
         }
         if (!signal.aborted) {
-          this.configured = configured;
+          this.authenticated = configured;
           this.changed();
         }
       })
@@ -108,15 +92,6 @@ export class Provider implements ModelSource {
         },
       }
     );
-  }
-  info(version: string, native?: CatalogProvider): ProviderInfo {
-    return {
-      ...providerDetails(this.catalog, this.config, native),
-      version,
-      enabled: true,
-      configured: this.configured,
-      storedCredential: this.credentials.stored(this.catalog.id) !== undefined,
-    };
   }
   async close() {
     this.unsubscribe();

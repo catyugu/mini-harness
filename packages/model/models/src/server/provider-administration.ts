@@ -5,6 +5,7 @@ import { entryAddress, scopeOf } from '@mini-harness/scopes';
 import type { Context } from '@mini-harness/cordis';
 import { isJsExpr } from '@mini-harness/cordis-loader';
 import type { ProviderInfo } from '../index.ts';
+import { credentialPrefix } from './credentials.ts';
 import type { PiModels } from './pi-adapter.ts';
 import { definition, providerDetails, Provider } from './provider.ts';
 import {
@@ -116,13 +117,12 @@ export class ProviderCollection {
       const native = this.pi.native(id);
       const revision = version(raw[id]);
       const active = this.generations.get(id);
-      if (active) return active.provider.info(revision, native);
       return {
-        ...providerDetails(this.pi.create(config), config, native),
+        ...providerDetails(active?.provider.catalog ?? this.pi.create(config), config, native),
         version: revision,
-        enabled: false,
-        configured: false,
-        storedCredential: this.pi.credentials.stored(id) !== undefined,
+        enabled: Boolean(active),
+        configured: active?.provider.configured ?? false,
+        storedCredential: this.pi.credentials.document.read(credentialPrefix + id) !== undefined,
       };
     });
   }

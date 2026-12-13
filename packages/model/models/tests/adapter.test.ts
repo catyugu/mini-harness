@@ -229,6 +229,9 @@ test('model discovery and validation preserve credentials and working model bind
 
   await store.saveProvider({ ...changed, ...settings });
   assert.equal(readFileSync(authFile, 'utf8'), auth);
+  await store.saveProvider({ id: 'openai', key: 'native-saved-key' });
+  await store.discoverModels({ id: 'openai', api: 'openai-completions', baseUrl: draft.url }, t.signal);
+  assert.equal(draft.discoveryAuthorizations.at(-1), undefined);
   const model = { provider: 'local-mock', id: 'mock-model' };
   const invalidProvider = readProviderConfiguration(paths.home);
   invalidProvider.apiKeyEnv = '!run-a-command';
@@ -614,7 +617,7 @@ test(
     await key('saved-key');
     assert.equal((await query)[0]?.configured, false);
     assert.equal(cancelled, 1);
-    assert.ok(provider.info('version').storedCredential);
+    assert.equal(credentials.document.read('llm-pi-ai/slow-auth')?.kind, 'api-key');
     assert.ok(changes.length);
     assert.ok(changes.every((kind) => kind === 'auth'));
     assert.ok(errors.some((error) => String(error).includes('slow-auth')));
