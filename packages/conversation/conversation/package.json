@@ -20,9 +20,8 @@
     "./run-execution": "./src/session-run.ts",
     "./tool-presentation": "./src/tool-presentation.ts",
     "./services": "./src/conversation-web.ts",
-    "./frontend/web": "./src/browser/conversation/setup.tsx",
-    "./frontend/web/services": "./src/browser/services.ts",
-    "./client": "./src/browser/client.ts"
+    "./client": "./src/browser/client.ts",
+    "./browser-manifest": "./dist/manifest.json"
   },
   "dependencies": {
     "@mini-harness/agent": "workspace:*",
@@ -41,5 +40,9 @@
     "@mini-harness/ui-slots": "workspace:*",
     "@mini-harness/workspaces": "workspace:*",
     "@mini-harness/file-preview": "workspace:*"
+  },
+  "devDependencies": {
+    "@mini-harness/build": "workspace:*",
+    "vite": "7.3.8"
   }
 }

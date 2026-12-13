@@ -8,7 +8,7 @@
     "./locale/en.json": "./locale/en.json",
     "./locale/zh.json": "./locale/zh.json",
     "./setup": "./src/server/setup.ts",
-    "./frontend/web": "./src/browser/web.ts"
+    "./browser-manifest": "./dist/manifest.json"
   },
   "dependencies": {
     "@mini-harness/file-access": "workspace:*",
@@ -21,5 +21,9 @@
     "@mini-harness/ui-layout": "workspace:*",
     "@mini-harness/ui-runtime": "workspace:*",
     "@mini-harness/ui-slots": "workspace:*"
+  },
+  "devDependencies": {
+    "@mini-harness/build": "workspace:*",
+    "vite": "7.3.8"
   }
 }

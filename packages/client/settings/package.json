@@ -5,7 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./frontend/web": "./src/browser/setup.tsx"
+    "./browser-manifest": "./dist/manifest.json"
   },
   "dependencies": {
     "react": "19.3.1",
@@ -13,5 +13,9 @@
     "@mini-harness/ui-runtime": "workspace:*",
     "@mini-harness/ui-slots": "workspace:*",
     "@mini-harness/platform": "workspace:*"
+  },
+  "devDependencies": {
+    "@mini-harness/build": "workspace:*",
+    "vite": "7.3.8"
   }
 }

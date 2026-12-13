@@ -35,7 +35,7 @@ export default plugin;
 
 export const metadata = {
   browser: {
-    manifest: '@catyugu/mini-harness/web-app/manifest',
+    manifest: '@catyugu/mini-harness/client-file-preview/browser-manifest',
     entry: '@catyugu/mini-harness/client-file-preview/frontend/web',
   },
 };

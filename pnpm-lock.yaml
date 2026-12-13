@@ -156,6 +156,13 @@ importers:
       react:
         specifier: 19.3.1
         version: 19.3.1
+    devDependencies:
+      '@mini-harness/build':
+        specifier: workspace:*
+        version: link:../../tooling/build
+      vite:
+        specifier: 7.3.8
+        version: 7.3.8(@types/node@22.20.5)(yaml@2.8.2)
 
   packages/agent/prompt:
     dependencies:
@@ -258,6 +265,13 @@ importers:
       react:
         specifier: 19.3.1
         version: 19.3.1
+    devDependencies:
+      '@mini-harness/build':
+        specifier: workspace:*
+        version: link:../../tooling/build
+      vite:
+        specifier: 7.3.8
+        version: 7.3.8(@types/node@22.20.5)(yaml@2.8.2)
 
   packages/client/background:
     dependencies:
@@ -285,6 +299,13 @@ importers:
       react:
         specifier: 19.3.1
         version: 19.3.1
+    devDependencies:
+      '@mini-harness/build':
+        specifier: workspace:*
+        version: link:../../tooling/build
+      vite:
+        specifier: 7.3.8
+        version: 7.3.8(@types/node@22.20.5)(yaml@2.8.2)
 
   packages/client/context-management:
     dependencies:
@@ -312,6 +333,13 @@ importers:
       react:
         specifier: 19.3.1
         version: 19.3.1
+    devDependencies:
+      '@mini-harness/build':
+        specifier: workspace:*
+        version: link:../../tooling/build
+      vite:
+        specifier: 7.3.8
+        version: 7.3.8(@types/node@22.20.5)(yaml@2.8.2)
 
   packages/client/file-preview:
     dependencies:
@@ -345,6 +373,13 @@ importers:
       react:
         specifier: 19.3.1
         version: 19.3.1
+    devDependencies:
+      '@mini-harness/build':
+        specifier: workspace:*
+        version: link:../../tooling/build
+      vite:
+        specifier: 7.3.8
+        version: 7.3.8(@types/node@22.20.5)(yaml@2.8.2)
 
   packages/client/files:
     dependencies:
@@ -384,6 +419,13 @@ importers:
       react:
         specifier: 19.3.1
         version: 19.3.1
+    devDependencies:
+      '@mini-harness/build':
+        specifier: workspace:*
+        version: link:../../tooling/build
+      vite:
+        specifier: 7.3.8
+        version: 7.3.8(@types/node@22.20.5)(yaml@2.8.2)
 
   packages/client/locale:
     dependencies:
@@ -405,6 +447,13 @@ importers:
       react:
         specifier: 19.3.1
         version: 19.3.1
+    devDependencies:
+      '@mini-harness/build':
+        specifier: workspace:*
+        version: link:../../tooling/build
+      vite:
+        specifier: 7.3.8
+        version: 7.3.8(@types/node@22.20.5)(yaml@2.8.2)
 
   packages/client/models:
     dependencies:
@@ -432,6 +481,13 @@ importers:
       react:
         specifier: 19.3.1
         version: 19.3.1
+    devDependencies:
+      '@mini-harness/build':
+        specifier: workspace:*
+        version: link:../../tooling/build
+      vite:
+        specifier: 7.3.8
+        version: 7.3.8(@types/node@22.20.5)(yaml@2.8.2)
 
   packages/client/plugins:
     dependencies:
@@ -456,6 +512,13 @@ importers:
       react:
         specifier: 19.3.1
         version: 19.3.1
+    devDependencies:
+      '@mini-harness/build':
+        specifier: workspace:*
+        version: link:../../tooling/build
+      vite:
+        specifier: 7.3.8
+        version: 7.3.8(@types/node@22.20.5)(yaml@2.8.2)
 
   packages/client/questions:
     dependencies:
@@ -486,6 +549,13 @@ importers:
       react:
         specifier: 19.3.1
         version: 19.3.1
+    devDependencies:
+      '@mini-harness/build':
+        specifier: workspace:*
+        version: link:../../tooling/build
+      vite:
+        specifier: 7.3.8
+        version: 7.3.8(@types/node@22.20.5)(yaml@2.8.2)
 
   packages/client/sending-mode:
     dependencies:
@@ -507,6 +577,13 @@ importers:
       react:
         specifier: 19.3.1
         version: 19.3.1
+    devDependencies:
+      '@mini-harness/build':
+        specifier: workspace:*
+        version: link:../../tooling/build
+      vite:
+        specifier: 7.3.8
+        version: 7.3.8(@types/node@22.20.5)(yaml@2.8.2)
 
   packages/client/session-helper:
     dependencies:
@@ -522,6 +599,13 @@ importers:
       react:
         specifier: 19.3.1
         version: 19.3.1
+    devDependencies:
+      '@mini-harness/build':
+        specifier: workspace:*
+        version: link:../../tooling/build
+      vite:
+        specifier: 7.3.8
+        version: 7.3.8(@types/node@22.20.5)(yaml@2.8.2)
 
   packages/client/settings:
     dependencies:
@@ -540,6 +624,13 @@ importers:
       react:
         specifier: 19.3.1
         version: 19.3.1
+    devDependencies:
+      '@mini-harness/build':
+        specifier: workspace:*
+        version: link:../../tooling/build
+      vite:
+        specifier: 7.3.8
+        version: 7.3.8(@types/node@22.20.5)(yaml@2.8.2)
 
   packages/client/skills:
     dependencies:
@@ -561,6 +652,13 @@ importers:
       react:
         specifier: 19.3.1
         version: 19.3.1
+    devDependencies:
+      '@mini-harness/build':
+        specifier: workspace:*
+        version: link:../../tooling/build
+      vite:
+        specifier: 7.3.8
+        version: 7.3.8(@types/node@22.20.5)(yaml@2.8.2)
 
   packages/client/subagents:
     dependencies:
@@ -585,6 +683,13 @@ importers:
       react:
         specifier: 19.3.1
         version: 19.3.1
+    devDependencies:
+      '@mini-harness/build':
+        specifier: workspace:*
+        version: link:../../tooling/build
+      vite:
+        specifier: 7.3.8
+        version: 7.3.8(@types/node@22.20.5)(yaml@2.8.2)
 
   packages/client/terminal:
     dependencies:
@@ -609,6 +714,13 @@ importers:
       react:
         specifier: 19.3.1
         version: 19.3.1
+    devDependencies:
+      '@mini-harness/build':
+        specifier: workspace:*
+        version: link:../../tooling/build
+      vite:
+        specifier: 7.3.8
+        version: 7.3.8(@types/node@22.20.5)(yaml@2.8.2)
 
   packages/client/tool-policy:
     dependencies:
@@ -630,6 +742,13 @@ importers:
       react:
         specifier: 19.3.1
         version: 19.3.1
+    devDependencies:
+      '@mini-harness/build':
+        specifier: workspace:*
+        version: link:../../tooling/build
+      vite:
+        specifier: 7.3.8
+        version: 7.3.8(@types/node@22.20.5)(yaml@2.8.2)
 
   packages/client/ui-layout:
     dependencies:
@@ -648,6 +767,13 @@ importers:
       react:
         specifier: 19.3.1
         version: 19.3.1
+    devDependencies:
+      '@mini-harness/build':
+        specifier: workspace:*
+        version: link:../../tooling/build
+      vite:
+        specifier: 7.3.8
+        version: 7.3.8(@types/node@22.20.5)(yaml@2.8.2)
 
   packages/client/ui-primitives:
     dependencies:
@@ -669,6 +795,13 @@ importers:
       react-dom:
         specifier: 19.3.1
         version: 19.3.1(react@19.3.1)
+    devDependencies:
+      '@mini-harness/build':
+        specifier: workspace:*
+        version: link:../../tooling/build
+      vite:
+        specifier: 7.3.8
+        version: 7.3.8(@types/node@22.20.5)(yaml@2.8.2)
 
   packages/client/ui-runtime:
     dependencies:
@@ -705,6 +838,13 @@ importers:
       react:
         specifier: 19.3.1
         version: 19.3.1
+    devDependencies:
+      '@mini-harness/build':
+        specifier: workspace:*
+        version: link:../../tooling/build
+      vite:
+        specifier: 7.3.8
+        version: 7.3.8(@types/node@22.20.5)(yaml@2.8.2)
 
   packages/client/ui-tool:
     dependencies:
@@ -723,6 +863,13 @@ importers:
       react:
         specifier: 19.3.1
         version: 19.3.1
+    devDependencies:
+      '@mini-harness/build':
+        specifier: workspace:*
+        version: link:../../tooling/build
+      vite:
+        specifier: 7.3.8
+        version: 7.3.8(@types/node@22.20.5)(yaml@2.8.2)
 
   packages/context-management:
     dependencies:
@@ -765,6 +912,13 @@ importers:
       react:
         specifier: 19.3.1
         version: 19.3.1
+    devDependencies:
+      '@mini-harness/build':
+        specifier: workspace:*
+        version: link:../../tooling/build
+      vite:
+        specifier: 7.3.8
+        version: 7.3.8(@types/node@22.20.5)(yaml@2.8.2)
 
   packages/conversation/conversation:
     dependencies:
@@ -816,6 +970,13 @@ importers:
       react:
         specifier: 19.3.1
         version: 19.3.1
+    devDependencies:
+      '@mini-harness/build':
+        specifier: workspace:*
+        version: link:../../tooling/build
+      vite:
+        specifier: 7.3.8
+        version: 7.3.8(@types/node@22.20.5)(yaml@2.8.2)
 
   packages/conversation/conversation-title:
     dependencies:
@@ -951,6 +1112,13 @@ importers:
       react:
         specifier: 19.3.1
         version: 19.3.1
+    devDependencies:
+      '@mini-harness/build':
+        specifier: workspace:*
+        version: link:../tooling/build
+      vite:
+        specifier: 7.3.8
+        version: 7.3.8(@types/node@22.20.5)(yaml@2.8.2)
 
   packages/model/llm:
     dependencies:
@@ -1231,6 +1399,13 @@ importers:
       react:
         specifier: 19.3.1
         version: 19.3.1
+    devDependencies:
+      '@mini-harness/build':
+        specifier: workspace:*
+        version: link:../tooling/build
+      vite:
+        specifier: 7.3.8
+        version: 7.3.8(@types/node@22.20.5)(yaml@2.8.2)
 
   vendor/cordis:
     dependencies:

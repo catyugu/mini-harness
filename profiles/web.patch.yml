@@ -11,14 +11,14 @@
     - id: core:renderer
       name: '@catyugu/mini-harness/web-app/renderer'
       config:
-        manifest: &web-assets '@catyugu/mini-harness/web-app/manifest'
+        manifest: '@catyugu/mini-harness/ui-renderer/browser-manifest'
         entry: '@catyugu/mini-harness/ui-renderer'
     - id: theme
       name: '@catyugu/mini-harness/ui-theme/setup'
     - id: layout
       name: '@catyugu/mini-harness/web-app/layout'
       config:
-        manifest: *web-assets
+        manifest: '@catyugu/mini-harness/ui-layout/browser-manifest'
         entry: '@catyugu/mini-harness/ui-layout/frontend/web'
     - id: workspace-web
       name: '@catyugu/mini-harness/workspaces/web'
@@ -73,12 +73,12 @@
     - id: conversation
       name: '@catyugu/mini-harness/web-app/conversation'
       config:
-        manifest: *web-assets
+        manifest: '@catyugu/mini-harness/conversation/browser-manifest'
         entry: '@catyugu/mini-harness/conversation/frontend/web'
     - id: sending-mode
       name: '@catyugu/mini-harness/sending-mode/conversation-sending-mode'
     - id: session-helper
       name: '@catyugu/mini-harness/web-app/session-helper'
       config:
-        manifest: *web-assets
+        manifest: '@catyugu/mini-harness/session-helper/browser-manifest'
         entry: '@catyugu/mini-harness/session-helper'

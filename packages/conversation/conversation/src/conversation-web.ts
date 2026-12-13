@@ -57,7 +57,7 @@ function setupRoutes(ctx: Context) {
 
 export const metadata = {
   browser: {
-    manifest: '@catyugu/mini-harness/web-app/manifest',
+    manifest: '@catyugu/mini-harness/conversation/browser-manifest',
     entry: '@catyugu/mini-harness/conversation/frontend/web/services',
   },
 };

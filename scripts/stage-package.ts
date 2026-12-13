@@ -10,9 +10,9 @@ const { name, version, description, license, type, engines, dependencies, reposi
 );
 resolveImports('dist', name, workspace);
 const browser = await buildWeb(workspace, name);
-for (const { directory, exports } of workspace.values()) {
-  for (const target of Object.values(exports ?? {})) {
-    if (/\.tsx?$/.test(target)) continue;
+for (const { name: owner, directory, exports } of workspace.values()) {
+  for (const [key, target] of Object.entries(exports ?? {})) {
+    if (/\.tsx?$/.test(target) || browser.resources.has(installedAddress(owner, key))) continue;
     const source = join(directory, target);
     cpSync(source, join('dist', source), { recursive: true });
   }
@@ -32,6 +32,11 @@ const exports: Record<string, string | { types: string; browser?: string; defaul
 };
 function publish(specifier: string, directory: string, target: string) {
   if (Object.hasOwn(exports, specifier)) throw new Error('Duplicate installed export: ' + specifier);
+  const resource = browser.resources.get(specifier);
+  if (resource !== undefined) {
+    exports[specifier] = './' + resource;
+    return;
+  }
   const path = directory + '/' + target.slice(2).replace(/\.tsx?$/, '.js');
   const output = './' + path;
   if (!existsSync(join('dist', output))) throw new Error('Missing staged export: ' + output);
@@ -42,11 +47,10 @@ function publish(specifier: string, directory: string, target: string) {
   const types = './types/' + path.replace(/\.js$/, '.d.ts');
   const address = name + specifier.slice(1);
   const url = browser.imports.get(address);
-  const frontend = browser.frontendExports.get(address);
   exports[specifier] = {
     types,
     ...(url === undefined ? {} : { browser: './' + url }),
-    default: frontend === undefined ? output : './' + frontend,
+    default: output,
   };
 }
 

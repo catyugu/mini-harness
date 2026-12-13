@@ -7,8 +7,8 @@
     ".": "./src/index.ts",
     "./locale/en.json": "./locale/en.json",
     "./locale/zh.json": "./locale/zh.json",
-    "./frontend/web": "./src/browser/setup.ts",
-    "./tool-policy": "./src/metadata.ts"
+    "./tool-policy": "./src/metadata.ts",
+    "./browser-manifest": "./dist/manifest.json"
   },
   "dependencies": {
     "react": "19.3.1",
@@ -17,5 +17,9 @@
     "@mini-harness/ui-runtime": "workspace:*",
     "@mini-harness/ui-slots": "workspace:*",
     "@mini-harness/transport": "workspace:*"
+  },
+  "devDependencies": {
+    "@mini-harness/build": "workspace:*",
+    "vite": "7.3.8"
   }
 }

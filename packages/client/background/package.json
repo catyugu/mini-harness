@@ -17,7 +17,11 @@
     ".": "./src/index.ts",
     "./locale/en.json": "./locale/en.json",
     "./locale/zh.json": "./locale/zh.json",
-    "./frontend/web": "./src/index.ts",
-    "./background": "./src/metadata.ts"
+    "./background": "./src/metadata.ts",
+    "./browser-manifest": "./dist/manifest.json"
+  },
+  "devDependencies": {
+    "@mini-harness/build": "workspace:*",
+    "vite": "7.3.8"
   }
 }

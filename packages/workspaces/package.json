@@ -10,9 +10,9 @@
     "./navigation": "./src/shared/navigation.ts",
     "./setup": "./src/server/workspaces.ts",
     "./web": "./src/server/web.ts",
-    "./frontend/web": "./src/browser/setup.ts",
     "./view": "./src/browser/metadata.ts",
-    "./client": "./src/browser/client.ts"
+    "./client": "./src/browser/client.ts",
+    "./browser-manifest": "./dist/manifest.json"
   },
   "dependencies": {
     "@mini-harness/file-access": "workspace:*",
@@ -21,5 +21,9 @@
     "@mini-harness/scopes": "workspace:*",
     "react": "19.3.1",
     "@mini-harness/ui-runtime": "workspace:*"
+  },
+  "devDependencies": {
+    "@mini-harness/build": "workspace:*",
+    "vite": "7.3.8"
   }
 }

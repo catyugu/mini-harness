@@ -440,7 +440,7 @@ async function checkPackage() {
         path,
         source
           .replaceAll('@mini-harness/', name + '/')
-          .replace(name + '/web-app/manifest', extractedName + '/client')
+          .replace(name + '/client-files/browser-manifest', extractedName + '/client')
           .replace(name + '/client-files/frontend/web', 'src/index.ts'),
       );
     }

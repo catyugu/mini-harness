@@ -7,7 +7,7 @@ export function apply() {}
 
 export const metadata = {
   browser: {
-    manifest: '@catyugu/mini-harness/web-app/manifest',
+    manifest: '@catyugu/mini-harness/client-locale/browser-manifest',
     entry: '@catyugu/mini-harness/client-locale/frontend/web',
   },
 };

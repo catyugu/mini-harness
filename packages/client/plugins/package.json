@@ -14,6 +14,10 @@
   },
   "exports": {
     ".": "./src/index.ts",
-    "./frontend/web": "./src/index.ts"
+    "./browser-manifest": "./dist/manifest.json"
+  },
+  "devDependencies": {
+    "@mini-harness/build": "workspace:*",
+    "vite": "7.3.8"
   }
 }

@@ -1,8 +1,8 @@
-import { build, mergeConfig, type Manifest, type Plugin } from 'vite';
+import { build, loadConfigFromFile, mergeConfig, type Manifest, type Plugin } from 'vite';
 import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, posix, resolve } from 'node:path';
 import { browserLibrary } from '@mini-harness/build';
-import { frontends, libraries } from '../apps/web/libraries.ts';
+import { sharedModules } from '../apps/web/shared.ts';
 import { installedAddress, workspaceExport, type workspacePackages } from '@mini-harness/build/assembly';
 
 function copyLicenses(modules: Iterable<string>) {
@@ -59,8 +59,36 @@ export async function buildWeb(workspace: ReturnType<typeof workspacePackages>, 
     inputs[installed] = resolve(target);
     return [specifier, installed] as const;
   };
-  const specifiers = new Map(libraries.map(address));
-  const features = new Map(frontends.map(address));
+  const specifiers = new Map(sharedModules.map(address));
+  const resources = new Map<string, string>();
+  // Joint release optimization uses the same Vite inputs as package-local builds.
+  for (const owner of workspace.values()) {
+    if (owner.directory === shell) continue;
+    const directory = resolve(owner.directory);
+    const loaded = await loadConfigFromFile({ command: 'build', mode: 'production' }, undefined, directory);
+    if (!loaded) continue;
+    const config = loaded.config;
+    const configRoot = resolve(directory, config.root ?? '.');
+    const input = config.build?.rollupOptions?.input;
+    const manifest = config.build?.manifest;
+    if (!input || typeof input !== 'object' || Array.isArray(input) || !manifest)
+      throw new Error('Expected named Vite inputs and a manifest: ' + owner.name);
+    const manifestFile = resolve(
+      configRoot,
+      config.build?.outDir ?? 'dist',
+      manifest === true ? '.vite/manifest.json' : manifest,
+    );
+    const exports = Object.entries(owner.exports ?? {}).filter(
+      ([, target]) => resolve(directory, target) === manifestFile,
+    );
+    if (!exports.length) throw new Error('Missing Vite manifest export: ' + owner.name);
+    for (const [key] of exports)
+      resources.set(installedAddress(owner.name, key), posix.join(root, 'manifest.json'));
+    for (const [name, file] of Object.entries(input)) {
+      if (Object.hasOwn(inputs, name)) throw new Error('Duplicate Vite input: ' + name);
+      inputs[name] = resolve(configRoot, file);
+    }
+  }
   for (const [name, file] of Object.entries(runtime)) inputs[name] = resolve(shell, 'src/react', file);
 
   const licenses: Plugin = {
@@ -113,7 +141,6 @@ export async function buildWeb(workspace: ReturnType<typeof workspacePackages>, 
     return [name, posix.join(root, entry.file)] as const;
   };
   const imports = new Map([...specifiers.values(), ...Object.keys(runtime)].map(resource));
-  const frontendExports = new Map([...features.values()].map(resource));
 
   const publicRoot = 'apps/web/shell';
   await build({
@@ -133,6 +160,6 @@ export async function buildWeb(workspace: ReturnType<typeof workspacePackages>, 
     manifest: posix.join(root, 'manifest.json'),
     shell: posix.join(publicRoot, 'index.html'),
     imports,
-    frontendExports,
+    resources,
   };
 }
