@@ -22,7 +22,9 @@ type AssistantMessage = Extract<ViewMessage, { role: 'assistant' }>;
 export function finalAnswerText(messages: readonly AssistantMessage[]) {
   const last = messages.at(-1);
   if (!last || last.content.some((part) => part.type === 'toolCall')) return '';
-  return textParts(last).map(({ text }) => text).join('\n\n');
+  return textParts(last)
+    .map(({ text }) => text)
+    .join('\n\n');
 }
 
 function textParts(entry: AssistantMessage) {
@@ -145,7 +147,10 @@ export function createTimeline(
         const first = parts[0];
         const previous = current.reply.at(-1);
         if (first && first.id === entry.id + ':0' && previous?.type === 'text') {
-          current.reply[current.reply.length - 1] = { ...previous, text: previous.text + '\n\n' + first.text };
+          current.reply[current.reply.length - 1] = {
+            ...previous,
+            text: previous.text + '\n\n' + first.text,
+          };
           current.reply.push(...parts.slice(1));
         } else current.reply.push(...parts);
         if (entry.content.some((part) => part.type === 'toolCall')) {

@@ -115,7 +115,8 @@ test('the composer and approval swap the stop control by input state', async ({ 
   const approvalStop = page.locator('#composerHeader > [data-approval-stop]');
   const composerStop = page.locator('#stop');
   const turns = page.locator('[data-message-row=assistant]');
-  const actions = (turn: ReturnType<typeof turns.last>) => turn.getByRole('group', { name: 'Message actions' });
+  const actions = (turn: ReturnType<typeof turns.last>) =>
+    turn.getByRole('group', { name: 'Message actions' });
 
   await prompt.fill('Wait for release');
   await send.click();

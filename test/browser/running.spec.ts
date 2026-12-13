@@ -400,7 +400,12 @@ test('the composer can queue, stop and interrupt responses without mixing their 
     await expect(answers).toHaveCount(5);
     await expect(answers.last()).toHaveText('New reply after interruption');
     await expect(interrupted).toHaveCount(1);
-    await expect(page.locator('[data-message-row=assistant]').filter({ has: interrupted }).getByRole('group', { name: 'Message actions' })).toHaveCount(1);
+    await expect(
+      page
+        .locator('[data-message-row=assistant]')
+        .filter({ has: interrupted })
+        .getByRole('group', { name: 'Message actions' }),
+    ).toHaveCount(1);
     await expect(stopped).toHaveCount(1);
   } finally {
     discardRequest.resolve();
