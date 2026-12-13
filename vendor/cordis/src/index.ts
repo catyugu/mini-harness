@@ -1,7 +1,7 @@
 /** Core context type and root context implementation. */
-export * from './context.ts'
+export { Context } from './context.ts'
 /** Event bus, dispatch modes, and event augmentation types. */
-export * from './events.ts'
+export { EventsService, isBailed, type Events, type EventOptions, type Hook, type DispatchMode, type Parameters, type ReturnType, type ThisType } from './events.ts'
 /** Plugin fiber lifecycle, effects, and config validation helpers. */
 export * from './fiber.ts'
 /** Logger facade, logger service, message, exporter, and formatting types. */
