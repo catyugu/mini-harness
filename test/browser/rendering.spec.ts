@@ -143,6 +143,8 @@ test('keeps record and message-footer occurrences across History re-renders', as
 
 test('renders Markdown, tool output and checkpoint records in history', async ({ page, launch }) => {
   const longLine = 'x'.repeat(1200);
+  const longPath = 'x'.repeat(160) + '.txt';
+  const longPattern = '(?:A second tool result|' + 'z'.repeat(400) + ')';
   const summaryGate = Promise.withResolvers<void>();
   const thinkingNext = Promise.withResolvers<void>();
   const thinkingDone = Promise.withResolvers<void>();
@@ -200,16 +202,22 @@ Below display math`,
             : {}),
           callId: 'reused-tool',
         };
-      if (last.content.includes('sample.txt')) {
+      if (last.role === 'tool' && last.content.split('\n').includes('sample.txt')) {
         await toolsReady;
-        return { tool: 'shell', args: { command: 'echo ' + longLine } };
+        return {
+          tools: [
+            { tool: 'read', args: { path: longPath, offset: 1, limit: 1 } },
+            { tool: 'grep', args: { pattern: longPattern, path: '.', glob: 'sample.txt' } },
+            { tool: 'shell', args: { command: 'echo ' + longLine } },
+          ],
+        };
       }
       return finalMarkdown;
     },
     prepare(paths) {
       const cwd = join(paths.home, 'default-workspace');
       mkdirSync(cwd, { recursive: true });
-      writeFileSync(join(cwd, 'x'.repeat(160) + '.txt'), 'Wide listing');
+      writeFileSync(join(cwd, longPath), 'Wide listing');
       writeFileSync(join(cwd, 'sample.txt'), 'A second tool result');
       mkdirSync(join(cwd, 'docs'));
       writeFileSync(join(cwd, 'docs', 'Sample File.txt'), 'Assistant link preview');
@@ -291,6 +299,8 @@ Below display math`,
     history.locator('[data-tool-call]').filter({ has: page.getByText(name, { exact: true }) });
   const listCard = toolCard('ls');
   const shellCard = toolCard('shell');
+  const readCard = toolCard('read');
+  const grepCard = toolCard('grep');
   const list = listCard.locator('[data-disclosure-row]').first();
   const shell = shellCard.locator('[data-disclosure-row]').first();
   const execution = history.locator('[data-execution]');
@@ -404,6 +414,17 @@ Below display math`,
     const before = await horizontalLayout();
     expect(before.overflow).toBe(0);
     await expect(shellCard.locator('[data-disclosure-preview]')).toHaveText('echo ' + longLine);
+    await expect(readCard.locator('[data-disclosure-preview]')).toContainText(longPath);
+    await expect(readCard.locator('[data-disclosure-preview]')).toContainText('L1 +1');
+    await expect(grepCard.locator('[data-disclosure-preview]')).toHaveText(longPattern + ' · . · sample.txt');
+    for (const card of [readCard, grepCard]) {
+      await card.locator('[data-disclosure-row]').click();
+      await expect(card.locator('[data-disclosure-preview]')).toHaveCount(0);
+    }
+    await expect(readCard).toContainText('Wide listing');
+    await expect(grepCard).toContainText('A second tool result');
+    await expect.poll(horizontalLayout).toEqual(before);
+    for (const card of [readCard, grepCard]) await card.locator('[data-disclosure-row]').click();
     await expect(reasoning.locator('[data-disclosure-preview]')).toHaveText(/Ready to list the directory\.$/);
     await list.click();
     await shell.click();
