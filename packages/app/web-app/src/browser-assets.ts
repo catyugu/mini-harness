@@ -168,10 +168,10 @@ export function browserBuild(libraries: readonly string[] = [], source?: string,
       if (!build.entries.has(name)) continue;
       const asset = build.entry(name);
       const published = build.output.files.get(asset.browser.slice(build.output.prefix.length));
-      if (resolve(dirname(file), target.browser) !== published?.path)
+      if (!published || relative(resolve(dirname(file), target.browser), published.path))
         throw new Error('Browser export does not match its Vite entry: ' + name);
       const previous = providers.get(manifest.name);
-      if (previous !== undefined && previous !== file)
+      if (previous !== undefined && relative(previous, file))
         throw new Error('Conflicting browser package providers: ' + manifest.name);
       providers.set(manifest.name, file);
       publish(name, asset);
@@ -200,10 +200,10 @@ export function browserBuild(libraries: readonly string[] = [], source?: string,
     const { file, manifest } = owner;
     for (const [name, provider] of providers) {
       if (manifest.name === name) {
-        if (file !== provider) throw new Error('Conflicting browser package providers: ' + name);
+        if (relative(file, provider)) throw new Error('Conflicting browser package providers: ' + name);
       } else if (manifest.dependencies?.[name] || manifest.peerDependencies?.[name]) {
         const dependency = findPackageJSON(name, pathToFileURL(file));
-        if (!dependency || realpathSync(dependency) !== provider)
+        if (!dependency || relative(realpathSync(dependency), provider))
           throw new Error('Browser dependency resolves to a different package: ' + name);
       }
     }

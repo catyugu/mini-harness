@@ -92,7 +92,7 @@ export function webServer(
   });
   const upgrades = ctx.harnessUpgrades;
   const source = ctx.harnessLoader.get(ctx.fiber.entry!.options.id)?.options.source;
-  const build = browserBuild(libraries, source ?? ctx.harnessProfile.source, ctx.harnessProfile.source);
+  const build = browserBuild(libraries, ctx.harnessProfile.source, source);
   const importMap = JSON.stringify({ imports: build.imports });
   const sharedStyles = [...build.styles]
     .map((url) => '<link data-shell-style rel="stylesheet" href="' + url + '">')
