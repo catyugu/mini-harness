@@ -8,7 +8,7 @@ import {
   requestInstance,
   runPackageManager,
 } from '@mini-harness/host';
-import { profileSchema } from '@mini-harness/profile';
+import { profileSchema } from '@mini-harness/cordis-include';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';

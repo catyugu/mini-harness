@@ -1,7 +1,6 @@
 import { DomainError } from '@mini-harness/platform/errors';
 import { freezeJson } from '@mini-harness/platform/json';
-import { isScopeAddress } from '@mini-harness/scopes';
-
+import { pluginIdPattern, isScopeAddress } from '@mini-harness/cordis-include/profile';
 import { randomBytes } from 'node:crypto';
 import { sha256Pattern } from '@mini-harness/platform/content-address';
 import { displayContent } from './projection.ts';
@@ -163,7 +162,7 @@ function validateEvent(event: StoredData<LogRecord>) {
     if (
       !owner ||
       typeof owner.pluginId !== 'string' ||
-      !/^(?:core:)?[a-z][a-z0-9-]{0,63}$/.test(owner.pluginId) ||
+      !pluginIdPattern.test(owner.pluginId) ||
       typeof owner.instanceId !== 'string' ||
       !ownsRecord(owner.pluginId, owner.instanceId) ||
       (display.id !== undefined && (typeof display.id !== 'string' || !display.id.trim())) ||

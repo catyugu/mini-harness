@@ -2,6 +2,16 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import type { EntryTree, EntryOptions } from '@mini-harness/cordis-loader';
 import { DomainError } from '@mini-harness/platform/errors';
 
+/** Persistent address in a Profile, not a runtime scope key. */
+export type ScopeAddress = `${string}:${string}`;
+
+export const pluginIdPattern = /^(?:core:)?[a-z][a-z0-9-]{0,63}$/;
+export const scopeAddressPattern = /^[a-z][a-z0-9-]*:[a-zA-Z0-9][a-zA-Z0-9._-]*$/;
+
+export function isScopeAddress(value: string): value is ScopeAddress {
+  return scopeAddressPattern.test(value);
+}
+
 const lifecycle = new AsyncLocalStorage<{ loader: EntryTree; active: boolean }>();
 
 export function inProfileLifecycle(loader: EntryTree): boolean {

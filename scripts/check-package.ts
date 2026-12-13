@@ -109,11 +109,11 @@ async function checkPackage() {
       'browser-licenses/scheduler.LICENSE',
       'vendor/cordis/LICENSE',
       'vendor/cordis-loader/LICENSE',
-      'packages/app/profile/LICENSE',
+      'vendor/cordis-include/LICENSE',
       'vendor/cosmokit/LICENSE',
       'vendor/cordis/src/index.js',
       'vendor/cordis-loader/src/index.js',
-      'packages/app/profile/src/index.js',
+      'vendor/cordis-include/src/index.js',
       'vendor/cosmokit/src/index.js',
     ])
       assert.ok(

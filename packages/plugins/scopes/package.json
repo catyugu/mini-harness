@@ -10,7 +10,7 @@
     "./profile-scopes": "./src/scope-binding.ts"
   },
   "dependencies": {
-    "@mini-harness/profile": "workspace:*",
+    "@mini-harness/cordis-include": "workspace:*",
     "@mini-harness/platform": "workspace:*",
     "@mini-harness/cordis": "workspace:*",
     "@mini-harness/cordis-loader": "workspace:*"

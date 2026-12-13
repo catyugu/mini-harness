@@ -311,7 +311,7 @@ test(
     await tree.update([
       {
         id: '@profile',
-        name: '@catyugu/mini-harness/profile',
+        name: '@catyugu/mini-harness/cordis-include',
         config: { file, patches: [] },
       },
     ]);

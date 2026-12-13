@@ -4,7 +4,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { parse } from 'yaml';
 import { join } from 'node:path';
 import { writeJson } from '@mini-harness/platform/json';
-import type { ProfileEntry } from '@mini-harness/profile/configuration';
+import type { ProfileEntry } from '@mini-harness/cordis-include/profile';
 import {
   addWebProfileEntries,
   browserTest as test,

@@ -30,7 +30,7 @@ import type {
   Sessions,
 } from './index.ts';
 import { createScopeKey, scopeParentOf, type ScopeKey } from '@mini-harness/scopes';
-import type { ScopeAddress } from '@mini-harness/scopes';
+import type { ScopeAddress } from '@mini-harness/cordis-include/profile';
 import type { SessionOrigin, SessionRecord } from './shared/identity.ts';
 import { SessionHistory, type HistoryIndex } from './history.ts';
 import { SessionLog } from './log.ts';

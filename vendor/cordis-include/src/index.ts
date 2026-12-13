@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { basename, dirname, join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import { isMap, isSeq, isNode, type Document, type YAMLSeq } from 'yaml';
@@ -19,7 +19,7 @@ import {
   type ProfileEntry,
   type ConfigurationTarget,
   type EntryConfiguration,
-} from './configuration.ts';
+} from './profile.ts';
 import { applyPatches, type EntryOwner, type PatchOptions } from './patch.ts';
 import { entryDocument, stringifyEntryYaml } from './yaml.ts';
 import { writableNode, type NodePath } from '@mini-harness/platform/yaml';
@@ -27,18 +27,6 @@ import { writableNode, type NodePath } from '@mini-harness/platform/yaml';
 export type { PatchOptions } from './patch.ts';
 
 export const PROFILE_PATCH_FILENAME = 'cordis.patch.yml';
-
-/** User layers select Profile packages; installed bundles own their own dependencies. */
-export function profileModuleParent(
-  name: string,
-  source: string | undefined,
-  profile: string,
-  home: string,
-  overlays: readonly string[],
-) {
-  if (source && name.startsWith('.')) return source;
-  return !source || source === join(home, basename(profile)) || overlays.includes(source) ? profile : source;
-}
 
 export const profileSchema = {
   $schema: 'https://json-schema.org/draft/2020-12/schema',

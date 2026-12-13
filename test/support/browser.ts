@@ -5,7 +5,7 @@ import { readFileSync, rmSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { join, resolve } from 'node:path';
 import { writeJson } from '@mini-harness/platform/json';
-import type { ProfileEntry } from '@mini-harness/profile/configuration';
+import type { ProfileEntry } from '@mini-harness/cordis-include/profile';
 import { createFixturePaths, createMockProvider } from './mock-provider.ts';
 
 function webProfileFile(paths: { home: string }) {

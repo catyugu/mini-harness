@@ -17,7 +17,7 @@
     "@mini-harness/platform": "workspace:*",
     "@mini-harness/transport": "workspace:*",
     "@mini-harness/scopes": "workspace:*",
-    "@mini-harness/profile": "workspace:*",
+    "@mini-harness/cordis-include": "workspace:*",
     "@mini-harness/plugin-data": "workspace:*",
     "@mini-harness/cordis": "workspace:*",
     "@mini-harness/cordis-loader": "workspace:*",

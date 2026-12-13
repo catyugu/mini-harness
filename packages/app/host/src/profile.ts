@@ -23,7 +23,7 @@ import {
   readProfileManifest,
   PROFILE_PATCH_FILENAME,
   type ProfileManifest,
-} from '@mini-harness/profile';
+} from '@mini-harness/cordis-include';
 
 const runtimeManifest = fileURLToPath(import.meta.resolve('@catyugu/mini-harness/package.json'));
 const installation = realpathSync(dirname(runtimeManifest));

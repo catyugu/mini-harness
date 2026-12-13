@@ -23,8 +23,8 @@ import type { Context, Fiber } from '@mini-harness/cordis';
 import { errorStatus, HttpError, type GatewayRequest } from '@mini-harness/transport';
 import { json } from '@mini-harness/transport/http';
 import { isDeepStrictEqual } from 'node:util';
-import { profileEntries } from '@mini-harness/profile/configuration';
-import { PROFILE_PATCH_FILENAME } from '@mini-harness/profile';
+import { profileEntries } from '@mini-harness/cordis-include/profile';
+import { PROFILE_PATCH_FILENAME } from '@mini-harness/cordis-include';
 import {
   browserBuild,
   browserPublication,

@@ -1,7 +1,6 @@
-import { profileModuleParent } from '@mini-harness/profile';
 import { Context } from '@mini-harness/cordis';
 import { EntryTree, pluginModule } from '@mini-harness/cordis-loader';
-import { resolveModule } from '@mini-harness/platform/modules';
+import { profileModuleParent, resolveModule } from '@mini-harness/platform/modules';
 import { resolve } from 'node:path';
 import type { Paths } from '@mini-harness/platform';
 import type { LaunchOptions } from './index.ts';
@@ -54,7 +53,7 @@ export async function bootProfile(name: string, paths: Paths, launch: LaunchOpti
     const errors = await loader.update([
       {
         id: '@profile',
-        name: '@catyugu/mini-harness/profile',
+        name: '@catyugu/mini-harness/cordis-include',
         config: { file, patches },
       },
     ]);

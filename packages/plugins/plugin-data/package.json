@@ -11,6 +11,7 @@
     "./host": "./src/data.ts"
   },
   "dependencies": {
+    "@mini-harness/cordis-include": "workspace:*",
     "@mini-harness/platform": "workspace:*",
     "@mini-harness/scopes": "workspace:*",
     "@mini-harness/cordis": "workspace:*",
