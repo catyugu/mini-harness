@@ -97,7 +97,11 @@ function setup(ctx: Context) {
     try {
       return (await task.result) ? ('compacted' as const) : ('unchanged' as const);
     } catch (error) {
-      if (task.signal.aborted && error === task.signal.reason) return 'cancelled' as const;
+      if (task.signal.aborted) {
+        if (ctx.fiber.signal.aborted)
+          throw new DomainError('unavailable', 'Compaction interrupted', { cause: error });
+        if (error === task.signal.reason || task.snapshot().state === 'cancelled') return 'cancelled' as const;
+      }
       throw error;
     }
   }

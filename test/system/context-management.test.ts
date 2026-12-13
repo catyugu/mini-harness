@@ -586,8 +586,7 @@ test('manual compaction preserves message identities and reports usage without m
   const { body: session } = await request('/sessions', 'POST', {});
   const compact = () => request('/sessions/' + session.id + '/compact', 'POST');
   const small = await compact();
-  assert.equal(small.status, 400);
-  assert.match(small.body.error, /Nothing to compact/);
+  assert.deepEqual(small, { status: 200, body: { outcome: 'unchanged' } });
   const log = app.runtime.ctx.harnessSessions.log(session.id);
   const image = { type: 'image' as const, mimeType: 'image/png', data: 'iVBORw0KGgo=' };
   const { files, original } = prepareInput('', [
@@ -612,7 +611,7 @@ test('manual compaction preserves message identities and reports usage without m
 
   const compacted = await compact();
   assert.equal(compacted.status, 200, JSON.stringify(compacted.body));
-  assert.equal(compacted.body.compacted, true);
+  assert.equal(compacted.body.outcome, 'compacted');
   assert.equal(mock.requests.length, 7);
   const { body: afterStats } = await stats();
   assert.equal(afterStats.steps, 6);
