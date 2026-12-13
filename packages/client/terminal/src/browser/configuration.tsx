@@ -140,3 +140,5 @@ function registerConfiguration(ctx: Context) {
   );
 }
 export default { inject: ['miniSlots', 'miniConfig', 'locale'], apply: registerConfiguration };
+
+export const clientEndpoints = [terminalEndpoints.dialects];
