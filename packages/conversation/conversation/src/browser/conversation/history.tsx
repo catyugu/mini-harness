@@ -524,7 +524,7 @@ export function registerHistory(ctx: Context) {
               );
             return <LiveMarkdown key="partial" useSession={useSession} labels={labels} />;
           };
-          const activeBoundary = isRunning(run) ? rows.findLastIndex((row) => row.type === 'message') : -1;
+          const activeBoundary = isRunning(run) ? rows.reduce((last, row, index) => (row.type === 'message' ? index : last), -1) : -1;
           return rows.map((row, index) => {
             let key = row.type + ':' + row.id;
             if (row.type === 'input') key = 'user:' + row.id;

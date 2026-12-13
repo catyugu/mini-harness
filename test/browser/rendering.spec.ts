@@ -109,7 +109,7 @@ test('keeps record and message-footer occurrences across History re-renders', as
   const record = page.locator('.probe-record');
   const footers = page.locator('.probe-footer');
   await expect(record).toHaveText('record:0');
-  await expect(footers).toHaveCount(2);
+  await expect(footers).toHaveCount(1);
   await expect(footers.first()).toHaveText('footer:0');
   await record.click();
   await footers.first().click();
@@ -129,6 +129,7 @@ test('keeps record and message-footer occurrences across History re-renders', as
   returnTool();
   releaseModel();
   await expect(page.getByText('Probe complete', { exact: true })).toBeVisible();
+  await expect(footers).toHaveCount(2);
   const beforeRename = await probeStats();
   await page.getByRole('button', { name: 'Probe binding', exact: true }).hover();
   await page.getByRole('button', { name: 'Rename Probe binding' }).click();

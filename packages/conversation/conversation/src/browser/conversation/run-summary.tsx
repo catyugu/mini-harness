@@ -17,7 +17,7 @@ function statusLabel(
   if (waitingForUser) return t('waiting');
   if (task?.state === 'queued') return t('queued');
   if (task) {
-    const activity = state?.data?.records.findLast((record) => record.activity)?.activity;
+    const activity = state?.data?.records.filter((record) => record.activity).at(-1)?.activity;
     return activity ? text(activity) : t(isRunning(state?.data?.run) ? 'thinking' : 'working');
   }
   return state?.data?.run ? t(state.data.run.state) : '';
