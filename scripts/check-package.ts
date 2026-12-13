@@ -168,7 +168,7 @@ async function checkPackage() {
       type: 'module',
       version: '0.0.0',
       dependencies: { [name]: tarball },
-      devDependencies: { '@types/node': nodeTypes },
+      devDependencies: { '@types/node': nodeTypes, typescript: '~5.9.3', vite: '7.3.8' },
       overrides: { '@aws-sdk/middleware-websocket': websocketMiddleware },
     };
     await writeFile(join(installed, 'package.json'), JSON.stringify(fixture));
@@ -366,8 +366,7 @@ async function checkPackage() {
     assert.match((await cli('--help')).stdout, /minimal native agent harness/);
     assert.equal((await cli('--version')).stdout.trim(), manifest.version);
     await cp(resolve('docs/examples/task-notes'), plugin, { recursive: true });
-    await execFile(process.execPath, [tsc, '-p', 'tsconfig.json'], { cwd: plugin });
-    await bundleClient(plugin, ['web.tsx']);
+    await npm(['run', 'build'], { cwd: plugin });
     const examples = join(installed, 'plugin-examples');
     await mkdir(examples);
     const runtimeExamples = ['browser-panel', 'run-strategy', 'model-provider', 'workbench'];

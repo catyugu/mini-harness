@@ -116,4 +116,6 @@ export function apply(ctx: Context) {
   });
 }
 
-export const metadata = { browser: { manifest: './browser/manifest.json', entry: 'web.tsx' } };
+export const metadata = {
+  browser: { manifest: 'mini-harness-task-notes/browser-manifest', entry: 'web' },
+};

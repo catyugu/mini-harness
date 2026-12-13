@@ -16,13 +16,13 @@
   },
   "exports": {
     ".": "./plugin.js",
-    "./client": "./browser/manifest.json",
+    "./browser-manifest": "./web-output/manifest.json",
     "./locale/en.json": "./locale/en.json"
   },
   "files": [
     "plugin.js",
     "shared.js",
-    "browser/",
+    "web-output/",
     "locale/"
   ]
 }
