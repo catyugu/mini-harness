@@ -62,7 +62,7 @@ const state = (data: SessionSnapshot): SessionState => ({
   connection: 'connected',
 });
 
-test('streaming updates keep completed groups and do not reread committed message content', () => {
+test('timeline streaming, placement and branch updates retain committed group identity', () => {
   let reads = 0;
   const entries = Array.from({ length: 100 }, (_, index): ViewMessage[] => [
     user('user-' + index),
@@ -110,6 +110,38 @@ test('streaming updates keep completed groups and do not reread committed messag
   const published = timeline.getSnapshot();
   source.set(state({ ...current, partial: current.partial + 'next token' }));
   assert.equal(timeline.getSnapshot(), published, 'text appends do not regroup even the active tail');
+  const record = {
+    type: 'record' as const,
+    id: 'checkpoint',
+    plugin: 'example',
+    instanceId: 'example',
+    kind: 'checkpoint',
+    title: 'Summary',
+    runId: 'active',
+  };
+  const input: InputMessage = {
+    type: 'input',
+    id: 'accepted',
+    timestamp: 2,
+    text: 'Steer',
+    attachments: [],
+    origin: { source: 'user' },
+    state: 'failed',
+    reason: 'Delivery failed',
+  };
+  source.set(state({ ...snapshot([user('first'), record, input]), partial: 'Working' }));
+  renderers.set([{ key: 'example:checkpoint', metadata: { placement: 'standalone' } }]);
+  assert.deepEqual(
+    timeline.getSnapshot().map(({ type }) => type),
+    ['message', 'record', 'turn', 'input'],
+  );
+  assert.equal(timeline.getSnapshot().at(-1), input);
+  renderers.set([]);
+  assert.deepEqual(
+    timeline.getSnapshot().map(({ type }) => type),
+    ['message', 'turn', 'input'],
+  );
+
   source.set(state(snapshot([user('branch')])));
   assert.equal(timeline.getSnapshot().length, 1);
   assert.equal(timeline.getSnapshot()[0]?.id, 'branch');
@@ -131,43 +163,3 @@ test('streaming updates keep completed groups and do not reread committed messag
   assert.equal(renderers.listeners.size, 0);
 });
 
-test('record producers choose standalone placement and accepted input stays a first-class timeline node', () => {
-  const record = {
-    type: 'record' as const,
-    id: 'checkpoint',
-    plugin: 'example',
-    instanceId: 'example',
-    kind: 'checkpoint',
-    title: 'Summary',
-    runId: 'active',
-  };
-  const input: InputMessage = {
-    type: 'input',
-    id: 'accepted',
-    timestamp: 2,
-    text: 'Steer',
-    attachments: [],
-    origin: { source: 'user' },
-    state: 'failed',
-    reason: 'Delivery failed',
-  };
-  const source = observable<Readonly<SessionState> | undefined>(
-    state({ ...snapshot([user('first'), record, input]), partial: 'Working' }),
-  );
-  const renderers = observable<readonly { key: string; metadata?: RecordPlacement }[]>([
-    { key: 'example:checkpoint', metadata: { placement: 'standalone' } },
-  ]);
-  const owner = new AbortController();
-  const timeline = createTimeline(source, renderers, owner.signal);
-  assert.deepEqual(
-    timeline.getSnapshot().map(({ type }) => type),
-    ['message', 'record', 'turn', 'input'],
-  );
-  assert.equal(timeline.getSnapshot().at(-1), input);
-  renderers.set([]);
-  assert.deepEqual(
-    timeline.getSnapshot().map(({ type }) => type),
-    ['message', 'turn', 'input'],
-  );
-  owner.abort();
-});

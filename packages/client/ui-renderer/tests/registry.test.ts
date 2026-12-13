@@ -51,27 +51,6 @@ test('declaration injection installs for each owner lifetime and follows its cal
   await ctx.fiber.dispose();
 });
 
-test('single cells reject equal priorities and restore a shadowed contribution', async () => {
-  const ctx = setup();
-  const slots = ctx.miniSlots;
-  const outlet = slots.declare('app.root', 'single', 'root');
-  slots.register({ name: 'app.root', key: 'default' }, ViewA);
-  const first = outlet.getSnapshot()[0]!;
-  assert.throws(() => slots.declare('app.root', 'single', 'root'), /Duplicate slot owner/);
-  assert.throws(
-    () => slots.register({ name: 'app.root', key: 'other' }, ViewC),
-    /Conflicting contribution priority/,
-  );
-  assert.equal(outlet.getSnapshot()[0], first);
-  const restore = slots.register({ name: 'app.root', key: 'replacement', priority: -1 }, ViewB);
-  assert.equal(outlet.getSnapshot()[0]?.View, ViewB);
-  assert.ok(first.signal.aborted);
-  restore();
-  assert.equal(outlet.getSnapshot()[0]?.View, ViewA);
-  assert.notEqual(outlet.getSnapshot()[0], first);
-  await ctx.fiber.dispose();
-});
-
 test('ledger mutations revoke only replaced instances and preserve unaffected snapshot identity', async () => {
   const ctx = setup();
   const slots = ctx.miniSlots;
@@ -95,14 +74,18 @@ test('ledger mutations revoke only replaced instances and preserve unaffected sn
   await ctx.fiber.dispose();
 });
 
-test('a declaration owns and recursively removes every descendant contribution', async () => {
+test('single-cell replacement and removal revoke descendants and restore only the shadowed declaration', async () => {
   const ctx = setup();
   const slots = ctx.miniSlots;
-  slots.declare('app.root', 'single', 'root');
+  const outlet = slots.declare('app.root', 'single', 'root');
   const removeParent = slots.register(
-    { name: 'app.root', children: { 'settings.section': { kind: 'list', scope: 'root' } } },
+    { name: 'app.root', key: 'default', children: { 'settings.section': { kind: 'list', scope: 'root' } } },
     ViewA,
   );
+  const first = outlet.getSnapshot()[0]!;
+  assert.throws(() => slots.declare('app.root', 'single', 'root'), /Duplicate slot owner/);
+  assert.throws(() => slots.register({ name: 'app.root', key: 'other' }, ViewC), /Conflicting contribution priority/);
+  assert.equal(outlet.getSnapshot()[0], first);
   slots.register(
     {
       name: 'settings.section',
@@ -125,6 +108,12 @@ test('a declaration owns and recursively removes every descendant contribution',
       ),
     /Duplicate slot owner/,
   );
+  const restore = slots.register({ name: 'app.root', key: 'replacement', priority: -1 }, ViewB);
+  assert.equal(outlet.getSnapshot()[0]?.View, ViewB);
+  assert.ok(first.signal.aborted);
+  restore();
+  assert.equal(outlet.getSnapshot()[0]?.View, ViewA);
+  assert.notEqual(outlet.getSnapshot()[0], first);
   removeParent();
   assert.ok(descendant.signal.aborted);
   assert.equal(slots.outlet('settings.section').kind, undefined);

@@ -69,7 +69,7 @@ test('disposing an owner cancels a queued invalidation before its fetch begins',
   assert.equal(calls, 0);
 });
 
-test('accepted command results survive an older catalog request and admission does not wait for that read', async () => {
+test('accepted command results fence stale refreshes and drain refreshes requested during publication', async () => {
   let complete: (rows: string[]) => void = () => {};
   let held = false;
   let authoritative = ['accepted'];
@@ -82,7 +82,7 @@ test('accepted command results survive an older catalog request and admission do
           })
         : authoritative,
     {
-      fetch: async () => [],
+      fetch: async (ids) => ids,
       merge: (current, updated, ids) => [...current.filter((id) => !ids.has(id)), ...updated],
     },
   );
@@ -100,13 +100,6 @@ test('accepted command results survive an older catalog request and admission do
   await stale;
   assert.deepEqual(store.getSnapshot(), authoritative);
   assert.deepEqual(published, [authoritative], 'the stale read never replaces the accepted result');
-});
-
-test('refresh requests during and immediately after publication are drained', async () => {
-  const store = new RemoteStore(new AbortController().signal, async () => ['first'], {
-    fetch: async (ids) => ids,
-    merge: (current, updated, ids) => [...current.filter((id) => !ids.has(id)), ...updated],
-  });
   let followUp: Promise<void> | undefined;
   store.subscribe(() => {
     const rows = store.getSnapshot();
@@ -117,9 +110,10 @@ test('refresh requests during and immediately after publication are drained', as
       });
     }
   });
+  authoritative = ['accepted', 'new-session', 'refreshed'];
   await store.refresh();
   await followUp;
-  assert.deepEqual(store.getSnapshot(), ['first', 'second', 'third']);
+  assert.deepEqual(store.getSnapshot(), ['accepted', 'new-session', 'refreshed', 'second', 'third']);
 });
 
 test('concurrent browser snapshots reconcile configuration and plugin lifetimes in order', async () => {
