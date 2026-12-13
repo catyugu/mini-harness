@@ -536,13 +536,9 @@ async function checkPackage() {
       }
     `,
     );
-    await execFile(
-      process.execPath,
-      [tsc, ...strict, '--noEmit', '--jsx', 'react-jsx', 'web.tsx'],
-      {
-        cwd: consumerDirectory,
-      },
-    );
+    await execFile(process.execPath, [tsc, ...strict, '--noEmit', '--jsx', 'react-jsx', 'web.tsx'], {
+      cwd: consumerDirectory,
+    });
     await bundleClient(consumerDirectory, { web: './web.tsx', probe: './probe-consumer.ts' });
     const consumerPack = parseNpmPackResult(
       (await npm(['pack', '--json', '--pack-destination', work], { cwd: consumerDirectory })).stdout,
