@@ -100,7 +100,8 @@ function setup(ctx: Context) {
       if (task.signal.aborted) {
         if (ctx.fiber.signal.aborted)
           throw new DomainError('unavailable', 'Compaction interrupted', { cause: error });
-        if (error === task.signal.reason || task.snapshot().state === 'cancelled') return 'cancelled' as const;
+        if (error === task.signal.reason || task.snapshot().state === 'cancelled')
+          return 'cancelled' as const;
       }
       throw error;
     }
