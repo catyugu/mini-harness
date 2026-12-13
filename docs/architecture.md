@@ -103,7 +103,7 @@ Sessions drives deterministic domain projections from its branch-aware log/index
 | Child creation, cooperation, concurrency and initial Run notices             | Subagents                     |
 | Context preparation policy, token meter and derived usage statistics         | Context Management            |
 | Tool registrations and invocation contract                                   | Tools                         |
-| Pi provider configuration and independent contribution generations          | Pi plugin instance            |
+| Pi provider configuration and independent contribution generations           | Pi plugin instance            |
 | Provider credentials                                                         | Credential document           |
 | Native provider templates and protocol execution                             | Pi adapter                    |
 | Recent application model                                                     | Model preference              |
