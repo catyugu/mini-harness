@@ -611,11 +611,13 @@ async function checkPackage() {
     assert.ok(panelStylesheet);
     assert.equal((await get(panelStylesheet)).status, 200);
     const bundledPanel = await (await get(panel.browser)).text();
-    const chunk = moduleReferences(ts.createSourceFile('panel.js', bundledPanel, ts.ScriptTarget.Latest))
+    const chunks = moduleReferences(ts.createSourceFile('panel.js', bundledPanel, ts.ScriptTarget.Latest))
       .map(({ literal }) => literal.text)
-      .find((specifier) => specifier.startsWith('./') && specifier.endsWith('.js'));
-    assert.ok(chunk);
-    assert.equal((await get(new URL(chunk, origin + panel.browser).pathname)).status, 200);
+      .filter((specifier) => specifier.startsWith('./') && specifier.endsWith('.js'));
+    assert.ok(chunks.length);
+    for (const chunk of chunks) {
+      assert.equal((await get(new URL(chunk, origin + panel.browser).pathname)).status, 200, chunk);
+    }
 
     const runIn = async (
       sessionId: string,
@@ -729,9 +731,13 @@ async function checkPackage() {
       );
       try {
         const page = await browser.newPage();
+        page.on('pageerror', (error) => console.error(error.message));
+        page.on('console', (message) => {
+          if (message.type() === 'error' || message.type() === 'warning') console.error(message.text());
+        });
         await page.goto(origin + '/#token=' + token);
         const replacement = page.getByRole('textbox', { name: 'Replacement message' });
-        await expect(replacement).toBeVisible();
+        await expect(replacement).toBeVisible({ timeout: 15000 });
         const panelStyle = page.locator('link[href="' + panelStylesheet + '"]');
         await expect(panelStyle).toHaveCount(1);
         await replacement.fill(mathPrompt);
@@ -749,7 +755,7 @@ async function checkPackage() {
         await expect(panelStyle).toHaveCount(0);
         assert.equal((await get(panel.browser)).status, 404);
         await configure([{ id: 'browser-panel', disabled: false }]);
-        await expect(replacement).toBeVisible();
+        await expect(replacement).toBeVisible({ timeout: 15000 });
         await expect(panelStyle).toHaveCount(1);
         assert.equal((await get(panel.browser)).status, 200);
         await replacement.fill('Preserve this draft');

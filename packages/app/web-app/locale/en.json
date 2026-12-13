@@ -23,6 +23,10 @@
     "@catyugu/mini-harness/web-app/session-helper": {
       "title": "Session helper",
       "description": "Copy messages, revise input and fork conversation history"
+    },
+    "@catyugu/mini-harness/web-app/frontend": {
+      "title": "Frontend contribution",
+      "description": "Mount an independent browser contribution from a published Vite manifest."
     }
   }
 }
