@@ -133,7 +133,10 @@ export class RouteRegistry implements RoutePort {
 
   available() {
     if (this.admission.signal.aborted) return [];
-    return [...this.routes].filter(([, route]) => !route.lifetime.aborted).map(([key]) => key).sort();
+    return [...this.routes]
+      .filter(([, route]) => !route.lifetime.aborted)
+      .map(([key]) => key)
+      .sort();
   }
 
   seal() {

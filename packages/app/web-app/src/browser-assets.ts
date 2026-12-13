@@ -264,7 +264,11 @@ export function browserPublication(ctx: Context, build: ReturnType<typeof browse
       errors.push([id, error instanceof Error ? error.message : String(error)]);
     }
   }
-  const bootstrap: BrowserBootstrap = { ui, routes: ctx.harnessRoutes.available(), settings: Object.fromEntries(settings) };
+  const bootstrap: BrowserBootstrap = {
+    ui,
+    routes: ctx.harnessRoutes.available(),
+    settings: Object.fromEntries(settings),
+  };
   if (errors.length) bootstrap.errors = Object.fromEntries(errors);
   const assets = new Map<string, PublishedAsset>();
   for (const {

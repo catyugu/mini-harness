@@ -4,7 +4,13 @@ import { writeClientFixture, installClientFixture } from '../support/plugin-fixt
 import { expect } from '@playwright/test';
 import { mkdirSync, writeFileSync, cpSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { addWebProfileEntries, browserTest as test, settingsSection, openApp, patchSettings } from '../support/browser.ts';
+import {
+  addWebProfileEntries,
+  browserTest as test,
+  settingsSection,
+  openApp,
+  patchSettings,
+} from '../support/browser.ts';
 
 test('typed Transport communicates without loading the UI graph', async ({ page, launch }) => {
   const { host } = await launch();
@@ -470,7 +476,10 @@ test('inactive pages unmount and discard form edits while Composer retains its a
   await expect(page.locator('[data-plugin-status]')).toHaveText('');
 });
 
-test('independent frontend waits for its typed routes and accepts a replacement provider', async ({ page, launch }) => {
+test('independent frontend waits for its typed routes and accepts a replacement provider', async ({
+  page,
+  launch,
+}) => {
   const { host } = await launch({
     prepare(paths) {
       const folder = join(paths.plugins, 'alternate-files');
