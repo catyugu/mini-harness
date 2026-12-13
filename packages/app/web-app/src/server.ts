@@ -79,14 +79,19 @@ function openAsset(path: string, published?: PublishedAsset) {
   }
 }
 
-export function webServer(ctx: Context, token: () => string, shutdown: () => void) {
+export function webServer(
+  ctx: Context,
+  token: () => string,
+  shutdown: () => void,
+  libraries: readonly string[] = [],
+) {
   const routes = ctx.harnessRoutes;
   routes.register(shutdownEndpoint, (_, { response }) => {
     response.once('finish', shutdown);
     return { pid: process.pid };
   });
   const upgrades = ctx.harnessUpgrades;
-  const build = browserBuild();
+  const build = browserBuild(libraries, ctx.fiber.entry?.options.source);
   const importMap = JSON.stringify({ imports: build.imports });
   const sharedStyles = [...build.styles]
     .map((url) => '<link data-shell-style rel="stylesheet" href="' + url + '">')

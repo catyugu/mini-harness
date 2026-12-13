@@ -1,8 +1,9 @@
 import { Type, Check } from '@mini-harness/transport/endpoint';
 import { createHash } from 'node:crypto';
 import { lstatSync, readFileSync, realpathSync, type Stats } from 'node:fs';
-import { dirname, extname, join, relative } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { dirname, extname, join, relative, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { findPackageJSON } from 'node:module';
 import { resolveModule } from '@mini-harness/platform/modules';
 import type { BrowserBootstrap } from '@mini-harness/transport/client-bootstrap';
 import type { Context } from '@catyugu/mini-harness/cordis';
@@ -126,23 +127,85 @@ function readBuild(path: string) {
   return { entry, entries, output };
 }
 
-export function browserBuild() {
+function packageManifest(path: string) {
+  const file = findPackageJSON(pathToFileURL(path));
+  if (!file) throw new Error('Browser resource has no owning package: ' + path);
+  return {
+    file: realpathSync(file),
+    manifest: JSON.parse(readFileSync(file, 'utf8')) as {
+      name: string;
+      exports?: Record<string, string | { browser?: string }>;
+      dependencies?: Record<string, string>;
+      peerDependencies?: Record<string, string>;
+    },
+  };
+}
+
+export function browserBuild(libraries: readonly string[] = [], source?: string) {
   const path = fileURLToPath(import.meta.resolve('@catyugu/mini-harness/web-app/manifest'));
-  const build = readBuild(path);
-  const packageFile = import.meta.resolve('@catyugu/mini-harness/package.json');
-  const manifest = JSON.parse(readFileSync(fileURLToPath(packageFile), 'utf8'));
+  const shell = readBuild(path);
+  const builds = new Map([[path, shell]]);
   const imports = new Map<string, string>();
   const styles = new Set<string>();
-  for (const [name, entry] of build.entries) {
-    if (name === entry) continue;
-    if (name.startsWith(manifest.name + '/')) {
-      if (!manifest.exports['.' + name.slice(manifest.name.length)]?.browser) continue;
-    }
-    const asset = build.entry(name);
+  const providers = new Map<string, string>();
+
+  function publish(name: string, asset: ReturnType<typeof shell.entry>) {
+    const existing = imports.get(name);
+    if (existing !== undefined && existing !== asset.browser)
+      throw new Error('Conflicting browser module providers: ' + name);
     imports.set(name, asset.browser);
     for (const style of asset.styles) styles.add(style);
   }
-  return { path, build, styles, imports: Object.fromEntries(imports) };
+
+  function publishExports(path: string, build: typeof shell) {
+    const { file, manifest } = packageManifest(path);
+    let count = 0;
+    for (const [key, target] of Object.entries(manifest.exports ?? {})) {
+      if (typeof target !== 'object' || typeof target.browser !== 'string') continue;
+      const name = manifest.name + key.slice(1);
+      if (!build.entries.has(name)) continue;
+      const asset = build.entry(name);
+      const published = build.output.files.get(asset.browser.slice(build.output.prefix.length));
+      if (resolve(dirname(file), target.browser) !== published?.path)
+        throw new Error('Browser export does not match its Vite entry: ' + name);
+      const previous = providers.get(manifest.name);
+      if (previous !== undefined && previous !== file)
+        throw new Error('Conflicting browser package providers: ' + manifest.name);
+      providers.set(manifest.name, file);
+      publish(name, asset);
+      count++;
+    }
+    if (!count) throw new Error('No public browser exports in Vite manifest: ' + path);
+    return manifest.name;
+  }
+
+  const packageName = publishExports(path, shell);
+  // React and its entry points are shell-owned dependencies, not feature exports.
+  for (const [name, key] of shell.entries) {
+    if (name !== key && !name.startsWith(packageName + '/')) publish(name, shell.entry(name));
+  }
+  for (const address of libraries) {
+    const path = fileURLToPath(resolveModule(address, source));
+    if (builds.has(path)) continue;
+    const build = readBuild(path);
+    publishExports(path, build);
+    builds.set(path, build);
+  }
+
+  function checkDependencies(path: string) {
+    const { file, manifest } = packageManifest(path);
+    for (const [name, provider] of providers) {
+      if (manifest.name === name) {
+        if (file !== provider) throw new Error('Conflicting browser package providers: ' + name);
+      } else if (manifest.dependencies?.[name] || manifest.peerDependencies?.[name]) {
+        const dependency = findPackageJSON(name, pathToFileURL(file));
+        if (!dependency || realpathSync(dependency) !== provider)
+          throw new Error('Browser dependency resolves to a different package: ' + name);
+      }
+    }
+  }
+  for (const path of builds.keys()) checkDependencies(path);
+  return { builds, styles, imports: Object.fromEntries(imports), checkDependencies };
 }
 
 function record(value: unknown): Record<string, unknown> {
@@ -156,7 +219,7 @@ const clientEndpointsSchema = Type.Array(Type.Object({ method: Type.String(), pa
 export function browserPublication(ctx: Context, build: ReturnType<typeof browserBuild>) {
   const ui: BrowserBootstrap['ui'] = [];
   const errors: [string, string][] = [];
-  const builds = new Map([[build.path, build.build]]);
+  const builds = new Map(build.builds);
   const settings = new Map<string, BrowserBootstrap['settings'][string]>();
   for (const { id, declaration } of profileEntries(ctx.harnessProfile.settings.plugins)) {
     const entry = ctx.harnessLoader.get(id);
@@ -189,6 +252,7 @@ export function browserPublication(ctx: Context, build: ReturnType<typeof browse
         contribution || !entry.module.url ? entry.options.source : fileURLToPath(entry.module.url);
       const path = fileURLToPath(resolveModule(browser.manifest, source));
       const output = builds.get(path) ?? readBuild(path);
+      if (!builds.has(path)) build.checkDependencies(path);
       ui.push({ id, ...output.entry(browser.entry) });
       builds.set(path, output);
     } catch (error) {
