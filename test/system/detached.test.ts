@@ -26,8 +26,7 @@ test('--detached starts an independent, accessible server', { timeout: 50000 }, 
   mkdirSync(home, { mode: 0o700 });
   await assert.rejects(command('status'), { code: 1, stdout: 'mini-harness is not running\n' });
   const args = ['--cwd', cwd, '--detached', '--port', '0'];
-  const start = (...extra: string[]) =>
-    withStartupDiagnostics(home, () => command(...args, ...extra));
+  const start = (...extra: string[]) => withStartupDiagnostics(home, () => command(...args, ...extra));
   const { stdout } = await start();
   const pid = /started independently \(PID (\d+)\)/.exec(stdout)?.[1];
   assert.ok(pid);

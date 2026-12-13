@@ -78,10 +78,7 @@ const plugin: Plugin.Object = {
         return;
       }
       const port = values.port === undefined ? config.port : Number(values.port);
-      if (
-        (values.port !== undefined && !/^\d+$/.test(values.port)) ||
-        !Check(schema.properties.port, port)
-      )
+      if ((values.port !== undefined && !/^\d+$/.test(values.port)) || !Check(schema.properties.port, port))
         throw new Error('Invalid port');
       const background = values.detached && process.env.MINI_HARNESS_WEB_BACKGROUND === '1';
       if (background) delete process.env.MINI_HARNESS_WEB_BACKGROUND;

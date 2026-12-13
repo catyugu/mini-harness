@@ -89,7 +89,10 @@ export async function withStartupDiagnostics<T>(home: string, start: () => Promi
         log = log
           .replace(/\b[a-f0-9]{64}\b/gi, '[redacted]')
           .replace(/\bBearer\s+[^\s"'\\]+/gi, 'Bearer [redacted]')
-          .replace(/((?:token|secret|password|credential|api[_-]?key|authorization)["']?\s*[:=]\s*["']?)[^\s"'&,}]+/gi, '$1[redacted]')
+          .replace(
+            /((?:token|secret|password|credential|api[_-]?key|authorization)["']?\s*[:=]\s*["']?)[^\s"'&,}]+/gi,
+            '$1[redacted]',
+          )
           .replace(/(https?:\/\/)[^\s/@]+:[^\s/@]+@/gi, '$1[redacted]@');
         if (log.trim()) console.error('Detached child startup log:', log);
       }
