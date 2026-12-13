@@ -81,19 +81,7 @@ test('only writable recovery removes an incomplete tail after validating the pre
   assert.deepEqual(persistence.readHistory(session), [first, second]);
 });
 
-test('older log versions are rejected before recovery can modify the file', (t) => {
-  const { paths, file, session, open } = fixture(t);
-  open().close();
-  const old =
-    JSON.stringify({ type: 'session', version: 2, id: session.id, createdAt: session.createdAt }) +
-    '\n{"unfinished"';
-  writeFileSync(file, old);
-  const restored = new SessionFS(paths);
-  assert.throws(() => restored.recoverHistory(session, () => {}), /Unsupported session log version/);
-  assert.equal(readFileSync(file, 'utf8'), old);
-});
-
-test('complete corrupt records and checksum changes fail closed', (t) => {
+test('unsupported versions, corrupt records and checksum changes fail closed', (t) => {
   const { paths, file, session, open } = fixture(t);
   const writer = open();
   writer.append(first);
@@ -105,6 +93,12 @@ test('complete corrupt records and checksum changes fail closed', (t) => {
     assert.throws(() => restored.recoverHistory(session, () => {}), /Corrupt session log checksum/);
     assert.equal(readFileSync(file, 'utf8'), text);
   }
+  const old =
+    JSON.stringify({ type: 'session', version: 2, id: session.id, createdAt: session.createdAt }) +
+    '\n{"unfinished"';
+  writeFileSync(file, old);
+  assert.throws(() => new SessionFS(paths).recoverHistory(session, () => {}), /Unsupported session log version/);
+  assert.equal(readFileSync(file, 'utf8'), old);
 });
 
 test('recovery rejects each truncation of the acknowledged prefix', (t) => {

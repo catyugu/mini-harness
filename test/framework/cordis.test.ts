@@ -87,17 +87,21 @@ test('each Cordis activation aborts and drains owned calls before releasing effe
   await fiber.dispose();
 });
 
-test('EntryTree distinguishes configuration, dependency changes and failed setup', async () => {
+test('EntryTree reconciles configuration and dependencies, rejecting and rolling back failed candidates', async () => {
   const context = new Context();
   let starts = 0;
-  const tree = new EntryTree(context, () => ({
-    plugin: {
+  const reason = new Error('cannot import plugin');
+  const tree = new EntryTree(context, ({ name }) => {
+    if (name === 'missing') throw reason;
+    return {
+      plugin: {
       apply(_ctx: Context, config: Record<string, unknown>) {
         starts++;
         if (config.fail) throw new Error('rejected config');
       },
-    },
-  }));
+      },
+    };
+  });
   const entry = { id: 'test', name: 'test', config: { a: 1, b: 2 } };
   await tree.update([entry]);
   await assert.rejects(tree.update([entry, entry]), /Duplicate loader entry ID/);
@@ -108,6 +112,13 @@ test('EntryTree distinguishes configuration, dependency changes and failed setup
   const failed = await tree.update([{ ...entry, config: { fail: true } }]);
   assert.match(String(failed.get(entry.id)), /rejected config/);
   assert.equal((await tree.update([entry])).size, 0);
+  assert.equal(tree.get(entry.id)?.active, true);
+  const previous = tree.get(entry.id)?.options;
+  await assert.rejects(
+    tree.update([{ ...entry, name: 'missing' }], () => assert.fail('A failed import cannot commit')),
+    (error) => error instanceof EntryUpdateError && error.entryId === entry.id && error.cause === reason,
+  );
+  assert.equal(tree.get(entry.id)?.options, previous);
   assert.equal(tree.get(entry.id)?.active, true);
   await tree.close();
   await assert.rejects(tree.update([entry]), /closed/);
@@ -211,27 +222,6 @@ test('EntryTree waits for an import and the lifecycle work it starts', async () 
   assert.equal(settled, false);
   finishApply();
   await Promise.all([update, settlement]);
-  await tree.close();
-});
-
-test('EntryTree classifies failed candidates and restores the previous entry', async () => {
-  const reason = new Error('cannot import plugin');
-  const tree = new EntryTree(new Context(), ({ name }) => {
-    if (name === 'missing') throw reason;
-    return { plugin: () => {} };
-  });
-  const previous = { id: 'test', name: 'available' };
-  await tree.update([previous]);
-  const hooks: string[] = [];
-  await assert.rejects(
-    tree.update([{ ...previous, name: 'missing' }], () => {
-      hooks.push('commit');
-    }),
-    (error) => error instanceof EntryUpdateError && error.entryId === previous.id && error.cause === reason,
-  );
-  assert.deepEqual(hooks, []);
-  assert.equal(tree.get(previous.id)?.options, previous);
-  assert.equal(tree.get(previous.id)?.active, true);
   await tree.close();
 });
 

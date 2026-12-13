@@ -131,40 +131,7 @@ test('Approval can be disabled and re-enabled independently of Terminal', async 
   assert.equal((await opening).state, 'denied');
 });
 
-test('read-only ancestry hides Shell even for a child with automatic approval', async (t) => {
-  const { app, mock } = await fixture(t);
-  const ctx = app.runtime.ctx;
-  const { id } = await ctx.harnessSessions.create();
-  const child = await ctx.harnessSessions.create({ ownerId: id });
-  ctx.harnessConversationPermissions.set(id, 'readOnly');
-  ctx.harnessApprovals.setMode(child.id, 'automatic');
-  await sendRun(ctx, child.id, 'Inspect available tools');
-  const tools = JSON.stringify(mock.requests.at(-1)?.tools ?? []);
-  assert.match(tools, /"name":"read"/);
-  assert.doesNotMatch(tools, /"name":"(?:shell|terminal_open|write)"/);
-});
-
-test('PowerShell progress records never reach the agent as command output', { timeout: 30000 }, async (t) => {
-  const { app, request } = await fixture(t);
-  const ctx = app.runtime.ctx;
-  const { id } = await ctx.harnessSessions.create();
-  ctx.harnessApprovals.setMode(id, 'automatic');
-  const shell = tool(ctx, id, 'shell');
-  const dialect = (await shellCatalog(request)).find(
-    ({ id: name, executable }) => (name === 'pwsh' || name === 'powershell') && executable,
-  );
-  if (!dialect) return t.skip('PowerShell is unavailable on this host');
-  const output = await runTool(shell, 'progress-records', {
-    shell: dialect.id,
-    command:
-      '1..3 | ForEach-Object { Write-Progress -Activity Working -PercentComplete ($_ * 30) }; "plain output"',
-  });
-  assert.equal(output.state, 'finished', JSON.stringify(output.content));
-  assert.doesNotMatch(JSON.stringify(output.content), /CLIXML|<Objs /);
-  assert.match(toolJson(output).stdout, /plain output/);
-});
-
-test('Shell delivers XML and HTML payloads unchanged', { timeout: 30000 }, async (t) => {
+test('Shell suppresses PowerShell progress records but delivers XML and HTML payloads unchanged', { timeout: 30000 }, async (t) => {
   const { app, request } = await fixture(t);
   const ctx = app.runtime.ctx;
   const { id } = await ctx.harnessSessions.create();
@@ -184,10 +151,12 @@ test('Shell delivers XML and HTML payloads unchanged', { timeout: 30000 }, async
   const output = powerShell
     ? await runTool(shell, 'html-document', {
         shell: powerShell.id,
-        command: 'Get-Content -Raw page.html',
+        command:
+          '1..3 | ForEach-Object { Write-Progress -Activity Working -PercentComplete ($_ * 30) }; Get-Content -Raw page.html',
       })
     : await runTool(shell, 'html-document', { command: 'cat page.html' });
   assert.equal(output.state, 'finished', JSON.stringify(output.content));
+  assert.doesNotMatch(JSON.stringify(output.content), /CLIXML|<Objs /);
   assert.equal(toolJson(output).stdout.trimEnd(), document);
 });
 

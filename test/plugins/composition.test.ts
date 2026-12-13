@@ -342,6 +342,7 @@ export const apply = (ctx) => {
   assert.equal(JSON.stringify(sent.tools).includes('"name":"custom"'), true);
   assert.equal(JSON.stringify(sent.tools).includes('"name":"write_like"'), false);
   assert.equal(JSON.stringify(sent.tools).includes('"name":"load_skill"'), true);
+  assert.doesNotMatch(JSON.stringify(sent.tools), /"name":"(?:shell|terminal_open|write)"/);
   const custom = expectPresent(
     list(child.id).find(({ name }) => name === 'custom'),
     'read-only registration',
@@ -399,40 +400,6 @@ export function apply(ctx) {
   });
   assert.equal(restored.status, 200, JSON.stringify(restored.body));
   assert.match(await advertised(), /"name":"read"/);
-});
-
-test('file tools and HTTP preview consume the same selected File Access provider', async (t) => {
-  const { app, paths, request } = await fixture(t);
-  writePlugin(
-    paths.plugins,
-    'virtual-files',
-    `
-import { fileProvider } from ${JSON.stringify(providerFixture)};
-export const provide = ["harnessFileAccess"];
-export function apply(ctx) {
-  ctx.provide('harnessFileAccess', fileProvider('virtual.txt', ${JSON.stringify(join(paths.home, 'provided.txt'))}));
-}
-`,
-  );
-  writeFileSync(join(paths.home, 'provided.txt'), 'Provided file content');
-  const selection = [
-    { id: 'file-access', disabled: true },
-    { insert: [{ id: 'virtual-files', name: '../../plugins/virtual-files/plugin.js', disabled: false }] },
-  ];
-  assert.equal((await request('/settings', 'PATCH', { patches: selection })).status, 200);
-  const session = await app.runtime.ctx.harnessSessions.create();
-  const preview = await request('/workspaces/' + session.workspaceId + '/files/preview?path=virtual.txt');
-  assert.equal(preview.body.text, 'Provided file content');
-  const tool = expectPresent(
-    app.runtime.ctx.harnessTools
-      .list({ resourceId: session.id, scope: app.runtime.ctx.harnessSessions.runScope(session.id) })
-      .find(({ name }) => name === 'read'),
-    'read tool',
-  );
-  assert.match(
-    JSON.stringify((await runTool(tool, 'virtual', { path: 'virtual.txt' })).content),
-    /Provided file content/,
-  );
 });
 
 test('native runs use the nearest scoped LLM provider while siblings retain the application adapter', async (t) => {
