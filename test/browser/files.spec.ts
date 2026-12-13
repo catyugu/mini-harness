@@ -112,7 +112,9 @@ test('workspace previews follow relative links and restore canonical tabs', asyn
   await expect.poll(() => linkIcon.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
   const textAsset = await page.request.get(await linkIcon.evaluate((img: HTMLImageElement) => img.src));
   expect(textAsset.ok()).toBe(true);
-  expect(await textAsset.body()).toEqual(readFileSync('packages/client/ui-primitives/public/file-icons/text.svg'));
+  expect(await textAsset.body()).toEqual(
+    readFileSync('packages/client/ui-primitives/public/file-icons/text.svg'),
+  );
   await sibling.click();
   const detail = panel.getByRole('tabpanel', { name: 'detail file.txt' });
   await expect(detail.getByText('Preview shows the first 512 KiB.')).toBeVisible();

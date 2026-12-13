@@ -1241,7 +1241,9 @@ Below display math`,
   const textIcon = await artworks[0]!.evaluate((img) => (img as HTMLImageElement).src);
   const textAsset = await page.request.get(textIcon);
   expect(textAsset.ok()).toBe(true);
-  expect(await textAsset.body()).toEqual(readFileSync('packages/client/ui-primitives/public/file-icons/text.svg'));
+  expect(await textAsset.body()).toEqual(
+    readFileSync('packages/client/ui-primitives/public/file-icons/text.svg'),
+  );
   for (const artwork of artworks) {
     await expect(artwork).toHaveAttribute('data-file-type-icon', '');
     await expect(artwork).toHaveAttribute('src', textIcon);

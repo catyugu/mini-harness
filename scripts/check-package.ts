@@ -813,7 +813,9 @@ export default { ...config, build: { ...config.build, outDir: 'relocated/web' } 
         await expect(proofFile).toBeVisible();
         await expect(proofFile).toHaveCSS('display', 'flex');
         const artwork = proofFile.locator('img[data-file-type-icon]');
-        await expect.poll(() => artwork.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+        await expect
+          .poll(() => artwork.evaluate((img: HTMLImageElement) => img.naturalWidth))
+          .toBeGreaterThan(0);
         const icon = await page.request.get(await artwork.evaluate((img: HTMLImageElement) => img.src));
         assert.equal(icon.status(), 200);
         assert.deepEqual(
