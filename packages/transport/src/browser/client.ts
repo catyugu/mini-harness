@@ -123,7 +123,7 @@ declare module '@catyugu/mini-harness/cordis' {
 }
 
 export type RemoteService<E extends RemoteEndpoints> = {
-  [K in keyof E]: (input: InputOf<E[K]>, signal?: AbortSignal) => Promise<OutputOf<E[K]>>;
+  -readonly [K in keyof E]: (input: InputOf<E[K]>, signal?: AbortSignal) => Promise<OutputOf<E[K]>>;
 };
 
 /** Bind the locally imported contract to the injected provider and caller activation. */
@@ -131,15 +131,16 @@ export function remoteService<E extends RemoteEndpoints>(
   ctx: Context,
   contract: RemoteContract<E>,
 ): RemoteService<E> {
-  const lease = ctx[contract.key];
+  const lease = ctx[contract.key]!;
   const lifetime = AbortSignal.any([ctx.fiber.signal, lease.signal]);
-  return Object.fromEntries(
-    Object.entries(contract.endpoints).map(([name, endpoint]) => [
-      name,
-      (input: InputOf<typeof endpoint>, signal?: AbortSignal) =>
-        call(endpoint, input, signal ? AbortSignal.any([lifetime, signal]) : lifetime, lease.provider),
-    ]),
-  ) as RemoteService<E>;
+  const service = {} as RemoteService<E>;
+  function bind<K extends keyof E & string>(name: K) {
+    const endpoint = contract.endpoints[name]!;
+    service[name] = (input, signal) =>
+      call(endpoint, input, signal ? AbortSignal.any([lifetime, signal]) : lifetime, lease.provider);
+  }
+  for (const name of Object.keys(contract.endpoints) as (keyof E & string)[]) bind(name);
+  return service;
 }
 
 /** Reconcile a derived projection using ordinary Cordis provider Fibers. */
@@ -147,6 +148,7 @@ export function remoteServices(ctx: Context) {
   const active = new Map<string, { provider: string; fiber: Fiber }>();
   return async (providers: readonly RemoteProvider[]) => {
     const next = new Map(providers.map(({ key, provider }) => [key, provider]));
+    if (next.size !== providers.length) throw new Error('Duplicate remote provider');
     const removing: Promise<void>[] = [];
     for (const [key, current] of active) {
       if (next.get(key) === current.provider) continue;

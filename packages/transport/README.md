@@ -52,6 +52,12 @@ Features own the corresponding snapshot routes. Transport registers and streams 
 
 See [Host](../app/host/README.md), [Platform](../platform/README.md), [security](../../SECURITY.md), and the [transport subsystem](../../docs/subsystems/transport.md).
 
+## Remote capability projection
+
+`defineRemoteService(name, endpoints)` combines an explicit versioned semantic name and the canonical wire definitions into one exact dependency key. A different or partial contract cannot satisfy the same injection. `harnessRoutes.expose(contract, handlers)` validates the complete handler set and installs all routes in one Fiber-owned registration. The registry derives service availability directly from live route records. A new activation receives a new provider token; typed calls carry that token in an HTTP header so a stale handle cannot invoke a replacement. The token is not a credential.
+
+The Client projects the authenticated snapshot into ordinary Cordis providers. `remoteService(ctx, contract)` constructs typed caller-bound methods from the locally imported definition, combining request, caller and provider signals. Provider replacement or connection loss retires the corresponding Fiber. There is no import registry, route gate or generated stub. See [Plugin packaging](../../docs/plugins.md#browser-entries) for authoring.
+
 ## Client boundary
 
 Import `setCredential`, `api`, `call`, `remoteCall`, `stream` and `observeChanges` as needed from `@catyugu/mini-harness/transport/client`. The browser client owns the tab credential, authenticated requests and change-feed reconnection without importing UI infrastructure. The page owns launch-token acquisition. `remoteCall(ctx, endpoint, input, signal?)` derives its input and result types from that descriptor, uses the authenticated browser client and combines request and plugin lifetime. `stream` validates each event against the same declared output schema. Features do not use arbitrary `call<T>()` casts or maintain separate URL, input and output definitions. Actual third-party schemas may be adapted with their declared types; an empty or permissive schema does not validate a claimed DTO.
