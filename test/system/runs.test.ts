@@ -1153,7 +1153,7 @@ test('atomic creation publishes one first message across concurrent retries and 
   await app.runtime.stop();
   await app.runtime.start();
   const restored = app.runtime.ctx.harnessConversation;
-  await app.runtime.configuration.update([{ id: 'provider-local-mock', disabled: true }]);
+  await app.runtime.configuration.update([{ id: 'pi', disabled: true }]);
   const retried = await restored.create({ ...command, message: 'A retry cannot replace accepted content' });
   assert.equal(retried.session.id, first.session.id);
   assert.equal(app.runtime.ctx.harnessSessions.list().length, 1);

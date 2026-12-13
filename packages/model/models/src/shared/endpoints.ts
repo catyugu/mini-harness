@@ -22,7 +22,6 @@ export const ProviderModelSchema = Type.Object({
 });
 export const ProviderInfoSchema = Type.Object({
   id: Type.String(),
-  entryId: Type.String(),
   version: Type.String(),
   name: Type.String(),
   enabled: Type.Boolean(),
@@ -71,7 +70,6 @@ export const modelRemote = defineRemoteService('remote.models', {
       baseUrl: Type.String(),
       key: Type.Optional(Type.String()),
       id: Type.Optional(Type.String()),
-      entryId: Type.Optional(Type.String()),
     }),
     output: Type.Array(ProviderModelSchema),
   }),
@@ -81,7 +79,6 @@ export const modelRemote = defineRemoteService('remote.models', {
     input: Type.Object(
       {
         id: Type.String(),
-        entryId: Type.Optional(Type.String()),
         version: Type.Optional(Type.String()),
         create: Type.Optional(Type.Literal(true)),
         name: Type.Optional(Type.String()),
@@ -97,7 +94,7 @@ export const modelRemote = defineRemoteService('remote.models', {
   remove: endpoint({
     method: 'DELETE',
     path: '/api/providers',
-    input: Type.Object({ id: Type.String(), entryId: Type.String(), version: Type.String() }),
+    input: Type.Object({ id: Type.String(), version: Type.String() }),
     output: Type.Object({ id: Type.String() }),
   }),
 });

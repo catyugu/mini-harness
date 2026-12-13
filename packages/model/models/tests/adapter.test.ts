@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parse } from 'yaml';
+import { getSupportedThinkingLevels } from '@earendil-works/pi-ai';
+import { builtinModels } from '@earendil-works/pi-ai/providers/all';
 import { PiModels } from '../src/server/pi-adapter.ts';
 import { PiCredentials } from '../src/server/credentials.ts';
 import { Provider } from '../src/server/provider.ts';
@@ -15,8 +17,9 @@ import {
   createMockProvider,
   fixtureProfileFile,
   readProviderConfiguration,
+  writeProviderConfiguration,
 } from '../../../../test/support/mock-provider.ts';
-import { parseProvider } from '../src/server/provider-settings.ts';
+import { parseProvider, type PiConfig } from '../src/server/provider-settings.ts';
 import type { LlmEvent, LlmRequest, NativeMessage } from '@mini-harness/llm';
 
 async function fixtureModels(paths: Paths) {
@@ -26,28 +29,29 @@ async function fixtureModels(paths: Paths) {
   const administration = ctx.harnessProviderAdministration;
   return {
     close: () => runtime.stop(),
+    togglePi: (disabled: boolean) => runtime.configuration.update([{ id: 'pi', disabled }]),
     list: () => ctx.harnessModels.list(),
     resolve: (choice: ModelChoice) => ctx.harnessModels.resolve(choice),
     available: () => ctx.harnessModels.available(),
     providers: () => administration.providers(),
     defaultModels: (id: string) => administration.defaultModels(id),
     definition(choice: ModelChoice) {
-      const info = administration.providers().find(({ id }) => id === choice.provider);
-      const config = info && ctx.harnessLoader.get(info.entryId)?.fiber?.effectiveConfig;
-      if (!config) return;
-      return ctx.harnessPiModels.create(parseProvider(config)).models.find(({ id }) => id === choice.id);
+      const config = ctx.harnessLoader.get('pi')?.fiber?.effectiveConfig as PiConfig;
+      const pi = new PiModels(PiCredentials.for(ctx.harnessCredentials));
+      return pi
+        .create(config.providers[choice.provider] ?? { id: choice.provider })
+        .models.find(({ id }) => id === choice.id);
     },
     saveProvider(input: Record<string, unknown>) {
       const info = administration.providers().find(({ id }) => id === input.id);
-      return administration.saveProvider({ entryId: info?.entryId, version: info?.version, ...input });
+      return administration.saveProvider({ version: info?.version, ...input });
     },
     removeProvider(input: { id: string }) {
       const info = administration.providers().find(({ id }) => id === input.id);
-      return administration.removeProvider({ entryId: info?.entryId, version: info?.version, ...input });
+      return administration.removeProvider({ version: info?.version, ...input });
     },
     discoverModels(input: Record<string, unknown>, signal: AbortSignal) {
-      const info = administration.providers().find(({ id }) => id === input.id);
-      return administration.discoverModels({ entryId: info?.entryId, ...input }, signal);
+      return administration.discoverModels(input, signal);
     },
     async *stream(request: LlmRequest) {
       const binding = ctx.harnessModels.resolve(request.model);
@@ -137,6 +141,25 @@ test('model adapter streams native messages, tool calls and metadata through the
   const capabilities = adapter.resolve(choice)?.capabilities;
   assert.ok(capabilities);
   assert.equal(capabilities.contextWindow, 32768);
+  const builtin = builtinModels();
+  assert.deepEqual(
+    new Set(
+      adapter
+        .providers()
+        .filter(({ custom }) => !custom)
+        .map(({ id }) => id),
+    ),
+    new Set(builtin.getProviders().map(({ id }) => id)),
+  );
+  const expected = builtin.getModels();
+  assert.equal(adapter.list().filter(({ provider }) => provider !== 'local-mock').length, expected.length);
+  const requiredThinking = expected.find((model) => !getSupportedThinkingLevels(model).includes('off'));
+  assert.ok(requiredThinking, 'Pi has a chat model that cannot disable reasoning');
+  assert.deepEqual(
+    adapter.resolve({ provider: requiredThinking.provider, id: requiredThinking.id })?.capabilities
+      .thinkingLevels,
+    getSupportedThinkingLevels(requiredThinking),
+  );
   const configured = adapter.list().find(({ provider }) => provider === 'local-mock');
   assert.ok(configured);
   assert.equal(configured.configured, true);
@@ -228,6 +251,9 @@ test('model discovery and validation preserve credentials and working model bind
 
   await store.saveProvider({ ...changed, ...settings });
   assert.equal(readFileSync(authFile, 'utf8'), auth);
+  await store.saveProvider({ id: 'openai', key: 'native-saved-key' });
+  await store.discoverModels({ id: 'openai', api: 'openai-completions', baseUrl: draft.url }, t.signal);
+  assert.equal(draft.discoveryAuthorizations.at(-1), undefined);
   const model = { provider: 'local-mock', id: 'mock-model' };
   const invalidProvider = readProviderConfiguration(paths.home);
   invalidProvider.apiKeyEnv = '!run-a-command';
@@ -263,8 +289,8 @@ test('credential updates serialize across providers and survive adapter replacem
   });
 
   await Promise.all([
-    adapter.saveProvider({ id: 'openai', key: 'first-secret' }),
-    adapter.saveProvider({ id: 'anthropic', key: 'second-secret' }),
+    adapter.saveProvider({ id: 'openai', key: 'first-secret', baseUrl: mock.url }),
+    adapter.saveProvider({ id: 'anthropic', key: 'second-secret', baseUrl: mock.url }),
   ]);
   const saved = parse(readFileSync(join(paths.home, '.credentials.yaml'), 'utf8'));
   assert.equal(saved.records['llm-pi-ai/openai'].key, 'first-secret');
@@ -272,6 +298,8 @@ test('credential updates serialize across providers and survive adapter replacem
   if (process.platform !== 'win32')
     assert.equal(statSync(join(paths.home, '.credentials.yaml')).mode & 0o777, 0o600);
   assert.doesNotMatch(JSON.stringify(adapter.providers()), /first-secret|second-secret/);
+  for (const id of ['openai', 'anthropic'])
+    assert.equal(adapter.providers().find((provider) => provider.id === id)?.baseUrl, mock.url);
   const replacement = await fixtureModels(paths);
 
   await replacement.available();
@@ -288,7 +316,6 @@ test('credential updates serialize across providers and survive adapter replacem
   );
   const removed = replacement.providers().find(({ id }) => id === 'openai');
   assert.ok(removed && !removed.enabled && removed.storedCredential);
-  assert.equal(removed.entryId, openai.entryId);
   assert.equal(
     replacement.list().some(({ provider }) => provider === 'openai'),
     false,
@@ -297,7 +324,6 @@ test('credential updates serialize across providers and survive adapter replacem
   await replacement.available();
   const restored = replacement.providers().find(({ id }) => id === 'openai');
   assert.ok(restored?.enabled && restored.configured && restored.storedCredential);
-  assert.equal(restored.entryId, removed.entryId);
   assert.equal(replacement.providers().filter(({ id }) => id === 'openai').length, 1);
   await assert.rejects(
     replacement.saveProvider({ id: 'openai', version: removed.version, key: 'stale-secret' }),
@@ -409,6 +435,90 @@ test('built-in edits retain native routing and credentials, including after rest
   assert.equal(restored.baseUrl, restored.defaultBaseUrl);
   assert.deepEqual(restored.models, defaults);
   assert.equal(store.resolve(model), undefined);
+});
+
+test('updating one Pi connection withdraws only its selected generation', { timeout: 20000 }, async (t) => {
+  const aStarted = Promise.withResolvers<void>();
+  const aRelease = Promise.withResolvers<void>();
+  const bStarted = Promise.withResolvers<void>();
+  const bRelease = Promise.withResolvers<void>();
+  const aRestarted = Promise.withResolvers<void>();
+  const bRestarted = Promise.withResolvers<void>();
+  const bLastRelease = Promise.withResolvers<void>();
+  let aCalls = 0;
+  let bCalls = 0;
+  const a = await createMockProvider(async () => {
+    if (++aCalls === 1) aStarted.resolve();
+    else aRestarted.resolve();
+    await aRelease.promise;
+    return 'A';
+  });
+  const b = await createMockProvider(async () => {
+    if (++bCalls === 1) {
+      bStarted.resolve();
+      await bRelease.promise;
+    } else {
+      bRestarted.resolve();
+      await bLastRelease.promise;
+    }
+    return 'B';
+  });
+  const { root, paths } = createFixturePaths(a.url);
+  const config = readProviderConfiguration(paths.home);
+  writeProviderConfiguration(paths.home, { ...config, id: 'other', baseUrl: b.url });
+  const store = await fixtureModels(paths);
+  t.after(async () => {
+    aRelease.resolve();
+    bRelease.resolve();
+    bLastRelease.resolve();
+    await store.close();
+    await a.close();
+    await b.close();
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  const modelA = { provider: 'local-mock', id: 'mock-model' };
+  const modelB = { provider: 'other', id: 'mock-model' };
+  const bindingA = store.resolve(modelA)!;
+  const bindingB = store.resolve(modelB)!;
+  const request = {
+    systemPrompt: '',
+    messages: [
+      { role: 'user' as const, content: [{ type: 'text' as const, text: 'Wait' }], timestamp: Date.now() },
+    ],
+    signal: t.signal,
+  };
+  const cancelled = assert.rejects(bindingA.stream({ ...request, model: modelA }, () => {}));
+  const events: LlmEvent[] = [];
+  const unaffected = bindingB.stream({ ...request, model: modelB }, (event) => events.push(event));
+  await Promise.all([aStarted.promise, bStarted.promise]);
+
+  await assert.rejects(store.saveProvider({ ...config, api: 'unsupported-protocol' }));
+  assert.equal(store.resolve(modelA)?.capabilities.name, config.models[0]!.name);
+  await store.saveProvider({ ...config, models: [{ ...config.models[0]!, name: 'Updated A' }] });
+  await cancelled;
+  assert.equal(store.resolve(modelA)?.capabilities.name, 'Updated A');
+  await assert.rejects(bindingA.stream({ ...request, model: modelA }, () => {}));
+  const updated = store.resolve(modelA)!;
+  const removed = assert.rejects(updated.stream({ ...request, model: modelA }, () => {}));
+  await aRestarted.promise;
+  await store.removeProvider({ id: modelA.provider });
+  await removed;
+  assert.equal(store.resolve(modelA), undefined);
+  aRelease.resolve();
+  bRelease.resolve();
+  await unaffected;
+  assert.ok(events.some((event) => event.type === 'done' && event.message.stopReason === 'stop'));
+  const stopped = assert.rejects(bindingB.stream({ ...request, model: modelB }, () => {}));
+  await bRestarted.promise;
+  await store.togglePi(true);
+  await stopped;
+  assert.equal(store.resolve(modelB), undefined);
+  await store.togglePi(false);
+  assert.ok(store.resolve(modelB));
+  await assert.rejects(bindingB.stream({ ...request, model: modelB }, () => {}));
+  assert.equal(b.requests.length, 2);
+  bLastRelease.resolve();
 });
 
 test('abort reaches the model transport and yields a native terminal message without retrying', async (t) => {
@@ -557,7 +667,7 @@ test(
     await key('saved-key');
     assert.equal((await query)[0]?.configured, false);
     assert.equal(cancelled, 1);
-    assert.ok(provider.info('slow', 'version').storedCredential);
+    assert.equal(credentials.document.read('llm-pi-ai/slow-auth')?.kind, 'api-key');
     assert.ok(changes.length);
     assert.ok(changes.every((kind) => kind === 'auth'));
     assert.ok(errors.some((error) => String(error).includes('slow-auth')));

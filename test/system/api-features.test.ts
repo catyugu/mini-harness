@@ -92,7 +92,6 @@ test('GUI APIs configure providers, persist keys privately, discover Skills and 
   const existingProvider = providers.body.find(({ id }: { id: string }) => id === connection.id);
   const save = await request('/providers', 'PUT', {
     ...connection,
-    entryId: existingProvider.entryId,
     version: existingProvider.version,
     name: 'Edited GUI provider',
     models: [{ ...discovery.body[0], id: 'gui-model', input: ['text', 'image'] }],
@@ -183,7 +182,7 @@ test('GUI APIs configure providers, persist keys privately, discover Skills and 
             const provider = app.runtime.ctx.harnessProviderAdministration
               .providers()
               .find(({ id }) => id === 'gui-test')!;
-            return { id: provider.id, entryId: provider.entryId, version: provider.version };
+            return { id: provider.id, version: provider.version };
           })(),
         )
       ).status,

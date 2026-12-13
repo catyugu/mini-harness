@@ -1,6 +1,6 @@
 # Models
 
-Models owns the Pi adapter, independently configured provider Entries and their management API. Model routing, recent selection and credentials retain their own owners. External providers contribute through the public source/adapter contract.
+Models owns one Pi integration, its provider connections and their management interface. Model routing, recent selection and credentials retain their own owners. External providers contribute through the public source/adapter contract.
 
 ## Model contributions
 
@@ -22,16 +22,19 @@ The model runtime registers each source with its adapter in a single contributio
 
 A source may resolve a dynamic model ID that it does not enumerate. A transport override uses an `accepts` predicate that checks the requested model without calling the aggregate catalog. See [adding a model provider](../../../docs/cookbook/adding-a-model-provider.md) for a complete extension workflow.
 
-## Provider Entries and credentials
+## Pi configuration and credentials
 
-The [base Profile](../../../profiles/base.patch.yml) declares each native provider as a separate `@catyugu/mini-harness/models/model-provider` Entry. Its Config contains its stable credential `id` and optional endpoint/model overrides. The Pi adapter supplies read-only native templates; it does not register an aggregate provider source. An example custom provider is:
+The [base Profile](../../../profiles/base.patch.yml) enables one `@catyugu/mini-harness/models/pi` plugin. Its default application configuration exposes Pi's native chat models without enumerating providers. Its sparse `providers` mapping contains only overrides and independent custom connections:
 
 ```yaml
-- insert:
-    - id: provider-local
-      name: @catyugu/mini-harness/models/model-provider
-      config:
-        id: local
+- id: pi
+  config:
+    providers:
+      deepseek:
+        enabled: false
+      openai:
+        baseUrl: https://example.com/v1
+      local:
         name: Local API
         api: openai-completions
         baseUrl: http://127.0.0.1:8000/v1
@@ -45,31 +48,19 @@ The [base Profile](../../../profiles/base.patch.yml) declares each native provid
             maxTokens: 4096
 ```
 
-Each Entry registers its own `ModelSource` and a matching immutable provider generation with `harnessModels`. A request binding retains that generation. Replacing, disabling or removing the Entry cancels its owned requests through Cordis; a stream never resolves a newer provider halfway through a request. Scope and priority selection are owned exclusively by `harnessModels`. The management registry holds live Entry references and their explicit IDs, not another routing catalog.
+The mapping key is the provider identity, shared with the credential namespace. Omitted native `models` inherits Pi's catalog; an explicit empty array publishes no models. Native derivatives specify `templateId` to preserve the template protocol and metadata. Independent models use the connection protocol. For a native catalog containing multiple protocols, new independent models use a standard compatible protocol when available; unsupported combinations are rejected. `thinkingLevelMap`, `compat` and `cost` use Pi's actual schemas.
 
-Omitted native `models` inherits the Pi template; `models: []` intentionally publishes an empty catalog. An edited native derivative records `templateId`, preserving its protocol and native metadata independently of display names and reordered models. A missing template rejects activation and the Profile transaction rolls back. Independent models use the provider connection. `thinkingLevelMap`, `compat` and `cost` use Pi's actual schemas, with compatibility checked against the selected protocol.
+Each enabled connection contributes its own generation to `harnessModels`. A configuration update validates the candidate and replaces only changed generations. Existing bindings through other connections are unaffected. Removal withdraws the selected contribution and aborts its authentication work. A scoped Pi plugin contributes only the connections explicitly configured in that scope, using the same priority and scope resolution as third-party plugins. Disable the application Pi entry without disabling independent model plugins.
 
-**Settings → Model** supports custom and native providers, API keys, endpoints, protocol selection, manual model creation, capabilities, ordering and discovery. Changing a custom protocol asks before clearing incompatible model settings. **Restore default models** changes only the draft until Save. Draft discovery changes no persistent state: the entered key wins, otherwise the explicitly selected Entry's saved key can test a changed endpoint; environment and native credentials are used only for that saved connection. Retained discovered models keep their metadata, and models absent from the discovery listing remain in the draft.
+**Settings → Model** manages native and custom connections; **Settings → Plugins** manages the single Pi integration. Save and removal use the provider ID and a revision of its raw configuration, checked inside the Profile owner's serialized edit. Different providers can be edited independently; stale changes to the same provider are rejected. Private credential references and header expressions, other providers and unrelated settings are preserved. Restore removes native overrides rather than copying defaults. Discovery updates only the draft: an entered key wins; a saved custom API key can test an edited endpoint, but ambient or native credentials are used only for their saved connection. OAuth credentials are not forwarded to generic listing endpoints.
 
-Every existing-provider edit and removal carries its `entryId` and configuration `version`. The Profile owner checks the version in the same serialized operation that validates, reconciles and writes the whole provider Config. Public model metadata is replaced as a complete value; private `apiKeyEnv` and `headers` source expressions remain untouched. Restoring inherited configuration removes this target's override and preserves the inherited raw expressions. There is no aggregate provider diff or source-rewrite service.
+The shared `.credentials.yaml` document owns secrets under `llm-pi-ai/<provider-id>`. Blank key input preserves the saved value. Native disablement retains credentials and the provider remains available for re-enablement. Custom deletion removes its credential after the Profile commit only if no other configured Pi instance references that ID. Profile and credential commits are separate durable operations. Pi's asynchronous credential bridge serializes writes across instances; a provider's bounded authentication task is refreshed on its own credential changes and ordinary listing joins existing work.
 
-Credentials belong to `.credentials.yaml` (`version: 1`, `refs`, `records`) under `llm-pi-ai/<provider-id>`. Keys never enter Profile Config or management responses. Blank key input preserves a saved key. Disabling or reconfiguring a provider Entry preserves its credential. Removing a native provider disables its inherited Entry and keeps the credential for re-enablement. Explicitly deleting a custom provider removes its saved credential after the Profile commit, unless another Entry still references that stable provider ID. Credential writes and Profile writes have separate durable owners; a failed credential write does not undo an already accepted Profile commit.
+## 提供方配置
 
-Removed native providers remain available in **Add provider**. Management reads their disabled Profile declaration and native template without activating a model source or authentication task. Saving re-enables the same Entry and retains its stored credential, with configuration and enablement checked against one version in one Profile transaction. Disabled parent groups remain disabled.
+默认 Profile 只启用一个 Pi 插件；原生模型目录来自 Pi。通过 `providers` 映射声明稀疏覆盖、自定义连接和原生提供方停用状态。省略 `models` 继承原生目录，显式空数组表示清空。恢复默认值删除覆盖而不是复制默认目录。作用域内的 Pi 实例只注册显式配置的连接，模型选择仍由 `harnessModels` 负责。
 
-One Provider instance owns one authentication task. Activation or a committed credential change starts it; ordinary catalog reads join existing work. Replaced checks abort and drain their predecessors, and removal drains the Entry's remaining work. The native five-second deadline is per provider. Errors leave only that provider unconfigured and retain its saved credential. The Pi credential bridge serializes asynchronous updates over the shared credential document. Native templates and protocol execution have one application owner, even when provider Entries are scoped.
-
-## 提供方条目与配置
-
-每个提供方都由独立的 `model-provider` Cordis 条目管理。内置配置只声明提供方 ID，模型定义仍来自 Pi 的只读模板。自定义提供方在同一条目中声明协议、端点、凭据引用和模型目录。可单独启用、禁用、覆盖和移除任意提供方；作用域选择只由 `harnessModels` 决定。
-
-绑定一次模型请求时会固定提供方配置代次。条目被替换或停用时，Cordis 取消该条目拥有的请求，流式调用不会转向更新后的全局配置。管理接口返回明确的 `entryId` 和配置版本，保存与移除都需要提交该版本。版本冲突、配置验证失败和激活失败不会写入配置文件。
-
-省略内置提供方的 `models` 表示继承 Pi 模板，空数组表示主动清空目录。原生衍生模型通过 `templateId` 保留协议和模型元数据。界面支持端点修改、API 密钥、手工模型、发现模型、拖动排序、能力设置和恢复默认模型。发现操作只更新草稿；保存才提交完整条目配置。
-
-密钥始终由独立的 `.credentials.yaml` 文档拥有，按稳定的提供方 ID 保存。配置文件与浏览器响应不含密钥；停用或修改条目保留凭据，移除内置提供方属于停用继承条目，也保留凭据。显式删除自定义提供方时，在 Profile 提交成功后删除其已保存凭据；仍被其他条目引用的凭据会保留。私有字段中的原始表达式会保留，恢复继承配置也保留原始表达式。每个条目独立拥有有时限的认证任务，目录读取只等待已有任务，不重新触发认证检查。
-
-移除的内置提供方仍可从“添加提供方”恢复。管理界面只读取已停用的 Profile 声明和原生模板，不创建模型来源或认证任务。保存时在同一次版本校验事务中更新配置并重新启用原条目，继续使用已保存的凭据；不会启用已停用的父分组。
+配置更新仅撤回变更的提供方代次，其他提供方的请求不受影响。设置界面以提供方 ID 和配置版本编辑连接，保留其他连接和私有表达式。凭据由独立的 `.credentials.yaml` 文档拥有；停用原生提供方保留凭据，删除自定义连接后仅在没有其他引用时移除凭据。
 
 ## Model selection and preferences
 

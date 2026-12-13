@@ -1,11 +1,21 @@
 import type { Credential, CredentialStore } from '@earendil-works/pi-ai';
 import type { CredentialDocument, CredentialRecord } from '@mini-harness/plugin-data/credentials';
-import type { CatalogProvider } from './provider-api.ts';
 
 export const credentialPrefix = 'llm-pi-ai/';
 
 /** Serializes Pi's asynchronous credential modifications over the single document owner. */
 export class PiCredentials {
+  private static readonly bridges = new WeakMap<CredentialDocument, PiCredentials>();
+
+  static for(document: CredentialDocument) {
+    let bridge = this.bridges.get(document);
+    if (!bridge) {
+      bridge = new PiCredentials(document);
+      this.bridges.set(document, bridge);
+    }
+    return bridge;
+  }
+
   private writes: Promise<unknown> = Promise.resolve();
   constructor(readonly document: CredentialDocument) {}
 
@@ -48,13 +58,6 @@ export class PiCredentials {
     const pending = this.writes.then(work);
     this.writes = pending.catch(() => {});
     return pending;
-  }
-  async key(provider: CatalogProvider) {
-    const stored = await this.store.read(provider.id);
-    return (
-      (stored?.type === 'api_key' ? stored.key : undefined) ??
-      (provider.apiKeyEnv ? this.document.resolve(provider.apiKeyEnv) : undefined)
-    );
   }
   close() {
     return this.writes;

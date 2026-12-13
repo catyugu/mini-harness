@@ -2,9 +2,11 @@ import {
   createModels,
   createProvider,
   defaultProviderAuthContext,
+  envApiKeyAuth,
   isContextOverflow,
   lazyApi,
   type Api,
+  type Credential,
   type AssistantMessage,
   type Message,
   type Model,
@@ -18,65 +20,66 @@ import type {
   NativeAssistantMessage,
   NativeMessage,
 } from '@mini-harness/llm';
-import type { CatalogProvider } from './provider-api.ts';
-import { invalid, resolveModel, type ProviderConfig } from './provider-settings.ts';
+import { invalid, resolveModel, type ProviderConfig, type ProviderConnection } from './provider-settings.ts';
 import type { PiCredentials } from './credentials.ts';
 
 import { protocols } from './protocols.ts';
 
-// Providers with multiple native protocols need a default for newly registered IDs.
-const preferredProtocols: Readonly<Record<string, string>> = {
-  azure: 'azure-openai-responses',
-  'cloudflare-ai-gateway': 'openai-completions',
-  fireworks: 'openai-completions',
-  'github-copilot': 'openai-completions',
-  opencode: 'openai-completions',
-  'opencode-go': 'openai-completions',
-  openrouter: 'openai-completions',
-};
+export type CatalogModel = Model<Api>;
+export interface CatalogProvider extends ProviderConnection {
+  id: string;
+  name: string;
+  canSetKey: boolean;
+  models: readonly CatalogModel[];
+  apiKeyEnv?: string;
+  headers?: Record<string, string | null>;
+  /** Must settle on abort, including the provider's authentication deadline. */
+  authStatus(signal: AbortSignal): Promise<boolean>;
+  endpointOverride?: string;
+  discoveryKey(credential: Credential | undefined, signal: AbortSignal): Promise<string | undefined>;
+}
 
-/** Read-only native templates and protocol execution; active providers belong to Loader Entries. */
+/** Native catalog and protocol execution; active providers belong to the Pi plugin. */
 export class PiModels {
   readonly builtin;
-  readonly templates: ReadonlyMap<string, CatalogProvider>;
   constructor(readonly credentials: PiCredentials) {
     this.builtin = builtinModels({ credentials: credentials.store, authContext: this.authContext() });
-    const runtime = this.builtin;
-    const authContext = this.authContext();
-    this.templates = new Map(
-      runtime.getProviders().map((provider) => {
-        const models = runtime.getModels(provider.id);
-        const protocols = new Set(models.map(({ api }) => api));
-        const api =
-          (Object.hasOwn(preferredProtocols, provider.id) ? preferredProtocols[provider.id] : undefined) ??
-          (protocols.size === 1 ? protocols.values().next().value : undefined) ??
-          '';
-        return [
-          provider.id,
-          {
-            id: provider.id,
-            name: provider.name,
-            api,
-            baseUrl: provider.baseUrl ?? '',
-            canSetKey: Boolean(provider.auth.apiKey?.login),
-            models,
-            async authStatus(signal: AbortSignal) {
-              return Boolean(await runtime.checkAuth(provider.id, { signal }));
-            },
-            async discoveryKey(credential, signal) {
-              if (credential?.type === 'oauth') return;
-              const result = await provider.auth.apiKey?.resolve({
-                ctx: authContext,
-                ...(credential ? { credential } : {}),
-                signal,
-              });
-              return result?.auth.apiKey;
-            },
-          },
-        ];
-      }),
-    );
   }
+
+  native(id: string): CatalogProvider | undefined {
+    const runtime = this.builtin;
+    const provider = runtime.getProvider(id);
+    if (!provider) return;
+    const models = runtime.getModels(id);
+    const apis = new Set(models.map(({ api }) => api));
+    // Mixed-protocol native catalogs prefer their standard compatible connection for independent models.
+    let api = '';
+    if (apis.size === 1) api = apis.values().next().value ?? '';
+    else if (apis.has('azure-openai-responses')) api = 'azure-openai-responses';
+    else if (apis.has('openai-completions')) api = 'openai-completions';
+    const authContext = this.authContext();
+    return {
+      id,
+      name: provider.name,
+      api,
+      baseUrl: provider.baseUrl ?? '',
+      canSetKey: Boolean(provider.auth.apiKey?.login),
+      models,
+      async authStatus(signal) {
+        return Boolean(await runtime.checkAuth(id, { signal }));
+      },
+      async discoveryKey(credential, signal) {
+        if (credential?.type === 'oauth') return;
+        const result = await provider.auth.apiKey?.resolve({
+          ctx: authContext,
+          ...(credential ? { credential } : {}),
+          signal,
+        });
+        return result?.auth.apiKey;
+      },
+    };
+  }
+
   authContext() {
     return {
       ...defaultProviderAuthContext(),
@@ -85,13 +88,22 @@ export class PiModels {
   }
   create(config: ProviderConfig): CatalogProvider {
     const { id } = config;
-    const native = this.templates.get(id);
+    const native = this.native(id);
     if ('api' in config) {
       if (native) throw invalid('A native provider cannot replace its protocol: ' + id);
+      const auth = envApiKeyAuth(id + ' API key', config.apiKeyEnv ? [config.apiKeyEnv] : []);
+      const ctx = this.authContext();
+      const discoveryKey: CatalogProvider['discoveryKey'] = async (credential, signal) => {
+        if (credential?.type === 'oauth') return;
+        const result = await auth.resolve({ ctx, ...(credential ? { credential } : {}), signal });
+        return result?.auth.apiKey;
+      };
       return {
         ...config,
         canSetKey: true,
         models: config.models.map((model) => resolveModel(model, config)),
+        discoveryKey,
+        authStatus: async (signal) => Boolean(await discoveryKey(this.credentials.stored(id), signal)),
       };
     }
     if (!native) throw invalid('Unknown native provider: ' + id);
@@ -117,10 +129,44 @@ export class PiModels {
 
 /** This adapter captures one immutable provider generation selected by ModelBinding. */
 export class PiLlm implements LlmAdapter {
+  private readonly runtime;
+
   constructor(
-    private readonly pi: PiModels,
+    pi: PiModels,
     private readonly provider: CatalogProvider,
-  ) {}
+  ) {
+    const native = pi.builtin.getProvider(provider.id);
+    if (native && !provider.endpointOverride) {
+      this.runtime = pi.builtin;
+      return;
+    }
+    this.runtime = createModels({ credentials: pi.credentials.store, authContext: pi.authContext() });
+    if (native) {
+      const baseUrl = provider.endpointOverride!;
+      this.runtime.setProvider({
+        ...native,
+        baseUrl,
+        streamSimple: (model, context, options) =>
+          native.streamSimple({ ...model, baseUrl }, context, options),
+      });
+    } else {
+      const load = protocols.get(provider.api)?.load;
+      if (!load) throw new Error('Model is unavailable through the Pi adapter');
+      this.runtime.setProvider(
+        createProvider({
+          id: provider.id,
+          name: provider.name,
+          baseUrl: provider.baseUrl,
+          ...(provider.headers ? { headers: provider.headers } : {}),
+          models: provider.models,
+          api: lazyApi(load),
+          auth: {
+            apiKey: envApiKeyAuth(provider.id + ' API key', provider.apiKeyEnv ? [provider.apiKeyEnv] : []),
+          },
+        }),
+      );
+    }
+  }
 
   classifyError(error: unknown): ModelErrorKind | undefined {
     const value = error as { status?: number; code?: string; message?: string };
@@ -159,47 +205,12 @@ export class PiLlm implements LlmAdapter {
 
   async *stream(request: LlmRequest): AsyncIterable<LlmEvent> {
     request.signal.throwIfAborted();
-    const { provider, pi } = this;
+    const { provider } = this;
     const model =
       request.model.provider === provider.id
         ? provider.models.find(({ id }) => id === request.model.id)
         : undefined;
     if (!model) throw new Error('Model is unavailable through the Pi adapter');
-    const native = pi.builtin.getProvider(provider.id);
-    let runtime = pi.builtin;
-    if (native && provider.endpointOverride) {
-      const baseUrl = provider.endpointOverride;
-      runtime = createModels({ credentials: pi.credentials.store, authContext: pi.authContext() });
-      runtime.setProvider({
-        ...native,
-        baseUrl,
-        streamSimple: (model, context, options) =>
-          native.streamSimple({ ...model, baseUrl }, context, options),
-      });
-    } else if (!native) {
-      const load = protocols.get(model.api)?.load;
-      if (!load) throw new Error('Model is unavailable through the Pi adapter');
-      runtime = createModels();
-      runtime.setProvider(
-        createProvider({
-          id: provider.id,
-          name: provider.name,
-          baseUrl: model.baseUrl,
-          ...(provider.headers ? { headers: provider.headers } : {}),
-          models: [model],
-          api: lazyApi(load),
-          auth: {
-            apiKey: {
-              name: provider.id + ' API key',
-              async resolve() {
-                const key = await pi.credentials.key(provider);
-                return key ? { auth: { apiKey: key } } : undefined;
-              },
-            },
-          },
-        }),
-      );
-    }
     if (
       request.messages.some((message) => message.content.some((part) => part.type === 'image')) &&
       !model.input.includes('image')
@@ -207,7 +218,7 @@ export class PiLlm implements LlmAdapter {
       throw new Error(
         'The selected model does not support image input. Choose an image-capable model and retry.',
       );
-    const stream = runtime.streamSimple(
+    const stream = this.runtime.streamSimple(
       model,
       {
         systemPrompt: request.systemPrompt,

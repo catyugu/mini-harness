@@ -7,17 +7,15 @@
     ".": "./src/index.ts",
     "./locale/en.json": "./locale/en.json",
     "./locale/zh.json": "./locale/zh.json",
-    "./pi-adapter": "./src/server/pi-adapter-plugin.ts",
     "./ui-models": "./src/server/administration.ts",
-    "./model-provider": "./src/server/provider-plugin.ts",
-    "./frontend/web": "./src/browser/models.ts"
+    "./frontend/web": "./src/browser/models.ts",
+    "./pi": "./src/server/pi.ts"
   },
   "dependencies": {
     "@mini-harness/llm": "workspace:*",
     "@mini-harness/platform": "workspace:*",
     "@mini-harness/transport": "workspace:*",
     "@mini-harness/scopes": "workspace:*",
-    "@mini-harness/cordis-include": "workspace:*",
     "@mini-harness/plugin-data": "workspace:*",
     "@mini-harness/cordis": "workspace:*",
     "@mini-harness/cordis-loader": "workspace:*",

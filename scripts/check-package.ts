@@ -547,24 +547,14 @@ async function checkPackage() {
     const fixturePatches = parse(
       await readFile(join(paths.home, 'profiles', 'web', 'cordis.patch.yml'), 'utf8'),
     );
-    const modelConfig = readProviderConfiguration(paths.home);
+    const { id: providerId, ...modelConfig } = readProviderConfiguration(paths.home);
     const headlessHome = join(work, 'headless-home');
     await mkdir(headlessHome, { mode: 0o700 });
     await cp(join(paths.home, '.credentials.yaml'), join(headlessHome, '.credentials.yaml'));
     const headlessPatch = join(headlessHome, 'models.yml');
     await writeFile(
       headlessPatch,
-      stringify([
-        {
-          insert: [
-            {
-              id: 'provider-local-mock',
-              name: '@catyugu/mini-harness/models/model-provider',
-              config: modelConfig,
-            },
-          ],
-        },
-      ]),
+      stringify([{ id: 'pi', config: { providers: { [providerId]: modelConfig } } }]),
     );
     const headless = await cliWithHome(
       headlessHome,
