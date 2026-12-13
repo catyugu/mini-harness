@@ -200,8 +200,8 @@ export function browserPublication(ctx: Context, build: ReturnType<typeof browse
         contribution || !entry.module.url ? entry.options.source : fileURLToPath(entry.module.url);
       const path = fileURLToPath(resolveModule(browser.manifest, source));
       const output = builds.get(path) ?? readBuild(path);
-      const { assets: resources, ...entry } = output.entry(browser.entry);
-      ui.push({ id, ...entry });
+      const { assets: resources, ...frontend } = output.entry(browser.entry);
+      ui.push({ id, ...frontend });
       for (const [url, file] of resources) assets.set(url, file);
       builds.set(path, output);
     } catch (error) {
