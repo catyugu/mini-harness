@@ -233,20 +233,41 @@ test('explicit browser module declarations never import browser code in Node and
       "export const metadata = { browser: 'asset-fixture/invalid/frontend/web' }; export function apply() {}",
     );
     writeFileSync(join(plugin, 'unrelated.mjs'), 'export function apply() {}');
-    writeFileSync(join(plugin, 'dependent.mjs'), "export const metadata = { browser: 'frontend-dependency/frontend/web' }; export function apply() {}");
-    writeFileSync(join(plugin, 'locale.json'), JSON.stringify({ meta: { 'asset-fixture': { title: 'Asset fixture' } } }));
-    for (const [environment, origin] of [[profile, 'profile'], [plugin, 'nested']] as const) {
+    writeFileSync(
+      join(plugin, 'dependent.mjs'),
+      "export const metadata = { browser: 'frontend-dependency/frontend/web' }; export function apply() {}",
+    );
+    writeFileSync(
+      join(plugin, 'locale.json'),
+      JSON.stringify({ meta: { 'asset-fixture': { title: 'Asset fixture' } } }),
+    );
+    for (const [environment, origin] of [
+      [profile, 'profile'],
+      [plugin, 'nested'],
+    ] as const) {
       const directory = join(environment, 'node_modules', 'frontend-dependency');
       mkdirSync(directory, { recursive: true });
-      writeFileSync(join(directory, 'package.json'), JSON.stringify({
-        name: 'frontend-dependency', type: 'module', exports: { './frontend/web': './web.js' },
-      }));
-      writeFileSync(join(directory, 'web.js'), `export const origin = '${origin}'; export function apply() {}`);
-      writeFileSync(join(directory, 'manifest.json'), JSON.stringify({ web: { file: 'web.js', isEntry: true } }));
+      writeFileSync(
+        join(directory, 'package.json'),
+        JSON.stringify({
+          name: 'frontend-dependency',
+          type: 'module',
+          exports: { './frontend/web': './web.js' },
+        }),
+      );
+      writeFileSync(
+        join(directory, 'web.js'),
+        `export const origin = '${origin}'; export function apply() {}`,
+      );
+      writeFileSync(
+        join(directory, 'manifest.json'),
+        JSON.stringify({ web: { file: 'web.js', isEntry: true } }),
+      );
     }
-    writeFileSync(join(paths.home, 'cordis.patch.yml'), JSON.stringify([
-      { insert: [{ id: 'home-fixture', name: 'asset-fixture', disabled: true }] },
-    ]));
+    writeFileSync(
+      join(paths.home, 'cordis.patch.yml'),
+      JSON.stringify([{ insert: [{ id: 'home-fixture', name: 'asset-fixture', disabled: true }] }]),
+    );
     writeFileSync(join(plugin, 'local.json'), JSON.stringify({ private: true }));
     writeFileSync(join(output, 'paired.mjs'), 'export function apply() {}');
     writeFileSync(
