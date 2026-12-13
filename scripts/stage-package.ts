@@ -23,6 +23,7 @@ for (const { directory } of workspace.values()) {
   }
 }
 const exports: Record<string, string | { types: string; browser?: string; default?: string }> = {
+  './package.json': './package.json',
   './profiles/*': './profiles/*',
 };
 function publish(specifier: string, directory: string, target: string) {
@@ -39,7 +40,7 @@ function publish(specifier: string, directory: string, target: string) {
   const url = browser.imports[name + specifier.slice(1)];
   exports[specifier] = {
     types,
-    ...(url === undefined ? {} : { browser: './public' + url }),
+    ...(url === undefined ? {} : { browser: './' + browser.root + url }),
     default: client ? './' + client.file : output,
   };
 }
@@ -78,9 +79,7 @@ const manifest = {
   bin: { 'mini-harness': './bin/mini-harness.js' },
   files: [
     'bin/',
-    'browser-assets.json',
     'browser-licenses/',
-    'public/',
     'packages/',
     'profiles/',
     'vendor/',

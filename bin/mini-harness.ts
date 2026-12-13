@@ -206,7 +206,7 @@ async function main() {
   }
   const args = parse(argv);
   if (args.version) {
-    console.log(JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version);
+    console.log(JSON.parse(readFileSync(new URL(import.meta.resolve('@catyugu/mini-harness/package.json')), 'utf8')).version);
     return;
   }
   if (args.help) return help();

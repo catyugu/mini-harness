@@ -105,7 +105,7 @@ async function checkPackage() {
       'profiles/headless.patch.yml',
       'profiles/defaults/web.yml',
       'profiles/defaults/headless.yml',
-      'browser-assets.json',
+      'packages/web/web-server/browser-assets.json',
       'browser-licenses/react.LICENSE',
       'browser-licenses/react-dom.LICENSE',
       'browser-licenses/scheduler.LICENSE',
@@ -147,7 +147,7 @@ async function checkPackage() {
       ),
       'Published package must exclude private manifests and test artifacts',
     );
-    const publicFiles = files.filter(({ path }) => path.startsWith('public/'));
+    const publicFiles = files.filter(({ path }) => path.startsWith('packages/web/web-server/public/'));
     assert.ok(publicFiles.length);
     assert.ok(publicFiles.every(({ path }) => !/\.(?:ts|tsx|map)$/.test(path)));
     await mkdir(installed);

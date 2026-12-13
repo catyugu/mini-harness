@@ -24,8 +24,9 @@ import {
   type ProfileManifest,
 } from '@mini-harness/cordis-include';
 
-const installation = realpathSync(fileURLToPath(new URL('../../../../', import.meta.url)));
-const runtimeName: string = JSON.parse(readFileSync(join(installation, 'package.json'), 'utf8')).name;
+const runtimeManifest = fileURLToPath(import.meta.resolve('@catyugu/mini-harness/package.json'));
+const installation = realpathSync(dirname(runtimeManifest));
+const runtimeName: string = JSON.parse(readFileSync(runtimeManifest, 'utf8')).name;
 const runtimeDependency = 'file:' + installation.replaceAll('\\', '/');
 
 function linkRuntime(directory: string) {

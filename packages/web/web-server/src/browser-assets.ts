@@ -9,8 +9,7 @@ import type { Context } from '@catyugu/mini-harness/cordis';
 import { configurationFields } from '@mini-harness/platform/config';
 import { profileEntries } from '@mini-harness/cordis-include/profile';
 
-const distribution = realpathSync(fileURLToPath(new URL('../../../../', import.meta.url)));
-export const publicRoot = join(distribution, 'public');
+export const publicRoot = realpathSync(fileURLToPath(new URL('../public/', import.meta.url)));
 export const mimeTypes = new Map([
   ['.avif', 'image/avif'],
   ['.css', 'text/css'],
@@ -44,7 +43,7 @@ export function browserBuild(): {
   imports: Record<string, string>;
   entries: Record<string, string[]>;
 } {
-  return JSON.parse(readFileSync(join(distribution, 'browser-assets.json'), 'utf8'));
+  return JSON.parse(readFileSync(new URL('../browser-assets.json', import.meta.url), 'utf8'));
 }
 
 function version(info: Stats) {
@@ -140,9 +139,9 @@ export function browserPublication(ctx: Context, { entries }: ReturnType<typeof 
         entry.module.url ? fileURLToPath(entry.module.url) : entry.options.source,
       );
       const path = fileURLToPath(client);
-      const built = relative(distribution, path).split(sep).join('/');
+      const built = relative(publicRoot, path).split(sep).join('/');
       if (Object.hasOwn(entries, built)) {
-        ui.push({ id, browser: '/' + built.slice('public/'.length), styles: entries[built]! });
+        ui.push({ id, browser: '/' + built, styles: entries[built]! });
         continue;
       }
       // Keep the leaf untouched so the publication scan can reject symlink entries.

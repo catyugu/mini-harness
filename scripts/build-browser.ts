@@ -43,7 +43,8 @@ const runtimeExports = ['react', 'react/jsx-runtime', 'react-dom/client'];
 
 export async function buildBrowser(workspace: ReturnType<typeof workspacePackages>, packageName: string) {
   const require = createRequire(import.meta.url);
-  const root = 'dist/public';
+  const directory = workspace.get('@mini-harness/web-server')!.directory;
+  const root = posix.join('dist', directory, 'public');
   const boot = workspaceExport(workspace, '@mini-harness/ui-runtime/boot').target;
   const entryPoints = [{ in: boot, out: 'boot' }];
   const clients = new Map<string, string>();
@@ -192,13 +193,13 @@ export async function buildBrowser(workspace: ReturnType<typeof workspacePackage
   copyBundledLicenses(metafile.inputs, 'dist/browser-licenses');
   copyFileSync('scripts/licenses/KaTeX-fonts.OFL', 'dist/browser-licenses/KaTeX-fonts.OFL');
   writeFileSync(
-    'dist/browser-assets.json',
+    posix.join('dist', directory, 'browser-assets.json'),
     JSON.stringify({
       boot: bootUrl,
       styles,
       imports,
-      entries: Object.fromEntries([...entries.values()].map(({ file, styles }) => [file, styles])),
+      entries: Object.fromEntries([...entries.values()].map(({ file, styles }) => [posix.relative(root, 'dist/' + file), styles])),
     }),
   );
-  return { clients: entries, imports };
+  return { root: root.slice('dist/'.length), clients: entries, imports };
 }
