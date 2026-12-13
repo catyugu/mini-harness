@@ -20,7 +20,7 @@ Wait returns immediately for a settled Run. Waiting for a live Run requires the 
 
 ## Configuration
 
-Use **Plugins → Subagents** to set the maximum child depth, concurrent child Runs and optional default child model. Choosing **Inherit parent model** clears the override. The defaults are one child level and four concurrent Runs. The same pool applies to initial Runs, follow-ups and automatic wakeups in sessions managed by Subagents. The pool governs admission only; disabling Subagents does not revoke already admitted Runs. Lowering the limit lets active Runs finish before admitting more work. See the [plugin schema](src/manifest.ts).
+Use **Plugins → Subagents** to set the maximum child depth, concurrent child Runs and optional default child model. Choosing **Inherit parent model** clears the override. The defaults are one child level and four concurrent Runs. The same pool applies to initial Runs, follow-ups and automatic wakeups in sessions managed by Subagents. The pool governs admission only; disabling Subagents does not revoke already admitted Runs. Lowering the limit lets active Runs finish before admitting more work. See the [plugin schema](src/host.ts).
 
 Both creation tools accept optional `provider` and `model` overrides. An explicit provider selects that provider and uses its default model if no model ID is supplied. Without a provider override, the configured child model takes precedence over the parent model, and an explicit model ID uses that selected provider. The child resolves the selection when it accepts the task.
 
