@@ -3,12 +3,14 @@ import { spawn } from 'node:child_process';
 import { parseArgs } from 'node:util';
 import { DomainError } from '@mini-harness/platform/errors';
 import { webServer } from './server.ts';
+import { detachWeb } from './detached.ts';
 
 const openedPorts = new WeakMap<Context['harnessLaunch'], number>();
 
 const plugin: Plugin.Object = {
   inject: [
     'harnessLaunch',
+    'harnessState',
     'harnessWebToken',
     'harnessRoutes',
     'harnessUpgrades',
@@ -47,13 +49,14 @@ const plugin: Plugin.Object = {
       return;
     }
 
-    ctx.on('harness/open', async () => {
-      if (!launch.interactive) return;
+    if (!launch.interactive) return;
+    ctx.on('harness/ready', () => {
       const { values } = parseArgs({
         args: [...launch.args],
         options: {
           help: { type: 'boolean', short: 'h' },
           port: { type: 'string' },
+          detached: { type: 'boolean' },
           'no-open': { type: 'boolean' },
           'reset-token': { type: 'boolean' },
         },
@@ -61,23 +64,28 @@ const plugin: Plugin.Object = {
       if (values.help) {
         console.log(`Web options:
   --port <number>  Listen port (default 3837)
+  --detached       Run independently of the terminal
   --no-open        Do not open a browser
   --reset-token    Replace the stored browser credential`);
         launch.shutdown();
         return;
       }
       const port = values.port === undefined ? (config.port ?? 3837) : Number(values.port);
-      const open = !launch.detached && !values['no-open'];
       if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error('Invalid port');
-      const token = ctx.harnessWebToken(values['reset-token']);
-      const url = await listen(port);
-      openedPorts.set(launch, port);
-      const address = url + '/#token=' + token;
-      if (launch.detached) {
-        console.log('mini-harness listening at ' + url);
-        launch.announce?.(address);
-      } else (launch.announce ?? console.log)('mini-harness listening at ' + address);
-      if (open) {
+      const background = values.detached && process.env.MINI_HARNESS_WEB_BACKGROUND === '1';
+      if (background) delete process.env.MINI_HARNESS_WEB_BACKGROUND;
+      if (values.detached && !background) {
+        const paths = ctx.harnessState.paths;
+        launch.shutdown(0, () => detachWeb(launch.argv, paths));
+        return;
+      }
+      ctx.on('harness/open', async () => {
+        const token = ctx.harnessWebToken(values['reset-token']);
+        const url = await listen(port);
+        openedPorts.set(launch, port);
+        const address = url + '/#token=' + token;
+        console.log('mini-harness listening at ' + (background ? url : address));
+        if (values.detached || values['no-open']) return;
         let command = 'xdg-open';
         if (process.platform === 'win32') command = 'rundll32';
         else if (process.platform === 'darwin') command = 'open';
@@ -88,7 +96,7 @@ const plugin: Plugin.Object = {
         );
         child.on('error', () => {});
         child.unref();
-      }
+      });
     });
   },
 };

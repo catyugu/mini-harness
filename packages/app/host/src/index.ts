@@ -1,7 +1,6 @@
 export { bootProfile } from './application.ts';
-export { instanceHolder, lockInstance, requestInstance } from './process.ts';
+export { lockInstance, requestInstance } from './process.ts';
 export {
-  allowsDetachment,
   dumpProfile,
   ensureProfile,
   initializeProfile,
@@ -10,19 +9,23 @@ export {
   runPackageManager,
 } from './profile.ts';
 
-export interface LaunchOptions {
-  args?: readonly string[];
-  patches?: readonly string[];
-  detached?: boolean;
-  signal?: AbortSignal;
-  announce?(message: string): void;
-  shutdown(exitCode?: number): void;
-  interactive: boolean;
-}
+type Invocation = {
+  shutdown(exitCode?: number, afterClose?: () => void | Promise<void>): void;
+} & (
+  | { interactive: false }
+  | {
+      interactive: true;
+      args: readonly string[];
+      argv: readonly string[];
+      signal: AbortSignal;
+    }
+);
+
+export type LaunchOptions = Invocation & { patches?: readonly string[] };
 
 declare module '@catyugu/mini-harness/cordis' {
   interface Context {
-    harnessLaunch: Readonly<Omit<LaunchOptions, 'patches' | 'args'> & { args: readonly string[] }>;
+    harnessLaunch: Readonly<Invocation>;
   }
   interface Events {
     'harness/ready'(): void | Promise<void>;

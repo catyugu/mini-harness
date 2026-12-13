@@ -43,7 +43,6 @@ export const profileSchema = {
 
 export interface ProfileManifest {
   bundles: string[];
-  detached?: boolean;
 }
 
 export function readProfileManifest(directory: string): ProfileManifest {
@@ -52,8 +51,7 @@ export function readProfileManifest(directory: string): ProfileManifest {
   if (
     !value ||
     !Array.isArray(value.bundles) ||
-    value.bundles.some((name: unknown) => typeof name !== 'string' || !name) ||
-    (value.detached !== undefined && typeof value.detached !== 'boolean')
+    value.bundles.some((name: unknown) => typeof name !== 'string' || !name)
   )
     throw new Error('Invalid Profile manifest: ' + file);
   return value;
@@ -215,7 +213,7 @@ function readLayers(
     bundles.push(user);
     user = higher.shift()!;
   }
-  return { manifest, bundles, user, higher };
+  return { bundles, user, higher };
 }
 
 function declared({ document }: Layer): PatchOptions[] {
@@ -230,7 +228,6 @@ function flatten(entries: readonly ProfileEntry[]): ProfileEntry[] {
 }
 
 function compose(
-  manifest: ProfileManifest,
   layers: readonly Layer[],
   warn: (message: string, ...args: any[]) => void = console.warn,
 ) {
@@ -256,8 +253,7 @@ function compose(
     if (row.group && (!row.name || !Array.isArray(row.config)))
       throw invalid('Group configuration must be an entry list: ' + row.id);
   }
-  const { detached } = manifest;
-  const settings: ProfileConfiguration = { plugins, ...(detached === undefined ? {} : { detached }) };
+  const settings: ProfileConfiguration = { plugins };
   return { settings, index, origins };
 }
 
@@ -304,8 +300,8 @@ function exportEntry(entry: ProfileEntry): Record<string, unknown> {
 }
 
 export function readProfile(file: string, patches: readonly string[] = [], defaults = false) {
-  const { manifest, bundles, user, higher } = readLayers(file, patches, defaults);
-  return compose(manifest, [...bundles, user, ...higher]).settings;
+  const { bundles, user, higher } = readLayers(file, patches, defaults);
+  return compose([...bundles, user, ...higher]).settings;
 }
 
 export function exportProfile(configuration: ProfileConfiguration) {
@@ -427,10 +423,10 @@ function inheritConfig(layers: Layers, current: Composition, id: string) {
 }
 
 function configuration(layers: Layers, id: string): EntryConfiguration {
-  const current = compose(layers.manifest, [...layers.bundles, layers.user, ...layers.higher], () => {});
+  const current = compose([...layers.bundles, layers.user, ...layers.higher], () => {});
   const row = current.index.get(id);
   if (!row || row.group) throw new DomainError('not_found', 'Plugin configuration not found: ' + id);
-  const lower = compose(layers.manifest, [...layers.bundles, layers.user], () => {});
+  const lower = compose([...layers.bundles, layers.user], () => {});
   const local = lower.index.get(id);
   const owner = local && originOf(lower, lower.index.key(id, 'config'));
   const override = owner?.layer === layers.user && local?.config !== undefined ? local.config : null;
@@ -439,7 +435,6 @@ function configuration(layers: Layers, id: string): EntryConfiguration {
   const inheritedLayers = { ...layers, user: { ...layers.user, document: layers.user.document.clone() } };
   if (local) inheritConfig(inheritedLayers, lower, id);
   const inherited = compose(
-    inheritedLayers.manifest,
     [...inheritedLayers.bundles, inheritedLayers.user],
     () => {},
   );
@@ -512,7 +507,7 @@ function assertVisible(
 
 function profileStore(file: string, ctx: Context, patches: readonly string[]) {
   const initial = readLayers(file, patches);
-  let accepted = compose(initial.manifest, [...initial.bundles, initial.user, ...initial.higher], (...args) =>
+  let accepted = compose([...initial.bundles, initial.user, ...initial.higher], (...args) =>
     ctx.logger.warn(...args),
   ).settings;
   let closing = false;
@@ -534,18 +529,18 @@ function profileStore(file: string, ctx: Context, patches: readonly string[]) {
       runProfileLifecycle(loader, async () => {
         signal?.throwIfAborted();
         const layers = readLayers(file, patches, false, target);
-        const { user, manifest, bundles, higher } = layers;
+        const { user, bundles, higher } = layers;
         const lower = [...bundles, user];
         const all = [...lower, ...higher];
         const warn = (...args: [string, ...any[]]) => ctx.logger.warn(...args);
-        const current = compose(manifest, all, warn);
+        const current = compose(all, warn);
         const before = String(user.document);
         const masked = current.origins.some(({ layer }) => higher.includes(layer));
-        const previous = masked ? compose(manifest, lower, warn).settings : current.settings;
+        const previous = masked ? compose(lower, warn).settings : current.settings;
         edit(user.document, current, layers);
         if (String(user.document) === before) return;
-        const candidate = compose(manifest, all, warn).settings;
-        if (masked) assertVisible(previous, compose(manifest, lower, warn).settings, candidate);
+        const candidate = compose(all, warn).settings;
+        if (masked) assertVisible(previous, compose(lower, warn).settings, candidate);
         await composition.children(ctx, loaderEntries(candidate), () => {
           checkRequiredEntries(ctx, candidate);
           signal?.throwIfAborted();
@@ -592,7 +587,7 @@ function profileStore(file: string, ctx: Context, patches: readonly string[]) {
       await change((_, current, layers) => {
         for (const [index, patch] of edits.entries()) {
           if (index)
-            current = compose(layers.manifest, [...layers.bundles, layers.user, ...layers.higher], () => {});
+            current = compose([...layers.bundles, layers.user, ...layers.higher], () => {});
           editRow(layers, current, patch);
         }
       }, signal);
@@ -625,7 +620,7 @@ function profileStore(file: string, ctx: Context, patches: readonly string[]) {
             const after = declaration.layer === layers.user ? declaration.position : -1;
             const inheritedDocument = document.clone();
             removeConfigOverrides(inheritedDocument, target, after);
-            const inherited = compose(layers.manifest, [
+            const inherited = compose([
               ...layers.bundles,
               {
                 ...layers.user,
@@ -663,7 +658,7 @@ function profileStore(file: string, ctx: Context, patches: readonly string[]) {
         const removed = new Set([...ids, ...flatten(targets).map(({ id }) => id)]);
         const groups = new Set(rows.filter(({ group }) => group).map(({ id }) => id));
         removeRows(document, removed, groups);
-        const inherited = compose(layers.manifest, [...layers.bundles, layers.user]);
+        const inherited = compose([...layers.bundles, layers.user]);
         for (const id of ids) {
           if (inherited.index.get(id)) editRow(layers, inherited, { id, disabled: true });
         }

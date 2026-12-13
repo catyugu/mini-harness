@@ -69,7 +69,6 @@ export type ProfileEntry = Partial<Omit<EntryOptions, 'id' | 'resources' | 'plac
 };
 
 export interface ProfileConfiguration {
-  detached?: boolean;
   plugins: ProfileEntry[];
 }
 

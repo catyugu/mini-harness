@@ -1,25 +1,21 @@
 #!/usr/bin/env node
 import {
   bootProfile,
-  allowsDetachment,
   dumpProfile,
   ensureProfile,
   recreateProfile,
-  instanceHolder,
   lockInstance,
   requestInstance,
   runPackageManager,
 } from '@mini-harness/host';
 import { profileSchema } from '@mini-harness/cordis-include';
-import { spawn } from 'node:child_process';
-import { openSync, closeSync, readFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { getPaths, ensurePaths } from '@mini-harness/platform/paths';
 
 const executable = fileURLToPath(import.meta.url);
-type StartupResult = { ready: string[] } | { error: string };
 
 function help() {
   console.log(`mini-harness — minimal native agent harness
@@ -36,7 +32,6 @@ Options:
   --dump-config                    Print the composed configuration without mounting
   --dump-config-schema             Print the Profile layer JSON Schema
   --dump-default-config            Print configuration without user or extra overlays
-  --detached                       Run independently of this terminal
   --cwd <path>                     Select the workspace
   -h, --help                       Show launcher help (or the selected application's help)
 
@@ -60,8 +55,6 @@ function parse(argv: string[]) {
     version?: boolean;
     template?: string;
     dump?: 'config' | 'schema' | 'default';
-    detached: boolean;
-    serve: boolean;
     cwd: string;
     profile: string;
     patches: string[];
@@ -69,8 +62,6 @@ function parse(argv: string[]) {
     command?: 'status' | 'stop';
     named: boolean;
   } = {
-    detached: false,
-    serve: false,
     cwd: process.cwd(),
     profile: 'web',
     patches: [],
@@ -97,8 +88,6 @@ function parse(argv: string[]) {
     else if (flag === '--dump-default-config') args.dump = 'default';
     else if (flag === '--version' || flag === '-V') args.version = true;
     else if ((flag === '--help' || flag === '-h') && !args.named) args.help = true;
-    else if (flag === '--detached') args.detached = true;
-    else if (flag === '--serve') args.serve = true;
     else if (flag === '--cwd') args.cwd = resolve(value(i++, flag));
     else if (flag === 'status' || flag === 'stop') {
       if (args.command) throw new Error('Specify one command');
@@ -111,95 +100,18 @@ function parse(argv: string[]) {
       break;
     }
   }
-  if (
-    args.command &&
-    (args.detached || args.serve || args.appArgs.length || args.patches.length || args.template || args.dump)
-  )
+  if (args.command && (args.appArgs.length || args.patches.length || args.template || args.dump))
     throw new Error('Profile startup options require the start command');
   return args;
-}
-
-async function detached(
-  paths: ReturnType<typeof getPaths>,
-  profile: string,
-  appArgs: string[],
-  patches: string[],
-) {
-  if (!allowsDetachment(profile, paths, patches))
-    throw new Error('Profile ' + profile + ' does not support --detached');
-  const running = await requestInstance(paths.home, 'status');
-  if (running) throw new Error(instanceHolder(paths.home, running));
-  const log = join(paths.home, 'server.log');
-  const output = openSync(log, 'a', 0o600);
-  let child;
-  try {
-    child = spawn(
-      process.execPath,
-      [
-        executable,
-        '--serve',
-        '--profile',
-        profile,
-        '--cwd',
-        paths.cwd,
-        ...patches.flatMap((patch) => ['--patch', patch]),
-        '--',
-        ...appArgs,
-      ],
-      {
-        cwd: paths.cwd,
-        env: { ...process.env, MINI_HARNESS_HOME: paths.home },
-        detached: true,
-        stdio: ['ignore', output, output, 'ipc'],
-        windowsHide: true,
-      },
-    );
-  } finally {
-    closeSync(output);
-  }
-  const failure = (reason: string) => new Error(reason + '. See ' + log);
-  let timeout: NodeJS.Timeout | undefined;
-  let announcements: string[];
-  try {
-    announcements = await new Promise<string[]>((resolve, reject) => {
-      timeout = setTimeout(() => {
-        reject(failure('Detached Profile did not become ready in 30 seconds'));
-        child.kill();
-      }, 30000);
-      child.once('exit', (code, signal) =>
-        reject(failure('Detached Profile exited during startup (' + (signal ?? code) + ')')),
-      );
-      child.once('error', reject);
-      child.once('disconnect', () => reject(failure('Detached Profile closed its startup channel')));
-      child.once('message', (message: StartupResult) => {
-        if ('ready' in message) resolve(message.ready);
-        else reject(failure(message.error));
-      });
-    });
-  } finally {
-    clearTimeout(timeout);
-    if (child.connected) child.disconnect();
-    child.unref();
-  }
-  console.log('mini-harness started independently (PID ' + child.pid + ')');
-  for (const message of announcements) console.log(message);
 }
 
 async function serve(
   paths: ReturnType<typeof getPaths>,
   profile: string,
   appArgs: string[],
-  detached: boolean,
   patches: string[],
 ) {
   let phase: 'starting' | 'running' | 'stopping' = 'starting';
-  function report(result: StartupResult) {
-    if (!detached || !process.connected) return Promise.resolve();
-    return new Promise<void>((resolve, reject) => {
-      process.send!(result, (error) => (error ? reject(error) : resolve()));
-    });
-  }
-
   let runtime: Awaited<ReturnType<typeof bootProfile>> | undefined;
   const unlock = await lockInstance(paths.home, {
     status(operation) {
@@ -217,28 +129,28 @@ async function serve(
       return { pid: process.pid, profile, phase, details };
     },
     shutdown: () => shutdown(),
-  }).catch(async (error: Error) => {
-    await report({ error: error.message });
-    throw error;
   });
-  const announcements: string[] = [];
   const controller = new AbortController();
   let ending: Promise<void> | undefined;
   const signal = () => shutdown();
-  function shutdown(exitCode?: number) {
+  function shutdown(exitCode?: number, afterClose?: () => void | Promise<void>) {
     if (ending) return;
     if (exitCode !== undefined) process.exitCode = exitCode;
     phase = 'stopping';
+    const release = async () => {
+      process.off('SIGTERM', signal);
+      process.off('SIGINT', signal);
+      await unlock();
+    };
     ending = boot
-      .then(
-        (app) => app.close(),
-        () => {},
-      )
-      .finally(async () => {
-        process.off('SIGTERM', signal);
-        process.off('SIGINT', signal);
-        await unlock();
-      })
+      .then(async (app) => {
+        try {
+          await app.close();
+        } finally {
+          await release();
+        }
+        await afterClose?.();
+      }, release)
       .catch((error) => {
         console.error('mini-harness:', error.message);
         process.exitCode = 1;
@@ -250,26 +162,28 @@ async function serve(
   const boot = bootProfile(profile, paths, {
     interactive: true,
     args: appArgs,
-    detached,
+    argv: [
+      executable,
+      '--profile',
+      profile,
+      '--cwd',
+      paths.cwd,
+      ...patches.flatMap((patch) => ['--patch', patch]),
+      '--',
+      ...appArgs,
+    ],
     patches,
     signal: controller.signal,
     shutdown,
-    announce: detached ? (message) => announcements.push(message) : (message) => console.log(message),
   });
 
   try {
     runtime = await boot;
-    if (!ending) {
-      phase = 'running';
-      await report({ ready: announcements });
-    } else {
-      await ending;
-    }
+    if (ending) await ending;
+    else phase = 'running';
   } catch (error) {
     shutdown(1);
     await ending;
-    // The parent owns the IPC connection and closes it after reading this result.
-    await report({ error: error instanceof Error ? error.message : String(error) });
     throw error;
   }
 }
@@ -339,8 +253,7 @@ async function main() {
     } while (Date.now() < deadline);
     throw new Error('mini-harness is still shutting down');
   }
-  if (args.detached && !args.serve) await detached(paths, args.profile, args.appArgs, args.patches);
-  else await serve(paths, args.profile, args.appArgs, args.serve, args.patches);
+  await serve(paths, args.profile, args.appArgs, args.patches);
 }
 
 main().catch((error) => {

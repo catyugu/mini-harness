@@ -1242,6 +1242,9 @@ importers:
 
   packages/web/web-server:
     dependencies:
+      '@mini-harness/host':
+        specifier: workspace:*
+        version: link:../../app/host
       '@mini-harness/platform':
         specifier: workspace:*
         version: link:../../platform

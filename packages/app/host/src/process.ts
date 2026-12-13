@@ -38,7 +38,7 @@ function lockAddresses(home: string): LockAddress[] {
 }
 
 /** Names the instance that holds a home, and the home itself, in a refusal message. */
-export function instanceHolder(home: string, status: InstanceStatus) {
+function instanceHolder(home: string, status: InstanceStatus) {
   const { phase, profile, pid } = status;
   return `mini-harness is already ${phase} (Profile ${profile}, PID ${pid}) for ${home}`;
 }

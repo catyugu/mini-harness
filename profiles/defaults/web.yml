@@ -1,4 +1,3 @@
 bundles:
   - '@catyugu/mini-harness/profiles/base.patch.yml'
   - '@catyugu/mini-harness/profiles/web.patch.yml'
-detached: true

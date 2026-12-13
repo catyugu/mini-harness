@@ -43,8 +43,12 @@ export async function bootProfile(name: string, paths: Paths, launch: LaunchOpti
     })());
   try {
     ctx.provide('harnessState', { paths });
-    const { args = [], patches = [], ...runtime } = launch;
-    const invocation = Object.freeze({ ...runtime, args: Object.freeze([...args]) });
+    const { patches = [], ...runtime } = launch;
+    const invocation = Object.freeze(
+      runtime.interactive
+        ? { ...runtime, args: Object.freeze([...runtime.args]), argv: Object.freeze([...runtime.argv]) }
+        : runtime,
+    );
     ctx.provide('harnessLaunch', invocation);
     ctx.provide('harnessLoader', loader);
     const errors = await loader.update([
@@ -56,9 +60,10 @@ export async function bootProfile(name: string, paths: Paths, launch: LaunchOpti
     ]);
     if (errors.has('@profile') || !loader.get('@profile')?.active)
       throw errors.get('@profile') ?? new Error('Profile Include is inactive');
-    await ctx.parallel('harness/ready');
-    await ctx.parallel('harness/start');
-    await ctx.parallel('harness/open');
+    for (const event of ['harness/ready', 'harness/start', 'harness/open'] as const) {
+      if (invocation.interactive && invocation.signal.aborted) break;
+      await ctx.parallel(event);
+    }
   } catch (error) {
     await close();
     if (error instanceof AggregateError)

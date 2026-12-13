@@ -10,10 +10,10 @@ import { execFileSync } from 'node:child_process';
 import { parse } from 'yaml';
 import { writeAtomic, writeJson } from '@mini-harness/platform/json';
 import { getPaths, ensurePaths } from '@mini-harness/platform/paths';
-import { allowsDetachment, initializeProfile, bootProfile } from '@mini-harness/host';
+import { initializeProfile, bootProfile } from '@mini-harness/host';
 import { createFixturePaths, createMockProvider } from '../support/mock-provider.ts';
 
-const launch = { interactive: false, shutdown() {} };
+const launch = { interactive: false as const, shutdown() {} };
 
 test('Web runs with management disabled and persists edits to the sole user layer', async (t) => {
   const mock = await createMockProvider();
@@ -141,7 +141,6 @@ test('bundle and home patches use declaration paths while CLI overrides stay tem
     const nested = () => loader.get('group/nested')?.fiber?.ctx.get('profileResult');
     assert.equal(nested(), 'group.');
     assert.equal(existsSync(disabledTrace), false);
-    assert.equal(allowsDetachment('custom', paths), false);
     const profile = app.ctx.harnessProfile;
     await assert.rejects(
       profile.update([{ id: 'provider', config: { value: 'ignored' } }]),

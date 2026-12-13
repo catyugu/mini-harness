@@ -11,6 +11,7 @@
     "./locale/zh.json": "./locale/zh.json"
   },
   "dependencies": {
+    "@mini-harness/host": "workspace:*",
     "@mini-harness/platform": "workspace:*",
     "@mini-harness/plugin-api": "workspace:*",
     "@mini-harness/transport": "workspace:*"

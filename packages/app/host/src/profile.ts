@@ -70,10 +70,6 @@ export function profileFile(name: string, paths: Paths) {
   return join(ensureProfile(name, paths), PROFILE_PATCH_FILENAME);
 }
 
-export function allowsDetachment(name: string, paths: Paths, patches: readonly string[] = []) {
-  return readProfile(profileFile(name, paths), patches).detached === true;
-}
-
 export function dumpProfile(name: string, paths: Paths, patches: readonly string[], defaults = false) {
   return exportProfile(readProfile(profileFile(name, paths), patches, defaults));
 }
