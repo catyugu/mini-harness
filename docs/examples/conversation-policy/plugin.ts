@@ -8,7 +8,6 @@ import type { ToolDefinition } from '@catyugu/mini-harness/tools';
 
 export const Config = defineConfig(ConfigSchema);
 
-
 export const provide = ['harnessToolPolicy'];
 
 export function apply(ctx: Context) {
