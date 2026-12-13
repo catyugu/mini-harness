@@ -9,7 +9,6 @@
     "./locale/zh.json": "./locale/zh.json",
     "./host": "./src/host.ts",
     "./web": "./src/web.ts",
-    "./client": "./src/client.ts",
     "./frontend/web": "./src/browser/permission-controls.ts"
   },
   "dependencies": {

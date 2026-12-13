@@ -1,5 +1,5 @@
 import type { Context } from '@mini-harness/cordis';
-import type { DirectoryScope } from '@mini-harness/files';
+import type { DirectoryScope } from '../index.ts';
 import { createNotifier, type Observable } from '@mini-harness/ui-runtime';
 import type { ResourceProvider, ResourceSnapshot } from '@mini-harness/ui-runtime';
 

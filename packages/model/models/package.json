@@ -10,7 +10,6 @@
     "./pi-adapter": "./src/server/pi-adapter-plugin.ts",
     "./ui-models": "./src/server/administration.ts",
     "./model-provider": "./src/server/provider-plugin.ts",
-    "./client": "./src/client.ts",
     "./frontend/web": "./src/browser/models.ts"
   },
   "dependencies": {

@@ -1,9 +1,5 @@
 import { defineRemoteService, endpoint, Type, type Remote } from '@mini-harness/transport/endpoint';
-export const WorkspaceFileInput = {
-  id: Type.String(),
-  sessionId: Type.Optional(Type.String()),
-  path: Type.Optional(Type.String()),
-};
+import { WorkspaceFileInput } from '@mini-harness/workspaces';
 export const filesRemote = defineRemoteService('remote.files', {
   tree: endpoint({
     method: 'GET',

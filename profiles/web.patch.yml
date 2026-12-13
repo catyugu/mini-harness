@@ -43,7 +43,7 @@
     - id: files-web
       name: '@catyugu/mini-harness/files/web'
     - id: ui-files
-      name: '@catyugu/mini-harness/client-files'
+      name: '@catyugu/mini-harness/files/frontend/web'
       runtime: web
     - id: questions
       name: '@catyugu/mini-harness/questions/host'

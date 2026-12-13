@@ -1,4 +1,4 @@
-import { type DirectoryScope } from '@mini-harness/files';
+import { type DirectoryScope } from '../index.ts';
 import type {} from '@mini-harness/ui-layout';
 import type {} from '@mini-harness/workspaces/client';
 import type {} from '@mini-harness/file-preview';

@@ -1,4 +1,4 @@
-import { filesRemote } from '@mini-harness/files';
+import { filesRemote } from './index.ts';
 import { setup } from './browser/workspace-files.tsx';
 
 export default {

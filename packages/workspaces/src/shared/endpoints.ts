@@ -56,3 +56,9 @@ declare module '@mini-harness/cordis' {
     'remote.workspaces': Remote.Client<typeof workspaceRemote>;
   }
 }
+
+export const WorkspaceFileInput = {
+  id: Type.String(),
+  sessionId: Type.Optional(Type.String()),
+  path: Type.Optional(Type.String()),
+};

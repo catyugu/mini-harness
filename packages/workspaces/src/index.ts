@@ -34,6 +34,6 @@ declare module '@mini-harness/cordis' {
   }
 }
 
-export { workspaceRemote, type WorkspaceRecord } from './shared/endpoints.ts';
+export { WorkspaceFileInput, workspaceRemote, type WorkspaceRecord } from './shared/endpoints.ts';
 export { isCanonicalWorkspacePath, normalizeWorkspacePath } from './shared/path.ts';
 export { extension, codeExtensions } from './shared/file-type.ts';

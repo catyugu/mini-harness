@@ -49,7 +49,6 @@ const additionalFrontends = [
   '@mini-harness/context-management/configuration',
   '@mini-harness/conversation/client-services',
   '@mini-harness/client-file-preview',
-  '@mini-harness/client-files',
   '@mini-harness/terminal/configuration',
   '@mini-harness/session-helper',
   '@mini-harness/ui-renderer',
