@@ -81,7 +81,7 @@ test('the web Profile runs end to end with a replacement session backend', async
   assert.equal(existsSync(directory), false);
 });
 
-test('a corrupt log remains in the catalog, is isolated from healthy history and is deletable', async (t) => {
+test('corrupt history stays isolated and export rejects a replaced healthy log', async (t) => {
   const { app, paths } = await fixture(t);
   const sessions = app.runtime.ctx.harnessSessions;
   const damaged = await sessions.create({ workspaceId: null, title: 'Damaged' });
@@ -105,27 +105,23 @@ test('a corrupt log remains in the catalog, is isolated from healthy history and
   assert.deepEqual(restored.list(), [healthy]);
   assert.deepEqual(restored.diagnostics(), []);
   assert.equal(existsSync(file), false);
-});
 
-test('export rejects a replaced JSONL file while a writer is open', async (t) => {
-  const { app, paths } = await fixture(t);
-  const sessions = app.runtime.ctx.harnessSessions;
-  const { id } = await sessions.create({ workspaceId: null });
-  const log = sessions.log(id);
+  const log = restored.log(healthy.id);
   log.append({ type: 'plugin-record', namespace: 'test', data: 'original' });
-  const [original] = sessions.export([id]);
+  const [original] = restored.export([healthy.id]);
   assert.ok(original);
-  const [header, line] = original.log.split('\n');
+  const [header, first, line] = original.log.split('\n');
+  assert.ok(first);
   assert.ok(header && line);
   const entry = JSON.parse(line);
   delete entry.checksum;
   entry.data = 'modified';
   const checksum = createHash('sha256').update(JSON.stringify(entry)).digest('hex');
-  const replacement = header + '\n' + JSON.stringify({ ...entry, checksum }) + '\n';
+  const replacement = header + '\n' + first + '\n' + JSON.stringify({ ...entry, checksum }) + '\n';
   assert.equal(Buffer.byteLength(replacement), Buffer.byteLength(original.log));
-  const file = join(paths.home, 'sessions', 'unbound', id + '.jsonl');
-  renameSync(file, file + '.old');
-  writeFileSync(file, replacement);
-  assert.throws(() => sessions.export([id]), /log is unavailable/);
-  assert.match(sessions.logError(id) ?? '', /replaced/);
+  const healthyFile = join(paths.home, 'sessions', 'unbound', healthy.id + '.jsonl');
+  renameSync(healthyFile, healthyFile + '.old');
+  writeFileSync(healthyFile, replacement);
+  assert.throws(() => restored.export([healthy.id]), /log is unavailable/);
+  assert.match(restored.logError(healthy.id) ?? '', /replaced/);
 });

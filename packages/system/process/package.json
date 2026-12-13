@@ -9,5 +9,7 @@
     "./locale/zh.json": "./locale/zh.json",
     "./host": "./src/process.ts"
   },
-  "dependencies": {}
+  "dependencies": {
+    "@mini-harness/cordis": "workspace:*"
+  }
 }

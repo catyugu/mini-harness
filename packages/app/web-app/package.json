@@ -7,13 +7,13 @@
     ".": "./src/index.ts",
     "./locale/en.json": "./locale/en.json",
     "./locale/zh.json": "./locale/zh.json",
-    "./web-authentication": "./src/instance-credential.ts",
-    "./frontend": "./src/frontend.ts"
+    "./web-authentication": "./src/instance-credential.ts"
   },
   "dependencies": {
     "@mini-harness/host": "workspace:*",
     "@mini-harness/platform": "workspace:*",
     "@mini-harness/transport": "workspace:*",
-    "@mini-harness/cordis-include": "workspace:*"
+    "@mini-harness/cordis-include": "workspace:*",
+    "@mini-harness/cordis": "workspace:*"
   }
 }

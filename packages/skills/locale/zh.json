@@ -9,6 +9,11 @@
       "title": "技能 API",
       "description": "提供工作区可用技能的查询接口。",
       "icon": "skills"
+    },
+    "ui-skills": {
+      "title": "技能界面",
+      "description": "在浏览器中查看和管理可用技能。",
+      "icon": "skills"
     }
   }
 }

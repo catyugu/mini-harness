@@ -53,19 +53,21 @@ export interface ConfirmationOptions {
   confirmLabel?: LocalizedText;
 }
 
-declare module '@catyugu/mini-harness/cordis' {
+export interface PagesPort {
+  /** Key of the conversation contribution in the `main` seat, selected when no page is open. */
+  readonly mainKey: string;
+  getSnapshot(): string | undefined;
+  subscribe(listener: () => void): () => void;
+  open(id?: string): void;
+}
+
+declare module '@mini-harness/cordis' {
   interface Events {
     'layout/tab-scope-changed'(): void;
   }
   interface Context {
     miniLayout: { closeDrawer(restore?: boolean): void };
-    miniPages: {
-      /** Key of the conversation contribution in the `main` seat, selected when no page is open. */
-      readonly mainKey: string;
-      getSnapshot(): string | undefined;
-      subscribe(listener: () => void): () => void;
-      open(id?: string): void;
-    };
+    miniPages: PagesPort;
     miniTabs: RightTabsPort & {
       selectScope(id?: string): void;
       prune(owners: ReadonlySet<string>): void;

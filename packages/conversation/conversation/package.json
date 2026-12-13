@@ -7,14 +7,11 @@
     ".": "./src/index.ts",
     "./stream": "./src/shared/stream.ts",
     "./model-context": "./src/model-context.ts",
-    "./tool-journal": "./src/tool-journal.ts",
     "./message": "./src/shared/message.ts",
     "./tool-record": "./src/shared/tool-record.ts",
     "./transcript": "./src/transcript.ts",
     "./model-requests": "./src/model-requests.ts",
     "./locale/en.json": "./locale/en.json",
-    "./wire": "./src/shared/wire.ts",
-    "./endpoints": "./src/shared/endpoints.ts",
     "./locale/zh.json": "./locale/zh.json",
     "./runtime": "./src/conversation.ts",
     "./run-execution": "./src/session-run.ts",
@@ -40,6 +37,8 @@
     "@mini-harness/ui-runtime": "workspace:*",
     "@mini-harness/ui-slots": "workspace:*",
     "@mini-harness/workspaces": "workspace:*",
-    "@mini-harness/file-preview": "workspace:*"
+    "@mini-harness/file-preview": "workspace:*",
+    "@mini-harness/cordis": "workspace:*",
+    "@mini-harness/cordis-loader": "workspace:*"
   }
 }

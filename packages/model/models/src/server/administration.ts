@@ -1,6 +1,6 @@
 import { DomainError } from '@mini-harness/platform/errors';
 import { contributeFrontend } from '@mini-harness/platform/modules';
-import type { Context } from '@catyugu/mini-harness/cordis';
+import type { Context } from '@mini-harness/cordis';
 import { providerId } from './provider-settings.ts';
 import { modelRemote } from '../shared/endpoints.ts';
 import type { ModelDirectory } from '../index.ts';
@@ -8,7 +8,7 @@ import type { ModelDirectory } from '../index.ts';
 export const inject = ['harnessModels', 'harnessRoutes', 'harnessChanges', 'harnessLoader'];
 
 export function apply(ctx: Context) {
-  contributeFrontend(ctx, 'web', '@catyugu/mini-harness/client-models/frontend/web');
+  contributeFrontend(ctx, 'web', '@catyugu/mini-harness/models/frontend/web');
   const changes = ctx.harnessChanges;
   const invalidate = () => changes.invalidate('models');
   changes.register('models');

@@ -1,14 +1,15 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { Context, Service } from '@catyugu/mini-harness/cordis';
+import { Context, Service } from '@mini-harness/cordis';
 import { browserModules } from '../src/modules.ts';
 import { BrowserProjections } from '../src/projections.ts';
 import { RemoteStore } from '@mini-harness/ui-runtime';
 import { defineRemoteService, endpoint, Type } from '@mini-harness/transport/endpoint';
 
-test('browser invalidations reach only registered feature owners and dispose independently', async () => {
+test('browser invalidations isolate failed projections and dispose independently', async () => {
   const ctx = new Context();
-  const registry = new BrowserProjections();
+  const failures: string[] = [];
+  const registry = new BrowserProjections((_domain, error) => failures.push(String(error)));
   ctx.provide('miniProjections', Service.track(registry));
   const seen: unknown[] = [];
   const register = (domain: string, name: string) =>
@@ -17,7 +18,12 @@ test('browser invalidations reach only registered feature owners and dispose ind
         seen.push([name, ...args]);
       },
     });
-  const first = register('sessions', 'first');
+  const first = ctx.miniProjections.register('sessions', {
+    sync: (...args) => {
+      if (args[0] >= 4) throw new Error('Refresh failed');
+      seen.push(['first', ...args]);
+    },
+  });
   const second = register('sessions', 'second');
   register('settings', 'settings');
   await registry.dispatch({ type: 'change', domain: 'sessions', revision: 3, resourceId: 'one' });
@@ -25,10 +31,15 @@ test('browser invalidations reach only registered feature owners and dispose ind
     ['first', 3, false, 'one'],
     ['second', 3, false, 'one'],
   ]);
-  first();
   seen.length = 0;
   await registry.dispatch({ type: 'change', domain: 'sessions', revision: 4 });
-  assert.deepEqual(seen, [['second', 4, false, undefined]]);
+  await registry.dispatch({ type: 'change', domain: 'sessions', revision: 5 });
+  assert.deepEqual(failures, ['Error: Refresh failed']);
+  assert.deepEqual(seen, [
+    ['second', 4, false, undefined],
+    ['second', 5, false, undefined],
+  ]);
+  first();
   second();
   seen.length = 0;
   await registry.dispatch({
@@ -36,30 +47,6 @@ test('browser invalidations reach only registered feature owners and dispose ind
     revisions: { sessions: 5, settings: 2 },
   });
   assert.deepEqual(seen, [['settings', 2, true, undefined]]);
-});
-
-test('a failing projection surfaces recovery while other owners still synchronize', async () => {
-  const failures: string[] = [];
-  const registry = new BrowserProjections((_domain, error) => {
-    failures.push(String(error));
-  });
-  const ctx = new Context();
-  ctx.provide('miniProjections', Service.track(registry));
-  let healthy = false;
-  ctx.miniProjections.register('plugins', {
-    sync: () => {
-      throw new Error('Refresh failed');
-    },
-  });
-  ctx.miniProjections.register('plugins', {
-    sync: async () => {
-      healthy = true;
-    },
-  });
-  await registry.dispatch({ type: 'change', domain: 'plugins', revision: 1 });
-  await registry.dispatch({ type: 'change', domain: 'plugins', revision: 2 });
-  assert.deepEqual(failures, ['Error: Refresh failed']);
-  assert.equal(healthy, true);
 });
 
 test('disposing an owner cancels a queued invalidation before its fetch begins', async () => {
@@ -82,7 +69,7 @@ test('disposing an owner cancels a queued invalidation before its fetch begins',
   assert.equal(calls, 0);
 });
 
-test('accepted command results survive an older catalog request and admission does not wait for that read', async () => {
+test('accepted command results fence stale refreshes and drain refreshes requested during publication', async () => {
   let complete: (rows: string[]) => void = () => {};
   let held = false;
   let authoritative = ['accepted'];
@@ -95,7 +82,7 @@ test('accepted command results survive an older catalog request and admission do
           })
         : authoritative,
     {
-      fetch: async () => [],
+      fetch: async (ids) => ids,
       merge: (current, updated, ids) => [...current.filter((id) => !ids.has(id)), ...updated],
     },
   );
@@ -113,13 +100,6 @@ test('accepted command results survive an older catalog request and admission do
   await stale;
   assert.deepEqual(store.getSnapshot(), authoritative);
   assert.deepEqual(published, [authoritative], 'the stale read never replaces the accepted result');
-});
-
-test('refresh requests during and immediately after publication are drained', async () => {
-  const store = new RemoteStore(new AbortController().signal, async () => ['first'], {
-    fetch: async (ids) => ids,
-    merge: (current, updated, ids) => [...current.filter((id) => !ids.has(id)), ...updated],
-  });
   let followUp: Promise<void> | undefined;
   store.subscribe(() => {
     const rows = store.getSnapshot();
@@ -130,9 +110,10 @@ test('refresh requests during and immediately after publication are drained', as
       });
     }
   });
+  authoritative = ['accepted', 'new-session', 'refreshed'];
   await store.refresh();
   await followUp;
-  assert.deepEqual(store.getSnapshot(), ['first', 'second', 'third']);
+  assert.deepEqual(store.getSnapshot(), ['accepted', 'new-session', 'refreshed', 'second', 'third']);
 });
 
 test('concurrent browser snapshots reconcile configuration and plugin lifetimes in order', async () => {

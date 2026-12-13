@@ -54,7 +54,8 @@ Patches apply in this order: the manifest's bundles, the selected Profile's `cor
     - id: local-worker
       name: ./plugins/worker.mjs
     - id: indicator
-      name: '@example/indicator'
+      name: '@example/indicator/frontend/web'
+      runtime: web
 - id: greeting
   name: '@example/greeting'
   config:
@@ -66,7 +67,8 @@ Patches apply in this order: the manifest's bundles, the selected Profile's `cor
 | Entry field | Meaning                                                                |
 | ----------- | ---------------------------------------------------------------------- |
 | `id`        | Unique Entry identity; specify it explicitly for reliable addressing   |
-| `name`      | Server Cordis plugin specifier                                         |
+| `name`      | Cordis plugin module specifier                                         |
+| `runtime`   | `host` by default, or `web` for a browser Entry                        |
 | `group`     | Treat `config` as child Entries                                        |
 | `config`    | Native Cordis configuration                                            |
 | `disabled`  | Keep the declaration without loading the Entry                         |
@@ -74,6 +76,8 @@ Patches apply in this order: the manifest's bundles, the selected Profile's `cor
 | `isolate`   | Mapping of service names to `true` (fresh slot) or a named shared slot |
 | `intercept` | Cordis service interception options                                    |
 | `required`  | Require the server Entry to be active                                  |
+
+Web Entries are activated in the browser. Their `config` is public data passed to the browser plugin itself. Use the plugin’s native injection declaration for its dependencies. Groups, required startup checks and local JavaScript expressions apply to Host Entries. A Web Entry inside a Host group is selected while that group is active.
 
 A group owns the lifetime of its child Entries.
 
@@ -114,6 +118,8 @@ The package command accepts update, remove, local directories, tarballs and stan
 
 ## Live configuration
 
-The Profile reconciles candidate patches before atomically writing its user patch document. It edits the effective key's owning user declaration, or adds an override for an inherited declaration. Unrelated declarations, comments and expressions are preserved. YAML aliases are read as values: editing one declaration detaches it from shared anchors, without modifying other declarations. A failed candidate retains the prior runtime and file. An ordinary edit writes only the selected Profile layer. A configuration schema may select the explicit `home` target for shared preferences such as Locale. CLI layers are never written. A conflicting higher-priority override rejects either target. Versioned editors distinguish evaluated values, inherited source and authored overrides; the version check occurs inside the same Loader transaction. Restore removes that target's override and preserves the inherited raw expressions. Manual file changes take effect on the next launch.
+The Profile validates candidate declarations and reconciles Host Entries before atomically writing its user patch document. It edits the effective key's owning user declaration, or adds an override for an inherited declaration. Unrelated declarations, comments and expressions are preserved. YAML aliases are read as values: editing one declaration detaches it from shared anchors, without modifying other declarations. A validation or Host reconciliation failure retains the prior Host composition and file. An ordinary edit writes only the selected Profile layer. A configuration schema may select the explicit `home` target for shared preferences such as Locale. CLI layers are never written. A conflicting higher-priority override rejects either target. Versioned editors distinguish evaluated values, inherited source and authored overrides; the version check occurs inside the same Loader transaction. Restore removes that target's override and preserves the inherited raw expressions. Manual file changes take effect on the next launch.
+
+After a commit, the Web App resolves and publishes selected browser modules. Each connected browser owns its own activation, dependency waiting and failures. The Catalog reports enabled non-Host Entries as declared. Publication and activation failures are reported independently of the accepted Profile change and can be resolved in a later edit.
 
 Native `internal/update` handlers can apply or reject a candidate. Otherwise Cordis restarts the affected activation and manages its dependent consumers.

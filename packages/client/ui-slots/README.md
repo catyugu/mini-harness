@@ -73,4 +73,4 @@ Put passive sources implementing `getSnapshot` and `subscribe` in `hooks`. The r
 
 Selectors preserve selected snapshot identity when unrelated fields change. Select existing stable pieces rather than creating an equivalent new object per read. Locale revisions renew the translation function identity, so ordinary memoized components update text while retaining drafts and UI state. Features do not create another subscription bridge, renderer root or wrapper binding API.
 
-See the [registry tests](../ui-renderer/tests/registry.test.ts) and [browser rendering tests](../../../test/browser/rendering.spec.ts) for declaration ownership, dispatch, committed subscriptions, scoped occurrences and error supervision.
+See the [registry tests](tests/registry.test.ts) and [browser rendering tests](../../../test/browser/rendering.spec.ts) for declaration ownership, dispatch, committed subscriptions, scoped occurrences and error supervision.

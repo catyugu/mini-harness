@@ -1,5 +1,5 @@
 import css from './style.module.css';
-import type {} from '@mini-harness/ui-layout';
+import type { RightTabsPort } from '@mini-harness/ui-layout';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createResourceProvider, type ResourceProvider } from '@mini-harness/ui-runtime';
 import { createNotifier, type Observable } from '@mini-harness/ui-runtime';
@@ -7,10 +7,10 @@ import type { InjectFace, PropsLocale } from '@mini-harness/ui-slots';
 import { en, zh } from './locale.ts';
 import { isCanonicalWorkspacePath, normalizeWorkspacePath } from '@mini-harness/workspaces';
 import { Button, FileTypeIcon, Modal, PathLabel, MarkdownText, CodeBlock } from '@mini-harness/ui-primitives';
-import type { Context } from '@catyugu/mini-harness/cordis';
+import type { Context } from '@mini-harness/cordis';
 import { codeExtensions, extension } from '@mini-harness/workspaces';
 import type { PreviewResource, PreviewTarget } from '@mini-harness/file-preview';
-import type {} from '@mini-harness/files';
+import type { FileTreePort } from '@mini-harness/files';
 import { imageMime, mediaType, previewRemote, type PreviewContent } from '@mini-harness/file-preview';
 import { blobUrl, copyFileText, downloadFile, fetchContent, nameOf } from './content.ts';
 import { bindMarkdownNavigation, workspaceLinkPath } from '@mini-harness/workspaces/navigation';
@@ -33,11 +33,13 @@ function previewInjection(
     keyedHooks: { content: (resource: PreviewResource | undefined) => sources.source(resource) },
     refresh: (resource: PreviewResource) => sources.refresh(resource),
     download: (resource: PreviewResource, signal: AbortSignal) =>
-      downloadFile(ctx, workspace(), resource, signal),
+      downloadFile(ctx.miniSessions, workspace(), resource, signal),
     copyFile: (resource: PreviewResource, signal: AbortSignal) =>
-      copyFileText(ctx, workspace(), resource, signal),
+      copyFileText(ctx.miniSessions, workspace(), resource, signal),
     browse: (resource: PreviewResource, path: string, signal: AbortSignal) => {
-      if (resource.kind === 'workspace' && !signal.aborted) ctx.get('miniFileTree')?.open(path, resource);
+      if (resource.kind !== 'workspace' || signal.aborted) return;
+      const files: FileTreePort | undefined = ctx.get('miniFileTree');
+      files?.open(path, resource);
     },
     openRelative: (resource: PreviewResource, path: string, signal: AbortSignal) => {
       if (resource.kind === 'workspace' && !signal.aborted)
@@ -337,6 +339,7 @@ function previewTarget(resource: PreviewResource, owner?: string): PreviewTarget
 }
 
 export function setup(ctx: Context) {
+  const tabs: RightTabsPort = ctx.miniTabs;
   let workspace: Context['remote.file-preview'] | undefined;
   ctx.locale.register('preview', { en, zh });
   function identity(resource: PreviewResource) {
@@ -350,7 +353,7 @@ export function setup(ctx: Context) {
     {
       key: identity,
       load: (resource: PreviewResource, signal: AbortSignal) =>
-        fetchContent(ctx, workspace, resource, signal),
+        fetchContent(ctx.miniSessions, workspace, resource, signal),
     },
     ctx.fiber,
     (error) => ctx.logger.error(error),
@@ -407,7 +410,7 @@ export function setup(ctx: Context) {
     ),
   );
   const lifetime = ctx.fiber.signal;
-  const tab = ctx.miniTabs.register<PreviewResource>('file-preview.resource', {
+  const tab = tabs.register<PreviewResource>('file-preview.resource', {
     persistence: {
       save(resource) {
         if (resource.kind === 'workspace')
@@ -485,7 +488,7 @@ export function setup(ctx: Context) {
     if (lifetime.aborted) return;
     if (resource.kind === 'workspace') {
       if (resource.path.endsWith('/')) {
-        const files = ctx.get('miniFileTree');
+        const files: FileTreePort | undefined = ctx.get('miniFileTree');
         if (files) {
           files.open(resource.path, { workspaceId: resource.workspaceId });
           return;

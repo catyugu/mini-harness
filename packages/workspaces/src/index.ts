@@ -22,7 +22,7 @@ export interface WorkspacePort {
   };
 }
 
-declare module '@catyugu/mini-harness/cordis' {
+declare module '@mini-harness/cordis' {
   interface Context {
     harnessWorkspaces: WorkspacePort;
     /** The authoritative session owner removes a reserved workspace's conversations. */
@@ -34,6 +34,6 @@ declare module '@catyugu/mini-harness/cordis' {
   }
 }
 
-export { workspaceRemote, type WorkspaceRecord } from './shared/endpoints.ts';
+export { WorkspaceFileInput, workspaceRemote, type WorkspaceRecord } from './shared/endpoints.ts';
 export { isCanonicalWorkspacePath, normalizeWorkspacePath } from './shared/path.ts';
 export { extension, codeExtensions } from './shared/file-type.ts';

@@ -1,3 +1,6 @@
+import { Context } from '@mini-harness/cordis';
+import { EntryTree } from '@mini-harness/cordis-loader';
+import include from '@mini-harness/cordis-include';
 import { sendRun } from '../support/runs.ts';
 import { runTool } from '@mini-harness/tools/execution';
 import type { NativeMessage } from '@mini-harness/llm';
@@ -41,7 +44,7 @@ test('Web runs with management disabled and persists edits to the sole user laye
       import('@mini-harness/transport/client-bootstrap').BrowserBootstrap
     > => (await fetch(base + '/api/bootstrap', { headers: { Authorization: 'Bearer ' + web.token } })).json();
     assert.ok((await readBootstrap()).ui.some(({ id }) => id === 'ui-files'));
-    assert.ok(loader.get('layout')?.active);
+    assert.equal(loader.get('layout'), undefined);
     assert.ok((await readBootstrap()).ui.some(({ id }) => id === 'layout'));
     await profile.update([
       { id: 'layout', disabled: true },
@@ -124,6 +127,7 @@ test('bundle and home patches use declaration paths while CLI overrides stay tem
         { id: 'consumer', name: 'profile-bundle/consumer', config: { suffix: '!' } },
         { id: 'provider', name: './provider.mjs', config: { value: 'base', inheritedOnly: true } },
         { id: 'disabled', name: './disabled.mjs', disabled: true },
+        { id: 'other-runtime', name: './disabled.mjs', runtime: 'separate-runtime' },
         { id: 'bundle-dependency', name: dependency, config: { service: 'bundleDependency' } },
         {
           id: 'group',
@@ -153,6 +157,31 @@ test('bundle and home patches use declaration paths while CLI overrides stay tem
     { id: 'provider', config: { value: 'temporary' } },
     { insert: [{ id: 'overlay-dependency', name: dependency, config: { service: 'overlayDependency' } }] },
   ]);
+  const alternate = new Context();
+  const selected: string[] = [];
+  const alternateLoader = new EntryTree(alternate, ({ id }) => ({
+    plugin:
+      id === '@profile'
+        ? include
+        : {
+            apply() {
+              selected.push(id);
+            },
+          },
+  }));
+  alternate.provide('harnessLoader', alternateLoader);
+  t.after(() => alternateLoader.close());
+  assert.deepEqual(
+    await alternateLoader.update([
+      {
+        id: '@profile',
+        name: '@catyugu/mini-harness/cordis-include',
+        config: { file, patches: [extra], runtime: 'separate-runtime', defaultRuntime: 'host' },
+      },
+    ]),
+    new Map(),
+  );
+  assert.deepEqual(selected, ['other-runtime']);
   const app = await bootProfile('custom', paths, { ...launch, patches: [extra] });
   try {
     assert.equal(app.ctx.get('profileResult'), 'temporary!');
@@ -163,6 +192,7 @@ test('bundle and home patches use declaration paths while CLI overrides stay tem
     const nested = () => loader.get('group/nested')?.fiber?.ctx.get('profileResult');
     assert.equal(nested(), 'group.');
     assert.equal(existsSync(disabledTrace), false);
+    assert.equal(loader.get('other-runtime'), undefined);
     const profile = app.ctx.harnessProfile;
     await assert.rejects(
       profile.update([{ id: 'provider', config: { value: 'ignored' } }]),

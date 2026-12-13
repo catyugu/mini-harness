@@ -1,14 +1,14 @@
 import { remoteServices } from '@mini-harness/transport/client';
-import { type Context } from '@catyugu/mini-harness/cordis';
-import { EntryTree, pluginModule, type EntryOptions } from '@catyugu/mini-harness/cordis-loader';
+import { type Context } from '@mini-harness/cordis';
+import { EntryTree, pluginModule, type EntryOptions } from '@mini-harness/cordis-loader';
 import type {
   BrowserProfile,
   BrowserEntry,
   PublicPluginConfig,
 } from '@mini-harness/transport/client-bootstrap';
 
-function entry({ id, browser, styles }: BrowserEntry): EntryOptions {
-  return { id, name: browser, resources: styles };
+function entry({ id, browser, styles, config }: BrowserEntry): EntryOptions {
+  return { id, name: browser, resources: styles, config };
 }
 
 export function browserModules(ctx: Context) {
@@ -19,14 +19,17 @@ export function browserModules(ctx: Context) {
       listeners: Set<() => void>;
     }
   >();
+  function configuration(id: string) {
+    let source = configurations.get(id);
+    if (!source) {
+      source = { value: undefined, listeners: new Set() };
+      configurations.set(id, source);
+    }
+    return source;
+  }
   ctx.provide('miniConfig', {
     resolve(id) {
-      let source = configurations.get(id);
-      if (!source) {
-        source = { value: undefined, listeners: new Set() };
-        configurations.set(id, source);
-      }
-      const observable = source;
+      const observable = configuration(id);
       return {
         getSnapshot: () => observable.value,
         subscribe(listener) {
@@ -99,17 +102,11 @@ export function browserModules(ctx: Context) {
           await services([]);
           epoch = snapshot.epoch;
         }
-        const errors = new Map<string, unknown>();
         const selected = snapshot.ui;
         const retry = new Set<string>();
         for (const id of new Set([...configurations.keys(), ...Object.keys(snapshot.settings)])) {
-          let source = configurations.get(id);
+          const source = configuration(id);
           const value = snapshot.settings[id];
-          if (!source) {
-            if (entries.get(id)?.error !== undefined) retry.add(id);
-            configurations.set(id, { value, listeners: new Set() });
-            continue;
-          }
           if (
             source.value?.version === value?.version &&
             JSON.stringify(source.value?.config) === JSON.stringify(value?.config)
@@ -128,9 +125,8 @@ export function browserModules(ctx: Context) {
         }
         await services(snapshot.services);
         if (retry.size) await composition.update(selected.filter(({ id }) => !retry.has(id)).map(entry));
-        for (const [id, error] of await composition.update(selected.map(entry))) errors.set(id, error);
         return new Map(
-          [...errors].map(([id, error]) => [
+          [...(await composition.update(selected.map(entry)))].map(([id, error]) => [
             id,
             new Error('Browser setup failed: ' + String(error), { cause: error }),
           ]),

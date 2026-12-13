@@ -26,7 +26,7 @@ export interface ApprovalService {
   decide(id: string, choice: unknown): void;
 }
 
-declare module '@catyugu/mini-harness/cordis' {
+declare module '@mini-harness/cordis' {
   interface Context {
     'remote.approval': Remote.Client<typeof approvalRemote>;
     harnessApprovals: ApprovalService;

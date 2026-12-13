@@ -22,6 +22,7 @@
     "@mini-harness/platform": "workspace:*",
     "@mini-harness/transport": "workspace:*",
     "@mini-harness/workspaces": "workspace:*",
-    "@mini-harness/scopes": "workspace:*"
+    "@mini-harness/scopes": "workspace:*",
+    "@mini-harness/cordis": "workspace:*"
   }
 }

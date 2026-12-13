@@ -1,6 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Endpoint, InputOf, OutputOf, ReadonlyData, Remote } from './shared/endpoint.ts';
 import type { ProjectionPort } from './projections.ts';
+import type { RemoteProvider } from './shared/remote.ts';
 
 import { DomainError, type ErrorCode } from '@mini-harness/platform/errors';
 
@@ -67,18 +68,12 @@ export interface RoutePort {
     contract: Remote<E>,
     handlers: { [K in keyof E]: EndpointHandler<E[K]> },
   ): () => Promise<void>;
-  services(): import('./shared/client-bootstrap.ts').RemoteProvider[];
+  services(): RemoteProvider[];
   /** Owned by the calling Fiber; disposal withdraws admission and drains requests. */
   register<E extends Endpoint>(contract: E, handler: EndpointHandler<E>): () => Promise<void>;
   /** Raw HTTP is reserved for downloads, assets and other non-JSON protocols. */
   raw<Path extends string>(method: string, path: Path, handler: RouteHandler<Path>): () => Promise<void>;
   dispatch(req: IncomingMessage, res: ServerResponse, url: URL): Promise<void> | undefined;
-}
-declare module '@catyugu/mini-harness/cordis' {
-  interface Context {
-    harnessRoutes: RoutePort;
-    harnessChanges: ProjectionPort;
-  }
 }
 
 /** A trusted gateway authenticates the viewer and authorizes the requested route before forwarding. */
@@ -99,12 +94,6 @@ export interface NetworkPort {
   forward(request: IncomingMessage, response: ServerResponse, access: GatewayRequest): Promise<void>;
 }
 
-declare module '@catyugu/mini-harness/cordis' {
-  interface Context {
-    harnessNetwork: NetworkPort;
-  }
-}
-
 export interface UpgradePort {
   /** Owned by the calling Fiber; disposal closes and drains accepted upgrades. */
   register(path: string, handler: UpgradeHandler): () => Promise<void>;
@@ -117,13 +106,13 @@ export interface UpgradePort {
   close(): void;
 }
 
-declare module '@catyugu/mini-harness/cordis' {
+declare module '@mini-harness/cordis' {
   interface Context {
+    harnessRoutes: RoutePort;
+    harnessChanges: ProjectionPort;
+    harnessNetwork: NetworkPort;
     harnessUpgrades: UpgradePort;
   }
-}
-
-declare module '@catyugu/mini-harness/cordis' {
   interface Events {
     'transport/services-changed'(): void;
   }

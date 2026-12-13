@@ -1,7 +1,7 @@
-import type { Context } from '@catyugu/mini-harness/cordis';
+import type { Context } from '@mini-harness/cordis';
 import { Type, type Static, type TObject } from 'typebox';
 import { Check } from 'typebox/value';
-import { pluginEntryFiber } from '@catyugu/mini-harness/cordis-loader';
+import { pluginEntryFiber } from '@mini-harness/cordis-loader';
 import type { PublicPluginConfig } from '@mini-harness/transport/client-bootstrap';
 import type { ConfigSnapshot, ConfigTarget } from '@mini-harness/transport/configuration';
 import { configurationRemote } from '@mini-harness/transport/configuration';
@@ -223,7 +223,7 @@ export class SettingsFormModel<T, K extends keyof T & string> implements Observa
   }
 }
 
-declare module '@catyugu/mini-harness/cordis' {
+declare module '@mini-harness/cordis' {
   interface Context {
     /** Read-only projection of active Host Entries, independent of their Client modules. */
     miniConfig: {

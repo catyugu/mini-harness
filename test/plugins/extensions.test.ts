@@ -1,7 +1,6 @@
 import { scopeComposition } from '../support/profile.ts';
 import { modelRecord } from '@mini-harness/conversation/model-requests';
-import { toolRecord } from '@mini-harness/conversation/tool-journal';
-import { modelContext, modelMessages } from '@mini-harness/conversation/model-context';
+import { modelContext, modelMessages, toolRecord } from '@mini-harness/conversation/model-context';
 import { modelAuditEntries, requestSnapshot } from '@mini-harness/model-audit';
 import { conversationHistory, sendRun, seedInbox, toolRecords, readEventsUntil } from '../support/runs.ts';
 import { isViewMessage } from '@mini-harness/conversation/message';

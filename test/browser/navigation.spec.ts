@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test';
 import { browserTest as test, openApp } from '../support/browser.ts';
 
-test('mobile navigation searches, renames and switches conversations', async ({ page, launch }) => {
+test('conversation navigation searches, renames, switches and deletes visits', async ({ page, launch }) => {
   const { host } = await launch();
   await openApp(page, host);
   const prompt = page.getByRole('textbox', { name: 'Message', exact: true });
@@ -58,6 +58,42 @@ test('mobile navigation searches, renames and switches conversations', async ({ 
   await expect(page.locator('[data-message-role=user]')).toHaveText('Find the violet-sparrow detail');
   await expect(statistics).toBeVisible();
   expect(await composerBottom()).toBeCloseTo(bottom, 0);
+  await page.unroute('**/api/sessions/*/context');
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const title = page.locator('#viewTitle');
+  const missingResources: string[] = [];
+  page.on('response', (response) => {
+    const { pathname } = new URL(response.url());
+    if (response.status() === 404 && /\/(context|skills)$/.test(pathname)) missingResources.push(pathname);
+  });
+  const titlesAtDeletion: (string | null)[] = [];
+  await page.route('**/api/sessions/delete', async (route) => {
+    titlesAtDeletion.push(await title.textContent());
+    await route.continue();
+  });
+  for (const name of ['Another conversation', 'Renamed chat']) {
+    await page.getByRole('button', { name, exact: true }).hover();
+    await page.getByRole('button', { name: 'Delete ' + name, exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'Delete conversation' });
+    const cancel = dialog.getByRole('button', { name: 'Cancel', exact: true });
+    const confirm = dialog.getByRole('button', { name: 'Delete', exact: true });
+    await expect(cancel).toBeFocused();
+    const heading = (await dialog.getByRole('heading', { name: 'Delete conversation' }).boundingBox())!;
+    const message = (await dialog.getByText(/^Permanently delete/).boundingBox())!;
+    const left = (await cancel.boundingBox())!;
+    const right = (await confirm.boundingBox())!;
+    const bounds = (await dialog.boundingBox())!;
+    expect(message.y - heading.y - heading.height).toBeLessThanOrEqual(20);
+    expect(Math.abs(left.y - right.y)).toBeLessThanOrEqual(1);
+    expect(right.x - left.x - left.width).toBeGreaterThanOrEqual(4);
+    expect(bounds.x + bounds.width - right.x - right.width).toBeCloseTo(16, 0);
+    await confirm.click();
+    await expect(page.getByRole('button', { name, exact: true })).toHaveCount(0);
+  }
+  expect(titlesAtDeletion).toEqual(['Renamed chat', 'New conversation']);
+  expect(missingResources).toEqual([]);
+  await expect(prompt).toBeEnabled();
 });
 
 test('desktop navigation remembers its width and the workspace panel adapts around it', async ({
@@ -123,54 +159,4 @@ test('desktop navigation remembers its width and the workspace panel adapts arou
   await expect(translatedPath).toHaveValue('/keep-this-workspace-draft');
   await expect(translatedPath).toHaveAttribute('data-draft-identity', 'retained');
   await page.keyboard.press('Escape');
-});
-
-test('deleting a conversation ends only the affected visit before the request', async ({ page, launch }) => {
-  const { host } = await launch();
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await openApp(page, host);
-  const title = page.locator('#viewTitle');
-  const prompt = page.getByRole('textbox', { name: 'Message' });
-  const send = page.getByRole('button', { name: 'Send', exact: true });
-  for (const name of ['Earlier conversation', 'Current conversation']) {
-    await prompt.fill(name);
-    await send.click();
-    await expect(page.getByText('Mock response', { exact: true })).toBeVisible();
-    await expect(title).toHaveText(name);
-    if (name === 'Earlier conversation')
-      await page.getByRole('button', { name: 'New conversation', exact: true }).click();
-  }
-
-  const missingResources: string[] = [];
-  page.on('response', (response) => {
-    const { pathname } = new URL(response.url());
-    if (response.status() === 404 && /\/(context|skills)$/.test(pathname)) missingResources.push(pathname);
-  });
-  const titlesAtDeletion: (string | null)[] = [];
-  await page.route('**/api/sessions/delete', async (route) => {
-    titlesAtDeletion.push(await title.textContent());
-    await route.continue();
-  });
-  for (const name of ['Earlier conversation', 'Current conversation']) {
-    await page.getByRole('button', { name, exact: true }).hover();
-    await page.getByRole('button', { name: 'Delete ' + name, exact: true }).click();
-    const dialog = page.getByRole('dialog', { name: 'Delete conversation' });
-    const cancel = dialog.getByRole('button', { name: 'Cancel', exact: true });
-    const confirm = dialog.getByRole('button', { name: 'Delete', exact: true });
-    await expect(cancel).toBeFocused();
-    const heading = (await dialog.getByRole('heading', { name: 'Delete conversation' }).boundingBox())!;
-    const message = (await dialog.getByText(/^Permanently delete/).boundingBox())!;
-    const left = (await cancel.boundingBox())!;
-    const right = (await confirm.boundingBox())!;
-    const bounds = (await dialog.boundingBox())!;
-    expect(message.y - heading.y - heading.height).toBeLessThanOrEqual(20);
-    expect(Math.abs(left.y - right.y)).toBeLessThanOrEqual(1);
-    expect(right.x - left.x - left.width).toBeGreaterThanOrEqual(4);
-    expect(bounds.x + bounds.width - right.x - right.width).toBeCloseTo(16, 0);
-    await confirm.click();
-    await expect(page.getByRole('button', { name, exact: true })).toHaveCount(0);
-  }
-  expect(titlesAtDeletion).toEqual(['Current conversation', 'New conversation']);
-  expect(missingResources).toEqual([]);
-  await expect(prompt).toBeEnabled();
 });

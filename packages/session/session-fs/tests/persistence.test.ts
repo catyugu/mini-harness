@@ -51,7 +51,7 @@ const first: SessionEntry<string> = {
   timestamp: '2026-12-06T00:01:00.000Z',
 };
 
-test('only writable recovery removes an incomplete tail after validating the prefix', (t) => {
+test('recovery repairs only an unacknowledged tail and rejects damage to the committed prefix', (t) => {
   const { paths, file, session, persistence, open } = fixture(t);
   const writer = open();
   writer.append(first);
@@ -79,21 +79,20 @@ test('only writable recovery removes an incomplete tail after validating the pre
   appendFileSync(file, JSON.stringify({ ...second, checksum }) + '\n' + '{"seq":3');
   persistence.openWriter(session, (entries) => assert.deepEqual(entries, [first, second])).close();
   assert.deepEqual(persistence.readHistory(session), [first, second]);
+  const committed = readFileSync(file);
+  const headerLength = committed.indexOf(10) + 1;
+  for (const length of [committed.length - 1, headerLength, 0]) {
+    truncateSync(file, length);
+    assert.throws(
+      () => persistence.recoverHistory(session, () => {}),
+      /Acknowledged session history is truncated/,
+    );
+    assert.throws(() => open(), /Acknowledged session history is truncated/);
+    assert.deepEqual(readFileSync(file), committed.subarray(0, length));
+  }
 });
 
-test('older log versions are rejected before recovery can modify the file', (t) => {
-  const { paths, file, session, open } = fixture(t);
-  open().close();
-  const old =
-    JSON.stringify({ type: 'session', version: 2, id: session.id, createdAt: session.createdAt }) +
-    '\n{"unfinished"';
-  writeFileSync(file, old);
-  const restored = new SessionFS(paths);
-  assert.throws(() => restored.recoverHistory(session, () => {}), /Unsupported session log version/);
-  assert.equal(readFileSync(file, 'utf8'), old);
-});
-
-test('complete corrupt records and checksum changes fail closed', (t) => {
+test('unsupported versions, corrupt records and checksum changes fail closed', (t) => {
   const { paths, file, session, open } = fixture(t);
   const writer = open();
   writer.append(first);
@@ -105,24 +104,15 @@ test('complete corrupt records and checksum changes fail closed', (t) => {
     assert.throws(() => restored.recoverHistory(session, () => {}), /Corrupt session log checksum/);
     assert.equal(readFileSync(file, 'utf8'), text);
   }
-});
-
-test('recovery rejects each truncation of the acknowledged prefix', (t) => {
-  const { file, session, persistence, open } = fixture(t);
-  const writer = open();
-  writer.append(first);
-  writer.close();
-  const original = readFileSync(file);
-  const headerLength = original.indexOf(10) + 1;
-  for (const length of [original.length - 1, headerLength, 0]) {
-    truncateSync(file, length);
-    assert.throws(
-      () => persistence.recoverHistory(session, () => {}),
-      /Acknowledged session history is truncated/,
-    );
-    assert.throws(() => open(), /Acknowledged session history is truncated/);
-    assert.deepEqual(readFileSync(file), original.subarray(0, length));
-  }
+  const old =
+    JSON.stringify({ type: 'session', version: 2, id: session.id, createdAt: session.createdAt }) +
+    '\n{"unfinished"';
+  writeFileSync(file, old);
+  assert.throws(
+    () => new SessionFS(paths).recoverHistory(session, () => {}),
+    /Unsupported session log version/,
+  );
+  assert.equal(readFileSync(file, 'utf8'), old);
 });
 
 test('external writes and same-size file replacements are rejected for indexed history', (t) => {
@@ -147,8 +137,13 @@ test('external writes and same-size file replacements are rejected for indexed h
   }
 });
 
-test('history and deletion reject symlinks and hardlinks outside managed storage', (t) => {
+test('history and deletion remain absent until written and reject links outside managed storage', (t) => {
   const { file, session, persistence, open } = fixture(t);
+  persistence.recoverHistory(session, (entries) => assert.deepEqual(entries, []));
+  assert.deepEqual(persistence.readHistory(session), []);
+  persistence.checkRemoval(session);
+  persistence.remove(session);
+  assert.equal(existsSync(file), false);
   open().close();
   renameSync(file, file + '.old');
   for (const link of [symlinkSync, linkSync]) {
@@ -159,12 +154,7 @@ test('history and deletion reject symlinks and hardlinks outside managed storage
     rmSync(file);
   }
   assert.ok(existsSync(file + '.old'));
-});
-
-test('missing histories stay absent and cleanup is repeatable', (t) => {
-  const { file, session, persistence } = fixture(t);
-  persistence.recoverHistory(session, (entries) => assert.deepEqual(entries, []));
-  assert.deepEqual(persistence.readHistory(session), []);
+  renameSync(file + '.old', file);
   persistence.checkRemoval(session);
   persistence.remove(session);
   persistence.remove(session);

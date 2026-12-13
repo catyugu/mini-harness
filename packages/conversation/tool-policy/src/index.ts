@@ -22,12 +22,13 @@ export interface ConversationPermissions {
   set(sessionId: string, permission: ConversationPermission): void;
 }
 
-declare module '@catyugu/mini-harness/cordis' {
+declare module '@mini-harness/cordis' {
   interface Events {
     'conversation/permission-changed'(sessionId: string, effectiveMode: ConversationPermission): void;
   }
   interface Context {
     harnessConversationPermissions: ConversationPermissions;
+    'remote.tool-policy': Remote.Client<typeof permissionRemote>;
   }
 }
 
@@ -45,9 +46,3 @@ export const permissionRemote = defineRemoteService('remote.tool-policy', {
     output: EffectivePermissionSchema,
   }),
 });
-
-declare module '@catyugu/mini-harness/cordis' {
-  interface Context {
-    'remote.tool-policy': Remote.Client<typeof permissionRemote>;
-  }
-}

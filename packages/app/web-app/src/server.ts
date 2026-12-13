@@ -19,11 +19,11 @@ import {
 import { extname, join, relative } from 'node:path';
 import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import type { AddressInfo } from 'node:net';
-import type { Context, Fiber } from '@catyugu/mini-harness/cordis';
+import type { Context, Fiber } from '@mini-harness/cordis';
 import { errorStatus, HttpError, type GatewayRequest } from '@mini-harness/transport';
 import { json } from '@mini-harness/transport/http';
 import { isDeepStrictEqual } from 'node:util';
-import { profileEntries } from '@mini-harness/cordis-include/profile';
+import { PROFILE_PATCH_FILENAME } from '@mini-harness/cordis-include';
 import {
   browserBuild,
   browserPublication,
@@ -34,7 +34,7 @@ import {
   type PublishedAsset,
 } from './browser-assets.ts';
 
-declare module '@catyugu/mini-harness/cordis' {
+declare module '@mini-harness/cordis' {
   interface Events {
     'web/theme'(): 'system' | 'light' | 'dark' | undefined;
   }
@@ -92,7 +92,10 @@ export function webServer(
     return { pid: process.pid };
   });
   const upgrades = ctx.harnessUpgrades;
-  const profile = join(profileDirectory(ctx.harnessLaunch.profile, ctx.harnessState.paths), 'package.json');
+  const profile = join(
+    profileDirectory(ctx.harnessLaunch.profile, ctx.harnessState.paths),
+    PROFILE_PATCH_FILENAME,
+  );
   const build = browserBuild(profile, libraries);
   const importMap = JSON.stringify({ imports: build.imports }).replaceAll('<', '\\u003c');
   const sharedStyles = [...build.styles]
@@ -115,7 +118,11 @@ export function webServer(
     while (!owner.entry && owner.runtime) owner = owner.parent.fiber;
     const id = owner.entry?.options.id;
     if (queued || loader.reconciling || id === undefined) return;
-    if (!profileEntries(ctx.harnessProfile.settings.plugins).some((entry) => entry.id === id)) return;
+    if (!ctx.harnessProfile.entries().some((entry) => entry.id === id)) return;
+    scheduleRefresh();
+  }
+  function scheduleRefresh() {
+    if (queued) return;
     queued = true;
     queueMicrotask(() => {
       queued = false;
@@ -124,9 +131,7 @@ export function webServer(
   }
   changes.register('plugins');
   ctx.on('internal/status', refreshAfterStatus, { global: true });
-  ctx.on('transport/services-changed', () => {
-    queueMicrotask(() => refresh());
-  });
+  ctx.on('transport/services-changed', scheduleRefresh);
   ctx.on('loader/settled', () => refresh(true));
   routes.register(
     bootstrapEndpoint,

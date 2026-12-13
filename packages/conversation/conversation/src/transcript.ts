@@ -5,7 +5,8 @@ import {
   type NativeUserMessage,
 } from '@mini-harness/llm';
 import { isThinkingLevel, type ResolvedModelOptions } from '@mini-harness/llm';
-import type { MessageOrigin, PreparedMessage } from '@mini-harness/input';
+import { MessageOriginSchema, type MessageOrigin, type PreparedMessage } from '@mini-harness/input';
+import { Check } from 'typebox/value';
 import { recordIn, type SessionEntry, type StoredData } from '@mini-harness/sessions/log-api';
 import { sha256Pattern } from '@mini-harness/platform/content-address';
 import type { PluginRecord } from '@mini-harness/sessions';
@@ -42,20 +43,6 @@ function object(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === 'object' && !Array.isArray(value);
 }
 
-export function isInputOrigin(origin: unknown): origin is MessageOrigin {
-  return (
-    object(origin) &&
-    ['user', 'plugin', 'agent', 'task'].some((source) => source === origin.source) &&
-    (origin.contribution === undefined ||
-      (object(origin.contribution) &&
-        typeof origin.contribution.plugin === 'string' &&
-        typeof origin.contribution.key === 'string')) &&
-    [origin.label, origin.senderSessionId, origin.taskId].every(
-      (value) => value === undefined || typeof value === 'string',
-    )
-  );
-}
-
 function validate(data: unknown): asserts data is StoredData<MessageRecord> {
   if (!object(data) || !object(data.message)) throw new Error('Invalid transcript message');
   const { message, presentation, origin, messageId, selection, runId } = data;
@@ -88,7 +75,10 @@ function validate(data: unknown): asserts data is StoredData<MessageRecord> {
     )
   )
     throw new Error('Invalid transcript input presentation');
-  if (!isInputOrigin(origin) || (messageId !== undefined && (typeof messageId !== 'string' || !messageId)))
+  if (
+    !Check(MessageOriginSchema, origin) ||
+    (messageId !== undefined && (typeof messageId !== 'string' || !messageId))
+  )
     throw new Error('Invalid transcript input origin');
   if (
     selection !== undefined &&
@@ -103,8 +93,6 @@ function validate(data: unknown): asserts data is StoredData<MessageRecord> {
     throw new Error('Invalid transcript model selection');
 }
 
-export class InvalidTranscript extends Error {}
-
 const decoded = new WeakMap<SessionEntry, StoredData<MessageRecord>>();
 
 export function transcriptMessage(entry: SessionEntry | undefined): StoredData<MessageRecord> | undefined {
@@ -118,7 +106,7 @@ export function transcriptMessage(entry: SessionEntry | undefined): StoredData<M
     if (record.category) throw new Error('Transcript messages must belong to a branch');
     validate(data);
   } catch (error) {
-    throw new InvalidTranscript('Invalid transcript entry ' + entry.id, { cause: error });
+    throw new Error('Invalid transcript entry ' + entry.id, { cause: error });
   }
   if (Object.isFrozen(entry)) decoded.set(entry, data);
   return data;

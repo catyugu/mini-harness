@@ -1,5 +1,5 @@
-import type { Context } from '@catyugu/mini-harness/cordis';
-import { entryFiber, type Entry } from '@catyugu/mini-harness/cordis-loader';
+import type { Context } from '@mini-harness/cordis';
+import { entryFiber, type Entry } from '@mini-harness/cordis-loader';
 import { registerHooks } from 'node:module';
 import { basename, isAbsolute, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -29,11 +29,13 @@ export function resolveModule(name: string, source?: string, conditions?: readon
 
 /** User layers select Profile packages; installed bundles own their own dependencies. */
 export function profileModuleParent(
+  name: string,
   source: string | undefined,
   profile: string,
   home: string,
   overlays: readonly string[],
 ) {
+  if (source && name.startsWith('.')) return source;
   return !source || source === join(home, basename(profile)) || overlays.includes(source) ? profile : source;
 }
 
@@ -47,7 +49,7 @@ export function contributeFrontend(ctx: Context, platform: string, module: strin
   });
 }
 
-declare module '@catyugu/mini-harness/cordis' {
+declare module '@mini-harness/cordis' {
   interface Events {
     'runtime/frontend'(entry: Entry, platform: string): { module: string; parent?: string } | undefined;
   }

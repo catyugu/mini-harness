@@ -9,6 +9,11 @@
       "title": "Workspace files API",
       "description": "Expose workspace tree and file search routes.",
       "icon": "files"
+    },
+    "ui-files": {
+      "title": "Workspace files UI",
+      "description": "Browse and manage workspace files in the browser.",
+      "icon": "files"
     }
   }
 }

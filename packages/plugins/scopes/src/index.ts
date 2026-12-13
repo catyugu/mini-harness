@@ -1,4 +1,4 @@
-import { Context } from '@catyugu/mini-harness/cordis';
+import { Context } from '@mini-harness/cordis';
 import type { ScopeAddress } from '@mini-harness/cordis-include/profile';
 export { entryAddress } from './entry-address.ts';
 
@@ -113,7 +113,7 @@ export interface ProfileScopes {
   forget(keys: readonly ScopeAddress[], signal: AbortSignal): Promise<void>;
 }
 
-declare module '@catyugu/mini-harness/cordis' {
+declare module '@mini-harness/cordis' {
   interface Context {
     harnessProfileScopes: ProfileScopes;
   }

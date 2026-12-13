@@ -7,6 +7,10 @@
     "@catyugu/mini-harness/tool-policy/web": {
       "title": "Tool access API",
       "description": "Expose effective conversation tool access and permission updates."
+    },
+    "ui-tool-policy": {
+      "title": "Tool access UI",
+      "description": "Expose conversation tool policy controls to the browser."
     }
   }
 }

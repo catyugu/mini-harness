@@ -43,21 +43,10 @@ test('failed or superseded atomic writes preserve the existing file and remove t
   );
 });
 
-test('file views write binary data and stream past workspace preview limits', async (t) => {
+test('file views read, write and stream binary data through absolute and relative paths outside the base', async (t) => {
   const root = realpathSync.native(mkdtempSync(join(tmpdir(), 'mini-harness-binary-')));
   t.after(() => rmSync(root, { recursive: true, force: true }));
-  const view = fileView(fs, root);
   const content = Buffer.alloc(16 * 1024 * 1024 + 8, 0xff);
-  await view.writeFile('data.bin', content);
-  assert.deepEqual(await view.readFile('data.bin'), content);
-  const chunks: Uint8Array[] = [];
-  for await (const chunk of view.chunks('data.bin')) chunks.push(chunk);
-  assert.deepEqual(Buffer.concat(chunks), content);
-});
-
-test('absolute paths outside the base directory are accepted', async (t) => {
-  const root = realpathSync.native(mkdtempSync(join(tmpdir(), 'mini-harness-view-')));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
   const base = join(root, 'workspace');
   const elsewhere = join(root, 'elsewhere');
   for (const dir of [base, elsewhere]) mkdirSync(dir);
@@ -74,4 +63,9 @@ test('absolute paths outside the base directory are accepted', async (t) => {
     { name: 'note.txt', directory: false },
   ]);
   assert.deepEqual(await view.entries(), []);
+  await view.writeFile(join(elsewhere, 'data.bin'), content);
+  assert.deepEqual(await view.readFile('../elsewhere/data.bin'), content);
+  const chunks: Uint8Array[] = [];
+  for await (const chunk of view.chunks(join(elsewhere, 'data.bin'))) chunks.push(chunk);
+  assert.deepEqual(Buffer.concat(chunks), content);
 });

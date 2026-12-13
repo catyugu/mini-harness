@@ -1,14 +1,24 @@
 import { defineTool, type ToolResult } from '@mini-harness/tools';
-import type { Context } from '@catyugu/mini-harness/cordis';
+import type { Context, Plugin } from '@mini-harness/cordis';
+import { contributeFrontend } from '@mini-harness/platform/modules';
+import { defineConfig } from '@mini-harness/platform/config';
 import { Type } from 'typebox';
 import { createShellRunner } from './command.ts';
-import type {} from '@mini-harness/approval';
+import type { ApprovalService } from '@mini-harness/approval';
 import { dangerousCommand, riskTitle } from './risk.ts';
 import { discoverShells, shellArgument, shellEnvironment } from './dialects.ts';
 import { registerTerminalTools } from './terminal-tools.ts';
-import type { ShellDialect, ShellInfo, ShellSetting } from '../index.ts';
+import { ConfigSchema, type ShellDialect, type ShellInfo, type ShellSetting } from '../index.ts';
 
-export function setup(ctx: Context) {
+export default {
+  Config: defineConfig(ConfigSchema),
+  inject: ['harnessSessions', 'harnessProcess', 'harnessTools'],
+  provide: ['harnessTerminal'],
+  apply,
+} satisfies Plugin.Object;
+
+function apply(ctx: Context) {
+  contributeFrontend(ctx, 'web', '@catyugu/mini-harness/terminal/configuration');
   const sessions = ctx.harnessSessions;
   const options = ctx.fiber.effectiveConfig as {
     shell: ShellSetting;
@@ -52,7 +62,7 @@ export function setup(ctx: Context) {
         const dialect = shells.select(args.shell);
         const execution = caller.get('harnessProcess');
         if (!execution) throw new Error('Process execution is unavailable');
-        const approvals = ctx.get('harnessApprovals');
+        const approvals: ApprovalService | undefined = ctx.get('harnessApprovals');
         const risk = approvals && dangerousCommand(args.command, dialect.id);
         const launch = async (): Promise<ToolResult> => {
           const env = shellEnvironment();
@@ -111,7 +121,7 @@ export function setup(ctx: Context) {
   });
 }
 
-declare module '@catyugu/mini-harness/cordis' {
+declare module '@mini-harness/cordis' {
   interface Context {
     harnessTerminal: {
       dialects(): ShellInfo[];

@@ -1,4 +1,4 @@
-import { Service } from '@catyugu/mini-harness/cordis';
+import { Service } from '@mini-harness/cordis';
 import type { ProjectionNotice } from './shared/projection-notice.ts';
 
 type ChangesListener = (notice: ProjectionNotice) => void;

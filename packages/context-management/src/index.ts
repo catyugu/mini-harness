@@ -8,7 +8,7 @@ export {
 } from './shared/state.ts';
 export { contextRemote } from './shared/endpoints.ts';
 
-declare module '@catyugu/mini-harness/cordis' {
+declare module '@mini-harness/cordis' {
   interface Context {
     harnessContextManagement: {
       compact(id: string): Promise<boolean>;

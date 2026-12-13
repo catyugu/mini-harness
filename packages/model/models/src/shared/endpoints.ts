@@ -102,7 +102,7 @@ export const modelRemote = defineRemoteService('remote.models', {
   }),
 });
 
-declare module '@catyugu/mini-harness/cordis' {
+declare module '@mini-harness/cordis' {
   interface Context {
     'remote.models': Remote.Client<typeof modelRemote>;
   }

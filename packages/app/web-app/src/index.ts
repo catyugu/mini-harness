@@ -1,4 +1,4 @@
-import type { Context, Plugin } from '@catyugu/mini-harness/cordis';
+import type { Context, Plugin } from '@mini-harness/cordis';
 import { spawn } from 'node:child_process';
 import { parseArgs } from 'node:util';
 import { DomainError } from '@mini-harness/platform/errors';
@@ -111,7 +111,7 @@ const plugin: Plugin.Object = {
 
 export default plugin;
 
-declare module '@catyugu/mini-harness/cordis' {
+declare module '@mini-harness/cordis' {
   interface Context {
     harnessWeb: ReturnType<typeof webServer>;
   }

@@ -18,7 +18,7 @@ export interface Skills {
   list(cwd: string): Promise<OutputOf<typeof skillsRemote.endpoints.list>>;
 }
 
-declare module '@catyugu/mini-harness/cordis' {
+declare module '@mini-harness/cordis' {
   interface Context {
     'remote.skills': Remote.Client<typeof skillsRemote>;
     harnessSkills: Skills;

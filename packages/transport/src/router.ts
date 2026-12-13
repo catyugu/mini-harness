@@ -1,12 +1,46 @@
 import { randomUUID } from 'node:crypto';
-import { FiberState, Service, type Context, type Fiber } from '@catyugu/mini-harness/cordis';
+import { FiberState, Service, type Context, type Fiber } from '@mini-harness/cordis';
 import { METHODS, type IncomingMessage, type ServerResponse } from 'node:http';
 import { RequestWork } from './request-work.ts';
 import { HttpError, HttpReply, type EndpointHandler, type RouteHandler, type RoutePort } from './index.ts';
-import { eventStream, json } from './http.ts';
-import type { RemoteProvider } from './shared/client-bootstrap.ts';
-import { RemoteProviderSchema, remoteSignature, readRemoteSignature } from './shared/remote.ts';
+import { json } from './http.ts';
+import {
+  RemoteProviderSchema,
+  remoteSignature,
+  readRemoteSignature,
+  type RemoteProvider,
+} from './shared/remote.ts';
 import { Check, queryInput, type Endpoint, type Remote } from './shared/endpoint.ts';
+
+function eventStream(res: ServerResponse) {
+  function start() {
+    if (res.headersSent || res.destroyed) return;
+    res.writeHead(200, {
+      'Content-Type': 'application/x-ndjson; charset=utf-8',
+      'Cache-Control': 'no-store',
+      'X-Content-Type-Options': 'nosniff',
+    });
+    res.flushHeaders();
+    const heartbeat = setInterval(() => {
+      if (!res.destroyed) res.write('\n');
+    }, 15000);
+    heartbeat.unref();
+    res.once('close', () => clearInterval(heartbeat));
+  }
+  return {
+    closed: new Promise<void>((resolve) => res.once('close', resolve)),
+    start,
+    send(event: unknown) {
+      if (res.destroyed || res.writableEnded) return;
+      if (res.writableLength > 1024 * 1024) {
+        res.destroy();
+        return;
+      }
+      start();
+      res.write(JSON.stringify(event) + '\n');
+    },
+  };
+}
 
 function requestBody(req: IncomingMessage, signal: AbortSignal, max = 1024 * 1024): Promise<unknown> {
   return new Promise((resolve, reject) => {
@@ -178,20 +212,18 @@ export class RouteRegistry implements RoutePort {
     return caller.effect(() => {
       this.admission.signal.throwIfAborted();
       const keys = new Set<string>();
-      for (const [key, route] of registrations) {
+      for (const [key] of registrations) {
         if (keys.has(key) || this.routes.has(key)) throw new Error('Duplicate route: ' + key);
         keys.add(key);
-        if (
-          route.service &&
-          [...this.routes.values()].some((existing) => existing.service?.name === route.service!.name)
-        )
-          throw new Error('Duplicate remote service: ' + route.service.name);
       }
+      const service = registrations[0]?.[1].service;
+      if (service && [...this.routes.values()].some((route) => route.service?.name === service.name))
+        throw new Error('Duplicate remote service: ' + service.name);
       for (const [key, route] of registrations) this.routes.set(key, route);
-      if (registrations.some(([, route]) => route.service)) caller.emit('transport/services-changed');
+      if (service) caller.emit('transport/services-changed');
       return async () => {
         for (const [key] of registrations) this.routes.delete(key);
-        if (registrations.some(([, route]) => route.service)) caller.emit('transport/services-changed');
+        if (service) caller.emit('transport/services-changed');
         await Promise.all(
           registrations.map(([, route]) =>
             this.work.close(route, new HttpError('invalid_input', 'Route is no longer available')),

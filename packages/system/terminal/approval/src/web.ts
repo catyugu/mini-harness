@@ -1,14 +1,10 @@
-import type { Context, Plugin } from '@catyugu/mini-harness/cordis';
+import type { Context, Plugin } from '@mini-harness/cordis';
 import { approvalRemote } from './index.ts';
-import type {} from '@mini-harness/transport';
+import type { RoutePort } from '@mini-harness/transport';
 
 function setup(ctx: Context) {
-  const {
-    harnessRoutes: routes,
-    harnessChanges: changes,
-    harnessApprovals: approvals,
-    harnessSessions: sessions,
-  } = ctx;
+  const routes: RoutePort = ctx.harnessRoutes;
+  const { harnessChanges: changes, harnessApprovals: approvals, harnessSessions: sessions } = ctx;
   changes.register('approvals');
   changes.register('approval-mode');
   ctx.on('approval/changed', (id) => changes.invalidate('approvals', id));

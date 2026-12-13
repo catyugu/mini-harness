@@ -27,7 +27,7 @@ function snapshot(replay: SessionReplay, partial = ''): Extract<SessionEvent, { 
   };
 }
 
-test('nested watches preserve publication order for every session mirror', () => {
+test('watchers preserve reentrant publication order and skip cancelled deliveries', () => {
   const replay = new SessionReplay();
   let partial = '';
   const current = () => snapshot(replay, partial);
@@ -38,6 +38,7 @@ test('nested watches preserve publication order for every session mirror', () =>
     joining: initial,
   };
   const seen = { first: [] as number[], second: [] as number[], joining: [] as number[] };
+  const ended: string[] = [];
   const receive = (name: keyof typeof states, event: SessionEvent) => {
     seen[name].push(event.sequence);
     states[name] = applySessionEvent(states[name], event);
@@ -46,12 +47,22 @@ test('nested watches preserve publication order for every session mirror', () =>
     partial += text;
     replay.publish({ type: 'delta', text });
   };
-  replay.watch(
+  const stopFirst = replay.watch(
     0,
-    replay.epoch,
+    undefined,
     (event) => {
+      assert.equal(replay.watched, true);
       receive('first', event);
-      if (event.sequence !== 1) return;
+      if (event.type === 'snapshot') {
+        publish('primed');
+        return;
+      }
+      if (event.sequence === 5) {
+        publish(' queued');
+        publish(' discarded');
+        stopSecond();
+      } else if (event.sequence === 6) replay.close();
+      if (event.sequence !== 2) return;
       replay.watch(
         0,
         undefined,
@@ -62,46 +73,32 @@ test('nested watches preserve publication order for every session mirror', () =>
           publish(' third');
         },
         current,
-        () => {},
+        () => ended.push('joining'),
       );
     },
     current,
-    () => {},
+    () => ended.push('first'),
   );
-  replay.watch(
-    0,
+  const stopSecond = replay.watch(
+    1,
     replay.epoch,
     (event) => receive('second', event),
     current,
-    () => {},
+    () => ended.push('second'),
   );
-  publish('first');
-  assert.deepEqual(seen, { first: [1, 2, 3], second: [1, 2, 3], joining: [1, 2, 3] });
+  states.second = { ...states.first };
+  publish(' first');
+  assert.deepEqual(seen, { first: [0, 1, 2, 3, 4], second: [2, 3, 4], joining: [2, 3, 4] });
   for (const state of Object.values(states)) {
-    assert.equal(state.sequence, 3);
+    assert.equal(state.sequence, 4);
     assert.equal(state.partial, partial);
   }
-});
-
-test('the first watcher is registered while priming and receives reentrant publications', () => {
-  const replay = new SessionReplay();
-  const seen: number[] = [];
-  const stop = replay.watch(
-    0,
-    undefined,
-    (event) => {
-      assert.equal(replay.watched, true);
-      seen.push(event.sequence);
-      if (event.type !== 'snapshot') return;
-      replay.publish({ type: 'delta', text: 'first' });
-      replay.publish({ type: 'delta', text: 'second' });
-    },
-    () => snapshot(replay),
-    () => {},
-  );
-  assert.deepEqual(seen, [0, 1, 2]);
-  stop();
+  publish(' shutdown');
+  assert.deepEqual(seen.first, [0, 1, 2, 3, 4, 5, 6]);
+  assert.deepEqual(seen.second, [2, 3, 4]);
+  assert.deepEqual(ended, ['first', 'joining']);
   assert.equal(replay.watched, false);
+  stopFirst();
 });
 
 test('initial observer failure stays synchronous and drains accepted publications to other watchers', () => {
@@ -135,39 +132,6 @@ test('initial observer failure stays synchronous and drains accepted publication
   assert.deepEqual(seen, [1, 2]);
   assert.equal(calls, 1);
   stop();
-  assert.equal(replay.watched, false);
-});
-
-test('queued publications skip cancelled watchers and stop when the replay closes', () => {
-  const replay = new SessionReplay();
-  const first: number[] = [];
-  const second: number[] = [];
-  let ended = 0;
-  replay.watch(
-    0,
-    replay.epoch,
-    (event) => {
-      first.push(event.sequence);
-      if (event.sequence === 1) {
-        replay.publish({ type: 'delta', text: 'queued' });
-        replay.publish({ type: 'delta', text: 'discarded' });
-        stop();
-      } else replay.close();
-    },
-    () => snapshot(replay),
-    () => ended++,
-  );
-  const stop = replay.watch(
-    0,
-    replay.epoch,
-    (event) => second.push(event.sequence),
-    () => snapshot(replay),
-    () => ended++,
-  );
-  replay.publish({ type: 'delta', text: 'first' });
-  assert.deepEqual(first, [1, 2]);
-  assert.deepEqual(second, []);
-  assert.equal(ended, 1);
   assert.equal(replay.watched, false);
 });
 

@@ -1,6 +1,6 @@
 import type { Context } from '@catyugu/mini-harness/cordis';
-import type {} from '@catyugu/mini-harness/client-locale';
-import type {} from '@catyugu/mini-harness/client-settings';
+import type { LocaleService } from '@catyugu/mini-harness/client-locale';
+import type {} from '@catyugu/mini-harness/settings/client';
 import { ToolCard, toolView } from '@catyugu/mini-harness/ui-tool';
 import {
   browserPluginId,
@@ -19,7 +19,8 @@ declare module '@catyugu/mini-harness/ui-slots' {
 export const inject = ['miniSlots', 'miniConfig', 'locale'];
 export function apply(ctx: Context) {
   const id = browserPluginId(ctx);
-  ctx.locale.register('example-notes', {
+  const locale: LocaleService = ctx.locale;
+  locale.register('example-notes', {
     en: { saved: 'Saved to task notes', label: 'Task note label' },
     zh: { saved: '已保存到任务笔记', label: '任务笔记标签' },
   });

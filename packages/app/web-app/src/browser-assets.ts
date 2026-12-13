@@ -4,11 +4,10 @@ import { lstatSync, readFileSync, realpathSync, type Stats } from 'node:fs';
 import { dirname, extname, join, relative, toNamespacedPath } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { findPackageJSON } from 'node:module';
-import { resolveModule } from '@mini-harness/platform/modules';
+import { profileModuleParent, resolveModule } from '@mini-harness/platform/modules';
 import type { BrowserBootstrap } from '@mini-harness/transport/client-bootstrap';
-import type { Context } from '@catyugu/mini-harness/cordis';
+import type { Context } from '@mini-harness/cordis';
 import { configurationFields } from '@mini-harness/platform/config';
-import { profileEntries } from '@mini-harness/cordis-include/profile';
 
 export const publicRoot = dirname(fileURLToPath(import.meta.resolve('@catyugu/mini-harness/web-app/shell')));
 export const mimeTypes = new Map([
@@ -69,7 +68,7 @@ function publishFiles(root: string, files: ReadonlySet<string>) {
 }
 
 function assetUrl(output: ReturnType<typeof publishFiles>, file: string, extensions: readonly string[]) {
-  if (!publicPath(file) || !extensions.includes(extname(file)) || !output.files.has(file))
+  if (!extensions.includes(extname(file)) || !output.files.has(file))
     throw new Error('Missing or invalid browser asset: ' + file);
   return output.prefix + file;
 }
@@ -89,23 +88,21 @@ const viteManifest = Type.Record(Type.String(), viteChunk);
 function readBuild(root: string) {
   const path = join(root, 'manifest.json');
   const info = lstatSync(path);
-  if (!info.isFile() || info.nlink !== 1 || relative(path, realpathSync(path)) || extname(path) !== '.json')
+  if (!info.isFile() || info.nlink !== 1 || relative(path, realpathSync(path)))
     throw new Error('Invalid browser manifest');
   const parsed: unknown = JSON.parse(readFileSync(path, 'utf8'));
   if (!Check(viteManifest, parsed)) throw new Error('Invalid Vite manifest');
   const manifest = parsed;
   const files = new Set<string>();
-  for (const chunk of Object.values(manifest)) {
-    files.add(chunk.file);
-    for (const asset of [...(chunk.css ?? []), ...(chunk.assets ?? [])]) files.add(asset);
-  }
-  const output = publishFiles(root, files);
   const entries = new Map<string, string>();
   for (const [key, chunk] of Object.entries(manifest)) {
+    files.add(chunk.file);
+    for (const asset of [...(chunk.css ?? []), ...(chunk.assets ?? [])]) files.add(asset);
     if (!chunk.isEntry) continue;
     if (entries.has(chunk.file)) throw new Error('Ambiguous Vite entry: ' + chunk.file);
     entries.set(chunk.file, key);
   }
+  const output = publishFiles(root, files);
   function entry(file: string) {
     const key = entries.get(file);
     if (key === undefined) throw new Error('Missing Vite entry: ' + file);
@@ -188,11 +185,9 @@ export function browserBuild(profile: string, libraries: readonly string[] = [])
 
   // The installed app's browser conditions describe its intentionally shared libraries.
   for (const [key, target] of Object.entries(runtime.manifest.exports ?? {})) {
-    if (typeof target === 'object' && typeof target.browser === 'string')
-      publish(
-        runtime.manifest.name + key.slice(1),
-        resolveBrowser(runtime.manifest.name + key.slice(1), runtime.file),
-      );
+    if (typeof target !== 'object' || typeof target.browser !== 'string') continue;
+    const name = runtime.manifest.name + key.slice(1);
+    publish(name, resolveBrowser(name, runtime.file));
   }
   // Shell-owned bundled dependencies have no corresponding npm exports.
   for (const [root, build] of builds) {
@@ -218,12 +213,20 @@ export function browserBuild(profile: string, libraries: readonly string[] = [])
     }
   }
   for (const root of builds.keys()) checkDependencies(join(root, 'manifest.json'));
-  return { builds, styles, imports: Object.fromEntries(imports), checkDependencies, resolveBrowser, load };
+  return {
+    profile,
+    builds,
+    styles,
+    imports: Object.fromEntries(imports),
+    checkDependencies,
+    resolveBrowser,
+    load,
+  };
 }
 
 function record(value: unknown): Record<string, unknown> {
   return value && typeof value === 'object' && !Array.isArray(value)
-    ? Object.fromEntries(Object.entries(value))
+    ? (value as Record<string, unknown>)
     : {};
 }
 
@@ -231,11 +234,26 @@ export function browserPublication(ctx: Context, build: ReturnType<typeof browse
   const ui: BrowserBootstrap['ui'] = [];
   const errors: [string, string][] = [];
   const builds = new Map(build.builds);
-  const settings = new Map<string, BrowserBootstrap['settings'][string]>();
-  for (const { id, declaration } of profileEntries(ctx.harnessProfile.settings.plugins)) {
-    const entry = ctx.harnessLoader.get(id);
-    if (!entry?.active || !entry.module) continue;
+  const settings: BrowserBootstrap['settings'] = Object.create(null);
+  function publish(id: string, module: string, parent?: string, config?: unknown) {
+    const path = build.resolveBrowser(module, parent);
+    if (!builds.has(dirname(path))) build.checkDependencies(path);
+    ui.push({ id, ...build.load(path, builds), ...(config === undefined ? {} : { config }) });
+  }
+  const { home } = ctx.harnessState.paths;
+  const { patches } = ctx.harnessLaunch;
+  for (const { id, parentId, runtime, declaration } of ctx.harnessProfile.entries()) {
     try {
+      if (runtime === 'web') {
+        if (declaration.disabled || (parentId !== undefined && !ctx.harnessLoader.get(parentId)?.active))
+          continue;
+        const module = declaration.name!;
+        const parent = profileModuleParent(module, declaration.source, build.profile, home, patches);
+        publish(id, module, parent, declaration.config);
+        continue;
+      }
+      const entry = ctx.harnessLoader.get(id);
+      if (!entry?.active || !entry.module) continue;
       const schema = entry.module.plugin.Config;
       const jsonSchema = schema && 'jsonSchema' in schema ? schema.jsonSchema : undefined;
       const fields = configurationFields(jsonSchema);
@@ -244,16 +262,13 @@ export function browserPublication(ctx: Context, build: ReturnType<typeof browse
         const config = Object.fromEntries(
           Object.entries(record(entry.fiber?.effectiveConfig)).filter(([key]) => fields.includes(key)),
         );
-        settings.set(id, {
+        settings[id] = {
           config: JSON.parse(JSON.stringify(config)),
           version: ctx.harnessProfile.configuration(declaration.id, target).version,
-        });
+        };
       }
       const contribution = ctx.bail('runtime/frontend', entry, 'web');
-      if (!contribution) continue;
-      const path = build.resolveBrowser(contribution.module, contribution.parent);
-      if (!builds.has(dirname(path))) build.checkDependencies(path);
-      ui.push({ id, ...build.load(path, builds) });
+      if (contribution) publish(id, contribution.module, contribution.parent);
     } catch (error) {
       errors.push([id, error instanceof Error ? error.message : String(error)]);
     }
@@ -261,7 +276,7 @@ export function browserPublication(ctx: Context, build: ReturnType<typeof browse
   const bootstrap: BrowserBootstrap = {
     ui,
     services: ctx.harnessRoutes.services(),
-    settings: Object.fromEntries(settings),
+    settings,
   };
   if (errors.length) bootstrap.errors = Object.fromEntries(errors);
   const assets = new Map<string, PublishedAsset>();

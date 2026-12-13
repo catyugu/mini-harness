@@ -14,7 +14,7 @@ export const PluginMetadataSchema = Type.Object({
   external: Type.Boolean(),
   module: Type.Optional(Type.String()),
   error: Type.Optional(Type.String()),
-  state: Type.Enum(['disabled', 'inactive', 'ready', 'failed']),
+  state: Type.Enum(['disabled', 'inactive', 'declared', 'ready', 'failed']),
   title: text,
   description: text,
   icon: Type.Optional(
@@ -46,7 +46,7 @@ export const pluginRemote = defineRemoteService('remote.plugins', {
 
 export type PluginMetadata = Static<typeof PluginMetadataSchema>;
 
-declare module '@catyugu/mini-harness/cordis' {
+declare module '@mini-harness/cordis' {
   interface Context {
     'remote.plugins': Remote.Client<typeof pluginRemote>;
   }

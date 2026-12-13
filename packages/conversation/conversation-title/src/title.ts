@@ -1,5 +1,5 @@
 import type { DeliveredInput } from '@mini-harness/input';
-import type { Plugin } from '@catyugu/mini-harness/cordis';
+import type { Plugin } from '@mini-harness/cordis';
 import { assistantFailed, type NativeAssistantMessage } from '@mini-harness/llm';
 import { thinkingLevels } from '@mini-harness/llm';
 import { firstInputText } from './input.ts';

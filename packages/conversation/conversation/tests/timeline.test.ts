@@ -62,7 +62,7 @@ const state = (data: SessionSnapshot): SessionState => ({
   connection: 'connected',
 });
 
-test('streaming updates keep completed groups and do not reread committed message content', () => {
+test('timeline streaming, placement and branch updates retain committed group identity', () => {
   let reads = 0;
   const entries = Array.from({ length: 100 }, (_, index): ViewMessage[] => [
     user('user-' + index),
@@ -110,28 +110,6 @@ test('streaming updates keep completed groups and do not reread committed messag
   const published = timeline.getSnapshot();
   source.set(state({ ...current, partial: current.partial + 'next token' }));
   assert.equal(timeline.getSnapshot(), published, 'text appends do not regroup even the active tail');
-  source.set(state(snapshot([user('branch')])));
-  assert.equal(timeline.getSnapshot().length, 1);
-  assert.equal(timeline.getSnapshot()[0]?.id, 'branch');
-  let notifications = 0;
-  const unsubscribe = timeline.subscribe(() => notifications++);
-  assert.equal(source.listeners.size, 1);
-  assert.equal(renderers.listeners.size, 1);
-  const baselineNotifications = notifications;
-  source.set(state(snapshot([user('subscribed')])));
-  assert.equal(notifications, baselineNotifications + 1);
-  assert.equal(timeline.getSnapshot()[0]?.id, 'subscribed');
-  unsubscribe();
-  assert.equal(source.listeners.size, 0);
-  assert.equal(renderers.listeners.size, 0);
-  const release = timeline.subscribe(() => {});
-  owner.abort();
-  release();
-  assert.equal(source.listeners.size, 0);
-  assert.equal(renderers.listeners.size, 0);
-});
-
-test('record producers choose standalone placement and accepted input stays a first-class timeline node', () => {
   const record = {
     type: 'record' as const,
     id: 'checkpoint',
@@ -151,14 +129,8 @@ test('record producers choose standalone placement and accepted input stays a fi
     state: 'failed',
     reason: 'Delivery failed',
   };
-  const source = observable<Readonly<SessionState> | undefined>(
-    state({ ...snapshot([user('first'), record, input]), partial: 'Working' }),
-  );
-  const renderers = observable<readonly { key: string; metadata?: RecordPlacement }[]>([
-    { key: 'example:checkpoint', metadata: { placement: 'standalone' } },
-  ]);
-  const owner = new AbortController();
-  const timeline = createTimeline(source, renderers, owner.signal);
+  source.set(state({ ...snapshot([user('first'), record, input]), partial: 'Working' }));
+  renderers.set([{ key: 'example:checkpoint', metadata: { placement: 'standalone' } }]);
   assert.deepEqual(
     timeline.getSnapshot().map(({ type }) => type),
     ['message', 'record', 'turn', 'input'],
@@ -169,5 +141,24 @@ test('record producers choose standalone placement and accepted input stays a fi
     timeline.getSnapshot().map(({ type }) => type),
     ['message', 'turn', 'input'],
   );
+
+  source.set(state(snapshot([user('branch')])));
+  assert.equal(timeline.getSnapshot().length, 1);
+  assert.equal(timeline.getSnapshot()[0]?.id, 'branch');
+  let notifications = 0;
+  const unsubscribe = timeline.subscribe(() => notifications++);
+  assert.equal(source.listeners.size, 1);
+  assert.equal(renderers.listeners.size, 1);
+  const baselineNotifications = notifications;
+  source.set(state(snapshot([user('subscribed')])));
+  assert.equal(notifications, baselineNotifications + 1);
+  assert.equal(timeline.getSnapshot()[0]?.id, 'subscribed');
+  unsubscribe();
+  assert.equal(source.listeners.size, 0);
+  assert.equal(renderers.listeners.size, 0);
+  const release = timeline.subscribe(() => {});
   owner.abort();
+  release();
+  assert.equal(source.listeners.size, 0);
+  assert.equal(renderers.listeners.size, 0);
 });

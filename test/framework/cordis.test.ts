@@ -1,20 +1,15 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { Context, Fiber, FiberState, type Plugin } from '@catyugu/mini-harness/cordis';
-import {
-  EntryTree,
-  EntryUpdateError,
-  pluginModule,
-  type EntryOptions,
-} from '@catyugu/mini-harness/cordis-loader';
+import { Context, Fiber, FiberState, type Plugin } from '@mini-harness/cordis';
+import { EntryTree, EntryUpdateError, pluginModule, type EntryOptions } from '@mini-harness/cordis-loader';
 
-declare module '@catyugu/mini-harness/cordis' {
+declare module '@mini-harness/cordis' {
   interface Context {
     fixtureService: string;
   }
 }
 
-test('Cordis activates consumers after their provider and drains them before it leaves', async () => {
+test('Cordis activates consumers after their provider and drains owned calls before provider replacement', async () => {
   const context = new Context();
   const effects: string[] = [];
   const consumer: EntryOptions = { id: 'consumer', name: 'consumer' };
@@ -49,10 +44,23 @@ test('Cordis activates consumers after their provider and drains them before it 
   const fiber = tree.get('consumer')?.fiber;
   assert.ok(fiber instanceof Fiber);
   assert.equal(fiber.state, FiberState.ACTIVE);
+  const lifetime = fiber.signal;
+  const entered = Promise.withResolvers<void>();
+  const call = fiber.run(async (signal) => {
+    entered.resolve();
+    await new Promise<void>((resolve) => signal.addEventListener('abort', () => resolve(), { once: true }));
+    effects.push('drained');
+  });
+  const cancelled = assert.rejects(call, { name: 'AbortError' });
+  await entered.promise;
   await tree.update([provider('second'), consumer]);
+  await cancelled;
+  assert.ok(lifetime.aborted);
+  assert.equal(fiber.signal.aborted, false);
   assert.equal(tree.get('consumer')?.fiber, fiber);
   assert.deepEqual(effects, [
     'consumer:first',
+    'drained',
     'release consumer:first',
     'release provider:first',
     'consumer:second',
@@ -61,48 +69,21 @@ test('Cordis activates consumers after their provider and drains them before it 
   assert.deepEqual(effects.slice(-2), ['release consumer:second', 'release provider:second']);
 });
 
-test('each Cordis activation aborts and drains owned calls before releasing effects', async () => {
-  const context = new Context();
-  const effects: string[] = [];
-  const fiber = context.plugin({
-    apply(ctx) {
-      ctx.effect(() => () => {
-        effects.push('cleanup');
-      });
-    },
-  });
-  await fiber.await();
-  const lifetime = fiber.signal;
-  let enter!: () => void;
-  const entered = new Promise<void>((resolve) => {
-    enter = resolve;
-  });
-  const active = fiber.run(async (signal) => {
-    enter();
-    await new Promise<void>((resolve) => signal.addEventListener('abort', () => resolve(), { once: true }));
-    effects.push('drained');
-  });
-  const cancelled = assert.rejects(active, { name: 'AbortError' });
-  await entered;
-  await fiber.restart();
-  await cancelled;
-  assert.deepEqual(effects, ['drained', 'cleanup']);
-  assert.ok(lifetime.aborted);
-  assert.equal(fiber.signal.aborted, false);
-  await fiber.dispose();
-});
-
-test('EntryTree distinguishes configuration, dependency changes and failed setup', async () => {
+test('EntryTree reconciles configuration and dependencies, rejecting and rolling back failed candidates', async () => {
   const context = new Context();
   let starts = 0;
-  const tree = new EntryTree(context, () => ({
-    plugin: {
-      apply(_ctx: Context, config: Record<string, unknown>) {
-        starts++;
-        if (config.fail) throw new Error('rejected config');
+  const reason = new Error('cannot import plugin');
+  const tree = new EntryTree(context, ({ name }) => {
+    if (name === 'missing') throw reason;
+    return {
+      plugin: {
+        apply(_ctx: Context, config: Record<string, unknown>) {
+          starts++;
+          if (config.fail) throw new Error('rejected config');
+        },
       },
-    },
-  }));
+    };
+  });
   const entry = { id: 'test', name: 'test', config: { a: 1, b: 2 } };
   await tree.update([entry]);
   await assert.rejects(tree.update([entry, entry]), /Duplicate loader entry ID/);
@@ -113,6 +94,13 @@ test('EntryTree distinguishes configuration, dependency changes and failed setup
   const failed = await tree.update([{ ...entry, config: { fail: true } }]);
   assert.match(String(failed.get(entry.id)), /rejected config/);
   assert.equal((await tree.update([entry])).size, 0);
+  assert.equal(tree.get(entry.id)?.active, true);
+  const previous = tree.get(entry.id)?.options;
+  await assert.rejects(
+    tree.update([{ ...entry, name: 'missing' }], () => assert.fail('A failed import cannot commit')),
+    (error) => error instanceof EntryUpdateError && error.entryId === entry.id && error.cause === reason,
+  );
+  assert.equal(tree.get(entry.id)?.options, previous);
   assert.equal(tree.get(entry.id)?.active, true);
   await tree.close();
   await assert.rejects(tree.update([entry]), /closed/);
@@ -216,27 +204,6 @@ test('EntryTree waits for an import and the lifecycle work it starts', async () 
   assert.equal(settled, false);
   finishApply();
   await Promise.all([update, settlement]);
-  await tree.close();
-});
-
-test('EntryTree classifies failed candidates and restores the previous entry', async () => {
-  const reason = new Error('cannot import plugin');
-  const tree = new EntryTree(new Context(), ({ name }) => {
-    if (name === 'missing') throw reason;
-    return { plugin: () => {} };
-  });
-  const previous = { id: 'test', name: 'available' };
-  await tree.update([previous]);
-  const hooks: string[] = [];
-  await assert.rejects(
-    tree.update([{ ...previous, name: 'missing' }], () => {
-      hooks.push('commit');
-    }),
-    (error) => error instanceof EntryUpdateError && error.entryId === previous.id && error.cause === reason,
-  );
-  assert.deepEqual(hooks, []);
-  assert.equal(tree.get(previous.id)?.options, previous);
-  assert.equal(tree.get(previous.id)?.active, true);
   await tree.close();
 });
 

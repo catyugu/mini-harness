@@ -59,7 +59,9 @@ export function apply(ctx) {
 `,
       );
       installClientFixture(paths, 'primitive-fixture');
-      addWebProfileEntries(paths, [{ insert: [{ id: 'primitive-fixture', name: 'primitive-fixture' }] }]);
+      addWebProfileEntries(paths, [
+        { insert: [{ id: 'primitive-fixture', name: 'primitive-fixture/frontend/web', runtime: 'web' }] },
+      ]);
     },
   });
   await openApp(page, host);

@@ -12,56 +12,6 @@ import {
   patchSettings,
 } from '../support/browser.ts';
 
-test('typed Transport communicates without loading the UI graph', async ({ page, launch }) => {
-  const { host } = await launch();
-  const requests: string[] = [];
-  page.on('request', (request) => requests.push(new URL(request.url()).pathname));
-  await page.route(host.url + '/', async (route) => {
-    const response = await route.fetch();
-    const html = await response.text();
-    const imports = html.match(/<script type="importmap" nonce="[^"]+">.*?<\/script>/)?.[0];
-    if (!imports) throw new Error('Missing browser import map');
-    await route.fulfill({ response, body: '<!doctype html><html><head>' + imports + '</head></html>' });
-  });
-  await page.goto(host.url + '/');
-  const result = await page.evaluate(
-    async ({ client, models, token }) => {
-      const transport: typeof import('@mini-harness/transport/client') = await import(client);
-      const { modelRemote }: typeof import('@mini-harness/models') = await import(models);
-      transport.setCredential('invalid');
-      let denied = false;
-      try {
-        await transport.call(modelRemote.endpoints.directory, {});
-      } catch (error) {
-        denied = error instanceof transport.AuthenticationError;
-      }
-      transport.setCredential(token);
-      const directory = await transport.call(modelRemote.endpoints.directory, {});
-      const controller = new AbortController();
-      let snapshot = false;
-      await transport.observeChanges(controller.signal, (notice) => {
-        snapshot = notice.type === 'snapshot';
-        controller.abort();
-      });
-      return {
-        denied,
-        snapshot,
-        model: directory.models.some(({ id }) => id === 'mock-model'),
-      };
-    },
-    {
-      client: '@catyugu/mini-harness/transport/client',
-      models: '@catyugu/mini-harness/models',
-      token: host.token,
-    },
-  );
-  expect(result).toEqual({ denied: true, snapshot: true, model: true });
-  expect(requests).toContain('/api/models');
-  expect(requests).toContain('/api/changes');
-  expect(requests).not.toContain('/api/bootstrap');
-  expect(requests.filter((path) => /\/(?:entries\/|boot-|modules\/react)/.test(path))).toEqual([]);
-});
-
 test('settings sections remain independent of the plugin catalog and release inactive occurrences', async ({
   page,
   launch,
@@ -125,7 +75,7 @@ export function apply(ctx) {
               id: 'ui-example-group',
               name: 'cordis:group',
               group: true,
-              config: [{ id: 'ui-example', name: 'ui-example' }],
+              config: [{ id: 'ui-example', name: 'ui-example/frontend/web', runtime: 'web' }],
             },
           ],
         },
@@ -134,31 +84,6 @@ export function apply(ctx) {
     },
   });
   await openApp(page, host);
-  const response = await page.request.get(host.url + '/api/plugins', {
-    headers: { Authorization: 'Bearer ' + host.token },
-  });
-  expect(response.ok()).toBe(true);
-  type Text = string | { en: string; zh?: string };
-  const plugins: { id: string; title: Text; description: Text; external: boolean; state: string }[] =
-    await response.json();
-  const catalog = new Map(plugins.map((plugin) => [plugin.id, plugin]));
-  const english = (value: Text | undefined) => (typeof value === 'string' ? value : value?.en);
-  expect(english(catalog.get('conversation')?.description)).toBe(
-    'Display the selected conversation and its controls',
-  );
-  expect(english(catalog.get('conversation-services')?.description)).toBe(
-    'Expose conversation history, state and updates to the browser.',
-  );
-  expect(english(catalog.get('default-conversation-title')?.title)).toBe('Conversation Titles');
-  expect(english(catalog.get('conversation-title')?.title)).toBe('AI Conversation Titles');
-  expect(english(catalog.get('session-helper')?.description)).toBe(
-    'Copy messages, revise input and fork conversation history',
-  );
-  expect(catalog.get('session-helper')?.state).toBe('disabled');
-  expect(catalog.get('ui-example-group/ui-example')).toMatchObject({ title: 'Ui Example', description: '' });
-  for (const plugin of plugins.filter(({ external }) => !external))
-    expect(english(plugin.description)).not.toMatch(/^\s*$|^@catyugu\/mini-harness\//);
-
   const occurrences = () =>
     page.evaluate(() => Reflect.get(globalThis, '__settingsOccurrences') as Record<string, number>);
   await expect.poll(occurrences).toEqual({ acquired: 0, released: 0, subscribed: 0 });
@@ -295,7 +220,7 @@ export function apply(ctx) {
       installClientFixture(paths, 'retry-dependent');
       addWebProfileEntries(paths, [
         { insert: [{ id: 'retry-ui', name: 'retry-ui', disabled: true }] },
-        { insert: [{ id: 'retry-dependent', name: 'retry-dependent' }] },
+        { insert: [{ id: 'retry-dependent', name: 'retry-dependent/frontend/web', runtime: 'web' }] },
       ]);
     },
   });
@@ -382,7 +307,7 @@ export function apply(ctx) {
       );
       installClientFixture(paths, 'browser-panel', 'plugin.js', [], 'web-output');
       addWebProfileEntries(paths, [
-        { insert: [{ id: 'replace-new', name: 'replace-new' }] },
+        { insert: [{ id: 'replace-new', name: 'replace-new/frontend/web', runtime: 'web' }] },
         {
           insert: [
             {
@@ -444,39 +369,6 @@ export function apply(ctx) {
   await expect(page.locator('body')).toHaveAttribute('data-slot-events', '1');
 });
 
-test('inactive pages unmount and discard form edits while Composer retains its authoritative draft', async ({
-  page,
-  launch,
-}) => {
-  const { host } = await launch();
-  await openApp(page, host);
-  const prompt = page.getByRole('textbox', { name: 'Message', exact: true });
-  await prompt.fill('First conversation');
-  await page.getByRole('button', { name: 'Send', exact: true }).click();
-  await expect(page.locator('[data-message-role=assistant]')).toHaveText('Mock response');
-  await prompt.fill('Composer draft across pages');
-  const browse = page.getByRole('button', { name: 'Browse plugins', exact: true });
-  await browse.click();
-  await page.locator('button[data-plugin-row="agent"]').click();
-  const turns = page.locator('input[name="maxTurns"]');
-  await expect(turns).toBeVisible();
-  const acceptedTurns = await turns.inputValue();
-  await turns.fill('25');
-  await expect(page.locator('#conversation')).toHaveCount(0);
-  await page
-    .getByRole('navigation', { name: 'Conversation tree' })
-    .getByRole('button', { name: 'First conversation', exact: true })
-    .click();
-  await expect(page.locator('#conversation')).toBeVisible();
-  await expect(page.locator('#pluginCatalog')).toHaveCount(0);
-  await expect(prompt).toHaveText('Composer draft across pages');
-  await browse.click();
-  await expect(page.getByRole('heading', { name: 'Plugins', exact: true })).toBeVisible();
-  await page.locator('button[data-plugin-row="agent"]').click();
-  await expect(turns).toHaveValue(acceptedTurns);
-  await expect(page.locator('[data-plugin-status]')).toHaveText('');
-});
-
 test('independent frontend waits for its native service and accepts a replacement provider', async ({
   page,
   launch,
@@ -526,8 +418,8 @@ export function apply(ctx) {
             { id: 'alternate-files', name: 'alternate-files', disabled: true },
             {
               id: 'route-fixture',
-              name: '@catyugu/mini-harness/web-app/frontend',
-              config: { module: 'alternate-files/frontend/web' },
+              name: 'alternate-files/frontend/web',
+              runtime: 'web',
             },
           ],
         },

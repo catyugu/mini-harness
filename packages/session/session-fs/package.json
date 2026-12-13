@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@mini-harness/platform": "workspace:*",
-    "@mini-harness/sessions": "workspace:*"
+    "@mini-harness/sessions": "workspace:*",
+    "@mini-harness/cordis": "workspace:*"
   }
 }

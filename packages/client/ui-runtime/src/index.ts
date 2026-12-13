@@ -10,7 +10,7 @@ export interface BrowserProjectionPort {
   register(domain: string, projection: BrowserProjection): () => void;
 }
 
-declare module '@catyugu/mini-harness/cordis' {
+declare module '@mini-harness/cordis' {
   interface Context {
     miniProjections: BrowserProjectionPort;
     miniBrowserProfile: {
@@ -40,6 +40,4 @@ export type {
   ConfigSnapshotView,
   SettingsFieldSpec,
   SettingsFieldState,
-  SettingsFieldWrite,
-  SettingsFormState,
 } from './browser/config.ts';

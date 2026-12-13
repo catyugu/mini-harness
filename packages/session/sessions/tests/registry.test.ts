@@ -2,7 +2,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 import test from 'node:test';
-import { Context } from '@catyugu/mini-harness/cordis';
+import { Context } from '@mini-harness/cordis';
 import assert from 'node:assert/strict';
 import { sessionPaths, MemorySessionPersistence } from '../../../../test/support/session-persistence.ts';
 import { SessionRegistry } from '../src/registry.ts';
@@ -165,43 +165,7 @@ test('a lost catalog acknowledgement blocks mutations until the catalog is reloa
   assert.equal(restored.rename(id, 'After reload').title, 'After reload');
 });
 
-test('Sessions verifies original upload identities', async (t) => {
-  const paths = sessionPaths(t);
-  const persistence = new MemorySessionPersistence();
-  const ctx = new Context();
-  const sessions = new SessionRegistry(ctx, persistence, paths);
-  t.after(() => sessions.dispose());
-  const session = await sessions.create();
-  const bytes = Buffer.from('original upload');
-  const id = createHash('sha256').update(bytes).digest('hex');
-  const wrong = Buffer.from('different bytes');
-  assert.throws(
-    () => sessions.storeAttachments(session.id, [{ id, bytes: wrong }]),
-    /Invalid attachment content identity/,
-  );
-  assert.equal(sessions.attachmentDirectory(session.id), undefined);
-
-  const log = sessions.log(session.id);
-  const note = { type: 'plugin-record' as const, namespace: 'notes', data: 'upload' };
-  assert.throws(
-    () => log.append({ ...note, attachments: [id.slice(0, 32)] }),
-    /Invalid record attachment references/,
-  );
-  assert.throws(
-    () => log.append({ ...note, attachments: [id.toUpperCase()] }),
-    /Invalid record attachment references/,
-  );
-  sessions.storeAttachments(session.id, [{ id, bytes }]);
-  assert.equal(sessions.readAttachment(session.id, id), undefined);
-  log.append({ ...note, attachments: [id] });
-  assert.deepEqual(sessions.readAttachment(session.id, id), bytes);
-  const directory = sessions.attachmentDirectory(session.id)!;
-  writeFileSync(join(directory, id), wrong);
-  assert.throws(() => sessions.readAttachment(session.id, id), /does not match its identity/);
-  assert.throws(() => sessions.export([session.id]), /does not match its identity/);
-});
-
-test('fresh initialization publishes committed records and original uploads together', async (t) => {
+test('initialization publishes committed records and verifies original upload identities', async (t) => {
   const paths = sessionPaths(t);
   const persistence = new MemorySessionPersistence();
   const ctx = new Context();
@@ -211,6 +175,20 @@ test('fresh initialization publishes committed records and original uploads toge
   const bytes = Buffer.from('initial upload');
   const id = createHash('sha256').update(bytes).digest('hex');
   const namespace = 'fixture';
+  const wrong = Buffer.from('incorrect upload');
+  assert.throws(
+    () => sessions.storeAttachments(owner.id, [{ id, bytes: wrong }]),
+    /Invalid attachment content identity/,
+  );
+  assert.equal(sessions.attachmentDirectory(owner.id), undefined);
+  sessions.storeAttachments(owner.id, [{ id, bytes }]);
+  assert.equal(sessions.readAttachment(owner.id, id), undefined);
+  const ownerLog = sessions.log(owner.id);
+  for (const invalid of [id.slice(0, 32), id.toUpperCase()])
+    assert.throws(
+      () => ownerLog.append({ type: 'plugin-record', namespace, data: 'upload', attachments: [invalid] }),
+      /Invalid record attachment references/,
+    );
   const publications: { id: string; data: unknown; bytes: Buffer | undefined }[] = [];
   ctx.on('session/membership-changed', (sessionId) => {
     publications.push({
@@ -250,6 +228,10 @@ test('fresh initialization publishes committed records and original uploads toge
     sessions.inspectLog(child.id, (log) => log.branch()),
     [],
   );
+  const directory = sessions.attachmentDirectory(child.id)!;
+  writeFileSync(join(directory, id), wrong);
+  assert.throws(() => sessions.readAttachment(child.id, id), /does not match its identity/);
+  assert.throws(() => sessions.export([child.id]), /does not match its identity/);
 });
 
 test('fork titles inherit the current source title and remain independent', async (t) => {

@@ -7,58 +7,6 @@
     "@catyugu/mini-harness/web-app": {
       "title": "Web 服务",
       "description": "提供浏览器资源并处理应用 HTTP 请求。"
-    },
-    "@catyugu/mini-harness/web-app/frontend": {
-      "title": "前端贡献",
-      "description": "挂载独立选定的浏览器模块。"
-    },
-    "core:renderer": {
-      "title": "界面扩展位",
-      "description": "将浏览器插件的界面贡献挂载到共用位置。"
-    },
-    "layout": {
-      "title": "界面布局",
-      "description": "组织应用框架、导航和工作区面板。"
-    },
-    "conversation": {
-      "title": "对话",
-      "description": "显示选中的对话及其操作控件。"
-    },
-    "session-helper": {
-      "title": "消息操作",
-      "description": "复制消息、修改输入或从对话历史创建分支。"
-    },
-    "ui-tool-policy": {
-      "title": "工具访问界面",
-      "description": "在浏览器中设置对话的工具访问权限。"
-    },
-    "ui-approval": {
-      "title": "审批界面",
-      "description": "审查工具请求并选择审批模式。",
-      "icon": "shield"
-    },
-    "ui-context-management": {
-      "title": "上下文管理界面",
-      "description": "在浏览器中查看上下文统计并控制压缩。"
-    },
-    "ui-background": {
-      "title": "后台任务界面",
-      "description": "在浏览器中查看和管理后台任务。"
-    },
-    "ui-files": {
-      "title": "工作区文件界面",
-      "description": "在浏览器中浏览和管理工作区文件。",
-      "icon": "files"
-    },
-    "ui-terminal": {
-      "title": "终端界面",
-      "description": "在浏览器中查看持久终端并与其交互。",
-      "icon": "terminal"
-    },
-    "ui-skills": {
-      "title": "技能界面",
-      "description": "在浏览器中查看和管理可用技能。",
-      "icon": "skills"
     }
   }
 }

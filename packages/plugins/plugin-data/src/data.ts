@@ -1,15 +1,15 @@
 import { createHash } from 'node:crypto';
 import { lstatSync, mkdirSync, readdirSync, realpathSync, rmSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { Service } from '@catyugu/mini-harness/cordis';
-import { pluginEntryFiber } from '@catyugu/mini-harness/cordis-loader';
+import { Service } from '@mini-harness/cordis';
+import { pluginEntryFiber } from '@mini-harness/cordis-loader';
 import { entryAddress } from '@mini-harness/scopes';
 import type { Paths } from '@mini-harness/platform';
 import { CredentialDocument } from './credentials.ts';
 import { readJson, writeJson } from '@mini-harness/platform/json';
 import type { ScopeAddress } from '@mini-harness/cordis-include/profile';
 import type { PluginData, PluginSecrets } from './index.ts';
-import type { Context } from '@catyugu/mini-harness/cordis';
+import type { Context } from '@mini-harness/cordis';
 
 function storagePath(service: object, directory: string, name: string) {
   const ctx = Service.caller(service);

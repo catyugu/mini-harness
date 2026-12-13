@@ -1,11 +1,11 @@
 import css from './style.module.css';
-import type {} from '@mini-harness/ui-layout';
+import type { RightTabsPort } from '@mini-harness/ui-layout';
 import { isCanonicalWorkspacePath, normalizeWorkspacePath } from '@mini-harness/workspaces';
 import { Button, DiffBlock, FileTypeIcon, PathLabel, type DiffPart } from '@mini-harness/ui-primitives';
 import { createResourceProvider } from '@mini-harness/ui-runtime';
 import { gitRemote } from '../index.ts';
 import type { TranslateNS } from '@mini-harness/ui-slots';
-import type { Context } from '@catyugu/mini-harness/cordis';
+import type { Context } from '@mini-harness/cordis';
 import type { ReactNode } from 'react';
 import { en, zh } from './locale.ts';
 
@@ -53,7 +53,7 @@ function GitDiff({ content, truncated, t }: { content: string; truncated?: boole
 function setup(ctx: Context) {
   const git = ctx['remote.git-diff'];
   ctx.locale.register('git', { en, zh });
-  const { miniTabs: tabs } = ctx;
+  const tabs: RightTabsPort = ctx.miniTabs;
   function resource<D, T>(load: (owner: { scope: string; data: D }, signal: AbortSignal) => Promise<T>) {
     const provider = createResourceProvider(
       {

@@ -1,8 +1,8 @@
 import { contributeFrontend } from '@mini-harness/platform/modules';
 import { previewRemote } from '../index.ts';
-import type {} from '@mini-harness/workspaces';
+import type { WorkspacePort } from '@mini-harness/workspaces';
 import type { PromptSection } from '@mini-harness/prompt';
-import type { Context, Plugin } from '@catyugu/mini-harness/cordis';
+import type { Context, Plugin } from '@mini-harness/cordis';
 import { workspaceOriginal, workspacePreview } from './preview.ts';
 
 function setup(ctx: Context) {
@@ -18,13 +18,14 @@ function setup(ctx: Context) {
     };
     prompt.harnessPrompt.register(workspaceLinks);
   });
+  const workspaces: WorkspacePort = ctx.harnessWorkspaces;
   routes.expose(previewRemote, {
     async preview({ id, sessionId, path = '.' }, { signal }) {
-      const { files } = await ctx.harnessWorkspaces.files(id, sessionId ?? null, signal);
+      const { files } = await workspaces.files(id, sessionId ?? null, signal);
       return workspacePreview(files, path, signal);
     },
     async download({ id, sessionId, path = '.' }, { signal }) {
-      const { files } = await ctx.harnessWorkspaces.files(id, sessionId ?? null, signal);
+      const { files } = await workspaces.files(id, sessionId ?? null, signal);
       return workspaceOriginal(files, path, signal);
     },
   });

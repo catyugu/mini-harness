@@ -10,6 +10,7 @@
     "./agent-prompt": "./src/prompt.ts"
   },
   "dependencies": {
-    "@mini-harness/scopes": "workspace:*"
+    "@mini-harness/scopes": "workspace:*",
+    "@mini-harness/cordis": "workspace:*"
   }
 }

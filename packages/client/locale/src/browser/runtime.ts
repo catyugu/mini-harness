@@ -1,4 +1,4 @@
-import { Service, type Context } from '@catyugu/mini-harness/cordis';
+import { Service, type Context } from '@mini-harness/cordis';
 import type { LocalizedText } from '@mini-harness/platform/presentation';
 import type { LocaleDictOf, LocaleNamespace, Translate, TranslateNS } from '@mini-harness/ui-slots';
 import type { LocaleId, LocaleService, LocaleSnapshot } from '../index.ts';

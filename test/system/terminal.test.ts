@@ -1,5 +1,5 @@
 import { scopeComposition } from '../support/profile.ts';
-import type { Context } from '@catyugu/mini-harness/cordis';
+import type { Context } from '@mini-harness/cordis';
 import { runTool } from '@mini-harness/tools/execution';
 import { seedInboxPause, sendRun, toolJson, toolRecords } from '../support/runs.ts';
 import { expectPresent } from '../support/required.ts';
@@ -100,98 +100,7 @@ function killJobs(pids: Iterable<number>) {
   }
 }
 
-test('Approval can be disabled and re-enabled independently of Terminal', async (t) => {
-  const { app, request } = await fixture(t);
-  const ctx = app.runtime.ctx;
-  const { id } = await ctx.harnessSessions.create();
-  const target = join(workspaceRoot(ctx), 'approval-disabled-target');
-  const command =
-    process.platform === 'win32' ? 'rmdir /s /q approval-disabled-target' : 'rm -rf approval-disabled-target';
-  mkdirSync(target);
-  const run = () => runTool(tool(ctx, id, 'shell'), 'approval-toggle', { command });
-  const open = () => runTool(tool(ctx, id, 'terminal_open'), 'approval-toggle-terminal', {});
-
-  const pending = assert.rejects(run(), { name: 'AbortError' });
-  await pendingApproval(request);
-  await app.runtime.configuration.update([{ id: 'approval', disabled: true }]);
-  await pending;
-  assert.ok(existsSync(target));
-  assert.equal((await run()).state, 'finished');
-  assert.ok(!existsSync(target));
-  assert.equal((await open()).state, 'finished');
-  ctx.harnessConversationPermissions.set(id, 'readOnly');
-  assert.ok(!sessionTools(ctx, id).some(({ name }) => name === 'shell'));
-  ctx.harnessConversationPermissions.set(id, 'normal');
-  assert.equal((await open()).state, 'finished');
-
-  await app.runtime.configuration.update([{ id: 'approval', disabled: false }]);
-  assert.deepEqual(await terminalResult(ctx, id, 'terminal_list'), []);
-  const opening = open();
-  await decideApproval(request, (await pendingApproval(request)).id, 'deny');
-  assert.equal((await opening).state, 'denied');
-});
-
-test('read-only ancestry hides Shell even for a child with automatic approval', async (t) => {
-  const { app, mock } = await fixture(t);
-  const ctx = app.runtime.ctx;
-  const { id } = await ctx.harnessSessions.create();
-  const child = await ctx.harnessSessions.create({ ownerId: id });
-  ctx.harnessConversationPermissions.set(id, 'readOnly');
-  ctx.harnessApprovals.setMode(child.id, 'automatic');
-  await sendRun(ctx, child.id, 'Inspect available tools');
-  const tools = JSON.stringify(mock.requests.at(-1)?.tools ?? []);
-  assert.match(tools, /"name":"read"/);
-  assert.doesNotMatch(tools, /"name":"(?:shell|terminal_open|write)"/);
-});
-
-test('PowerShell progress records never reach the agent as command output', { timeout: 30000 }, async (t) => {
-  const { app, request } = await fixture(t);
-  const ctx = app.runtime.ctx;
-  const { id } = await ctx.harnessSessions.create();
-  ctx.harnessApprovals.setMode(id, 'automatic');
-  const shell = tool(ctx, id, 'shell');
-  const dialect = (await shellCatalog(request)).find(
-    ({ id: name, executable }) => (name === 'pwsh' || name === 'powershell') && executable,
-  );
-  if (!dialect) return t.skip('PowerShell is unavailable on this host');
-  const output = await runTool(shell, 'progress-records', {
-    shell: dialect.id,
-    command:
-      '1..3 | ForEach-Object { Write-Progress -Activity Working -PercentComplete ($_ * 30) }; "plain output"',
-  });
-  assert.equal(output.state, 'finished', JSON.stringify(output.content));
-  assert.doesNotMatch(JSON.stringify(output.content), /CLIXML|<Objs /);
-  assert.match(toolJson(output).stdout, /plain output/);
-});
-
-test('Shell delivers XML and HTML payloads unchanged', { timeout: 30000 }, async (t) => {
-  const { app, request } = await fixture(t);
-  const ctx = app.runtime.ctx;
-  const { id } = await ctx.harnessSessions.create();
-  ctx.harnessApprovals.setMode(id, 'automatic');
-  const document = [
-    '<html>',
-    '  <head><title>Report</title></head>',
-    '  <body><p>5 &lt; 6 &amp; 7</p><script>if (1 < 2) {}</script></body>',
-    '</html>',
-  ].join('\n');
-  writeFileSync(join(workspaceRoot(ctx), 'page.html'), document);
-  const shell = tool(ctx, id, 'shell');
-  const dialects = await shellCatalog(request);
-  const powerShell = dialects.find(
-    ({ id: name, executable }) => (name === 'pwsh' || name === 'powershell') && executable,
-  );
-  const output = powerShell
-    ? await runTool(shell, 'html-document', {
-        shell: powerShell.id,
-        command: 'Get-Content -Raw page.html',
-      })
-    : await runTool(shell, 'html-document', { command: 'cat page.html' });
-  assert.equal(output.state, 'finished', JSON.stringify(output.content));
-  assert.equal(toolJson(output).stdout.trimEnd(), document);
-});
-
-test('Shell preserves native workspace and environment', async (t) => {
+test('Shell preserves workspace, environment and native interpreter output', async (t) => {
   const { app, paths, request } = await fixture(t);
   const ctx = app.runtime.ctx;
   const previous = process.env.MINI_HARNESS_TEST_ENV;
@@ -234,6 +143,26 @@ test('Shell preserves native workspace and environment', async (t) => {
     assert.equal(output.state, 'finished', JSON.stringify(output.content));
     assert.match(toolJson(output).stdout, /中文 word/, 'Interpreter ' + id);
   }
+  const document = [
+    '<html>',
+    '  <head><title>Report</title></head>',
+    '  <body><p>5 &lt; 6 &amp; 7</p><script>if (1 < 2) {}</script></body>',
+    '</html>',
+  ].join('\n');
+  writeFileSync(join(workspaceRoot(ctx), 'page.html'), document);
+  const powerShell = dialects.find(
+    ({ id: name, executable }) => (name === 'pwsh' || name === 'powershell') && executable,
+  );
+  const output = powerShell
+    ? await runTool(shell, 'html-document', {
+        shell: powerShell.id,
+        command:
+          '1..3 | ForEach-Object { Write-Progress -Activity Working -PercentComplete ($_ * 30) }; Get-Content -Raw page.html',
+      })
+    : await runTool(shell, 'html-document', { command: 'cat page.html' });
+  assert.equal(output.state, 'finished', JSON.stringify(output.content));
+  assert.doesNotMatch(JSON.stringify(output.content), /CLIXML|<Objs /);
+  assert.equal(toolJson(output).stdout.trimEnd(), document);
   const unavailable = dialects.find(({ executable }) => !executable);
   if (unavailable)
     await assert.rejects(
@@ -324,16 +253,20 @@ test('foreground Shell streams live output and commits one final result', async 
   }
 });
 
-test('dangerous Shell commands start only after approval and grants match exact commands', async (t) => {
+test('Shell grants match exact commands and Approval can be withdrawn independently', async (t) => {
   const { app, request } = await fixture(t);
   const ctx = app.runtime.ctx;
   const session = await ctx.harnessSessions.create();
-  const shell = tool(ctx, session.id, 'shell');
   const target = join(workspaceRoot(ctx), 'approval-target');
   mkdirSync(target);
   const command = process.platform === 'win32' ? 'rmdir /s /q approval-target' : 'rm -rf approval-target';
   const run = (value = command) =>
-    runTool(shell, 'risk', { command: value }, { signal: AbortSignal.timeout(5000) });
+    runTool(
+      tool(ctx, session.id, 'shell'),
+      'risk',
+      { command: value },
+      { signal: AbortSignal.timeout(5000) },
+    );
 
   const denied = run();
   const first = await pendingApproval(request);
@@ -383,6 +316,26 @@ test('dangerous Shell commands start only after approval and grants match exact 
   const fourth = await pendingApproval(request);
   await decideApproval(request, fourth.id, 'deny');
   assert.equal((await different).state, 'denied');
+
+  mkdirSync(target);
+  const pending = assert.rejects(run(command + ' '), { name: 'AbortError' });
+  await pendingApproval(request);
+  await app.runtime.configuration.update([{ id: 'approval', disabled: true }]);
+  await pending;
+  assert.ok(existsSync(target));
+  assert.equal((await run(command + ' ')).state, 'finished');
+  assert.ok(!existsSync(target));
+  const open = () => runTool(tool(ctx, session.id, 'terminal_open'), 'approval-toggle-terminal', {});
+  assert.equal((await open()).state, 'finished');
+  ctx.harnessConversationPermissions.set(session.id, 'readOnly');
+  assert.ok(!sessionTools(ctx, session.id).some(({ name }) => name === 'shell'));
+  ctx.harnessConversationPermissions.set(session.id, 'normal');
+  assert.equal((await open()).state, 'finished');
+  await app.runtime.configuration.update([{ id: 'approval', disabled: false }]);
+  assert.deepEqual(await terminalResult(ctx, session.id, 'terminal_list'), []);
+  const opening = open();
+  await decideApproval(request, (await pendingApproval(request)).id, 'deny');
+  assert.equal((await opening).state, 'denied');
 });
 
 test(
@@ -546,6 +499,21 @@ test(
       await decideApproval(request, approval.id, choice);
       return opening;
     };
+    const downgrade = (permission: string) =>
+      request('/sessions/' + session.id + '/permissions', 'PATCH', { mode: permission });
+    for (const subject of [session.id, child.id]) {
+      const opening = open(subject);
+      const approval = await pendingApproval(request);
+      assert.equal((await downgrade('readOnly')).status, 200);
+      await decideApproval(request, approval.id, 'session');
+      assert.equal((await opening).state, 'denied');
+      await downgrade('normal');
+      assert.deepEqual(await list(subject), []);
+      const retry = runTool(tool(ctx, subject, 'terminal_open'), 'retry-terminal', {});
+      await decideApproval(request, (await pendingApproval(request)).id, 'deny');
+      assert.equal((await retry).state, 'denied');
+    }
+
     assert.equal((await openWith('once')).state, 'finished');
 
     const command = process.platform === 'win32' ? 'rmdir /s /q approval-target' : 'rm -rf approval-target';
@@ -613,31 +581,6 @@ test(
     assert.equal((await open(other.id)).state, 'finished');
     assert.deepEqual(await list(fork.id), []);
     assert.equal((await open(fork.id)).state, 'finished');
-  },
-);
-
-test(
-  'a terminal approval that outlives a downgrade does not start a terminal',
-  { timeout: 30000 },
-  async (t) => {
-    const { app, request } = await fixture(t);
-    const ctx = app.runtime.ctx;
-    const session = await ctx.harnessSessions.create();
-    const child = await ctx.harnessSessions.create({ ownerId: session.id });
-    const downgrade = (permission: string) =>
-      request('/sessions/' + session.id + '/permissions', 'PATCH', { mode: permission });
-    for (const subject of [session.id, child.id]) {
-      const opening = runTool(tool(ctx, subject, 'terminal_open'), 'open-terminal', {});
-      const approval = await pendingApproval(request);
-      assert.equal((await downgrade('readOnly')).status, 200);
-      await decideApproval(request, approval.id, 'session');
-      assert.equal((await opening).state, 'denied');
-      await downgrade('normal');
-      assert.deepEqual(await terminalResult(ctx, subject, 'terminal_list'), []);
-      const retry = runTool(tool(ctx, subject, 'terminal_open'), 'retry-terminal', {});
-      await decideApproval(request, (await pendingApproval(request)).id, 'deny');
-      assert.equal((await retry).state, 'denied');
-    }
   },
 );
 

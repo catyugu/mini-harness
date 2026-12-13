@@ -87,6 +87,13 @@ test('recent main model survives child overrides and a restart through the nativ
   assert.equal(runtime.ctx.harnessModelPreference.recent()?.id, 'second-model');
   await sendRun(runtime.ctx, old.id, 'After restart');
   assert.equal(mock.requests.at(-1)?.model, 'mock-model');
+  await runtime.configuration.update([{ id: 'recent-model', disabled: true }]);
+  const independent = await runtime.ctx.harnessSessions.create();
+  const model = { provider: 'local-mock', id: 'second-model' };
+  assert.equal(await sendRun(runtime.ctx, independent.id, 'Explicit', undefined, { model }), 'Mock response');
+  assert.equal(await sendRun(runtime.ctx, independent.id, 'Stored'), 'Mock response');
+  assert.equal(mock.requests.at(-1)?.model, 'second-model');
+  await runtime.configuration.update([{ id: 'recent-model', disabled: false }]);
   await runtime.configuration.update([{ id: 'pi-adapter', disabled: true }]);
   assert.equal(runtime.ctx.harnessModelPreference.recent()?.id, 'second-model');
   assert.equal(runtime.ctx.harnessModels.resolve({ provider: 'local-mock', id: 'second-model' }), undefined);
@@ -155,24 +162,6 @@ test('a failed recent-model write does not delay accepted input or terminate exe
   assert.equal(context.harnessModelPreference.recent()?.id, 'mock-model');
   await runtime.stop();
   assert.ok(context.logger.buffer.some(({ args }) => args[0] === 'Could not save recent model: %s'));
-});
-
-test('explicit and stored models work without the recent-model plugin', async (t) => {
-  const mock = await createMockProvider();
-  const { root, paths } = createFixturePaths(mock.url);
-  const runtime = new MiniHarnessRuntime(paths);
-  t.after(async () => {
-    await runtime.stop();
-    await mock.close();
-    rmSync(root, { recursive: true, force: true });
-  });
-  await runtime.start();
-  await runtime.configuration.update([{ id: 'recent-model', disabled: true }]);
-  const ctx = runtime.ctx;
-  const session = await ctx.harnessSessions.create();
-  const model = { provider: 'local-mock', id: 'mock-model' };
-  assert.equal(await sendRun(ctx, session.id, 'Explicit', undefined, { model }), 'Mock response');
-  assert.equal(await sendRun(ctx, session.id, 'Stored'), 'Mock response');
 });
 
 test('provider Entry edits retain private source expressions and persist the ordered catalog through restart', async (t) => {

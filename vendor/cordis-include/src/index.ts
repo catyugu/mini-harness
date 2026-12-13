@@ -4,13 +4,15 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import { isMap, isSeq, isNode, type Document, type YAMLSeq } from 'yaml';
-import { FiberState, Service, type Context, type Plugin } from '@catyugu/mini-harness/cordis';
-import { EntryUpdateError, isJsExpr, type EntryOptions } from '@catyugu/mini-harness/cordis-loader';
+import { FiberState, Service, type Context, type Plugin } from '@mini-harness/cordis';
+import { EntryUpdateError, isJsExpr, type EntryOptions } from '@mini-harness/cordis-loader';
 import { waitFor } from '@mini-harness/platform/wait';
 import { DomainError } from '@mini-harness/platform/errors';
 import { writeAtomic } from '@mini-harness/platform/json';
 import { resolveModule } from '@mini-harness/platform/modules';
 import {
+  entryRuntime,
+  profileEntries,
   inProfileLifecycle,
   runProfileLifecycle,
   type ProfileConfigurationStore,
@@ -67,6 +69,7 @@ const fields = new Set([
   'isolate',
   'intercept',
   'required',
+  'runtime',
 ]);
 
 function checkEntry(value: unknown, patch = false) {
@@ -75,11 +78,13 @@ function checkEntry(value: unknown, patch = false) {
     if (!fields.has(key) && !(patch && key === 'insert'))
       throw invalid('Invalid Profile entry field: ' + key);
   }
-  const { id, name, group, config, disabled, inject, isolate, intercept, required } = value;
+  const { id, name, group, config, disabled, inject, isolate, intercept, required, runtime } = value;
   if (id != null && (typeof id !== 'string' || !id || id.includes('/')))
     throw invalid('Invalid Profile entry ID');
   if (name != null && (typeof name !== 'string' || !name)) throw invalid('Invalid Profile plugin name');
   if (!patch && !name) throw invalid('Profile entry requires a plugin name');
+  if (runtime !== undefined && (typeof runtime !== 'string' || !runtime))
+    throw invalid('Invalid plugin runtime');
   if (group != null && typeof group !== 'boolean') throw invalid('Invalid group option');
   if (disabled != null && typeof disabled !== 'boolean' && !isJsExpr(disabled))
     throw invalid('Invalid disabled option');
@@ -232,25 +237,31 @@ function compose(layers: readonly Layer[], warn: (message: string, ...args: any[
   return { settings, index, origins };
 }
 
-function loaderEntry(entry: ProfileEntry, prefix = ''): EntryOptions {
-  const { id: localId, name, config, required: _required, ...options } = entry;
+function loaderEntry(entry: ProfileEntry, placement: Placement, prefix: string): EntryOptions {
+  const { id: localId, name, config, required: _required, runtime: _runtime, ...options } = entry;
   const id = prefix + localId;
   if (!name) throw invalid('Loader entry requires a name: ' + id);
   return {
     ...options,
     id,
     name,
-    config: entry.group ? config.map((child: ProfileEntry) => loaderEntry(child, id + '/')) : config,
+    config: entry.group ? loaderEntries(config, placement, id + '/') : config,
   };
 }
 
-function loaderEntries(settings: ProfileConfiguration): EntryOptions[] {
-  return settings.plugins.map((entry) => loaderEntry(entry));
+type Placement = Pick<IncludeConfig, 'runtime' | 'defaultRuntime'>;
+
+function loaderEntries(entries: readonly ProfileEntry[], placement: Placement, prefix = ''): EntryOptions[] {
+  return entries
+    .filter((entry) => entryRuntime(entry, placement.defaultRuntime) === placement.runtime)
+    .map((entry) => loaderEntry(entry, placement, prefix));
 }
 
-function checkRequiredEntries(ctx: Context, { plugins }: ProfileConfiguration) {
-  for (const { id, required } of plugins) {
-    if (!required) continue;
+function checkRequiredEntries(ctx: Context, { plugins }: ProfileConfiguration, placement: Placement) {
+  for (const declaration of plugins) {
+    if (!declaration.required || entryRuntime(declaration, placement.defaultRuntime) !== placement.runtime)
+      continue;
+    const { id } = declaration;
     const entry = ctx.harnessLoader.get(id);
     if (!entry?.active || entry.error !== undefined)
       throw invalid(
@@ -477,11 +488,13 @@ function assertVisible(
   }
 }
 
-function profileStore(file: string, ctx: Context, patches: readonly string[]) {
+function profileStore(ctx: Context, config: IncludeConfig) {
+  const { file, patches, runtime, defaultRuntime, validate } = config;
   const initial = readLayers(file, patches);
   let accepted = compose([...initial.bundles, initial.user, ...initial.higher], (...args) =>
     ctx.logger.warn(...args),
   ).settings;
+  validate?.(accepted);
   let closing = false;
 
   function assertWritable() {
@@ -513,8 +526,9 @@ function profileStore(file: string, ctx: Context, patches: readonly string[]) {
         if (String(user.document) === before) return;
         const candidate = compose(all, warn).settings;
         if (masked) assertVisible(previous, compose(lower, warn).settings, candidate);
-        await composition.children(ctx, loaderEntries(candidate), () => {
-          checkRequiredEntries(ctx, candidate);
+        validate?.(candidate);
+        await composition.children(ctx, loaderEntries(candidate.plugins, config), () => {
+          checkRequiredEntries(ctx, candidate, config);
           signal?.throwIfAborted();
           writeAtomic(user.file, String(user.document));
           accepted = candidate;
@@ -547,6 +561,8 @@ function profileStore(file: string, ctx: Context, patches: readonly string[]) {
 
   const profile = Service.track<ProfileConfigurationStore>({
     assertWritable,
+    runtime,
+    entries: () => profileEntries(structuredClone(accepted.plugins), defaultRuntime),
     get settings() {
       return structuredClone(accepted);
     },
@@ -646,21 +662,24 @@ function profileStore(file: string, ctx: Context, patches: readonly string[]) {
 interface IncludeConfig {
   file: string;
   patches: readonly string[];
+  runtime?: string;
+  defaultRuntime?: string;
+  validate?(settings: ProfileConfiguration): void;
 }
 
 export default {
   inject: ['harnessLoader'],
   provide: ['harnessProfile'],
-  apply(ctx, { file, patches }: IncludeConfig) {
-    const profile = profileStore(file, ctx, patches);
+  apply(ctx, config: IncludeConfig) {
+    const profile = profileStore(ctx, config);
     const loader = ctx.harnessLoader;
     ctx.provide('harnessProfile', profile);
     loader.compose(ctx, (_, composition) =>
       runProfileLifecycle(loader, async () => {
         const settings = profile.settings;
-        const errors = await composition.children(ctx, loaderEntries(settings));
+        const errors = await composition.children(ctx, loaderEntries(settings.plugins, config));
         for (const [id, error] of errors) ctx.logger.error('Plugin %s: %s', id, error);
-        checkRequiredEntries(ctx, settings);
+        checkRequiredEntries(ctx, settings, config);
       }),
     );
   },

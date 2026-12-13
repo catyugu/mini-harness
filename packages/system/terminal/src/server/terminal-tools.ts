@@ -1,8 +1,8 @@
-import type { Context } from '@catyugu/mini-harness/cordis';
+import type { Context } from '@mini-harness/cordis';
 import { defineTool, type ToolAccess, type ToolContext } from '@mini-harness/tools';
 import { DomainError } from '@mini-harness/platform/errors';
 import { Type, type Static, type TSchema } from 'typebox';
-import type {} from '@mini-harness/approval';
+import type { ApprovalService } from '@mini-harness/approval';
 import type { ApprovalGrant } from '@mini-harness/approval';
 import { shellArgument, shellEnvironment, type Shells } from './dialects.ts';
 import { manageTerminals } from './terminals.ts';
@@ -73,7 +73,7 @@ export function registerTerminalTools(ctx: Context, shells: Shells, maxOutputByt
         invocation.assertAllowed();
         return { ...terminals.open(id, dialect.id, command, grant, start), revision: 0 };
       };
-      const approvals = ctx.get('harnessApprovals');
+      const approvals: ApprovalService | undefined = ctx.get('harnessApprovals');
       if (!approvals) return open('automatic');
       return approvals.request(
         id,

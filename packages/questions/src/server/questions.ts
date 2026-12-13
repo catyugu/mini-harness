@@ -1,9 +1,9 @@
 import { contributeFrontend } from '@mini-harness/platform/modules';
 import { questionRemote } from '../shared/endpoints.ts';
 import type { InputOf } from '@mini-harness/transport/endpoint';
-import type { Context, Plugin } from '@catyugu/mini-harness/cordis';
+import type { Context, Plugin } from '@mini-harness/cordis';
 import { sessionEvent } from '@mini-harness/conversation';
-import type {} from '@mini-harness/transport';
+import type { RoutePort } from '@mini-harness/transport';
 import { DomainError } from '@mini-harness/platform/errors';
 import { defineTool, type ToolResult } from '@mini-harness/tools';
 import { defineConfig } from '@mini-harness/platform/config';
@@ -49,14 +49,10 @@ function formatReply(questions: Question[], answers: Answer[]) {
 }
 
 function setupQuestions(ctx: Context) {
-  contributeFrontend(ctx, 'web', '@catyugu/mini-harness/client-questions');
+  contributeFrontend(ctx, 'web', '@catyugu/mini-harness/questions/frontend/web');
   ctx.on('internal/update', () => {});
-  const {
-    harnessSessions: sessions,
-    harnessConversation: execution,
-    harnessChanges: changes,
-    harnessRoutes: routes,
-  } = ctx;
+  const routes: RoutePort = ctx.harnessRoutes;
+  const { harnessSessions: sessions, harnessConversation: execution, harnessChanges: changes } = ctx;
   const changed = (id: string) => changes.invalidate('questions', id);
   changes.register('questions');
   ctx.on('conversation/input-restriction-changed', changed);

@@ -4,7 +4,7 @@ import type { AgentEvent, AgentPort, AgentRun } from './index.ts';
 import { requestModel } from '@mini-harness/llm/request';
 import { ConfigSchema } from './index.ts';
 import { defineConfig } from '@mini-harness/platform/config';
-import type { Plugin } from '@catyugu/mini-harness/cordis';
+import type { Plugin } from '@mini-harness/cordis';
 
 class AgentLoop implements AgentPort {
   constructor(private readonly limit: () => number) {}

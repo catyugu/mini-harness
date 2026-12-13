@@ -10,6 +10,7 @@
     "./host": "./src/native.ts"
   },
   "dependencies": {
-    "@mini-harness/platform": "workspace:*"
+    "@mini-harness/platform": "workspace:*",
+    "@mini-harness/cordis": "workspace:*"
   }
 }

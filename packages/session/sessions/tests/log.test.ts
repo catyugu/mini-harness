@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { Context } from '@catyugu/mini-harness/cordis';
+import { Context } from '@mini-harness/cordis';
 import { sessionPaths, MemorySessionPersistence } from '../../../../test/support/session-persistence.ts';
 import type { SessionHistoryPosition } from '../src/index.ts';
 import { branchEntries, defineProjection, displayRecords } from '../src/projection.ts';
@@ -27,12 +27,23 @@ const notes = (log: SessionLogReader, leafId = log.leafId) =>
     .branch(leafId)
     .flatMap((entry) => (entry.type === 'plugin-record' && entry.namespace === 'notes' ? [entry.data] : []));
 
-test('native records survive reopen and reads cannot mutate the log', async (t) => {
+test('native records and their selected display content survive reopen without mutation', async (t) => {
   const { sessions, id, reopen } = await fixture(t);
   const log = sessions.log(id);
   log.append(note('question'));
   const payload = { nested: { value: 'answer' } };
-  const snapshot = log.append({ ...note('answer'), data: payload });
+  const snapshot = log.append({
+    ...note('answer'),
+    data: payload,
+    displays: [
+      {
+        owner: { pluginId: 'notes', instanceId: 'notes' },
+        kind: 'progress',
+        title: 'Progress',
+        source: ['data', 'nested', 'value'],
+      },
+    ],
+  });
   payload.nested.value = 'caller edit';
   assert.ok(snapshot.type === 'plugin-record');
   assert.throws(() => ((snapshot.data as typeof payload).nested.value = 'reader edit'), TypeError);
@@ -41,6 +52,20 @@ test('native records survive reopen and reads cannot mutate the log', async (t) 
   const restored = reopen();
   assert.deepEqual(restored.entry(id, snapshot.id), snapshot);
   assert.deepEqual(restored.inspectLog(id, notes), ['question', { nested: { value: 'answer' } }]);
+  assert.deepEqual(
+    restored.inspectLog(id, (history) => history.branch().flatMap(displayRecords)),
+    [
+      {
+        type: 'record',
+        id: snapshot.id,
+        plugin: 'notes',
+        instanceId: 'notes',
+        kind: 'progress',
+        title: 'Progress',
+        content: 'answer',
+      },
+    ],
+  );
 });
 
 test('selection restores a history node without changing the heads', async (t) => {
@@ -77,34 +102,6 @@ test('selection restores a history node without changing the heads', async (t) =
     assert.deepEqual(restored.heads(), [tail.id, second.id]);
     assert.deepEqual(notes(restored), ['original']);
   });
-});
-
-test('display records resolve explicitly selected content on the committed branch', async (t) => {
-  const { sessions, id, reopen } = await fixture(t);
-  const log = sessions.log(id);
-  log.append(note('before'));
-  const owner = { pluginId: 'notes', instanceId: 'notes' };
-  const record = log.append({
-    type: 'plugin-record',
-    namespace: 'plugin:notes',
-    data: { note: 'Done' },
-    displays: [{ owner, kind: 'progress', title: 'Progress', source: ['data', 'note'] }],
-  });
-  const branch = reopen().inspectLog(id, (history) => history.branch());
-  assert.deepEqual(
-    branch.flatMap((entry) => displayRecords(entry)),
-    [
-      {
-        type: 'record',
-        id: record.id,
-        plugin: 'notes',
-        instanceId: 'notes',
-        kind: 'progress',
-        title: 'Progress',
-        content: 'Done',
-      },
-    ],
-  );
 });
 
 test('shared projections reduce append suffixes, rebuild selected branches and reuse native indexes', async (t) => {

@@ -1,10 +1,9 @@
 import { DomainError } from '@mini-harness/platform/errors';
-import type { Context } from '@catyugu/mini-harness/cordis';
+import type { Context } from '@mini-harness/cordis';
 import type { ProcessLaunch, ProcessPort } from '@mini-harness/process';
 import type { ShellDialect } from '../index.ts';
 import type { ApprovalGrant } from '@mini-harness/approval';
-import type {} from '@mini-harness/approval';
-import type {} from '@mini-harness/tool-policy';
+import type { ConversationPermission } from '@mini-harness/tool-policy';
 import { Terminal } from './terminal.ts';
 
 const maxTerminals = 8;
@@ -70,7 +69,7 @@ export function manageTerminals(ctx: Context, maxOutputBytes: number) {
       return closeAll([...terminals.values()]).finally(unregister);
     };
   });
-  ctx.on('conversation/permission-changed', (id, mode) => {
+  ctx.on('conversation/permission-changed', (id, mode: ConversationPermission) => {
     if (mode === 'readOnly') mine(id).filter(isOperable).forEach(retire);
   });
   ctx.inject(['harnessApprovals'], (ctx) => {

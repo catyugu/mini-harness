@@ -6,12 +6,12 @@ const BrowserEntrySchema = Type.Object({
   id: Type.String(),
   browser: Type.String(),
   styles: Type.Array(Type.String()),
+  config: Type.Optional(Type.Unknown()),
 });
 const PublicPluginConfigSchema = Type.Object({
   config: Type.Record(Type.String(), Type.Unknown()),
   version: Type.String(),
 });
-export type RemoteProvider = Static<typeof RemoteProviderSchema>;
 const BrowserProfileSchema = Type.Object({
   ui: Type.Array(BrowserEntrySchema),
   services: Type.Array(RemoteProviderSchema),

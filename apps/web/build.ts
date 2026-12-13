@@ -16,8 +16,6 @@ const libraries = [
   '@mini-harness/context-management',
   '@mini-harness/conversation/stream',
   '@mini-harness/conversation/tool-record',
-  '@mini-harness/conversation/wire',
-  '@mini-harness/conversation/endpoints',
   '@mini-harness/input',
   '@mini-harness/tool-policy',
   '@mini-harness/file-preview',
@@ -43,36 +41,15 @@ const libraries = [
   '@mini-harness/cordis',
 ];
 
-const frontends = [
-  '@mini-harness/agent-reasoning/frontend/web',
-  '@mini-harness/agent/frontend/web',
-  '@mini-harness/client-approval/configuration',
-  '@mini-harness/client-approval/frontend/web',
-  '@mini-harness/client-background',
-  '@mini-harness/client-context-management/configuration',
-  '@mini-harness/client-context-management',
-  '@mini-harness/conversation/frontend/web',
+// Other activation faces have independent public meanings, such as configuration views.
+const additionalFrontends = [
+  '@mini-harness/approval/configuration',
+  '@mini-harness/context-management/configuration',
   '@mini-harness/conversation/client-services',
   '@mini-harness/client-file-preview',
-  '@mini-harness/client-files',
-  '@mini-harness/git-diff/frontend/web',
-  '@mini-harness/client-locale/frontend/web',
-  '@mini-harness/client-models/frontend/web',
-  '@mini-harness/client-plugins',
-  '@mini-harness/client-questions',
-  '@mini-harness/client-sending-mode',
-  '@mini-harness/client-settings/frontend/web',
-  '@mini-harness/client-skills',
-  '@mini-harness/client-subagents',
-  '@mini-harness/client-terminal/configuration',
-  '@mini-harness/client-terminal',
-  '@mini-harness/client-tool-policy/frontend/web',
-  '@mini-harness/workspaces/frontend/web',
+  '@mini-harness/terminal/configuration',
   '@mini-harness/session-helper',
-  '@mini-harness/ui-layout/frontend/web',
-  '@mini-harness/ui-renderer',
   '@mini-harness/ui-theme',
-  '@mini-harness/ui-tool/frontend/web',
 ];
 
 function copyLicenses(modules: Iterable<string>) {
@@ -111,27 +88,19 @@ export async function buildWeb(workspace: ReturnType<typeof workspacePackages>, 
     'react-dom': './react-dom.ts',
     'react-dom/client': './react-dom-client.ts',
   };
-  const aliases = [
-    {
-      find: packageName + '/cordis',
-      replacement: resolve(workspaceExport(workspace, '@mini-harness/cordis').target),
-    },
-    {
-      find: packageName + '/cordis-loader',
-      replacement: resolve(workspaceExport(workspace, '@mini-harness/cordis-loader').target),
-    },
-  ];
   const inputs: Record<string, string> = {};
   const address = (specifier: string) => {
-    const { owner, target } = workspaceExport(workspace, specifier);
-    const key = '.' + specifier.slice(owner.length);
+    const { owner, target, key } = workspaceExport(workspace, specifier);
     const installed = packageName + installedAddress(owner, key).slice(1);
     if (Object.hasOwn(inputs, installed)) throw new Error('Duplicate browser input: ' + installed);
     inputs[installed] = resolve(target);
     return [specifier, installed] as const;
   };
   const specifiers = new Map(libraries.map(address));
-  const features = new Map(frontends.map(address));
+  const frontends = [...workspace.values()]
+    .filter(({ exports }) => exports?.['./frontend/web'])
+    .map(({ name }) => name + '/frontend/web');
+  const features = [...frontends, ...additionalFrontends].map((specifier) => address(specifier)[1]);
   for (const [name, file] of Object.entries(runtime)) inputs[name] = resolve(shell, 'src/react', file);
 
   const licenses: Plugin = {
@@ -144,7 +113,7 @@ export async function buildWeb(workspace: ReturnType<typeof workspacePackages>, 
   const output = await build(
     mergeConfig(browserLibrary(inputs), {
       configFile: false,
-      resolve: { alias: aliases, dedupe: ['react', 'react-dom'] },
+      resolve: { dedupe: ['react', 'react-dom'] },
       plugins: [
         licenses,
         {
@@ -186,7 +155,7 @@ export async function buildWeb(workspace: ReturnType<typeof workspacePackages>, 
     return [name, posix.join(root, entry)] as const;
   };
   const imports = new Map([...specifiers.values(), ...Object.keys(runtime)].map(resource));
-  const frontendExports = new Map([...features.values()].map(resource));
+  const frontendExports = new Map(features.map(resource));
 
   const publicRoot = 'apps/web/shell';
   await build({

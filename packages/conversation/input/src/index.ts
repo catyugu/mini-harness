@@ -42,7 +42,7 @@ export interface DeliveredInput {
   model?: ModelChoice;
 }
 
-declare module '@catyugu/mini-harness/cordis' {
+declare module '@mini-harness/cordis' {
   interface Events {
     'conversation/input-delivered'(input: DeliveredInput): void | Promise<void>;
   }

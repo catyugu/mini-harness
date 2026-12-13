@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { clientConfig, SettingsFormModel, settingsTextField } from '@catyugu/mini-harness/ui-runtime';
 import { Button, Icon, Menu } from '@catyugu/mini-harness/ui-primitives';
 import type { Context } from '@catyugu/mini-harness/cordis';
-import type {} from '@catyugu/mini-harness/client-locale';
+import type { LocaleService } from '@catyugu/mini-harness/client-locale';
 import { ConfigSchema } from './shared.ts';
 
 declare module '@catyugu/mini-harness/ui-slots' {
@@ -12,7 +12,8 @@ declare module '@catyugu/mini-harness/ui-slots' {
 }
 export const inject = ['miniSlots', 'miniConfig', 'locale'];
 export function apply(ctx: Context) {
-  ctx.locale.register('example-policy', {
+  const locale: LocaleService = ctx.locale;
+  locale.register('example-policy', {
     en: { label: 'Example tool policy', readOnly: 'Read-only', standard: 'Standard' },
     zh: { label: '示例工具策略', readOnly: '只读', standard: '标准' },
   });

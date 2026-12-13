@@ -1,4 +1,4 @@
-import { Service, type Context } from '@catyugu/mini-harness/cordis';
+import { Service, type Context } from '@mini-harness/cordis';
 import { fileView } from '@mini-harness/file-access';
 import { createScopeKey, type ScopeKey } from '@mini-harness/scopes';
 import { DomainError } from '@mini-harness/platform/errors';

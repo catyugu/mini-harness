@@ -658,7 +658,7 @@ test('append, torn write and fsync failures evict the writer without acknowledgi
   }
 });
 
-test('a stale HTTP Stop leaves the replacement run and its Inbox untouched', async (t) => {
+test('Stop targets only the current Run and preserves a paused Inbox across restart', async (t) => {
   const entered = gate();
   const held = gate();
   t.after(held.release);
@@ -689,6 +689,34 @@ test('a stale HTTP Stop leaves the replacement run and its Inbox untouched', asy
   assert.deepEqual((await stop(queued.id)).body, { cancelled: true });
   await cancelled;
   assert.equal(execution.result(id, queued.id)?.run.cancellationReason, 'stop');
+  const message = {
+    message: 'Background work is complete',
+    origin: { source: 'task', taskId: 'task-123' } as const,
+    messageId: 'task-123:settled',
+    mode: 'queue' as const,
+  };
+  execution.cancelQueue(id);
+  execution.send(id, message);
+  await app.runtime.stop();
+  await app.runtime.start();
+  const restored = app.runtime.ctx.harnessConversation;
+  assert.equal(restored.currentRun(id), undefined);
+  const receipt = restored.send(id, message);
+  assert.equal(receipt, message.messageId);
+  assert.deepEqual(
+    restored.snapshot(id).queue.map(({ id }) => id),
+    [receipt],
+  );
+  await sendRun(app.runtime.ctx, id, 'Resume', undefined, { mode: 'queue' });
+  await restored.currentRun(id)?.result;
+  assert.deepEqual(restored.send(id, message), receipt);
+  assert.deepEqual(restored.snapshot(id).queue, []);
+  assert.deepEqual(
+    conversationHistory(app.runtime.ctx, id)
+      .timeline.filter(isViewMessage)
+      .flatMap((entry) => (entry.role === 'user' && entry.origin?.taskId ? [entry.origin.taskId] : [])),
+    ['task-123'],
+  );
 });
 
 test('uncertain catalog deletion rejects new input and lets an existing run stop', async (t) => {
@@ -1030,8 +1058,8 @@ test('retry continues an accepted failure without duplicating its user input', a
   );
 });
 
-test('delivery retry retains the accepted Message ID and discarded failures cannot be retried', async (t) => {
-  const { app } = await fixture(t);
+test('delivery failures retain their Message IDs across retry, discard and restart', async (t) => {
+  const { app, mock } = await fixture(t);
   const ctx = app.runtime.ctx;
   const { harnessSessions: sessions, harnessConversation: conversation } = ctx;
   const { id } = await sessions.create();
@@ -1088,24 +1116,20 @@ test('delivery retry retains the accepted Message ID and discarded failures cann
   );
   assert.equal(conversation.info(id)?.retryable, undefined);
   assert.throws(() => conversation.retry(id, failure.id, sessions.log(id).leafId), /No failed delivery/);
-});
-
-test('recovery keeps every failed delivery from one Run settled', async (t) => {
-  const { app, mock } = await fixture(t);
-  const { harnessSessions: sessions, harnessConversation: conversation } = app.runtime.ctx;
-  const { id } = await sessions.create();
+  const previous = conversation.settlements(id).map(({ id }) => id);
+  const requests = mock.requests.length;
   const model = { provider: 'unavailable-model', id: 'missing' };
   const messages = Array.from({ length: 6 }, (_, index) =>
     conversation.send(id, { message: 'Rejected delivery ' + index, mode: 'steer', model }),
   );
-  const failed = expectPresent(conversation.currentRun(id), 'shared failed Run');
-  await assert.rejects(failed.result, /Unknown model/);
+  const batch = expectPresent(conversation.currentRun(id), 'shared failed Run');
+  await assert.rejects(batch.result, /Unknown model/);
   await app.runtime.stop();
   await app.runtime.start();
   const restored = app.runtime.ctx.harnessConversation;
   assert.deepEqual(
     restored.settlements(id).map(({ id }) => id),
-    [failed.id],
+    [...previous, batch.id],
   );
   assert.equal(restored.currentRun(id), undefined);
   assert.deepEqual(
@@ -1114,7 +1138,7 @@ test('recovery keeps every failed delivery from one Run settled', async (t) => {
       .timeline.flatMap((entry) => (entry.type === 'input' && entry.state === 'failed' ? [entry.id] : [])),
     messages,
   );
-  assert.equal(mock.requests.length, 0);
+  assert.equal(mock.requests.length, requests);
 });
 
 test('atomic creation publishes one first message across concurrent retries and restart', async (t) => {
@@ -1411,51 +1435,6 @@ test('a run without delivered input belongs to its settlement point and summarie
   assert.equal(summary()?.id, second.id);
   assert.equal(readHistory.mock.callCount(), 0);
   assert.equal(readEntry.mock.callCount(), 0);
-});
-
-test('Stop persists the wake pause, preserves pending input and deduplicates notifications', async (t) => {
-  const mock = await createMockProvider();
-  const { root, paths } = createFixturePaths(mock.url);
-  let app = await createMiniHarnessServer(paths);
-  t.after(async () => {
-    await app.close();
-    await mock.close();
-    rmSync(root, { recursive: true, force: true });
-  });
-  const { id } = await app.runtime.ctx.harnessSessions.create();
-  const message = {
-    message: 'Background work is complete',
-    origin: { source: 'task', taskId: 'task-123' } as const,
-    messageId: 'task-123:settled',
-    mode: 'queue' as const,
-  };
-  const original = app.runtime.ctx.harnessConversation;
-  original.send(id, { message: 'Start paused conversation' });
-  const stopped = expectPresent(original.currentRun(id), 'run to stop');
-  assert.equal(original.stop(id, stopped.id), true);
-  await assert.rejects(stopped.result, /Stopped by the user/);
-  original.cancelQueue(id);
-  original.send(id, message);
-  await app.close();
-  app = await createMiniHarnessServer(paths);
-  const { harnessConversation: execution } = app.runtime.ctx;
-  assert.equal(execution.currentRun(id), undefined);
-  const receipt = execution.send(id, message);
-  assert.equal(receipt, message.messageId);
-  assert.deepEqual(
-    execution.snapshot(id).queue.map(({ id }) => id),
-    [receipt],
-  );
-  await sendRun(app.runtime.ctx, id, 'Resume', undefined, { mode: 'queue' });
-  await execution.currentRun(id)?.result;
-  assert.deepEqual(execution.send(id, message), receipt);
-  assert.deepEqual(execution.snapshot(id).queue, []);
-  assert.deepEqual(
-    conversationHistory(app.runtime.ctx, id)
-      .timeline.filter(isViewMessage)
-      .flatMap((entry) => (entry.role === 'user' && entry.origin?.taskId ? [entry.origin.taskId] : [])),
-    ['task-123'],
-  );
 });
 
 test('plugin events are visible before delivery and continue the same Run at a turn boundary', async (t) => {

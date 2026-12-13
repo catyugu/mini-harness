@@ -1,7 +1,7 @@
 import css from '../style.module.css';
 import { Button, Icon } from '@mini-harness/ui-primitives';
-import type { Context } from '@catyugu/mini-harness/cordis';
-import type {} from '@mini-harness/ui-layout';
+import type { Context } from '@mini-harness/cordis';
+import type { PagesPort } from '@mini-harness/ui-layout';
 import { mountConversationLayout } from './view.tsx';
 import { registerComposer } from './composer-view.tsx';
 import { registerHistory } from './history.tsx';
@@ -9,7 +9,8 @@ import { registerNavigation } from '../navigation/navigation.ts';
 import { registerWorkspaceBadges } from '../workspace/badges.tsx';
 
 const setup = (ctx: Context) => {
-  const { miniSelection: state, miniLayout: layout, miniPages: pages } = ctx;
+  const { miniSelection: state, miniLayout: layout } = ctx;
+  const pages: PagesPort = ctx.miniPages;
   mountConversationLayout(ctx, registerComposer(ctx));
   registerHistory(ctx);
   registerNavigation(ctx);

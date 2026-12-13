@@ -1,5 +1,5 @@
 import { permissionRemote } from './index.ts';
-import type { Context, Plugin } from '@catyugu/mini-harness/cordis';
+import type { Context, Plugin } from '@mini-harness/cordis';
 import { HttpError } from '@mini-harness/transport';
 import type { ConversationPermissions } from './index.ts';
 

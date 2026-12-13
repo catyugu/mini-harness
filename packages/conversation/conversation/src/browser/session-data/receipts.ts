@@ -1,5 +1,5 @@
 import type { RunInfo } from '../../shared/stream.ts';
-import type { Context } from '@catyugu/mini-harness/cordis';
+import type { Context } from '@mini-harness/cordis';
 import { createNotifier } from '@mini-harness/ui-runtime';
 
 export function terminalResult(run?: Pick<RunInfo, 'id' | 'state'>): string | undefined {

@@ -1,5 +1,5 @@
 import { backgroundRemote } from '../index.ts';
-import type { Context, Plugin } from '@catyugu/mini-harness/cordis';
+import type { Context, Plugin } from '@mini-harness/cordis';
 
 export default {
   inject: ['harnessRoutes', 'harnessChanges', 'harnessBackground'],

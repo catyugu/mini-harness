@@ -64,7 +64,9 @@
     "@mini-harness/models": "workspace:*",
     "@mini-harness/scopes": "workspace:*",
     "@mini-harness/build": "workspace:*",
-    "vite": "7.3.8"
+    "vite": "7.3.8",
+    "@mini-harness/cordis": "workspace:*",
+    "@mini-harness/cordis-loader": "workspace:*"
   },
   "repository": {
     "type": "git",

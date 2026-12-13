@@ -1,6 +1,6 @@
 import { pluginRemote, PluginMetadataSchema } from '../shared/endpoints.ts';
 import { Type, Check } from '@mini-harness/transport/endpoint';
-import { Context, type Plugin } from '@catyugu/mini-harness/cordis';
+import { Context, type Plugin } from '@mini-harness/cordis';
 import { readFileSync } from 'node:fs';
 import { isAbsolute, join } from 'node:path';
 import { contributeFrontend, profileModuleParent, resolveModule } from '@mini-harness/platform/modules';
@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { profileDirectory } from '@mini-harness/platform/paths';
 import { PROFILE_PATCH_FILENAME } from '@mini-harness/cordis-include';
 
-import { profileEntries, type ProfileEntry } from '@mini-harness/cordis-include/profile';
+import type { ProfileEntry } from '@mini-harness/cordis-include/profile';
 import { entryAddress } from '@mini-harness/scopes';
 import type { PluginMetadata } from '../shared/endpoints.ts';
 
@@ -82,7 +82,7 @@ function presentation(
 }
 
 function setup(ctx: Context) {
-  contributeFrontend(ctx, 'web', '@catyugu/mini-harness/client-plugins');
+  contributeFrontend(ctx, 'web', '@catyugu/mini-harness/plugins/frontend/web');
   const loader = ctx.harnessLoader;
   const profile = ctx.harnessProfile;
   const { paths } = ctx.harnessState;
@@ -108,19 +108,20 @@ function setup(ctx: Context) {
           },
         ];
       }),
-    list: (): PluginMetadata[] => {
-      return profileEntries(profile.settings.plugins).map(({ id, declaration }) => {
+    list: (): PluginMetadata[] =>
+      profile.entries().map(({ id, runtime, declaration }) => {
         const { name: module } = declaration;
         const entry = loader.get(id);
         const disabled = entry ? entry.disabled : declaration.disabled === true;
         const error = entry?.error !== undefined ? String(entry.error) : undefined;
-        const source = profileModuleParent(declaration.source, file, paths.home, patches);
+        const source = profileModuleParent(module ?? '', declaration.source, file, paths.home, patches);
         const { title, description, icon, metadataError } = presentation(declaration, source);
         const diagnostic = error ?? metadataError;
         let state: PluginMetadata['state'] = 'inactive';
         if (disabled) state = 'disabled';
         else if (error) state = 'failed';
         else if (entry?.active) state = 'ready';
+        else if (runtime !== profile.runtime) state = 'declared';
         return {
           id,
           title,
@@ -131,8 +132,7 @@ function setup(ctx: Context) {
           external: !builtIn(module ?? ''),
           state,
         };
-      });
-    },
+      }),
   });
 }
 

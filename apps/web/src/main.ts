@@ -1,4 +1,4 @@
-import { Context, Service } from '@catyugu/mini-harness/cordis';
+import { Context, Service } from '@mini-harness/cordis';
 import { AuthenticationError, call, observeChanges, setCredential } from '@mini-harness/transport/client';
 import { browserModules } from './modules.ts';
 import { BrowserProjections } from './projections.ts';

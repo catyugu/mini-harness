@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@mini-harness/llm": "workspace:*",
-    "@mini-harness/scopes": "workspace:*"
+    "@mini-harness/scopes": "workspace:*",
+    "@mini-harness/cordis": "workspace:*"
   }
 }
