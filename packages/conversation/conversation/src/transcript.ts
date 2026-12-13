@@ -75,7 +75,10 @@ function validate(data: unknown): asserts data is StoredData<MessageRecord> {
     )
   )
     throw new Error('Invalid transcript input presentation');
-  if (!Check(MessageOriginSchema, origin) || (messageId !== undefined && (typeof messageId !== 'string' || !messageId)))
+  if (
+    !Check(MessageOriginSchema, origin) ||
+    (messageId !== undefined && (typeof messageId !== 'string' || !messageId))
+  )
     throw new Error('Invalid transcript input origin');
   if (
     selection !== undefined &&
