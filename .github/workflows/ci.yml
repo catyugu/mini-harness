@@ -63,6 +63,24 @@ jobs:
       # The pinned official image contains Chromium Headless Shell and system dependencies.
       - name: Build with strict TypeScript
         run: pnpm run build
+      - name: Capture actual Pi UI before and after
+        shell: bash
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/pi-evidence/after" "$GITHUB_WORKSPACE/pi-evidence/before"
+          PI_EVIDENCE_DIR="$GITHUB_WORKSPACE/pi-evidence/after" pnpm exec playwright test test/browser/pi-evidence.spec.ts --workers=2
+          git fetch --depth=1 origin 7e123fe56784309d04684a02bac264d1a2fe6bf7
+          git worktree add --detach /tmp/mini-harness-before 7e123fe56784309d04684a02bac264d1a2fe6bf7
+          cp test/browser/pi-evidence.spec.ts /tmp/mini-harness-before/test/browser/pi-evidence.spec.ts
+          cd /tmp/mini-harness-before
+          pnpm install --frozen-lockfile
+          pnpm run build
+          PI_EVIDENCE_DIR="$GITHUB_WORKSPACE/pi-evidence/before" pnpm exec playwright test test/browser/pi-evidence.spec.ts --workers=2
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pi-ui-before-after
+          path: pi-evidence/
+          retention-days: 30
       - name: Run Playwright tests
         run: pnpm run test:playwright
       - uses: actions/upload-artifact@v4
