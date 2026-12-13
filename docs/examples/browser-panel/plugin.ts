@@ -7,3 +7,5 @@ export function apply(ctx: Context, config: { replaceComposer: boolean }) {
   const id = ctx.fiber.entry!.options.id;
   ctx.harnessRoutes.register(statusEndpoint(id), () => ({ replaceComposer: config.replaceComposer }));
 }
+
+export const metadata = { browser: 'mini-harness-example-browser-panel/client' };

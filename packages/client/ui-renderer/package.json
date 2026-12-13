@@ -7,7 +7,8 @@
     ".": "./src/index.ts",
     "./plugin/ui-renderer/client": "./src/index.ts",
     "./locale/en.json": "./locale/en.json",
-    "./locale/zh.json": "./locale/zh.json"
+    "./locale/zh.json": "./locale/zh.json",
+    "./plugin/ui-renderer": "./src/manifest.ts"
   },
   "dependencies": {
     "react": "19.3.1",

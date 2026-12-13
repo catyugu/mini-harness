@@ -8,7 +8,7 @@
     "./plugin/ui-tool-policy/client": "./src/browser/setup.ts",
     "./locale/en.json": "./locale/en.json",
     "./locale/zh.json": "./locale/zh.json",
-    "./plugin/ui-tool-policy/metadata": "./src/metadata.ts"
+    "./plugin/ui-tool-policy": "./src/metadata.ts"
   },
   "dependencies": {
     "react": "19.3.1",

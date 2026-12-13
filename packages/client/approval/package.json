@@ -9,7 +9,7 @@
     "./locale/en.json": "./locale/en.json",
     "./plugin/approval/client": "./src/browser/configuration.tsx",
     "./locale/zh.json": "./locale/zh.json",
-    "./plugin/ui-approval/metadata": "./src/metadata.ts"
+    "./plugin/ui-approval": "./src/metadata.ts"
   },
   "dependencies": {
     "react": "19.3.1",

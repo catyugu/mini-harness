@@ -11,3 +11,5 @@ export function apply(ctx: Context) {
     return config.messageMode;
   });
 }
+
+export const metadata = { browser: '@catyugu/mini-harness/plugins/conversation-sending-mode/client' };

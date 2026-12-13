@@ -1,4 +1,4 @@
-import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { appendFileSync, cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 export function writePlugin(directory: string, id: string, source: string) {
@@ -22,6 +22,7 @@ export function installClientFixture(
 ) {
   const folder = join(paths.plugins, name);
   if (!existsSync(join(folder, host))) writeFileSync(join(folder, host), 'export function apply() {}');
+  appendFileSync(join(folder, host), `\nexport const metadata = { browser: ${JSON.stringify(name + '/client')} };\n`);
   writeFileSync(
     join(folder, 'package.json'),
     JSON.stringify({

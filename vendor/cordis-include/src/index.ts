@@ -252,7 +252,7 @@ function checkRequiredEntries(ctx: Context, { plugins }: ProfileConfiguration) {
   for (const { id, required } of plugins) {
     if (!required) continue;
     const entry = ctx.harnessLoader.get(id);
-    if (!entry?.ready || entry.error !== undefined)
+    if (!entry?.active || entry.error !== undefined)
       throw invalid(
         'Required plugin ' +
           id +

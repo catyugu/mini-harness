@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { lstatSync, readdirSync, readFileSync, realpathSync, type Stats } from 'node:fs';
 import { basename, dirname, extname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { resolveClientModule } from '@mini-harness/platform/modules';
+import { resolveModule } from '@mini-harness/platform/modules';
 import type { BrowserBootstrap } from '@mini-harness/transport/client-bootstrap';
 import type { Context } from '@catyugu/mini-harness/cordis';
 import { configurationFields } from '@mini-harness/platform/config';
@@ -111,9 +111,9 @@ export function browserPublication(ctx: Context, { entries }: ReturnType<typeof 
   const settings = new Map<string, BrowserBootstrap['settings'][string]>();
   for (const { id, declaration } of profileEntries(ctx.harnessProfile.settings.plugins)) {
     const entry = ctx.harnessLoader.get(id);
-    if (!entry?.ready || !entry.module) continue;
+    if (!entry?.active || !entry.module) continue;
     try {
-      const schema = entry.module.plugin?.Config;
+      const schema = entry.module.plugin.Config;
       const jsonSchema = schema && 'jsonSchema' in schema ? schema.jsonSchema : undefined;
       const fields = configurationFields(jsonSchema);
       const target = record(jsonSchema)['x-config-target'] === 'home' ? 'home' : 'profile';
@@ -132,10 +132,10 @@ export function browserPublication(ctx: Context, { entries }: ReturnType<typeof 
           throw new Error('Invalid Client endpoint requirements');
         if (!requiredRoutes.every(({ method, path }) => ctx.harnessRoutes.has(method, path))) continue;
       }
-      const client = entry.module.plugin
-        ? resolveClientModule(entry.options.name, entry.options.source)
-        : entry.module.url;
-      if (!client) continue;
+      const browser = record(entry.module.metadata).browser;
+      if (browser === undefined) continue;
+      if (typeof browser !== 'string' || !browser) throw new Error('Invalid browser module declaration');
+      const client = resolveModule(browser, entry.module.url ? fileURLToPath(entry.module.url) : entry.options.source);
       const path = fileURLToPath(client);
       const built = relative(distribution, path).split(sep).join('/');
       if (Object.hasOwn(entries, built)) {

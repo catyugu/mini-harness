@@ -41,8 +41,7 @@ test('Web runs with management disabled and persists edits to the sole user laye
       import('@mini-harness/transport/client-bootstrap').BrowserBootstrap
     > => (await fetch(base + '/api/bootstrap', { headers: { Authorization: 'Bearer ' + web.token } })).json();
     assert.ok((await readBootstrap()).ui.some(({ id }) => id === 'ui-files'));
-    assert.ok(loader.get('layout')?.ready);
-    assert.equal(loader.get('layout')?.fiber, undefined);
+    assert.ok(loader.get('layout')?.active);
     assert.ok((await readBootstrap()).ui.some(({ id }) => id === 'layout'));
     await profile.update([
       { id: 'layout', disabled: true },

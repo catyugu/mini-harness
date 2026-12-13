@@ -22,6 +22,6 @@
     "./plugin/ui-files/client": "./src/index.ts",
     "./locale/en.json": "./locale/en.json",
     "./locale/zh.json": "./locale/zh.json",
-    "./plugin/ui-files/metadata": "./src/metadata.ts"
+    "./plugin/ui-files": "./src/metadata.ts"
   }
 }

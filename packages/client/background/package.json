@@ -18,6 +18,6 @@
     "./plugin/ui-background/client": "./src/index.ts",
     "./locale/en.json": "./locale/en.json",
     "./locale/zh.json": "./locale/zh.json",
-    "./plugin/ui-background/metadata": "./src/metadata.ts"
+    "./plugin/ui-background": "./src/metadata.ts"
   }
 }

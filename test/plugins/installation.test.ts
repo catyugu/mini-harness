@@ -151,6 +151,7 @@ test(
     const id = 'npm-plugin';
     const files = {
       'server/entry.mjs': `
+export const metadata = { browser: '${name}/client' };
 export const inject = ["harnessRoutes"];
 import { defineConfig } from '@catyugu/mini-harness/platform/config';
 export const Config = defineConfig({ type: 'object', properties: { greeting: { type: 'string', 'x-public': true, 'x-editable': true } } });
@@ -158,6 +159,7 @@ import { label } from 'mini-setup-helper';
 export const apply = (ctx) => { ctx.harnessRoutes.raw('GET', '/api/extensions/npm-plugin/label', () => label); };
 `,
       'server/standalone.mjs': `
+export const metadata = { browser: '${name}/standalone/client' };
 import { defineConfig } from '@catyugu/mini-harness/platform/config';
 export const Config = defineConfig({ type: 'object', properties: { label: { type: 'string', 'x-public': true, 'x-editable': true } } });
 export function apply() {}

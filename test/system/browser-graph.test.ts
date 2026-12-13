@@ -36,8 +36,7 @@ test('the composed browser graph serves its runtime dependencies and excludes se
   assert.ok(font);
   assert.equal((await fetch(new URL(font, katex.url))).status, 200, font);
   for (const id of ['core:renderer', 'layout', 'conversation', 'session-helper']) {
-    assert.ok(app.runtime.loader.get(id)?.ready, id);
-    assert.equal(app.runtime.loader.get(id)?.fiber, undefined, id);
+    assert.ok(app.runtime.loader.get(id)?.active, id);
     assert.ok(mounted.has(id), id);
   }
   assert.ok(app.runtime.loader.get('theme')?.active);
@@ -62,8 +61,7 @@ test('the composed browser graph serves its runtime dependencies and excludes se
   await app.runtime.configuration.update([{ id: 'files-web', disabled: true }]);
   assert.equal(app.runtime.loader.get('files')?.fiber, filesProvider);
   assert.ok(!(await request('/bootstrap')).body.ui.some(({ id }: { id: string }) => id === 'ui-files'));
-  assert.ok(app.runtime.loader.get('ui-files')?.ready);
-  assert.equal(app.runtime.loader.get('ui-files')?.fiber, undefined);
+  assert.ok(app.runtime.loader.get('ui-files')?.active);
   assert.ok(!app.runtime.ctx.harnessRoutes.has('GET', '/api/workspaces/:id/files/tree'));
   await app.runtime.configuration.update([{ id: 'files-web', disabled: false }]);
   assert.ok((await request('/bootstrap')).body.ui.some(({ id }: { id: string }) => id === 'ui-files'));
@@ -176,13 +174,14 @@ test('native configuration rejects a browser settings proposal before publishing
   });
 });
 
-test('client export discovery never imports browser code in Node and limits external assets to the declared output', async (t) => {
+test('explicit browser module declarations never import browser code in Node and limits external assets to the declared output', async (t) => {
   const { app, base, paths, request } = await fixture(t, undefined, (paths) => {
     const profile = join(paths.home, 'profiles', 'web');
     const plugin = join(profile, 'node_modules', 'asset-fixture');
     const output = join(plugin, 'browser');
     mkdirSync(output, { recursive: true });
-    writeFileSync(join(plugin, 'paired.mjs'), 'export function apply() {}');
+    writeFileSync(join(plugin, 'paired.mjs'), "export const metadata = { browser: 'asset-fixture/client' }; export function apply() {}");
+    writeFileSync(join(plugin, 'standalone.mjs'), "export const metadata = { browser: 'asset-fixture/standalone/client' }; export function apply() {}");
     writeFileSync(
       join(plugin, 'package.json'),
       JSON.stringify({
@@ -191,13 +190,18 @@ test('client export discovery never imports browser code in Node and limits exte
         exports: {
           '.': './paired.mjs',
           './client': './browser/paired.mjs',
+          './standalone': './standalone.mjs',
           './standalone/client': './browser/standalone.mjs',
           './invalid': './server.mjs',
           './invalid/client': './browser/missing.mjs',
+          './unrelated': './unrelated.mjs',
+          './unrelated/client': './browser/standalone.mjs',
+          './browser-only/client': './browser/standalone.mjs',
         },
       }),
     );
-    writeFileSync(join(plugin, 'server.mjs'), 'export function apply() {}');
+    writeFileSync(join(plugin, 'server.mjs'), "export const metadata = { browser: 'asset-fixture/invalid/client' }; export function apply() {}");
+    writeFileSync(join(plugin, 'unrelated.mjs'), 'export function apply() {}');
     writeFileSync(join(plugin, 'local.json'), JSON.stringify({ private: true }));
     writeFileSync(join(output, 'paired.mjs'), 'export function apply() {}');
     writeFileSync(
@@ -217,6 +221,8 @@ test('client export discovery never imports browser code in Node and limits exte
             { id: 'paired', name: 'asset-fixture' },
             { id: 'invalid-assets', name: 'asset-fixture/invalid' },
             { id: 'metadata-free', name: './metadata-free.mjs' },
+            { id: 'unrelated', name: 'asset-fixture/unrelated' },
+            { id: 'browser-only', name: 'asset-fixture/browser-only' },
           ],
         },
       ]),
@@ -226,14 +232,10 @@ test('client export discovery never imports browser code in Node and limits exte
   assert.ok(app.runtime.loader.get('invalid-assets')?.active);
   assert.ok(app.runtime.loader.get('metadata-free')?.active);
   assert.equal(published.errors?.['metadata-free'], undefined);
-  assert.ok(app.runtime.loader.get('standalone')?.ready);
-  assert.equal(app.runtime.loader.get('standalone')?.fiber, undefined);
-  await assert.rejects(
-    app.runtime.configuration.update([{ id: 'standalone', config: { invalid: true } }]),
-    /discovery-only entry cannot own configuration/,
-  );
-  assert.ok(app.runtime.loader.get('standalone')?.ready);
-  assert.equal(app.runtime.loader.get('standalone')?.fiber, undefined);
+  assert.ok(app.runtime.loader.get('unrelated')?.active);
+  assert.equal(app.runtime.loader.get('browser-only')?.active, false);
+  assert.ok(!published.ui.some(({ id }) => id === 'unrelated' || id === 'browser-only'));
+  assert.ok(app.runtime.loader.get('standalone')?.active);
   assert.ok(published.errors?.['invalid-assets']);
   assert.equal(
     published.ui.some(({ id }) => id === 'invalid-assets'),
