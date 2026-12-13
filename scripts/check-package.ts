@@ -1,4 +1,4 @@
-import { build } from 'esbuild';
+import type { Manifest } from 'vite';
 import { scopeComposition } from '../test/support/profile.ts';
 import assert from 'node:assert/strict';
 import ts from 'typescript';
@@ -8,7 +8,7 @@ import { access, cp, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'n
 import { createServer } from 'node:net';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
-import { dirname, join, relative, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { parse, stringify } from 'yaml';
 import type { ProfileEntry } from '@mini-harness/cordis-include/profile';
@@ -40,27 +40,32 @@ const npm = (args: string[], options = {}) =>
   execFile(process.execPath, [npmPath, ...args], { timeout: 120000, ...options });
 
 async function bundleClient(directory: string, entryPoints: string[]) {
-  const { metafile } = await build({
-    absWorkingDir: directory,
-    entryPoints,
-    outdir: 'browser',
-    outbase: '.',
-    bundle: true,
-    platform: 'browser',
-    format: 'esm',
-    splitting: true,
-    packages: 'external',
-    jsx: 'automatic',
-    metafile: true,
-  });
-  const entry = Object.entries(metafile.outputs).find(([, output]) => output.entryPoint === 'web.tsx');
-  if (!entry) throw new Error('Missing browser entry');
-  const [file, { cssBundle }] = entry;
-  const resource = (path: string) => relative('browser', path).replaceAll('\\', '/');
-  await writeFile(
-    join(directory, 'browser', 'web.json'),
-    JSON.stringify({ module: resource(file), styles: cssBundle ? [resource(cssBundle)] : [] }),
-  );
+  const entries = Object.fromEntries(entryPoints.map((file) => [file.replace(/\.tsx$/, ''), './' + file]));
+  const config =
+    'import { browserLibrary } from "@catyugu/mini-harness/build";\n' +
+    'const config = browserLibrary(' +
+    JSON.stringify(entries) +
+    ', (id) => !id.startsWith(".") && !id.startsWith("/") && !/^[A-Za-z]:/.test(id));\n' +
+    'export default { ...config, build: { ...config.build, outDir: "browser" } };\n';
+  await writeFile(join(directory, 'vite.config.mjs'), config);
+  await execFile(process.execPath, [resolve('node_modules/vite/bin/vite.js'), 'build'], { cwd: directory });
+  const output = join(directory, 'browser');
+  const manifest: Manifest = JSON.parse(await readFile(join(output, 'manifest.json'), 'utf8'));
+  const entry = manifest['web.tsx'];
+  if (!entry?.isEntry) throw new Error('Missing Vite entry');
+  const styles = new Set<string>();
+  const visited = new Set<string>();
+  function collect(key: string) {
+    if (visited.has(key)) return;
+    visited.add(key);
+    const chunk = manifest[key];
+    if (!chunk) throw new Error('Missing Vite chunk: ' + key);
+    for (const style of chunk.css ?? []) styles.add(style);
+    for (const dependency of chunk.imports ?? []) collect(dependency);
+  }
+  collect('web.tsx');
+  // The installed host is still the pre-migration baseline during this proof.
+  await writeFile(join(output, 'web.json'), JSON.stringify({ module: entry.file, styles: [...styles] }));
 }
 
 async function availablePort() {
@@ -94,10 +99,15 @@ async function checkPackage() {
   const plugin = join(installed, 'task-notes');
   let started = false;
   const cliWithHome = (home: string, ...args: string[]) =>
-    npm(['exec', '--offline', '--', 'mini-harness', ...args], {
-      cwd: installed,
-      env: { ...process.env, MINI_HARNESS_HOME: home },
-    });
+    execFile(
+      process.execPath,
+      [join(installed, 'node_modules/@catyugu/mini-harness/bin/mini-harness.js'), ...args],
+      {
+        cwd: installed,
+        env: { ...process.env, MINI_HARNESS_HOME: home },
+        timeout: 120000,
+      },
+    );
   const cli = (...args: string[]) => cliWithHome(paths.home, ...args);
   try {
     const packed = await npm(['pack', '--json', '--pack-destination', work], { cwd: resolve('dist') });
@@ -200,6 +210,7 @@ async function checkPackage() {
     assert.equal(publicExports['./profiles/*'], './profiles/*');
     assert.equal(manifest.bin['mini-harness'], './bin/mini-harness.js');
     assert.equal(manifest.private, undefined);
+    for (const tool of ['vite', 'typescript']) assert.equal(manifest.dependencies[tool], undefined);
     for (const directory of ['devDependencies', 'scripts', 'packageManager']) {
       assert.equal(manifest[directory], undefined, 'Published manifest includes ' + directory);
     }

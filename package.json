@@ -63,7 +63,9 @@
     "typescript": "~5.9.3",
     "@mini-harness/model-audit": "workspace:*",
     "@mini-harness/models": "workspace:*",
-    "@mini-harness/scopes": "workspace:*"
+    "@mini-harness/scopes": "workspace:*",
+    "@mini-harness/build": "workspace:*",
+    "vite": "7.3.8"
   },
   "repository": {
     "type": "git",
