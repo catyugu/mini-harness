@@ -4,8 +4,7 @@ import type {
   InputOf,
   OutputOf,
   ReadonlyData,
-  RemoteContract,
-  RemoteEndpoints,
+  Remote,
 } from './shared/endpoint.ts';
 import type { ProjectionPort } from './projections.ts';
 
@@ -69,11 +68,11 @@ export type EndpointHandler<E extends Endpoint> = (
   ? void | Promise<void>
   : ReadonlyData<OutputOf<E>> | Promise<ReadonlyData<OutputOf<E>>>;
 
-export type RemoteHandlers<E extends RemoteEndpoints> = { [K in keyof E]: EndpointHandler<E[K]> };
+export type RemoteHandlers<E extends Remote.Endpoints> = { [K in keyof E]: EndpointHandler<E[K]> };
 
 export interface RoutePort {
-  expose<E extends RemoteEndpoints>(
-    contract: RemoteContract<E>,
+  expose<E extends Remote.Endpoints>(
+    contract: Remote<E>,
     handlers: RemoteHandlers<E>,
   ): () => Promise<void>;
   services(): import('./shared/client-bootstrap.ts').RemoteProvider[];

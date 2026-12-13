@@ -1,4 +1,4 @@
-import type { Context, Fiber } from '@catyugu/mini-harness/cordis';
+import { Service, type Context, type Fiber } from '@catyugu/mini-harness/cordis';
 import {
   Check,
   Type,
@@ -8,11 +8,10 @@ import {
   type Endpoint,
   type InputOf,
   type OutputOf,
-  type RemoteContract,
-  type RemoteEndpoints,
-  type RemoteKey,
+  type Remote,
 } from '../shared/endpoint.ts';
 import type { RemoteProvider } from '../shared/client-bootstrap.ts';
+import { RemoteProviderSchema, readRemoteSignature, remoteSignature } from '../shared/remote.ts';
 import { changesEndpoint, type ProjectionNotice } from '../shared/projection-notice.ts';
 
 /** The one instruction a browser without a live credential can act on. */
@@ -80,6 +79,7 @@ async function request<E extends Endpoint>(
   signal?: AbortSignal,
   provider?: string,
 ) {
+  signal?.throwIfAborted();
   const { path, body } = endpointUrl(contract, input);
   return api(path.slice(4), {
     method: contract.method,
@@ -111,62 +111,59 @@ export function remoteCall<E extends Endpoint>(
   return call(contract, input, signal ? AbortSignal.any([ctx.fiber.signal, signal]) : ctx.fiber.signal);
 }
 
-interface RemoteLease {
-  readonly provider: string;
-  readonly signal: AbortSignal;
-}
-
-declare module '@catyugu/mini-harness/cordis' {
-  interface Context {
-    readonly [key: RemoteKey]: RemoteLease;
-  }
-}
-
-export type RemoteService<E extends RemoteEndpoints> = {
-  -readonly [K in keyof E]: (input: InputOf<E[K]>, signal?: AbortSignal) => Promise<OutputOf<E[K]>>;
-};
-
-/** Bind the locally imported contract to the injected provider and caller activation. */
-export function remoteService<E extends RemoteEndpoints>(
-  ctx: Context,
-  contract: RemoteContract<E>,
-): RemoteService<E> {
-  const lease = ctx.get(contract.key);
-  if (!lease) throw new RemoteError('unavailable', 'Remote service unavailable: ' + contract.name, 503);
-  const lifetime = AbortSignal.any([ctx.fiber.signal, lease.signal]);
-  const service = {} as RemoteService<E>;
-  function bind<K extends keyof E & string>(name: K) {
-    const endpoint = contract.endpoints[name]!;
-    service[name] = (input, signal) =>
-      call(endpoint, input, signal ? AbortSignal.any([lifetime, signal]) : lifetime, lease.provider);
-  }
-  for (const name of Object.keys(contract.endpoints) as (keyof E & string)[]) bind(name);
-  return service;
-}
-
-/** Reconcile a derived projection using ordinary Cordis provider Fibers. */
+/** Reconcile the live service projection using ordinary Cordis provider Fibers. */
 export function remoteServices(ctx: Context) {
-  const active = new Map<string, { provider: string; fiber: Fiber }>();
+  const active = new Map<string, { provider: string; signature: string; fiber: Fiber }>();
   return async (providers: readonly RemoteProvider[]) => {
-    const next = new Map(providers.map(({ key, provider }) => [key, provider]));
-    if (next.size !== providers.length) throw new Error('Duplicate remote provider');
+    const next = new Map<string, { provider: RemoteProvider; endpoints: Remote.Endpoints }>();
+    for (const provider of providers) {
+      if (!Check(RemoteProviderSchema, provider)) throw new Error('Invalid remote provider');
+      if (next.has(provider.name)) throw new Error('Duplicate remote provider: ' + provider.name);
+      next.set(provider.name, { provider, endpoints: readRemoteSignature(provider.signature) });
+    }
     const removing: Promise<void>[] = [];
-    for (const [key, current] of active) {
-      if (next.get(key) === current.provider) continue;
-      active.delete(key);
+    for (const [name, current] of active) {
+      const candidate = next.get(name)?.provider;
+      if (candidate?.provider === current.provider && candidate.signature === current.signature) continue;
+      active.delete(name);
       removing.push(current.fiber.dispose());
     }
     await Promise.all(removing);
-    for (const [key, provider] of next) {
-      if (active.has(key)) continue;
+    for (const [name, { provider: { provider, signature }, endpoints }] of next) {
+      if (active.has(name)) continue;
       const fiber = ctx.plugin({
-        provide: [key],
+        provide: [name],
         apply(owner) {
-          owner.provide(key, { provider, signal: owner.fiber.signal });
+          const lifetime = owner.fiber.signal;
+          const service = Service.track(Object.create(null) as Remote.Client<Remote>);
+          for (const [method, endpoint] of Object.entries(endpoints)) {
+            Object.defineProperty(service, method, {
+              enumerable: true,
+              get(this: object) {
+                const activation = AbortSignal.any([Service.callerSignal(this), lifetime]);
+                return (input: InputOf<Endpoint>, signal?: AbortSignal) =>
+                  call(endpoint, input, signal ? AbortSignal.any([activation, signal]) : activation, provider);
+              },
+            });
+          }
+          owner.reflect.provide(name, service, function (this: object) {
+            // Cordis checks the candidate before committing its dependency store.
+            const expected: unknown = Service.caller(this).fiber.inject[name];
+            return (
+              expected !== null &&
+              typeof expected === 'object' &&
+              'name' in expected &&
+              expected.name === name &&
+              'endpoints' in expected &&
+              !!expected.endpoints &&
+              typeof expected.endpoints === 'object' &&
+              remoteSignature(expected.endpoints) === signature
+            );
+          });
         },
       });
-      active.set(key, { provider, fiber });
       await fiber;
+      active.set(name, { provider, signature, fiber });
     }
   };
 }

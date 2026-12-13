@@ -1,6 +1,5 @@
-import { approvalRemote, type ApprovalMode } from '@mini-harness/approval';
+import { type ApprovalMode } from '@mini-harness/approval';
 import type { Context } from '@catyugu/mini-harness/cordis';
-import { remoteService } from '@mini-harness/transport/client';
 import { createResourceProvider, createNotifier } from '@mini-harness/ui-runtime';
 import type { ApprovalModeModel } from '../index.ts';
 
@@ -9,7 +8,7 @@ export function createApprovalMode(
   ctx: Context,
   initial: () => ApprovalMode,
 ): ApprovalModeModel & { refreshDraft(): void } {
-  const remote = remoteService(ctx, approvalRemote);
+  const remote = ctx['remote.approval'];
   const selection = ctx.miniSelection;
   const drafts = new Map<string, ApprovalMode>();
   const { subscribe, notify: changed } = createNotifier(ctx.fiber.signal, (error) => ctx.logger.error(error));

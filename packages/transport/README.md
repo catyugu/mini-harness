@@ -54,9 +54,9 @@ See [Host](../app/host/README.md), [Platform](../platform/README.md), [security]
 
 ## Remote capability projection
 
-`defineRemoteService(name, endpoints)` combines an explicit versioned semantic name and the canonical wire definitions into one exact dependency key. A different or partial contract cannot satisfy the same injection. `harnessRoutes.expose(contract, handlers)` validates the complete handler set and installs all routes in one Fiber-owned registration. The registry derives service availability directly from live route records. A new activation receives a new provider token; typed calls carry that token in an HTTP header so a stale handle cannot invoke a replacement. The token is not a credential.
+`defineRemoteService(name, endpoints)` defines a semantic service name and a canonical wire contract. Native object-form injection checks the expected descriptor; a different or partial contract cannot satisfy the same injection. `harnessRoutes.expose(contract, handlers)` validates the complete handler set and installs all routes in one Fiber-owned registration. The registry derives service availability directly from live route records. A new activation receives a new provider token; typed calls carry that token in an HTTP header so a stale handle cannot invoke a replacement. The token is not a credential.
 
-The Client projects the authenticated snapshot into ordinary Cordis providers. `remoteService(ctx, contract)` constructs typed caller-bound methods from the locally imported definition, combining request, caller and provider signals. Provider replacement or connection loss retires the corresponding Fiber. There is no import registry, route gate or generated stub. See [Plugin packaging](../../docs/plugins.md#browser-entries) for authoring.
+The Client projects the authenticated snapshot into ordinary Cordis providers. The projected service exposes typed methods directly on Context. Cordis tracks the consuming activation, and methods combine request, caller and provider signals. Provider replacement or connection loss retires the corresponding Fiber. There is no import registry, route gate or generated stub. See [Plugin packaging](../../docs/plugins.md#browser-entries) for authoring.
 
 ## Client boundary
 

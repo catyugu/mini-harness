@@ -612,12 +612,11 @@ async function checkPackage() {
       import { shared } from '${sharedSpecifier}';
       import { filesRemote } from '@catyugu/mini-harness/files';
       import { workspaceRemote } from '@catyugu/mini-harness/workspaces';
-      import { remoteService } from '@catyugu/mini-harness/transport/client';
-      export const inject = [filesRemote.key, workspaceRemote.key, 'sharedFixture', 'miniSlots'];
+      export const inject = { 'remote.files': filesRemote, 'remote.workspaces': workspaceRemote, sharedFixture: null, miniSlots: null };
       export async function apply(ctx: Context) {
-        const [workspace] = await remoteService(ctx, workspaceRemote).list({});
+        const [workspace] = await ctx['remote.workspaces'].list({});
         if (!workspace) throw new Error('Missing fixture workspace');
-        await remoteService(ctx, filesRemote).tree({ id: workspace.id });
+        await ctx['remote.files'].tree({ id: workspace.id });
         if (ctx.sharedFixture !== shared) throw new Error('Duplicate shared browser module');
         ctx.miniSlots.inject('sidebar.footer', () => ctx.miniSlots.register(
           { name: 'sidebar.footer', id: 'shared-fixture' },

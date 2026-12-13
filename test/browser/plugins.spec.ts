@@ -491,11 +491,10 @@ test('independent frontend waits for its native service and accepts a replacemen
 import { filesRemote } from '@catyugu/mini-harness/files';
 import { jsx } from 'react/jsx-runtime';
 import { workspaceRemote } from '@catyugu/mini-harness/workspaces';
-import { remoteService } from '@catyugu/mini-harness/transport/client';
-export const inject = [filesRemote.key, workspaceRemote.key, 'miniSlots'];
+export const inject = { 'remote.files': filesRemote, 'remote.workspaces': workspaceRemote, miniSlots: null };
 export async function apply(ctx) {
-  const files = remoteService(ctx, filesRemote);
-  const [workspace] = await remoteService(ctx, workspaceRemote).list({});
+  const files = ctx['remote.files'];
+  const [workspace] = await ctx['remote.workspaces'].list({});
   const read = () => files.tree({ id: workspace.id });
   await read();
   window.routeFixtureRead = read;

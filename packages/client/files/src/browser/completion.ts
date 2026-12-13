@@ -1,11 +1,10 @@
-import { filesRemote } from '@mini-harness/files';
-import { remoteService, wait } from '@mini-harness/transport/client';
+import { wait } from '@mini-harness/transport/client';
 import type { Suggestion } from '@mini-harness/conversation/client';
 import type { Context } from '@catyugu/mini-harness/cordis';
 import { readDirectory } from './data.ts';
 
 export function fileCompletion(ctx: Context) {
-  const files = remoteService(ctx, filesRemote);
+  const files = ctx['remote.files'];
   const selection = ctx.miniSelection;
   const t = ctx.locale.bind('files');
   return ctx.miniComposer.completion('@', async ({ query, signal, show, replace }) => {

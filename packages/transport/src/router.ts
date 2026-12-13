@@ -11,12 +11,13 @@ import {
   type RoutePort,
 } from './index.ts';
 import { eventStream, json } from './http.ts';
+import type { RemoteProvider } from './shared/client-bootstrap.ts';
+import { remoteSignature, readRemoteSignature } from './shared/remote.ts';
 import {
   Check,
   queryInput,
   type Endpoint,
-  type RemoteContract,
-  type RemoteEndpoints,
+  type Remote,
 } from './shared/endpoint.ts';
 
 function requestBody(req: IncomingMessage, signal: AbortSignal, max = 1024 * 1024): Promise<unknown> {
@@ -69,7 +70,7 @@ type Registration = {
   handler: RouteHandler;
   owner: Fiber;
   lifetime: AbortSignal;
-  service?: { name: string; key: string; provider: string };
+  service?: RemoteProvider;
 };
 
 function active(route: Registration) {
@@ -115,7 +116,7 @@ export class RouteRegistry implements RoutePort {
     };
   }
 
-  expose<E extends RemoteEndpoints>(contract: RemoteContract<E>, handlers: RemoteHandlers<E>) {
+  expose<E extends Remote.Endpoints>(contract: Remote<E>, handlers: RemoteHandlers<E>) {
     const caller = Service.caller(this);
     const names = Object.keys(contract.endpoints) as (keyof E & string)[];
     if (
@@ -123,8 +124,10 @@ export class RouteRegistry implements RoutePort {
       names.length !== Object.keys(handlers).length ||
       names.some((name) => !Object.hasOwn(handlers, name) || typeof handlers[name] !== 'function')
     )
-      throw new Error('Incomplete remote service: ' + contract.key);
-    const service = { name: contract.name, key: contract.key, provider: randomUUID() };
+      throw new Error('Incomplete remote service: ' + contract.name);
+    const signature = remoteSignature(contract.endpoints);
+    readRemoteSignature(signature);
+    const service = { name: contract.name, signature, provider: randomUUID() };
     const registrations = names.map((name) => {
       const endpoint = contract.endpoints[name]!;
       return this.registration(
@@ -211,9 +214,7 @@ export class RouteRegistry implements RoutePort {
     for (const route of this.routes.values()) {
       if (route.service && active(route)) services.add(route.service);
     }
-    return [...services]
-      .map(({ key, provider }) => ({ key, provider }))
-      .sort((a, b) => (a.key < b.key ? -1 : Number(a.key > b.key)));
+    return [...services].sort((a, b) => a.name.localeCompare(b.name));
   }
 
   seal() {

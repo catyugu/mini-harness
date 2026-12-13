@@ -2,7 +2,6 @@ import css from './style.module.css';
 import type {} from '@mini-harness/ui-layout';
 import { isCanonicalWorkspacePath, normalizeWorkspacePath } from '@mini-harness/workspaces';
 import { Button, DiffBlock, FileTypeIcon, PathLabel, type DiffPart } from '@mini-harness/ui-primitives';
-import { remoteService } from '@mini-harness/transport/client';
 import { createResourceProvider } from '@mini-harness/ui-runtime';
 import { gitRemote } from '../index.ts';
 import type { TranslateNS } from '@mini-harness/ui-slots';
@@ -52,7 +51,7 @@ function GitDiff({ content, truncated, t }: { content: string; truncated?: boole
 }
 
 function setup(ctx: Context) {
-  const git = remoteService(ctx, gitRemote);
+  const git = ctx['remote.git-diff'];
   ctx.locale.register('git', { en, zh });
   const { miniTabs: tabs } = ctx;
   function resource<D, T>(load: (owner: { scope: string; data: D }, signal: AbortSignal) => Promise<T>) {
@@ -211,6 +210,6 @@ function setup(ctx: Context) {
 }
 
 export default {
-  inject: [gitRemote.key, 'miniTabs', 'miniSlots', 'miniProjections', 'locale'],
+  inject: { 'remote.git-diff': gitRemote, miniTabs: null, miniSlots: null, miniProjections: null, locale: null },
   apply: setup,
 };

@@ -5,7 +5,6 @@ import type {} from '@mini-harness/conversation/client';
 import { ToolCard, toolView } from '@mini-harness/ui-tool';
 import { toolRecordId } from '@mini-harness/conversation/tool-record';
 import type {} from '@mini-harness/client-settings';
-import { remoteService } from '@mini-harness/transport/client';
 import {
   questionRemote,
   ConfigSchema,
@@ -66,11 +65,11 @@ function registerSettings(ctx: Context) {
 export function setup(ctx: Context) {
   ctx.locale.register('questions', { en, zh });
   ctx.inject(['miniConfig'], registerSettings);
-  ctx.inject([questionRemote.key], setupQuestions);
+  ctx.inject({ 'remote.questions': questionRemote }, setupQuestions);
 }
 
 function setupQuestions(ctx: Context) {
-  const questions = remoteService(ctx, questionRemote);
+  const questions = ctx['remote.questions'];
   const signal = ctx.fiber.signal;
   const drafts = new Map<string, Map<string, Draft>>();
   const { subscribe: subscribeDrafts, notify: publishDraft } = createNotifier(signal, (error) =>

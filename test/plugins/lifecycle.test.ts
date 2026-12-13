@@ -527,7 +527,7 @@ test('remote exposure is atomic and provider revocation drains accepted work', a
   const shared = `
 import { appendFileSync } from 'node:fs';
 import { defineRemoteService, endpoint, Type } from '@catyugu/mini-harness/transport/endpoint';
-const contract = defineRemoteService('fixture/probe:1', {
+const contract = defineRemoteService('remote.fixture/probe', {
   read: endpoint({ method: 'GET', path: '/api/extensions/remote-probe/read', input: Type.Object({ value: Type.String() }), output: Type.Object({ value: Type.String() }) }),
   wait: endpoint({ method: 'POST', path: '/api/extensions/remote-probe/wait', input: Type.Object({}), output: Type.Object({}) }),
 });
@@ -550,8 +550,8 @@ const handlers = {
   };
   const providers = async () => {
     const { body } = await request('/bootstrap');
-    return (body.services as { key: string; provider: string }[]).filter(({ key }) =>
-      key.startsWith('remote:fixture/probe:1:'),
+    return (body.services as { name: string; signature: string; provider: string }[]).filter(({ name }) =>
+      name === 'remote.fixture/probe',
     );
   };
   const path = '/extensions/remote-probe/read?value=hello';
@@ -603,7 +603,8 @@ const handlers = {
   await configuration.update([{ id: 'remote-probe', disabled: false }]);
   const [second] = await providers();
   assert.ok(second);
-  assert.equal(second.key, first.key);
+  assert.equal(second.name, first.name);
+  assert.equal(second.signature, first.signature);
   assert.notEqual(second.provider, first.provider);
   assert.equal((await request(path, 'GET', undefined, header)).status, 503);
   assert.equal(

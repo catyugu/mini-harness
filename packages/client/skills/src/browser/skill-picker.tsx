@@ -1,12 +1,10 @@
-import { remoteService } from '@mini-harness/transport/client';
 import { createResourceProvider } from '@mini-harness/ui-runtime';
-import { skillsRemote } from '@mini-harness/skills';
 import { en, zh } from './locale.ts';
 import type { Context } from '@catyugu/mini-harness/cordis';
 import { Button } from '@mini-harness/ui-primitives';
 
 export const setup = (ctx: Context) => {
-  const remote = remoteService(ctx, skillsRemote);
+  const remote = ctx['remote.skills'];
   ctx.locale.register('skills', { en, zh });
   const signal = ctx.fiber.signal;
   const selection = ctx.miniSelection;

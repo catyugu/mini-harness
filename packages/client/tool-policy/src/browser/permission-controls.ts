@@ -2,13 +2,12 @@ import { registerPermissionsView } from './permissions-view.tsx';
 import type { Context } from '@catyugu/mini-harness/cordis';
 import type { ConversationPermission } from '@mini-harness/tool-policy';
 import { permissionRemote } from '@mini-harness/tool-policy';
-import { remoteService } from '@mini-harness/transport/client';
 import { createResourceProvider } from '@mini-harness/ui-runtime';
 import { createNotifier } from '@mini-harness/ui-runtime';
 import { en, zh } from './locale.ts';
 
 export function setup(ctx: Context) {
-  const remote = remoteService(ctx, permissionRemote);
+  const remote = ctx['remote.tool-policy'];
   ctx.locale.register('permissions', { en, zh });
   const selection = ctx.miniSelection;
   const drafts = new Map<string, ConversationPermission>();
@@ -52,7 +51,7 @@ export function setup(ctx: Context) {
 }
 
 export default {
-  inject: [permissionRemote.key, 'miniSelection', 'miniProjections', 'locale'],
+  inject: { 'remote.tool-policy': permissionRemote, miniSelection: null, miniProjections: null, locale: null },
   provide: ['miniPermissions'],
   apply: setup,
 };

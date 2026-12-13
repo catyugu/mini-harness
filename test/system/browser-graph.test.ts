@@ -49,8 +49,8 @@ test('the composed browser graph serves its runtime dependencies and excludes se
   assert.deepEqual(snapshot.settings['sending-mode']?.config, { messageMode: 'interrupt' });
   const files = mounted.get('ui-files');
   assert.ok(files);
-  const filesService = snapshot.services.find(({ key }) =>
-    key.startsWith('remote:@catyugu/mini-harness/files:1:'),
+  const filesService = snapshot.services.find(({ name }) =>
+    name === 'remote.files',
   );
   assert.ok(filesService);
   const filesProvider = app.runtime.loader.get('files')?.fiber;
@@ -61,7 +61,7 @@ test('the composed browser graph serves its runtime dependencies and excludes se
   assert.equal(app.runtime.loader.get('files-web')?.fiber, filesApi);
   const { body: independentFiles }: { body: BrowserBootstrap } = await request('/bootstrap');
   assert.deepEqual(
-    independentFiles.services.find(({ key }) => key === filesService.key),
+    independentFiles.services.find(({ name }) => name === filesService.name),
     filesService,
   );
   assert.ok(!(await request('/bootstrap')).body.ui.some(({ id }: { id: string }) => id === 'ui-files'));
@@ -90,11 +90,11 @@ test('the composed browser graph serves its runtime dependencies and excludes se
   assert.equal(app.runtime.loader.get('files')?.fiber, filesProvider);
   const missing: BrowserBootstrap = (await request('/bootstrap')).body;
   assert.ok(missing.ui.some(({ id }) => id === 'ui-files'));
-  assert.ok(!missing.services.some(({ key }) => key === filesService.key));
+  assert.ok(!missing.services.some(({ name }) => name === filesService.name));
   assert.ok(app.runtime.loader.get('ui-files')?.active);
   await app.runtime.configuration.update([{ id: 'files-web', disabled: false }]);
   const restored: BrowserBootstrap = (await request('/bootstrap')).body;
-  const replacement = restored.services.find(({ key }) => key === filesService.key);
+  const replacement = restored.services.find(({ name }) => name === filesService.name);
   assert.ok(replacement);
   assert.notEqual(replacement.provider, filesService.provider);
   const terminalOwner = app.runtime.loader.get('terminal')?.fiber;
@@ -157,7 +157,7 @@ test('the composed browser graph serves its runtime dependencies and excludes se
   );
   const { body: changed }: { body: BrowserBootstrap } = await request('/bootstrap');
   assert.ok(changed.ui.some(({ id }) => id === 'ui-files'));
-  assert.ok(!changed.services.some(({ key }) => key.startsWith('remote:@catyugu/mini-harness/files:1:')));
+  assert.ok(!changed.services.some(({ name }) => name === 'remote.files'));
   assert.equal((await fetch(base + files.browser)).status, 200);
   assert.equal((await fetch(base + declaredStyle)).status, 200);
   const terminal = changed.ui.find(({ id }) => id === 'ui-terminal');

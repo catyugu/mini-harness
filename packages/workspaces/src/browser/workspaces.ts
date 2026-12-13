@@ -1,11 +1,10 @@
-import { remoteService } from '@mini-harness/transport/client';
 import { workspaceRemote } from '../index.ts';
 import type { Context } from '@catyugu/mini-harness/cordis';
 import type { WorkspacesData } from './client.ts';
 import { RemoteStore } from '@mini-harness/ui-runtime';
 
 const setup = async (ctx: Context) => {
-  const remote = remoteService(ctx, workspaceRemote);
+  const remote = ctx['remote.workspaces'];
   const store = new RemoteStore(ctx.fiber.signal, () => remote.list({}));
   await store.refresh();
   ctx.miniProjections.register('workspaces', store);
@@ -36,7 +35,7 @@ const setup = async (ctx: Context) => {
 };
 
 export default {
-  inject: [workspaceRemote.key, 'miniProjections'],
+  inject: { 'remote.workspaces': workspaceRemote, miniProjections: null },
   provide: ['miniWorkspaces'],
   apply: setup,
 };

@@ -1,5 +1,6 @@
 import { Type, type Static } from 'typebox';
 import { endpoint } from './endpoint.ts';
+import { RemoteProviderSchema } from './remote.ts';
 /** Browser publication is a wire contract, independent of either runtime. */
 const BrowserEntrySchema = Type.Object({
   id: Type.String(),
@@ -9,10 +10,6 @@ const BrowserEntrySchema = Type.Object({
 const PublicPluginConfigSchema = Type.Object({
   config: Type.Record(Type.String(), Type.Unknown()),
   version: Type.String(),
-});
-const RemoteProviderSchema = Type.Object({
-  key: Type.String({ pattern: '^remote:' }),
-  provider: Type.String(),
 });
 export type RemoteProvider = Static<typeof RemoteProviderSchema>;
 const BrowserProfileSchema = Type.Object({

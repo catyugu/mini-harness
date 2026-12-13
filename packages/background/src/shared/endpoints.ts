@@ -1,4 +1,4 @@
-import { defineRemoteService, endpoint, Type, type Static } from '@mini-harness/transport/endpoint';
+import { defineRemoteService, endpoint, Type, type Static, type Remote } from '@mini-harness/transport/endpoint';
 import type { ToolUpdate } from '@mini-harness/tools';
 import { TaskStateSchema } from '@mini-harness/conversation/wire';
 import { TextPartSchema } from '@mini-harness/llm';
@@ -36,7 +36,7 @@ export const WorkOutputSchema = Type.Object({
     Type.Object({ start: Type.Number(), end: Type.Number(), channel: Type.String(), text: Type.String() }),
   ),
 });
-export const backgroundRemote = defineRemoteService('@catyugu/mini-harness/background:1', {
+export const backgroundRemote = defineRemoteService('remote.background', {
   list: endpoint({
     method: 'GET',
     path: '/api/sessions/:id/background',
@@ -64,3 +64,9 @@ export const backgroundRemote = defineRemoteService('@catyugu/mini-harness/backg
 export type Work = Omit<Static<typeof WorkSchema>, 'progress'> & { progress?: ToolUpdate };
 export type WorkOutput = Static<typeof WorkOutputSchema>;
 export type OutputChunk = WorkOutput['chunks'][number];
+
+declare module '@catyugu/mini-harness/cordis' {
+  interface Context {
+    'remote.background': Remote.Client<typeof backgroundRemote>;
+  }
+}

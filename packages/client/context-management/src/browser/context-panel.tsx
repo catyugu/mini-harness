@@ -13,7 +13,6 @@ import type { Context } from '@catyugu/mini-harness/cordis';
 import type { ComposerCommand } from '@mini-harness/conversation/client';
 import type { TranslateNS } from '@mini-harness/ui-slots';
 import { DisclosureRow, MarkdownText, Button } from '@mini-harness/ui-primitives';
-import { remoteService } from '@mini-harness/transport/client';
 import { createResourceProvider } from '@mini-harness/ui-runtime';
 import { createNotifier } from '@mini-harness/ui-runtime';
 import { contextRemote } from '@mini-harness/context-management';
@@ -128,7 +127,7 @@ function ContextOccupancy({ value, t }: { value: ContextState['occupancy']; t: T
 }
 
 function mountStats(ctx: Context, defaults: () => ContextSettings) {
-  const remote = remoteService(ctx, contextRemote);
+  const remote = ctx['remote.context-management'];
   const selection = ctx.miniSelection;
   const t = ctx.locale.bind('context');
   const signal = ctx.fiber.signal;
@@ -424,15 +423,7 @@ export function setup(ctx: Context) {
     ),
   );
   ctx.inject(
-    [
-      contextRemote.key,
-      'miniSessions',
-      'miniModels',
-      'miniProjections',
-      'miniSelection',
-      'miniComposer',
-      'miniConfig',
-    ],
+    { 'remote.context-management': contextRemote, miniSessions: null, miniModels: null, miniProjections: null, miniSelection: null, miniComposer: null, miniConfig: null },
     (stats) => {
       const config = stats.miniConfig.resolve('context-management');
       mountStats(stats, () => {

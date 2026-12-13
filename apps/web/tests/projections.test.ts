@@ -184,43 +184,60 @@ test('native remote dependency waits for exact compatibility and retires replace
     input: Type.Object({ value: Type.String() }),
     output: Type.String(),
   });
-  const contract = defineRemoteService('fixture/project:1', { read, write });
-  const reordered = defineRemoteService('fixture/project:1', { write, read });
-  const partial = defineRemoteService('fixture/project:1', { read });
-  const incompatible = defineRemoteService('fixture/project:1', {
+  const contract = defineRemoteService('remote.fixture/project', { read, write });
+  const reordered = defineRemoteService('remote.fixture/project', { write, read });
+  const partial = defineRemoteService('remote.fixture/project', { read });
+  const incompatible = defineRemoteService('remote.fixture/project', {
     read,
     write: { ...write, output: Type.Number() },
   });
-  assert.equal(contract.key, reordered.key);
-  assert.notEqual(contract.key, partial.key);
-  assert.notEqual(contract.key, incompatible.key);
+  function projection(descriptor: { name: string; endpoints: object }, provider: string) {
+    const signature = JSON.stringify(descriptor.endpoints, (_, value: unknown) =>
+      value && typeof value === 'object' && !Array.isArray(value)
+        ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : Number(a > b))))
+        : value,
+    );
+    return { name: descriptor.name, signature, provider };
+  }
   const browser =
     'data:text/javascript,' +
     encodeURIComponent(`
-      export const inject = [${JSON.stringify(contract.key)}];
+      export const inject = { 'remote.fixture/project': ${JSON.stringify(contract)} };
       export const provide = ['fixture'];
-      export function apply(ctx) { ctx.provide('fixture', {}); }
+      export function apply(ctx) {
+        const service = ctx['remote.fixture/project'];
+        ctx.provide('fixture', { service, read: service.read });
+      }
     `);
   const snapshot = { ui: [{ id: 'fixture', browser, styles: [] }], settings: {} };
+  await modules.sync({ ...snapshot, services: [] });
+  assert.equal(ctx.get('fixture'), undefined);
   for (const wrong of [partial, incompatible]) {
-    assert.equal(
-      (await modules.sync({ ...snapshot, services: [{ key: wrong.key, provider: 'wrong' }] })).size,
-      0,
-    );
+    assert.equal((await modules.sync({ ...snapshot, services: [projection(wrong, 'wrong')] })).size, 0);
     assert.equal(ctx.get('fixture'), undefined);
   }
-  const ready = { ...snapshot, services: [{ key: contract.key, provider: 'first' }] };
+  const ready = { ...snapshot, services: [projection(contract, 'first')] };
   assert.equal((await modules.sync(ready)).size, 0);
   const first = ctx.get('fixture');
-  const lease = ctx.get(contract.key);
-  assert.ok(first && lease);
-  await modules.sync(ready);
+  assert.ok(first);
+  await modules.sync({ ...snapshot, services: [projection(reordered, 'first')] });
   assert.equal(ctx.get('fixture'), first);
-  const replacement = { ...snapshot, services: [{ key: contract.key, provider: 'second' }] };
+  // A retained handle and a detached method must both be cancelled on caller restart,
+  // even while the provider remains unchanged.
+  const caller = [...ctx.registry.values()]
+    .flatMap((runtime) => runtime.fibers)
+    .find((fiber) => fiber.entry?.options.id === 'fixture');
+  assert.ok(caller);
+  await caller.restart();
+  await assert.rejects(first.service.read({}), { name: 'AbortError' });
+  await assert.rejects(first.read({}), { name: 'AbortError' });
+  const current = ctx.get('fixture');
+  assert.ok(current && current !== first);
+  const replacement = { ...snapshot, services: [projection(contract, 'second')] };
   assert.equal((await modules.sync(replacement)).size, 0);
-  assert.ok(lease.signal.aborted);
+  await assert.rejects(current.read({}), { name: 'AbortError' });
   assert.ok(ctx.get('fixture'));
-  assert.notEqual(ctx.get('fixture'), first);
+  assert.notEqual(ctx.get('fixture'), current);
   await modules.disconnect();
   assert.equal(ctx.get('fixture'), undefined);
   assert.equal((await modules.sync(replacement)).size, 0);

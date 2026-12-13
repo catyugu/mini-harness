@@ -1,5 +1,5 @@
 import { Type, type Static } from 'typebox';
-import { defineRemoteService, endpoint } from './endpoint.ts';
+import { defineRemoteService, endpoint, type Remote } from './endpoint.ts';
 
 const fields = Type.Record(Type.String(), Type.Unknown());
 export const ConfigSnapshotSchema = Type.Object(
@@ -23,7 +23,7 @@ export const ConfigTargetSchema = Type.Union([Type.Literal('profile'), Type.Lite
 export type ConfigTarget = Static<typeof ConfigTargetSchema>;
 
 const owner = { id: Type.String(), target: ConfigTargetSchema };
-export const configurationRemote = defineRemoteService('@catyugu/mini-harness/configuration:1', {
+export const configurationRemote = defineRemoteService('remote.configuration', {
   read: endpoint({
     method: 'GET',
     path: '/api/settings/plugins/:id',
@@ -47,3 +47,9 @@ export const configurationRemote = defineRemoteService('@catyugu/mini-harness/co
     output: ConfigSnapshotSchema,
   }),
 });
+
+declare module '@catyugu/mini-harness/cordis' {
+  interface Context {
+    'remote.configuration': Remote.Client<typeof configurationRemote>;
+  }
+}

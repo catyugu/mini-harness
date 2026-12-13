@@ -6,7 +6,6 @@ import {
   settingsNumberField,
   settingsTextField,
 } from '@mini-harness/ui-runtime';
-import { remoteService } from '@mini-harness/transport/client';
 import { createNotifier } from '@mini-harness/ui-runtime';
 import { ConfigField, SettingsForm } from '@mini-harness/ui-primitives';
 import { ConfigSchema, shellLimits } from '@mini-harness/terminal';
@@ -15,7 +14,7 @@ import { defaultShell, type ShellInfo } from '@mini-harness/terminal';
 import { en, zh } from './locale.ts';
 
 function registerConfiguration(ctx: Context) {
-  const remote = remoteService(ctx, terminalRemote);
+  const remote = ctx['remote.terminal'];
   ctx.locale.register('terminal-settings', { en, zh });
   const configuration = clientConfig(ctx, ConfigSchema);
   let status: { shells?: ShellInfo[]; error?: unknown } = {};
@@ -142,6 +141,6 @@ function registerConfiguration(ctx: Context) {
   );
 }
 export default {
-  inject: [terminalRemote.key, 'miniSlots', 'miniConfig', 'locale'],
+  inject: { 'remote.terminal': terminalRemote, miniSlots: null, miniConfig: null, locale: null },
   apply: registerConfiguration,
 };

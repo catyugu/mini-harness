@@ -1,6 +1,6 @@
-import { defineRemoteService, endpoint, Type } from '@mini-harness/transport/endpoint';
+import { defineRemoteService, endpoint, Type, type Remote } from '@mini-harness/transport/endpoint';
 import { WorkspaceFileInput } from '@mini-harness/files';
-export const gitRemote = defineRemoteService('@catyugu/mini-harness/git-diff:1', {
+export const gitRemote = defineRemoteService('remote.git-diff', {
   changes: endpoint({
     method: 'GET',
     path: '/api/workspaces/:id/files/changes',
@@ -23,3 +23,9 @@ export const gitRemote = defineRemoteService('@catyugu/mini-harness/git-diff:1',
     }),
   }),
 });
+
+declare module '@catyugu/mini-harness/cordis' {
+  interface Context {
+    'remote.git-diff': Remote.Client<typeof gitRemote>;
+  }
+}

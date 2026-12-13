@@ -1,4 +1,4 @@
-import { defineRemoteService, endpoint, Type } from '@mini-harness/transport/endpoint';
+import { defineRemoteService, endpoint, Type, type Remote } from '@mini-harness/transport/endpoint';
 import { ModelChoiceSchema } from '@mini-harness/llm';
 import { ConfigSchema } from './state.ts';
 const tokens = Type.Object({
@@ -31,7 +31,7 @@ export const ContextStateSchema = Type.Object({
   usage: Type.Optional(tokens),
   assistantUsage: Type.Record(Type.String(), tokens),
 });
-export const contextRemote = defineRemoteService('@catyugu/mini-harness/context-management:1', {
+export const contextRemote = defineRemoteService('remote.context-management', {
   read: endpoint({
     method: 'GET',
     path: '/api/sessions/:id/context',
@@ -51,3 +51,9 @@ export const contextRemote = defineRemoteService('@catyugu/mini-harness/context-
     output: Type.Object({ compacted: Type.Boolean() }),
   }),
 });
+
+declare module '@catyugu/mini-harness/cordis' {
+  interface Context {
+    'remote.context-management': Remote.Client<typeof contextRemote>;
+  }
+}

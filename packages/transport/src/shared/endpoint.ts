@@ -66,32 +66,4 @@ export function parseOutput<E extends Endpoint>(contract: E, value: unknown): Ou
   return value;
 }
 
-export type RemoteKey = `remote:${string}`;
-export type RemoteEndpoints = Readonly<Record<string, Endpoint & { readonly stream?: never }>>;
-export interface RemoteContract<E extends RemoteEndpoints = RemoteEndpoints> {
-  readonly name: string;
-  readonly key: RemoteKey;
-  readonly endpoints: E;
-}
-
-/** The versioned name and exact normalized wire contract determine DI compatibility. */
-export function defineRemoteService<const E extends RemoteEndpoints>(
-  name: string,
-  endpoints: E,
-): RemoteContract<E> {
-  if (!/^[a-z0-9@/_-]+(?:\.[a-z0-9@/_-]+)*:[0-9]+$/.test(name) || !Object.keys(endpoints).length)
-    throw new Error('Expected a namespaced, versioned, nonempty remote service');
-  const signature = JSON.stringify(endpoints, (_, value: unknown) => {
-    if (!value || typeof value !== 'object' || Array.isArray(value)) return value;
-    return Object.fromEntries(
-      Object.keys(value)
-        .sort()
-        .map((key) => [key, Reflect.get(value, key)]),
-    );
-  });
-  return Object.freeze({
-    name,
-    key: `remote:${name}:${signature}` as const,
-    endpoints: Object.freeze(endpoints),
-  });
-}
+export { defineRemoteService, type Remote } from './remote.ts';

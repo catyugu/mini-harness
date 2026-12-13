@@ -6,10 +6,8 @@ import type { PropsLocale, TranslateNS } from '@mini-harness/ui-slots';
 import { en, zh } from './locale.ts';
 import type { Context } from '@catyugu/mini-harness/cordis';
 import type { Work } from '@mini-harness/background';
-import { remoteService } from '@mini-harness/transport/client';
 import { createResourceProvider } from '@mini-harness/ui-runtime';
 import { createNotifier } from '@mini-harness/ui-runtime';
-import { backgroundRemote } from '@mini-harness/background';
 import { useClipboardCopy, Button, Icon, StateDot, type StateDotState } from '@mini-harness/ui-primitives';
 
 const statusDot = {
@@ -247,7 +245,7 @@ function TaskRow({
 }
 
 export function setup(ctx: Context) {
-  const remote = remoteService(ctx, backgroundRemote);
+  const remote = ctx['remote.background'];
   ctx.locale.register('background', { en, zh });
   const slots = ctx.miniSlots;
   const selection = ctx.miniSelection;

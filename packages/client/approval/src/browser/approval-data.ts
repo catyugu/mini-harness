@@ -1,12 +1,11 @@
-import { remoteService } from '@mini-harness/transport/client';
 import type { Context } from '@catyugu/mini-harness/cordis';
 import { RemoteStore } from '@mini-harness/ui-runtime';
 import { Check } from 'typebox/value';
-import { ConfigSchema, approvalRemote } from '@mini-harness/approval';
+import { ConfigSchema } from '@mini-harness/approval';
 import { createApprovalMode } from './mode.ts';
 
 export async function setupApprovalData(ctx: Context) {
-  const remote = remoteService(ctx, approvalRemote);
+  const remote = ctx['remote.approval'];
   const store = new RemoteStore(ctx.fiber.signal, async () => {
     const approvals = await remote.list({});
     const received = performance.now();
