@@ -91,7 +91,8 @@ export function webServer(
     return { pid: process.pid };
   });
   const upgrades = ctx.harnessUpgrades;
-  const build = browserBuild(libraries, ctx.fiber.entry?.options.source);
+  const source = ctx.harnessLoader.get(ctx.fiber.entry!.options.id)?.options.source;
+  const build = browserBuild(libraries, source ?? ctx.harnessProfile.source, ctx.harnessProfile.source);
   const importMap = JSON.stringify({ imports: build.imports });
   const sharedStyles = [...build.styles]
     .map((url) => '<link data-shell-style rel="stylesheet" href="' + url + '">')

@@ -129,7 +129,7 @@ function readBuild(path: string) {
 
 function packageManifest(path: string) {
   const file = findPackageJSON(pathToFileURL(path));
-  if (!file) throw new Error('Browser resource has no owning package: ' + path);
+  if (!file) return;
   return {
     file: realpathSync(file),
     manifest: JSON.parse(readFileSync(file, 'utf8')) as {
@@ -141,7 +141,7 @@ function packageManifest(path: string) {
   };
 }
 
-export function browserBuild(libraries: readonly string[] = [], source?: string) {
+export function browserBuild(libraries: readonly string[] = [], source?: string, fallback?: string) {
   const path = fileURLToPath(import.meta.resolve('@catyugu/mini-harness/web-app/manifest'));
   const shell = readBuild(path);
   const builds = new Map([[path, shell]]);
@@ -158,10 +158,12 @@ export function browserBuild(libraries: readonly string[] = [], source?: string)
   }
 
   function publishExports(path: string, build: typeof shell) {
-    const { file, manifest } = packageManifest(path);
+    const owner = packageManifest(path);
+    if (!owner) throw new Error('Browser resource has no owning package: ' + path);
+    const { file, manifest } = owner;
     let count = 0;
     for (const [key, target] of Object.entries(manifest.exports ?? {})) {
-      if (typeof target !== 'object' || typeof target.browser !== 'string') continue;
+      if (!target || typeof target !== 'object' || typeof target.browser !== 'string') continue;
       const name = manifest.name + key.slice(1);
       if (!build.entries.has(name)) continue;
       const asset = build.entry(name);
@@ -185,7 +187,7 @@ export function browserBuild(libraries: readonly string[] = [], source?: string)
     if (name !== key && !name.startsWith(packageName + '/')) publish(name, shell.entry(name));
   }
   for (const address of libraries) {
-    const path = fileURLToPath(resolveModule(address, source));
+    const path = fileURLToPath(resolveModule(address, source, fallback));
     if (builds.has(path)) continue;
     const build = readBuild(path);
     publishExports(path, build);
@@ -193,7 +195,9 @@ export function browserBuild(libraries: readonly string[] = [], source?: string)
   }
 
   function checkDependencies(path: string) {
-    const { file, manifest } = packageManifest(path);
+    const owner = packageManifest(path);
+    if (!owner) return;
+    const { file, manifest } = owner;
     for (const [name, provider] of providers) {
       if (manifest.name === name) {
         if (file !== provider) throw new Error('Conflicting browser package providers: ' + name);

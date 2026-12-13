@@ -546,6 +546,7 @@ function profileStore(file: string, ctx: Context, patches: readonly string[]) {
   }
 
   const profile = Service.track<ProfileConfigurationStore>({
+    source: file,
     assertWritable,
     get settings() {
       return structuredClone(accepted);
