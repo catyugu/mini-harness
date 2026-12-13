@@ -617,7 +617,9 @@ async function checkPackage() {
     assert.ok(panelStylesheet);
     assert.equal((await get(panelStylesheet)).status, 200);
     const bundledPanel = await (await get(panel.browser)).text();
-    const chunk = bundledPanel.match(/["'](\.\/chunk-[^"']+\.js)["']/)?.[1];
+    const chunk = moduleReferences(ts.createSourceFile('panel.js', bundledPanel, ts.ScriptTarget.Latest))
+      .map(({ literal }) => literal.text)
+      .find((specifier) => specifier.startsWith('./') && specifier.endsWith('.js'));
     assert.ok(chunk);
     assert.equal((await get(new URL(chunk, origin + panel.browser).pathname)).status, 200);
 

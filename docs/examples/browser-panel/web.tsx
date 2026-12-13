@@ -10,7 +10,6 @@ import type {} from '@catyugu/mini-harness/ui-slots';
 import { browserPluginId } from '@catyugu/mini-harness/ui-runtime';
 import { remoteCall } from '@catyugu/mini-harness/transport/client';
 import { statusEndpoint } from './web/shared.ts';
-import { replaceComposer } from './web/composer.tsx';
 
 declare module '@catyugu/mini-harness/ui-slots' {
   interface LocaleNamespaceMap {
@@ -63,7 +62,10 @@ export async function apply(ctx: Context) {
   });
   const id = browserPluginId(ctx);
   const status = await remoteCall(ctx, statusEndpoint(id), {});
-  if (status.replaceComposer) replaceComposer(ctx);
+  if (status.replaceComposer) {
+    const { replaceComposer } = await import('./web/composer.tsx');
+    replaceComposer(ctx);
+  }
   const page = id + ':example';
   ctx.miniSlots.inject('sidebar.actions', () =>
     ctx.miniSlots.register(
