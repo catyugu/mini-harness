@@ -540,7 +540,9 @@ export function apply(ctx) {
   const draft = page.getByRole('textbox', { name: 'Message', exact: true });
   await expect(button).toBeVisible();
   await draft.fill('Draft survives route changes');
-  await page.evaluate(() => { Reflect.set(window, 'retiredFixtureRead', Reflect.get(window, 'routeFixtureRead')); });
+  await page.evaluate(() => {
+    Reflect.set(window, 'retiredFixtureRead', Reflect.get(window, 'routeFixtureRead'));
+  });
   await patchSettings(host, [{ id: 'files-web', disabled: true }]);
   await expect(button).toHaveCount(0);
   await expect(page.locator('body')).toHaveAttribute('data-routes-disposed', 'yes');

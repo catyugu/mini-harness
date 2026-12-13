@@ -521,7 +521,6 @@ test('route admission closes before the owner finishes draining its Fiber', asyn
   }
 });
 
-
 test('remote exposure is atomic and provider revocation drains accepted work', async (t) => {
   const { app, paths, request, base } = await fixture(t);
   const trace = join(paths.home, 'remote-trace');
@@ -557,15 +556,30 @@ const handlers = {
   };
   const path = '/extensions/remote-probe/read?value=hello';
   for (const [id, source, message] of [
-    ['remote-incomplete', 'export function apply(ctx) { ctx.harnessRoutes.expose(contract, { read: handlers.read }); }', /Incomplete remote service/],
-    ['remote-failed', 'export function apply(ctx) { ctx.harnessRoutes.expose(contract, handlers); throw new Error("failed remote apply"); }', /failed remote apply/],
-    ['remote-duplicate', 'export function apply(ctx) { ctx.harnessRoutes.expose(contract, handlers); ctx.harnessRoutes.expose(contract, handlers); }', /Duplicate route/],
+    [
+      'remote-incomplete',
+      'export function apply(ctx) { ctx.harnessRoutes.expose(contract, { read: handlers.read }); }',
+      /Incomplete remote service/,
+    ],
+    [
+      'remote-failed',
+      'export function apply(ctx) { ctx.harnessRoutes.expose(contract, handlers); throw new Error("failed remote apply"); }',
+      /failed remote apply/,
+    ],
+    [
+      'remote-duplicate',
+      'export function apply(ctx) { ctx.harnessRoutes.expose(contract, handlers); ctx.harnessRoutes.expose(contract, handlers); }',
+      /Duplicate route/,
+    ],
   ] as const) {
     await assert.rejects(install(id, source), message);
     assert.deepEqual(await providers(), []);
     assert.equal((await request(path)).status, 404);
   }
-  await install('remote-probe', 'export function apply(ctx) { ctx.harnessRoutes.expose(contract, handlers); }');
+  await install(
+    'remote-probe',
+    'export function apply(ctx) { ctx.harnessRoutes.expose(contract, handlers); }',
+  );
   const [first] = await providers();
   assert.ok(first);
   assert.equal((await providers()).length, 1);
@@ -592,5 +606,8 @@ const handlers = {
   assert.equal(second.key, first.key);
   assert.notEqual(second.provider, first.provider);
   assert.equal((await request(path, 'GET', undefined, header)).status, 503);
-  assert.equal((await request(path, 'GET', undefined, { 'X-Mini-Harness-Provider': second.provider })).status, 200);
+  assert.equal(
+    (await request(path, 'GET', undefined, { 'X-Mini-Harness-Provider': second.provider })).status,
+    200,
+  );
 });
