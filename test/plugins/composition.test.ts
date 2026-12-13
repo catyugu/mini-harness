@@ -895,15 +895,15 @@ test('scoped Pi collections override only explicit provider identities and retai
     }),
   ]);
   const modelName = async (session: string) =>
-    (await ctx.harnessProfileScopes.resolve(`session:${session}`)).harnessModels.resolve(choice)?.capabilities
-      .name;
+    (await ctx.harnessProfileScopes.resolve(`session:${session}`)).get('harnessModels')?.resolve(choice)
+      ?.capabilities.name;
   assert.equal(ctx.harnessModels.resolve(choice)?.capabilities.name, connection.models[0]!.name);
   assert.equal(await modelName(parent.id), 'Ancestor');
   assert.equal(await modelName(child.id), 'Child');
   assert.equal(await modelName(sibling.id), 'Workspace');
   const parentScope = await ctx.harnessProfileScopes.resolve(`session:${parent.id}`);
   assert.equal(
-    parentScope.harnessModels.list().filter(({ provider }) => provider === 'openai').length,
+    expectPresent(parentScope.get('harnessModels'), 'scoped catalog').list().filter(({ provider }) => provider === 'openai').length,
     ctx.harnessModels.list().filter(({ provider }) => provider === 'openai').length,
   );
   const admin = ctx.harnessProviderAdministration;
