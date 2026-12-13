@@ -3,7 +3,7 @@ import { browserLibrary } from '@mini-harness/build';
 import { expectPresent } from '../support/required.ts';
 import { expect, type Page } from '@playwright/test';
 import type { ReactNode } from 'react';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { checkpointFixture } from '../support/mock-provider.ts';
 import { join } from 'node:path';
 import { addWebProfileEntries, browserTest as test, openApp } from '../support/browser.ts';
@@ -1238,11 +1238,13 @@ Below display math`,
   await expect(page.locator('[data-message-role] .overlay')).toHaveCount(0);
   await expect(markdown.locator('img')).toHaveCount(2);
   const artworks = await markdown.locator('img').all();
-  const textIcon = await artworks[0]!.getAttribute('src');
-  expect(textIcon).toBeTruthy();
+  const textIcon = await artworks[0]!.evaluate((img) => (img as HTMLImageElement).src);
+  const textAsset = await page.request.get(textIcon);
+  expect(textAsset.ok()).toBe(true);
+  expect(await textAsset.body()).toEqual(readFileSync('packages/client/ui-primitives/public/file-icons/text.svg'));
   for (const artwork of artworks) {
     await expect(artwork).toHaveAttribute('data-file-type-icon', '');
-    await expect(artwork).toHaveAttribute('src', textIcon!);
+    await expect(artwork).toHaveAttribute('src', textIcon);
     await expect
       .poll(() => artwork.evaluate((img) => img instanceof HTMLImageElement && img.naturalWidth > 0))
       .toBe(true);

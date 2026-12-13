@@ -62,11 +62,16 @@ test('workspace previews follow relative links and restore canonical tabs', asyn
   await expect(nested).toHaveAttribute('aria-expanded', 'true');
   await expect(child).toBeVisible();
   const artwork = guideEntry.locator('img[data-file-type-icon]');
-  await expect(artwork).toHaveAttribute('src', /\/markdown\.svg$/);
   await expect.poll(() => artwork.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+  const markdownIcon = await artwork.evaluate((img: HTMLImageElement) => img.src);
+  const markdownAsset = await page.request.get(markdownIcon);
+  expect(markdownAsset.ok()).toBe(true);
+  expect(await markdownAsset.body()).toEqual(
+    readFileSync('packages/client/ui-primitives/public/file-icons/markdown.svg'),
+  );
   await guideEntry.click();
   const guide = panel.getByRole('tab', { name: 'guide.md', exact: true });
-  await expect(guide.locator('img[data-file-type-icon]')).toHaveAttribute('src', /\/markdown\.svg$/);
+  await expect(guide.locator('img[data-file-type-icon]')).toHaveAttribute('src', markdownIcon);
   const preview = panel.getByRole('tabpanel', { name: 'guide.md' });
   await expect(preview.getByRole('heading', { name: 'Guide' })).toBeVisible();
   await expect(preview.locator('[data-path-label]')).toHaveAttribute('title', 'docs/guide.md');
@@ -89,8 +94,10 @@ test('workspace previews follow relative links and restore canonical tabs', asyn
   await preview.getByRole('button', { name: 'View rendered', exact: true }).click();
   const sibling = preview.getByRole('link', { name: 'Sibling' });
   const linkIcon = sibling.locator('img[data-file-type-icon]');
-  await expect(linkIcon).toHaveAttribute('src', /\/text\.svg$/);
   await expect.poll(() => linkIcon.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+  const textAsset = await page.request.get(await linkIcon.evaluate((img: HTMLImageElement) => img.src));
+  expect(textAsset.ok()).toBe(true);
+  expect(await textAsset.body()).toEqual(readFileSync('packages/client/ui-primitives/public/file-icons/text.svg'));
   await sibling.click();
   const detail = panel.getByRole('tabpanel', { name: 'detail file.txt' });
   await expect(detail.getByText('Preview shows the first 512 KiB.')).toBeVisible();
