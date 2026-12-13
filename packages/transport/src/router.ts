@@ -198,7 +198,7 @@ export class RouteRegistry implements RoutePort {
         if (registrations.some(([, route]) => route.service)) caller.emit('transport/services-changed');
         await Promise.all(
           registrations.map(([, route]) =>
-            this.work.close(route, new HttpError('unavailable', 'Route is no longer available')),
+            this.work.close(route, new HttpError('invalid_input', 'Route is no longer available')),
           ),
         );
       };
