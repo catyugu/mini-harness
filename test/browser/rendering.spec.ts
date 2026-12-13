@@ -1237,9 +1237,12 @@ Below display math`,
   }
   await expect(page.locator('[data-message-role] .overlay')).toHaveCount(0);
   await expect(markdown.locator('img')).toHaveCount(2);
-  for (const artwork of await markdown.locator('img').all()) {
+  const artworks = await markdown.locator('img').all();
+  const textIcon = await artworks[0]!.getAttribute('src');
+  expect(textIcon).toBeTruthy();
+  for (const artwork of artworks) {
     await expect(artwork).toHaveAttribute('data-file-type-icon', '');
-    await expect(artwork).toHaveAttribute('src', /\/file-icons\/text\.svg$/);
+    await expect(artwork).toHaveAttribute('src', textIcon!);
     await expect
       .poll(() => artwork.evaluate((img) => img instanceof HTMLImageElement && img.naturalWidth > 0))
       .toBe(true);

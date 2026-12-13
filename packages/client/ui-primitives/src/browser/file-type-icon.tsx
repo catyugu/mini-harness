@@ -70,7 +70,7 @@ function classifyFileType(path: string, kind: EntryKind = 'file'): string {
 }
 
 function fileTypeIconUrl(path: string, kind: EntryKind) {
-  return '/file-icons/' + classifyFileType(path, kind) + '.svg';
+  return new URL(`../../public/file-icons/${classifyFileType(path, kind)}.svg`, import.meta.url).href;
 }
 
 export function FileTypeIcon({
