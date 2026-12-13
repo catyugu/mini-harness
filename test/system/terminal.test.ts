@@ -261,7 +261,12 @@ test('Shell grants match exact commands and Approval can be withdrawn independen
   mkdirSync(target);
   const command = process.platform === 'win32' ? 'rmdir /s /q approval-target' : 'rm -rf approval-target';
   const run = (value = command) =>
-    runTool(tool(ctx, session.id, 'shell'), 'risk', { command: value }, { signal: AbortSignal.timeout(5000) });
+    runTool(
+      tool(ctx, session.id, 'shell'),
+      'risk',
+      { command: value },
+      { signal: AbortSignal.timeout(5000) },
+    );
 
   const denied = run();
   const first = await pendingApproval(request);

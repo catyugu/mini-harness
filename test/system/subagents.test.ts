@@ -901,7 +901,10 @@ test(
     await runtime.start();
     const restored = runtime.ctx;
     const restoredExecution = restored.harnessConversation;
-    assert.equal(restoredExecution.result(interrupted.sessionId, interrupted.runId)?.run.state, 'interrupted');
+    assert.equal(
+      restoredExecution.result(interrupted.sessionId, interrupted.runId)?.run.state,
+      'interrupted',
+    );
     const [first, second] = notices(restored, parent.id);
     assert.deepEqual(first, notice);
     assert.equal(notices(restored, parent.id).length, 2);
