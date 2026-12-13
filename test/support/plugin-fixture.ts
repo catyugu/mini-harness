@@ -24,9 +24,9 @@ export function installClientFixture(
   if (!existsSync(join(folder, host))) writeFileSync(join(folder, host), 'export function apply() {}');
   if (!readFileSync(join(folder, host), 'utf8').includes('export const metadata'))
     appendFileSync(
-    join(folder, host),
-    `\nexport const metadata = { browser: ${JSON.stringify(name + '/client')} };\n`,
-  );
+      join(folder, host),
+      `\nexport const metadata = { browser: ${JSON.stringify(name + '/client')} };\n`,
+    );
   writeFileSync(
     join(folder, 'package.json'),
     JSON.stringify({
