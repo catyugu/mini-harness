@@ -3,7 +3,7 @@ import { spawn } from 'node:child_process';
 import { parseArgs } from 'node:util';
 import { DomainError } from '@mini-harness/platform/errors';
 import { defineConfig } from '@mini-harness/platform/config';
-import { Type, type Static } from '@mini-harness/transport/endpoint';
+import { Check, Type, type Static } from '@mini-harness/transport/endpoint';
 import { webServer } from './server.ts';
 import { detachWeb } from './detached.ts';
 
@@ -70,7 +70,7 @@ const plugin: Plugin.Object = {
       });
       if (values.help) {
         console.log(`Web options:
-  --port <number>  Listen port (default 3837; 0 selects an OS-assigned port)
+  --port <number>  Listen port (default ${schema.properties.port.default}; 0 selects an OS-assigned port)
   --detached       Run independently of the terminal
   --no-open        Do not open a browser
   --reset-token    Replace the stored browser credential`);
@@ -80,9 +80,7 @@ const plugin: Plugin.Object = {
       const port = values.port === undefined ? config.port : Number(values.port);
       if (
         (values.port !== undefined && !/^\d+$/.test(values.port)) ||
-        !Number.isInteger(port) ||
-        (port !== 0 && port < 1024) ||
-        port > 65535
+        !Check(schema.properties.port, port)
       )
         throw new Error('Invalid port');
       const background = values.detached && process.env.MINI_HARNESS_WEB_BACKGROUND === '1';
