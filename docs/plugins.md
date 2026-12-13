@@ -82,6 +82,7 @@ declare module '@catyugu/mini-harness/cordis' {
 ```ts
 // Host plugin
 import type { Context } from '@catyugu/mini-harness/cordis';
+import type {} from '@catyugu/mini-harness/transport';
 import { status } from './shared.js';
 
 export const inject = ['harnessRoutes'];
@@ -102,7 +103,7 @@ export async function apply(ctx: Context) {
 }
 ```
 
-The Host exposes all required handlers atomically through Transport. The authenticated bootstrap projects only complete live service registrations and their activation identities. The Client runtime provides callable services through native Cordis. Object-form injection supplies the locally imported expected contract, not a lease or transport key; dependent Fibers wait, unload and restart when a provider changes. Typed calls bind to both caller and provider lifetimes, and an old provider handle cannot target a replacement. This is not authorization: every HTTP request still uses the existing authenticated transport. A specialized stream or raw route retains its distinct transport contract. Neither service requirements nor companion mappings belong in the Profile.
+The Host exposes all required handlers atomically through Transport. The authenticated bootstrap projects only complete live service registrations and their activation identities. The Client runtime provides callable services through native Cordis. Object-form injection supplies the locally imported expected contract, not a lease or transport key; dependent Fibers wait, unload and restart when a provider changes. Typed calls bind to both caller and provider lifetimes, and an old provider handle cannot target a replacement. This is not authorization: every HTTP request still uses the existing authenticated transport. A specialized stream or raw route retains its distinct transport contract. Neither service requirements nor companion mappings belong in the Profile. A contract-only npm dependency can be bundled into the Client; the contract does not require shared ESM identity or a Web library selection. See the [independently built provider and consumer](examples/remote-service/probe.ts).
 
 Export `./locale/en.json` and `./locale/zh.json` from the package to supply catalog display fields without loading the plugin. The catalog looks for the nearest exported locale at the entry subpath or its parent. Key package metadata by its public module specifier; a composing application can supply distinct presentation for an actual Profile Entry ID when multiple entries share the same registration plugin. For example, `{ "meta": { "example-package/editor": { "title": "Editor", "description": "Edit files" } } }`. Missing fields use the Profile ID for the title and an empty description. Invalid dictionaries produce a catalog diagnostic.
 

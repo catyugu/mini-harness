@@ -1,5 +1,5 @@
 import type { Context, Plugin } from '@catyugu/mini-harness/cordis';
-import type { RoutePort } from '@mini-harness/transport';
+import type {} from '@mini-harness/transport';
 import { filesRemote } from '../index.ts';
 import type {} from '@mini-harness/workspaces';
 
@@ -9,7 +9,7 @@ export default {
 } satisfies Plugin.Object;
 
 function setupRoutes(ctx: Context) {
-  const routes: RoutePort = ctx.harnessRoutes;
+  const routes = ctx.harnessRoutes;
   const { harnessFiles: files } = ctx;
   routes.expose(filesRemote, {
     tree: async ({ id, sessionId, path = '.' }, { signal }) => {

@@ -1,7 +1,7 @@
 import { skillsRemote } from '../index.ts';
 import type { Context, Plugin } from '@catyugu/mini-harness/cordis';
 import { DomainError } from '@mini-harness/platform/errors';
-import type { RoutePort } from '@mini-harness/transport';
+import type {} from '@mini-harness/transport';
 
 export default {
   inject: ['harnessRoutes', 'harnessSkills', 'harnessWorkspaces', 'harnessProfileScopes', 'harnessSessions'],
@@ -9,7 +9,7 @@ export default {
 } satisfies Plugin.Object;
 
 function setupRoutes(ctx: Context) {
-  const routes: RoutePort = ctx.harnessRoutes;
+  const routes = ctx.harnessRoutes;
   const { harnessSkills: skills, harnessWorkspaces: workspaces, harnessSessions: sessions } = ctx;
   routes.expose(skillsRemote, {
     list: async ({ id, sessionId }, { signal }) => {

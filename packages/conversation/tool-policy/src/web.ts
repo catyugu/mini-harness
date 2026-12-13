@@ -1,6 +1,6 @@
 import { permissionRemote } from './index.ts';
 import type { Context, Plugin } from '@catyugu/mini-harness/cordis';
-import { HttpError, type RoutePort } from '@mini-harness/transport';
+import { HttpError } from '@mini-harness/transport';
 import type { ConversationPermissions } from './index.ts';
 
 export default {
@@ -9,7 +9,7 @@ export default {
 } satisfies Plugin.Object;
 
 function setupRoutes(ctx: Context) {
-  const routes: RoutePort = ctx.harnessRoutes;
+  const routes = ctx.harnessRoutes;
   const permissions: ConversationPermissions = ctx.harnessConversationPermissions;
   const { harnessChanges: changes, harnessSessions: sessions } = ctx;
   changes.register('conversation-permissions');

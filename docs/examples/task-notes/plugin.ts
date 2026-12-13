@@ -22,7 +22,6 @@ import type { PluginData, PluginSecrets } from '@catyugu/mini-harness/plugin-dat
 import type { PromptPort } from '@catyugu/mini-harness/prompt';
 import type { ToolDefinition } from '@catyugu/mini-harness/tools';
 import type { ModelCatalogPort } from '@catyugu/mini-harness/llm';
-import type { RoutePort } from '@catyugu/mini-harness/transport';
 declare module '@catyugu/mini-harness/cordis' {
   interface Context {
     taskNotes: { label(): string };
@@ -37,7 +36,7 @@ export function apply(ctx: Context) {
   const data: PluginData = ctx.harnessPluginData;
   const secrets: PluginSecrets = ctx.harnessPluginSecrets;
   const prompt: PromptPort = ctx.harnessPrompt;
-  const routes: RoutePort = ctx.harnessRoutes;
+  const routes = ctx.harnessRoutes;
   let { label } = ctx.fiber.effectiveConfig as { label: string };
   ctx.on('internal/update', (config: { label: string }) => {
     label = config.label;

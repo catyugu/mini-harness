@@ -29,6 +29,10 @@ Copy [Workbench](workbench/) to a separate npm project. Install its dependencies
 
 There is no Node entry or forwarding plugin. Vite owns the output and the Profile owns the selection. The same packed test builds this exact configuration and replaces the built-in root while preserving the draft.
 
+## Independently installed remote service
+
+[Contract](remote-service/probe-contract.ts), [Host provider](remote-service/probe.ts) and [Client consumer](remote-service/probe-consumer.ts) form an ordinary typed service. Build the provider with TypeScript, exporting the emitted `probe.js` from its npm package. Build the consumer with the browser preset, exporting the resulting `./frontend/probe` browser module. Both builds use the same browser-safe contract source (it can also be a normal npm dependency bundled into the consumer rather than an externalized shared peer). Select the provider by its public module address and select the consumer independently with Web registration. No shared-library selection is required for the contract: compatibility is structural, not JavaScript object identity. The existing installed-package verification builds these exact sources in separate npm packages and toggles their lifetimes.
+
 ## Verification
 
 The normal build compiles the in-repository examples against the public declarations. [Composition tests](../../test/plugins/composition.test.ts) exercise the greeting and scoped examples. [Package verification](../../scripts/check-package.ts) builds Task notes and selected browser/service examples in an independent project against the installed tarball, then checks activation and removal. This does not imply that every example is exercised by every check. See [development](../development.md) for commands.

@@ -1,6 +1,6 @@
 import { contextRemote } from '../index.ts';
 import type { Context, Plugin } from '@catyugu/mini-harness/cordis';
-import type { RoutePort } from '@mini-harness/transport';
+import type {} from '@mini-harness/transport';
 
 export default {
   inject: ['harnessRoutes', 'harnessChanges', 'harnessContextManagement'],
@@ -8,7 +8,7 @@ export default {
 } satisfies Plugin.Object;
 
 function setupRoutes(ctx: Context) {
-  const routes: RoutePort = ctx.harnessRoutes;
+  const routes = ctx.harnessRoutes;
   const { harnessChanges: changes, harnessContextManagement: context } = ctx;
   changes.register('context-management');
   ctx.on('loader/settled', () => changes.invalidate('context-management'));

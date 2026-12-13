@@ -500,17 +500,11 @@ async function checkPackage() {
     const sharedSpecifier = providerName + '/library';
     await mkdir(providerDirectory);
     await mkdir(consumerDirectory);
-    const probeContract = `
-import { defineRemoteService, endpoint, Type, type Remote } from '@catyugu/mini-harness/transport/endpoint';
-export const probe = defineRemoteService('remote.example/probe', {
-  ping: endpoint({ method: 'GET', path: '/api/example/probe', input: Type.Object({ value: Type.String() }), output: Type.String() }),
-});
-declare module '@catyugu/mini-harness/cordis' {
-  interface Context { 'remote.example/probe': Remote.Client<typeof probe> }
-}
-    `;
-    await writeFile(join(providerDirectory, 'probe-contract.ts'), probeContract);
-    await writeFile(join(consumerDirectory, 'probe-contract.ts'), probeContract);
+    const remoteExample = resolve('docs/examples/remote-service');
+    await cp(join(remoteExample, 'probe-contract.ts'), join(providerDirectory, 'probe-contract.ts'));
+    await cp(join(remoteExample, 'probe-contract.ts'), join(consumerDirectory, 'probe-contract.ts'));
+    await cp(join(remoteExample, 'probe.ts'), join(providerDirectory, 'probe.ts'));
+    await cp(join(remoteExample, 'probe-consumer.ts'), join(consumerDirectory, 'probe-consumer.ts'));
     const sharedPackage = {
       version: '1.0.0',
       type: 'module',
@@ -593,18 +587,6 @@ declare module '@catyugu/mini-harness/cordis' {
       }
       `,
     );
-    await writeFile(
-      join(providerDirectory, 'probe.ts'),
-      `
-      import type { Context } from '@catyugu/mini-harness/cordis';
-      import type {} from '@catyugu/mini-harness/transport';
-      import { probe } from './probe-contract.js';
-      export const inject = ['harnessRoutes'];
-      export function apply(ctx: Context) {
-        ctx.harnessRoutes.expose(probe, { ping: ({ value }) => value });
-      }
-    `,
-    );
     await execFile(process.execPath, [tsc, ...strict.slice(0, -1), 'files.ts', 'probe.ts'], {
       cwd: providerDirectory,
     });
@@ -629,7 +611,7 @@ declare module '@catyugu/mini-harness/cordis' {
         ...sharedPackage,
         name: consumerName,
         peerDependencies: { ...sharedPackage.peerDependencies, [providerName]: '1.0.0', react: '^19.0.0' },
-        exports: { './frontend/web': './web-output/web.js' },
+        exports: { './frontend/web': './web-output/web.js', './frontend/probe': './web-output/probe.js' },
         files: ['web-output/'],
       }),
     );
@@ -643,8 +625,8 @@ declare module '@catyugu/mini-harness/cordis' {
       import { shared } from '${sharedSpecifier}';
       import { filesRemote } from '@catyugu/mini-harness/files';
       import { workspaceRemote } from '@catyugu/mini-harness/workspaces';
-      import { probe } from './probe-contract.ts';
-      export const inject = { 'remote.files': filesRemote, 'remote.workspaces': workspaceRemote, 'remote.example/probe': probe, sharedFixture: null, miniSlots: null };
+      import type {} from './probe-consumer.ts';
+      export const inject = { 'remote.files': filesRemote, 'remote.workspaces': workspaceRemote, exampleProbe: null, sharedFixture: null, miniSlots: null };
       export async function apply(ctx: Context) {
         const [workspace] = await ctx['remote.workspaces'].list({});
         if (!workspace) throw new Error('Missing fixture workspace');
@@ -653,7 +635,7 @@ declare module '@catyugu/mini-harness/cordis' {
           // @ts-expect-error The contract requires a string workspace id.
           void ctx['remote.files'].tree({ id: 42 });
         }
-        if (await ctx['remote.example/probe'].ping({ value: 'packed contract' }) !== 'packed contract')
+        if (ctx.exampleProbe !== 'packed contract')
           throw new Error('Independent remote contract failed');
         if (ctx.sharedFixture !== shared) throw new Error('Duplicate shared browser module');
         ctx.miniSlots.inject('sidebar.footer', () => ctx.miniSlots.register(
@@ -666,10 +648,10 @@ declare module '@catyugu/mini-harness/cordis' {
       }
     `,
     );
-    await execFile(process.execPath, [tsc, ...strict, '--noEmit', '--jsx', 'react-jsx', 'web.tsx'], {
+    await execFile(process.execPath, [tsc, ...strict, '--noEmit', '--jsx', 'react-jsx', 'web.tsx', 'probe-consumer.ts'], {
       cwd: consumerDirectory,
     });
-    await bundleClient(consumerDirectory, { web: './web.tsx' });
+    await bundleClient(consumerDirectory, { web: './web.tsx', probe: './probe-consumer.ts' });
     const consumerPack = parseNpmPackResult(
       (await npm(['pack', '--json', '--pack-destination', work], { cwd: consumerDirectory })).stdout,
     );
@@ -754,6 +736,7 @@ declare module '@catyugu/mini-harness/cordis' {
             { id: 'task-notes', name: pluginPack.name },
             { id: 'alternate-files', name: providerName + '/files', disabled: true },
             { id: 'remote-probe', name: providerName + '/probe' },
+            { id: 'remote-probe-consumer', name: '@catyugu/mini-harness/web-app/frontend', config: { module: consumerName + '/frontend/probe' } },
             ...additional.map(({ id, name }) => {
               if (id === 'browser-panel') return { id, name, config: { replaceComposer: true } };
               if (id === 'greeting-service' || id === 'greeting-route') return { id, name };
