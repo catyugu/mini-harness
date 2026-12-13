@@ -47,8 +47,9 @@ export function resolveImports(
     // Otherwise a star re-export can acquire a separate interface when the augmentation is loaded first.
     if (augmentations.size)
       content =
-        [...augmentations].map((specifier) => 'import type {} from ' + JSON.stringify(specifier) + ';\n').join('') +
-        content;
+        [...augmentations]
+          .map((specifier) => 'import type {} from ' + JSON.stringify(specifier) + ';\n')
+          .join('') + content;
     if (content !== original) writeFileSync(file, content);
   }
 }
