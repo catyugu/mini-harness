@@ -35,7 +35,8 @@ export class Provider implements ModelSource {
         const stored = this.credentials.stored(this.catalog.id);
         this.configured = Boolean(
           stored?.type !== 'oauth' &&
-            (stored?.key || (this.catalog.apiKeyEnv && this.credentials.document.resolve(this.catalog.apiKeyEnv))),
+            (stored?.key ||
+              (this.catalog.apiKeyEnv && this.credentials.document.resolve(this.catalog.apiKeyEnv))),
         );
       } catch (error) {
         this.configured = false;

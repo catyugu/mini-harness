@@ -82,9 +82,9 @@ export class ProviderCollection {
         next,
         this.pi.credentials,
         () => {
-          void this.ctx.parallel('models/source-changed', 'auth').catch((error) =>
-            this.ctx.logger.warn(String(error)),
-          );
+          void this.ctx
+            .parallel('models/source-changed', 'auth')
+            .catch((error) => this.ctx.logger.warn(String(error)));
         },
         (error) => this.ctx.logger.warn(String(error)),
       );
@@ -240,8 +240,7 @@ export class ProviderCollection {
       const sameConnection = provider.baseUrl === baseUrl && provider.api === api;
       if (stored?.type === 'api_key' && stored.key && (sameConnection || !this.pi.native(provider.id)))
         key = stored.key;
-      else if (sameConnection)
-        key = (await provider.discoveryKey(stored, signal)) ?? '';
+      else if (sameConnection) key = (await provider.discoveryKey(stored, signal)) ?? '';
     }
     return discover({ api, baseUrl }, key, signal);
   }
@@ -249,7 +248,15 @@ export class ProviderCollection {
 
 declare module '@mini-harness/cordis' {
   interface Context {
-    harnessProviderAdministration: Pick<ProviderCollection,
-      'available' | 'protocols' | 'providers' | 'defaultModels' | 'saveProvider' | 'removeProvider' | 'discoverModels'>;
+    harnessProviderAdministration: Pick<
+      ProviderCollection,
+      | 'available'
+      | 'protocols'
+      | 'providers'
+      | 'defaultModels'
+      | 'saveProvider'
+      | 'removeProvider'
+      | 'discoverModels'
+    >;
   }
 }
