@@ -1,6 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Endpoint, InputOf, OutputOf, ReadonlyData, Remote } from './shared/endpoint.ts';
 import type { ProjectionPort } from './projections.ts';
+import type { RemoteProvider } from './shared/remote.ts';
 
 import { DomainError, type ErrorCode } from '@mini-harness/platform/errors';
 
@@ -67,7 +68,7 @@ export interface RoutePort {
     contract: Remote<E>,
     handlers: { [K in keyof E]: EndpointHandler<E[K]> },
   ): () => Promise<void>;
-  services(): import('./shared/client-bootstrap.ts').RemoteProvider[];
+  services(): RemoteProvider[];
   /** Owned by the calling Fiber; disposal withdraws admission and drains requests. */
   register<E extends Endpoint>(contract: E, handler: EndpointHandler<E>): () => Promise<void>;
   /** Raw HTTP is reserved for downloads, assets and other non-JSON protocols. */

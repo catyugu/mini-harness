@@ -1,4 +1,4 @@
-import Type from 'typebox';
+import Type, { type Static } from 'typebox';
 import { Check } from 'typebox/value';
 import type { Endpoint, InputOf, OutputOf } from './endpoint.ts';
 
@@ -23,6 +23,7 @@ export const RemoteProviderSchema = Type.Object({
   signature: Type.String(),
   provider: Type.String({ minLength: 1 }),
 });
+export type RemoteProvider = Static<typeof RemoteProviderSchema>;
 const EndpointsSchema = Type.Record(
   Type.String({ pattern: '^[a-zA-Z][a-zA-Z0-9_]*$' }),
   Type.Object(

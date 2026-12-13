@@ -4,8 +4,7 @@ import { METHODS, type IncomingMessage, type ServerResponse } from 'node:http';
 import { RequestWork } from './request-work.ts';
 import { HttpError, HttpReply, type EndpointHandler, type RouteHandler, type RoutePort } from './index.ts';
 import { json } from './http.ts';
-import type { RemoteProvider } from './shared/client-bootstrap.ts';
-import { RemoteProviderSchema, remoteSignature, readRemoteSignature } from './shared/remote.ts';
+import { RemoteProviderSchema, remoteSignature, readRemoteSignature, type RemoteProvider } from './shared/remote.ts';
 import { Check, queryInput, type Endpoint, type Remote } from './shared/endpoint.ts';
 
 function eventStream(res: ServerResponse) {

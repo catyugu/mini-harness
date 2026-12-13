@@ -10,8 +10,7 @@ import {
   type OutputOf,
   type Remote,
 } from '../shared/endpoint.ts';
-import type { RemoteProvider } from '../shared/client-bootstrap.ts';
-import { RemoteProviderSchema, readRemoteSignature, remoteSignature } from '../shared/remote.ts';
+import { RemoteProviderSchema, readRemoteSignature, remoteSignature, type RemoteProvider } from '../shared/remote.ts';
 import { changesEndpoint, type ProjectionNotice } from '../shared/projection-notice.ts';
 
 /** The one instruction a browser without a live credential can act on. */

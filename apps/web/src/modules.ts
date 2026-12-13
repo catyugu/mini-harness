@@ -19,14 +19,17 @@ export function browserModules(ctx: Context) {
       listeners: Set<() => void>;
     }
   >();
+  function configuration(id: string) {
+    let source = configurations.get(id);
+    if (!source) {
+      source = { value: undefined, listeners: new Set() };
+      configurations.set(id, source);
+    }
+    return source;
+  }
   ctx.provide('miniConfig', {
     resolve(id) {
-      let source = configurations.get(id);
-      if (!source) {
-        source = { value: undefined, listeners: new Set() };
-        configurations.set(id, source);
-      }
-      const observable = source;
+      const observable = configuration(id);
       return {
         getSnapshot: () => observable.value,
         subscribe(listener) {
@@ -102,13 +105,8 @@ export function browserModules(ctx: Context) {
         const selected = snapshot.ui;
         const retry = new Set<string>();
         for (const id of new Set([...configurations.keys(), ...Object.keys(snapshot.settings)])) {
-          let source = configurations.get(id);
+          const source = configuration(id);
           const value = snapshot.settings[id];
-          if (!source) {
-            if (entries.get(id)?.error !== undefined) retry.add(id);
-            configurations.set(id, { value, listeners: new Set() });
-            continue;
-          }
           if (
             source.value?.version === value?.version &&
             JSON.stringify(source.value?.config) === JSON.stringify(value?.config)
