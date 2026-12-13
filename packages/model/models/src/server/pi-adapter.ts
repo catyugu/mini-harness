@@ -115,7 +115,10 @@ export class PiModels {
 export class PiLlm implements LlmAdapter {
   private readonly runtime;
 
-  constructor(pi: PiModels, private readonly provider: CatalogProvider) {
+  constructor(
+    pi: PiModels,
+    private readonly provider: CatalogProvider,
+  ) {
     const native = pi.builtin.getProvider(provider.id);
     if (native && provider.endpointOverride) {
       const baseUrl = provider.endpointOverride;
