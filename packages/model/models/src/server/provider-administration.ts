@@ -64,7 +64,7 @@ export class ProviderAdministration implements ProviderAdministrationPort {
       if (!entry.disabled || entry.name !== '@catyugu/mini-harness/models/model-provider') continue;
       try {
         const config = parseProvider(entry.config);
-        if (!this.pi.templates.has(config.id)) continue;
+        if (!this.pi.native(config.id)) continue;
         yield { id: entry.id, entryId, config, catalog: this.pi.create(config) };
       } catch (error) {
         // Inactive expressions and invalid source values need their source editor.
@@ -89,13 +89,13 @@ export class ProviderAdministration implements ProviderAdministrationPort {
       provider.info(
         entryId,
         this.ctx.harnessProfile.configuration(id).version,
-        this.pi.templates.get(provider.catalog.id),
+        this.pi.native(provider.catalog.id),
       ),
     );
     return [
       ...active,
       ...[...this.disabled()].map(({ id, entryId, config, catalog }) => ({
-        ...providerDetails(catalog, config, this.pi.templates.get(catalog.id)),
+        ...providerDetails(catalog, config, this.pi.native(catalog.id)),
         entryId,
         version: this.ctx.harnessProfile.configuration(id).version,
         enabled: false,
@@ -105,7 +105,7 @@ export class ProviderAdministration implements ProviderAdministrationPort {
     ];
   }
   defaultModels(id: string) {
-    const native = this.pi.templates.get(id);
+    const native = this.pi.native(id);
     if (!native) throw new DomainError('not_found', 'Unknown built-in provider');
     return native.models.map((model) => ({ ...definition(model), templateId: model.id }));
   }
@@ -123,7 +123,7 @@ export class ProviderAdministration implements ProviderAdministrationPort {
     if (!values) throw invalid('Invalid provider configuration');
     const id = providerId(values.id);
     const key = credential(values.key);
-    const native = this.pi.templates.get(id);
+    const native = this.pi.native(id);
     if (key && native && !native.canSetKey) throw invalid('This provider does not accept an API key');
     if (values.create) {
       if (native || [...this.entries.values()].some(({ provider }) => provider.catalog.id === id))
@@ -185,7 +185,7 @@ export class ProviderAdministration implements ProviderAdministrationPort {
     const current = this.entry(values);
     await this.ctx.harnessProfile.remove([current.id], signal, current.version);
     const id = current.catalog.id;
-    if (!this.pi.templates.has(id))
+    if (!this.pi.native(id))
       await this.pi.credentials.remove(
         id,
         signal,
