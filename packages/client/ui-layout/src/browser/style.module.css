@@ -240,6 +240,10 @@
     padding-inline: 6px;
     font-size: var(--font-meta);
   }
+  .tab-select > :is(img, svg) {
+    vertical-align: middle;
+    margin-inline-end: var(--space-1);
+  }
   .tab-close {
     flex: none;
     width: 22px;
