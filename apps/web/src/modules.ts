@@ -98,7 +98,11 @@ export function browserModules(ctx: Context) {
                 if (clientEndpoints !== undefined) {
                   if (!Check(clientEndpointsSchema, clientEndpoints))
                     throw new Error('Invalid Client endpoint requirements');
-                  if (!clientEndpoints.every(({ method, path }) => snapshot.routes.includes(method + ' ' + path)))
+                  if (
+                    !clientEndpoints.every(({ method, path }) =>
+                      snapshot.routes.includes(method + ' ' + path),
+                    )
+                  )
                     return;
                 }
                 return item;
