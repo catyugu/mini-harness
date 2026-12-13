@@ -1,6 +1,6 @@
 {
   "meta": {
-    "@catyugu/mini-harness/skills/setup": {
+    "@catyugu/mini-harness/skills/host": {
       "title": "技能",
       "description": "从用户目录和工作区发现智能体技能。",
       "icon": "skills"

@@ -27,8 +27,8 @@ test('configured scopes share application resource owners', async (t) => {
 
   for (const [name, service] of [
     ['@catyugu/mini-harness/models/pi-adapter', 'harnessPiModels'],
-    ['@catyugu/mini-harness/sessions/setup', 'harnessSessions'],
-    ['@catyugu/mini-harness/workspaces/setup', 'harnessWorkspaces'],
+    ['@catyugu/mini-harness/sessions/host', 'harnessSessions'],
+    ['@catyugu/mini-harness/workspaces/host', 'harnessWorkspaces'],
   ] as const) {
     const slot = expectPresent(root[Context.isolate][service], service + ' application slot');
     const owner = expectPresent(root.reflect.store[slot], service + ' application owner').uid;
@@ -668,7 +668,7 @@ export const apply = (ctx) => {
         ['session:' + parent.id]: {
           isolate: { harnessModels: true, harnessModelSelection: true },
           config: [
-            { id: 'scoped-model-runtime', name: '@catyugu/mini-harness/llm/setup', disabled: false },
+            { id: 'scoped-model-runtime', name: '@catyugu/mini-harness/llm/host', disabled: false },
             { id: 'scoped-models', name: '../../plugins/scoped-models/plugin.js', disabled: false },
           ],
         },
@@ -826,7 +826,7 @@ export function apply(ctx) {
         [`workspace:${workspace}`]: {
           isolate: { harnessTools: true, harnessPrompt: true },
           config: [
-            { id: 'scoped-tools', name: '@catyugu/mini-harness/tools/setup', disabled: false },
+            { id: 'scoped-tools', name: '@catyugu/mini-harness/tools/host', disabled: false },
             { id: 'scoped-prompt', name: '@catyugu/mini-harness/prompt/agent-prompt', disabled: false },
           ],
         },

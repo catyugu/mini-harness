@@ -7,7 +7,7 @@
     ".": "./src/index.ts",
     "./locale/en.json": "./locale/en.json",
     "./locale/zh.json": "./locale/zh.json",
-    "./setup": "./src/server/routes.ts"
+    "./host": "./src/server/routes.ts"
   },
   "dependencies": {
     "@mini-harness/file-access": "workspace:*",

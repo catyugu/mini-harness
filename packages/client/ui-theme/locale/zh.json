@@ -1,6 +1,6 @@
 {
   "meta": {
-    "@catyugu/mini-harness/ui-theme/setup": {
+    "@catyugu/mini-harness/ui-theme/host": {
       "title": "主题",
       "description": "设置应用主题。"
     }

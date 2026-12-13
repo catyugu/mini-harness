@@ -351,15 +351,15 @@ test('a third-party plugin uses tools, models and subprocesses from a Profile wi
     join(directory, 'cordis.patch.yml'),
     `- insert:
     - id: tasks
-      name: '@catyugu/mini-harness/tasks/setup'
+      name: '@catyugu/mini-harness/tasks/host'
     - id: tools
-      name: '@catyugu/mini-harness/tools/setup'
+      name: '@catyugu/mini-harness/tools/host'
     - id: llm
-      name: '@catyugu/mini-harness/llm/setup'
+      name: '@catyugu/mini-harness/llm/host'
     - id: process
-      name: '@catyugu/mini-harness/process/setup'
+      name: '@catyugu/mini-harness/process/host'
     - id: agent
-      name: '@catyugu/mini-harness/agent/setup'
+      name: '@catyugu/mini-harness/agent/host'
     - id: consumer
       name: ./consumer.mjs
 `,

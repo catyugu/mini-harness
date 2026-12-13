@@ -1,6 +1,6 @@
 {
   "meta": {
-    "@catyugu/mini-harness/plugin-data/setup": {
+    "@catyugu/mini-harness/plugin-data/host": {
       "title": "Plugin data",
       "description": "Store plugin-owned state and secrets"
     }

@@ -14,7 +14,7 @@
         manifest: &web-assets '@catyugu/mini-harness/web-app/manifest'
         entry: '@catyugu/mini-harness/ui-renderer'
     - id: theme
-      name: '@catyugu/mini-harness/ui-theme/setup'
+      name: '@catyugu/mini-harness/ui-theme/host'
     - id: layout
       name: '@catyugu/mini-harness/web-app/layout'
       config:
@@ -51,7 +51,7 @@
     - id: ui-files
       name: '@catyugu/mini-harness/client-files/files'
     - id: questions
-      name: '@catyugu/mini-harness/questions/setup'
+      name: '@catyugu/mini-harness/questions/host'
     - id: terminal-web
       name: '@catyugu/mini-harness/terminal/web'
     - id: ui-terminal
@@ -67,9 +67,9 @@
     - id: plugins
       name: '@catyugu/mini-harness/plugins/ui-plugins'
     - id: file-preview
-      name: '@catyugu/mini-harness/file-preview/setup'
+      name: '@catyugu/mini-harness/file-preview/host'
     - id: git-diff
-      name: '@catyugu/mini-harness/git-diff/setup'
+      name: '@catyugu/mini-harness/git-diff/host'
     - id: conversation
       name: '@catyugu/mini-harness/web-app/conversation'
       config:

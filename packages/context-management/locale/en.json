@@ -1,6 +1,6 @@
 {
   "meta": {
-    "@catyugu/mini-harness/context-management/setup": {
+    "@catyugu/mini-harness/context-management/host": {
       "title": "Context Management",
       "description": "Prepare model context, compact history and track conversation usage"
     },

@@ -14,10 +14,10 @@ test(
     const { root, paths } = createFixturePaths('http://127.0.0.1:1/v1');
     const app = await startTestProfile(paths, 'execution-lifetime', [
       { id: 'profile-scopes', name: '@catyugu/mini-harness/scopes/profile-scopes' },
-      { id: 'workspaces', name: '@catyugu/mini-harness/workspaces/setup' },
+      { id: 'workspaces', name: '@catyugu/mini-harness/workspaces/host' },
       { id: 'session-fs', name: '@catyugu/mini-harness/session-fs' },
-      { id: 'sessions', name: '@catyugu/mini-harness/sessions/setup' },
-      { id: 'tasks', name: '@catyugu/mini-harness/tasks/setup' },
+      { id: 'sessions', name: '@catyugu/mini-harness/sessions/host' },
+      { id: 'tasks', name: '@catyugu/mini-harness/tasks/host' },
       { id: 'conversation-runtime', name: '@catyugu/mini-harness/conversation/runtime' },
     ]);
     const { harnessSessions: sessions, harnessTasks: tasks, harnessConversation: execution } = app.ctx;

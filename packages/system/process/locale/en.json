@@ -1,6 +1,6 @@
 {
   "meta": {
-    "@catyugu/mini-harness/process/setup": {
+    "@catyugu/mini-harness/process/host": {
       "title": "Process",
       "description": "Start subprocesses and native terminals with streaming output and cancellation"
     }

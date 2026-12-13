@@ -1,6 +1,6 @@
 {
   "meta": {
-    "@catyugu/mini-harness/terminal/setup": {
+    "@catyugu/mini-harness/terminal/host": {
       "title": "终端",
       "description": "以主机用户权限运行命令和持久交互式终端。",
       "icon": "terminal"
