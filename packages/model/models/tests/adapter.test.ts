@@ -34,7 +34,8 @@ async function fixtureModels(paths: Paths) {
     definition(choice: ModelChoice) {
       const config = ctx.harnessLoader.get('pi')?.fiber?.effectiveConfig as PiConfig;
       const pi = new PiModels(PiCredentials.for(ctx.harnessCredentials));
-      return pi.create(config.providers[choice.provider] ?? { id: choice.provider })
+      return pi
+        .create(config.providers[choice.provider] ?? { id: choice.provider })
         .models.find(({ id }) => id === choice.id);
     },
     saveProvider(input: Record<string, unknown>) {

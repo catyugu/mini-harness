@@ -554,9 +554,7 @@ async function checkPackage() {
     const headlessPatch = join(headlessHome, 'models.yml');
     await writeFile(
       headlessPatch,
-      stringify([
-        { id: 'pi', config: { providers: { [providerId]: modelConfig } } },
-      ]),
+      stringify([{ id: 'pi', config: { providers: { [providerId]: modelConfig } } }]),
     );
     const headless = await cliWithHome(
       headlessHome,
