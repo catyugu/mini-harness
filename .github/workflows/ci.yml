@@ -63,6 +63,11 @@ jobs:
       # The pinned official image contains Chromium Headless Shell and system dependencies.
       - name: Build with strict TypeScript
         run: pnpm run build
+      - name: One-time PR 210 module distribution measurements
+        run: |
+          echo "H MEASUREMENT $(git rev-parse HEAD)"
+          node scripts/measure-plugin-parity.mjs
+          pnpm exec playwright test startup-metrics.spec.ts --workers=1
       - name: Run Playwright tests
         run: pnpm run test:playwright
       - uses: actions/upload-artifact@v4

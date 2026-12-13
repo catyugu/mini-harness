@@ -253,6 +253,7 @@ async function checkPackage() {
       assert.doesNotMatch(JSON.stringify(manifest[section] ?? {}), /@mini-harness\/|workspace:\*/);
     const publicExports: Record<string, string | Record<string, string>> = manifest.exports;
     assert.equal(publicExports['./profiles/*'], './profiles/*');
+    assert.equal(publicExports['./web-app/manifest'], undefined);
     assert.equal(manifest.bin['mini-harness'], './bin/mini-harness.js');
     assert.equal(manifest.private, undefined);
     for (const tool of ['vite', 'typescript']) assert.equal(manifest.dependencies[tool], undefined);
@@ -522,7 +523,7 @@ async function checkPackage() {
       }
     `,
     );
-    await writeFile(join(providerDirectory, 'shared.css'), '.shared-fixture { color: rgb(1, 2, 3); }');
+    await writeFile(join(providerDirectory, 'shared.css'), '.shared-fixture { color: rgb(3, 2, 1); }');
     await writeFile(
       join(providerDirectory, 'web.ts'),
       `
@@ -539,6 +540,10 @@ async function checkPackage() {
       { cwd: providerDirectory },
     );
     await bundleClient(providerDirectory, { library: './library.ts', web: './web.ts' });
+    const firstBuild = await readFile(join(providerDirectory, 'web-output/manifest.json'), 'utf8');
+    await writeFile(join(providerDirectory, 'shared.css'), '.shared-fixture { color: rgb(1, 2, 3); }');
+    await bundleClient(providerDirectory, { library: './library.ts', web: './web.ts' });
+    assert.notEqual(await readFile(join(providerDirectory, 'web-output/manifest.json'), 'utf8'), firstBuild);
     await rename(join(providerDirectory, 'web-output'), join(providerDirectory, 'published-assets'));
     await rename(join(providerDirectory, 'types'), join(providerDirectory, 'declarations'));
     await writeFile(

@@ -218,6 +218,8 @@ test('explicit browser module declarations never import browser code in Node and
           '.': './paired.mjs',
           './frontend/web': './web-output/paired.mjs',
           './standalone': './standalone.mjs',
+          './dependent': './dependent.mjs',
+          './locale/en.json': './locale.json',
           './standalone/frontend/web': './web-output/standalone.mjs',
           './invalid': './server.mjs',
           './invalid/frontend/web': './web-output/missing.mjs',
@@ -231,6 +233,20 @@ test('explicit browser module declarations never import browser code in Node and
       "export const metadata = { browser: 'asset-fixture/invalid/frontend/web' }; export function apply() {}",
     );
     writeFileSync(join(plugin, 'unrelated.mjs'), 'export function apply() {}');
+    writeFileSync(join(plugin, 'dependent.mjs'), "export const metadata = { browser: 'frontend-dependency/frontend/web' }; export function apply() {}");
+    writeFileSync(join(plugin, 'locale.json'), JSON.stringify({ meta: { 'asset-fixture': { title: 'Asset fixture' } } }));
+    for (const [environment, origin] of [[profile, 'profile'], [plugin, 'nested']] as const) {
+      const directory = join(environment, 'node_modules', 'frontend-dependency');
+      mkdirSync(directory, { recursive: true });
+      writeFileSync(join(directory, 'package.json'), JSON.stringify({
+        name: 'frontend-dependency', type: 'module', exports: { './frontend/web': './web.js' },
+      }));
+      writeFileSync(join(directory, 'web.js'), `export const origin = '${origin}'; export function apply() {}`);
+      writeFileSync(join(directory, 'manifest.json'), JSON.stringify({ web: { file: 'web.js', isEntry: true } }));
+    }
+    writeFileSync(join(paths.home, 'cordis.patch.yml'), JSON.stringify([
+      { insert: [{ id: 'home-fixture', name: 'asset-fixture', disabled: true }] },
+    ]));
     writeFileSync(join(plugin, 'local.json'), JSON.stringify({ private: true }));
     writeFileSync(join(output, 'paired.mjs'), 'export function apply() {}');
     writeFileSync(
@@ -252,10 +268,12 @@ test('explicit browser module declarations never import browser code in Node and
       file,
       JSON.stringify([
         ...parse(readFileSync(file, 'utf8')),
+        { id: 'layout', config: { module: 'frontend-dependency/frontend/web' } },
         {
           insert: [
             { id: 'standalone', name: 'asset-fixture/standalone' },
             { id: 'paired', name: 'asset-fixture' },
+            { id: 'dependent', name: 'asset-fixture/dependent' },
             { id: 'invalid-assets', name: 'asset-fixture/invalid' },
             { id: 'metadata-free', name: './metadata-free.mjs' },
             { id: 'unrelated', name: 'asset-fixture/unrelated' },
@@ -267,6 +285,15 @@ test('explicit browser module declarations never import browser code in Node and
   });
   const { body: published }: { body: BrowserBootstrap } = await request('/bootstrap');
   assert.ok(app.runtime.loader.get('invalid-assets')?.active);
+  const nested = published.ui.find(({ id }) => id === 'dependent');
+  const selected = published.ui.find(({ id }) => id === 'layout');
+  assert.ok(nested && selected);
+  assert.notEqual(nested.browser, selected.browser);
+  assert.match(await (await fetch(base + nested.browser)).text(), /origin = 'nested'/);
+  assert.match(await (await fetch(base + selected.browser)).text(), /origin = 'profile'/);
+  const catalog = (await request('/plugins')).body.find(({ id }: { id: string }) => id === 'home-fixture');
+  assert.equal(catalog?.title, 'Asset fixture');
+  assert.equal(catalog?.state, 'disabled');
   assert.ok(app.runtime.loader.get('metadata-free')?.active);
   assert.equal(published.errors?.['metadata-free'], undefined);
   assert.ok(app.runtime.loader.get('unrelated')?.active);
@@ -287,6 +314,7 @@ test('explicit browser module declarations never import browser code in Node and
     if (entry.styles?.[0]) assert.equal((await fetch(base + entry.styles[0])).status, 200);
     assert.equal((await fetch(new URL('../local.json', base + entry.browser))).status, 404);
     assert.equal((await fetch(new URL('./private.json', base + entry.browser))).status, 404);
+    assert.equal((await fetch(new URL('./manifest.json', base + entry.browser))).status, 404);
   }
   const paired = published.ui.find(({ id }) => id === 'paired')!;
   const externalRoot = join(paths.home, 'profiles', 'web', 'node_modules', 'asset-fixture');
