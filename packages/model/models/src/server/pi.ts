@@ -29,7 +29,7 @@ export default {
   async apply(ctx, config) {
     const pi = new PiModels(PiCredentials.for(ctx.harnessCredentials));
     const collection = new ProviderCollection(ctx, pi);
-    ctx.effect(() => () => collection.close());
+    ctx.effect(() => () => pi.credentials.close());
     await collection.update(config);
     ctx.on('internal/update', (next: PiConfig) => collection.update(next));
     if (!scopeOf(ctx)) ctx.provide('harnessProviderAdministration', collection);

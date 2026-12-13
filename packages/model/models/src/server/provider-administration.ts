@@ -4,7 +4,6 @@ import { DomainError } from '@mini-harness/platform/errors';
 import { entryAddress, scopeOf } from '@mini-harness/scopes';
 import type { Context } from '@mini-harness/cordis';
 import { isJsExpr } from '@mini-harness/cordis-loader';
-import type { ProviderAdministrationPort } from './provider-api.ts';
 import type { PiModels } from './pi-adapter.ts';
 import { definition, providerDetails, Provider } from './provider.ts';
 import {
@@ -19,7 +18,7 @@ import {
 } from './provider-settings.ts';
 import { discover, protocolOptions } from './protocols.ts';
 
-type Generation = { provider: Provider; withdraw: () => void };
+type Generation = { provider: Provider; dispose: () => Promise<void> };
 const pluginName = '@catyugu/mini-harness/models/pi';
 
 function rawProviders(raw: unknown, editable = true) {
@@ -39,7 +38,7 @@ function version(value: unknown) {
 }
 
 /** Provider generations belong to this activation; only changed contributions are withdrawn. */
-export class ProviderCollection implements ProviderAdministrationPort {
+export class ProviderCollection {
   private readonly generations = new Map<string, Generation>();
 
   constructor(
@@ -70,47 +69,36 @@ export class ProviderCollection implements ProviderAdministrationPort {
       if (next.enabled === false) return [];
       return [{ id, next, catalog, adapter: this.pi.adapter(catalog) }];
     });
-    const staged = changed.map(({ id, next, catalog, adapter }) => ({
-      id,
-      adapter,
-      provider: new Provider(
-        catalog,
-        next,
-        this.pi.credentials,
-        () => {
-          void this.ctx
-            .parallel('models/source-changed', 'auth')
-            .catch((error) => this.ctx.logger.warn(String(error)));
-        },
-        (error) => this.ctx.logger.warn(String(error)),
-      ),
-    }));
     const closing: Promise<void>[] = [];
     for (const [id, generation] of this.generations) {
       const next = desired.get(id);
       if (next && isDeepStrictEqual(next, generation.provider.config)) continue;
-      generation.withdraw();
-      closing.push(generation.provider.close());
+      closing.push(generation.dispose());
       this.generations.delete(id);
     }
-    for (const { id, provider, adapter } of staged) {
-      const withdraw = this.ctx.harnessModels.register(provider, adapter, -1);
-      this.generations.set(id, { provider, withdraw });
+    for (const { id, next, catalog, adapter } of changed) {
+      const provider = new Provider(
+        catalog,
+        next,
+        this.pi.credentials,
+        () => {
+          void this.ctx.parallel('models/source-changed', 'auth').catch((error) =>
+            this.ctx.logger.warn(String(error)),
+          );
+        },
+        (error) => this.ctx.logger.warn(String(error)),
+      );
+      const dispose = this.ctx.effect(() => [
+        () => provider.close(),
+        this.ctx.harnessModels.register(provider, adapter, -1),
+      ]);
+      this.generations.set(id, { provider, dispose });
     }
     await Promise.all(closing);
   }
 
-  async close() {
-    const generations = [...this.generations.values()];
-    this.generations.clear();
-    for (const generation of generations) generation.withdraw();
-    await Promise.all(generations.map(({ provider }) => provider.close()));
-    await this.pi.credentials.close();
-  }
-
   async available() {
     await Promise.all([...this.generations.values()].map(({ provider }) => provider.available()));
-    return [...this.generations.values()].flatMap(({ provider }) => provider.list());
   }
 
   protocols() {
@@ -253,11 +241,15 @@ export class ProviderCollection implements ProviderAdministrationPort {
       if (stored?.type === 'api_key' && stored.key && (sameConnection || !this.pi.native(provider.id)))
         key = stored.key;
       else if (sameConnection)
-        key =
-          (provider.discoveryKey
-            ? await provider.discoveryKey(stored, signal)
-            : await this.pi.credentials.key(provider)) ?? '';
+        key = (await provider.discoveryKey(stored, signal)) ?? '';
     }
     return discover({ api, baseUrl }, key, signal);
+  }
+}
+
+declare module '@mini-harness/cordis' {
+  interface Context {
+    harnessProviderAdministration: Pick<ProviderCollection,
+      'available' | 'protocols' | 'providers' | 'defaultModels' | 'saveProvider' | 'removeProvider' | 'discoverModels'>;
   }
 }

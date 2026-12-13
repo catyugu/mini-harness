@@ -2,9 +2,11 @@ import {
   createModels,
   createProvider,
   defaultProviderAuthContext,
+  envApiKeyAuth,
   isContextOverflow,
   lazyApi,
   type Api,
+  type Credential,
   type AssistantMessage,
   type Message,
   type Model,
@@ -18,11 +20,24 @@ import type {
   NativeAssistantMessage,
   NativeMessage,
 } from '@mini-harness/llm';
-import type { CatalogProvider } from './provider-api.ts';
-import { invalid, resolveModel, type ProviderConfig } from './provider-settings.ts';
+import { invalid, resolveModel, type ProviderConfig, type ProviderConnection } from './provider-settings.ts';
 import type { PiCredentials } from './credentials.ts';
 
 import { protocols } from './protocols.ts';
+
+export type CatalogModel = Model<Api>;
+export interface CatalogProvider extends ProviderConnection {
+  id: string;
+  name: string;
+  canSetKey: boolean;
+  models: readonly CatalogModel[];
+  apiKeyEnv?: string;
+  headers?: Record<string, string | null>;
+  /** Must settle on abort, including the provider's authentication deadline. */
+  authStatus?(signal: AbortSignal): Promise<boolean>;
+  endpointOverride?: string;
+  discoveryKey(credential: Credential | undefined, signal: AbortSignal): Promise<string | undefined>;
+}
 
 /** Native catalog and protocol execution; active providers belong to the Pi plugin. */
 export class PiModels {
@@ -76,10 +91,17 @@ export class PiModels {
     const native = this.native(id);
     if ('api' in config) {
       if (native) throw invalid('A native provider cannot replace its protocol: ' + id);
+      const auth = envApiKeyAuth(id + ' API key', config.apiKeyEnv ? [config.apiKeyEnv] : []);
+      const ctx = this.authContext();
       return {
         ...config,
         canSetKey: true,
         models: config.models.map((model) => resolveModel(model, config)),
+        async discoveryKey(credential, signal) {
+          if (credential?.type === 'oauth') return;
+          const result = await auth.resolve({ ctx, ...(credential ? { credential } : {}), signal });
+          return result?.auth.apiKey;
+        },
       };
     }
     if (!native) throw invalid('Unknown native provider: ' + id);
@@ -112,42 +134,35 @@ export class PiLlm implements LlmAdapter {
     private readonly provider: CatalogProvider,
   ) {
     const native = pi.builtin.getProvider(provider.id);
-    if (native && provider.endpointOverride) {
-      const baseUrl = provider.endpointOverride;
-      const runtime = createModels({ credentials: pi.credentials.store, authContext: pi.authContext() });
-      runtime.setProvider({
+    if (native && !provider.endpointOverride) {
+      this.runtime = pi.builtin;
+      return;
+    }
+    this.runtime = createModels({ credentials: pi.credentials.store, authContext: pi.authContext() });
+    if (native) {
+      const baseUrl = provider.endpointOverride!;
+      this.runtime.setProvider({
         ...native,
         baseUrl,
         streamSimple: (model, context, options) =>
           native.streamSimple({ ...model, baseUrl }, context, options),
       });
-      this.runtime = runtime;
-    } else if (native) {
-      this.runtime = pi.builtin;
     } else {
       const load = protocols.get(provider.api)?.load;
       if (!load) throw new Error('Model is unavailable through the Pi adapter');
-      const runtime = createModels();
-      runtime.setProvider(
+      this.runtime.setProvider(
         createProvider({
           id: provider.id,
           name: provider.name,
           baseUrl: provider.baseUrl,
           ...(provider.headers ? { headers: provider.headers } : {}),
-          models: [...provider.models],
+          models: provider.models,
           api: lazyApi(load),
           auth: {
-            apiKey: {
-              name: provider.id + ' API key',
-              async resolve() {
-                const key = await pi.credentials.key(provider);
-                return key ? { auth: { apiKey: key } } : undefined;
-              },
-            },
+            apiKey: envApiKeyAuth(provider.id + ' API key', provider.apiKeyEnv ? [provider.apiKeyEnv] : []),
           },
         }),
       );
-      this.runtime = runtime;
     }
   }
 

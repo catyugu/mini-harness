@@ -2,7 +2,7 @@ import { getSupportedThinkingLevels } from '@earendil-works/pi-ai';
 import type { ModelSource } from '@mini-harness/llm';
 import type { ModelChoice } from '@mini-harness/llm';
 import type { ProviderInfo, ProviderModelDefinition } from '../index.ts';
-import type { CatalogModel, CatalogProvider } from './provider-api.ts';
+import type { CatalogModel, CatalogProvider } from './pi-adapter.ts';
 import type { ProviderConfig } from './provider-settings.ts';
 import { credentialPrefix, type PiCredentials } from './credentials.ts';
 
@@ -34,8 +34,8 @@ export class Provider implements ModelSource {
       try {
         const stored = this.credentials.stored(this.catalog.id);
         this.configured = Boolean(
-          (stored?.type === 'api_key' ? stored.key : undefined) ??
-            (this.catalog.apiKeyEnv ? this.credentials.document.resolve(this.catalog.apiKeyEnv) : undefined),
+          stored?.type !== 'oauth' &&
+            (stored?.key || (this.catalog.apiKeyEnv && this.credentials.document.resolve(this.catalog.apiKeyEnv))),
         );
       } catch (error) {
         this.configured = false;
