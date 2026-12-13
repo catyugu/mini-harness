@@ -8,7 +8,8 @@ import { ProviderEditor } from './provider-editor.tsx';
 
 const removable = (provider: ProviderInfo) =>
   provider.custom || provider.storedCredential || provider.endpointCustomized || provider.modelsCustomized;
-const listed = (provider: ProviderInfo) => provider.custom || (provider.enabled && (provider.configured || removable(provider)));
+const listed = (provider: ProviderInfo) =>
+  provider.custom || (provider.enabled && (provider.configured || removable(provider)));
 
 function providerStatus(provider: ProviderInfo, t: TranslateNS<'providers'>) {
   if (!provider.enabled) return t('disabled');
