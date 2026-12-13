@@ -11,8 +11,7 @@ export async function bootProfile(name: string, paths: Paths, launch: LaunchOpti
   const resolveProfileModule = (name: string, conditions?: readonly string[]) =>
     resolveModule(name, file, conditions);
   const loader = new EntryTree(ctx, async ({ name, source }) => {
-    const url =
-      name.startsWith('.') && source ? resolveModule(name, source) : resolveProfileModule(name);
+    const url = name.startsWith('.') && source ? resolveModule(name, source) : resolveProfileModule(name);
     const namespace = await import(url);
     return {
       url,
