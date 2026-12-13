@@ -163,7 +163,8 @@ export async function buildWeb(workspace: ReturnType<typeof workspacePackages>, 
         outDir: resolve('dist', root),
         rollupOptions: {
           output: {
-            entryFileNames: ({ name }: { name: string }) => name.replaceAll('@', '').replaceAll('/', '-') + '.js',
+            entryFileNames: ({ name }: { name: string }) =>
+              name.replaceAll('@', '').replaceAll('/', '-') + '.js',
             onlyExplicitManualChunks: true,
             manualChunks(id: string) {
               if (id.replaceAll('\\', '/').startsWith(primitives + '/')) return 'ui-primitives';
