@@ -8,7 +8,7 @@ import type { ToolDefinition } from '@catyugu/mini-harness/tools';
 export const Config = defineConfig(ConfigSchema);
 
 export const metadata = {
-  browser: 'mini-harness-example-conversation-policy/client',
+  browser: './browser/web.js',
   title: 'Example conversation policy',
   description: 'A model-context contribution and a replaceable tool policy',
 };

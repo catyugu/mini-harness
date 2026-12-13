@@ -116,4 +116,4 @@ export function apply(ctx: Context) {
   });
 }
 
-export const metadata = { browser: 'mini-harness-task-notes/client' };
+export const metadata = { browser: './browser/web.js' };

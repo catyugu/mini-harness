@@ -1,3 +1,3 @@
-export const metadata = { browser: 'mini-harness-example-workbench/client' };
+export const metadata = { browser: './browser/web.js' };
 
 export function apply() {}

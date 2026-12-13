@@ -8,4 +8,4 @@ export function apply(ctx: Context, config: { replaceComposer: boolean }) {
   ctx.harnessRoutes.register(statusEndpoint(id), () => ({ replaceComposer: config.replaceComposer }));
 }
 
-export const metadata = { browser: 'mini-harness-example-browser-panel/client' };
+export const metadata = { browser: './browser/web.js' };
