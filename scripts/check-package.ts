@@ -524,7 +524,7 @@ export function apply(ctx, config) {
         },
       ]),
     );
-    const terminal = await cliWithHome(
+    const terminalResult = await cliWithHome(
       headlessHome,
       'terminal-fixture',
       '--patch',
@@ -535,7 +535,7 @@ export function apply(ctx, config) {
       'Installed independent application',
       '--version',
     );
-    assert.equal(terminal.stdout, 'External: Mock response\n');
+    assert.equal(terminalResult.stdout, 'External: Mock response\n');
     await assert.rejects(access(join(headlessHome, 'instance-credential.json')), { code: 'ENOENT' });
 
     const pluginPack = parseNpmPackResult(
