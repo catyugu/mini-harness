@@ -119,6 +119,10 @@ export function webServer(
     const id = owner.entry?.options.id;
     if (queued || loader.reconciling || id === undefined) return;
     if (!ctx.harnessProfile.entries().some((entry) => entry.id === id)) return;
+    scheduleRefresh();
+  }
+  function scheduleRefresh() {
+    if (queued) return;
     queued = true;
     queueMicrotask(() => {
       queued = false;
@@ -127,9 +131,7 @@ export function webServer(
   }
   changes.register('plugins');
   ctx.on('internal/status', refreshAfterStatus, { global: true });
-  ctx.on('transport/services-changed', () => {
-    queueMicrotask(() => refresh());
-  });
+  ctx.on('transport/services-changed', scheduleRefresh);
   ctx.on('loader/settled', () => refresh(true));
   routes.register(
     bootstrapEndpoint,

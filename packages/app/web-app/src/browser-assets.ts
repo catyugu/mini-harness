@@ -243,7 +243,6 @@ export function browserPublication(ctx: Context, build: ReturnType<typeof browse
   const { home } = ctx.harnessState.paths;
   const { patches } = ctx.harnessLaunch;
   for (const { id, parentId, runtime, declaration } of ctx.harnessProfile.entries()) {
-    const entry = ctx.harnessLoader.get(id);
     try {
       if (runtime === 'web') {
         if (declaration.disabled || (parentId !== undefined && !ctx.harnessLoader.get(parentId)?.active))
@@ -253,6 +252,7 @@ export function browserPublication(ctx: Context, build: ReturnType<typeof browse
         publish(id, module, parent, declaration.config);
         continue;
       }
+      const entry = ctx.harnessLoader.get(id);
       if (!entry?.active || !entry.module) continue;
       const schema = entry.module.plugin.Config;
       const jsonSchema = schema && 'jsonSchema' in schema ? schema.jsonSchema : undefined;
