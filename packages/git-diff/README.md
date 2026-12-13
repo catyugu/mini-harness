@@ -4,9 +4,9 @@ Provides read-only Git status and diff inspection at a registered workspace's re
 
 ## Activation and use
 
-The [web Profile](../../profiles/web.yml) enables `@catyugu/mini-harness/git-diff/setup` as `git-diff`. Open the workspace panel and choose **Git changes**, then select a file to open its diff tab. The plugin has no configuration schema; its public Endpoint contracts are exported by `@catyugu/mini-harness/git-diff`. It can be disabled independently of file browsing and previews.
+The [web Profile](../../profiles/web.patch.yml) enables `@catyugu/mini-harness/git-diff/host` as `git-diff`. Open the workspace panel and choose **Git changes**, then select a file to open its diff tab. The plugin has no configuration schema; its public Endpoint contracts are exported by `@catyugu/mini-harness/git-diff`. It can be disabled independently of file browsing and previews.
 
-The [manifest](src/server/host.ts) requires Routes, Workspaces, Profile Scopes and File Access on the server. The browser requires `miniTabs` and `miniProjections`. A local `git` executable must be available.
+The [Host entry](src/server/host.ts) requires Routes, Workspaces, Profile Scopes and File Access on the server. The browser requires `miniTabs` and `miniProjections`. A local `git` executable must be available.
 
 ## Inspection contract
 
