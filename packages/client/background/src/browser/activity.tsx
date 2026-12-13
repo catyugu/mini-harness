@@ -291,8 +291,7 @@ export function setup(ctx: Context) {
           keyedHooks: { data: resources.source },
           readOutput: (id: string, work: string, after: number, signal: AbortSignal) =>
             remote.output({ id, work, after }, signal),
-          cancelTask: (id: string, work: string, signal: AbortSignal) =>
-            remote.cancel({ id, work }, signal),
+          cancelTask: (id: string, work: string, signal: AbortSignal) => remote.cancel({ id, work }, signal),
           report,
         }),
         locale: 'background',

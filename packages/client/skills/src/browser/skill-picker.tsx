@@ -15,9 +15,7 @@ export const setup = (ctx: Context) => {
       key: ({ workspaceId, sessionId }: { workspaceId: string; sessionId: string | undefined }) =>
         JSON.stringify([workspaceId, sessionId]),
       load: ({ workspaceId, sessionId }, signal) =>
-        remote.list({ id: workspaceId, ...(sessionId ? { sessionId } : {}) },
-          signal,
-        ),
+        remote.list({ id: workspaceId, ...(sessionId ? { sessionId } : {}) }, signal),
     },
     ctx.fiber,
     (error) => ctx.logger.error(error),

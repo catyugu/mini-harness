@@ -60,8 +60,10 @@ export const backgroundEndpoints = {
     output: Type.Object({ cancelled: Type.Boolean() }),
   }),
 };
-export const backgroundRemote = defineRemoteService('@catyugu/mini-harness/background:1', backgroundEndpoints);
-
+export const backgroundRemote = defineRemoteService(
+  '@catyugu/mini-harness/background:1',
+  backgroundEndpoints,
+);
 
 export type Work = Omit<Static<typeof WorkSchema>, 'progress'> & { progress?: ToolUpdate };
 export type WorkOutput = Static<typeof WorkOutputSchema>;

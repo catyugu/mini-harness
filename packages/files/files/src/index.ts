@@ -20,7 +20,6 @@ export const fileEndpoints = {
 };
 export const filesRemote = defineRemoteService('@catyugu/mini-harness/files:1', fileEndpoints);
 
-
 export interface DirectoryScope {
   workspaceId: string;
   sessionId?: string;

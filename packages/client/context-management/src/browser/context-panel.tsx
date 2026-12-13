@@ -424,7 +424,15 @@ export function setup(ctx: Context) {
     ),
   );
   ctx.inject(
-    [contextRemote.key, 'miniSessions', 'miniModels', 'miniProjections', 'miniSelection', 'miniComposer', 'miniConfig'],
+    [
+      contextRemote.key,
+      'miniSessions',
+      'miniModels',
+      'miniProjections',
+      'miniSelection',
+      'miniComposer',
+      'miniConfig',
+    ],
     (stats) => {
       const config = stats.miniConfig.resolve('context-management');
       mountStats(stats, () => {

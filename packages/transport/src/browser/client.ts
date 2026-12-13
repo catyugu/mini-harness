@@ -74,7 +74,12 @@ export function wait(ms: number, signal: AbortSignal) {
   });
 }
 
-async function request<E extends Endpoint>(contract: E, input: InputOf<E>, signal?: AbortSignal, provider?: string) {
+async function request<E extends Endpoint>(
+  contract: E,
+  input: InputOf<E>,
+  signal?: AbortSignal,
+  provider?: string,
+) {
   const { path, body } = endpointUrl(contract, input);
   return api(path.slice(4), {
     method: contract.method,
@@ -122,13 +127,19 @@ export type RemoteService<E extends RemoteEndpoints> = {
 };
 
 /** Bind the locally imported contract to the injected provider and caller activation. */
-export function remoteService<E extends RemoteEndpoints>(ctx: Context, contract: RemoteContract<E>): RemoteService<E> {
+export function remoteService<E extends RemoteEndpoints>(
+  ctx: Context,
+  contract: RemoteContract<E>,
+): RemoteService<E> {
   const lease = ctx[contract.key];
   const lifetime = AbortSignal.any([ctx.fiber.signal, lease.signal]);
-  return Object.fromEntries(Object.entries(contract.endpoints).map(([name, endpoint]) => [
-    name, (input: InputOf<typeof endpoint>, signal?: AbortSignal) =>
-      call(endpoint, input, signal ? AbortSignal.any([lifetime, signal]) : lifetime, lease.provider),
-  ])) as RemoteService<E>;
+  return Object.fromEntries(
+    Object.entries(contract.endpoints).map(([name, endpoint]) => [
+      name,
+      (input: InputOf<typeof endpoint>, signal?: AbortSignal) =>
+        call(endpoint, input, signal ? AbortSignal.any([lifetime, signal]) : lifetime, lease.provider),
+    ]),
+  ) as RemoteService<E>;
 }
 
 /** Reconcile a derived projection using ordinary Cordis provider Fibers. */
@@ -147,7 +158,9 @@ export function remoteServices(ctx: Context) {
       if (active.has(key)) continue;
       const fiber = ctx.plugin({
         provide: [key],
-        apply(owner) { owner.provide(key, { provider, signal: owner.fiber.signal }); },
+        apply(owner) {
+          owner.provide(key, { provider, signal: owner.fiber.signal });
+        },
       });
       active.set(key, { provider, fiber });
       await fiber;

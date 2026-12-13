@@ -56,6 +56,5 @@ export const terminalEndpoints = {
 };
 export const terminalRemote = defineRemoteService('@catyugu/mini-harness/terminal:1', terminalEndpoints);
 
-
 /** Interpreter discovery result shown in Settings. */
 export type ShellInfo = OutputOf<typeof terminalEndpoints.dialects>[number];

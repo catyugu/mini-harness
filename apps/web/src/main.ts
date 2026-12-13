@@ -84,11 +84,17 @@ async function boot() {
     await refresh();
     ctx.miniProjections.register('plugins', { sync: refresh });
     void ctx.fiber
-      .run((signal) => observeChanges(signal, (event) => projections.dispatch(event), () => {
-        connection++;
-        latest = undefined;
-        return modules.disconnect();
-      }))
+      .run((signal) =>
+        observeChanges(
+          signal,
+          (event) => projections.dispatch(event),
+          () => {
+            connection++;
+            latest = undefined;
+            return modules.disconnect();
+          },
+        ),
+      )
       .catch((error) => {
         if (signal.aborted) return;
         if (error instanceof AuthenticationError) showAuthenticationError(error, ctx);

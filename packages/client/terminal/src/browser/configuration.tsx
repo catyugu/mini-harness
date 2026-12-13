@@ -28,7 +28,8 @@ function registerConfiguration(ctx: Context) {
     status = value;
     notifications.notify();
   };
-  void remote.dialects({})
+  void remote
+    .dialects({})
     .then((shells) => publish({ shells }))
     .catch((error: unknown) => {
       if (!ctx.fiber.signal.aborted) publish({ error });
@@ -140,4 +141,7 @@ function registerConfiguration(ctx: Context) {
     ),
   );
 }
-export default { inject: [terminalRemote.key, 'miniSlots', 'miniConfig', 'locale'], apply: registerConfiguration };
+export default {
+  inject: [terminalRemote.key, 'miniSlots', 'miniConfig', 'locale'],
+  apply: registerConfiguration,
+};

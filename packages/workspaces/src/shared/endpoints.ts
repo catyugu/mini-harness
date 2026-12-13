@@ -51,4 +51,3 @@ export const workspaceEndpoints = {
   }),
 };
 export const workspaceRemote = defineRemoteService('@catyugu/mini-harness/workspaces:1', workspaceEndpoints);
-

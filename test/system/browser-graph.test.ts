@@ -49,7 +49,9 @@ test('the composed browser graph serves its runtime dependencies and excludes se
   assert.deepEqual(snapshot.settings['sending-mode']?.config, { messageMode: 'interrupt' });
   const files = mounted.get('ui-files');
   assert.ok(files);
-  const filesService = snapshot.services.find(({ key }) => key.startsWith('remote:@catyugu/mini-harness/files:1:'));
+  const filesService = snapshot.services.find(({ key }) =>
+    key.startsWith('remote:@catyugu/mini-harness/files:1:'),
+  );
   assert.ok(filesService);
   const filesProvider = app.runtime.loader.get('files')?.fiber;
   assert.ok(filesProvider);
@@ -58,7 +60,10 @@ test('the composed browser graph serves its runtime dependencies and excludes se
   await app.runtime.configuration.update([{ id: 'ui-files', disabled: true }]);
   assert.equal(app.runtime.loader.get('files-web')?.fiber, filesApi);
   const { body: independentFiles }: { body: BrowserBootstrap } = await request('/bootstrap');
-  assert.deepEqual(independentFiles.services.find(({ key }) => key === filesService.key), filesService);
+  assert.deepEqual(
+    independentFiles.services.find(({ key }) => key === filesService.key),
+    filesService,
+  );
   assert.ok(!(await request('/bootstrap')).body.ui.some(({ id }: { id: string }) => id === 'ui-files'));
   // Compose an independently selected built-in contribution without changing the shipping build.
   await app.runtime.configuration.update([

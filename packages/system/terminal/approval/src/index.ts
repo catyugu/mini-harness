@@ -99,5 +99,4 @@ export const approvalEndpoints = {
 };
 export const approvalRemote = defineRemoteService('@catyugu/mini-harness/approval:1', approvalEndpoints);
 
-
 export type PendingApproval = OutputOf<typeof approvalEndpoints.list>[number];

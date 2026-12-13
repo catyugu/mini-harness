@@ -5,7 +5,12 @@ import type { RemoteService } from '@mini-harness/transport/client';
 import { createNotifier, type Observable } from '@mini-harness/ui-runtime';
 import type { ResourceProvider, ResourceSnapshot } from '@mini-harness/ui-runtime';
 
-export async function readDirectory(files: RemoteService<typeof filesRemote.endpoints>, scope: DirectoryScope, path: string, signal: AbortSignal) {
+export async function readDirectory(
+  files: RemoteService<typeof filesRemote.endpoints>,
+  scope: DirectoryScope,
+  path: string,
+  signal: AbortSignal,
+) {
   const entries = await files.tree(
     {
       id: scope.workspaceId,

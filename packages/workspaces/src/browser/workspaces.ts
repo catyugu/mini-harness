@@ -35,4 +35,8 @@ const setup = async (ctx: Context) => {
   ctx.provide('miniWorkspaces', workspaces);
 };
 
-export default { inject: [workspaceRemote.key, 'miniProjections'], provide: ['miniWorkspaces'], apply: setup };
+export default {
+  inject: [workspaceRemote.key, 'miniProjections'],
+  provide: ['miniWorkspaces'],
+  apply: setup,
+};

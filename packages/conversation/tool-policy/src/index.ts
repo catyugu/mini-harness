@@ -39,5 +39,7 @@ export const permissionEndpoints = {
     output: EffectivePermissionSchema,
   }),
 };
-export const permissionRemote = defineRemoteService('@catyugu/mini-harness/tool-policy:1', permissionEndpoints);
-
+export const permissionRemote = defineRemoteService(
+  '@catyugu/mini-harness/tool-policy:1',
+  permissionEndpoints,
+);

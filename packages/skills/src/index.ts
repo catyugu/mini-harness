@@ -9,7 +9,6 @@ export const skillEndpoints = {
 };
 export const skillsRemote = defineRemoteService('@catyugu/mini-harness/skills:1', skillEndpoints);
 
-
 export interface Skills {
   list(cwd: string): Promise<OutputOf<typeof skillEndpoints.list>>;
 }
