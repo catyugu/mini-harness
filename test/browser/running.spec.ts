@@ -592,7 +592,9 @@ test('terminal indicators acknowledge visible results, persist receipts, and ign
       'Working on Fail unseen',
     );
     await expect(page.getByText('Provider checking result', { exact: true })).toBeVisible();
-    const failedTurn = page.locator('[data-message-row=assistant]').filter({ hasText: 'Working on Fail unseen' });
+    const failedTurn = page
+      .locator('[data-message-row=assistant]')
+      .filter({ hasText: 'Working on Fail unseen' });
     await expect(failedTurn.getByRole('group')).toHaveCount(0);
     await page.getByRole('button', { name: 'New conversation', exact: true }).click();
     finish();
