@@ -8,7 +8,7 @@ import { access, cp, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'n
 import { createServer } from 'node:net';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { parse, stringify } from 'yaml';
 import type { ProfileEntry } from '@mini-harness/cordis-include/profile';
@@ -40,7 +40,7 @@ const npm = (args: string[], options = {}) =>
   execFile(process.execPath, [npmPath, ...args], { timeout: 120000, ...options });
 
 async function bundleClient(directory: string, entryPoints: string[]) {
-  await build({
+  const { metafile } = await build({
     absWorkingDir: directory,
     entryPoints,
     outdir: 'browser',
@@ -51,7 +51,16 @@ async function bundleClient(directory: string, entryPoints: string[]) {
     splitting: true,
     packages: 'external',
     jsx: 'automatic',
+    metafile: true,
   });
+  const entry = Object.entries(metafile.outputs).find(([, output]) => output.entryPoint === 'web.tsx');
+  if (!entry) throw new Error('Missing browser entry');
+  const [file, { cssBundle }] = entry;
+  const resource = (path: string) => relative('browser', path).replaceAll('\\', '/');
+  await writeFile(
+    join(directory, 'browser', 'web.json'),
+    JSON.stringify({ module: resource(file), styles: cssBundle ? [resource(cssBundle)] : [] }),
+  );
 }
 
 async function availablePort() {
@@ -105,7 +114,7 @@ async function checkPackage() {
       'profiles/headless.patch.yml',
       'profiles/defaults/web.yml',
       'profiles/defaults/headless.yml',
-      'packages/web/web-server/browser-assets.json',
+      'packages/web/web-server/bundles/browser-assets.json',
       'browser-licenses/react.LICENSE',
       'browser-licenses/react-dom.LICENSE',
       'browser-licenses/scheduler.LICENSE',
@@ -147,7 +156,7 @@ async function checkPackage() {
       ),
       'Published package must exclude private manifests and test artifacts',
     );
-    const publicFiles = files.filter(({ path }) => path.startsWith('packages/web/web-server/public/'));
+    const publicFiles = files.filter(({ path }) => /^packages\/web\/web-server\/(?:public|bundles)\//.test(path));
     assert.ok(publicFiles.length);
     assert.ok(publicFiles.every(({ path }) => !/\.(?:ts|tsx|map)$/.test(path)));
     await mkdir(installed);
@@ -396,9 +405,9 @@ async function checkPackage() {
       const directory = join(examples, id);
       let exports: string | Record<string, string> = './plugin.js';
       if (id === 'model-provider') exports = { '.': './plugin.js', './transport': './transport.js' };
-      else if (id === 'workbench') exports = { '.': './plugin.js', './client': './browser/web.js' };
+      else if (id === 'workbench') exports = { '.': './plugin.js', './client': './browser/web.json' };
       else if (id === 'browser-panel' || id === 'conversation-policy')
-        exports = { '.': './plugin.js', './client': './browser/web.js' };
+        exports = { '.': './plugin.js', './client': './browser/web.json' };
       await writeFile(
         join(directory, 'package.json'),
         JSON.stringify({

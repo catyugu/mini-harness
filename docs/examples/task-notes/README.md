@@ -4,7 +4,7 @@ This standalone TypeScript plugin records progress in the active conversation br
 
 ## Build and activate
 
-Copy this directory into an independent project named `task-notes`. Its [`package.json`](package.json) declares the `@catyugu/mini-harness` peer dependency, entry exports and build commands. TypeScript validates both faces and esbuild emits the Client into `browser/`. Install `@catyugu/mini-harness@alpha` globally as described in the [user guide](../../user/getting-started.md), then install dependencies and compile both entry points.
+Copy this directory into an independent project named `task-notes`. Its [`package.json`](package.json) declares the `@catyugu/mini-harness` peer dependency, entry exports and build commands. TypeScript validates the server and browser code; esbuild emits the Client into `browser/`. The resource declaration `browser/web.json` explicitly names the emitted entry and its stylesheet list. Install `@catyugu/mini-harness@alpha` globally as described in the [user guide](../../user/getting-started.md), then install dependencies and compile both entry points.
 
 ```sh
 npm install

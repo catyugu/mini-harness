@@ -44,7 +44,7 @@ const runtimeExports = ['react', 'react/jsx-runtime', 'react-dom/client'];
 export async function buildBrowser(workspace: ReturnType<typeof workspacePackages>, packageName: string) {
   const require = createRequire(import.meta.url);
   const directory = workspace.get('@mini-harness/web-server')!.directory;
-  const root = posix.join('dist', directory, 'public');
+  const root = posix.join('dist', directory, 'bundles');
   const boot = workspaceExport(workspace, '@mini-harness/ui-runtime/boot').target;
   const entryPoints = [{ in: boot, out: 'boot' }];
   const clients = new Map<string, string>();
@@ -143,8 +143,8 @@ export async function buildBrowser(workspace: ReturnType<typeof workspacePackage
       throw new Error('Host or test module in the browser build: ' + input);
   }
 
-  const publicUrl = (path: string) => '/' + posix.relative(root, path);
-  const entries = new Map<string, { file: string; styles: string[] }>();
+  const publicUrl = (path: string) => posix.relative(root, path);
+  const entries = new Map<string, string>();
   const imports: Record<string, string> = {};
   const styles: string[] = [];
   const sheets = new Map<string, string>();
@@ -169,10 +169,13 @@ export async function buildBrowser(workspace: ReturnType<typeof workspacePackage
       publicModules.get(source) ??
       (source.startsWith('runtime:') ? source.slice('runtime:'.length) : undefined);
     if (client) {
-      entries.set(client, {
-        file: file.slice('dist/'.length),
-        styles: output.cssBundle ? [cssUrl(output.cssBundle)] : [],
-      });
+      const descriptor = posix.join(root, 'entry-' + posix.basename(file, '.js') + '.json');
+      writeFileSync(
+        descriptor,
+        JSON.stringify({ module: publicUrl(file), styles: output.cssBundle ? [cssUrl(output.cssBundle)] : [] }),
+        { flag: 'wx' },
+      );
+      entries.set(client, descriptor.slice('dist/'.length));
     } else if (name && output.exports.length) {
       imports[name] = publicUrl(file);
       if (output.cssBundle) styles.push(cssUrl(output.cssBundle));
@@ -184,23 +187,22 @@ export async function buildBrowser(workspace: ReturnType<typeof workspacePackage
     if (extname(file) === '.css' && ![...sheets.values()].includes(publicUrl(file))) rmSync(file);
   }
 
+  const publicRoot = posix.join('dist', directory, 'public');
+  mkdirSync(publicRoot, { recursive: true });
   for (const { directory } of workspace.values()) {
     const resources = join(directory, 'public');
     if (!existsSync(resources)) continue;
     for (const name of readdirSync(resources))
-      cpSync(join(resources, name), join(root, name), { recursive: true, force: false, errorOnExist: true });
+      cpSync(join(resources, name), join(publicRoot, name), { recursive: true, force: false, errorOnExist: true });
   }
   copyBundledLicenses(metafile.inputs, 'dist/browser-licenses');
   copyFileSync('scripts/licenses/KaTeX-fonts.OFL', 'dist/browser-licenses/KaTeX-fonts.OFL');
   writeFileSync(
-    posix.join('dist', directory, 'browser-assets.json'),
+    posix.join(root, 'browser-assets.json'),
     JSON.stringify({
       boot: bootUrl,
       styles,
       imports,
-      entries: Object.fromEntries(
-        [...entries.values()].map(({ file, styles }) => [posix.relative(root, 'dist/' + file), styles]),
-      ),
     }),
   );
   return { root: root.slice('dist/'.length), clients: entries, imports };

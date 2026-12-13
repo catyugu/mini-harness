@@ -115,10 +115,10 @@ test(
       if (!files['index.js']) {
         exports = {};
         if (files['server/entry.mjs']) exports['.'] = './server/entry.mjs';
-        if (files['browser/main.js']) exports['./client'] = './browser/main.js';
+        if (files['web-output/main.json']) exports['./client'] = './web-output/main.json';
         if (files['server/standalone.mjs']) {
           exports['./standalone'] = './server/standalone.mjs';
-          exports['./standalone/client'] = './browser/main.js';
+          exports['./standalone/client'] = './web-output/main.json';
           exports['./standalone/locale/en.json'] = './locale/en.json';
         }
         if (files['locale/en.json']) {
@@ -170,10 +170,11 @@ export function apply() {}
           [name + '/standalone']: { title: 'Fixture client' },
         },
       }),
-      'browser/main.js': "export const inject = ['miniPages']; export function apply() {}",
-      'browser/main.css': '.panel { color: inherit; }',
+      'web-output/main.js': "export const inject = ['miniPages']; export function apply() {}",
+      'web-output/palette.css': '.panel { color: inherit; }',
+      'web-output/main.json': JSON.stringify({ module: 'main.js', styles: ['palette.css'] }),
       'private.js': 'export const privateValue = "not published";',
-      'browser/chunks/feature.mjs': 'export const feature = true;',
+      'web-output/chunks/feature.mjs': 'export const feature = true;',
     };
     await publish('mini-setup-helper', '1.0.0', {
       'index.js': 'export const label = "From dependency";',
@@ -231,14 +232,14 @@ export function apply() {}
     const entry = bootstrap.ui.find((entry: { id: string }) => entry.id === id);
     assert.deepEqual(bootstrap.settings[id].config, { greeting: 'preserved' });
     const asset = (path: string) => fetch('http://127.0.0.1:' + port + path);
-    assert.equal(await (await asset(entry.browser)).text(), files['browser/main.js']);
+    assert.equal(await (await asset(entry.browser)).text(), files['web-output/main.js']);
     const css = await asset(entry.styles[0]);
     assert.match(css.headers.get('Content-Type') ?? '', /^text\/css/);
-    assert.equal(await css.text(), files['browser/main.css']);
+    assert.equal(await css.text(), files['web-output/palette.css']);
     assert.equal((await asset(entry.browser.replace(/main\.js$/, 'private.js'))).status, 404);
     assert.equal(
       await (await asset(entry.browser.replace(/main\.js$/, 'chunks/feature.mjs'))).text(),
-      files['browser/chunks/feature.mjs'],
+      files['web-output/chunks/feature.mjs'],
     );
     assert.equal(
       (await request('/settings', 'PATCH', { patches: [{ id: id, disabled: true }] })).status,

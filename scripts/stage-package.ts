@@ -36,12 +36,16 @@ function publish(specifier: string, directory: string, target: string) {
     return;
   }
   const client = browser.clients.get(specifier);
+  if (client) {
+    exports[specifier] = './' + client;
+    return;
+  }
   const types = './types/' + path.replace(/\.js$/, '.d.ts');
   const url = browser.imports[name + specifier.slice(1)];
   exports[specifier] = {
     types,
-    ...(url === undefined ? {} : { browser: './' + browser.root + url }),
-    default: client ? './' + client.file : output,
+    ...(url === undefined ? {} : { browser: './' + browser.root + '/' + url }),
+    default: output,
   };
 }
 

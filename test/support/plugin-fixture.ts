@@ -19,6 +19,7 @@ export function installClientFixture(
   paths: { home: string; plugins: string },
   name: string,
   host = 'plugin.js',
+  styles: string[] = [],
 ) {
   const folder = join(paths.plugins, name);
   if (!existsSync(join(folder, host))) writeFileSync(join(folder, host), 'export function apply() {}');
@@ -27,12 +28,13 @@ export function installClientFixture(
       join(folder, host),
       `\nexport const metadata = { browser: ${JSON.stringify(name + '/client')} };\n`,
     );
+  writeFileSync(join(folder, 'browser', 'web.json'), JSON.stringify({ module: 'web.js', styles }));
   writeFileSync(
     join(folder, 'package.json'),
     JSON.stringify({
       name,
       type: 'module',
-      exports: { '.': './' + host, './client': './browser/web.js' },
+      exports: { '.': './' + host, './client': './browser/web.json' },
     }),
   );
   const target = join(paths.home, 'profiles', 'web', 'node_modules', name);

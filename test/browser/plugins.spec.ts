@@ -52,7 +52,7 @@ test('typed Transport communicates without loading the UI graph', async ({ page,
   expect(requests).toContain('/api/models');
   expect(requests).toContain('/api/changes');
   expect(requests).not.toContain('/api/bootstrap');
-  expect(requests.filter((path) => /^(?:\/entries\/|\/boot-|\/modules\/react)/.test(path))).toEqual([]);
+  expect(requests.filter((path) => /\/(?:entries\/|boot-|modules\/react)/.test(path))).toEqual([]);
 });
 
 test('settings sections remain independent of the plugin catalog and release inactive occurrences', async ({
@@ -282,8 +282,8 @@ export function apply(ctx) {
 }
 `,
       );
-      writeFileSync(join(folder, 'browser', 'web.css'), 'body { --retry-style: mounted; }');
-      installClientFixture(paths, 'retry-ui', 'plugin.mjs');
+      writeFileSync(join(folder, 'browser', 'retry.css'), 'body { --retry-style: mounted; }');
+      installClientFixture(paths, 'retry-ui', 'plugin.mjs', ['retry.css']);
       installClientFixture(paths, 'retry-dependent');
       addWebProfileEntries(paths, [
         { insert: [{ id: 'retry-ui', name: 'retry-ui', disabled: true }] },
@@ -369,7 +369,7 @@ export function apply(ctx) {
         packages: 'external',
         jsx: 'automatic',
       });
-      installClientFixture(paths, 'browser-panel');
+      installClientFixture(paths, 'browser-panel', 'plugin.js', ['web.css']);
       addWebProfileEntries(paths, [
         { insert: [{ id: 'replace-new', name: 'replace-new' }] },
         {

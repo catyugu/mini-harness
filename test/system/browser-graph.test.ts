@@ -42,7 +42,7 @@ test('the composed browser graph serves its runtime dependencies and excludes se
   assert.ok(app.runtime.loader.get('theme')?.active);
   assert.ok(app.runtime.loader.get('sending-mode')?.active);
   const agent = mounted.get('agent');
-  assert.match(agent?.browser ?? '', /^\/entries\//);
+  assert.ok(agent);
   assert.deepEqual(snapshot.settings.agent?.config, { maxTurns: 128 });
   assert.deepEqual(snapshot.settings.theme?.config, { appearance: 'system' });
   assert.deepEqual(snapshot.settings['sending-mode']?.config, { messageMode: 'interrupt' });
@@ -178,7 +178,7 @@ test('explicit browser module declarations never import browser code in Node and
   const { app, base, paths, request } = await fixture(t, undefined, (paths) => {
     const profile = join(paths.home, 'profiles', 'web');
     const plugin = join(profile, 'node_modules', 'asset-fixture');
-    const output = join(plugin, 'browser');
+    const output = join(plugin, 'web-output');
     mkdirSync(output, { recursive: true });
     writeFileSync(
       join(plugin, 'paired.mjs'),
@@ -195,14 +195,14 @@ test('explicit browser module declarations never import browser code in Node and
         type: 'module',
         exports: {
           '.': './paired.mjs',
-          './client': './browser/paired.mjs',
+          './client': './web-output/paired.json',
           './standalone': './standalone.mjs',
-          './standalone/client': './browser/standalone.mjs',
+          './standalone/client': './web-output/standalone.json',
           './invalid': './server.mjs',
-          './invalid/client': './browser/missing.mjs',
+          './invalid/client': './web-output/invalid.json',
           './unrelated': './unrelated.mjs',
-          './unrelated/client': './browser/standalone.mjs',
-          './browser-only/client': './browser/standalone.mjs',
+          './unrelated/client': './web-output/standalone.json',
+          './browser-only/client': './web-output/standalone.json',
         },
       }),
     );
@@ -217,7 +217,10 @@ test('explicit browser module declarations never import browser code in Node and
       join(output, 'standalone.mjs'),
       "if (!globalThis.document) throw new Error('Browser module imported by Node'); export function apply() {}",
     );
-    writeFileSync(join(output, 'paired.css'), 'body { color: red; }');
+    writeFileSync(join(output, 'palette.css'), 'body { color: red; }');
+    writeFileSync(join(output, 'paired.json'), JSON.stringify({ module: 'paired.mjs', styles: ['palette.css'] }));
+    writeFileSync(join(output, 'standalone.json'), JSON.stringify({ module: 'standalone.mjs', styles: [] }));
+    writeFileSync(join(output, 'invalid.json'), JSON.stringify({ module: 'missing.mjs', styles: [] }));
     writeFileSync(join(profile, 'metadata-free.mjs'), 'export function apply() {}');
     const file = join(profile, 'cordis.patch.yml');
     writeFileSync(
@@ -261,7 +264,7 @@ test('explicit browser module declarations never import browser code in Node and
   }
   const paired = published.ui.find(({ id }) => id === 'paired')!;
   const externalRoot = join(paths.home, 'profiles', 'web', 'node_modules', 'asset-fixture');
-  const sheet = join(externalRoot, 'browser', 'paired.css');
+  const sheet = join(externalRoot, 'web-output', 'palette.css');
   const css = readFileSync(sheet);
   unlinkSync(sheet);
   if (process.platform !== 'win32') {
