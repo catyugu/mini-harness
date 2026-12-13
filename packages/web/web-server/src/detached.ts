@@ -27,7 +27,7 @@ export async function detachWeb(argv: readonly string[], paths: Paths) {
     const deadline = Date.now() + 30000;
     while (child.exitCode === null && child.signalCode === null && Date.now() < deadline) {
       const status = await requestInstance(paths.home, 'status');
-      if (status?.pid === child.pid && status.phase === 'running') {
+      if (status && status.pid === child.pid && status.phase === 'running') {
         console.log('mini-harness started independently (PID ' + child.pid + ')');
         for (const detail of status.details) console.log(detail);
         return;
