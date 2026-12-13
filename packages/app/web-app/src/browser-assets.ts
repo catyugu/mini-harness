@@ -146,7 +146,7 @@ function packageManifest(path: string) {
   };
 }
 
-export function browserBuild(libraries: readonly string[] = [], source?: string, fallback?: string) {
+export function browserBuild(ctx: Context, libraries: readonly string[] = []) {
   const path = fileURLToPath(import.meta.resolve('@catyugu/mini-harness/web-app/manifest'));
   const shell = readBuild(path);
   const builds = new Map([[path, shell]]);
@@ -201,7 +201,7 @@ export function browserBuild(libraries: readonly string[] = [], source?: string,
     if (name !== key && !name.startsWith(packageName + '/')) publish(name, shell.entry(name));
   }
   for (const address of libraries) {
-    const path = fileURLToPath(resolveModule(address, source, fallback));
+    const path = fileURLToPath(ctx.harnessLaunch.resolveModule(address));
     if (builds.has(path)) continue;
     const build = readBuild(path);
     publishExports(path, build);
@@ -265,10 +265,10 @@ export function browserPublication(ctx: Context, build: ReturnType<typeof browse
           throw new Error('Invalid Client endpoint requirements');
         if (!requiredRoutes.every(({ method, path }) => ctx.harnessRoutes.has(method, path))) continue;
       }
-      const source =
-        contribution || !entry.module.url ? entry.options.source : fileURLToPath(entry.module.url);
       const path = fileURLToPath(
-        resolveModule(browser.manifest, source, contribution ? ctx.harnessProfile.source : undefined),
+        contribution
+          ? ctx.harnessLaunch.resolveModule(browser.manifest)
+          : resolveModule(browser.manifest, entry.module.url ? fileURLToPath(entry.module.url) : undefined),
       );
       const output = builds.get(path) ?? readBuild(path);
       if (!builds.has(path)) build.checkDependencies(path);

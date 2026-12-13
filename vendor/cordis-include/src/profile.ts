@@ -50,7 +50,6 @@ export interface ConfigurationEdit {
 }
 
 export interface ProfileConfigurationStore {
-  readonly source: string;
   readonly settings: ProfileConfiguration;
   assertWritable(): void;
   configuration(id: string, target?: ConfigurationTarget): EntryConfiguration;

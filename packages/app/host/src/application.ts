@@ -8,8 +8,11 @@ import { profileFile } from './profile.ts';
 export async function bootProfile(name: string, paths: Paths, launch: LaunchOptions) {
   const ctx = new Context();
   const file = profileFile(name, paths);
+  const resolveProfileModule = (name: string, conditions?: readonly string[]) =>
+    resolveModule(name, file, conditions);
   const loader = new EntryTree(ctx, async ({ name, source }) => {
-    const url = resolveModule(name, source, file);
+    const url =
+      name.startsWith('.') && source ? resolveModule(name, source) : resolveProfileModule(name);
     const namespace = await import(url);
     return {
       url,
@@ -37,8 +40,13 @@ export async function bootProfile(name: string, paths: Paths, launch: LaunchOpti
     const { patches = [], ...runtime } = launch;
     const invocation = Object.freeze(
       runtime.interactive
-        ? { ...runtime, args: Object.freeze([...runtime.args]), argv: Object.freeze([...runtime.argv]) }
-        : runtime,
+        ? {
+            ...runtime,
+            args: Object.freeze([...runtime.args]),
+            argv: Object.freeze([...runtime.argv]),
+            resolveModule: resolveProfileModule,
+          }
+        : { ...runtime, resolveModule: resolveProfileModule },
     );
     ctx.provide('harnessLaunch', invocation);
     ctx.provide('harnessLoader', loader);
