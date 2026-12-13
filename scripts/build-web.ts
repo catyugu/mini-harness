@@ -129,11 +129,6 @@ export async function buildWeb(workspace: ReturnType<typeof workspacePackages>, 
       },
     },
   });
-  const icons = workspace.get('@mini-harness/ui-primitives');
-  if (!icons) throw new Error('Missing UI primitives');
-  cpSync(join(icons.directory, 'public/file-icons'), join('dist', publicRoot, 'file-icons'), {
-    recursive: true,
-  });
   return {
     manifest: posix.join(root, 'manifest.json'),
     shell: posix.join(publicRoot, 'index.html'),

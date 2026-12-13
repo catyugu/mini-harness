@@ -1239,7 +1239,7 @@ Below display math`,
   await expect(markdown.locator('img')).toHaveCount(2);
   for (const artwork of await markdown.locator('img').all()) {
     await expect(artwork).toHaveAttribute('data-file-type-icon', '');
-    await expect(artwork).toHaveAttribute('src', /\/file-icons\/text\.svg$/);
+    await expect(artwork).toHaveAttribute('src', /\/assets\/text-[\w-]+\.svg$/);
     await expect
       .poll(() => artwork.evaluate((img) => img instanceof HTMLImageElement && img.naturalWidth > 0))
       .toBe(true);
