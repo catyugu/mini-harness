@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import ts from 'typescript';
 import { moduleReferences } from '@mini-harness/build/assembly';
 import { execFile as exec } from 'node:child_process';
-import { access, cp, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
+import { access, cp, mkdir, mkdtemp, readFile, realpath, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -94,7 +94,7 @@ async function checkPackage() {
   const cli = (...args: string[]) => cliWithHome(paths.home, ...args);
   try {
     const packed = await npm(['pack', '--json', '--pack-destination', work], { cwd: resolve('dist') });
-    const { name, filename, files } = parseNpmPackResult(packed.stdout);
+    const { name, filename, files: normalFiles } = parseNpmPackResult(packed.stdout);
     for (const path of [
       'README.md',
       'SECURITY.md',
@@ -121,26 +121,26 @@ async function checkPackage() {
       'vendor/cosmokit/src/index.js',
     ])
       assert.ok(
-        files.some((file) => file.path === path),
+        normalFiles.some((file) => file.path === path),
         'Missing vendored framework file: ' + path,
       );
     for (const asset of ['katex.LICENSE', 'marked.LICENSE', 'KaTeX-fonts.OFL']) {
       assert.ok(
-        files.some((file) => file.path === 'browser-licenses/' + asset),
+        normalFiles.some((file) => file.path === 'browser-licenses/' + asset),
         asset,
       );
     }
     assert.ok(
-      files.every(({ path }) => !/\/KaTeX_.*\.(?:woff|ttf)$/.test(path)),
+      normalFiles.every(({ path }) => !/\/KaTeX_.*\.(?:woff|ttf)$/.test(path)),
       'KaTeX ships the supported WOFF2 fonts',
     );
     assert.equal(
-      files.filter(({ path }) => /\/KaTeX_Main-Regular-[^/]+\.woff2$/.test(path)).length,
+      normalFiles.filter(({ path }) => /\/KaTeX_Main-Regular-[^/]+\.woff2$/.test(path)).length,
       1,
       'KaTeX fonts should be shipped once',
     );
     assert.ok(
-      files.every(
+      normalFiles.every(
         ({ path }: { path: string }) =>
           !/^((?:dist|scripts|test)\/|docs\/.*\.js$)/.test(path) &&
           !/^(?:packages|vendor)\/.+\/(?:package\.json|[^/]+\.tsx)$/.test(path) &&
@@ -149,11 +149,58 @@ async function checkPackage() {
       ),
       'Published package must exclude private manifests and test artifacts',
     );
-    const publicFiles = files.filter(({ path }) => /^apps\/web\/(?:shell|libraries)\//.test(path));
+    const publicFiles = normalFiles.filter(({ path }) => /^apps\/web\/(?:shell|libraries)\//.test(path));
     assert.ok(publicFiles.length);
     assert.ok(publicFiles.every(({ path }) => !/\.(?:ts|tsx|map)$/.test(path)));
+    const bytes = async (entries: { path: string }[]) =>
+      (await Promise.all(entries.map(({ path }) => stat(join('dist', path))))).reduce(
+        (sum, file) => sum + file.size,
+        0,
+      );
+    console.log('Normal package metrics:', JSON.stringify({
+      compressed: (await stat(join(work, filename))).size,
+      unpacked: await bytes(normalFiles),
+      publicFiles: publicFiles.length,
+      publicBytes: await bytes(publicFiles),
+    }));
+
+    // Test the installed contracts independently of the repository's emitted directory layout.
+    const relocated = join(work, 'relocated');
+    await cp(resolve('dist'), relocated, { recursive: true });
+    const roots = {
+      packages: 'runtime-capabilities',
+      vendor: 'runtime-framework',
+      types: 'declarations',
+      'apps/web/shell': 'web-page',
+      'apps/web/libraries': 'web-resources',
+    };
+    function relocate(path: string) {
+      for (const [from, to] of Object.entries(roots)) {
+        const prefix = path.startsWith('./') ? './' : path.startsWith('!') ? '!' : '';
+        if (path.slice(prefix.length).startsWith(from + '/'))
+          return prefix + to + path.slice(prefix.length + from.length);
+      }
+      return path;
+    }
+    for (const [from, to] of Object.entries(roots)) await rename(join(relocated, from), join(relocated, to));
+    const relocatedManifestPath = join(relocated, 'package.json');
+    const relocatedManifest = JSON.parse(await readFile(relocatedManifestPath, 'utf8'));
+    for (const [key, target] of Object.entries<string | Record<string, string>>(relocatedManifest.exports)) {
+      relocatedManifest.exports[key] =
+        typeof target === 'string'
+          ? relocate(target)
+          : Object.fromEntries(Object.entries(target).map(([condition, path]) => [condition, relocate(path)]));
+    }
+    relocatedManifest.files = relocatedManifest.files.map(relocate);
+    await writeFile(relocatedManifestPath, JSON.stringify(relocatedManifest));
+    const relocatedPack = join(work, 'relocated-pack');
+    await mkdir(relocatedPack);
+    const { files } = parseNpmPackResult(
+      (await npm(['pack', '--json', '--pack-destination', relocatedPack], { cwd: relocated })).stdout,
+    );
+    assert.deepEqual(files.map(({ path }) => path).sort(), normalFiles.map(({ path }) => relocate(path)).sort());
     await mkdir(installed);
-    const tarball = 'file:../' + filename;
+    const tarball = 'file:../relocated-pack/' + filename;
     const { version: nodeTypes } = JSON.parse(
       await readFile(resolve('node_modules/@types/node/package.json'), 'utf8'),
     );
@@ -171,7 +218,7 @@ async function checkPackage() {
       overrides: { '@aws-sdk/middleware-websocket': websocketMiddleware },
     };
     await writeFile(join(installed, 'package.json'), JSON.stringify(fixture));
-    console.log('Installing ' + filename + ' in a standalone npm project');
+    console.log('Installing relocated ' + filename + ' in a standalone npm project');
     await npm(
       ['install', '--prefer-offline', '--include=dev', '--ignore-scripts', '--no-audit', '--no-fund'],
       {
