@@ -225,7 +225,7 @@ test('native remote dependency waits for exact compatibility and retires replace
   // A retained handle and a detached method must both be cancelled on caller restart,
   // even while the provider remains unchanged.
   const caller = [...ctx.registry.values()]
-    .flatMap((runtime) => runtime.fibers)
+    .flatMap((runtime) => [...runtime.fibers])
     .find((fiber) => fiber.entry?.options.id === 'fixture');
   assert.ok(caller);
   await caller.restart();
