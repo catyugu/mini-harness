@@ -128,8 +128,6 @@ test('the composed browser graph serves its runtime dependencies and excludes se
     changed.ui.some(({ id }) => id === 'ui-files'),
     false,
   );
-  assert.equal((await fetch(base + files.browser)).status, 200);
-  assert.equal((await fetch(base + declaredStyle)).status, 200);
   const terminal = changed.ui.find(({ id }) => id === 'ui-terminal');
   assert.ok(terminal);
   assert.equal((await fetch(base + terminal.browser)).status, 200);
@@ -202,6 +200,7 @@ test('explicit browser module declarations never import browser code in Node and
           './standalone/client': './web-output/manifest.json',
           './invalid': './server.mjs',
           './invalid/client': './web-output/invalid.json',
+          './invalid-dependency': './invalid-dependency.mjs',
           './unrelated': './unrelated.mjs',
           './unrelated/client': './web-output/manifest.json',
           './browser-only/client': './web-output/manifest.json',
@@ -213,18 +212,30 @@ test('explicit browser module declarations never import browser code in Node and
       "export const metadata = { browser: { manifest: 'asset-fixture/invalid/client', entry: 'missing.mjs' } }; export function apply() {}",
     );
     writeFileSync(join(plugin, 'unrelated.mjs'), 'export function apply() {}');
+    writeFileSync(
+      join(plugin, 'invalid-dependency.mjs'),
+      "export const metadata = { browser: { manifest: './web-output/manifest.json', entry: 'invalid-dependency.mjs' } }; export function apply() {}",
+    );
     writeFileSync(join(plugin, 'local.json'), JSON.stringify({ private: true }));
-    writeFileSync(join(output, 'paired.mjs'), 'export function apply() {}');
+    writeFileSync(join(output, 'paired.mjs'), "import './shared.mjs'; export function apply() {}");
+    writeFileSync(join(output, 'shared.mjs'), 'export const value = 1');
+    writeFileSync(join(output, 'invalid-dependency.mjs'), 'export function apply() {}');
     writeFileSync(
       join(output, 'standalone.mjs'),
-      "if (!globalThis.document) throw new Error('Browser module imported by Node'); export function apply() {}",
+      "import './shared.mjs'; if (!globalThis.document) throw new Error('Browser module imported by Node'); export function apply() {}",
     );
     writeFileSync(join(output, 'palette.css'), 'body { color: red; }');
     writeFileSync(
       join(output, 'manifest.json'),
       JSON.stringify({
-        'paired.mjs': { file: 'paired.mjs', isEntry: true, css: ['palette.css'] },
-        'standalone.mjs': { file: 'standalone.mjs', isEntry: true },
+        'paired.mjs': { file: 'paired.mjs', isEntry: true, imports: ['shared'], css: ['palette.css'] },
+        'standalone.mjs': { file: 'standalone.mjs', isEntry: true, imports: ['shared'] },
+        shared: { file: 'shared.mjs' },
+        'invalid-dependency.mjs': {
+          file: 'invalid-dependency.mjs',
+          isEntry: true,
+          imports: ['toString'],
+        },
       }),
     );
     writeFileSync(join(output, 'private.json'), '{}');
@@ -243,6 +254,7 @@ test('explicit browser module declarations never import browser code in Node and
             { id: 'standalone', name: 'asset-fixture/standalone' },
             { id: 'paired', name: 'asset-fixture' },
             { id: 'invalid-assets', name: 'asset-fixture/invalid' },
+            { id: 'invalid-dependency', name: 'asset-fixture/invalid-dependency' },
             { id: 'metadata-free', name: './metadata-free.mjs' },
             { id: 'unrelated', name: 'asset-fixture/unrelated' },
             { id: 'browser-only', name: 'asset-fixture/browser-only' },
@@ -260,6 +272,8 @@ test('explicit browser module declarations never import browser code in Node and
   assert.ok(!published.ui.some(({ id }) => id === 'unrelated' || id === 'browser-only'));
   assert.ok(app.runtime.loader.get('standalone')?.active);
   assert.ok(published.errors?.['invalid-assets']);
+  assert.match(published.errors?.['invalid-dependency'] ?? '', /Missing Vite chunk: toString/);
+  assert.ok(!published.ui.some(({ id }) => id === 'invalid-dependency'));
   assert.equal(
     published.ui.some(({ id }) => id === 'invalid-assets'),
     false,
@@ -300,8 +314,9 @@ test('explicit browser module declarations never import browser code in Node and
   assert.equal(response.status, 200);
   const unmounted = await request('/bootstrap');
   assert.ok(!unmounted.body.ui.some(({ id }: { id: string }) => id === 'standalone'));
-  // The paired entry still owns this output tree and can import its relative chunks.
-  assert.equal((await fetch(base + standalone.browser)).status, 200);
-  await request('/settings', 'PATCH', { patches: [{ id: 'paired', disabled: true }] });
+  const shared = new URL('./shared.mjs', base + latest.browser);
   assert.equal((await fetch(base + standalone.browser)).status, 404);
+  assert.equal((await fetch(shared)).status, 200);
+  await request('/settings', 'PATCH', { patches: [{ id: 'paired', disabled: true }] });
+  assert.equal((await fetch(shared)).status, 404);
 });

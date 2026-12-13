@@ -110,20 +110,28 @@ function readBuild(path: string) {
     const key = entries.get(name);
     if (key === undefined) throw new Error('Missing Vite entry: ' + name);
     const styles = new Set<string>();
+    const assets = new Map<string, PublishedAsset>();
     const visited = new Set<string>();
+    function add(file: string, extensions: readonly string[]) {
+      const url = assetUrl(output, file, extensions);
+      assets.set(url, output.files.get(file)!);
+      return url;
+    }
     function collect(key: string) {
       if (visited.has(key)) return;
       visited.add(key);
-      const chunk = manifest[key];
-      if (!chunk) throw new Error('Missing Vite chunk: ' + key);
+      if (!Object.hasOwn(manifest, key)) throw new Error('Missing Vite chunk: ' + key);
+      const chunk = manifest[key]!;
+      add(chunk.file, scriptExtensions);
+      for (const file of chunk.assets ?? []) add(file, [extname(file)]);
       for (const dependency of [...(chunk.imports ?? []), ...(chunk.dynamicImports ?? [])])
         collect(dependency);
-      for (const style of chunk.css ?? []) styles.add(assetUrl(output, style, ['.css']));
+      for (const style of chunk.css ?? []) styles.add(add(style, ['.css']));
     }
     collect(key);
-    return { browser: assetUrl(output, manifest[key]!.file, scriptExtensions), styles: [...styles] };
+    return { browser: assetUrl(output, manifest[key]!.file, scriptExtensions), styles: [...styles], assets };
   }
-  return { entry, entries, output };
+  return { entry, entries };
 }
 
 export function browserBuild() {
@@ -132,6 +140,7 @@ export function browserBuild() {
   const packageFile = import.meta.resolve('@catyugu/mini-harness/package.json');
   const manifest = JSON.parse(readFileSync(fileURLToPath(packageFile), 'utf8'));
   const imports = new Map<string, string>();
+  const assets = new Map<string, PublishedAsset>();
   const styles = new Set<string>();
   for (const [name, entry] of build.entries) {
     if (name === entry) continue;
@@ -141,8 +150,9 @@ export function browserBuild() {
     const asset = build.entry(name);
     imports.set(name, asset.browser);
     for (const style of asset.styles) styles.add(style);
+    for (const [url, file] of asset.assets) assets.set(url, file);
   }
-  return { path, build, styles, imports: Object.fromEntries(imports) };
+  return { path, build, styles, assets, imports: Object.fromEntries(imports) };
 }
 
 function record(value: unknown): Record<string, unknown> {
@@ -157,6 +167,7 @@ export function browserPublication(ctx: Context, build: ReturnType<typeof browse
   const ui: BrowserBootstrap['ui'] = [];
   const errors: [string, string][] = [];
   const builds = new Map([[build.path, build.build]]);
+  const assets = new Map(build.assets);
   const settings = new Map<string, BrowserBootstrap['settings'][string]>();
   for (const { id, declaration } of profileEntries(ctx.harnessProfile.settings.plugins)) {
     const entry = ctx.harnessLoader.get(id);
@@ -189,7 +200,9 @@ export function browserPublication(ctx: Context, build: ReturnType<typeof browse
         contribution || !entry.module.url ? entry.options.source : fileURLToPath(entry.module.url);
       const path = fileURLToPath(resolveModule(browser.manifest, source));
       const output = builds.get(path) ?? readBuild(path);
-      ui.push({ id, ...output.entry(browser.entry) });
+      const { assets: resources, ...entry } = output.entry(browser.entry);
+      ui.push({ id, ...entry });
+      for (const [url, file] of resources) assets.set(url, file);
       builds.set(path, output);
     } catch (error) {
       errors.push([id, error instanceof Error ? error.message : String(error)]);
@@ -197,10 +210,5 @@ export function browserPublication(ctx: Context, build: ReturnType<typeof browse
   }
   const bootstrap: BrowserBootstrap = { ui, settings: Object.fromEntries(settings) };
   if (errors.length) bootstrap.errors = Object.fromEntries(errors);
-  const assets = new Map<string, PublishedAsset>();
-  for (const {
-    output: { prefix, files },
-  } of builds.values())
-    for (const [file, asset] of files) assets.set(prefix + file, asset);
   return { bootstrap, assets };
 }
