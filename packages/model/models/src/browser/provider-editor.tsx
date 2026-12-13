@@ -34,7 +34,7 @@ export function ProviderEditor({
   const [selected, select] = useState<ProviderInfo>();
   const id = useId();
   const choices =
-    selected && !available.some(({ entryId }) => entryId === selected.entryId)
+    selected && !available.some(({ id }) => id === selected.id)
       ? [...available, selected]
       : available;
 
@@ -64,7 +64,7 @@ export function ProviderEditor({
           hidden={mode !== 'catalog'}
         >
           <EditorForm
-            key={selected?.entryId ?? ''}
+            key={selected?.id ?? ''}
             {...props}
             selected={selected}
             custom={false}
@@ -74,17 +74,17 @@ export function ProviderEditor({
                 {t('provider')}
                 <select
                   aria-label={t('provider')}
-                  value={selected?.entryId ?? ''}
+                  value={selected?.id ?? ''}
                   autoFocus
                   onChange={(event) =>
-                    select(choices.find(({ entryId }) => entryId === event.currentTarget.value))
+                    select(choices.find(({ id }) => id === event.currentTarget.value))
                   }
                 >
                   <option value="">{t('chooseProvider')}</option>
                   {[...choices]
                     .sort((a, b) => a.name.localeCompare(b.name))
-                    .map(({ entryId, name }) => (
-                      <option key={entryId} value={entryId}>
+                    .map(({ id, name }) => (
+                      <option key={id} value={id}>
                         {name}
                       </option>
                     ))}
@@ -220,7 +220,7 @@ function EditorForm({
         {
           id,
           ...(custom && !provider ? { create: true as const } : {}),
-          ...(selected ? { entryId: selected.entryId, version: selected.version } : {}),
+          ...(selected ? { version: selected.version } : {}),
           ...(custom ? { name, api } : {}),
           baseUrl: endpoint.trim(),
           key,
@@ -238,7 +238,7 @@ function EditorForm({
     const key = value(new FormData(form.current!), 'key');
     void run('discover', async (own) => {
       const result = await actions.discover(
-        { ...connection, ...(selected ? { id: selected.id, entryId: selected.entryId } : {}), key },
+        { ...connection, ...(selected ? { id: selected.id } : {}), key },
         own,
       );
       if (own.aborted) return;

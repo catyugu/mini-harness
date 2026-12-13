@@ -1,11 +1,12 @@
+import { createHash } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
 import { DomainError } from '@mini-harness/platform/errors';
-import { entryAddress } from '@mini-harness/scopes';
-import type { ProfileEntry } from '@mini-harness/cordis-include/profile';
-import { type Context } from '@mini-harness/cordis';
+import { entryAddress, scopeOf } from '@mini-harness/scopes';
+import type { Context } from '@mini-harness/cordis';
 import { isJsExpr } from '@mini-harness/cordis-loader';
-import type { CatalogProvider, ProviderAdministrationPort } from './provider-api.ts';
+import type { ProviderAdministrationPort } from './provider-api.ts';
 import type { PiModels } from './pi-adapter.ts';
-import { definition, providerDetails, type Provider } from './provider.ts';
+import { definition, providerDetails, Provider } from './provider.ts';
 import {
   credential,
   endpoint,
@@ -14,110 +15,137 @@ import {
   protocol,
   providerId,
   record,
+  type PiConfig,
   type ProviderConfig,
 } from './provider-settings.ts';
 import { discover, protocolOptions } from './protocols.ts';
 
-interface DisabledProvider {
-  id: string;
-  entryId: string;
-  catalog: CatalogProvider;
-  config: ProviderConfig;
+type Generation = { provider: Provider; withdraw: () => void };
+const pluginName = '@catyugu/mini-harness/models/pi';
+
+function rawProviders(raw: unknown) {
+  const config = record(raw);
+  if (!config || isJsExpr(raw) || isJsExpr(config.providers))
+    throw new DomainError('conflict', 'Edit the Pi configuration expression in its source file');
+  return record(config.providers) ?? {};
 }
 
-/** References have Entry lifetimes; this registry never participates in model selection. */
-export class ProviderAdministration implements ProviderAdministrationPort {
-  private readonly entries = new Map<string, { id: string; provider: Provider }>();
+function version(value: unknown) {
+  return createHash('sha256').update(JSON.stringify(value ?? null)).digest('hex');
+}
+
+/** Provider generations belong to this activation; only changed contributions are withdrawn. */
+export class ProviderCollection implements ProviderAdministrationPort {
+  private readonly generations = new Map<string, Generation>();
+
   constructor(
     private readonly ctx: Context,
     private readonly pi: PiModels,
   ) {}
 
-  register(owner: Context, provider: Provider) {
-    const { path } = entryAddress(owner.fiber);
-    const entryId = owner.fiber.entry!.options.id;
-    if (this.entries.has(entryId)) throw new DomainError('conflict', 'Provider Entry is already registered');
-    owner.effect(() => {
-      this.entries.set(entryId, { id: path.at(-1)!, provider });
-      return () => {
-        this.entries.delete(entryId);
-      };
+  private get config() {
+    return this.ctx.fiber.effectiveConfig as PiConfig;
+  }
+
+  private configurations(config: PiConfig) {
+    const result = new Map(Object.entries(config.providers));
+    // A scoped collection contributes only its explicitly configured connections.
+    if (!scopeOf(this.ctx)) {
+      for (const { id } of this.pi.builtin.getProviders())
+        if (!result.has(id)) result.set(id, { id });
+    }
+    return result;
+  }
+
+  async update(config: PiConfig) {
+    const desired = this.configurations(config);
+    // Validate every changed definition before withdrawing a working generation.
+    const changed = [...desired].flatMap(([id, next]) => {
+      const previous = this.generations.get(id);
+      if (previous && isDeepStrictEqual(previous.provider.config, next)) return [];
+      const catalog = this.pi.create(next);
+      if (next.enabled === false) return [];
+      return [{ id, next, catalog, adapter: this.pi.adapter(catalog) }];
     });
+    const staged = changed.map(({ id, next, catalog, adapter }) => ({
+      id,
+      adapter,
+      provider: new Provider(
+        catalog,
+        next,
+        this.pi.credentials,
+        () => {
+          void this.ctx.parallel('models/source-changed', 'auth').catch((error) =>
+            this.ctx.logger.warn(String(error)),
+          );
+        },
+        (error) => this.ctx.logger.warn(String(error)),
+      ),
+    }));
+    const closing: Promise<void>[] = [];
+    for (const [id, generation] of this.generations) {
+      const next = desired.get(id);
+      if (next && isDeepStrictEqual(next, generation.provider.config)) continue;
+      generation.withdraw();
+      closing.push(generation.provider.close());
+      this.generations.delete(id);
+    }
+    for (const { id, provider, adapter } of staged) {
+      const withdraw = this.ctx.harnessModels.register(provider, adapter, -1);
+      this.generations.set(id, { provider, withdraw });
+    }
+    await Promise.all(closing);
   }
+
+  async close() {
+    const generations = [...this.generations.values()];
+    this.generations.clear();
+    for (const generation of generations) generation.withdraw();
+    await Promise.all(generations.map(({ provider }) => provider.close()));
+    await this.pi.credentials.close();
+  }
+
   async available() {
-    await Promise.all([...this.entries.values()].map(({ provider }) => provider.available()));
-    return [...this.entries.values()].flatMap(({ provider }) => provider.list());
+    await Promise.all([...this.generations.values()].map(({ provider }) => provider.available()));
+    return [...this.generations.values()].flatMap(({ provider }) => provider.list());
   }
+
   protocols() {
     return protocolOptions();
   }
-  private *disabled(
-    entries: readonly ProfileEntry[] = this.ctx.harnessProfile.settings.plugins,
-    prefix = '',
-  ): Generator<DisabledProvider> {
-    for (const entry of entries) {
-      const entryId = prefix + entry.id;
-      if (entry.group) {
-        if (!entry.disabled && Array.isArray(entry.config)) yield* this.disabled(entry.config, entryId + '/');
-        continue;
-      }
-      if (!entry.disabled || entry.name !== '@catyugu/mini-harness/models/model-provider') continue;
-      try {
-        const config = parseProvider(entry.config);
-        if (!this.pi.native(config.id)) continue;
-        yield { id: entry.id, entryId, config, catalog: this.pi.create(config) };
-      } catch (error) {
-        // Inactive expressions and invalid source values need their source editor.
-        if (!(error instanceof DomainError)) throw error;
-      }
-    }
+
+  private get entryId() {
+    return entryAddress(this.ctx.fiber).id;
   }
-  private reference(entryId: string) {
-    const active = this.entries.get(entryId);
-    if (active)
-      return {
-        id: active.id,
-        catalog: active.provider.catalog,
-        config: active.provider.config,
-        enabled: true,
-      };
-    const disabled = [...this.disabled()].find((entry) => entry.entryId === entryId);
-    return disabled && { ...disabled, enabled: false };
-  }
+
   providers() {
-    const active = [...this.entries].map(([entryId, { id, provider }]) =>
-      provider.info(
-        entryId,
-        this.ctx.harnessProfile.configuration(id).version,
-        this.pi.native(provider.catalog.id),
-      ),
-    );
-    return [
-      ...active,
-      ...[...this.disabled()].map(({ id, entryId, config, catalog }) => ({
-        ...providerDetails(catalog, config, this.pi.native(catalog.id)),
-        entryId,
-        version: this.ctx.harnessProfile.configuration(id).version,
+    const raw = rawProviders(this.ctx.harnessProfile.configuration(this.entryId).config);
+    return [...this.configurations(this.config)].map(([id, config]) => {
+      const native = this.pi.native(id);
+      const revision = version(raw[id]);
+      const active = this.generations.get(id);
+      if (active) return active.provider.info(revision, native);
+      return {
+        ...providerDetails(this.pi.create(config), config, native),
+        version: revision,
         enabled: false,
         configured: false,
-        storedCredential: this.pi.credentials.stored(catalog.id) !== undefined,
-      })),
-    ];
+        storedCredential: this.pi.credentials.stored(id) !== undefined,
+      };
+    });
   }
+
   defaultModels(id: string) {
     const native = this.pi.native(id);
     if (!native) throw new DomainError('not_found', 'Unknown built-in provider');
     return native.models.map((model) => ({ ...definition(model), templateId: model.id }));
   }
-  private entry(values: Record<string, unknown>) {
-    const entryId = typeof values.entryId === 'string' ? values.entryId : '';
-    const entry = this.reference(entryId);
-    if (!entry || entry.catalog.id !== values.id)
-      throw new DomainError('not_found', 'Provider Entry not found');
-    if (typeof values.version !== 'string' || !values.version)
-      throw invalid('Configuration version is required');
-    return { ...entry, version: values.version };
+
+  private checkVersion(values: Record<string, unknown>, raw: unknown) {
+    if (typeof values.version !== 'string' || values.version !== version(raw))
+      throw new DomainError('conflict', 'Configuration changed; reload before saving');
   }
+
   async saveProvider(input: unknown, signal?: AbortSignal) {
     const values = record(input);
     if (!values) throw invalid('Invalid provider configuration');
@@ -125,98 +153,92 @@ export class ProviderAdministration implements ProviderAdministrationPort {
     const key = credential(values.key);
     const native = this.pi.native(id);
     if (key && native && !native.canSetKey) throw invalid('This provider does not accept an API key');
-    if (values.create) {
-      if (native || [...this.entries.values()].some(({ provider }) => provider.catalog.id === id))
-        throw new DomainError('conflict', 'A provider with this ID already exists');
-      const config = parseProvider({
-        id,
-        name: values.name,
-        api: values.api,
-        baseUrl: values.baseUrl,
-        models: values.models,
-      });
-      this.pi.create(config);
-      await this.ctx.harnessProfile.update(
-        [
-          {
-            insert: [{ id: 'provider-' + id, name: '@catyugu/mini-harness/models/model-provider', config }],
-          },
-        ],
-        signal,
-      );
-    } else {
-      const current = this.entry(values);
-      await this.ctx.harnessProfile.editConfig(
-        current.id,
-        (raw) => {
-          if (native && !['baseUrl', 'models'].some((key) => Object.hasOwn(values, key))) return raw;
-          if (isJsExpr(raw))
-            throw new DomainError('conflict', 'Edit the provider expression in its source file');
-          const candidate: Record<string, unknown> = { id, baseUrl: values.baseUrl, models: values.models };
-          if (!native) {
-            Object.assign(candidate, { name: values.name, api: values.api });
-            if ('api' in current.config)
-              Object.assign(candidate, {
-                apiKeyEnv: current.config.apiKeyEnv,
-                headers: current.config.headers,
-              });
-          }
-          const config = parseProvider(candidate);
-          this.pi.create(config);
-          return {
-            ...config,
-            ...(!native && raw.apiKeyEnv !== undefined ? { apiKeyEnv: raw.apiKeyEnv } : {}),
-            ...(!native && raw.headers !== undefined ? { headers: raw.headers } : {}),
-          };
-        },
-        signal,
-        { version: current.version, ...(!current.enabled ? { enable: true } : {}) },
-      );
-    }
+    await this.ctx.harnessProfile.editConfig(this.entryId, (raw) => {
+      const providers = rawProviders(raw);
+      const existing = this.config.providers[id];
+      if (values.create) {
+        if (native || existing) throw new DomainError('conflict', 'A provider with this ID already exists');
+      } else {
+        if (!native && !existing) throw new DomainError('not_found', 'Provider not found');
+        this.checkVersion(values, providers[id]);
+      }
+      const source = record(providers[id]) ?? {};
+      const connectionEdited = ['baseUrl', 'models', 'name', 'api'].some((field) => Object.hasOwn(values, field));
+      if (!connectionEdited && existing?.enabled !== false) return raw;
+      if (isJsExpr(providers[id]))
+        throw new DomainError('conflict', 'Edit the provider expression in its source file');
+      const candidate: Record<string, unknown> = { id };
+      if (connectionEdited) {
+        Object.assign(candidate, { baseUrl: values.baseUrl, models: values.models });
+        if (!native) Object.assign(candidate, { name: values.name, api: values.api });
+      } else {
+        Object.assign(candidate, existing);
+        delete candidate.enabled;
+      }
+      if (!native && existing && 'api' in existing)
+        Object.assign(candidate, { apiKeyEnv: existing.apiKeyEnv, headers: existing.headers });
+      const { id: _id, ...config } = parseProvider(candidate);
+      this.pi.create({ id, ...config });
+      const updated = {
+        ...config,
+        ...(!native && source.apiKeyEnv !== undefined ? { apiKeyEnv: source.apiKeyEnv } : {}),
+        ...(!native && source.headers !== undefined ? { headers: source.headers } : {}),
+      };
+      const next = { ...providers };
+      if (Object.keys(updated).length) next[id] = updated;
+      else delete next[id];
+      return Object.keys(next).length ? { providers: next } : {};
+    }, signal);
     if (key)
       await this.pi.credentials.store.modify(id, async () => ({ type: 'api_key', key }), {
         ...(signal ? { signal } : {}),
       });
     return id;
   }
+
   async removeProvider(input: unknown, signal?: AbortSignal) {
     const values = record(input);
     if (!values) throw invalid('Invalid provider removal');
-    const current = this.entry(values);
-    await this.ctx.harnessProfile.remove([current.id], signal, current.version);
-    const id = current.catalog.id;
-    if (!this.pi.native(id))
-      await this.pi.credentials.remove(
-        id,
-        signal,
-        () =>
-          [...this.entries.values()].some(({ provider }) => provider.catalog.id === id) ||
-          this.ctx.harnessProfile.entries().some(({ declaration }) => {
-            if (
-              declaration.id === current.id ||
-              declaration.name !== '@catyugu/mini-harness/models/model-provider'
-            )
-              return false;
-            const config = record(declaration.config);
-            return config?.id === id || isJsExpr(declaration.config) || isJsExpr(config?.id);
-          }),
+    const id = providerId(values.id);
+    const native = this.pi.native(id);
+    await this.ctx.harnessProfile.editConfig(this.entryId, (raw) => {
+      const providers = rawProviders(raw);
+      if (!native && !this.config.providers[id]) throw new DomainError('not_found', 'Provider not found');
+      this.checkVersion(values, providers[id]);
+      if (isJsExpr(providers[id]))
+        throw new DomainError('conflict', 'Edit the provider expression in its source file');
+      const next = { ...providers };
+      if (native) next[id] = { ...record(providers[id]), enabled: false };
+      else delete next[id];
+      return Object.keys(next).length ? { providers: next } : {};
+    }, signal);
+    if (!native)
+      await this.pi.credentials.remove(id, signal, () =>
+        this.ctx.harnessProfile.entries().some(({ declaration }) => {
+          if (declaration.name !== pluginName) return false;
+          const config = record(declaration.config);
+          if (isJsExpr(declaration.config) || isJsExpr(config?.providers)) return true;
+          return Object.hasOwn(record(config?.providers) ?? {}, id);
+        }),
       );
-    // Native removal disables an inherited Entry; custom deletion also removes an unshared credential.
-    return current.catalog.id;
+    return id;
   }
+
   async discoverModels(input: unknown, signal: AbortSignal) {
     const values = record(input);
     if (!values) throw invalid('Invalid model discovery configuration');
-    const api = protocol(values.api),
-      baseUrl = endpoint(values.baseUrl);
+    const api = protocol(values.api);
+    const baseUrl = endpoint(values.baseUrl);
     let key = credential(values.key);
-    const item = typeof values.entryId === 'string' ? this.reference(values.entryId) : undefined;
-    const provider = item?.catalog;
-    if (provider && provider.id !== values.id) throw invalid('Provider Entry identity does not match');
+    const id = values.id === undefined ? undefined : providerId(values.id);
+    const config = id === undefined ? undefined : this.configurations(this.config).get(id);
+    const provider = config && this.pi.create(config);
     if (!key && provider) {
       const stored = await this.pi.credentials.store.read(provider.id);
-      if (stored?.type === 'api_key' && stored.key) key = stored.key;
-      else if (provider.baseUrl === baseUrl && provider.api === api)
+      const sameConnection = provider.baseUrl === baseUrl && provider.api === api;
+      if (stored?.type === 'api_key' && stored.key && (sameConnection || !this.pi.native(provider.id)))
+        key = stored.key;
+      else if (sameConnection)
         key =
           (provider.discoveryKey
             ? await provider.discoveryKey(stored, signal)

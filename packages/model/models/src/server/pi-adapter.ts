@@ -35,7 +35,7 @@ const preferredProtocols: Readonly<Record<string, string>> = {
   openrouter: 'openai-completions',
 };
 
-/** Read-only native templates and protocol execution; active providers belong to Loader Entries. */
+/** Native catalog and protocol execution; active providers belong to the Pi plugin. */
 export class PiModels {
   readonly builtin;
   constructor(readonly credentials: PiCredentials) {

@@ -24,7 +24,10 @@ export interface CustomConfig extends ProviderConnection {
   apiKeyEnv?: string;
   headers?: Record<string, string | null>;
 }
-export type ProviderConfig = { id: string } & (CustomConfig | ProviderOverride);
+export type ProviderConfig = { id: string; enabled?: false } & (CustomConfig | ProviderOverride);
+export interface PiConfig {
+  providers: Record<string, ProviderConfig>;
+}
 
 export const invalid = (message: string) => new DomainError('invalid_input', message);
 
@@ -173,15 +176,38 @@ export function parseOverride(value: unknown): ProviderOverride {
   };
 }
 
-/** Each provider is one Loader Entry; no other provider's state crosses this boundary. */
+/** Normalize a connection before constructing its immutable runtime generation. */
 export function parseProvider(value: unknown): ProviderConfig {
   const configuration = record(value);
   if (!configuration) throw invalid('Invalid provider configuration');
   const id = providerId(configuration.id);
-  if (Object.hasOwn(configuration, 'api')) return { id, ...parseCustom(id, configuration) };
-  if (Object.keys(configuration).some((key) => !['id', 'baseUrl', 'models'].includes(key)))
+  const { enabled } = configuration;
+  if (enabled !== undefined && typeof enabled !== 'boolean') throw invalid('Invalid provider enablement');
+  const state = { id, ...(enabled === false ? { enabled: false as const } : {}) };
+  if (Object.hasOwn(configuration, 'api')) {
+    if (Object.keys(configuration).some((key) =>
+      !['id', 'enabled', 'name', 'api', 'baseUrl', 'models', 'apiKeyEnv', 'headers', 'apiKey'].includes(key)))
+      throw invalid('Unsupported custom provider configuration field');
+    return { ...state, ...parseCustom(id, configuration) };
+  }
+  if (Object.keys(configuration).some((key) => !['id', 'enabled', 'baseUrl', 'models'].includes(key)))
     throw invalid('Unsupported built-in provider configuration field');
-  return { id, ...parseOverride(configuration) };
+  return { ...state, ...parseOverride(configuration) };
+}
+
+export function parsePi(value: unknown): PiConfig {
+  const raw = record(value);
+  if (!raw || Object.keys(raw).some((key) => key !== 'providers'))
+    throw invalid('Invalid Pi configuration');
+  const providers = record(raw.providers ?? {});
+  if (!providers) throw invalid('Invalid Pi provider collection');
+  return {
+    providers: Object.fromEntries(Object.entries(providers).map(([id, value]) => {
+      const item = record(value);
+      if (!item || Object.hasOwn(item, 'id')) throw invalid('Invalid provider configuration: ' + id);
+      return [providerId(id), parseProvider({ ...item, id })];
+    })),
+  };
 }
 
 /** Independent models use the provider connection; native derivatives retain the adapter definition. */

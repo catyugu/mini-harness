@@ -36,7 +36,7 @@ export function ProviderManager({
   const root = useRef<HTMLDivElement>(null);
   const focus = useRef<string | undefined>(undefined);
   const visible = providers
-    .filter((provider) => provider.entryId === editing || listed(provider))
+    .filter((provider) => provider.id === editing || listed(provider))
     .sort((a, b) => a.name.localeCompare(b.name));
 
   useLayoutEffect(() => {
@@ -64,7 +64,7 @@ export function ProviderManager({
   }
 
   async function remove(provider: ProviderInfo) {
-    setRemoving(provider.entryId);
+    setRemoving(provider.id);
     try {
       if (!(await actions.remove(provider, signal))) return;
       await refresh('providerRemoved');
@@ -86,10 +86,10 @@ export function ProviderManager({
         available={providers.filter((item) => !listed(item))}
         protocols={protocols}
         signal={signal}
-        cancel={() => finish(provider?.entryId)}
+        cancel={() => finish(provider?.id)}
         saved={async (_id, own) => {
           await refresh('providerSaved');
-          if (!own.aborted) finish(provider?.entryId);
+          if (!own.aborted) finish(provider?.id);
         }}
       />
     );
@@ -99,7 +99,7 @@ export function ProviderManager({
     <div ref={root}>
       <div className={css['provider-list']!}>
         {visible.map((provider) => (
-          <article key={provider.entryId}>
+          <article key={provider.id}>
             <div className={css['provider-row']!}>
               <div>
                 <strong>{provider.name}</strong>
@@ -109,11 +109,11 @@ export function ProviderManager({
                 <Button
                   variant="ghost"
                   aria-label={t('editProvider', { name: provider.name })}
-                  data-provider={provider.entryId}
+                  data-provider={provider.id}
                   disabled={editing !== undefined || removing !== undefined}
                   onClick={() => {
                     setStatus(undefined);
-                    setEditing(provider.entryId);
+                    setEditing(provider.id);
                   }}
                 >
                   {t('edit')}
@@ -128,7 +128,7 @@ export function ProviderManager({
                 )}
               </div>
             </div>
-            {editing === provider.entryId && editor(provider)}
+            {editing === provider.id && editor(provider)}
           </article>
         ))}
         {!visible.length && <p>{t('emptyProviders')}</p>}

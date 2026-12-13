@@ -6,6 +6,17 @@ export const credentialPrefix = 'llm-pi-ai/';
 
 /** Serializes Pi's asynchronous credential modifications over the single document owner. */
 export class PiCredentials {
+  private static readonly bridges = new WeakMap<CredentialDocument, PiCredentials>();
+
+  static for(document: CredentialDocument) {
+    let bridge = this.bridges.get(document);
+    if (!bridge) {
+      bridge = new PiCredentials(document);
+      this.bridges.set(document, bridge);
+    }
+    return bridge;
+  }
+
   private writes: Promise<unknown> = Promise.resolve();
   constructor(readonly document: CredentialDocument) {}
 

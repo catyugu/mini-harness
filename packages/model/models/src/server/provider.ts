@@ -6,7 +6,7 @@ import type { CatalogModel, CatalogProvider } from './provider-api.ts';
 import type { ProviderConfig } from './provider-settings.ts';
 import { credentialPrefix, type PiCredentials } from './credentials.ts';
 
-/** One Entry owns one catalog generation and one bounded authentication task. */
+/** One provider owns one catalog generation and one bounded authentication task. */
 export class Provider implements ModelSource {
   private configured = false;
   private readonly lifetime = new AbortController();
@@ -101,10 +101,9 @@ export class Provider implements ModelSource {
       }
     );
   }
-  info(entryId: string, version: string, native?: CatalogProvider): ProviderInfo {
+  info(version: string, native?: CatalogProvider): ProviderInfo {
     return {
       ...providerDetails(this.catalog, this.config, native),
-      entryId,
       version,
       enabled: true,
       configured: this.configured,
@@ -118,7 +117,7 @@ export class Provider implements ModelSource {
   }
 }
 
-/** Pure management metadata; reading disabled Entries never creates a model source. */
+/** Pure management metadata; reading disabled providers never creates a model source. */
 export function providerDetails(catalog: CatalogProvider, config: ProviderConfig, native?: CatalogProvider) {
   const { id, name, canSetKey, baseUrl, api } = catalog;
   return {

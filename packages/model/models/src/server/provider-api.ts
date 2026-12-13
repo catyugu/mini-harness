@@ -1,10 +1,7 @@
 import type { Api, Credential, Model } from '@earendil-works/pi-ai';
 import type { ModelSummary } from '@mini-harness/llm';
-import type { Context } from '@mini-harness/cordis';
 import type { ProtocolInfo, ProviderInfo, ProviderModelDefinition } from '../index.ts';
 import type { ProviderConnection } from './provider-settings.ts';
-import type { PiModels } from './pi-adapter.ts';
-import type { Provider } from './provider.ts';
 
 export type CatalogModel = Model<Api>;
 export interface CatalogProvider extends ProviderConnection {
@@ -20,9 +17,8 @@ export interface CatalogProvider extends ProviderConnection {
   discoveryKey?(credential: Credential | undefined, signal: AbortSignal): Promise<string | undefined>;
 }
 
-/** Management references active Entries. Model routing remains solely in harnessModels. */
+/** Pi connection management. Model routing remains solely in harnessModels. */
 export interface ProviderAdministrationPort {
-  register(owner: Context, provider: Provider): void;
   available(): Promise<ModelSummary[]>;
   protocols(): ProtocolInfo[];
   providers(): ProviderInfo[];
@@ -34,7 +30,6 @@ export interface ProviderAdministrationPort {
 
 declare module '@mini-harness/cordis' {
   interface Context {
-    harnessPiModels: PiModels;
     harnessProviderAdministration: ProviderAdministrationPort;
   }
 }
