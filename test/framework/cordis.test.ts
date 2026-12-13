@@ -95,10 +95,10 @@ test('EntryTree reconciles configuration and dependencies, rejecting and rolling
     if (name === 'missing') throw reason;
     return {
       plugin: {
-      apply(_ctx: Context, config: Record<string, unknown>) {
-        starts++;
-        if (config.fail) throw new Error('rejected config');
-      },
+        apply(_ctx: Context, config: Record<string, unknown>) {
+          starts++;
+          if (config.fail) throw new Error('rejected config');
+        },
       },
     };
   });

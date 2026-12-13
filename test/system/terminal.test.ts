@@ -131,34 +131,38 @@ test('Approval can be disabled and re-enabled independently of Terminal', async 
   assert.equal((await opening).state, 'denied');
 });
 
-test('Shell suppresses PowerShell progress records but delivers XML and HTML payloads unchanged', { timeout: 30000 }, async (t) => {
-  const { app, request } = await fixture(t);
-  const ctx = app.runtime.ctx;
-  const { id } = await ctx.harnessSessions.create();
-  ctx.harnessApprovals.setMode(id, 'automatic');
-  const document = [
-    '<html>',
-    '  <head><title>Report</title></head>',
-    '  <body><p>5 &lt; 6 &amp; 7</p><script>if (1 < 2) {}</script></body>',
-    '</html>',
-  ].join('\n');
-  writeFileSync(join(workspaceRoot(ctx), 'page.html'), document);
-  const shell = tool(ctx, id, 'shell');
-  const dialects = await shellCatalog(request);
-  const powerShell = dialects.find(
-    ({ id: name, executable }) => (name === 'pwsh' || name === 'powershell') && executable,
-  );
-  const output = powerShell
-    ? await runTool(shell, 'html-document', {
-        shell: powerShell.id,
-        command:
-          '1..3 | ForEach-Object { Write-Progress -Activity Working -PercentComplete ($_ * 30) }; Get-Content -Raw page.html',
-      })
-    : await runTool(shell, 'html-document', { command: 'cat page.html' });
-  assert.equal(output.state, 'finished', JSON.stringify(output.content));
-  assert.doesNotMatch(JSON.stringify(output.content), /CLIXML|<Objs /);
-  assert.equal(toolJson(output).stdout.trimEnd(), document);
-});
+test(
+  'Shell suppresses PowerShell progress records but delivers XML and HTML payloads unchanged',
+  { timeout: 30000 },
+  async (t) => {
+    const { app, request } = await fixture(t);
+    const ctx = app.runtime.ctx;
+    const { id } = await ctx.harnessSessions.create();
+    ctx.harnessApprovals.setMode(id, 'automatic');
+    const document = [
+      '<html>',
+      '  <head><title>Report</title></head>',
+      '  <body><p>5 &lt; 6 &amp; 7</p><script>if (1 < 2) {}</script></body>',
+      '</html>',
+    ].join('\n');
+    writeFileSync(join(workspaceRoot(ctx), 'page.html'), document);
+    const shell = tool(ctx, id, 'shell');
+    const dialects = await shellCatalog(request);
+    const powerShell = dialects.find(
+      ({ id: name, executable }) => (name === 'pwsh' || name === 'powershell') && executable,
+    );
+    const output = powerShell
+      ? await runTool(shell, 'html-document', {
+          shell: powerShell.id,
+          command:
+            '1..3 | ForEach-Object { Write-Progress -Activity Working -PercentComplete ($_ * 30) }; Get-Content -Raw page.html',
+        })
+      : await runTool(shell, 'html-document', { command: 'cat page.html' });
+    assert.equal(output.state, 'finished', JSON.stringify(output.content));
+    assert.doesNotMatch(JSON.stringify(output.content), /CLIXML|<Objs /);
+    assert.equal(toolJson(output).stdout.trimEnd(), document);
+  },
+);
 
 test('Shell preserves native workspace and environment', async (t) => {
   const { app, paths, request } = await fixture(t);

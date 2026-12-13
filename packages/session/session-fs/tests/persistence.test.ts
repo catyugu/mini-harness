@@ -97,7 +97,10 @@ test('unsupported versions, corrupt records and checksum changes fail closed', (
     JSON.stringify({ type: 'session', version: 2, id: session.id, createdAt: session.createdAt }) +
     '\n{"unfinished"';
   writeFileSync(file, old);
-  assert.throws(() => new SessionFS(paths).recoverHistory(session, () => {}), /Unsupported session log version/);
+  assert.throws(
+    () => new SessionFS(paths).recoverHistory(session, () => {}),
+    /Unsupported session log version/,
+  );
   assert.equal(readFileSync(file, 'utf8'), old);
 });
 
