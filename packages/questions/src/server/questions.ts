@@ -1,5 +1,5 @@
 import { contributeFrontend } from '@mini-harness/platform/modules';
-import { questionEndpoints as endpoints } from '../shared/endpoints.ts';
+import { questionRemote } from '../shared/endpoints.ts';
 import type { InputOf } from '@mini-harness/transport/endpoint';
 import type { Context, Plugin } from '@catyugu/mini-harness/cordis';
 import { sessionEvent } from '@mini-harness/conversation';
@@ -142,7 +142,7 @@ function setupQuestions(ctx: Context) {
     );
   }
 
-  function answer(id: string, input: Omit<InputOf<typeof endpoints.answer>, 'id'>) {
+  function answer(id: string, input: Omit<InputOf<typeof questionRemote.endpoints.answer>, 'id'>) {
     sessions.assertAvailable(id);
     const restriction = execution.inputRestriction(id);
     if (restriction) throw new DomainError('conflict', restriction);
@@ -172,17 +172,19 @@ function setupQuestions(ctx: Context) {
     execution.postEvent(id, { namespace: 'questions', key, title, text: reply });
   }
 
-  routes.register(endpoints.read, ({ id }): QuestionsSnapshot => {
-    sessions.assertAvailable(id);
-    return {
-      batches: batches(id),
-      blocked: Boolean(execution.inputRestriction(id)),
-      time: Date.now(),
-    };
-  });
-  routes.register(endpoints.answer, ({ id, ...input }) => {
-    answer(id, input);
-    return { ok: true as const };
+  routes.expose(questionRemote, {
+    read({ id }): QuestionsSnapshot {
+      sessions.assertAvailable(id);
+      return {
+        batches: batches(id),
+        blocked: Boolean(execution.inputRestriction(id)),
+        time: Date.now(),
+      };
+    },
+    answer({ id, ...input }) {
+      answer(id, input);
+      return { ok: true as const };
+    },
   });
 }
 

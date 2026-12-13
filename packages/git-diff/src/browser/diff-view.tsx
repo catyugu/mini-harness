@@ -2,9 +2,9 @@ import css from './style.module.css';
 import type {} from '@mini-harness/ui-layout';
 import { isCanonicalWorkspacePath, normalizeWorkspacePath } from '@mini-harness/workspaces';
 import { Button, DiffBlock, FileTypeIcon, PathLabel, type DiffPart } from '@mini-harness/ui-primitives';
-import { remoteCall } from '@mini-harness/transport/client';
+import { remoteService } from '@mini-harness/transport/client';
 import { createResourceProvider } from '@mini-harness/ui-runtime';
-import { gitEndpoints } from '../index.ts';
+import { gitRemote } from '../index.ts';
 import type { TranslateNS } from '@mini-harness/ui-slots';
 import type { Context } from '@catyugu/mini-harness/cordis';
 import type { ReactNode } from 'react';
@@ -52,6 +52,7 @@ function GitDiff({ content, truncated, t }: { content: string; truncated?: boole
 }
 
 function setup(ctx: Context) {
+  const git = remoteService(ctx, gitRemote);
   ctx.locale.register('git', { en, zh });
   const { miniTabs: tabs } = ctx;
   function resource<D, T>(load: (owner: { scope: string; data: D }, signal: AbortSignal) => Promise<T>) {
@@ -79,7 +80,7 @@ function setup(ctx: Context) {
     return provider;
   }
   const readDiff = resource((owner: { scope: string; data: string }, signal) =>
-    remoteCall(ctx, gitEndpoints.diff, { id: owner.scope, path: owner.data }, signal),
+    git.diff({ id: owner.scope, path: owner.data }, signal),
   );
   const diff = tabs.register<string>('git-diff.diff', {
     persistence: {
@@ -133,7 +134,7 @@ function setup(ctx: Context) {
   );
 
   const readChanges = resource((owner: { scope: string; data: null }, signal) =>
-    remoteCall(ctx, gitEndpoints.changes, { id: owner.scope }, signal),
+    git.changes({ id: owner.scope }, signal),
   );
   const changes = tabs.register<null>('git-diff.changes', {
     persistence: { save: () => null, restore: (data) => (data === null ? null : undefined) },
@@ -209,4 +210,4 @@ function setup(ctx: Context) {
   });
 }
 
-export default { inject: ['miniTabs', 'miniSlots', 'miniProjections', 'locale'], apply: setup };
+export default { inject: [gitRemote.key, 'miniTabs', 'miniSlots', 'miniProjections', 'locale'], apply: setup };

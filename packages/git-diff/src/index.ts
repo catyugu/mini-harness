@@ -1,6 +1,6 @@
-import { endpoint, Type } from '@mini-harness/transport/endpoint';
+import { defineRemoteService, endpoint, Type } from '@mini-harness/transport/endpoint';
 import { WorkspaceFileInput } from '@mini-harness/files';
-export const gitEndpoints = {
+export const gitRemote = defineRemoteService('@catyugu/mini-harness/git-diff:1', {
   changes: endpoint({
     method: 'GET',
     path: '/api/workspaces/:id/files/changes',
@@ -22,4 +22,4 @@ export const gitEndpoints = {
       truncated: Type.Optional(Type.Boolean()),
     }),
   }),
-};
+});
