@@ -49,7 +49,11 @@ export function DisclosureRow({
           <strong className={css.title}>
             <TextShimmer active={running}>{title}</TextShimmer>
           </strong>
-          {!open && collapsedContent}
+          {!open && collapsedContent != null && (
+            <span className={css.preview} data-disclosure-preview>
+              {typeof collapsedContent === 'string' ? collapsedContent.replace(/\s+/g, ' ').trim() : collapsedContent}
+            </span>
+          )}
         </button>
         {headerAccessory}
       </div>

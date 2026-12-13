@@ -22,9 +22,24 @@
     text-align: start;
   }
   .title {
-    min-width: 0;
-    overflow-wrap: anywhere;
+    flex: none;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     font-weight: 400;
+  }
+  .header > :not(.trigger) {
+    flex: none;
+    white-space: nowrap;
+  }
+  .preview {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: var(--font-caption);
+    color: var(--muted);
   }
   .arrow {
     flex: none;

@@ -386,9 +386,10 @@ Below display math`,
   await expect(tasks.last()).toBeDisabled();
   await expect(page.locator('[data-message-role] input')).toHaveCount(2);
   await expect(listCard.locator('[data-disclosure-header]').first()).toContainText('Done');
-  await expect(reasonHeader).toHaveText('Thinking');
+  await expect(reasoning.locator('[data-disclosure-preview]')).toHaveText('Inspect the workspace first.');
   await expect(reasoning.locator('p')).toBeHidden();
   await reasonHeader.click();
+  await expect(reasonHeader).toHaveText('Thinking');
   await expect(reasoning.locator('p')).toHaveText('Inspect the workspace first.');
   await expect(reasoning.locator('p')).toBeVisible();
   await reasonHeader.click();
