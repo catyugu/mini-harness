@@ -17,7 +17,7 @@ import { postEvent } from '../src/session-events.ts';
 import { withExecutionInput } from '../src/execution-input.ts';
 import type { Attachment } from '@mini-harness/input';
 import { recordPublisher, type RunStreamEvent } from '../src/shared/stream.ts';
-import { executeSession } from '../src/session-run.ts';
+import type { RunExecution } from '../src/index.ts';
 import { executeTools, type ToolExecutor } from '@mini-harness/tools/execution';
 import type { SessionChange, Sessions } from '@mini-harness/sessions';
 import { startTestProfile } from '../../../../test/support/profile.ts';
@@ -66,6 +66,7 @@ async function fixture(
     { id: 'model-selection', name: '@catyugu/mini-harness/model-selection' },
     { id: 'model-audit', name: '@catyugu/mini-harness/model-audit/host' },
     { id: 'agent', name: '@catyugu/mini-harness/agent/host', config: { maxTurns: 8 } },
+    { id: 'run-execution', name: '@catyugu/mini-harness/conversation/run-execution' },
   ]);
   t.after(async () => {
     await app.close();
@@ -102,11 +103,11 @@ async function fixture(
   ctx.provide('harnessPrompt', { build: async () => 'Fixture', register: () => () => {} });
   if (retryModel) ctx.on('runs/model-retry', retryModel);
   const record = await sessions.create();
-  type Run = Parameters<typeof executeSession>;
+  type Run = Parameters<RunExecution['execute']>;
   const agent = {
     async prompt(
-      ctx: Run[1],
-      record: { id: Run[2] },
+      ctx: Run[0],
+      record: { id: Run[1] },
       text: string,
       emit: (event: RunStreamEvent) => void,
       options: {
@@ -154,7 +155,7 @@ async function fixture(
               log,
               task,
               emit,
-              (input) => executeSession(sessions, scope, record.id, input),
+              (input) => ctx.harnessRunExecution.execute(scope, record.id, input),
               () => undefined,
             ),
           ).result;

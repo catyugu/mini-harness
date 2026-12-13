@@ -35,7 +35,7 @@ function selectInput(
   return imageInputError(selected.binding.capabilities, images) ?? selected;
 }
 
-export async function executeSession(
+async function executeSession(
   sessions: Sessions,
   scope: Context,
   id: string,
