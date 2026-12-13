@@ -7,12 +7,14 @@ import { DomainError } from '@mini-harness/platform/errors';
 import type { RevisionInput, RunSubmission } from './index.ts';
 import type { InboxItem } from './inbox.ts';
 import { messageModes, type MessageMode } from './shared/stream.ts';
-import { isInputOrigin, isUserRecord, transcriptMessage } from './transcript.ts';
+import { isUserRecord, transcriptMessage } from './transcript.ts';
+import { MessageOriginSchema } from '@mini-harness/input';
+import { Check } from 'typebox/value';
 import { inboxRecord } from './inbox.ts';
 
 export function submissionIdentity(input: RunSubmission) {
   const origin = input.origin ?? { source: 'plugin' };
-  if (!isInputOrigin(origin)) throw new DomainError('invalid_input', 'Invalid input origin');
+  if (!Check(MessageOriginSchema, origin)) throw new DomainError('invalid_input', 'Invalid input origin');
   if (input.mode !== undefined && !messageModes.includes(input.mode))
     throw new DomainError('invalid_input', 'Invalid message mode');
   const messageId = input.messageId ?? randomUUID();
