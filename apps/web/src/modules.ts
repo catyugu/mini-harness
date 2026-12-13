@@ -1,10 +1,13 @@
 import { type Context } from '@catyugu/mini-harness/cordis';
 import { EntryTree, pluginModule, type EntryOptions } from '@catyugu/mini-harness/cordis-loader';
+import { Type, Check } from '@mini-harness/transport/endpoint';
 import type {
   BrowserBootstrap,
   BrowserEntry,
   PublicPluginConfig,
 } from '@mini-harness/transport/client-bootstrap';
+
+const clientEndpointsSchema = Type.Array(Type.Object({ method: Type.String(), path: Type.String() }));
 
 function entry({ id, browser, styles }: BrowserEntry): EntryOptions {
   return { id, name: browser, resources: styles };
@@ -86,6 +89,26 @@ export function browserModules(ctx: Context) {
   return {
     sync(snapshot: BrowserBootstrap) {
       return entries.run(async (composition) => {
+        const available = new Set(snapshot.routes);
+        const errors = new Map<string, unknown>();
+        const selected = (
+          await Promise.all(
+            snapshot.ui.map(async (item) => {
+              try {
+                const { clientEndpoints } = await import(item.browser);
+                if (clientEndpoints !== undefined) {
+                  if (!Check(clientEndpointsSchema, clientEndpoints))
+                    throw new Error('Invalid Client endpoint requirements');
+                  if (!clientEndpoints.every(({ method, path }) => available.has(method + ' ' + path)))
+                    return;
+                }
+                return item;
+              } catch (error) {
+                errors.set(item.id, new Error('Browser setup failed: ' + String(error), { cause: error }));
+              }
+            }),
+          )
+        ).filter((item): item is BrowserEntry => item !== undefined);
         const retry = new Set<string>();
         for (const id of new Set([...configurations.keys(), ...Object.keys(snapshot.settings)])) {
           let source = configurations.get(id);
@@ -111,10 +134,9 @@ export function browserModules(ctx: Context) {
           }
           if (!value && !source.listeners.size) configurations.delete(id);
         }
-        if (retry.size) await composition.update(snapshot.ui.filter(({ id }) => !retry.has(id)).map(entry));
-        const activationErrors = await composition.update(snapshot.ui.map(entry));
-        const errors = new Map<string, unknown>();
-        for (const { id } of snapshot.ui) {
+        if (retry.size) await composition.update(selected.filter(({ id }) => !retry.has(id)).map(entry));
+        const activationErrors = await composition.update(selected.map(entry));
+        for (const { id } of selected) {
           if (activationErrors.has(id)) {
             const error = activationErrors.get(id);
             errors.set(id, new Error('Browser setup failed: ' + String(error), { cause: error }));

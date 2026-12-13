@@ -12,6 +12,7 @@ const PublicPluginConfigSchema = Type.Object({
 });
 const BrowserProfileSchema = Type.Object({
   ui: Type.Array(BrowserEntrySchema),
+  routes: Type.Array(Type.String()),
   settings: Type.Record(Type.String(), PublicPluginConfigSchema),
   errors: Type.Optional(Type.Record(Type.String(), Type.String())),
   epoch: Type.String(),

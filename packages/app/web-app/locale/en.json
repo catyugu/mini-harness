@@ -10,7 +10,7 @@
     },
     "@catyugu/mini-harness/web-app/frontend": {
       "title": "Frontend contribution",
-      "description": "Mount an independent browser contribution from a published Vite manifest."
+      "description": "Mount an independently selected browser module."
     },
     "core:renderer": {
       "title": "UI slots",
@@ -27,14 +27,6 @@
     "session-helper": {
       "title": "Session helper",
       "description": "Copy messages, revise input and fork conversation history"
-    },
-    "core:web-bindings": {
-      "title": "Web composition",
-      "description": "Bind Web contributions to the selected Host plugin entries."
-    },
-    "ui-workspaces": {
-      "title": "Workspace UI",
-      "description": "Expose workspace navigation and management to the browser."
     },
     "ui-tool-policy": {
       "title": "Tool access UI",

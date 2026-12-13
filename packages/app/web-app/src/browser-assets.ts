@@ -9,7 +9,6 @@ import type { BrowserBootstrap } from '@mini-harness/transport/client-bootstrap'
 import type { Context } from '@catyugu/mini-harness/cordis';
 import { configurationFields } from '@mini-harness/platform/config';
 import { profileEntries } from '@mini-harness/cordis-include/profile';
-import { clientEndpointsSchema } from './frontend.ts';
 
 export const publicRoot = dirname(fileURLToPath(import.meta.resolve('@catyugu/mini-harness/web-app/shell')));
 export const mimeTypes = new Map([
@@ -252,15 +251,9 @@ export function browserPublication(ctx: Context, build: ReturnType<typeof browse
       }
       const contribution = ctx.bail('web/frontend', id);
       const metadata = record(entry.module.metadata);
-      const module = contribution?.module ?? metadata.browser;
+      const module = contribution ?? metadata.browser;
       if (module === undefined) continue;
       if (typeof module !== 'string' || !module) throw new Error('Invalid browser module declaration');
-      const requiredRoutes = contribution?.clientEndpoints ?? metadata.clientEndpoints;
-      if (requiredRoutes !== undefined) {
-        if (!Check(clientEndpointsSchema, requiredRoutes))
-          throw new Error('Invalid Client endpoint requirements');
-        if (!requiredRoutes.every(({ method, path }) => ctx.harnessRoutes.has(method, path))) continue;
-      }
       const path = build.resolveBrowser(
         module,
         contribution || !entry.module.url ? undefined : fileURLToPath(entry.module.url),
@@ -271,7 +264,7 @@ export function browserPublication(ctx: Context, build: ReturnType<typeof browse
       errors.push([id, error instanceof Error ? error.message : String(error)]);
     }
   }
-  const bootstrap: BrowserBootstrap = { ui, settings: Object.fromEntries(settings) };
+  const bootstrap: BrowserBootstrap = { ui, routes: ctx.harnessRoutes.available(), settings: Object.fromEntries(settings) };
   if (errors.length) bootstrap.errors = Object.fromEntries(errors);
   const assets = new Map<string, PublishedAsset>();
   for (const {

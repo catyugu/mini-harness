@@ -18,3 +18,5 @@ function setupRoutes(ctx: Context) {
   routes.register(endpoints.rename, ({ id, name }) => workspaces.rename(id, name));
   routes.register(endpoints.remove, ({ id }, { signal }) => waitFor(workspaces.remove(id), signal));
 }
+
+export const metadata = { browser: '@catyugu/mini-harness/workspaces/frontend/web' };

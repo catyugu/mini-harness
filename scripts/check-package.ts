@@ -557,9 +557,23 @@ async function checkPackage() {
             browser: './published-assets/library.js',
           },
           './frontend/web': './published-assets/web.js',
+          './files': './files.mjs',
         },
-        files: ['declarations/', 'published-assets/'],
+        files: ['declarations/', 'published-assets/', 'files.mjs'],
       }),
+    );
+    await writeFile(
+      join(providerDirectory, 'files.mjs'),
+      `
+      import { fileEndpoints } from '@catyugu/mini-harness/files';
+      export const inject = ['harnessRoutes', 'harnessFiles', 'harnessWorkspaces'];
+      export function apply(ctx) {
+        ctx.harnessRoutes.register(fileEndpoints.tree, async ({ id, sessionId, path = '.' }, { signal }) =>
+          ctx.harnessFiles.tree(await ctx.harnessWorkspaces.files(id, sessionId ?? null, signal), path));
+        ctx.harnessRoutes.register(fileEndpoints.search, async ({ id, sessionId, q = '' }, { signal }) =>
+          ctx.harnessFiles.search(await ctx.harnessWorkspaces.files(id, sessionId ?? null, signal), q, signal));
+      }
+      `,
     );
     const providerPack = parseNpmPackResult(
       (await npm(['pack', '--json', '--pack-destination', work], { cwd: providerDirectory })).stdout,
@@ -594,6 +608,8 @@ async function checkPackage() {
       import type {} from '@catyugu/mini-harness/ui-slots';
       import { useState } from 'react';
       import { shared } from '${sharedSpecifier}';
+      import { fileEndpoints } from '@catyugu/mini-harness/files';
+      export const clientEndpoints = Object.values(fileEndpoints);
       export const inject = ['sharedFixture', 'miniSlots'];
       export function apply(ctx: Context) {
         if (ctx.sharedFixture !== shared) throw new Error('Duplicate shared browser module');
@@ -693,6 +709,7 @@ async function checkPackage() {
             { id: persistence, name: './' + persistence + '.js', disabled: true },
             { id: persistenceReader, name: './' + persistenceReader + '.js' },
             { id: 'task-notes', name: pluginPack.name },
+            { id: 'alternate-files', name: providerName + '/files', disabled: true },
             ...additional.map(({ id, name }) => {
               if (id === 'browser-panel') return { id, name, config: { replaceComposer: true } };
               if (id === 'greeting-service' || id === 'greeting-route') return { id, name };
@@ -1000,6 +1017,15 @@ async function checkPackage() {
         await expect(panelStyle).toHaveCount(1);
         assert.equal((await get(panel.browser)).status, 200);
         await replacement.fill('Preserve this draft');
+        await configure([{ id: 'files-web', disabled: true }]);
+        await expect(page.getByRole('button', { name: 'Shared fixture 1' })).toHaveCount(0);
+        await configure([{ id: 'alternate-files', disabled: false }]);
+        await expect(page.getByRole('button', { name: 'Shared fixture 1' })).toBeVisible();
+        await configure([{ id: 'alternate-files', disabled: true }]);
+        await expect(page.getByRole('button', { name: 'Shared fixture 1' })).toHaveCount(0);
+        await configure([{ id: 'files-web', disabled: false }]);
+        await expect(page.getByRole('button', { name: 'Shared fixture 1' })).toBeVisible();
+        await expect(replacement).toHaveValue('Preserve this draft');
         // Acquire the replacement root before unloading the current layout: module activation is async.
         await configure([{ id: 'workbench', disabled: false }]);
         await expect(page.getByRole('heading', { name: 'Example workbench' })).toBeVisible();

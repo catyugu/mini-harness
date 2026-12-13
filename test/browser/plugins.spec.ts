@@ -4,7 +4,7 @@ import { writeClientFixture, installClientFixture } from '../support/plugin-fixt
 import { expect } from '@playwright/test';
 import { mkdirSync, writeFileSync, cpSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { addWebProfileEntries, browserTest as test, settingsSection, openApp } from '../support/browser.ts';
+import { addWebProfileEntries, browserTest as test, settingsSection, openApp, patchSettings } from '../support/browser.ts';
 
 test('typed Transport communicates without loading the UI graph', async ({ page, launch }) => {
   const { host } = await launch();
@@ -468,4 +468,69 @@ test('inactive pages unmount and discard form edits while Composer retains its a
   await page.locator('button[data-plugin-row="agent"]').click();
   await expect(turns).toHaveValue(acceptedTurns);
   await expect(page.locator('[data-plugin-status]')).toHaveText('');
+});
+
+test('independent frontend waits for its typed routes and accepts a replacement provider', async ({ page, launch }) => {
+  const { host } = await launch({
+    prepare(paths) {
+      const folder = join(paths.plugins, 'alternate-files');
+      mkdirSync(folder);
+      writeClientFixture(
+        folder,
+        `
+import { fileEndpoints } from '@catyugu/mini-harness/files';
+import { jsx } from 'react/jsx-runtime';
+export const clientEndpoints = Object.values(fileEndpoints);
+export const inject = ['miniSlots'];
+export function apply(ctx) {
+  ctx.miniSlots.inject('sidebar.footer', () => ctx.miniSlots.register({ name: 'sidebar.footer', id: 'route-fixture' }, () => jsx('button', { children: 'Route fixture' })));
+  ctx.effect(() => () => { document.body.dataset.routesDisposed = 'yes'; });
+}
+`,
+      );
+      writeFileSync(
+        join(folder, 'plugin.js'),
+        `
+import { fileEndpoints } from '@catyugu/mini-harness/files';
+export const inject = ['harnessRoutes', 'harnessFiles', 'harnessWorkspaces'];
+export function apply(ctx) {
+  const { harnessRoutes: routes, harnessFiles: files, harnessWorkspaces: workspaces } = ctx;
+  routes.register(fileEndpoints.tree, async ({ id, sessionId, path = '.' }, { signal }) =>
+    files.tree(await workspaces.files(id, sessionId ?? null, signal), path));
+  routes.register(fileEndpoints.search, async ({ id, sessionId, q = '' }, { signal }) =>
+    files.search(await workspaces.files(id, sessionId ?? null, signal), q, signal));
+}
+export const metadata = {};
+`,
+      );
+      installClientFixture(paths, 'alternate-files');
+      addWebProfileEntries(paths, [
+        {
+          insert: [
+            { id: 'alternate-files', name: 'alternate-files', disabled: true },
+            {
+              id: 'route-fixture',
+              name: '@catyugu/mini-harness/web-app/frontend',
+              config: { module: 'alternate-files/frontend/web' },
+            },
+          ],
+        },
+      ]);
+    },
+  });
+  await openApp(page, host);
+  const button = page.getByRole('button', { name: 'Route fixture', exact: true });
+  const draft = page.getByRole('textbox', { name: 'Message', exact: true });
+  await expect(button).toBeVisible();
+  await draft.fill('Draft survives route changes');
+  await patchSettings(host, [{ id: 'files-web', disabled: true }]);
+  await expect(button).toHaveCount(0);
+  await expect(page.locator('body')).toHaveAttribute('data-routes-disposed', 'yes');
+  await patchSettings(host, [{ id: 'alternate-files', disabled: false }]);
+  await expect(button).toBeVisible();
+  await patchSettings(host, [{ id: 'alternate-files', disabled: true }]);
+  await expect(button).toHaveCount(0);
+  await patchSettings(host, [{ id: 'files-web', disabled: false }]);
+  await expect(button).toBeVisible();
+  await expect(draft).toHaveText('Draft survives route changes');
 });

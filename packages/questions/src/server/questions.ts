@@ -189,3 +189,5 @@ export default {
   inject: ['harnessSessions', 'harnessConversation', 'harnessTools', 'harnessRoutes', 'harnessChanges'],
   apply: setupQuestions,
 } satisfies Plugin.Object;
+
+export const metadata = { browser: '@catyugu/mini-harness/client-questions' };

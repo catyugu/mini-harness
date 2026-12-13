@@ -140,3 +140,5 @@ const plugin: Plugin.Object = {
 };
 
 export default plugin;
+
+export const metadata = { browser: '@catyugu/mini-harness/client-plugins' };

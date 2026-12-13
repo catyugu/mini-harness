@@ -3,22 +3,11 @@ import { pluginEntryFiber } from '@catyugu/mini-harness/cordis-loader';
 import { defineConfig } from '@mini-harness/platform/config';
 import { Type, type Static } from '@mini-harness/transport/endpoint';
 
-export const clientEndpointsSchema = Type.Array(Type.Object({ method: Type.String(), path: Type.String() }));
-const browserDeclaration = Type.Object({
-  module: Type.String({ minLength: 1 }),
-  clientEndpoints: Type.Optional(clientEndpointsSchema),
-});
-
-const bindings = Type.Object({
-  entries: Type.Record(Type.String(), Type.String({ minLength: 1 })),
-});
-const schema = Type.Union([browserDeclaration, bindings]);
-
-type BrowserDeclaration = Static<typeof browserDeclaration>;
+const schema = Type.Object({ module: Type.String({ minLength: 1 }) }, { additionalProperties: false });
 
 declare module '@catyugu/mini-harness/cordis' {
   interface Events {
-    'web/frontend'(id: string): BrowserDeclaration | undefined;
+    'web/frontend'(id: string): string | undefined;
   }
 }
 
@@ -27,9 +16,6 @@ export const Config = defineConfig(schema);
 export function apply(ctx: Context) {
   const fiber = pluginEntryFiber(ctx);
   ctx.on('web/frontend', (id) => {
-    const config = fiber.effectiveConfig as Static<typeof schema>;
-    if ('entries' in config) {
-      if (Object.hasOwn(config.entries, id)) return { module: config.entries[id]! };
-    } else if (fiber.entry!.options.id === id) return config;
+    if (fiber.entry!.options.id === id) return (fiber.effectiveConfig as Static<typeof schema>).module;
   });
 }

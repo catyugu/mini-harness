@@ -10,7 +10,7 @@
     },
     "@catyugu/mini-harness/web-app/frontend": {
       "title": "前端贡献",
-      "description": "从已发布的 Vite 清单挂载独立的浏览器贡献。"
+      "description": "挂载独立选定的浏览器模块。"
     },
     "core:renderer": {
       "title": "界面扩展位",
@@ -27,14 +27,6 @@
     "session-helper": {
       "title": "消息操作",
       "description": "复制消息、修改输入或从对话历史创建分支。"
-    },
-    "core:web-bindings": {
-      "title": "Web 应用组合",
-      "description": "为选中的 Host 插件条目绑定 Web 前端贡献。"
-    },
-    "ui-workspaces": {
-      "title": "工作区界面",
-      "description": "在浏览器中导航和管理工作区。"
     },
     "ui-tool-policy": {
       "title": "工具访问界面",

@@ -10,3 +10,5 @@ export function apply(ctx: Context) {
     return config.appearance;
   });
 }
+
+export const metadata = { browser: '@catyugu/mini-harness/ui-theme' };

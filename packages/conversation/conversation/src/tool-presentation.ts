@@ -20,3 +20,5 @@ export default {
     });
   },
 };
+
+export const metadata = { browser: '@catyugu/mini-harness/ui-tool/frontend/web' };

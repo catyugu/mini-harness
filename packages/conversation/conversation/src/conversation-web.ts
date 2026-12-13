@@ -54,3 +54,5 @@ function setupRoutes(ctx: Context) {
     messageId: execution.send(id, { ...input, origin: { source: 'user' } }),
   }));
 }
+
+export const metadata = { browser: '@catyugu/mini-harness/conversation/client-services' };

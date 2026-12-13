@@ -131,6 +131,11 @@ export class RouteRegistry implements RoutePort {
     return route !== undefined && !route.lifetime.aborted && !this.admission.signal.aborted;
   }
 
+  available() {
+    if (this.admission.signal.aborted) return [];
+    return [...this.routes].filter(([, route]) => !route.lifetime.aborted).map(([key]) => key).sort();
+  }
+
   seal() {
     this.admission.abort(new HttpError('unavailable', 'Application is closing'));
   }

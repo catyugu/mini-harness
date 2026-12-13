@@ -35,10 +35,11 @@ test('the composed browser graph serves its runtime dependencies and excludes se
   const font = katex.css.match(/url\(['"]?([^'")]+\.woff2)['"]?\)/)?.[1];
   assert.ok(font);
   assert.equal((await fetch(new URL(font, katex.url))).status, 200, font);
-  for (const id of ['core:renderer', 'layout', 'conversation', 'session-helper']) {
+  for (const id of ['core:renderer', 'layout', 'conversation', 'session-helper', 'workspace-web']) {
     assert.ok(app.runtime.loader.get(id)?.active, id);
     assert.ok(mounted.has(id), id);
   }
+  assert.equal(app.runtime.loader.get('ui-workspaces'), undefined);
   assert.ok(app.runtime.loader.get('theme')?.active);
   assert.ok(app.runtime.loader.get('sending-mode')?.active);
   const agent = mounted.get('agent');
@@ -79,11 +80,14 @@ test('the composed browser graph serves its runtime dependencies and excludes se
   assert.ok((await request('/bootstrap')).body.ui.some(({ id }: { id: string }) => id === 'ui-files'));
   await app.runtime.configuration.update([{ id: 'files-web', disabled: true }]);
   assert.equal(app.runtime.loader.get('files')?.fiber, filesProvider);
-  assert.ok(!(await request('/bootstrap')).body.ui.some(({ id }: { id: string }) => id === 'ui-files'));
+  const missing: BrowserBootstrap = (await request('/bootstrap')).body;
+  assert.ok(missing.ui.some(({ id }) => id === 'ui-files'));
+  assert.ok(!missing.routes.includes('GET /api/workspaces/:id/files/tree'));
   assert.ok(app.runtime.loader.get('ui-files')?.active);
   assert.ok(!app.runtime.ctx.harnessRoutes.has('GET', '/api/workspaces/:id/files/tree'));
   await app.runtime.configuration.update([{ id: 'files-web', disabled: false }]);
-  assert.ok((await request('/bootstrap')).body.ui.some(({ id }: { id: string }) => id === 'ui-files'));
+  const restored: BrowserBootstrap = (await request('/bootstrap')).body;
+  assert.ok(restored.routes.includes('GET /api/workspaces/:id/files/tree'));
   const terminalOwner = app.runtime.loader.get('terminal')?.fiber;
   assert.ok(terminalOwner);
   await app.runtime.configuration.update([{ id: 'ui-terminal', disabled: true }]);
@@ -143,10 +147,8 @@ test('the composed browser graph serves its runtime dependencies and excludes se
     200,
   );
   const { body: changed }: { body: BrowserBootstrap } = await request('/bootstrap');
-  assert.equal(
-    changed.ui.some(({ id }) => id === 'ui-files'),
-    false,
-  );
+  assert.ok(changed.ui.some(({ id }) => id === 'ui-files'));
+  assert.ok(!changed.routes.includes('GET /api/workspaces/:id/files/tree'));
   assert.equal((await fetch(base + files.browser)).status, 200);
   assert.equal((await fetch(base + declaredStyle)).status, 200);
   const terminal = changed.ui.find(({ id }) => id === 'ui-terminal');
@@ -168,6 +170,14 @@ test('the composed browser graph serves its runtime dependencies and excludes se
 
 test('native configuration rejects a browser settings proposal before publishing or saving it', async (t) => {
   const { app, base, paths, request } = await fixture(t);
+  const module = '@catyugu/mini-harness/ui-layout/frontend/web';
+  for (const config of [
+    { module, clientEndpoints: [] },
+    { module, entries: {} },
+  ]) {
+    const rejected = await request('/settings', 'PATCH', { patches: [{ id: 'layout', config }] });
+    assert.equal(rejected.status, 400);
+  }
   const agent = await editConfiguration(request, 'agent', { maxTurns: 64 });
   assert.equal(agent.status, 200);
   const saved = await editConfiguration(request, 'theme', { appearance: 'dark' });

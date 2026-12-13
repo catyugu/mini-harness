@@ -5,8 +5,8 @@
       "description": "管理工作区身份与目录。"
     },
     "@catyugu/mini-harness/workspaces/web": {
-      "title": "工作区 API",
-      "description": "提供工作区列表与目录操作接口。"
+      "title": "工作区 Web",
+      "description": "为浏览器提供工作区列表与目录操作。"
     }
   }
 }

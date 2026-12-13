@@ -5,8 +5,8 @@
       "description": "Workspace identity and registry"
     },
     "@catyugu/mini-harness/workspaces/web": {
-      "title": "Workspace API",
-      "description": "Expose workspace catalog and directory operations."
+      "title": "Workspace Web",
+      "description": "Expose workspace catalog and directory operations to the browser."
     }
   }
 }
