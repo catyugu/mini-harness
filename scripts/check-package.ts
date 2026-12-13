@@ -49,16 +49,12 @@ await access(npmPath);
 const npm = (args: string[], options = {}) =>
   execFile(process.execPath, [npmPath, ...args], { timeout: 120000, ...options });
 
-async function bundleClient(directory: string, entries: Record<string, string>, outDir = 'browser') {
-  const config =
+async function bundleClient(directory: string, entries: Record<string, string>) {
+  await writeFile(
+    join(directory, 'vite.config.mjs'),
     'import { browserLibrary } from "@catyugu/mini-harness/build";\n' +
-    'const config = browserLibrary(' +
-    JSON.stringify(entries) +
-    ', (id) => !id.startsWith(".") && !id.startsWith("/") && !/^[A-Za-z]:/.test(id));\n' +
-    'export default { ...config, build: { ...config.build, outDir: ' +
-    JSON.stringify(outDir) +
-    ' } };\n';
-  await writeFile(join(directory, 'vite.config.mjs'), config);
+      'export default browserLibrary(' + JSON.stringify(entries) + ');\n',
+  );
   await execFile(process.execPath, [resolve('node_modules/vite/bin/vite.js'), 'build'], { cwd: directory });
 }
 
@@ -473,9 +469,7 @@ async function checkPackage() {
       let exports: string | Record<string, string> = './plugin.js';
       if (id === 'model-provider') exports = { '.': './plugin.js', './transport': './transport.js' };
       else if (id === 'browser-panel')
-        exports = { '.': './plugin.js', './client': './web-output/manifest.json' };
-      else if (id === 'conversation-policy')
-        exports = { '.': './plugin.js', './client': './browser/manifest.json' };
+        exports = { '.': './plugin.js', './frontend/web': './web-output/web.js' };
       await writeFile(
         join(directory, 'package.json'),
         JSON.stringify({
@@ -483,17 +477,10 @@ async function checkPackage() {
           version: '1.0.0',
           type: 'module',
           exports,
-          peerDependencies: { [name]: '^' + manifest.version },
+          peerDependencies: { [name]: '^' + manifest.version, ...(id === 'browser-panel' ? { react: '^19.0.0' } : {}) },
         }),
       );
-      if (id === 'browser-panel')
-        await bundleClient(
-          directory,
-          { web: './web.tsx', 'web/composer': './web/composer.tsx' },
-          'web-output',
-        );
-      else if (typeof exports === 'object' && './client' in exports)
-        await bundleClient(directory, { web: './web.tsx' });
+      if (id === 'browser-panel') await bundleClient(directory, { web: './web.tsx' });
       const packed = parseNpmPackResult(
         (await npm(['pack', '--json', '--pack-destination', work], { cwd: directory })).stdout,
       );
@@ -505,8 +492,6 @@ async function checkPackage() {
     const providerDirectory = join(examples, 'shared-provider');
     const consumerDirectory = join(examples, 'shared-consumer');
     const sharedSpecifier = providerName + '/library';
-    const providerManifest = providerName + '/browser-manifest';
-    const consumerManifest = consumerName + '/browser-manifest';
     await mkdir(providerDirectory);
     await mkdir(consumerDirectory);
     const sharedPackage = {
@@ -548,17 +533,8 @@ async function checkPackage() {
       [tsc, ...strict, '--declaration', '--emitDeclarationOnly', '--outDir', 'types', 'library.ts', 'web.ts'],
       { cwd: providerDirectory },
     );
-    await bundleClient(
-      providerDirectory,
-      { [sharedSpecifier]: './library.ts', web: './web.ts' },
-      'shared-output',
-    );
-    const providerBuild: Record<string, { name?: string; file: string }> = JSON.parse(
-      await readFile(join(providerDirectory, 'shared-output/manifest.json'), 'utf8'),
-    );
-    const sharedFile = Object.values(providerBuild).find(({ name }) => name === sharedSpecifier);
-    assert.ok(sharedFile);
-    await rename(join(providerDirectory, 'shared-output'), join(providerDirectory, 'published-assets'));
+    await bundleClient(providerDirectory, { library: './library.ts', web: './web.ts' });
+    await rename(join(providerDirectory, 'web-output'), join(providerDirectory, 'published-assets'));
     await rename(join(providerDirectory, 'types'), join(providerDirectory, 'declarations'));
     await writeFile(
       join(providerDirectory, 'package.json'),
@@ -568,9 +544,9 @@ async function checkPackage() {
         exports: {
           './library': {
             types: './declarations/library.d.ts',
-            browser: './published-assets/' + sharedFile.file,
+            browser: './published-assets/library.js',
           },
-          './browser-manifest': './published-assets/manifest.json',
+          './frontend/web': './published-assets/web.js',
         },
         files: ['declarations/', 'published-assets/'],
       }),
@@ -595,9 +571,9 @@ async function checkPackage() {
       JSON.stringify({
         ...sharedPackage,
         name: consumerName,
-        peerDependencies: { ...sharedPackage.peerDependencies, [providerName]: '1.0.0' },
-        exports: { './browser-manifest': './consumer-output/manifest.json' },
-        files: ['consumer-output/'],
+        peerDependencies: { ...sharedPackage.peerDependencies, [providerName]: '1.0.0', react: '^19.0.0' },
+        exports: { './frontend/web': './web-output/web.js' },
+        files: ['web-output/'],
       }),
     );
     await writeFile(
@@ -624,7 +600,7 @@ async function checkPackage() {
     await execFile(process.execPath, [tsc, ...strict, '--noEmit', '--jsx', 'react-jsx', 'web.tsx'], {
       cwd: consumerDirectory,
     });
-    await bundleClient(consumerDirectory, { web: './web.tsx' }, 'consumer-output');
+    await bundleClient(consumerDirectory, { web: './web.tsx' });
     const consumerPack = parseNpmPackResult(
       (await npm(['pack', '--json', '--pack-destination', work], { cwd: consumerDirectory })).stdout,
     );
@@ -701,7 +677,7 @@ async function checkPackage() {
       profileFile,
       stringify([
         ...fixturePatches,
-        { id: 'core:web-server', config: { port: 3837, libraries: [providerManifest] } },
+        { id: 'core:web-server', config: { port: 3837, libraries: [sharedSpecifier] } },
         {
           insert: [
             { id: persistence, name: './' + persistence + '.js', disabled: true },
@@ -715,8 +691,7 @@ async function checkPackage() {
                   id,
                   name: '@catyugu/mini-harness/web-app/frontend',
                   config: {
-                    manifest: id === 'shared-provider' ? providerManifest : consumerManifest,
-                    entry: 'web',
+                    module: name + '/frontend/web',
                   },
                 };
               }
@@ -725,7 +700,7 @@ async function checkPackage() {
                   id,
                   name: '@catyugu/mini-harness/web-app/frontend',
                   disabled: true,
-                  config: { manifest: name + '/browser-manifest', entry: 'web' },
+                  config: { module: name + '/frontend/web' },
                 };
               }
               return { id, name, disabled: true };

@@ -64,8 +64,7 @@ test('the composed browser graph serves its runtime dependencies and excludes se
           id: 'optional-files',
           name: '@catyugu/mini-harness/web-app/frontend',
           config: {
-            manifest: '@catyugu/mini-harness/web-app/manifest',
-            entry: '@catyugu/mini-harness/client-files',
+            module: '@catyugu/mini-harness/client-files',
           },
         },
       ],
@@ -204,11 +203,11 @@ test('explicit browser module declarations never import browser code in Node and
     mkdirSync(output, { recursive: true });
     writeFileSync(
       join(plugin, 'paired.mjs'),
-      "export const metadata = { browser: { manifest: 'asset-fixture/client', entry: 'paired.mjs' } }; export function apply() {}",
+      "export const metadata = { browser: 'asset-fixture/frontend/web' }; export function apply() {}",
     );
     writeFileSync(
       join(plugin, 'standalone.mjs'),
-      "export const metadata = { browser: { manifest: 'asset-fixture/standalone/client', entry: 'standalone.mjs' } }; export function apply() {}",
+      "export const metadata = { browser: './web-output/standalone.mjs' }; export function apply() {}",
     );
     writeFileSync(
       join(plugin, 'package.json'),
@@ -217,20 +216,19 @@ test('explicit browser module declarations never import browser code in Node and
         type: 'module',
         exports: {
           '.': './paired.mjs',
-          './client': './web-output/manifest.json',
+          './frontend/web': './web-output/paired.mjs',
           './standalone': './standalone.mjs',
-          './standalone/client': './web-output/manifest.json',
+          './standalone/frontend/web': './web-output/standalone.mjs',
           './invalid': './server.mjs',
-          './invalid/client': './web-output/invalid.json',
+          './invalid/frontend/web': './web-output/missing.mjs',
           './unrelated': './unrelated.mjs',
-          './unrelated/client': './web-output/manifest.json',
-          './browser-only/client': './web-output/manifest.json',
+          './browser-only/frontend/web': './web-output/standalone.mjs',
         },
       }),
     );
     writeFileSync(
       join(plugin, 'server.mjs'),
-      "export const metadata = { browser: { manifest: 'asset-fixture/invalid/client', entry: 'missing.mjs' } }; export function apply() {}",
+      "export const metadata = { browser: 'asset-fixture/invalid/frontend/web' }; export function apply() {}",
     );
     writeFileSync(join(plugin, 'unrelated.mjs'), 'export function apply() {}');
     writeFileSync(join(plugin, 'local.json'), JSON.stringify({ private: true }));
@@ -248,10 +246,6 @@ test('explicit browser module declarations never import browser code in Node and
       }),
     );
     writeFileSync(join(output, 'private.json'), '{}');
-    writeFileSync(
-      join(output, 'invalid.json'),
-      JSON.stringify({ 'missing.mjs': { file: 'missing.mjs', isEntry: true } }),
-    );
     writeFileSync(join(profile, 'metadata-free.mjs'), 'export function apply() {}');
     const file = join(profile, 'cordis.patch.yml');
     writeFileSync(
@@ -336,7 +330,6 @@ function writeSharedLibrary(directory: string, version: string) {
       type: 'module',
       exports: {
         './library': { browser: './library.js' },
-        './browser-manifest': './manifest.json',
       },
     }),
   );
@@ -355,7 +348,7 @@ test('shared browser composition rejects conflicting package identities and miss
       fixture(t, undefined, (paths) => {
         const profile = join(paths.home, 'profiles', 'web');
         const provider = join(profile, 'node_modules', 'shared-fixture');
-        const second = join(profile, 'node_modules', 'another', 'node_modules', 'shared-fixture');
+        const second = join(profile, 'node_modules', 'other-shared-fixture');
         writeSharedLibrary(provider, '1.0.0');
         writeSharedLibrary(second, '2.0.0');
         const file = join(profile, 'cordis.patch.yml');
@@ -368,8 +361,8 @@ test('shared browser composition rejects conflicting package identities and miss
               config: {
                 port: 3837,
                 libraries: [
-                  'shared-fixture/browser-manifest',
-                  missing ? 'not-installed/browser-manifest' : join(second, 'manifest.json'),
+                  'shared-fixture/library',
+                  missing ? 'not-installed/library' : 'other-shared-fixture/library',
                 ],
               },
             },
@@ -394,7 +387,7 @@ test('a frontend cannot resolve an incompatible installed instance of a shared d
         name: 'consumer-fixture',
         type: 'module',
         dependencies: { 'shared-fixture': '^2.0.0' },
-        exports: { './browser-manifest': './manifest.json' },
+        exports: { './frontend/web': './entry.js' },
       }),
     );
     writeFileSync(
@@ -410,13 +403,13 @@ test('a frontend cannot resolve an incompatible installed instance of a shared d
       file,
       JSON.stringify([
         ...parse(readFileSync(file, 'utf8')),
-        { id: 'core:web-server', config: { port: 3837, libraries: ['shared-fixture/browser-manifest'] } },
+        { id: 'core:web-server', config: { port: 3837, libraries: ['shared-fixture/library'] } },
         {
           insert: [
             {
               id: 'conflicting-consumer',
               name: '@catyugu/mini-harness/web-app/frontend',
-              config: { manifest: 'consumer-fixture/browser-manifest', entry: 'entry' },
+              config: { module: 'consumer-fixture/frontend/web' },
             },
           ],
         },

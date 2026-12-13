@@ -115,10 +115,10 @@ test(
       if (!files['index.js']) {
         exports = {};
         if (files['server/entry.mjs']) exports['.'] = './server/entry.mjs';
-        if (files['web-output/main.json']) exports['./client'] = './web-output/main.json';
+        if (files['web-output/manifest.json']) exports['./frontend/web'] = './web-output/main.js';
         if (files['server/standalone.mjs']) {
           exports['./standalone'] = './server/standalone.mjs';
-          exports['./standalone/client'] = './web-output/main.json';
+          exports['./standalone/frontend/web'] = './web-output/main.js';
           exports['./standalone/locale/en.json'] = './locale/en.json';
         }
         if (files['locale/en.json']) {
@@ -151,7 +151,7 @@ test(
     const id = 'npm-plugin';
     const files = {
       'server/entry.mjs': `
-export const metadata = { browser: { manifest: '${name}/client', entry: 'main.js' } };
+export const metadata = { browser: '${name}/frontend/web' };
 export const inject = ["harnessRoutes"];
 import { defineConfig } from '@catyugu/mini-harness/platform/config';
 export const Config = defineConfig({ type: 'object', properties: { greeting: { type: 'string', 'x-public': true, 'x-editable': true } } });
@@ -159,7 +159,7 @@ import { label } from 'mini-setup-helper';
 export const apply = (ctx) => { ctx.harnessRoutes.raw('GET', '/api/extensions/npm-plugin/label', () => label); };
 `,
       'server/standalone.mjs': `
-export const metadata = { browser: { manifest: '${name}/standalone/client', entry: 'main.js' } };
+export const metadata = { browser: '${name}/standalone/frontend/web' };
 import { defineConfig } from '@catyugu/mini-harness/platform/config';
 export const Config = defineConfig({ type: 'object', properties: { label: { type: 'string', 'x-public': true, 'x-editable': true } } });
 export function apply() {}
@@ -173,7 +173,7 @@ export function apply() {}
       'web-output/main.js':
         "export const inject = ['miniPages']; export async function apply() { await import('./chunks/feature.mjs'); }",
       'web-output/palette.css': '.panel { color: inherit; }',
-      'web-output/main.json': JSON.stringify({
+      'web-output/manifest.json': JSON.stringify({
         'main.js': {
           file: 'main.js',
           isEntry: true,

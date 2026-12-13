@@ -117,5 +117,5 @@ export function apply(ctx: Context) {
 }
 
 export const metadata = {
-  browser: { manifest: 'mini-harness-task-notes/browser-manifest', entry: 'web' },
+  browser: 'mini-harness-task-notes/frontend/web',
 };
