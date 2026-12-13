@@ -2,7 +2,7 @@
 
 The examples use public `@catyugu/mini-harness/*` imports. From the repository, run `pnpm run build` to compile all examples except the independently built Task notes package. The compiler writes JavaScript to `dist/docs/examples/`; the build copies each example's source and styles there.
 
-Add the compiled files to a Profile's `cordis.patch.yml`. Use `name` for all entries. Build Client examples as ESM and export the Vite asset manifest for their browser modules before installing the packages into the Profile. See [Plugin packaging](../plugins.md#browser-entries). The [creation walkthrough](../cookbook/creating-a-plugin.md) shows how to initialize a Profile and start and remove entries.
+Add the compiled files to a Profile's `cordis.patch.yml`. Use `name` for all entries. Build Client examples as ESM and export their executable browser modules before installing the packages into the Profile. See [Plugin packaging](../plugins.md#browser-entries). The [creation walkthrough](../cookbook/creating-a-plugin.md) shows how to initialize a Profile and start and remove entries.
 
 | Example                                                                                       | What it demonstrates                                                                    | Activation                                                                                                                                                |
 | --------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -24,8 +24,7 @@ Copy [Workbench](workbench/) to a separate npm project. Install its dependencies
     - id: workbench
       name: '@catyugu/mini-harness/web-app/frontend'
       config:
-        manifest: mini-harness-example-workbench/browser-manifest
-        entry: web
+        module: mini-harness-example-workbench/frontend/web
 ```
 
 There is no Node entry or forwarding plugin. Vite owns the output and the Profile owns the selection. The same packed test builds this exact configuration and replaces the built-in root while preserving the draft.

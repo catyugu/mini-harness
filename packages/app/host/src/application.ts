@@ -1,8 +1,8 @@
 import { Context } from '@catyugu/mini-harness/cordis';
 import { EntryTree, pluginModule } from '@catyugu/mini-harness/cordis-loader';
 import { resolveModule } from '@mini-harness/platform/modules';
-import { findPackageJSON } from 'node:module';
-import { pathToFileURL } from 'node:url';
+import { join, resolve } from 'node:path';
+import { PROFILE_PATCH_FILENAME } from '@mini-harness/cordis-include';
 import type { Paths } from '@mini-harness/platform';
 import type { LaunchOptions } from './index.ts';
 import { profileFile } from './profile.ts';
@@ -10,9 +10,10 @@ import { profileFile } from './profile.ts';
 export async function bootProfile(name: string, paths: Paths, launch: LaunchOptions) {
   const ctx = new Context();
   const file = profileFile(name, paths);
+  const userLayers = new Set([file, join(paths.home, PROFILE_PATCH_FILENAME), ...(launch.patches ?? []).map((path) => resolve(path))]);
   const loader = new EntryTree(ctx, async ({ name, source }) => {
-    // Package-owned declarations retain their own dependency environment.
-    const parent = source && (name.startsWith('.') || findPackageJSON(pathToFileURL(source))) ? source : file;
+    // Bundle dependencies belong to the bundle; user layers select Profile dependencies.
+    const parent = source && (name.startsWith('.') || !userLayers.has(source)) ? source : file;
     const url = resolveModule(name, parent);
     const namespace = await import(url);
     return {

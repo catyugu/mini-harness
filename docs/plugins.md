@@ -8,7 +8,7 @@ Public module and service contracts are in alpha; they may change incompatibly b
 
 The Web host supplies React and React DOM 19.3.1. Import Hooks and types from `react`. Only UI Renderer imports `createRoot` from `react-dom/client`; plugin views render through their registered contribution. TypeScript browser entries use `jsx: "react-jsx"`; the generated `react/jsx-runtime` import resolves through the host too.
 
-Build browser ESM and declare a compatible `@catyugu/mini-harness` peer dependency. Use matching React types in development. If you bundle the plugin, mark the React entry points you use, the automatic JSX runtime, and `@catyugu/mini-harness/*` external. The host Import Map resolves these modules to the shared runtime. See the [installed composer example](examples/browser-panel/web/composer.tsx).
+Build browser ESM and declare compatible `@catyugu/mini-harness` and `react` peer dependencies when used. Use matching React types in development. The browser preset externalizes peer names and their subpaths. The host Import Map resolves these modules to the shared runtime. See the [installed composer example](examples/browser-panel/web/composer.tsx).
 
 ## Activation and resources
 
@@ -18,26 +18,37 @@ The installed `@catyugu/mini-harness` package maps workspace names and exported 
 
 ### Browser entries
 
-Publish a Vite manifest at the root of the browser output. Select an entry by its Vite manifest key or entry name. The Node plugin associates its lifecycle with the browser contribution through its metadata.
+Export the actual browser ESM module, for example `"./frontend/web": "./web-output/web.js"`. A Host plugin associates its lifetime and configuration with a browser companion through its metadata:
 
 ```ts
 export const metadata = {
-  browser: { manifest: 'example-package/browser-manifest', entry: 'web.tsx' },
+  browser: 'example-package/frontend/web',
 };
 ```
 
-Export `./browser-manifest` in the package manifest with a target such as `./web-output/manifest.json`. The output directory is private to the package: consumers use the exported manifest address, and its relative asset paths are interpreted within that browser build. A Node module can also use an explicit relative resource address. The [Task notes example](examples/task-notes) uses the published `@catyugu/mini-harness/build/tsconfig.json` and `browserLibrary` preset with the ordinary `tsc` and `vite build` commands. An independently configured Vite build can supply the same manifest. Keep React and the host's browser public modules external to share their identity. Bundle private dependencies. To share an independently installed browser library, declare it as a dependency or peer dependency and externalize its ordinary package specifier. The provider exports the Vite manifest as a resource and uses the standard npm `browser` condition for each shared module, targeting the corresponding Vite entry. Use the public module specifier as the Vite input name. Select the provider's exported manifest in the Web App's `libraries` configuration array; the shell publishes its assets and maps its public modules before loading plugins. The direct `browser` condition must target the file belonging to the named Vite entry. A conflicting installed package (including a nested incompatible version) or module URL is rejected; npm owns version-range enforcement. If a selected manifest is missing, Web App startup fails with its resolution diagnostic; an unselected externalized module fails ordinary ESM resolution when its frontend is activated. Restart the Profile and open a new page when changing the shared-library selection or upgrading those artifacts. Ordinary feature toggles reuse the same module and never require reloading.
-
-A frontend-only package can export the Vite manifest and use the Web App's ordinary registration plugin in the Profile. An application composing a set of already-selected Host entries may use the same registration plugin with `manifest` and an `entries` mapping from Host Entry IDs to Vite entry names; no Host package needs to know that application's deployment binding.
+Resolve companion addresses from the owning Host module, not the selected Profile; package self-references and explicit relative paths are both valid. A frontend-only plugin needs no Host module. Select its exported module using the ordinary Web registration plugin:
 
 ```yaml
 - insert:
     - id: workbench
       name: '@catyugu/mini-harness/web-app/frontend'
       config:
-        manifest: example-package/browser-manifest
-        entry: web.tsx
+        module: example-package/frontend/web
 ```
+
+The same registration plugin accepts an `entries` mapping from Host Entry IDs to public browser module specifiers. Web registration and shared-library selections use the selected Profile's npm environment, including when inherited from a bundle and overridden by a later configuration layer. Relative configuration addresses are Profile-relative; package-owned relative companion addresses belong in the Host metadata.
+
+Build from the owning npm package directory with the [Task notes preset](examples/task-notes/vite.config.mjs) and ordinary `tsc` and `vite build` commands:
+
+```ts
+import { browserLibrary } from '@catyugu/mini-harness/build';
+
+export default browserLibrary({ web: './web.tsx' });
+```
+
+The preset defaults to `web-output/`, separate from Node emission. Public entry files are stable; private chunks and assets are hashed. A standard equivalent Vite configuration can use relative URLs, ESM, flat public entry files at the output root and a generated `manifest.json` alongside them. That manifest is private resource information, not an npm export or activation address. Import CSS and assets normally. Relocate the output by updating the owning build and package export targets, not consumer module specifiers. Declare shared dependencies in `peerDependencies`; the preset externalizes each exact name and its subpaths while bundling private dependencies. For exceptions, use ordinary Vite configuration or the preset's external override.
+
+To share an independently installed library, export its browser module, using the standard `browser` condition when a separate Host implementation exists. Declare the provider as a peer in its consumer and add the actual public module specifier (e.g. `example-provider/library`) to the Web App's `libraries` configuration. The app maps only its own shared browser exports and explicitly selected external libraries. A conflicting installed package instance or module URL is rejected; npm owns version-range enforcement. A missing selected module fails startup; an unselected externalized dependency fails native ESM resolution on activation. Restart the Profile and open a new page when changing shared-library selections or artifacts. Ordinary plugin toggles do not reload.
 
 The Host owns configuration validation and persistence. Its Config schema marks public fields with `x-public: true` and editable fields with `x-editable: true`; `publicConfigSchema` marks an explicitly public object. Public values are mirrored separately from the Client roster, keyed by actual Entry identity. Client setup uses `clientConfig(ctx, schema, entryId?, target?)`, or the read-only `miniConfig.resolve(entryId)` source. Client plugins do not receive Host configuration as their `apply` argument. A form writes a complete editable subset with a version, and restores inheritance through the same Profile owner. Keep secrets outside public schemas.
 

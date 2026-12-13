@@ -3,7 +3,7 @@ import { runTool } from '@mini-harness/tools/execution';
 import type { NativeMessage } from '@mini-harness/llm';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -92,6 +92,14 @@ test('bundle and home patches use declaration paths while CLI overrides stay tem
     }
   `,
   );
+  // The bundle owns a different version of a plugin than the selected Profile.
+  const dependency = 'profile-dependency';
+  for (const [environment, value] of [[directory, 'profile'], [bundle, 'bundle']] as const) {
+    const installed = join(environment, 'node_modules', dependency);
+    mkdirSync(installed, { recursive: true });
+    writeJson(join(installed, 'package.json'), { name: dependency, type: 'module', exports: './index.js' });
+    writeAtomic(join(installed, 'index.js'), `export function apply(ctx, config) { ctx.provide(config.service, '${value}'); }`);
+  }
   const disabledTrace = join(root, 'disabled.log');
   writeAtomic(
     join(bundle, 'disabled.mjs'),
@@ -110,6 +118,7 @@ test('bundle and home patches use declaration paths while CLI overrides stay tem
         { id: 'consumer', name: 'profile-bundle/consumer', config: { suffix: '!' } },
         { id: 'provider', name: './provider.mjs', config: { value: 'base', inheritedOnly: true } },
         { id: 'disabled', name: './disabled.mjs', disabled: true },
+        { id: 'bundle-dependency', name: dependency, config: { service: 'bundleDependency' } },
         {
           id: 'group',
           name: 'cordis:group',
@@ -129,12 +138,21 @@ test('bundle and home patches use declaration paths while CLI overrides stay tem
     },
   ]);
   writeAtomic(file, '# user declarations\n- id: provider\n  config: { value: user }\n');
-  writeJson(join(paths.home, 'cordis.patch.yml'), [{ id: 'provider', config: { value: 'home' } }]);
+  writeJson(join(paths.home, 'cordis.patch.yml'), [
+    { id: 'provider', config: { value: 'home' } },
+    { insert: [{ id: 'home-dependency', name: dependency, config: { service: 'homeDependency' } }] },
+  ]);
   const extra = join(root, 'extra.yml');
-  writeJson(extra, [{ id: 'provider', config: { value: 'temporary' } }]);
+  writeJson(extra, [
+    { id: 'provider', config: { value: 'temporary' } },
+    { insert: [{ id: 'overlay-dependency', name: dependency, config: { service: 'overlayDependency' } }] },
+  ]);
   const app = await bootProfile('custom', paths, { ...launch, patches: [extra] });
   try {
     assert.equal(app.ctx.get('profileResult'), 'temporary!');
+    assert.equal(app.ctx.get('bundleDependency'), 'bundle');
+    assert.equal(app.ctx.get('homeDependency'), 'profile');
+    assert.equal(app.ctx.get('overlayDependency'), 'profile');
     const loader = app.ctx.harnessLoader;
     const nested = () => loader.get('group/nested')?.fiber?.ctx.get('profileResult');
     assert.equal(nested(), 'group.');

@@ -4,7 +4,7 @@ import { defineConfig } from '@mini-harness/platform/config';
 import { Type, type Static } from '@mini-harness/transport/endpoint';
 
 export const clientEndpointsSchema = Type.Array(Type.Object({ method: Type.String(), path: Type.String() }));
-export const browserDeclaration = Type.Object({
+const browserDeclaration = Type.Object({
   module: Type.String({ minLength: 1 }),
   clientEndpoints: Type.Optional(clientEndpointsSchema),
 });
