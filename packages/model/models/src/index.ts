@@ -4,7 +4,7 @@ import type { ModelSummary, ProviderModel } from '@mini-harness/llm';
 import type { Static } from 'typebox';
 import type { ProviderInfoSchema, ModelDirectorySchema } from './shared/endpoints.ts';
 
-export const providerIdPattern = /^[a-z0-9][a-z0-9-]{0,63}$/;
+export const providerIdPattern = /^[a-z][a-z0-9-]{0,63}$/;
 
 export type ProtocolInfo = Static<typeof ModelDirectorySchema>['protocols'][number];
 

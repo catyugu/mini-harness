@@ -16,17 +16,18 @@ import {
   providerId,
   record,
   type PiConfig,
-  type ProviderConfig,
 } from './provider-settings.ts';
 import { discover, protocolOptions } from './protocols.ts';
 
 type Generation = { provider: Provider; withdraw: () => void };
 const pluginName = '@catyugu/mini-harness/models/pi';
 
-function rawProviders(raw: unknown) {
+function rawProviders(raw: unknown, editable = true) {
   const config = record(raw);
-  if (!config || isJsExpr(raw) || isJsExpr(config.providers))
-    throw new DomainError('conflict', 'Edit the Pi configuration expression in its source file');
+  if (!config || isJsExpr(raw) || isJsExpr(config.providers)) {
+    if (editable) throw new DomainError('conflict', 'Edit the Pi configuration expression in its source file');
+    return {};
+  }
   return record(config.providers) ?? {};
 }
 
@@ -120,7 +121,7 @@ export class ProviderCollection implements ProviderAdministrationPort {
   }
 
   providers() {
-    const raw = rawProviders(this.ctx.harnessProfile.configuration(this.entryId).config);
+    const raw = rawProviders(this.ctx.harnessProfile.configuration(this.entryId).config, false);
     return [...this.configurations(this.config)].map(([id, config]) => {
       const native = this.pi.native(id);
       const revision = version(raw[id]);
@@ -160,6 +161,7 @@ export class ProviderCollection implements ProviderAdministrationPort {
         const providers = rawProviders(raw);
         const existing = this.config.providers[id];
         if (values.create) {
+          if (typeof values.api !== 'string') throw invalid('A custom provider requires an API protocol');
           if (native || existing) throw new DomainError('conflict', 'A provider with this ID already exists');
         } else {
           if (!native && !existing) throw new DomainError('not_found', 'Provider not found');
@@ -169,11 +171,11 @@ export class ProviderCollection implements ProviderAdministrationPort {
         const connectionEdited = ['baseUrl', 'models', 'name', 'api'].some((field) =>
           Object.hasOwn(values, field),
         );
-        if (!connectionEdited && existing?.enabled !== false) return raw;
+        if (!values.create && !connectionEdited && existing?.enabled !== false) return raw;
         if (isJsExpr(providers[id]))
           throw new DomainError('conflict', 'Edit the provider expression in its source file');
         const candidate: Record<string, unknown> = { id };
-        if (connectionEdited) {
+        if (connectionEdited || values.create) {
           Object.assign(candidate, { baseUrl: values.baseUrl, models: values.models });
           if (!native) Object.assign(candidate, { name: values.name, api: values.api });
         } else {

@@ -31,11 +31,16 @@ export class Provider implements ModelSource {
     previous?.controller.abort();
     const authStatus = this.catalog.authStatus;
     if (!authStatus) {
-      const stored = this.credentials.stored(this.catalog.id);
-      this.configured = Boolean(
-        (stored?.type === 'api_key' ? stored.key : undefined) ??
-          (this.catalog.apiKeyEnv ? this.credentials.document.resolve(this.catalog.apiKeyEnv) : undefined),
-      );
+      try {
+        const stored = this.credentials.stored(this.catalog.id);
+        this.configured = Boolean(
+          (stored?.type === 'api_key' ? stored.key : undefined) ??
+            (this.catalog.apiKeyEnv ? this.credentials.document.resolve(this.catalog.apiKeyEnv) : undefined),
+        );
+      } catch (error) {
+        this.configured = false;
+        this.report(new Error('Could not determine authentication status for ' + this.catalog.id, { cause: error }));
+      }
       this.changed();
       return;
     }

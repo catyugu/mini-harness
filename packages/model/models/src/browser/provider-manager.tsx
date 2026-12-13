@@ -118,7 +118,7 @@ export function ProviderManager({
                 >
                   {t('edit')}
                 </Button>
-                {removable(provider) && (
+                {provider.enabled && (
                   <Button
                     icon="trash"
                     label={t('removeNamed', { name: provider.name })}

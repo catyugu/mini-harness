@@ -15,6 +15,7 @@ import {
   createMockProvider,
   fixtureProfileFile,
   readProviderConfiguration,
+  writeProviderConfiguration,
 } from '../../../../test/support/mock-provider.ts';
 import { parseProvider, type PiConfig } from '../src/server/provider-settings.ts';
 import type { LlmEvent, LlmRequest, NativeMessage } from '@mini-harness/llm';
@@ -407,6 +408,62 @@ test('built-in edits retain native routing and credentials, including after rest
   assert.equal(restored.baseUrl, restored.defaultBaseUrl);
   assert.deepEqual(restored.models, defaults);
   assert.equal(store.resolve(model), undefined);
+});
+
+test('updating one Pi connection withdraws only its selected generation', { timeout: 20000 }, async (t) => {
+  const aStarted = Promise.withResolvers<void>();
+  const aRelease = Promise.withResolvers<void>();
+  const bStarted = Promise.withResolvers<void>();
+  const bRelease = Promise.withResolvers<void>();
+  const a = await createMockProvider(async () => {
+    aStarted.resolve();
+    await aRelease.promise;
+    return 'A';
+  });
+  const b = await createMockProvider(async () => {
+    bStarted.resolve();
+    await bRelease.promise;
+    return 'B';
+  });
+  const { root, paths } = createFixturePaths(a.url);
+  const config = readProviderConfiguration(paths.home);
+  writeProviderConfiguration(paths.home, { ...config, id: 'other', baseUrl: b.url });
+  const store = await fixtureModels(paths);
+  t.after(async () => {
+    aRelease.resolve();
+    bRelease.resolve();
+    await store.close();
+    await a.close();
+    await b.close();
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  const modelA = { provider: 'local-mock', id: 'mock-model' };
+  const modelB = { provider: 'other', id: 'mock-model' };
+  const bindingA = store.resolve(modelA)!;
+  const bindingB = store.resolve(modelB)!;
+  const request = {
+    systemPrompt: '',
+    messages: [{ role: 'user' as const, content: [{ type: 'text' as const, text: 'Wait' }], timestamp: Date.now() }],
+    signal: t.signal,
+  };
+  const cancelled = assert.rejects(bindingA.stream({ ...request, model: modelA }, () => {}));
+  const events: LlmEvent[] = [];
+  const unaffected = bindingB.stream({ ...request, model: modelB }, (event) => events.push(event));
+  await Promise.all([aStarted.promise, bStarted.promise]);
+
+  await assert.rejects(store.saveProvider({ ...config, api: 'unsupported-protocol' }));
+  assert.equal(store.resolve(modelA)?.capabilities.name, config.models[0]!.name);
+  await store.saveProvider({ ...config, models: [{ ...config.models[0]!, name: 'Updated A' }] });
+  await cancelled;
+  assert.equal(store.resolve(modelA)?.capabilities.name, 'Updated A');
+  await assert.rejects(bindingA.stream({ ...request, model: modelA }, () => {}));
+  aRelease.resolve();
+  bRelease.resolve();
+  await unaffected;
+  assert.ok(events.some((event) => event.type === 'done' && event.message.stopReason === 'stop'));
+  await bindingB.stream({ ...request, model: modelB }, () => {});
+  assert.equal(b.requests.length, 2);
 });
 
 test('abort reaches the model transport and yields a native terminal message without retrying', async (t) => {

@@ -204,7 +204,7 @@ export function parseProvider(value: unknown): ProviderConfig {
 export function parsePi(value: unknown): PiConfig {
   const raw = record(value);
   if (!raw || Object.keys(raw).some((key) => key !== 'providers')) throw invalid('Invalid Pi configuration');
-  const providers = record(raw.providers ?? {});
+  const providers = record(raw.providers === undefined ? {} : raw.providers);
   if (!providers) throw invalid('Invalid Pi provider collection');
   return {
     providers: Object.fromEntries(

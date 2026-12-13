@@ -24,17 +24,6 @@ import type { PiCredentials } from './credentials.ts';
 
 import { protocols } from './protocols.ts';
 
-// Providers with multiple native protocols need a default for newly registered IDs.
-const preferredProtocols: Readonly<Record<string, string>> = {
-  azure: 'azure-openai-responses',
-  'cloudflare-ai-gateway': 'openai-completions',
-  fireworks: 'openai-completions',
-  'github-copilot': 'openai-completions',
-  opencode: 'openai-completions',
-  'opencode-go': 'openai-completions',
-  openrouter: 'openai-completions',
-};
-
 /** Native catalog and protocol execution; active providers belong to the Pi plugin. */
 export class PiModels {
   readonly builtin;
@@ -48,8 +37,11 @@ export class PiModels {
     if (!provider) return;
     const models = runtime.getModels(id);
     const apis = new Set(models.map(({ api }) => api));
-    const preferred = Object.hasOwn(preferredProtocols, id) ? preferredProtocols[id] : undefined;
-    const api = preferred ?? (apis.size === 1 ? apis.values().next().value : undefined) ?? '';
+    // Mixed-protocol native catalogs prefer their standard compatible connection for independent models.
+    let api = '';
+    if (apis.size === 1) api = apis.values().next().value ?? '';
+    else if (apis.has('azure-openai-responses')) api = 'azure-openai-responses';
+    else if (apis.has('openai-completions')) api = 'openai-completions';
     const authContext = this.authContext();
     return {
       id,
