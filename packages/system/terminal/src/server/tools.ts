@@ -1,14 +1,24 @@
 import { defineTool, type ToolResult } from '@mini-harness/tools';
-import type { Context } from '@catyugu/mini-harness/cordis';
+import type { Context, Plugin } from '@catyugu/mini-harness/cordis';
+import { contributeFrontend } from '@mini-harness/platform/modules';
+import { defineConfig } from '@mini-harness/platform/config';
 import { Type } from 'typebox';
 import { createShellRunner } from './command.ts';
 import type {} from '@mini-harness/approval';
 import { dangerousCommand, riskTitle } from './risk.ts';
 import { discoverShells, shellArgument, shellEnvironment } from './dialects.ts';
 import { registerTerminalTools } from './terminal-tools.ts';
-import type { ShellDialect, ShellInfo, ShellSetting } from '../index.ts';
+import { ConfigSchema, type ShellDialect, type ShellInfo, type ShellSetting } from '../index.ts';
 
-export function setup(ctx: Context) {
+export default {
+  Config: defineConfig(ConfigSchema),
+  inject: ['harnessSessions', 'harnessProcess', 'harnessTools'],
+  provide: ['harnessTerminal'],
+  apply,
+} satisfies Plugin.Object;
+
+function apply(ctx: Context) {
+  contributeFrontend(ctx, 'web', '@catyugu/mini-harness/client-terminal/configuration');
   const sessions = ctx.harnessSessions;
   const options = ctx.fiber.effectiveConfig as {
     shell: ShellSetting;

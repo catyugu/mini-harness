@@ -1,5 +1,7 @@
 import { createHash } from 'node:crypto';
-import type { Context } from '@catyugu/mini-harness/cordis';
+import type { Context, Plugin } from '@catyugu/mini-harness/cordis';
+import { contributeFrontend } from '@mini-harness/platform/modules';
+import { defineConfig } from '@mini-harness/platform/config';
 import { isRunning } from '@mini-harness/conversation';
 import { transcriptSelection } from '@mini-harness/conversation/model-context';
 import type { ModelChoice, ModelSelection } from '@mini-harness/llm';
@@ -11,7 +13,7 @@ import { defineTool, type ToolContext } from '@mini-harness/tools';
 import { Type, type Static } from 'typebox';
 import { trajectoryLimits, trajectorySteps } from './trajectory.ts';
 
-import type { ConfigSchema } from '../index.ts';
+import { ConfigSchema } from '../index.ts';
 
 type SubagentPolicy = Static<typeof ConfigSchema>;
 
@@ -55,7 +57,14 @@ function childTitle(task: string) {
   return (action.split(/\r?\n/, 1)[0] || 'Subagent task').slice(0, 72);
 }
 
-export function setup(ctx: Context) {
+export default {
+  Config: defineConfig(ConfigSchema),
+  inject: ['harnessTools', 'harnessSessions', 'harnessModels', 'harnessConversation'],
+  apply,
+} satisfies Plugin.Object;
+
+function apply(ctx: Context) {
+  contributeFrontend(ctx, 'web', '@catyugu/mini-harness/client-subagents');
   const { harnessSessions: sessions, harnessConversation: execution } = ctx;
   const policy = () => ctx.fiber.effectiveConfig as SubagentPolicy;
   const pool = new TaskPool(policy().maxParallel);
