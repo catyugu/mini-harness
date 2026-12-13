@@ -418,8 +418,8 @@ export function apply(ctx) {
             { id: 'alternate-files', name: 'alternate-files', disabled: true },
             {
               id: 'route-fixture',
-              name: '@catyugu/mini-harness/web-app/frontend',
-              config: { module: 'alternate-files/frontend/web' },
+              name: 'alternate-files/frontend/web',
+              runtime: 'web',
             },
           ],
         },

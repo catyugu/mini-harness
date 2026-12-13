@@ -229,9 +229,9 @@ test('model discovery and validation preserve credentials and working model bind
   await store.saveProvider({ ...changed, ...settings });
   assert.equal(readFileSync(authFile, 'utf8'), auth);
   const model = { provider: 'local-mock', id: 'mock-model' };
-  const config = readProviderConfiguration(paths.home);
-  config.apiKeyEnv = '!run-a-command';
-  assert.throws(() => parseProvider(config), /credential reference/);
+  const invalidProvider = readProviderConfiguration(paths.home);
+  invalidProvider.apiKeyEnv = '!run-a-command';
+  assert.throws(() => parseProvider(invalidProvider), /credential reference/);
   assert.deepEqual(store.resolve(model)?.model, model);
   await assert.rejects(async () => {
     for await (const _ of store.stream({

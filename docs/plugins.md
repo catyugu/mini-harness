@@ -29,17 +29,16 @@ export function apply(ctx: Context) {
 }
 ```
 
-Resolve companion addresses from the owning Host module, not the selected Profile; package self-references and explicit relative paths are both valid. A frontend-only plugin needs no Host module. Select its exported module using the ordinary Web registration plugin:
+Resolve companion addresses from the owning Host module, not the selected Profile; package self-references and explicit relative paths are both valid. A frontend-only plugin needs no Host module. Select its exported module with `runtime: web`:
 
 ```yaml
 - insert:
     - id: workbench
-      name: '@catyugu/mini-harness/web-app/frontend'
-      config:
-        module: example-package/frontend/web
+      name: example-package/frontend/web
+      runtime: web
 ```
 
-Web registration and shared-library selections use the selected Profile's npm environment, including when inherited from a bundle and overridden by a later configuration layer. Relative configuration addresses are Profile-relative; package-owned relative companion addresses belong in the Host contribution.
+A directly selected browser module follows the same source-relative and npm resolution rules as other [Profile Entries](profiles.md#patch-composition). Shared libraries use the selected Profile's npm environment.
 
 Build from the owning npm package directory with the [Task notes preset](examples/task-notes/vite.config.mjs) and ordinary `tsc` and `vite build` commands:
 
@@ -105,7 +104,7 @@ export async function apply(ctx: Context) {
 
 The Host exposes all required handlers atomically through Transport. The authenticated bootstrap projects only complete live service registrations and their activation identities. The Client runtime provides callable services through native Cordis. Object-form injection supplies the locally imported expected contract, not a lease or transport key; dependent Fibers wait, unload and restart when a provider changes. Typed calls bind to both caller and provider lifetimes, and an old provider handle cannot target a replacement. This is not authorization: every HTTP request still uses the existing authenticated transport. A specialized stream or raw route retains its distinct transport contract. Neither service requirements nor companion mappings belong in the Profile. A contract-only npm dependency can be bundled into the Client; the contract does not require shared ESM identity or a Web library selection. See the [independently built provider and consumer](examples/remote-service/probe.ts).
 
-Export `./locale/en.json` and `./locale/zh.json` from the package to supply catalog display fields without loading the plugin. The catalog looks for the nearest exported locale at the entry subpath or its parent. Key package metadata by its public module specifier; a composing application can supply distinct presentation for an actual Profile Entry ID when multiple entries share the same registration plugin. For example, `{ "meta": { "example-package/editor": { "title": "Editor", "description": "Edit files" } } }`. Missing fields use the Profile ID for the title and an empty description. Invalid dictionaries produce a catalog diagnostic.
+Export `./locale/en.json` and `./locale/zh.json` from the package to supply catalog display fields without loading the plugin. The catalog looks for the nearest exported locale at the entry subpath or its parent. Key package metadata by its public module specifier; a composing application can supply distinct presentation for an actual Profile Entry ID when multiple entries share the same module. For example, `{ "meta": { "example-package/editor": { "title": "Editor", "description": "Edit files" } } }`. Missing fields use the Profile ID for the title and an empty description. Invalid dictionaries produce a catalog diagnostic.
 
 Import CSS and assets from the browser source. Vite's output manifest identifies the module, relative chunks, styles, and assets the Web App can publish. Client entry styles follow Cordis activation and disposal. Shared public-library styles belong to the shell for the lifetime of its import map.
 

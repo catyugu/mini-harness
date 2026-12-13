@@ -6,6 +6,7 @@ const BrowserEntrySchema = Type.Object({
   id: Type.String(),
   browser: Type.String(),
   styles: Type.Array(Type.String()),
+  config: Type.Optional(Type.Unknown()),
 });
 const PublicPluginConfigSchema = Type.Object({
   config: Type.Record(Type.String(), Type.Unknown()),

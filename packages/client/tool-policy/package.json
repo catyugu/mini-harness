@@ -5,7 +5,9 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./frontend/web": "./src/browser/permission-controls.ts"
+    "./frontend/web": "./src/browser/permission-controls.ts",
+    "./locale/en.json": "./locale/en.json",
+    "./locale/zh.json": "./locale/zh.json"
   },
   "dependencies": {
     "react": "19.3.1",

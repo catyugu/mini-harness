@@ -15,6 +15,10 @@
     "@catyugu/mini-harness/conversation/services": {
       "title": "对话服务",
       "description": "向浏览器提供对话历史、状态和更新。"
+    },
+    "conversation": {
+      "title": "对话",
+      "description": "显示选中的对话及其操作控件。"
     }
   }
 }

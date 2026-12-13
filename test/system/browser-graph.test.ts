@@ -312,8 +312,8 @@ test('a frontend cannot resolve an incompatible installed instance of a shared d
           insert: [
             {
               id: 'conflicting-consumer',
-              name: '@catyugu/mini-harness/web-app/frontend',
-              config: { module: 'consumer-fixture/frontend/web' },
+              name: 'consumer-fixture/frontend/web',
+              runtime: 'web',
             },
           ],
         },

@@ -54,7 +54,8 @@ Patches apply in this order: the manifest's bundles, the selected Profile's `cor
     - id: local-worker
       name: ./plugins/worker.mjs
     - id: indicator
-      name: '@example/indicator'
+      name: '@example/indicator/frontend/web'
+      runtime: web
 - id: greeting
   name: '@example/greeting'
   config:
@@ -66,7 +67,8 @@ Patches apply in this order: the manifest's bundles, the selected Profile's `cor
 | Entry field | Meaning                                                                |
 | ----------- | ---------------------------------------------------------------------- |
 | `id`        | Unique Entry identity; specify it explicitly for reliable addressing   |
-| `name`      | Server Cordis plugin specifier                                         |
+| `name`      | Cordis plugin module specifier                                         |
+| `runtime`   | `host` by default, or `web` for a browser Entry                        |
 | `group`     | Treat `config` as child Entries                                        |
 | `config`    | Native Cordis configuration                                            |
 | `disabled`  | Keep the declaration without loading the Entry                         |
@@ -74,6 +76,8 @@ Patches apply in this order: the manifest's bundles, the selected Profile's `cor
 | `isolate`   | Mapping of service names to `true` (fresh slot) or a named shared slot |
 | `intercept` | Cordis service interception options                                    |
 | `required`  | Require the server Entry to be active                                  |
+
+Web Entries are activated in the browser. Their `config` is public data passed to the browser plugin itself. Use the plugin’s native injection declaration for its dependencies. Groups, required startup checks and local JavaScript expressions apply to Host Entries. A Web Entry inside a Host group is selected while that group is active.
 
 A group owns the lifetime of its child Entries.
 

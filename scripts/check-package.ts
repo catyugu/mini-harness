@@ -613,8 +613,8 @@ async function checkPackage() {
             { id: 'remote-probe', name: providerName + '/probe' },
             {
               id: 'remote-probe-consumer',
-              name: '@catyugu/mini-harness/web-app/frontend',
-              config: { module: consumerName + '/frontend/probe' },
+              name: consumerName + '/frontend/probe',
+              runtime: 'web',
             },
             ...additional.map(({ id, name }) => {
               if (id === 'browser-panel') return { id, name, config: { replaceComposer: true } };
@@ -622,18 +622,16 @@ async function checkPackage() {
               if (id === 'shared-provider' || id === 'shared-consumer') {
                 return {
                   id,
-                  name: '@catyugu/mini-harness/web-app/frontend',
-                  config: {
-                    module: name + '/frontend/web',
-                  },
+                  name: name + '/frontend/web',
+                  runtime: 'web',
                 };
               }
               if (id === 'workbench') {
                 return {
                   id,
-                  name: '@catyugu/mini-harness/web-app/frontend',
+                  name: name + '/frontend/web',
+                  runtime: 'web',
                   disabled: true,
-                  config: { module: name + '/frontend/web' },
                 };
               }
               return { id, name, disabled: true };

@@ -6,7 +6,9 @@
   "exports": {
     ".": "./src/index.ts",
     "./frontend/web": "./src/browser/approval.tsx",
-    "./configuration": "./src/browser/configuration.tsx"
+    "./configuration": "./src/browser/configuration.tsx",
+    "./locale/en.json": "./locale/en.json",
+    "./locale/zh.json": "./locale/zh.json"
   },
   "dependencies": {
     "react": "19.3.1",

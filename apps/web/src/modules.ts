@@ -7,8 +7,8 @@ import type {
   PublicPluginConfig,
 } from '@mini-harness/transport/client-bootstrap';
 
-function entry({ id, browser, styles }: BrowserEntry): EntryOptions {
-  return { id, name: browser, resources: styles };
+function entry({ id, browser, styles, config }: BrowserEntry): EntryOptions {
+  return { id, name: browser, resources: styles, config };
 }
 
 export function browserModules(ctx: Context) {
