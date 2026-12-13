@@ -24,6 +24,7 @@ import { errorStatus, HttpError, type GatewayRequest } from '@mini-harness/trans
 import { json } from '@mini-harness/transport/http';
 import { isDeepStrictEqual } from 'node:util';
 import { profileEntries } from '@mini-harness/cordis-include/profile';
+import { PROFILE_PATCH_FILENAME } from '@mini-harness/cordis-include';
 import {
   browserBuild,
   browserPublication,
@@ -92,7 +93,10 @@ export function webServer(
     return { pid: process.pid };
   });
   const upgrades = ctx.harnessUpgrades;
-  const profile = join(profileDirectory(ctx.harnessLaunch.profile, ctx.harnessState.paths), 'package.json');
+  const profile = join(
+    profileDirectory(ctx.harnessLaunch.profile, ctx.harnessState.paths),
+    PROFILE_PATCH_FILENAME,
+  );
   const build = browserBuild(profile, libraries);
   const importMap = JSON.stringify({ imports: build.imports }).replaceAll('<', '\\u003c');
   const sharedStyles = [...build.styles]

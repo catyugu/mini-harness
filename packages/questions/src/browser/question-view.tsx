@@ -62,7 +62,7 @@ function registerSettings(ctx: Context) {
   );
 }
 
-export function setup(ctx: Context) {
+function setup(ctx: Context) {
   ctx.locale.register('questions', { en, zh });
   ctx.inject(['miniConfig'], registerSettings);
   ctx.inject({ 'remote.questions': questionRemote }, setupQuestions);
@@ -242,3 +242,8 @@ function setupQuestions(ctx: Context) {
     ),
   );
 }
+
+export default {
+  inject: ['miniSessions', 'miniProjections', 'miniSlots', 'locale'],
+  apply: setup,
+};

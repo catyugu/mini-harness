@@ -8,7 +8,7 @@
     "./locale/en.json": "./locale/en.json",
     "./locale/zh.json": "./locale/zh.json",
     "./host": "./src/server/questions.ts",
-    "./frontend/web": "./src/frontend.ts"
+    "./frontend/web": "./src/browser/question-view.tsx"
   },
   "dependencies": {
     "@mini-harness/conversation": "workspace:*",

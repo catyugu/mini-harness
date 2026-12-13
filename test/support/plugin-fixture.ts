@@ -23,11 +23,6 @@ export function installClientFixture(
   outDir = 'browser',
 ) {
   const folder = join(paths.plugins, name);
-  if (!existsSync(join(folder, host)))
-    writeFileSync(
-      join(folder, host),
-      `import { contributeFrontend } from '@catyugu/mini-harness/platform/modules';\nexport function apply(ctx) { contributeFrontend(ctx, 'web', ${JSON.stringify(name + '/frontend/web')}); }\n`,
-    );
   const manifest = join(folder, outDir, 'manifest.json');
   if (!existsSync(manifest)) {
     writeFileSync(manifest, JSON.stringify({ 'web.js': { file: 'web.js', isEntry: true, css: styles } }));
@@ -37,7 +32,10 @@ export function installClientFixture(
     JSON.stringify({
       name,
       type: 'module',
-      exports: { '.': './' + host, './frontend/web': './' + outDir + '/web.js' },
+      exports: {
+        ...(existsSync(join(folder, host)) ? { '.': './' + host } : {}),
+        './frontend/web': './' + outDir + '/web.js',
+      },
     }),
   );
   const target = join(paths.home, 'profiles', 'web', 'node_modules', name);

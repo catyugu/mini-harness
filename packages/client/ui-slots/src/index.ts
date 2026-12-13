@@ -5,7 +5,6 @@ import type { Observable } from '@mini-harness/ui-runtime';
 import type { FactoryKit, ChainName, OrdinaryName, InjectArgs } from './browser/composition-types.ts';
 export type { Observable } from '@mini-harness/ui-runtime';
 export { en, zh, errorKeys } from './browser/common.ts';
-export { SlotCore } from './browser/registry.ts';
 
 /** Plugins declare the data and composition semantics of the positions they own. */
 export interface SlotMap {
@@ -239,57 +238,59 @@ export type PropsLocale<N extends LocaleNamespace> = [N] extends [never]
       formatError(error: unknown): string;
     };
 
+export interface SlotPort {
+  declare<N extends SlotName>(
+    name: N,
+    kind: SlotMap[N]['kind'],
+    scope: ScopeOf<N>,
+  ): SlotOutlet<SlotComponentPropsOf<N>, SlotMetadata<N>>;
+  inject<N extends SlotName>(name: N, callback: () => (() => void) | Iterable<() => void>): () => void;
+  outlet<N extends SlotName>(name: N): SlotOutlet<SlotComponentPropsOf<N>, SlotMetadata<N>>;
+  register<
+    N extends SlotName,
+    M = unknown,
+    I extends Injection = {},
+    L extends LocaleNamespace = never,
+    S extends Store = never,
+    C extends SlotDeclarations = {},
+  >(
+    options: { name: N } & SlotOptions<N, M> & { children?: C } & RegistrationProps<I, L, S, ScopeOf<N>>,
+    view: ComponentType<
+      Omit<SlotComponentPropsOf<N, NoInfer<M>>, keyof PropsRenderSlots> &
+        PropsRenderSlots<keyof C & SlotName> &
+        PropsScope<ScopeOf<N>> &
+        InjectFace<I> &
+        PropsLocale<L> &
+        PropsStore<S>
+    >,
+  ): () => void;
+  registerFactory<
+    N extends FactoryName,
+    I extends Injection = {},
+    L extends LocaleNamespace = never,
+    S extends StoreDefinition = never,
+    C extends SlotDeclarations = {},
+  >(
+    options: {
+      name: N;
+      scope: ScopeOf<N>;
+      children?: C;
+      slots?: { [K in keyof LocalProps<N>]: { scope: LocalScope<N, K> } };
+    } & RegistrationProps<I, L, S, ScopeOf<N>>,
+    view: ComponentType<
+      Omit<FactoryComponentPropsOf<N>, keyof PropsRenderSlots> &
+        PropsRenderSlots<keyof C & SlotName> &
+        PropsScope<ScopeOf<N>> &
+        InjectFace<I> &
+        PropsLocale<L> &
+        PropsStore<S>
+    >,
+  ): () => void;
+  installLocale(locale: LocaleFace): void;
+}
+
 declare module '@mini-harness/cordis' {
   interface Context {
-    miniSlots: {
-      declare<N extends SlotName>(
-        name: N,
-        kind: SlotMap[N]['kind'],
-        scope: ScopeOf<N>,
-      ): SlotOutlet<SlotComponentPropsOf<N>, SlotMetadata<N>>;
-      inject<N extends SlotName>(name: N, callback: () => (() => void) | Iterable<() => void>): () => void;
-      outlet<N extends SlotName>(name: N): SlotOutlet<SlotComponentPropsOf<N>, SlotMetadata<N>>;
-      register<
-        N extends SlotName,
-        M = unknown,
-        I extends Injection = {},
-        L extends LocaleNamespace = never,
-        S extends Store = never,
-        C extends SlotDeclarations = {},
-      >(
-        options: { name: N } & SlotOptions<N, M> & { children?: C } & RegistrationProps<I, L, S, ScopeOf<N>>,
-        view: ComponentType<
-          Omit<SlotComponentPropsOf<N, NoInfer<M>>, keyof PropsRenderSlots> &
-            PropsRenderSlots<keyof C & SlotName> &
-            PropsScope<ScopeOf<N>> &
-            InjectFace<I> &
-            PropsLocale<L> &
-            PropsStore<S>
-        >,
-      ): () => void;
-      registerFactory<
-        N extends FactoryName,
-        I extends Injection = {},
-        L extends LocaleNamespace = never,
-        S extends StoreDefinition = never,
-        C extends SlotDeclarations = {},
-      >(
-        options: {
-          name: N;
-          scope: ScopeOf<N>;
-          children?: C;
-          slots?: { [K in keyof LocalProps<N>]: { scope: LocalScope<N, K> } };
-        } & RegistrationProps<I, L, S, ScopeOf<N>>,
-        view: ComponentType<
-          Omit<FactoryComponentPropsOf<N>, keyof PropsRenderSlots> &
-            PropsRenderSlots<keyof C & SlotName> &
-            PropsScope<ScopeOf<N>> &
-            InjectFace<I> &
-            PropsLocale<L> &
-            PropsStore<S>
-        >,
-      ): () => void;
-      installLocale(locale: LocaleFace): void;
-    };
+    miniSlots: SlotPort;
   }
 }

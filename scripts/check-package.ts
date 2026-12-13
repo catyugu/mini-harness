@@ -509,6 +509,7 @@ async function checkPackage() {
       import type {} from '@catyugu/mini-harness/ui-layout';
       import { useState } from 'react';
       import { shared } from '${sharedSpecifier}';
+      import type { SlotPort } from '@catyugu/mini-harness/ui-slots';
       import { filesRemote } from '@catyugu/mini-harness/files';
       import { workspaceRemote } from '@catyugu/mini-harness/workspaces';
       import type {} from './probe-consumer.ts';
@@ -524,7 +525,8 @@ async function checkPackage() {
         if (ctx.exampleProbe !== 'packed contract')
           throw new Error('Independent remote contract failed');
         if (ctx.sharedFixture !== shared) throw new Error('Duplicate shared browser module');
-        ctx.miniSlots.inject('sidebar.footer', () => ctx.miniSlots.register(
+        const slots: SlotPort = ctx.miniSlots;
+        slots.inject('sidebar.footer', () => slots.register(
           { name: 'sidebar.footer', id: 'shared-fixture' },
           function SharedFixture() {
             const [value, setValue] = useState(shared.value);

@@ -1,4 +1,5 @@
 import { Type } from 'typebox';
+import { taskStates } from '@mini-harness/tasks';
 import {
   AssistantContentSchema,
   ModelOptionsProperties,
@@ -8,15 +9,7 @@ import { AttachmentSchema, StoredAttachmentSchema, MessageOriginSchema } from '@
 import { messageModes } from './stream.ts';
 import { SessionRecordSchema } from '@mini-harness/sessions/identity';
 export const HistoryPositionSchema = Type.Union([Type.String(), Type.Null()]);
-export const TaskStateSchema = Type.Enum([
-  'queued',
-  'running',
-  'waiting',
-  'completed',
-  'failed',
-  'cancelled',
-  'interrupted',
-]);
+const TaskStateSchema = Type.Enum(taskStates);
 export const RunInfoSchema = Type.Object({
   inputEntryId: HistoryPositionSchema,
   answerEntryId: Type.Optional(Type.String()),

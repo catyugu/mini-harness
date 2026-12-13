@@ -33,9 +33,9 @@ function previewInjection(
     keyedHooks: { content: (resource: PreviewResource | undefined) => sources.source(resource) },
     refresh: (resource: PreviewResource) => sources.refresh(resource),
     download: (resource: PreviewResource, signal: AbortSignal) =>
-      downloadFile(ctx, workspace(), resource, signal),
+      downloadFile(ctx.miniSessions, workspace(), resource, signal),
     copyFile: (resource: PreviewResource, signal: AbortSignal) =>
-      copyFileText(ctx, workspace(), resource, signal),
+      copyFileText(ctx.miniSessions, workspace(), resource, signal),
     browse: (resource: PreviewResource, path: string, signal: AbortSignal) => {
       if (resource.kind === 'workspace' && !signal.aborted) ctx.get('miniFileTree')?.open(path, resource);
     },
@@ -350,7 +350,7 @@ export function setup(ctx: Context) {
     {
       key: identity,
       load: (resource: PreviewResource, signal: AbortSignal) =>
-        fetchContent(ctx, workspace, resource, signal),
+        fetchContent(ctx.miniSessions, workspace, resource, signal),
     },
     ctx.fiber,
     (error) => ctx.logger.error(error),

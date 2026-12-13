@@ -9,7 +9,7 @@
     "./locale/zh.json": "./locale/zh.json",
     "./host": "./src/server/host.ts",
     "./web": "./src/server/web.ts",
-    "./frontend/web": "./src/frontend.ts",
+    "./frontend/web": "./src/browser/context-panel.tsx",
     "./configuration": "./src/browser/configuration.tsx"
   },
   "dependencies": {

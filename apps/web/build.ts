@@ -16,8 +16,6 @@ const libraries = [
   '@mini-harness/context-management',
   '@mini-harness/conversation/stream',
   '@mini-harness/conversation/tool-record',
-  '@mini-harness/conversation/wire',
-  '@mini-harness/conversation/endpoints',
   '@mini-harness/input',
   '@mini-harness/tool-policy',
   '@mini-harness/file-preview',
@@ -51,7 +49,6 @@ const additionalFrontends = [
   '@mini-harness/client-file-preview',
   '@mini-harness/terminal/configuration',
   '@mini-harness/session-helper',
-  '@mini-harness/ui-renderer',
   '@mini-harness/ui-theme',
 ];
 

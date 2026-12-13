@@ -28,6 +28,7 @@ declare module '@mini-harness/cordis' {
   }
   interface Context {
     harnessConversationPermissions: ConversationPermissions;
+    'remote.tool-policy': Remote.Client<typeof permissionRemote>;
   }
 }
 
@@ -45,9 +46,3 @@ export const permissionRemote = defineRemoteService('remote.tool-policy', {
     output: EffectivePermissionSchema,
   }),
 });
-
-declare module '@mini-harness/cordis' {
-  interface Context {
-    'remote.tool-policy': Remote.Client<typeof permissionRemote>;
-  }
-}

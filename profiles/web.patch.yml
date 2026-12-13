@@ -7,7 +7,7 @@
       name: '@catyugu/mini-harness/web-app'
       required: true
     - id: core:renderer
-      name: '@catyugu/mini-harness/ui-renderer'
+      name: '@catyugu/mini-harness/ui-slots/frontend/web'
       runtime: web
     - id: theme
       name: '@catyugu/mini-harness/ui-theme/host'

@@ -6,7 +6,7 @@ import {
   type Remote,
 } from '@mini-harness/transport/endpoint';
 import type { ToolUpdate } from '@mini-harness/tools';
-import { TaskStateSchema } from '@mini-harness/conversation/wire';
+import { taskStates } from '@mini-harness/tasks';
 import { TextPartSchema } from '@mini-harness/llm';
 const content = Type.Array(
   Type.Union([
@@ -19,7 +19,7 @@ export const WorkSchema = Type.Object({
   tool: Type.String(),
   name: Type.String(),
   arguments: Type.Record(Type.String(), Type.Unknown()),
-  state: TaskStateSchema,
+  state: Type.Enum(taskStates),
   createdAt: Type.String(),
   startedAt: Type.Optional(Type.String()),
   finishedAt: Type.Optional(Type.String()),

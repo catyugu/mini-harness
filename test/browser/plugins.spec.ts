@@ -75,7 +75,7 @@ export function apply(ctx) {
               id: 'ui-example-group',
               name: 'cordis:group',
               group: true,
-              config: [{ id: 'ui-example', name: 'ui-example' }],
+              config: [{ id: 'ui-example', name: 'ui-example/frontend/web', runtime: 'web' }],
             },
           ],
         },
@@ -220,7 +220,7 @@ export function apply(ctx) {
       installClientFixture(paths, 'retry-dependent');
       addWebProfileEntries(paths, [
         { insert: [{ id: 'retry-ui', name: 'retry-ui', disabled: true }] },
-        { insert: [{ id: 'retry-dependent', name: 'retry-dependent' }] },
+        { insert: [{ id: 'retry-dependent', name: 'retry-dependent/frontend/web', runtime: 'web' }] },
       ]);
     },
   });
@@ -307,7 +307,7 @@ export function apply(ctx) {
       );
       installClientFixture(paths, 'browser-panel', 'plugin.js', [], 'web-output');
       addWebProfileEntries(paths, [
-        { insert: [{ id: 'replace-new', name: 'replace-new' }] },
+        { insert: [{ id: 'replace-new', name: 'replace-new/frontend/web', runtime: 'web' }] },
         {
           insert: [
             {

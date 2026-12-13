@@ -5,7 +5,7 @@ import type {
   PropsRenderFactorySlots,
   SessionAreaProps,
   SlotView,
-} from '@mini-harness/ui-slots';
+} from '../index.ts';
 
 export const SessionScope = createContext<string | undefined>(undefined);
 

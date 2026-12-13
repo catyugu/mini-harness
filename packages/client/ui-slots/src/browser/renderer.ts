@@ -24,9 +24,9 @@ import type {
   PropsScope,
   LocalProps,
   LocalScope,
-} from '@mini-harness/ui-slots';
+} from '../index.ts';
 import { entryFiber } from '@mini-harness/cordis-loader';
-import { SlotCore } from '@mini-harness/ui-slots';
+import { SlotCore } from './registry.ts';
 import { Slot } from './slot.tsx';
 
 /** Renderer service attaches plugin lifetimes and binds observables to React. */

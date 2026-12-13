@@ -2,14 +2,16 @@ import type { Context } from '@mini-harness/cordis';
 import type { TaskPool } from './pool.ts';
 export { TaskPool } from './pool.ts';
 
-export type TaskState =
-  | 'queued'
-  | 'running'
-  | 'waiting'
-  | 'completed'
-  | 'failed'
-  | 'cancelled'
-  | 'interrupted';
+export const taskStates = [
+  'queued',
+  'running',
+  'waiting',
+  'completed',
+  'failed',
+  'cancelled',
+  'interrupted',
+] as const;
+export type TaskState = (typeof taskStates)[number];
 
 export const terminal = (state: TaskState) =>
   state !== 'queued' && state !== 'running' && state !== 'waiting';

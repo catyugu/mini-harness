@@ -131,40 +131,7 @@ test('Approval can be disabled and re-enabled independently of Terminal', async 
   assert.equal((await opening).state, 'denied');
 });
 
-test(
-  'Shell suppresses PowerShell progress records but delivers XML and HTML payloads unchanged',
-  { timeout: 30000 },
-  async (t) => {
-    const { app, request } = await fixture(t);
-    const ctx = app.runtime.ctx;
-    const { id } = await ctx.harnessSessions.create();
-    ctx.harnessApprovals.setMode(id, 'automatic');
-    const document = [
-      '<html>',
-      '  <head><title>Report</title></head>',
-      '  <body><p>5 &lt; 6 &amp; 7</p><script>if (1 < 2) {}</script></body>',
-      '</html>',
-    ].join('\n');
-    writeFileSync(join(workspaceRoot(ctx), 'page.html'), document);
-    const shell = tool(ctx, id, 'shell');
-    const dialects = await shellCatalog(request);
-    const powerShell = dialects.find(
-      ({ id: name, executable }) => (name === 'pwsh' || name === 'powershell') && executable,
-    );
-    const output = powerShell
-      ? await runTool(shell, 'html-document', {
-          shell: powerShell.id,
-          command:
-            '1..3 | ForEach-Object { Write-Progress -Activity Working -PercentComplete ($_ * 30) }; Get-Content -Raw page.html',
-        })
-      : await runTool(shell, 'html-document', { command: 'cat page.html' });
-    assert.equal(output.state, 'finished', JSON.stringify(output.content));
-    assert.doesNotMatch(JSON.stringify(output.content), /CLIXML|<Objs /);
-    assert.equal(toolJson(output).stdout.trimEnd(), document);
-  },
-);
-
-test('Shell preserves native workspace and environment', async (t) => {
+test('Shell preserves workspace, environment and native interpreter output', async (t) => {
   const { app, paths, request } = await fixture(t);
   const ctx = app.runtime.ctx;
   const previous = process.env.MINI_HARNESS_TEST_ENV;
@@ -207,6 +174,26 @@ test('Shell preserves native workspace and environment', async (t) => {
     assert.equal(output.state, 'finished', JSON.stringify(output.content));
     assert.match(toolJson(output).stdout, /中文 word/, 'Interpreter ' + id);
   }
+  const document = [
+    '<html>',
+    '  <head><title>Report</title></head>',
+    '  <body><p>5 &lt; 6 &amp; 7</p><script>if (1 < 2) {}</script></body>',
+    '</html>',
+  ].join('\n');
+  writeFileSync(join(workspaceRoot(ctx), 'page.html'), document);
+  const powerShell = dialects.find(
+    ({ id: name, executable }) => (name === 'pwsh' || name === 'powershell') && executable,
+  );
+  const output = powerShell
+    ? await runTool(shell, 'html-document', {
+        shell: powerShell.id,
+        command:
+          '1..3 | ForEach-Object { Write-Progress -Activity Working -PercentComplete ($_ * 30) }; Get-Content -Raw page.html',
+      })
+    : await runTool(shell, 'html-document', { command: 'cat page.html' });
+  assert.equal(output.state, 'finished', JSON.stringify(output.content));
+  assert.doesNotMatch(JSON.stringify(output.content), /CLIXML|<Objs /);
+  assert.equal(toolJson(output).stdout.trimEnd(), document);
   const unavailable = dialects.find(({ executable }) => !executable);
   if (unavailable)
     await assert.rejects(
@@ -519,6 +506,21 @@ test(
       await decideApproval(request, approval.id, choice);
       return opening;
     };
+    const downgrade = (permission: string) =>
+      request('/sessions/' + session.id + '/permissions', 'PATCH', { mode: permission });
+    for (const subject of [session.id, child.id]) {
+      const opening = open(subject);
+      const approval = await pendingApproval(request);
+      assert.equal((await downgrade('readOnly')).status, 200);
+      await decideApproval(request, approval.id, 'session');
+      assert.equal((await opening).state, 'denied');
+      await downgrade('normal');
+      assert.deepEqual(await list(subject), []);
+      const retry = runTool(tool(ctx, subject, 'terminal_open'), 'retry-terminal', {});
+      await decideApproval(request, (await pendingApproval(request)).id, 'deny');
+      assert.equal((await retry).state, 'denied');
+    }
+
     assert.equal((await openWith('once')).state, 'finished');
 
     const command = process.platform === 'win32' ? 'rmdir /s /q approval-target' : 'rm -rf approval-target';
@@ -586,31 +588,6 @@ test(
     assert.equal((await open(other.id)).state, 'finished');
     assert.deepEqual(await list(fork.id), []);
     assert.equal((await open(fork.id)).state, 'finished');
-  },
-);
-
-test(
-  'a terminal approval that outlives a downgrade does not start a terminal',
-  { timeout: 30000 },
-  async (t) => {
-    const { app, request } = await fixture(t);
-    const ctx = app.runtime.ctx;
-    const session = await ctx.harnessSessions.create();
-    const child = await ctx.harnessSessions.create({ ownerId: session.id });
-    const downgrade = (permission: string) =>
-      request('/sessions/' + session.id + '/permissions', 'PATCH', { mode: permission });
-    for (const subject of [session.id, child.id]) {
-      const opening = runTool(tool(ctx, subject, 'terminal_open'), 'open-terminal', {});
-      const approval = await pendingApproval(request);
-      assert.equal((await downgrade('readOnly')).status, 200);
-      await decideApproval(request, approval.id, 'session');
-      assert.equal((await opening).state, 'denied');
-      await downgrade('normal');
-      assert.deepEqual(await terminalResult(ctx, subject, 'terminal_list'), []);
-      const retry = runTool(tool(ctx, subject, 'terminal_open'), 'retry-terminal', {});
-      await decideApproval(request, (await pendingApproval(request)).id, 'deny');
-      assert.equal((await retry).state, 'denied');
-    }
   },
 );
 

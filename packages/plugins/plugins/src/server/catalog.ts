@@ -114,7 +114,7 @@ function setup(ctx: Context) {
         const entry = loader.get(id);
         const disabled = entry ? entry.disabled : declaration.disabled === true;
         const error = entry?.error !== undefined ? String(entry.error) : undefined;
-        const source = profileModuleParent(declaration.source, file, paths.home, patches);
+        const source = profileModuleParent(module ?? '', declaration.source, file, paths.home, patches);
         const { title, description, icon, metadataError } = presentation(declaration, source);
         const diagnostic = error ?? metadataError;
         let state: PluginMetadata['state'] = 'inactive';

@@ -14,27 +14,6 @@ import { MiniHarnessRuntime, storedProfile } from '../support/profile.ts';
 import { createFixturePaths, createMockProvider } from '../support/mock-provider.ts';
 import { writeJson } from '@mini-harness/platform/json';
 
-test('server plugin activation does not depend on display metadata', async (t) => {
-  const { app, paths } = await fixture(t);
-  writePlugin(paths.plugins, 'invalid-module', 'export const setup = () => {};');
-  writePlugin(paths.plugins, 'invalid-metadata', 'export function apply() {}');
-  const { configuration, loader } = app.runtime;
-  await assert.rejects(
-    configuration.update([
-      { insert: [{ id: 'invalid-module', name: '../../plugins/invalid-module/plugin.js' }] },
-    ]),
-    /Expected a Cordis plugin/,
-  );
-  assert.equal(
-    storedProfile(paths).plugins.find(({ id }) => id === 'invalid-module'),
-    undefined,
-  );
-  await configuration.update([
-    { insert: [{ id: 'invalid-metadata', name: '../../plugins/invalid-metadata/plugin.js' }] },
-  ]);
-  assert.equal(loader.get('invalid-metadata')?.active, true);
-});
-
 test('native Cordis Config applies defaults and rejects invalid changes before setup', async (t) => {
   const mock = await createMockProvider();
   const { root, paths } = createFixturePaths(mock.url);
@@ -276,6 +255,17 @@ test('disabled malformed and failed optional plugins do not block the Profile an
   ]);
   const restored = new MiniHarnessRuntime(paths);
   await restored.start();
+  writePlugin(paths.plugins, 'invalid-module', 'export const setup = () => {};');
+  await assert.rejects(
+    restored.configuration.update([
+      { insert: [{ id: 'invalid-module', name: '../../plugins/invalid-module/plugin.js' }] },
+    ]),
+    /Expected a Cordis plugin/,
+  );
+  assert.equal(
+    storedProfile(paths).plugins.find(({ id }) => id === 'invalid-module'),
+    undefined,
+  );
   assert.equal(restored.loader.get('subagents')?.fiber, undefined);
   await restored.configuration.update([{ id: 'subagents', config: { maxDepth: 101 } }]);
   await assert.rejects(

@@ -29,11 +29,13 @@ export function resolveModule(name: string, source?: string, conditions?: readon
 
 /** User layers select Profile packages; installed bundles own their own dependencies. */
 export function profileModuleParent(
+  name: string,
   source: string | undefined,
   profile: string,
   home: string,
   overlays: readonly string[],
 ) {
+  if (source && name.startsWith('.')) return source;
   return !source || source === join(home, basename(profile)) || overlays.includes(source) ? profile : source;
 }
 

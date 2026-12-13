@@ -11,8 +11,8 @@ import {
 } from 'react';
 import { SessionProvider, SessionScope, ViewScope, useViewSignal } from './composition.ts';
 import { injectProps, observableHook } from './sources.ts';
+import type { SlotCore } from './registry.ts';
 import type {
-  SlotCore,
   FactoryComponentPropsOf,
   FactoryInput,
   FactoryName,
@@ -33,7 +33,7 @@ import type {
   SlotViewProps,
   LocaleFace,
   SlotScope,
-} from '@mini-harness/ui-slots';
+} from '../index.ts';
 
 const FactoryAncestry = createContext<ReadonlySet<string>>(new Set());
 const emptySubscribe = () => () => {};

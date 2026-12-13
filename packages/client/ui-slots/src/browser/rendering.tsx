@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { SlotRegistry } from './renderer.ts';
 import { ViewBoundary } from './slot.tsx';
 
-export function setup(ctx: Context) {
+function setup(ctx: Context) {
   const registry = new SlotRegistry(ctx);
   ctx.provide('miniSlots', Service.track(registry));
   ctx.miniSlots.declare('app.root', 'single', 'root');
@@ -27,3 +27,5 @@ export function setup(ctx: Context) {
     };
   });
 }
+
+export default { provide: ['miniSlots'], apply: setup };

@@ -7,7 +7,7 @@ import css from './settings.module.css';
 import type { Context } from '@mini-harness/cordis';
 import { en, zh } from './locale.ts';
 
-export function registerSendingModeView(ctx: Context) {
+function registerSendingModeView(ctx: Context) {
   ctx.locale.register('sending-mode', { en, zh });
   const config = clientConfig(ctx, ConfigSchema);
 
@@ -78,3 +78,8 @@ export function registerSendingModeView(ctx: Context) {
     ),
   );
 }
+
+export default {
+  inject: ['miniConfig', 'miniSlots', 'miniSettings', 'locale'],
+  apply: registerSendingModeView,
+};

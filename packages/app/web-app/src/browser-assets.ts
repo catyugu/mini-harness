@@ -9,7 +9,6 @@ import type { BrowserBootstrap } from '@mini-harness/transport/client-bootstrap'
 import type { Context } from '@mini-harness/cordis';
 import { configurationFields } from '@mini-harness/platform/config';
 import { profileEntries } from '@mini-harness/cordis-include/profile';
-import { PROFILE_PATCH_FILENAME } from '@mini-harness/cordis-include';
 
 export const publicRoot = dirname(fileURLToPath(import.meta.resolve('@catyugu/mini-harness/web-app/shell')));
 export const mimeTypes = new Map([
@@ -96,17 +95,15 @@ function readBuild(root: string) {
   if (!Check(viteManifest, parsed)) throw new Error('Invalid Vite manifest');
   const manifest = parsed;
   const files = new Set<string>();
-  for (const chunk of Object.values(manifest)) {
-    files.add(chunk.file);
-    for (const asset of [...(chunk.css ?? []), ...(chunk.assets ?? [])]) files.add(asset);
-  }
-  const output = publishFiles(root, files);
   const entries = new Map<string, string>();
   for (const [key, chunk] of Object.entries(manifest)) {
+    files.add(chunk.file);
+    for (const asset of [...(chunk.css ?? []), ...(chunk.assets ?? [])]) files.add(asset);
     if (!chunk.isEntry) continue;
     if (entries.has(chunk.file)) throw new Error('Ambiguous Vite entry: ' + chunk.file);
     entries.set(chunk.file, key);
   }
+  const output = publishFiles(root, files);
   function entry(file: string) {
     const key = entries.get(file);
     if (key === undefined) throw new Error('Missing Vite entry: ' + file);
@@ -253,16 +250,13 @@ export function browserPublication(ctx: Context, build: ReturnType<typeof browse
         const group = id.slice(0, Math.max(0, id.lastIndexOf('/')));
         if (declaration.disabled || (group && !ctx.harnessLoader.get(group)?.active)) continue;
         const module = declaration.name!;
-        const source = declaration.source;
-        const parent =
-          module.startsWith('.') && source
-            ? source
-            : profileModuleParent(
-                source,
-                join(dirname(build.profile), PROFILE_PATCH_FILENAME),
-                ctx.harnessState.paths.home,
-                ctx.harnessLaunch.patches,
-              );
+        const parent = profileModuleParent(
+          module,
+          declaration.source,
+          build.profile,
+          ctx.harnessState.paths.home,
+          ctx.harnessLaunch.patches,
+        );
         publish(id, module, parent, declaration.config);
         continue;
       }
