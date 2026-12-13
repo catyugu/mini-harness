@@ -50,4 +50,3 @@ export const workspaceRemote = defineRemoteService('@catyugu/mini-harness/worksp
     output: Type.Object({ removed: Type.String(), deleted: Type.Array(Type.String()) }),
   }),
 });
-

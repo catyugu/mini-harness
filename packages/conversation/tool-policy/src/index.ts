@@ -39,4 +39,3 @@ export const permissionRemote = defineRemoteService('@catyugu/mini-harness/tool-
     output: EffectivePermissionSchema,
   }),
 });
-

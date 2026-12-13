@@ -51,4 +51,3 @@ export const contextRemote = defineRemoteService('@catyugu/mini-harness/context-
     output: Type.Object({ compacted: Type.Boolean() }),
   }),
 });
-
