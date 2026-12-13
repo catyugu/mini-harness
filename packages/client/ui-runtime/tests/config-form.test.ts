@@ -57,9 +57,30 @@ function configuration() {
   return { source, model, publish, writes, lifetime };
 }
 
-test('settings drafts preserve invalid text and write only staged overrides', async () => {
+test('settings drafts preserve invalid text, stage overrides and survive until the final reader leaves', async () => {
   const { model, writes, publish, lifetime } = configuration();
-  const release = model.subscribe(() => {});
+  let updates = 0;
+  const listener = () => updates++;
+  const release = model.subscribe(listener);
+  const first = model.subscribe(listener);
+  model.actions.edit('limit', 'not a number');
+  assert.equal(updates, 2);
+  const staged = model.getSnapshot();
+  model.actions.discard();
+  first();
+  first();
+  model.actions.discard();
+  assert.equal(model.getSnapshot(), staged);
+  model.actions.edit('label', 'Still editing');
+  assert.equal(updates, 3);
+  assert.equal(model.getSnapshot().fields.label.text, 'Still editing');
+  release();
+  assert.equal(updates, 3);
+  assert.equal(model.getSnapshot().fields.limit.text, '8');
+  assert.equal(model.getSnapshot().fields.label.text, 'Custom');
+  assert.equal(model.getSnapshot().dirty, false);
+  assert.equal(model.getSnapshot().invalid, false);
+  const reopen = model.subscribe(() => {});
   model.actions.edit('limit', 'not a number');
   assert.equal(model.getSnapshot().fields.limit.text, 'not a number');
   assert.equal(model.getSnapshot().invalid, true);
@@ -75,7 +96,7 @@ test('settings drafts preserve invalid text and write only staged overrides', as
   assert.equal(model.getSnapshot().fields.limit.overridden, false);
   await model.actions.save();
   assert.deepEqual(writes.at(-1), { label: 'Custom' });
-  release();
+  reopen();
   const last = model.getSnapshot();
   lifetime.abort();
   publish({ limit: 24 });
@@ -104,37 +125,7 @@ test('accepted updates fence a draft without replacing it on save or restore ref
   lifetime.abort();
 });
 
-test('a settings draft stays alive until its final reader leaves', () => {
-  const { model, lifetime } = configuration();
-  let updates = 0;
-  const listener = () => {
-    updates += 1;
-  };
-  const first = model.subscribe(listener);
-  const second = model.subscribe(listener);
-  model.actions.edit('limit', 'not a number');
-  assert.equal(updates, 2);
-  const staged = model.getSnapshot();
-  // The frame and the selector may clean up in either order.
-  model.actions.discard();
-  first();
-  first();
-  model.actions.discard();
-  assert.equal(model.getSnapshot(), staged);
-  model.actions.edit('label', 'Still editing');
-  assert.equal(updates, 3);
-  assert.equal(model.getSnapshot().fields.limit.text, 'not a number');
-  assert.equal(model.getSnapshot().fields.label.text, 'Still editing');
-  second();
-  assert.equal(updates, 3);
-  assert.equal(model.getSnapshot().fields.limit.text, '8');
-  assert.equal(model.getSnapshot().fields.label.text, 'Custom');
-  assert.equal(model.getSnapshot().dirty, false);
-  assert.equal(model.getSnapshot().invalid, false);
-  lifetime.abort();
-});
-
-test('a closed form cannot overwrite a new draft when its pending write settles', async () => {
+test('a closed form cannot publish an accepted or refused stale write into a reopened draft', async () => {
   const { source, model, lifetime } = configuration();
   let accept!: () => void;
   const blocked = new Promise<void>((resolve) => {
@@ -166,29 +157,21 @@ test('a closed form cannot overwrite a new draft when its pending write settles'
   assert.equal(model.getSnapshot().dirty, true);
   assert.equal(model.getSnapshot().saving, false);
   assert.equal(model.getSnapshot().saved, false);
-  reopened();
-  lifetime.abort();
-});
-
-test('a closed form cannot publish a stale write refusal into a reopened draft', async () => {
-  const { source, model, lifetime } = configuration();
   let refuse!: (error: Error) => void;
   source.save = () =>
     new Promise((_, reject) => {
       refuse = reject;
     });
-  const release = model.subscribe(() => {});
-  model.actions.edit('limit', '21');
-  const pending = model.actions.save();
-  release();
-  const reopened = model.subscribe(() => {});
-  model.actions.edit('limit', '22');
+  const refused = model.actions.save();
+  reopened();
+  const last = model.subscribe(() => {});
+  model.actions.edit('limit', '23');
   refuse(new Error('Old form write refused'));
-  await pending;
-  assert.equal(model.getSnapshot().fields.limit.text, '22');
+  await refused;
+  assert.equal(model.getSnapshot().fields.limit.text, '23');
   assert.equal(model.getSnapshot().dirty, true);
   assert.equal(model.getSnapshot().error, undefined);
   assert.equal(model.getSnapshot().saving, false);
-  reopened();
+  last();
   lifetime.abort();
 });

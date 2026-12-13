@@ -47,11 +47,13 @@ test('shell reports cancellation and timeouts', { timeout: 15000 }, async (t) =>
   assert.equal((await runShellCommand(execution, node(long), 100)).reason, 'timeout');
 });
 
-test('each stream preserves Unicode across chunks and spills complete characters independently', async (t) => {
+test('shell independently decodes UTF-8 and legacy streams, spilling complete characters', async (t) => {
   const execution = await processExecution(t);
   const code =
     'const bytes = Buffer.from("a中😀日本語"); process.stdout.write(bytes.subarray(0, 2)); ' +
-    'setTimeout(() => { process.stdout.write(bytes.subarray(2)); process.stderr.write("한글abc"); }, 30);';
+    'const legacy = Buffer.from("cfb5cdb3b4edcef3", "hex"); process.stderr.write("error: "); ' +
+    'process.stderr.write(legacy.subarray(0, 5)); ' +
+    'setTimeout(() => { process.stdout.write(bytes.subarray(2)); process.stderr.write(legacy.subarray(5)); }, 30);';
   const live = { stdout: '', stderr: '' };
   const runShellCommand = createShellRunner(6, 'gbk');
   const result = await runShellCommand(execution, node(code), 10000, undefined, (text, channel) => {
@@ -60,40 +62,19 @@ test('each stream preserves Unicode across chunks and spills complete characters
   assert.equal(result.code, 0);
   assert.equal(result.truncated, true);
   assert.equal(result.stdout, 'a中');
-  assert.equal(result.stderr, '한글');
+  assert.equal(result.stderr, 'error:');
   assert.ok(result.stdoutOverflow && result.stderrOverflow);
   const directory = dirname(result.stdoutOverflow);
   t.after(() => rm(directory, { recursive: true, force: true }));
   assert.equal(await readFile(result.stdoutOverflow, 'utf8'), '😀日本語');
-  assert.equal(await readFile(result.stderrOverflow, 'utf8'), 'abc');
-  assert.deepEqual(live, { stdout: 'a中😀日本語', stderr: '한글abc' });
-  const small = await createShellRunner(64, 'gbk')(execution, node('console.log("中文😀")'), 10000);
-  assert.equal(small.stdout, '中文😀\n');
+  assert.equal(await readFile(result.stderrOverflow, 'utf8'), ' 系统错误');
+  assert.deepEqual(live, { stdout: 'a中😀日本語', stderr: 'error: 系统错误' });
+  const small = await createShellRunner(64, 'gbk')(execution, node(code), 10000);
+  assert.equal(small.stdout, 'a中😀日本語');
+  assert.equal(small.stderr, 'error: 系统错误');
   assert.equal(small.truncated, false);
   assert.equal(small.stdoutOverflow, undefined);
   assert.equal(small.stderrOverflow, undefined);
-});
-
-test('shell decodes legacy stderr independently of UTF-8 stdout and spills decoded text', async (t) => {
-  const execution = await processExecution(t);
-  // GBK for 系统错误; the first four bytes are also valid UTF-8.
-  const code =
-    'process.stdout.write("中文😀"); process.stderr.write("error: "); ' +
-    'const bytes = Buffer.from("cfb5cdb3b4edcef3", "hex"); process.stderr.write(bytes.subarray(0, 5)); ' +
-    'setTimeout(() => process.stderr.write(bytes.subarray(5)), 30);';
-  const live = { stdout: '', stderr: '' };
-  const runShellCommand = createShellRunner(10, 'gbk');
-  const result = await runShellCommand(execution, node(code), 10000, undefined, (text, channel) => {
-    live[channel] += text;
-  });
-  assert.equal(result.code, 0);
-  assert.equal(result.stdout, '中文😀');
-  assert.equal(result.stderr, 'error: 系');
-  assert.equal(result.stdoutOverflow, undefined);
-  assert.ok(result.stderrOverflow);
-  t.after(() => rm(dirname(result.stderrOverflow!), { recursive: true, force: true }));
-  assert.equal(await readFile(result.stderrOverflow, 'utf8'), '统错误');
-  assert.deepEqual(live, { stdout: '中文😀', stderr: 'error: 系统错误' });
 });
 
 test('encoding selection does not depend on chunk boundaries, including the probe limit', async () => {
@@ -169,19 +150,15 @@ test('terminal output renders a recorded PSReadLine repaint as a screen', async 
   assert.equal(await render([psreadline.chunks.join('')]), screen);
 });
 
-test('terminal output applies carriage return and erasure to the current line', async () => {
-  const { output } = terminalOutput(64000);
-  await output.append('Downloading 10%\rDone\x1b[K\r\nfinished\u00a0\r\n');
-  assert.equal(output.snapshot().output, 'Done\nfinished\u00a0');
-});
-
-test('terminal output answers a cursor query with its real position', async () => {
+test('terminal output applies repaint commands and answers cursor queries from the screen', async () => {
   const { output, replies } = terminalOutput(64000);
   await output.append('PS E:\\work> ');
   await output.append('\x1b[6n');
   await output.append('\r\n');
   await output.append('\x1b[6n');
   assert.deepEqual(replies, ['\x1b[1;13R', '\x1b[2;1R']);
+  await output.append('Downloading 10%\rDone\x1b[K\r\nfinished\u00a0\r\n');
+  assert.equal(output.snapshot().output, 'PS E:\\work> \nDone\nfinished\u00a0');
 });
 
 test('terminal snapshots report the parsing revision and keep characters whole', async () => {

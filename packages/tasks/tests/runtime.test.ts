@@ -35,30 +35,6 @@ test('cancellation is a request until execution finishes cleaning up', async () 
   assert.equal(states.filter((state) => state === 'cancelled').length, 1);
 });
 
-test('suspending releases admission and resumes only after reacquisition', async () => {
-  const runtime = await runtimeIn();
-  const ready = Promise.withResolvers<void>();
-  const wake = Promise.withResolvers<void>();
-  const target = runtime.start({ owner: 'target' }, () => wake.promise);
-  const pool = new TaskPool(1);
-  const task = runtime.start({ owner: 'resource', pool }, async (context) => {
-    assert.equal(pool.active, 1);
-    ready.resolve();
-    await context.waitFor(target.id);
-    assert.equal(pool.active, 1);
-    return 42;
-  });
-  await ready.promise;
-  assert.equal(pool.active, 0);
-  assert.equal(runtime.get(task.id)?.state, 'waiting');
-  wake.resolve();
-  assert.equal(await task.result, 42);
-  assert.equal(pool.active, 0);
-  assert.equal(task.snapshot().state, 'completed');
-  await runtime.removeOwner('resource');
-  assert.equal(runtime.get(task.id), undefined);
-});
-
 test('queued cancellation does not run user code; shutdown interrupts active work', async () => {
   const ctx = new Context();
   const runtime = await runtimeIn(ctx);
@@ -172,30 +148,24 @@ test('preallocated IDs identify tasks and are reserved until settlement', async 
   await generated.result;
 });
 
-test('arbitrary results are delivered without retaining arbitrary objects', async () => {
-  const runtime = await runtimeIn();
-  const value = () => 42;
-  const handle = runtime.start({ owner: 'resource' }, async () => value);
-  const terminal = runtime.wait(handle.id);
-  assert.strictEqual(await handle.result, value);
-  assert.equal((await terminal).state, 'completed');
-  assert.equal(runtime.get(handle.id), undefined);
-});
-
-test('terminal observation cannot retroactively cancel a wait', async () => {
+test('settlement returns arbitrary results without retaining them or cancelling an observed wait', async () => {
   const ctx = new Context();
   const runtime = await runtimeIn(ctx);
   const cancel = new AbortController();
   const gatekeeper = Promise.withResolvers<void>();
+  const value = () => 42;
   const task = runtime.start({ owner: 'one' }, async () => {
     await gatekeeper.promise;
+    return value;
   });
   ctx.on('tasks/changed', ({ task: snapshot }) => {
     if (snapshot.id === task.id && snapshot.state === 'completed') cancel.abort();
   });
   const result = runtime.wait(task.id, cancel.signal);
   gatekeeper.resolve();
+  assert.strictEqual(await task.result, value);
   assert.equal((await result).state, 'completed');
+  assert.equal(runtime.get(task.id), undefined);
 });
 
 test('a cancellation during running observation prevents invocation of executor code', async () => {
@@ -341,23 +311,31 @@ test('a wait follows its original task when that task ID is reused', async () =>
   assert.equal(await next.result, waiterId);
 });
 
-test('a lane stays exclusive while its task releases pool capacity', async () => {
+test('waiting releases pool capacity, keeps its lane and reacquires before resuming', async () => {
   const runtime = await runtimeIn();
   const pool = new TaskPool(1);
   const ready = Promise.withResolvers<void>();
   const wake = Promise.withResolvers<void>();
   const target = runtime.start({ owner: 'target' }, () => wake.promise);
   const first = runtime.start({ owner: 'one', lane: 'one', pool }, async (task) => {
+    assert.equal(pool.active, 1);
     ready.resolve();
     await task.waitFor(target.id);
+    assert.equal(pool.active, 1);
+    return 42;
   });
   await ready.promise;
   assert.equal(runtime.active('one')?.id, first.id);
+  assert.equal(first.snapshot().state, 'waiting');
   assert.equal(pool.active, 0);
   assert.throws(() => runtime.start({ owner: 'one', lane: 'one' }, async () => {}), /occupied/);
   const second = runtime.start({ owner: 'two', lane: 'two', pool }, async () => 42);
   assert.equal(await second.result, 42);
   wake.resolve();
-  await first.result;
+  assert.equal(await first.result, 42);
+  assert.equal(first.snapshot().state, 'completed');
   assert.equal(runtime.active('one'), undefined);
+  assert.equal(pool.active, 0);
+  await runtime.removeOwner('one');
+  assert.equal(runtime.get(first.id), undefined);
 });
