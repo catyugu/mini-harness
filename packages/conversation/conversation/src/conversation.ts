@@ -134,7 +134,7 @@ class Conversation implements ConversationPort {
         signal: provider.fiber.signal,
       },
       (task) =>
-        this.withRunContext(id, task, (ctx) =>
+        this.withTaskContext(id, task, (ctx) =>
           provider.fiber === this.ctx.fiber ? work(ctx, task) : task.runIn(provider, () => work(ctx, task)),
         ),
     );
@@ -169,7 +169,7 @@ class Conversation implements ConversationPort {
             ctx,
             log,
             task,
-            (event) => run.publish(event),
+            (event) => this.replay(id).publish(event),
             (input) => strategy.execute(ctx, id, input),
             () => this.inputRestriction(id),
           ),
@@ -180,7 +180,7 @@ class Conversation implements ConversationPort {
     const result = task.result.finally(() => {
       if (run.writeError) throw run.writeError;
     });
-    run = new ActiveRun({ ...task, result }, log, pending, (event) => this.replay(id).publish(event));
+    run = new ActiveRun({ ...task, result }, log, pending);
     void result.catch(() => {});
     try {
       recordRun(this.registry, this.projectRun(id, run));
@@ -189,7 +189,7 @@ class Conversation implements ConversationPort {
       throw error;
     }
     this.activeRuns.set(id, run);
-    run.publish({ type: 'run', run: this.projectRun(id, run), summary: this.summary(id) });
+    this.replay(id).publish({ type: 'run', run: this.projectRun(id, run), summary: this.summary(id) });
     this.changed(id);
     return run.handle;
   }
@@ -217,7 +217,6 @@ class Conversation implements ConversationPort {
   }
 
   private taskChanged(id: string, { type, task }: TaskEvent) {
-    if (type === 'cancelling') return;
     const active = this.activeRuns.get(id);
     const run = active?.handle.id === task.id ? active : undefined;
     const ended = terminal(task.state);
@@ -233,8 +232,8 @@ class Conversation implements ConversationPort {
           }
         }
         if (ended) this.activeRuns.delete(id);
-        run.publish({ type: 'run', run: ended ? (this.info(id) ?? info) : info, summary: this.summary(id) });
-      }
+        this.replay(id).publish({ type: 'run', run: ended ? (this.info(id) ?? info) : info, summary: this.summary(id) });
+      } else this.metadataChanged(id);
     } finally {
       if (ended) {
         if (run && !run.writeError) this.runEnded(this.projectRun(id, run));
@@ -280,7 +279,6 @@ class Conversation implements ConversationPort {
   }
 
   committed(id: string, { entry, previousLeafId, leafId }: SessionCommit) {
-    const run = this.activeRuns.get(id);
     let inboxChanged = entry.type === 'plugin-record' && entry.namespace === inboxNamespace;
     if (entry.id === leafId) {
       try {
@@ -289,8 +287,7 @@ class Conversation implements ConversationPort {
         const commit = this.timeline.entry(this.registry.log(id), entry);
         if (entry.parentId === previousLeafId) {
           const delta = { type: 'branch' as const, leafId, ...commit, ...this.status(id) };
-          if (run) run.publish(delta);
-          else this.replay(id).publish(delta);
+          this.replay(id).publish(delta);
         } else this.publishSnapshot(id);
       } catch (error) {
         this.ctx.logger.error('Could not process conversation commit ' + entry.id, error);
@@ -337,7 +334,7 @@ class Conversation implements ConversationPort {
   private trimReplays(retainId?: string) {
     for (const [id, replay] of this.replays) {
       if (this.replays.size <= 32) break;
-      if (id !== retainId && !replay.watched) this.replays.delete(id);
+      if (id !== retainId && !replay.watched && !this.laneTask(id) && !this.activeRuns.has(id)) this.replays.delete(id);
     }
   }
 
@@ -379,6 +376,14 @@ class Conversation implements ConversationPort {
       ...(info.error === undefined ? {} : { error: info.error }),
     };
     const lastRun = run?.finishedAt ?? run?.createdAt;
+    const active = this.laneTask(id)?.snapshot();
+    const task = active && {
+      id: active.id,
+      state: active.state,
+      createdAt: active.createdAt,
+      ...(active.startedAt === undefined ? {} : { startedAt: active.startedAt }),
+      cancellationRequested: active.cancellationRequested,
+    };
     const scope = scopeTarget(this.ctx, this.registry.runScope(id));
     const logError = this.registry.logError(id);
     return {
@@ -387,6 +392,7 @@ class Conversation implements ConversationPort {
       waitingForUser: scope.bail(scope, 'conversation/waiting-for-user', id) === true,
       ...(logError === undefined ? {} : { logError }),
       ...(run === undefined ? {} : { run }),
+      ...(task === undefined ? {} : { task }),
     };
   }
 
@@ -518,10 +524,11 @@ class Conversation implements ConversationPort {
     return hasEvent(this.registry, id, event);
   }
 
-  stop(id: string, runId: string) {
-    const current = this.currentRun(id);
-    if (current?.id !== runId || current.signal.aborted || terminal(current.snapshot().state)) return false;
+  stop(id: string, taskId: string) {
+    const current = this.laneTask(id);
+    if (current?.id !== taskId || current.signal.aborted || terminal(current.snapshot().state)) return false;
     this.assertOpen();
+    if (this.currentRun(id)?.id !== taskId) return current.cancel(stopReason);
     let cancelled: boolean;
     try {
       const inbox = new Inbox(this.registry.log(id));
@@ -758,7 +765,6 @@ class Conversation implements ConversationPort {
   }
 
   snapshot(id: string): SessionSnapshot {
-    const active = this.activeRuns.get(id);
     const history = this.history(id);
     const run = this.info(id);
     const { inputs, queue } = this.inputViews(id);
@@ -767,7 +773,7 @@ class Conversation implements ConversationPort {
       ...history,
       timeline: [...history.timeline, ...inputs],
       queue,
-      ...(active?.activity() ?? { partial: '', records: [] }),
+      ...replay.activity(),
       ...(run ? { run } : {}),
       epoch: replay.epoch,
       sequence: replay.sequence,
@@ -813,7 +819,7 @@ class Conversation implements ConversationPort {
     return this.inputViews(id).queue;
   }
 
-  private async withRunContext<T>(id: string, task: TaskContext, work: (ctx: Context) => Promise<T>) {
+  private async withTaskContext<T>(id: string, task: TaskContext, work: (ctx: Context) => Promise<T>) {
     const { signal } = task;
     const key = `session:${id}` as const;
     const scopes = this.ctx.harnessProfileScopes;
@@ -821,19 +827,14 @@ class Conversation implements ConversationPort {
     signal.throwIfAborted();
     const keyForRun = this.registry.runScope(id);
     if (!keyForRun) throw new DomainError('not_found', 'Conversation not found');
-    const active = this.activeRuns.get(id);
-    const run = active?.handle.id === task.id ? active : undefined;
     const fiber = tagScope(scope.isolate('harnessRunRecords'), keyForRun).plugin({
-      provide: run ? ['harnessRunRecords'] : [],
-      apply(ctx) {
-        if (!run) return;
-        ctx.provide(
-          'harnessRunRecords',
-          recordPublisher((event) => {
-            ctx.fiber.signal.throwIfAborted();
-            run.publish(event);
-          }),
-        );
+      provide: ['harnessRunRecords'],
+      apply: (ctx) => {
+        ctx.provide('harnessRunRecords', recordPublisher((event) => {
+          ctx.fiber.signal.throwIfAborted();
+          if (this.laneTask(id)?.id !== task.id) throw new Error('Session task has settled');
+          this.replay(id).publish(event);
+        }));
       },
     });
     try {

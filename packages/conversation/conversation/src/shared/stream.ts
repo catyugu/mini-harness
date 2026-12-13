@@ -102,6 +102,11 @@ function commitActivity({ partial, records }: RunActivity, entries: readonly His
 
 export function applyActivity({ partial, records }: RunActivity, event: StreamEvent): RunActivity {
   switch (event.type) {
+    case 'snapshot':
+      return { partial: event.partial, records: event.records };
+    case 'summary':
+    case 'run':
+      return event.summary.task ? { partial, records } : { partial: '', records: [] };
     case 'assistant-start':
       return { partial: '', records };
     case 'delta':
@@ -156,7 +161,7 @@ export function applySessionEvent(state: SessionSnapshot, event: SessionEvent): 
   }
   switch (event.type) {
     case 'summary':
-      return { ...metadata, ...version, ...(!isRunning(event.run) ? { partial: '', records: [] } : {}) };
+      return { ...metadata, ...version, ...applyActivity(state, event) };
     case 'inputs':
       return {
         ...metadata,
@@ -165,7 +170,6 @@ export function applySessionEvent(state: SessionSnapshot, event: SessionEvent): 
         timeline: [...state.timeline.filter((entry) => entry.type !== 'input'), ...event.inputs],
       };
     case 'run': {
-      const changed = state.run?.id !== event.run.id;
       const run = event.run;
       const inputs = state.timeline.filter((entry) => entry.type === 'input');
       const timeline = state.timeline.filter(
@@ -179,7 +183,7 @@ export function applySessionEvent(state: SessionSnapshot, event: SessionEvent): 
         run,
         summary: event.summary,
         timeline: [...timeline, ...inputs],
-        ...(changed || !isRunning(run) ? { partial: '', records: [] } : {}),
+        ...applyActivity(state, event),
       };
     }
     case 'branch': {

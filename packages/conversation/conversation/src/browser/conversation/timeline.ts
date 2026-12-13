@@ -1,4 +1,4 @@
-import type { InputMessage, LiveRecord, RunHistoryEntry } from '../../shared/stream.ts';
+import { isRunning, type InputMessage, type LiveRecord, type RunHistoryEntry } from '../../shared/stream.ts';
 import type { MessageContent, ViewMessage } from '../../shared/message.ts';
 import { createNotifier, type Observable } from '@mini-harness/ui-runtime';
 import type { RecordPlacement } from '../client.ts';
@@ -149,7 +149,7 @@ export function createTimeline(
     turn = clone(active);
     const tail: HistoryRow[] = [];
     for (const record of data?.records ?? []) {
-      if (grouped(record)) appendRecord(response(tail, data?.run?.id), record);
+      if (isRunning(data?.run) && grouped(record)) appendRecord(response(tail, data?.run?.id), record);
       else {
         finish(tail);
         tail.push(record);

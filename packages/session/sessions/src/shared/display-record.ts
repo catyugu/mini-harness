@@ -22,11 +22,11 @@ export interface SessionDisplayRecord {
 }
 
 export interface LiveRecord extends SessionDisplayRecord {
-  activity?: string;
+  activity?: string | { readonly en: string; readonly zh?: string };
   streams?: Readonly<Record<string, string>>;
 }
 
-/** Producer-facing live publication; the run owns the stream state and wire protocol. */
+/** Producer-facing live publication; the session owns the stream state and wire protocol. */
 export interface RecordPublisher {
   set(record: Omit<LiveRecord, 'streams'>): void;
   append(id: string, channel: string, text: string): void;
