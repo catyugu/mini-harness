@@ -94,11 +94,17 @@ test('bundle and home patches use declaration paths while CLI overrides stay tem
   );
   // The bundle owns a different version of a plugin than the selected Profile.
   const dependency = 'profile-dependency';
-  for (const [environment, value] of [[directory, 'profile'], [bundle, 'bundle']] as const) {
+  for (const [environment, value] of [
+    [directory, 'profile'],
+    [bundle, 'bundle'],
+  ] as const) {
     const installed = join(environment, 'node_modules', dependency);
     mkdirSync(installed, { recursive: true });
     writeJson(join(installed, 'package.json'), { name: dependency, type: 'module', exports: './index.js' });
-    writeAtomic(join(installed, 'index.js'), `export function apply(ctx, config) { ctx.provide(config.service, '${value}'); }`);
+    writeAtomic(
+      join(installed, 'index.js'),
+      `export function apply(ctx, config) { ctx.provide(config.service, '${value}'); }`,
+    );
   }
   const disabledTrace = join(root, 'disabled.log');
   writeAtomic(

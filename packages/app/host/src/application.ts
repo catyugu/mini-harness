@@ -10,7 +10,11 @@ import { profileFile } from './profile.ts';
 export async function bootProfile(name: string, paths: Paths, launch: LaunchOptions) {
   const ctx = new Context();
   const file = profileFile(name, paths);
-  const userLayers = new Set([file, join(paths.home, PROFILE_PATCH_FILENAME), ...(launch.patches ?? []).map((path) => resolve(path))]);
+  const userLayers = new Set([
+    file,
+    join(paths.home, PROFILE_PATCH_FILENAME),
+    ...(launch.patches ?? []).map((path) => resolve(path)),
+  ]);
   const loader = new EntryTree(ctx, async ({ name, source }) => {
     // Bundle dependencies belong to the bundle; user layers select Profile dependencies.
     const parent = source && (name.startsWith('.') || !userLayers.has(source)) ? source : file;
