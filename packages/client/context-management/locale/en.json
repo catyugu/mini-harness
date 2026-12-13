@@ -1,8 +1,0 @@
-{
-  "meta": {
-    "@catyugu/mini-harness/client-context-management/context-management": {
-      "title": "Context management UI",
-      "description": "Expose context statistics and compaction controls to the browser."
-    }
-  }
-}

@@ -8,22 +8,55 @@
       required: true
       config:
         port: 3837
-    - id: core:renderer
-      name: '@catyugu/mini-harness/web-app/renderer'
+    - id: core:web-bindings
+      name: '@catyugu/mini-harness/web-app/frontend'
+      required: true
       config:
         manifest: &web-assets '@catyugu/mini-harness/web-app/manifest'
+        entries:
+          locale: '@catyugu/mini-harness/client-locale/frontend/web'
+          agent: '@catyugu/mini-harness/agent/frontend/web'
+          approval: '@catyugu/mini-harness/client-approval/configuration'
+          context-management: '@catyugu/mini-harness/client-context-management/configuration'
+          terminal: '@catyugu/mini-harness/client-terminal/configuration'
+          subagents: '@catyugu/mini-harness/client-subagents'
+          agent-reasoning: '@catyugu/mini-harness/agent-reasoning/frontend/web'
+          tool-presentation: '@catyugu/mini-harness/ui-tool/frontend/web'
+          theme: '@catyugu/mini-harness/ui-theme'
+          conversation-services: '@catyugu/mini-harness/conversation/client-services'
+          questions: '@catyugu/mini-harness/client-questions'
+          settings: '@catyugu/mini-harness/client-settings/frontend/web'
+          model-admin: '@catyugu/mini-harness/client-models/frontend/web'
+          plugins: '@catyugu/mini-harness/client-plugins'
+          file-preview: '@catyugu/mini-harness/client-file-preview'
+          git-diff: '@catyugu/mini-harness/git-diff/frontend/web'
+          sending-mode: '@catyugu/mini-harness/client-sending-mode'
+    - id: core:renderer
+      name: '@catyugu/mini-harness/web-app/frontend'
+      config:
+        manifest: *web-assets
         entry: '@catyugu/mini-harness/ui-renderer'
     - id: theme
       name: '@catyugu/mini-harness/ui-theme/host'
     - id: layout
-      name: '@catyugu/mini-harness/web-app/layout'
+      name: '@catyugu/mini-harness/web-app/frontend'
       config:
         manifest: *web-assets
         entry: '@catyugu/mini-harness/ui-layout/frontend/web'
     - id: workspace-web
       name: '@catyugu/mini-harness/workspaces/web'
     - id: ui-workspaces
-      name: '@catyugu/mini-harness/workspaces/view'
+      name: '@catyugu/mini-harness/web-app/frontend'
+      config:
+        manifest: *web-assets
+        entry: '@catyugu/mini-harness/workspaces/frontend/web'
+        clientEndpoints:
+          - { method: GET, path: '/api/workspaces' }
+          - { method: GET, path: '/api/workspaces/directories' }
+          - { method: PUT, path: '/api/workspaces' }
+          - { method: POST, path: '/api/workspaces' }
+          - { method: PATCH, path: '/api/workspaces/:id' }
+          - { method: DELETE, path: '/api/workspaces/:id' }
     - id: sessions-web
       name: '@catyugu/mini-harness/sessions/web'
     - id: conversation-services
@@ -31,35 +64,79 @@
     - id: tool-policy-web
       name: '@catyugu/mini-harness/tool-policy/web'
     - id: ui-tool-policy
-      name: '@catyugu/mini-harness/client-tool-policy/tool-policy'
+      name: '@catyugu/mini-harness/web-app/frontend'
+      config:
+        manifest: *web-assets
+        entry: '@catyugu/mini-harness/client-tool-policy/frontend/web'
+        clientEndpoints:
+          - { method: GET, path: '/api/sessions/:id/permissions' }
+          - { method: PATCH, path: '/api/sessions/:id/permissions' }
     - id: approval-web
       name: '@catyugu/mini-harness/approval/web'
     - id: ui-approval
-      name: '@catyugu/mini-harness/client-approval/approval'
+      name: '@catyugu/mini-harness/web-app/frontend'
+      config:
+        manifest: *web-assets
+        entry: '@catyugu/mini-harness/client-approval/frontend/web'
+        clientEndpoints:
+          - { method: GET, path: '/api/approvals' }
+          - { method: POST, path: '/api/approvals' }
+          - { method: GET, path: '/api/sessions/:id/approval-mode' }
+          - { method: PATCH, path: '/api/sessions/:id/approval-mode' }
 - insert:
     - id: context-management-web
       name: '@catyugu/mini-harness/context-management/web'
     - id: ui-context-management
-      name: '@catyugu/mini-harness/client-context-management/context-management'
+      name: '@catyugu/mini-harness/web-app/frontend'
+      config:
+        manifest: *web-assets
+        entry: '@catyugu/mini-harness/client-context-management'
+        clientEndpoints:
+          - { method: GET, path: '/api/sessions/:id/context' }
+          - { method: PUT, path: '/api/sessions/:id/context' }
+          - { method: POST, path: '/api/sessions/:id/compact' }
     - id: background-web
       name: '@catyugu/mini-harness/background/web'
     - id: ui-background
-      name: '@catyugu/mini-harness/client-background/background'
+      name: '@catyugu/mini-harness/web-app/frontend'
+      config:
+        manifest: *web-assets
+        entry: '@catyugu/mini-harness/client-background'
+        clientEndpoints:
+          - { method: GET, path: '/api/sessions/:id/background' }
+          - { method: GET, path: '/api/sessions/:id/background/:work/output' }
+          - { method: DELETE, path: '/api/sessions/:id/background/:work' }
 - insert:
     - id: files-web
       name: '@catyugu/mini-harness/files/web'
     - id: ui-files
-      name: '@catyugu/mini-harness/client-files/files'
+      name: '@catyugu/mini-harness/web-app/frontend'
+      config:
+        manifest: *web-assets
+        entry: '@catyugu/mini-harness/client-files'
+        clientEndpoints:
+          - { method: GET, path: '/api/workspaces/:id/files/tree' }
+          - { method: GET, path: '/api/workspaces/:id/files/search' }
     - id: questions
       name: '@catyugu/mini-harness/questions/host'
     - id: terminal-web
       name: '@catyugu/mini-harness/terminal/web'
     - id: ui-terminal
-      name: '@catyugu/mini-harness/client-terminal/terminal'
+      name: '@catyugu/mini-harness/web-app/frontend'
+      config:
+        manifest: *web-assets
+        entry: '@catyugu/mini-harness/client-terminal'
+        clientEndpoints:
+          - { method: GET, path: '/api/shell/dialects' }
     - id: skills-web
       name: '@catyugu/mini-harness/skills/web'
     - id: ui-skills
-      name: '@catyugu/mini-harness/client-skills/skills'
+      name: '@catyugu/mini-harness/web-app/frontend'
+      config:
+        manifest: *web-assets
+        entry: '@catyugu/mini-harness/client-skills'
+        clientEndpoints:
+          - { method: GET, path: '/api/workspaces/:id/skills' }
     - id: settings
       name: '@catyugu/mini-harness/settings/ui-settings'
     - id: model-admin
@@ -71,14 +148,14 @@
     - id: git-diff
       name: '@catyugu/mini-harness/git-diff/host'
     - id: conversation
-      name: '@catyugu/mini-harness/web-app/conversation'
+      name: '@catyugu/mini-harness/web-app/frontend'
       config:
         manifest: *web-assets
         entry: '@catyugu/mini-harness/conversation/frontend/web'
     - id: sending-mode
       name: '@catyugu/mini-harness/sending-mode/conversation-sending-mode'
     - id: session-helper
-      name: '@catyugu/mini-harness/web-app/session-helper'
+      name: '@catyugu/mini-harness/web-app/frontend'
       config:
         manifest: *web-assets
         entry: '@catyugu/mini-harness/session-helper'

@@ -15,10 +15,6 @@
   },
   "exports": {
     ".": "./src/index.ts",
-    "./locale/en.json": "./locale/en.json",
-    "./locale/zh.json": "./locale/zh.json",
-    "./frontend/web/ui-context-management": "./src/index.ts",
-    "./frontend/web/context-management": "./src/browser/configuration.tsx",
-    "./context-management": "./src/metadata.ts"
+    "./configuration": "./src/browser/configuration.tsx"
   }
 }

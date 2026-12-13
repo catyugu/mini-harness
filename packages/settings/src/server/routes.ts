@@ -26,10 +26,3 @@ const plugin: Plugin.Object = {
 };
 
 export default plugin;
-
-export const metadata = {
-  browser: {
-    manifest: '@catyugu/mini-harness/web-app/manifest',
-    entry: '@catyugu/mini-harness/client-settings/frontend/web',
-  },
-};

@@ -11,10 +11,3 @@ export function apply(ctx: Context) {
     return config.messageMode;
   });
 }
-
-export const metadata = {
-  browser: {
-    manifest: '@catyugu/mini-harness/web-app/manifest',
-    entry: '@catyugu/mini-harness/client-sending-mode/frontend/web',
-  },
-};

@@ -8,25 +8,65 @@
       "title": "Web server",
       "description": "Serve browser assets and application HTTP requests."
     },
-    "@catyugu/mini-harness/web-app/renderer": {
-      "title": "UI slots",
-      "description": "Mount browser plugin contributions in shared outlets"
-    },
-    "@catyugu/mini-harness/web-app/layout": {
-      "title": "Layout",
-      "description": "Arrange the application frame, navigation and workspace panel"
-    },
-    "@catyugu/mini-harness/web-app/conversation": {
-      "title": "Conversation",
-      "description": "Display the selected conversation and its controls"
-    },
-    "@catyugu/mini-harness/web-app/session-helper": {
-      "title": "Session helper",
-      "description": "Copy messages, revise input and fork conversation history"
-    },
     "@catyugu/mini-harness/web-app/frontend": {
       "title": "Frontend contribution",
       "description": "Mount an independent browser contribution from a published Vite manifest."
+    },
+    "core:renderer": {
+      "title": "UI slots",
+      "description": "Mount browser plugin contributions in shared outlets"
+    },
+    "layout": {
+      "title": "Layout",
+      "description": "Arrange the application frame, navigation and workspace panel"
+    },
+    "conversation": {
+      "title": "Conversation",
+      "description": "Display the selected conversation and its controls"
+    },
+    "session-helper": {
+      "title": "Session helper",
+      "description": "Copy messages, revise input and fork conversation history"
+    },
+    "core:web-bindings": {
+      "title": "Web composition",
+      "description": "Bind Web contributions to the selected Host plugin entries."
+    },
+    "ui-workspaces": {
+      "title": "Workspace UI",
+      "description": "Expose workspace navigation and management to the browser."
+    },
+    "ui-tool-policy": {
+      "title": "Tool access UI",
+      "description": "Expose conversation tool policy controls to the browser."
+    },
+    "ui-approval": {
+      "title": "Approval UI",
+      "description": "Review tool requests and choose an approval mode.",
+      "icon": "shield"
+    },
+    "ui-context-management": {
+      "title": "Context management UI",
+      "description": "Expose context statistics and compaction controls to the browser."
+    },
+    "ui-background": {
+      "title": "Background work UI",
+      "description": "Inspect and manage background work in the browser."
+    },
+    "ui-files": {
+      "title": "Workspace files UI",
+      "description": "Browse and manage workspace files in the browser.",
+      "icon": "files"
+    },
+    "ui-terminal": {
+      "title": "Terminal UI",
+      "description": "Inspect and interact with persistent terminals in the browser.",
+      "icon": "terminal"
+    },
+    "ui-skills": {
+      "title": "Skills UI",
+      "description": "Expose available skills and skill controls to the browser.",
+      "icon": "skills"
     }
   }
 }

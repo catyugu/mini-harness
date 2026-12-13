@@ -5,11 +5,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./locale/en.json": "./locale/en.json",
-    "./locale/zh.json": "./locale/zh.json",
-    "./frontend/web/ui-approval": "./src/browser/approval.tsx",
-    "./frontend/web/approval": "./src/browser/configuration.tsx",
-    "./approval": "./src/metadata.ts"
+    "./frontend/web": "./src/browser/approval.tsx",
+    "./configuration": "./src/browser/configuration.tsx"
   },
   "dependencies": {
     "react": "19.3.1",

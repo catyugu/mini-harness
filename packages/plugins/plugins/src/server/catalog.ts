@@ -61,7 +61,7 @@ function presentation(
         ),
       });
       if (!Check(schema, resource)) throw new Error('Invalid plugin locale metadata: ' + path);
-      return resource.meta?.[moduleName];
+      return resource.meta?.[id] ?? resource.meta?.[moduleName];
     }
     const english = readLocale('en');
     if (!english) return fallback;
@@ -133,10 +133,3 @@ const plugin: Plugin.Object = {
 };
 
 export default plugin;
-
-export const metadata = {
-  browser: {
-    manifest: '@catyugu/mini-harness/web-app/manifest',
-    entry: '@catyugu/mini-harness/client-plugins/frontend/web',
-  },
-};

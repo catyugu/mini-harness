@@ -13,7 +13,6 @@
     "@mini-harness/transport": "workspace:*"
   },
   "exports": {
-    ".": "./src/index.ts",
-    "./frontend/web": "./src/index.ts"
+    ".": "./src/index.ts"
   }
 }

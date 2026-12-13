@@ -7,10 +7,6 @@
     "@catyugu/mini-harness/workspaces/web": {
       "title": "工作区 API",
       "description": "提供工作区列表与目录操作接口。"
-    },
-    "@catyugu/mini-harness/workspaces/view": {
-      "title": "工作区界面",
-      "description": "在浏览器中导航和管理工作区。"
     }
   }
 }

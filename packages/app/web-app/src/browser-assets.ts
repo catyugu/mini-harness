@@ -9,7 +9,7 @@ import type { BrowserBootstrap } from '@mini-harness/transport/client-bootstrap'
 import type { Context } from '@catyugu/mini-harness/cordis';
 import { configurationFields } from '@mini-harness/platform/config';
 import { profileEntries } from '@mini-harness/cordis-include/profile';
-import { browserDeclaration } from './frontend.ts';
+import { browserDeclaration, clientEndpointsSchema } from './frontend.ts';
 
 export const publicRoot = dirname(fileURLToPath(import.meta.resolve('@catyugu/mini-harness/web-app/shell')));
 export const mimeTypes = new Map([
@@ -218,8 +218,6 @@ function record(value: unknown): Record<string, unknown> {
     : {};
 }
 
-const clientEndpointsSchema = Type.Array(Type.Object({ method: Type.String(), path: Type.String() }));
-
 export function browserPublication(ctx: Context, build: ReturnType<typeof browserBuild>) {
   const ui: BrowserBootstrap['ui'] = [];
   const errors: [string, string][] = [];
@@ -242,19 +240,22 @@ export function browserPublication(ctx: Context, build: ReturnType<typeof browse
           version: ctx.harnessProfile.configuration(declaration.id, target).version,
         });
       }
-      const requiredRoutes = record(entry.module.metadata).clientEndpoints;
+      const contribution = ctx.bail('web/frontend', id);
+      const metadata = record(entry.module.metadata);
+      const browser = contribution ?? metadata.browser;
+      if (browser === undefined) continue;
+      if (!Check(browserDeclaration, browser)) throw new Error('Invalid browser resource declaration');
+      const requiredRoutes = browser.clientEndpoints ?? metadata.clientEndpoints;
       if (requiredRoutes !== undefined) {
         if (!Check(clientEndpointsSchema, requiredRoutes))
           throw new Error('Invalid Client endpoint requirements');
         if (!requiredRoutes.every(({ method, path }) => ctx.harnessRoutes.has(method, path))) continue;
       }
-      const contribution = ctx.bail('web/frontend', id);
-      const browser = contribution ?? record(entry.module.metadata).browser;
-      if (browser === undefined) continue;
-      if (!Check(browserDeclaration, browser)) throw new Error('Invalid browser resource declaration');
       const source =
         contribution || !entry.module.url ? entry.options.source : fileURLToPath(entry.module.url);
-      const path = fileURLToPath(resolveModule(browser.manifest, source));
+      const path = fileURLToPath(
+        resolveModule(browser.manifest, source, contribution ? ctx.harnessProfile.source : undefined),
+      );
       const output = builds.get(path) ?? readBuild(path);
       if (!builds.has(path)) build.checkDependencies(path);
       ui.push({ id, ...output.entry(browser.entry) });

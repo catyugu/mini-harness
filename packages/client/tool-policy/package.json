@@ -5,10 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./locale/en.json": "./locale/en.json",
-    "./locale/zh.json": "./locale/zh.json",
-    "./frontend/web": "./src/browser/permission-controls.ts",
-    "./tool-policy": "./src/metadata.ts"
+    "./frontend/web": "./src/browser/permission-controls.ts"
   },
   "dependencies": {
     "react": "19.3.1",

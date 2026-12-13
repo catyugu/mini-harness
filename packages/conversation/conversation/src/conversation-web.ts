@@ -54,10 +54,3 @@ function setupRoutes(ctx: Context) {
     messageId: execution.send(id, { ...input, origin: { source: 'user' } }),
   }));
 }
-
-export const metadata = {
-  browser: {
-    manifest: '@catyugu/mini-harness/web-app/manifest',
-    entry: '@catyugu/mini-harness/conversation/frontend/web/services',
-  },
-};

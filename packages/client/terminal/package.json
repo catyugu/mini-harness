@@ -14,10 +14,6 @@
   },
   "exports": {
     ".": "./src/index.ts",
-    "./locale/en.json": "./locale/en.json",
-    "./locale/zh.json": "./locale/zh.json",
-    "./frontend/web/ui-terminal": "./src/index.ts",
-    "./frontend/web/terminal": "./src/browser/configuration.tsx",
-    "./terminal": "./src/metadata.ts"
+    "./configuration": "./src/browser/configuration.tsx"
   }
 }
