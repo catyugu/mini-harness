@@ -908,7 +908,8 @@ test(
     const [first, second] = notices(restored, parent.id);
     assert.deepEqual(first, notice);
     assert.equal(notices(restored, parent.id).length, 2);
-    assert.ok(second?.text.includes(interrupted.sessionId));
+    assert.ok(second);
+    assert.ok(second.text.includes(interrupted.sessionId));
     assert.equal(second.key, interrupted.runId + ':settled');
     assert.match(second.text, /^Child run interrupted/);
     assert.deepEqual(inputs(restored, parent.id), []);
