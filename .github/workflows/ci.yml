@@ -68,8 +68,11 @@ jobs:
         run: |
           mkdir -p "$GITHUB_WORKSPACE/pi-evidence/after" "$GITHUB_WORKSPACE/pi-evidence/before"
           PI_EVIDENCE_DIR="$GITHUB_WORKSPACE/pi-evidence/after" pnpm exec playwright test test/browser/pi-evidence.spec.ts --workers=2
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
           git fetch --depth=1 origin 7e123fe56784309d04684a02bac264d1a2fe6bf7
           git worktree add --detach /tmp/mini-harness-before 7e123fe56784309d04684a02bac264d1a2fe6bf7
+          git config --global --add safe.directory /tmp/mini-harness-before
+          node -e 'const fs=require("node:fs"),cp=require("node:child_process"),path=require("node:path");const metrics=cwd=>{const files=cp.execFileSync("git",["ls-files","-z"],{cwd}).toString().split("\0").filter(p=>/^(packages|apps|vendor)\/.*\/src\/.*\.tsx?$/.test(p)||/^bin\/.*\.ts$/.test(p));const sum=ps=>ps.reduce((s,p)=>{const b=fs.readFileSync(path.join(cwd,p));return {files:s.files+1,bytes:s.bytes+b.length,lines:s.lines+b.toString().split("\n").length-Number(b.length===0||b.at(-1)===10)}},{files:0,bytes:0,lines:0});return {overall:sum(files),models:sum(files.filter(p=>p.startsWith("packages/model/models/"))),profile:sum(["profiles/base.patch.yml"])}};console.log(JSON.stringify({before:metrics("/tmp/mini-harness-before"),after:metrics(process.env.GITHUB_WORKSPACE)}))'
           cp test/browser/pi-evidence.spec.ts /tmp/mini-harness-before/test/browser/pi-evidence.spec.ts
           cd /tmp/mini-harness-before
           pnpm install --frozen-lockfile

@@ -343,7 +343,7 @@ function EditorForm({
                     <Input
                       name="id"
                       placeholder="my-provider"
-                      pattern="[a-z0-9](?:[a-z0-9]|-){0,63}"
+                      pattern="[a-z](?:[a-z0-9]|-){0,63}"
                       required
                       defaultValue={selected?.id}
                       readOnly={!!selected}

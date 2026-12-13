@@ -3,6 +3,7 @@ export const en = {
   modelCount: '{count} models',
   apiKeyNeeded: 'API key needed',
   authenticationRequired: 'Authentication required',
+  disabled: 'Disabled',
   refreshFailed: 'Could not refresh models: {error}',
   removeConfirmation: 'Remove {name} and its model catalog? The saved credential is kept.',
   removeCustomConfirmation:
@@ -64,6 +65,7 @@ export const zh: Record<keyof typeof en, string> = {
   modelCount: '{count} 个模型',
   apiKeyNeeded: '需要 API 密钥',
   authenticationRequired: '需要身份验证',
+  disabled: '已停用',
   refreshFailed: '无法刷新模型：{error}',
   removeConfirmation: '删除 {name} 及其模型目录？已保存的凭据会保留。',
   removeCustomConfirmation:
