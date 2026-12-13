@@ -1450,6 +1450,12 @@ importers:
 
   vendor/cordis-include:
     dependencies:
+      '@mini-harness/cordis':
+        specifier: workspace:*
+        version: link:../cordis
+      '@mini-harness/cordis-loader':
+        specifier: workspace:*
+        version: link:../cordis-loader
       '@mini-harness/platform':
         specifier: workspace:*
         version: link:../../packages/platform
