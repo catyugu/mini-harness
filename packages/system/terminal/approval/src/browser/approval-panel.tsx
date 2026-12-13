@@ -5,7 +5,6 @@ import type { Context } from '@mini-harness/cordis';
 import type { ComposerModel } from '@mini-harness/conversation/client';
 import { approvalChoices, type ApprovalChoice } from '../index.ts';
 import type { ApprovalView } from '../client.ts';
-import { isRunning } from '@mini-harness/conversation/stream';
 import type { PropsLocale, TranslateNS } from '@mini-harness/ui-slots';
 
 function ApprovalCard({
@@ -80,8 +79,8 @@ export function registerApprovals(ctx: Context) {
         inject: (sessionId) => ({
           hooks: { approvals, session: ctx.miniSessions.source(sessionId), composer },
           decide: (approval: ApprovalView, choice: ApprovalChoice) => approvals.decide(approval.id, choice),
-          cancel: async (signal: AbortSignal) => {
-            if (sessionId) await ctx.miniSessions.acquire(sessionId, signal).cancel();
+          cancel: async (taskId: string, signal: AbortSignal) => {
+            if (sessionId) await ctx.miniSessions.acquire(sessionId, signal).cancel(taskId);
           },
         }),
         locale: 'approval',
@@ -102,8 +101,8 @@ export function registerApprovals(ctx: Context) {
         const pending = useApprovals((value) => value.filter((approval) => approval.sessionId === sessionId));
         const run = useSession((value) => value);
         const hasInput = useComposer((value) => value.hasInput);
-        const running = isRunning(run?.data?.run);
-        const showStop = pending.length > 0 && running && hasInput;
+        const task = run?.data?.summary.task;
+        const showStop = pending.length > 0 && task && hasInput;
         return (
           <>
             <div className={css['approval-list']!} hidden={!pending.length}>
@@ -125,10 +124,10 @@ export function registerApprovals(ctx: Context) {
                 <Button
                   icon="stop"
                   label={t('stopResponse')}
-                  disabled={run.operation === 'cancel'}
+                  disabled={run.operation === 'cancel' || task.cancellationRequested}
                   onClick={() => {
                     setError(undefined);
-                    void cancel(signal).catch((error) => {
+                    void cancel(task.id, signal).catch((error) => {
                       if (!signal.aborted) setError(error);
                     });
                   }}
