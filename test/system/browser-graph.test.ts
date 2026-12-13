@@ -218,7 +218,10 @@ test('explicit browser module declarations never import browser code in Node and
       "if (!globalThis.document) throw new Error('Browser module imported by Node'); export function apply() {}",
     );
     writeFileSync(join(output, 'palette.css'), 'body { color: red; }');
-    writeFileSync(join(output, 'paired.json'), JSON.stringify({ module: 'paired.mjs', styles: ['palette.css'] }));
+    writeFileSync(
+      join(output, 'paired.json'),
+      JSON.stringify({ module: 'paired.mjs', styles: ['palette.css'] }),
+    );
     writeFileSync(join(output, 'standalone.json'), JSON.stringify({ module: 'standalone.mjs', styles: [] }));
     writeFileSync(join(output, 'invalid.json'), JSON.stringify({ module: 'missing.mjs', styles: [] }));
     writeFileSync(join(profile, 'metadata-free.mjs'), 'export function apply() {}');

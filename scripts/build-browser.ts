@@ -172,7 +172,10 @@ export async function buildBrowser(workspace: ReturnType<typeof workspacePackage
       const descriptor = posix.join(root, 'entry-' + posix.basename(file, '.js') + '.json');
       writeFileSync(
         descriptor,
-        JSON.stringify({ module: publicUrl(file), styles: output.cssBundle ? [cssUrl(output.cssBundle)] : [] }),
+        JSON.stringify({
+          module: publicUrl(file),
+          styles: output.cssBundle ? [cssUrl(output.cssBundle)] : [],
+        }),
         { flag: 'wx' },
       );
       entries.set(client, descriptor.slice('dist/'.length));
@@ -193,7 +196,11 @@ export async function buildBrowser(workspace: ReturnType<typeof workspacePackage
     const resources = join(directory, 'public');
     if (!existsSync(resources)) continue;
     for (const name of readdirSync(resources))
-      cpSync(join(resources, name), join(publicRoot, name), { recursive: true, force: false, errorOnExist: true });
+      cpSync(join(resources, name), join(publicRoot, name), {
+        recursive: true,
+        force: false,
+        errorOnExist: true,
+      });
   }
   copyBundledLicenses(metafile.inputs, 'dist/browser-licenses');
   copyFileSync('scripts/licenses/KaTeX-fonts.OFL', 'dist/browser-licenses/KaTeX-fonts.OFL');

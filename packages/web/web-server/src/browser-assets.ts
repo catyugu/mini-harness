@@ -97,7 +97,10 @@ export function browserBuild() {
     boot: assetUrl(output, build.boot, scriptExtensions),
     styles: build.styles.map((style) => assetUrl(output, style, ['.css'])),
     imports: Object.fromEntries(
-      Object.entries(build.imports).map(([name, module]) => [name, assetUrl(output, module, scriptExtensions)]),
+      Object.entries(build.imports).map(([name, module]) => [
+        name,
+        assetUrl(output, module, scriptExtensions),
+      ]),
     ),
   };
 }

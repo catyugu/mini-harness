@@ -156,7 +156,9 @@ async function checkPackage() {
       ),
       'Published package must exclude private manifests and test artifacts',
     );
-    const publicFiles = files.filter(({ path }) => /^packages\/web\/web-server\/(?:public|bundles)\//.test(path));
+    const publicFiles = files.filter(({ path }) =>
+      /^packages\/web\/web-server\/(?:public|bundles)\//.test(path),
+    );
     assert.ok(publicFiles.length);
     assert.ok(publicFiles.every(({ path }) => !/\.(?:ts|tsx|map)$/.test(path)));
     await mkdir(installed);
