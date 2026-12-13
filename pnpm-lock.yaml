@@ -51,6 +51,9 @@ importers:
       '@mini-harness/agent':
         specifier: workspace:*
         version: link:packages/agent/agent
+      '@mini-harness/build':
+        specifier: workspace:*
+        version: link:packages/tooling/build
       '@mini-harness/conversation':
         specifier: workspace:*
         version: link:packages/conversation/conversation
@@ -75,12 +78,12 @@ importers:
       '@mini-harness/platform':
         specifier: workspace:*
         version: link:packages/platform
-      '@mini-harness/plugin-api':
-        specifier: workspace:*
-        version: link:packages/plugins/plugin-api
       '@mini-harness/plugins':
         specifier: workspace:*
         version: link:packages/plugins/plugins
+      '@mini-harness/scopes':
+        specifier: workspace:*
+        version: link:packages/plugins/scopes
       '@mini-harness/sessions':
         specifier: workspace:*
         version: link:packages/session/sessions
@@ -99,9 +102,6 @@ importers:
       '@types/node':
         specifier: ^22.15.0
         version: 22.20.5
-      esbuild:
-        specifier: 0.25.12
-        version: 0.25.12
       katex:
         specifier: 0.19.1
         version: 0.19.1
@@ -120,24 +120,48 @@ importers:
       typescript:
         specifier: ~5.9.3
         version: 5.9.3
+      vite:
+        specifier: 7.3.8
+        version: 7.3.8(@types/node@22.20.5)(yaml@2.8.2)
+
+  apps/web:
+    dependencies:
+      '@mini-harness/transport':
+        specifier: workspace:*
+        version: link:../../packages/transport
+      '@mini-harness/ui-runtime':
+        specifier: workspace:*
+        version: link:../../packages/client/ui-runtime
 
   packages/agent/agent:
     dependencies:
       '@mini-harness/llm':
         specifier: workspace:*
         version: link:../../model/llm
-      '@mini-harness/plugin-api':
+      '@mini-harness/platform':
         specifier: workspace:*
-        version: link:../../plugins/plugin-api
+        version: link:../../platform
       '@mini-harness/tools':
         specifier: workspace:*
         version: link:../../tools
+      '@mini-harness/ui-primitives':
+        specifier: workspace:*
+        version: link:../../client/ui-primitives
+      '@mini-harness/ui-runtime':
+        specifier: workspace:*
+        version: link:../../client/ui-runtime
+      '@mini-harness/ui-slots':
+        specifier: workspace:*
+        version: link:../../client/ui-slots
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
 
   packages/agent/prompt:
     dependencies:
-      '@mini-harness/plugin-api':
+      '@mini-harness/scopes':
         specifier: workspace:*
-        version: link:../../plugins/plugin-api
+        version: link:../../plugins/scopes
 
   packages/agent/prompt-defaults:
     dependencies:
@@ -150,12 +174,12 @@ importers:
       '@mini-harness/conversation':
         specifier: workspace:*
         version: link:../../conversation/conversation
+      '@mini-harness/host':
+        specifier: workspace:*
+        version: link:../host
       '@mini-harness/platform':
         specifier: workspace:*
         version: link:../../platform
-      '@mini-harness/plugin-api':
-        specifier: workspace:*
-        version: link:../../plugins/plugin-api
       '@mini-harness/sessions':
         specifier: workspace:*
         version: link:../../session/sessions
@@ -171,9 +195,21 @@ importers:
       '@mini-harness/platform':
         specifier: workspace:*
         version: link:../../platform
-      '@mini-harness/plugin-api':
+
+  packages/app/web-app:
+    dependencies:
+      '@mini-harness/cordis-include':
         specifier: workspace:*
-        version: link:../../plugins/plugin-api
+        version: link:../../../vendor/cordis-include
+      '@mini-harness/host':
+        specifier: workspace:*
+        version: link:../host
+      '@mini-harness/platform':
+        specifier: workspace:*
+        version: link:../../platform
+      '@mini-harness/transport':
+        specifier: workspace:*
+        version: link:../../transport
 
   packages/background:
     dependencies:
@@ -199,47 +235,11 @@ importers:
         specifier: workspace:*
         version: link:../transport
 
-  packages/client/agent:
-    dependencies:
-      '@mini-harness/agent':
-        specifier: workspace:*
-        version: link:../../agent/agent
-      '@mini-harness/ui-primitives':
-        specifier: workspace:*
-        version: link:../ui-primitives
-      '@mini-harness/ui-runtime':
-        specifier: workspace:*
-        version: link:../ui-runtime
-      '@mini-harness/ui-slots':
-        specifier: workspace:*
-        version: link:../ui-slots
-      react:
-        specifier: 19.3.1
-        version: 19.3.1
-
-  packages/client/agent-reasoning:
-    dependencies:
-      '@mini-harness/client-conversation':
-        specifier: workspace:*
-        version: link:../conversation
-      '@mini-harness/ui-primitives':
-        specifier: workspace:*
-        version: link:../ui-primitives
-      '@mini-harness/ui-slots':
-        specifier: workspace:*
-        version: link:../ui-slots
-      react:
-        specifier: 19.3.1
-        version: 19.3.1
-
   packages/client/approval:
     dependencies:
       '@mini-harness/approval':
         specifier: workspace:*
         version: link:../../system/terminal/approval
-      '@mini-harness/client-conversation':
-        specifier: workspace:*
-        version: link:../conversation
       '@mini-harness/conversation':
         specifier: workspace:*
         version: link:../../conversation/conversation
@@ -264,9 +264,9 @@ importers:
       '@mini-harness/background':
         specifier: workspace:*
         version: link:../../background
-      '@mini-harness/client-conversation':
+      '@mini-harness/conversation':
         specifier: workspace:*
-        version: link:../conversation
+        version: link:../../conversation/conversation
       '@mini-harness/transport':
         specifier: workspace:*
         version: link:../../transport
@@ -288,12 +288,12 @@ importers:
 
   packages/client/context-management:
     dependencies:
-      '@mini-harness/client-conversation':
-        specifier: workspace:*
-        version: link:../conversation
       '@mini-harness/context-management':
         specifier: workspace:*
         version: link:../../context-management
+      '@mini-harness/conversation':
+        specifier: workspace:*
+        version: link:../../conversation/conversation
       '@mini-harness/models':
         specifier: workspace:*
         version: link:../../model/models
@@ -313,56 +313,11 @@ importers:
         specifier: 19.3.1
         version: 19.3.1
 
-  packages/client/conversation:
+  packages/client/file-preview:
     dependencies:
-      '@mini-harness/client-workspaces':
-        specifier: workspace:*
-        version: link:../workspaces
       '@mini-harness/conversation':
         specifier: workspace:*
         version: link:../../conversation/conversation
-      '@mini-harness/file-preview':
-        specifier: workspace:*
-        version: link:../../files/file-preview
-      '@mini-harness/input':
-        specifier: workspace:*
-        version: link:../../conversation/input
-      '@mini-harness/llm':
-        specifier: workspace:*
-        version: link:../../model/llm
-      '@mini-harness/plugin-api':
-        specifier: workspace:*
-        version: link:../../plugins/plugin-api
-      '@mini-harness/sessions':
-        specifier: workspace:*
-        version: link:../../session/sessions
-      '@mini-harness/transport':
-        specifier: workspace:*
-        version: link:../../transport
-      '@mini-harness/ui-layout':
-        specifier: workspace:*
-        version: link:../ui-layout
-      '@mini-harness/ui-primitives':
-        specifier: workspace:*
-        version: link:../ui-primitives
-      '@mini-harness/ui-runtime':
-        specifier: workspace:*
-        version: link:../ui-runtime
-      '@mini-harness/ui-slots':
-        specifier: workspace:*
-        version: link:../ui-slots
-      '@mini-harness/workspaces':
-        specifier: workspace:*
-        version: link:../../workspaces
-      react:
-        specifier: 19.3.1
-        version: 19.3.1
-
-  packages/client/file-preview:
-    dependencies:
-      '@mini-harness/client-conversation':
-        specifier: workspace:*
-        version: link:../conversation
       '@mini-harness/file-preview':
         specifier: workspace:*
         version: link:../../files/file-preview
@@ -393,12 +348,9 @@ importers:
 
   packages/client/files:
     dependencies:
-      '@mini-harness/client-conversation':
+      '@mini-harness/conversation':
         specifier: workspace:*
-        version: link:../conversation
-      '@mini-harness/client-workspaces':
-        specifier: workspace:*
-        version: link:../workspaces
+        version: link:../../conversation/conversation
       '@mini-harness/file-preview':
         specifier: workspace:*
         version: link:../../files/file-preview
@@ -420,36 +372,9 @@ importers:
       '@mini-harness/ui-slots':
         specifier: workspace:*
         version: link:../ui-slots
-      '@mini-harness/workspaces':
-        specifier: workspace:*
-        version: link:../../workspaces
       '@mini-harness/ui-tool':
         specifier: workspace:*
         version: link:../ui-tool
-      react:
-        specifier: 19.3.1
-        version: 19.3.1
-
-  packages/client/git-diff:
-    dependencies:
-      '@mini-harness/git-diff':
-        specifier: workspace:*
-        version: link:../../git-diff
-      '@mini-harness/transport':
-        specifier: workspace:*
-        version: link:../../transport
-      '@mini-harness/ui-layout':
-        specifier: workspace:*
-        version: link:../ui-layout
-      '@mini-harness/ui-primitives':
-        specifier: workspace:*
-        version: link:../ui-primitives
-      '@mini-harness/ui-runtime':
-        specifier: workspace:*
-        version: link:../ui-runtime
-      '@mini-harness/ui-slots':
-        specifier: workspace:*
-        version: link:../ui-slots
       '@mini-harness/workspaces':
         specifier: workspace:*
         version: link:../../workspaces
@@ -459,9 +384,9 @@ importers:
 
   packages/client/locale:
     dependencies:
-      '@mini-harness/plugin-api':
+      '@mini-harness/platform':
         specifier: workspace:*
-        version: link:../../plugins/plugin-api
+        version: link:../../platform
       '@mini-harness/settings':
         specifier: workspace:*
         version: link:../../settings
@@ -480,9 +405,9 @@ importers:
 
   packages/client/models:
     dependencies:
-      '@mini-harness/client-conversation':
+      '@mini-harness/conversation':
         specifier: workspace:*
-        version: link:../conversation
+        version: link:../../conversation/conversation
       '@mini-harness/llm':
         specifier: workspace:*
         version: link:../../model/llm
@@ -531,9 +456,6 @@ importers:
 
   packages/client/questions:
     dependencies:
-      '@mini-harness/client-conversation':
-        specifier: workspace:*
-        version: link:../conversation
       '@mini-harness/client-settings':
         specifier: workspace:*
         version: link:../settings
@@ -585,9 +507,9 @@ importers:
 
   packages/client/session-helper:
     dependencies:
-      '@mini-harness/client-conversation':
+      '@mini-harness/conversation':
         specifier: workspace:*
-        version: link:../conversation
+        version: link:../../conversation/conversation
       '@mini-harness/ui-primitives':
         specifier: workspace:*
         version: link:../ui-primitives
@@ -600,9 +522,9 @@ importers:
 
   packages/client/settings:
     dependencies:
-      '@mini-harness/plugin-api':
+      '@mini-harness/platform':
         specifier: workspace:*
-        version: link:../../plugins/plugin-api
+        version: link:../../platform
       '@mini-harness/ui-primitives':
         specifier: workspace:*
         version: link:../ui-primitives
@@ -639,9 +561,6 @@ importers:
 
   packages/client/subagents:
     dependencies:
-      '@mini-harness/client-conversation':
-        specifier: workspace:*
-        version: link:../conversation
       '@mini-harness/conversation':
         specifier: workspace:*
         version: link:../../conversation/conversation
@@ -711,9 +630,9 @@ importers:
 
   packages/client/ui-layout:
     dependencies:
-      '@mini-harness/plugin-api':
+      '@mini-harness/platform':
         specifier: workspace:*
-        version: link:../../plugins/plugin-api
+        version: link:../../platform
       '@mini-harness/ui-primitives':
         specifier: workspace:*
         version: link:../ui-primitives
@@ -729,18 +648,15 @@ importers:
 
   packages/client/ui-primitives:
     dependencies:
-      '@mini-harness/plugin-api':
+      '@mini-harness/platform':
         specifier: workspace:*
-        version: link:../../plugins/plugin-api
+        version: link:../../platform
       react:
         specifier: 19.3.1
         version: 19.3.1
 
   packages/client/ui-renderer:
     dependencies:
-      '@mini-harness/plugin-api':
-        specifier: workspace:*
-        version: link:../../plugins/plugin-api
       '@mini-harness/ui-slots':
         specifier: workspace:*
         version: link:../ui-slots
@@ -753,18 +669,15 @@ importers:
 
   packages/client/ui-runtime:
     dependencies:
-      '@mini-harness/plugin-api':
-        specifier: workspace:*
-        version: link:../../plugins/plugin-api
       '@mini-harness/transport':
         specifier: workspace:*
         version: link:../../transport
 
   packages/client/ui-slots:
     dependencies:
-      '@mini-harness/plugin-api':
+      '@mini-harness/platform':
         specifier: workspace:*
-        version: link:../../plugins/plugin-api
+        version: link:../../platform
       '@mini-harness/ui-runtime':
         specifier: workspace:*
         version: link:../ui-runtime
@@ -774,9 +687,9 @@ importers:
 
   packages/client/ui-theme:
     dependencies:
-      '@mini-harness/plugin-api':
+      '@mini-harness/platform':
         specifier: workspace:*
-        version: link:../../plugins/plugin-api
+        version: link:../../platform
       '@mini-harness/ui-primitives':
         specifier: workspace:*
         version: link:../ui-primitives
@@ -792,9 +705,6 @@ importers:
 
   packages/client/ui-tool:
     dependencies:
-      '@mini-harness/client-conversation':
-        specifier: workspace:*
-        version: link:../conversation
       '@mini-harness/conversation':
         specifier: workspace:*
         version: link:../../conversation/conversation
@@ -811,21 +721,6 @@ importers:
         specifier: 19.3.1
         version: 19.3.1
 
-  packages/client/workspaces:
-    dependencies:
-      '@mini-harness/transport':
-        specifier: workspace:*
-        version: link:../../transport
-      '@mini-harness/ui-runtime':
-        specifier: workspace:*
-        version: link:../ui-runtime
-      '@mini-harness/workspaces':
-        specifier: workspace:*
-        version: link:../../workspaces
-      react:
-        specifier: 19.3.1
-        version: 19.3.1
-
   packages/context-management:
     dependencies:
       '@mini-harness/conversation':
@@ -837,9 +732,6 @@ importers:
       '@mini-harness/platform':
         specifier: workspace:*
         version: link:../platform
-      '@mini-harness/plugin-api':
-        specifier: workspace:*
-        version: link:../plugins/plugin-api
       '@mini-harness/sessions':
         specifier: workspace:*
         version: link:../session/sessions
@@ -855,15 +747,30 @@ importers:
       '@mini-harness/agent':
         specifier: workspace:*
         version: link:../../agent/agent
+      '@mini-harness/conversation':
+        specifier: workspace:*
+        version: link:../conversation
       '@mini-harness/sessions':
         specifier: workspace:*
         version: link:../../session/sessions
+      '@mini-harness/ui-primitives':
+        specifier: workspace:*
+        version: link:../../client/ui-primitives
+      '@mini-harness/ui-slots':
+        specifier: workspace:*
+        version: link:../../client/ui-slots
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
 
   packages/conversation/conversation:
     dependencies:
       '@mini-harness/agent':
         specifier: workspace:*
         version: link:../../agent/agent
+      '@mini-harness/file-preview':
+        specifier: workspace:*
+        version: link:../../files/file-preview
       '@mini-harness/input':
         specifier: workspace:*
         version: link:../input
@@ -873,9 +780,9 @@ importers:
       '@mini-harness/platform':
         specifier: workspace:*
         version: link:../../platform
-      '@mini-harness/plugin-api':
+      '@mini-harness/scopes':
         specifier: workspace:*
-        version: link:../../plugins/plugin-api
+        version: link:../../plugins/scopes
       '@mini-harness/sessions':
         specifier: workspace:*
         version: link:../../session/sessions
@@ -888,6 +795,24 @@ importers:
       '@mini-harness/transport':
         specifier: workspace:*
         version: link:../../transport
+      '@mini-harness/ui-layout':
+        specifier: workspace:*
+        version: link:../../client/ui-layout
+      '@mini-harness/ui-primitives':
+        specifier: workspace:*
+        version: link:../../client/ui-primitives
+      '@mini-harness/ui-runtime':
+        specifier: workspace:*
+        version: link:../../client/ui-runtime
+      '@mini-harness/ui-slots':
+        specifier: workspace:*
+        version: link:../../client/ui-slots
+      '@mini-harness/workspaces':
+        specifier: workspace:*
+        version: link:../../workspaces
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
 
   packages/conversation/conversation-title:
     dependencies:
@@ -930,9 +855,9 @@ importers:
       '@mini-harness/conversation':
         specifier: workspace:*
         version: link:../conversation
-      '@mini-harness/plugin-api':
+      '@mini-harness/platform':
         specifier: workspace:*
-        version: link:../../plugins/plugin-api
+        version: link:../../platform
 
   packages/conversation/tool-policy:
     dependencies:
@@ -1005,15 +930,30 @@ importers:
       '@mini-harness/transport':
         specifier: workspace:*
         version: link:../transport
+      '@mini-harness/ui-layout':
+        specifier: workspace:*
+        version: link:../client/ui-layout
+      '@mini-harness/ui-primitives':
+        specifier: workspace:*
+        version: link:../client/ui-primitives
+      '@mini-harness/ui-runtime':
+        specifier: workspace:*
+        version: link:../client/ui-runtime
+      '@mini-harness/ui-slots':
+        specifier: workspace:*
+        version: link:../client/ui-slots
       '@mini-harness/workspaces':
         specifier: workspace:*
         version: link:../workspaces
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
 
   packages/model/llm:
     dependencies:
-      '@mini-harness/plugin-api':
+      '@mini-harness/scopes':
         specifier: workspace:*
-        version: link:../../plugins/plugin-api
+        version: link:../../plugins/scopes
 
   packages/model/model-preference:
     dependencies:
@@ -1023,9 +963,9 @@ importers:
       '@mini-harness/llm':
         specifier: workspace:*
         version: link:../llm
-      '@mini-harness/plugin-api':
+      '@mini-harness/scopes':
         specifier: workspace:*
-        version: link:../../plugins/plugin-api
+        version: link:../../plugins/scopes
 
   packages/model/model-selection:
     dependencies:
@@ -1035,22 +975,28 @@ importers:
 
   packages/model/models:
     dependencies:
+      '@mini-harness/cordis-include':
+        specifier: workspace:*
+        version: link:../../../vendor/cordis-include
       '@mini-harness/llm':
         specifier: workspace:*
         version: link:../llm
       '@mini-harness/platform':
         specifier: workspace:*
         version: link:../../platform
-      '@mini-harness/plugin-api':
+      '@mini-harness/plugin-data':
         specifier: workspace:*
-        version: link:../../plugins/plugin-api
+        version: link:../../plugins/plugin-data
+      '@mini-harness/scopes':
+        specifier: workspace:*
+        version: link:../../plugins/scopes
       '@mini-harness/transport':
         specifier: workspace:*
         version: link:../../transport
 
   packages/platform: {}
 
-  packages/plugins/plugin-api:
+  packages/plugins/plugin-data:
     dependencies:
       '@mini-harness/cordis-include':
         specifier: workspace:*
@@ -1058,18 +1004,33 @@ importers:
       '@mini-harness/platform':
         specifier: workspace:*
         version: link:../../platform
+      '@mini-harness/scopes':
+        specifier: workspace:*
+        version: link:../scopes
 
   packages/plugins/plugins:
     dependencies:
+      '@mini-harness/cordis-include':
+        specifier: workspace:*
+        version: link:../../../vendor/cordis-include
       '@mini-harness/platform':
         specifier: workspace:*
         version: link:../../platform
-      '@mini-harness/plugin-api':
+      '@mini-harness/scopes':
         specifier: workspace:*
-        version: link:../plugin-api
+        version: link:../scopes
       '@mini-harness/transport':
         specifier: workspace:*
         version: link:../../transport
+
+  packages/plugins/scopes:
+    dependencies:
+      '@mini-harness/cordis-include':
+        specifier: workspace:*
+        version: link:../../../vendor/cordis-include
+      '@mini-harness/platform':
+        specifier: workspace:*
+        version: link:../../platform
 
   packages/questions:
     dependencies:
@@ -1082,9 +1043,6 @@ importers:
       '@mini-harness/platform':
         specifier: workspace:*
         version: link:../platform
-      '@mini-harness/plugin-api':
-        specifier: workspace:*
-        version: link:../plugins/plugin-api
       '@mini-harness/sessions':
         specifier: workspace:*
         version: link:../session/sessions
@@ -1112,9 +1070,9 @@ importers:
       '@mini-harness/platform':
         specifier: workspace:*
         version: link:../../platform
-      '@mini-harness/plugin-api':
+      '@mini-harness/scopes':
         specifier: workspace:*
-        version: link:../../plugins/plugin-api
+        version: link:../../plugins/scopes
       '@mini-harness/transport':
         specifier: workspace:*
         version: link:../../transport
@@ -1124,12 +1082,15 @@ importers:
 
   packages/settings:
     dependencies:
+      '@mini-harness/cordis-include':
+        specifier: workspace:*
+        version: link:../../vendor/cordis-include
       '@mini-harness/platform':
         specifier: workspace:*
         version: link:../platform
-      '@mini-harness/plugin-api':
+      '@mini-harness/scopes':
         specifier: workspace:*
-        version: link:../plugins/plugin-api
+        version: link:../plugins/scopes
       '@mini-harness/transport':
         specifier: workspace:*
         version: link:../transport
@@ -1166,9 +1127,6 @@ importers:
       '@mini-harness/platform':
         specifier: workspace:*
         version: link:../platform
-      '@mini-harness/plugin-api':
-        specifier: workspace:*
-        version: link:../plugins/plugin-api
       '@mini-harness/sessions':
         specifier: workspace:*
         version: link:../session/sessions
@@ -1189,9 +1147,6 @@ importers:
       '@mini-harness/platform':
         specifier: workspace:*
         version: link:../../platform
-      '@mini-harness/plugin-api':
-        specifier: workspace:*
-        version: link:../../plugins/plugin-api
       '@mini-harness/process':
         specifier: workspace:*
         version: link:../process
@@ -1213,9 +1168,6 @@ importers:
       '@mini-harness/platform':
         specifier: workspace:*
         version: link:../../../platform
-      '@mini-harness/plugin-api':
-        specifier: workspace:*
-        version: link:../../../plugins/plugin-api
       '@mini-harness/sessions':
         specifier: workspace:*
         version: link:../../../session/sessions
@@ -1228,32 +1180,33 @@ importers:
 
   packages/tasks: {}
 
+  packages/tooling/build:
+    dependencies:
+      yaml:
+        specifier: 2.8.2
+        version: 2.8.2
+    devDependencies:
+      typescript:
+        specifier: 5.9.3
+        version: 5.9.3
+      vite:
+        specifier: 7.3.8
+        version: 7.3.8(@types/node@22.20.5)(yaml@2.8.2)
+
   packages/tools:
     dependencies:
       '@mini-harness/llm':
         specifier: workspace:*
         version: link:../model/llm
-      '@mini-harness/plugin-api':
+      '@mini-harness/scopes':
         specifier: workspace:*
-        version: link:../plugins/plugin-api
+        version: link:../plugins/scopes
 
   packages/transport:
     dependencies:
       '@mini-harness/platform':
         specifier: workspace:*
         version: link:../platform
-
-  packages/web/ui-gateway:
-    dependencies:
-      '@mini-harness/platform':
-        specifier: workspace:*
-        version: link:../../platform
-      '@mini-harness/plugin-api':
-        specifier: workspace:*
-        version: link:../../plugins/plugin-api
-      '@mini-harness/transport':
-        specifier: workspace:*
-        version: link:../../transport
 
   packages/workspaces:
     dependencies:
@@ -1263,12 +1216,18 @@ importers:
       '@mini-harness/platform':
         specifier: workspace:*
         version: link:../platform
-      '@mini-harness/plugin-api':
+      '@mini-harness/scopes':
         specifier: workspace:*
-        version: link:../plugins/plugin-api
+        version: link:../plugins/scopes
       '@mini-harness/transport':
         specifier: workspace:*
         version: link:../transport
+      '@mini-harness/ui-runtime':
+        specifier: workspace:*
+        version: link:../client/ui-runtime
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
 
   vendor/cordis:
     dependencies:
@@ -1290,15 +1249,6 @@ importers:
       '@mini-harness/cordis':
         specifier: workspace:*
         version: link:../cordis
-
-  vendor/cordis-runtime:
-    dependencies:
-      '@mini-harness/cordis':
-        specifier: workspace:*
-        version: link:../cordis
-      '@mini-harness/cordis-loader':
-        specifier: workspace:*
-        version: link:../cordis-loader
 
   vendor/cosmokit: {}
 
@@ -1428,158 +1378,158 @@ packages:
     resolution: {integrity: sha512-MNL0TvtpgoSfX7mBLSVgzxTW6yvT8VLEpHvbWnZsIp92FtqVvx+4q9DxWZdX8KvcQqBs0GseAgVnLdVFinjN9Q==}
     engines: {node: '>=22.19.0'}
 
-  '@esbuild/aix-ppc64@0.25.12':
-    resolution: {integrity: sha512-Hhmwd6CInZ3dwpuGTF8fJG6yoWmsToE+vYgD4nytZVxcu1ulHpUQRAB1UJ8+N1Am3Mz4+xOByoQoSZf4D+CpkA==}
+  '@esbuild/aix-ppc64@0.28.2':
+    resolution: {integrity: sha512-XExcO+dvLKvVtNTibSTBej1NCAbaGhWn9Ww1ZPx80qsahhPFe/8jgWP0IchNe0F3HwkU7n8ejhH8bjonqht8mQ==}
     engines: {node: '>=18'}
     cpu: [ppc64]
     os: [aix]
 
-  '@esbuild/android-arm64@0.25.12':
-    resolution: {integrity: sha512-6AAmLG7zwD1Z159jCKPvAxZd4y/VTO0VkprYy+3N2FtJ8+BQWFXU+OxARIwA46c5tdD9SsKGZ/1ocqBS/gAKHg==}
+  '@esbuild/android-arm64@0.28.2':
+    resolution: {integrity: sha512-5YfKeeI8qWfBZIX+u2xZC3Zlb3Os/gLS2sbEKM+I4ZOcsWmHS2WLysCcQZDAFRslDUU5Oiq44gf6PYN1vGwG5A==}
     engines: {node: '>=18'}
     cpu: [arm64]
     os: [android]
 
-  '@esbuild/android-arm@0.25.12':
-    resolution: {integrity: sha512-VJ+sKvNA/GE7Ccacc9Cha7bpS8nyzVv0jdVgwNDaR4gDMC/2TTRc33Ip8qrNYUcpkOHUT5OZ0bUcNNVZQ9RLlg==}
+  '@esbuild/android-arm@0.28.2':
+    resolution: {integrity: sha512-kXXoiPVVGQcnIYGOeaovwOURpniDBpSq4A03qkQ+BMQqtGG6HYap3xne9C1O1yo4TR3qxlCX5IqqmX6fFo2Lqg==}
     engines: {node: '>=18'}
     cpu: [arm]
     os: [android]
 
-  '@esbuild/android-x64@0.25.12':
-    resolution: {integrity: sha512-5jbb+2hhDHx5phYR2By8GTWEzn6I9UqR11Kwf22iKbNpYrsmRB18aX/9ivc5cabcUiAT/wM+YIZ6SG9QO6a8kg==}
+  '@esbuild/android-x64@0.28.2':
+    resolution: {integrity: sha512-O387ite7SzUyCcy3JQX4P4bLtEA7bLLkx+esve5JHnyYfNTxcVpXZo9jhdB0lTKN44gztELTdU7nS8Nr16Fs1Q==}
     engines: {node: '>=18'}
     cpu: [x64]
     os: [android]
 
-  '@esbuild/darwin-arm64@0.25.12':
-    resolution: {integrity: sha512-N3zl+lxHCifgIlcMUP5016ESkeQjLj/959RxxNYIthIg+CQHInujFuXeWbWMgnTo4cp5XVHqFPmpyu9J65C1Yg==}
+  '@esbuild/darwin-arm64@0.28.2':
+    resolution: {integrity: sha512-n4KqkOQrraxHJcgjM1RvwbigfQKIKJVpM7xp+KsxiyUSrRdIXnt73VhrPAx0fV44hgfmIVKjxMN9J1t5jySVkw==}
     engines: {node: '>=18'}
     cpu: [arm64]
     os: [darwin]
 
-  '@esbuild/darwin-x64@0.25.12':
-    resolution: {integrity: sha512-HQ9ka4Kx21qHXwtlTUVbKJOAnmG1ipXhdWTmNXiPzPfWKpXqASVcWdnf2bnL73wgjNrFXAa3yYvBSd9pzfEIpA==}
+  '@esbuild/darwin-x64@0.28.2':
+    resolution: {integrity: sha512-uq6suIWYP37qzGddBKPw5QEQPi6HiLGsO7UmkpfyaYNQ3D+rN6w6WfwH+nuqcGXWvawGwxOEroO4YGnFh95azw==}
     engines: {node: '>=18'}
     cpu: [x64]
     os: [darwin]
 
-  '@esbuild/freebsd-arm64@0.25.12':
-    resolution: {integrity: sha512-gA0Bx759+7Jve03K1S0vkOu5Lg/85dou3EseOGUes8flVOGxbhDDh/iZaoek11Y8mtyKPGF3vP8XhnkDEAmzeg==}
+  '@esbuild/freebsd-arm64@0.28.2':
+    resolution: {integrity: sha512-n+I0BTSRIoy+d6RPKnEVwql5UwBJolytvY4mAOIEJorKlqgPII8ix6slVVrfZ5Tnj7glIZvloylbB/EJPMWEXw==}
     engines: {node: '>=18'}
     cpu: [arm64]
     os: [freebsd]
 
-  '@esbuild/freebsd-x64@0.25.12':
-    resolution: {integrity: sha512-TGbO26Yw2xsHzxtbVFGEXBFH0FRAP7gtcPE7P5yP7wGy7cXK2oO7RyOhL5NLiqTlBh47XhmIUXuGciXEqYFfBQ==}
+  '@esbuild/freebsd-x64@0.28.2':
+    resolution: {integrity: sha512-78XJTJkvPs0kz2w61301PJjXl4g7q3JqiYMZ/M/yVI73EHBrCRTgkhu9oqG7vPqq+a/yadEW8aD+agKlk5xrmg==}
     engines: {node: '>=18'}
     cpu: [x64]
     os: [freebsd]
 
-  '@esbuild/linux-arm64@0.25.12':
-    resolution: {integrity: sha512-8bwX7a8FghIgrupcxb4aUmYDLp8pX06rGh5HqDT7bB+8Rdells6mHvrFHHW2JAOPZUbnjUpKTLg6ECyzvas2AQ==}
+  '@esbuild/linux-arm64@0.28.2':
+    resolution: {integrity: sha512-pW4AC0P3it8c7do9MVM4p51FzHzdM/TZrerurgRcHJ2WTa1VQ1CIq18xncfpBJw4ojkiZZrKW2yIBWBP92j6Ug==}
     engines: {node: '>=18'}
     cpu: [arm64]
     os: [linux]
 
-  '@esbuild/linux-arm@0.25.12':
-    resolution: {integrity: sha512-lPDGyC1JPDou8kGcywY0YILzWlhhnRjdof3UlcoqYmS9El818LLfJJc3PXXgZHrHCAKs/Z2SeZtDJr5MrkxtOw==}
+  '@esbuild/linux-arm@0.28.2':
+    resolution: {integrity: sha512-XlDnu2q5yoqems+xay6wSAcg9DDD7K9RLKZEBOMZm3ckNpJBvOX20tSfby8KfrrhINDyv9V2YVZKY/SpoGJI8w==}
     engines: {node: '>=18'}
     cpu: [arm]
     os: [linux]
 
-  '@esbuild/linux-ia32@0.25.12':
-    resolution: {integrity: sha512-0y9KrdVnbMM2/vG8KfU0byhUN+EFCny9+8g202gYqSSVMonbsCfLjUO+rCci7pM0WBEtz+oK/PIwHkzxkyharA==}
+  '@esbuild/linux-ia32@0.28.2':
+    resolution: {integrity: sha512-CYbnj78HsIeA+DhgUKgFCfvNsTHFhMMrinUrMZpDXJXKN8T3XViTZ/+wtHeVxEWY8ewSzTFN+nRmSwO2tZaLUQ==}
     engines: {node: '>=18'}
     cpu: [ia32]
     os: [linux]
 
-  '@esbuild/linux-loong64@0.25.12':
-    resolution: {integrity: sha512-h///Lr5a9rib/v1GGqXVGzjL4TMvVTv+s1DPoxQdz7l/AYv6LDSxdIwzxkrPW438oUXiDtwM10o9PmwS/6Z0Ng==}
+  '@esbuild/linux-loong64@0.28.2':
+    resolution: {integrity: sha512-buwkd8nsph4R+ajRvw0qM5Hja/TXQow3ptzWO2EbG/cqcIkHloRrdlBtQlshyYGTNFvfkfJ5tpPLVkY4DtsPfQ==}
     engines: {node: '>=18'}
     cpu: [loong64]
     os: [linux]
 
-  '@esbuild/linux-mips64el@0.25.12':
-    resolution: {integrity: sha512-iyRrM1Pzy9GFMDLsXn1iHUm18nhKnNMWscjmp4+hpafcZjrr2WbT//d20xaGljXDBYHqRcl8HnxbX6uaA/eGVw==}
+  '@esbuild/linux-mips64el@0.28.2':
+    resolution: {integrity: sha512-ZVykbDyk7519VwiNb9Lcj9m8XM6v5V9uKPvrEMkkEedVewf+0itkhahp4HDpgERXhwLRpWFypsGbG/J8s0QjJA==}
     engines: {node: '>=18'}
     cpu: [mips64el]
     os: [linux]
 
-  '@esbuild/linux-ppc64@0.25.12':
-    resolution: {integrity: sha512-9meM/lRXxMi5PSUqEXRCtVjEZBGwB7P/D4yT8UG/mwIdze2aV4Vo6U5gD3+RsoHXKkHCfSxZKzmDssVlRj1QQA==}
+  '@esbuild/linux-ppc64@0.28.2':
+    resolution: {integrity: sha512-CAXl+Dtd9UUuJd8pKKdwh6MLm3MUMiqMPmhZ3tTSXPqfyQ3vDl6R5hZdZ/kYojK4ofXtdfSv1tFq8XzWx3heNQ==}
     engines: {node: '>=18'}
     cpu: [ppc64]
     os: [linux]
 
-  '@esbuild/linux-riscv64@0.25.12':
-    resolution: {integrity: sha512-Zr7KR4hgKUpWAwb1f3o5ygT04MzqVrGEGXGLnj15YQDJErYu/BGg+wmFlIDOdJp0PmB0lLvxFIOXZgFRrdjR0w==}
+  '@esbuild/linux-riscv64@0.28.2':
+    resolution: {integrity: sha512-GeXCej4IQtU1B+QlDV8W/RRvbzI3O/Stss+/bCXv4lZls5WGRtu2a+3JkA3i4qIUlMXpcHebWpF8AkJhATowuA==}
     engines: {node: '>=18'}
     cpu: [riscv64]
     os: [linux]
 
-  '@esbuild/linux-s390x@0.25.12':
-    resolution: {integrity: sha512-MsKncOcgTNvdtiISc/jZs/Zf8d0cl/t3gYWX8J9ubBnVOwlk65UIEEvgBORTiljloIWnBzLs4qhzPkJcitIzIg==}
+  '@esbuild/linux-s390x@0.28.2':
+    resolution: {integrity: sha512-3H1weTYZPxt/WOhByszQZybS9w5lKzUn1FDMsgEChbHWQwHYQQRfBxgCcZvPhjHfKyJjIievvMmEUawJrdY9Dg==}
     engines: {node: '>=18'}
     cpu: [s390x]
     os: [linux]
 
-  '@esbuild/linux-x64@0.25.12':
-    resolution: {integrity: sha512-uqZMTLr/zR/ed4jIGnwSLkaHmPjOjJvnm6TVVitAa08SLS9Z0VM8wIRx7gWbJB5/J54YuIMInDquWyYvQLZkgw==}
+  '@esbuild/linux-x64@0.28.2':
+    resolution: {integrity: sha512-4xTZr1FUmSoQW4XIWmit3tzQrUTZM+N3P0XV8xROKYF50XfI7xeO90+1bZvNwxIufQ9hDQVRJH5YhgPVF8A/HQ==}
     engines: {node: '>=18'}
     cpu: [x64]
     os: [linux]
 
-  '@esbuild/netbsd-arm64@0.25.12':
-    resolution: {integrity: sha512-xXwcTq4GhRM7J9A8Gv5boanHhRa/Q9KLVmcyXHCTaM4wKfIpWkdXiMog/KsnxzJ0A1+nD+zoecuzqPmCRyBGjg==}
+  '@esbuild/netbsd-arm64@0.28.2':
+    resolution: {integrity: sha512-sSATRjPeDBg3pdgHoQfoYBob11Kk1FGa9lui5RIHZCoCkJa9QKlvl3/vKz2usCmYYjs7ymJR/2Nnsqe+Hjt5nw==}
     engines: {node: '>=18'}
     cpu: [arm64]
     os: [netbsd]
 
-  '@esbuild/netbsd-x64@0.25.12':
-    resolution: {integrity: sha512-Ld5pTlzPy3YwGec4OuHh1aCVCRvOXdH8DgRjfDy/oumVovmuSzWfnSJg+VtakB9Cm0gxNO9BzWkj6mtO1FMXkQ==}
+  '@esbuild/netbsd-x64@0.28.2':
+    resolution: {integrity: sha512-lqnzCV+mM0gIADaKihiCg6ifgfU2L3h5E33rNQBN1Y4MaVGnzryzmvvf7UHxprpQdE8hpqLolJ9Rl+SkIRDpyw==}
     engines: {node: '>=18'}
     cpu: [x64]
     os: [netbsd]
 
-  '@esbuild/openbsd-arm64@0.25.12':
-    resolution: {integrity: sha512-fF96T6KsBo/pkQI950FARU9apGNTSlZGsv1jZBAlcLL1MLjLNIWPBkj5NlSz8aAzYKg+eNqknrUJ24QBybeR5A==}
+  '@esbuild/openbsd-arm64@0.28.2':
+    resolution: {integrity: sha512-AL2qJILH7lNjrDmCQDvdxMfAUIv8KMNZOvrwAQ8i8//ntL9FflhOyMJ8OZSMBb8/AWXe3/5v5S20y3zCoZWKoQ==}
     engines: {node: '>=18'}
     cpu: [arm64]
     os: [openbsd]
 
-  '@esbuild/openbsd-x64@0.25.12':
-    resolution: {integrity: sha512-MZyXUkZHjQxUvzK7rN8DJ3SRmrVrke8ZyRusHlP+kuwqTcfWLyqMOE3sScPPyeIXN/mDJIfGXvcMqCgYKekoQw==}
+  '@esbuild/openbsd-x64@0.28.2':
+    resolution: {integrity: sha512-QtiuPytchRyC4rwUKhexJdQKvDuZ6hWloi3igqPQNUJCS1/v9EiO3UTOXR6A3FoMo4fnAKbWJdqaIwhOzh8qEw==}
     engines: {node: '>=18'}
     cpu: [x64]
     os: [openbsd]
 
-  '@esbuild/openharmony-arm64@0.25.12':
-    resolution: {integrity: sha512-rm0YWsqUSRrjncSXGA7Zv78Nbnw4XL6/dzr20cyrQf7ZmRcsovpcRBdhD43Nuk3y7XIoW2OxMVvwuRvk9XdASg==}
+  '@esbuild/openharmony-arm64@0.28.2':
+    resolution: {integrity: sha512-WkhYDmpTjLvGlScA1rwjRUmhl4k8oXR3cIbtqWmELgU/dFeHHlEllxDvdWcNJV9rbzCexB5vz8gtNewWLgCT7Q==}
     engines: {node: '>=18'}
     cpu: [arm64]
     os: [openharmony]
 
-  '@esbuild/sunos-x64@0.25.12':
-    resolution: {integrity: sha512-3wGSCDyuTHQUzt0nV7bocDy72r2lI33QL3gkDNGkod22EsYl04sMf0qLb8luNKTOmgF/eDEDP5BFNwoBKH441w==}
+  '@esbuild/sunos-x64@0.28.2':
+    resolution: {integrity: sha512-GPMSkTOtMnv2U2F8gxe4Io6qmVs+YKyp832Etqqxr0hFngmXQ3rzwytelm3GIn7T4VviRUlf3sOgBOiTdvaf7g==}
     engines: {node: '>=18'}
     cpu: [x64]
     os: [sunos]
 
-  '@esbuild/win32-arm64@0.25.12':
-    resolution: {integrity: sha512-rMmLrur64A7+DKlnSuwqUdRKyd3UE7oPJZmnljqEptesKM8wx9J8gx5u0+9Pq0fQQW8vqeKebwNXdfOyP+8Bsg==}
+  '@esbuild/win32-arm64@0.28.2':
+    resolution: {integrity: sha512-PIhhEkE9uPBleRBrQEJpUn7MBnibZzbGzYWPmY3x+YoVg/95zbjB4CxPPOQ8l5tYYM4mMaCthF8/1DIfBQQyWQ==}
     engines: {node: '>=18'}
     cpu: [arm64]
     os: [win32]
 
-  '@esbuild/win32-ia32@0.25.12':
-    resolution: {integrity: sha512-HkqnmmBoCbCwxUKKNPBixiWDGCpQGVsrQfJoVGYLPT41XWF8lHuE5N6WhVia2n4o5QK5M4tYr21827fNhi4byQ==}
+  '@esbuild/win32-ia32@0.28.2':
+    resolution: {integrity: sha512-YmJbfTlvU7Sdn9BB+4PRES4oB6pxgS37MAONj+hBr/cpXS1aBPKXxNnDbu+QCWPj0o9dgyxeq79g6c5P8KeuYA==}
     engines: {node: '>=18'}
     cpu: [ia32]
     os: [win32]
 
-  '@esbuild/win32-x64@0.25.12':
-    resolution: {integrity: sha512-alJC0uCZpTFrSL0CCDjcgleBXPnCrEAhTBILpeAp7M/OFgoqtAetfBzX0xM00MUsVVPpVjlPuMbREqnZCXaTnA==}
+  '@esbuild/win32-x64@0.28.2':
+    resolution: {integrity: sha512-5ebpxr3nWMzrL/rnUI755Jkuee0bHL/Gq0WTF9lvcpv73wAp5eu8MfBUgWK9bhWvZjj7yX8etf/8tI8Ney695g==}
     engines: {node: '>=18'}
     cpu: [x64]
     os: [win32]
@@ -1670,6 +1620,149 @@ packages:
   '@protobufjs/utf8@1.1.2':
     resolution: {integrity: sha512-b1UQwcEZ4yCnMCD8DAL1VlbvBJE9/IX4FTIp7BG1xYpf29SLazLSrqUkj4w7Y5y7cCVP6E5tcqqcI0xemPkHug==}
 
+  '@rollup/rollup-android-arm-eabi@4.70.2':
+    resolution: {integrity: sha512-t2ZuK7AkeKqvSJFy2O48RnHVSCap7dx8B6F4WX31qNixIzjA5W/6y8biD/TYzQIUS1RGXULS9aN/QTladNYvBg==}
+    cpu: [arm]
+    os: [android]
+
+  '@rollup/rollup-android-arm64@4.70.2':
+    resolution: {integrity: sha512-jP0PcyRFimL5Nk7IUIfskwJUUTA27laEKbt354EEfr9kekXYK+0UbNdwlBDiyGjiU/ZGZ15ojlfnWxGwdko6DQ==}
+    cpu: [arm64]
+    os: [android]
+
+  '@rollup/rollup-android-x64@4.70.2':
+    resolution: {integrity: sha512-oRZrsnMrE5a0kiXKpuPkHdRfyh+w/3hskWqBqkNeMHzfl8nclIro65G8qPaeOC/wAY6m7XyY05KqKB5jqVEM9g==}
+    cpu: [x64]
+    os: [android]
+
+  '@rollup/rollup-darwin-arm64@4.70.2':
+    resolution: {integrity: sha512-SSb71kxLAJB3Vn7Va5DMkviXTWlUbpHIyzC3LsEbogNpmfPTXQ1REyUWvBVDi39R5Qic0OuVvGnJolvFDkTEgw==}
+    cpu: [arm64]
+    os: [darwin]
+
+  '@rollup/rollup-darwin-x64@4.70.2':
+    resolution: {integrity: sha512-rMqxfwXSb40YaUaK4hdLjHqueQ2l318ZZiqkpLF34jsLVEsFtEvqxaQd9FLIEQOn5tXbJq4stCHlIzwIectQGA==}
+    cpu: [x64]
+    os: [darwin]
+
+  '@rollup/rollup-freebsd-arm64@4.70.2':
+    resolution: {integrity: sha512-k0cnYvbz44PjXrw14S1+4Q6qaEkYVo3XA6udL/OEh20g4lYA36E7KHeuOz4BNocfXgoj6Bj4tfTQ2xjBcN9d3w==}
+    cpu: [arm64]
+    os: [freebsd]
+
+  '@rollup/rollup-freebsd-x64@4.70.2':
+    resolution: {integrity: sha512-F+yoIX6eYyAaNVq36UxCsl8U836xPPUKhtWzkMRVn6NJ3S0ayjoLk6/ulHt+tcLHnTTjjq6N41Cct/Xjt4OR3w==}
+    cpu: [x64]
+    os: [freebsd]
+
+  '@rollup/rollup-linux-arm-gnueabihf@4.70.2':
+    resolution: {integrity: sha512-bNdH6+RTsUWe/VvRyllqLPaCR4yTe9IDRGRCghmOG+DU6AB8GoDmKzXk1ubX7mflMg+RrJac4lEfo2jtESvO6Q==}
+    cpu: [arm]
+    os: [linux]
+    libc: [glibc]
+
+  '@rollup/rollup-linux-arm-musleabihf@4.70.2':
+    resolution: {integrity: sha512-8/i0QBmJPpo7ra6G+qrT1wonA6VOwlSLrco6omUAkO/t7h26KBt+QY8EJ+rkjl3abZXv+VepFFlDpIMPQpOz4w==}
+    cpu: [arm]
+    os: [linux]
+    libc: [musl]
+
+  '@rollup/rollup-linux-arm64-gnu@4.70.2':
+    resolution: {integrity: sha512-7N0oODcfehRXWASTezdL9XyuhWW5i1r8oLXF35NjzZQ6ZN5ibLl6LhXXdWBp7c+HjHk/NX8I2KBNYeNC6CbN1g==}
+    cpu: [arm64]
+    os: [linux]
+    libc: [glibc]
+
+  '@rollup/rollup-linux-arm64-musl@4.70.2':
+    resolution: {integrity: sha512-Et8LnMUk04f8yTmr/KRFb0oLdvXGWdgvX9Q5irj9DjSfTYskxNKL4pGGFyjixvEwliGfa9xV+MwLTnBLZWIYLA==}
+    cpu: [arm64]
+    os: [linux]
+    libc: [musl]
+
+  '@rollup/rollup-linux-loong64-gnu@4.70.2':
+    resolution: {integrity: sha512-lX8bDV1bXTnlcPfH8pNFsUQA1Tvv2I3tT4955LIfbeGOULC94YghMRX0QOggCLsMih/CrJ9iGX48GTHCdbGJTA==}
+    cpu: [loong64]
+    os: [linux]
+    libc: [glibc]
+
+  '@rollup/rollup-linux-loong64-musl@4.70.2':
+    resolution: {integrity: sha512-c6LMfmO1YWzVUH7UYVuvDlwHwTa6viSp8oANofp/Dj/0/5r4qwGpoBMeIA8+aM3tKkigCHSj8VXud8LiLwfEdA==}
+    cpu: [loong64]
+    os: [linux]
+    libc: [musl]
+
+  '@rollup/rollup-linux-ppc64-gnu@4.70.2':
+    resolution: {integrity: sha512-hJplgP3RF5eHYL7KiXfbWifJLkKps6Pu520lW8BzAtXlbzjf0IieSwOeF6ox9vrvJNfmwLoWcoc3rOTgKvT+qA==}
+    cpu: [ppc64]
+    os: [linux]
+    libc: [glibc]
+
+  '@rollup/rollup-linux-ppc64-musl@4.70.2':
+    resolution: {integrity: sha512-DRilJxV94TEQrSQffjjlW/KlgTjkQULqAp2cxhqgXgfm7Mhzy6KpKIsDMLBkKscbvFo/PQH5TUsSZqlPna478g==}
+    cpu: [ppc64]
+    os: [linux]
+    libc: [musl]
+
+  '@rollup/rollup-linux-riscv64-gnu@4.70.2':
+    resolution: {integrity: sha512-x/Ue14TIOJmUvggQ+feDEqqgl/8ZW6gxyu7O4SU8hepVTQxdOzDh2ZQ5UVPtnKW7V1I9ht2Wkj8byq9r6rOmZw==}
+    cpu: [riscv64]
+    os: [linux]
+    libc: [glibc]
+
+  '@rollup/rollup-linux-riscv64-musl@4.70.2':
+    resolution: {integrity: sha512-3Taz86JM+x34Zf+BJuPHRwMYLJCjaGDlF3gJ9LbX0xnkccKnEyKXbdqkBED77ycb+PRzJ+S69dupqXafjA6ofg==}
+    cpu: [riscv64]
+    os: [linux]
+    libc: [musl]
+
+  '@rollup/rollup-linux-s390x-gnu@4.70.2':
+    resolution: {integrity: sha512-da6V4yX6vkGnOc+WoXzUeM4iRegANMay6avayeqbJpollnFjtZP7B5yJ5t1uf8XOW92dy123qY2p+HSqIN9qYA==}
+    cpu: [s390x]
+    os: [linux]
+    libc: [glibc]
+
+  '@rollup/rollup-linux-x64-gnu@4.70.2':
+    resolution: {integrity: sha512-CSinGpzV571qR8QVGzfWCcI2HTuy6iIA/xyJslHbaG10Cv4nD7aGklxLwJNozEmE6kxe2zPsKp1MC2HTW73meA==}
+    cpu: [x64]
+    os: [linux]
+    libc: [glibc]
+
+  '@rollup/rollup-linux-x64-musl@4.70.2':
+    resolution: {integrity: sha512-uhtiRvJqcPLps5d/TvZYrABzf4ZRmJf3iTxy5cvTK1PtoQpGQ6EWiYobTEDm1eeCV9JkUbw/aP4hnH1fgbQDMA==}
+    cpu: [x64]
+    os: [linux]
+    libc: [musl]
+
+  '@rollup/rollup-openbsd-x64@4.70.2':
+    resolution: {integrity: sha512-Bza72d37IuR+udHsNpFsWkKbN5p1/31F7+TGNs5hTaEs1WUMz/eqiOqE1biRbN3UI6aFwTlEhzimm1zBPbV/1Q==}
+    cpu: [x64]
+    os: [openbsd]
+
+  '@rollup/rollup-openharmony-arm64@4.70.2':
+    resolution: {integrity: sha512-GvguwhdgW8jvTalttw70lDBA9Jtv3QFtx0jwuXVBVE9OlWYsF11ZruXzt0+3sGvYvoO6+cpHUyf3NuZrQOMw2w==}
+    cpu: [arm64]
+    os: [openharmony]
+
+  '@rollup/rollup-win32-arm64-msvc@4.70.2':
+    resolution: {integrity: sha512-TtDhsLymrOifQgi/U36WI2R0wJp9/HghVfOu8C/OV8VB3Ovx3vhZ3DkZjk+oSzI7e43tO17TMyAFfHiQaBpWHg==}
+    cpu: [arm64]
+    os: [win32]
+
+  '@rollup/rollup-win32-ia32-msvc@4.70.2':
+    resolution: {integrity: sha512-ZAAaW6BzCpQsd40K9e3cxkIpFlg/3wu55CY4RKyzeDz59ZyWO/oLfkS93H6Bsu93EBIc5a4cz6GE6stoAYf4gQ==}
+    cpu: [ia32]
+    os: [win32]
+
+  '@rollup/rollup-win32-x64-gnu@4.70.2':
+    resolution: {integrity: sha512-HkIOZn435tTnyQBjlXojU32zLcbX+AWOag/t0qezkcOgoSuh5MH3R0dZha1wp9TSFizyq4L2lPij/BlUvaDz9A==}
+    cpu: [x64]
+    os: [win32]
+
+  '@rollup/rollup-win32-x64-msvc@4.70.2':
+    resolution: {integrity: sha512-X7FT0rNtt+BsMBV4A3pIK2TRbyfS1LwslTz0qw7cThJ4FUQntijz4DdMpFHE+Xf3bs+L+v1wofO59bSFCNDvHA==}
+    cpu: [x64]
+    os: [win32]
+
   '@smithy/core@3.41.0':
     resolution: {integrity: sha512-fuZ34H1uizS3WgcX9VXG7Uy8od5A5/kCc+CR3NkHLNm2H/BE9AUHG02VIdu8ZB7FYhLqsr/RZbqAoXuOCg/Oxg==}
     engines: {node: '>=18.0.0'}
@@ -1703,6 +1796,9 @@ packages:
 
   '@standard-schema/spec@1.1.0':
     resolution: {integrity: sha512-l2aFy5jALhniG5HgqrD6jXLi/rUWrKvqN/qJx6yoJsgKhblVd+iqqU4RCXavm/jPityDo5TCvKMnpjKnOriy0w==}
+
+  '@types/estree@1.0.11':
+    resolution: {integrity: sha512-YBdNe5JcjYR0sPhJW1QIeRCmI11YhYvaRuGCs9+WCeTTb+Yhb2BE2XMe5/wAqF10FK5g3+q1PDhQABfT7aX0gg==}
 
   '@types/node@22.20.5':
     resolution: {integrity: sha512-U2+DNr+wSjpsTS/wZGYHq7GcwfuSmKiKvoPvK22zwTlRhU91yOniN4qRR5KhIjvif7ysw/dz/hKmfDH0Ris4aA==}
@@ -1767,8 +1863,8 @@ packages:
   ecdsa-sig-formatter@1.0.11:
     resolution: {integrity: sha512-nagl3RYrbNv6kQkeJIpt6NJZy8twLB/2vtz6yN9Z4vRKHN4/QZJIEbqohALSgwKdnksuY3k5Addp5lg8sVoVcQ==}
 
-  esbuild@0.25.12:
-    resolution: {integrity: sha512-bbPBYYrtZbkt6Os6FiTLCTFxvq4tt3JKall1vRwshA3fdVztsLAatFaZobhkBC8/BrPetoa0oksYoKXoG4ryJg==}
+  esbuild@0.28.2:
+    resolution: {integrity: sha512-HKVLS8dvII+xoKW9kmqxbRKrnWEXfJJr/FZhhJmiqIB0e053QNYFqOBouTMO/k5sID4MvCiUCvv8b9M4h32wIA==}
     engines: {node: '>=18'}
     hasBin: true
 
@@ -1777,6 +1873,15 @@ packages:
 
   fast-sha256@1.3.0:
     resolution: {integrity: sha512-n11RGP/lrWEFI/bWdygLxhI+pVeo1ZYIVwvvPkW7azl/rOy+F3HYRZ2K5zeE9mmkhQppyv9sQFx0JM9UabnpPQ==}
+
+  fdir@6.5.0:
+    resolution: {integrity: sha512-tIbYtZbucOs0BRGqPJkshJUYdL+SDH7dVM8gjy+ERp3WAUjLEFJE+02kanyHtwjWOnwrKYBiwAmM0p4kLJAnXg==}
+    engines: {node: '>=12.0.0'}
+    peerDependencies:
+      picomatch: ^3 || ^4
+    peerDependenciesMeta:
+      picomatch:
+        optional: true
 
   fetch-blob@3.2.0:
     resolution: {integrity: sha512-7yAQpD2UMJzLi1Dqv7qFYnPbaPx7ZfFK6PiIxQ4PfkGPyNyl2Ugx+a/umUonmKqjhM4DnfbMvdX6otXq83soQQ==}
@@ -1788,6 +1893,11 @@ packages:
 
   fsevents@2.3.2:
     resolution: {integrity: sha512-xiqMQR4xAeHTuB9uWm+fFRcIOgKBMiOBP+eXiyT7jsgVCq1bkVygt00oASowB7EdtpOHaaPgKt812P9ab+DDKA==}
+    engines: {node: ^8.16.0 || ^10.6.0 || >=11.0.0}
+    os: [darwin]
+
+  fsevents@2.3.3:
+    resolution: {integrity: sha512-5xoDfX+fL7faATnagmWPpbFtwh/R77WmMMqqHGS65C3vvB0YHrgF+B1YmZ3441tMj5n63k0212XNoJwzlhffQw==}
     engines: {node: ^8.16.0 || ^10.6.0 || >=11.0.0}
     os: [darwin]
 
@@ -1851,6 +1961,11 @@ packages:
   ms@2.1.3:
     resolution: {integrity: sha512-6FlzubTLZG3J2a/NVCAleEhjzq5oxgHyaCU9yYXvcLsvoVaHJq/s5xXI6/XXP6tz7R9xAOtHnSO/tXtF3WRTlA==}
 
+  nanoid@3.3.20:
+    resolution: {integrity: sha512-uKdg2G3GNCKQn9byYOpxbGqrT2fGO5KRt5J/8b3pok8rT6qxGWF6hxMyJiEYtAf+FVyYuD9hRaDqX5uPFYJ4ZQ==}
+    engines: {node: ^10 || ^12 || ^13.7 || ^14 || >=15.0.1}
+    hasBin: true
+
   node-domexception@1.0.0:
     resolution: {integrity: sha512-/jKZoMpw0F8GRwl4/eLROPA3cfcXtLApP0QzLmUT/HuPCZWyB7IY9ZrMeKw2O/nFIqPQB3PVM9aYm0F312AXDQ==}
     engines: {node: '>=10.5.0'}
@@ -1894,6 +2009,13 @@ packages:
   partial-json@0.1.7:
     resolution: {integrity: sha512-Njv/59hHaokb/hRUjce3Hdv12wd60MtM9Z5Olmn+nehe0QDAsRtRbJPvJ0Z91TusF0SuZRIvnM+S4l6EIP8leA==}
 
+  picocolors@1.1.1:
+    resolution: {integrity: sha512-xceH2snhtb5M9liqDsmEw56le376mTZkEX/jEb/RxNFyegNul7eNslCXP9FDj/Lcu0X8KEyMceP2ntpaHrDEVA==}
+
+  picomatch@4.0.7:
+    resolution: {integrity: sha512-qcJu88Q2IWqJsDD529JKMdwGm/dvInW4HvQnRwiH9JtihJvzGOscDtHE3x1pBKeUOTysQ8kVmLnJ2kJu7yhcGA==}
+    engines: {node: '>=12'}
+
   playwright-core@1.56.0:
     resolution: {integrity: sha512-1SXl7pMfemAMSDn5rkPeZljxOCYAmQnYLBTExuh6E8USHXGSX3dx6lYZN/xPpTz1vimXmPA9CDnILvmJaB8aSQ==}
     engines: {node: '>=18'}
@@ -1903,6 +2025,10 @@ packages:
     resolution: {integrity: sha512-X5Q1b8lOdWIE4KAoHpW3SE8HvUB+ZZsUoN64ZhjnN8dOb1UpujxBtENGiZFE+9F/yhzJwYa+ca3u43FeLbboHA==}
     engines: {node: '>=18'}
     hasBin: true
+
+  postcss@8.5.35:
+    resolution: {integrity: sha512-BcO2AITrmcLMT9E6ePMePF2b8zIO3bDQrwcojnCZFncJ0V5cdITS09TOST7mj1wm/lCCMPmwkYUX3kY5zdLifA==}
+    engines: {node: ^10 || ^12 || >=14}
 
   prettier@3.6.2:
     resolution: {integrity: sha512-I7AIg5boAr5R0FFtJ6rCfD+LFsWHp81dolrFD8S79U9tb8Az2nGrJncnMSnys+bpQJfRUzqs9hnA81OAA3hCuQ==}
@@ -1939,17 +2065,30 @@ packages:
     resolution: {integrity: sha512-XQBQ3I8W1Cge0Seh+6gjj03LbmRFWuoszgK9ooCpwYIrhhoO80pfq4cUkU5DkknwfOfFteRwlZ56PYOGYyFWdg==}
     engines: {node: '>= 4'}
 
+  rollup@4.70.2:
+    resolution: {integrity: sha512-6+idIKZmqEkR8ELcsr4nQJ9oGkfEaBGPaEsw3GsFup8xJU70JVPaC0g8gFjyOmF202cpa0EtcuYN8azhxNizVA==}
+    engines: {node: '>=18.0.0', npm: '>=8.0.0'}
+    hasBin: true
+
   safe-buffer@5.2.1:
     resolution: {integrity: sha512-rp3So07KcdmmKbGvgaNxQSJr7bGVSVk5S9Eq1F+ppbRo70+YeaDxkw5Dd8NPN+GD6bjnYm2VuPuCXmpuYvmCXQ==}
 
   scheduler@0.28.0:
     resolution: {integrity: sha512-juorfCmIkIw8tT+p5BXSm6PJjQF/ycEYmKyzURCIt/RaZIhL+PulbQ9Yu2z1HdOJDdqDTlxA1+xKBmHXJsczAw==}
 
+  source-map-js@1.3.0:
+    resolution: {integrity: sha512-pdUVfIWcK0kCgK831ibqkZDcL7I9zljjOu0TQFnA+fiQ6y1CYqYB7RkTOHHO45FGMg5P/Mvk/+4ToQ7gAYAL5Q==}
+    engines: {node: '>=6.0.0'}
+
   standardwebhooks@1.3.0:
     resolution: {integrity: sha512-5W9skHjqAm2dlA9wWvglTP+oX47JX4lFXVk1aJV7+TG1snvTR4QXaVgPscEzvOw9GRreeavMwbqEeL+MGhZHCg==}
 
   style-mod@4.1.5:
     resolution: {integrity: sha512-WQ2llCZa9sZSkJA+aOwpg5DkfbAXFKGh//t3MRTBeruFiSBC+GXUmbBzrw3bXyboCWAbtCW9InDfBsXrRD/rAg==}
+
+  tinyglobby@0.2.17:
+    resolution: {integrity: sha512-wXR/dYpcqKmfWpEdZjiKJOwCNFndD0DMnrW/cYjVGttEkBfVgcLFHoNrlj47mjOVic9yyNu65alsgF4NQyTa2g==}
+    engines: {node: '>=12.0.0'}
 
   ts-algebra@2.0.0:
     resolution: {integrity: sha512-FPAhNPFMrkwz76P7cdjdmiShwMynZYN6SgOujD1urY4oNm80Ou9oMdmbR45LotcKOXoy7wSmHkRFE6Mxbrhefw==}
@@ -1967,6 +2106,46 @@ packages:
 
   undici-types@6.21.0:
     resolution: {integrity: sha512-iwDZqg0QAGrg9Rav5H4n0M64c3mkR59cJ6wQp+7C4nI0gsmExaedaYLNO44eT4AtBBwjbTiGPMlt2Md0T9H9JQ==}
+
+  vite@7.3.8:
+    resolution: {integrity: sha512-3tTi78MAKhVk9h+YZVXMQ8POmneJuE97QUPAWtJghHzhH7BAyiqQOC2KZh1DWOsu/USB2cRXhznPByaabvYXfw==}
+    engines: {node: ^20.19.0 || >=22.12.0}
+    hasBin: true
+    peerDependencies:
+      '@types/node': ^20.19.0 || >=22.12.0
+      jiti: '>=1.21.0'
+      less: ^4.0.0
+      lightningcss: ^1.21.0
+      sass: ^1.70.0
+      sass-embedded: ^1.70.0
+      stylus: '>=0.54.8'
+      sugarss: ^5.0.0
+      terser: ^5.16.0
+      tsx: ^4.8.1
+      yaml: ^2.4.2
+    peerDependenciesMeta:
+      '@types/node':
+        optional: true
+      jiti:
+        optional: true
+      less:
+        optional: true
+      lightningcss:
+        optional: true
+      sass:
+        optional: true
+      sass-embedded:
+        optional: true
+      stylus:
+        optional: true
+      sugarss:
+        optional: true
+      terser:
+        optional: true
+      tsx:
+        optional: true
+      yaml:
+        optional: true
 
   w3c-keyname@2.2.8:
     resolution: {integrity: sha512-dpojBhNsCNN7T82Tm7k26A6G9ML3NkhDsnw9n/eoxSRlVBB4CEtIQ/KTCLI2Fwf3ataSXRhYFkQi3SlnFwPvPQ==}
@@ -2247,82 +2426,82 @@ snapshots:
 
   '@earendil-works/pi-telemetry@1.6.0': {}
 
-  '@esbuild/aix-ppc64@0.25.12':
+  '@esbuild/aix-ppc64@0.28.2':
     optional: true
 
-  '@esbuild/android-arm64@0.25.12':
+  '@esbuild/android-arm64@0.28.2':
     optional: true
 
-  '@esbuild/android-arm@0.25.12':
+  '@esbuild/android-arm@0.28.2':
     optional: true
 
-  '@esbuild/android-x64@0.25.12':
+  '@esbuild/android-x64@0.28.2':
     optional: true
 
-  '@esbuild/darwin-arm64@0.25.12':
+  '@esbuild/darwin-arm64@0.28.2':
     optional: true
 
-  '@esbuild/darwin-x64@0.25.12':
+  '@esbuild/darwin-x64@0.28.2':
     optional: true
 
-  '@esbuild/freebsd-arm64@0.25.12':
+  '@esbuild/freebsd-arm64@0.28.2':
     optional: true
 
-  '@esbuild/freebsd-x64@0.25.12':
+  '@esbuild/freebsd-x64@0.28.2':
     optional: true
 
-  '@esbuild/linux-arm64@0.25.12':
+  '@esbuild/linux-arm64@0.28.2':
     optional: true
 
-  '@esbuild/linux-arm@0.25.12':
+  '@esbuild/linux-arm@0.28.2':
     optional: true
 
-  '@esbuild/linux-ia32@0.25.12':
+  '@esbuild/linux-ia32@0.28.2':
     optional: true
 
-  '@esbuild/linux-loong64@0.25.12':
+  '@esbuild/linux-loong64@0.28.2':
     optional: true
 
-  '@esbuild/linux-mips64el@0.25.12':
+  '@esbuild/linux-mips64el@0.28.2':
     optional: true
 
-  '@esbuild/linux-ppc64@0.25.12':
+  '@esbuild/linux-ppc64@0.28.2':
     optional: true
 
-  '@esbuild/linux-riscv64@0.25.12':
+  '@esbuild/linux-riscv64@0.28.2':
     optional: true
 
-  '@esbuild/linux-s390x@0.25.12':
+  '@esbuild/linux-s390x@0.28.2':
     optional: true
 
-  '@esbuild/linux-x64@0.25.12':
+  '@esbuild/linux-x64@0.28.2':
     optional: true
 
-  '@esbuild/netbsd-arm64@0.25.12':
+  '@esbuild/netbsd-arm64@0.28.2':
     optional: true
 
-  '@esbuild/netbsd-x64@0.25.12':
+  '@esbuild/netbsd-x64@0.28.2':
     optional: true
 
-  '@esbuild/openbsd-arm64@0.25.12':
+  '@esbuild/openbsd-arm64@0.28.2':
     optional: true
 
-  '@esbuild/openbsd-x64@0.25.12':
+  '@esbuild/openbsd-x64@0.28.2':
     optional: true
 
-  '@esbuild/openharmony-arm64@0.25.12':
+  '@esbuild/openharmony-arm64@0.28.2':
     optional: true
 
-  '@esbuild/sunos-x64@0.25.12':
+  '@esbuild/sunos-x64@0.28.2':
     optional: true
 
-  '@esbuild/win32-arm64@0.25.12':
+  '@esbuild/win32-arm64@0.28.2':
     optional: true
 
-  '@esbuild/win32-ia32@0.25.12':
+  '@esbuild/win32-ia32@0.28.2':
     optional: true
 
-  '@esbuild/win32-x64@0.25.12':
+  '@esbuild/win32-x64@0.28.2':
     optional: true
 
   '@google/genai@2.32.0':
@@ -2399,6 +2578,84 @@ snapshots:
 
   '@protobufjs/utf8@1.1.2': {}
 
+  '@rollup/rollup-android-arm-eabi@4.70.2':
+    optional: true
+
+  '@rollup/rollup-android-arm64@4.70.2':
+    optional: true
+
+  '@rollup/rollup-android-x64@4.70.2':
+    optional: true
+
+  '@rollup/rollup-darwin-arm64@4.70.2':
+    optional: true
+
+  '@rollup/rollup-darwin-x64@4.70.2':
+    optional: true
+
+  '@rollup/rollup-freebsd-arm64@4.70.2':
+    optional: true
+
+  '@rollup/rollup-freebsd-x64@4.70.2':
+    optional: true
+
+  '@rollup/rollup-linux-arm-gnueabihf@4.70.2':
+    optional: true
+
+  '@rollup/rollup-linux-arm-musleabihf@4.70.2':
+    optional: true
+
+  '@rollup/rollup-linux-arm64-gnu@4.70.2':
+    optional: true
+
+  '@rollup/rollup-linux-arm64-musl@4.70.2':
+    optional: true
+
+  '@rollup/rollup-linux-loong64-gnu@4.70.2':
+    optional: true
+
+  '@rollup/rollup-linux-loong64-musl@4.70.2':
+    optional: true
+
+  '@rollup/rollup-linux-ppc64-gnu@4.70.2':
+    optional: true
+
+  '@rollup/rollup-linux-ppc64-musl@4.70.2':
+    optional: true
+
+  '@rollup/rollup-linux-riscv64-gnu@4.70.2':
+    optional: true
+
+  '@rollup/rollup-linux-riscv64-musl@4.70.2':
+    optional: true
+
+  '@rollup/rollup-linux-s390x-gnu@4.70.2':
+    optional: true
+
+  '@rollup/rollup-linux-x64-gnu@4.70.2':
+    optional: true
+
+  '@rollup/rollup-linux-x64-musl@4.70.2':
+    optional: true
+
+  '@rollup/rollup-openbsd-x64@4.70.2':
+    optional: true
+
+  '@rollup/rollup-openharmony-arm64@4.70.2':
+    optional: true
+
+  '@rollup/rollup-win32-arm64-msvc@4.70.2':
+    optional: true
+
+  '@rollup/rollup-win32-ia32-msvc@4.70.2':
+    optional: true
+
+  '@rollup/rollup-win32-x64-gnu@4.70.2':
+    optional: true
+
+  '@rollup/rollup-win32-x64-msvc@4.70.2':
+    optional: true
+
   '@smithy/core@3.41.0':
     dependencies:
       '@smithy/types': 4.20.0
@@ -2441,6 +2698,8 @@ snapshots:
   '@stablelib/base64@1.0.1': {}
 
   '@standard-schema/spec@1.1.0': {}
+
+  '@types/estree@1.0.11': {}
 
   '@types/node@22.20.5':
     dependencies:
@@ -2486,38 +2745,42 @@ snapshots:
     dependencies:
       safe-buffer: 5.2.1
 
-  esbuild@0.25.12:
+  esbuild@0.28.2:
     optionalDependencies:
-      '@esbuild/aix-ppc64': 0.25.12
-      '@esbuild/android-arm': 0.25.12
-      '@esbuild/android-arm64': 0.25.12
-      '@esbuild/android-x64': 0.25.12
-      '@esbuild/darwin-arm64': 0.25.12
-      '@esbuild/darwin-x64': 0.25.12
-      '@esbuild/freebsd-arm64': 0.25.12
-      '@esbuild/freebsd-x64': 0.25.12
-      '@esbuild/linux-arm': 0.25.12
-      '@esbuild/linux-arm64': 0.25.12
-      '@esbuild/linux-ia32': 0.25.12
-      '@esbuild/linux-loong64': 0.25.12
-      '@esbuild/linux-mips64el': 0.25.12
-      '@esbuild/linux-ppc64': 0.25.12
-      '@esbuild/linux-riscv64': 0.25.12
-      '@esbuild/linux-s390x': 0.25.12
-      '@esbuild/linux-x64': 0.25.12
-      '@esbuild/netbsd-arm64': 0.25.12
-      '@esbuild/netbsd-x64': 0.25.12
-      '@esbuild/openbsd-arm64': 0.25.12
-      '@esbuild/openbsd-x64': 0.25.12
-      '@esbuild/openharmony-arm64': 0.25.12
-      '@esbuild/sunos-x64': 0.25.12
-      '@esbuild/win32-arm64': 0.25.12
-      '@esbuild/win32-ia32': 0.25.12
-      '@esbuild/win32-x64': 0.25.12
+      '@esbuild/aix-ppc64': 0.28.2
+      '@esbuild/android-arm': 0.28.2
+      '@esbuild/android-arm64': 0.28.2
+      '@esbuild/android-x64': 0.28.2
+      '@esbuild/darwin-arm64': 0.28.2
+      '@esbuild/darwin-x64': 0.28.2
+      '@esbuild/freebsd-arm64': 0.28.2
+      '@esbuild/freebsd-x64': 0.28.2
+      '@esbuild/linux-arm': 0.28.2
+      '@esbuild/linux-arm64': 0.28.2
+      '@esbuild/linux-ia32': 0.28.2
+      '@esbuild/linux-loong64': 0.28.2
+      '@esbuild/linux-mips64el': 0.28.2
+      '@esbuild/linux-ppc64': 0.28.2
+      '@esbuild/linux-riscv64': 0.28.2
+      '@esbuild/linux-s390x': 0.28.2
+      '@esbuild/linux-x64': 0.28.2
+      '@esbuild/netbsd-arm64': 0.28.2
+      '@esbuild/netbsd-x64': 0.28.2
+      '@esbuild/openbsd-arm64': 0.28.2
+      '@esbuild/openbsd-x64': 0.28.2
+      '@esbuild/openharmony-arm64': 0.28.2
+      '@esbuild/sunos-x64': 0.28.2
+      '@esbuild/win32-arm64': 0.28.2
+      '@esbuild/win32-ia32': 0.28.2
+      '@esbuild/win32-x64': 0.28.2
 
   extend@3.0.2: {}
 
   fast-sha256@1.3.0: {}
+
+  fdir@6.5.0(picomatch@4.0.7):
+    optionalDependencies:
+      picomatch: 4.0.7
 
   fetch-blob@3.2.0:
     dependencies:
@@ -2529,6 +2792,9 @@ snapshots:
       fetch-blob: 3.2.0
 
   fsevents@2.3.2:
+    optional: true
+
+  fsevents@2.3.3:
     optional: true
 
   gaxios@7.3.1:
@@ -2617,6 +2883,8 @@ snapshots:
 
   ms@2.1.3: {}
 
+  nanoid@3.3.20: {}
+
   node-domexception@1.0.0: {}
 
   node-fetch@3.3.2:
@@ -2639,6 +2907,10 @@ snapshots:
 
   partial-json@0.1.7: {}
 
+  picocolors@1.1.1: {}
+
+  picomatch@4.0.7: {}
+
   playwright-core@1.56.0: {}
 
   playwright@1.56.0:
@@ -2646,6 +2918,12 @@ snapshots:
       playwright-core: 1.56.0
     optionalDependencies:
       fsevents: 2.3.2
+
+  postcss@8.5.35:
+    dependencies:
+      nanoid: 3.3.20
+      picocolors: 1.1.1
+      source-map-js: 1.3.0
 
   prettier@3.6.2: {}
 
@@ -2676,9 +2954,43 @@ snapshots:
 
   retry@0.13.1: {}
 
+  rollup@4.70.2:
+    dependencies:
+      '@types/estree': 1.0.11
+    optionalDependencies:
+      '@rollup/rollup-android-arm-eabi': 4.70.2
+      '@rollup/rollup-android-arm64': 4.70.2
+      '@rollup/rollup-android-x64': 4.70.2
+      '@rollup/rollup-darwin-arm64': 4.70.2
+      '@rollup/rollup-darwin-x64': 4.70.2
+      '@rollup/rollup-freebsd-arm64': 4.70.2
+      '@rollup/rollup-freebsd-x64': 4.70.2
+      '@rollup/rollup-linux-arm-gnueabihf': 4.70.2
+      '@rollup/rollup-linux-arm-musleabihf': 4.70.2
+      '@rollup/rollup-linux-arm64-gnu': 4.70.2
+      '@rollup/rollup-linux-arm64-musl': 4.70.2
+      '@rollup/rollup-linux-loong64-gnu': 4.70.2
+      '@rollup/rollup-linux-loong64-musl': 4.70.2
+      '@rollup/rollup-linux-ppc64-gnu': 4.70.2
+      '@rollup/rollup-linux-ppc64-musl': 4.70.2
+      '@rollup/rollup-linux-riscv64-gnu': 4.70.2
+      '@rollup/rollup-linux-riscv64-musl': 4.70.2
+      '@rollup/rollup-linux-s390x-gnu': 4.70.2
+      '@rollup/rollup-linux-x64-gnu': 4.70.2
+      '@rollup/rollup-linux-x64-musl': 4.70.2
+      '@rollup/rollup-openbsd-x64': 4.70.2
+      '@rollup/rollup-openharmony-arm64': 4.70.2
+      '@rollup/rollup-win32-arm64-msvc': 4.70.2
+      '@rollup/rollup-win32-ia32-msvc': 4.70.2
+      '@rollup/rollup-win32-x64-gnu': 4.70.2
+      '@rollup/rollup-win32-x64-msvc': 4.70.2
+      fsevents: 2.3.3
+
   safe-buffer@5.2.1: {}
 
   scheduler@0.28.0: {}
+
+  source-map-js@1.3.0: {}
 
   standardwebhooks@1.3.0:
     dependencies:
@@ -2686,6 +2998,11 @@ snapshots:
       fast-sha256: 1.3.0
 
   style-mod@4.1.5: {}
+
+  tinyglobby@0.2.17:
+    dependencies:
+      fdir: 6.5.0(picomatch@4.0.7)
+      picomatch: 4.0.7
 
   ts-algebra@2.0.0: {}
 
@@ -2696,6 +3013,19 @@ snapshots:
   typescript@5.9.3: {}
 
   undici-types@6.21.0: {}
+
+  vite@7.3.8(@types/node@22.20.5)(yaml@2.8.2):
+    dependencies:
+      esbuild: 0.28.2
+      fdir: 6.5.0(picomatch@4.0.7)
+      picomatch: 4.0.7
+      postcss: 8.5.35
+      rollup: 4.70.2
+      tinyglobby: 0.2.17
+    optionalDependencies:
+      '@types/node': 22.20.5
+      fsevents: 2.3.3
+      yaml: 2.8.2
 
   w3c-keyname@2.2.8: {}
 

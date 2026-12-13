@@ -1,5 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
-import type { EntryTree, EntryOptions } from '@catyugu/mini-harness/cordis';
+import type { EntryTree, EntryOptions } from '@catyugu/mini-harness/cordis-loader';
 import { DomainError } from '@mini-harness/platform/errors';
 
 /** Persistent address in a Profile, not a runtime scope key. */
@@ -69,7 +69,6 @@ export type ProfileEntry = Partial<Omit<EntryOptions, 'id' | 'resources' | 'plac
 };
 
 export interface ProfileConfiguration {
-  detached?: boolean;
   plugins: ProfileEntry[];
 }
 
@@ -89,4 +88,15 @@ export function assertData(value: unknown): void {
   if (Object.hasOwn(value, '__jsExpr'))
     throw new DomainError('invalid_input', 'JavaScript expressions are only allowed in local profile files');
   for (const item of Object.values(value)) assertData(item);
+}
+
+/** Root composition entries with their Loader identities, excluding dynamic scope instances. */
+export function profileEntries(
+  entries: readonly ProfileEntry[],
+  prefix = '',
+): { id: string; declaration: ProfileEntry }[] {
+  return entries.flatMap((declaration) => {
+    const id = prefix + declaration.id;
+    return [{ id, declaration }, ...(declaration.group ? profileEntries(declaration.config, id + '/') : [])];
+  });
 }

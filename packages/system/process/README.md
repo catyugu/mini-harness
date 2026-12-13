@@ -2,7 +2,7 @@
 
 Process owns subprocess and native terminal creation, I/O and termination. Callers supply executable paths, arguments, working directories and environments. [Terminal](../terminal/README.md) interprets commands and owns conversation-level terminal IDs and output limits.
 
-## SDK
+## Exports
 
 Import [`@catyugu/mini-harness/process`](src/index.ts) and inject `harnessProcess`.
 

@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import { homedir } from 'node:os';
 import type { Paths } from './index.ts';
@@ -12,23 +11,9 @@ export function containsPath(root: string, candidate: string) {
 export function getPaths(cwd: string = process.cwd(), env: NodeJS.ProcessEnv = process.env): Paths {
   const project = resolve(cwd);
   const home = resolve(env.MINI_HARNESS_HOME || join(homedir(), '.mini-harness'));
-  const key = createHash('sha256')
-    .update(process.platform === 'win32' ? project.toLowerCase() : project)
-    .digest('hex')
-    .slice(0, 16);
-  return {
-    home,
-    cwd: project,
-    registry: join(home, 'sessions.json'),
-    sessions: join(home, 'sessions', key),
-    pid: join(home, 'server.json'),
-    log: join(home, 'server.log'),
-    plugins: join(home, 'plugins'),
-  };
+  return { home, cwd: project };
 }
 
 export function ensurePaths(paths: Paths) {
-  for (const path of [paths.home, paths.sessions, paths.plugins]) {
-    mkdirSync(path, { recursive: true, mode: 0o700 });
-  }
+  mkdirSync(paths.home, { recursive: true, mode: 0o700 });
 }

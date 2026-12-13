@@ -1,6 +1,6 @@
 # Frontend composition
 
-The Web interface is a separate Cordis graph. Server services publish a bootstrap and change feed; [UI Runtime](../../packages/client/ui-runtime/README.md) loads browser modules and synchronizes remote projections. Browser features declare their dependencies just as server features do. The [Web Profile](../../profiles/web.patch.yml) mounts the Agent browser view on the Agent entry. The same configuration owner serves the Web and Headless Profiles.
+The Web interface is a separate Cordis graph. Server services publish a bootstrap and change feed; the [Web Shell](../../apps/web/index.html) loads browser modules and synchronizes remote projections. Browser features declare their dependencies just as server features do. The [Web Profile](../../profiles/web.patch.yml) mounts the Agent browser view on the Agent entry. The same configuration owner serves the Web and Headless Profiles.
 
 | Layer                                                                             | Owner                                                              |
 | --------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
@@ -31,7 +31,7 @@ See [transport](transport.md), [UI cookbook](../cookbook/adding-a-ui-component.m
 
 ## Client state and localization
 
-`miniSessions.acquire(id, signal)` retains one Session Model shared by consumers of that identity. It owns history, branch, replay, queue, failures and the mutation guard. Selected IDs are separate interaction state, and changing selection releases only that view's claim. Other views and initiated commands may keep the model alive; synchronization ends after their final release without stopping server work. See [Client Conversation](../../packages/client/conversation/README.md) for command and initial-connection ownership.
+`miniSessions.acquire(id, signal)` retains one Session Model shared by consumers of that identity. It owns history, branch, replay, queue, failures and the mutation guard. Selected IDs are separate interaction state, and changing selection releases only that view's claim. Other views and initiated commands may keep the model alive; synchronization ends after their final release without stopping server work. See [Client Conversation](../../packages/conversation/conversation/README.md) for command and initial-connection ownership.
 
 Public Config mirrors have Entry identity and independent lifetime. A ConfigForm adds inherited/override/version/editability metadata to that read-only source, while Profile owns every commit. Locale uses the Home target. Feature dictionaries and bilingual static metadata are resolved by Renderer, so language changes do not recreate settings controls, dialogs or drafts.
 

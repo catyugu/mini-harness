@@ -5,8 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./prepare": "./src/prepare.ts",
-    "./sdk/input": "./src/index.ts"
+    "./prepare": "./src/prepare.ts"
   },
   "dependencies": {
     "@mini-harness/llm": "workspace:*",

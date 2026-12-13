@@ -4,7 +4,7 @@ This standalone TypeScript plugin records progress in the active conversation br
 
 ## Build and activate
 
-Copy this directory into an independent project named `task-notes`. Its [`package.json`](package.json) declares the `@catyugu/mini-harness` peer dependency, entry exports and TypeScript build. Install `@catyugu/mini-harness@alpha` globally as described in the [user guide](../../user/getting-started.md), then install dependencies and compile both entry points.
+Copy this directory into an independent npm project. Install the compatible mini-harness peer and dev dependencies, then run `npm run build`. TypeScript checks the Node and browser sources using the published configuration. Vite uses the published preset and writes the browser ESM, styles, and manifest to `browser/`. The Node entry selects `web.tsx` in that manifest.
 
 ```sh
 npm install
@@ -45,6 +45,6 @@ Disable the plugin to release its tool, routes and browser contributions. Previo
 
 ## Read the implementation
 
-[plugin.ts](plugin.ts) contains the schema, scoped tool factory, prompt contribution, private data/secrets and route examples. [web.ts](web.ts) binds the Entry configuration and registers record/tool renderers. [locale/en.json](locale/en.json) supplies optional catalog metadata through the package export. No private workspace imports are required.
+[plugin.ts](plugin.ts) contains the schema, scoped tool factory, prompt contribution, private data/secrets and route examples. [web.tsx](web.tsx) binds the Entry configuration and registers record/tool renderers. [locale/en.json](locale/en.json) supplies optional catalog metadata through the package export. No private workspace imports are required.
 
-The existing package verification builds this example against the installed SDK, packs it, installs it into a Profile and verifies activation, configuration, execution and removal. See [development](../../development.md) for the `pack:check` command and [SDK packaging](../../plugins.md) when adapting the example.
+The existing package verification builds this example against the installed package, packs it, installs it into a Profile and verifies activation, configuration, execution and removal. See [development](../../development.md) for the `pack:check` command and [plugin packaging](../../plugins.md) when adapting the example.

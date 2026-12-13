@@ -13,7 +13,9 @@
     "./modules": "./src/modules.ts",
     "./paths": "./src/paths.ts",
     "./wait": "./src/wait.ts",
-    "./yaml": "./src/yaml.ts"
+    "./yaml": "./src/yaml.ts",
+    "./config": "./src/config.ts",
+    "./presentation": "./src/presentation.ts"
   },
   "dependencies": {}
 }

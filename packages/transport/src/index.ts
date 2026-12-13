@@ -1,5 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Endpoint, InputOf, OutputOf, ReadonlyData } from './shared/endpoint.ts';
+import type { ProjectionPort } from './projections.ts';
 
 import { DomainError, type ErrorCode } from '@mini-harness/platform/errors';
 
@@ -27,8 +28,20 @@ export class HttpReply {
   ) {}
 }
 
-import type { RouteRequest } from './route-request.ts';
-export type { RouteRequest } from './route-request.ts';
+type ParameterNames<Path extends string> = Path extends `${infer Segment}/${infer Rest}`
+  ? ParameterNames<Segment> | ParameterNames<Rest>
+  : Path extends `:${infer Name}`
+    ? Name
+    : never;
+
+export interface RouteRequest<Path extends string = string> {
+  readonly url: URL;
+  readonly params: Readonly<Record<string extends Path ? string : ParameterNames<Path>, string>>;
+  readonly request: IncomingMessage;
+  readonly response: ServerResponse;
+  readonly signal: AbortSignal;
+  body(max?: number): Promise<unknown>;
+}
 
 export type RouteHandler<Path extends string = string> = (
   request: RouteRequest<Path>,
@@ -60,6 +73,7 @@ export interface RoutePort {
 declare module '@catyugu/mini-harness/cordis' {
   interface Context {
     harnessRoutes: RoutePort;
+    harnessChanges: ProjectionPort;
   }
 }
 

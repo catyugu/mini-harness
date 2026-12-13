@@ -2,11 +2,6 @@
 export interface Paths {
   home: string;
   cwd: string;
-  registry: string;
-  sessions: string;
-  pid: string;
-  log: string;
-  plugins: string;
 }
 
 declare module '@catyugu/mini-harness/cordis' {

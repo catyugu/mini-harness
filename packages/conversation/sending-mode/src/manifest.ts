@@ -1,5 +1,5 @@
 import { ConfigSchema } from './index.ts';
-import { defineConfig } from '@mini-harness/plugin-api/configuration';
+import { defineConfig } from '@mini-harness/platform/config';
 import { type MessageMode } from '@mini-harness/conversation/stream';
 import type { Context } from '@catyugu/mini-harness/cordis';
 
@@ -11,3 +11,10 @@ export function apply(ctx: Context) {
     return config.messageMode;
   });
 }
+
+export const metadata = {
+  browser: {
+    manifest: '@catyugu/mini-harness/web-app/manifest',
+    entry: '@catyugu/mini-harness/client-sending-mode/frontend/web',
+  },
+};

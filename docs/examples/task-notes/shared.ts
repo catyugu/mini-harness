@@ -1,5 +1,5 @@
-import { endpoint, Type } from '@catyugu/mini-harness/endpoint';
-import { publicConfigSchema } from '@catyugu/mini-harness/config-schema';
+import { endpoint, Type } from '@catyugu/mini-harness/transport/endpoint';
+import { publicConfigSchema } from '@catyugu/mini-harness/platform/config';
 export const ConfigSchema = publicConfigSchema(
   Type.Object(
     { label: Type.String({ minLength: 1, pattern: '\\S', default: 'Task progress' }) },

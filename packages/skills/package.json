@@ -5,11 +5,10 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./plugin/skills": "./src/server/setup.ts",
-    "./plugin/skills-web": "./src/server/web.ts",
     "./locale/en.json": "./locale/en.json",
     "./locale/zh.json": "./locale/zh.json",
-    "./sdk/skills": "./src/index.ts"
+    "./setup": "./src/server/setup.ts",
+    "./web": "./src/server/web.ts"
   },
   "dependencies": {
     "@mini-harness/conversation": "workspace:*",

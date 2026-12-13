@@ -4,17 +4,15 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./plugin/terminal": "./src/manifest.ts",
-    "./plugin/terminal-web": "./src/server/web.ts",
     "./locale/en.json": "./locale/en.json",
     ".": "./src/index.ts",
     "./locale/zh.json": "./locale/zh.json",
-    "./sdk/terminal": "./src/index.ts"
+    "./setup": "./src/manifest.ts",
+    "./web": "./src/server/web.ts"
   },
   "dependencies": {
     "@mini-harness/approval": "workspace:*",
     "@mini-harness/platform": "workspace:*",
-    "@mini-harness/plugin-api": "workspace:*",
     "@mini-harness/process": "workspace:*",
     "@mini-harness/tool-policy": "workspace:*",
     "@mini-harness/tools": "workspace:*",

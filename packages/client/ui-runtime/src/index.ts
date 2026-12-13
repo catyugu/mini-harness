@@ -1,3 +1,5 @@
+import type { Observable } from './browser/observable.ts';
+
 /** Feature-owned live projections subscribe without coupling the browser boot to their data. */
 export interface BrowserProjection {
   sync(revision: number, reconnect: boolean, id?: string): Promise<void> | void;
@@ -11,6 +13,13 @@ export interface BrowserProjectionPort {
 declare module '@catyugu/mini-harness/cordis' {
   interface Context {
     miniProjections: BrowserProjectionPort;
+    miniBrowserProfile: {
+      refresh(): Promise<void>;
+      readonly failures: Observable<ReadonlyMap<string, string>>;
+    };
+  }
+  interface Events {
+    'browser/error'(error: Error): void;
   }
 }
 

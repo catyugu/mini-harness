@@ -1,4 +1,4 @@
-import type { LocalizedText } from '@mini-harness/plugin-api/descriptor';
+import type { LocalizedText } from '@mini-harness/platform/presentation';
 
 export interface RightTab<T> {
   owner: string;

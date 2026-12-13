@@ -1,16 +1,16 @@
 import { scopeComposition } from '../test/support/profile.ts';
 import assert from 'node:assert/strict';
 import ts from 'typescript';
-import { moduleReferences } from './module-references.ts';
+import { moduleReferences } from '@mini-harness/build/assembly';
 import { execFile as exec } from 'node:child_process';
-import { access, cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { access, cp, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { parse, stringify } from 'yaml';
-import type { ProfileEntry } from '@mini-harness/plugin-api/configuration';
+import type { ProfileEntry } from '@mini-harness/cordis-include/profile';
 import type { PluginMetadata } from '@mini-harness/plugins';
 import { parseNpmPackResult } from './npm-pack.ts';
 import { readEventsUntil, toolRecords } from '../test/support/runs.ts';
@@ -38,6 +38,20 @@ await access(npmPath);
 const npm = (args: string[], options = {}) =>
   execFile(process.execPath, [npmPath, ...args], { timeout: 120000, ...options });
 
+async function bundleClient(directory: string, entryPoints: string[], outDir = 'browser') {
+  const entries = Object.fromEntries(entryPoints.map((file) => [file.replace(/\.tsx$/, ''), './' + file]));
+  const config =
+    'import { browserLibrary } from "@catyugu/mini-harness/build";\n' +
+    'const config = browserLibrary(' +
+    JSON.stringify(entries) +
+    ', (id) => !id.startsWith(".") && !id.startsWith("/") && !/^[A-Za-z]:/.test(id));\n' +
+    'export default { ...config, build: { ...config.build, outDir: ' +
+    JSON.stringify(outDir) +
+    ' } };\n';
+  await writeFile(join(directory, 'vite.config.mjs'), config);
+  await execFile(process.execPath, [resolve('node_modules/vite/bin/vite.js'), 'build'], { cwd: directory });
+}
+
 async function availablePort() {
   const listener = createServer();
   await new Promise<void>((done) => listener.listen(0, '127.0.0.1', done));
@@ -52,7 +66,7 @@ async function checkPackage() {
   const mock = await createMockProvider(({ messages }) => {
     const prompt = messages.at(-1)?.content;
     if (prompt === 'Pack smoke test')
-      return { tool: 'save_task_note', args: { note: 'Installed SDK recorded progress' } };
+      return { tool: 'save_task_note', args: { note: 'Installed plugin recorded progress' } };
     if (prompt === terminalPrompt) return { tool: 'terminal_open', args: {} };
     if (prompt?.startsWith(terminalReadPrompt))
       return {
@@ -69,10 +83,15 @@ async function checkPackage() {
   const plugin = join(installed, 'task-notes');
   let started = false;
   const cliWithHome = (home: string, ...args: string[]) =>
-    npm(['exec', '--offline', '--', 'mini-harness', ...args], {
-      cwd: installed,
-      env: { ...process.env, MINI_HARNESS_HOME: home },
-    });
+    execFile(
+      process.execPath,
+      [join(installed, 'node_modules/@catyugu/mini-harness/bin/mini-harness.js'), ...args],
+      {
+        cwd: installed,
+        env: { ...process.env, MINI_HARNESS_HOME: home },
+        timeout: 120000,
+      },
+    );
   const cli = (...args: string[]) => cliWithHome(paths.home, ...args);
   try {
     const packed = await npm(['pack', '--json', '--pack-destination', work], { cwd: resolve('dist') });
@@ -89,10 +108,10 @@ async function checkPackage() {
       'profiles/headless.patch.yml',
       'profiles/defaults/web.yml',
       'profiles/defaults/headless.yml',
-      'browser-assets.json',
-      'vendor/react/react.LICENSE',
-      'vendor/react/react-dom.LICENSE',
-      'vendor/react/scheduler.LICENSE',
+      'apps/web/libraries/manifest.json',
+      'browser-licenses/react.LICENSE',
+      'browser-licenses/react-dom.LICENSE',
+      'browser-licenses/scheduler.LICENSE',
       'vendor/cordis/LICENSE',
       'vendor/cordis-loader/LICENSE',
       'vendor/cordis-include/LICENSE',
@@ -100,31 +119,24 @@ async function checkPackage() {
       'vendor/cordis/src/index.js',
       'vendor/cordis-loader/src/index.js',
       'vendor/cordis-include/src/index.js',
-      'vendor/cordis-runtime/src/index.js',
       'vendor/cosmokit/src/index.js',
     ])
       assert.ok(
         files.some((file) => file.path === path),
         'Missing vendored framework file: ' + path,
       );
-    for (const asset of [
-      'vendor/browser/katex.js',
-      'vendor/browser/katex.LICENSE',
-      'vendor/browser/marked.LICENSE',
-      'vendor/katex/dist/katex.min.css',
-      'vendor/katex/dist/fonts/KaTeX_Main-Regular.woff2',
-      'vendor/katex/dist/KaTeX-fonts.OFL',
-    ])
+    for (const asset of ['katex.LICENSE', 'marked.LICENSE', 'KaTeX-fonts.OFL']) {
       assert.ok(
-        files.some((file) => file.path === asset),
-        'Missing browser dependency asset: ' + asset,
+        files.some((file) => file.path === 'browser-licenses/' + asset),
+        asset,
       );
+    }
     assert.ok(
-      files.every(({ path }) => !/\/fonts\/KaTeX_.*\.(?:woff|ttf)$/.test(path)),
-      'Only WOFF2 KaTeX fonts should be shipped',
+      files.every(({ path }) => !/\/KaTeX_.*\.(?:woff|ttf)$/.test(path)),
+      'KaTeX ships the supported WOFF2 fonts',
     );
     assert.equal(
-      files.filter(({ path }) => path.endsWith('/fonts/KaTeX_Main-Regular.woff2')).length,
+      files.filter(({ path }) => /\/KaTeX_Main-Regular-[^/]+\.woff2$/.test(path)).length,
       1,
       'KaTeX fonts should be shipped once',
     );
@@ -138,6 +150,9 @@ async function checkPackage() {
       ),
       'Published package must exclude private manifests and test artifacts',
     );
+    const publicFiles = files.filter(({ path }) => /^apps\/web\/(?:shell|libraries)\//.test(path));
+    assert.ok(publicFiles.length);
+    assert.ok(publicFiles.every(({ path }) => !/\.(?:ts|tsx|map)$/.test(path)));
     await mkdir(installed);
     const tarball = 'file:../' + filename;
     const { version: nodeTypes } = JSON.parse(
@@ -173,16 +188,17 @@ async function checkPackage() {
     );
     for (const section of ['dependencies', 'optionalDependencies', 'peerDependencies'])
       assert.doesNotMatch(JSON.stringify(manifest[section] ?? {}), /@mini-harness\/|workspace:\*/);
-    const publicExports: Record<string, string | { types: string; default: string }> = manifest.exports;
+    const publicExports: Record<string, string | Record<string, string>> = manifest.exports;
     assert.equal(publicExports['./profiles/*'], './profiles/*');
     assert.equal(manifest.bin['mini-harness'], './bin/mini-harness.js');
     assert.equal(manifest.private, undefined);
+    for (const tool of ['vite', 'typescript']) assert.equal(manifest.dependencies[tool], undefined);
     for (const directory of ['devDependencies', 'scripts', 'packageManager']) {
       assert.equal(manifest[directory], undefined, 'Published manifest includes ' + directory);
     }
     for (const [specifier, target] of Object.entries(publicExports)) {
       if (specifier === './profiles/*') continue;
-      for (const path of typeof target === 'string' ? [target] : [target.types, target.default]) {
+      for (const path of typeof target === 'string' ? [target] : Object.values(target)) {
         assert.ok(
           files.some((file) => file.path === path.slice(2)),
           'Missing public export: ' + path,
@@ -199,11 +215,11 @@ async function checkPackage() {
         );
     }
     await writeFile(
-      join(installed, 'sdk-types.mts'),
+      join(installed, 'plugin-types.mts'),
       `
       import type { Context, Plugin } from '@catyugu/mini-harness/cordis';
       import { createScopeKey } from '@catyugu/mini-harness/scopes';
-      import type { ProfileScopes } from '@catyugu/mini-harness/configuration';
+      import type { ProfileScopes } from '@catyugu/mini-harness/scopes';
       import type { Sessions } from '@catyugu/mini-harness/sessions';
       import type { UpgradeHandler } from '@catyugu/mini-harness/transport';
       import type { ProcessPort } from '@catyugu/mini-harness/process';
@@ -304,10 +320,32 @@ async function checkPackage() {
     );
     const tsc = resolve('node_modules/typescript/bin/tsc');
     const persistence = 'memory-session-persistence';
+    const persistenceReader = 'persistence-reader';
     const provider = await readFile(resolve('test/support/session-persistence.ts'), 'utf8');
     await writeFile(
       join(installed, persistence + '.ts'),
       provider.replace('@mini-harness/sessions/persistence', '@catyugu/mini-harness/sessions/persistence'),
+    );
+    await writeFile(
+      join(installed, persistenceReader + '.ts'),
+      `
+      import type { Context } from '@catyugu/mini-harness/cordis';
+      import type { SessionPersistence } from '@catyugu/mini-harness/sessions/persistence';
+      import type { RoutePort } from '@catyugu/mini-harness/transport';
+      import { endpoint, Type } from '@catyugu/mini-harness/transport/endpoint';
+
+      export const inject = ['harnessSessionPersistence', 'harnessRoutes'];
+      export function apply(ctx: Context) {
+        const persistence: SessionPersistence = ctx.harnessSessionPersistence;
+        const routes: RoutePort = ctx.harnessRoutes;
+        routes.register(endpoint({
+          method: 'GET',
+          path: '/api/extensions/persistence-catalog',
+          input: Type.Object({}),
+          output: Type.Array(Type.String()),
+        }), () => persistence.loadCatalog().sessions.map(({ id }) => id));
+      }
+      `,
     );
     await execFile(
       process.execPath,
@@ -319,8 +357,9 @@ async function checkPackage() {
         'ES2022',
         '--module',
         'NodeNext',
-        'sdk-types.mts',
+        'plugin-types.mts',
         persistence + '.ts',
+        persistenceReader + '.ts',
       ],
       { cwd: installed },
     );
@@ -328,7 +367,8 @@ async function checkPackage() {
     assert.equal((await cli('--version')).stdout.trim(), manifest.version);
     await cp(resolve('docs/examples/task-notes'), plugin, { recursive: true });
     await execFile(process.execPath, [tsc, '-p', 'tsconfig.json'], { cwd: plugin });
-    const examples = join(installed, 'sdk-examples');
+    await bundleClient(plugin, ['web.tsx']);
+    const examples = join(installed, 'plugin-examples');
     await mkdir(examples);
     const runtimeExamples = ['browser-panel', 'run-strategy', 'model-provider', 'workbench'];
     for (const example of [
@@ -360,19 +400,25 @@ async function checkPackage() {
       const directory = join(examples, id);
       let exports: string | Record<string, string> = './plugin.js';
       if (id === 'model-provider') exports = { '.': './plugin.js', './transport': './transport.js' };
-      else if (id === 'workbench') exports = { './client': './web.js' };
-      else if (id === 'browser-panel' || id === 'conversation-policy')
-        exports = { '.': './plugin.js', './client': './web.js' };
+      else if (id === 'workbench') exports = { './client': './browser/manifest.json' };
+      else if (id === 'browser-panel')
+        exports = { '.': './plugin.js', './client': './web-output/manifest.json' };
+      else if (id === 'conversation-policy')
+        exports = { '.': './plugin.js', './client': './browser/manifest.json' };
       await writeFile(
         join(directory, 'package.json'),
         JSON.stringify({
-          name: 'mini-harness-sdk-' + id,
+          name: 'mini-harness-example-' + id,
           version: '1.0.0',
           type: 'module',
           exports,
           peerDependencies: { [name]: '^' + manifest.version },
         }),
       );
+      if (id === 'browser-panel')
+        await bundleClient(directory, ['web.tsx', 'web/composer.tsx'], 'web-output');
+      else if (typeof exports === 'object' && './client' in exports)
+        await bundleClient(directory, ['web.tsx']);
       const packed = parseNpmPackResult(
         (await npm(['pack', '--json', '--pack-destination', work], { cwd: directory })).stdout,
       );
@@ -385,12 +431,12 @@ async function checkPackage() {
     const webDump: ProfileEntry[] = parse(
       (await cli('web', '--from-default-profile', 'web', '--dump-config')).stdout,
     );
-    assert.ok(webDump.some(({ name }) => name === '@catyugu/mini-harness/plugins/web-server'));
+    assert.ok(webDump.some(({ name }) => name === '@catyugu/mini-harness/web-app'));
     const headlessDump: ProfileEntry[] = parse(
       (await cli('headless', '--from-default-profile', 'headless', '--dump-config')).stdout,
     );
-    assert.ok(headlessDump.some(({ name }) => name === '@catyugu/mini-harness/plugins/headless'));
-    assert.ok(headlessDump.some(({ name }) => name === '@catyugu/mini-harness/plugins/conversation-runtime'));
+    assert.ok(headlessDump.some(({ name }) => name === '@catyugu/mini-harness/headless'));
+    assert.ok(headlessDump.some(({ name }) => name === '@catyugu/mini-harness/conversation/runtime'));
     assert.ok(headlessDump.every(({ id }) => id !== 'core:web-server'));
     const headlessHome = join(work, 'headless-home');
     await mkdir(headlessHome, { mode: 0o700 });
@@ -403,7 +449,7 @@ async function checkPackage() {
           insert: [
             {
               id: 'provider-local-mock',
-              name: '@catyugu/mini-harness/plugins/model-provider',
+              name: '@catyugu/mini-harness/models/model-provider',
               config: modelConfig,
             },
           ],
@@ -423,6 +469,7 @@ async function checkPackage() {
       'Installed headless smoke test',
     );
     assert.match(headless.stdout, /Mock response/);
+
     const pluginPack = parseNpmPackResult(
       (await npm(['pack', '--json', '--pack-destination', work], { cwd: plugin })).stdout,
     );
@@ -433,27 +480,37 @@ async function checkPackage() {
       'add',
       join(work, pluginPack.filename),
       ...additional.map(({ filename }) => join(work, filename)),
-      '--legacy-peer-deps',
       '--no-audit',
       '--no-fund',
     );
     const profileDirectory = join(paths.home, 'profiles', 'web');
-    await cp(join(installed, persistence + '.js'), join(profileDirectory, persistence + '.js'));
+    for (const id of [persistence, persistenceReader])
+      await cp(join(installed, id + '.js'), join(profileDirectory, id + '.js'));
     const profileManifest = JSON.parse(await readFile(join(profileDirectory, 'package.json'), 'utf8'));
     assert.ok(profileManifest.dependencies[pluginPack.name]);
+    assert.equal(await realpath(join(profileDirectory, 'node_modules', name)), await realpath(published));
+    assert.equal(await realpath(join(paths.home, 'node_modules', name)), await realpath(published));
     await access(join(profileDirectory, 'node_modules', pluginPack.name, 'plugin.js'));
     const profileFile = join(profileDirectory, 'cordis.patch.yml');
     await writeFile(
       profileFile,
       stringify([
         ...fixturePatches,
-        { id: 'session-fs', disabled: true },
         {
           insert: [
-            { id: persistence, name: './' + persistence + '.js' },
+            { id: persistence, name: './' + persistence + '.js', disabled: true },
+            { id: persistenceReader, name: './' + persistenceReader + '.js' },
             { id: 'task-notes', name: pluginPack.name },
             ...additional.map(({ id, name }) => {
               if (id === 'browser-panel') return { id, name, config: { replaceComposer: true } };
+              if (id === 'workbench') {
+                return {
+                  id,
+                  name: '@catyugu/mini-harness/web-app/frontend',
+                  disabled: true,
+                  config: { manifest: name + '/client', entry: 'web.tsx' },
+                };
+              }
               return { id, name, disabled: true };
             }),
           ],
@@ -461,7 +518,7 @@ async function checkPackage() {
       ]),
     );
     const port = await availablePort();
-    const launch = await cli('--detached', '--cwd', paths.cwd, '--port', String(port));
+    const launch = await cli('--cwd', paths.cwd, '--detached', '--port', String(port));
     assert.match(launch.stdout, /started independently/);
     started = true;
     const origin = 'http://127.0.0.1:' + port;
@@ -471,6 +528,26 @@ async function checkPackage() {
     const get = (path: string) => fetch(origin + path, { headers });
     const write = (path: string, method: string, body: unknown) =>
       fetch(origin + path, { method, headers, body: JSON.stringify(body) });
+    const configure = async (patch: unknown) => {
+      const response = await write('/api/settings', 'PATCH', { patches: patch });
+      assert.equal(response.status, 200, await response.text());
+    };
+    const persistenceCatalog = '/api/extensions/persistence-catalog';
+    const catalogIds = async () => {
+      const response = await get(persistenceCatalog);
+      assert.equal(response.status, 200);
+      return response.json();
+    };
+    const filesystemSession = await write('/api/sessions', 'POST', {});
+    assert.equal(filesystemSession.status, 201);
+    const { id: filesystemId } = await filesystemSession.json();
+    assert.deepEqual(await catalogIds(), [filesystemId]);
+    await configure([
+      { id: 'session-fs', disabled: true },
+      { id: persistence, disabled: false },
+    ]);
+    assert.deepEqual(await catalogIds(), []);
+    assert.deepEqual(await (await get('/api/sessions')).json(), []);
     const catalog: PluginMetadata[] = await (await get('/api/plugins')).json();
     assert.equal(catalog.find(({ id }) => id === 'task-notes')?.title, 'Task notes');
     const builtins = catalog.filter(({ external }) => !external);
@@ -530,7 +607,17 @@ async function checkPackage() {
     const panel = bootstrap.ui.find(({ id }) => id === 'browser-panel');
     assert.ok(panel?.browser);
     assert.equal((await get('/')).status, 200);
-    assert.equal((await get(new URL('web/composer.js', origin + panel.browser).pathname)).status, 200);
+    const panelStylesheet = panel.styles?.[0];
+    assert.ok(panelStylesheet);
+    assert.equal((await get(panelStylesheet)).status, 200);
+    const bundledPanel = await (await get(panel.browser)).text();
+    const chunks = moduleReferences(ts.createSourceFile('panel.js', bundledPanel, ts.ScriptTarget.Latest))
+      .map(({ literal }) => literal.text)
+      .filter((specifier) => specifier.startsWith('./') && specifier.endsWith('.js'));
+    assert.ok(chunks.length);
+    for (const chunk of chunks) {
+      assert.equal((await get(new URL(chunk, origin + panel.browser).pathname)).status, 200, chunk);
+    }
 
     const runIn = async (
       sessionId: string,
@@ -560,6 +647,11 @@ async function checkPackage() {
       return JSON.stringify(events);
     };
     const { id: sessionId } = await (await write('/api/sessions', 'POST', {})).json();
+    assert.deepEqual(await catalogIds(), [sessionId]);
+    await configure([{ id: persistenceReader, disabled: true }]);
+    assert.equal((await get(persistenceCatalog)).status, 404);
+    await configure([{ id: persistenceReader, disabled: false }]);
+    assert.deepEqual(await catalogIds(), [sessionId]);
     assert.match(await runIn(sessionId, { message: 'Pack smoke test' }), /Mock response/);
     const conversation: {
       timeline: import('@mini-harness/conversation/stream').RunHistoryEntry[];
@@ -570,7 +662,7 @@ async function checkPackage() {
           ? [{ title: entry.title, content: entry.content }]
           : [],
       ),
-      [{ title: 'Progress update', content: 'Installed SDK recorded progress' }],
+      [{ title: 'Progress update', content: 'Installed plugin recorded progress' }],
     );
     const followUp = await write('/api/extensions/task-notes/follow-up', 'POST', {
       parentId: sessionId,
@@ -583,10 +675,6 @@ async function checkPackage() {
 
     const { id: scopedId } = await (await write('/api/sessions', 'POST', {})).json();
     const scope = 'session:' + scopedId;
-    const configure = async (patch: unknown) => {
-      const response = await write('/api/settings', 'PATCH', { patches: patch });
-      assert.equal(response.status, 200, await response.text());
-    };
     assert.equal(
       (await write('/api/sessions/' + scopedId + '/approval-mode', 'PATCH', { mode: 'automatic' })).status,
       200,
@@ -611,7 +699,7 @@ async function checkPackage() {
       scopeComposition({
         [scope]: {
           isolate: { harnessRunExecution: true },
-          config: [{ id: 'scoped-run-strategy', name: 'mini-harness-sdk-run-strategy' }],
+          config: [{ id: 'scoped-run-strategy', name: 'mini-harness-example-run-strategy' }],
         },
       }),
     ]);
@@ -623,7 +711,7 @@ async function checkPackage() {
       scopeComposition({
         [scope]: {
           isolate: {},
-          config: [{ id: 'model-transport', name: 'mini-harness-sdk-model-provider/transport' }],
+          config: [{ id: 'model-transport', name: 'mini-harness-example-model-provider/transport' }],
         },
       }),
     ]);
@@ -643,9 +731,15 @@ async function checkPackage() {
       );
       try {
         const page = await browser.newPage();
+        page.on('pageerror', (error) => console.error(error.message));
+        page.on('console', (message) => {
+          if (message.type() === 'error' || message.type() === 'warning') console.error(message.text());
+        });
         await page.goto(origin + '/#token=' + token);
         const replacement = page.getByRole('textbox', { name: 'Replacement message' });
-        await expect(replacement).toBeVisible();
+        await expect(replacement).toBeVisible({ timeout: 15000 });
+        const panelStyle = page.locator('link[href="' + panelStylesheet + '"]');
+        await expect(panelStyle).toHaveCount(1);
         await replacement.fill(mathPrompt);
         await page.getByRole('button', { name: 'Send replacement message' }).click();
         await expect(page.locator('math mfrac')).toHaveText('12');
@@ -656,6 +750,14 @@ async function checkPackage() {
             ),
           )
           .toBe(true);
+        await configure([{ id: 'browser-panel', disabled: true }]);
+        await expect(replacement).toHaveCount(0);
+        await expect(panelStyle).toHaveCount(0);
+        assert.equal((await get(panel.browser)).status, 404);
+        await configure([{ id: 'browser-panel', disabled: false }]);
+        await expect(replacement).toBeVisible({ timeout: 15000 });
+        await expect(panelStyle).toHaveCount(1);
+        assert.equal((await get(panel.browser)).status, 200);
         await replacement.fill('Preserve this draft');
         // Acquire the replacement root before unloading the current layout: module activation is async.
         await configure([{ id: 'workbench', disabled: false }]);
@@ -666,6 +768,8 @@ async function checkPackage() {
           { id: 'layout', disabled: true },
         ]);
         await expect(page.getByRole('heading', { name: 'Example workbench' })).toBeVisible();
+        await expect(panelStyle).toHaveCount(0);
+        assert.equal((await get(panel.browser)).status, 404);
         const workbench = page.getByRole('textbox', { name: 'Workbench input' });
         await expect(workbench).toHaveValue('Preserve this draft');
         await page.getByRole('button', { name: 'Send', exact: true }).click();
@@ -673,9 +777,13 @@ async function checkPackage() {
       } finally {
         await browser.close();
       }
-      assert.equal((await get(panel.browser)).status, 404);
     }
-    await assert.rejects(access(paths.registry), { code: 'ENOENT' });
+    assert.deepEqual(
+      JSON.parse(await readFile(join(paths.home, 'sessions.json'), 'utf8')).sessions.map(
+        ({ id }: { id: string }) => id,
+      ),
+      [filesystemId],
+    );
     assert.match((await cli('status')).stdout, /is running/);
     assert.match((await cli('stop')).stdout, /stopped/);
     started = false;
@@ -686,7 +794,6 @@ async function checkPackage() {
       'remove',
       pluginPack.name,
       ...additional.map(({ name }) => name),
-      '--legacy-peer-deps',
       '--no-audit',
       '--no-fund',
     );

@@ -32,7 +32,7 @@ Writes prepare and sync a temporary file, recheck the destination, then publish 
 
 ## Activation and extension
 
-The base Profile activates `@catyugu/mini-harness/plugins/file-access` as `file-access`. The shipped provider has no Config schema and owns no workspace registry. Other providers implement only the underlying operations in `FileAccessPort`, not the directory view, and replace `harnessFileAccess` through native [scoped composition](../../../docs/scoped-providers.md). Consumers should resolve the service in the request's prepared scope.
+The base Profile activates `@catyugu/mini-harness/file-access/setup` as `file-access`. The shipped provider has no Config schema and owns no workspace registry. Other providers implement only the underlying operations in `FileAccessPort`, not the directory view, and replace `harnessFileAccess` through native [scoped composition](../../../docs/scoped-providers.md). Consumers should resolve the service in the request's prepared scope.
 
 [Files](../files/README.md), [File Preview](../file-preview/README.md) and [Git Diff](../../git-diff/README.md) apply their own content policy and presentation. The current Workspace provider's `harnessWorkspaces.files` method selects the scoped File Access provider.
 

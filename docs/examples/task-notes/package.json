@@ -4,18 +4,25 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "tsc -p tsconfig.json"
+    "build": "tsc -p tsconfig.json && vite build"
   },
   "peerDependencies": {
     "@catyugu/mini-harness": "^0.1.0-alpha.1"
   },
   "devDependencies": {
     "@types/node": "^22.15.0",
-    "typescript": "~5.9.3"
+    "typescript": "~5.9.3",
+    "vite": "7.3.8"
   },
   "exports": {
     ".": "./plugin.js",
-    "./client": "./web.js",
+    "./client": "./browser/manifest.json",
     "./locale/en.json": "./locale/en.json"
-  }
+  },
+  "files": [
+    "plugin.js",
+    "shared.js",
+    "browser/",
+    "locale/"
+  ]
 }

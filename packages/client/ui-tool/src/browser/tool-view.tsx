@@ -4,7 +4,7 @@ import type { PropsLocale } from '@mini-harness/ui-slots';
 import { imageMimeType } from '@mini-harness/input';
 import css from './style.module.css';
 import type { ToolDisplay } from '@mini-harness/conversation/tool-record';
-import type { RecordViewProps } from '@mini-harness/client-conversation';
+import type { RecordViewProps } from '@mini-harness/conversation/client';
 
 export type ToolView = ToolDisplay & { streams?: Readonly<Record<string, string>> };
 

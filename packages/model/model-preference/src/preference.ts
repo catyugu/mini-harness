@@ -1,6 +1,6 @@
 import type { Plugin } from '@catyugu/mini-harness/cordis';
 import type { StandardSchemaV1 } from '@standard-schema/spec';
-import { entryAddress } from '@mini-harness/plugin-api/entry-address';
+import { entryAddress } from '@mini-harness/scopes';
 import type { DeliveredInput } from '@mini-harness/input';
 import type { ModelChoice } from '@mini-harness/llm';
 

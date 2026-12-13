@@ -1,11 +1,38 @@
+import { build, mergeConfig } from 'vite';
+import { browserLibrary } from '@mini-harness/build';
 import { expectPresent } from '../support/required.ts';
-import { expect } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import type { ReactNode } from 'react';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { checkpointFixture } from '../support/mock-provider.ts';
 import { join } from 'node:path';
 import { addWebProfileEntries, browserTest as test, openApp } from '../support/browser.ts';
-import { installClientFixture, writePlugin } from '../support/plugin-fixture.ts';
+import { writeClientFixture, installClientFixture, writePlugin } from '../support/plugin-fixture.ts';
+
+async function serveRendererFixture(page: Page, origin: string) {
+  const output = await build(
+    mergeConfig(
+      browserLibrary({ slot: './packages/client/ui-renderer/src/browser/slot.tsx' }, [
+        'react',
+        'react/jsx-runtime',
+        'react-dom',
+        'react-dom/client',
+      ]),
+      { configFile: false, build: { write: false, manifest: false } },
+    ),
+  );
+  if (!('output' in output)) throw new Error('Expected renderer fixture output');
+  const renderer = output.output.find((chunk) => chunk.type === 'chunk' && chunk.isEntry);
+  if (!renderer || renderer.type !== 'chunk') throw new Error('Missing renderer fixture');
+  const route = origin + '/renderer-fixture.js';
+  await page.route(route, (request) =>
+    request.fulfill({
+      contentType: 'text/javascript',
+      body: renderer.code,
+    }),
+  );
+  return route;
+}
 
 interface BindingProbe {
   record: { injected: number; aborted: number };
@@ -99,7 +126,7 @@ test('renders and freezes Markdown blocks across streamed chunks', async ({ page
     const disposed = target.childElementCount === 0;
     target.remove();
     return { preview, finalizedStream, afterReset, localized, finalized, disposed };
-  }, '/packages/client/ui-primitives/src/browser/markdown-text.js');
+  }, '@catyugu/mini-harness/ui-primitives');
   expect(result).toEqual({
     preview: {
       heading: 'Heading',
@@ -507,9 +534,9 @@ test('composes registered views, subscribes committed sources and isolates occur
       };
     },
     {
-      resources: '/packages/client/ui-runtime/src/browser/resource.js',
-      slots: '/packages/client/ui-renderer/src/browser/slot.js',
-      registry: '/packages/client/ui-slots/src/browser/registry.js',
+      resources: '@catyugu/mini-harness/ui-runtime',
+      slots: await serveRendererFixture(page, host.url),
+      registry: '@catyugu/mini-harness/ui-slots',
     },
   );
   expect(result).toEqual({
@@ -835,8 +862,8 @@ test('inherits explicit scopes and five shares without cross-session state or su
       };
     },
     {
-      slotUrl: '/packages/client/ui-renderer/src/browser/slot.js',
-      registryUrl: '/packages/client/ui-slots/src/browser/registry.js',
+      slotUrl: await serveRendererFixture(page, host.url),
+      registryUrl: '@catyugu/mini-harness/ui-slots',
     },
   );
   expect(result).toEqual({
@@ -885,7 +912,6 @@ test('keeps record and message-footer occurrences across History re-renders', as
       const folder = writePlugin(
         paths.plugins,
         'binding-probe',
-        {},
         `
         import { existsSync } from 'node:fs';
         import { setTimeout } from 'node:timers/promises';
@@ -913,8 +939,8 @@ test('keeps record and message-footer occurrences across History re-renders', as
         };
         `,
       );
-      writeFileSync(
-        join(folder, 'web.js'),
+      writeClientFixture(
+        folder,
         `
         import { useEffect, useState } from 'react';
         import { jsx } from 'react/jsx-runtime';
@@ -1041,7 +1067,6 @@ Below display math`,
       const folder = writePlugin(
         paths.plugins,
         'bad-renderer',
-        {},
         `
     export const inject = ["harnessSessions"];
     export const apply = (ctx) => {
@@ -1053,8 +1078,8 @@ Below display math`,
         };
     `,
       );
-      writeFileSync(
-        join(folder, 'web.js'),
+      writeClientFixture(
+        folder,
         `
     import { useEffect, useState } from "react";
     import { ToolCard } from '@catyugu/mini-harness/ui-tool';
@@ -1283,7 +1308,6 @@ test('keeps process cards open when parallel tools finish out of order', async (
       writePlugin(
         paths.plugins,
         'parallel-probes',
-        {},
         `
         import { existsSync } from 'node:fs';
         import { join } from 'node:path';

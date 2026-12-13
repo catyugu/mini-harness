@@ -1,15 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { Context, Fiber, FiberState, type Plugin } from '@catyugu/mini-harness/cordis';
 import {
-  Context,
   EntryTree,
   EntryUpdateError,
-  Fiber,
-  FiberState,
   pluginModule,
   type EntryOptions,
-  type Plugin,
-} from '@catyugu/mini-harness/cordis';
+} from '@catyugu/mini-harness/cordis-loader';
 
 declare module '@catyugu/mini-harness/cordis' {
   interface Context {

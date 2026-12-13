@@ -35,7 +35,7 @@ The caller supplies the request and its tool schemas; the executor delivers tool
 
 ## Prompt capability
 
-[`@catyugu/mini-harness/agent/prompt`](../prompt/src/index.ts) declares `harnessPrompt`. Register named sections in an activation-owned effect. Selection uses the nearest scope, then the highest priority for the same section ID; equal winning priorities conflict. Selected sections render by ascending order and then ID. The caller supplies the fields required by each section, and rendering runs under the section provider's Fiber and the request signal.
+[`@catyugu/mini-harness/prompt`](../prompt/src/index.ts) declares `harnessPrompt`. Register named sections in an activation-owned effect. Selection uses the nearest scope, then the highest priority for the same section ID; equal winning priorities conflict. Selected sections render by ascending order and then ID. The caller supplies the fields required by each section, and rendering runs under the section provider's Fiber and the request signal.
 
 ## Configuration, lifetime and failures
 

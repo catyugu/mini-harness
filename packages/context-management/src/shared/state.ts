@@ -1,5 +1,5 @@
 import { Type, type Static } from 'typebox';
-import { publicConfigSchema } from '@mini-harness/plugin-api/config-schema';
+import { publicConfigSchema } from '@mini-harness/platform/config';
 import type { ContextStateSchema } from './endpoints.ts';
 
 export type ContextSettings = Static<typeof ConfigSchema>;

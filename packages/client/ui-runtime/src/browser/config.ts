@@ -1,7 +1,7 @@
 import type { Context } from '@catyugu/mini-harness/cordis';
 import { Type, type Static, type TObject } from 'typebox';
 import { Check } from 'typebox/value';
-import { pluginEntryFiber } from '@mini-harness/plugin-api/plugin-configuration';
+import { pluginEntryFiber } from '@catyugu/mini-harness/cordis-loader';
 import type { PublicPluginConfig } from '@mini-harness/transport/client-bootstrap';
 import type { ConfigSnapshot, ConfigTarget } from '@mini-harness/transport/configuration';
 import { readConfig, writeConfig, restoreConfig } from '@mini-harness/transport/configuration';

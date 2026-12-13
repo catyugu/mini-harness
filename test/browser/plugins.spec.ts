@@ -1,8 +1,9 @@
-import { installClientFixture } from '../support/plugin-fixture.ts';
+import { build, mergeConfig } from 'vite';
+import { browserLibrary } from '@mini-harness/build';
+import { writeClientFixture, installClientFixture } from '../support/plugin-fixture.ts';
 import { expect } from '@playwright/test';
 import { mkdirSync, writeFileSync, cpSync } from 'node:fs';
-import { join, resolve } from 'node:path';
-import { writeJson } from '@mini-harness/platform/json';
+import { isAbsolute, join, resolve } from 'node:path';
 import { addWebProfileEntries, browserTest as test, settingsSection, openApp } from '../support/browser.ts';
 
 test('typed Transport communicates without loading the UI graph', async ({ page, launch }) => {
@@ -52,9 +53,7 @@ test('typed Transport communicates without loading the UI graph', async ({ page,
   expect(requests).toContain('/api/models');
   expect(requests).toContain('/api/changes');
   expect(requests).not.toContain('/api/bootstrap');
-  expect(
-    requests.filter((path) => path.startsWith('/packages/client/') || path.startsWith('/vendor/react/')),
-  ).toEqual([]);
+  expect(requests.filter((path) => /\/(?:entries\/|boot-|modules\/react)/.test(path))).toEqual([]);
 });
 
 test('settings sections remain independent of the plugin catalog and release inactive occurrences', async ({
@@ -65,9 +64,8 @@ test('settings sections remain independent of the plugin catalog and release ina
     prepare(paths) {
       const folder = join(paths.plugins, 'ui-example');
       mkdirSync(folder);
-      writeJson(join(folder, 'plugin.json'), {});
-      writeFileSync(
-        join(folder, 'web.js'),
+      writeClientFixture(
+        folder,
         `
 export const inject = ['miniSlots', 'miniSettings', 'locale'];
 import { jsx, jsxs } from 'react/jsx-runtime';
@@ -230,7 +228,7 @@ test('a failed browser plugin reports the saved state and can be retried', async
       writeFileSync(
         join(folder, 'plugin.mjs'),
         `
-import { defineConfig } from '@catyugu/mini-harness/configuration';
+import { defineConfig } from '@catyugu/mini-harness/platform/config';
 import { readFileSync } from 'node:fs';
 export const Config = defineConfig(JSON.parse(readFileSync(new URL('./schema.json', import.meta.url), 'utf8')));
 export function apply() {}
@@ -245,9 +243,8 @@ export function apply() {}
           },
         }),
       );
-      writeJson(join(folder, 'plugin.json'), {});
-      writeFileSync(
-        join(folder, 'web.js'),
+      writeClientFixture(
+        folder,
         `
     import { jsx } from "react/jsx-runtime";
     export const inject = ["miniSlots", "miniConfig"];
@@ -271,9 +268,8 @@ export const provide = ["retryFixture"];
       );
       const dependent = join(paths.plugins, 'retry-dependent');
       mkdirSync(dependent);
-      writeJson(join(dependent, 'plugin.json'), {});
-      writeFileSync(
-        join(dependent, 'web.js'),
+      writeClientFixture(
+        dependent,
         `
 import { jsx } from 'react/jsx-runtime';
 import { Button } from '@catyugu/mini-harness/ui-primitives';
@@ -287,7 +283,8 @@ export function apply(ctx) {
 }
 `,
       );
-      installClientFixture(paths, 'retry-ui', 'plugin.mjs');
+      writeFileSync(join(folder, 'browser', 'retry.css'), 'body { --retry-style: mounted; }');
+      installClientFixture(paths, 'retry-ui', 'plugin.mjs', ['retry.css']);
       installClientFixture(paths, 'retry-dependent');
       addWebProfileEntries(paths, [
         { insert: [{ id: 'retry-ui', name: 'retry-ui', disabled: true }] },
@@ -307,6 +304,7 @@ export function apply(ctx) {
   ).toHaveCount(0);
   await expect(page.getByText(/Browser setup failed.*Not ready/)).toBeVisible();
   await expect(page.locator('body')).toHaveAttribute('data-retry-effect', 'released');
+  await expect(page.locator('body')).toHaveCSS('--retry-style', '');
   const retry = await fetch(host.url + '/api/settings', {
     method: 'PATCH',
     headers: { Authorization: 'Bearer ' + host.token, 'Content-Type': 'application/json' },
@@ -316,6 +314,7 @@ export function apply(ctx) {
   await page.getByRole('button', { name: 'New conversation' }).click();
   await expect(page.getByRole('button', { name: 'Recovered UI', exact: true })).toHaveCount(1);
   await expect(page.locator('body')).toHaveAttribute('data-retry-effect', 'mounted');
+  await expect(page.locator('body')).toHaveCSS('--retry-style', 'mounted');
   const dependent = page.getByRole('button', { name: 'Depends on Recovered UI' });
   await expect(dependent).toBeVisible();
   await page.getByRole('button', { name: 'Browse plugins' }).click();
@@ -323,6 +322,7 @@ export function apply(ctx) {
   await expect(control).not.toBeChecked();
   await expect(dependent).toHaveCount(0);
   await expect(page.locator('body')).toHaveAttribute('data-retry-dependent', 'released first');
+  await expect(page.locator('body')).toHaveCSS('--retry-style', '');
 });
 
 test('unmounting browser plugins releases pages and restores replaced slot contributions', async ({
@@ -330,11 +330,11 @@ test('unmounting browser plugins releases pages and restores replaced slot contr
   launch,
 }) => {
   const { host } = await launch({
-    prepare(paths) {
+    async prepare(paths) {
       const folder = join(paths.plugins, 'replace-new');
       mkdirSync(folder);
-      writeFileSync(
-        join(folder, 'web.js'),
+      writeClientFixture(
+        folder,
         `
 import { useEffect } from 'react';
 import { jsx } from 'react/jsx-runtime';
@@ -361,7 +361,18 @@ export function apply(ctx) {
         recursive: true,
       });
       installClientFixture(paths, 'replace-new');
-      installClientFixture(paths, 'browser-panel');
+      const root = resolve('docs/examples/browser-panel');
+      await build(
+        mergeConfig(
+          browserLibrary({ web: resolve(root, 'web.tsx') }, (id) => !id.startsWith('.') && !isAbsolute(id)),
+          {
+            configFile: false,
+            root,
+            build: { outDir: join(paths.plugins, 'browser-panel', 'web-output'), emptyOutDir: true },
+          },
+        ),
+      );
+      installClientFixture(paths, 'browser-panel', 'plugin.js', [], 'web-output');
       addWebProfileEntries(paths, [
         { insert: [{ id: 'replace-new', name: 'replace-new' }] },
         {

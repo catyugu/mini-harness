@@ -4,8 +4,12 @@ import { dirname, join, resolve, sep } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
-import { moduleReferences } from '../../scripts/module-references.ts';
-import { readManifest, workspaceExport, workspacePackages } from '../../scripts/workspace.ts';
+import {
+  moduleReferences,
+  readManifest,
+  workspaceExport,
+  workspacePackages,
+} from '@mini-harness/build/assembly';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 const packages = join(root, 'packages');
@@ -52,13 +56,6 @@ function workspaceTarget(specifier: string, file: string) {
 
 test('workspace packages use declared public dependencies without cycles', () => {
   const graph = new Map<string, Set<string>>();
-  const pluginTargets = new Set(
-    features.flatMap(({ directory, exports: entries = {} }) =>
-      Object.entries(entries)
-        .filter(([key]) => key.startsWith('./plugin/'))
-        .map(([, target]) => resolve(root, directory, target)),
-    ),
-  );
   const support = join(root, 'test', 'support') + sep;
   for (const manifest of workspace.values()) {
     const dependencies = new Set(
@@ -67,12 +64,15 @@ test('workspace packages use declared public dependencies without cycles', () =>
     graph.set(manifest.name, dependencies);
     if (manifest.directory.startsWith('vendor/')) continue;
     const directory = join(root, manifest.directory);
-    const client = manifest.directory.startsWith('packages/client/');
     const actual = new Set<string>();
     for (const folder of ['src', 'tests']) {
       const path = join(directory, folder);
       if (!existsSync(path)) continue;
       for (const file of sources(path)) {
+        const client =
+          manifest.directory.startsWith('packages/client/') ||
+          manifest.directory.startsWith('apps/') ||
+          file.startsWith(join(directory, 'src', 'browser') + sep);
         for (const { literal, typeOnly } of references(file)) {
           const specifier = literal.text;
           const reason = file + ' references ' + specifier;
@@ -91,11 +91,12 @@ test('workspace packages use declared public dependencies without cycles', () =>
           assert.ok(dependencies.has(owner), reason + ' without a declared dependency');
           actual.add(owner);
           assert.ok(
-            client || !workspace.get(owner)!.directory.startsWith('packages/client/'),
+            client ||
+              (!workspace.get(owner)!.directory.startsWith('packages/client/') &&
+                !target.includes(sep + 'src' + sep + 'browser' + sep)),
             'Host depends on Client: ' + reason,
           );
           if (!typeOnly) {
-            assert.ok(!pluginTargets.has(target), 'Static dependency on a plugin implementation: ' + reason);
             assert.ok(
               !target.includes(sep + 'src' + sep + 'server' + sep),
               'Cross-package server implementation import: ' + reason,
@@ -130,7 +131,9 @@ test('workspace packages use declared public dependencies without cycles', () =>
 
 test('workspace entry points belong to their owning package', () => {
   for (const { name, directory, exports: entries = {} } of workspace.values()) {
-    assert.equal(entries['.'], './src/index.ts', name + ' root');
+    if (!Object.keys(entries).length) continue;
+    const entry = entries['.'];
+    assert.equal(entry, './src/index.ts', name + ' root');
     for (const [key, target] of Object.entries(entries)) {
       const file = resolve(root, directory, target);
       assert.ok(file.startsWith(resolve(root, directory) + sep) && existsSync(file), name + key);

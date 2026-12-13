@@ -1,0 +1,16 @@
+{
+  "name": "@mini-harness/scopes",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./locale/en.json": "./locale/en.json",
+    "./locale/zh.json": "./locale/zh.json",
+    "./profile-scopes": "./src/scope-binding.ts"
+  },
+  "dependencies": {
+    "@mini-harness/cordis-include": "workspace:*",
+    "@mini-harness/platform": "workspace:*"
+  }
+}

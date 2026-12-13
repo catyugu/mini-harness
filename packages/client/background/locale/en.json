@@ -1,6 +1,6 @@
 {
   "meta": {
-    "@catyugu/mini-harness/plugins/ui-background": {
+    "@catyugu/mini-harness/client-background/background": {
       "title": "Background work UI",
       "description": "Inspect and manage background work in the browser."
     }

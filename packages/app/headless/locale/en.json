@@ -1,6 +1,6 @@
 {
   "meta": {
-    "@catyugu/mini-harness/plugins/headless": {
+    "@catyugu/mini-harness/headless": {
       "title": "Headless",
       "description": "Run a single prompt from the command line"
     }

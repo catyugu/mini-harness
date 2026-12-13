@@ -1,6 +1,6 @@
 import type { DirectoryScope } from '@mini-harness/files';
 import type {} from '@mini-harness/ui-layout';
-import type {} from '@mini-harness/client-workspaces';
+import type {} from '@mini-harness/workspaces/client';
 import type {} from '@mini-harness/file-preview';
 import { isCanonicalWorkspacePath, normalizeWorkspacePath } from '@mini-harness/workspaces';
 import type { Context } from '@catyugu/mini-harness/cordis';

@@ -1,6 +1,6 @@
 {
   "meta": {
-    "@catyugu/mini-harness/plugins/file-preview": {
+    "@catyugu/mini-harness/file-preview/setup": {
       "title": "File preview",
       "description": "Preview and download workspace files and attachments.",
       "icon": "file-image"

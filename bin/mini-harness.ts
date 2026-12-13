@@ -1,45 +1,21 @@
 #!/usr/bin/env node
 import {
   bootProfile,
-  allowsDetachment,
   dumpProfile,
   ensureProfile,
   recreateProfile,
-  instanceHolder,
   lockInstance,
   requestInstance,
+  runPackageManager,
 } from '@mini-harness/host';
 import { profileSchema } from '@mini-harness/cordis-include';
-import { spawn } from 'node:child_process';
-import { openSync, closeSync, readFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { readJson } from '@mini-harness/platform/json';
-import { readLocalSecret } from '@mini-harness/platform/local-secret';
 import { getPaths, ensurePaths } from '@mini-harness/platform/paths';
 
 const executable = fileURLToPath(import.meta.url);
-/** The Web plugin's credential store, encrypted for the current user by `writeLocalSecret`. */
-const credentialFile = 'instance-credential.json';
-const credentialFormat = /^[a-f0-9]{64}$/;
-
-/**
- * The address the Web server published under `paths.pid`, and only for the process answering now.
- * The file names an address without a credential, so `status` adds the fragment from the store
- * instead of a token ever being written in the clear.
- */
-function publishedUrl(file: string, pid: number) {
-  let state: { pid?: unknown; url?: unknown };
-  try {
-    state = readJson<{ pid?: unknown; url?: unknown }>(file, {});
-  } catch {
-    return;
-  }
-  if (!state || state.pid !== pid || typeof state.url !== 'string') return;
-  return state.url;
-}
-type StartupResult = { ready: string[] } | { error: string };
 
 function help() {
   console.log(`mini-harness — minimal native agent harness
@@ -56,14 +32,16 @@ Options:
   --dump-config                    Print the composed configuration without mounting
   --dump-config-schema             Print the Profile layer JSON Schema
   --dump-default-config            Print configuration without user or extra overlays
-  --detached                       Run independently of this terminal
   --cwd <path>                     Select the workspace
   -h, --help                       Show launcher help (or the selected application's help)
+
+Launcher options must precede application arguments. The selected Profile's
+plugins own everything from the first unrecognized argument onward.
 
 Examples:
   mini-harness web
   mini-harness rescue --from-default-profile web
-  mini-harness web --patch ./extra.yml --port 3838
+  mini-harness web --patch ./extra.yml
   mini-harness web --help
 
 Commands: status, stop (a Profile name may precede them)
@@ -77,21 +55,17 @@ function parse(argv: string[]) {
     version?: boolean;
     template?: string;
     dump?: 'config' | 'schema' | 'default';
-    detached: boolean;
-    serve: boolean;
     cwd: string;
     profile: string;
     patches: string[];
-    flags: string[];
+    appArgs: string[];
     command?: 'status' | 'stop';
     named: boolean;
   } = {
-    detached: false,
-    serve: false,
     cwd: process.cwd(),
     profile: 'web',
     patches: [],
-    flags: [],
+    appArgs: [],
     named: false,
   };
   const value = (index: number, option: string) => {
@@ -101,7 +75,7 @@ function parse(argv: string[]) {
   };
   for (let i = 0, flag: string | undefined; (flag = argv[i]) !== undefined; i++) {
     if (flag === '--') {
-      args.flags.push(...argv.slice(i + 1));
+      args.appArgs.push(...argv.slice(i + 1));
       break;
     } else if (flag === '--profile') {
       if (args.named) throw new Error('Specify one Profile');
@@ -114,130 +88,69 @@ function parse(argv: string[]) {
     else if (flag === '--dump-default-config') args.dump = 'default';
     else if (flag === '--version' || flag === '-V') args.version = true;
     else if ((flag === '--help' || flag === '-h') && !args.named) args.help = true;
-    else if (flag === '--detached') args.detached = true;
-    else if (flag === '--serve') args.serve = true;
     else if (flag === '--cwd') args.cwd = resolve(value(i++, flag));
-    else if (!args.flags.length && (flag === 'status' || flag === 'stop')) {
+    else if (flag === 'status' || flag === 'stop') {
       if (args.command) throw new Error('Specify one command');
       args.command = flag;
-    } else if (!args.named && !args.command && !args.flags.length && !flag.startsWith('-')) {
+    } else if (!args.named && !args.command && !flag.startsWith('-')) {
       args.profile = flag;
       args.named = true;
-    } else args.flags.push(flag);
+    } else {
+      args.appArgs.push(...argv.slice(i));
+      break;
+    }
   }
-  if (
-    args.command &&
-    (args.detached || args.serve || args.flags.length || args.patches.length || args.template || args.dump)
-  )
-    throw new Error('Profile startup flags require the start command');
+  if (args.command && (args.appArgs.length || args.patches.length || args.template || args.dump))
+    throw new Error('Profile startup options require the start command');
   return args;
-}
-
-async function detached(
-  paths: ReturnType<typeof getPaths>,
-  profile: string,
-  flags: string[],
-  patches: string[],
-) {
-  if (!allowsDetachment(profile, paths, patches))
-    throw new Error('Profile ' + profile + ' does not support --detached');
-  const running = await requestInstance(paths.home, 'status');
-  if (running) throw new Error(instanceHolder(paths.home, running));
-  const output = openSync(paths.log, 'a', 0o600);
-  let child;
-  try {
-    child = spawn(
-      process.execPath,
-      [
-        executable,
-        '--serve',
-        '--profile',
-        profile,
-        '--cwd',
-        paths.cwd,
-        ...patches.flatMap((patch) => ['--patch', patch]),
-        '--',
-        ...flags,
-      ],
-      {
-        cwd: paths.cwd,
-        env: { ...process.env, MINI_HARNESS_HOME: paths.home },
-        detached: true,
-        stdio: ['ignore', output, output, 'ipc'],
-        windowsHide: true,
-      },
-    );
-  } finally {
-    closeSync(output);
-  }
-  const failure = (reason: string) => new Error(reason + '. See ' + paths.log);
-  let timeout: NodeJS.Timeout | undefined;
-  let announcements: string[];
-  try {
-    announcements = await new Promise<string[]>((resolve, reject) => {
-      timeout = setTimeout(() => {
-        reject(failure('Detached Profile did not become ready in 30 seconds'));
-        child.kill();
-      }, 30000);
-      child.once('exit', (code, signal) =>
-        reject(failure('Detached Profile exited during startup (' + (signal ?? code) + ')')),
-      );
-      child.once('error', reject);
-      child.once('disconnect', () => reject(failure('Detached Profile closed its startup channel')));
-      child.once('message', (message: StartupResult) => {
-        if ('ready' in message) resolve(message.ready);
-        else reject(failure(message.error));
-      });
-    });
-  } finally {
-    clearTimeout(timeout);
-    if (child.connected) child.disconnect();
-    child.unref();
-  }
-  console.log('mini-harness started independently (PID ' + child.pid + ')');
-  for (const message of announcements) console.log(message);
 }
 
 async function serve(
   paths: ReturnType<typeof getPaths>,
   profile: string,
-  flags: string[],
-  detached: boolean,
+  appArgs: string[],
   patches: string[],
 ) {
   let phase: 'starting' | 'running' | 'stopping' = 'starting';
-  function report(result: StartupResult) {
-    if (!detached || !process.connected) return Promise.resolve();
-    return new Promise<void>((resolve, reject) => {
-      process.send!(result, (error) => (error ? reject(error) : resolve()));
-    });
-  }
-
+  let runtime: Awaited<ReturnType<typeof bootProfile>> | undefined;
   const unlock = await lockInstance(paths.home, {
-    status: () => ({ pid: process.pid, profile, phase }),
+    status(operation) {
+      const details: string[] = [];
+      if (operation === 'status' && runtime) {
+        for (const { callback } of runtime.ctx.events.listeners('harness/status')) {
+          try {
+            const detail = callback();
+            if (detail) details.push(detail);
+          } catch (error) {
+            details.push('Status unavailable: ' + (error instanceof Error ? error.message : String(error)));
+          }
+        }
+      }
+      return { pid: process.pid, profile, phase, details };
+    },
     shutdown: () => shutdown(),
-  }).catch(async (error: Error) => {
-    await report({ error: error.message });
-    throw error;
   });
-  const announcements: string[] = [];
   const controller = new AbortController();
   let ending: Promise<void> | undefined;
   const signal = () => shutdown();
-  function shutdown(exitCode?: number) {
+  function shutdown(exitCode?: number, afterClose?: () => void | Promise<void>) {
     if (ending) return;
     if (exitCode !== undefined) process.exitCode = exitCode;
     phase = 'stopping';
+    const release = async () => {
+      process.off('SIGTERM', signal);
+      process.off('SIGINT', signal);
+      await unlock();
+    };
     ending = boot
-      .then(
-        (app) => app.close(),
-        () => {},
-      )
-      .finally(async () => {
-        process.off('SIGTERM', signal);
-        process.off('SIGINT', signal);
-        await unlock();
-      })
+      .then(async (app) => {
+        try {
+          await app.close();
+        } finally {
+          await release();
+        }
+        await afterClose?.();
+      }, release)
       .catch((error) => {
         console.error('mini-harness:', error.message);
         process.exitCode = 1;
@@ -248,27 +161,29 @@ async function serve(
   process.on('SIGINT', signal);
   const boot = bootProfile(profile, paths, {
     interactive: true,
-    flags,
-    detached,
+    args: appArgs,
+    argv: [
+      executable,
+      '--profile',
+      profile,
+      '--cwd',
+      paths.cwd,
+      ...patches.flatMap((patch) => ['--patch', patch]),
+      '--',
+      ...appArgs,
+    ],
     patches,
     signal: controller.signal,
     shutdown,
-    announce: detached ? (message) => announcements.push(message) : (message) => console.log(message),
   });
 
   try {
-    await boot;
-    if (!ending) {
-      phase = 'running';
-      await report({ ready: announcements });
-    } else {
-      await ending;
-    }
+    runtime = await boot;
+    if (ending) await ending;
+    else phase = 'running';
   } catch (error) {
     shutdown(1);
     await ending;
-    // The parent owns the IPC connection and closes it after reading this result.
-    await report({ error: error instanceof Error ? error.message : String(error) });
     throw error;
   }
 }
@@ -283,7 +198,6 @@ async function main() {
     ensurePaths(paths);
     const unlock = await lockInstance(paths.home);
     try {
-      const { runPackageManager } = await import('@mini-harness/plugins/registry-client');
       await runPackageManager(ensureProfile(name, paths), npmArgs);
     } finally {
       await unlock();
@@ -292,7 +206,10 @@ async function main() {
   }
   const args = parse(argv);
   if (args.version) {
-    console.log(JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version);
+    console.log(
+      JSON.parse(readFileSync(new URL(import.meta.resolve('@catyugu/mini-harness/package.json')), 'utf8'))
+        .version,
+    );
     return;
   }
   if (args.help) return help();
@@ -326,36 +243,31 @@ async function main() {
     }
     if (args.command === 'status') {
       const line = `mini-harness is ${status.phase} (Profile ${status.profile}, PID ${status.pid})`;
-      const url = publishedUrl(paths.pid, status.pid);
-      if (!url) {
-        console.log(line);
-        return;
-      }
-      const credential = readLocalSecret(join(paths.home, credentialFile));
-      if (!credential || !credentialFormat.test(credential)) {
-        console.log(line);
-        console.error(
-          'mini-harness cannot print the Web address: its credential is missing or unreadable. ' +
-            'Restart the instance with --reset-token to store a new one.',
-        );
-        process.exitCode = 1;
-        return;
-      }
-      console.log(line + ' at ' + url + '/#token=' + credential);
+      console.log([line, ...status.details].join(' '));
       return;
     }
     const deadline = Date.now() + 10000;
     do {
       await sleep(100);
-      if ((await requestInstance(paths.home, 'status'))?.pid !== status.pid) {
-        console.log('mini-harness stopped');
-        return;
+      const current = await requestInstance(paths.home, 'status');
+      if (current?.pid === status.pid) continue;
+      if (!current) {
+        // The control credential is removed before the instance releases its lock.
+        // Confirm release rather than reporting a successful stop during that interval.
+        try {
+          const unlock = await lockInstance(paths.home);
+          await unlock();
+        } catch (error) {
+          if ((error as NodeJS.ErrnoException).code === 'EADDRINUSE') continue;
+          throw error;
+        }
       }
+      console.log('mini-harness stopped');
+      return;
     } while (Date.now() < deadline);
     throw new Error('mini-harness is still shutting down');
   }
-  if (args.detached && !args.serve) await detached(paths, args.profile, args.flags, args.patches);
-  else await serve(paths, args.profile, args.flags, args.serve, args.patches);
+  await serve(paths, args.profile, args.appArgs, args.patches);
 }
 
 main().catch((error) => {

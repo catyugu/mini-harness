@@ -2,17 +2,17 @@
 
 Route, upgrade and projection-domain registrations are owned by the calling Fiber. Register directly; early withdrawal drains accepted work. A single Transport request registry tracks HTTP and upgrade work, including withdrawn registrations until their work settles. A configuration request can withdraw its own route without joining itself.
 
-Provides HTTP route and upgrade registration, request lifetimes, and projection-change notices. Transport owns routing and request lifetimes. Feature plugins own the shared input/output schemas and domain operations; Transport performs boundary validation. [UI Gateway](../web/ui-gateway/README.md) owns the Web listener and authentication.
+Provides HTTP route and upgrade registration, request lifetimes, and projection-change notices. Transport owns routing and request lifetimes. Feature plugins own the shared input/output schemas and domain operations; Transport performs boundary validation. [Web App](../app/web-app/README.md) owns the Web listener and authentication.
 
 ## Native composition and public API
 
-The Web bundle enables [`@catyugu/mini-harness/plugins/transport-runtime`](src/runtime.ts) for `harnessChanges`, `harnessRoutes` and `harnessUpgrades`.
+The Web bundle enables [`@catyugu/mini-harness/transport/runtime`](src/runtime.ts) for `harnessChanges`, `harnessRoutes` and `harnessUpgrades`.
 
 External server plugins import [`@catyugu/mini-harness/transport`](src/index.ts) for `RoutePort`, `RouteRequest`, `HttpError`, `HttpReply`, upgrade contracts and the trusted network-forwarding contract. Register routes directly through the injected service:
 
 ```ts
 import type { Context } from '@catyugu/mini-harness/cordis';
-import { endpoint, Type } from '@catyugu/mini-harness/endpoint';
+import { endpoint, Type } from '@catyugu/mini-harness/transport/endpoint';
 
 export const status = endpoint({
   method: 'GET',
@@ -28,7 +28,7 @@ export function apply(ctx: Context) {
 
 The [greeting route example](../../docs/examples/greeting-route/plugin.ts) shows a route consuming another plugin's service.
 
-The internal [`client-bootstrap` contract](src/shared/client-bootstrap.ts) is the wire format a browser host reads from `GET /api/bootstrap`: the published browser entries, their per-entry publication errors and the epoch/revision a browser reconciles. Its TypeBox schema derives the wire type and validates the boundary; [UI Gateway](../web/ui-gateway/README.md) produces it and [UI Runtime](../client/ui-runtime/README.md) consumes it.
+The internal [`client-bootstrap` contract](src/shared/client-bootstrap.ts) is the wire format a browser host reads from `GET /api/bootstrap`: the published browser entries, their per-entry publication errors and the epoch/revision a browser reconciles. Its TypeBox schema derives the wire type and validates the boundary; [Web App](../app/web-app/README.md) produces it and [Web Shell](../../apps/web/index.html) consumes it.
 
 ## Routes, errors and cancellation
 
@@ -42,9 +42,9 @@ Handler work ends when its returned promise settles. A stream or upgraded connec
 
 ## Projection changes
 
-The native [`harnessChanges` contract](src/projection-api.ts) registers domains, increments revisions on invalidation and publishes snapshots or change notices with an optional resource ID. Registering a domain and subscribing to notices both return disposers. Revision counters remain process-local; notices carry no authoritative feature payload and are not durable history.
+The native [`harnessChanges` contract](src/index.ts) registers domains, increments revisions on invalidation and publishes snapshots or change notices with an optional resource ID. Registering a domain and subscribing to notices both return disposers. Revision counters remain process-local; notices carry no authoritative feature payload and are not durable history.
 
-Features own the corresponding snapshot routes. Transport registers and streams `/api/changes`, and [UI Runtime](../client/ui-runtime/README.md) routes them to browser projection owners. The internal [`eventStream`](src/http.ts) helper uses newline-delimited JSON with heartbeats and closes slow readers when buffered output exceeds its limit. Return its `closed` promise from a streaming route so route withdrawal closes and drains the stream. It is not a separate public SDK export.
+Features own the corresponding snapshot routes. Transport registers and streams `/api/changes`, and [Web Shell](../../apps/web/index.html) routes them to browser projection owners. The internal [`eventStream`](src/http.ts) helper uses newline-delimited JSON with heartbeats and closes slow readers when buffered output exceeds its limit. Return its `closed` promise from a streaming route so route withdrawal closes and drains the stream. It is not a separate public SDK export.
 
 ## Verification
 

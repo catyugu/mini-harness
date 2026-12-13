@@ -1,6 +1,6 @@
 # Scoped service composition
 
-Application, workspace and session entries use the same Cordis plugin contract. The configuration selects which services a resource inherits and where a replacement is mounted. Runtime scope identity and persistent Profile addresses are separate contracts; [Plugin API](../packages/plugins/plugin-api/README.md#scope-contracts) owns their helper types and functions.
+Application, workspace and session entries use the same Cordis plugin contract. The configuration selects which services a resource inherits and where a replacement is mounted. Runtime scope identity and persistent Profile addresses are separate contracts; [Scopes](../packages/plugins/scopes/README.md) owns runtime bindings; [Include](../vendor/cordis-include/src/profile.ts) owns persistent Profile addresses.
 
 ## Configure a replacement
 
@@ -8,7 +8,7 @@ The [plugin composition contracts](code-style/plugin-composition.md) distinguish
 
 At the application level, disable the existing provider and enable its replacement in one update. Two providers of the same service in one Context conflict.
 
-The shipped base Profile includes `@catyugu/mini-harness/plugins/profile-scopes`. Include this entry in custom Profiles that use scoped composition. Declare resource groups under the scope binding Entry with the actual workspace or session ID, and use `isolate` for the services the child overrides.
+The shipped base Profile includes `@catyugu/mini-harness/scopes/profile-scopes`. Include this entry in custom Profiles that use scoped composition. Declare resource groups under the scope binding Entry with the actual workspace or session ID, and use `isolate` for the services the child overrides.
 
 ```yaml
 - id: core:profile-scopes
@@ -33,7 +33,7 @@ In a runtime handler, wait for the requested address to settle before using its 
 
 ```ts
 import type { Context } from '@catyugu/mini-harness/cordis';
-import type { ScopeAddress } from '@catyugu/mini-harness/configuration';
+import type { ScopeAddress } from '@catyugu/mini-harness/cordis-include/profile';
 import type { ModelChoice } from '@catyugu/mini-harness/llm';
 import type { ModelCatalogPort } from '@catyugu/mini-harness/llm';
 

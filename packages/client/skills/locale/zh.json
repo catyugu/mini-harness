@@ -1,6 +1,6 @@
 {
   "meta": {
-    "@catyugu/mini-harness/plugins/ui-skills": {
+    "@catyugu/mini-harness/client-skills/skills": {
       "title": "技能界面",
       "description": "在浏览器中查看和管理可用技能。",
       "icon": "skills"

@@ -1,5 +1,5 @@
 import type { Context, Plugin } from '@catyugu/mini-harness/cordis';
-import { assertData } from '@mini-harness/plugin-api/configuration';
+import { assertData } from '@mini-harness/cordis-include/profile';
 import { readConfig, writeConfig, restoreConfig } from '@mini-harness/transport/configuration';
 import { patchSettings } from '../index.ts';
 import { readConfiguration, saveConfiguration } from './configuration.ts';
@@ -16,13 +16,20 @@ function setup(ctx: Context) {
   routes.register(patchSettings, async ({ patches }, { signal }) => {
     assertData(patches);
     await ctx.harnessProfile.update(patches, signal);
-    return ctx.harnessGateway.bootstrap();
+    return {};
   });
 }
 
 const plugin: Plugin.Object = {
-  inject: ['harnessProfile', 'harnessRoutes', 'harnessGateway'],
+  inject: ['harnessProfile', 'harnessRoutes'],
   apply: setup,
 };
 
 export default plugin;
+
+export const metadata = {
+  browser: {
+    manifest: '@catyugu/mini-harness/web-app/manifest',
+    entry: '@catyugu/mini-harness/client-settings/frontend/web',
+  },
+};

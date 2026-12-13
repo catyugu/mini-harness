@@ -210,7 +210,7 @@ export function writeProviderConfiguration(home: string, configuration: FixtureP
       insert: [
         {
           id: 'provider-' + configuration.id,
-          name: '@catyugu/mini-harness/plugins/model-provider',
+          name: '@catyugu/mini-harness/models/model-provider',
           config: configuration,
         },
       ],
@@ -222,8 +222,10 @@ export function createFixturePaths(mockUrl: string) {
   const root = mkdtempSync(join(tmpdir(), 'mini-harness-e2e-'));
   const cwd = join(root, 'workspace');
   mkdirSync(cwd);
-  const paths = getPaths(cwd, { MINI_HARNESS_HOME: join(root, 'home') });
+  const home = getPaths(cwd, { MINI_HARNESS_HOME: join(root, 'home') });
+  const paths = { ...home, plugins: join(home.home, 'plugins') };
   ensurePaths(paths);
+  mkdirSync(paths.plugins, { mode: 0o700 });
   const configuration = {
     id: 'local-mock',
     name: 'local-mock',
@@ -251,7 +253,7 @@ export function createFixturePaths(mockUrl: string) {
       insert: [
         {
           id: 'provider-local-mock',
-          name: '@catyugu/mini-harness/plugins/model-provider',
+          name: '@catyugu/mini-harness/models/model-provider',
           config: configuration,
         },
       ],
@@ -270,7 +272,6 @@ export function createFixturePaths(mockUrl: string) {
             '@catyugu/mini-harness/profiles/base.patch.yml',
             '@catyugu/mini-harness/profiles/' + name + '.patch.yml',
           ],
-          detached: name === 'web',
         },
       },
     });

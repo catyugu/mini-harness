@@ -5,15 +5,15 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./plugin/ui-settings": "./src/server/setup.ts",
     "./locale/en.json": "./locale/en.json",
-    "./plugin/locale": "./src/locale.ts",
     "./locale/zh.json": "./locale/zh.json",
-    "./sdk/settings": "./src/index.ts"
+    "./ui-settings": "./src/server/setup.ts",
+    "./locale": "./src/locale.ts"
   },
   "dependencies": {
     "@mini-harness/platform": "workspace:*",
-    "@mini-harness/plugin-api": "workspace:*",
-    "@mini-harness/transport": "workspace:*"
+    "@mini-harness/transport": "workspace:*",
+    "@mini-harness/cordis-include": "workspace:*",
+    "@mini-harness/scopes": "workspace:*"
   }
 }

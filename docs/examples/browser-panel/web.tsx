@@ -1,15 +1,15 @@
+import './panel.css';
 import { useState } from 'react';
 import type { Context } from '@catyugu/mini-harness/cordis';
 import { Button, Modal } from '@catyugu/mini-harness/ui-primitives';
 import type {} from '@catyugu/mini-harness/ui-layout';
-import type {} from '@catyugu/mini-harness/ui-settings';
-import type {} from '@catyugu/mini-harness/locale';
+import type {} from '@catyugu/mini-harness/client-settings';
+import type {} from '@catyugu/mini-harness/client-locale';
 import type {} from '@catyugu/mini-harness/conversation/client';
 import type {} from '@catyugu/mini-harness/ui-slots';
 import { browserPluginId } from '@catyugu/mini-harness/ui-runtime';
 import { remoteCall } from '@catyugu/mini-harness/transport/client';
 import { statusEndpoint } from './web/shared.ts';
-import { replaceComposer } from './web/composer.tsx';
 
 declare module '@catyugu/mini-harness/ui-slots' {
   interface LocaleNamespaceMap {
@@ -62,7 +62,10 @@ export async function apply(ctx: Context) {
   });
   const id = browserPluginId(ctx);
   const status = await remoteCall(ctx, statusEndpoint(id), {});
-  if (status.replaceComposer) replaceComposer(ctx);
+  if (status.replaceComposer) {
+    const { replaceComposer } = await import('./web/composer.tsx');
+    replaceComposer(ctx);
+  }
   const page = id + ':example';
   ctx.miniSlots.inject('sidebar.actions', () =>
     ctx.miniSlots.register(
@@ -81,7 +84,7 @@ export async function apply(ctx: Context) {
     ctx.miniSlots.register({ name: 'main', key: page, locale: 'example-panel' }, function Panel({ t }) {
       const [open, setOpen] = useState(false);
       return (
-        <section>
+        <section className="example-panel">
           <p role="status">{t('ready')}</p>
           <Button variant="primary" onClick={() => setOpen(true)}>
             {t('preview')}

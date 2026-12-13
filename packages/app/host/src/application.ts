@@ -1,20 +1,15 @@
-import { Context, EntryTree, pluginModule } from '@catyugu/mini-harness/cordis';
-import { bindSdk, resolveOptionalModule, resolveClientModule } from '@mini-harness/platform/modules';
+import { Context } from '@catyugu/mini-harness/cordis';
+import { EntryTree, pluginModule } from '@catyugu/mini-harness/cordis-loader';
+import { resolveModule } from '@mini-harness/platform/modules';
 import type { Paths } from '@mini-harness/platform';
-import type { LaunchOptions } from '@mini-harness/plugin-api/profile';
+import type { LaunchOptions } from './index.ts';
 import { profileFile } from './profile.ts';
 
 export async function bootProfile(name: string, paths: Paths, launch: LaunchOptions) {
   const ctx = new Context();
-  const releaseSdk = bindSdk();
+  const file = profileFile(name, paths);
   const loader = new EntryTree(ctx, async ({ name, source }) => {
-    const url = resolveOptionalModule(name, source);
-    if (!url) {
-      const client = resolveClientModule(name, source);
-      if (!client) throw new Error('No Host or Client export: ' + name);
-      const descriptor = resolveOptionalModule(name + '/metadata', source);
-      return { url: client, metadata: descriptor ? (await import(descriptor)).metadata : undefined };
-    }
+    const url = resolveModule(name, source, file);
     const namespace = await import(url);
     return {
       url,
@@ -33,30 +28,33 @@ export async function bootProfile(name: string, paths: Paths, launch: LaunchOpti
           await ctx.parallel('harness/drain');
         }
       } finally {
-        try {
-          await loader.close();
-          await ctx.fiber.dispose();
-        } finally {
-          releaseSdk();
-        }
+        await loader.close();
+        await ctx.fiber.dispose();
       }
     })());
   try {
     ctx.provide('harnessState', { paths });
-    ctx.provide('harnessLaunch', launch);
+    const { patches = [], ...runtime } = launch;
+    const invocation = Object.freeze(
+      runtime.interactive
+        ? { ...runtime, args: Object.freeze([...runtime.args]), argv: Object.freeze([...runtime.argv]) }
+        : runtime,
+    );
+    ctx.provide('harnessLaunch', invocation);
     ctx.provide('harnessLoader', loader);
     const errors = await loader.update([
       {
         id: '@profile',
-        name: '@catyugu/mini-harness/plugins/profile-include',
-        config: { file: profileFile(name, paths), patches: launch.patches ?? [] },
+        name: '@catyugu/mini-harness/cordis-include',
+        config: { file, patches },
       },
     ]);
     if (errors.has('@profile') || !loader.get('@profile')?.active)
       throw errors.get('@profile') ?? new Error('Profile Include is inactive');
-    await ctx.parallel('harness/ready');
-    await ctx.parallel('harness/start');
-    await ctx.parallel('harness/open');
+    for (const event of ['harness/ready', 'harness/start', 'harness/open'] as const) {
+      if (invocation.interactive && invocation.signal.aborted) break;
+      await ctx.parallel(event);
+    }
   } catch (error) {
     await close();
     if (error instanceof AggregateError)

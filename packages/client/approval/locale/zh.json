@@ -1,6 +1,6 @@
 {
   "meta": {
-    "@catyugu/mini-harness/plugins/ui-approval": {
+    "@catyugu/mini-harness/client-approval/approval": {
       "title": "审批界面",
       "description": "审查工具请求并选择审批模式。",
       "icon": "shield"

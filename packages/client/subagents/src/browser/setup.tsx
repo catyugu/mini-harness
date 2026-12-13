@@ -1,5 +1,5 @@
 import css from './style.module.css';
-import type {} from '@mini-harness/client-conversation';
+import type {} from '@mini-harness/conversation/client';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ToolCard, toolView, type ToolView } from '@mini-harness/ui-tool';
 import type { SlotComponentPropsOf, PropsLocale, InjectFace, TranslateNS } from '@mini-harness/ui-slots';

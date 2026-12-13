@@ -1,6 +1,6 @@
-import { installClientFixture } from '../support/plugin-fixture.ts';
+import { writeClientFixture, installClientFixture } from '../support/plugin-fixture.ts';
 import { expect } from '@playwright/test';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { addWebProfileEntries, browserTest as test, openApp } from '../support/browser.ts';
 
@@ -12,8 +12,8 @@ test('controlled menus, tooltips and modals retain native action identity and fo
     prepare(paths) {
       const folder = join(paths.plugins, 'primitive-fixture');
       mkdirSync(folder);
-      writeFileSync(
-        join(folder, 'web.js'),
+      writeClientFixture(
+        folder,
         `
 import { jsx, jsxs } from 'react/jsx-runtime';
 import { useRef, useState } from 'react';

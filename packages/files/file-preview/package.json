@@ -5,10 +5,9 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./plugin/file-preview": "./src/server/setup.ts",
     "./locale/en.json": "./locale/en.json",
     "./locale/zh.json": "./locale/zh.json",
-    "./sdk/file-preview": "./src/index.ts"
+    "./setup": "./src/server/setup.ts"
   },
   "dependencies": {
     "@mini-harness/file-access": "workspace:*",

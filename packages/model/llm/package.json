@@ -6,12 +6,11 @@
   "exports": {
     ".": "./src/index.ts",
     "./request": "./src/request.ts",
-    "./plugin/llm": "./src/catalog.ts",
-    "./sdk/llm": "./src/index.ts",
     "./locale/en.json": "./locale/en.json",
-    "./locale/zh.json": "./locale/zh.json"
+    "./locale/zh.json": "./locale/zh.json",
+    "./setup": "./src/catalog.ts"
   },
   "dependencies": {
-    "@mini-harness/plugin-api": "workspace:*"
+    "@mini-harness/scopes": "workspace:*"
   }
 }

@@ -1,6 +1,6 @@
 import { remoteCall } from '@mini-harness/transport/client';
 import { previewEndpoints } from '@mini-harness/file-preview';
-import type {} from '@mini-harness/client-conversation';
+import type {} from '@mini-harness/conversation/client';
 import type { Context } from '@catyugu/mini-harness/cordis';
 import { decodeText, mediaType, textLimit, type PreviewContent } from '@mini-harness/file-preview';
 import type { PreviewResource } from '@mini-harness/file-preview';

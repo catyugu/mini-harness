@@ -1,6 +1,6 @@
 {
   "meta": {
-    "@catyugu/mini-harness/plugins/model-audit": {
+    "@catyugu/mini-harness/model-audit/setup": {
       "title": "Model Audit",
       "description": "Record replayable model requests and execution diagnostics"
     }

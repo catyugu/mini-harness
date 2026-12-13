@@ -2,7 +2,7 @@ import { assistantFailed, validateNativeMessage, type ToolCallPart } from '@mini
 import type { AgentEvent, AgentPort, AgentRun } from './index.ts';
 import { requestModel } from '@mini-harness/llm/request';
 import { ConfigSchema } from './index.ts';
-import { defineConfig } from '@mini-harness/plugin-api/configuration';
+import { defineConfig } from '@mini-harness/platform/config';
 import type { Plugin } from '@catyugu/mini-harness/cordis';
 
 class AgentLoop implements AgentPort {
@@ -97,3 +97,10 @@ export default {
     );
   },
 } satisfies Plugin.Object;
+
+export const metadata = {
+  browser: {
+    manifest: '@catyugu/mini-harness/web-app/manifest',
+    entry: '@catyugu/mini-harness/agent/frontend/web',
+  },
+};

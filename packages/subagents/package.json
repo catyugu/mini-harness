@@ -4,16 +4,15 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./plugin/subagents": "./src/manifest.ts",
     "./locale/en.json": "./locale/en.json",
     ".": "./src/index.ts",
-    "./locale/zh.json": "./locale/zh.json"
+    "./locale/zh.json": "./locale/zh.json",
+    "./setup": "./src/manifest.ts"
   },
   "dependencies": {
     "@mini-harness/conversation": "workspace:*",
     "@mini-harness/llm": "workspace:*",
     "@mini-harness/platform": "workspace:*",
-    "@mini-harness/plugin-api": "workspace:*",
     "@mini-harness/sessions": "workspace:*",
     "@mini-harness/tasks": "workspace:*",
     "@mini-harness/tools": "workspace:*"

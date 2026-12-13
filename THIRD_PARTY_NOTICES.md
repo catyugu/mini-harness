@@ -12,14 +12,12 @@ The Pi model transport package (`@earendil-works/pi-ai`) is distributed under th
 
 No bundled DeepSeek commercial integrations or branding assets are used in mini-harness. When importing upstream source code into this repository, preserve its required copyright notices and license text. Installing mini-harness with npm also installs standard third-party runtime dependencies subject to their own licenses.
 
-The npm tarball includes the framework notices under `vendor/`. The licenses for Marked (MIT) and KaTeX (MIT) are in `vendor/browser/` in the tarball. The KaTeX font license ([SIL Open Font License 1.1](https://openfontlicense.org/open-font-license-official-text/)) is in `vendor/katex/dist/`.
+The npm tarball includes the framework notices under `vendor/`. The bundled browser dependency notices are in `browser-licenses/`. They include Marked and KaTeX (MIT) and the KaTeX font license ([SIL Open Font License 1.1](https://openfontlicense.org/open-font-license-official-text/)).
 
-The shared browser runtime bundles React, React DOM, and Scheduler (MIT). Their licenses are in `vendor/react/` in the tarball.
-
-The prompt editor bundles CodeMirror and its browser dependencies. Their notices are included in `vendor/browser/` in the tarball. Profile parsing uses the `yaml` npm package (ISC).
+The browser bundle also includes React, React DOM and Scheduler (MIT), CodeMirror and its browser dependencies. Profile parsing uses the `yaml` npm package (ISC).
 
 Native terminal support uses the `@lydell/node-pty` distribution of Microsoft node-pty (MIT). Its license is provided by the npm packages.
 
 The Cordis patch evaluator and YAML expression tag, and the credentials document parser/editor, are adapted from DeepSeek Harness (MIT, Copyright (c) 2026 DeepSeek), pinned at `da0d9842537f4ce472691d53ad9467eaa5a0b0a8`. The full MIT notice is included in [vendor/cordis-include/LICENSE](vendor/cordis-include/LICENSE).
 
-The curated file and folder artwork is from [Catppuccin Icons](https://github.com/catppuccin/vscode-icons) (MIT, Copyright 2023 Catppuccin and thang-nm), via Iconify's normalized SVG data. See the [source and license](packages/client/ui-primitives/src/browser/file-icons/README.md). No DSH file icon set is used.
+The curated file and folder artwork is from [Catppuccin Icons](https://github.com/catppuccin/vscode-icons) (MIT, Copyright 2023 Catppuccin and thang-nm), via Iconify's normalized SVG data. See the [source and license](packages/client/ui-primitives/THIRD_PARTY_NOTICES.md). No DSH file icon set is used.

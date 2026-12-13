@@ -49,3 +49,9 @@ export function setup(ctx: Context) {
   });
   ctx.inject(['miniSlots'], registerPermissionsView);
 }
+
+export default {
+  inject: ['miniSelection', 'miniProjections', 'locale'],
+  provide: ['miniPermissions'],
+  apply: setup,
+};

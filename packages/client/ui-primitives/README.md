@@ -72,6 +72,6 @@ The existing tool protocol exposes text and domain-specific records. Shell/PTY t
 
 ## Styles and assets
 
-Every component imports its own CSS Module. Features pass an owned layout class directly when needed and use [Theme](../ui-theme/README.md) semantic tokens. Shared components do not expose global utility class families. The `core:primitives` Entry owns their styles, including the KaTeX stylesheet; [UI Slots](../ui-slots/README.md) owns contribution selection and lifetime.
+Every component imports its own CSS Module. Features pass an owned layout class directly when needed and use [Theme](../ui-theme/README.md) semantic tokens. Shared components do not expose global utility class families. The Web Shell owns their page-lifetime styles, including the KaTeX stylesheet; [UI Slots](../ui-slots/README.md) owns contribution selection and lifetime.
 
 Use `PathLabel` for full paths in compact rows: it preserves the filename at the trailing edge and exposes the complete path on hover. `FileTypeIcon` owns file/folder classification and the curated Catppuccin artwork exception. Its SVG subset and MIT license are in [file-icons](src/browser/file-icons/README.md).

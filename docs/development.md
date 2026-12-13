@@ -14,22 +14,26 @@ Use a separate `MINI_HARNESS_HOME` for experiments that should not touch your no
 
 ## Verification
 
-| Command                 | Purpose                                                           |
-| ----------------------- | ----------------------------------------------------------------- |
-| `pnpm run format`       | Apply repository formatting                                       |
-| `pnpm run format:check` | Check formatting                                                  |
-| `pnpm run typecheck`    | Strict compile-only check                                         |
-| `pnpm test`             | Build and execute Node tests                                      |
-| `pnpm run check:deps`   | Build and check package boundaries                                |
-| `pnpm run test:browser` | Build and run Playwright tests                                    |
-| `pnpm run pack:check`   | Build and verify the published tarball and external SDK consumers |
-| `pnpm run check`        | Formatting check, build and Node tests                            |
+| Command                 | Purpose                                                              |
+| ----------------------- | -------------------------------------------------------------------- |
+| `pnpm run format`       | Apply repository formatting                                          |
+| `pnpm run format:check` | Check formatting                                                     |
+| `pnpm run typecheck`    | Strict compile-only check                                            |
+| `pnpm test`             | Build and execute Node tests                                         |
+| `pnpm run check:deps`   | Build and check package boundaries                                   |
+| `pnpm run test:browser` | Build and run Playwright tests                                       |
+| `pnpm run pack:check`   | Build and verify the published tarball and external plugin consumers |
+| `pnpm run check`        | Formatting check, build and Node tests                               |
 
 Choose the suite according to [test ownership](code-style/testing.md) and follow [module import boundaries](code-style/module-imports.md). After building, run a focused test with `node --test dist/packages/tasks/tests/runtime.test.js` (substitute the relevant compiled test file). The Node test runner also covers [framework](../test/framework/), [plugin integration](../test/plugins/) and [system](../test/system/) suites. The runner executes four test files concurrently, and the [browser suites](../test/browser/) run four Playwright workers; each browser test still launches an isolated application and provider. For browser tests, first run `pnpm exec playwright install chromium --only-shell`; the browser suites cover desktop, tablet, and mobile workflows.
 
 ## Distribution
 
-The build discovers manifests from the pnpm workspace patterns and stages the publishable package in `dist/`. Workspace manifests declare plugins under `./plugin/<id>` and SDK entry points under `./sdk/<name>`. The staged manifest exposes them as `@catyugu/mini-harness/plugins/<id>` and `@catyugu/mini-harness/<name>`. Each plugin package exports its flat `locale/` resources under `./locale/`. The staged manifest exposes those resources under `@catyugu/mini-harness/plugins/<id>/locale/` for each declared plugin entry. Related entries share the same files, with metadata keyed by published plugin specifier; distinct business plugins use nested workspace packages, not nested locale directories. The examples compile against that same manifest. Profiles, browser assets, SDK declarations, documentation and notices ship alongside the compiled code. The build generates `browser-assets.json` from the compiled Client dependency graph, declared Client entries, bundled libraries and the UI Runtime boot entry. The Gateway reads this manifest rather than scanning source directories. Module-relative asset URLs declare public non-code resources; Client Entries own the ordered CSS imports and their activation lifetime.
+TypeScript checks the workspace and emits Node ESM and declarations using the shared build configuration. Release assembly maps each package's declared exports to the installed name and the same subpath. For example, `@mini-harness/conversation/stream` becomes `@catyugu/mini-harness/conversation/stream`. Assembly rewrites module specifiers and augmentation names in emitted JavaScript and declarations. Runtime imports use npm package resolution.
+
+Vite builds the HTML shell in `apps/web` and the ESM libraries selected in its build configuration. The Web App resolves the shell and manifest through published resource exports. It serves the HTML and supplies an import map from the browser exports and Vite entries. Browser chunks, styles, and assets keep their relative URLs. The finished application ships as one npm package.
+
+A plugin that publishes on its own can use TypeScript and Vite directly. Multi-package authors who stage one npm distribution can import `workspacePackages`, `installedAddress`, and `resolveImports` from `@catyugu/mini-harness/build/assembly`. Use the declared workspace exports to form the distribution manifest and call `resolveImports(output, packageName, workspace)` on the emitted tree before packing. See the [authoring examples](plugins.md#browser-entries).
 
 Run `npm pack ./dist` to create a local tarball. Package verification installs the tarball in a clean npm project and exercises external plugins, the Headless CLI and the Web application against a local mock model.
 

@@ -8,5 +8,5 @@ These are design constraints for new changes, not claims that every existing imp
 - Do not create abstractions, capability checks, or defensive restrictions without a real requirement. Preserve the trust and resource policies in [SECURITY.md](../SECURITY.md).
 - Prefer subtraction and direct composition. Refactoring removes old interfaces, dead implementations, obsolete tests, and stale documents. Do not introduce compatibility layers solely to preserve internal callers.
 - Separate UI theme, controls, layout, shared view state, and feature contributions. Preserve the common visual language and responsive behavior.
-- Publish one npm package; private workspace packages express source ownership. Use public SDK exports for external plugins.
+- Publish one npm package; private workspace packages express source ownership. Use ordinary package exports for plugin contracts.
 - Document and test observable contracts, including non-obvious failure and cancellation behavior. See [documentation rules](AGENTS.md) and [development](development.md).

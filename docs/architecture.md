@@ -51,13 +51,13 @@ flowchart TD
   Host --> Profile[Profile YAML and layers]
   Profile --> Loader[Server Cordis Loader]
   Loader --> Services[Server plugins]
-  Services --> Gateway[Optional Web Gateway]
+  Services --> Web[Optional Web App]
   Services --> Headless[Optional one-shot headless runner]
-  Gateway --> Browser[Browser Cordis Entry Tree]
+  Web --> Browser[Browser Cordis Entry Tree]
   Browser --> Views[Layout and UI contributions]
 ```
 
-The launcher supplies paths and process controls. Host mounts the Profile Include plugin, which owns YAML declarations and reconciles its children through the Loader. The Web Gateway publishes the Client roster and public configuration mirrors separately. Each browser mounts the roster in its own Context; ordinary configuration changes update the affected mirror without remounting successful Client Entries. Failed Client Entries may retry when their own mirrored configuration changes. Profile changes validate and reconcile a candidate before accepting it. Shutdown drains work before closing the Loader. See [composition](subsystems/composition.md) and [Cordis](cordis.md).
+The launcher supplies paths and process controls. Host mounts the Profile Include plugin, which owns YAML declarations and reconciles its children through the Loader. The Web App owns HTTP listening, authentication, shell hosting, and the selection of published browser contributions. The transport provider owns route and upgrade registration. The Vite Web Shell starts a browser Context and mounts frontend plugins. Feature packages own their Client logic and Web views. The Web App publishes the Client roster separately from public configuration mirrors; ordinary configuration changes update the affected mirror without remounting successful Client Entries. Failed Client Entries may retry when their own mirrored configuration changes. Profile changes validate and reconcile a candidate before accepting it. Shutdown drains work before closing the Loader. See [composition](subsystems/composition.md) and [Cordis](cordis.md).
 
 ## Conversation admission, execution and synchronization
 
@@ -92,7 +92,8 @@ Sessions drives deterministic domain projections from its branch-aware log/index
 | Service injection and Fiber effects                                          | Cordis                        |
 | Persistent resource scope bindings                                           | Profile Scopes                |
 | Plugin-private data and secrets                                              | Plugin Data                   |
-| Browser bootstrap, assets, Web listener and instance credential              | UI Gateway                    |
+| Browser bootstrap and Cordis frontend composition                            | Web Shell                     |
+| Asset publication, Web listener and instance credential                      | Web App                       |
 | Workspace identity and canonical roots                                       | Workspaces                    |
 | Conversation identity, ownership, history, and attachments                   | Sessions                      |
 | Physical conversation storage                                                | Session Persistence provider  |
@@ -141,6 +142,6 @@ Every public configuration editor distinguishes current value, inherited value, 
 
 ## Extension model
 
-Plugins declare the services they consume and contribute or replace capabilities at existing extension points. Public SDK specifiers belong to the owning packages. Runtime resource scopes inherit from the configured ancestors. Browser code imports only the published browser-safe modules and shares no server objects. For workspace files and previews see [frontend](subsystems/frontend.md); for HTTP and projection synchronization see [transport](subsystems/transport.md).
+Plugins declare the services they consume and contribute or replace capabilities at existing extension points. Public module specifiers belong to the owning packages. Runtime resource scopes inherit from the configured ancestors. Browser code imports only the published browser-safe modules and shares no server objects. For workspace files and previews see [frontend](subsystems/frontend.md); for HTTP and projection synchronization see [transport](subsystems/transport.md).
 
-Start with [plugin development](cookbook/creating-a-plugin.md), the [SDK reference](plugins.md), or the [package index](packages.md).
+Start with [plugin development](cookbook/creating-a-plugin.md), the [plugin reference](plugins.md), or the [package index](packages.md).

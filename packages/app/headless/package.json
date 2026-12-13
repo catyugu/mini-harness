@@ -5,14 +5,13 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./plugin/headless": "./src/index.ts",
     "./locale/en.json": "./locale/en.json",
     "./locale/zh.json": "./locale/zh.json"
   },
   "dependencies": {
     "@mini-harness/conversation": "workspace:*",
+    "@mini-harness/host": "workspace:*",
     "@mini-harness/platform": "workspace:*",
-    "@mini-harness/plugin-api": "workspace:*",
     "@mini-harness/sessions": "workspace:*",
     "@mini-harness/workspaces": "workspace:*"
   }

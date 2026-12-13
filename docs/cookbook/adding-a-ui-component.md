@@ -10,7 +10,9 @@ The example injects only the services it uses, imports controls from `@catyugu/m
 
 ## 2. Publish the browser entry
 
-Build the repository, then package the compiled panel with a package manifest that exports `.` as `./plugin.js` and `./client` as `./web.js`. Install it in the example Profile using the plugin CLI. The Host exports the native `Config` that validates `replaceComposer`.
+Compile the Host with TypeScript and build the browser module with Vite using the [Task notes configuration](../examples/task-notes/vite.config.mjs). The Host exports the native `Config` that validates `replaceComposer`.
+
+Export `.` as `./plugin.js` and publish the Vite manifest declared by the Node plugin. Install the package into the example Profile using the plugin CLI.
 
 ```yaml
 - insert:
@@ -20,7 +22,7 @@ Build the repository, then package the compiled panel with a package manifest th
         replaceComposer: false
 ```
 
-The panel's `plugin.json` declares its public `web/` build directory so the Client can import the composer renderer. Use dedicated browser output and browser-safe SDK imports. See [SDK packaging](../plugins.md).
+The panel imports CSS in its browser source. Vite records its stylesheet in the manifest. See [Plugin composition and packaging](../plugins.md).
 
 ## 3. Exercise the contributions
 

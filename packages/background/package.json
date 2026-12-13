@@ -5,11 +5,10 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./plugin/background": "./src/server/setup.ts",
-    "./plugin/background-web": "./src/server/web.ts",
     "./locale/en.json": "./locale/en.json",
     "./locale/zh.json": "./locale/zh.json",
-    "./sdk/background": "./src/index.ts"
+    "./setup": "./src/server/setup.ts",
+    "./web": "./src/server/web.ts"
   },
   "dependencies": {
     "@mini-harness/conversation": "workspace:*",

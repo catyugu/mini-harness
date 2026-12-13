@@ -1,6 +1,6 @@
 {
   "meta": {
-    "@catyugu/mini-harness/plugins/file-access": {
+    "@catyugu/mini-harness/file-access/setup": {
       "title": "File access",
       "description": "Use native file operations or open a directory view"
     }

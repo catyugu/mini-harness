@@ -5,12 +5,10 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./sdk/ui-tool": "./src/index.ts",
-    "./plugin/tool-presentation/client": "./src/browser/setup.tsx"
+    "./frontend/web": "./src/browser/setup.tsx"
   },
   "dependencies": {
     "react": "19.3.1",
-    "@mini-harness/client-conversation": "workspace:*",
     "@mini-harness/conversation": "workspace:*",
     "@mini-harness/input": "workspace:*",
     "@mini-harness/ui-primitives": "workspace:*",

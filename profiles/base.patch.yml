@@ -1,241 +1,241 @@
 - insert:
     - id: core:plugin-data
-      name: '@catyugu/mini-harness/plugins/plugin-data'
+      name: '@catyugu/mini-harness/plugin-data/setup'
     - id: core:profile-scopes
-      name: '@catyugu/mini-harness/plugins/profile-scopes'
+      name: '@catyugu/mini-harness/scopes/profile-scopes'
       group: true
       config: []
     - id: locale
-      name: '@catyugu/mini-harness/plugins/locale'
+      name: '@catyugu/mini-harness/settings/locale'
     - id: workspace
-      name: '@catyugu/mini-harness/plugins/workspaces'
+      name: '@catyugu/mini-harness/workspaces/setup'
     - id: tool-policy
-      name: '@catyugu/mini-harness/plugins/tool-policy'
+      name: '@catyugu/mini-harness/tool-policy/setup'
     - id: approval
-      name: '@catyugu/mini-harness/plugins/approval'
+      name: '@catyugu/mini-harness/approval/setup'
     - id: session-fs
-      name: '@catyugu/mini-harness/plugins/session-fs'
+      name: '@catyugu/mini-harness/session-fs'
     - id: sessions
-      name: '@catyugu/mini-harness/plugins/sessions'
+      name: '@catyugu/mini-harness/sessions/setup'
     - id: core:tasks
-      name: '@catyugu/mini-harness/plugins/tasks'
+      name: '@catyugu/mini-harness/tasks/setup'
     - id: agent
-      name: '@catyugu/mini-harness/plugins/agent'
+      name: '@catyugu/mini-harness/agent/setup'
     - id: tool-executor
-      name: '@catyugu/mini-harness/plugins/tool-executor'
+      name: '@catyugu/mini-harness/tools/tool-executor'
     - id: context-management
-      name: '@catyugu/mini-harness/plugins/context-management'
+      name: '@catyugu/mini-harness/context-management/setup'
     - id: prompt
-      name: '@catyugu/mini-harness/plugins/agent-prompt'
+      name: '@catyugu/mini-harness/prompt/agent-prompt'
     - id: prompt-defaults
-      name: '@catyugu/mini-harness/plugins/prompt-defaults'
+      name: '@catyugu/mini-harness/prompt-defaults'
     - id: model-runtime
-      name: '@catyugu/mini-harness/plugins/llm'
+      name: '@catyugu/mini-harness/llm/setup'
     - id: pi-adapter
-      name: '@catyugu/mini-harness/plugins/pi-adapter'
+      name: '@catyugu/mini-harness/models/pi-adapter'
     - id: provider-amazon-bedrock
-      name: '@catyugu/mini-harness/plugins/model-provider'
+      name: '@catyugu/mini-harness/models/model-provider'
       config:
         id: amazon-bedrock
     - id: provider-ant-ling
-      name: '@catyugu/mini-harness/plugins/model-provider'
+      name: '@catyugu/mini-harness/models/model-provider'
       config:
         id: ant-ling
     - id: provider-anthropic
-      name: '@catyugu/mini-harness/plugins/model-provider'
+      name: '@catyugu/mini-harness/models/model-provider'
       config:
         id: anthropic
     - id: provider-azure
-      name: '@catyugu/mini-harness/plugins/model-provider'
+      name: '@catyugu/mini-harness/models/model-provider'
       config:
         id: azure
     - id: provider-baseten
-      name: '@catyugu/mini-harness/plugins/model-provider'
+      name: '@catyugu/mini-harness/models/model-provider'
       config:
         id: baseten
     - id: provider-cerebras
-      name: '@catyugu/mini-harness/plugins/model-provider'
+      name: '@catyugu/mini-harness/models/model-provider'
       config:
         id: cerebras
     - id: provider-cloudflare-ai-gateway
-      name: '@catyugu/mini-harness/plugins/model-provider'
+      name: '@catyugu/mini-harness/models/model-provider'
       config:
         id: cloudflare-ai-gateway
     - id: provider-cloudflare-workers-ai
-      name: '@catyugu/mini-harness/plugins/model-provider'
+      name: '@catyugu/mini-harness/models/model-provider'
       config:
         id: cloudflare-workers-ai
     - id: provider-deepseek
-      name: '@catyugu/mini-harness/plugins/model-provider'
+      name: '@catyugu/mini-harness/models/model-provider'
       config:
         id: deepseek
     - id: provider-fireworks
-      name: '@catyugu/mini-harness/plugins/model-provider'
+      name: '@catyugu/mini-harness/models/model-provider'
       config:
         id: fireworks
     - id: provider-github-copilot
-      name: '@catyugu/mini-harness/plugins/model-provider'
+      name: '@catyugu/mini-harness/models/model-provider'
       config:
         id: github-copilot
     - id: provider-google
-      name: '@catyugu/mini-harness/plugins/model-provider'
+      name: '@catyugu/mini-harness/models/model-provider'
       config:
         id: google
     - id: provider-google-vertex
-      name: '@catyugu/mini-harness/plugins/model-provider'
+      name: '@catyugu/mini-harness/models/model-provider'
       config:
         id: google-vertex
     - id: provider-groq
-      name: '@catyugu/mini-harness/plugins/model-provider'
+      name: '@catyugu/mini-harness/models/model-provider'
       config:
         id: groq
     - id: provider-huggingface
-      name: '@catyugu/mini-harness/plugins/model-provider'
+      name: '@catyugu/mini-harness/models/model-provider'
       config:
         id: huggingface
     - id: provider-kimi-coding
-      name: '@catyugu/mini-harness/plugins/model-provider'
+      name: '@catyugu/mini-harness/models/model-provider'
       config:
         id: kimi-coding
     - id: provider-meta
-      name: '@catyugu/mini-harness/plugins/model-provider'
+      name: '@catyugu/mini-harness/models/model-provider'
       config:
         id: meta
     - id: provider-minimax
-      name: '@catyugu/mini-harness/plugins/model-provider'
+      name: '@catyugu/mini-harness/models/model-provider'
       config:
         id: minimax
     - id: provider-minimax-cn
-      name: '@catyugu/mini-harness/plugins/model-provider'
+      name: '@catyugu/mini-harness/models/model-provider'
       config:
         id: minimax-cn
     - id: provider-mistral
-      name: '@catyugu/mini-harness/plugins/model-provider'
+      name: '@catyugu/mini-harness/models/model-provider'
       config:
         id: mistral
     - id: provider-moonshotai
-      name: '@catyugu/mini-harness/plugins/model-provider'
+      name: '@catyugu/mini-harness/models/model-provider'
       config:
         id: moonshotai
     - id: provider-moonshotai-cn
-      name: '@catyugu/mini-harness/plugins/model-provider'
+      name: '@catyugu/mini-harness/models/model-provider'
       config:
         id: moonshotai-cn
     - id: provider-nvidia
-      name: '@catyugu/mini-harness/plugins/model-provider'
+      name: '@catyugu/mini-harness/models/model-provider'
       config:
         id: nvidia
     - id: provider-openai
-      name: '@catyugu/mini-harness/plugins/model-provider'
+      name: '@catyugu/mini-harness/models/model-provider'
       config:
         id: openai
     - id: provider-openai-codex
-      name: '@catyugu/mini-harness/plugins/model-provider'
+      name: '@catyugu/mini-harness/models/model-provider'
       config:
         id: openai-codex
     - id: provider-opencode
-      name: '@catyugu/mini-harness/plugins/model-provider'
+      name: '@catyugu/mini-harness/models/model-provider'
       config:
         id: opencode
     - id: provider-opencode-go
-      name: '@catyugu/mini-harness/plugins/model-provider'
+      name: '@catyugu/mini-harness/models/model-provider'
       config:
         id: opencode-go
     - id: provider-openrouter
-      name: '@catyugu/mini-harness/plugins/model-provider'
+      name: '@catyugu/mini-harness/models/model-provider'
       config:
         id: openrouter
     - id: provider-qwen-token-plan
-      name: '@catyugu/mini-harness/plugins/model-provider'
+      name: '@catyugu/mini-harness/models/model-provider'
       config:
         id: qwen-token-plan
     - id: provider-qwen-token-plan-cn
-      name: '@catyugu/mini-harness/plugins/model-provider'
+      name: '@catyugu/mini-harness/models/model-provider'
       config:
         id: qwen-token-plan-cn
     - id: provider-qwen-token-plan-individual
-      name: '@catyugu/mini-harness/plugins/model-provider'
+      name: '@catyugu/mini-harness/models/model-provider'
       config:
         id: qwen-token-plan-individual
     - id: provider-qwen-token-plan-individual-cn
-      name: '@catyugu/mini-harness/plugins/model-provider'
+      name: '@catyugu/mini-harness/models/model-provider'
       config:
         id: qwen-token-plan-individual-cn
     - id: provider-radius
-      name: '@catyugu/mini-harness/plugins/model-provider'
+      name: '@catyugu/mini-harness/models/model-provider'
       config:
         id: radius
     - id: provider-together
-      name: '@catyugu/mini-harness/plugins/model-provider'
+      name: '@catyugu/mini-harness/models/model-provider'
       config:
         id: together
     - id: provider-typesafe
-      name: '@catyugu/mini-harness/plugins/model-provider'
+      name: '@catyugu/mini-harness/models/model-provider'
       config:
         id: typesafe
     - id: provider-vercel-ai-gateway
-      name: '@catyugu/mini-harness/plugins/model-provider'
+      name: '@catyugu/mini-harness/models/model-provider'
       config:
         id: vercel-ai-gateway
     - id: provider-xai
-      name: '@catyugu/mini-harness/plugins/model-provider'
+      name: '@catyugu/mini-harness/models/model-provider'
       config:
         id: xai
     - id: provider-xiaomi
-      name: '@catyugu/mini-harness/plugins/model-provider'
+      name: '@catyugu/mini-harness/models/model-provider'
       config:
         id: xiaomi
     - id: provider-xiaomi-token-plan-ams
-      name: '@catyugu/mini-harness/plugins/model-provider'
+      name: '@catyugu/mini-harness/models/model-provider'
       config:
         id: xiaomi-token-plan-ams
     - id: provider-xiaomi-token-plan-cn
-      name: '@catyugu/mini-harness/plugins/model-provider'
+      name: '@catyugu/mini-harness/models/model-provider'
       config:
         id: xiaomi-token-plan-cn
     - id: provider-xiaomi-token-plan-sgp
-      name: '@catyugu/mini-harness/plugins/model-provider'
+      name: '@catyugu/mini-harness/models/model-provider'
       config:
         id: xiaomi-token-plan-sgp
     - id: provider-zai
-      name: '@catyugu/mini-harness/plugins/model-provider'
+      name: '@catyugu/mini-harness/models/model-provider'
       config:
         id: zai
     - id: provider-zai-coding-cn
-      name: '@catyugu/mini-harness/plugins/model-provider'
+      name: '@catyugu/mini-harness/models/model-provider'
       config:
         id: zai-coding-cn
     - id: model-selection
-      name: '@catyugu/mini-harness/plugins/model-selection'
+      name: '@catyugu/mini-harness/model-selection'
     - id: conversation-runtime
-      name: '@catyugu/mini-harness/plugins/conversation-runtime'
+      name: '@catyugu/mini-harness/conversation/runtime'
     - id: run-execution
-      name: '@catyugu/mini-harness/plugins/run-execution'
+      name: '@catyugu/mini-harness/conversation/run-execution'
     - id: model-audit
-      name: '@catyugu/mini-harness/plugins/model-audit'
+      name: '@catyugu/mini-harness/model-audit/setup'
     - id: tool-presentation
-      name: '@catyugu/mini-harness/plugins/tool-presentation'
+      name: '@catyugu/mini-harness/conversation/tool-presentation'
     - id: agent-reasoning
-      name: '@catyugu/mini-harness/plugins/agent-reasoning'
+      name: '@catyugu/mini-harness/agent-reasoning'
     - id: default-conversation-title
-      name: '@catyugu/mini-harness/plugins/default-conversation-title'
+      name: '@catyugu/mini-harness/conversation-title/default-conversation-title'
     - id: conversation-title
-      name: '@catyugu/mini-harness/plugins/conversation-title'
+      name: '@catyugu/mini-harness/conversation-title'
     - id: recent-model
-      name: '@catyugu/mini-harness/plugins/models'
+      name: '@catyugu/mini-harness/model-preference'
     - id: file-access
-      name: '@catyugu/mini-harness/plugins/file-access'
+      name: '@catyugu/mini-harness/file-access/setup'
     - id: files
-      name: '@catyugu/mini-harness/plugins/files'
+      name: '@catyugu/mini-harness/files/setup'
     - id: skills
-      name: '@catyugu/mini-harness/plugins/skills'
+      name: '@catyugu/mini-harness/skills/setup'
     - id: background
-      name: '@catyugu/mini-harness/plugins/background'
+      name: '@catyugu/mini-harness/background/setup'
     - id: subagents
-      name: '@catyugu/mini-harness/plugins/subagents'
+      name: '@catyugu/mini-harness/subagents/setup'
     - id: terminal
-      name: '@catyugu/mini-harness/plugins/terminal'
+      name: '@catyugu/mini-harness/terminal/setup'
     - id: process
-      name: '@catyugu/mini-harness/plugins/process'
+      name: '@catyugu/mini-harness/process/setup'
     - id: tools
-      name: '@catyugu/mini-harness/plugins/tools'
+      name: '@catyugu/mini-harness/tools/setup'

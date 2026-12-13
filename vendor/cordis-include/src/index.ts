@@ -1,19 +1,11 @@
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import { isMap, isSeq, isNode, type Document, type YAMLSeq } from 'yaml';
-import {
-  EntryUpdateError,
-  FiberState,
-  Service,
-  isJsExpr,
-  type Context,
-  type EntryOptions,
-  type Plugin,
-} from '@catyugu/mini-harness/cordis';
+import { FiberState, Service, type Context, type Plugin } from '@catyugu/mini-harness/cordis';
+import { EntryUpdateError, isJsExpr, type EntryOptions } from '@catyugu/mini-harness/cordis-loader';
 import { waitFor } from '@mini-harness/platform/wait';
 import { DomainError } from '@mini-harness/platform/errors';
 import { writeAtomic } from '@mini-harness/platform/json';
@@ -43,7 +35,6 @@ export const profileSchema = {
 
 export interface ProfileManifest {
   bundles: string[];
-  detached?: boolean;
 }
 
 export function readProfileManifest(directory: string): ProfileManifest {
@@ -52,25 +43,10 @@ export function readProfileManifest(directory: string): ProfileManifest {
   if (
     !value ||
     !Array.isArray(value.bundles) ||
-    value.bundles.some((name: unknown) => typeof name !== 'string' || !name) ||
-    (value.detached !== undefined && typeof value.detached !== 'boolean')
+    value.bundles.some((name: unknown) => typeof name !== 'string' || !name)
   )
     throw new Error('Invalid Profile manifest: ' + file);
   return value;
-}
-
-function bundleFiles(name: string, source: string): string[] {
-  // The single npm distribution exports its shipped bundles as patch files.
-  if (name.startsWith('@catyugu/mini-harness/profiles/') && name.endsWith('.patch.yml'))
-    return [fileURLToPath(resolveModule(name, source))];
-  const locations = createRequire(source).resolve.paths(name) ?? [];
-  const manifest = locations.map((directory) => join(directory, name, 'package.json')).find(existsSync);
-  if (!manifest) throw new Error('Profile bundle not installed: ' + name);
-  const patch = JSON.parse(readFileSync(manifest, 'utf8')).miniHarness?.bundle?.patch;
-  const paths = typeof patch === 'string' ? [patch] : patch;
-  if (!Array.isArray(paths) || !paths.length || paths.some((file) => typeof file !== 'string'))
-    throw new Error('Invalid bundle patch declaration: ' + name);
-  return paths.map((file) => resolve(dirname(manifest), file));
 }
 
 function invalid(message: string) {
@@ -201,9 +177,9 @@ function readLayers(
 ) {
   const directory = dirname(file);
   const manifest = readProfileManifest(directory);
-  const bundles = manifest.bundles
-    .flatMap((name) => bundleFiles(name, join(directory, 'package.json')))
-    .map((path) => layer(path));
+  const bundles = manifest.bundles.map((name) =>
+    layer(fileURLToPath(resolveModule(name, join(directory, 'package.json')))),
+  );
   let user = defaults ? { file, document: entryDocument('[]') } : layer(file, true);
   const higher = defaults
     ? []
@@ -215,7 +191,7 @@ function readLayers(
     bundles.push(user);
     user = higher.shift()!;
   }
-  return { manifest, bundles, user, higher };
+  return { bundles, user, higher };
 }
 
 function declared({ document }: Layer): PatchOptions[] {
@@ -229,11 +205,7 @@ function flatten(entries: readonly ProfileEntry[]): ProfileEntry[] {
   ]);
 }
 
-function compose(
-  manifest: ProfileManifest,
-  layers: readonly Layer[],
-  warn: (message: string, ...args: any[]) => void = console.warn,
-) {
+function compose(layers: readonly Layer[], warn: (message: string, ...args: any[]) => void = console.warn) {
   const origins = layers.flatMap((layer) =>
     declared(layer).map((patch, position) => ({ layer, patch, position })),
   );
@@ -256,8 +228,7 @@ function compose(
     if (row.group && (!row.name || !Array.isArray(row.config)))
       throw invalid('Group configuration must be an entry list: ' + row.id);
   }
-  const { detached } = manifest;
-  const settings: ProfileConfiguration = { plugins, ...(detached === undefined ? {} : { detached }) };
+  const settings: ProfileConfiguration = { plugins };
   return { settings, index, origins };
 }
 
@@ -281,7 +252,7 @@ function checkRequiredEntries(ctx: Context, { plugins }: ProfileConfiguration) {
   for (const { id, required } of plugins) {
     if (!required) continue;
     const entry = ctx.harnessLoader.get(id);
-    if (!entry?.ready || entry.error !== undefined)
+    if (!entry?.active || entry.error !== undefined)
       throw invalid(
         'Required plugin ' +
           id +
@@ -304,8 +275,8 @@ function exportEntry(entry: ProfileEntry): Record<string, unknown> {
 }
 
 export function readProfile(file: string, patches: readonly string[] = [], defaults = false) {
-  const { manifest, bundles, user, higher } = readLayers(file, patches, defaults);
-  return compose(manifest, [...bundles, user, ...higher]).settings;
+  const { bundles, user, higher } = readLayers(file, patches, defaults);
+  return compose([...bundles, user, ...higher]).settings;
 }
 
 export function exportProfile(configuration: ProfileConfiguration) {
@@ -427,10 +398,10 @@ function inheritConfig(layers: Layers, current: Composition, id: string) {
 }
 
 function configuration(layers: Layers, id: string): EntryConfiguration {
-  const current = compose(layers.manifest, [...layers.bundles, layers.user, ...layers.higher], () => {});
+  const current = compose([...layers.bundles, layers.user, ...layers.higher], () => {});
   const row = current.index.get(id);
   if (!row || row.group) throw new DomainError('not_found', 'Plugin configuration not found: ' + id);
-  const lower = compose(layers.manifest, [...layers.bundles, layers.user], () => {});
+  const lower = compose([...layers.bundles, layers.user], () => {});
   const local = lower.index.get(id);
   const owner = local && originOf(lower, lower.index.key(id, 'config'));
   const override = owner?.layer === layers.user && local?.config !== undefined ? local.config : null;
@@ -438,11 +409,7 @@ function configuration(layers: Layers, id: string): EntryConfiguration {
   const editable = !layers.higher.includes(origin.layer);
   const inheritedLayers = { ...layers, user: { ...layers.user, document: layers.user.document.clone() } };
   if (local) inheritConfig(inheritedLayers, lower, id);
-  const inherited = compose(
-    inheritedLayers.manifest,
-    [...inheritedLayers.bundles, inheritedLayers.user],
-    () => {},
-  );
+  const inherited = compose([...inheritedLayers.bundles, inheritedLayers.user], () => {});
   return {
     config: structuredClone(row.config ?? {}),
     inherited: structuredClone(inherited.index.get(id)?.config ?? {}),
@@ -512,7 +479,7 @@ function assertVisible(
 
 function profileStore(file: string, ctx: Context, patches: readonly string[]) {
   const initial = readLayers(file, patches);
-  let accepted = compose(initial.manifest, [...initial.bundles, initial.user, ...initial.higher], (...args) =>
+  let accepted = compose([...initial.bundles, initial.user, ...initial.higher], (...args) =>
     ctx.logger.warn(...args),
   ).settings;
   let closing = false;
@@ -534,18 +501,18 @@ function profileStore(file: string, ctx: Context, patches: readonly string[]) {
       runProfileLifecycle(loader, async () => {
         signal?.throwIfAborted();
         const layers = readLayers(file, patches, false, target);
-        const { user, manifest, bundles, higher } = layers;
+        const { user, bundles, higher } = layers;
         const lower = [...bundles, user];
         const all = [...lower, ...higher];
         const warn = (...args: [string, ...any[]]) => ctx.logger.warn(...args);
-        const current = compose(manifest, all, warn);
+        const current = compose(all, warn);
         const before = String(user.document);
         const masked = current.origins.some(({ layer }) => higher.includes(layer));
-        const previous = masked ? compose(manifest, lower, warn).settings : current.settings;
+        const previous = masked ? compose(lower, warn).settings : current.settings;
         edit(user.document, current, layers);
         if (String(user.document) === before) return;
-        const candidate = compose(manifest, all, warn).settings;
-        if (masked) assertVisible(previous, compose(manifest, lower, warn).settings, candidate);
+        const candidate = compose(all, warn).settings;
+        if (masked) assertVisible(previous, compose(lower, warn).settings, candidate);
         await composition.children(ctx, loaderEntries(candidate), () => {
           checkRequiredEntries(ctx, candidate);
           signal?.throwIfAborted();
@@ -591,8 +558,7 @@ function profileStore(file: string, ctx: Context, patches: readonly string[]) {
       const edits = checkPatches(structuredClone(input));
       await change((_, current, layers) => {
         for (const [index, patch] of edits.entries()) {
-          if (index)
-            current = compose(layers.manifest, [...layers.bundles, layers.user, ...layers.higher], () => {});
+          if (index) current = compose([...layers.bundles, layers.user, ...layers.higher], () => {});
           editRow(layers, current, patch);
         }
       }, signal);
@@ -625,7 +591,7 @@ function profileStore(file: string, ctx: Context, patches: readonly string[]) {
             const after = declaration.layer === layers.user ? declaration.position : -1;
             const inheritedDocument = document.clone();
             removeConfigOverrides(inheritedDocument, target, after);
-            const inherited = compose(layers.manifest, [
+            const inherited = compose([
               ...layers.bundles,
               {
                 ...layers.user,
@@ -663,7 +629,7 @@ function profileStore(file: string, ctx: Context, patches: readonly string[]) {
         const removed = new Set([...ids, ...flatten(targets).map(({ id }) => id)]);
         const groups = new Set(rows.filter(({ group }) => group).map(({ id }) => id));
         removeRows(document, removed, groups);
-        const inherited = compose(layers.manifest, [...layers.bundles, layers.user]);
+        const inherited = compose([...layers.bundles, layers.user]);
         for (const id of ids) {
           if (inherited.index.get(id)) editRow(layers, inherited, { id, disabled: true });
         }

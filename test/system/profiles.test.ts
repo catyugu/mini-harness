@@ -10,10 +10,10 @@ import { execFileSync } from 'node:child_process';
 import { parse } from 'yaml';
 import { writeAtomic, writeJson } from '@mini-harness/platform/json';
 import { getPaths, ensurePaths } from '@mini-harness/platform/paths';
-import { allowsDetachment, initializeProfile, bootProfile } from '@mini-harness/host';
+import { initializeProfile, bootProfile } from '@mini-harness/host';
 import { createFixturePaths, createMockProvider } from '../support/mock-provider.ts';
 
-const launch = { interactive: false, shutdown() {} };
+const launch = { interactive: false as const, shutdown() {} };
 
 test('Web runs with management disabled and persists edits to the sole user layer', async (t) => {
   const mock = await createMockProvider();
@@ -35,16 +35,19 @@ test('Web runs with management disabled and persists edits to the sole user laye
       profile.update([{ id: 'core:transport', disabled: true }]),
       /Required plugin core:web-server is inactive/,
     );
-    assert.ok(app.ctx.get('harnessWeb'));
-    assert.ok(app.ctx.harnessGateway.bootstrap().ui.some(({ id }) => id === 'ui-files'));
-    assert.ok(loader.get('layout')?.ready);
-    assert.equal(loader.get('layout')?.fiber, undefined);
-    assert.ok(app.ctx.harnessGateway.bootstrap().ui.some(({ id }) => id === 'layout'));
+    const web = app.ctx.harnessWeb;
+    const base = 'http://127.0.0.1:' + (await web.listen(0));
+    const readBootstrap = async (): Promise<
+      import('@mini-harness/transport/client-bootstrap').BrowserBootstrap
+    > => (await fetch(base + '/api/bootstrap', { headers: { Authorization: 'Bearer ' + web.token } })).json();
+    assert.ok((await readBootstrap()).ui.some(({ id }) => id === 'ui-files'));
+    assert.ok(loader.get('layout')?.active);
+    assert.ok((await readBootstrap()).ui.some(({ id }) => id === 'layout'));
     await profile.update([
       { id: 'layout', disabled: true },
       { id: 'file-preview', disabled: true },
     ]);
-    assert.ok(!app.ctx.harnessGateway.bootstrap().ui.some(({ id }) => id === 'layout'));
+    assert.ok(!(await readBootstrap()).ui.some(({ id }) => id === 'layout'));
     const saved = parse(readFileSync(file, 'utf8'));
     assert.deepEqual(
       saved
@@ -70,15 +73,14 @@ test('bundle and home patches use declaration paths while CLI overrides stay tem
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const paths = getPaths(root, { MINI_HARNESS_HOME: join(root, 'home') });
   ensurePaths(paths);
-  const directory = initializeProfile('custom', paths, ['profile-bundle']);
+  const directory = initializeProfile('custom', paths, ['profile-bundle/patch']);
   const file = join(directory, 'cordis.patch.yml');
   const bundle = join(directory, 'node_modules', 'profile-bundle');
   const fragment = join(bundle, 'provider.patch.yml');
   writeJson(join(bundle, 'package.json'), {
     name: 'profile-bundle',
     type: 'module',
-    exports: { './consumer': './consumer.js' },
-    miniHarness: { bundle: { patch: './provider.patch.yml' } },
+    exports: { './consumer': './consumer.js', './patch': './provider.patch.yml' },
   });
   writeAtomic(
     join(bundle, 'provider.mjs'),
@@ -137,7 +139,6 @@ test('bundle and home patches use declaration paths while CLI overrides stay tem
     const nested = () => loader.get('group/nested')?.fiber?.ctx.get('profileResult');
     assert.equal(nested(), 'group.');
     assert.equal(existsSync(disabledTrace), false);
-    assert.equal(allowsDetachment('custom', paths), false);
     const profile = app.ctx.harnessProfile;
     await assert.rejects(
       profile.update([{ id: 'provider', config: { value: 'ignored' } }]),
@@ -350,15 +351,15 @@ test('a third-party plugin uses tools, models and subprocesses from a Profile wi
     join(directory, 'cordis.patch.yml'),
     `- insert:
     - id: tasks
-      name: '@catyugu/mini-harness/plugins/tasks'
+      name: '@catyugu/mini-harness/tasks/setup'
     - id: tools
-      name: '@catyugu/mini-harness/plugins/tools'
+      name: '@catyugu/mini-harness/tools/setup'
     - id: llm
-      name: '@catyugu/mini-harness/plugins/llm'
+      name: '@catyugu/mini-harness/llm/setup'
     - id: process
-      name: '@catyugu/mini-harness/plugins/process'
+      name: '@catyugu/mini-harness/process/setup'
     - id: agent
-      name: '@catyugu/mini-harness/plugins/agent'
+      name: '@catyugu/mini-harness/agent/setup'
     - id: consumer
       name: ./consumer.mjs
 `,

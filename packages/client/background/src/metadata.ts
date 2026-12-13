@@ -1,3 +1,11 @@
 import { backgroundEndpoints } from '@mini-harness/background';
 
-export const metadata = { clientEndpoints: Object.values(backgroundEndpoints) };
+export const metadata = {
+  browser: {
+    manifest: '@catyugu/mini-harness/web-app/manifest',
+    entry: '@catyugu/mini-harness/client-background/frontend/web',
+  },
+  clientEndpoints: Object.values(backgroundEndpoints),
+};
+
+export function apply() {}

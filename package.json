@@ -10,7 +10,7 @@
   },
   "scripts": {
     "clean": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\"",
-    "build": "pnpm run clean && tsc -p tsconfig.json && node dist/scripts/stage-package.js && node dist/scripts/prune-sdk.js && tsc -p dist/docs/examples/tsconfig.json",
+    "build": "pnpm run clean && tsc -p tsconfig.json && node dist/scripts/stage-package.js && tsc -p dist/docs/examples/tsconfig.json",
     "start": "pnpm run build && node dist/bin/mini-harness.js",
     "test": "pnpm run build && pnpm run test:node",
     "typecheck": "tsc -p tsconfig.json --noEmit",
@@ -46,7 +46,6 @@
     "@mini-harness/input": "workspace:*",
     "@mini-harness/llm": "workspace:*",
     "@mini-harness/platform": "workspace:*",
-    "@mini-harness/plugin-api": "workspace:*",
     "@mini-harness/plugins": "workspace:*",
     "@mini-harness/conversation": "workspace:*",
     "@mini-harness/sessions": "workspace:*",
@@ -55,7 +54,6 @@
     "@mini-harness/transport": "workspace:*",
     "@playwright/test": "1.56.0",
     "@types/node": "^22.15.0",
-    "esbuild": "0.25.12",
     "katex": "0.19.1",
     "marked": "18.2.1",
     "prettier": "3.6.2",
@@ -63,7 +61,10 @@
     "react-dom": "19.3.1",
     "typescript": "~5.9.3",
     "@mini-harness/model-audit": "workspace:*",
-    "@mini-harness/models": "workspace:*"
+    "@mini-harness/models": "workspace:*",
+    "@mini-harness/scopes": "workspace:*",
+    "@mini-harness/build": "workspace:*",
+    "vite": "7.3.8"
   },
   "repository": {
     "type": "git",

@@ -5,12 +5,18 @@ import { readFileSync } from 'node:fs';
 import { isAbsolute } from 'node:path';
 import { resolveModule } from '@mini-harness/platform/modules';
 import { fileURLToPath } from 'node:url';
-import type { PluginInfo } from '@mini-harness/plugin-api/descriptor';
-import { profileEntries, type ProfileEntry } from '@mini-harness/plugin-api/configuration';
-import { entryAddress } from '@mini-harness/plugin-api/entry-address';
+
+import { profileEntries, type ProfileEntry } from '@mini-harness/cordis-include/profile';
+import { entryAddress } from '@mini-harness/scopes';
 import type { PluginMetadata } from '../shared/endpoints.ts';
 
-function presentation(declaration: ProfileEntry): PluginInfo & { metadataError?: string } {
+function builtIn(name: string) {
+  return name.startsWith('@catyugu/mini-harness/');
+}
+
+function presentation(
+  declaration: ProfileEntry,
+): Pick<PluginMetadata, 'title' | 'description' | 'icon'> & { metadataError?: string } {
   const { id, name, source } = declaration;
   const fallback = {
     title: id.replace(/(^|[-:])(\w)/g, (_, prefix, letter) => (prefix ? ' ' : '') + letter.toUpperCase()),
@@ -22,18 +28,24 @@ function presentation(declaration: ProfileEntry): PluginInfo & { metadataError?:
   const moduleName = specifier;
   try {
     function readLocale(locale: string) {
-      let url: string;
-      try {
-        url = resolveModule(moduleName + '/locale/' + locale + '.json', source);
-      } catch (error) {
-        if (
-          ['ERR_PACKAGE_PATH_NOT_EXPORTED', 'ERR_MODULE_NOT_FOUND'].includes(
-            (error as NodeJS.ErrnoException).code ?? '',
+      let url: string | undefined;
+      const segments = moduleName.split('/');
+      const packageParts = moduleName.startsWith('@') ? 2 : 1;
+      while (segments.length >= packageParts) {
+        try {
+          url = resolveModule(segments.join('/') + '/locale/' + locale + '.json', source);
+          break;
+        } catch (error) {
+          if (
+            !['ERR_PACKAGE_PATH_NOT_EXPORTED', 'ERR_MODULE_NOT_FOUND'].includes(
+              (error as NodeJS.ErrnoException).code ?? '',
+            )
           )
-        )
-          return;
-        throw error;
+            throw error;
+          segments.pop();
+        }
       }
+      if (!url) return;
       const path = fileURLToPath(url);
       const resource: unknown = JSON.parse(readFileSync(path, 'utf8'));
       const schema = Type.Object({
@@ -69,7 +81,6 @@ function presentation(declaration: ProfileEntry): PluginInfo & { metadataError?:
 function setup(ctx: Context) {
   const loader = ctx.harnessLoader;
   const profile = ctx.harnessProfile;
-  const gateway = ctx.harnessGateway;
 
   ctx.harnessRoutes.register(endpoints.diagnostics, () =>
     [...loader.values()].flatMap(({ active, options, fiber }) => {
@@ -85,24 +96,23 @@ function setup(ctx: Context) {
           ),
           provides: [...fiber.provisions].map(({ name }) => name),
           scope: entryAddress(fiber).scope?.split(':')[0] ?? 'application',
-          source: options.name.startsWith('@catyugu/mini-harness/plugins/') ? 'built-in' : 'local',
+          source: builtIn(options.name) ? 'built-in' : 'local',
         },
       ];
     }),
   );
   ctx.harnessRoutes.register(endpoints.list, (): PluginMetadata[] => {
-    const { errors } = gateway.bootstrap();
     return profileEntries(profile.settings.plugins).map(({ id, declaration }) => {
       const { name: module } = declaration;
       const entry = loader.get(id);
       const disabled = entry ? entry.disabled : declaration.disabled === true;
-      const error = entry?.error !== undefined ? String(entry.error) : errors?.[id];
+      const error = entry?.error !== undefined ? String(entry.error) : undefined;
       const { title, description, icon, metadataError } = presentation(declaration);
       const diagnostic = error ?? metadataError;
       let state: PluginMetadata['state'] = 'inactive';
       if (disabled) state = 'disabled';
       else if (error) state = 'failed';
-      else if (entry?.ready) state = 'ready';
+      else if (entry?.active) state = 'ready';
       return {
         id,
         title,
@@ -110,7 +120,7 @@ function setup(ctx: Context) {
         ...(icon === undefined ? {} : { icon }),
         ...(module === undefined ? {} : { module }),
         ...(diagnostic === undefined ? {} : { error: diagnostic }),
-        external: !(module || '').startsWith('@catyugu/mini-harness/plugins/'),
+        external: !builtIn(module ?? ''),
         state,
       };
     });
@@ -118,8 +128,15 @@ function setup(ctx: Context) {
 }
 
 const plugin: Plugin.Object = {
-  inject: ['harnessProfile', 'harnessLoader', 'harnessRoutes', 'harnessGateway'],
+  inject: ['harnessProfile', 'harnessLoader', 'harnessRoutes'],
   apply: setup,
 };
 
 export default plugin;
+
+export const metadata = {
+  browser: {
+    manifest: '@catyugu/mini-harness/web-app/manifest',
+    entry: '@catyugu/mini-harness/client-plugins/frontend/web',
+  },
+};

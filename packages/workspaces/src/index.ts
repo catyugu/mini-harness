@@ -1,5 +1,5 @@
 import type { FileView } from '@mini-harness/file-access';
-import type { ScopeKey } from '@mini-harness/plugin-api/scopes';
+import type { ScopeKey } from '@mini-harness/scopes';
 import type { WorkspaceRecord } from './shared/endpoints.ts';
 
 export interface WorkspacePort {

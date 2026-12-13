@@ -1,6 +1,6 @@
 import type { ComponentType, ReactElement, ReactNode } from 'react';
 import type { en } from './browser/common.ts';
-import type { LocalizedText } from '@mini-harness/plugin-api/descriptor';
+import type { LocalizedText } from '@mini-harness/platform/presentation';
 import type { Observable } from '@mini-harness/ui-runtime';
 import type { FactoryKit, ChainName, OrdinaryName, InjectArgs } from './browser/composition-types.ts';
 export type { Observable } from '@mini-harness/ui-runtime';

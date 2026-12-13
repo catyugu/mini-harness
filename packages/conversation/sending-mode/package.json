@@ -4,13 +4,13 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./plugin/conversation-sending-mode": "./src/manifest.ts",
     "./locale/en.json": "./locale/en.json",
     ".": "./src/index.ts",
-    "./locale/zh.json": "./locale/zh.json"
+    "./locale/zh.json": "./locale/zh.json",
+    "./conversation-sending-mode": "./src/manifest.ts"
   },
   "dependencies": {
     "@mini-harness/conversation": "workspace:*",
-    "@mini-harness/plugin-api": "workspace:*"
+    "@mini-harness/platform": "workspace:*"
   }
 }

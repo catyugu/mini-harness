@@ -1,8 +1,8 @@
-# Plugin SDK and packaging
+# Plugin composition and packaging
 
-Expose compiled JavaScript files in your npm package's `exports`. Declare the plugin's logical specifier in `name` in `cordis.patch.yml`. The Host face uses that specifier, and the Client face uses the same specifier followed by `/client`. Either face may be absent. Each face accepts a default Cordis plugin export or named `apply`, `inject` and `provide` exports; the Host owns the native `Config` schema. Review plugins before enabling them because they run trusted JavaScript with the application's permissions. See the [security model](../SECURITY.md).
+Expose compiled JavaScript files in your npm package's `exports`. Declare an ordinary Node plugin specifier in `name` in `cordis.patch.yml`. The entry accepts a default Cordis plugin export or named `apply`, `inject` and `provide` exports; it owns its native `Config` schema. Review plugins before enabling them because they run trusted JavaScript with the application's permissions. See the [security model](../SECURITY.md).
 
-The public SDK is in alpha; its contracts may change incompatibly before 1.0. Declare a peer dependency on the alpha version you have verified.
+Public module and service contracts are in alpha; they may change incompatibly before 1.0. Declare a peer dependency on the alpha version you have verified.
 
 ## React browser runtime
 
@@ -12,23 +12,44 @@ Build browser ESM and declare a compatible `@catyugu/mini-harness` peer dependen
 
 ## Activation and resources
 
-Use a package name, an exported package subpath, or an explicit path to a compiled file. Package authors can also declare a YAML bundle under `miniHarness.bundle.patch` in its package manifest. Declare a compatible `@catyugu/mini-harness` peer dependency in npm plugins. See [Profiles](profiles.md), the [creation cookbook](cookbook/creating-a-plugin.md), and the [Task notes package](examples/task-notes/package.json).
+Use a package name, an exported package subpath, or an explicit path to a compiled file. Package authors can also export a YAML patch resource using ordinary package exports and list its specifier in the Profile's `bundles`. Declare a compatible `@catyugu/mini-harness` peer dependency in npm plugins. See [Profiles](profiles.md), the [creation cookbook](cookbook/creating-a-plugin.md), and the [Task notes package](examples/task-notes/package.json).
 
-The installed `@catyugu/mini-harness` manifest defines the public SDK. The build collects shipped entries from the workspace packages and exports them under `@catyugu/mini-harness/plugins/*`. Host maps server SDK imports to the running installation, and the browser uses an import map for browser-safe SDK exports. See [Distribution](development.md#distribution) and [Cordis](cordis.md).
+The installed `@catyugu/mini-harness` package maps workspace names and exported subpaths to ordinary ESM addresses. A Host-only plugin can follow the [greeting service](examples/greeting-service/plugin.ts). See [Distribution](development.md#distribution) for workspace assembly.
 
 ### Browser entries
 
-A plugin package exports its Host module at `.` (or an ordinary subpath such as `./editor`) and its Client module at `./client` (or `./editor/client`). A Client-only plugin exports only the Client face, without a Host plugin or configuration. The Host Loader discovers its address but creates no Fiber. Node never imports the Client module. Declare the logical name in the Profile; a local module loaded by direct file path is Host-only.
+Publish a Vite manifest at the root of the browser output. Select an entry by its Vite manifest key or entry name. The Node plugin associates its lifecycle with the browser contribution through its metadata.
+
+```ts
+export const metadata = {
+  browser: { manifest: 'example-package/browser-manifest', entry: 'web.tsx' },
+};
+```
+
+Export `./browser-manifest` in the package manifest with a target such as `./web-output/manifest.json`. A Node module can also use an explicit relative resource address. The [Task notes example](examples/task-notes) uses the published `@catyugu/mini-harness/build/tsconfig.json` and `browserLibrary` preset with the ordinary `tsc` and `vite build` commands. An independently configured Vite build can supply the same manifest. Keep React and the host's browser public modules external to share their identity. Bundle other dependencies or arrange for the composing shell to supply their ESM addresses.
+
+A frontend-only package can export the Vite manifest and use the Web App's ordinary registration plugin in the Profile.
+
+```yaml
+- insert:
+    - id: workbench
+      name: '@catyugu/mini-harness/web-app/frontend'
+      config:
+        manifest: example-package/browser-manifest
+        entry: web.tsx
+```
 
 The Host owns configuration validation and persistence. Its Config schema marks public fields with `x-public: true` and editable fields with `x-editable: true`; `publicConfigSchema` marks an explicitly public object. Public values are mirrored separately from the Client roster, keyed by actual Entry identity. Client setup uses `clientConfig(ctx, schema, entryId?, target?)`, or the read-only `miniConfig.resolve(entryId)` source. Client plugins do not receive Host configuration as their `apply` argument. A form writes a complete editable subset with a version, and restores inheritance through the same Profile owner. Keep secrets outside public schemas.
 
 Register components directly through `miniSlots.register({ name, inject, locale, store, children }, View)`, inside `miniSlots.inject(name, effect)` when the declaration belongs to another plugin. Components receive derived owner/runtime, child-render, Factory-render, store and business shares. Passive `hooks` and `keyedHooks` become selector hooks; locale supplies `t`, `text` and `formatError`. Each declaration states its kind and root/session/session-maybe scope. The Renderer owns identity, selection, subscription and supervision; feature components do not import service owners.
 
-Independent API adapters register shared endpoint descriptors through `harnessRoutes.register(endpoint, handler)`. A paired plugin may declare those same descriptors in its Host module's `metadata.clientEndpoints`; a Client-only plugin declares them as `export const metadata = { clientEndpoints: [...] }` in `<entry>/metadata`, a Host-safe module importing only shared contracts. Gateway publishes the Client only while the required endpoints are active, independently of API provider Entry IDs. Client calls use `remoteCall(ctx, endpoint, input, signal?)` from `@catyugu/mini-harness/transport/client`, and the transport validates the declared response.
+Independent route adapters register shared endpoint descriptors through `harnessRoutes.register(endpoint, handler)`. A Node entry may include `clientEndpoints` in its metadata alongside `browser`. Web Server publishes the browser contribution only while the required endpoints are active, independently of provider Entry IDs. Client calls use `remoteCall(ctx, endpoint, input, signal?)` from `@catyugu/mini-harness/transport/client`, and the transport validates the declared response.
 
-Export JSON dictionaries at `<plugin specifier>/locale/en.json` and `/locale/zh.json` to supply catalog display fields without loading the plugin. For example, a package root exports `"./locale/en.json": "./locale/en.json"`; a plugin at `./editor` exports `"./editor/locale/en.json": "./locale/en.json"`. Each dictionary contains `{ "meta": { "example-package/editor": { "title": "Editor", "description": "Edit files", "icon": "files" } } }`. Key each metadata entry by its public plugin specifier, not its Profile entry ID. Each built-in workspace package owns one flat `locale/` directory and exports its language files under `./locale/`. The build exposes the same dictionaries at the logical resource names of its plugin entries. Related entries share the package locale file, but each has its own metadata. The catalog retains `LocalizedText` instead of preselecting a language; the Renderer resolves it when displayed. Independently replaceable business plugins belong in separate workspace packages under their domain directory. Missing entries or fields use the title derived from the Profile entry ID and an empty description; entries declared by direct file path have no exported locale. Invalid dictionaries produce a catalog diagnostic without changing activation. `plugin.json` is reserved for browser resource declarations.
+Export `./locale/en.json` and `./locale/zh.json` from the package to supply catalog display fields without loading the plugin. The catalog looks for the nearest exported locale at the entry subpath or its parent. Key each metadata entry by its public module specifier. For example, `{ "meta": { "example-package/editor": { "title": "Editor", "description": "Edit files" } } }`. Missing fields use the Profile ID for the title and an empty description. Invalid dictionaries produce a catalog diagnostic.
 
-Built-in browser entry modules declare their stylesheets using ordered side-effect CSS imports. The build extracts these imports into the entry-owned stylesheet lists in the generated browser asset manifest; Profile YAML only selects plugins. Only executable modules reachable from declared Client entries, browser boot and Client SDK entries, together with their public assets, are served. The generated import map exposes installed SDK entries in that graph. Type-only SDK contracts remain available to the TypeScript compiler without requiring an empty JavaScript module in the browser. For external browser assets, `browserDirectory` can designate a dedicated public build directory. Use `browserStyles` in browser metadata to specify the order; otherwise CSS in the public directory is discovered. External assets use versioned URLs, while shipped modules use their canonical compiled URLs. See [UI Gateway](../packages/web/ui-gateway/README.md) for publication and [Settings](../packages/settings/README.md) for configuration views.
+Import CSS and assets from the browser source. Vite's output manifest identifies the module, relative chunks, styles, and assets the Web App can publish. Client entry styles follow Cordis activation and disposal. Shared public-library styles belong to the shell for the lifetime of its import map.
+
+Disabling and re-enabling a contribution disposes and activates its Cordis entry. The browser reuses the module loaded from the same URL. Installing or upgrading an entry with new artifact URLs can use the existing shell import map when its shared dependencies match. Changes to already resolved shared module identities require a page reload. See the [installed composer example](examples/browser-panel/web/composer.tsx).
 
 ## Find the owning contract
 
@@ -39,11 +60,11 @@ Built-in browser entry modules declare their stylesheets using ordered side-effe
 | Model source and transport                                       | [Models](../packages/model/models/README.md), [LLM](../packages/model/llm/README.md)                                                                                                                                                                                          |
 | Session ownership, branches, forks and workspace access          | [Sessions](../packages/session/sessions/README.md), [persistence providers](../packages/session/sessions/README.md#providing-persistence), [Workspaces](../packages/workspaces/README.md)                                                                                     |
 | Process and files                                                | [Process](../packages/system/process/README.md), [File Access](../packages/files/file-access/README.md)                                                                                                                                                                       |
-| Plugin configuration, scope keys, data, secrets and observations | [Plugin API](../packages/plugins/plugin-api/README.md), [Plugins](../packages/plugins/plugins/README.md), [scoped providers](scoped-providers.md)                                                                                                                             |
+| Plugin configuration, scope keys, data, secrets and observations | [Config](../packages/platform/src/config.ts), [Scopes](../packages/plugins/scopes/README.md), [Plugin data](../packages/plugins/plugin-data/README.md), [Plugins](../packages/plugins/plugins/README.md), [scoped providers](scoped-providers.md)                             |
 | HTTP and projection updates                                      | [Transport](../packages/transport/README.md), [UI Runtime](../packages/client/ui-runtime/README.md)                                                                                                                                                                           |
 | Browser contributions                                            | [UI Slots](../packages/client/ui-slots/README.md), [UI Layout](../packages/client/ui-layout/README.md), [Conversation](../packages/conversation/conversation/README.md), [File Preview](../packages/files/file-preview/README.md), [Settings](../packages/settings/README.md) |
 
-The [package index](packages.md) lists the rest of the shipped capabilities. The [examples](examples/README.md) use the public SDK; use them instead of importing private workspace modules.
+The [package index](packages.md) lists the rest of the shipped capabilities. The [examples](examples/README.md) use the ordinary public modules; use them instead of importing private workspace modules.
 
 ## 客户端开发约定
 

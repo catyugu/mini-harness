@@ -107,7 +107,7 @@ export class EntryTree {
     }
     const previous = [...entries.values()].map(({ options }) => options)
     const before = new Map([...walk(entries)].map(entry => [entry.options.id, {
-      options: entry.options, ready: entry.ready, error: entry.error,
+      options: entry.options, active: entry.active, error: entry.error,
     }]))
     try {
       await this.reconcile(entries, context, options)
@@ -125,7 +125,7 @@ export class EntryTree {
         await this.reconcile(entries, context, previous)
         await this.waitForEntries([...entries.values()])
         for (const [id, old] of before) {
-          if (old.ready && !this.get(id)?.ready) {
+          if (old.active && !this.get(id)?.active) {
             throw new Error('Could not restore plugin ' + id, { cause: this.get(id)?.error })
           }
         }

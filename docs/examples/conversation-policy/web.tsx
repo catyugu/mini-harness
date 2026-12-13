@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { clientConfig, SettingsFormModel, settingsTextField } from '@catyugu/mini-harness/ui-runtime';
 import { Button, Icon, Menu } from '@catyugu/mini-harness/ui-primitives';
 import type { Context } from '@catyugu/mini-harness/cordis';
-import type {} from '@catyugu/mini-harness/locale';
+import type {} from '@catyugu/mini-harness/client-locale';
 import { ConfigSchema } from './shared.ts';
 
 declare module '@catyugu/mini-harness/ui-slots' {

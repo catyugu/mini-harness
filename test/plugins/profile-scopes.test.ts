@@ -6,25 +6,15 @@ import test, { type TestContext } from 'node:test';
 import { initializeProfile } from '@mini-harness/host';
 import { writeJson } from '@mini-harness/platform/json';
 import { getPaths } from '@mini-harness/platform/paths';
-import {
-  Context,
-  EntryTree,
-  pluginModule,
-  type EntryOptions,
-  type Plugin,
-} from '@catyugu/mini-harness/cordis';
-import { defineConfig, type ScopeResolver } from '@mini-harness/plugin-api/configuration';
-import {
-  createScopeKey,
-  scopeChainOf,
-  scopeOf,
-  scopeTarget,
-  tagScope,
-} from '@mini-harness/plugin-api/scopes';
+import { Context, type Plugin } from '@catyugu/mini-harness/cordis';
+import { EntryTree, pluginModule, type EntryOptions } from '@catyugu/mini-harness/cordis-loader';
+import { defineConfig } from '@mini-harness/platform/config';
+import { type ScopeResolver } from '@mini-harness/scopes';
+import { createScopeKey, scopeChainOf, scopeOf, scopeTarget, tagScope } from '@mini-harness/scopes';
 
 const scopePlugin: EntryOptions = {
   id: 'profile-scopes',
-  name: '@catyugu/mini-harness/plugins/profile-scopes',
+  name: '@catyugu/mini-harness/scopes/profile-scopes',
   group: true,
   config: [],
 };
@@ -321,7 +311,7 @@ test(
     await tree.update([
       {
         id: '@profile',
-        name: '@catyugu/mini-harness/plugins/profile-include',
+        name: '@catyugu/mini-harness/cordis-include',
         config: { file, patches: [] },
       },
     ]);

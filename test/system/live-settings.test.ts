@@ -122,7 +122,6 @@ test(
     });
     const folder = join(paths.plugins, 'staged');
     mkdirSync(folder);
-    writeFileSync(join(folder, 'plugin.json'), JSON.stringify({}));
     writeFileSync(
       join(folder, 'plugin.js'),
       "export default () => globalThis[Symbol.for('mini-harness-test-admission')]();",

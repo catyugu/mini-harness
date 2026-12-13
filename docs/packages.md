@@ -5,7 +5,8 @@ The source tree keeps related private packages together at any workspace depth. 
 ## Composition and platform
 
 - [host](../packages/app/host/README.md): Profile selection, Loader setup and process lifecycle; vendored Include owns persistence.
-- [plugin-api](../packages/plugins/plugin-api/README.md): Configuration and scope contracts, resource scope bindings, and plugin data and secrets.
+- [scopes](../packages/plugins/scopes/README.md): Scope identity, ranking and resource bindings.
+- [plugin-data](../packages/plugins/plugin-data/README.md): Entry-owned data and credentials.
 - [plugins](../packages/plugins/plugins/README.md): Optional Web plugin catalog and controls for configured entries.
 - [settings](../packages/settings/README.md): Host configuration-editor routes and Locale Config; Client Settings owns dialog composition.
 - [platform](../packages/platform/README.md): Generic OS, path, JSON and secret-storage helpers.
@@ -47,17 +48,18 @@ The source tree keeps related private packages together at any workspace depth. 
 
 ## Client layer
 
-UI implementations live in `packages/client/`; the UI-independent Transport browser face lives in `packages/transport/src/browser/`. Host domain packages own business state, configuration and API contracts; Host API adapters expose services and projections through Transport. Client packages consume those contracts and own browser interaction state, views and contributions. Host packages must not import Client packages. The architecture test enforces this dependency direction.
+Shared UI packages live in `packages/client/`; domain-owned browser implementations can live in their owning package under `src/browser/`. The UI-independent Transport browser implementation lives in `packages/transport/src/browser/`. Host domain packages own business state, configuration and API contracts; Host API adapters expose services and projections through Transport. Client packages consume those contracts and own browser interaction state, views and contributions. Host implementation modules must not import Client implementation modules. The architecture test enforces this dependency direction.
 
-Client entries may be composed independently of API entries: they need no Host activation. An optional metadata export declares shared endpoint descriptors in `metadata.clientEndpoints`, and Gateway checks those descriptors against active registrations. Disabling the Client does not stop the domain service or API.
+Client entries may be composed independently of API entries: they need no Host activation. An optional metadata export declares shared endpoint descriptors in `metadata.clientEndpoints`, and Web Server checks those descriptors against active registrations. Disabling the Client does not stop the domain service or API.
 
 The Library/Feature rules in [Architecture](architecture.md#library-and-feature-boundaries) apply within packages as well as across them. Generic Runtime, Renderer and transport modules cannot import Feature implementations. Shared schemas are browser-safe vocabulary owned by the relevant contract; do not duplicate DTOs or use unchecked generics for remote data.
 
 ## UI infrastructure
 
 - [transport](../packages/transport/README.md): Host HTTP registration, authenticated Client calls and projection revision transport.
-- [ui-gateway](../packages/web/ui-gateway/README.md): Browser bootstrap and change feed.
-- [ui-runtime](../packages/client/ui-runtime/README.md): Browser Cordis graph and projection client.
+- [web-app](../packages/app/web-app/README.md): HTTP listener, shell hosting and browser publication.
+- [Web Shell](../apps/web/index.html): Browser Cordis startup, activation and projection delivery.
+- [ui-runtime](../packages/client/ui-runtime/README.md): Client observables, remote stores and configuration models.
 - [ui-slots](../packages/client/ui-slots/README.md): Outlets, ordered contributions and renderer lifetimes.
 - [ui-layout](../packages/client/ui-layout/README.md): Responsive frame, pages, tabs and dialogs.
 - [ui-primitives](../packages/client/ui-primitives/README.md): Shared native controls and icons.
@@ -69,7 +71,7 @@ The Library/Feature rules in [Architecture](architecture.md#library-and-feature-
 
 - [questions](../packages/questions/README.md) provides timed Agent questions and late answers via the Inbox.
 
-- [client-conversation](../packages/client/conversation/README.md): Conversation views, ID selection, identity-stable Client Session Models, drafts and navigation.
+- [client-conversation](../packages/conversation/conversation/README.md): Conversation views, ID selection, identity-stable Client Session Models, drafts and navigation.
 - [sending-mode](../packages/conversation/sending-mode/README.md): Global default delivery mode for newly accepted user messages.
 - [conversation-title](../packages/conversation/conversation-title/README.md): Independent deterministic and model-generated title plugins.
 - [input](../packages/conversation/input/README.md): Message and attachment preparation.

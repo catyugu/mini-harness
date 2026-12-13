@@ -1,6 +1,6 @@
 # Profiles
 
-A Profile is a private npm project under `$MINI_HARNESS_HOME/profiles/<name>/` (default home: `~/.mini-harness`). Its `package.json` selects ordered bundles, and `cordis.patch.yml` contains the user's Cordis patches. The manifest and lockfile also manage npm dependencies.
+A Profile is a private npm project under `$MINI_HARNESS_HOME/profiles/<name>/` (default home: `~/.mini-harness`). Its `package.json` selects ordered bundles, and `cordis.patch.yml` contains the user's Cordis patches. The manifest and lockfile also manage npm dependencies. The launcher declares its actual installation as a local npm dependency of the Profile and links that same installation in the Profile and Home module environments. This preserves one native Cordis module identity, including for local and npm-installed plugins. Modules outside these environments must resolve their own ordinary peer dependencies to the same installation.
 
 ## Select and inspect
 
@@ -27,18 +27,19 @@ A custom Profile manifest can declare:
       "bundles": [
         "@catyugu/mini-harness/profiles/base.patch.yml",
         "@catyugu/mini-harness/profiles/web.patch.yml"
-      ],
-      "detached": true
+      ]
     }
   }
 }
 ```
 
-A third-party npm bundle declares its patch file(s) under `miniHarness.bundle.patch` in its package manifest, either a string or an ordered array of strings. Bundle entries resolve from their declaring file. Shipped bundle references resolve from the running installation. Explicit local plugin paths resolve relative to the YAML declaring them.
+The `bundles` array contains ordinary module specifiers resolving to YAML patch resources, in composition order. Third-party packages export these resources using standard `package.json` exports, for example `"./patch": "./provider.patch.yml"`. Bundle entries and explicit local plugin paths resolve from their declaring file. Bare package specifiers can fall back to the selected Profile's npm environment when absent in the declaring file's environment.
 
-`--from-default-profile` replaces the selected Profile directory, including its dependencies and user patches. Shared credentials and domain state outside the directory survive. The effective dump does not import plugins or apply native schema defaults. Detachment is a Profile manifest capability.
+`--from-default-profile` replaces the selected Profile directory, including its dependencies and user patches. Shared credentials and domain state outside the directory survive. The effective dump does not import plugins or apply native schema defaults.
 
 ## Patch composition
+
+Put launcher options (`--profile`, `--patch`, `--cwd`) before application arguments. The first unrecognized argument and everything after it belong verbatim to the selected Profile's application plugins. For example, `mini-harness --cwd ./project web --detached --port 3838` forwards both `--detached` and `--port` to the Web application. Run `mini-harness web --help` or `mini-harness headless --help` for the corresponding application's options.
 
 Patches apply in this order: the manifest's bundles, the selected Profile's `cordis.patch.yml`, the application home's `cordis.patch.yml`, then CLI `--patch` files in argument order. Each document is a top-level list.
 
@@ -98,7 +99,7 @@ A group owns the lifetime of its child Entries.
 
 Trusted local YAML also supports the DSH `!!js` scalar tag. The loader evaluates expressions in the plugin's context; do not put untrusted values in expressions. HTTP settings accept data only.
 
-See [Scoped providers](scoped-providers.md) for resource-bound groups and [Plugin SDK](plugins.md) for Client exports.
+See [Scoped providers](scoped-providers.md) for resource-bound groups and [Plugin packaging](plugins.md) for Client exports.
 
 ## Install and update packages
 

@@ -1,5 +1,5 @@
 import { Type } from 'typebox';
-import { publicConfigSchema } from '@mini-harness/plugin-api/config-schema';
+import { publicConfigSchema } from '@mini-harness/platform/config';
 import type { ModelFailure, ModelRequestLifecycle } from '@mini-harness/llm/request';
 import type { ModelRequestSnapshot, ModelBinding, NativeAssistantMessage } from '@mini-harness/llm';
 import type { ResolvedTool } from '@mini-harness/tools';

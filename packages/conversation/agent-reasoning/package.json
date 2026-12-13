@@ -5,12 +5,16 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./plugin/agent-reasoning": "./src/index.ts",
     "./locale/en.json": "./locale/en.json",
-    "./locale/zh.json": "./locale/zh.json"
+    "./locale/zh.json": "./locale/zh.json",
+    "./frontend/web": "./src/browser/setup.tsx"
   },
   "dependencies": {
     "@mini-harness/agent": "workspace:*",
-    "@mini-harness/sessions": "workspace:*"
+    "@mini-harness/sessions": "workspace:*",
+    "react": "19.3.1",
+    "@mini-harness/ui-primitives": "workspace:*",
+    "@mini-harness/ui-slots": "workspace:*",
+    "@mini-harness/conversation": "workspace:*"
   }
 }

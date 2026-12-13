@@ -1,18 +1,18 @@
 {
   "meta": {
-    "@catyugu/mini-harness/plugins/conversation-runtime": {
+    "@catyugu/mini-harness/conversation/runtime": {
       "title": "Conversation execution",
       "description": "Coordinate conversation runs and queued input."
     },
-    "@catyugu/mini-harness/plugins/run-execution": {
+    "@catyugu/mini-harness/conversation/run-execution": {
       "title": "Run execution",
       "description": "Execute the agent for a conversation run."
     },
-    "@catyugu/mini-harness/plugins/tool-presentation": {
+    "@catyugu/mini-harness/conversation/tool-presentation": {
       "title": "Tool call presentation",
       "description": "Project tool activity and output into conversation records."
     },
-    "@catyugu/mini-harness/plugins/conversation-services": {
+    "@catyugu/mini-harness/conversation/services": {
       "title": "Conversation services",
       "description": "Expose conversation history, state and updates to the browser."
     }

@@ -1,6 +1,6 @@
 {
   "meta": {
-    "@catyugu/mini-harness/plugins/models": {
+    "@catyugu/mini-harness/model-preference": {
       "title": "Recent model",
       "description": "Accepted user model selection"
     }

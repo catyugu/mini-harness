@@ -18,7 +18,7 @@ The provider augments the public Cordis `Context` with an `exampleGreeting` serv
 
 The route consumer exports `inject = ['exampleGreeting', 'harnessRoutes']`. It registers `GET /api/greeting/hello/:name` inside `ctx.effect`, so removal releases the route. Required dependencies determine activation; listing a plugin earlier in YAML is not a substitute for `inject`.
 
-Use the same shape for your own capability. Import types from the [public SDK](../plugins.md), give shared state one service owner, and bind registrations and async work to [Cordis lifetimes](../cordis.md).
+Use the same shape for your own capability. Import types from the [declared package exports](../plugins.md), give shared state one service owner, and bind registrations and async work to [Cordis lifetimes](../cordis.md).
 
 ## 3. Activate the entries
 
@@ -56,6 +56,6 @@ The existing [composition tests](../../test/plugins/composition.test.ts) exercis
 
 ## 5. Package or extend it
 
-An installed npm dependency still needs an explicit Profile entry. Declare server exports, optional metadata and browser assets as described in [SDK and packaging](../plugins.md); use [Profiles](../profiles.md) for dependency installation and scoped activation. Publish compiled JavaScript rather than loading `.ts` files as plugin entries.
+An installed npm dependency still needs an explicit Profile entry. Declare server exports, optional metadata and browser assets as described in [plugin packaging](../plugins.md); use [Profiles](../profiles.md) for dependency installation and scoped activation. Publish compiled JavaScript rather than loading `.ts` files as plugin entries.
 
 Continue with [tools](adding-a-tool.md), [model providers](adding-a-model-provider.md), [child runs](adding-a-subagent-provider.md), [UI contributions](adding-a-ui-component.md), or [settings](adding-a-settings-page.md).

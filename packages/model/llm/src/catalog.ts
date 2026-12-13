@@ -1,5 +1,5 @@
 import { Service, type Context, type Plugin } from '@catyugu/mini-harness/cordis';
-import { rankScoped, sameRank, scopeOf, type ScopeKey } from '@mini-harness/plugin-api/scopes';
+import { rankScoped, sameRank, scopeOf, type ScopeKey } from '@mini-harness/scopes';
 import {
   ModelStreamError,
   type LlmAdapter,

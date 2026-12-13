@@ -4,15 +4,11 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts",
-    "./plugin/ui-renderer/client": "./src/index.ts",
-    "./locale/en.json": "./locale/en.json",
-    "./locale/zh.json": "./locale/zh.json"
+    ".": "./src/index.ts"
   },
   "dependencies": {
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "@mini-harness/plugin-api": "workspace:*",
     "@mini-harness/ui-slots": "workspace:*"
   }
 }

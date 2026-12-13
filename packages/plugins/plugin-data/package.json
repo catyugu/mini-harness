@@ -1,0 +1,18 @@
+{
+  "name": "@mini-harness/plugin-data",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./credentials": "./src/credentials.ts",
+    "./locale/en.json": "./locale/en.json",
+    "./locale/zh.json": "./locale/zh.json",
+    "./setup": "./src/data.ts"
+  },
+  "dependencies": {
+    "@mini-harness/cordis-include": "workspace:*",
+    "@mini-harness/platform": "workspace:*",
+    "@mini-harness/scopes": "workspace:*"
+  }
+}

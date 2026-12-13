@@ -1,5 +1,5 @@
 import type { Context } from '@catyugu/mini-harness/cordis';
-import type {} from '@mini-harness/client-conversation';
+import type {} from '@mini-harness/conversation/client';
 import { useState } from 'react';
 import { Button, Menu } from '@mini-harness/ui-primitives';
 import { registerApprovals } from './approval-panel.tsx';
@@ -72,3 +72,9 @@ export async function setup(ctx: Context) {
   ctx.inject(['miniSlots'], registerControl);
   ctx.inject(['miniSlots'], registerApprovals);
 }
+
+export default {
+  inject: ['miniSelection', 'miniSessions', 'miniProjections', 'miniConfig', 'miniComposer', 'locale'],
+  provide: ['miniApprovals'],
+  apply: setup,
+};
