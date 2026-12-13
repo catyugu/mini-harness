@@ -28,7 +28,8 @@ export function resolveImports(
         workspaceExport(workspace, literal.text);
         const key = '.' + literal.text.slice(owner.length);
         specifier = packageName + installedAddress(owner, key).slice(1);
-      } else if (literal.text.startsWith('.') && /\.tsx?$/.test(literal.text)) {
+      } else if (file.endsWith('.d.ts') && literal.text.startsWith('.') && /\.tsx?$/.test(literal.text)) {
+        // TypeScript rewrites JavaScript imports but preserves declaration specifiers.
         specifier = literal.text.replace(/\.tsx?$/, '.js');
       } else continue;
       content =

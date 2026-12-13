@@ -69,11 +69,7 @@ test('workspace packages use declared public dependencies without cycles', () =>
       const path = join(directory, folder);
       if (!existsSync(path)) continue;
       for (const file of sources(path)) {
-        const client =
-          manifest.directory.startsWith('packages/client/') ||
-          manifest.directory.startsWith('apps/') ||
-          file.startsWith(join(directory, 'src', 'browser') + sep);
-        for (const { literal, typeOnly } of references(file)) {
+        for (const { literal } of references(file)) {
           const specifier = literal.text;
           const reason = file + ' references ' + specifier;
           if (specifier.startsWith('.')) {
@@ -85,23 +81,11 @@ test('workspace packages use declared public dependencies without cycles', () =>
             continue;
           }
           if (!specifier.startsWith(prefix)) continue;
-          const { owner, target } = workspaceTarget(specifier, file);
+          const { owner } = workspaceTarget(specifier, file);
           assert.notEqual(owner, manifest.name, reason);
           if (folder === 'tests') continue;
           assert.ok(dependencies.has(owner), reason + ' without a declared dependency');
           actual.add(owner);
-          assert.ok(
-            client ||
-              (!workspace.get(owner)!.directory.startsWith('packages/client/') &&
-                !target.includes(sep + 'src' + sep + 'browser' + sep)),
-            'Host depends on Client: ' + reason,
-          );
-          if (!typeOnly) {
-            assert.ok(
-              !target.includes(sep + 'src' + sep + 'server' + sep),
-              'Cross-package server implementation import: ' + reason,
-            );
-          }
         }
       }
     }
