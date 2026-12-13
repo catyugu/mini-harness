@@ -1,7 +1,7 @@
 import { Type, Check } from '@mini-harness/transport/endpoint';
 import { createHash } from 'node:crypto';
 import { lstatSync, readFileSync, realpathSync, type Stats } from 'node:fs';
-import { dirname, extname, join, relative, resolve } from 'node:path';
+import { dirname, extname, join, relative, resolve, toNamespacedPath } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { findPackageJSON } from 'node:module';
 import { resolveModule } from '@mini-harness/platform/modules';
@@ -127,11 +127,16 @@ function readBuild(path: string) {
   return { entry, entries, output };
 }
 
+// Node's package lookup can return a Win32 extended-length path for the same file.
+function samePath(left: string, right: string) {
+  return !relative(toNamespacedPath(left), toNamespacedPath(right));
+}
+
 function packageManifest(path: string) {
   const file = findPackageJSON(pathToFileURL(path));
   if (!file) return;
   return {
-    file: realpathSync(file),
+    file: realpathSync.native(file),
     manifest: JSON.parse(readFileSync(file, 'utf8')) as {
       name: string;
       exports?: Record<string, string | { browser?: string }>;
@@ -169,7 +174,7 @@ export function browserBuild(libraries: readonly string[] = [], source?: string,
       const asset = build.entry(name);
       const published = build.output.files.get(asset.browser.slice(build.output.prefix.length));
       const expected = resolve(dirname(file), target.browser);
-      if (!published || relative(realpathSync(expected), realpathSync(published.path)))
+      if (!published || !samePath(realpathSync.native(expected), realpathSync.native(published.path)))
         throw new Error(
           'Browser export does not match its Vite entry: ' +
             name +
@@ -180,7 +185,7 @@ export function browserBuild(libraries: readonly string[] = [], source?: string,
             ')',
         );
       const previous = providers.get(manifest.name);
-      if (previous !== undefined && relative(previous, file))
+      if (previous !== undefined && !samePath(previous, file))
         throw new Error('Conflicting browser package providers: ' + manifest.name);
       providers.set(manifest.name, file);
       publish(name, asset);
@@ -209,10 +214,10 @@ export function browserBuild(libraries: readonly string[] = [], source?: string,
     const { file, manifest } = owner;
     for (const [name, provider] of providers) {
       if (manifest.name === name) {
-        if (relative(file, provider)) throw new Error('Conflicting browser package providers: ' + name);
+        if (!samePath(file, provider)) throw new Error('Conflicting browser package providers: ' + name);
       } else if (manifest.dependencies?.[name] || manifest.peerDependencies?.[name]) {
         const dependency = findPackageJSON(name, pathToFileURL(file));
-        if (!dependency || relative(realpathSync(dependency), provider))
+        if (!dependency || !samePath(realpathSync.native(dependency), provider))
           throw new Error('Browser dependency resolves to a different package: ' + name);
       }
     }
