@@ -42,7 +42,7 @@ test('cancellation drains only its task, while owner removal clears the remainin
   assert.equal(runtime.list().length, 0);
 });
 
-test('queued cancellation does not run user code; shutdown interrupts active work', async () => {
+test('queued and reentrant admission cancellation prevent executor calls; shutdown interrupts active work', async () => {
   const ctx = new Context();
   const runtime = await runtimeIn(ctx);
   let executed = false;
@@ -52,6 +52,16 @@ test('queued cancellation does not run user code; shutdown interrupts active wor
   queued.cancel();
   await assert.rejects(queued.result);
   assert.equal(executed, false);
+  const stop = ctx.on('tasks/changed', ({ task }) => {
+    if (task.state === 'running') runtime.cancel(task.id);
+  });
+  const handle = runtime.start({ owner: 'one' }, async () => {
+    executed = true;
+  });
+  await assert.rejects(handle.result, /cancelled/);
+  assert.equal(executed, false);
+  assert.equal(handle.snapshot().state, 'cancelled');
+  stop();
   const entered = Promise.withResolvers<void>();
   const running = runtime.start({ owner: 'two' }, async ({ signal }) => {
     entered.resolve();
@@ -151,21 +161,6 @@ test('settlement returns arbitrary results without retaining them or cancelling 
   assert.strictEqual(await task.result, value);
   assert.equal((await result).state, 'completed');
   assert.equal(runtime.get(task.id), undefined);
-});
-
-test('a cancellation during running observation prevents invocation of executor code', async () => {
-  const ctx = new Context();
-  const runtime = await runtimeIn(ctx);
-  let executed = false;
-  ctx.on('tasks/changed', ({ task }) => {
-    if (task.state === 'running') runtime.cancel(task.id);
-  });
-  const handle = runtime.start({ owner: 'one' }, async () => {
-    executed = true;
-  });
-  await assert.rejects(handle.result, /cancelled/);
-  assert.equal(executed, false);
-  assert.equal(handle.snapshot().state, 'cancelled');
 });
 
 test('creator disposal does not cancel a task executed by another provider fiber', async () => {
