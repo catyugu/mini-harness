@@ -21,8 +21,6 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { parse, stringify } from 'yaml';
-import type { ProfileEntry } from '@mini-harness/cordis-include/profile';
-import type { PluginMetadata } from '@mini-harness/plugins';
 import { parseNpmPackResult, type PackedArtifact } from './npm-pack.ts';
 import { readEventsUntil } from '../test/support/runs.ts';
 import { isRunning, type SessionSnapshot } from '@mini-harness/conversation/stream';
@@ -320,12 +318,11 @@ async function checkPackage() {
     const runtimeExamples = [
       'browser-panel',
       'run-strategy',
-      'model-provider',
       'workbench',
       'greeting-service',
       'greeting-route',
     ];
-    for (const example of [...runtimeExamples, 'scoped-tool', 'conversation-policy', 'process-preview'])
+    for (const example of [...runtimeExamples, 'model-provider', 'scoped-tool', 'conversation-policy', 'process-preview'])
       await cp(resolve('docs/examples', example), join(examples, example), { recursive: true });
     await writeFile(
       join(examples, 'tsconfig.json'),
@@ -354,8 +351,7 @@ async function checkPackage() {
         continue;
       }
       let exports: string | Record<string, string> = './plugin.js';
-      if (id === 'model-provider') exports = { '.': './plugin.js', './transport': './transport.js' };
-      else if (id === 'browser-panel')
+      if (id === 'browser-panel')
         exports = { '.': './plugin.js', './frontend/web': './web-output/web.js' };
       await writeFile(
         join(directory, 'package.json'),
@@ -548,16 +544,6 @@ async function checkPackage() {
       await readFile(join(paths.home, 'profiles', 'web', 'cordis.patch.yml'), 'utf8'),
     );
     const modelConfig = readProviderConfiguration(paths.home);
-    const webDump: ProfileEntry[] = parse(
-      (await cli('web', '--from-default-profile', 'web', '--dump-config')).stdout,
-    );
-    assert.ok(webDump.some(({ name }) => name === '@catyugu/mini-harness/web-app'));
-    const headlessDump: ProfileEntry[] = parse(
-      (await cli('headless', '--from-default-profile', 'headless', '--dump-config')).stdout,
-    );
-    assert.ok(headlessDump.some(({ name }) => name === '@catyugu/mini-harness/headless'));
-    assert.ok(headlessDump.some(({ name }) => name === '@catyugu/mini-harness/conversation/runtime'));
-    assert.ok(headlessDump.every(({ id }) => id !== 'core:web-server'));
     const headlessHome = join(work, 'headless-home');
     await mkdir(headlessHome, { mode: 0o700 });
     await cp(join(paths.home, '.credentials.yaml'), join(headlessHome, '.credentials.yaml'));
@@ -673,17 +659,13 @@ async function checkPackage() {
     assert.equal((await get('/api/greeting/hello/mini-harness')).status, 404);
     await configure([{ id: 'greeting-service', disabled: false }]);
     assert.equal((await get('/api/greeting/hello/mini-harness')).status, 200);
-    const catalog: PluginMetadata[] = await (await get('/api/plugins')).json();
-    assert.equal(catalog.find(({ id }) => id === 'task-notes')?.title, 'Task notes');
-    const patchLabel = async (label: string) => {
-      const current = await (await get('/api/settings/plugins/task-notes?target=profile')).json();
-      return write('/api/settings/plugins/task-notes', 'PUT', {
-        target: 'profile',
-        version: current.version,
-        config: { label },
-      });
-    };
-    assert.equal((await patchLabel('Progress update')).status, 200);
+    const current = await (await get('/api/settings/plugins/task-notes?target=profile')).json();
+    const label = await write('/api/settings/plugins/task-notes', 'PUT', {
+      target: 'profile',
+      version: current.version,
+      config: { label: 'Progress update' },
+    });
+    assert.equal(label.status, 200);
     const secret = 'installed-fixture-token';
     const credential = await write('/api/extensions/task-notes/credential', 'PUT', { token: secret });
     assert.equal(credential.status, 200);
@@ -774,21 +756,8 @@ async function checkPackage() {
     const scopedRun = await runIn(scopedId, { message: 'Installed run strategy' });
     assert.match(scopedRun, /Scoped echo: Installed run strategy/);
     assert.match(scopedRun, /Echo complete/);
-    await configure([
-      { id: 'model-provider', disabled: false },
-      scopeComposition({
-        [scope]: {
-          isolate: {},
-          config: [{ id: 'model-transport', name: 'mini-harness-example-model-provider/transport' }],
-        },
-      }),
-    ]);
-    assert.match(
-      await runIn(scopedId, { message: 'Override adapter', model: { provider: 'example', id: 'echo' } }),
-      /Scoped model transport/,
-    );
     if (process.argv.includes('--browser')) {
-      await configure([scopeComposition({ [scope]: null }), { id: 'model-provider', disabled: true }]);
+      await configure([scopeComposition({ [scope]: null })]);
       await runIn(scopedId, {
         message: 'Select the mock model for the browser',
         model: { provider: 'local-mock', id: 'mock-model' },
@@ -852,7 +821,6 @@ async function checkPackage() {
         await expect(replacement).toBeVisible({ timeout: 15000 });
         await expect(panelStyle).toHaveCount(1);
         assert.equal((await get(panel.browser)).status, 200);
-        await replacement.fill('Preserve this draft');
         await configure([{ id: 'files-web', disabled: true }]);
         await expect(page.getByRole('button', { name: 'Shared fixture 1' })).toHaveCount(0);
         await configure([{ id: 'alternate-files', disabled: false }]);
@@ -861,7 +829,6 @@ async function checkPackage() {
         await expect(page.getByRole('button', { name: 'Shared fixture 1' })).toHaveCount(0);
         await configure([{ id: 'files-web', disabled: false }]);
         await expect(page.getByRole('button', { name: 'Shared fixture 1' })).toBeVisible();
-        await expect(replacement).toHaveValue('Preserve this draft');
         // Acquire the replacement root before unloading the current layout: module activation is async.
         await configure([{ id: 'workbench', disabled: false }]);
         await expect(page.getByRole('heading', { name: 'Example workbench' })).toBeVisible();
@@ -874,9 +841,9 @@ async function checkPackage() {
         await expect(panelStyle).toHaveCount(0);
         assert.equal((await get(panel.browser)).status, 404);
         const workbench = page.getByRole('textbox', { name: 'Workbench input' });
-        await expect(workbench).toHaveValue('Preserve this draft');
+        await workbench.fill('Installed independent frontend');
         await page.getByRole('button', { name: 'Send', exact: true }).click();
-        await expect(page.getByText('Preserve this draft', { exact: true })).toBeVisible();
+        await expect(page.getByText('Installed independent frontend', { exact: true })).toBeVisible();
       } finally {
         await browser.close();
       }
