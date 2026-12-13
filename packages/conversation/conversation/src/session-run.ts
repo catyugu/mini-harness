@@ -35,12 +35,7 @@ function selectInput(
   return imageInputError(selected.binding.capabilities, images) ?? selected;
 }
 
-async function executeSession(
-  sessions: Sessions,
-  scope: Context,
-  id: string,
-  input: RunExecutionInput,
-) {
+async function executeSession(sessions: Sessions, scope: Context, id: string, input: RunExecutionInput) {
   const required = [
     'harnessModels',
     'harnessModelSelection',
