@@ -7,8 +7,8 @@
     "./locale/en.json": "./locale/en.json",
     ".": "./src/index.ts",
     "./locale/zh.json": "./locale/zh.json",
-    "./host": "./src/manifest.ts",
-    "./web": "./src/server/web.ts"
+    "./host": "./src/host.ts",
+    "./web-host": "./src/server/web.ts"
   },
   "dependencies": {
     "@mini-harness/approval": "workspace:*",

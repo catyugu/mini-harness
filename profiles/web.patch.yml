@@ -55,7 +55,7 @@
     - id: questions
       name: '@catyugu/mini-harness/questions/host'
     - id: terminal-web
-      name: '@catyugu/mini-harness/terminal/web'
+      name: '@catyugu/mini-harness/terminal/web-host'
     - id: ui-terminal
       name: '@catyugu/mini-harness/web-app/frontend'
       config:
@@ -81,7 +81,7 @@
       config:
         module: '@catyugu/mini-harness/conversation/frontend/web'
     - id: sending-mode
-      name: '@catyugu/mini-harness/sending-mode/conversation-sending-mode'
+      name: '@catyugu/mini-harness/sending-mode/host'
     - id: session-helper
       name: '@catyugu/mini-harness/web-app/frontend'
       config:
