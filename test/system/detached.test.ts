@@ -108,10 +108,7 @@ test('an empty Profile and an unrelated plugin require no Web runtime', { timeou
   const profile = join(home, 'profiles', 'independent');
   mkdirSync(home, { mode: 0o700 });
   mkdirSync(profile, { recursive: true, mode: 0o700 });
-  writeFileSync(
-    join(profile, 'package.json'),
-    JSON.stringify({ miniHarness: { profile: { bundles: [] } } }),
-  );
+  writeFileSync(join(profile, 'package.json'), JSON.stringify({ miniHarness: { profile: { bundles: [] } } }));
   writeFileSync(join(profile, 'cordis.patch.yml'), '[]\n');
   const command = (...args: string[]) =>
     execute(process.execPath, [resolve('dist/bin/mini-harness.js'), ...args], {
@@ -128,7 +125,11 @@ test('an empty Profile and an unrelated plugin require no Web runtime', { timeou
       throw new Error('Empty Profile exited before Stop');
     }),
     waitUntil(
-      () => command('status').then(({ stdout }) => stdout, () => ''),
+      () =>
+        command('status').then(
+          ({ stdout }) => stdout,
+          () => '',
+        ),
       (stdout) => stdout.includes('is running (Profile independent, PID '),
     ),
   ]);

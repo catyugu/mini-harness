@@ -227,10 +227,7 @@ function flatten(entries: readonly ProfileEntry[]): ProfileEntry[] {
   ]);
 }
 
-function compose(
-  layers: readonly Layer[],
-  warn: (message: string, ...args: any[]) => void = console.warn,
-) {
+function compose(layers: readonly Layer[], warn: (message: string, ...args: any[]) => void = console.warn) {
   const origins = layers.flatMap((layer) =>
     declared(layer).map((patch, position) => ({ layer, patch, position })),
   );
@@ -434,10 +431,7 @@ function configuration(layers: Layers, id: string): EntryConfiguration {
   const editable = !layers.higher.includes(origin.layer);
   const inheritedLayers = { ...layers, user: { ...layers.user, document: layers.user.document.clone() } };
   if (local) inheritConfig(inheritedLayers, lower, id);
-  const inherited = compose(
-    [...inheritedLayers.bundles, inheritedLayers.user],
-    () => {},
-  );
+  const inherited = compose([...inheritedLayers.bundles, inheritedLayers.user], () => {});
   return {
     config: structuredClone(row.config ?? {}),
     inherited: structuredClone(inherited.index.get(id)?.config ?? {}),
@@ -586,8 +580,7 @@ function profileStore(file: string, ctx: Context, patches: readonly string[]) {
       const edits = checkPatches(structuredClone(input));
       await change((_, current, layers) => {
         for (const [index, patch] of edits.entries()) {
-          if (index)
-            current = compose([...layers.bundles, layers.user, ...layers.higher], () => {});
+          if (index) current = compose([...layers.bundles, layers.user, ...layers.higher], () => {});
           editRow(layers, current, patch);
         }
       }, signal);
