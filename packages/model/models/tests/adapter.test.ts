@@ -250,7 +250,6 @@ test('model discovery and validation preserve credentials and working model bind
     }
   }, /does not support image/);
   assert.equal(mock.requests.length + draft.requests.length, 0);
-
 });
 
 test('credential updates serialize across providers and survive adapter replacement without leaking keys', async (t) => {
