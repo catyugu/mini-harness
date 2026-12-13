@@ -68,7 +68,7 @@ async function checkPackage() {
   const mock = await createMockProvider(({ messages }) => {
     const prompt = messages.at(-1)?.content;
     if (prompt === 'Pack smoke test')
-      return { tool: 'save_task_note', args: { note: 'Installed SDK recorded progress' } };
+      return { tool: 'save_task_note', args: { note: 'Installed plugin recorded progress' } };
     if (prompt === terminalPrompt) return { tool: 'terminal_open', args: {} };
     if (prompt?.startsWith(terminalReadPrompt))
       return {
@@ -211,7 +211,7 @@ async function checkPackage() {
         );
     }
     await writeFile(
-      join(installed, 'sdk-types.mts'),
+      join(installed, 'plugin-types.mts'),
       `
       import type { Context, Plugin } from '@catyugu/mini-harness/cordis';
       import { createScopeKey } from '@catyugu/mini-harness/plugin-api/scopes';
@@ -353,7 +353,7 @@ async function checkPackage() {
         'ES2022',
         '--module',
         'NodeNext',
-        'sdk-types.mts',
+        'plugin-types.mts',
         persistence + '.ts',
         persistenceReader + '.ts',
       ],
@@ -364,7 +364,7 @@ async function checkPackage() {
     await cp(resolve('docs/examples/task-notes'), plugin, { recursive: true });
     await execFile(process.execPath, [tsc, '-p', 'tsconfig.json'], { cwd: plugin });
     await bundleClient(plugin, ['web.tsx']);
-    const examples = join(installed, 'sdk-examples');
+    const examples = join(installed, 'plugin-examples');
     await mkdir(examples);
     const runtimeExamples = ['browser-panel', 'run-strategy', 'model-provider', 'workbench'];
     for (const example of [
@@ -402,7 +402,7 @@ async function checkPackage() {
       await writeFile(
         join(directory, 'package.json'),
         JSON.stringify({
-          name: 'mini-harness-sdk-' + id,
+          name: 'mini-harness-example-' + id,
           version: '1.0.0',
           type: 'module',
           exports,
@@ -641,7 +641,7 @@ async function checkPackage() {
           ? [{ title: entry.title, content: entry.content }]
           : [],
       ),
-      [{ title: 'Progress update', content: 'Installed SDK recorded progress' }],
+      [{ title: 'Progress update', content: 'Installed plugin recorded progress' }],
     );
     const followUp = await write('/api/extensions/task-notes/follow-up', 'POST', {
       parentId: sessionId,
@@ -678,7 +678,7 @@ async function checkPackage() {
       scopeComposition({
         [scope]: {
           isolate: { harnessRunExecution: true },
-          config: [{ id: 'scoped-run-strategy', name: 'mini-harness-sdk-run-strategy' }],
+          config: [{ id: 'scoped-run-strategy', name: 'mini-harness-example-run-strategy' }],
         },
       }),
     ]);
@@ -690,7 +690,7 @@ async function checkPackage() {
       scopeComposition({
         [scope]: {
           isolate: {},
-          config: [{ id: 'model-transport', name: 'mini-harness-sdk-model-provider/transport' }],
+          config: [{ id: 'model-transport', name: 'mini-harness-example-model-provider/transport' }],
         },
       }),
     ]);
@@ -736,14 +736,23 @@ async function checkPackage() {
         ]);
         await expect(page.getByRole('heading', { name: 'Example workbench' })).toBeVisible();
         await expect(panelStyle).toHaveCount(0);
+        assert.equal((await get(panel.browser)).status, 404);
         const workbench = page.getByRole('textbox', { name: 'Workbench input' });
         await expect(workbench).toHaveValue('Preserve this draft');
         await page.getByRole('button', { name: 'Send', exact: true }).click();
         await expect(page.getByText('Preserve this draft', { exact: true })).toBeVisible();
+        await configure([
+          { id: 'layout', disabled: false },
+          { id: 'conversation', disabled: false },
+          { id: 'browser-panel', disabled: false },
+        ]);
+        await configure([{ id: 'workbench', disabled: true }]);
+        await expect(replacement).toBeVisible();
+        await expect(panelStyle).toHaveCount(1);
+        assert.equal((await get(panel.browser)).status, 200);
       } finally {
         await browser.close();
       }
-      assert.equal((await get(panel.browser)).status, 404);
     }
     await assert.rejects(access(join(paths.home, 'sessions.json')), { code: 'ENOENT' });
     assert.match((await cli('status')).stdout, /is running/);

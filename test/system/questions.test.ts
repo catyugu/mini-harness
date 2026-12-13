@@ -134,13 +134,12 @@ test(
   { timeout: 20000 },
   async (t) => {
     const { app, request } = await fixture(t, reply);
-    await app.runtime.configuration.update([{ id: 'questions', config: { waitSeconds: 20 } }]);
+    await app.runtime.configuration.update([{ id: 'questions', config: { waitSeconds: 2 } }]);
     const ctx = app.runtime.ctx;
     const sessions = ctx.harnessSessions;
     const execution = ctx.harnessConversation;
     const { id } = await sessions.create();
     const path = '/sessions/' + id + '/questions';
-    t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: Date.now() });
     const waiting = Promise.withResolvers<void>();
     const dispose = ctx.on('conversation/waiting-for-user-changed', (sessionId) => {
       if (sessionId === id) waiting.resolve();
@@ -151,12 +150,9 @@ test(
     dispose();
     const observed = (await request(path)).body.batches[0];
     assert.ok(observed?.state === 'waiting', 'the question tool reports that it is waiting for the user');
-    const remaining = observed.deadline - Date.now();
-    t.mock.timers.tick(remaining - 1);
-    assert.equal((await request(path)).body.batches[0].state, 'waiting');
-    t.mock.timers.tick(1);
     await questionRun.result;
-    t.mock.timers.reset();
+    assert.ok(Date.now() >= observed.deadline, 'the question must not time out before its deadline');
+    await app.runtime.configuration.update([{ id: 'questions', config: { waitSeconds: 20 } }]);
     const {
       body: {
         batches: [pending],
