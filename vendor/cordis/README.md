@@ -8,10 +8,9 @@ workspace packages are built into the single `mini-harness` npm package.
 | `@mini-harness/cosmokit` | [cosmokit](../cosmokit/) | Shared utility types and functions |
 | `@mini-harness/cordis` | [cordis](./) | Context, services, injection, events and fibers |
 | `@mini-harness/cordis-loader` | [cordis-loader](../cordis-loader/) | Entry identity, reconciliation and scope groups |
-| `@mini-harness/cordis-include` | [cordis-include](../cordis-include/) | YAML layering and Profile persistence |
 
 Core and Loader each have their own public module export. The Loader depends on core. Core reads the fiber's entry metadata through a
-core-owned type. The Node-only Include owns YAML layering and Profile persistence.
+core-owned type.
 
 ## Origin
 

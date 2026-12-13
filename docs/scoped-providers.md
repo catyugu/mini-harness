@@ -1,6 +1,6 @@
 # Scoped service composition
 
-Application, workspace and session entries use the same Cordis plugin contract. The configuration selects which services a resource inherits and where a replacement is mounted. Runtime scope identity and persistent Profile addresses are separate contracts; [Scopes](../packages/plugins/scopes/README.md) owns runtime bindings; [Include](../vendor/cordis-include/src/profile.ts) owns persistent Profile addresses.
+Application, workspace and session entries use the same Cordis plugin contract. The configuration selects which services a resource inherits and where a replacement is mounted. Runtime scope identity and persistent Profile addresses are separate contracts; [Scopes](../packages/plugins/scopes/README.md) owns runtime bindings and persistent scope addresses.
 
 ## Configure a replacement
 
@@ -33,7 +33,7 @@ In a runtime handler, wait for the requested address to settle before using its 
 
 ```ts
 import type { Context } from '@catyugu/mini-harness/cordis';
-import type { ScopeAddress } from '@catyugu/mini-harness/cordis-include/profile';
+import type { ScopeAddress } from '@catyugu/mini-harness/scopes';
 import type { ModelChoice } from '@catyugu/mini-harness/llm';
 import type { ModelCatalogPort } from '@catyugu/mini-harness/llm';
 

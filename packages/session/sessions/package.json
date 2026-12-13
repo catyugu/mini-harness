@@ -18,7 +18,6 @@
     "./web": "./src/web.ts"
   },
   "dependencies": {
-    "@mini-harness/cordis-include": "workspace:*",
     "@mini-harness/platform": "workspace:*",
     "@mini-harness/transport": "workspace:*",
     "@mini-harness/workspaces": "workspace:*",

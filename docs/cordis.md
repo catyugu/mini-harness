@@ -20,6 +20,6 @@ For differences from upstream, see the [vendored source and local changes](../ve
 
 ## Product-specific mechanisms
 
-The vendored [Profile Include](../vendor/cordis-include/src/index.ts) resolves Profile layers and persists accepted configuration. The server Loader owns the Entry Tree. Profile Scopes binds configured resource identities to Loader groups, and Web Server publishes browser assets. Runtime scope keys and persistent Profile addresses are distinct. See [scoped providers](scoped-providers.md). Feature services own their state. The browser has its own Context and Fibers and connects to the server over HTTP.
+The application’s [Profile plugin](../packages/app/profile/src/index.ts) resolves Profile layers and persists accepted configuration. The server Loader owns the Entry Tree. The application chooses runtime placement before calling the Loader. Profile Scopes binds configured resource identities to Loader groups, and Web Server publishes browser assets. Runtime scope keys and persistent Profile addresses are distinct. See [scoped providers](scoped-providers.md). Feature services own their state. The browser has its own Context and Fibers and connects to the server over HTTP.
 
 Read [composition](subsystems/composition.md) for the full application flow and [create a plugin](cookbook/creating-a-plugin.md) for an end-to-end example.

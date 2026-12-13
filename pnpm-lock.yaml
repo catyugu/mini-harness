@@ -60,9 +60,6 @@ importers:
       '@mini-harness/cordis':
         specifier: workspace:*
         version: link:vendor/cordis
-      '@mini-harness/cordis-include':
-        specifier: workspace:*
-        version: link:vendor/cordis-include
       '@mini-harness/cordis-loader':
         specifier: workspace:*
         version: link:vendor/cordis-loader
@@ -87,6 +84,9 @@ importers:
       '@mini-harness/plugins':
         specifier: workspace:*
         version: link:packages/plugins/plugins
+      '@mini-harness/profile':
+        specifier: workspace:*
+        version: link:packages/app/profile
       '@mini-harness/scopes':
         specifier: workspace:*
         version: link:packages/plugins/scopes
@@ -216,9 +216,21 @@ importers:
       '@mini-harness/cordis':
         specifier: workspace:*
         version: link:../../../vendor/cordis
-      '@mini-harness/cordis-include':
+      '@mini-harness/cordis-loader':
         specifier: workspace:*
-        version: link:../../../vendor/cordis-include
+        version: link:../../../vendor/cordis-loader
+      '@mini-harness/platform':
+        specifier: workspace:*
+        version: link:../../platform
+      '@mini-harness/profile':
+        specifier: workspace:*
+        version: link:../profile
+
+  packages/app/profile:
+    dependencies:
+      '@mini-harness/cordis':
+        specifier: workspace:*
+        version: link:../../../vendor/cordis
       '@mini-harness/cordis-loader':
         specifier: workspace:*
         version: link:../../../vendor/cordis-loader
@@ -231,15 +243,15 @@ importers:
       '@mini-harness/cordis':
         specifier: workspace:*
         version: link:../../../vendor/cordis
-      '@mini-harness/cordis-include':
-        specifier: workspace:*
-        version: link:../../../vendor/cordis-include
       '@mini-harness/host':
         specifier: workspace:*
         version: link:../host
       '@mini-harness/platform':
         specifier: workspace:*
         version: link:../../platform
+      '@mini-harness/profile':
+        specifier: workspace:*
+        version: link:../profile
       '@mini-harness/transport':
         specifier: workspace:*
         version: link:../../transport
@@ -837,9 +849,6 @@ importers:
       '@mini-harness/cordis':
         specifier: workspace:*
         version: link:../../../vendor/cordis
-      '@mini-harness/cordis-include':
-        specifier: workspace:*
-        version: link:../../../vendor/cordis-include
       '@mini-harness/cordis-loader':
         specifier: workspace:*
         version: link:../../../vendor/cordis-loader
@@ -852,6 +861,9 @@ importers:
       '@mini-harness/plugin-data':
         specifier: workspace:*
         version: link:../../plugins/plugin-data
+      '@mini-harness/profile':
+        specifier: workspace:*
+        version: link:../../app/profile
       '@mini-harness/scopes':
         specifier: workspace:*
         version: link:../../plugins/scopes
@@ -885,9 +897,6 @@ importers:
       '@mini-harness/cordis':
         specifier: workspace:*
         version: link:../../../vendor/cordis
-      '@mini-harness/cordis-include':
-        specifier: workspace:*
-        version: link:../../../vendor/cordis-include
       '@mini-harness/cordis-loader':
         specifier: workspace:*
         version: link:../../../vendor/cordis-loader
@@ -903,12 +912,12 @@ importers:
       '@mini-harness/cordis':
         specifier: workspace:*
         version: link:../../../vendor/cordis
-      '@mini-harness/cordis-include':
-        specifier: workspace:*
-        version: link:../../../vendor/cordis-include
       '@mini-harness/platform':
         specifier: workspace:*
         version: link:../../platform
+      '@mini-harness/profile':
+        specifier: workspace:*
+        version: link:../../app/profile
       '@mini-harness/scopes':
         specifier: workspace:*
         version: link:../scopes
@@ -936,15 +945,15 @@ importers:
       '@mini-harness/cordis':
         specifier: workspace:*
         version: link:../../../vendor/cordis
-      '@mini-harness/cordis-include':
-        specifier: workspace:*
-        version: link:../../../vendor/cordis-include
       '@mini-harness/cordis-loader':
         specifier: workspace:*
         version: link:../../../vendor/cordis-loader
       '@mini-harness/platform':
         specifier: workspace:*
         version: link:../../platform
+      '@mini-harness/profile':
+        specifier: workspace:*
+        version: link:../../app/profile
 
   packages/questions:
     dependencies:
@@ -1005,9 +1014,6 @@ importers:
       '@mini-harness/cordis':
         specifier: workspace:*
         version: link:../../../vendor/cordis
-      '@mini-harness/cordis-include':
-        specifier: workspace:*
-        version: link:../../../vendor/cordis-include
       '@mini-harness/platform':
         specifier: workspace:*
         version: link:../../platform
@@ -1026,15 +1032,15 @@ importers:
       '@mini-harness/cordis':
         specifier: workspace:*
         version: link:../../vendor/cordis
-      '@mini-harness/cordis-include':
-        specifier: workspace:*
-        version: link:../../vendor/cordis-include
       '@mini-harness/cordis-loader':
         specifier: workspace:*
         version: link:../../vendor/cordis-loader
       '@mini-harness/platform':
         specifier: workspace:*
         version: link:../platform
+      '@mini-harness/profile':
+        specifier: workspace:*
+        version: link:../app/profile
       '@mini-harness/scopes':
         specifier: workspace:*
         version: link:../plugins/scopes
@@ -1279,18 +1285,6 @@ importers:
       '@standard-schema/spec':
         specifier: 1.1.0
         version: 1.1.0
-
-  vendor/cordis-include:
-    dependencies:
-      '@mini-harness/cordis':
-        specifier: workspace:*
-        version: link:../cordis
-      '@mini-harness/cordis-loader':
-        specifier: workspace:*
-        version: link:../cordis-loader
-      '@mini-harness/platform':
-        specifier: workspace:*
-        version: link:../../packages/platform
 
   vendor/cordis-loader:
     dependencies:

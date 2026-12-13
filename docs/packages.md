@@ -4,7 +4,8 @@ The source tree keeps related private packages together at any workspace depth. 
 
 ## Composition and platform
 
-- [host](../packages/app/host/README.md): Profile selection, Loader setup and process lifecycle; vendored Include owns persistence.
+- [host](../packages/app/host/README.md): Profile selection, Loader setup and process lifecycle.
+- [profile](../packages/app/profile/README.md): Runtime placement, layered YAML reconciliation and persistence.
 - [scopes](../packages/plugins/scopes/README.md): Scope identity, ranking and resource bindings.
 - [plugin-data](../packages/plugins/plugin-data/README.md): Entry-owned data and credentials.
 - [plugins](../packages/plugins/plugins/README.md): Optional Web plugin catalog and controls for configured entries.

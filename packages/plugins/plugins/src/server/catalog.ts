@@ -3,12 +3,12 @@ import { Type, Check } from '@mini-harness/transport/endpoint';
 import { Context, type Plugin } from '@mini-harness/cordis';
 import { readFileSync } from 'node:fs';
 import { isAbsolute, join } from 'node:path';
-import { contributeFrontend, profileModuleParent, resolveModule } from '@mini-harness/platform/modules';
+import { contributeFrontend, resolveModule } from '@mini-harness/platform/modules';
 import { fileURLToPath } from 'node:url';
 import { profileDirectory } from '@mini-harness/platform/paths';
-import { PROFILE_PATCH_FILENAME } from '@mini-harness/cordis-include';
+import { PROFILE_PATCH_FILENAME, profileModuleParent } from '@mini-harness/profile';
 
-import { profileEntries, type ProfileEntry } from '@mini-harness/cordis-include/profile';
+import { profileEntries, type ProfileEntry } from '@mini-harness/profile/configuration';
 import { entryAddress } from '@mini-harness/scopes';
 import type { PluginMetadata } from '../shared/endpoints.ts';
 

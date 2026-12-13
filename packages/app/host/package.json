@@ -7,7 +7,7 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@mini-harness/cordis-include": "workspace:*",
+    "@mini-harness/profile": "workspace:*",
     "@mini-harness/platform": "workspace:*",
     "@mini-harness/cordis": "workspace:*",
     "@mini-harness/cordis-loader": "workspace:*"

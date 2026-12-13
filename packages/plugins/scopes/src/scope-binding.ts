@@ -3,12 +3,8 @@ import { type EntryComposition, type EntryOptions } from '@mini-harness/cordis-l
 import { DomainError } from '@mini-harness/platform/errors';
 import { waitFor } from '@mini-harness/platform/wait';
 import type { ProfileScopes, ScopeBinding, ScopeResolver } from './index.ts';
-import type { ScopeAddress } from '@mini-harness/cordis-include/profile';
-import {
-  inProfileLifecycle,
-  runProfileLifecycle,
-  isScopeAddress,
-} from '@mini-harness/cordis-include/profile';
+import { isScopeAddress, type ScopeAddress } from './index.ts';
+import { inProfileLifecycle, runProfileLifecycle } from '@mini-harness/profile/configuration';
 import { applicationResources, tagScope } from './index.ts';
 import { scopeEntryPath } from './entry-address.ts';
 

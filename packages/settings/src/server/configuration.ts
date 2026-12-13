@@ -1,5 +1,5 @@
 import { DomainError } from '@mini-harness/platform/errors';
-import { assertData } from '@mini-harness/cordis-include/profile';
+import { assertData } from '@mini-harness/profile/configuration';
 import { configurationFields } from '@mini-harness/platform/config';
 import { entryAddress } from '@mini-harness/scopes';
 import { ValidationError, type Context } from '@mini-harness/cordis';

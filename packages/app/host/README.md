@@ -17,7 +17,7 @@ The first command inspects the effective configuration without importing plugins
 
 ## Composition and ownership
 
-- [profile.ts](src/profile.ts) selects and initializes named Profile directories and provides CLI inspection. The [Profile Include](../../../vendor/cordis-include/src/index.ts) plugin owns YAML composition and persistence.
+- [profile.ts](src/profile.ts) selects and initializes named Profile directories and provides CLI inspection. The [Profile Include](../../../packages/app/profile/src/index.ts) plugin owns YAML composition and persistence.
 - [application.ts](src/application.ts) creates the root Context and supplies runtime paths (`harnessState`) and launcher inputs (`harnessLaunch`, declared in [index.ts](src/index.ts)). The server Loader (`harnessLoader`) owns root Entries and scoped groups. The application returns its Context and an idempotent asynchronous `close()` operation.
 - [process.ts](src/process.ts) owns the application-home instance lock and serves `status` and `stop` on a local control endpoint. It authenticates these requests using a private per-launch credential. The process controls work for any Profile. Active plugins may return additional status text through the synchronous Cordis `harness/status` event. Only authenticated status requests query these contributions; the launcher does not read plugin resources. A refused start names the instance that holds the home, its phase and the home itself.
 

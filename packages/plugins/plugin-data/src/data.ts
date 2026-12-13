@@ -7,7 +7,7 @@ import { entryAddress } from '@mini-harness/scopes';
 import type { Paths } from '@mini-harness/platform';
 import { CredentialDocument } from './credentials.ts';
 import { readJson, writeJson } from '@mini-harness/platform/json';
-import type { ScopeAddress } from '@mini-harness/cordis-include/profile';
+import type { ScopeAddress } from '@mini-harness/scopes';
 import type { PluginData, PluginSecrets } from './index.ts';
 import type { Context } from '@mini-harness/cordis';
 

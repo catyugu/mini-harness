@@ -1,14 +1,15 @@
+import { profileModuleParent } from '@mini-harness/profile';
 import { Type, Check } from '@mini-harness/transport/endpoint';
 import { createHash } from 'node:crypto';
 import { lstatSync, readFileSync, realpathSync, type Stats } from 'node:fs';
 import { dirname, extname, join, relative, toNamespacedPath } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { findPackageJSON } from 'node:module';
-import { profileModuleParent, resolveModule } from '@mini-harness/platform/modules';
+import { resolveModule } from '@mini-harness/platform/modules';
 import type { BrowserBootstrap } from '@mini-harness/transport/client-bootstrap';
 import type { Context } from '@mini-harness/cordis';
 import { configurationFields } from '@mini-harness/platform/config';
-import { profileEntries } from '@mini-harness/cordis-include/profile';
+import { profileEntries } from '@mini-harness/profile/configuration';
 
 export const publicRoot = dirname(fileURLToPath(import.meta.resolve('@catyugu/mini-harness/web-app/shell')));
 export const mimeTypes = new Map([
