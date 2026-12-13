@@ -1,28 +1,24 @@
 # UI Runtime
 
-Starts the browser Cordis graph and connects public configuration mirrors and feature projections to the Host. Feature plugins retain ownership of their domain snapshots and views.
+Supplies browser configuration editors, observable sources, remote stores and Fiber-scoped resource providers. The [Web Shell](../../../apps/web/index.html) starts the browser Cordis graph. Feature plugins own their snapshots and views.
 
 ## Public contracts
 
 Import the public contracts from `@catyugu/mini-harness/ui-runtime`: configuration editors, observable sources and scoped notifications, feature projection registration, and shared resource providers.
 
-Authenticated calls and change-feed reconnection belong to [Transport](../../transport/README.md). UI Runtime consumes its notices and owns projection dispatch.
+Authenticated calls and change-feed reconnection belong to [Transport](../../transport/README.md). The Web Shell routes its notices to registered projection owners.
 
 `createNotifier(ownerSignal, report?)` supplies only `subscribe(listener, consumerSignal?)` and `notify()`. The feature still owns its snapshot and decides when it changes. Each subscription has an independent disposer, even when the same callback subscribes twice. Owner or consumer cancellation removes that subscription; one callback's exception is reported without skipping the remaining subscribers. The helper does not store values or register a global event channel.
 
 ## Configuration and graph lifetime
 
-[`modules.ts`](src/browser/modules.ts) maintains a read-only `miniConfig.resolve(entryId)` source independently of the Client roster. Removing a Host configuration owner publishes absence to that source. Changes to public values update only affected sources. Configuration publication and roster reconciliation run in the same native `EntryTree` queue. The tree reconciles when the roster or its asset identity changes, so an ordinary configuration save does not dispose unrelated plugins, dialogs or stylesheet effects.
+The [Web Shell](../../../apps/web/src/modules.ts) maintains a read-only `miniConfig.resolve(entryId)` source independently of the Client roster. Removing a Host configuration owner publishes absence to that source. Changes to public values update only affected sources. Configuration publication and roster reconciliation run in the same native `EntryTree` queue. The tree reconciles when the roster or its asset identity changes, so an ordinary configuration save does not dispose unrelated plugins, dialogs or stylesheet effects.
 
 [`clientConfig`](src/browser/config.ts) builds an editor around that source and a shared object schema. The schema determines the consumer's type through runtime validation. Its snapshot separates current, inherited and authored values from version/editability metadata. `save(config, baselineVersion)` and `restore(baselineVersion)` call the versioned Host editor, refresh the authoritative mirror and return the accepted snapshot. The caller owns its transient draft baseline; a later mirror version never silently upgrades a stale form's write. A read overtaken by a newer version refreshes and retries instead of leaving the editor stuck. React receives selector hooks and commands through the contribution’s `store` and `inject` shares. `SettingsFormModel` stages field text over that accepted source, captures its first-edit version, and owns save/restore progress and feedback. It preserves untouched override fields and retains invalid or rejected drafts. A registration can appear in both Plugins and Settings: closing either surface retains the shared draft while another reader remains. The final reader leaving discards it and invalidates pending form feedback, so a late write cannot replace a reopened draft. Shared form components only render that state.
 
-## Startup and projections
+## Projections
 
-[`boot.ts`](src/browser/boot.ts) accepts the launch token from the URL fragment, passes it to Transport for tab session storage and removes it from the URL. It reads the typed bootstrap, then subscribes to Transport's change feed. A new token triggers reload. An expired credential stops retries and asks for the current address printed by `mini-harness status`.
-
-`miniBrowserProfile.failures` is the observable map of Client Entry activation and publication failures. Boot owns its snapshot; management views subscribe directly instead of copying failures into their own controls.
-
-Feature plugins register their own projections directly. The calling Fiber owns registration and cancellation. A reconnect refresh reaches every registered domain; a domain invalidation refreshes only that domain. Invalidations are fetch hints, not another store. Projection failures are isolated. The internal `RemoteStore` is one reusable owner implementation, not a feature-specific forwarding service.
+Feature plugins register projections through `miniProjections`. The calling Fiber owns registration and cancellation. Reconnection refreshes each registered domain. An invalidation refreshes its own domain, whose feature remains the authoritative source.
 
 ## Shared resource reads
 
@@ -36,7 +32,7 @@ The [resource tests](tests/resources.test.ts) cover shared reads, independent ca
 
 ## 客户端运行时
 
-运行时管理 Cordis 插件图、只读配置镜像和变更通知。业务插件拥有自己的数据，组件通过 Renderer 注入的选择器 hook 与操作回调使用这些数据，不直接持有 Context 或服务对象。
+Web Shell 管理浏览器 Cordis 插件图、只读配置镜像和变更通知。业务插件拥有自己的数据，组件通过 Renderer 注入的选择器 hook 与操作回调使用这些数据，不直接持有 Context 或服务对象。
 
 配置镜像按真实 Host Entry ID 建立，独立于 Client 模块列表及设置窗口。仅值改变时只更新对应来源，模块增删和资源变化才触发 Loader 调整。保存需要服务端配置版本；继承值、原始覆盖与当前生效值分开呈现。并发更新造成的旧读取会刷新并重试，移除条目会撤销其镜像来源。
 
@@ -44,4 +40,4 @@ The [resource tests](tests/resources.test.ts) cover shared reads, independent ca
 
 ## Verification
 
-Existing [browser graph tests](../../../test/system/browser-graph.test.ts), [projection tests](tests/projections.test.ts) and [plugin browser tests](../../../test/browser/plugins.spec.ts) exercise publication, live updates, invalidation isolation and cleanup. See [Settings](../../settings/README.md) and [Transport](../../transport/README.md).
+Existing [browser graph tests](../../../test/system/browser-graph.test.ts), [projection tests](../../../apps/web/tests/projections.test.ts) and [plugin browser tests](../../../test/browser/plugins.spec.ts) exercise publication, live updates, invalidation isolation and cleanup. See [Settings](../../settings/README.md) and [Transport](../../transport/README.md).
