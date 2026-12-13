@@ -67,7 +67,7 @@ export interface RoutePort {
   register<E extends Endpoint>(contract: E, handler: EndpointHandler<E>): () => Promise<void>;
   /** Raw HTTP is reserved for downloads, assets and other non-JSON protocols. */
   raw<Path extends string>(method: string, path: Path, handler: RouteHandler<Path>): () => Promise<void>;
-  has(method: string, path: string): boolean;
+  available(): string[];
   dispatch(req: IncomingMessage, res: ServerResponse, url: URL): Promise<void> | undefined;
 }
 declare module '@catyugu/mini-harness/cordis' {

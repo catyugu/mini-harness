@@ -1,6 +1,6 @@
 {
   "meta": {
-    "@catyugu/mini-harness/background/setup": {
+    "@catyugu/mini-harness/background/host": {
       "title": "Background work",
       "description": "Run eligible tools independently and manage their output."
     },

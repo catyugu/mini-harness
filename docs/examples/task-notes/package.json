@@ -7,7 +7,8 @@
     "build": "tsc -p tsconfig.json && vite build"
   },
   "peerDependencies": {
-    "@catyugu/mini-harness": "^0.1.0-alpha.1"
+    "@catyugu/mini-harness": "^0.1.0-alpha.1",
+    "react": "^19.0.0"
   },
   "devDependencies": {
     "@types/node": "^22.15.0",
@@ -16,13 +17,13 @@
   },
   "exports": {
     ".": "./plugin.js",
-    "./client": "./browser/manifest.json",
+    "./frontend/web": "./web-output/web.js",
     "./locale/en.json": "./locale/en.json"
   },
   "files": [
     "plugin.js",
     "shared.js",
-    "browser/",
+    "web-output/",
     "locale/"
   ]
 }

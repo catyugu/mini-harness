@@ -1,6 +1,6 @@
 {
   "meta": {
-    "@catyugu/mini-harness/sessions/setup": {
+    "@catyugu/mini-harness/sessions/host": {
       "title": "会话",
       "description": "管理会话身份与持久历史。"
     },

@@ -2,7 +2,20 @@
 
 This walkthrough activates a service provider and a route consumer in a disposable Web Profile. It uses the build-checked [greeting service](../examples/greeting-service/plugin.ts) and [greeting route](../examples/greeting-route/plugin.ts). For an independent npm project, use [Task notes](../examples/task-notes/README.md).
 
-## 1. Build the examples
+## Independent Host-only package
+
+Copy [greeting-service](../examples/greeting-service/) to any project directory. Install the compatible mini-harness package (the local tarball can be used in place of the registry version), then build and pack it without a checkout:
+
+```sh
+npm install
+npm run build
+npm pack
+mini-harness plugin --profile docs-example add ./mini-harness-example-greeting-service-1.0.0.tgz
+```
+
+In an initialized Web Profile, add an entry with `id: greeting-service`, `name: mini-harness-example-greeting-service`, and optional `config: { prefix: Hello }`. Its public module is the ordinary npm root, regardless of the emitted file name. The companion greeting route consumes its Cordis service; disabling the provider disposes the dependent route. The packed integration executes this build and checks the service and route lifetimes. For a mixed package use [Task notes](../examples/task-notes/); for a frontend-only package use [Workbench](../examples/README.md#independent-frontend).
+
+## 1. Build the in-repository examples
 
 From a checkout, follow [development setup](../development.md), then run:
 

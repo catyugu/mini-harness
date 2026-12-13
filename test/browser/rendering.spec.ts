@@ -11,15 +11,14 @@ import { writeClientFixture, installClientFixture, writePlugin } from '../suppor
 
 async function serveRendererFixture(page: Page, origin: string) {
   const output = await build(
-    mergeConfig(
-      browserLibrary({ slot: './packages/client/ui-renderer/src/browser/slot.tsx' }, [
-        'react',
-        'react/jsx-runtime',
-        'react-dom',
-        'react-dom/client',
-      ]),
-      { configFile: false, build: { write: false, manifest: false } },
-    ),
+    mergeConfig(browserLibrary({ slot: './packages/client/ui-renderer/src/browser/slot.tsx' }), {
+      configFile: false,
+      build: {
+        write: false,
+        manifest: false,
+        rollupOptions: { external: (id: string) => /^(?:react|react-dom)(?:\/|$)/.test(id) },
+      },
+    }),
   );
   if (!('output' in output)) throw new Error('Expected renderer fixture output');
   const renderer = output.output.find((chunk) => chunk.type === 'chunk' && chunk.isEntry);
@@ -1239,7 +1238,7 @@ Below display math`,
   await expect(markdown.locator('img')).toHaveCount(2);
   for (const artwork of await markdown.locator('img').all()) {
     await expect(artwork).toHaveAttribute('data-file-type-icon', '');
-    await expect(artwork).toHaveAttribute('src', /\/file-icons\/text\.svg$/);
+    await expect(artwork).toHaveAttribute('src', /\/assets\/text-[\w-]+\.svg$/);
     await expect
       .poll(() => artwork.evaluate((img) => img instanceof HTMLImageElement && img.naturalWidth > 0))
       .toBe(true);

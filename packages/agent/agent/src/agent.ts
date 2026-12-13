@@ -98,9 +98,4 @@ export default {
   },
 } satisfies Plugin.Object;
 
-export const metadata = {
-  browser: {
-    manifest: '@catyugu/mini-harness/web-app/manifest',
-    entry: '@catyugu/mini-harness/agent/frontend/web',
-  },
-};
+export const metadata = { browser: '@catyugu/mini-harness/agent/frontend/web' };

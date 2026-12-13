@@ -4,7 +4,7 @@ Previews and downloads workspace files and conversation attachments. It owns pre
 
 ## Activation and public API
 
-The [web Profile](../../../profiles/web.yml) enables `@catyugu/mini-harness/file-preview/setup` as `file-preview`. It has no configuration. The server injects Routes, Workspaces, Profile Scopes and File Access; the browser injects `miniTabs`, `miniSlots`, `miniProjections`, `miniSessions`, with file-tree navigation used when available. When the Prompt service is active, File Preview contributes guidance for linking to workspace files in assistant replies.
+The [web Profile](../../../profiles/web.patch.yml) enables `@catyugu/mini-harness/file-preview/host` as `file-preview`. It has no configuration. The server injects Routes, Workspaces, Profile Scopes and File Access; the browser injects `miniTabs`, `miniSlots`, `miniProjections`, `miniSessions`, with file-tree navigation used when available. When the Prompt service is active, File Preview contributes guidance for linking to workspace files in assistant replies.
 
 Browser plugins import [`@catyugu/mini-harness/file-preview`](src/index.ts) and inject `miniFilePreview`. File Preview owns this contract and its implementation; Workspaces only owns workspace identity and path rules. `open(resource, owner?)` takes a typed resource and an optional workspace for its tab:
 
@@ -24,7 +24,7 @@ File Preview selects the presentation: workspace files open in tabs, media attac
 
 ## Reads and presentation
 
-The [server routes](src/server/setup.ts) expose `GET /api/workspaces/:id/files/preview` and `/files/download` with a `path` query parameter. They resolve the registered workspace and configured File Access provider before reading. Stored attachments continue to use the Sessions attachment route and retain their original session identity across navigation.
+The [server routes](src/server/routes.ts) expose `GET /api/workspaces/:id/files/preview` and `/files/download` with a `path` query parameter. They resolve the registered workspace and configured File Access provider before reading. Stored attachments continue to use the Sessions attachment route and retain their original session identity across navigation.
 
 Sidebar tabs use the resource name; the preview toolbar shows the workspace-relative path for files and the resource name for attachments and memory resources.
 

@@ -1,3 +1,4 @@
+import { approvalEndpoints } from '@mini-harness/approval';
 import type { Context } from '@catyugu/mini-harness/cordis';
 import type {} from '@mini-harness/conversation/client';
 import { useState } from 'react';
@@ -78,3 +79,5 @@ export default {
   provide: ['miniApprovals'],
   apply: setup,
 };
+
+export const clientEndpoints = Object.values(approvalEndpoints);

@@ -1,6 +1,6 @@
 {
   "meta": {
-    "@catyugu/mini-harness/tool-policy/setup": {
+    "@catyugu/mini-harness/tool-policy/host": {
       "title": "Tool access",
       "description": "Restrict tools that require normal access"
     },

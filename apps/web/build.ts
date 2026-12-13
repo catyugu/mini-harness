@@ -1,9 +1,79 @@
-import { build, mergeConfig, type Manifest, type Plugin } from 'vite';
+import { build, mergeConfig, type Plugin } from 'vite';
 import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, posix, resolve } from 'node:path';
 import { browserLibrary } from '@mini-harness/build';
-import { frontends, libraries } from '../apps/web/libraries.ts';
 import { installedAddress, workspaceExport, type workspacePackages } from '@mini-harness/build/assembly';
+
+// The application ships these browser-safe public libraries and activation entries, independently of its default Profile.
+const libraries = [
+  '@mini-harness/agent',
+  '@mini-harness/background',
+  '@mini-harness/ui-layout',
+  '@mini-harness/ui-primitives',
+  '@mini-harness/ui-runtime',
+  '@mini-harness/ui-slots',
+  '@mini-harness/ui-tool',
+  '@mini-harness/context-management',
+  '@mini-harness/conversation/stream',
+  '@mini-harness/conversation/tool-record',
+  '@mini-harness/conversation/wire',
+  '@mini-harness/conversation/endpoints',
+  '@mini-harness/input',
+  '@mini-harness/tool-policy',
+  '@mini-harness/file-preview',
+  '@mini-harness/files',
+  '@mini-harness/git-diff',
+  '@mini-harness/llm',
+  '@mini-harness/models',
+  '@mini-harness/platform/config',
+  '@mini-harness/plugins',
+  '@mini-harness/questions',
+  '@mini-harness/sessions/identity',
+  '@mini-harness/sessions/endpoints',
+  '@mini-harness/settings',
+  '@mini-harness/skills',
+  '@mini-harness/approval',
+  '@mini-harness/terminal',
+  '@mini-harness/transport/endpoint',
+  '@mini-harness/transport/client',
+  '@mini-harness/transport/client-bootstrap',
+  '@mini-harness/workspaces',
+  '@mini-harness/workspaces/navigation',
+  '@mini-harness/cordis-loader',
+  '@mini-harness/cordis',
+];
+
+const frontends = [
+  '@mini-harness/agent-reasoning/frontend/web',
+  '@mini-harness/agent/frontend/web',
+  '@mini-harness/client-approval/configuration',
+  '@mini-harness/client-approval/frontend/web',
+  '@mini-harness/client-background',
+  '@mini-harness/client-context-management/configuration',
+  '@mini-harness/client-context-management',
+  '@mini-harness/conversation/frontend/web',
+  '@mini-harness/conversation/client-services',
+  '@mini-harness/client-file-preview',
+  '@mini-harness/client-files',
+  '@mini-harness/git-diff/frontend/web',
+  '@mini-harness/client-locale/frontend/web',
+  '@mini-harness/client-models/frontend/web',
+  '@mini-harness/client-plugins',
+  '@mini-harness/client-questions',
+  '@mini-harness/client-sending-mode',
+  '@mini-harness/client-settings/frontend/web',
+  '@mini-harness/client-skills',
+  '@mini-harness/client-subagents',
+  '@mini-harness/client-terminal/configuration',
+  '@mini-harness/client-terminal',
+  '@mini-harness/client-tool-policy/frontend/web',
+  '@mini-harness/workspaces/frontend/web',
+  '@mini-harness/session-helper',
+  '@mini-harness/ui-layout/frontend/web',
+  '@mini-harness/ui-renderer',
+  '@mini-harness/ui-theme',
+  '@mini-harness/ui-tool/frontend/web',
+];
 
 function copyLicenses(modules: Iterable<string>) {
   const output = 'dist/browser-licenses';
@@ -56,6 +126,7 @@ export async function buildWeb(workspace: ReturnType<typeof workspacePackages>, 
     const { owner, target } = workspaceExport(workspace, specifier);
     const key = '.' + specifier.slice(owner.length);
     const installed = packageName + installedAddress(owner, key).slice(1);
+    if (Object.hasOwn(inputs, installed)) throw new Error('Duplicate browser input: ' + installed);
     inputs[installed] = resolve(target);
     return [specifier, installed] as const;
   };
@@ -70,8 +141,8 @@ export async function buildWeb(workspace: ReturnType<typeof workspacePackages>, 
     },
   };
   const primitives = resolve(workspace.get('@mini-harness/ui-primitives')!.directory).replaceAll('\\', '/');
-  await build(
-    mergeConfig(browserLibrary(inputs, []), {
+  const output = await build(
+    mergeConfig(browserLibrary(inputs), {
       configFile: false,
       resolve: { alias: aliases, dedupe: ['react', 'react-dom'] },
       plugins: [
@@ -92,6 +163,8 @@ export async function buildWeb(workspace: ReturnType<typeof workspacePackages>, 
         outDir: resolve('dist', root),
         rollupOptions: {
           output: {
+            entryFileNames: ({ name }: { name: string }) =>
+              name.replaceAll('@', '').replaceAll('/', '-') + '.js',
             onlyExplicitManualChunks: true,
             manualChunks(id: string) {
               if (id.replaceAll('\\', '/').startsWith(primitives + '/')) return 'ui-primitives';
@@ -101,16 +174,16 @@ export async function buildWeb(workspace: ReturnType<typeof workspacePackages>, 
       },
     }),
   );
-  const manifest: Manifest = JSON.parse(readFileSync(join('dist', root, 'manifest.json'), 'utf8'));
+  if (!('output' in output)) throw new Error('Expected browser build output');
   const entries = new Map(
-    Object.values(manifest)
-      .filter(({ isEntry }) => isEntry)
-      .map((entry) => [entry.name, entry]),
+    output.output.flatMap((chunk) =>
+      chunk.type === 'chunk' && chunk.isEntry ? [[chunk.name, chunk.fileName] as const] : [],
+    ),
   );
   const resource = (name: string) => {
     const entry = entries.get(name);
     if (!entry) throw new Error('Missing browser entry: ' + name);
-    return [name, posix.join(root, entry.file)] as const;
+    return [name, posix.join(root, entry)] as const;
   };
   const imports = new Map([...specifiers.values(), ...Object.keys(runtime)].map(resource));
   const frontendExports = new Map([...features.values()].map(resource));
@@ -129,13 +202,8 @@ export async function buildWeb(workspace: ReturnType<typeof workspacePackages>, 
       },
     },
   });
-  const icons = workspace.get('@mini-harness/ui-primitives');
-  if (!icons) throw new Error('Missing UI primitives');
-  cpSync(join(icons.directory, 'public/file-icons'), join('dist', publicRoot, 'file-icons'), {
-    recursive: true,
-  });
   return {
-    manifest: posix.join(root, 'manifest.json'),
+    resources: root,
     shell: posix.join(publicRoot, 'index.html'),
     imports,
     frontendExports,

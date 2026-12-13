@@ -8,10 +8,9 @@
     "./locale/en.json": "./locale/en.json",
     "./locale/zh.json": "./locale/zh.json",
     "./navigation": "./src/shared/navigation.ts",
-    "./setup": "./src/server/workspaces.ts",
+    "./host": "./src/server/workspaces.ts",
     "./web": "./src/server/web.ts",
-    "./frontend/web": "./src/browser/setup.ts",
-    "./view": "./src/browser/metadata.ts",
+    "./frontend/web": "./src/browser/workspaces.ts",
     "./client": "./src/browser/client.ts"
   },
   "dependencies": {

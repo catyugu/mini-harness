@@ -11,9 +11,4 @@ export function apply(ctx: Context) {
   });
 }
 
-export const metadata = {
-  browser: {
-    manifest: '@catyugu/mini-harness/web-app/manifest',
-    entry: '@catyugu/mini-harness/ui-theme/frontend/web',
-  },
-};
+export const metadata = { browser: '@catyugu/mini-harness/ui-theme' };

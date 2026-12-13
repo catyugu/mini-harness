@@ -3,7 +3,18 @@ import assert from 'node:assert/strict';
 import ts from 'typescript';
 import { moduleReferences } from '@mini-harness/build/assembly';
 import { execFile as exec } from 'node:child_process';
-import { access, cp, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
+import {
+  access,
+  cp,
+  mkdir,
+  mkdtemp,
+  readFile,
+  realpath,
+  rename,
+  rm,
+  stat,
+  writeFile,
+} from 'node:fs/promises';
 import { createServer } from 'node:net';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -12,7 +23,7 @@ import { promisify } from 'node:util';
 import { parse, stringify } from 'yaml';
 import type { ProfileEntry } from '@mini-harness/cordis-include/profile';
 import type { PluginMetadata } from '@mini-harness/plugins';
-import { parseNpmPackResult } from './npm-pack.ts';
+import { parseNpmPackResult, type PackedArtifact } from './npm-pack.ts';
 import { readEventsUntil, toolRecords } from '../test/support/runs.ts';
 import { isRunning, type SessionSnapshot } from '@mini-harness/conversation/stream';
 import {
@@ -38,17 +49,14 @@ await access(npmPath);
 const npm = (args: string[], options = {}) =>
   execFile(process.execPath, [npmPath, ...args], { timeout: 120000, ...options });
 
-async function bundleClient(directory: string, entryPoints: string[], outDir = 'browser') {
-  const entries = Object.fromEntries(entryPoints.map((file) => [file.replace(/\.tsx$/, ''), './' + file]));
-  const config =
+async function bundleClient(directory: string, entries: Record<string, string>) {
+  await writeFile(
+    join(directory, 'vite.config.mjs'),
     'import { browserLibrary } from "@catyugu/mini-harness/build";\n' +
-    'const config = browserLibrary(' +
-    JSON.stringify(entries) +
-    ', (id) => !id.startsWith(".") && !id.startsWith("/") && !/^[A-Za-z]:/.test(id));\n' +
-    'export default { ...config, build: { ...config.build, outDir: ' +
-    JSON.stringify(outDir) +
-    ' } };\n';
-  await writeFile(join(directory, 'vite.config.mjs'), config);
+      'export default browserLibrary(' +
+      JSON.stringify(entries) +
+      ');\n',
+  );
   await execFile(process.execPath, [resolve('node_modules/vite/bin/vite.js'), 'build'], { cwd: directory });
 }
 
@@ -95,7 +103,7 @@ async function checkPackage() {
   const cli = (...args: string[]) => cliWithHome(paths.home, ...args);
   try {
     const packed = await npm(['pack', '--json', '--pack-destination', work], { cwd: resolve('dist') });
-    const { name, filename, files } = parseNpmPackResult(packed.stdout);
+    const { name, filename, files: normalFiles } = parseNpmPackResult(packed.stdout);
     for (const path of [
       'README.md',
       'SECURITY.md',
@@ -122,26 +130,26 @@ async function checkPackage() {
       'vendor/cosmokit/src/index.js',
     ])
       assert.ok(
-        files.some((file) => file.path === path),
+        normalFiles.some((file) => file.path === path),
         'Missing vendored framework file: ' + path,
       );
     for (const asset of ['katex.LICENSE', 'marked.LICENSE', 'KaTeX-fonts.OFL']) {
       assert.ok(
-        files.some((file) => file.path === 'browser-licenses/' + asset),
+        normalFiles.some((file) => file.path === 'browser-licenses/' + asset),
         asset,
       );
     }
     assert.ok(
-      files.every(({ path }) => !/\/KaTeX_.*\.(?:woff|ttf)$/.test(path)),
+      normalFiles.every(({ path }) => !/\/KaTeX_.*\.(?:woff|ttf)$/.test(path)),
       'KaTeX ships the supported WOFF2 fonts',
     );
     assert.equal(
-      files.filter(({ path }) => /\/KaTeX_Main-Regular-[^/]+\.woff2$/.test(path)).length,
+      normalFiles.filter(({ path }) => /\/KaTeX_Main-Regular-[^/]+\.woff2$/.test(path)).length,
       1,
       'KaTeX fonts should be shipped once',
     );
     assert.ok(
-      files.every(
+      normalFiles.every(
         ({ path }: { path: string }) =>
           !/^((?:dist|scripts|test)\/|docs\/.*\.js$)/.test(path) &&
           !/^(?:packages|vendor)\/.+\/(?:package\.json|[^/]+\.tsx)$/.test(path) &&
@@ -150,11 +158,66 @@ async function checkPackage() {
       ),
       'Published package must exclude private manifests and test artifacts',
     );
-    const publicFiles = files.filter(({ path }) => /^apps\/web\/(?:shell|libraries)\//.test(path));
+    const publicFiles = normalFiles.filter(({ path }) => /^apps\/web\/(?:shell|libraries)\//.test(path));
     assert.ok(publicFiles.length);
     assert.ok(publicFiles.every(({ path }) => !/\.(?:ts|tsx|map)$/.test(path)));
+    const bytes = async (entries: { path: string }[]) =>
+      (await Promise.all(entries.map(({ path }) => stat(join('dist', path))))).reduce(
+        (sum, file) => sum + file.size,
+        0,
+      );
+    console.log(
+      'Normal package metrics:',
+      JSON.stringify({
+        compressed: (await stat(join(work, filename))).size,
+        unpacked: await bytes(normalFiles),
+        publicFiles: publicFiles.length,
+        publicBytes: await bytes(publicFiles),
+      }),
+    );
+
+    // Test the installed contracts independently of the repository's emitted directory layout.
+    const relocated = join(work, 'relocated');
+    await cp(resolve('dist'), relocated, { recursive: true });
+    const roots = {
+      packages: 'runtime-capabilities',
+      vendor: 'runtime-framework',
+      types: 'declarations',
+      'apps/web/shell': 'web-page',
+      'apps/web/libraries': 'web-resources',
+    };
+    function relocate(path: string) {
+      for (const [from, to] of Object.entries(roots)) {
+        const prefix = path.startsWith('./') ? './' : path.startsWith('!') ? '!' : '';
+        if (path.slice(prefix.length).startsWith(from + '/'))
+          return prefix + to + path.slice(prefix.length + from.length);
+      }
+      return path;
+    }
+    for (const [from, to] of Object.entries(roots)) await rename(join(relocated, from), join(relocated, to));
+    const relocatedManifestPath = join(relocated, 'package.json');
+    const relocatedManifest = JSON.parse(await readFile(relocatedManifestPath, 'utf8'));
+    for (const [key, target] of Object.entries<string | Record<string, string>>(relocatedManifest.exports)) {
+      relocatedManifest.exports[key] =
+        typeof target === 'string'
+          ? relocate(target)
+          : Object.fromEntries(
+              Object.entries(target).map(([condition, path]) => [condition, relocate(path)]),
+            );
+    }
+    relocatedManifest.files = relocatedManifest.files.map(relocate);
+    await writeFile(relocatedManifestPath, JSON.stringify(relocatedManifest));
+    const relocatedPack = join(work, 'relocated-pack');
+    await mkdir(relocatedPack);
+    const { files } = parseNpmPackResult(
+      (await npm(['pack', '--json', '--pack-destination', relocatedPack], { cwd: relocated })).stdout,
+    );
+    assert.deepEqual(
+      files.map(({ path }) => path).sort(),
+      normalFiles.map(({ path }) => relocate(path)).sort(),
+    );
     await mkdir(installed);
-    const tarball = 'file:../' + filename;
+    const tarball = 'file:../relocated-pack/' + filename;
     const { version: nodeTypes } = JSON.parse(
       await readFile(resolve('node_modules/@types/node/package.json'), 'utf8'),
     );
@@ -168,11 +231,11 @@ async function checkPackage() {
       type: 'module',
       version: '0.0.0',
       dependencies: { [name]: tarball },
-      devDependencies: { '@types/node': nodeTypes },
+      devDependencies: { '@types/node': nodeTypes, typescript: '~5.9.3', vite: '7.3.8' },
       overrides: { '@aws-sdk/middleware-websocket': websocketMiddleware },
     };
     await writeFile(join(installed, 'package.json'), JSON.stringify(fixture));
-    console.log('Installing ' + filename + ' in a standalone npm project');
+    console.log('Installing relocated ' + filename + ' in a standalone npm project');
     await npm(
       ['install', '--prefer-offline', '--include=dev', '--ignore-scripts', '--no-audit', '--no-fund'],
       {
@@ -190,6 +253,7 @@ async function checkPackage() {
       assert.doesNotMatch(JSON.stringify(manifest[section] ?? {}), /@mini-harness\/|workspace:\*/);
     const publicExports: Record<string, string | Record<string, string>> = manifest.exports;
     assert.equal(publicExports['./profiles/*'], './profiles/*');
+    assert.equal(publicExports['./web-app/manifest'], undefined);
     assert.equal(manifest.bin['mini-harness'], './bin/mini-harness.js');
     assert.equal(manifest.private, undefined);
     for (const tool of ['vite', 'typescript']) assert.equal(manifest.dependencies[tool], undefined);
@@ -366,19 +430,18 @@ async function checkPackage() {
     assert.match((await cli('--help')).stdout, /minimal native agent harness/);
     assert.equal((await cli('--version')).stdout.trim(), manifest.version);
     await cp(resolve('docs/examples/task-notes'), plugin, { recursive: true });
-    await execFile(process.execPath, [tsc, '-p', 'tsconfig.json'], { cwd: plugin });
-    await bundleClient(plugin, ['web.tsx']);
+    await npm(['run', 'build'], { cwd: plugin });
     const examples = join(installed, 'plugin-examples');
     await mkdir(examples);
-    const runtimeExamples = ['browser-panel', 'run-strategy', 'model-provider', 'workbench'];
-    for (const example of [
-      ...runtimeExamples,
+    const runtimeExamples = [
+      'browser-panel',
+      'run-strategy',
+      'model-provider',
+      'workbench',
       'greeting-service',
       'greeting-route',
-      'scoped-tool',
-      'conversation-policy',
-      'process-preview',
-    ])
+    ];
+    for (const example of [...runtimeExamples, 'scoped-tool', 'conversation-policy', 'process-preview'])
       await cp(resolve('docs/examples', example), join(examples, example), { recursive: true });
     await writeFile(
       join(examples, 'tsconfig.json'),
@@ -395,16 +458,21 @@ async function checkPackage() {
       }),
     );
     await execFile(process.execPath, [tsc, '-p', 'tsconfig.json'], { cwd: examples });
-    const additional = [];
+    const additional: (PackedArtifact & { id: string })[] = [];
     for (const id of runtimeExamples) {
       const directory = join(examples, id);
+      if (id === 'greeting-service' || id === 'workbench') {
+        await npm(['run', 'build'], { cwd: directory });
+        const packed = parseNpmPackResult(
+          (await npm(['pack', '--json', '--pack-destination', work], { cwd: directory })).stdout,
+        );
+        additional.push({ ...packed, id });
+        continue;
+      }
       let exports: string | Record<string, string> = './plugin.js';
       if (id === 'model-provider') exports = { '.': './plugin.js', './transport': './transport.js' };
-      else if (id === 'workbench') exports = { './client': './browser/manifest.json' };
       else if (id === 'browser-panel')
-        exports = { '.': './plugin.js', './client': './web-output/manifest.json' };
-      else if (id === 'conversation-policy')
-        exports = { '.': './plugin.js', './client': './browser/manifest.json' };
+        exports = { '.': './plugin.js', './frontend/web': './web-output/web.js' };
       await writeFile(
         join(directory, 'package.json'),
         JSON.stringify({
@@ -412,18 +480,157 @@ async function checkPackage() {
           version: '1.0.0',
           type: 'module',
           exports,
-          peerDependencies: { [name]: '^' + manifest.version },
+          peerDependencies: {
+            [name]: '^' + manifest.version,
+            ...(id === 'browser-panel' ? { react: '^19.0.0' } : {}),
+          },
         }),
       );
-      if (id === 'browser-panel')
-        await bundleClient(directory, ['web.tsx', 'web/composer.tsx'], 'web-output');
-      else if (typeof exports === 'object' && './client' in exports)
-        await bundleClient(directory, ['web.tsx']);
+      if (id === 'browser-panel') await bundleClient(directory, { web: './web.tsx' });
       const packed = parseNpmPackResult(
         (await npm(['pack', '--json', '--pack-destination', work], { cwd: directory })).stdout,
       );
       additional.push({ ...packed, id });
     }
+    // Independently published shared ESM library and consumer. Neither is a workspace package.
+    const providerName = 'mini-harness-example-shared-provider';
+    const consumerName = 'mini-harness-example-shared-consumer';
+    const providerDirectory = join(examples, 'shared-provider');
+    const consumerDirectory = join(examples, 'shared-consumer');
+    const sharedSpecifier = providerName + '/library';
+    await mkdir(providerDirectory);
+    await mkdir(consumerDirectory);
+    const sharedPackage = {
+      version: '1.0.0',
+      type: 'module',
+      peerDependencies: { [name]: '^' + manifest.version },
+    };
+    await writeFile(
+      join(providerDirectory, 'package.json'),
+      JSON.stringify({
+        ...sharedPackage,
+        name: providerName,
+      }),
+    );
+    await writeFile(
+      join(providerDirectory, 'library.ts'),
+      `
+      import type {} from '@catyugu/mini-harness/cordis';
+      import './shared.css';
+      export const shared = { value: 0 };
+      declare module '@catyugu/mini-harness/cordis' {
+        interface Context { sharedFixture: typeof shared }
+      }
+    `,
+    );
+    await writeFile(join(providerDirectory, 'shared.css'), '.shared-fixture { color: rgb(3, 2, 1); }');
+    await writeFile(
+      join(providerDirectory, 'web.ts'),
+      `
+      import type { Context } from '@catyugu/mini-harness/cordis';
+      import { shared } from './library.ts';
+      export const provide = ['sharedFixture'];
+      export function apply(ctx: Context) { ctx.provide('sharedFixture', shared); }
+    `,
+    );
+    const strict = ['--strict', '--target', 'ES2022', '--module', 'NodeNext', '--allowImportingTsExtensions'];
+    await execFile(
+      process.execPath,
+      [tsc, ...strict, '--declaration', '--emitDeclarationOnly', '--outDir', 'types', 'library.ts', 'web.ts'],
+      { cwd: providerDirectory },
+    );
+    await bundleClient(providerDirectory, { library: './library.ts', web: './web.ts' });
+    const firstBuild = await readFile(join(providerDirectory, 'web-output/manifest.json'), 'utf8');
+    await writeFile(join(providerDirectory, 'shared.css'), '.shared-fixture { color: rgb(1, 2, 3); }');
+    await bundleClient(providerDirectory, { library: './library.ts', web: './web.ts' });
+    assert.notEqual(await readFile(join(providerDirectory, 'web-output/manifest.json'), 'utf8'), firstBuild);
+    await rename(join(providerDirectory, 'web-output'), join(providerDirectory, 'published-assets'));
+    await rename(join(providerDirectory, 'types'), join(providerDirectory, 'declarations'));
+    await writeFile(
+      join(providerDirectory, 'package.json'),
+      JSON.stringify({
+        ...sharedPackage,
+        name: providerName,
+        exports: {
+          './library': {
+            types: './declarations/library.d.ts',
+            browser: './published-assets/library.js',
+          },
+          './frontend/web': './published-assets/web.js',
+          './files': './files.mjs',
+        },
+        files: ['declarations/', 'published-assets/', 'files.mjs'],
+      }),
+    );
+    await writeFile(
+      join(providerDirectory, 'files.mjs'),
+      `
+      import { fileEndpoints } from '@catyugu/mini-harness/files';
+      export const inject = ['harnessRoutes', 'harnessFiles', 'harnessWorkspaces'];
+      export function apply(ctx) {
+        ctx.harnessRoutes.register(fileEndpoints.tree, async ({ id, sessionId, path = '.' }, { signal }) =>
+          ctx.harnessFiles.tree(await ctx.harnessWorkspaces.files(id, sessionId ?? null, signal), path));
+        ctx.harnessRoutes.register(fileEndpoints.search, async ({ id, sessionId, q = '' }, { signal }) =>
+          ctx.harnessFiles.search(await ctx.harnessWorkspaces.files(id, sessionId ?? null, signal), q, signal));
+      }
+      `,
+    );
+    const providerPack = parseNpmPackResult(
+      (await npm(['pack', '--json', '--pack-destination', work], { cwd: providerDirectory })).stdout,
+    );
+    await npm(
+      [
+        'install',
+        '--no-save',
+        '--ignore-scripts',
+        '--no-audit',
+        '--no-fund',
+        '--prefer-offline',
+        join(work, providerPack.filename),
+      ],
+      { cwd: installed, timeout: 240000 },
+    );
+    await writeFile(
+      join(consumerDirectory, 'package.json'),
+      JSON.stringify({
+        ...sharedPackage,
+        name: consumerName,
+        peerDependencies: { ...sharedPackage.peerDependencies, [providerName]: '1.0.0', react: '^19.0.0' },
+        exports: { './frontend/web': './web-output/web.js' },
+        files: ['web-output/'],
+      }),
+    );
+    await writeFile(
+      join(consumerDirectory, 'web.tsx'),
+      `
+      import type { Context } from '@catyugu/mini-harness/cordis';
+      import type {} from '@catyugu/mini-harness/ui-layout';
+      import type {} from '@catyugu/mini-harness/ui-slots';
+      import { useState } from 'react';
+      import { shared } from '${sharedSpecifier}';
+      import { fileEndpoints } from '@catyugu/mini-harness/files';
+      export const clientEndpoints = Object.values(fileEndpoints);
+      export const inject = ['sharedFixture', 'miniSlots'];
+      export function apply(ctx: Context) {
+        if (ctx.sharedFixture !== shared) throw new Error('Duplicate shared browser module');
+        ctx.miniSlots.inject('sidebar.footer', () => ctx.miniSlots.register(
+          { name: 'sidebar.footer', id: 'shared-fixture' },
+          function SharedFixture() {
+            const [value, setValue] = useState(shared.value);
+            return <button className="shared-fixture" onClick={() => setValue(++shared.value)}>Shared fixture {value}</button>;
+          },
+        ));
+      }
+    `,
+    );
+    await execFile(process.execPath, [tsc, ...strict, '--noEmit', '--jsx', 'react-jsx', 'web.tsx'], {
+      cwd: consumerDirectory,
+    });
+    await bundleClient(consumerDirectory, { web: './web.tsx' });
+    const consumerPack = parseNpmPackResult(
+      (await npm(['pack', '--json', '--pack-destination', work], { cwd: consumerDirectory })).stdout,
+    );
+    additional.push({ ...providerPack, id: 'shared-provider' }, { ...consumerPack, id: 'shared-consumer' });
     const fixturePatches = parse(
       await readFile(join(paths.home, 'profiles', 'web', 'cordis.patch.yml'), 'utf8'),
     );
@@ -496,19 +703,31 @@ async function checkPackage() {
       profileFile,
       stringify([
         ...fixturePatches,
+        { id: 'core:web-server', config: { port: 3837, libraries: [sharedSpecifier] } },
         {
           insert: [
             { id: persistence, name: './' + persistence + '.js', disabled: true },
             { id: persistenceReader, name: './' + persistenceReader + '.js' },
             { id: 'task-notes', name: pluginPack.name },
+            { id: 'alternate-files', name: providerName + '/files', disabled: true },
             ...additional.map(({ id, name }) => {
               if (id === 'browser-panel') return { id, name, config: { replaceComposer: true } };
+              if (id === 'greeting-service' || id === 'greeting-route') return { id, name };
+              if (id === 'shared-provider' || id === 'shared-consumer') {
+                return {
+                  id,
+                  name: '@catyugu/mini-harness/web-app/frontend',
+                  config: {
+                    module: name + '/frontend/web',
+                  },
+                };
+              }
               if (id === 'workbench') {
                 return {
                   id,
                   name: '@catyugu/mini-harness/web-app/frontend',
                   disabled: true,
-                  config: { manifest: name + '/client', entry: 'web.tsx' },
+                  config: { module: name + '/frontend/web' },
                 };
               }
               return { id, name, disabled: true };
@@ -532,6 +751,13 @@ async function checkPackage() {
       const response = await write('/api/settings', 'PATCH', { patches: patch });
       assert.equal(response.status, 200, await response.text());
     };
+    assert.deepEqual(await (await get('/api/greeting/hello/mini-harness')).json(), {
+      greeting: 'Hello, mini-harness',
+    });
+    await configure([{ id: 'greeting-service', disabled: true }]);
+    assert.equal((await get('/api/greeting/hello/mini-harness')).status, 404);
+    await configure([{ id: 'greeting-service', disabled: false }]);
+    assert.equal((await get('/api/greeting/hello/mini-harness')).status, 200);
     const persistenceCatalog = '/api/extensions/persistence-catalog';
     const catalogIds = async () => {
       const response = await get(persistenceCatalog);
@@ -554,7 +780,8 @@ async function checkPackage() {
     const modules = new Map<string, PluginMetadata>();
     for (const plugin of builtins) {
       assert.ok(plugin.module, plugin.id + ' must identify its native module');
-      const previous = modules.get(plugin.module);
+      const key = plugin.module === name + '/web-app/frontend' ? plugin.id : plugin.module;
+      const previous = modules.get(key);
       if (previous) {
         assert.deepEqual(plugin.title, previous.title, plugin.module + ' instances share title metadata');
         assert.deepEqual(
@@ -562,13 +789,22 @@ async function checkPackage() {
           previous.description,
           plugin.module + ' instances share description metadata',
         );
-      } else modules.set(plugin.module, plugin);
+      } else modules.set(key, plugin);
     }
     for (const language of ['en', 'zh'] as const) {
       const text = (value: PluginMetadata['title']) =>
         typeof value === 'string' ? value : (value[language] ?? value.en);
-      const titles = [...modules.values()].map(({ title }) => text(title));
-      assert.equal(new Set(titles).size, modules.size, language + ' native module titles must be distinct');
+      const titles = [...modules.values()]
+        .filter(
+          ({ module, id }) =>
+            module !== name + '/web-app/frontend' || !additional.some((item) => item.id === id),
+        )
+        .map(({ title }) => text(title));
+      assert.equal(
+        new Set(titles).size,
+        titles.length,
+        language + ' built-in capability titles must be distinct',
+      );
       for (const { id, title, description } of modules.values()) {
         assert.ok(text(title).trim(), language + ' title: ' + id);
         assert.ok(text(description).trim(), language + ' description: ' + id);
@@ -736,6 +972,28 @@ async function checkPackage() {
           if (message.type() === 'error' || message.type() === 'warning') console.error(message.text());
         });
         await page.goto(origin + '/#token=' + token);
+        const sharedButton = page.getByRole('button', { name: 'Shared fixture 0' });
+        await expect(sharedButton).toBeVisible({ timeout: 15000 });
+        await expect(sharedButton).toHaveCSS('color', 'rgb(1, 2, 3)');
+        await sharedButton.click();
+        await expect(page.getByRole('button', { name: 'Shared fixture 1' })).toBeVisible();
+        const sharedStyles = await page
+          .locator('link[data-shell-style]')
+          .evaluateAll((links) => links.map((link) => (link as HTMLLinkElement).href));
+        await configure([{ id: 'shared-provider', disabled: true }]);
+        await expect(page.getByRole('button', { name: 'Shared fixture 1' })).toHaveCount(0);
+        await configure([{ id: 'shared-provider', disabled: false }]);
+        await expect(page.getByRole('button', { name: 'Shared fixture 1' })).toBeVisible({ timeout: 15000 });
+        assert.deepEqual(
+          await page
+            .locator('link[data-shell-style]')
+            .evaluateAll((links) => links.map((link) => (link as HTMLLinkElement).href)),
+          sharedStyles,
+        );
+        await configure([{ id: 'shared-consumer', disabled: true }]);
+        await expect(page.getByRole('button', { name: 'Shared fixture 1' })).toHaveCount(0);
+        await configure([{ id: 'shared-consumer', disabled: false }]);
+        await expect(page.getByRole('button', { name: 'Shared fixture 1' })).toBeVisible({ timeout: 15000 });
         const replacement = page.getByRole('textbox', { name: 'Replacement message' });
         await expect(replacement).toBeVisible({ timeout: 15000 });
         const panelStyle = page.locator('link[href="' + panelStylesheet + '"]');
@@ -759,6 +1017,15 @@ async function checkPackage() {
         await expect(panelStyle).toHaveCount(1);
         assert.equal((await get(panel.browser)).status, 200);
         await replacement.fill('Preserve this draft');
+        await configure([{ id: 'files-web', disabled: true }]);
+        await expect(page.getByRole('button', { name: 'Shared fixture 1' })).toHaveCount(0);
+        await configure([{ id: 'alternate-files', disabled: false }]);
+        await expect(page.getByRole('button', { name: 'Shared fixture 1' })).toBeVisible();
+        await configure([{ id: 'alternate-files', disabled: true }]);
+        await expect(page.getByRole('button', { name: 'Shared fixture 1' })).toHaveCount(0);
+        await configure([{ id: 'files-web', disabled: false }]);
+        await expect(page.getByRole('button', { name: 'Shared fixture 1' })).toBeVisible();
+        await expect(replacement).toHaveValue('Preserve this draft');
         // Acquire the replacement root before unloading the current layout: module activation is async.
         await configure([{ id: 'workbench', disabled: false }]);
         await expect(page.getByRole('heading', { name: 'Example workbench' })).toBeVisible();

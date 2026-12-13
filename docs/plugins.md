@@ -8,7 +8,7 @@ Public module and service contracts are in alpha; they may change incompatibly b
 
 The Web host supplies React and React DOM 19.3.1. Import Hooks and types from `react`. Only UI Renderer imports `createRoot` from `react-dom/client`; plugin views render through their registered contribution. TypeScript browser entries use `jsx: "react-jsx"`; the generated `react/jsx-runtime` import resolves through the host too.
 
-Build browser ESM and declare a compatible `@catyugu/mini-harness` peer dependency. Use matching React types in development. If you bundle the plugin, mark the React entry points you use, the automatic JSX runtime, and `@catyugu/mini-harness/*` external. The host Import Map resolves these modules to the shared runtime. See the [installed composer example](examples/browser-panel/web/composer.tsx).
+Build browser ESM and declare compatible `@catyugu/mini-harness` and `react` peer dependencies when used. Use matching React types in development. The browser preset externalizes peer names and their subpaths. The host Import Map resolves these modules to the shared runtime. See the [installed composer example](examples/browser-panel/web/composer.tsx).
 
 ## Activation and resources
 
@@ -18,38 +18,49 @@ The installed `@catyugu/mini-harness` package maps workspace names and exported 
 
 ### Browser entries
 
-Publish a Vite manifest at the root of the browser output. Select an entry by its Vite manifest key or entry name. The Node plugin associates its lifecycle with the browser contribution through its metadata.
+Export the actual browser ESM module, for example `"./frontend/web": "./web-output/web.js"`. A Host plugin associates its lifetime and configuration with a browser companion through its metadata:
 
 ```ts
 export const metadata = {
-  browser: { manifest: 'example-package/browser-manifest', entry: 'web.tsx' },
+  browser: 'example-package/frontend/web',
 };
 ```
 
-Export `./browser-manifest` in the package manifest with a target such as `./web-output/manifest.json`. A Node module can also use an explicit relative resource address. The [Task notes example](examples/task-notes) uses the published `@catyugu/mini-harness/build/tsconfig.json` and `browserLibrary` preset with the ordinary `tsc` and `vite build` commands. An independently configured Vite build can supply the same manifest. Keep React and the host's browser public modules external to share their identity. Bundle other dependencies or arrange for the composing shell to supply their ESM addresses.
-
-A frontend-only package can export the Vite manifest and use the Web App's ordinary registration plugin in the Profile.
+Resolve companion addresses from the owning Host module, not the selected Profile; package self-references and explicit relative paths are both valid. A frontend-only plugin needs no Host module. Select its exported module using the ordinary Web registration plugin:
 
 ```yaml
 - insert:
     - id: workbench
       name: '@catyugu/mini-harness/web-app/frontend'
       config:
-        manifest: example-package/browser-manifest
-        entry: web.tsx
+        module: example-package/frontend/web
 ```
+
+Web registration and shared-library selections use the selected Profile's npm environment, including when inherited from a bundle and overridden by a later configuration layer. Relative configuration addresses are Profile-relative; package-owned relative companion addresses belong in the Host metadata.
+
+Build from the owning npm package directory with the [Task notes preset](examples/task-notes/vite.config.mjs) and ordinary `tsc` and `vite build` commands:
+
+```ts
+import { browserLibrary } from '@catyugu/mini-harness/build';
+
+export default browserLibrary({ web: './web.tsx' });
+```
+
+The preset defaults to `web-output/`, separate from Node emission. Public entry files are stable; private chunks and assets are hashed. A standard equivalent Vite configuration can use relative URLs, ESM, flat public entry files at the output root and a generated `manifest.json` alongside them. That manifest is private resource information, not an npm export or activation address. Import CSS and assets normally. Relocate the output by updating the owning build and package export targets, not consumer module specifiers. Declare shared dependencies in `peerDependencies`; the preset externalizes each exact name and its subpaths while bundling private dependencies. For exceptions, use ordinary Vite configuration and override the Rollup external predicate.
+
+To share an independently installed library, export its browser module, using the standard `browser` condition when a separate Host implementation exists. Declare the provider as a peer in its consumer and add the actual public module specifier (e.g. `example-provider/library`) to the Web App's `libraries` configuration. The app maps only its own shared browser exports and explicitly selected external libraries. A conflicting installed package instance or module URL is rejected; npm owns version-range enforcement. A missing selected module fails startup; an unselected externalized dependency fails native ESM resolution on activation. Restart the Profile and open a new page when changing shared-library selections or artifacts. Ordinary plugin toggles do not reload.
 
 The Host owns configuration validation and persistence. Its Config schema marks public fields with `x-public: true` and editable fields with `x-editable: true`; `publicConfigSchema` marks an explicitly public object. Public values are mirrored separately from the Client roster, keyed by actual Entry identity. Client setup uses `clientConfig(ctx, schema, entryId?, target?)`, or the read-only `miniConfig.resolve(entryId)` source. Client plugins do not receive Host configuration as their `apply` argument. A form writes a complete editable subset with a version, and restores inheritance through the same Profile owner. Keep secrets outside public schemas.
 
 Register components directly through `miniSlots.register({ name, inject, locale, store, children }, View)`, inside `miniSlots.inject(name, effect)` when the declaration belongs to another plugin. Components receive derived owner/runtime, child-render, Factory-render, store and business shares. Passive `hooks` and `keyedHooks` become selector hooks; locale supplies `t`, `text` and `formatError`. Each declaration states its kind and root/session/session-maybe scope. The Renderer owns identity, selection, subscription and supervision; feature components do not import service owners.
 
-Independent route adapters register shared endpoint descriptors through `harnessRoutes.register(endpoint, handler)`. A Node entry may include `clientEndpoints` in its metadata alongside `browser`. Web Server publishes the browser contribution only while the required endpoints are active, independently of provider Entry IDs. Client calls use `remoteCall(ctx, endpoint, input, signal?)` from `@catyugu/mini-harness/transport/client`, and the transport validates the declared response.
+Independent route adapters register shared endpoint descriptors through `harnessRoutes.register(endpoint, handler)`. When a frontend requires independently owned routes, its browser module exports `clientEndpoints`, an array of the same endpoint descriptors it consumes. The browser activates that module only while those endpoints are available, independently of provider Entry IDs. The authenticated bootstrap projects active route keys from the existing registry; selected modules can be imported to inspect their requirements without applying their plugins or mounting their styles. Neither route requirements nor Host-to-browser bindings belong in Profile configuration. Client calls use `remoteCall(ctx, endpoint, input, signal?)` from `@catyugu/mini-harness/transport/client`, and the transport validates the declared response. A companion whose Host activation owns all required routes needs no additional prerequisite declaration.
 
-Export `./locale/en.json` and `./locale/zh.json` from the package to supply catalog display fields without loading the plugin. The catalog looks for the nearest exported locale at the entry subpath or its parent. Key each metadata entry by its public module specifier. For example, `{ "meta": { "example-package/editor": { "title": "Editor", "description": "Edit files" } } }`. Missing fields use the Profile ID for the title and an empty description. Invalid dictionaries produce a catalog diagnostic.
+Export `./locale/en.json` and `./locale/zh.json` from the package to supply catalog display fields without loading the plugin. The catalog looks for the nearest exported locale at the entry subpath or its parent. Key package metadata by its public module specifier; a composing application can supply distinct presentation for an actual Profile Entry ID when multiple entries share the same registration plugin. For example, `{ "meta": { "example-package/editor": { "title": "Editor", "description": "Edit files" } } }`. Missing fields use the Profile ID for the title and an empty description. Invalid dictionaries produce a catalog diagnostic.
 
 Import CSS and assets from the browser source. Vite's output manifest identifies the module, relative chunks, styles, and assets the Web App can publish. Client entry styles follow Cordis activation and disposal. Shared public-library styles belong to the shell for the lifetime of its import map.
 
-Disabling and re-enabling a contribution disposes and activates its Cordis entry. The browser reuses the module loaded from the same URL. Installing or upgrading an entry with new artifact URLs can use the existing shell import map when its shared dependencies match. Changes to already resolved shared module identities require a page reload. See the [installed composer example](examples/browser-panel/web/composer.tsx).
+Disabling and re-enabling a contribution disposes and activates its Cordis entry. The browser reuses the module loaded from the same URL. Installing or upgrading an entry with new artifact URLs can use the existing shell import map when its shared dependencies match. Changes to the composition of already resolved shared modules require restarting the Profile and opening a new page; save any draft first. See the [installed composer example](examples/browser-panel/web/composer.tsx).
 
 ## Find the owning contract
 

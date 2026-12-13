@@ -137,7 +137,7 @@ test('refresh requests during and immediately after publication are drained', as
 test('concurrent browser snapshots reconcile configuration and plugin lifetimes in order', async () => {
   const ctx = new Context();
   const modules = browserModules(ctx);
-  const empty = { ui: [], settings: {} };
+  const empty = { ui: [], routes: [], settings: {} };
   await modules.sync(empty);
   const browser =
     'data:text/javascript,' +
@@ -149,6 +149,7 @@ test('concurrent browser snapshots reconcile configuration and plugin lifetimes 
     `);
   const snapshot = {
     ui: [{ id: 'example', browser, styles: [] }],
+    routes: [],
     settings: { example: { config: {}, version: 'first' } },
   };
   const failed = await modules.sync({
@@ -165,4 +166,29 @@ test('concurrent browser snapshots reconcile configuration and plugin lifetimes 
     for (const fiber of runtime.fibers) assert.notEqual(fiber.entry?.options.id, 'example');
   await ctx.fiber.dispose();
   await assert.rejects(modules.sync(empty), /Entry tree is closed/);
+});
+
+test('browser route prerequisites reconcile without a second configuration owner', async () => {
+  const ctx = new Context();
+  const modules = browserModules(ctx);
+  const browser =
+    'data:text/javascript,' +
+    encodeURIComponent(`
+      export const clientEndpoints = [{ method: 'GET', path: '/fixture' }, { method: 'POST', path: '/fixture' }];
+      export const provide = ['fixture'];
+      export function apply(ctx) { ctx.provide('fixture', {}); }
+    `);
+  const snapshot = { ui: [{ id: 'fixture', browser, styles: [] }], settings: {} };
+  assert.equal((await modules.sync({ ...snapshot, routes: ['GET /fixture'] })).size, 0);
+  assert.equal(ctx.get('fixture'), undefined);
+  const ready = { ...snapshot, routes: ['GET /fixture', 'POST /fixture'] };
+  assert.equal((await modules.sync(ready)).size, 0);
+  const first = ctx.get('fixture');
+  assert.ok(first);
+  assert.equal((await modules.sync({ ...snapshot, routes: [] })).size, 0);
+  assert.equal(ctx.get('fixture'), undefined);
+  assert.equal((await modules.sync(ready)).size, 0);
+  assert.ok(ctx.get('fixture'));
+  assert.notEqual(ctx.get('fixture'), first);
+  await ctx.fiber.dispose();
 });

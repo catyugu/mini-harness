@@ -20,8 +20,8 @@
     "./run-execution": "./src/session-run.ts",
     "./tool-presentation": "./src/tool-presentation.ts",
     "./services": "./src/conversation-web.ts",
-    "./frontend/web": "./src/browser/conversation/setup.tsx",
-    "./frontend/web/services": "./src/browser/services.ts",
+    "./frontend/web": "./src/browser/conversation/conversation.tsx",
+    "./client-services": "./src/browser/services.ts",
     "./client": "./src/browser/client.ts"
   },
   "dependencies": {

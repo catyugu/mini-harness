@@ -2,7 +2,7 @@
 
 The examples use public `@catyugu/mini-harness/*` imports. From the repository, run `pnpm run build` to compile all examples except the independently built Task notes package. The compiler writes JavaScript to `dist/docs/examples/`; the build copies each example's source and styles there.
 
-Add the compiled files to a Profile's `cordis.patch.yml`. Use `name` for all entries. Bundle Client examples into a public output directory and export the JSON declarations for their browser modules before installing the packages into the Profile. See [Plugin packaging](../plugins.md#browser-entries). The [creation walkthrough](../cookbook/creating-a-plugin.md) shows how to initialize a Profile and start and remove entries.
+Add the compiled files to a Profile's `cordis.patch.yml`. Use `name` for all entries. Build Client examples as ESM and export their executable browser modules before installing the packages into the Profile. See [Plugin packaging](../plugins.md#browser-entries). The [creation walkthrough](../cookbook/creating-a-plugin.md) shows how to initialize a Profile and start and remove entries.
 
 | Example                                                                                       | What it demonstrates                                                                    | Activation                                                                                                                                                |
 | --------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -14,6 +14,20 @@ Add the compiled files to a Profile's `cordis.patch.yml`. Use `name` for all ent
 | [Task notes](task-notes/README.md)                                                            | A standalone TypeScript plugin using sessions, runs, routes, settings, data and secrets | Build and install the example, then declare its package name.                                                                                             |
 
 For a scoped example, declare child Entries under the scope binding plugin in [scoped composition](../scoped-providers.md). These examples demonstrate contracts; they do not scan or activate themselves.
+
+## Independent frontend
+
+Copy [Workbench](workbench/) to a separate npm project. Install its dependencies using the compatible mini-harness distribution, then run `npm run build` and `npm pack`. Install the resulting `mini-harness-example-workbench-1.0.0.tgz` into an initialized Web Profile with `mini-harness plugin --profile docs-example add ./mini-harness-example-workbench-1.0.0.tgz`.
+
+```yaml
+- insert:
+    - id: workbench
+      name: '@catyugu/mini-harness/web-app/frontend'
+      config:
+        module: mini-harness-example-workbench/frontend/web
+```
+
+There is no Node entry or forwarding plugin. Vite owns the output and the Profile owns the selection. The same packed test builds this exact configuration and replaces the built-in root while preserving the draft.
 
 ## Verification
 

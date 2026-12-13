@@ -1,6 +1,6 @@
 {
   "meta": {
-    "@catyugu/mini-harness/terminal/setup": {
+    "@catyugu/mini-harness/terminal/host": {
       "title": "Terminal",
       "description": "Run commands and persistent interactive terminals with the host user’s permissions.",
       "icon": "terminal"

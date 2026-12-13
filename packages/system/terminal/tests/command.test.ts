@@ -22,7 +22,7 @@ const node = (code: string): ProcessCommand => ({
 async function processExecution(t: TestContext) {
   const { root, paths } = createFixturePaths('http://127.0.0.1:1/v1');
   const app = await startTestProfile(paths, 'process', [
-    { id: 'process', name: '@catyugu/mini-harness/process/setup' },
+    { id: 'process', name: '@catyugu/mini-harness/process/host' },
   ]);
   t.after(async () => {
     await app.close();

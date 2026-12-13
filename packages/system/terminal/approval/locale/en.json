@@ -1,6 +1,6 @@
 {
   "meta": {
-    "@catyugu/mini-harness/approval/setup": {
+    "@catyugu/mini-harness/approval/host": {
       "title": "Approval",
       "description": "Confirm dangerous commands and interactive terminals. Disabling this plugin removes approval prompts.",
       "icon": "shield"

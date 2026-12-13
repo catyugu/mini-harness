@@ -55,3 +55,5 @@ export default {
   provide: ['miniPermissions'],
   apply: setup,
 };
+
+export const clientEndpoints = Object.values(permissionEndpoints);

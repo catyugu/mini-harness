@@ -1,4 +1,4 @@
-import { setup } from './browser/setup.tsx';
+import { setup } from './browser/question-view.tsx';
 
 export default {
   inject: ['miniSessions', 'miniProjections', 'miniSlots', 'locale'],

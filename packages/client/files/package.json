@@ -17,10 +17,6 @@
     "@mini-harness/conversation": "workspace:*"
   },
   "exports": {
-    ".": "./src/index.ts",
-    "./locale/en.json": "./locale/en.json",
-    "./locale/zh.json": "./locale/zh.json",
-    "./frontend/web": "./src/index.ts",
-    "./files": "./src/metadata.ts"
+    ".": "./src/index.ts"
   }
 }

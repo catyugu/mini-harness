@@ -5,8 +5,8 @@ import type {} from '@mini-harness/ui-layout';
 import { mountConversationLayout } from './view.tsx';
 import { registerComposer } from './composer-view.tsx';
 import { registerHistory } from './history.tsx';
-import { registerNavigation } from '../navigation/setup.ts';
-import { registerWorkspaceBadges } from '../workspace/setup.tsx';
+import { registerNavigation } from '../navigation/navigation.ts';
+import { registerWorkspaceBadges } from '../workspace/badges.tsx';
 
 const setup = (ctx: Context) => {
   const { miniSelection: state, miniLayout: layout, miniPages: pages } = ctx;

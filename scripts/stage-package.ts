@@ -1,6 +1,6 @@
 import { copyFileSync, cpSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { buildWeb } from './build-web.ts';
+import { join, posix } from 'node:path';
+import { buildWeb } from '../apps/web/build.ts';
 import { installedAddress, resolveImports, workspacePackages } from '@mini-harness/build/assembly';
 
 const workspace = workspacePackages();
@@ -28,7 +28,6 @@ const exports: Record<string, string | { types: string; browser?: string; defaul
   './package.json': './package.json',
   './profiles/*': './profiles/*',
   './web-app/shell': './' + browser.shell,
-  './web-app/manifest': './' + browser.manifest,
 };
 function publish(specifier: string, directory: string, target: string) {
   if (Object.hasOwn(exports, specifier)) throw new Error('Duplicate installed export: ' + specifier);
@@ -69,8 +68,8 @@ const manifest = {
   bin: { 'mini-harness': './bin/mini-harness.js' },
   files: [
     'bin/',
-    'apps/web/shell/',
-    'apps/web/libraries/',
+    posix.dirname(browser.shell) + '/',
+    browser.resources + '/',
     'browser-licenses/',
     'packages/',
     'profiles/',

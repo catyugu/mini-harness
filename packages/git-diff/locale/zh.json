@@ -1,6 +1,6 @@
 {
   "meta": {
-    "@catyugu/mini-harness/git-diff/setup": {
+    "@catyugu/mini-harness/git-diff/host": {
       "title": "Git 更改",
       "description": "查看已暂存、未暂存和未跟踪的文件。",
       "icon": "list-checks"

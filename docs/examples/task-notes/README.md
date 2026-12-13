@@ -4,7 +4,7 @@ This standalone TypeScript plugin records progress in the active conversation br
 
 ## Build and activate
 
-Copy this directory into an independent npm project. Install the compatible mini-harness peer and dev dependencies, then run `npm run build`. TypeScript checks the Node and browser sources using the published configuration. Vite uses the published preset and writes the browser ESM, styles, and manifest to `browser/`. The Node entry selects `web.tsx` in that manifest.
+Copy this directory into an independent npm project. Install the compatible mini-harness peer and dev dependencies, then run `npm run build`. TypeScript checks the Node and browser sources using the published configuration. Vite uses the published preset and writes the browser ESM, styles, and manifest to `web-output/`. The Node entry selects the exported `mini-harness-task-notes/frontend/web` module. The preset derives external dependencies from the package's peers. The output directory and generated resource information are private to the example.
 
 ```sh
 npm install

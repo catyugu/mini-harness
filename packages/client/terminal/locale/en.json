@@ -1,9 +1,0 @@
-{
-  "meta": {
-    "@catyugu/mini-harness/client-terminal/terminal": {
-      "title": "Terminal UI",
-      "description": "Inspect and interact with persistent terminals in the browser.",
-      "icon": "terminal"
-    }
-  }
-}

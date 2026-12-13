@@ -14,7 +14,7 @@
     "./locale/en.json": "./locale/en.json",
     "./endpoints": "./src/shared/endpoints.ts",
     "./locale/zh.json": "./locale/zh.json",
-    "./setup": "./src/setup.ts",
+    "./host": "./src/host.ts",
     "./web": "./src/web.ts"
   },
   "dependencies": {

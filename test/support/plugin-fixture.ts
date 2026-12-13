@@ -14,7 +14,7 @@ export function writeClientFixture(folder: string, source: string) {
   writeFileSync(join(directory, 'web.js'), source);
 }
 
-/** Install a local browser fixture as an ordinary package with a separate Client export. */
+/** Install a local browser fixture as an ordinary package with a separate Web Frontend export. */
 export function installClientFixture(
   paths: { home: string; plugins: string },
   name: string,
@@ -27,7 +27,7 @@ export function installClientFixture(
   if (!readFileSync(join(folder, host), 'utf8').includes('export const metadata'))
     appendFileSync(
       join(folder, host),
-      `\nexport const metadata = { browser: ${JSON.stringify({ manifest: name + '/client', entry: 'web.js' })} };\n`,
+      `\nexport const metadata = { browser: ${JSON.stringify(name + '/frontend/web')} };\n`,
     );
   const manifest = join(folder, outDir, 'manifest.json');
   if (!existsSync(manifest)) {
@@ -38,7 +38,7 @@ export function installClientFixture(
     JSON.stringify({
       name,
       type: 'module',
-      exports: { '.': './' + host, './client': './' + outDir + '/manifest.json' },
+      exports: { '.': './' + host, './frontend/web': './' + outDir + '/web.js' },
     }),
   );
   const target = join(paths.home, 'profiles', 'web', 'node_modules', name);

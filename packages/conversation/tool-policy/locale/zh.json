@@ -1,6 +1,6 @@
 {
   "meta": {
-    "@catyugu/mini-harness/tool-policy/setup": {
+    "@catyugu/mini-harness/tool-policy/host": {
       "title": "工具访问",
       "description": "限制需要正常访问权限的工具。"
     },

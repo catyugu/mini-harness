@@ -1,6 +1,6 @@
 {
   "meta": {
-    "@catyugu/mini-harness/sessions/setup": {
+    "@catyugu/mini-harness/sessions/host": {
       "title": "Sessions",
       "description": "Session identity and durable history"
     },

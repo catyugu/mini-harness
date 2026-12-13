@@ -7,7 +7,7 @@
     ".": "./src/index.ts",
     "./locale/en.json": "./locale/en.json",
     "./locale/zh.json": "./locale/zh.json",
-    "./frontend/web": "./src/browser/setup.tsx"
+    "./frontend/web": "./src/browser/reasoning.tsx"
   },
   "dependencies": {
     "@mini-harness/agent": "workspace:*",

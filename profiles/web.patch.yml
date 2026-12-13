@@ -6,24 +6,18 @@
     - id: core:web-server
       name: '@catyugu/mini-harness/web-app'
       required: true
-      config:
-        port: 3837
     - id: core:renderer
-      name: '@catyugu/mini-harness/web-app/renderer'
+      name: '@catyugu/mini-harness/web-app/frontend'
       config:
-        manifest: &web-assets '@catyugu/mini-harness/web-app/manifest'
-        entry: '@catyugu/mini-harness/ui-renderer'
+        module: '@catyugu/mini-harness/ui-renderer'
     - id: theme
-      name: '@catyugu/mini-harness/ui-theme/setup'
+      name: '@catyugu/mini-harness/ui-theme/host'
     - id: layout
-      name: '@catyugu/mini-harness/web-app/layout'
+      name: '@catyugu/mini-harness/web-app/frontend'
       config:
-        manifest: *web-assets
-        entry: '@catyugu/mini-harness/ui-layout/frontend/web'
+        module: '@catyugu/mini-harness/ui-layout/frontend/web'
     - id: workspace-web
       name: '@catyugu/mini-harness/workspaces/web'
-    - id: ui-workspaces
-      name: '@catyugu/mini-harness/workspaces/view'
     - id: sessions-web
       name: '@catyugu/mini-harness/sessions/web'
     - id: conversation-services
@@ -31,35 +25,47 @@
     - id: tool-policy-web
       name: '@catyugu/mini-harness/tool-policy/web'
     - id: ui-tool-policy
-      name: '@catyugu/mini-harness/client-tool-policy/tool-policy'
+      name: '@catyugu/mini-harness/web-app/frontend'
+      config:
+        module: '@catyugu/mini-harness/client-tool-policy/frontend/web'
     - id: approval-web
       name: '@catyugu/mini-harness/approval/web'
     - id: ui-approval
-      name: '@catyugu/mini-harness/client-approval/approval'
-- insert:
+      name: '@catyugu/mini-harness/web-app/frontend'
+      config:
+        module: '@catyugu/mini-harness/client-approval/frontend/web'
     - id: context-management-web
       name: '@catyugu/mini-harness/context-management/web'
     - id: ui-context-management
-      name: '@catyugu/mini-harness/client-context-management/context-management'
+      name: '@catyugu/mini-harness/web-app/frontend'
+      config:
+        module: '@catyugu/mini-harness/client-context-management'
     - id: background-web
       name: '@catyugu/mini-harness/background/web'
     - id: ui-background
-      name: '@catyugu/mini-harness/client-background/background'
-- insert:
+      name: '@catyugu/mini-harness/web-app/frontend'
+      config:
+        module: '@catyugu/mini-harness/client-background'
     - id: files-web
       name: '@catyugu/mini-harness/files/web'
     - id: ui-files
-      name: '@catyugu/mini-harness/client-files/files'
+      name: '@catyugu/mini-harness/web-app/frontend'
+      config:
+        module: '@catyugu/mini-harness/client-files'
     - id: questions
-      name: '@catyugu/mini-harness/questions/setup'
+      name: '@catyugu/mini-harness/questions/host'
     - id: terminal-web
       name: '@catyugu/mini-harness/terminal/web'
     - id: ui-terminal
-      name: '@catyugu/mini-harness/client-terminal/terminal'
+      name: '@catyugu/mini-harness/web-app/frontend'
+      config:
+        module: '@catyugu/mini-harness/client-terminal'
     - id: skills-web
       name: '@catyugu/mini-harness/skills/web'
     - id: ui-skills
-      name: '@catyugu/mini-harness/client-skills/skills'
+      name: '@catyugu/mini-harness/web-app/frontend'
+      config:
+        module: '@catyugu/mini-harness/client-skills'
     - id: settings
       name: '@catyugu/mini-harness/settings/ui-settings'
     - id: model-admin
@@ -67,18 +73,16 @@
     - id: plugins
       name: '@catyugu/mini-harness/plugins/ui-plugins'
     - id: file-preview
-      name: '@catyugu/mini-harness/file-preview/setup'
+      name: '@catyugu/mini-harness/file-preview/host'
     - id: git-diff
-      name: '@catyugu/mini-harness/git-diff/setup'
+      name: '@catyugu/mini-harness/git-diff/host'
     - id: conversation
-      name: '@catyugu/mini-harness/web-app/conversation'
+      name: '@catyugu/mini-harness/web-app/frontend'
       config:
-        manifest: *web-assets
-        entry: '@catyugu/mini-harness/conversation/frontend/web'
+        module: '@catyugu/mini-harness/conversation/frontend/web'
     - id: sending-mode
       name: '@catyugu/mini-harness/sending-mode/conversation-sending-mode'
     - id: session-helper
-      name: '@catyugu/mini-harness/web-app/session-helper'
+      name: '@catyugu/mini-harness/web-app/frontend'
       config:
-        manifest: *web-assets
-        entry: '@catyugu/mini-harness/session-helper'
+        module: '@catyugu/mini-harness/session-helper'

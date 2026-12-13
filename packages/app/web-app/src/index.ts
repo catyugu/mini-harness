@@ -2,12 +2,20 @@ import type { Context, Plugin } from '@catyugu/mini-harness/cordis';
 import { spawn } from 'node:child_process';
 import { parseArgs } from 'node:util';
 import { DomainError } from '@mini-harness/platform/errors';
+import { defineConfig } from '@mini-harness/platform/config';
+import { Type, type Static } from '@mini-harness/transport/endpoint';
 import { webServer } from './server.ts';
 import { detachWeb } from './detached.ts';
 
 const openedPorts = new WeakMap<Context['harnessLaunch'], number>();
 
+const schema = Type.Object({
+  port: Type.Integer({ minimum: 1024, maximum: 65535, default: 3837 }),
+  libraries: Type.Optional(Type.Array(Type.String({ minLength: 1 }))),
+});
+
 const plugin: Plugin.Object = {
+  Config: defineConfig(schema),
   inject: [
     'harnessLaunch',
     'harnessState',
@@ -19,12 +27,12 @@ const plugin: Plugin.Object = {
     'harnessChanges',
   ],
   provide: ['harnessWeb', 'harnessNetwork'],
-  async apply(ctx: Context, config: { port?: number }) {
+  async apply(ctx: Context, config: Static<typeof schema>) {
     ctx.on('internal/update', () => {
       throw new DomainError('conflict', 'Changing HTTP server configuration requires a Profile restart');
     });
     const launch = ctx.harnessLaunch;
-    const web = webServer(ctx, () => ctx.harnessWebToken(), launch.shutdown);
+    const web = webServer(ctx, () => ctx.harnessWebToken(), launch.shutdown, config.libraries);
     ctx.provide('harnessWeb', web);
     ctx.on('harness/status', () => {
       const address = web.server.address();
@@ -70,7 +78,7 @@ const plugin: Plugin.Object = {
         launch.shutdown();
         return;
       }
-      const port = values.port === undefined ? (config.port ?? 3837) : Number(values.port);
+      const port = values.port === undefined ? config.port : Number(values.port);
       if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error('Invalid port');
       const background = values.detached && process.env.MINI_HARNESS_WEB_BACKGROUND === '1';
       if (background) delete process.env.MINI_HARNESS_WEB_BACKGROUND;

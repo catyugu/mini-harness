@@ -12,7 +12,7 @@ The example injects only the services it uses, imports controls from `@catyugu/m
 
 Compile the Host with TypeScript and build the browser module with Vite using the [Task notes configuration](../examples/task-notes/vite.config.mjs). The Host exports the native `Config` that validates `replaceComposer`.
 
-Export `.` as `./plugin.js` and publish the Vite manifest declared by the Node plugin. Install the package into the example Profile using the plugin CLI.
+Export `.` as `./plugin.js` and `./frontend/web` as `./web-output/web.js`. The companion metadata refers to the emitted module. Install the package into the example Profile using the plugin CLI.
 
 ```yaml
 - insert:

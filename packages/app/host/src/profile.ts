@@ -15,6 +15,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
 import { writeJson, writeAtomic } from '@mini-harness/platform/json';
+import { profileDirectory } from '@mini-harness/platform/paths';
 import type { Paths } from '@mini-harness/platform';
 import {
   exportProfile,
@@ -55,12 +56,6 @@ function prepareDependencies(directory: string, paths: Paths) {
 }
 
 const profileName = /^[a-z0-9][a-z0-9._-]*$/i;
-
-export function profileDirectory(name: string, paths: Paths) {
-  if (!profileName.test(name) || name.toLowerCase() === 'node_modules')
-    throw new Error('Invalid Profile name: ' + name);
-  return join(paths.home, 'profiles', name);
-}
 
 function defaultFile(name: string) {
   if (!profileName.test(name)) throw new Error('Invalid Profile template name: ' + name);

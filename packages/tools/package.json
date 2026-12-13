@@ -9,8 +9,7 @@
     "./invocation": "./src/invocation.ts",
     "./locale/en.json": "./locale/en.json",
     "./locale/zh.json": "./locale/zh.json",
-    "./tool-executor": "./src/execution.ts",
-    "./setup": "./src/registry.ts"
+    "./host": "./src/registry.ts"
   },
   "dependencies": {
     "@mini-harness/llm": "workspace:*",

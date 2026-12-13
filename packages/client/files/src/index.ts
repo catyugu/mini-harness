@@ -1,4 +1,5 @@
-import { setup } from './browser/setup.tsx';
+import { fileEndpoints } from '@mini-harness/files';
+import { setup } from './browser/workspace-files.tsx';
 
 export default {
   inject: [
@@ -13,3 +14,5 @@ export default {
   provide: ['miniFileTree'],
   apply: setup,
 };
+
+export const clientEndpoints = Object.values(fileEndpoints);

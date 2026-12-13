@@ -1,6 +1,6 @@
 {
   "meta": {
-    "@catyugu/mini-harness/files/setup": {
+    "@catyugu/mini-harness/files/host": {
       "title": "Workspace files",
       "description": "Read, search and edit files within the workspace.",
       "icon": "files"

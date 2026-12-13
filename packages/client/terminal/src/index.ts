@@ -1,3 +1,3 @@
-import { registerToolViews } from './browser/setup.tsx';
+import { registerToolViews } from './browser/tool-views.tsx';
 
 export default { inject: ['miniSlots', 'locale'], apply: registerToolViews };

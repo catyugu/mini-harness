@@ -190,9 +190,4 @@ export default {
   apply: setupQuestions,
 } satisfies Plugin.Object;
 
-export const metadata = {
-  browser: {
-    manifest: '@catyugu/mini-harness/web-app/manifest',
-    entry: '@catyugu/mini-harness/client-questions/frontend/web',
-  },
-};
+export const metadata = { browser: '@catyugu/mini-harness/client-questions' };

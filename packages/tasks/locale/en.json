@@ -1,6 +1,6 @@
 {
   "meta": {
-    "@catyugu/mini-harness/tasks/setup": {
+    "@catyugu/mini-harness/tasks/host": {
       "title": "Task Runtime",
       "description": "Asynchronous work and lifecycle management"
     }

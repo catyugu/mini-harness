@@ -1,7 +1,7 @@
 import { ConfigSchema } from './index.ts';
 import { defineConfig } from '@mini-harness/platform/config';
 import type { Plugin } from '@catyugu/mini-harness/cordis';
-import { setup } from './server/setup.ts';
+import { setup } from './server/tools.ts';
 
 const Config = defineConfig(ConfigSchema);
 
@@ -14,9 +14,4 @@ const plugin: Plugin.Object = {
 
 export default plugin;
 
-export const metadata = {
-  browser: {
-    manifest: '@catyugu/mini-harness/web-app/manifest',
-    entry: '@catyugu/mini-harness/client-terminal/frontend/web/terminal',
-  },
-};
+export const metadata = { browser: '@catyugu/mini-harness/client-terminal/configuration' };

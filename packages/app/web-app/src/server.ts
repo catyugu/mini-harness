@@ -3,6 +3,7 @@ import {
   shutdownEndpoint,
   type BrowserProfile,
 } from '@mini-harness/transport/client-bootstrap';
+import { profileDirectory } from '@mini-harness/platform/paths';
 import { DomainError } from '@mini-harness/platform/errors';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import {
@@ -79,15 +80,21 @@ function openAsset(path: string, published?: PublishedAsset) {
   }
 }
 
-export function webServer(ctx: Context, token: () => string, shutdown: () => void) {
+export function webServer(
+  ctx: Context,
+  token: () => string,
+  shutdown: () => void,
+  libraries: readonly string[] = [],
+) {
   const routes = ctx.harnessRoutes;
   routes.register(shutdownEndpoint, (_, { response }) => {
     response.once('finish', shutdown);
     return { pid: process.pid };
   });
   const upgrades = ctx.harnessUpgrades;
-  const build = browserBuild();
-  const importMap = JSON.stringify({ imports: build.imports });
+  const profile = join(profileDirectory(ctx.harnessLaunch.profile, ctx.harnessState.paths), 'package.json');
+  const build = browserBuild(profile, libraries);
+  const importMap = JSON.stringify({ imports: build.imports }).replaceAll('<', '\\u003c');
   const sharedStyles = [...build.styles]
     .map((url) => '<link data-shell-style rel="stylesheet" href="' + url + '">')
     .join('');

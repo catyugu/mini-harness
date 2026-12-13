@@ -1,6 +1,7 @@
 import { Context } from '@catyugu/mini-harness/cordis';
 import { EntryTree, pluginModule } from '@catyugu/mini-harness/cordis-loader';
-import { resolveModule } from '@mini-harness/platform/modules';
+import { profileModuleParent, resolveModule } from '@mini-harness/platform/modules';
+import { resolve } from 'node:path';
 import type { Paths } from '@mini-harness/platform';
 import type { LaunchOptions } from './index.ts';
 import { profileFile } from './profile.ts';
@@ -8,8 +9,12 @@ import { profileFile } from './profile.ts';
 export async function bootProfile(name: string, paths: Paths, launch: LaunchOptions) {
   const ctx = new Context();
   const file = profileFile(name, paths);
+  const { patches: overlays = [], ...runtime } = launch;
+  const patches = Object.freeze(overlays.map((path) => resolve(path)));
   const loader = new EntryTree(ctx, async ({ name, source }) => {
-    const url = resolveModule(name, source, file);
+    const parent =
+      name.startsWith('.') && source ? source : profileModuleParent(source, file, paths.home, patches);
+    const url = resolveModule(name, parent);
     const namespace = await import(url);
     return {
       url,
@@ -34,11 +39,16 @@ export async function bootProfile(name: string, paths: Paths, launch: LaunchOpti
     })());
   try {
     ctx.provide('harnessState', { paths });
-    const { patches = [], ...runtime } = launch;
     const invocation = Object.freeze(
       runtime.interactive
-        ? { ...runtime, args: Object.freeze([...runtime.args]), argv: Object.freeze([...runtime.argv]) }
-        : runtime,
+        ? {
+            ...runtime,
+            args: Object.freeze([...runtime.args]),
+            argv: Object.freeze([...runtime.argv]),
+            profile: name,
+            patches,
+          }
+        : { ...runtime, profile: name, patches },
     );
     ctx.provide('harnessLaunch', invocation);
     ctx.provide('harnessLoader', loader);

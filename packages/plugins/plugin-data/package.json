@@ -8,7 +8,7 @@
     "./credentials": "./src/credentials.ts",
     "./locale/en.json": "./locale/en.json",
     "./locale/zh.json": "./locale/zh.json",
-    "./setup": "./src/data.ts"
+    "./host": "./src/data.ts"
   },
   "dependencies": {
     "@mini-harness/cordis-include": "workspace:*",

@@ -1,6 +1,6 @@
 - insert:
     - id: core:plugin-data
-      name: '@catyugu/mini-harness/plugin-data/setup'
+      name: '@catyugu/mini-harness/plugin-data/host'
     - id: core:profile-scopes
       name: '@catyugu/mini-harness/scopes/profile-scopes'
       group: true
@@ -8,29 +8,29 @@
     - id: locale
       name: '@catyugu/mini-harness/settings/locale'
     - id: workspace
-      name: '@catyugu/mini-harness/workspaces/setup'
+      name: '@catyugu/mini-harness/workspaces/host'
     - id: tool-policy
-      name: '@catyugu/mini-harness/tool-policy/setup'
+      name: '@catyugu/mini-harness/tool-policy/host'
     - id: approval
-      name: '@catyugu/mini-harness/approval/setup'
+      name: '@catyugu/mini-harness/approval/host'
     - id: session-fs
       name: '@catyugu/mini-harness/session-fs'
     - id: sessions
-      name: '@catyugu/mini-harness/sessions/setup'
+      name: '@catyugu/mini-harness/sessions/host'
     - id: core:tasks
-      name: '@catyugu/mini-harness/tasks/setup'
+      name: '@catyugu/mini-harness/tasks/host'
     - id: agent
-      name: '@catyugu/mini-harness/agent/setup'
+      name: '@catyugu/mini-harness/agent/host'
     - id: tool-executor
-      name: '@catyugu/mini-harness/tools/tool-executor'
+      name: '@catyugu/mini-harness/tools/execution'
     - id: context-management
-      name: '@catyugu/mini-harness/context-management/setup'
+      name: '@catyugu/mini-harness/context-management/host'
     - id: prompt
       name: '@catyugu/mini-harness/prompt/agent-prompt'
     - id: prompt-defaults
       name: '@catyugu/mini-harness/prompt-defaults'
     - id: model-runtime
-      name: '@catyugu/mini-harness/llm/setup'
+      name: '@catyugu/mini-harness/llm/host'
     - id: pi-adapter
       name: '@catyugu/mini-harness/models/pi-adapter'
     - id: provider-amazon-bedrock
@@ -212,7 +212,7 @@
     - id: run-execution
       name: '@catyugu/mini-harness/conversation/run-execution'
     - id: model-audit
-      name: '@catyugu/mini-harness/model-audit/setup'
+      name: '@catyugu/mini-harness/model-audit/host'
     - id: tool-presentation
       name: '@catyugu/mini-harness/conversation/tool-presentation'
     - id: agent-reasoning
@@ -224,18 +224,18 @@
     - id: recent-model
       name: '@catyugu/mini-harness/model-preference'
     - id: file-access
-      name: '@catyugu/mini-harness/file-access/setup'
+      name: '@catyugu/mini-harness/file-access/host'
     - id: files
-      name: '@catyugu/mini-harness/files/setup'
+      name: '@catyugu/mini-harness/files/host'
     - id: skills
-      name: '@catyugu/mini-harness/skills/setup'
+      name: '@catyugu/mini-harness/skills/host'
     - id: background
-      name: '@catyugu/mini-harness/background/setup'
+      name: '@catyugu/mini-harness/background/host'
     - id: subagents
-      name: '@catyugu/mini-harness/subagents/setup'
+      name: '@catyugu/mini-harness/subagents/host'
     - id: terminal
-      name: '@catyugu/mini-harness/terminal/setup'
+      name: '@catyugu/mini-harness/terminal/host'
     - id: process
-      name: '@catyugu/mini-harness/process/setup'
+      name: '@catyugu/mini-harness/process/host'
     - id: tools
-      name: '@catyugu/mini-harness/tools/setup'
+      name: '@catyugu/mini-harness/tools/host'
