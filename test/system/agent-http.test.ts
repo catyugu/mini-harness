@@ -163,7 +163,8 @@ test(
       .slice(-4)
       .map((message) => message.content);
     assert.equal(searchErrors.length, 4);
-    for (const error of searchErrors.slice(0, 3)) assert.match(error, /Invalid arguments for grep: Schema mismatch/);
+    for (const error of searchErrors.slice(0, 3))
+      assert.match(error, /Invalid arguments for grep: Schema mismatch/);
     assert.match(searchErrors[3]!, /(?:invalid|unsupported).*\(\?=/i);
 
     await sendRun(app.runtime.ctx, session.id, 'Load verification skill');

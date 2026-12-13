@@ -11,7 +11,9 @@ const openedPorts = new WeakMap<Context['harnessLaunch'], number>();
 
 const defaultPort = 3837;
 const schema = Type.Object({
-  port: Type.Union([Type.Literal(0), Type.Integer({ minimum: 1024, maximum: 65535 })], { default: defaultPort }),
+  port: Type.Union([Type.Literal(0), Type.Integer({ minimum: 1024, maximum: 65535 })], {
+    default: defaultPort,
+  }),
   libraries: Type.Optional(Type.Array(Type.String({ minLength: 1 }))),
 });
 

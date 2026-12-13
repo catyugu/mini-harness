@@ -270,7 +270,14 @@ export const fileTools = {
         { additionalProperties: false },
       ),
       async execute(
-        { path = grepDefaults.path, literal = grepDefaults.literal, ignoreCase = grepDefaults.ignoreCase, limit = grepDefaults.limit, context = grepDefaults.context, ...input },
+        {
+          path = grepDefaults.path,
+          literal = grepDefaults.literal,
+          ignoreCase = grepDefaults.ignoreCase,
+          limit = grepDefaults.limit,
+          context = grepDefaults.context,
+          ...input
+        },
         { signal },
       ) {
         const files = access().view;
