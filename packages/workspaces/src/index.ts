@@ -34,6 +34,6 @@ declare module '@catyugu/mini-harness/cordis' {
   }
 }
 
-export { workspaceEndpoints, workspaceRemote, type WorkspaceRecord } from './shared/endpoints.ts';
+export { workspaceRemote, type WorkspaceRecord } from './shared/endpoints.ts';
 export { isCanonicalWorkspacePath, normalizeWorkspacePath } from './shared/path.ts';
 export { extension, codeExtensions } from './shared/file-type.ts';

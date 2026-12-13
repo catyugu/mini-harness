@@ -4,7 +4,7 @@ export const WorkspaceFileInput = {
   sessionId: Type.Optional(Type.String()),
   path: Type.Optional(Type.String()),
 };
-export const fileEndpoints = {
+export const filesRemote = defineRemoteService('@catyugu/mini-harness/files:1', {
   tree: endpoint({
     method: 'GET',
     path: '/api/workspaces/:id/files/tree',
@@ -17,8 +17,7 @@ export const fileEndpoints = {
     input: Type.Object({ ...WorkspaceFileInput, q: Type.Optional(Type.String({ maxLength: 200 })) }),
     output: Type.Array(Type.String()),
   }),
-};
-export const filesRemote = defineRemoteService('@catyugu/mini-harness/files:1', fileEndpoints);
+});
 
 export interface DirectoryScope {
   workspaceId: string;

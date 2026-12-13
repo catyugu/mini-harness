@@ -58,7 +58,7 @@ export const ConfigSchema = publicConfigSchema(
 export type ApprovalConfig = Static<typeof ConfigSchema>;
 export type ApprovalMode = ApprovalConfig['defaultMode'];
 
-export const approvalEndpoints = {
+export const approvalRemote = defineRemoteService('@catyugu/mini-harness/approval:1', {
   list: endpoint({
     method: 'GET',
     path: '/api/approvals',
@@ -96,7 +96,6 @@ export const approvalEndpoints = {
     input: Type.Object({ id: Type.String(), mode: ApprovalModeSchema }),
     output: ApprovalModeSchema,
   }),
-};
-export const approvalRemote = defineRemoteService('@catyugu/mini-harness/approval:1', approvalEndpoints);
+});
 
-export type PendingApproval = OutputOf<typeof approvalEndpoints.list>[number];
+export type PendingApproval = OutputOf<typeof approvalRemote.endpoints.list>[number];

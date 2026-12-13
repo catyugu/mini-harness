@@ -36,7 +36,7 @@ export const WorkOutputSchema = Type.Object({
     Type.Object({ start: Type.Number(), end: Type.Number(), channel: Type.String(), text: Type.String() }),
   ),
 });
-export const backgroundEndpoints = {
+export const backgroundRemote = defineRemoteService('@catyugu/mini-harness/background:1', {
   list: endpoint({
     method: 'GET',
     path: '/api/sessions/:id/background',
@@ -59,11 +59,7 @@ export const backgroundEndpoints = {
     input: Type.Object({ id: Type.String(), work: Type.String() }),
     output: Type.Object({ cancelled: Type.Boolean() }),
   }),
-};
-export const backgroundRemote = defineRemoteService(
-  '@catyugu/mini-harness/background:1',
-  backgroundEndpoints,
-);
+});
 
 export type Work = Omit<Static<typeof WorkSchema>, 'progress'> & { progress?: ToolUpdate };
 export type WorkOutput = Static<typeof WorkOutputSchema>;

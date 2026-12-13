@@ -7,7 +7,7 @@ export const WorkspaceRecordSchema = Type.Object({
 });
 export type WorkspaceRecord = Static<typeof WorkspaceRecordSchema>;
 
-export const workspaceEndpoints = {
+export const workspaceRemote = defineRemoteService('@catyugu/mini-harness/workspaces:1', {
   list: endpoint({
     method: 'GET',
     path: '/api/workspaces',
@@ -49,5 +49,5 @@ export const workspaceEndpoints = {
     input: Type.Object({ id: Type.String() }),
     output: Type.Object({ removed: Type.String(), deleted: Type.Array(Type.String()) }),
   }),
-};
-export const workspaceRemote = defineRemoteService('@catyugu/mini-harness/workspaces:1', workspaceEndpoints);
+});
+

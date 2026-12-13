@@ -40,7 +40,7 @@ export const ConfigSchema = publicConfigSchema(
   ),
 );
 
-export const terminalEndpoints = {
+export const terminalRemote = defineRemoteService('@catyugu/mini-harness/terminal:1', {
   dialects: endpoint({
     method: 'GET',
     path: '/api/shell/dialects',
@@ -53,8 +53,7 @@ export const terminalEndpoints = {
       }),
     ),
   }),
-};
-export const terminalRemote = defineRemoteService('@catyugu/mini-harness/terminal:1', terminalEndpoints);
+});
 
 /** Interpreter discovery result shown in Settings. */
-export type ShellInfo = OutputOf<typeof terminalEndpoints.dialects>[number];
+export type ShellInfo = OutputOf<typeof terminalRemote.endpoints.dialects>[number];

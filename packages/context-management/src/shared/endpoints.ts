@@ -31,7 +31,7 @@ export const ContextStateSchema = Type.Object({
   usage: Type.Optional(tokens),
   assistantUsage: Type.Record(Type.String(), tokens),
 });
-export const contextEndpoints = {
+export const contextRemote = defineRemoteService('@catyugu/mini-harness/context-management:1', {
   read: endpoint({
     method: 'GET',
     path: '/api/sessions/:id/context',
@@ -50,8 +50,5 @@ export const contextEndpoints = {
     input: Type.Object({ id: Type.String() }),
     output: Type.Object({ compacted: Type.Boolean() }),
   }),
-};
-export const contextRemote = defineRemoteService(
-  '@catyugu/mini-harness/context-management:1',
-  contextEndpoints,
-);
+});
+

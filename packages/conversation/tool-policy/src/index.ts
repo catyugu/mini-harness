@@ -25,7 +25,7 @@ declare module '@catyugu/mini-harness/cordis' {
   }
 }
 
-export const permissionEndpoints = {
+export const permissionRemote = defineRemoteService('@catyugu/mini-harness/tool-policy:1', {
   read: endpoint({
     method: 'GET',
     path: '/api/sessions/:id/permissions',
@@ -38,8 +38,5 @@ export const permissionEndpoints = {
     input: Type.Object({ id: Type.String(), mode: ConversationPermissionSchema }),
     output: EffectivePermissionSchema,
   }),
-};
-export const permissionRemote = defineRemoteService(
-  '@catyugu/mini-harness/tool-policy:1',
-  permissionEndpoints,
-);
+});
+

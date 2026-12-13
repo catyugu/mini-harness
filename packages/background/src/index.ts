@@ -1,8 +1,6 @@
 import type { ReadonlyData } from '@mini-harness/transport/endpoint';
 import type { Work, WorkOutput } from './shared/endpoints.ts';
-export {
-  backgroundEndpoints,
-  backgroundRemote,
+export { backgroundRemote,
   type Work,
   type WorkOutput,
   type OutputChunk,
