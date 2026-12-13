@@ -784,7 +784,7 @@ export default { ...config, build: { ...config.build, outDir: 'relocated/web' } 
       /Scoped model transport/,
     );
     if (process.argv.includes('--browser')) {
-      await writeFile(join(paths.cwd, 'extraction-proof.md'), '# Extracted file browser');
+      await writeFile(join(paths.home, 'default-workspace', 'extraction-proof.md'), '# Extracted file browser');
       await configure([scopeComposition({ [scope]: null }), { id: 'model-provider', disabled: true }]);
       await runIn(scopedId, {
         message: 'Select the mock model for the browser',
@@ -830,6 +830,7 @@ export default { ...config, build: { ...config.build, outDir: 'relocated/web' } 
         await configure([{ id: 'extracted-files', disabled: false }]);
         await expect(filesStyle).toHaveCount(1);
         assert.equal((await get(extractedFiles.browser)).status, 200);
+        await workspacePanel.getByRole('button', { name: 'Workspace panel home' }).click();
         await expect(browseFiles).toBeVisible();
         await browseFiles.click();
         await expect(proofFile).toBeVisible();
