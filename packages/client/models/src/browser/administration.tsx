@@ -36,10 +36,7 @@ export function createProviderActions(ctx: Context) {
         ))
       )
         return false;
-      await remote.remove(
-        { id: provider.id, entryId: provider.entryId, version: provider.version },
-        signal,
-      );
+      await remote.remove({ id: provider.id, entryId: provider.entryId, version: provider.version }, signal);
       return true;
     },
   };

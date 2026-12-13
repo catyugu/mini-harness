@@ -91,47 +91,47 @@ function setup(ctx: Context) {
 
   ctx.harnessRoutes.expose(pluginRemote, {
     diagnostics: () =>
-    [...loader.values()].flatMap(({ active, options, fiber }) => {
-      if (!active || !fiber || options.id.startsWith('@') || options.name === 'cordis:group') return [];
-      return [
-        {
-          id: options.id,
-          services: Object.fromEntries(
-            Object.keys(fiber.inject).flatMap((name) => {
-              const provider = fiber.committed?.[name]?.ctx.fiber;
-              return provider ? [[name, provider.entry?.options.id ?? 'application']] : [];
-            }),
-          ),
-          provides: [...fiber.provisions].map(({ name }) => name),
-          scope: entryAddress(fiber).scope?.split(':')[0] ?? 'application',
-          source: builtIn(options.name) ? 'built-in' : 'local',
-        },
-      ];
-    }),
+      [...loader.values()].flatMap(({ active, options, fiber }) => {
+        if (!active || !fiber || options.id.startsWith('@') || options.name === 'cordis:group') return [];
+        return [
+          {
+            id: options.id,
+            services: Object.fromEntries(
+              Object.keys(fiber.inject).flatMap((name) => {
+                const provider = fiber.committed?.[name]?.ctx.fiber;
+                return provider ? [[name, provider.entry?.options.id ?? 'application']] : [];
+              }),
+            ),
+            provides: [...fiber.provisions].map(({ name }) => name),
+            scope: entryAddress(fiber).scope?.split(':')[0] ?? 'application',
+            source: builtIn(options.name) ? 'built-in' : 'local',
+          },
+        ];
+      }),
     list: (): PluginMetadata[] => {
-    return profileEntries(profile.settings.plugins).map(({ id, declaration }) => {
-      const { name: module } = declaration;
-      const entry = loader.get(id);
-      const disabled = entry ? entry.disabled : declaration.disabled === true;
-      const error = entry?.error !== undefined ? String(entry.error) : undefined;
-      const source = profileModuleParent(declaration.source, file, paths.home, patches);
-      const { title, description, icon, metadataError } = presentation(declaration, source);
-      const diagnostic = error ?? metadataError;
-      let state: PluginMetadata['state'] = 'inactive';
-      if (disabled) state = 'disabled';
-      else if (error) state = 'failed';
-      else if (entry?.active) state = 'ready';
-      return {
-        id,
-        title,
-        description,
-        ...(icon === undefined ? {} : { icon }),
-        ...(module === undefined ? {} : { module }),
-        ...(diagnostic === undefined ? {} : { error: diagnostic }),
-        external: !builtIn(module ?? ''),
-        state,
-      };
-    });
+      return profileEntries(profile.settings.plugins).map(({ id, declaration }) => {
+        const { name: module } = declaration;
+        const entry = loader.get(id);
+        const disabled = entry ? entry.disabled : declaration.disabled === true;
+        const error = entry?.error !== undefined ? String(entry.error) : undefined;
+        const source = profileModuleParent(declaration.source, file, paths.home, patches);
+        const { title, description, icon, metadataError } = presentation(declaration, source);
+        const diagnostic = error ?? metadataError;
+        let state: PluginMetadata['state'] = 'inactive';
+        if (disabled) state = 'disabled';
+        else if (error) state = 'failed';
+        else if (entry?.active) state = 'ready';
+        return {
+          id,
+          title,
+          description,
+          ...(icon === undefined ? {} : { icon }),
+          ...(module === undefined ? {} : { module }),
+          ...(diagnostic === undefined ? {} : { error: diagnostic }),
+          external: !builtIn(module ?? ''),
+          state,
+        };
+      });
     },
   });
 }

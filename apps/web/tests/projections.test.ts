@@ -210,7 +210,12 @@ test('native remote dependency waits for exact compatibility and retires replace
         ctx.provide('fixture', { service, read: service.read });
       }
     `);
-  const snapshot = { epoch: 'first', revision: 0, ui: [{ id: 'fixture', browser, styles: [] }], settings: {} };
+  const snapshot = {
+    epoch: 'first',
+    revision: 0,
+    ui: [{ id: 'fixture', browser, styles: [] }],
+    settings: {},
+  };
   await modules.sync({ ...snapshot, services: [] });
   assert.equal(ctx.get('fixture'), undefined);
   for (const wrong of [partial, incompatible]) {

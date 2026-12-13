@@ -21,4 +21,8 @@ const setup = async (ctx: Context) => {
   ctx.inject(['miniSettings', 'miniSlots', 'miniDialogs', 'locale'], registerModelSettings);
 };
 
-export default { inject: { 'remote.models': modelRemote, miniProjections: null, miniSlots: null, locale: null }, provide: ['miniModels'], apply: setup };
+export default {
+  inject: { 'remote.models': modelRemote, miniProjections: null, miniSlots: null, locale: null },
+  provide: ['miniModels'],
+  apply: setup,
+};

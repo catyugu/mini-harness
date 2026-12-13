@@ -63,7 +63,10 @@ export type EndpointHandler<E extends Endpoint> = (
   : ReadonlyData<OutputOf<E>> | Promise<ReadonlyData<OutputOf<E>>>;
 
 export interface RoutePort {
-  expose<E extends Remote.Endpoints>(contract: Remote<E>, handlers: { [K in keyof E]: EndpointHandler<E[K]> }): () => Promise<void>;
+  expose<E extends Remote.Endpoints>(
+    contract: Remote<E>,
+    handlers: { [K in keyof E]: EndpointHandler<E[K]> },
+  ): () => Promise<void>;
   services(): import('./shared/client-bootstrap.ts').RemoteProvider[];
   /** Owned by the calling Fiber; disposal withdraws admission and drains requests. */
   register<E extends Endpoint>(contract: E, handler: EndpointHandler<E>): () => Promise<void>;

@@ -2,13 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { FiberState, Service, type Context, type Fiber } from '@catyugu/mini-harness/cordis';
 import { METHODS, type IncomingMessage, type ServerResponse } from 'node:http';
 import { RequestWork } from './request-work.ts';
-import {
-  HttpError,
-  HttpReply,
-  type EndpointHandler,
-  type RouteHandler,
-  type RoutePort,
-} from './index.ts';
+import { HttpError, HttpReply, type EndpointHandler, type RouteHandler, type RoutePort } from './index.ts';
 import { eventStream, json } from './http.ts';
 import type { RemoteProvider } from './shared/client-bootstrap.ts';
 import { RemoteProviderSchema, remoteSignature, readRemoteSignature } from './shared/remote.ts';
@@ -110,7 +104,10 @@ export class RouteRegistry implements RoutePort {
     };
   }
 
-  expose<E extends Remote.Endpoints>(contract: Remote<E>, handlers: { [K in keyof E]: EndpointHandler<E[K]> }) {
+  expose<E extends Remote.Endpoints>(
+    contract: Remote<E>,
+    handlers: { [K in keyof E]: EndpointHandler<E[K]> },
+  ) {
     const caller = Service.caller(this);
     const names = Object.keys(contract.endpoints) as (keyof E & string)[];
     if (
@@ -122,7 +119,8 @@ export class RouteRegistry implements RoutePort {
     const signature = remoteSignature(contract.endpoints);
     readRemoteSignature(signature);
     const service = { name: contract.name, signature, provider: randomUUID() };
-    if (!Check(RemoteProviderSchema, service)) throw new Error('Invalid remote service name: ' + contract.name);
+    if (!Check(RemoteProviderSchema, service))
+      throw new Error('Invalid remote service name: ' + contract.name);
     const registrations = names.map((name) => {
       const endpoint = contract.endpoints[name]!;
       return this.registration(

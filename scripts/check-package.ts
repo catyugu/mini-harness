@@ -593,7 +593,9 @@ declare module '@catyugu/mini-harness/cordis' {
       }
       `,
     );
-    await writeFile(join(providerDirectory, 'probe.ts'), `
+    await writeFile(
+      join(providerDirectory, 'probe.ts'),
+      `
       import type { Context } from '@catyugu/mini-harness/cordis';
       import type {} from '@catyugu/mini-harness/transport';
       import { probe } from './probe-contract.js';
@@ -601,8 +603,11 @@ declare module '@catyugu/mini-harness/cordis' {
       export function apply(ctx: Context) {
         ctx.harnessRoutes.expose(probe, { ping: ({ value }) => value });
       }
-    `);
-    await execFile(process.execPath, [tsc, ...strict.slice(0, -1), 'files.ts', 'probe.ts'], { cwd: providerDirectory });
+    `,
+    );
+    await execFile(process.execPath, [tsc, ...strict.slice(0, -1), 'files.ts', 'probe.ts'], {
+      cwd: providerDirectory,
+    });
     const providerPack = parseNpmPackResult(
       (await npm(['pack', '--json', '--pack-destination', work], { cwd: providerDirectory })).stdout,
     );
