@@ -96,6 +96,23 @@ test(
     const completed = events.at(-1);
     assert.ok(completed?.type === 'run' && completed.run.state === 'completed');
     assert.ok(mock.requests.length > 0);
+    const tools = mock.requests[0]?.tools as { function: { name: string; description: string; parameters: { properties: Record<string, Record<string, unknown>>; required: string[]; additionalProperties: boolean } } }[];
+    const grep = tools.find(({ function: tool }) => tool.name === 'grep')?.function;
+    assert.ok(grep);
+    assert.match(grep.description, /RE2.*no lookaround or backreferences/);
+    const { properties, required, additionalProperties } = grep.parameters;
+    assert.deepEqual(required, ['pattern']);
+    assert.equal(additionalProperties, false);
+    assert.equal(properties.pattern?.minLength, 1);
+    assert.equal(properties.glob?.maxLength, 512);
+    assert.equal(properties.limit?.maximum, 1000);
+    assert.equal(properties.limit?.default, 100);
+    assert.equal(properties.context?.maximum, 20);
+    assert.equal(properties.context?.default, 0);
+    assert.equal(properties.path?.default, '.');
+    assert.equal(properties.literal?.default, false);
+    assert.equal(properties.ignoreCase?.default, false);
+    for (const field of Object.values(properties)) assert.equal(typeof field.description, 'string');
 
     const sessionPath = '/api/sessions/' + session.id;
     const stored = await (await get(sessionPath + '/history')).json();

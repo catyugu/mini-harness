@@ -308,9 +308,17 @@ test('context overflow repairs the current request and leaves raw tool results r
 });
 
 test('session overrides inherit defaults, reject invalid ratios and accept unstructured checkpoints', async (t) => {
-  const { app, request, paths } = await fixture(t, ({ messages }) =>
-    summary(messages.at(-1)?.content) ? 'Continue the earlier task.' : 'Answer to the task',
-  );
+  const entered = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  let hold = true;
+  const { app, request, paths } = await fixture(t, async ({ messages }) => {
+    if (!summary(messages.at(-1)?.content)) return 'Answer to the task';
+    if (hold) {
+      entered.resolve();
+      await release.promise;
+    }
+    return 'Continue the earlier task.';
+  });
   const ctx = app.runtime.ctx;
   const { body: session } = await request('/sessions', 'POST', {});
   const path = '/sessions/' + session.id;
@@ -331,8 +339,27 @@ test('session overrides inherit defaults, reject invalid ratios and accept unstr
   await sendRun(ctx, session.id, 'Second request. '.repeat(60));
   const sessionLog = ctx.harnessSessions.log(session.id);
   const before = modelContext(sessionLog);
+  const pending = request(path + '/compact', 'POST');
+  try {
+    await entered.promise;
+    const active = ctx.harnessConversation.snapshot(session.id);
+    assert.equal(active.run?.state, 'completed');
+    assert.equal(active.summary.task?.state, 'running');
+    assert.ok(active.records.some((record) => record.activity));
+    const task = active.summary.task;
+    assert.ok(task);
+    assert.equal(ctx.harnessConversation.stop(session.id, task.id), true);
+    assert.equal((await pending).body.outcome, 'cancelled');
+    assert.equal(ctx.harnessConversation.snapshot(session.id).summary.task, undefined);
+    assert.equal(ctx.harnessConversation.snapshot(session.id).records.length, 0);
+    assert.deepEqual(modelContext(sessionLog), before);
+  } finally {
+    hold = false;
+    release.resolve();
+  }
   const compacted = await request(path + '/compact', 'POST');
   assert.equal(compacted.status, 200, JSON.stringify(compacted.body));
+  assert.equal(compacted.body.outcome, 'compacted');
   assert.ok(modelMessages(sessionLog).length < before.entries.length);
   const checkpoint = modelAuditEntries(sessionLog).find(
     (entry) => entry.type === 'model-request' && entry.purpose === 'summary',
