@@ -26,9 +26,15 @@ export function workspacePackages(cwd = '.') {
     .map((file) => file.replaceAll('\\', '/'))
     .sort();
   const workspace = new Map<string, WorkspaceManifest & { directory: string }>();
+  const addresses = new Set<string>();
   for (const file of manifests) {
     const manifest = readManifest(posix.join(cwd, file));
     if (workspace.has(manifest.name)) throw new Error('Duplicate workspace package: ' + manifest.name);
+    for (const key of Object.keys(manifest.exports ?? {})) {
+      const address = installedAddress(manifest.name, key);
+      if (addresses.has(address)) throw new Error('Duplicate installed export: ' + address);
+      addresses.add(address);
+    }
     workspace.set(manifest.name, { ...manifest, directory: posix.dirname(file) });
   }
   return workspace;
