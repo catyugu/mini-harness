@@ -4,14 +4,11 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": {
-      "browser": "./src/index.ts",
-      "default": "./src/index.ts"
-    },
-    "./plugin/tool-policy": "./src/manifest.ts",
-    "./plugin/tool-policy-web": "./src/web.ts",
+    ".": "./src/index.ts",
     "./locale/en.json": "./locale/en.json",
-    "./locale/zh.json": "./locale/zh.json"
+    "./locale/zh.json": "./locale/zh.json",
+    "./setup": "./src/manifest.ts",
+    "./web": "./src/web.ts"
   },
   "dependencies": {
     "@mini-harness/sessions": "workspace:*",

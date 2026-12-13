@@ -14,6 +14,6 @@
   },
   "exports": {
     ".": "./src/index.ts",
-    "./plugin/ui-plugins/client": "./src/index.ts"
+    "./frontend/web": "./src/index.ts"
   }
 }

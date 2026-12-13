@@ -24,12 +24,12 @@ A source may resolve a dynamic model ID that it does not enumerate. A transport 
 
 ## Provider Entries and credentials
 
-The [base Profile](../../../profiles/base.patch.yml) declares each native provider as a separate `@catyugu/mini-harness/plugins/model-provider` Entry. Its Config contains its stable credential `id` and optional endpoint/model overrides. The Pi adapter supplies read-only native templates; it does not register an aggregate provider source. An example custom provider is:
+The [base Profile](../../../profiles/base.patch.yml) declares each native provider as a separate `@catyugu/mini-harness/models/model-provider` Entry. Its Config contains its stable credential `id` and optional endpoint/model overrides. The Pi adapter supplies read-only native templates; it does not register an aggregate provider source. An example custom provider is:
 
 ```yaml
 - insert:
     - id: provider-local
-      name: @catyugu/mini-harness/plugins/model-provider
+      name: @catyugu/mini-harness/models/model-provider
       config:
         id: local
         name: Local API

@@ -8,18 +8,12 @@
     "./client-bootstrap": "./src/shared/client-bootstrap.ts",
     "./http": "./src/http.ts",
     "./projection-notice": "./src/shared/projection-notice.ts",
-    "./plugin/transport-runtime": "./src/runtime.ts",
     "./locale/en.json": "./locale/en.json",
-    "./endpoint": {
-      "browser": "./src/shared/endpoint.ts",
-      "default": "./src/shared/endpoint.ts"
-    },
+    "./endpoint": "./src/shared/endpoint.ts",
     "./locale/zh.json": "./locale/zh.json",
     "./configuration": "./src/shared/configuration.ts",
-    "./client": {
-      "browser": "./src/browser/client.ts",
-      "default": "./src/browser/client.ts"
-    }
+    "./client": "./src/browser/client.ts",
+    "./runtime": "./src/runtime.ts"
   },
   "dependencies": {
     "@mini-harness/platform": "workspace:*"

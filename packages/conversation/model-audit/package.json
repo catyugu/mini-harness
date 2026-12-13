@@ -5,9 +5,9 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./plugin/model-audit": "./src/audit.ts",
     "./locale/en.json": "./locale/en.json",
-    "./locale/zh.json": "./locale/zh.json"
+    "./locale/zh.json": "./locale/zh.json",
+    "./setup": "./src/audit.ts"
   },
   "dependencies": {
     "@mini-harness/conversation": "workspace:*",

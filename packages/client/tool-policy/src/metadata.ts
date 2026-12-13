@@ -2,8 +2,8 @@ import { permissionEndpoints } from '@mini-harness/tool-policy';
 
 export const metadata = {
   browser: {
-    manifest: '@catyugu/mini-harness/web-server/manifest',
-    entry: '@catyugu/mini-harness/plugins/ui-tool-policy/client',
+    manifest: '@catyugu/mini-harness/web-app/manifest',
+    entry: '@catyugu/mini-harness/client-tool-policy/frontend/web',
   },
   clientEndpoints: Object.values(permissionEndpoints),
 };

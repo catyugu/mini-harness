@@ -5,10 +5,10 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./plugin/ui-tool-policy/client": "./src/browser/setup.ts",
     "./locale/en.json": "./locale/en.json",
     "./locale/zh.json": "./locale/zh.json",
-    "./plugin/ui-tool-policy": "./src/metadata.ts"
+    "./frontend/web": "./src/browser/setup.ts",
+    "./tool-policy": "./src/metadata.ts"
   },
   "dependencies": {
     "react": "19.3.1",

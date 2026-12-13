@@ -40,6 +40,13 @@ export function browserModules(ctx: Context) {
   });
   const stylesheets = new Map<string, { link: HTMLLinkElement; ready: Promise<void>; owners: number }>();
   function stylesheet(href: string, context: Context) {
+    const url = new URL(href, document.baseURI).href;
+    if (
+      [...document.querySelectorAll<HTMLLinkElement>('head link[data-shell-style]')].some(
+        (link) => link.href === url,
+      )
+    )
+      return;
     const signal = AbortSignal.any([context.fiber.signal, AbortSignal.timeout(8000)]);
     signal.throwIfAborted();
     let sheet = stylesheets.get(href);

@@ -10,11 +10,7 @@ The example injects only the services it uses, imports controls from `@catyugu/m
 
 ## 2. Publish the browser entry
 
-Compile the Host against the installed SDK declarations. From the example panel directory, bundle the Client using esbuild. The Host exports the native `Config` that validates `replaceComposer`.
-
-```sh
-esbuild web.tsx --bundle --platform=browser --format=esm --splitting --outdir=browser --packages=external --jsx=automatic
-```
+Compile the Host with TypeScript and build the browser module with Vite using the [Task notes configuration](../examples/task-notes/vite.config.mjs). The Host exports the native `Config` that validates `replaceComposer`.
 
 Export `.` as `./plugin.js` and `./client` as `./browser/web.js` in the package manifest. Install the package into the example Profile using the plugin CLI.
 

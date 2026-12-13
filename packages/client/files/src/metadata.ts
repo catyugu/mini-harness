@@ -2,8 +2,8 @@ import { fileEndpoints } from '@mini-harness/files';
 
 export const metadata = {
   browser: {
-    manifest: '@catyugu/mini-harness/web-server/manifest',
-    entry: '@catyugu/mini-harness/plugins/ui-files/client',
+    manifest: '@catyugu/mini-harness/web-app/manifest',
+    entry: '@catyugu/mini-harness/client-files/frontend/web',
   },
   clientEndpoints: Object.values(fileEndpoints),
 };

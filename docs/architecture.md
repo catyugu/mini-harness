@@ -51,13 +51,13 @@ flowchart TD
   Host --> Profile[Profile YAML and layers]
   Profile --> Loader[Server Cordis Loader]
   Loader --> Services[Server plugins]
-  Services --> Web[Optional Web Server]
+  Services --> Web[Optional Web App]
   Services --> Headless[Optional one-shot headless runner]
   Web --> Browser[Browser Cordis Entry Tree]
   Browser --> Views[Layout and UI contributions]
 ```
 
-The launcher supplies paths and process controls. Host mounts the Profile Include plugin, which owns YAML declarations and reconciles its children through the Loader. The Web Server publishes the Client roster and public configuration mirrors separately. Each browser mounts the roster in its own Context; ordinary configuration changes update the affected mirror without remounting successful Client Entries. Failed Client Entries may retry when their own mirrored configuration changes. Profile changes validate and reconcile a candidate before accepting it. Shutdown drains work before closing the Loader. See [composition](subsystems/composition.md) and [Cordis](cordis.md).
+The launcher supplies paths and process controls. Host mounts the Profile Include plugin, which owns YAML declarations and reconciles its children through the Loader. The Web App owns HTTP listening, authentication, shell hosting, and the selection of published browser contributions. The transport provider owns route and upgrade registration. The Vite Web Shell starts a browser Context and mounts frontend plugins. Feature packages own their Client logic and Web views. The Web App publishes the Client roster separately from public configuration mirrors; ordinary configuration changes update the affected mirror without remounting successful Client Entries. Failed Client Entries may retry when their own mirrored configuration changes. Profile changes validate and reconcile a candidate before accepting it. Shutdown drains work before closing the Loader. See [composition](subsystems/composition.md) and [Cordis](cordis.md).
 
 ## Conversation admission, execution and synchronization
 
@@ -92,7 +92,8 @@ Sessions drives deterministic domain projections from its branch-aware log/index
 | Service injection and Fiber effects                                          | Cordis                        |
 | Persistent resource scope bindings                                           | Profile Scopes                |
 | Plugin-private data and secrets                                              | Plugin Data                   |
-| Browser bootstrap, assets, Web listener and instance credential              | Web Server                    |
+| Browser bootstrap and Cordis frontend composition                            | Web Shell                     |
+| Asset publication, Web listener and instance credential                      | Web App                       |
 | Workspace identity and canonical roots                                       | Workspaces                    |
 | Conversation identity, ownership, history, and attachments                   | Sessions                      |
 | Physical conversation storage                                                | Session Persistence provider  |

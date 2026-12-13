@@ -5,10 +5,10 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./plugin/plugin-data": "./src/data.ts",
     "./credentials": "./src/credentials.ts",
     "./locale/en.json": "./locale/en.json",
-    "./locale/zh.json": "./locale/zh.json"
+    "./locale/zh.json": "./locale/zh.json",
+    "./setup": "./src/data.ts"
   },
   "dependencies": {
     "@mini-harness/cordis-include": "workspace:*",

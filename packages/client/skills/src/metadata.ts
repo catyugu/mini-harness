@@ -2,8 +2,8 @@ import { skillEndpoints } from '@mini-harness/skills';
 
 export const metadata = {
   browser: {
-    manifest: '@catyugu/mini-harness/web-server/manifest',
-    entry: '@catyugu/mini-harness/plugins/ui-skills/client',
+    manifest: '@catyugu/mini-harness/web-app/manifest',
+    entry: '@catyugu/mini-harness/client-skills/frontend/web',
   },
   clientEndpoints: Object.values(skillEndpoints),
 };

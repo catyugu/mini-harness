@@ -4,24 +4,18 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./identity": {
-      "browser": "./src/shared/identity.ts",
-      "default": "./src/shared/identity.ts"
-    },
+    "./identity": "./src/shared/identity.ts",
     "./log-api": "./src/log-api.ts",
     "./projection": "./src/projection.ts",
     ".": "./src/index.ts",
     "./display-record": "./src/shared/display-record.ts",
     "./persistence": "./src/persistence.ts",
     "./jsonl": "./src/jsonl.ts",
-    "./plugin/sessions": "./src/setup.ts",
-    "./plugin/sessions-web": "./src/web.ts",
     "./locale/en.json": "./locale/en.json",
-    "./endpoints": {
-      "browser": "./src/shared/endpoints.ts",
-      "default": "./src/shared/endpoints.ts"
-    },
-    "./locale/zh.json": "./locale/zh.json"
+    "./endpoints": "./src/shared/endpoints.ts",
+    "./locale/zh.json": "./locale/zh.json",
+    "./setup": "./src/setup.ts",
+    "./web": "./src/web.ts"
   },
   "dependencies": {
     "@mini-harness/cordis-include": "workspace:*",

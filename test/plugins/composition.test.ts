@@ -668,7 +668,7 @@ export const apply = (ctx) => {
         ['session:' + parent.id]: {
           isolate: { harnessModels: true, harnessModelSelection: true },
           config: [
-            { id: 'scoped-model-runtime', name: '@catyugu/mini-harness/plugins/llm', disabled: false },
+            { id: 'scoped-model-runtime', name: '@catyugu/mini-harness/llm/setup', disabled: false },
             { id: 'scoped-models', name: '../../plugins/scoped-models/plugin.js', disabled: false },
           ],
         },
@@ -826,8 +826,8 @@ export function apply(ctx) {
         [`workspace:${workspace}`]: {
           isolate: { harnessTools: true, harnessPrompt: true },
           config: [
-            { id: 'scoped-tools', name: '@catyugu/mini-harness/plugins/tools', disabled: false },
-            { id: 'scoped-prompt', name: '@catyugu/mini-harness/plugins/agent-prompt', disabled: false },
+            { id: 'scoped-tools', name: '@catyugu/mini-harness/tools/setup', disabled: false },
+            { id: 'scoped-prompt', name: '@catyugu/mini-harness/prompt/agent-prompt', disabled: false },
           ],
         },
       }),

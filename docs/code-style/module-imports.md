@@ -13,7 +13,7 @@ Workspace package names come from package manifests and remain independent of di
 Use explicit `.ts` extensions for TypeScript source references and `import type` with named types referenced in the importing module. Actual JavaScript assets use their actual extension. The existing build rewrites source imports for distribution; do not introduce aliases, alternative resolvers, or new barrels just to shorten paths.
 
 - Do not use a workspace's own package name to refer to its files. Do not traverse into another workspace's source or tests by relative path.
-- Declare each production workspace dependency in the consuming package manifest. Declare shipped plugin modules with `./plugin/<id>` exports in the owning package. The build collects them for the installed manifest.
+- Declare each production workspace dependency in the consuming package manifest. Declare shipped plugin modules as ordinary exports in the owning package. Distribution preserves the workspace package name and subpath.
 - Unit tests follow the same boundaries, including when using shared fixtures from `test/support/`. Prefer the service contract over another package's concrete implementation. See [Tests](testing.md).
 - Profile `name` resolves a standard Node plugin module. Web Server resolves browser resource declarations only from explicit `metadata.browser` exports on active entries. The installed manifest exports shipped entries under `@catyugu/mini-harness/plugins/` and Profile bundles under `@catyugu/mini-harness/profiles/`. See [Distribution](../development.md#distribution).
 - Resolve file-system paths with `node:path` and module-relative URLs with `import.meta.url`. Do not mix file paths, browser URLs, and module specifiers.

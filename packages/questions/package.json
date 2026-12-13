@@ -4,13 +4,10 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": {
-      "browser": "./src/index.ts",
-      "default": "./src/index.ts"
-    },
-    "./plugin/questions": "./src/server/questions.ts",
+    ".": "./src/index.ts",
     "./locale/en.json": "./locale/en.json",
-    "./locale/zh.json": "./locale/zh.json"
+    "./locale/zh.json": "./locale/zh.json",
+    "./setup": "./src/server/questions.ts"
   },
   "dependencies": {
     "@mini-harness/conversation": "workspace:*",

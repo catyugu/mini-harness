@@ -5,33 +5,25 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./stream": {
-      "browser": "./src/shared/stream.ts",
-      "default": "./src/shared/stream.ts"
-    },
+    "./stream": "./src/shared/stream.ts",
     "./model-context": "./src/model-context.ts",
     "./tool-journal": "./src/tool-journal.ts",
     "./message": "./src/shared/message.ts",
-    "./tool-record": {
-      "browser": "./src/shared/tool-record.ts",
-      "default": "./src/shared/tool-record.ts"
-    },
+    "./tool-record": "./src/shared/tool-record.ts",
     "./transcript": "./src/transcript.ts",
     "./model-requests": "./src/model-requests.ts",
-    "./plugin/conversation-runtime": "./src/conversation.ts",
-    "./plugin/run-execution": "./src/session-run.ts",
-    "./plugin/tool-presentation": "./src/tool-presentation.ts",
     "./locale/en.json": "./locale/en.json",
-    "./wire": {
-      "browser": "./src/shared/wire.ts",
-      "default": "./src/shared/wire.ts"
-    },
-    "./endpoints": {
-      "browser": "./src/shared/endpoints.ts",
-      "default": "./src/shared/endpoints.ts"
-    },
+    "./wire": "./src/shared/wire.ts",
+    "./endpoints": "./src/shared/endpoints.ts",
     "./locale/zh.json": "./locale/zh.json",
-    "./plugin/conversation-services": "./src/conversation-web.ts"
+    "./runtime": "./src/conversation.ts",
+    "./run-execution": "./src/session-run.ts",
+    "./tool-presentation": "./src/tool-presentation.ts",
+    "./services": "./src/conversation-web.ts",
+    "./frontend/web": "./src/browser/conversation/setup.tsx",
+    "./frontend/web/services": "./src/browser/services.ts",
+    "./view": "./src/browser/manifest.ts",
+    "./client": "./src/browser/client.ts"
   },
   "dependencies": {
     "@mini-harness/agent": "workspace:*",
@@ -42,6 +34,13 @@
     "@mini-harness/tasks": "workspace:*",
     "@mini-harness/tools": "workspace:*",
     "@mini-harness/transport": "workspace:*",
-    "@mini-harness/scopes": "workspace:*"
+    "@mini-harness/scopes": "workspace:*",
+    "react": "19.3.1",
+    "@mini-harness/ui-primitives": "workspace:*",
+    "@mini-harness/ui-layout": "workspace:*",
+    "@mini-harness/ui-runtime": "workspace:*",
+    "@mini-harness/ui-slots": "workspace:*",
+    "@mini-harness/workspaces": "workspace:*",
+    "@mini-harness/file-preview": "workspace:*"
   }
 }

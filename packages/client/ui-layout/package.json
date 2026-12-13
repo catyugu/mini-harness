@@ -4,14 +4,11 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": {
-      "browser": "./src/index.ts",
-      "default": "./src/index.ts"
-    },
+    ".": "./src/index.ts",
     "./locale/en.json": "./locale/en.json",
-    "./plugin/ui-layout/client": "./src/browser/setup.tsx",
     "./locale/zh.json": "./locale/zh.json",
-    "./plugin/ui-layout": "./src/manifest.ts"
+    "./frontend/web": "./src/browser/setup.tsx",
+    "./setup": "./src/manifest.ts"
   },
   "dependencies": {
     "react": "19.3.1",

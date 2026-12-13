@@ -22,7 +22,7 @@ test('the composed browser graph serves its runtime dependencies and excludes se
   assert.ok(snapshot.ui.length);
   assert.equal(snapshot.errors, undefined);
   const html = await (await fetch(base)).text();
-  const sheets = [...html.matchAll(/<link rel="stylesheet" href="([^"]+)"/g)].map((match) => match[1]!);
+  const sheets = [...html.matchAll(/<link[^>]* rel="stylesheet" href="([^"]+)"/g)].map((match) => match[1]!);
   const sharedCss = await Promise.all(
     sheets.map(async (path) => {
       const response = await fetch(new URL(path, base));
@@ -197,14 +197,14 @@ test('explicit browser module declarations never import browser code in Node and
         type: 'module',
         exports: {
           '.': './paired.mjs',
-          './client': './web-output/paired.json',
+          './client': './web-output/manifest.json',
           './standalone': './standalone.mjs',
-          './standalone/client': './web-output/standalone.json',
+          './standalone/client': './web-output/manifest.json',
           './invalid': './server.mjs',
           './invalid/client': './web-output/invalid.json',
           './unrelated': './unrelated.mjs',
-          './unrelated/client': './web-output/standalone.json',
-          './browser-only/client': './web-output/standalone.json',
+          './unrelated/client': './web-output/manifest.json',
+          './browser-only/client': './web-output/manifest.json',
         },
       }),
     );
@@ -221,13 +221,13 @@ test('explicit browser module declarations never import browser code in Node and
     );
     writeFileSync(join(output, 'palette.css'), 'body { color: red; }');
     writeFileSync(
-      join(output, 'paired.json'),
-      JSON.stringify({ 'paired.mjs': { file: 'paired.mjs', isEntry: true, css: ['palette.css'] } }),
+      join(output, 'manifest.json'),
+      JSON.stringify({
+        'paired.mjs': { file: 'paired.mjs', isEntry: true, css: ['palette.css'] },
+        'standalone.mjs': { file: 'standalone.mjs', isEntry: true },
+      }),
     );
-    writeFileSync(
-      join(output, 'standalone.json'),
-      JSON.stringify({ 'standalone.mjs': { file: 'standalone.mjs', isEntry: true } }),
-    );
+    writeFileSync(join(output, 'private.json'), '{}');
     writeFileSync(
       join(output, 'invalid.json'),
       JSON.stringify({ 'missing.mjs': { file: 'missing.mjs', isEntry: true } }),
@@ -272,6 +272,7 @@ test('explicit browser module declarations never import browser code in Node and
     assert.equal(entry.styles?.length, id === 'paired' ? 1 : 0);
     if (entry.styles?.[0]) assert.equal((await fetch(base + entry.styles[0])).status, 200);
     assert.equal((await fetch(new URL('../local.json', base + entry.browser))).status, 404);
+    assert.equal((await fetch(new URL('./private.json', base + entry.browser))).status, 404);
   }
   const paired = published.ui.find(({ id }) => id === 'paired')!;
   const externalRoot = join(paths.home, 'profiles', 'web', 'node_modules', 'asset-fixture');

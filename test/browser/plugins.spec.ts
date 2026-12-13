@@ -364,7 +364,7 @@ export function apply(ctx) {
       const root = resolve('docs/examples/browser-panel');
       await build(
         mergeConfig(
-          browserLibrary({ web: './web.tsx' }, (id) => !id.startsWith('.') && !isAbsolute(id)),
+          browserLibrary({ web: resolve(root, 'web.tsx') }, (id) => !id.startsWith('.') && !isAbsolute(id)),
           {
             configFile: false,
             root,

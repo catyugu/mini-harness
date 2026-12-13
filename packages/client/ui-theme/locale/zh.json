@@ -1,6 +1,6 @@
 {
   "meta": {
-    "@catyugu/mini-harness/plugins/ui-theme": {
+    "@catyugu/mini-harness/ui-theme/setup": {
       "title": "主题",
       "description": "设置应用主题。"
     }

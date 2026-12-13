@@ -1,7 +1,7 @@
 import { scopeComposition } from '../test/support/profile.ts';
 import assert from 'node:assert/strict';
 import ts from 'typescript';
-import { moduleReferences } from './module-references.ts';
+import { moduleReferences } from '@mini-harness/build/assembly';
 import { execFile as exec } from 'node:child_process';
 import { access, cp, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:net';
@@ -226,7 +226,7 @@ async function checkPackage() {
       import type { ModelSelectionPolicy } from '@catyugu/mini-harness/llm';
       import type { FunctionComponent } from 'react';
       import type { SlotComponentPropsOf } from '@catyugu/mini-harness/ui-slots';
-      import type { ComposerModel } from '@catyugu/mini-harness/client-conversation';
+      import type { ComposerModel } from '@catyugu/mini-harness/conversation/client';
       import type { RightTabsPort } from '@catyugu/mini-harness/ui-layout';
 
       declare module '@catyugu/mini-harness/cordis' {
@@ -425,12 +425,12 @@ async function checkPackage() {
     const webDump: ProfileEntry[] = parse(
       (await cli('web', '--from-default-profile', 'web', '--dump-config')).stdout,
     );
-    assert.ok(webDump.some(({ name }) => name === '@catyugu/mini-harness/plugins/web-server'));
+    assert.ok(webDump.some(({ name }) => name === '@catyugu/mini-harness/web-app'));
     const headlessDump: ProfileEntry[] = parse(
       (await cli('headless', '--from-default-profile', 'headless', '--dump-config')).stdout,
     );
-    assert.ok(headlessDump.some(({ name }) => name === '@catyugu/mini-harness/plugins/headless'));
-    assert.ok(headlessDump.some(({ name }) => name === '@catyugu/mini-harness/plugins/conversation-runtime'));
+    assert.ok(headlessDump.some(({ name }) => name === '@catyugu/mini-harness/headless'));
+    assert.ok(headlessDump.some(({ name }) => name === '@catyugu/mini-harness/conversation/runtime'));
     assert.ok(headlessDump.every(({ id }) => id !== 'core:web-server'));
     const headlessHome = join(work, 'headless-home');
     await mkdir(headlessHome, { mode: 0o700 });
@@ -443,7 +443,7 @@ async function checkPackage() {
           insert: [
             {
               id: 'provider-local-mock',
-              name: '@catyugu/mini-harness/plugins/model-provider',
+              name: '@catyugu/mini-harness/models/model-provider',
               config: modelConfig,
             },
           ],

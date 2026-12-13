@@ -4,14 +4,11 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": {
-      "browser": "./src/index.ts",
-      "default": "./src/index.ts"
-    },
-    "./plugin/background": "./src/server/setup.ts",
-    "./plugin/background-web": "./src/server/web.ts",
+    ".": "./src/index.ts",
     "./locale/en.json": "./locale/en.json",
-    "./locale/zh.json": "./locale/zh.json"
+    "./locale/zh.json": "./locale/zh.json",
+    "./setup": "./src/server/setup.ts",
+    "./web": "./src/server/web.ts"
   },
   "dependencies": {
     "@mini-harness/conversation": "workspace:*",

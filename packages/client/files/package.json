@@ -5,8 +5,6 @@
   "type": "module",
   "dependencies": {
     "react": "19.3.1",
-    "@mini-harness/client-conversation": "workspace:*",
-    "@mini-harness/client-workspaces": "workspace:*",
     "@mini-harness/files": "workspace:*",
     "@mini-harness/ui-primitives": "workspace:*",
     "@mini-harness/ui-layout": "workspace:*",
@@ -15,13 +13,14 @@
     "@mini-harness/workspaces": "workspace:*",
     "@mini-harness/file-preview": "workspace:*",
     "@mini-harness/ui-tool": "workspace:*",
-    "@mini-harness/transport": "workspace:*"
+    "@mini-harness/transport": "workspace:*",
+    "@mini-harness/conversation": "workspace:*"
   },
   "exports": {
     ".": "./src/index.ts",
-    "./plugin/ui-files/client": "./src/index.ts",
     "./locale/en.json": "./locale/en.json",
     "./locale/zh.json": "./locale/zh.json",
-    "./plugin/ui-files": "./src/metadata.ts"
+    "./frontend/web": "./src/index.ts",
+    "./files": "./src/metadata.ts"
   }
 }

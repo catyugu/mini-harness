@@ -1,11 +1,7 @@
 {
+  "extends": "@catyugu/mini-harness/build/tsconfig.json",
   "compilerOptions": {
-    "jsx": "react-jsx",
-    "target": "ES2022",
-    "module": "NodeNext",
-    "strict": true,
-    "noEmitOnError": true,
-    "rewriteRelativeImportExtensions": true
+    "jsx": "react-jsx"
   },
   "files": ["plugin.ts", "web.tsx"]
 }

@@ -5,10 +5,10 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./plugin/ui-theme": "./src/manifest.ts",
     "./locale/en.json": "./locale/en.json",
-    "./plugin/ui-theme/client": "./src/index.ts",
-    "./locale/zh.json": "./locale/zh.json"
+    "./locale/zh.json": "./locale/zh.json",
+    "./setup": "./src/manifest.ts",
+    "./frontend/web": "./src/index.ts"
   },
   "dependencies": {
     "react": "19.3.1",

@@ -1,6 +1,6 @@
 {
   "meta": {
-    "@catyugu/mini-harness/plugins/profile-scopes": {
+    "@catyugu/mini-harness/scopes/profile-scopes": {
       "title": "配置作用域",
       "description": "提供限定作用域的插件绑定与应用资源。"
     }

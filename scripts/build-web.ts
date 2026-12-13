@@ -3,7 +3,7 @@ import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync 
 import { dirname, join, posix, resolve } from 'node:path';
 import { browserLibrary } from '@mini-harness/build';
 import { frontends, libraries } from '../apps/web/libraries.ts';
-import { installedAddress, workspaceExport, type workspacePackages } from './workspace.ts';
+import { installedAddress, workspaceExport, type workspacePackages } from '@mini-harness/build/assembly';
 
 function copyLicenses(modules: Iterable<string>) {
   const output = 'dist/browser-licenses';
@@ -54,15 +54,17 @@ export async function buildWeb(workspace: ReturnType<typeof workspacePackages>, 
   const specifiers = new Map<string, string>();
   const inputs: Record<string, string> = {};
   for (const specifier of libraries) {
-    const { owner, target } = workspaceExport(workspace, specifier, 'browser');
+    const { owner, target } = workspaceExport(workspace, specifier);
     const key = '.' + specifier.slice(owner.length);
     const address = packageName + installedAddress(owner, key).slice(1);
     specifiers.set(specifier, address);
     inputs[address] = resolve(target);
   }
-  for (const [name, specifier] of Object.entries(frontends)) {
-    const { target } = workspaceExport(workspace, specifier);
-    inputs[packageName + '/plugins/' + name + '/client'] = resolve(target);
+  for (const specifier of frontends) {
+    const { owner, target } = workspaceExport(workspace, specifier);
+    const key = '.' + specifier.slice(owner.length);
+    const address = packageName + installedAddress(owner, key).slice(1);
+    inputs[address] = resolve(target);
   }
   for (const [name, file] of Object.entries(runtime)) inputs[name] = resolve(shell, 'src/react', file);
 

@@ -13,7 +13,7 @@ export function apply(ctx: Context) {
 
 export const metadata = {
   browser: {
-    manifest: '@catyugu/mini-harness/web-server/manifest',
-    entry: '@catyugu/mini-harness/plugins/ui-theme/client',
+    manifest: '@catyugu/mini-harness/web-app/manifest',
+    entry: '@catyugu/mini-harness/ui-theme/frontend/web',
   },
 };

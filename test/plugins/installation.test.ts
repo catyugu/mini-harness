@@ -170,10 +170,17 @@ export function apply() {}
           [name + '/standalone']: { title: 'Fixture client' },
         },
       }),
-      'web-output/main.js': "export const inject = ['miniPages']; export function apply() {}",
+      'web-output/main.js':
+        "export const inject = ['miniPages']; export async function apply() { await import('./chunks/feature.mjs'); }",
       'web-output/palette.css': '.panel { color: inherit; }',
       'web-output/main.json': JSON.stringify({
-        'main.js': { file: 'main.js', isEntry: true, css: ['palette.css'] },
+        'main.js': {
+          file: 'main.js',
+          isEntry: true,
+          css: ['palette.css'],
+          dynamicImports: ['chunks/feature.mjs'],
+        },
+        'chunks/feature.mjs': { file: 'chunks/feature.mjs', isDynamicEntry: true },
       }),
       'private.js': 'export const privateValue = "not published";',
       'web-output/chunks/feature.mjs': 'export const feature = true;',

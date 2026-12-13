@@ -4,14 +4,11 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": {
-      "browser": "./src/index.ts",
-      "default": "./src/index.ts"
-    },
+    ".": "./src/index.ts",
     "./request": "./src/request.ts",
-    "./plugin/llm": "./src/catalog.ts",
     "./locale/en.json": "./locale/en.json",
-    "./locale/zh.json": "./locale/zh.json"
+    "./locale/zh.json": "./locale/zh.json",
+    "./setup": "./src/catalog.ts"
   },
   "dependencies": {
     "@mini-harness/scopes": "workspace:*"

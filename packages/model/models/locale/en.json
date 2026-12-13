@@ -1,14 +1,14 @@
 {
   "meta": {
-    "@catyugu/mini-harness/plugins/pi-adapter": {
+    "@catyugu/mini-harness/models/pi-adapter": {
       "title": "Pi model adapter",
       "description": "Provide native model templates and protocol execution."
     },
-    "@catyugu/mini-harness/plugins/ui-models": {
+    "@catyugu/mini-harness/models/ui-models": {
       "title": "Model administration",
       "description": "Configure models and provider credentials in the browser."
     },
-    "@catyugu/mini-harness/plugins/model-provider": {
+    "@catyugu/mini-harness/models/model-provider": {
       "title": "Model provider",
       "description": "Configure one provider and register its models for this Entry."
     }

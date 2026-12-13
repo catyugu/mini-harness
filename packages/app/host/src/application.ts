@@ -45,7 +45,7 @@ export async function bootProfile(name: string, paths: Paths, launch: LaunchOpti
     const errors = await loader.update([
       {
         id: '@profile',
-        name: '@catyugu/mini-harness/plugins/profile-include',
+        name: '@catyugu/mini-harness/cordis-include',
         config: { file, patches },
       },
     ]);

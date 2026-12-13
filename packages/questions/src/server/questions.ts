@@ -192,7 +192,7 @@ export default {
 
 export const metadata = {
   browser: {
-    manifest: '@catyugu/mini-harness/web-server/manifest',
-    entry: '@catyugu/mini-harness/plugins/questions/client',
+    manifest: '@catyugu/mini-harness/web-app/manifest',
+    entry: '@catyugu/mini-harness/client-questions/frontend/web',
   },
 };

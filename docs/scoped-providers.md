@@ -8,7 +8,7 @@ The [plugin composition contracts](code-style/plugin-composition.md) distinguish
 
 At the application level, disable the existing provider and enable its replacement in one update. Two providers of the same service in one Context conflict.
 
-The shipped base Profile includes `@catyugu/mini-harness/plugins/profile-scopes`. Include this entry in custom Profiles that use scoped composition. Declare resource groups under the scope binding Entry with the actual workspace or session ID, and use `isolate` for the services the child overrides.
+The shipped base Profile includes `@catyugu/mini-harness/scopes/profile-scopes`. Include this entry in custom Profiles that use scoped composition. Declare resource groups under the scope binding Entry with the actual workspace or session ID, and use `isolate` for the services the child overrides.
 
 ```yaml
 - id: core:profile-scopes

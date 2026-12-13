@@ -210,7 +210,7 @@ export function writeProviderConfiguration(home: string, configuration: FixtureP
       insert: [
         {
           id: 'provider-' + configuration.id,
-          name: '@catyugu/mini-harness/plugins/model-provider',
+          name: '@catyugu/mini-harness/models/model-provider',
           config: configuration,
         },
       ],
@@ -253,7 +253,7 @@ export function createFixturePaths(mockUrl: string) {
       insert: [
         {
           id: 'provider-local-mock',
-          name: '@catyugu/mini-harness/plugins/model-provider',
+          name: '@catyugu/mini-harness/models/model-provider',
           config: configuration,
         },
       ],

@@ -1,11 +1,11 @@
 {
   "meta": {
-    "@catyugu/mini-harness/plugins/files": {
+    "@catyugu/mini-harness/files/setup": {
       "title": "Workspace files",
       "description": "Read, search and edit files within the workspace.",
       "icon": "files"
     },
-    "@catyugu/mini-harness/plugins/files-web": {
+    "@catyugu/mini-harness/files/web": {
       "title": "Workspace files API",
       "description": "Expose workspace tree and file search routes.",
       "icon": "files"

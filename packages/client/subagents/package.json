@@ -5,11 +5,10 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./plugin/subagents/client": "./src/index.ts"
+    "./frontend/web": "./src/index.ts"
   },
   "dependencies": {
     "react": "19.3.1",
-    "@mini-harness/client-conversation": "workspace:*",
     "@mini-harness/conversation": "workspace:*",
     "@mini-harness/subagents": "workspace:*",
     "@mini-harness/ui-primitives": "workspace:*",

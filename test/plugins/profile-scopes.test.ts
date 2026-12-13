@@ -14,7 +14,7 @@ import { createScopeKey, scopeChainOf, scopeOf, scopeTarget, tagScope } from '@m
 
 const scopePlugin: EntryOptions = {
   id: 'profile-scopes',
-  name: '@catyugu/mini-harness/plugins/profile-scopes',
+  name: '@catyugu/mini-harness/scopes/profile-scopes',
   group: true,
   config: [],
 };
@@ -311,7 +311,7 @@ test(
     await tree.update([
       {
         id: '@profile',
-        name: '@catyugu/mini-harness/plugins/profile-include',
+        name: '@catyugu/mini-harness/cordis-include',
         config: { file, patches: [] },
       },
     ]);

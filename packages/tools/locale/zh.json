@@ -1,10 +1,10 @@
 {
   "meta": {
-    "@catyugu/mini-harness/plugins/tool-executor": {
+    "@catyugu/mini-harness/tools/tool-executor": {
       "title": "工具执行",
       "description": "调用已解析的工具并管理执行结果。"
     },
-    "@catyugu/mini-harness/plugins/tools": {
+    "@catyugu/mini-harness/tools/setup": {
       "title": "工具注册表",
       "description": "在作用域内注册和解析工具。"
     }

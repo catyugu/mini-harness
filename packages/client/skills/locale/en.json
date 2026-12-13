@@ -1,6 +1,6 @@
 {
   "meta": {
-    "@catyugu/mini-harness/plugins/ui-skills": {
+    "@catyugu/mini-harness/client-skills/skills": {
       "title": "Skills UI",
       "description": "Expose available skills and skill controls to the browser.",
       "icon": "skills"

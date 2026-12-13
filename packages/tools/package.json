@@ -7,10 +7,10 @@
     ".": "./src/index.ts",
     "./execution": "./src/execution.ts",
     "./invocation": "./src/invocation.ts",
-    "./plugin/tool-executor": "./src/execution.ts",
-    "./plugin/tools": "./src/registry.ts",
     "./locale/en.json": "./locale/en.json",
-    "./locale/zh.json": "./locale/zh.json"
+    "./locale/zh.json": "./locale/zh.json",
+    "./tool-executor": "./src/execution.ts",
+    "./setup": "./src/registry.ts"
   },
   "dependencies": {
     "@mini-harness/llm": "workspace:*",

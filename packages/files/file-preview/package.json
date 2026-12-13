@@ -4,13 +4,10 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": {
-      "browser": "./src/index.ts",
-      "default": "./src/index.ts"
-    },
-    "./plugin/file-preview": "./src/server/setup.ts",
+    ".": "./src/index.ts",
     "./locale/en.json": "./locale/en.json",
-    "./locale/zh.json": "./locale/zh.json"
+    "./locale/zh.json": "./locale/zh.json",
+    "./setup": "./src/server/setup.ts"
   },
   "dependencies": {
     "@mini-harness/file-access": "workspace:*",

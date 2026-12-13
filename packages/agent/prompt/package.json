@@ -5,9 +5,9 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./plugin/agent-prompt": "./src/prompt.ts",
     "./locale/en.json": "./locale/en.json",
-    "./locale/zh.json": "./locale/zh.json"
+    "./locale/zh.json": "./locale/zh.json",
+    "./agent-prompt": "./src/prompt.ts"
   },
   "dependencies": {
     "@mini-harness/scopes": "workspace:*"

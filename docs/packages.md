@@ -57,7 +57,7 @@ The Library/Feature rules in [Architecture](architecture.md#library-and-feature-
 ## UI infrastructure
 
 - [transport](../packages/transport/README.md): Host HTTP registration, authenticated Client calls and projection revision transport.
-- [web-server](../packages/web/web-server/README.md): Browser bootstrap and change feed.
+- [web-server](../packages/app/web-app/README.md): Browser bootstrap and change feed.
 - [ui-runtime](../packages/client/ui-runtime/README.md): Browser Cordis graph and projection client.
 - [ui-slots](../packages/client/ui-slots/README.md): Outlets, ordered contributions and renderer lifetimes.
 - [ui-layout](../packages/client/ui-layout/README.md): Responsive frame, pages, tabs and dialogs.
@@ -70,7 +70,7 @@ The Library/Feature rules in [Architecture](architecture.md#library-and-feature-
 
 - [questions](../packages/questions/README.md) provides timed Agent questions and late answers via the Inbox.
 
-- [client-conversation](../packages/client/conversation/README.md): Conversation views, ID selection, identity-stable Client Session Models, drafts and navigation.
+- [client-conversation](../packages/conversation/conversation/README.md): Conversation views, ID selection, identity-stable Client Session Models, drafts and navigation.
 - [sending-mode](../packages/conversation/sending-mode/README.md): Global default delivery mode for newly accepted user messages.
 - [conversation-title](../packages/conversation/conversation-title/README.md): Independent deterministic and model-generated title plugins.
 - [input](../packages/conversation/input/README.md): Message and attachment preparation.

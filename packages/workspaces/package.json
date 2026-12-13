@@ -4,23 +4,22 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": {
-      "browser": "./src/index.ts",
-      "default": "./src/index.ts"
-    },
-    "./plugin/workspaces": "./src/server/workspaces.ts",
-    "./plugin/workspaces-web": "./src/server/web.ts",
+    ".": "./src/index.ts",
     "./locale/en.json": "./locale/en.json",
     "./locale/zh.json": "./locale/zh.json",
-    "./navigation": {
-      "browser": "./src/shared/navigation.ts",
-      "default": "./src/shared/navigation.ts"
-    }
+    "./navigation": "./src/shared/navigation.ts",
+    "./setup": "./src/server/workspaces.ts",
+    "./web": "./src/server/web.ts",
+    "./frontend/web": "./src/browser/setup.ts",
+    "./view": "./src/browser/metadata.ts",
+    "./client": "./src/browser/client.ts"
   },
   "dependencies": {
     "@mini-harness/file-access": "workspace:*",
     "@mini-harness/platform": "workspace:*",
     "@mini-harness/transport": "workspace:*",
-    "@mini-harness/scopes": "workspace:*"
+    "@mini-harness/scopes": "workspace:*",
+    "react": "19.3.1",
+    "@mini-harness/ui-runtime": "workspace:*"
   }
 }

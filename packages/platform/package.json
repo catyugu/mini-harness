@@ -14,10 +14,7 @@
     "./paths": "./src/paths.ts",
     "./wait": "./src/wait.ts",
     "./yaml": "./src/yaml.ts",
-    "./config": {
-      "browser": "./src/config.ts",
-      "default": "./src/config.ts"
-    },
+    "./config": "./src/config.ts",
     "./presentation": "./src/presentation.ts"
   },
   "dependencies": {}

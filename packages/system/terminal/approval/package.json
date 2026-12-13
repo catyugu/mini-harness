@@ -4,14 +4,11 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": {
-      "browser": "./src/index.ts",
-      "default": "./src/index.ts"
-    },
-    "./plugin/approval": "./src/approval.ts",
-    "./plugin/approval-web": "./src/web.ts",
+    ".": "./src/index.ts",
     "./locale/en.json": "./locale/en.json",
-    "./locale/zh.json": "./locale/zh.json"
+    "./locale/zh.json": "./locale/zh.json",
+    "./setup": "./src/approval.ts",
+    "./web": "./src/web.ts"
   },
   "dependencies": {
     "@mini-harness/conversation": "workspace:*",

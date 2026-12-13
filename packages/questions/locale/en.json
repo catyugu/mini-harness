@@ -1,6 +1,6 @@
 {
   "meta": {
-    "@catyugu/mini-harness/plugins/questions": {
+    "@catyugu/mini-harness/questions/setup": {
       "title": "Questions",
       "description": "Let the agent ask multiple-choice questions and receive answers after it continues."
     }

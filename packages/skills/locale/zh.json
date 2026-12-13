@@ -1,11 +1,11 @@
 {
   "meta": {
-    "@catyugu/mini-harness/plugins/skills": {
+    "@catyugu/mini-harness/skills/setup": {
       "title": "技能",
       "description": "从用户目录和工作区发现智能体技能。",
       "icon": "skills"
     },
-    "@catyugu/mini-harness/plugins/skills-web": {
+    "@catyugu/mini-harness/skills/web": {
       "title": "技能 API",
       "description": "提供工作区可用技能的查询接口。",
       "icon": "skills"

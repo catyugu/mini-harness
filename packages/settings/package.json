@@ -4,14 +4,11 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": {
-      "browser": "./src/index.ts",
-      "default": "./src/index.ts"
-    },
-    "./plugin/ui-settings": "./src/server/setup.ts",
+    ".": "./src/index.ts",
     "./locale/en.json": "./locale/en.json",
-    "./plugin/locale": "./src/locale.ts",
-    "./locale/zh.json": "./locale/zh.json"
+    "./locale/zh.json": "./locale/zh.json",
+    "./ui-settings": "./src/server/setup.ts",
+    "./locale": "./src/locale.ts"
   },
   "dependencies": {
     "@mini-harness/platform": "workspace:*",
