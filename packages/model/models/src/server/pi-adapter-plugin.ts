@@ -1,8 +1,8 @@
 import type { Plugin } from '@catyugu/mini-harness/cordis';
 import { applicationResources } from '@mini-harness/scopes';
-import { PiModels } from '../server/pi-adapter.ts';
-import { PiCredentials } from '../server/credentials.ts';
-import { ProviderAdministration } from '../server/provider-administration.ts';
+import { PiModels } from './pi-adapter.ts';
+import { PiCredentials } from './credentials.ts';
+import { ProviderAdministration } from './provider-administration.ts';
 
 export default {
   inject: ['harnessCredentials', 'harnessProfile'],

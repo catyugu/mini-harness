@@ -7,9 +7,9 @@
     ".": "./src/index.ts",
     "./locale/en.json": "./locale/en.json",
     "./locale/zh.json": "./locale/zh.json",
-    "./pi-adapter": "./src/manifests/pi-adapter.ts",
+    "./pi-adapter": "./src/server/pi-adapter-plugin.ts",
     "./ui-models": "./src/server/administration.ts",
-    "./model-provider": "./src/manifests/provider.ts"
+    "./model-provider": "./src/server/provider-plugin.ts"
   },
   "dependencies": {
     "@mini-harness/llm": "workspace:*",

@@ -1,8 +1,8 @@
 import type { StandardSchemaV1 } from '@standard-schema/spec';
 import type { Plugin } from '@catyugu/mini-harness/cordis';
 import { DomainError } from '@mini-harness/platform/errors';
-import { parseProvider, type ProviderConfig } from '../server/provider-settings.ts';
-import { Provider } from '../server/provider.ts';
+import { parseProvider, type ProviderConfig } from './provider-settings.ts';
+import { Provider } from './provider.ts';
 
 const Config: StandardSchemaV1<unknown, ProviderConfig> = {
   '~standard': {
