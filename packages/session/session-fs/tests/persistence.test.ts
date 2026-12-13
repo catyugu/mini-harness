@@ -51,7 +51,7 @@ const first: SessionEntry<string> = {
   timestamp: '2026-12-06T00:01:00.000Z',
 };
 
-test('only writable recovery removes an incomplete tail after validating the prefix', (t) => {
+test('recovery repairs only an unacknowledged tail and rejects damage to the committed prefix', (t) => {
   const { paths, file, session, persistence, open } = fixture(t);
   const writer = open();
   writer.append(first);
@@ -79,6 +79,17 @@ test('only writable recovery removes an incomplete tail after validating the pre
   appendFileSync(file, JSON.stringify({ ...second, checksum }) + '\n' + '{"seq":3');
   persistence.openWriter(session, (entries) => assert.deepEqual(entries, [first, second])).close();
   assert.deepEqual(persistence.readHistory(session), [first, second]);
+  const committed = readFileSync(file);
+  const headerLength = committed.indexOf(10) + 1;
+  for (const length of [committed.length - 1, headerLength, 0]) {
+    truncateSync(file, length);
+    assert.throws(
+      () => persistence.recoverHistory(session, () => {}),
+      /Acknowledged session history is truncated/,
+    );
+    assert.throws(() => open(), /Acknowledged session history is truncated/);
+    assert.deepEqual(readFileSync(file), committed.subarray(0, length));
+  }
 });
 
 test('unsupported versions, corrupt records and checksum changes fail closed', (t) => {
@@ -102,24 +113,6 @@ test('unsupported versions, corrupt records and checksum changes fail closed', (
     /Unsupported session log version/,
   );
   assert.equal(readFileSync(file, 'utf8'), old);
-});
-
-test('recovery rejects each truncation of the acknowledged prefix', (t) => {
-  const { file, session, persistence, open } = fixture(t);
-  const writer = open();
-  writer.append(first);
-  writer.close();
-  const original = readFileSync(file);
-  const headerLength = original.indexOf(10) + 1;
-  for (const length of [original.length - 1, headerLength, 0]) {
-    truncateSync(file, length);
-    assert.throws(
-      () => persistence.recoverHistory(session, () => {}),
-      /Acknowledged session history is truncated/,
-    );
-    assert.throws(() => open(), /Acknowledged session history is truncated/);
-    assert.deepEqual(readFileSync(file), original.subarray(0, length));
-  }
 });
 
 test('external writes and same-size file replacements are rejected for indexed history', (t) => {
