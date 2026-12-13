@@ -4,12 +4,7 @@ import { createHash } from 'node:crypto';
 import { scopeParentOf } from '@mini-harness/scopes';
 import test from 'node:test';
 import type { NativeAssistantMessage } from '@mini-harness/llm';
-import {
-  modelContext,
-  replaceContext,
-  modelMessages,
-  storedMessage,
-} from '../src/model-context.ts';
+import { modelContext, replaceContext, modelMessages, storedMessage } from '../src/model-context.ts';
 import { acceptToolResult, recordToolExecution, toolRecord } from '../src/tool-journal.ts';
 import { fixture } from '../../../../test/support/api-fixture.ts';
 import { sendRun } from '../../../../test/support/runs.ts';
