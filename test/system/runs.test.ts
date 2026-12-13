@@ -411,7 +411,10 @@ test('the configured sending mode applies when a user submission omits its mode'
       pending.map(({ id, text }: { id: string; text: string }) => ({ id, text })),
       [{ id: steer.body.messageId, text: 'Steering input' }],
     );
-    assert.equal((await request('/sessions/' + session.id + '/tasks/' + run.id + '/cancel', 'POST', {})).status, 200);
+    assert.equal(
+      (await request('/sessions/' + session.id + '/tasks/' + run.id + '/cancel', 'POST', {})).status,
+      200,
+    );
     const stopped = (await request('/sessions/' + session.id + '/history')).body;
     assert.deepEqual(stopped.queue, []);
     assert.equal(
