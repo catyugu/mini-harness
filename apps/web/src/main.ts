@@ -3,7 +3,7 @@ import { AuthenticationError, call, observeChanges, setCredential } from '@mini-
 import { browserModules } from './modules.ts';
 import { BrowserProjections } from './projections.ts';
 import { bootstrapEndpoint, type BrowserProfile } from '@mini-harness/transport/client-bootstrap';
-import { createNotifier } from './observable.ts';
+import { createNotifier } from '@mini-harness/ui-runtime';
 
 /** A hash-only navigation does not reload ESM modules. Recover by reloading with the new credential. */
 function acceptTokenFromUrl() {

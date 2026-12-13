@@ -1,6 +1,6 @@
 import { Type, Check } from '@mini-harness/transport/endpoint';
 import { createHash } from 'node:crypto';
-import { lstatSync, readdirSync, readFileSync, realpathSync, type Stats } from 'node:fs';
+import { lstatSync, readFileSync, realpathSync, type Stats } from 'node:fs';
 import { dirname, extname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { resolveModule } from '@mini-harness/platform/modules';
@@ -9,7 +9,9 @@ import type { Context } from '@catyugu/mini-harness/cordis';
 import { configurationFields } from '@mini-harness/platform/config';
 import { profileEntries } from '@mini-harness/cordis-include/profile';
 
-export const publicRoot = realpathSync(fileURLToPath(new URL('../public/', import.meta.url)));
+export const publicRoot = dirname(
+  fileURLToPath(import.meta.resolve('@catyugu/mini-harness/web-server/shell')),
+);
 export const mimeTypes = new Map([
   ['.avif', 'image/avif'],
   ['.css', 'text/css'],
@@ -50,33 +52,23 @@ function publishableAsset(extension: string) {
   return mimeTypes.has(extension) && !['.html', '.ico', '.webmanifest'].includes(extension);
 }
 
-function publishTree(root: string) {
+function publishFiles(root: string, files: ReadonlySet<string>) {
   const hash = createHash('sha256').update(root);
-  const files = new Map<string, PublishedAsset>();
-  function scan(directory: string, prefix: string) {
-    if (!lstatSync(directory).isDirectory() || relative(directory, realpathSync(directory)))
-      throw new Error('Invalid Client output directory');
-    for (const name of readdirSync(directory).sort()) {
-      if (!publicPath(name)) continue;
-      const path = join(directory, name);
-      const file = prefix + name;
-      const info = lstatSync(path);
-      if (info.isSymbolicLink()) throw new Error('Invalid Client asset: ' + file);
-      if (info.isDirectory()) scan(path, file + '/');
-      else if (publishableAsset(extname(name))) {
-        if (!info.isFile() || info.nlink !== 1) throw new Error('Invalid Client asset: ' + file);
-        const revision = version(info);
-        hash.update(JSON.stringify([file, revision]));
-        files.set(file, { path, version: revision });
-      }
-    }
+  const published = new Map<string, PublishedAsset>();
+  for (const file of [...files].sort()) {
+    if (!publicPath(file) || !publishableAsset(extname(file))) throw new Error('Invalid Vite asset: ' + file);
+    const path = join(root, file);
+    const info = lstatSync(path, { throwIfNoEntry: false });
+    if (!info?.isFile() || info.nlink !== 1 || relative(path, realpathSync(path)))
+      throw new Error('Missing or invalid Vite asset: ' + file);
+    const revision = version(info);
+    hash.update(JSON.stringify([file, revision]));
+    published.set(file, { path, version: revision });
   }
-  scan(root, '');
-  const prefix = '/plugin-assets/' + hash.digest('hex').slice(0, 24) + '/';
-  return { prefix, files };
+  return { prefix: '/plugin-assets/' + hash.digest('hex').slice(0, 24) + '/', files: published };
 }
 
-function assetUrl(output: ReturnType<typeof publishTree>, file: string, extensions: readonly string[]) {
+function assetUrl(output: ReturnType<typeof publishFiles>, file: string, extensions: readonly string[]) {
   if (!publicPath(file) || !extensions.includes(extname(file)) || !output.files.has(file))
     throw new Error('Missing or invalid browser asset: ' + file);
   return output.prefix + file;
@@ -84,31 +76,80 @@ function assetUrl(output: ReturnType<typeof publishTree>, file: string, extensio
 
 const scriptExtensions = ['.js', '.mjs'];
 
-export function browserBuild() {
-  const file = fileURLToPath(new URL('../bundles/browser-assets.json', import.meta.url));
-  const root = dirname(file);
-  const output = publishTree(root);
-  const build: { boot: string; styles: string[]; imports: Record<string, string> } = JSON.parse(
-    readFileSync(file, 'utf8'),
-  );
-  return {
-    root,
-    output,
-    boot: assetUrl(output, build.boot, scriptExtensions),
-    styles: build.styles.map((style) => assetUrl(output, style, ['.css'])),
-    imports: Object.fromEntries(
-      Object.entries(build.imports).map(([name, module]) => [
-        name,
-        assetUrl(output, module, scriptExtensions),
-      ]),
-    ),
-  };
+const viteChunk = Type.Object({
+  file: Type.String(),
+  name: Type.Optional(Type.String()),
+  isEntry: Type.Optional(Type.Boolean()),
+  imports: Type.Optional(Type.Array(Type.String())),
+  dynamicImports: Type.Optional(Type.Array(Type.String())),
+  css: Type.Optional(Type.Array(Type.String())),
+  assets: Type.Optional(Type.Array(Type.String())),
+});
+const viteManifest = Type.Record(Type.String(), viteChunk);
+const browserDeclaration = Type.Object({
+  manifest: Type.String({ minLength: 1 }),
+  entry: Type.String({ minLength: 1 }),
+});
+
+function readBuild(path: string) {
+  const info = lstatSync(path);
+  if (!info.isFile() || info.nlink !== 1 || relative(path, realpathSync(path)) || extname(path) !== '.json')
+    throw new Error('Invalid browser manifest');
+  const parsed: unknown = JSON.parse(readFileSync(path, 'utf8'));
+  if (!Check(viteManifest, parsed)) throw new Error('Invalid Vite manifest');
+  const manifest = parsed;
+  const files = new Set<string>();
+  for (const chunk of Object.values(manifest)) {
+    files.add(chunk.file);
+    for (const asset of [...(chunk.css ?? []), ...(chunk.assets ?? [])]) files.add(asset);
+  }
+  const output = publishFiles(dirname(path), files);
+  const entries = new Map<string, string>();
+  for (const [key, chunk] of Object.entries(manifest)) {
+    if (!chunk.isEntry) continue;
+    for (const entry of new Set([key, chunk.name ?? key])) {
+      if (entries.has(entry)) throw new Error('Ambiguous Vite entry: ' + entry);
+      entries.set(entry, key);
+    }
+  }
+  function entry(name: string) {
+    const key = entries.get(name);
+    if (key === undefined) throw new Error('Missing Vite entry: ' + name);
+    const styles = new Set<string>();
+    const visited = new Set<string>();
+    function collect(key: string) {
+      if (visited.has(key)) return;
+      visited.add(key);
+      const chunk = manifest[key];
+      if (!chunk) throw new Error('Missing Vite chunk: ' + key);
+      for (const dependency of [...(chunk.imports ?? []), ...(chunk.dynamicImports ?? [])])
+        collect(dependency);
+      for (const style of chunk.css ?? []) styles.add(assetUrl(output, style, ['.css']));
+    }
+    collect(key);
+    return { browser: assetUrl(output, manifest[key]!.file, scriptExtensions), styles: [...styles] };
+  }
+  return { entry, entries, output };
 }
 
-const contributionSchema = Type.Object({
-  module: Type.String(),
-  styles: Type.Array(Type.String()),
-});
+export function browserBuild() {
+  const path = fileURLToPath(import.meta.resolve('@catyugu/mini-harness/web-server/manifest'));
+  const build = readBuild(path);
+  const packageFile = import.meta.resolve('@catyugu/mini-harness/package.json');
+  const manifest = JSON.parse(readFileSync(fileURLToPath(packageFile), 'utf8'));
+  const imports = new Map<string, string>();
+  const styles = new Set<string>();
+  for (const [name, entry] of build.entries) {
+    if (name === entry) continue;
+    if (name.startsWith(manifest.name + '/')) {
+      if (!manifest.exports['.' + name.slice(manifest.name.length)]?.browser) continue;
+    }
+    const asset = build.entry(name);
+    imports.set(name, asset.browser);
+    for (const style of asset.styles) styles.add(style);
+  }
+  return { path, build, styles, imports: Object.fromEntries(imports) };
+}
 
 function record(value: unknown): Record<string, unknown> {
   return value && typeof value === 'object' && !Array.isArray(value)
@@ -121,7 +162,7 @@ const clientEndpointsSchema = Type.Array(Type.Object({ method: Type.String(), pa
 export function browserPublication(ctx: Context, build: ReturnType<typeof browserBuild>) {
   const ui: BrowserBootstrap['ui'] = [];
   const errors: [string, string][] = [];
-  const roots = new Map([[build.root, build.output]]);
+  const builds = new Map([[build.path, build.build]]);
   const settings = new Map<string, BrowserBootstrap['settings'][string]>();
   for (const { id, declaration } of profileEntries(ctx.harnessProfile.settings.plugins)) {
     const entry = ctx.harnessLoader.get(id);
@@ -148,30 +189,16 @@ export function browserPublication(ctx: Context, build: ReturnType<typeof browse
       }
       const browser = record(entry.module.metadata).browser;
       if (browser === undefined) continue;
-      if (typeof browser !== 'string' || !browser) throw new Error('Invalid browser module declaration');
-      const client = resolveModule(
-        browser,
-        entry.module.url ? fileURLToPath(entry.module.url) : entry.options.source,
+      if (!Check(browserDeclaration, browser)) throw new Error('Invalid browser resource declaration');
+      const path = fileURLToPath(
+        resolveModule(
+          browser.manifest,
+          entry.module.url ? fileURLToPath(entry.module.url) : entry.options.source,
+        ),
       );
-      const path = fileURLToPath(client);
-      const info = lstatSync(path);
-      if (
-        !info.isFile() ||
-        info.nlink !== 1 ||
-        relative(path, realpathSync(path)) ||
-        extname(path) !== '.json'
-      )
-        throw new Error('Invalid browser resource declaration');
-      const contribution: unknown = JSON.parse(readFileSync(path, 'utf8'));
-      if (!Check(contributionSchema, contribution)) throw new Error('Invalid browser resource declaration');
-      const root = dirname(path);
-      const output = roots.get(root) ?? publishTree(root);
-      ui.push({
-        id,
-        browser: assetUrl(output, contribution.module, scriptExtensions),
-        styles: contribution.styles.map((style) => assetUrl(output, style, ['.css'])),
-      });
-      roots.set(root, output);
+      const output = builds.get(path) ?? readBuild(path);
+      ui.push({ id, ...output.entry(browser.entry) });
+      builds.set(path, output);
     } catch (error) {
       errors.push([id, error instanceof Error ? error.message : String(error)]);
     }
@@ -179,7 +206,9 @@ export function browserPublication(ctx: Context, build: ReturnType<typeof browse
   const bootstrap: BrowserBootstrap = { ui, settings: Object.fromEntries(settings) };
   if (errors.length) bootstrap.errors = Object.fromEntries(errors);
   const assets = new Map<string, PublishedAsset>();
-  for (const { prefix, files } of roots.values())
+  for (const {
+    output: { prefix, files },
+  } of builds.values())
     for (const [file, asset] of files) assets.set(prefix + file, asset);
   return { bootstrap, assets };
 }

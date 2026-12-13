@@ -88,7 +88,7 @@ export function webServer(ctx: Context, token: () => string, shutdown: () => voi
   const upgrades = ctx.harnessUpgrades;
   const build = browserBuild();
   const importMap = JSON.stringify({ imports: build.imports });
-  const sharedStyles = build.styles.map((url) => '<link rel="stylesheet" href="' + url + '">').join('');
+  const sharedStyles = [...build.styles].map((url) => '<link rel="stylesheet" href="' + url + '">').join('');
   const epoch = randomUUID();
   const { harnessLoader: loader, harnessChanges: changes } = ctx;
   const signal = ctx.fiber.signal;
@@ -178,7 +178,6 @@ export function webServer(ctx: Context, token: () => string, shutdown: () => voi
           const page = template
             .replace('<html lang="en">', '<html lang="en"' + themeAttribute + '>')
             .replace('EDITOR_STYLE_NONCE', nonce)
-            .replace('MINI_HARNESS_BOOT', build.boot)
             .replace('<!-- MINI_HARNESS_SHARED_STYLES -->', sharedStyles)
             .replace(
               '<!-- MINI_HARNESS_IMPORT_MAP -->',
@@ -203,7 +202,7 @@ export function webServer(ctx: Context, token: () => string, shutdown: () => voi
         res.writeHead(200, {
           'Content-Type': mime + '; charset=utf-8',
           'Content-Length': opened.size,
-          'Cache-Control': 'no-cache',
+          'Cache-Control': extension ? 'public, max-age=31536000, immutable' : 'no-cache',
           'X-Content-Type-Options': 'nosniff',
           'Content-Security-Policy': csp,
           'Referrer-Policy': 'no-referrer',

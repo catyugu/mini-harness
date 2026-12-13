@@ -7,8 +7,7 @@
     ".": {
       "browser": "./src/index.ts",
       "default": "./src/index.ts"
-    },
-    "./boot": "./src/browser/boot.ts"
+    }
   },
   "dependencies": {
     "@mini-harness/transport": "workspace:*"

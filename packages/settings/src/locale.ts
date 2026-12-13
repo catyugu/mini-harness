@@ -5,4 +5,9 @@ import { LocaleConfigSchema } from './index.ts';
 export const Config = defineConfig({ ...LocaleConfigSchema, 'x-config-target': 'home' });
 export function apply() {}
 
-export const metadata = { browser: '@catyugu/mini-harness/plugins/locale/client' };
+export const metadata = {
+  browser: {
+    manifest: '@catyugu/mini-harness/web-server/manifest',
+    entry: '@catyugu/mini-harness/plugins/locale/client',
+  },
+};

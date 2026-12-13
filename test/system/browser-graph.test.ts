@@ -25,7 +25,7 @@ test('the composed browser graph serves its runtime dependencies and excludes se
   const sheets = [...html.matchAll(/<link rel="stylesheet" href="([^"]+)"/g)].map((match) => match[1]!);
   const sharedCss = await Promise.all(
     sheets.map(async (path) => {
-      const response = await fetch(base + path);
+      const response = await fetch(new URL(path, base));
       assert.equal(response.status, 200);
       return { url: response.url, css: await response.text() };
     }),
@@ -96,7 +96,9 @@ test('the composed browser graph serves its runtime dependencies and excludes se
     assert.equal((await fetch(base + asset)).status, 404, asset);
   }
 
-  const boot = html.match(/<script type="module" src="([^"]+)"><\/script>/)?.[1];
+  const bootSource = html.match(/<script type="module"[^>]* src="([^"]+)"><\/script>/)?.[1];
+  assert.ok(bootSource);
+  const boot = new URL(bootSource, base).pathname;
   assert.ok(boot);
   const importMap = html.match(/<script type="importmap" nonce="[^"]+">(.*?)<\/script>/)?.[1];
   assert.ok(importMap);
@@ -182,11 +184,11 @@ test('explicit browser module declarations never import browser code in Node and
     mkdirSync(output, { recursive: true });
     writeFileSync(
       join(plugin, 'paired.mjs'),
-      "export const metadata = { browser: 'asset-fixture/client' }; export function apply() {}",
+      "export const metadata = { browser: { manifest: 'asset-fixture/client', entry: 'paired.mjs' } }; export function apply() {}",
     );
     writeFileSync(
       join(plugin, 'standalone.mjs'),
-      "export const metadata = { browser: 'asset-fixture/standalone/client' }; export function apply() {}",
+      "export const metadata = { browser: { manifest: 'asset-fixture/standalone/client', entry: 'standalone.mjs' } }; export function apply() {}",
     );
     writeFileSync(
       join(plugin, 'package.json'),
@@ -208,7 +210,7 @@ test('explicit browser module declarations never import browser code in Node and
     );
     writeFileSync(
       join(plugin, 'server.mjs'),
-      "export const metadata = { browser: 'asset-fixture/invalid/client' }; export function apply() {}",
+      "export const metadata = { browser: { manifest: 'asset-fixture/invalid/client', entry: 'missing.mjs' } }; export function apply() {}",
     );
     writeFileSync(join(plugin, 'unrelated.mjs'), 'export function apply() {}');
     writeFileSync(join(plugin, 'local.json'), JSON.stringify({ private: true }));
@@ -220,10 +222,16 @@ test('explicit browser module declarations never import browser code in Node and
     writeFileSync(join(output, 'palette.css'), 'body { color: red; }');
     writeFileSync(
       join(output, 'paired.json'),
-      JSON.stringify({ module: 'paired.mjs', styles: ['palette.css'] }),
+      JSON.stringify({ 'paired.mjs': { file: 'paired.mjs', isEntry: true, css: ['palette.css'] } }),
     );
-    writeFileSync(join(output, 'standalone.json'), JSON.stringify({ module: 'standalone.mjs', styles: [] }));
-    writeFileSync(join(output, 'invalid.json'), JSON.stringify({ module: 'missing.mjs', styles: [] }));
+    writeFileSync(
+      join(output, 'standalone.json'),
+      JSON.stringify({ 'standalone.mjs': { file: 'standalone.mjs', isEntry: true } }),
+    );
+    writeFileSync(
+      join(output, 'invalid.json'),
+      JSON.stringify({ 'missing.mjs': { file: 'missing.mjs', isEntry: true } }),
+    );
     writeFileSync(join(profile, 'metadata-free.mjs'), 'export function apply() {}');
     const file = join(profile, 'cordis.patch.yml');
     writeFileSync(

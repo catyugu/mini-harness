@@ -1,8 +1,9 @@
-import { build } from 'esbuild';
+import { build, mergeConfig } from 'vite';
+import { browserLibrary } from '@mini-harness/build';
 import { writeClientFixture, installClientFixture } from '../support/plugin-fixture.ts';
 import { expect } from '@playwright/test';
 import { mkdirSync, writeFileSync, cpSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { isAbsolute, join, resolve } from 'node:path';
 import { addWebProfileEntries, browserTest as test, settingsSection, openApp } from '../support/browser.ts';
 
 test('typed Transport communicates without loading the UI graph', async ({ page, launch }) => {
@@ -360,16 +361,18 @@ export function apply(ctx) {
         recursive: true,
       });
       installClientFixture(paths, 'replace-new');
-      await build({
-        entryPoints: [resolve('docs/examples/browser-panel/web.tsx')],
-        outdir: join(paths.plugins, 'browser-panel', 'browser'),
-        bundle: true,
-        format: 'esm',
-        splitting: true,
-        packages: 'external',
-        jsx: 'automatic',
-      });
-      installClientFixture(paths, 'browser-panel', 'plugin.js', ['web.css']);
+      const root = resolve('docs/examples/browser-panel');
+      await build(
+        mergeConfig(
+          browserLibrary({ web: './web.tsx' }, (id) => !id.startsWith('.') && !isAbsolute(id)),
+          {
+            configFile: false,
+            root,
+            build: { outDir: join(paths.plugins, 'browser-panel', 'browser'), emptyOutDir: true },
+          },
+        ),
+      );
+      installClientFixture(paths, 'browser-panel');
       addWebProfileEntries(paths, [
         { insert: [{ id: 'replace-new', name: 'replace-new' }] },
         {

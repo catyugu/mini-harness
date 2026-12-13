@@ -1,4 +1,5 @@
-import { build } from 'esbuild';
+import { build, mergeConfig } from 'vite';
+import { browserLibrary } from '@mini-harness/build';
 import { expectPresent } from '../support/required.ts';
 import { expect, type Page } from '@playwright/test';
 import type { ReactNode } from 'react';
@@ -9,19 +10,25 @@ import { addWebProfileEntries, browserTest as test, openApp } from '../support/b
 import { writeClientFixture, installClientFixture, writePlugin } from '../support/plugin-fixture.ts';
 
 async function serveRendererFixture(page: Page, origin: string) {
-  const { outputFiles } = await build({
-    entryPoints: ['packages/client/ui-renderer/src/browser/slot.tsx'],
-    bundle: true,
-    format: 'esm',
-    platform: 'browser',
-    packages: 'external',
-    write: false,
-  });
+  const output = await build(
+    mergeConfig(
+      browserLibrary({ slot: './packages/client/ui-renderer/src/browser/slot.tsx' }, [
+        'react',
+        'react/jsx-runtime',
+        'react-dom',
+        'react-dom/client',
+      ]),
+      { configFile: false, build: { write: false, manifest: false } },
+    ),
+  );
+  if (!('output' in output)) throw new Error('Expected renderer fixture output');
+  const renderer = output.output.find((chunk) => chunk.type === 'chunk' && chunk.isEntry);
+  if (!renderer || renderer.type !== 'chunk') throw new Error('Missing renderer fixture');
   const route = origin + '/renderer-fixture.js';
   await page.route(route, (request) =>
     request.fulfill({
       contentType: 'text/javascript',
-      body: expectPresent(outputFiles[0], 'renderer fixture').text,
+      body: renderer.code,
     }),
   );
   return route;

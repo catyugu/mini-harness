@@ -1,7 +1,7 @@
 import { copyFileSync, cpSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { resolveImports } from './resolve-imports.ts';
-import { buildBrowser } from './build-browser.ts';
+import { buildWeb } from './build-web.ts';
 import { installedAddress, workspacePackages } from './workspace.ts';
 
 const workspace = workspacePackages();
@@ -10,7 +10,7 @@ resolveImports(workspace);
 const { name, version, description, license, type, engines, dependencies, repository, keywords } = JSON.parse(
   readFileSync('package.json', 'utf8'),
 );
-const browser = await buildBrowser(workspace, name);
+const browser = await buildWeb(workspace, name);
 for (const { directory } of workspace.values()) {
   const locale = join(directory, 'locale');
   if (existsSync(locale)) cpSync(locale, join('dist', locale), { recursive: true });
@@ -25,6 +25,8 @@ for (const { directory } of workspace.values()) {
 const exports: Record<string, string | { types: string; browser?: string; default?: string }> = {
   './package.json': './package.json',
   './profiles/*': './profiles/*',
+  './web-server/shell': './' + browser.shell,
+  './web-server/manifest': './' + browser.manifest,
 };
 function publish(specifier: string, directory: string, target: string) {
   if (Object.hasOwn(exports, specifier)) throw new Error('Duplicate installed export: ' + specifier);
@@ -35,16 +37,11 @@ function publish(specifier: string, directory: string, target: string) {
     exports[specifier] = output;
     return;
   }
-  const client = browser.clients.get(specifier);
-  if (client) {
-    exports[specifier] = './' + client;
-    return;
-  }
   const types = './types/' + path.replace(/\.js$/, '.d.ts');
-  const url = browser.imports[name + specifier.slice(1)];
+  const url = browser.imports.get(name + specifier.slice(1));
   exports[specifier] = {
     types,
-    ...(url === undefined ? {} : { browser: './' + browser.root + '/' + url }),
+    ...(url === undefined ? {} : { browser: './' + url }),
     default: output,
   };
 }
@@ -83,6 +80,8 @@ const manifest = {
   bin: { 'mini-harness': './bin/mini-harness.js' },
   files: [
     'bin/',
+    'apps/web/shell/',
+    'apps/web/libraries/',
     'browser-licenses/',
     'packages/',
     'profiles/',

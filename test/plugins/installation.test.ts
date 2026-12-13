@@ -151,7 +151,7 @@ test(
     const id = 'npm-plugin';
     const files = {
       'server/entry.mjs': `
-export const metadata = { browser: '${name}/client' };
+export const metadata = { browser: { manifest: '${name}/client', entry: 'main.js' } };
 export const inject = ["harnessRoutes"];
 import { defineConfig } from '@catyugu/mini-harness/platform/config';
 export const Config = defineConfig({ type: 'object', properties: { greeting: { type: 'string', 'x-public': true, 'x-editable': true } } });
@@ -159,7 +159,7 @@ import { label } from 'mini-setup-helper';
 export const apply = (ctx) => { ctx.harnessRoutes.raw('GET', '/api/extensions/npm-plugin/label', () => label); };
 `,
       'server/standalone.mjs': `
-export const metadata = { browser: '${name}/standalone/client' };
+export const metadata = { browser: { manifest: '${name}/standalone/client', entry: 'main.js' } };
 import { defineConfig } from '@catyugu/mini-harness/platform/config';
 export const Config = defineConfig({ type: 'object', properties: { label: { type: 'string', 'x-public': true, 'x-editable': true } } });
 export function apply() {}
@@ -172,7 +172,9 @@ export function apply() {}
       }),
       'web-output/main.js': "export const inject = ['miniPages']; export function apply() {}",
       'web-output/palette.css': '.panel { color: inherit; }',
-      'web-output/main.json': JSON.stringify({ module: 'main.js', styles: ['palette.css'] }),
+      'web-output/main.json': JSON.stringify({
+        'main.js': { file: 'main.js', isEntry: true, css: ['palette.css'] },
+      }),
       'private.js': 'export const privateValue = "not published";',
       'web-output/chunks/feature.mjs': 'export const feature = true;',
     };

@@ -54,7 +54,6 @@
     "@mini-harness/transport": "workspace:*",
     "@playwright/test": "1.56.0",
     "@types/node": "^22.15.0",
-    "esbuild": "0.25.12",
     "katex": "0.19.1",
     "marked": "18.2.1",
     "prettier": "3.6.2",

@@ -206,4 +206,9 @@ export default {
   apply: setup,
 } satisfies Plugin.Object;
 
-export const metadata = { browser: '@catyugu/mini-harness/plugins/approval/client' };
+export const metadata = {
+  browser: {
+    manifest: '@catyugu/mini-harness/web-server/manifest',
+    entry: '@catyugu/mini-harness/plugins/approval/client',
+  },
+};

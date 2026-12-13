@@ -12,4 +12,9 @@ export function apply(ctx: Context) {
   });
 }
 
-export const metadata = { browser: '@catyugu/mini-harness/plugins/conversation-sending-mode/client' };
+export const metadata = {
+  browser: {
+    manifest: '@catyugu/mini-harness/web-server/manifest',
+    entry: '@catyugu/mini-harness/plugins/conversation-sending-mode/client',
+  },
+};

@@ -5,7 +5,6 @@ import type {
   BrowserEntry,
   PublicPluginConfig,
 } from '@mini-harness/transport/client-bootstrap';
-import type {} from './config.ts';
 
 function entry({ id, browser, styles }: BrowserEntry): EntryOptions {
   return { id, name: browser, resources: styles };

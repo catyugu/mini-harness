@@ -1,7 +1,10 @@
 import { workspaceEndpoints } from '@mini-harness/workspaces';
 
 export const metadata = {
-  browser: '@catyugu/mini-harness/plugins/ui-workspaces/client',
+  browser: {
+    manifest: '@catyugu/mini-harness/web-server/manifest',
+    entry: '@catyugu/mini-harness/plugins/ui-workspaces/client',
+  },
   clientEndpoints: Object.values(workspaceEndpoints),
 };
 

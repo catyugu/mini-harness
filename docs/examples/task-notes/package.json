@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "tsc -p tsconfig.json && esbuild web.tsx --bundle --format=esm --platform=browser --outdir=browser --packages=external --jsx=automatic"
+    "build": "tsc -p tsconfig.json && vite build"
   },
   "peerDependencies": {
     "@catyugu/mini-harness": "^0.1.0-alpha.1"
@@ -12,11 +12,11 @@
   "devDependencies": {
     "@types/node": "^22.15.0",
     "typescript": "~5.9.3",
-    "esbuild": "0.25.12"
+    "vite": "7.3.8"
   },
   "exports": {
     ".": "./plugin.js",
-    "./client": "./browser/web.json",
+    "./client": "./browser/manifest.json",
     "./locale/en.json": "./locale/en.json"
   },
   "files": [

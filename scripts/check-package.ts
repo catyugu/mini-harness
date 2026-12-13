@@ -1,4 +1,3 @@
-import type { Manifest } from 'vite';
 import { scopeComposition } from '../test/support/profile.ts';
 import assert from 'node:assert/strict';
 import ts from 'typescript';
@@ -49,23 +48,6 @@ async function bundleClient(directory: string, entryPoints: string[]) {
     'export default { ...config, build: { ...config.build, outDir: "browser" } };\n';
   await writeFile(join(directory, 'vite.config.mjs'), config);
   await execFile(process.execPath, [resolve('node_modules/vite/bin/vite.js'), 'build'], { cwd: directory });
-  const output = join(directory, 'browser');
-  const manifest: Manifest = JSON.parse(await readFile(join(output, 'manifest.json'), 'utf8'));
-  const entry = manifest['web.tsx'];
-  if (!entry?.isEntry) throw new Error('Missing Vite entry');
-  const styles = new Set<string>();
-  const visited = new Set<string>();
-  function collect(key: string) {
-    if (visited.has(key)) return;
-    visited.add(key);
-    const chunk = manifest[key];
-    if (!chunk) throw new Error('Missing Vite chunk: ' + key);
-    for (const style of chunk.css ?? []) styles.add(style);
-    for (const dependency of chunk.imports ?? []) collect(dependency);
-  }
-  collect('web.tsx');
-  // The installed host is still the pre-migration baseline during this proof.
-  await writeFile(join(output, 'web.json'), JSON.stringify({ module: entry.file, styles: [...styles] }));
 }
 
 async function availablePort() {
@@ -124,7 +106,7 @@ async function checkPackage() {
       'profiles/headless.patch.yml',
       'profiles/defaults/web.yml',
       'profiles/defaults/headless.yml',
-      'packages/web/web-server/bundles/browser-assets.json',
+      'apps/web/libraries/manifest.json',
       'browser-licenses/react.LICENSE',
       'browser-licenses/react-dom.LICENSE',
       'browser-licenses/scheduler.LICENSE',
@@ -166,9 +148,7 @@ async function checkPackage() {
       ),
       'Published package must exclude private manifests and test artifacts',
     );
-    const publicFiles = files.filter(({ path }) =>
-      /^packages\/web\/web-server\/(?:public|bundles)\//.test(path),
-    );
+    const publicFiles = files.filter(({ path }) => /^apps\/web\/(?:shell|libraries)\//.test(path));
     assert.ok(publicFiles.length);
     assert.ok(publicFiles.every(({ path }) => !/\.(?:ts|tsx|map)$/.test(path)));
     await mkdir(installed);
@@ -418,9 +398,9 @@ async function checkPackage() {
       const directory = join(examples, id);
       let exports: string | Record<string, string> = './plugin.js';
       if (id === 'model-provider') exports = { '.': './plugin.js', './transport': './transport.js' };
-      else if (id === 'workbench') exports = { '.': './plugin.js', './client': './browser/web.json' };
+      else if (id === 'workbench') exports = { '.': './plugin.js', './client': './browser/manifest.json' };
       else if (id === 'browser-panel' || id === 'conversation-policy')
-        exports = { '.': './plugin.js', './client': './browser/web.json' };
+        exports = { '.': './plugin.js', './client': './browser/manifest.json' };
       await writeFile(
         join(directory, 'package.json'),
         JSON.stringify({

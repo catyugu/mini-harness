@@ -35,7 +35,8 @@
     "packages/**/*.tsx",
     "test/**/*.ts",
     "test/**/*.tsx",
-    "scripts/**/*.ts"
+    "scripts/**/*.ts",
+    "apps/**/*.ts"
   ],
   "exclude": ["dist", "node_modules"]
 }

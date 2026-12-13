@@ -6,4 +6,9 @@ export default {
   apply: setupAdministration,
 } satisfies Plugin.Object;
 
-export const metadata = { browser: '@catyugu/mini-harness/plugins/ui-models/client' };
+export const metadata = {
+  browser: {
+    manifest: '@catyugu/mini-harness/web-server/manifest',
+    entry: '@catyugu/mini-harness/plugins/ui-models/client',
+  },
+};

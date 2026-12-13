@@ -26,15 +26,18 @@ export function installClientFixture(
   if (!readFileSync(join(folder, host), 'utf8').includes('export const metadata'))
     appendFileSync(
       join(folder, host),
-      `\nexport const metadata = { browser: ${JSON.stringify(name + '/client')} };\n`,
+      `\nexport const metadata = { browser: ${JSON.stringify({ manifest: name + '/client', entry: 'web.js' })} };\n`,
     );
-  writeFileSync(join(folder, 'browser', 'web.json'), JSON.stringify({ module: 'web.js', styles }));
+  const manifest = join(folder, 'browser', 'manifest.json');
+  if (!existsSync(manifest)) {
+    writeFileSync(manifest, JSON.stringify({ 'web.js': { file: 'web.js', isEntry: true, css: styles } }));
+  }
   writeFileSync(
     join(folder, 'package.json'),
     JSON.stringify({
       name,
       type: 'module',
-      exports: { '.': './' + host, './client': './browser/web.json' },
+      exports: { '.': './' + host, './client': './browser/manifest.json' },
     }),
   );
   const target = join(paths.home, 'profiles', 'web', 'node_modules', name);

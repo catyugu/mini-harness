@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Context, Service } from '@catyugu/mini-harness/cordis';
-import { browserModules } from '../src/browser/modules.ts';
-import { BrowserProjections } from '../src/browser/projections.ts';
-import { RemoteStore } from '../src/browser/remote-store.ts';
+import { browserModules } from '../src/modules.ts';
+import { BrowserProjections } from '../src/projections.ts';
+import { RemoteStore } from '@mini-harness/ui-runtime';
 
 test('browser invalidations reach only registered feature owners and dispose independently', async () => {
   const ctx = new Context();

@@ -7,15 +7,24 @@ export function browserLibrary(
   return {
     base: './',
     publicDir: false,
+    define: { 'process.env.NODE_ENV': JSON.stringify('production') },
     esbuild: { jsx: 'automatic' },
     build: {
       target: 'es2022',
       manifest: 'manifest.json',
       cssCodeSplit: true,
-      lib: { entry, formats: ['es'] },
+      modulePreload: false,
+      assetsInlineLimit: 0,
       rollupOptions: {
+        input: entry,
+        preserveEntrySignatures: 'strict',
         external,
-        output: { entryFileNames: '[name]-[hash].js', chunkFileNames: 'chunk-[hash].js' },
+        output: {
+          entryFileNames: ({ name }) => name.replaceAll('@', '') + '-[hash].js',
+          chunkFileNames: 'chunk-[hash].js',
+          assetFileNames: ({ names }) =>
+            'assets/' + names[0]?.replaceAll('@', '').replace(/\.[^./]+$/, '') + '-[hash][extname]',
+        },
       },
     },
   };
