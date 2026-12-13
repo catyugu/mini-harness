@@ -249,10 +249,21 @@ async function main() {
     const deadline = Date.now() + 10000;
     do {
       await sleep(100);
-      if ((await requestInstance(paths.home, 'status'))?.pid !== status.pid) {
-        console.log('mini-harness stopped');
-        return;
+      const current = await requestInstance(paths.home, 'status');
+      if (current?.pid === status.pid) continue;
+      if (!current) {
+        // The control credential is removed before the instance releases its lock.
+        // Confirm release rather than reporting a successful stop during that interval.
+        try {
+          const unlock = await lockInstance(paths.home);
+          await unlock();
+        } catch (error) {
+          if ((error as NodeJS.ErrnoException).code === 'EADDRINUSE') continue;
+          throw error;
+        }
       }
+      console.log('mini-harness stopped');
+      return;
     } while (Date.now() < deadline);
     throw new Error('mini-harness is still shutting down');
   }
