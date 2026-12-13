@@ -1,5 +1,16 @@
 import { spawn } from 'node:child_process';
-import { accessSync, constants, existsSync, mkdirSync, readFileSync, rmSync, lstatSync, realpathSync, symlinkSync, unlinkSync } from 'node:fs';
+import {
+  accessSync,
+  constants,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  lstatSync,
+  realpathSync,
+  symlinkSync,
+  unlinkSync,
+} from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
@@ -129,7 +140,11 @@ export function runPackageManager(directory: string, args: readonly string[]) {
   return new Promise<void>((resolve, reject) => {
     const child = spawn(process.execPath, [npmCli(), ...args], {
       cwd: directory,
-      env: { ...process.env, npm_config_install_links: 'false', npm_config_ignore_scripts: process.env.npm_config_ignore_scripts ?? 'true' },
+      env: {
+        ...process.env,
+        npm_config_install_links: 'false',
+        npm_config_ignore_scripts: process.env.npm_config_ignore_scripts ?? 'true',
+      },
       stdio: 'inherit',
       windowsHide: true,
     });

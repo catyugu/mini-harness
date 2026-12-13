@@ -18,9 +18,13 @@ export function resolveModule(name: string, source?: string, fallback?: string):
     return import.meta.resolve(specifier);
   } catch (error) {
     if (
-      !fallback || fallback === source || name.startsWith('.') || isAbsolute(name) ||
+      !fallback ||
+      fallback === source ||
+      name.startsWith('.') ||
+      isAbsolute(name) ||
       (error as NodeJS.ErrnoException).code !== 'ERR_MODULE_NOT_FOUND'
-    ) throw error;
+    )
+      throw error;
   } finally {
     hook.deregister();
   }
