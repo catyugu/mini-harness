@@ -25,7 +25,8 @@ const pluginName = '@catyugu/mini-harness/models/pi';
 function rawProviders(raw: unknown, editable = true) {
   const config = record(raw);
   if (!config || isJsExpr(raw) || isJsExpr(config.providers)) {
-    if (editable) throw new DomainError('conflict', 'Edit the Pi configuration expression in its source file');
+    if (editable)
+      throw new DomainError('conflict', 'Edit the Pi configuration expression in its source file');
     return {};
   }
   return record(config.providers) ?? {};

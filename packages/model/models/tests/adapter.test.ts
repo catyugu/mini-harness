@@ -444,7 +444,9 @@ test('updating one Pi connection withdraws only its selected generation', { time
   const bindingB = store.resolve(modelB)!;
   const request = {
     systemPrompt: '',
-    messages: [{ role: 'user' as const, content: [{ type: 'text' as const, text: 'Wait' }], timestamp: Date.now() }],
+    messages: [
+      { role: 'user' as const, content: [{ type: 'text' as const, text: 'Wait' }], timestamp: Date.now() },
+    ],
     signal: t.signal,
   };
   const cancelled = assert.rejects(bindingA.stream({ ...request, model: modelA }, () => {}));

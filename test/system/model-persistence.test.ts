@@ -212,7 +212,10 @@ test('Pi provider edits retain private source expressions and persist the ordere
     }),
     store.saveProvider({
       id: 'openai',
-      version: expectPresent(store.providers().find(({ id }) => id === 'openai'), 'OpenAI').version,
+      version: expectPresent(
+        store.providers().find(({ id }) => id === 'openai'),
+        'OpenAI',
+      ).version,
       key: 'test-credential',
     }),
   ]);

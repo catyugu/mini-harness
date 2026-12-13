@@ -39,7 +39,9 @@ export class Provider implements ModelSource {
         );
       } catch (error) {
         this.configured = false;
-        this.report(new Error('Could not determine authentication status for ' + this.catalog.id, { cause: error }));
+        this.report(
+          new Error('Could not determine authentication status for ' + this.catalog.id, { cause: error }),
+        );
       }
       this.changed();
       return;
