@@ -103,7 +103,7 @@ test('the composer and approval swap the stop control by input state', async ({ 
     reply: async ({ messages }) => {
       const last = messages.at(-1);
       if (last?.content === 'Request approval' && last.role === 'user')
-        return { tool: 'terminal_open', args: {} };
+        return { tool: 'terminal_open', args: {}, text: 'Preparing the terminal.' };
       if (last?.role === 'tool') return 'After approval';
       await waiting;
       return 'Waited';
@@ -114,6 +114,8 @@ test('the composer and approval swap the stop control by input state', async ({ 
   const send = page.getByRole('button', { name: 'Send', exact: true });
   const approvalStop = page.locator('#composerHeader > [data-approval-stop]');
   const composerStop = page.locator('#stop');
+  const turns = page.locator('[data-message-row=assistant]');
+  const actions = (turn: ReturnType<typeof turns.last>) => turn.getByRole('group', { name: 'Message actions' });
 
   await prompt.fill('Wait for release');
   await send.click();
@@ -123,12 +125,15 @@ test('the composer and approval swap the stop control by input state', async ({ 
   await expect(approvalStop).toHaveCount(0);
   release();
   await expect(page.locator('[data-message-role=assistant]').last()).toHaveText('Waited');
+  await expect(actions(turns.last())).toHaveCount(1);
 
   await prompt.fill('Request approval');
   await send.click();
   await expect(page.getByRole('button', { name: 'Deny', exact: true })).toBeVisible();
   await expect(composerStop).toBeVisible();
   await expect(approvalStop).toHaveCount(0);
+  await expect(actions(turns.last())).toHaveCount(0);
+  await expect(actions(turns.first())).toHaveCount(1);
   await page.getByRole('button', { name: 'Deny', exact: true }).click();
   await expect(page.locator('[data-message-role=assistant]').last()).toHaveText('After approval');
 
@@ -141,6 +146,10 @@ test('the composer and approval swap the stop control by input state', async ({ 
   await approvalStop.getByRole('button', { name: 'Stop' }).click();
   await expect(page.locator('[data-approval]')).toHaveCount(0);
   await expect(composerStop).toHaveCount(0);
+  await expect(page.getByLabel('Latest run')).toHaveAttribute('data-state', 'cancelled');
+  await expect(turns.last()).toContainText('Preparing the terminal.');
+  await expect(actions(turns.last())).toHaveCount(1);
+  await expect(turns.last().getByRole('button', { name: 'Copy message', exact: true })).toHaveCount(0);
 });
 
 test('single answers and skips advance through questions without submitting', async ({ page, launch }) => {

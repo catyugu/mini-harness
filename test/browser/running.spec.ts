@@ -353,6 +353,8 @@ test('the composer can queue, stop and interrupt responses without mixing their 
     await page.getByRole('button', { name: 'Send', exact: true }).click();
     const stopped = page.getByRole('heading', { name: 'Stoppable response' });
     await expect(stopped).toBeVisible();
+    const stoppedTurn = page.locator('[data-message-row=assistant]').filter({ has: stopped });
+    await expect(stoppedTurn.getByRole('group', { name: 'Message actions' })).toHaveCount(0);
     await expect(answers.locator('.katex')).toHaveCount(0);
     const stopRoute = '**/api/sessions/*/tasks/*/cancel';
     await page.route(stopRoute, async (route) => {
@@ -386,6 +388,7 @@ test('the composer can queue, stop and interrupt responses without mixing their 
     await expect(send).toBeEnabled();
     await expect(answers.locator('.katex')).toHaveCount(1);
     await expect(stopped).toHaveCount(1);
+    await expect(stoppedTurn.getByRole('button', { name: 'Copy message', exact: true })).toBeVisible();
     finish();
     await page.getByRole('button', { name: 'Send', exact: true }).click();
     const interrupted = page.getByRole('heading', { name: 'Interrupted response' });
@@ -397,6 +400,7 @@ test('the composer can queue, stop and interrupt responses without mixing their 
     await expect(answers).toHaveCount(5);
     await expect(answers.last()).toHaveText('New reply after interruption');
     await expect(interrupted).toHaveCount(1);
+    await expect(page.locator('[data-message-row=assistant]').filter({ has: interrupted }).getByRole('group', { name: 'Message actions' })).toHaveCount(1);
     await expect(stopped).toHaveCount(1);
   } finally {
     discardRequest.resolve();

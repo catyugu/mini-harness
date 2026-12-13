@@ -22,7 +22,23 @@ type AssistantMessage = Extract<ViewMessage, { role: 'assistant' }>;
 export function finalAnswerText(messages: readonly AssistantMessage[]) {
   const last = messages.at(-1);
   if (!last || last.content.some((part) => part.type === 'toolCall')) return '';
-  return last.content.flatMap((part) => (part.type === 'text' && part.text ? [part.text] : [])).join('\n\n');
+  return textParts(last).map(({ text }) => text).join('\n\n');
+}
+
+function textParts(entry: AssistantMessage) {
+  const parts: Extract<TurnPart, { type: 'text' }>[] = [];
+  let adjacent = false;
+  for (const [index, block] of entry.content.entries()) {
+    if (block.type !== 'text' || !block.text) {
+      adjacent = false;
+      continue;
+    }
+    const previous = parts.at(-1);
+    if (adjacent && previous) previous.text += block.text;
+    else parts.push({ type: 'text', id: entry.id + ':' + index, text: block.text });
+    adjacent = true;
+  }
+  return parts;
 }
 
 interface Turn {
@@ -125,19 +141,13 @@ export function createTimeline(
       } else {
         const current = response(prefix, entry.runId);
         current.messages = current.messages ? appendMessage(current.messages, entry) : [entry];
-        let adjacent = true;
-        for (const [index, block] of entry.content.entries()) {
-          if (block.type === 'text' && block.text) {
-            const previous = current.reply.at(-1);
-            if (adjacent && previous?.type === 'text')
-              current.reply[current.reply.length - 1] = {
-                ...previous,
-                text: previous.text + (index === 0 ? '\n\n' : '') + block.text,
-              };
-            else current.reply.push({ type: 'text', id: entry.id + ':' + index, text: block.text });
-            adjacent = true;
-          } else adjacent = false;
-        }
+        const parts = textParts(entry);
+        const first = parts[0];
+        const previous = current.reply.at(-1);
+        if (first && first.id === entry.id + ':0' && previous?.type === 'text') {
+          current.reply[current.reply.length - 1] = { ...previous, text: previous.text + '\n\n' + first.text };
+          current.reply.push(...parts.slice(1));
+        } else current.reply.push(...parts);
         if (entry.content.some((part) => part.type === 'toolCall')) {
           current.execution.push(...current.reply);
           current.reply = [];
