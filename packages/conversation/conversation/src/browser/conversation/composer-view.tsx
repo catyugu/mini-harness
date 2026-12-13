@@ -10,7 +10,6 @@ import type {
 } from '@mini-harness/ui-slots';
 import type { Context } from '@mini-harness/cordis';
 import { createComposer, emptySuggestions, type Suggestions } from './composer.ts';
-import { isRunning } from '../../shared/stream.ts';
 import { decodedSize } from '@mini-harness/input';
 import type { PreviewResource } from '@mini-harness/file-preview';
 import type { DraftAttachment } from '../client.ts';
@@ -210,7 +209,8 @@ export function Composer({
   const { attachments, revision } = draft;
   useSelection((value) => value);
   const run = useSession((value) => value);
-  const showStop = isRunning(run?.data?.run) && !draft.hasInput;
+  const task = run?.data?.summary.task;
+  const showStop = Boolean(task) && !draft.hasInput;
   const disabled =
     !draft.hasInput ||
     draft.loading ||
@@ -341,7 +341,7 @@ export function Composer({
               icon="stop"
               label={t('stopResponse')}
               variant="primary"
-              disabled={run?.operation === 'cancel'}
+              disabled={run?.operation === 'cancel' || task?.cancellationRequested}
               onClick={() => {
                 if (!signal.aborted) cancelRun(signal);
               }}
