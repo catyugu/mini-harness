@@ -173,15 +173,24 @@ test('native remote dependency waits for exact compatibility and retires replace
   const ctx = new Context();
   const modules = browserModules(ctx);
   const read = endpoint({
-    method: 'GET', path: '/api/fixture', input: Type.Object({}), output: Type.String(),
+    method: 'GET',
+    path: '/api/fixture',
+    input: Type.Object({}),
+    output: Type.String(),
   });
   const write = endpoint({
-    method: 'POST', path: '/api/fixture', input: Type.Object({ value: Type.String() }), output: Type.String(),
+    method: 'POST',
+    path: '/api/fixture',
+    input: Type.Object({ value: Type.String() }),
+    output: Type.String(),
   });
   const contract = defineRemoteService('fixture/project:1', { read, write });
   const reordered = defineRemoteService('fixture/project:1', { write, read });
   const partial = defineRemoteService('fixture/project:1', { read });
-  const incompatible = defineRemoteService('fixture/project:1', { read, write: { ...write, output: Type.Number() } });
+  const incompatible = defineRemoteService('fixture/project:1', {
+    read,
+    write: { ...write, output: Type.Number() },
+  });
   assert.equal(contract.key, reordered.key);
   assert.notEqual(contract.key, partial.key);
   assert.notEqual(contract.key, incompatible.key);
@@ -194,7 +203,10 @@ test('native remote dependency waits for exact compatibility and retires replace
     `);
   const snapshot = { ui: [{ id: 'fixture', browser, styles: [] }], settings: {} };
   for (const wrong of [partial, incompatible]) {
-    assert.equal((await modules.sync({ ...snapshot, services: [{ key: wrong.key, provider: 'wrong' }] })).size, 0);
+    assert.equal(
+      (await modules.sync({ ...snapshot, services: [{ key: wrong.key, provider: 'wrong' }] })).size,
+      0,
+    );
     assert.equal(ctx.get('fixture'), undefined);
   }
   const ready = { ...snapshot, services: [{ key: contract.key, provider: 'first' }] };
