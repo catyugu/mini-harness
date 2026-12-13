@@ -180,8 +180,14 @@ test('explicit browser module declarations never import browser code in Node and
     const plugin = join(profile, 'node_modules', 'asset-fixture');
     const output = join(plugin, 'browser');
     mkdirSync(output, { recursive: true });
-    writeFileSync(join(plugin, 'paired.mjs'), "export const metadata = { browser: 'asset-fixture/client' }; export function apply() {}");
-    writeFileSync(join(plugin, 'standalone.mjs'), "export const metadata = { browser: 'asset-fixture/standalone/client' }; export function apply() {}");
+    writeFileSync(
+      join(plugin, 'paired.mjs'),
+      "export const metadata = { browser: 'asset-fixture/client' }; export function apply() {}",
+    );
+    writeFileSync(
+      join(plugin, 'standalone.mjs'),
+      "export const metadata = { browser: 'asset-fixture/standalone/client' }; export function apply() {}",
+    );
     writeFileSync(
       join(plugin, 'package.json'),
       JSON.stringify({
@@ -200,7 +206,10 @@ test('explicit browser module declarations never import browser code in Node and
         },
       }),
     );
-    writeFileSync(join(plugin, 'server.mjs'), "export const metadata = { browser: 'asset-fixture/invalid/client' }; export function apply() {}");
+    writeFileSync(
+      join(plugin, 'server.mjs'),
+      "export const metadata = { browser: 'asset-fixture/invalid/client' }; export function apply() {}",
+    );
     writeFileSync(join(plugin, 'unrelated.mjs'), 'export function apply() {}');
     writeFileSync(join(plugin, 'local.json'), JSON.stringify({ private: true }));
     writeFileSync(join(output, 'paired.mjs'), 'export function apply() {}');

@@ -135,7 +135,10 @@ export function browserPublication(ctx: Context, { entries }: ReturnType<typeof 
       const browser = record(entry.module.metadata).browser;
       if (browser === undefined) continue;
       if (typeof browser !== 'string' || !browser) throw new Error('Invalid browser module declaration');
-      const client = resolveModule(browser, entry.module.url ? fileURLToPath(entry.module.url) : entry.options.source);
+      const client = resolveModule(
+        browser,
+        entry.module.url ? fileURLToPath(entry.module.url) : entry.options.source,
+      );
       const path = fileURLToPath(client);
       const built = relative(distribution, path).split(sep).join('/');
       if (Object.hasOwn(entries, built)) {
