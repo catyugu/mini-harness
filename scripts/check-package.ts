@@ -439,6 +439,97 @@ async function checkPackage() {
       'Installed headless smoke test',
     );
     assert.match(headless.stdout, /Mock response/);
+
+    // An independently packaged non-Web application and a separate contribution
+    // replace the shipped one-shot runner without a new launcher or Loader branch.
+    const terminalApp = join(installed, 'terminal-fixture');
+    const terminalName = 'mini-harness-terminal-fixture';
+    await mkdir(terminalApp);
+    await writeFile(
+      join(terminalApp, 'package.json'),
+      JSON.stringify({
+        name: terminalName,
+        version: '1.0.0',
+        type: 'module',
+        exports: { '.': './lib/app.js', './formatter': './lib/formatter.js' },
+        peerDependencies: { [name]: '^' + manifest.version },
+      }),
+    );
+    await writeFile(
+      join(terminalApp, 'app.mjs'),
+      `import { parseArgs } from 'node:util';
+import { Context } from '@catyugu/mini-harness/cordis';
+export const inject = ['harnessLaunch', 'harnessSessions', 'harnessConversation', 'fixtureFormatter'];
+export function apply(ctx) {
+  if (!(ctx instanceof Context)) throw new Error('Different Cordis runtime');
+  if (ctx.get('harnessWeb')) throw new Error('Unexpected Web composition');
+  ctx.on('harness/open', async () => {
+    const { values } = parseArgs({ args: [...ctx.harnessLaunch.args],
+      options: { input: { type: 'string' }, version: { type: 'boolean' } } });
+    if (!values.input || !values.version) throw new Error('Application arguments were not preserved');
+    const { id } = await ctx.harnessSessions.create();
+    const execution = ctx.harnessConversation;
+    execution.send(id, { message: values.input, model: { provider: 'local-mock', id: 'mock-model' } });
+    const task = execution.currentRun(id);
+    if (!task) throw new Error('Missing Run');
+    await task.result;
+    const answer = execution.result(id, task.id)?.answer;
+    if (answer === undefined) throw new Error('Missing answer');
+    console.log(ctx.fixtureFormatter(answer));
+    ctx.harnessLaunch.shutdown();
+  });
+}`
+    );
+    await writeFile(
+      join(terminalApp, 'formatter.mjs'),
+      `export const provide = ['fixtureFormatter'];
+export function apply(ctx, config) {
+  ctx.provide('fixtureFormatter', answer => config.prefix + answer);
+}`
+    );
+    await build({
+      absWorkingDir: terminalApp,
+      entryPoints: ['app.mjs', 'formatter.mjs'],
+      outdir: 'lib',
+      format: 'esm',
+      platform: 'node',
+    });
+    const terminalPack = parseNpmPackResult(
+      (await npm(['pack', '--json', '--pack-destination', work], { cwd: terminalApp })).stdout,
+    );
+    await cliWithHome(headlessHome, 'terminal-fixture', '--from-default-profile', 'headless', '--dump-config');
+    await cliWithHome(
+      headlessHome,
+      'plugin',
+      '--profile',
+      'terminal-fixture',
+      'add',
+      join(work, terminalPack.filename),
+      '--legacy-peer-deps',
+      '--no-audit',
+      '--no-fund',
+    );
+    await writeFile(
+      join(headlessHome, 'profiles', 'terminal-fixture', 'cordis.patch.yml'),
+      stringify([
+        { id: 'headless', name: terminalName },
+        { insert: [{ id: 'formatter', name: terminalName + '/formatter', config: { prefix: 'External: ' } }] },
+      ]),
+    );
+    const terminal = await cliWithHome(
+      headlessHome,
+      'terminal-fixture',
+      '--patch',
+      headlessPatch,
+      '--cwd',
+      paths.cwd,
+      '--input',
+      'Installed independent application',
+      '--version',
+    );
+    assert.equal(terminal.stdout, 'External: Mock response\n');
+    await assert.rejects(access(join(headlessHome, 'instance-credential.json')), { code: 'ENOENT' });
+
     const pluginPack = parseNpmPackResult(
       (await npm(['pack', '--json', '--pack-destination', work], { cwd: plugin })).stdout,
     );
