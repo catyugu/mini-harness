@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parse } from 'yaml';
+import { getSupportedThinkingLevels } from '@earendil-works/pi-ai';
+import { builtinModels } from '@earendil-works/pi-ai/providers/all';
 import { PiModels } from '../src/server/pi-adapter.ts';
 import { PiCredentials } from '../src/server/credentials.ts';
 import { Provider } from '../src/server/provider.ts';
@@ -27,6 +29,7 @@ async function fixtureModels(paths: Paths) {
   const administration = ctx.harnessProviderAdministration;
   return {
     close: () => runtime.stop(),
+    togglePi: (disabled: boolean) => runtime.configuration.update([{ id: 'pi', disabled }]),
     list: () => ctx.harnessModels.list(),
     resolve: (choice: ModelChoice) => ctx.harnessModels.resolve(choice),
     available: () => ctx.harnessModels.available(),
@@ -138,6 +141,19 @@ test('model adapter streams native messages, tool calls and metadata through the
   const capabilities = adapter.resolve(choice)?.capabilities;
   assert.ok(capabilities);
   assert.equal(capabilities.contextWindow, 32768);
+  const builtin = builtinModels();
+  assert.deepEqual(
+    new Set(adapter.providers().filter(({ custom }) => !custom).map(({ id }) => id)),
+    new Set(builtin.getProviders().map(({ id }) => id)),
+  );
+  const expected = builtin.getModels();
+  assert.equal(adapter.list().filter(({ provider }) => provider !== 'local-mock').length, expected.length);
+  const requiredThinking = expected.find((model) => !getSupportedThinkingLevels(model).includes('off'));
+  assert.ok(requiredThinking, 'Pi has a chat model that cannot disable reasoning');
+  assert.deepEqual(
+    adapter.resolve({ provider: requiredThinking.provider, id: requiredThinking.id })?.capabilities.thinkingLevels,
+    getSupportedThinkingLevels(requiredThinking),
+  );
   const configured = adapter.list().find(({ provider }) => provider === 'local-mock');
   assert.ok(configured);
   assert.equal(configured.configured, true);
@@ -267,8 +283,8 @@ test('credential updates serialize across providers and survive adapter replacem
   });
 
   await Promise.all([
-    adapter.saveProvider({ id: 'openai', key: 'first-secret' }),
-    adapter.saveProvider({ id: 'anthropic', key: 'second-secret' }),
+    adapter.saveProvider({ id: 'openai', key: 'first-secret', baseUrl: mock.url }),
+    adapter.saveProvider({ id: 'anthropic', key: 'second-secret', baseUrl: mock.url }),
   ]);
   const saved = parse(readFileSync(join(paths.home, '.credentials.yaml'), 'utf8'));
   assert.equal(saved.records['llm-pi-ai/openai'].key, 'first-secret');
@@ -276,6 +292,8 @@ test('credential updates serialize across providers and survive adapter replacem
   if (process.platform !== 'win32')
     assert.equal(statSync(join(paths.home, '.credentials.yaml')).mode & 0o777, 0o600);
   assert.doesNotMatch(JSON.stringify(adapter.providers()), /first-secret|second-secret/);
+  for (const id of ['openai', 'anthropic'])
+    assert.equal(adapter.providers().find((provider) => provider.id === id)?.baseUrl, mock.url);
   const replacement = await fixtureModels(paths);
 
   await replacement.available();
@@ -418,14 +436,25 @@ test('updating one Pi connection withdraws only its selected generation', { time
   const aRelease = Promise.withResolvers<void>();
   const bStarted = Promise.withResolvers<void>();
   const bRelease = Promise.withResolvers<void>();
+  const aRestarted = Promise.withResolvers<void>();
+  const bRestarted = Promise.withResolvers<void>();
+  const bLastRelease = Promise.withResolvers<void>();
+  let aCalls = 0;
+  let bCalls = 0;
   const a = await createMockProvider(async () => {
-    aStarted.resolve();
+    if (++aCalls === 1) aStarted.resolve();
+    else aRestarted.resolve();
     await aRelease.promise;
     return 'A';
   });
   const b = await createMockProvider(async () => {
-    bStarted.resolve();
-    await bRelease.promise;
+    if (++bCalls === 1) {
+      bStarted.resolve();
+      await bRelease.promise;
+    } else {
+      bRestarted.resolve();
+      await bLastRelease.promise;
+    }
     return 'B';
   });
   const { root, paths } = createFixturePaths(a.url);
@@ -435,6 +464,7 @@ test('updating one Pi connection withdraws only its selected generation', { time
   t.after(async () => {
     aRelease.resolve();
     bRelease.resolve();
+    bLastRelease.resolve();
     await store.close();
     await a.close();
     await b.close();
@@ -463,12 +493,26 @@ test('updating one Pi connection withdraws only its selected generation', { time
   await cancelled;
   assert.equal(store.resolve(modelA)?.capabilities.name, 'Updated A');
   await assert.rejects(bindingA.stream({ ...request, model: modelA }, () => {}));
+  const updated = store.resolve(modelA)!;
+  const removed = assert.rejects(updated.stream({ ...request, model: modelA }, () => {}));
+  await aRestarted.promise;
+  await store.removeProvider({ id: modelA.provider });
+  await removed;
+  assert.equal(store.resolve(modelA), undefined);
   aRelease.resolve();
   bRelease.resolve();
   await unaffected;
   assert.ok(events.some((event) => event.type === 'done' && event.message.stopReason === 'stop'));
-  await bindingB.stream({ ...request, model: modelB }, () => {});
+  const stopped = assert.rejects(bindingB.stream({ ...request, model: modelB }, () => {}));
+  await bRestarted.promise;
+  await store.togglePi(true);
+  await stopped;
+  assert.equal(store.resolve(modelB), undefined);
+  await store.togglePi(false);
+  assert.ok(store.resolve(modelB));
+  await assert.rejects(bindingB.stream({ ...request, model: modelB }, () => {}));
   assert.equal(b.requests.length, 2);
+  bLastRelease.resolve();
 });
 
 test('abort reaches the model transport and yields a native terminal message without retrying', async (t) => {
