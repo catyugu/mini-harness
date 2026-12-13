@@ -62,11 +62,11 @@ test('workspace previews follow relative links and restore canonical tabs', asyn
   await expect(nested).toHaveAttribute('aria-expanded', 'true');
   await expect(child).toBeVisible();
   const artwork = guideEntry.locator('img[data-file-type-icon]');
-  await expect(artwork).toHaveAttribute('src', /\/markdown\.svg$/);
+  await expect(artwork).toHaveAttribute('src', /\/assets\/markdown-[\w-]+\.svg$/);
   await expect.poll(() => artwork.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
   await guideEntry.click();
   const guide = panel.getByRole('tab', { name: 'guide.md', exact: true });
-  await expect(guide.locator('img[data-file-type-icon]')).toHaveAttribute('src', /\/markdown\.svg$/);
+  await expect(guide.locator('img[data-file-type-icon]')).toHaveAttribute('src', /\/assets\/markdown-[\w-]+\.svg$/);
   await expect
     .poll(() =>
       guide.evaluate((tab) => {
@@ -104,7 +104,7 @@ test('workspace previews follow relative links and restore canonical tabs', asyn
   await preview.getByRole('button', { name: 'View rendered', exact: true }).click();
   const sibling = preview.getByRole('link', { name: 'Sibling' });
   const linkIcon = sibling.locator('img[data-file-type-icon]');
-  await expect(linkIcon).toHaveAttribute('src', /\/text\.svg$/);
+  await expect(linkIcon).toHaveAttribute('src', /\/assets\/text-[\w-]+\.svg$/);
   await expect.poll(() => linkIcon.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
   await sibling.click();
   const detail = panel.getByRole('tabpanel', { name: 'detail file.txt' });
