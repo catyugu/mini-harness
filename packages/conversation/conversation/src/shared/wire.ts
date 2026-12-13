@@ -45,7 +45,9 @@ export const DisplayRecordSchema = Type.Object({
 });
 export const LiveRecordSchema = Type.Object({
   ...DisplayRecordSchema.properties,
-  activity: Type.Optional(Type.Union([Type.String(), Type.Object({ en: Type.String(), zh: Type.Optional(Type.String()) })])),
+  activity: Type.Optional(
+    Type.Union([Type.String(), Type.Object({ en: Type.String(), zh: Type.Optional(Type.String()) })]),
+  ),
   streams: Type.Optional(Type.Record(Type.String(), Type.String())),
 });
 const message = {
@@ -100,10 +102,12 @@ export const SessionSummarySchema = Type.Object({
   ...SessionRecordSchema.properties,
   updatedAt: Type.String(),
   waitingForUser: Type.Boolean(),
-  task: Type.Optional(Type.Object({
-    ...Type.Pick(RunInfoSchema, ['id', 'state', 'createdAt', 'startedAt']).properties,
-    cancellationRequested: Type.Boolean(),
-  })),
+  task: Type.Optional(
+    Type.Object({
+      ...Type.Pick(RunInfoSchema, ['id', 'state', 'createdAt', 'startedAt']).properties,
+      cancellationRequested: Type.Boolean(),
+    }),
+  ),
   logError: Type.Optional(Type.String()),
   run: Type.Optional(RunSummarySchema),
 });

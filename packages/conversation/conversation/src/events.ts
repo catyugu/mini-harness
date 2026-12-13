@@ -25,7 +25,8 @@ export class SessionReplay {
   private draining = false;
 
   publish(event: StreamEvent) {
-    const value = event.type === 'record-update' && event.operation === 'set' ? structuredClone(event) : event;
+    const value =
+      event.type === 'record-update' && event.operation === 'set' ? structuredClone(event) : event;
     const activity = applyActivity(this.live, value);
     freezeJson(activity);
     this.live = activity;

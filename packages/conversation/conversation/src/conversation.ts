@@ -232,7 +232,11 @@ class Conversation implements ConversationPort {
           }
         }
         if (ended) this.activeRuns.delete(id);
-        this.replay(id).publish({ type: 'run', run: ended ? (this.info(id) ?? info) : info, summary: this.summary(id) });
+        this.replay(id).publish({
+          type: 'run',
+          run: ended ? (this.info(id) ?? info) : info,
+          summary: this.summary(id),
+        });
       } else this.metadataChanged(id);
     } finally {
       if (ended) {
@@ -334,7 +338,8 @@ class Conversation implements ConversationPort {
   private trimReplays(retainId?: string) {
     for (const [id, replay] of this.replays) {
       if (this.replays.size <= 32) break;
-      if (id !== retainId && !replay.watched && !this.laneTask(id) && !this.activeRuns.has(id)) this.replays.delete(id);
+      if (id !== retainId && !replay.watched && !this.laneTask(id) && !this.activeRuns.has(id))
+        this.replays.delete(id);
     }
   }
 
@@ -830,11 +835,14 @@ class Conversation implements ConversationPort {
     const fiber = tagScope(scope.isolate('harnessRunRecords'), keyForRun).plugin({
       provide: ['harnessRunRecords'],
       apply: (ctx) => {
-        ctx.provide('harnessRunRecords', recordPublisher((event) => {
-          ctx.fiber.signal.throwIfAborted();
-          if (this.laneTask(id)?.id !== task.id) throw new Error('Session task has settled');
-          this.replay(id).publish(event);
-        }));
+        ctx.provide(
+          'harnessRunRecords',
+          recordPublisher((event) => {
+            ctx.fiber.signal.throwIfAborted();
+            if (this.laneTask(id)?.id !== task.id) throw new Error('Session task has settled');
+            this.replay(id).publish(event);
+          }),
+        );
       },
     });
     try {
