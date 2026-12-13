@@ -1,7 +1,7 @@
 import { Context, EntryTree, pluginModule } from '@catyugu/mini-harness/cordis';
 import { bindSdk, resolveOptionalModule, resolveClientModule } from '@mini-harness/platform/modules';
 import type { Paths } from '@mini-harness/platform';
-import type { LaunchOptions } from '@mini-harness/plugin-api/profile';
+import type { LaunchOptions } from './index.ts';
 import { profileFile } from './profile.ts';
 
 export async function bootProfile(name: string, paths: Paths, launch: LaunchOptions) {
@@ -43,14 +43,15 @@ export async function bootProfile(name: string, paths: Paths, launch: LaunchOpti
     })());
   try {
     ctx.provide('harnessState', { paths });
-    const invocation = Object.freeze({ ...launch, args: Object.freeze([...(launch.args ?? [])]) });
+    const { args = [], patches = [], ...runtime } = launch;
+    const invocation = Object.freeze({ ...runtime, args: Object.freeze([...args]) });
     ctx.provide('harnessLaunch', invocation);
     ctx.provide('harnessLoader', loader);
     const errors = await loader.update([
       {
         id: '@profile',
         name: '@catyugu/mini-harness/plugins/profile-include',
-        config: { file: profileFile(name, paths), patches: launch.patches ?? [] },
+        config: { file: profileFile(name, paths), patches },
       },
     ]);
     if (errors.has('@profile') || !loader.get('@profile')?.active)

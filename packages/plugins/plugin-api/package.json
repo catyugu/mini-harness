@@ -10,7 +10,6 @@
     "./descriptor": "./src/descriptor.ts",
     "./plugin-configuration": "./src/shared/plugin-configuration.ts",
     "./scopes": "./src/scopes.ts",
-    "./profile": "./src/profile.ts",
     "./plugin/plugin-data": "./src/data.ts",
     "./plugin/profile-scopes": "./src/scope-binding.ts",
     "./sdk/plugin-data": "./src/index.ts",

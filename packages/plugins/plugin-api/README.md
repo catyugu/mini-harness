@@ -34,6 +34,6 @@ The base bundle loads [`@catyugu/mini-harness/plugins/plugin-data`](src/data.ts)
 
 ## Internal composition contracts and tests
 
-[descriptor.ts](src/descriptor.ts) defines plugin presentation metadata. [profile.ts](src/profile.ts) defines launch contracts. The [Include contract](../../../vendor/cordis-include/src/profile.ts) owns the Profile service and Loader binding.
+[descriptor.ts](src/descriptor.ts) defines plugin presentation metadata. Launch contracts belong to [Host](../../app/host/src/index.ts). The [Include contract](../../../vendor/cordis-include/src/profile.ts) owns the Profile service and Loader binding.
 
 [Composition tests](../../../test/plugins/composition.test.ts), [lifecycle tests](../../../test/plugins/lifecycle.test.ts) and [live-settings tests](../../../test/system/live-settings.test.ts) cover scope selection, configuration rollback and lifetime. [Plugin development](../../../docs/plugins.md) documents module packaging; the [Task notes example](../../../docs/examples/task-notes/README.md) consumes these contracts from an external package.

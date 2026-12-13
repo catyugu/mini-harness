@@ -50,7 +50,7 @@ const plugin: Plugin.Object = {
     ctx.on('harness/open', async () => {
       if (!launch.interactive) return;
       const { values } = parseArgs({
-        args: [...(launch.args ?? [])],
+        args: [...launch.args],
         options: {
           help: { type: 'boolean', short: 'h' },
           port: { type: 'string' },

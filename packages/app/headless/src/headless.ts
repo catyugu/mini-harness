@@ -4,7 +4,7 @@ import type { Context } from '@catyugu/mini-harness/cordis';
 import type { ConversationPort, RunSubmission } from '@mini-harness/conversation';
 import type { Paths } from '@mini-harness/platform';
 import { waitFor } from '@mini-harness/platform/wait';
-import type { LaunchOptions } from '@mini-harness/plugin-api/profile';
+import type {} from '@mini-harness/host';
 import type { Sessions } from '@mini-harness/sessions';
 import type { WorkspacePort } from '@mini-harness/workspaces';
 
@@ -27,7 +27,6 @@ async function readPrompt(prompt?: string, signal?: AbortSignal): Promise<string
 }
 
 type HeadlessContext = Context & {
-  harnessLaunch: LaunchOptions;
   harnessState: { paths: Paths };
   harnessWorkspaces: WorkspacePort;
   harnessSessions: Sessions;
@@ -43,7 +42,7 @@ export default {
       let exitCode = 0;
       try {
         const { values } = parseArgs({
-          args: [...(launch.args ?? [])],
+          args: [...launch.args],
           options: {
             help: { type: 'boolean', short: 'h' },
             prompt: { type: 'string' },

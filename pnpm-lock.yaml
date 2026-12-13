@@ -150,12 +150,12 @@ importers:
       '@mini-harness/conversation':
         specifier: workspace:*
         version: link:../../conversation/conversation
+      '@mini-harness/host':
+        specifier: workspace:*
+        version: link:../host
       '@mini-harness/platform':
         specifier: workspace:*
         version: link:../../platform
-      '@mini-harness/plugin-api':
-        specifier: workspace:*
-        version: link:../../plugins/plugin-api
       '@mini-harness/sessions':
         specifier: workspace:*
         version: link:../../session/sessions
@@ -171,9 +171,6 @@ importers:
       '@mini-harness/platform':
         specifier: workspace:*
         version: link:../../platform
-      '@mini-harness/plugin-api':
-        specifier: workspace:*
-        version: link:../../plugins/plugin-api
 
   packages/background:
     dependencies:
