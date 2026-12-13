@@ -33,7 +33,7 @@ A custom Profile manifest can declare:
 }
 ```
 
-A third-party npm bundle declares its patch file(s) under `miniHarness.bundle.patch` in its package manifest, either a string or an ordered array of strings. Bundle entries resolve from their declaring file. Shipped bundle references resolve from the running installation. Explicit local plugin paths resolve relative to the YAML declaring them.
+The `bundles` array contains ordinary module specifiers resolving to YAML patch resources, in composition order. Third-party packages export these resources using standard `package.json` exports, for example `"./patch": "./provider.patch.yml"`. Bundle entries and explicit local plugin paths resolve from their declaring file.
 
 `--from-default-profile` replaces the selected Profile directory, including its dependencies and user patches. Shared credentials and domain state outside the directory survive. The effective dump does not import plugins or apply native schema defaults.
 

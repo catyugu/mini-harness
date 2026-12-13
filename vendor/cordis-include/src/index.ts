@@ -1,6 +1,5 @@
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
@@ -55,20 +54,6 @@ export function readProfileManifest(directory: string): ProfileManifest {
   )
     throw new Error('Invalid Profile manifest: ' + file);
   return value;
-}
-
-function bundleFiles(name: string, source: string): string[] {
-  // The single npm distribution exports its shipped bundles as patch files.
-  if (name.startsWith('@catyugu/mini-harness/profiles/') && name.endsWith('.patch.yml'))
-    return [fileURLToPath(resolveModule(name, source))];
-  const locations = createRequire(source).resolve.paths(name) ?? [];
-  const manifest = locations.map((directory) => join(directory, name, 'package.json')).find(existsSync);
-  if (!manifest) throw new Error('Profile bundle not installed: ' + name);
-  const patch = JSON.parse(readFileSync(manifest, 'utf8')).miniHarness?.bundle?.patch;
-  const paths = typeof patch === 'string' ? [patch] : patch;
-  if (!Array.isArray(paths) || !paths.length || paths.some((file) => typeof file !== 'string'))
-    throw new Error('Invalid bundle patch declaration: ' + name);
-  return paths.map((file) => resolve(dirname(manifest), file));
 }
 
 function invalid(message: string) {
@@ -199,9 +184,9 @@ function readLayers(
 ) {
   const directory = dirname(file);
   const manifest = readProfileManifest(directory);
-  const bundles = manifest.bundles
-    .flatMap((name) => bundleFiles(name, join(directory, 'package.json')))
-    .map((path) => layer(path));
+  const bundles = manifest.bundles.map((name) =>
+    layer(fileURLToPath(resolveModule(name, join(directory, 'package.json')))),
+  );
   let user = defaults ? { file, document: entryDocument('[]') } : layer(file, true);
   const higher = defaults
     ? []

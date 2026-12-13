@@ -74,15 +74,14 @@ test('bundle and home patches use declaration paths while CLI overrides stay tem
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const paths = getPaths(root, { MINI_HARNESS_HOME: join(root, 'home') });
   ensurePaths(paths);
-  const directory = initializeProfile('custom', paths, ['profile-bundle']);
+  const directory = initializeProfile('custom', paths, ['profile-bundle/patch']);
   const file = join(directory, 'cordis.patch.yml');
   const bundle = join(directory, 'node_modules', 'profile-bundle');
   const fragment = join(bundle, 'provider.patch.yml');
   writeJson(join(bundle, 'package.json'), {
     name: 'profile-bundle',
     type: 'module',
-    exports: { './consumer': './consumer.js' },
-    miniHarness: { bundle: { patch: './provider.patch.yml' } },
+    exports: { './consumer': './consumer.js', './patch': './provider.patch.yml' },
   });
   writeAtomic(
     join(bundle, 'provider.mjs'),

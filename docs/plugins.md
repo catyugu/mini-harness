@@ -12,7 +12,7 @@ Build browser ESM and declare a compatible `@catyugu/mini-harness` peer dependen
 
 ## Activation and resources
 
-Use a package name, an exported package subpath, or an explicit path to a compiled file. Package authors can also declare a YAML bundle under `miniHarness.bundle.patch` in its package manifest. Declare a compatible `@catyugu/mini-harness` peer dependency in npm plugins. See [Profiles](profiles.md), the [creation cookbook](cookbook/creating-a-plugin.md), and the [Task notes package](examples/task-notes/package.json).
+Use a package name, an exported package subpath, or an explicit path to a compiled file. Package authors can also export a YAML patch resource using ordinary package exports and list its specifier in the Profile's `bundles`. Declare a compatible `@catyugu/mini-harness` peer dependency in npm plugins. See [Profiles](profiles.md), the [creation cookbook](cookbook/creating-a-plugin.md), and the [Task notes package](examples/task-notes/package.json).
 
 The installed `@catyugu/mini-harness` manifest defines the public SDK. The build collects shipped entries from the workspace packages and exports them under `@catyugu/mini-harness/plugins/*`. Host maps server SDK imports to the running installation, and the browser uses an import map for browser-safe SDK exports. See [Distribution](development.md#distribution) and [Cordis](cordis.md).
 
