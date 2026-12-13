@@ -6,7 +6,7 @@ import { createResourceProvider } from '@mini-harness/ui-runtime';
 import { createNotifier } from '@mini-harness/ui-runtime';
 import { en, zh } from './locale.ts';
 
-export function setup(ctx: Context) {
+function setup(ctx: Context) {
   const remote = ctx['remote.tool-policy'];
   ctx.locale.register('permissions', { en, zh });
   const selection = ctx.miniSelection;

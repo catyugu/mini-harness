@@ -1,3 +1,4 @@
+import type { FileView } from '@mini-harness/file-access';
 import { defineRemoteService, endpoint, Type, type Remote } from '@mini-harness/transport/endpoint';
 import { WorkspaceFileInput } from '@mini-harness/workspaces';
 export const filesRemote = defineRemoteService('remote.files', {
@@ -23,9 +24,20 @@ export interface FileTreePort {
   open(path: string, scope: DirectoryScope): void;
 }
 
+interface WorkspaceFiles {
+  root: string;
+  files: FileView;
+}
+
+export interface FilesPort {
+  tree(workspace: WorkspaceFiles, path: string): ReturnType<FileView['entries']>;
+  search(workspace: WorkspaceFiles, query: string, signal: AbortSignal): Promise<string[]>;
+}
+
 declare module '@mini-harness/cordis' {
   interface Context {
     'remote.files': Remote.Client<typeof filesRemote>;
     miniFileTree: FileTreePort;
+    harnessFiles: FilesPort;
   }
 }

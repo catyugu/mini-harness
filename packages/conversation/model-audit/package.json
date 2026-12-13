@@ -6,8 +6,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./locale/en.json": "./locale/en.json",
-    "./locale/zh.json": "./locale/zh.json",
-    "./host": "./src/audit.ts"
+    "./locale/zh.json": "./locale/zh.json"
   },
   "dependencies": {
     "@mini-harness/conversation": "workspace:*",

@@ -212,7 +212,7 @@
     - id: run-execution
       name: '@catyugu/mini-harness/conversation/run-execution'
     - id: model-audit
-      name: '@catyugu/mini-harness/model-audit/host'
+      name: '@catyugu/mini-harness/model-audit'
     - id: tool-presentation
       name: '@catyugu/mini-harness/conversation/tool-presentation'
     - id: agent-reasoning

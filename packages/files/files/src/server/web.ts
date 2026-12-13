@@ -1,7 +1,6 @@
 import type { Context, Plugin } from '@mini-harness/cordis';
 import type { RoutePort } from '@mini-harness/transport';
-import type { FilesPort } from './host.ts';
-import { filesRemote } from '../index.ts';
+import { filesRemote, type FilesPort } from '../index.ts';
 import type { WorkspacePort } from '@mini-harness/workspaces';
 
 export default {

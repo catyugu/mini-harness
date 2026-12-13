@@ -458,9 +458,8 @@ async function checkPackage() {
       `
       import type { Context } from '@catyugu/mini-harness/cordis';
       import type { RoutePort } from '@catyugu/mini-harness/transport';
-      import type { FilesPort } from '@catyugu/mini-harness/files/host';
       import type { WorkspacePort } from '@catyugu/mini-harness/workspaces';
-      import { filesRemote } from '@catyugu/mini-harness/files';
+      import { filesRemote, type FilesPort } from '@catyugu/mini-harness/files';
       export const inject = ['harnessRoutes', 'harnessFiles', 'harnessWorkspaces'];
       export function apply(ctx: Context) {
         const routes: RoutePort = ctx.harnessRoutes;

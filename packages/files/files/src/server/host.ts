@@ -1,10 +1,11 @@
-import { explicitFileReader, fileView, type FileView } from '@mini-harness/file-access';
+import { explicitFileReader, fileView } from '@mini-harness/file-access';
 import { DomainError } from '@mini-harness/platform/errors';
 import type { Sessions } from '@mini-harness/sessions';
 import { resolve } from 'node:path';
 import type { Context, Plugin } from '@mini-harness/cordis';
 import { fileTools } from './tools.ts';
 import { FileSearch } from './search.ts';
+import type { FilesPort } from '../index.ts';
 
 function setup(ctx: Context) {
   const sessions: Sessions = ctx.harnessSessions;
@@ -35,23 +36,7 @@ function setup(ctx: Context) {
       return (await files.entries(resolve(root, path))).filter(({ name }) => name !== '.git');
     },
     search: ({ files, root }, query, signal) => new FileSearch(root, files).searchFiles(query, signal),
-  });
-}
-
-interface WorkspaceFiles {
-  root: string;
-  files: FileView;
-}
-
-export interface FilesPort {
-  tree(workspace: WorkspaceFiles, path: string): ReturnType<FileView['entries']>;
-  search(workspace: WorkspaceFiles, query: string, signal: AbortSignal): Promise<string[]>;
-}
-
-declare module '@mini-harness/cordis' {
-  interface Context {
-    harnessFiles: FilesPort;
-  }
+  } satisfies FilesPort);
 }
 
 const plugin: Plugin.Object = {
