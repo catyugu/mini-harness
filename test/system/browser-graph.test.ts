@@ -8,14 +8,6 @@ import { fixture, editConfiguration } from '../support/api-fixture.ts';
 
 test('native configuration rejects a browser settings proposal before publishing or saving it', async (t) => {
   const { app, base, paths, request } = await fixture(t);
-  const module = '@catyugu/mini-harness/ui-layout/frontend/web';
-  for (const config of [
-    { module, services: [] },
-    { module, entries: {} },
-  ]) {
-    const rejected = await request('/settings', 'PATCH', { patches: [{ id: 'layout', config }] });
-    assert.equal(rejected.status, 400);
-  }
   const agent = await editConfiguration(request, 'agent', { maxTurns: 64 });
   assert.equal(agent.status, 200);
   const saved = await editConfiguration(request, 'theme', { appearance: 'dark' });
@@ -54,10 +46,6 @@ test('explicit browser module declarations never import browser code in Node and
       "import { contributeFrontend } from '@catyugu/mini-harness/platform/modules'; export function apply(ctx) { contributeFrontend(ctx, 'web', 'asset-fixture/frontend/web'); }",
     );
     writeFileSync(
-      join(plugin, 'standalone.mjs'),
-      "import { contributeFrontend } from '@catyugu/mini-harness/platform/modules'; export function apply(ctx) { contributeFrontend(ctx, 'web', './web-output/standalone.mjs'); }",
-    );
-    writeFileSync(
       join(plugin, 'package.json'),
       JSON.stringify({
         name: 'asset-fixture',
@@ -65,7 +53,6 @@ test('explicit browser module declarations never import browser code in Node and
         exports: {
           '.': './paired.mjs',
           './frontend/web': './web-output/paired.mjs',
-          './standalone': './standalone.mjs',
           './dependent': './dependent.mjs',
           './locale/en.json': './locale.json',
           './standalone/frontend/web': './web-output/standalone.mjs',
@@ -137,10 +124,15 @@ test('explicit browser module declarations never import browser code in Node and
       file,
       JSON.stringify([
         ...parse(readFileSync(file, 'utf8')),
-        { id: 'layout', config: { module: 'frontend-dependency/frontend/web' } },
         {
           insert: [
-            { id: 'standalone', name: 'asset-fixture/standalone' },
+            {
+              id: 'standalone',
+              name: 'asset-fixture/standalone/frontend/web',
+              runtime: 'web',
+              config: { label: 'public' },
+            },
+            { id: 'profile-dependency', name: 'frontend-dependency/frontend/web', runtime: 'web' },
             { id: 'paired', name: 'asset-fixture' },
             { id: 'dependent', name: 'asset-fixture/dependent' },
             { id: 'invalid-assets', name: 'asset-fixture/invalid' },
@@ -162,7 +154,7 @@ test('explicit browser module declarations never import browser code in Node and
   const { body: published }: { body: BrowserBootstrap } = await request('/bootstrap');
   assert.ok(app.runtime.loader.get('invalid-assets')?.active);
   const nested = published.ui.find(({ id }) => id === 'dependent');
-  const selected = published.ui.find(({ id }) => id === 'layout');
+  const selected = published.ui.find(({ id }) => id === 'profile-dependency');
   assert.ok(nested && selected);
   assert.notEqual(nested.browser, selected.browser);
   assert.match(await (await fetch(base + nested.browser)).text(), /origin = 'nested'/);
@@ -175,7 +167,18 @@ test('explicit browser module declarations never import browser code in Node and
   assert.ok(app.runtime.loader.get('unrelated')?.active);
   assert.equal(app.runtime.loader.get('browser-only')?.active, false);
   assert.ok(!published.ui.some(({ id }) => id === 'unrelated' || id === 'browser-only'));
-  assert.ok(app.runtime.loader.get('standalone')?.active);
+  assert.equal(app.runtime.loader.get('standalone'), undefined);
+  assert.deepEqual(published.ui.find(({ id }) => id === 'standalone')?.config, { label: 'public' });
+  assert.equal(
+    (await request('/settings', 'PATCH', { patches: [{ id: 'standalone', disabled: true }] })).status,
+    200,
+  );
+  const { body: updated }: { body: BrowserBootstrap } = await request('/bootstrap');
+  assert.ok(!updated.ui.some(({ id }) => id === 'standalone'));
+  assert.equal(
+    (await request('/settings', 'PATCH', { patches: [{ id: 'standalone', disabled: false }] })).status,
+    200,
+  );
   assert.ok(published.errors?.['invalid-assets']);
   assert.equal(
     published.ui.some(({ id }) => id === 'invalid-assets'),

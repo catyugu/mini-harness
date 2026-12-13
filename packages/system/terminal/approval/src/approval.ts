@@ -28,7 +28,7 @@ const modeRecord = (data: ApprovalMode): PluginRecord<ApprovalMode> => ({
 });
 
 function setup(ctx: Context) {
-  contributeFrontend(ctx, 'web', '@catyugu/mini-harness/client-approval/configuration');
+  contributeFrontend(ctx, 'web', '@catyugu/mini-harness/approval/configuration');
   const sessions = ctx.harnessSessions;
   const config = () => ctx.fiber.effectiveConfig as ApprovalConfig;
   ctx.on('internal/update', () => {});

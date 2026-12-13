@@ -1,6 +1,6 @@
 import type { Context } from '@catyugu/mini-harness/cordis';
 import type { ComposerDraft, SessionState } from '@catyugu/mini-harness/conversation/client';
-import type {} from '@catyugu/mini-harness/client-locale';
+import type { LocaleService } from '@catyugu/mini-harness/client-locale';
 import { Button } from '@catyugu/mini-harness/ui-primitives';
 import type { SlotViewProps, SnapshotSelector, PropsLocale } from '@catyugu/mini-harness/ui-slots';
 
@@ -57,7 +57,8 @@ function Workbench({
   );
 }
 export function apply(ctx: Context) {
-  ctx.locale.register('example-workbench', {
+  const locale: LocaleService = ctx.locale;
+  locale.register('example-workbench', {
     en: { title: 'Example workbench', input: 'Workbench input', send: 'Send' },
     zh: { title: '示例工作台', input: '工作台输入', send: '发送' },
   });

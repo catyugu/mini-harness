@@ -3,8 +3,8 @@ import { useState } from 'react';
 import type { Context } from '@catyugu/mini-harness/cordis';
 import { Button, Modal } from '@catyugu/mini-harness/ui-primitives';
 import type {} from '@catyugu/mini-harness/ui-layout';
-import type {} from '@catyugu/mini-harness/client-settings';
-import type {} from '@catyugu/mini-harness/client-locale';
+import type {} from '@catyugu/mini-harness/settings/client';
+import type { LocaleService } from '@catyugu/mini-harness/client-locale';
 import type {} from '@catyugu/mini-harness/conversation/client';
 import type {} from '@catyugu/mini-harness/ui-slots';
 import { browserPluginId } from '@catyugu/mini-harness/ui-runtime';
@@ -30,7 +30,8 @@ declare module '@catyugu/mini-harness/ui-slots' {
 }
 export const inject = ['miniPages', 'miniComposer', 'miniSlots', 'locale'];
 export async function apply(ctx: Context) {
-  ctx.locale.register('example-panel', {
+  const locale: LocaleService = ctx.locale;
+  locale.register('example-panel', {
     en: {
       title: 'Example panel',
       previewTitle: 'Example preview',

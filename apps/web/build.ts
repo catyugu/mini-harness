@@ -43,36 +43,17 @@ const libraries = [
   '@mini-harness/cordis',
 ];
 
-const frontends = [
-  '@mini-harness/agent-reasoning/frontend/web',
-  '@mini-harness/agent/frontend/web',
-  '@mini-harness/client-approval/configuration',
-  '@mini-harness/client-approval/frontend/web',
-  '@mini-harness/client-background',
-  '@mini-harness/client-context-management/configuration',
-  '@mini-harness/client-context-management',
-  '@mini-harness/conversation/frontend/web',
+// Other activation faces have independent public meanings, such as configuration views.
+const additionalFrontends = [
+  '@mini-harness/approval/configuration',
+  '@mini-harness/context-management/configuration',
   '@mini-harness/conversation/client-services',
   '@mini-harness/client-file-preview',
   '@mini-harness/client-files',
-  '@mini-harness/git-diff/frontend/web',
-  '@mini-harness/client-locale/frontend/web',
-  '@mini-harness/client-models/frontend/web',
-  '@mini-harness/client-plugins',
-  '@mini-harness/client-questions',
-  '@mini-harness/client-sending-mode',
-  '@mini-harness/client-settings/frontend/web',
-  '@mini-harness/client-skills',
-  '@mini-harness/client-subagents',
-  '@mini-harness/client-terminal/configuration',
-  '@mini-harness/client-terminal',
-  '@mini-harness/client-tool-policy/frontend/web',
-  '@mini-harness/workspaces/frontend/web',
+  '@mini-harness/terminal/configuration',
   '@mini-harness/session-helper',
-  '@mini-harness/ui-layout/frontend/web',
   '@mini-harness/ui-renderer',
   '@mini-harness/ui-theme',
-  '@mini-harness/ui-tool/frontend/web',
 ];
 
 function copyLicenses(modules: Iterable<string>) {
@@ -120,7 +101,10 @@ export async function buildWeb(workspace: ReturnType<typeof workspacePackages>, 
     return [specifier, installed] as const;
   };
   const specifiers = new Map(libraries.map(address));
-  const features = frontends.map((specifier) => address(specifier)[1]);
+  const frontends = [...workspace.values()]
+    .filter(({ exports }) => exports?.['./frontend/web'])
+    .map(({ name }) => name + '/frontend/web');
+  const features = [...frontends, ...additionalFrontends].map((specifier) => address(specifier)[1]);
   for (const [name, file] of Object.entries(runtime)) inputs[name] = resolve(shell, 'src/react', file);
 
   const licenses: Plugin = {

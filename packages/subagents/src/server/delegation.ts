@@ -64,7 +64,7 @@ export default {
 } satisfies Plugin.Object;
 
 function apply(ctx: Context) {
-  contributeFrontend(ctx, 'web', '@catyugu/mini-harness/client-subagents');
+  contributeFrontend(ctx, 'web', '@catyugu/mini-harness/subagents/frontend/web');
   const { harnessSessions: sessions, harnessConversation: execution } = ctx;
   const policy = () => ctx.fiber.effectiveConfig as SubagentPolicy;
   const pool = new TaskPool(policy().maxParallel);

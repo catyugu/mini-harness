@@ -23,22 +23,22 @@
     - id: tool-policy-web
       name: '@catyugu/mini-harness/tool-policy/web'
     - id: ui-tool-policy
-      name: '@catyugu/mini-harness/client-tool-policy/frontend/web'
+      name: '@catyugu/mini-harness/tool-policy/frontend/web'
       runtime: web
     - id: approval-web
       name: '@catyugu/mini-harness/approval/web'
     - id: ui-approval
-      name: '@catyugu/mini-harness/client-approval/frontend/web'
+      name: '@catyugu/mini-harness/approval/frontend/web'
       runtime: web
     - id: context-management-web
       name: '@catyugu/mini-harness/context-management/web'
     - id: ui-context-management
-      name: '@catyugu/mini-harness/client-context-management'
+      name: '@catyugu/mini-harness/context-management/frontend/web'
       runtime: web
     - id: background-web
       name: '@catyugu/mini-harness/background/web'
     - id: ui-background
-      name: '@catyugu/mini-harness/client-background'
+      name: '@catyugu/mini-harness/background/frontend/web'
       runtime: web
     - id: files-web
       name: '@catyugu/mini-harness/files/web'
@@ -50,12 +50,12 @@
     - id: terminal-web
       name: '@catyugu/mini-harness/terminal/web-host'
     - id: ui-terminal
-      name: '@catyugu/mini-harness/client-terminal'
+      name: '@catyugu/mini-harness/terminal/frontend/web'
       runtime: web
     - id: skills-web
       name: '@catyugu/mini-harness/skills/web'
     - id: ui-skills
-      name: '@catyugu/mini-harness/client-skills'
+      name: '@catyugu/mini-harness/skills/frontend/web'
       runtime: web
     - id: settings
       name: '@catyugu/mini-harness/settings/ui-settings'

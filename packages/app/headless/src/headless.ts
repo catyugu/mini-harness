@@ -4,7 +4,7 @@ import type { Context } from '@mini-harness/cordis';
 import type { ConversationPort, RunSubmission } from '@mini-harness/conversation';
 import type { Paths } from '@mini-harness/platform';
 import { waitFor } from '@mini-harness/platform/wait';
-import type {} from '@mini-harness/host';
+import type { LaunchOptions } from '@mini-harness/host';
 import type { Sessions } from '@mini-harness/sessions';
 import type { WorkspacePort } from '@mini-harness/workspaces';
 
@@ -28,6 +28,7 @@ async function readPrompt(prompt?: string, signal?: AbortSignal): Promise<string
 
 type HeadlessContext = Context & {
   harnessState: { paths: Paths };
+  harnessLaunch: LaunchOptions;
   harnessWorkspaces: WorkspacePort;
   harnessSessions: Sessions;
   harnessConversation: ConversationPort;

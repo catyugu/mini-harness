@@ -8,7 +8,9 @@
     ".": "./src/index.ts",
     "./locale/zh.json": "./locale/zh.json",
     "./host": "./src/server/tools.ts",
-    "./web-host": "./src/server/web.ts"
+    "./web-host": "./src/server/web.ts",
+    "./frontend/web": "./src/frontend.ts",
+    "./configuration": "./src/browser/configuration.tsx"
   },
   "dependencies": {
     "@mini-harness/approval": "workspace:*",
@@ -17,6 +19,11 @@
     "@mini-harness/tool-policy": "workspace:*",
     "@mini-harness/tools": "workspace:*",
     "@mini-harness/transport": "workspace:*",
-    "@mini-harness/cordis": "workspace:*"
+    "@mini-harness/cordis": "workspace:*",
+    "react": "19.3.1",
+    "@mini-harness/ui-primitives": "workspace:*",
+    "@mini-harness/ui-runtime": "workspace:*",
+    "@mini-harness/ui-slots": "workspace:*",
+    "@mini-harness/ui-tool": "workspace:*"
   }
 }

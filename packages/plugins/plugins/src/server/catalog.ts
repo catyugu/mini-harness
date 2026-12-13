@@ -82,7 +82,7 @@ function presentation(
 }
 
 function setup(ctx: Context) {
-  contributeFrontend(ctx, 'web', '@catyugu/mini-harness/client-plugins');
+  contributeFrontend(ctx, 'web', '@catyugu/mini-harness/plugins/frontend/web');
   const loader = ctx.harnessLoader;
   const profile = ctx.harnessProfile;
   const { paths } = ctx.harnessState;

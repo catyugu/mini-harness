@@ -7,6 +7,10 @@
     "@catyugu/mini-harness/context-management/web": {
       "title": "上下文管理 API",
       "description": "提供上下文查看、配置和压缩接口。"
+    },
+    "ui-context-management": {
+      "title": "上下文管理界面",
+      "description": "在浏览器中查看上下文统计并控制压缩。"
     }
   }
 }

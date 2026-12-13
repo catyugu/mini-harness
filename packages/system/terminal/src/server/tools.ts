@@ -4,7 +4,7 @@ import { contributeFrontend } from '@mini-harness/platform/modules';
 import { defineConfig } from '@mini-harness/platform/config';
 import { Type } from 'typebox';
 import { createShellRunner } from './command.ts';
-import type {} from '@mini-harness/approval';
+import type { ApprovalService } from '@mini-harness/approval';
 import { dangerousCommand, riskTitle } from './risk.ts';
 import { discoverShells, shellArgument, shellEnvironment } from './dialects.ts';
 import { registerTerminalTools } from './terminal-tools.ts';
@@ -18,7 +18,7 @@ export default {
 } satisfies Plugin.Object;
 
 function apply(ctx: Context) {
-  contributeFrontend(ctx, 'web', '@catyugu/mini-harness/client-terminal/configuration');
+  contributeFrontend(ctx, 'web', '@catyugu/mini-harness/terminal/configuration');
   const sessions = ctx.harnessSessions;
   const options = ctx.fiber.effectiveConfig as {
     shell: ShellSetting;
@@ -62,7 +62,7 @@ function apply(ctx: Context) {
         const dialect = shells.select(args.shell);
         const execution = caller.get('harnessProcess');
         if (!execution) throw new Error('Process execution is unavailable');
-        const approvals = ctx.get('harnessApprovals');
+        const approvals: ApprovalService | undefined = ctx.get('harnessApprovals');
         const risk = approvals && dangerousCommand(args.command, dialect.id);
         const launch = async (): Promise<ToolResult> => {
           const env = shellEnvironment();

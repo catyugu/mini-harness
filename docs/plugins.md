@@ -81,12 +81,13 @@ declare module '@catyugu/mini-harness/cordis' {
 ```ts
 // Host plugin
 import type { Context } from '@catyugu/mini-harness/cordis';
-import type {} from '@catyugu/mini-harness/transport';
+import type { RoutePort } from '@catyugu/mini-harness/transport';
 import { status } from './shared.js';
 
 export const inject = ['harnessRoutes'];
 export function apply(ctx: Context) {
-  ctx.harnessRoutes.expose(status, { read: () => ({ ready: true }) });
+  const routes: RoutePort = ctx.harnessRoutes;
+  routes.expose(status, { read: () => ({ ready: true }) });
 }
 ```
 

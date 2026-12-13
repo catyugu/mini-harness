@@ -7,13 +7,19 @@
     ".": "./src/index.ts",
     "./locale/en.json": "./locale/en.json",
     "./locale/zh.json": "./locale/zh.json",
-    "./ui-plugins": "./src/server/catalog.ts"
+    "./ui-plugins": "./src/server/catalog.ts",
+    "./frontend/web": "./src/frontend.ts"
   },
   "dependencies": {
     "@mini-harness/platform": "workspace:*",
     "@mini-harness/transport": "workspace:*",
     "@mini-harness/cordis-include": "workspace:*",
     "@mini-harness/scopes": "workspace:*",
-    "@mini-harness/cordis": "workspace:*"
+    "@mini-harness/cordis": "workspace:*",
+    "react": "19.3.1",
+    "@mini-harness/settings": "workspace:*",
+    "@mini-harness/ui-primitives": "workspace:*",
+    "@mini-harness/ui-runtime": "workspace:*",
+    "@mini-harness/ui-slots": "workspace:*"
   }
 }
