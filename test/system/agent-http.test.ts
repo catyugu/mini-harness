@@ -96,7 +96,17 @@ test(
     const completed = events.at(-1);
     assert.ok(completed?.type === 'run' && completed.run.state === 'completed');
     assert.ok(mock.requests.length > 0);
-    const tools = mock.requests[0]?.tools as { function: { name: string; description: string; parameters: { properties: Record<string, Record<string, unknown>>; required: string[]; additionalProperties: boolean } } }[];
+    const tools = mock.requests[0]?.tools as {
+      function: {
+        name: string;
+        description: string;
+        parameters: {
+          properties: Record<string, Record<string, unknown>>;
+          required: string[];
+          additionalProperties: boolean;
+        };
+      };
+    }[];
     const grep = tools.find(({ function: tool }) => tool.name === 'grep')?.function;
     assert.ok(grep);
     assert.match(grep.description, /RE2.*no lookaround or backreferences/);

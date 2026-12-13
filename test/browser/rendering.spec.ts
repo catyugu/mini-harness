@@ -144,34 +144,36 @@ test('keeps record and message-footer occurrences across History re-renders', as
 test('renders Markdown, tool output and checkpoint records in history', async ({ page, launch }) => {
   const longLine = 'x'.repeat(1200);
   const summaryGate = Promise.withResolvers<void>();
-  test.info().annotations.push({ type: 'verification', description: 'Final-answer clipboard and pending compaction' });
+  test
+    .info()
+    .annotations.push({ type: 'verification', description: 'Final-answer clipboard and pending compaction' });
   let continueTools!: () => void;
   const toolsReady = new Promise<void>((resolve) => {
     continueTools = resolve;
   });
   const finalMarkdown = [
-  '### Workspace',
-  '[Sample file](<docs/Sample File.txt>) and [Same file](./docs/../docs/Sample%20File.txt).',
-  '[External](https://example.test/).',
-  '```text\n$code$ and \\(code\\)\n$$code$$\n\\[code\\]\n```',
-  String.raw`Inline $x^2$ and \(\frac{1}{2}\).`,
-  String.raw`Above display math
+    '### Workspace',
+    '[Sample file](<docs/Sample File.txt>) and [Same file](./docs/../docs/Sample%20File.txt).',
+    '[External](https://example.test/).',
+    '```text\n$code$ and \\(code\\)\n$$code$$\n\\[code\\]\n```',
+    String.raw`Inline $x^2$ and \(\frac{1}{2}\).`,
+    String.raw`Above display math
 $$
 \sum_{i=1}^n i
 $$
 Below display math`,
-  String.raw`\[${'a+b+'.repeat(90)}c\]`,
-  'Code: `$code$`, `\\(code\\)` and <code>$raw$</code>.',
-  String.raw`Prices: $5.00 and $10.00. Escaped: \$x\$ and \\(not math\\). Use \[literal\] here.`,
-  String.raw`Unfinished math: $x + 1 and \(y + 2.`,
-  '$$unfinished display',
-  String.raw`Broken math: $\frac{1}$.`,
-  String.raw`Blocked math: \(\includegraphics{https://example.test/image.png}\).`,
-  '- [x] Complete\n  - Plain nested item\n- [ ] Pending\n\n  A second paragraph\n- Plain item',
-  '<img src=x onerror="alert(1)"><img class="file-type-icon" src=x>',
-  '<p class="overlay">A tool note</p><input type="checkbox" checked>',
-  '<ul><li><input type="text" value="Removed">Another item</li></ul>',
-].join('\n\n');
+    String.raw`\[${'a+b+'.repeat(90)}c\]`,
+    'Code: `$code$`, `\\(code\\)` and <code>$raw$</code>.',
+    String.raw`Prices: $5.00 and $10.00. Escaped: \$x\$ and \\(not math\\). Use \[literal\] here.`,
+    String.raw`Unfinished math: $x + 1 and \(y + 2.`,
+    '$$unfinished display',
+    String.raw`Broken math: $\frac{1}$.`,
+    String.raw`Blocked math: \(\includegraphics{https://example.test/image.png}\).`,
+    '- [x] Complete\n  - Plain nested item\n- [ ] Pending\n\n  A second paragraph\n- Plain item',
+    '<img src=x onerror="alert(1)"><img class="file-type-icon" src=x>',
+    '<p class="overlay">A tool note</p><input type="checkbox" checked>',
+    '<ul><li><input type="text" value="Removed">Another item</li></ul>',
+  ].join('\n\n');
   const { host, mock } = await launch({
     reply: async ({ messages }) => {
       const last = expectPresent(messages.at(-1), 'model message');
@@ -309,7 +311,9 @@ Below display math`,
   await expect(page.getByLabel('Latest run')).toHaveAttribute('data-state', 'completed');
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
   const copyFinal = async () => {
-    const copy = history.locator('[data-message-row=assistant]').getByRole('button', { name: 'Copy message', exact: true });
+    const copy = history
+      .locator('[data-message-row=assistant]')
+      .getByRole('button', { name: 'Copy message', exact: true });
     await copy.click();
     await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(finalMarkdown);
   };
