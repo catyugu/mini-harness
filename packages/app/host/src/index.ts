@@ -4,7 +4,6 @@ export {
   dumpProfile,
   ensureProfile,
   initializeProfile,
-  profileDirectory,
   profileFile,
   recreateProfile,
   runPackageManager,
@@ -26,7 +25,7 @@ export type LaunchOptions = Invocation & { patches?: readonly string[] };
 
 declare module '@catyugu/mini-harness/cordis' {
   interface Context {
-    harnessLaunch: Readonly<Invocation & { profile: string }>;
+    harnessLaunch: Readonly<Invocation & { profile: string; patches: readonly string[] }>;
   }
   interface Events {
     'harness/ready'(): void | Promise<void>;

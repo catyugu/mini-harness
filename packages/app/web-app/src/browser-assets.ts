@@ -122,7 +122,7 @@ function readBuild(root: string) {
       for (const style of chunk.css ?? []) styles.add(assetUrl(output, style, ['.css']));
     }
     collect(key);
-    return { browser: assetUrl(output, manifest[key]!.file, scriptExtensions), styles: [...styles] };
+    return { browser: assetUrl(output, file, scriptExtensions), styles: [...styles] };
   }
   return { entry, manifest, output };
 }
@@ -152,8 +152,8 @@ export function browserBuild(profile: string, libraries: readonly string[] = [])
   const builds = new Map<string, ReturnType<typeof readBuild>>();
   const imports = new Map<string, string>();
   const styles = new Set<string>();
-  const providers = new Map<string, string>();
   const runtime = packageManifest(fileURLToPath(import.meta.resolve('@catyugu/mini-harness/package.json')))!;
+  const providers = new Map([[runtime.manifest.name, runtime.file]]);
 
   function resolveBrowser(name: string, source = profile) {
     return fileURLToPath(resolveModule(name, source, browserConditions));
@@ -167,7 +167,8 @@ export function browserBuild(profile: string, libraries: readonly string[] = [])
     return asset;
   }
 
-  function publish(name: string, asset: ReturnType<ReturnType<typeof readBuild>['entry']>) {
+  function publish(name: string, path: string) {
+    const asset = load(path, builds);
     const existing = imports.get(name);
     if (existing !== undefined && existing !== asset.browser)
       throw new Error('Conflicting browser module providers: ' + name);
@@ -183,19 +184,19 @@ export function browserBuild(profile: string, libraries: readonly string[] = [])
     if (previous !== undefined && !samePath(previous, owner.file))
       throw new Error('Conflicting browser package providers: ' + owner.manifest.name);
     providers.set(owner.manifest.name, owner.file);
-    publish(name, load(path, builds));
+    publish(name, path);
   }
 
   // The installed app's browser conditions describe its intentionally shared libraries.
   for (const [key, target] of Object.entries(runtime.manifest.exports ?? {})) {
     if (typeof target === 'object' && typeof target.browser === 'string')
-      publishModule(runtime.manifest.name + key.slice(1), runtime.file);
+      publish(runtime.manifest.name + key.slice(1), resolveBrowser(runtime.manifest.name + key.slice(1), runtime.file));
   }
   // Shell-owned bundled dependencies have no corresponding npm exports.
-  for (const build of builds.values()) {
+  for (const [root, build] of builds) {
     for (const chunk of Object.values(build.manifest)) {
       if (chunk.isEntry && chunk.name && !chunk.name.startsWith(runtime.manifest.name + '/'))
-        publish(chunk.name, build.entry(chunk.file));
+        publish(chunk.name, join(root, chunk.file));
     }
   }
   for (const address of libraries) publishModule(address, profile);
@@ -261,7 +262,7 @@ export function browserPublication(ctx: Context, build: ReturnType<typeof browse
         module,
         contribution || !entry.module.url ? undefined : fileURLToPath(entry.module.url),
       );
-      build.checkDependencies(path);
+      if (!builds.has(dirname(path))) build.checkDependencies(path);
       ui.push({ id, ...build.load(path, builds) });
     } catch (error) {
       errors.push([id, error instanceof Error ? error.message : String(error)]);

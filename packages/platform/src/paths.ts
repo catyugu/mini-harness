@@ -17,3 +17,9 @@ export function getPaths(cwd: string = process.cwd(), env: NodeJS.ProcessEnv = p
 export function ensurePaths(paths: Paths) {
   mkdirSync(paths.home, { recursive: true, mode: 0o700 });
 }
+
+export function profileDirectory(name: string, paths: Paths) {
+  if (!/^[a-z0-9][a-z0-9._-]*$/i.test(name) || name.toLowerCase() === 'node_modules')
+    throw new Error('Invalid Profile name: ' + name);
+  return join(paths.home, 'profiles', name);
+}

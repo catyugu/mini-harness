@@ -3,7 +3,7 @@ import { browserLibrary } from '@mini-harness/build';
 import { writeClientFixture, installClientFixture } from '../support/plugin-fixture.ts';
 import { expect } from '@playwright/test';
 import { mkdirSync, writeFileSync, cpSync } from 'node:fs';
-import { isAbsolute, join, resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 import { addWebProfileEntries, browserTest as test, settingsSection, openApp } from '../support/browser.ts';
 
 test('typed Transport communicates without loading the UI graph', async ({ page, launch }) => {
@@ -364,11 +364,15 @@ export function apply(ctx) {
       const root = resolve('docs/examples/browser-panel');
       await build(
         mergeConfig(
-          browserLibrary({ web: resolve(root, 'web.tsx') }, (id) => !id.startsWith('.') && !isAbsolute(id)),
+          browserLibrary({ web: resolve(root, 'web.tsx') }),
           {
             configFile: false,
             root,
-            build: { outDir: join(paths.plugins, 'browser-panel', 'web-output'), emptyOutDir: true },
+            build: {
+              outDir: join(paths.plugins, 'browser-panel', 'web-output'),
+              emptyOutDir: true,
+              rollupOptions: { external: (id) => /^(?:@catyugu\/mini-harness|react)(?:\/|$)/.test(id) },
+            },
           },
         ),
       );

@@ -2,9 +2,11 @@ import { pluginEndpoints as endpoints, PluginMetadataSchema } from '../shared/en
 import { Type, Check } from '@mini-harness/transport/endpoint';
 import { Context, type Plugin } from '@catyugu/mini-harness/cordis';
 import { readFileSync } from 'node:fs';
-import { isAbsolute } from 'node:path';
-import { resolveModule } from '@mini-harness/platform/modules';
+import { isAbsolute, join } from 'node:path';
+import { profileModuleParent, resolveModule } from '@mini-harness/platform/modules';
 import { fileURLToPath } from 'node:url';
+import { profileDirectory } from '@mini-harness/platform/paths';
+import { PROFILE_PATCH_FILENAME } from '@mini-harness/cordis-include';
 
 import { profileEntries, type ProfileEntry } from '@mini-harness/cordis-include/profile';
 import { entryAddress } from '@mini-harness/scopes';
@@ -16,8 +18,9 @@ function builtIn(name: string) {
 
 function presentation(
   declaration: ProfileEntry,
+  source: string,
 ): Pick<PluginMetadata, 'title' | 'description' | 'icon'> & { metadataError?: string } {
-  const { id, name, source } = declaration;
+  const { id, name } = declaration;
   const fallback = {
     title: id.replace(/(^|[-:])(\w)/g, (_, prefix, letter) => (prefix ? ' ' : '') + letter.toUpperCase()),
     description: '',
@@ -81,6 +84,9 @@ function presentation(
 function setup(ctx: Context) {
   const loader = ctx.harnessLoader;
   const profile = ctx.harnessProfile;
+  const { paths } = ctx.harnessState;
+  const { profile: name, patches } = ctx.harnessLaunch;
+  const file = join(profileDirectory(name, paths), PROFILE_PATCH_FILENAME);
 
   ctx.harnessRoutes.register(endpoints.diagnostics, () =>
     [...loader.values()].flatMap(({ active, options, fiber }) => {
@@ -107,7 +113,8 @@ function setup(ctx: Context) {
       const entry = loader.get(id);
       const disabled = entry ? entry.disabled : declaration.disabled === true;
       const error = entry?.error !== undefined ? String(entry.error) : undefined;
-      const { title, description, icon, metadataError } = presentation(declaration);
+      const source = profileModuleParent(declaration.source, file, paths.home, patches);
+      const { title, description, icon, metadataError } = presentation(declaration, source);
       const diagnostic = error ?? metadataError;
       let state: PluginMetadata['state'] = 'inactive';
       if (disabled) state = 'disabled';
@@ -128,7 +135,7 @@ function setup(ctx: Context) {
 }
 
 const plugin: Plugin.Object = {
-  inject: ['harnessProfile', 'harnessLoader', 'harnessRoutes'],
+  inject: ['harnessProfile', 'harnessLoader', 'harnessRoutes', 'harnessState', 'harnessLaunch'],
   apply: setup,
 };
 

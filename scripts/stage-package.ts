@@ -69,7 +69,7 @@ const manifest = {
   files: [
     'bin/',
     posix.dirname(browser.shell) + '/',
-    posix.dirname(browser.manifest) + '/',
+    browser.resources + '/',
     'browser-licenses/',
     'packages/',
     'profiles/',

@@ -1,4 +1,4 @@
-import { build, mergeConfig, type Manifest, type Plugin } from 'vite';
+import { build, mergeConfig, type Plugin } from 'vite';
 import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, posix, resolve } from 'node:path';
 import { browserLibrary } from '@mini-harness/build';
@@ -141,8 +141,8 @@ export async function buildWeb(workspace: ReturnType<typeof workspacePackages>, 
     },
   };
   const primitives = resolve(workspace.get('@mini-harness/ui-primitives')!.directory).replaceAll('\\', '/');
-  await build(
-    mergeConfig(browserLibrary(inputs, []), {
+  const output = await build(
+    mergeConfig(browserLibrary(inputs), {
       configFile: false,
       resolve: { alias: aliases, dedupe: ['react', 'react-dom'] },
       plugins: [
@@ -163,6 +163,7 @@ export async function buildWeb(workspace: ReturnType<typeof workspacePackages>, 
         outDir: resolve('dist', root),
         rollupOptions: {
           output: {
+            entryFileNames: ({ name }) => name.replaceAll('@', '').replaceAll('/', '-') + '.js',
             onlyExplicitManualChunks: true,
             manualChunks(id: string) {
               if (id.replaceAll('\\', '/').startsWith(primitives + '/')) return 'ui-primitives';
@@ -172,16 +173,12 @@ export async function buildWeb(workspace: ReturnType<typeof workspacePackages>, 
       },
     }),
   );
-  const manifest: Manifest = JSON.parse(readFileSync(join('dist', root, 'manifest.json'), 'utf8'));
-  const entries = new Map(
-    Object.values(manifest)
-      .filter(({ isEntry }) => isEntry)
-      .map((entry) => [entry.name, entry]),
-  );
+  if (!('output' in output)) throw new Error('Expected browser build output');
+  const entries = new Map(output.output.flatMap((chunk) => chunk.type === 'chunk' && chunk.isEntry ? [[chunk.name, chunk.fileName] as const] : []));
   const resource = (name: string) => {
     const entry = entries.get(name);
     if (!entry) throw new Error('Missing browser entry: ' + name);
-    return [name, posix.join(root, entry.file)] as const;
+    return [name, posix.join(root, entry)] as const;
   };
   const imports = new Map([...specifiers.values(), ...Object.keys(runtime)].map(resource));
   const frontendExports = new Map([...features.values()].map(resource));
@@ -201,7 +198,7 @@ export async function buildWeb(workspace: ReturnType<typeof workspacePackages>, 
     },
   });
   return {
-    manifest: posix.join(root, 'manifest.json'),
+    resources: root,
     shell: posix.join(publicRoot, 'index.html'),
     imports,
     frontendExports,

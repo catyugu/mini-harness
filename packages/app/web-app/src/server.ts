@@ -3,7 +3,7 @@ import {
   shutdownEndpoint,
   type BrowserProfile,
 } from '@mini-harness/transport/client-bootstrap';
-import { profileDirectory } from '@mini-harness/host';
+import { profileDirectory } from '@mini-harness/platform/paths';
 import { DomainError } from '@mini-harness/platform/errors';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import {

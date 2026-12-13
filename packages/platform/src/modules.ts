@@ -1,5 +1,5 @@
 import { registerHooks } from 'node:module';
-import { isAbsolute } from 'node:path';
+import { basename, isAbsolute, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 /** Resolve an ESM specifier from exactly one owning module environment. */
@@ -23,4 +23,14 @@ export function resolveModule(name: string, source?: string, conditions?: readon
   } finally {
     hook.deregister();
   }
+}
+
+/** User layers select Profile packages; installed bundles own their own dependencies. */
+export function profileModuleParent(
+  source: string | undefined,
+  profile: string,
+  home: string,
+  overlays: readonly string[],
+) {
+  return !source || source === join(home, basename(profile)) || overlays.includes(source) ? profile : source;
 }

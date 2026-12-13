@@ -1,8 +1,7 @@
 import { Context } from '@catyugu/mini-harness/cordis';
 import { EntryTree, pluginModule } from '@catyugu/mini-harness/cordis-loader';
-import { resolveModule } from '@mini-harness/platform/modules';
-import { join, resolve } from 'node:path';
-import { PROFILE_PATCH_FILENAME } from '@mini-harness/cordis-include';
+import { profileModuleParent, resolveModule } from '@mini-harness/platform/modules';
+import { resolve } from 'node:path';
 import type { Paths } from '@mini-harness/platform';
 import type { LaunchOptions } from './index.ts';
 import { profileFile } from './profile.ts';
@@ -10,14 +9,10 @@ import { profileFile } from './profile.ts';
 export async function bootProfile(name: string, paths: Paths, launch: LaunchOptions) {
   const ctx = new Context();
   const file = profileFile(name, paths);
-  const userLayers = new Set([
-    file,
-    join(paths.home, PROFILE_PATCH_FILENAME),
-    ...(launch.patches ?? []).map((path) => resolve(path)),
-  ]);
+  const { patches: overlays = [], ...runtime } = launch;
+  const patches = Object.freeze(overlays.map((path) => resolve(path)));
   const loader = new EntryTree(ctx, async ({ name, source }) => {
-    // Bundle dependencies belong to the bundle; user layers select Profile dependencies.
-    const parent = source && (name.startsWith('.') || !userLayers.has(source)) ? source : file;
+    const parent = name.startsWith('.') && source ? source : profileModuleParent(source, file, paths.home, patches);
     const url = resolveModule(name, parent);
     const namespace = await import(url);
     return {
@@ -43,7 +38,6 @@ export async function bootProfile(name: string, paths: Paths, launch: LaunchOpti
     })());
   try {
     ctx.provide('harnessState', { paths });
-    const { patches = [], ...runtime } = launch;
     const invocation = Object.freeze(
       runtime.interactive
         ? {
@@ -51,8 +45,9 @@ export async function bootProfile(name: string, paths: Paths, launch: LaunchOpti
             args: Object.freeze([...runtime.args]),
             argv: Object.freeze([...runtime.argv]),
             profile: name,
+            patches,
           }
-        : { ...runtime, profile: name },
+        : { ...runtime, profile: name, patches },
     );
     ctx.provide('harnessLaunch', invocation);
     ctx.provide('harnessLoader', loader);
