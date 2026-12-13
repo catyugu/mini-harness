@@ -1,4 +1,4 @@
-import { pluginEndpoints as endpoints, PluginMetadataSchema } from '../shared/endpoints.ts';
+import { pluginRemote, PluginMetadataSchema } from '../shared/endpoints.ts';
 import { Type, Check } from '@mini-harness/transport/endpoint';
 import { Context, type Plugin } from '@catyugu/mini-harness/cordis';
 import { readFileSync } from 'node:fs';
@@ -89,7 +89,8 @@ function setup(ctx: Context) {
   const { profile: name, patches } = ctx.harnessLaunch;
   const file = join(profileDirectory(name, paths), PROFILE_PATCH_FILENAME);
 
-  ctx.harnessRoutes.register(endpoints.diagnostics, () =>
+  ctx.harnessRoutes.expose(pluginRemote, {
+    diagnostics: () =>
     [...loader.values()].flatMap(({ active, options, fiber }) => {
       if (!active || !fiber || options.id.startsWith('@') || options.name === 'cordis:group') return [];
       return [
@@ -107,8 +108,7 @@ function setup(ctx: Context) {
         },
       ];
     }),
-  );
-  ctx.harnessRoutes.register(endpoints.list, (): PluginMetadata[] => {
+    list: (): PluginMetadata[] => {
     return profileEntries(profile.settings.plugins).map(({ id, declaration }) => {
       const { name: module } = declaration;
       const entry = loader.get(id);
@@ -132,6 +132,7 @@ function setup(ctx: Context) {
         state,
       };
     });
+    },
   });
 }
 

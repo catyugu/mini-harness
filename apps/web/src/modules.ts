@@ -2,7 +2,7 @@ import { remoteServices } from '@mini-harness/transport/client';
 import { type Context } from '@catyugu/mini-harness/cordis';
 import { EntryTree, pluginModule, type EntryOptions } from '@catyugu/mini-harness/cordis-loader';
 import type {
-  BrowserBootstrap,
+  BrowserProfile,
   BrowserEntry,
   PublicPluginConfig,
 } from '@mini-harness/transport/client-bootstrap';
@@ -78,6 +78,7 @@ export function browserModules(ctx: Context) {
     });
   }
   const services = remoteServices(ctx);
+  let epoch: string | undefined;
   const entries = new EntryTree(ctx, async ({ name, resources = [] }) => ({
     plugin: pluginModule(await import(name)),
     async prepare(context) {
@@ -87,10 +88,17 @@ export function browserModules(ctx: Context) {
   ctx.effect(() => () => entries.close());
   return {
     disconnect() {
-      return entries.run(() => services([]));
+      return entries.run(async () => {
+        epoch = undefined;
+        await services([]);
+      });
     },
-    sync(snapshot: BrowserBootstrap) {
+    sync(snapshot: BrowserProfile) {
       return entries.run(async (composition) => {
+        if (epoch !== snapshot.epoch) {
+          await services([]);
+          epoch = snapshot.epoch;
+        }
         const errors = new Map<string, unknown>();
         const selected = snapshot.ui;
         const retry = new Set<string>();

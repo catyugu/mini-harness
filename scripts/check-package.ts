@@ -500,6 +500,17 @@ async function checkPackage() {
     const sharedSpecifier = providerName + '/library';
     await mkdir(providerDirectory);
     await mkdir(consumerDirectory);
+    const probeContract = `
+import { defineRemoteService, endpoint, Type, type Remote } from '@catyugu/mini-harness/transport/endpoint';
+export const probe = defineRemoteService('remote.example/probe', {
+  ping: endpoint({ method: 'GET', path: '/api/example/probe', input: Type.Object({ value: Type.String() }), output: Type.String() }),
+});
+declare module '@catyugu/mini-harness/cordis' {
+  interface Context { 'remote.example/probe': Remote.Client<typeof probe> }
+}
+    `;
+    await writeFile(join(providerDirectory, 'probe-contract.ts'), probeContract);
+    await writeFile(join(consumerDirectory, 'probe-contract.ts'), probeContract);
     const sharedPackage = {
       version: '1.0.0',
       type: 'module',
@@ -557,17 +568,22 @@ async function checkPackage() {
             browser: './published-assets/library.js',
           },
           './frontend/web': './published-assets/web.js',
-          './files': './files.mjs',
+          './files': './files.js',
+          './probe': './probe.js',
         },
-        files: ['declarations/', 'published-assets/', 'files.mjs'],
+        files: ['declarations/', 'published-assets/', 'files.js', 'probe.js', 'probe-contract.js'],
       }),
     );
     await writeFile(
-      join(providerDirectory, 'files.mjs'),
+      join(providerDirectory, 'files.ts'),
       `
+      import type { Context } from '@catyugu/mini-harness/cordis';
+      import type {} from '@catyugu/mini-harness/transport';
+      import type {} from '@catyugu/mini-harness/files/host';
+      import type {} from '@catyugu/mini-harness/workspaces';
       import { filesRemote } from '@catyugu/mini-harness/files';
       export const inject = ['harnessRoutes', 'harnessFiles', 'harnessWorkspaces'];
-      export function apply(ctx) {
+      export function apply(ctx: Context) {
         ctx.harnessRoutes.expose(filesRemote, {
           tree: async ({ id, sessionId, path = '.' }, { signal }) =>
             ctx.harnessFiles.tree(await ctx.harnessWorkspaces.files(id, sessionId ?? null, signal), path),
@@ -577,6 +593,16 @@ async function checkPackage() {
       }
       `,
     );
+    await writeFile(join(providerDirectory, 'probe.ts'), `
+      import type { Context } from '@catyugu/mini-harness/cordis';
+      import type {} from '@catyugu/mini-harness/transport';
+      import { probe } from './probe-contract.js';
+      export const inject = ['harnessRoutes'];
+      export function apply(ctx: Context) {
+        ctx.harnessRoutes.expose(probe, { ping: ({ value }) => value });
+      }
+    `);
+    await execFile(process.execPath, [tsc, ...strict.slice(0, -1), 'files.ts', 'probe.ts'], { cwd: providerDirectory });
     const providerPack = parseNpmPackResult(
       (await npm(['pack', '--json', '--pack-destination', work], { cwd: providerDirectory })).stdout,
     );
@@ -612,11 +638,18 @@ async function checkPackage() {
       import { shared } from '${sharedSpecifier}';
       import { filesRemote } from '@catyugu/mini-harness/files';
       import { workspaceRemote } from '@catyugu/mini-harness/workspaces';
-      export const inject = { 'remote.files': filesRemote, 'remote.workspaces': workspaceRemote, sharedFixture: null, miniSlots: null };
+      import { probe } from './probe-contract.ts';
+      export const inject = { 'remote.files': filesRemote, 'remote.workspaces': workspaceRemote, 'remote.example/probe': probe, sharedFixture: null, miniSlots: null };
       export async function apply(ctx: Context) {
         const [workspace] = await ctx['remote.workspaces'].list({});
         if (!workspace) throw new Error('Missing fixture workspace');
         await ctx['remote.files'].tree({ id: workspace.id });
+        if (false) {
+          // @ts-expect-error The contract requires a string workspace id.
+          void ctx['remote.files'].tree({ id: 42 });
+        }
+        if (await ctx['remote.example/probe'].ping({ value: 'packed contract' }) !== 'packed contract')
+          throw new Error('Independent remote contract failed');
         if (ctx.sharedFixture !== shared) throw new Error('Duplicate shared browser module');
         ctx.miniSlots.inject('sidebar.footer', () => ctx.miniSlots.register(
           { name: 'sidebar.footer', id: 'shared-fixture' },
@@ -715,6 +748,7 @@ async function checkPackage() {
             { id: persistenceReader, name: './' + persistenceReader + '.js' },
             { id: 'task-notes', name: pluginPack.name },
             { id: 'alternate-files', name: providerName + '/files', disabled: true },
+            { id: 'remote-probe', name: providerName + '/probe' },
             ...additional.map(({ id, name }) => {
               if (id === 'browser-panel') return { id, name, config: { replaceComposer: true } };
               if (id === 'greeting-service' || id === 'greeting-route') return { id, name };
@@ -995,6 +1029,10 @@ async function checkPackage() {
             .evaluateAll((links) => links.map((link) => (link as HTMLLinkElement).href)),
           sharedStyles,
         );
+        await configure([{ id: 'remote-probe', disabled: true }]);
+        await expect(page.getByRole('button', { name: 'Shared fixture 1' })).toHaveCount(0);
+        await configure([{ id: 'remote-probe', disabled: false }]);
+        await expect(page.getByRole('button', { name: 'Shared fixture 1' })).toBeVisible({ timeout: 15000 });
         await configure([{ id: 'shared-consumer', disabled: true }]);
         await expect(page.getByRole('button', { name: 'Shared fixture 1' })).toHaveCount(0);
         await configure([{ id: 'shared-consumer', disabled: false }]);

@@ -27,16 +27,16 @@ test('typed Transport communicates without loading the UI graph', async ({ page,
   const result = await page.evaluate(
     async ({ client, models, token }) => {
       const transport: typeof import('@mini-harness/transport/client') = await import(client);
-      const { modelEndpoints }: typeof import('@mini-harness/models') = await import(models);
+      const { modelRemote }: typeof import('@mini-harness/models') = await import(models);
       transport.setCredential('invalid');
       let denied = false;
       try {
-        await transport.call(modelEndpoints.directory, {});
+        await transport.call(modelRemote.endpoints.directory, {});
       } catch (error) {
         denied = error instanceof transport.AuthenticationError;
       }
       transport.setCredential(token);
-      const directory = await transport.call(modelEndpoints.directory, {});
+      const directory = await transport.call(modelRemote.endpoints.directory, {});
       const controller = new AbortController();
       let snapshot = false;
       await transport.observeChanges(controller.signal, (notice) => {

@@ -138,7 +138,7 @@ test('refresh requests during and immediately after publication are drained', as
 test('concurrent browser snapshots reconcile configuration and plugin lifetimes in order', async () => {
   const ctx = new Context();
   const modules = browserModules(ctx);
-  const empty = { ui: [], services: [], settings: {} };
+  const empty = { epoch: 'first', revision: 0, ui: [], services: [], settings: {} };
   await modules.sync(empty);
   const browser =
     'data:text/javascript,' +
@@ -149,6 +149,7 @@ test('concurrent browser snapshots reconcile configuration and plugin lifetimes 
       }
     `);
   const snapshot = {
+    ...empty,
     ui: [{ id: 'example', browser, styles: [] }],
     services: [],
     settings: { example: { config: {}, version: 'first' } },
@@ -209,7 +210,7 @@ test('native remote dependency waits for exact compatibility and retires replace
         ctx.provide('fixture', { service, read: service.read });
       }
     `);
-  const snapshot = { ui: [{ id: 'fixture', browser, styles: [] }], settings: {} };
+  const snapshot = { epoch: 'first', revision: 0, ui: [{ id: 'fixture', browser, styles: [] }], settings: {} };
   await modules.sync({ ...snapshot, services: [] });
   assert.equal(ctx.get('fixture'), undefined);
   for (const wrong of [partial, incompatible]) {
@@ -238,9 +239,15 @@ test('native remote dependency waits for exact compatibility and retires replace
   await assert.rejects(current.read({}), { name: 'AbortError' });
   assert.ok(ctx.get('fixture'));
   assert.notEqual(ctx.get('fixture'), current);
+  const previousEpoch = ctx.get('fixture');
+  assert.ok(previousEpoch);
+  const nextEpoch = { ...replacement, epoch: 'second' };
+  await modules.sync(nextEpoch);
+  assert.notEqual(ctx.get('fixture'), previousEpoch);
+  await assert.rejects(previousEpoch.read({}), { name: 'AbortError' });
   await modules.disconnect();
   assert.equal(ctx.get('fixture'), undefined);
-  assert.equal((await modules.sync(replacement)).size, 0);
+  assert.equal((await modules.sync(nextEpoch)).size, 0);
   assert.ok(ctx.get('fixture'));
   await ctx.fiber.dispose();
 });

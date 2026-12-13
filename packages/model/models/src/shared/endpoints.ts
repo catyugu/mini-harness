@@ -1,4 +1,4 @@
-import { endpoint, Type } from '@mini-harness/transport/endpoint';
+import { defineRemoteService, endpoint, Type, type Remote } from '@mini-harness/transport/endpoint';
 import { ModelChoiceSchema, ModelSummarySchema } from '@mini-harness/llm';
 import { ThinkingLevelMapSchema, ModelCostSchema } from '@earendil-works/pi-ai/providers/model-schema';
 import { ProviderCompatSchema } from '@earendil-works/pi-ai/providers/compat-schema';
@@ -44,7 +44,7 @@ export const ModelDirectorySchema = Type.Object({
   protocols: Type.Array(Type.Object({ api: Type.String(), label: Type.String() })),
   canManageProviders: Type.Boolean(),
 });
-export const modelEndpoints = {
+export const modelRemote = defineRemoteService('remote.models', {
   directory: endpoint({
     method: 'GET',
     path: '/api/models',
@@ -100,4 +100,10 @@ export const modelEndpoints = {
     input: Type.Object({ id: Type.String(), entryId: Type.String(), version: Type.String() }),
     output: Type.Object({ id: Type.String() }),
   }),
-};
+});
+
+declare module '@catyugu/mini-harness/cordis' {
+  interface Context {
+    'remote.models': Remote.Client<typeof modelRemote>;
+  }
+}
