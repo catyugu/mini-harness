@@ -56,6 +56,26 @@ test('the composed browser graph serves its runtime dependencies and excludes se
   assert.equal(app.runtime.loader.get('files-web')?.fiber, filesApi);
   assert.ok(app.runtime.ctx.harnessRoutes.has('GET', '/api/workspaces/:id/files/tree'));
   assert.ok(!(await request('/bootstrap')).body.ui.some(({ id }: { id: string }) => id === 'ui-files'));
+  // Compose an independently selected built-in contribution without changing the shipping build.
+  await app.runtime.configuration.update([
+    {
+      insert: [
+        {
+          id: 'optional-files',
+          name: '@catyugu/mini-harness/web-app/frontend',
+          config: {
+            manifest: '@catyugu/mini-harness/web-app/manifest',
+            entry: '@catyugu/mini-harness/client-files',
+          },
+        },
+      ],
+    },
+  ]);
+  const optional = (await request('/bootstrap')).body.ui.find(
+    ({ id }: { id: string }) => id === 'optional-files',
+  );
+  assert.equal(optional?.browser, files.browser);
+  await app.runtime.configuration.update([{ id: 'optional-files', disabled: true }]);
   await app.runtime.configuration.update([{ id: 'ui-files', disabled: false }]);
   assert.ok((await request('/bootstrap')).body.ui.some(({ id }: { id: string }) => id === 'ui-files'));
   await app.runtime.configuration.update([{ id: 'files-web', disabled: true }]);
@@ -304,4 +324,109 @@ test('explicit browser module declarations never import browser code in Node and
   assert.equal((await fetch(base + standalone.browser)).status, 200);
   await request('/settings', 'PATCH', { patches: [{ id: 'paired', disabled: true }] });
   assert.equal((await fetch(base + standalone.browser)).status, 404);
+});
+
+function writeSharedLibrary(directory: string, version: string) {
+  mkdirSync(directory, { recursive: true });
+  writeFileSync(
+    join(directory, 'package.json'),
+    JSON.stringify({
+      name: 'shared-fixture',
+      version,
+      type: 'module',
+      exports: {
+        './library': { browser: './library.js' },
+        './browser-manifest': './manifest.json',
+      },
+    }),
+  );
+  writeFileSync(join(directory, 'library.js'), 'export const state = {};');
+  writeFileSync(
+    join(directory, 'manifest.json'),
+    JSON.stringify({
+      'library.ts': { name: 'shared-fixture/library', file: 'library.js', isEntry: true },
+    }),
+  );
+}
+
+test('shared browser composition rejects conflicting package identities and missing manifests', async (t) => {
+  for (const missing of [false, true]) {
+    await assert.rejects(
+      fixture(t, undefined, (paths) => {
+        const profile = join(paths.home, 'profiles', 'web');
+        const provider = join(profile, 'node_modules', 'shared-fixture');
+        const second = join(profile, 'node_modules', 'another', 'node_modules', 'shared-fixture');
+        writeSharedLibrary(provider, '1.0.0');
+        writeSharedLibrary(second, '2.0.0');
+        const file = join(profile, 'cordis.patch.yml');
+        writeFileSync(
+          file,
+          JSON.stringify([
+            ...parse(readFileSync(file, 'utf8')),
+            {
+              id: 'core:web-server',
+              config: {
+                port: 3837,
+                libraries: [
+                  'shared-fixture/browser-manifest',
+                  missing ? 'not-installed/browser-manifest' : join(second, 'manifest.json'),
+                ],
+              },
+            },
+          ]),
+        );
+      }),
+      missing ? /not-installed/ : /Conflicting browser package providers: shared-fixture/,
+    );
+  }
+});
+
+test('a frontend cannot resolve an incompatible installed instance of a shared dependency', async (t) => {
+  const { request, base } = await fixture(t, undefined, (paths) => {
+    const profile = join(paths.home, 'profiles', 'web');
+    const provider = join(profile, 'node_modules', 'shared-fixture');
+    const consumer = join(profile, 'node_modules', 'consumer-fixture');
+    writeSharedLibrary(provider, '1.0.0');
+    writeSharedLibrary(join(consumer, 'node_modules', 'shared-fixture'), '2.0.0');
+    writeFileSync(
+      join(consumer, 'package.json'),
+      JSON.stringify({
+        name: 'consumer-fixture',
+        type: 'module',
+        dependencies: { 'shared-fixture': '^2.0.0' },
+        exports: { './browser-manifest': './manifest.json' },
+      }),
+    );
+    writeFileSync(join(consumer, 'entry.js'), "import { state } from 'shared-fixture/library'; export { state };");
+    writeFileSync(
+      join(consumer, 'manifest.json'),
+      JSON.stringify({ entry: { file: 'entry.js', isEntry: true } }),
+    );
+    const file = join(profile, 'cordis.patch.yml');
+    writeFileSync(
+      file,
+      JSON.stringify([
+        ...parse(readFileSync(file, 'utf8')),
+        { id: 'core:web-server', config: { port: 3837, libraries: ['shared-fixture/browser-manifest'] } },
+        {
+          insert: [
+            {
+              id: 'conflicting-consumer',
+              name: '@catyugu/mini-harness/web-app/frontend',
+              config: { manifest: 'consumer-fixture/browser-manifest', entry: 'entry' },
+            },
+          ],
+        },
+      ]),
+    );
+  });
+  const { body: snapshot }: { body: BrowserBootstrap } = await request('/bootstrap');
+  assert.match(snapshot.errors?.['conflicting-consumer'] ?? '', /Browser dependency resolves to a different package: shared-fixture/);
+  assert.ok(!snapshot.ui.some(({ id }) => id === 'conflicting-consumer'));
+  const html = await (await fetch(base)).text();
+  const importMap = html.match(/<script type="importmap" nonce="[^"]+">(.*?)<\/script>/)?.[1];
+  assert.ok(importMap);
+  const { imports }: { imports: Record<string, string> } = JSON.parse(importMap);
+  assert.ok(imports['shared-fixture/library']);
+  assert.equal((await fetch(base + imports['shared-fixture/library'])).status, 200);
 });
