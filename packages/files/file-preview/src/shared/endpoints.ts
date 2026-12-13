@@ -1,4 +1,4 @@
-import { endpoint, Type } from '@mini-harness/transport/endpoint';
+import { defineRemoteService, endpoint, Type } from '@mini-harness/transport/endpoint';
 import { WorkspaceFileInput } from '@mini-harness/files';
 export const PreviewContentSchema = Type.Union([
   Type.Object({ kind: Type.Literal('text'), text: Type.String(), truncated: Type.Boolean() }),
@@ -6,7 +6,7 @@ export const PreviewContentSchema = Type.Union([
   Type.Object({ kind: Type.Literal('binary') }),
   Type.Object({ kind: Type.Literal('directory') }),
 ]);
-export const previewEndpoints = {
+export const previewRemote = defineRemoteService('@catyugu/mini-harness/file-preview:1', {
   preview: endpoint({
     method: 'GET',
     path: '/api/workspaces/:id/files/preview',
@@ -19,4 +19,4 @@ export const previewEndpoints = {
     input: Type.Object(WorkspaceFileInput),
     output: Type.Object({ data: Type.String() }),
   }),
-};
+});

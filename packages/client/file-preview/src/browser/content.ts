@@ -1,5 +1,5 @@
-import { remoteCall } from '@mini-harness/transport/client';
-import { previewEndpoints } from '@mini-harness/file-preview';
+import { remoteService } from '@mini-harness/transport/client';
+import { previewRemote } from '@mini-harness/file-preview';
 import type {} from '@mini-harness/conversation/client';
 import type { Context } from '@catyugu/mini-harness/cordis';
 import { decodeText, mediaType, textLimit, type PreviewContent } from '@mini-harness/file-preview';
@@ -25,9 +25,7 @@ async function readOriginal(ctx: Context, resource: PreviewResource, signal: Abo
   if (resource.kind === 'memory') return resource.data;
   return resource.kind === 'workspace'
     ? (
-        await remoteCall(
-          ctx,
-          previewEndpoints.download,
+        await remoteService(ctx, previewRemote).download(
           { id: resource.workspaceId, path: resource.path },
           signal,
         )
@@ -41,9 +39,7 @@ export async function fetchContent(
   signal: AbortSignal,
 ): Promise<PreviewContent> {
   if (resource.kind === 'workspace')
-    return remoteCall(
-      ctx,
-      previewEndpoints.preview,
+    return remoteService(ctx, previewRemote).preview(
       { id: resource.workspaceId, path: resource.path },
       signal,
     );

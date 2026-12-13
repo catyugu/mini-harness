@@ -4,8 +4,8 @@ import { Check } from 'typebox/value';
 import { pluginEntryFiber } from '@catyugu/mini-harness/cordis-loader';
 import type { PublicPluginConfig } from '@mini-harness/transport/client-bootstrap';
 import type { ConfigSnapshot, ConfigTarget } from '@mini-harness/transport/configuration';
-import { readConfig, writeConfig, restoreConfig } from '@mini-harness/transport/configuration';
-import { remoteCall, RemoteError } from '@mini-harness/transport/client';
+import { configurationRemote } from '@mini-harness/transport/configuration';
+import { remoteService, RemoteError } from '@mini-harness/transport/client';
 import { createNotifier, type Observable } from './observable.ts';
 
 export function browserPluginId(ctx: Context) {
@@ -271,7 +271,7 @@ export function clientConfig<S extends TObject>(
     loading ??= (async () => {
       for (;;) {
         ctx.fiber.signal.throwIfAborted();
-        const value = await remoteCall(ctx, readConfig, { id, target });
+        const value = await remoteService(ctx, configurationRemote).read({ id, target });
         if (source.getSnapshot()?.version !== value.version) await ctx.miniBrowserProfile.refresh();
         if (!source.getSnapshot()) throw new RemoteError('owner_unavailable', id, 404);
         if (source.getSnapshot()?.version !== value.version) continue;
@@ -317,6 +317,12 @@ export function clientConfig<S extends TObject>(
       void load().catch(failed);
     }),
   );
+  ctx.on('internal/service', (name) => {
+    if (name !== configurationRemote.key) return;
+    snapshot = { ...snapshot, editable: false, reason: { code: 'loading_config' } };
+    notify();
+    void Promise.resolve(loading).catch(() => {}).then(load).catch(failed);
+  });
   void load().catch(failed);
   return {
     id,
@@ -329,7 +335,7 @@ export function clientConfig<S extends TObject>(
       await loading;
       if (!snapshot.editable)
         throw new RemoteError(snapshot.reason?.code ?? 'readonly', snapshot.reason?.detail ?? '', 409);
-      const accepted = await remoteCall(ctx, writeConfig, { id, target, version, config });
+      const accepted = await remoteService(ctx, configurationRemote).write({ id, target, version, config });
       await ctx.miniBrowserProfile.refresh();
       return accept(accepted);
     },
@@ -337,7 +343,7 @@ export function clientConfig<S extends TObject>(
       await loading;
       if (!snapshot.editable)
         throw new RemoteError(snapshot.reason?.code ?? 'readonly', snapshot.reason?.detail ?? '', 409);
-      const accepted = await remoteCall(ctx, restoreConfig, { id, target, version });
+      const accepted = await remoteService(ctx, configurationRemote).restore({ id, target, version });
       await ctx.miniBrowserProfile.refresh();
       return accept(accepted);
     },

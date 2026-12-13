@@ -11,7 +11,7 @@ import type { Context } from '@catyugu/mini-harness/cordis';
 import { codeExtensions, extension } from '@mini-harness/workspaces';
 import type { PreviewResource, PreviewTarget } from '@mini-harness/file-preview';
 import type {} from '@mini-harness/files';
-import { imageMime, mediaType, type PreviewContent } from '@mini-harness/file-preview';
+import { imageMime, mediaType, previewRemote, type PreviewContent } from '@mini-harness/file-preview';
 import { blobUrl, copyFileText, downloadFile, fetchContent, nameOf } from './content.ts';
 import { bindMarkdownNavigation, workspaceLinkPath } from '@mini-harness/workspaces/navigation';
 
@@ -362,6 +362,9 @@ export function setup(ctx: Context) {
     void sources.invalidate((resource) => resource.kind === 'workspace');
   };
   window.addEventListener('focus', refreshFiles, { signal: ctx.fiber.signal });
+  ctx.on('internal/service', (name) => {
+    if (name === previewRemote.key) refreshFiles();
+  });
   const filesAvailable = {
     getSnapshot: () => Boolean(ctx.get('miniFileTree')),
     subscribe: (notify: () => void) =>

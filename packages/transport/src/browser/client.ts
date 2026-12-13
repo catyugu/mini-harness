@@ -131,7 +131,8 @@ export function remoteService<E extends RemoteEndpoints>(
   ctx: Context,
   contract: RemoteContract<E>,
 ): RemoteService<E> {
-  const lease = ctx[contract.key]!;
+  const lease = ctx.get(contract.key);
+  if (!lease) throw new RemoteError('unavailable', 'Remote service unavailable: ' + contract.name, 503);
   const lifetime = AbortSignal.any([ctx.fiber.signal, lease.signal]);
   const service = {} as RemoteService<E>;
   function bind<K extends keyof E & string>(name: K) {
