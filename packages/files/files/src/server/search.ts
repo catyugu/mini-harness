@@ -162,7 +162,9 @@ export class FileSearch {
         const start = Math.max(previous + 1, index - context, 0);
         const end = Math.min(lines.length, index + context + 1);
         for (let offset = start; offset < end; offset++) {
-          matches.push(name + (selected.has(offset) ? ':' : '-') + (offset + 1) + ': ' + lines[offset]!.slice(0, 500));
+          matches.push(
+            name + (selected.has(offset) ? ':' : '-') + (offset + 1) + ': ' + lines[offset]!.slice(0, 500),
+          );
           previous = offset;
         }
       }
