@@ -191,30 +191,17 @@ interface FixtureProvider {
 
 export function readProviderConfiguration(home: string, id = 'local-mock') {
   const profile = parse(readFileSync(fixtureProfileFile(home), 'utf8'));
-  const row = profile
-    .flatMap((patch: { insert?: unknown[] }) => patch.insert ?? [])
-    .find((entry: { config?: { id?: string } }) => entry.config?.id === id);
-  const config: FixtureProvider = row.config;
+  const row = profile.find((entry: { id?: string }) => entry.id === 'pi');
+  const config: FixtureProvider = { id, ...row.config.providers[id] };
   return { ...config, models: config.models.map((model) => ({ ...model, input: [...model.input] })) };
 }
 
 export function writeProviderConfiguration(home: string, configuration: FixtureProvider) {
   const file = fixtureProfileFile(home);
   const profile = parse(readFileSync(file, 'utf8'));
-  const row = profile
-    .flatMap((patch: { insert?: unknown[] }) => patch.insert ?? [])
-    .find((entry: { config?: { id?: string } }) => entry.config?.id === configuration.id);
-  if (row) row.config = configuration;
-  else
-    profile.push({
-      insert: [
-        {
-          id: 'provider-' + configuration.id,
-          name: '@catyugu/mini-harness/models/model-provider',
-          config: configuration,
-        },
-      ],
-    });
+  const row = profile.find((entry: { id?: string }) => entry.id === 'pi');
+  const { id, ...provider } = configuration;
+  row.config.providers[id] = provider;
   writeAtomic(file, stringify(profile));
 }
 
@@ -227,7 +214,6 @@ export function createFixturePaths(mockUrl: string) {
   ensurePaths(paths);
   mkdirSync(paths.plugins, { mode: 0o700 });
   const configuration = {
-    id: 'local-mock',
     name: 'local-mock',
     baseUrl: mockUrl,
     api: 'openai-completions',
@@ -249,15 +235,7 @@ export function createFixturePaths(mockUrl: string) {
   );
   const shared = [
     { id: 'conversation-title', disabled: true },
-    {
-      insert: [
-        {
-          id: 'provider-local-mock',
-          name: '@catyugu/mini-harness/models/model-provider',
-          config: configuration,
-        },
-      ],
-    },
+    { id: 'pi', config: { providers: { 'local-mock': configuration } } },
     { id: 'recent-model', config: { model: { provider: 'local-mock', id: 'mock-model' } } },
   ];
   for (const name of ['web', 'headless']) {

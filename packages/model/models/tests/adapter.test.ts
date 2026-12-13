@@ -16,7 +16,7 @@ import {
   fixtureProfileFile,
   readProviderConfiguration,
 } from '../../../../test/support/mock-provider.ts';
-import { parseProvider } from '../src/server/provider-settings.ts';
+import { parseProvider, type PiConfig } from '../src/server/provider-settings.ts';
 import type { LlmEvent, LlmRequest, NativeMessage } from '@mini-harness/llm';
 
 async function fixtureModels(paths: Paths) {
@@ -32,22 +32,21 @@ async function fixtureModels(paths: Paths) {
     providers: () => administration.providers(),
     defaultModels: (id: string) => administration.defaultModels(id),
     definition(choice: ModelChoice) {
-      const info = administration.providers().find(({ id }) => id === choice.provider);
-      const config = info && ctx.harnessLoader.get(info.entryId)?.fiber?.effectiveConfig;
-      if (!config) return;
-      return ctx.harnessPiModels.create(parseProvider(config)).models.find(({ id }) => id === choice.id);
+      const config = ctx.harnessLoader.get('pi')?.fiber?.effectiveConfig as PiConfig;
+      const pi = new PiModels(PiCredentials.for(ctx.harnessCredentials));
+      return pi.create(config.providers[choice.provider] ?? { id: choice.provider })
+        .models.find(({ id }) => id === choice.id);
     },
     saveProvider(input: Record<string, unknown>) {
       const info = administration.providers().find(({ id }) => id === input.id);
-      return administration.saveProvider({ entryId: info?.entryId, version: info?.version, ...input });
+      return administration.saveProvider({ version: info?.version, ...input });
     },
     removeProvider(input: { id: string }) {
       const info = administration.providers().find(({ id }) => id === input.id);
-      return administration.removeProvider({ entryId: info?.entryId, version: info?.version, ...input });
+      return administration.removeProvider({ version: info?.version, ...input });
     },
     discoverModels(input: Record<string, unknown>, signal: AbortSignal) {
-      const info = administration.providers().find(({ id }) => id === input.id);
-      return administration.discoverModels({ entryId: info?.entryId, ...input }, signal);
+      return administration.discoverModels(input, signal);
     },
     async *stream(request: LlmRequest) {
       const binding = ctx.harnessModels.resolve(request.model);
@@ -288,7 +287,6 @@ test('credential updates serialize across providers and survive adapter replacem
   );
   const removed = replacement.providers().find(({ id }) => id === 'openai');
   assert.ok(removed && !removed.enabled && removed.storedCredential);
-  assert.equal(removed.entryId, openai.entryId);
   assert.equal(
     replacement.list().some(({ provider }) => provider === 'openai'),
     false,
@@ -297,7 +295,6 @@ test('credential updates serialize across providers and survive adapter replacem
   await replacement.available();
   const restored = replacement.providers().find(({ id }) => id === 'openai');
   assert.ok(restored?.enabled && restored.configured && restored.storedCredential);
-  assert.equal(restored.entryId, removed.entryId);
   assert.equal(replacement.providers().filter(({ id }) => id === 'openai').length, 1);
   await assert.rejects(
     replacement.saveProvider({ id: 'openai', version: removed.version, key: 'stale-secret' }),
@@ -557,7 +554,7 @@ test(
     await key('saved-key');
     assert.equal((await query)[0]?.configured, false);
     assert.equal(cancelled, 1);
-    assert.ok(provider.info('slow', 'version').storedCredential);
+    assert.ok(provider.info('version').storedCredential);
     assert.ok(changes.length);
     assert.ok(changes.every((kind) => kind === 'auth'));
     assert.ok(errors.some((error) => String(error).includes('slow-auth')));

@@ -248,7 +248,7 @@ export const apply = (ctx) => {
   };
 `,
   );
-  const { harnessModels: models, harnessPiModels: adapter } = app.runtime.ctx;
+  const { harnessModels: models, harnessProviderAdministration: adapter } = app.runtime.ctx;
   const configured = await request('/settings', 'PATCH', {
     patches: [
       { insert: [{ id: 'transport', name: '../../plugins/transport/plugin.js', disabled: false }] },
@@ -257,7 +257,7 @@ export const apply = (ctx) => {
   });
   assert.equal(configured.status, 200, JSON.stringify(configured.body));
   assert.deepEqual(app.runtime.ctx.harnessModels.list(), models.list());
-  assert.equal(app.runtime.ctx.harnessPiModels, adapter);
+  assert.equal(app.runtime.ctx.harnessProviderAdministration, adapter);
   const session = await app.runtime.ctx.harnessSessions.create();
   assert.equal(await sendRun(app.runtime.ctx, session.id, 'Use the alternate LLM'), 'Alternate response');
   const log = modelContext(app.runtime.ctx.harnessSessions.log(session.id));
@@ -607,7 +607,7 @@ export function apply(ctx) {
   );
   const configured = await request('/settings', 'PATCH', {
     patches: [
-      { id: 'pi-adapter', disabled: true },
+      { id: 'pi', disabled: true },
       { id: 'recent-model', disabled: true },
       {
         insert: [
@@ -617,7 +617,7 @@ export function apply(ctx) {
     ],
   });
   assert.equal(configured.status, 200, JSON.stringify(configured.body));
-  assert.equal(app.runtime.ctx.get('harnessPiModels'), undefined);
+  assert.equal(app.runtime.ctx.get('harnessProviderAdministration'), undefined);
   const models = await request('/models');
   assert.equal(models.status, 200);
   assert.equal(models.body.canManageProviders, false);

@@ -94,7 +94,7 @@ test('recent main model survives child overrides and a restart through the nativ
   assert.equal(await sendRun(runtime.ctx, independent.id, 'Stored'), 'Mock response');
   assert.equal(mock.requests.at(-1)?.model, 'second-model');
   await runtime.configuration.update([{ id: 'recent-model', disabled: false }]);
-  await runtime.configuration.update([{ id: 'pi-adapter', disabled: true }]);
+  await runtime.configuration.update([{ id: 'pi', disabled: true }]);
   assert.equal(runtime.ctx.harnessModelPreference.recent()?.id, 'second-model');
   assert.equal(runtime.ctx.harnessModels.resolve({ provider: 'local-mock', id: 'second-model' }), undefined);
 });
@@ -143,7 +143,6 @@ test('a failed recent-model write does not delay accepted input or terminate exe
     await assert.rejects(
       context.harnessProviderAdministration.saveProvider({
         id: 'local-mock',
-        entryId: providerBeforeFailure.entryId,
         version: providerBeforeFailure.version,
         name: 'Local mock',
         api: 'openai-completions',
@@ -164,7 +163,7 @@ test('a failed recent-model write does not delay accepted input or terminate exe
   assert.ok(context.logger.buffer.some(({ args }) => args[0] === 'Could not save recent model: %s'));
 });
 
-test('provider Entry edits retain private source expressions and persist the ordered catalog through restart', async (t) => {
+test('Pi provider edits retain private source expressions and persist the ordered catalog through restart', async (t) => {
   const mock = await createMockProvider();
   const { root, paths } = createFixturePaths(mock.url);
   const config = readProviderConfiguration(paths.home);
@@ -205,7 +204,6 @@ test('provider Entry edits retain private source expressions and persist the ord
   await Promise.all([
     store.saveProvider({
       id: provider.id,
-      entryId: provider.entryId,
       version: provider.version,
       name: 'Renamed provider',
       api: provider.api,

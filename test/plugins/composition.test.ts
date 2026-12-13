@@ -26,7 +26,6 @@ test('configured scopes share application resource owners', async (t) => {
   const address = `session:${session.id}` as const;
 
   for (const [name, service] of [
-    ['@catyugu/mini-harness/models/pi-adapter', 'harnessPiModels'],
     ['@catyugu/mini-harness/sessions/host', 'harnessSessions'],
     ['@catyugu/mini-harness/workspaces/host', 'harnessWorkspaces'],
   ] as const) {
