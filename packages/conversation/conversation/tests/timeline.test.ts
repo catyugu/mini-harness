@@ -162,4 +162,3 @@ test('timeline streaming, placement and branch updates retain committed group id
   assert.equal(source.listeners.size, 0);
   assert.equal(renderers.listeners.size, 0);
 });
-
