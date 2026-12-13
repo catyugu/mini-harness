@@ -11,10 +11,16 @@ function recordedArgs(args: unknown) {
 function FileSummary({ tool }: { tool: ToolView }) {
   const { path, pattern, glob, offset, limit } = recordedArgs(tool.arguments);
   if (tool.name === 'grep' || tool.name === 'find')
-    return [pattern, path, glob].filter((value): value is string => typeof value === 'string' && Boolean(value)).map((value) => value.replace(/\s+/g, ' ').trim()).join(' · ');
-  const range = tool.name === 'read'
-    ? [typeof offset === 'number' ? 'L' + offset : '', typeof limit === 'number' ? '+' + limit : ''].filter(Boolean).join(' ')
-    : '';
+    return [pattern, path, glob]
+      .filter((value): value is string => typeof value === 'string' && Boolean(value))
+      .map((value) => value.replace(/\s+/g, ' ').trim())
+      .join(' · ');
+  const range =
+    tool.name === 'read'
+      ? [typeof offset === 'number' ? 'L' + offset : '', typeof limit === 'number' ? '+' + limit : '']
+          .filter(Boolean)
+          .join(' ')
+      : '';
   if (typeof path !== 'string') return null;
   return (
     <span className={css['mutation-path']!}>

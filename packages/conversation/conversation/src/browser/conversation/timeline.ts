@@ -22,7 +22,7 @@ type AssistantMessage = Extract<ViewMessage, { role: 'assistant' }>;
 export function finalAnswerText(messages: readonly AssistantMessage[]) {
   const last = messages.at(-1);
   if (!last || last.content.some((part) => part.type === 'toolCall')) return '';
-  return last.content.flatMap((part) => part.type === 'text' && part.text ? [part.text] : []).join('\n\n');
+  return last.content.flatMap((part) => (part.type === 'text' && part.text ? [part.text] : [])).join('\n\n');
 }
 
 interface Turn {

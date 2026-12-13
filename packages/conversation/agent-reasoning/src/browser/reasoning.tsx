@@ -32,9 +32,13 @@ function setup(ctx: Context) {
             onToggle={() => setOpen(!open)}
             title={t('reasoning')}
             running={record.content === undefined}
-            collapsedContent={text.trim() ? (
-              <span className={css['thinking-tail']}><span>{text.trimEnd().slice(-512).replace(/\s+/g, ' ').trim()}</span></span>
-            ) : undefined}
+            collapsedContent={
+              text.trim() ? (
+                <span className={css['thinking-tail']}>
+                  <span>{text.trimEnd().slice(-512).replace(/\s+/g, ' ').trim()}</span>
+                </span>
+              ) : undefined
+            }
           >
             <p>{text}</p>
           </DisclosureRow>

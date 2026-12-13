@@ -392,11 +392,14 @@ function mountStats(ctx: Context, defaults: () => ContextSettings) {
 function setup(ctx: Context) {
   ctx.locale.register('context', { en, zh });
   ctx.miniSlots.inject('conversation.tool-view', () =>
-    ctx.miniSlots.register({ name: 'conversation.tool-view', key: 'read_context', locale: 'context' }, function ReadContext(props) {
-      const args = toolView(props).arguments as Record<string, unknown> | undefined;
-      const preview = typeof args?.entry === 'string' ? args.entry : undefined;
-      return <ToolCard {...props} preview={preview} />;
-    }),
+    ctx.miniSlots.register(
+      { name: 'conversation.tool-view', key: 'read_context', locale: 'context' },
+      function ReadContext(props) {
+        const args = toolView(props).arguments as Record<string, unknown> | undefined;
+        const preview = typeof args?.entry === 'string' ? args.entry : undefined;
+        return <ToolCard {...props} preview={preview} />;
+      },
+    ),
   );
 
   ctx.miniSlots.inject('conversation.record', () =>

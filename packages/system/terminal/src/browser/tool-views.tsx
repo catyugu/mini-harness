@@ -53,7 +53,8 @@ function registerToolViews(ctx: Context) {
   function View(props: SlotComponentPropsOf<'conversation.tool-view'> & PropsLocale<'terminal'>) {
     const tool = toolView(props);
     const args = tool.arguments as Record<string, unknown> | undefined;
-    const value = tool.name === 'shell' ? args?.command : tool.name === 'terminal_open' ? args?.shell : args?.id;
+    const value =
+      tool.name === 'shell' ? args?.command : tool.name === 'terminal_open' ? args?.shell : args?.id;
     const preview = typeof value === 'string' ? value : undefined;
     if (tool.name === 'terminal_open' || tool.name === 'terminal_close')
       return <ToolCard {...props} preview={preview} />;

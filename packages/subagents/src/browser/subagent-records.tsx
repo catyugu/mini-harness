@@ -79,11 +79,16 @@ function registerChildToolViews(ctx: Context, sessions: ClientSessions, selectio
     );
   for (const key of ['send_message', 'subagent_control'])
     ctx.miniSlots.inject('conversation.tool-view', () =>
-      ctx.miniSlots.register({ name: 'conversation.tool-view', key, locale: 'subagents' }, function AgentControl(props) {
-        const args = toolView(props).arguments as Record<string, unknown> | undefined;
-        const preview = [args?.action, args?.sessionId].filter((value): value is string => typeof value === 'string').join(' · ');
-        return <ToolCard {...props} preview={preview} />;
-      }),
+      ctx.miniSlots.register(
+        { name: 'conversation.tool-view', key, locale: 'subagents' },
+        function AgentControl(props) {
+          const args = toolView(props).arguments as Record<string, unknown> | undefined;
+          const preview = [args?.action, args?.sessionId]
+            .filter((value): value is string => typeof value === 'string')
+            .join(' · ');
+          return <ToolCard {...props} preview={preview} />;
+        },
+      ),
     );
 }
 

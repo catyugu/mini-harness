@@ -8,10 +8,13 @@ export const setup = (ctx: Context) => {
   const remote = ctx['remote.skills'];
   ctx.locale.register('skills', { en, zh });
   ctx.miniSlots.inject('conversation.tool-view', () =>
-    ctx.miniSlots.register({ name: 'conversation.tool-view', key: 'load_skill', locale: 'skills' }, function LoadSkill(props) {
-      const args = toolView(props).arguments as Record<string, unknown> | undefined;
-      return <ToolCard {...props} preview={typeof args?.name === 'string' ? args.name : undefined} />;
-    }),
+    ctx.miniSlots.register(
+      { name: 'conversation.tool-view', key: 'load_skill', locale: 'skills' },
+      function LoadSkill(props) {
+        const args = toolView(props).arguments as Record<string, unknown> | undefined;
+        return <ToolCard {...props} preview={typeof args?.name === 'string' ? args.name : undefined} />;
+      },
+    ),
   );
   const signal = ctx.fiber.signal;
   const selection = ctx.miniSelection;

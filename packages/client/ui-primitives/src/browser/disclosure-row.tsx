@@ -51,7 +51,9 @@ export function DisclosureRow({
           </strong>
           {!open && collapsedContent != null && (
             <span className={css.preview} data-disclosure-preview>
-              {typeof collapsedContent === 'string' ? collapsedContent.replace(/\s+/g, ' ').trim() : collapsedContent}
+              {typeof collapsedContent === 'string'
+                ? collapsedContent.replace(/\s+/g, ' ').trim()
+                : collapsedContent}
             </span>
           )}
         </button>
