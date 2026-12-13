@@ -11,7 +11,7 @@ import type { Context } from '@catyugu/mini-harness/cordis';
 import { codeExtensions, extension } from '@mini-harness/workspaces';
 import type { PreviewResource, PreviewTarget } from '@mini-harness/file-preview';
 import type {} from '@mini-harness/files';
-import { imageMime, mediaType, type PreviewContent } from '@mini-harness/file-preview';
+import { imageMime, mediaType, previewRemote, type PreviewContent } from '@mini-harness/file-preview';
 import { blobUrl, copyFileText, downloadFile, fetchContent, nameOf } from './content.ts';
 import { bindMarkdownNavigation, workspaceLinkPath } from '@mini-harness/workspaces/navigation';
 
@@ -26,13 +26,16 @@ function previewInjection(
   ctx: Context,
   sources: ResourceProvider<PreviewResource, PreviewContent>,
   filesAvailable: Observable<boolean>,
+  workspace: () => Context['remote.file-preview'] | undefined,
 ) {
   return {
     hooks: { filesAvailable },
     keyedHooks: { content: (resource: PreviewResource | undefined) => sources.source(resource) },
     refresh: (resource: PreviewResource) => sources.refresh(resource),
-    download: (resource: PreviewResource, signal: AbortSignal) => downloadFile(ctx, resource, signal),
-    copyFile: (resource: PreviewResource, signal: AbortSignal) => copyFileText(ctx, resource, signal),
+    download: (resource: PreviewResource, signal: AbortSignal) =>
+      downloadFile(ctx, workspace(), resource, signal),
+    copyFile: (resource: PreviewResource, signal: AbortSignal) =>
+      copyFileText(ctx, workspace(), resource, signal),
     browse: (resource: PreviewResource, path: string, signal: AbortSignal) => {
       if (resource.kind === 'workspace' && !signal.aborted) ctx.get('miniFileTree')?.open(path, resource);
     },
@@ -334,6 +337,7 @@ function previewTarget(resource: PreviewResource, owner?: string): PreviewTarget
 }
 
 export function setup(ctx: Context) {
+  let workspace: Context['remote.file-preview'] | undefined;
   ctx.locale.register('preview', { en, zh });
   function identity(resource: PreviewResource) {
     if (resource.kind === 'workspace')
@@ -345,7 +349,8 @@ export function setup(ctx: Context) {
   const sources = createResourceProvider(
     {
       key: identity,
-      load: (resource: PreviewResource, signal: AbortSignal) => fetchContent(ctx, resource, signal),
+      load: (resource: PreviewResource, signal: AbortSignal) =>
+        fetchContent(ctx, workspace, resource, signal),
     },
     ctx.fiber,
     (error) => ctx.logger.error(error),
@@ -362,6 +367,14 @@ export function setup(ctx: Context) {
     void sources.invalidate((resource) => resource.kind === 'workspace');
   };
   window.addEventListener('focus', refreshFiles, { signal: ctx.fiber.signal });
+  ctx.inject({ 'remote.file-preview': previewRemote }, (owner) => {
+    workspace = owner['remote.file-preview'];
+    refreshFiles();
+    owner.effect(() => () => {
+      workspace = undefined;
+      refreshFiles();
+    });
+  });
   const filesAvailable = {
     getSnapshot: () => Boolean(ctx.get('miniFileTree')),
     subscribe: (notify: () => void) =>
@@ -369,7 +382,7 @@ export function setup(ctx: Context) {
         if (name === 'miniFileTree') notify();
       }),
   };
-  const face = previewInjection(ctx, sources, filesAvailable);
+  const face = previewInjection(ctx, sources, filesAvailable, () => workspace);
   const inject = () => face;
   ctx.miniSlots.inject('panel.tab', () =>
     ctx.miniSlots.register(

@@ -1,4 +1,10 @@
-import { endpoint, Type, type Static } from '@mini-harness/transport/endpoint';
+import {
+  defineRemoteService,
+  endpoint,
+  Type,
+  type Static,
+  type Remote,
+} from '@mini-harness/transport/endpoint';
 
 export const ConversationPermissionSchema = Type.Enum(['normal', 'readOnly']);
 export type ConversationPermission = Static<typeof ConversationPermissionSchema>;
@@ -25,7 +31,7 @@ declare module '@catyugu/mini-harness/cordis' {
   }
 }
 
-export const permissionEndpoints = {
+export const permissionRemote = defineRemoteService('remote.tool-policy', {
   read: endpoint({
     method: 'GET',
     path: '/api/sessions/:id/permissions',
@@ -38,4 +44,10 @@ export const permissionEndpoints = {
     input: Type.Object({ id: Type.String(), mode: ConversationPermissionSchema }),
     output: EffectivePermissionSchema,
   }),
-};
+});
+
+declare module '@catyugu/mini-harness/cordis' {
+  interface Context {
+    'remote.tool-policy': Remote.Client<typeof permissionRemote>;
+  }
+}

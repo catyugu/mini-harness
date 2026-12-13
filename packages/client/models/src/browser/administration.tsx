@@ -1,20 +1,16 @@
 import css from './style.module.css';
 import type { Context } from '@catyugu/mini-harness/cordis';
-import { remoteCall } from '@mini-harness/transport/client';
-import type { InputOf } from '@mini-harness/transport/endpoint';
-import { modelEndpoints } from '@mini-harness/models';
 import type { ProviderInfo } from '@mini-harness/models';
 import { ProviderManager } from './provider-manager.tsx';
 import { en, zh } from './provider-locale.ts';
 
 export function createProviderActions(ctx: Context) {
+  const remote = ctx['remote.models'];
   return {
     refresh: () => ctx.miniModels.refresh(),
-    save: (input: InputOf<typeof modelEndpoints.save>, signal: AbortSignal) =>
-      remoteCall(ctx, modelEndpoints.save, input, signal),
-    defaults: (id: string, signal: AbortSignal) => remoteCall(ctx, modelEndpoints.defaults, { id }, signal),
-    discover: (input: InputOf<typeof modelEndpoints.discover>, signal: AbortSignal) =>
-      remoteCall(ctx, modelEndpoints.discover, input, signal),
+    save: remote.save,
+    defaults: (id: string, signal: AbortSignal) => remote.defaults({ id }, signal),
+    discover: remote.discover,
     confirmProtocol: (signal: AbortSignal) =>
       ctx.miniDialogs.confirm(
         { en: en.changeProtocolConfirmation, zh: zh.changeProtocolConfirmation },
@@ -40,12 +36,7 @@ export function createProviderActions(ctx: Context) {
         ))
       )
         return false;
-      await remoteCall(
-        ctx,
-        modelEndpoints.remove,
-        { id: provider.id, entryId: provider.entryId, version: provider.version },
-        signal,
-      );
+      await remote.remove({ id: provider.id, entryId: provider.entryId, version: provider.version }, signal);
       return true;
     },
   };

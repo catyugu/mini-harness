@@ -1,9 +1,11 @@
+import { contributeFrontend } from '@mini-harness/platform/modules';
 import type { Context } from '@catyugu/mini-harness/cordis';
 import { toolRecordId } from './shared/tool-record.ts';
 import { projectTool, toolRecord } from './tool-projection.ts';
 
 export default {
   apply(ctx: Context) {
+    contributeFrontend(ctx, 'web', '@catyugu/mini-harness/ui-tool/frontend/web');
     ctx.on('runs/tool-activity', function ({ sessionId, runId }, activity, records) {
       if (activity.type === 'output') {
         records.append(toolRecordId(runId, activity.callId), activity.channel, activity.text);
@@ -20,5 +22,3 @@ export default {
     });
   },
 };
-
-export const metadata = { browser: '@catyugu/mini-harness/ui-tool/frontend/web' };

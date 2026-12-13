@@ -1,4 +1,3 @@
-import type { Plugin } from '@catyugu/mini-harness/cordis';
 import { randomUUID } from 'node:crypto';
 import type { AgentEvent } from '@mini-harness/agent';
 import type { RecordPublisher } from '@mini-harness/sessions/display-record';
@@ -8,7 +7,7 @@ const kind = 'reasoning';
 const title = 'Reasoning';
 
 /** Associate live reasoning with its single durable assistant message. */
-function reasoningRecords() {
+export function reasoningRecords() {
   const live = new WeakMap<RecordPublisher, string>();
   return (event: AgentEvent, sink: RecordPublisher) => {
     let id = live.get(sink);
@@ -33,9 +32,3 @@ function reasoningRecords() {
     if (id) sink.remove(id);
   };
 }
-
-export default {
-  apply(ctx) {
-    ctx.on('runs/agent-event', reasoningRecords());
-  },
-} satisfies Plugin.Object;

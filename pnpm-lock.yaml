@@ -243,9 +243,6 @@ importers:
       '@mini-harness/conversation':
         specifier: workspace:*
         version: link:../../conversation/conversation
-      '@mini-harness/transport':
-        specifier: workspace:*
-        version: link:../../transport
       '@mini-harness/ui-primitives':
         specifier: workspace:*
         version: link:../ui-primitives
@@ -267,9 +264,6 @@ importers:
       '@mini-harness/conversation':
         specifier: workspace:*
         version: link:../../conversation/conversation
-      '@mini-harness/transport':
-        specifier: workspace:*
-        version: link:../../transport
       '@mini-harness/ui-primitives':
         specifier: workspace:*
         version: link:../ui-primitives
@@ -297,9 +291,6 @@ importers:
       '@mini-harness/models':
         specifier: workspace:*
         version: link:../../model/models
-      '@mini-harness/transport':
-        specifier: workspace:*
-        version: link:../../transport
       '@mini-harness/ui-primitives':
         specifier: workspace:*
         version: link:../ui-primitives
@@ -414,9 +405,6 @@ importers:
       '@mini-harness/models':
         specifier: workspace:*
         version: link:../../model/models
-      '@mini-harness/transport':
-        specifier: workspace:*
-        version: link:../../transport
       '@mini-harness/ui-primitives':
         specifier: workspace:*
         version: link:../ui-primitives
@@ -465,9 +453,6 @@ importers:
       '@mini-harness/questions':
         specifier: workspace:*
         version: link:../../questions
-      '@mini-harness/transport':
-        specifier: workspace:*
-        version: link:../../transport
       '@mini-harness/ui-primitives':
         specifier: workspace:*
         version: link:../ui-primitives
@@ -543,9 +528,6 @@ importers:
       '@mini-harness/skills':
         specifier: workspace:*
         version: link:../../skills
-      '@mini-harness/transport':
-        specifier: workspace:*
-        version: link:../../transport
       '@mini-harness/ui-primitives':
         specifier: workspace:*
         version: link:../ui-primitives
@@ -588,9 +570,6 @@ importers:
       '@mini-harness/terminal':
         specifier: workspace:*
         version: link:../../system/terminal
-      '@mini-harness/transport':
-        specifier: workspace:*
-        version: link:../../transport
       '@mini-harness/ui-primitives':
         specifier: workspace:*
         version: link:../ui-primitives
@@ -612,9 +591,6 @@ importers:
       '@mini-harness/tool-policy':
         specifier: workspace:*
         version: link:../../conversation/tool-policy
-      '@mini-harness/transport':
-        specifier: workspace:*
-        version: link:../../transport
       '@mini-harness/ui-primitives':
         specifier: workspace:*
         version: link:../ui-primitives
@@ -750,6 +726,9 @@ importers:
       '@mini-harness/conversation':
         specifier: workspace:*
         version: link:../conversation
+      '@mini-harness/platform':
+        specifier: workspace:*
+        version: link:../../platform
       '@mini-harness/sessions':
         specifier: workspace:*
         version: link:../../session/sessions

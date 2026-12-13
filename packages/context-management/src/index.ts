@@ -6,7 +6,7 @@ export {
   type ContextState,
   type TokenTotals,
 } from './shared/state.ts';
-export { contextEndpoints } from './shared/endpoints.ts';
+export { contextRemote } from './shared/endpoints.ts';
 
 declare module '@catyugu/mini-harness/cordis' {
   interface Context {

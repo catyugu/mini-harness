@@ -5,9 +5,8 @@ import type {} from '@mini-harness/conversation/client';
 import { ToolCard, toolView } from '@mini-harness/ui-tool';
 import { toolRecordId } from '@mini-harness/conversation/tool-record';
 import type {} from '@mini-harness/client-settings';
-import { remoteCall } from '@mini-harness/transport/client';
 import {
-  questionEndpoints,
+  questionRemote,
   ConfigSchema,
   toolName,
   waitSeconds,
@@ -65,6 +64,12 @@ function registerSettings(ctx: Context) {
 
 export function setup(ctx: Context) {
   ctx.locale.register('questions', { en, zh });
+  ctx.inject(['miniConfig'], registerSettings);
+  ctx.inject({ 'remote.questions': questionRemote }, setupQuestions);
+}
+
+function setupQuestions(ctx: Context) {
+  const questions = ctx['remote.questions'];
   const signal = ctx.fiber.signal;
   const drafts = new Map<string, Map<string, Draft>>();
   const { subscribe: subscribeDrafts, notify: publishDraft } = createNotifier(signal, (error) =>
@@ -91,7 +96,7 @@ export function setup(ctx: Context) {
     {
       key: (id: string) => id,
       async load(id, signal) {
-        const snapshot = await remoteCall(ctx, questionEndpoints.read, { id }, signal);
+        const snapshot = await questions.read({ id }, signal);
         signal.throwIfAborted();
         reconcile(id, snapshot.batches);
         return { ...snapshot, id, received: performance.now() };
@@ -111,7 +116,6 @@ export function setup(ctx: Context) {
       return resources.invalidate((key) => reconnect || !id || key === id);
     },
   });
-  ctx.inject(['miniConfig'], registerSettings);
 
   const paneId = (recordId: string) => 'question-pane-' + encodeURIComponent(recordId);
   function updateDraft(id: string, key: string, change: Partial<Draft>) {
@@ -142,7 +146,7 @@ export function setup(ctx: Context) {
             answers: Answer[],
             signal: AbortSignal,
           ) => {
-            await remoteCall(ctx, questionEndpoints.answer, { id, runId, callId, answers }, signal);
+            await questions.answer({ id, runId, callId, answers }, signal);
           },
         }),
         locale: 'questions',

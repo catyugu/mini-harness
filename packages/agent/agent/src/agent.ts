@@ -1,3 +1,4 @@
+import { contributeFrontend } from '@mini-harness/platform/modules';
 import { assistantFailed, validateNativeMessage, type ToolCallPart } from '@mini-harness/llm';
 import type { AgentEvent, AgentPort, AgentRun } from './index.ts';
 import { requestModel } from '@mini-harness/llm/request';
@@ -91,11 +92,10 @@ export default {
   Config,
   provide: ['harnessAgent'],
   apply(ctx) {
+    contributeFrontend(ctx, 'web', '@catyugu/mini-harness/agent/frontend/web');
     ctx.provide(
       'harnessAgent',
       new AgentLoop(() => (ctx.fiber.effectiveConfig as { maxTurns: number }).maxTurns),
     );
   },
 } satisfies Plugin.Object;
-
-export const metadata = { browser: '@catyugu/mini-harness/agent/frontend/web' };

@@ -69,6 +69,6 @@ The existing [composition tests](../../test/plugins/composition.test.ts) exercis
 
 ## 5. Package or extend it
 
-An installed npm dependency still needs an explicit Profile entry. Declare server exports, optional metadata and browser assets as described in [plugin packaging](../plugins.md); use [Profiles](../profiles.md) for dependency installation and scoped activation. Publish compiled JavaScript rather than loading `.ts` files as plugin entries.
+An installed npm dependency still needs an explicit Profile entry. Declare server exports, lifetime-owned frontend contributions and browser assets as described in [plugin packaging](../plugins.md); use [Profiles](../profiles.md) for dependency installation and scoped activation. Publish compiled JavaScript rather than loading `.ts` files as plugin entries.
 
 Continue with [tools](adding-a-tool.md), [model providers](adding-a-model-provider.md), [child runs](adding-a-subagent-provider.md), [UI contributions](adding-a-ui-component.md), or [settings](adding-a-settings-page.md).

@@ -1,5 +1,4 @@
-import { remoteCall } from '@mini-harness/transport/client';
-import { previewEndpoints } from '@mini-harness/file-preview';
+import { RemoteError } from '@mini-harness/transport/client';
 import type {} from '@mini-harness/conversation/client';
 import type { Context } from '@catyugu/mini-harness/cordis';
 import { decodeText, mediaType, textLimit, type PreviewContent } from '@mini-harness/file-preview';
@@ -21,33 +20,31 @@ export function blobUrl(data: string, mimeType: string, signal: AbortSignal) {
   return url;
 }
 
-async function readOriginal(ctx: Context, resource: PreviewResource, signal: AbortSignal) {
+async function readOriginal(
+  ctx: Context,
+  workspace: Context['remote.file-preview'] | undefined,
+  resource: PreviewResource,
+  signal: AbortSignal,
+) {
   if (resource.kind === 'memory') return resource.data;
-  return resource.kind === 'workspace'
-    ? (
-        await remoteCall(
-          ctx,
-          previewEndpoints.download,
-          { id: resource.workspaceId, path: resource.path },
-          signal,
-        )
-      ).data
-    : ctx.miniSessions.attachment(resource.sessionId, resource.id, signal).read();
+  if (resource.kind === 'workspace') {
+    if (!workspace) throw new RemoteError('unavailable', 'Workspace file preview is unavailable', 503);
+    return (await workspace.download({ id: resource.workspaceId, path: resource.path }, signal)).data;
+  }
+  return ctx.miniSessions.attachment(resource.sessionId, resource.id, signal).read();
 }
 
 export async function fetchContent(
   ctx: Context,
+  workspace: Context['remote.file-preview'] | undefined,
   resource: PreviewResource,
   signal: AbortSignal,
 ): Promise<PreviewContent> {
-  if (resource.kind === 'workspace')
-    return remoteCall(
-      ctx,
-      previewEndpoints.preview,
-      { id: resource.workspaceId, path: resource.path },
-      signal,
-    );
-  const data = await readOriginal(ctx, resource, signal);
+  if (resource.kind === 'workspace') {
+    if (!workspace) throw new RemoteError('unavailable', 'Workspace file preview is unavailable', 503);
+    return workspace.preview({ id: resource.workspaceId, path: resource.path }, signal);
+  }
+  const data = await readOriginal(ctx, workspace, resource, signal);
   const mimeType = mediaType(resource.name, resource.mimeType);
   if (mimeType) return { kind: 'bytes', data, mimeType };
   const raw = bytes(data);
@@ -56,12 +53,17 @@ export async function fetchContent(
   return text === undefined ? { kind: 'binary' } : { kind: 'text', text, truncated };
 }
 
-export async function copyFileText(ctx: Context, resource: PreviewResource, signal: AbortSignal) {
+export async function copyFileText(
+  ctx: Context,
+  workspace: Context['remote.file-preview'] | undefined,
+  resource: PreviewResource,
+  signal: AbortSignal,
+) {
   const clipboard = navigator.clipboard;
   if (!clipboard?.write || typeof ClipboardItem === 'undefined')
     throw Object.assign(new Error('Clipboard is unavailable.'), { code: 'clipboard_unavailable' });
   // Start the write in the click handler while the browser still has user activation.
-  const payload = readOriginal(ctx, resource, signal).then((data) => {
+  const payload = readOriginal(ctx, workspace, resource, signal).then((data) => {
     signal.throwIfAborted();
     const text = decodeText(bytes(data));
     if (text === undefined)
@@ -71,8 +73,13 @@ export async function copyFileText(ctx: Context, resource: PreviewResource, sign
   await Promise.all([payload, clipboard.write([new ClipboardItem({ 'text/plain': payload })])]);
 }
 
-export async function downloadFile(ctx: Context, resource: PreviewResource, signal: AbortSignal) {
-  const data = await readOriginal(ctx, resource, signal);
+export async function downloadFile(
+  ctx: Context,
+  workspace: Context['remote.file-preview'] | undefined,
+  resource: PreviewResource,
+  signal: AbortSignal,
+) {
+  const data = await readOriginal(ctx, workspace, resource, signal);
   signal.throwIfAborted();
   const url = URL.createObjectURL(new Blob([bytes(data)], { type: 'application/octet-stream' }));
   const link = document.createElement('a');

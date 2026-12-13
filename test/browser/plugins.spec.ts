@@ -27,16 +27,16 @@ test('typed Transport communicates without loading the UI graph', async ({ page,
   const result = await page.evaluate(
     async ({ client, models, token }) => {
       const transport: typeof import('@mini-harness/transport/client') = await import(client);
-      const { modelEndpoints }: typeof import('@mini-harness/models') = await import(models);
+      const { modelRemote }: typeof import('@mini-harness/models') = await import(models);
       transport.setCredential('invalid');
       let denied = false;
       try {
-        await transport.call(modelEndpoints.directory, {});
+        await transport.call(modelRemote.endpoints.directory, {});
       } catch (error) {
         denied = error instanceof transport.AuthenticationError;
       }
       transport.setCredential(token);
-      const directory = await transport.call(modelEndpoints.directory, {});
+      const directory = await transport.call(modelRemote.endpoints.directory, {});
       const controller = new AbortController();
       let snapshot = false;
       await transport.observeChanges(controller.signal, (notice) => {
@@ -237,7 +237,8 @@ test('a failed browser plugin reports the saved state and can be retried', async
 import { defineConfig } from '@catyugu/mini-harness/platform/config';
 import { readFileSync } from 'node:fs';
 export const Config = defineConfig(JSON.parse(readFileSync(new URL('./schema.json', import.meta.url), 'utf8')));
-export function apply() {}
+import { contributeFrontend } from '@catyugu/mini-harness/platform/modules';
+export function apply(ctx) { contributeFrontend(ctx, 'web', 'retry-ui/frontend/web'); }
 `,
       );
       writeFileSync(
@@ -476,7 +477,7 @@ test('inactive pages unmount and discard form edits while Composer retains its a
   await expect(page.locator('[data-plugin-status]')).toHaveText('');
 });
 
-test('independent frontend waits for its typed routes and accepts a replacement provider', async ({
+test('independent frontend waits for its native service and accepts a replacement provider', async ({
   page,
   launch,
 }) => {
@@ -487,11 +488,16 @@ test('independent frontend waits for its typed routes and accepts a replacement 
       writeClientFixture(
         folder,
         `
-import { fileEndpoints } from '@catyugu/mini-harness/files';
+import { filesRemote } from '@catyugu/mini-harness/files';
 import { jsx } from 'react/jsx-runtime';
-export const clientEndpoints = Object.values(fileEndpoints);
-export const inject = ['miniSlots'];
-export function apply(ctx) {
+import { workspaceRemote } from '@catyugu/mini-harness/workspaces';
+export const inject = { 'remote.files': filesRemote, 'remote.workspaces': workspaceRemote, miniSlots: null };
+export async function apply(ctx) {
+  const files = ctx['remote.files'];
+  const [workspace] = await ctx['remote.workspaces'].list({});
+  const read = () => files.tree({ id: workspace.id });
+  await read();
+  window.routeFixtureRead = read;
   ctx.miniSlots.inject('sidebar.footer', () => ctx.miniSlots.register({ name: 'sidebar.footer', id: 'route-fixture' }, () => jsx('button', { children: 'Route fixture' })));
   ctx.effect(() => () => { document.body.dataset.routesDisposed = 'yes'; });
 }
@@ -500,16 +506,17 @@ export function apply(ctx) {
       writeFileSync(
         join(folder, 'plugin.js'),
         `
-import { fileEndpoints } from '@catyugu/mini-harness/files';
+import { filesRemote } from '@catyugu/mini-harness/files';
 export const inject = ['harnessRoutes', 'harnessFiles', 'harnessWorkspaces'];
 export function apply(ctx) {
   const { harnessRoutes: routes, harnessFiles: files, harnessWorkspaces: workspaces } = ctx;
-  routes.register(fileEndpoints.tree, async ({ id, sessionId, path = '.' }, { signal }) =>
-    files.tree(await workspaces.files(id, sessionId ?? null, signal), path));
-  routes.register(fileEndpoints.search, async ({ id, sessionId, q = '' }, { signal }) =>
-    files.search(await workspaces.files(id, sessionId ?? null, signal), q, signal));
+  routes.expose(filesRemote, {
+    tree: async ({ id, sessionId, path = '.' }, { signal }) =>
+      files.tree(await workspaces.files(id, sessionId ?? null, signal), path),
+    search: async ({ id, sessionId, q = '' }, { signal }) =>
+      files.search(await workspaces.files(id, sessionId ?? null, signal), q, signal),
+  });
 }
-export const metadata = {};
 `,
       );
       installClientFixture(paths, 'alternate-files');
@@ -532,11 +539,25 @@ export const metadata = {};
   const draft = page.getByRole('textbox', { name: 'Message', exact: true });
   await expect(button).toBeVisible();
   await draft.fill('Draft survives route changes');
+  await page.evaluate(() => {
+    Reflect.set(window, 'retiredFixtureRead', Reflect.get(window, 'routeFixtureRead'));
+  });
   await patchSettings(host, [{ id: 'files-web', disabled: true }]);
   await expect(button).toHaveCount(0);
   await expect(page.locator('body')).toHaveAttribute('data-routes-disposed', 'yes');
   await patchSettings(host, [{ id: 'alternate-files', disabled: false }]);
   await expect(button).toBeVisible();
+  {
+    const rejected = await page.evaluate(async () => {
+      try {
+        await Reflect.get(window, 'retiredFixtureRead')();
+        return false;
+      } catch {
+        return true;
+      }
+    });
+    expect(rejected).toBe(true);
+  }
   await patchSettings(host, [{ id: 'alternate-files', disabled: true }]);
   await expect(button).toHaveCount(0);
   await patchSettings(host, [{ id: 'files-web', disabled: false }]);

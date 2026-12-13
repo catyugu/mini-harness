@@ -520,3 +520,95 @@ test('route admission closes before the owner finishes draining its Fiber', asyn
     await unloading;
   }
 });
+
+test('remote exposure is atomic and provider revocation drains accepted work', async (t) => {
+  const { app, paths, request, base } = await fixture(t);
+  const trace = join(paths.home, 'remote-trace');
+  const shared = `
+import { appendFileSync } from 'node:fs';
+import { defineRemoteService, endpoint, Type } from '@catyugu/mini-harness/transport/endpoint';
+const contract = defineRemoteService('remote.fixture/probe', {
+  read: endpoint({ method: 'GET', path: '/api/extensions/remote-probe/read', input: Type.Object({ value: Type.String() }), output: Type.Object({ value: Type.String() }) }),
+  wait: endpoint({ method: 'POST', path: '/api/extensions/remote-probe/wait', input: Type.Object({}), output: Type.Object({}) }),
+});
+export const inject = ['harnessRoutes'];
+const handlers = {
+  read: ({ value }) => ({ value }),
+  wait: async (_, { signal }) => {
+    appendFileSync(${JSON.stringify(trace)}, 'entered');
+    if (!signal.aborted) await new Promise(resolve => signal.addEventListener('abort', resolve, { once: true }));
+    await new Promise(resolve => setImmediate(resolve));
+    appendFileSync(${JSON.stringify(trace)}, ':drained');
+    return {};
+  },
+};
+`;
+  const { configuration } = app.runtime;
+  const install = (id: string, apply: string) => {
+    writePlugin(paths.plugins, id, shared + apply);
+    return configuration.update([{ insert: [{ id, name: '../../plugins/' + id + '/plugin.js' }] }]);
+  };
+  const providers = async () => {
+    const { body } = await request('/bootstrap');
+    return (body.services as { name: string; signature: string; provider: string }[]).filter(
+      ({ name }) => name === 'remote.fixture/probe',
+    );
+  };
+  const path = '/extensions/remote-probe/read?value=hello';
+  for (const [id, source, message] of [
+    [
+      'remote-incomplete',
+      'export function apply(ctx) { ctx.harnessRoutes.expose(contract, { read: handlers.read }); }',
+      /Incomplete remote service/,
+    ],
+    [
+      'remote-failed',
+      'export function apply(ctx) { ctx.harnessRoutes.expose(contract, handlers); throw new Error("failed remote apply"); }',
+      /failed remote apply/,
+    ],
+    [
+      'remote-duplicate',
+      'export function apply(ctx) { ctx.harnessRoutes.expose(contract, handlers); ctx.harnessRoutes.expose(contract, handlers); }',
+      /Duplicate route/,
+    ],
+  ] as const) {
+    await assert.rejects(install(id, source), message);
+    assert.deepEqual(await providers(), []);
+    assert.equal((await request(path)).status, 404);
+  }
+  await install(
+    'remote-probe',
+    'export function apply(ctx) { ctx.harnessRoutes.expose(contract, handlers); }',
+  );
+  const [first] = await providers();
+  assert.ok(first);
+  assert.equal((await providers()).length, 1);
+  const header = { 'X-Mini-Harness-Provider': first.provider };
+  assert.equal((await fetch(base + '/api' + path)).status, 401);
+  assert.equal((await request('/extensions/remote-probe/read', 'GET', undefined, header)).status, 400);
+  assert.deepEqual(await request(path, 'GET', undefined, header), { status: 200, body: { value: 'hello' } });
+  const pending = request('/extensions/remote-probe/wait', 'POST', {}, header).then(
+    ({ status }) => status,
+    () => 0,
+  );
+  try {
+    await waitUntil(() => existsSync(trace), Boolean);
+  } finally {
+    await configuration.update([{ id: 'remote-probe', disabled: true }]);
+  }
+  assert.equal(readFileSync(trace, 'utf8'), 'entered:drained');
+  assert.notEqual(await pending, 200);
+  assert.deepEqual(await providers(), []);
+  assert.equal((await request(path, 'GET', undefined, header)).status, 404);
+  await configuration.update([{ id: 'remote-probe', disabled: false }]);
+  const [second] = await providers();
+  assert.ok(second);
+  assert.equal(second.name, first.name);
+  assert.equal(second.signature, first.signature);
+  assert.notEqual(second.provider, first.provider);
+  assert.equal((await request(path, 'GET', undefined, header)).status, 503);
+  assert.equal(
+    (await request(path, 'GET', undefined, { 'X-Mini-Harness-Provider': second.provider })).status,
+    200,
+  );
+});

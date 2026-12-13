@@ -1,10 +1,10 @@
-import { endpoint, Type } from '@mini-harness/transport/endpoint';
+import { defineRemoteService, endpoint, Type, type Remote } from '@mini-harness/transport/endpoint';
 export const WorkspaceFileInput = {
   id: Type.String(),
   sessionId: Type.Optional(Type.String()),
   path: Type.Optional(Type.String()),
 };
-export const fileEndpoints = {
+export const filesRemote = defineRemoteService('remote.files', {
   tree: endpoint({
     method: 'GET',
     path: '/api/workspaces/:id/files/tree',
@@ -17,7 +17,7 @@ export const fileEndpoints = {
     input: Type.Object({ ...WorkspaceFileInput, q: Type.Optional(Type.String({ maxLength: 200 })) }),
     output: Type.Array(Type.String()),
   }),
-};
+});
 
 export interface DirectoryScope {
   workspaceId: string;
@@ -25,6 +25,7 @@ export interface DirectoryScope {
 }
 declare module '@catyugu/mini-harness/cordis' {
   interface Context {
+    'remote.files': Remote.Client<typeof filesRemote>;
     miniFileTree: { open(path: string, scope: DirectoryScope): void };
   }
 }

@@ -1,3 +1,4 @@
+import { contributeFrontend } from '@catyugu/mini-harness/platform/modules';
 import { ConfigSchema, endpoints } from './shared.ts';
 import type { Context } from '@catyugu/mini-harness/cordis';
 import { defineConfig } from '@catyugu/mini-harness/platform/config';
@@ -21,7 +22,6 @@ import type { PluginData, PluginSecrets } from '@catyugu/mini-harness/plugin-dat
 import type { PromptPort } from '@catyugu/mini-harness/prompt';
 import type { ToolDefinition } from '@catyugu/mini-harness/tools';
 import type { ModelCatalogPort } from '@catyugu/mini-harness/llm';
-import type { RoutePort } from '@catyugu/mini-harness/transport';
 declare module '@catyugu/mini-harness/cordis' {
   interface Context {
     taskNotes: { label(): string };
@@ -29,13 +29,14 @@ declare module '@catyugu/mini-harness/cordis' {
 }
 export const Config = defineConfig(ConfigSchema);
 export function apply(ctx: Context) {
+  contributeFrontend(ctx, 'web', 'mini-harness-task-notes/frontend/web');
   const sessions: Sessions = ctx.harnessSessions;
   const execution: ConversationPort = ctx.harnessConversation;
   const followUps = new Map<string, () => boolean>();
   const data: PluginData = ctx.harnessPluginData;
   const secrets: PluginSecrets = ctx.harnessPluginSecrets;
   const prompt: PromptPort = ctx.harnessPrompt;
-  const routes: RoutePort = ctx.harnessRoutes;
+  const routes = ctx.harnessRoutes;
   let { label } = ctx.fiber.effectiveConfig as { label: string };
   ctx.on('internal/update', (config: { label: string }) => {
     label = config.label;
@@ -115,7 +116,3 @@ export function apply(ctx: Context) {
     }
   });
 }
-
-export const metadata = {
-  browser: 'mini-harness-task-notes/frontend/web',
-};

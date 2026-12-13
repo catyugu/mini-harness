@@ -1,4 +1,10 @@
-import { endpoint, Type, type Static } from '@mini-harness/transport/endpoint';
+import {
+  defineRemoteService,
+  endpoint,
+  Type,
+  type Remote,
+  type Static,
+} from '@mini-harness/transport/endpoint';
 const text = Type.Union([
   Type.String(),
   Type.Object({ en: Type.String(), zh: Type.Optional(Type.String()) }),
@@ -15,7 +21,7 @@ export const PluginMetadataSchema = Type.Object({
     Type.Union([Type.String(), Type.Object({ path: Type.String(), viewBox: Type.Optional(Type.String()) })]),
   ),
 });
-export const pluginEndpoints = {
+export const pluginRemote = defineRemoteService('remote.plugins', {
   list: endpoint({
     method: 'GET',
     path: '/api/plugins',
@@ -36,6 +42,12 @@ export const pluginEndpoints = {
       }),
     ),
   }),
-};
+});
 
 export type PluginMetadata = Static<typeof PluginMetadataSchema>;
+
+declare module '@catyugu/mini-harness/cordis' {
+  interface Context {
+    'remote.plugins': Remote.Client<typeof pluginRemote>;
+  }
+}

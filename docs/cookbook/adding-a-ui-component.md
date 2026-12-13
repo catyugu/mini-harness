@@ -12,7 +12,7 @@ The example injects only the services it uses, imports controls from `@catyugu/m
 
 Compile the Host with TypeScript and build the browser module with Vite using the [Task notes configuration](../examples/task-notes/vite.config.mjs). The Host exports the native `Config` that validates `replaceComposer`.
 
-Export `.` as `./plugin.js` and `./frontend/web` as `./web-output/web.js`. The companion metadata refers to the emitted module. Install the package into the example Profile using the plugin CLI.
+Export `.` as `./plugin.js` and `./frontend/web` as `./web-output/web.js`. The Host activation contributes that emitted module using `contributeFrontend`. Install the package into the example Profile using the plugin CLI.
 
 ```yaml
 - insert:
@@ -32,4 +32,4 @@ Set `replaceComposer: true` to select the example's renderer for `conversation.c
 
 ## 4. Check layout and disposal
 
-Inspect the component at desktop and mobile widths. Verify keyboard labels/focus, scrolling, and that disabling/re-enabling the entry leaves one set of controls and listeners. Use [browser composition tests](../../test/browser/plugins.spec.ts) for replacement scenarios. Declare shared endpoints and call them with `remoteCall` from `@catyugu/mini-harness/transport/client`, so both wire validation and plugin/caller cancellation are applied.
+Inspect the component at desktop and mobile widths. Verify keyboard labels/focus, scrolling, and that disabling/re-enabling the entry leaves one set of controls and listeners. Use [browser composition tests](../../test/browser/plugins.spec.ts) for replacement scenarios. Declare shared Remote contracts and inject the typed service directly for ordinary replaceable capabilities. Keep individual typed calls for Entry-specific operations and specialized transport protocols. See [remote capability authoring](../plugins.md).

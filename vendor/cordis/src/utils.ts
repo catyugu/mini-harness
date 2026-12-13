@@ -60,6 +60,7 @@ export const symbols = {
   // internal symbols
   shadow: Symbol.for('cordis.shadow'),
   caller: Symbol.for('cordis.caller'),
+  callerSignal: Symbol.for('cordis.callerSignal'),
   receiver: Symbol.for('cordis.receiver'),
   original: Symbol.for('cordis.original'),
   decorator: Symbol.for('cordis.decorator'),
@@ -172,10 +173,12 @@ function createShadowMethod(ctx: Context, value: any, outer: any, shadow: {}) {
 function createTraceable(ctx: Context, value: any, tracker: Tracker) {
   const defSite = (Reflect.get(ctx, symbols.shadow) as Context | undefined) ?? ctx
   const useSite = Reflect.get(ctx, symbols.shadow) ? Object.getPrototypeOf(ctx) as Context : ctx
+  const callerSignal = defSite.fiber.signal
   const proxy = new Proxy(value, {
     get: (target, prop, receiver) => {
       if (prop === symbols.original) return target
       if (prop === symbols.caller) return defSite
+      if (prop === symbols.callerSignal) return callerSignal
       if (prop === tracker.property) return useSite
       if (typeof prop === 'symbol') {
         return Reflect.get(target, prop, receiver)

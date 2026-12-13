@@ -4,6 +4,7 @@ import { Context, Service } from '@catyugu/mini-harness/cordis';
 import { browserModules } from '../src/modules.ts';
 import { BrowserProjections } from '../src/projections.ts';
 import { RemoteStore } from '@mini-harness/ui-runtime';
+import { defineRemoteService, endpoint, Type } from '@mini-harness/transport/endpoint';
 
 test('browser invalidations reach only registered feature owners and dispose independently', async () => {
   const ctx = new Context();
@@ -137,7 +138,7 @@ test('refresh requests during and immediately after publication are drained', as
 test('concurrent browser snapshots reconcile configuration and plugin lifetimes in order', async () => {
   const ctx = new Context();
   const modules = browserModules(ctx);
-  const empty = { ui: [], routes: [], settings: {} };
+  const empty = { epoch: 'first', revision: 0, ui: [], services: [], settings: {} };
   await modules.sync(empty);
   const browser =
     'data:text/javascript,' +
@@ -148,8 +149,9 @@ test('concurrent browser snapshots reconcile configuration and plugin lifetimes 
       }
     `);
   const snapshot = {
+    ...empty,
     ui: [{ id: 'example', browser, styles: [] }],
-    routes: [],
+    services: [],
     settings: { example: { config: {}, version: 'first' } },
   };
   const failed = await modules.sync({
@@ -168,27 +170,89 @@ test('concurrent browser snapshots reconcile configuration and plugin lifetimes 
   await assert.rejects(modules.sync(empty), /Entry tree is closed/);
 });
 
-test('browser route prerequisites reconcile without a second configuration owner', async () => {
+test('native remote dependency waits for exact compatibility and retires replaced providers', async () => {
   const ctx = new Context();
   const modules = browserModules(ctx);
+  const read = endpoint({
+    method: 'GET',
+    path: '/api/fixture',
+    input: Type.Object({}),
+    output: Type.String(),
+  });
+  const write = endpoint({
+    method: 'POST',
+    path: '/api/fixture',
+    input: Type.Object({ value: Type.String() }),
+    output: Type.String(),
+  });
+  const contract = defineRemoteService('remote.fixture/project', { read, write });
+  const reordered = defineRemoteService('remote.fixture/project', { write, read });
+  const partial = defineRemoteService('remote.fixture/project', { read });
+  const incompatible = defineRemoteService('remote.fixture/project', {
+    read,
+    write: { ...write, output: Type.Number() },
+  });
+  function projection(descriptor: { name: string; endpoints: object }, provider: string) {
+    const signature = JSON.stringify(descriptor.endpoints, (_, value: unknown) =>
+      value && typeof value === 'object' && !Array.isArray(value)
+        ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : Number(a > b))))
+        : value,
+    );
+    return { name: descriptor.name, signature, provider };
+  }
   const browser =
     'data:text/javascript,' +
     encodeURIComponent(`
-      export const clientEndpoints = [{ method: 'GET', path: '/fixture' }, { method: 'POST', path: '/fixture' }];
+      export const inject = { 'remote.fixture/project': ${JSON.stringify(contract)} };
       export const provide = ['fixture'];
-      export function apply(ctx) { ctx.provide('fixture', {}); }
+      export function apply(ctx) {
+        const service = ctx['remote.fixture/project'];
+        ctx.provide('fixture', { service, read: service.read });
+      }
     `);
-  const snapshot = { ui: [{ id: 'fixture', browser, styles: [] }], settings: {} };
-  assert.equal((await modules.sync({ ...snapshot, routes: ['GET /fixture'] })).size, 0);
+  const snapshot = {
+    epoch: 'first',
+    revision: 0,
+    ui: [{ id: 'fixture', browser, styles: [] }],
+    settings: {},
+  };
+  await modules.sync({ ...snapshot, services: [] });
   assert.equal(ctx.get('fixture'), undefined);
-  const ready = { ...snapshot, routes: ['GET /fixture', 'POST /fixture'] };
+  for (const wrong of [partial, incompatible]) {
+    assert.equal((await modules.sync({ ...snapshot, services: [projection(wrong, 'wrong')] })).size, 0);
+    assert.equal(ctx.get('fixture'), undefined);
+  }
+  const ready = { ...snapshot, services: [projection(contract, 'first')] };
   assert.equal((await modules.sync(ready)).size, 0);
   const first = ctx.get('fixture');
   assert.ok(first);
-  assert.equal((await modules.sync({ ...snapshot, routes: [] })).size, 0);
-  assert.equal(ctx.get('fixture'), undefined);
-  assert.equal((await modules.sync(ready)).size, 0);
+  await modules.sync({ ...snapshot, services: [projection(reordered, 'first')] });
+  assert.equal(ctx.get('fixture'), first);
+  // A retained handle and a detached method must both be cancelled on caller restart,
+  // even while the provider remains unchanged.
+  const caller = [...ctx.registry.values()]
+    .flatMap((runtime) => [...runtime.fibers])
+    .find((fiber) => fiber.entry?.options.id === 'fixture');
+  assert.ok(caller);
+  await caller.restart();
+  await assert.rejects(first.service.read({}), { name: 'AbortError' });
+  await assert.rejects(first.read({}), { name: 'AbortError' });
+  const current = ctx.get('fixture');
+  assert.ok(current && current !== first);
+  const replacement = { ...snapshot, services: [projection(contract, 'second')] };
+  assert.equal((await modules.sync(replacement)).size, 0);
+  await assert.rejects(current.read({}), { name: 'AbortError' });
   assert.ok(ctx.get('fixture'));
-  assert.notEqual(ctx.get('fixture'), first);
+  assert.notEqual(ctx.get('fixture'), current);
+  const previousEpoch = ctx.get('fixture');
+  assert.ok(previousEpoch);
+  const nextEpoch = { ...replacement, epoch: 'second' };
+  await modules.sync(nextEpoch);
+  assert.notEqual(ctx.get('fixture'), previousEpoch);
+  await assert.rejects(previousEpoch.read({}), { name: 'AbortError' });
+  await modules.disconnect();
+  assert.equal(ctx.get('fixture'), undefined);
+  assert.equal((await modules.sync(nextEpoch)).size, 0);
+  assert.ok(ctx.get('fixture'));
   await ctx.fiber.dispose();
 });

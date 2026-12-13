@@ -1,4 +1,4 @@
-import { endpoint, Type } from '@mini-harness/transport/endpoint';
+import { defineRemoteService, endpoint, Type, type Remote } from '@mini-harness/transport/endpoint';
 import type { Static } from 'typebox';
 import { question, answers } from './schema.ts';
 const batch = { runId: Type.String(), callId: Type.String(), questions: Type.Array(question) };
@@ -16,7 +16,7 @@ const QuestionsSnapshotSchema = Type.Object({
 export type QuestionsSnapshot = Static<typeof QuestionsSnapshotSchema>;
 export type QuestionBatch = QuestionsSnapshot['batches'][number];
 
-export const questionEndpoints = {
+export const questionRemote = defineRemoteService('remote.questions', {
   read: endpoint({
     method: 'GET',
     path: '/api/sessions/:id/questions',
@@ -29,4 +29,10 @@ export const questionEndpoints = {
     input: Type.Object({ id: Type.String(), runId: Type.String(), callId: Type.String(), answers }),
     output: Type.Object({ ok: Type.Literal(true) }),
   }),
-};
+});
+
+declare module '@catyugu/mini-harness/cordis' {
+  interface Context {
+    'remote.questions': Remote.Client<typeof questionRemote>;
+  }
+}

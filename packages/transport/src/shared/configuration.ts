@@ -1,5 +1,5 @@
 import { Type, type Static } from 'typebox';
-import { endpoint } from './endpoint.ts';
+import { defineRemoteService, endpoint, type Remote } from './endpoint.ts';
 
 const fields = Type.Record(Type.String(), Type.Unknown());
 export const ConfigSnapshotSchema = Type.Object(
@@ -23,25 +23,33 @@ export const ConfigTargetSchema = Type.Union([Type.Literal('profile'), Type.Lite
 export type ConfigTarget = Static<typeof ConfigTargetSchema>;
 
 const owner = { id: Type.String(), target: ConfigTargetSchema };
-export const readConfig = endpoint({
-  method: 'GET',
-  path: '/api/settings/plugins/:id',
-  input: Type.Object(owner),
-  output: ConfigSnapshotSchema,
-});
-export const writeConfig = endpoint({
-  method: 'PUT',
-  path: '/api/settings/plugins/:id',
-  input: Type.Object({
-    ...owner,
-    version: Type.String(),
-    config: Type.Record(Type.String(), Type.Unknown()),
+export const configurationRemote = defineRemoteService('remote.configuration', {
+  read: endpoint({
+    method: 'GET',
+    path: '/api/settings/plugins/:id',
+    input: Type.Object(owner),
+    output: ConfigSnapshotSchema,
   }),
-  output: ConfigSnapshotSchema,
+  write: endpoint({
+    method: 'PUT',
+    path: '/api/settings/plugins/:id',
+    input: Type.Object({
+      ...owner,
+      version: Type.String(),
+      config: Type.Record(Type.String(), Type.Unknown()),
+    }),
+    output: ConfigSnapshotSchema,
+  }),
+  restore: endpoint({
+    method: 'DELETE',
+    path: '/api/settings/plugins/:id',
+    input: Type.Object({ ...owner, version: Type.String() }),
+    output: ConfigSnapshotSchema,
+  }),
 });
-export const restoreConfig = endpoint({
-  method: 'DELETE',
-  path: '/api/settings/plugins/:id',
-  input: Type.Object({ ...owner, version: Type.String() }),
-  output: ConfigSnapshotSchema,
-});
+
+declare module '@catyugu/mini-harness/cordis' {
+  interface Context {
+    'remote.configuration': Remote.Client<typeof configurationRemote>;
+  }
+}

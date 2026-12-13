@@ -1,4 +1,10 @@
-import { endpoint, Type, type OutputOf } from '@mini-harness/transport/endpoint';
+import {
+  defineRemoteService,
+  endpoint,
+  Type,
+  type OutputOf,
+  type Remote,
+} from '@mini-harness/transport/endpoint';
 import { publicConfigSchema } from '@mini-harness/platform/config';
 
 export const shellIds = ['sh', 'bash', 'pwsh', 'powershell', 'cmd'] as const;
@@ -40,7 +46,7 @@ export const ConfigSchema = publicConfigSchema(
   ),
 );
 
-export const terminalEndpoints = {
+export const terminalRemote = defineRemoteService('remote.terminal', {
   dialects: endpoint({
     method: 'GET',
     path: '/api/shell/dialects',
@@ -53,7 +59,13 @@ export const terminalEndpoints = {
       }),
     ),
   }),
-};
+});
 
 /** Interpreter discovery result shown in Settings. */
-export type ShellInfo = OutputOf<typeof terminalEndpoints.dialects>[number];
+export type ShellInfo = OutputOf<typeof terminalRemote.endpoints.dialects>[number];
+
+declare module '@catyugu/mini-harness/cordis' {
+  interface Context {
+    'remote.terminal': Remote.Client<typeof terminalRemote>;
+  }
+}

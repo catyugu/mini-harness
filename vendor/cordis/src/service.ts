@@ -16,6 +16,12 @@ export abstract class Service<out T = never> {
   static readonly check: unique symbol = symbols.check
   /** Symbol key of the call body making a service callable (e.g. `ctx.logger()`). */
   static readonly invoke: unique symbol = symbols.invoke
+  /** Activation captured when this tracked service was read, even after caller restart. */
+  static callerSignal(service: object): AbortSignal {
+    Service.caller(service)
+    return Reflect.get(service, symbols.callerSignal)
+  }
+
   /** Symbol key of the phantom intercept-metadata type parameter. */
   static readonly metadata: unique symbol = symbols.metadata
   /** Symbol key of the helper deriving an extended service instance. */

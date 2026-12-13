@@ -7,4 +7,4 @@ export {
   type PreviewResource,
   type PreviewTarget,
 } from './shared/content.ts';
-export { previewEndpoints } from './shared/endpoints.ts';
+export { previewRemote } from './shared/endpoints.ts';

@@ -1,3 +1,4 @@
+import { contributeFrontend } from '@catyugu/mini-harness/platform/modules';
 import { ConfigSchema } from './shared.ts';
 import { defineConfig } from '@catyugu/mini-harness/platform/config';
 import type { Context } from '@catyugu/mini-harness/cordis';
@@ -7,15 +8,10 @@ import type { ToolDefinition } from '@catyugu/mini-harness/tools';
 
 export const Config = defineConfig(ConfigSchema);
 
-export const metadata = {
-  browser: './web-output/web.js',
-  title: 'Example conversation policy',
-  description: 'A model-context contribution and a replaceable tool policy',
-};
-
 export const provide = ['harnessToolPolicy'];
 
 export function apply(ctx: Context) {
+  contributeFrontend(ctx, 'web', './web-output/web.js');
   ctx.provide('harnessToolPolicy', (_sessionId: string, tool: Pick<ToolDefinition, 'access'>) => {
     const { mode } = ctx.fiber.effectiveConfig as { mode: string };
     return mode === 'standard' || tool.access === 'always';

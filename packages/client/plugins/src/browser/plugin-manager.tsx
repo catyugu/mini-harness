@@ -4,7 +4,6 @@ import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { remoteCall } from '@mini-harness/transport/client';
 import type { Context } from '@catyugu/mini-harness/cordis';
 import type { PluginMetadata } from '@mini-harness/plugins';
-import { pluginEndpoints } from '@mini-harness/plugins';
 import { patchSettings } from '@mini-harness/settings';
 import { RemoteStore } from '@mini-harness/ui-runtime';
 import { createNotifier } from '@mini-harness/ui-runtime';
@@ -58,7 +57,7 @@ function Toggle({
 export const setup = async (ctx: Context) => {
   ctx.locale.register('plugins', { en, zh });
   const { miniPages: pages, miniBrowserProfile: browserProfile } = ctx;
-  const plugins = new RemoteStore(ctx.fiber.signal, () => remoteCall(ctx, pluginEndpoints.list, {}));
+  const plugins = new RemoteStore(ctx.fiber.signal, () => ctx['remote.plugins'].list({}));
   await plugins.refresh();
   ctx.miniProjections.register('plugins', plugins);
   const notifications = createNotifier(ctx.fiber.signal, (error) => ctx.logger.error(error));

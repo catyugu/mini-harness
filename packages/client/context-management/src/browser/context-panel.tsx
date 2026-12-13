@@ -13,10 +13,9 @@ import type { Context } from '@catyugu/mini-harness/cordis';
 import type { ComposerCommand } from '@mini-harness/conversation/client';
 import type { TranslateNS } from '@mini-harness/ui-slots';
 import { DisclosureRow, MarkdownText, Button } from '@mini-harness/ui-primitives';
-import { remoteCall } from '@mini-harness/transport/client';
 import { createResourceProvider } from '@mini-harness/ui-runtime';
 import { createNotifier } from '@mini-harness/ui-runtime';
-import { contextEndpoints } from '@mini-harness/context-management';
+import { contextRemote } from '@mini-harness/context-management';
 import { Check } from 'typebox/value';
 import { ConfigSchema } from '@mini-harness/context-management';
 import { en, zh } from './locale.ts';
@@ -128,6 +127,7 @@ function ContextOccupancy({ value, t }: { value: ContextState['occupancy']; t: T
 }
 
 function mountStats(ctx: Context, defaults: () => ContextSettings) {
+  const remote = ctx['remote.context-management'];
   const selection = ctx.miniSelection;
   const t = ctx.locale.bind('context');
   const signal = ctx.fiber.signal;
@@ -136,7 +136,7 @@ function mountStats(ctx: Context, defaults: () => ContextSettings) {
   const resources = createResourceProvider(
     {
       key: (id: string) => id,
-      load: (id, signal) => remoteCall(ctx, contextEndpoints.read, { id }, signal),
+      load: (id, signal) => remote.read({ id }, signal),
     },
     ctx.fiber,
     (error) => ctx.logger.error(error),
@@ -173,7 +173,7 @@ function mountStats(ctx: Context, defaults: () => ContextSettings) {
     const operation = new AbortController();
     const resource = resources.acquire(id, AbortSignal.any([signal, operation.signal]));
     try {
-      await remoteCall(ctx, contextEndpoints.write, { id, settings: values });
+      await remote.write({ id, settings: values });
       await resource.refresh();
       return (await resource.read()).settings;
     } finally {
@@ -264,7 +264,7 @@ function mountStats(ctx: Context, defaults: () => ContextSettings) {
     const sessionId = selection.getSnapshot().sessionId;
     if (!sessionId) throw new Error(t('openCompact'));
     const visit = ctx.miniSessions.current.signal;
-    const { compacted } = await remoteCall(ctx, contextEndpoints.compact, { id: sessionId }, visit);
+    const { compacted } = await remote.compact({ id: sessionId }, visit);
     if (!compacted && !visit.aborted) ctx.emit('conversation/feedback', t('nothingCompact'));
   };
 
@@ -423,7 +423,15 @@ export function setup(ctx: Context) {
     ),
   );
   ctx.inject(
-    ['miniSessions', 'miniModels', 'miniProjections', 'miniSelection', 'miniComposer', 'miniConfig'],
+    {
+      'remote.context-management': contextRemote,
+      miniSessions: null,
+      miniModels: null,
+      miniProjections: null,
+      miniSelection: null,
+      miniComposer: null,
+      miniConfig: null,
+    },
     (stats) => {
       const config = stats.miniConfig.resolve('context-management');
       mountStats(stats, () => {

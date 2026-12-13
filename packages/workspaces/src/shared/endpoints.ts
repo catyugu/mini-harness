@@ -1,4 +1,4 @@
-import { endpoint, Type } from '@mini-harness/transport/endpoint';
+import { defineRemoteService, endpoint, Type, type Remote } from '@mini-harness/transport/endpoint';
 import type { Static } from 'typebox';
 export const WorkspaceRecordSchema = Type.Object({
   id: Type.String(),
@@ -7,7 +7,7 @@ export const WorkspaceRecordSchema = Type.Object({
 });
 export type WorkspaceRecord = Static<typeof WorkspaceRecordSchema>;
 
-export const workspaceEndpoints = {
+export const workspaceRemote = defineRemoteService('remote.workspaces', {
   list: endpoint({
     method: 'GET',
     path: '/api/workspaces',
@@ -49,4 +49,10 @@ export const workspaceEndpoints = {
     input: Type.Object({ id: Type.String() }),
     output: Type.Object({ removed: Type.String(), deleted: Type.Array(Type.String()) }),
   }),
-};
+});
+
+declare module '@catyugu/mini-harness/cordis' {
+  interface Context {
+    'remote.workspaces': Remote.Client<typeof workspaceRemote>;
+  }
+}

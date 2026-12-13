@@ -1,5 +1,4 @@
-import { remoteCall } from '@mini-harness/transport/client';
-import { modelEndpoints } from '@mini-harness/models';
+import { modelRemote } from '@mini-harness/models';
 import type { Context } from '@catyugu/mini-harness/cordis';
 import { RemoteStore } from '@mini-harness/ui-runtime';
 import type {} from '../index.ts';
@@ -8,7 +7,7 @@ import { registerModelControls } from './composer.tsx';
 import { registerModelSettings } from './administration.tsx';
 
 const setup = async (ctx: Context) => {
-  const state = new RemoteStore(ctx.fiber.signal, () => remoteCall(ctx, modelEndpoints.directory, {}));
+  const state = new RemoteStore(ctx.fiber.signal, () => ctx['remote.models'].directory({}));
   ctx.miniProjections.register('models', state);
   await state.refresh();
   const catalog = {
@@ -22,4 +21,8 @@ const setup = async (ctx: Context) => {
   ctx.inject(['miniSettings', 'miniSlots', 'miniDialogs', 'locale'], registerModelSettings);
 };
 
-export default { inject: ['miniProjections', 'miniSlots', 'locale'], provide: ['miniModels'], apply: setup };
+export default {
+  inject: { 'remote.models': modelRemote, miniProjections: null, miniSlots: null, locale: null },
+  provide: ['miniModels'],
+  apply: setup,
+};

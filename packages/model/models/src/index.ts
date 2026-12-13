@@ -29,7 +29,7 @@ export type ModelDirectory = Omit<Static<typeof ModelDirectorySchema>, 'models' 
 };
 
 export {
-  modelEndpoints,
+  modelRemote,
   ProviderModelSchema,
   ProviderInfoSchema,
   ModelDirectorySchema,

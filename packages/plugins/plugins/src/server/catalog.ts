@@ -1,9 +1,9 @@
-import { pluginEndpoints as endpoints, PluginMetadataSchema } from '../shared/endpoints.ts';
+import { pluginRemote, PluginMetadataSchema } from '../shared/endpoints.ts';
 import { Type, Check } from '@mini-harness/transport/endpoint';
 import { Context, type Plugin } from '@catyugu/mini-harness/cordis';
 import { readFileSync } from 'node:fs';
 import { isAbsolute, join } from 'node:path';
-import { profileModuleParent, resolveModule } from '@mini-harness/platform/modules';
+import { contributeFrontend, profileModuleParent, resolveModule } from '@mini-harness/platform/modules';
 import { fileURLToPath } from 'node:url';
 import { profileDirectory } from '@mini-harness/platform/paths';
 import { PROFILE_PATCH_FILENAME } from '@mini-harness/cordis-include';
@@ -82,55 +82,57 @@ function presentation(
 }
 
 function setup(ctx: Context) {
+  contributeFrontend(ctx, 'web', '@catyugu/mini-harness/client-plugins');
   const loader = ctx.harnessLoader;
   const profile = ctx.harnessProfile;
   const { paths } = ctx.harnessState;
   const { profile: name, patches } = ctx.harnessLaunch;
   const file = join(profileDirectory(name, paths), PROFILE_PATCH_FILENAME);
 
-  ctx.harnessRoutes.register(endpoints.diagnostics, () =>
-    [...loader.values()].flatMap(({ active, options, fiber }) => {
-      if (!active || !fiber || options.id.startsWith('@') || options.name === 'cordis:group') return [];
-      return [
-        {
-          id: options.id,
-          services: Object.fromEntries(
-            Object.keys(fiber.inject).flatMap((name) => {
-              const provider = fiber.committed?.[name]?.ctx.fiber;
-              return provider ? [[name, provider.entry?.options.id ?? 'application']] : [];
-            }),
-          ),
-          provides: [...fiber.provisions].map(({ name }) => name),
-          scope: entryAddress(fiber).scope?.split(':')[0] ?? 'application',
-          source: builtIn(options.name) ? 'built-in' : 'local',
-        },
-      ];
-    }),
-  );
-  ctx.harnessRoutes.register(endpoints.list, (): PluginMetadata[] => {
-    return profileEntries(profile.settings.plugins).map(({ id, declaration }) => {
-      const { name: module } = declaration;
-      const entry = loader.get(id);
-      const disabled = entry ? entry.disabled : declaration.disabled === true;
-      const error = entry?.error !== undefined ? String(entry.error) : undefined;
-      const source = profileModuleParent(declaration.source, file, paths.home, patches);
-      const { title, description, icon, metadataError } = presentation(declaration, source);
-      const diagnostic = error ?? metadataError;
-      let state: PluginMetadata['state'] = 'inactive';
-      if (disabled) state = 'disabled';
-      else if (error) state = 'failed';
-      else if (entry?.active) state = 'ready';
-      return {
-        id,
-        title,
-        description,
-        ...(icon === undefined ? {} : { icon }),
-        ...(module === undefined ? {} : { module }),
-        ...(diagnostic === undefined ? {} : { error: diagnostic }),
-        external: !builtIn(module ?? ''),
-        state,
-      };
-    });
+  ctx.harnessRoutes.expose(pluginRemote, {
+    diagnostics: () =>
+      [...loader.values()].flatMap(({ active, options, fiber }) => {
+        if (!active || !fiber || options.id.startsWith('@') || options.name === 'cordis:group') return [];
+        return [
+          {
+            id: options.id,
+            services: Object.fromEntries(
+              Object.keys(fiber.inject).flatMap((name) => {
+                const provider = fiber.committed?.[name]?.ctx.fiber;
+                return provider ? [[name, provider.entry?.options.id ?? 'application']] : [];
+              }),
+            ),
+            provides: [...fiber.provisions].map(({ name }) => name),
+            scope: entryAddress(fiber).scope?.split(':')[0] ?? 'application',
+            source: builtIn(options.name) ? 'built-in' : 'local',
+          },
+        ];
+      }),
+    list: (): PluginMetadata[] => {
+      return profileEntries(profile.settings.plugins).map(({ id, declaration }) => {
+        const { name: module } = declaration;
+        const entry = loader.get(id);
+        const disabled = entry ? entry.disabled : declaration.disabled === true;
+        const error = entry?.error !== undefined ? String(entry.error) : undefined;
+        const source = profileModuleParent(declaration.source, file, paths.home, patches);
+        const { title, description, icon, metadataError } = presentation(declaration, source);
+        const diagnostic = error ?? metadataError;
+        let state: PluginMetadata['state'] = 'inactive';
+        if (disabled) state = 'disabled';
+        else if (error) state = 'failed';
+        else if (entry?.active) state = 'ready';
+        return {
+          id,
+          title,
+          description,
+          ...(icon === undefined ? {} : { icon }),
+          ...(module === undefined ? {} : { module }),
+          ...(diagnostic === undefined ? {} : { error: diagnostic }),
+          external: !builtIn(module ?? ''),
+          state,
+        };
+      });
+    },
   });
 }
 
@@ -140,5 +142,3 @@ const plugin: Plugin.Object = {
 };
 
 export default plugin;
-
-export const metadata = { browser: '@catyugu/mini-harness/client-plugins' };

@@ -1,4 +1,4 @@
-import { approvalEndpoints } from '@mini-harness/approval';
+import { approvalRemote } from '@mini-harness/approval';
 import type { Context } from '@catyugu/mini-harness/cordis';
 import type {} from '@mini-harness/conversation/client';
 import { useState } from 'react';
@@ -75,9 +75,15 @@ export async function setup(ctx: Context) {
 }
 
 export default {
-  inject: ['miniSelection', 'miniSessions', 'miniProjections', 'miniConfig', 'miniComposer', 'locale'],
+  inject: {
+    'remote.approval': approvalRemote,
+    miniSelection: null,
+    miniSessions: null,
+    miniProjections: null,
+    miniConfig: null,
+    miniComposer: null,
+    locale: null,
+  },
   provide: ['miniApprovals'],
   apply: setup,
 };
-
-export const clientEndpoints = Object.values(approvalEndpoints);

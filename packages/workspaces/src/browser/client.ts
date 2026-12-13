@@ -1,8 +1,8 @@
 import type { WorkspaceRecord } from '../index.ts';
 import type { OutputOf } from '@mini-harness/transport/endpoint';
-import type { workspaceEndpoints } from '../index.ts';
+import type { workspaceRemote } from '../index.ts';
 
-export type DirectoryListing = OutputOf<typeof workspaceEndpoints.directories>;
+export type DirectoryListing = OutputOf<typeof workspaceRemote.endpoints.directories>;
 
 export interface WorkspacesData {
   getSnapshot(): readonly WorkspaceRecord[];

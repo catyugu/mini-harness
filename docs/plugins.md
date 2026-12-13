@@ -18,12 +18,15 @@ The installed `@catyugu/mini-harness` package maps workspace names and exported 
 
 ### Browser entries
 
-Export the actual browser ESM module, for example `"./frontend/web": "./web-output/web.js"`. A Host plugin associates its lifetime and configuration with a browser companion through its metadata:
+Export the actual browser ESM module, for example `"./frontend/web": "./web-output/web.js"`. A Host plugin selects its companion during its own activation:
 
 ```ts
-export const metadata = {
-  browser: 'example-package/frontend/web',
-};
+import type { Context } from '@catyugu/mini-harness/cordis';
+import { contributeFrontend } from '@catyugu/mini-harness/platform/modules';
+
+export function apply(ctx: Context) {
+  contributeFrontend(ctx, 'web', 'example-package/frontend/web');
+}
 ```
 
 Resolve companion addresses from the owning Host module, not the selected Profile; package self-references and explicit relative paths are both valid. A frontend-only plugin needs no Host module. Select its exported module using the ordinary Web registration plugin:
@@ -36,7 +39,7 @@ Resolve companion addresses from the owning Host module, not the selected Profil
         module: example-package/frontend/web
 ```
 
-Web registration and shared-library selections use the selected Profile's npm environment, including when inherited from a bundle and overridden by a later configuration layer. Relative configuration addresses are Profile-relative; package-owned relative companion addresses belong in the Host metadata.
+Web registration and shared-library selections use the selected Profile's npm environment, including when inherited from a bundle and overridden by a later configuration layer. Relative configuration addresses are Profile-relative; package-owned relative companion addresses belong in the Host contribution.
 
 Build from the owning npm package directory with the [Task notes preset](examples/task-notes/vite.config.mjs) and ordinary `tsc` and `vite build` commands:
 
@@ -54,7 +57,53 @@ The Host owns configuration validation and persistence. Its Config schema marks 
 
 Register components directly through `miniSlots.register({ name, inject, locale, store, children }, View)`, inside `miniSlots.inject(name, effect)` when the declaration belongs to another plugin. Components receive derived owner/runtime, child-render, Factory-render, store and business shares. Passive `hooks` and `keyedHooks` become selector hooks; locale supplies `t`, `text` and `formatError`. Each declaration states its kind and root/session/session-maybe scope. The Renderer owns identity, selection, subscription and supervision; feature components do not import service owners.
 
-Independent route adapters register shared endpoint descriptors through `harnessRoutes.register(endpoint, handler)`. When a frontend requires independently owned routes, its browser module exports `clientEndpoints`, an array of the same endpoint descriptors it consumes. The browser activates that module only while those endpoints are available, independently of provider Entry IDs. The authenticated bootstrap projects active route keys from the existing registry; selected modules can be imported to inspect their requirements without applying their plugins or mounting their styles. Neither route requirements nor Host-to-browser bindings belong in Profile configuration. Client calls use `remoteCall(ctx, endpoint, input, signal?)` from `@catyugu/mini-harness/transport/client`, and the transport validates the declared response. A companion whose Host activation owns all required routes needs no additional prerequisite declaration.
+For independently replaceable remote capabilities, define one shared contract and declare it as a normal Cordis dependency. Use a namespaced semantic service name. The normalized endpoint group (operation names, method, path and complete wire schemas) determines compatibility independently of that name: only an identical contract satisfies the injection.
+
+```ts
+// shared.ts (ordinary browser-safe module)
+import { defineRemoteService, endpoint, Type, type Remote } from '@catyugu/mini-harness/transport/endpoint';
+
+export const status = defineRemoteService('remote.example-package/status', {
+  read: endpoint({
+    method: 'GET',
+    path: '/api/extensions/example/status',
+    input: Type.Object({}),
+    output: Type.Object({ ready: Type.Boolean() }),
+  }),
+});
+
+declare module '@catyugu/mini-harness/cordis' {
+  interface Context {
+    'remote.example-package/status': Remote.Client<typeof status>;
+  }
+}
+```
+
+```ts
+// Host plugin
+import type { Context } from '@catyugu/mini-harness/cordis';
+import type {} from '@catyugu/mini-harness/transport';
+import { status } from './shared.js';
+
+export const inject = ['harnessRoutes'];
+export function apply(ctx: Context) {
+  ctx.harnessRoutes.expose(status, { read: () => ({ ready: true }) });
+}
+```
+
+```ts
+// Independent Client plugin
+import type { Context } from '@catyugu/mini-harness/cordis';
+import { status } from 'example-package/shared';
+
+export const inject = { 'remote.example-package/status': status };
+export async function apply(ctx: Context) {
+  const result = await ctx['remote.example-package/status'].read({});
+  // Consume result in the owning feature.
+}
+```
+
+The Host exposes all required handlers atomically through Transport. The authenticated bootstrap projects only complete live service registrations and their activation identities. The Client runtime provides callable services through native Cordis. Object-form injection supplies the locally imported expected contract, not a lease or transport key; dependent Fibers wait, unload and restart when a provider changes. Typed calls bind to both caller and provider lifetimes, and an old provider handle cannot target a replacement. This is not authorization: every HTTP request still uses the existing authenticated transport. A specialized stream or raw route retains its distinct transport contract. Neither service requirements nor companion mappings belong in the Profile. A contract-only npm dependency can be bundled into the Client; the contract does not require shared ESM identity or a Web library selection. See the [independently built provider and consumer](examples/remote-service/probe.ts).
 
 Export `./locale/en.json` and `./locale/zh.json` from the package to supply catalog display fields without loading the plugin. The catalog looks for the nearest exported locale at the entry subpath or its parent. Key package metadata by its public module specifier; a composing application can supply distinct presentation for an actual Profile Entry ID when multiple entries share the same registration plugin. For example, `{ "meta": { "example-package/editor": { "title": "Editor", "description": "Edit files" } } }`. Missing fields use the Profile ID for the title and an empty description. Invalid dictionaries produce a catalog diagnostic.
 

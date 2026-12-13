@@ -1,10 +1,12 @@
-import { previewEndpoints as endpoints } from '../index.ts';
+import { contributeFrontend } from '@mini-harness/platform/modules';
+import { previewRemote } from '../index.ts';
 import type {} from '@mini-harness/workspaces';
 import type { PromptSection } from '@mini-harness/prompt';
 import type { Context, Plugin } from '@catyugu/mini-harness/cordis';
 import { workspaceOriginal, workspacePreview } from './preview.ts';
 
 function setup(ctx: Context) {
+  contributeFrontend(ctx, 'web', '@catyugu/mini-harness/client-file-preview');
   const { harnessRoutes: routes } = ctx;
   ctx.inject(['harnessPrompt'], (prompt) => {
     const workspaceLinks: PromptSection = {
@@ -16,13 +18,15 @@ function setup(ctx: Context) {
     };
     prompt.harnessPrompt.register(workspaceLinks);
   });
-  routes.register(endpoints.preview, async ({ id, sessionId, path = '.' }, { signal }) => {
-    const { files } = await ctx.harnessWorkspaces.files(id, sessionId ?? null, signal);
-    return workspacePreview(files, path, signal);
-  });
-  routes.register(endpoints.download, async ({ id, sessionId, path = '.' }, { signal }) => {
-    const { files } = await ctx.harnessWorkspaces.files(id, sessionId ?? null, signal);
-    return workspaceOriginal(files, path, signal);
+  routes.expose(previewRemote, {
+    async preview({ id, sessionId, path = '.' }, { signal }) {
+      const { files } = await ctx.harnessWorkspaces.files(id, sessionId ?? null, signal);
+      return workspacePreview(files, path, signal);
+    },
+    async download({ id, sessionId, path = '.' }, { signal }) {
+      const { files } = await ctx.harnessWorkspaces.files(id, sessionId ?? null, signal);
+      return workspaceOriginal(files, path, signal);
+    },
   });
 }
 
@@ -32,5 +36,3 @@ const plugin: Plugin.Object = {
 };
 
 export default plugin;
-
-export const metadata = { browser: '@catyugu/mini-harness/client-file-preview' };

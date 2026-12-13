@@ -65,3 +65,5 @@ export function parseOutput<E extends Endpoint>(contract: E, value: unknown): Ou
     throw new InvalidResponse('Invalid endpoint response: ' + contract.path);
   return value;
 }
+
+export { defineRemoteService, type Remote } from './remote.ts';

@@ -1,7 +1,7 @@
 import type { LocalizedText } from '@mini-harness/platform/presentation';
 import type { ToolContext } from '@mini-harness/tools';
 import { Type, type Static } from 'typebox';
-import { endpoint, type OutputOf } from '@mini-harness/transport/endpoint';
+import { defineRemoteService, endpoint, type OutputOf, type Remote } from '@mini-harness/transport/endpoint';
 import { publicConfigSchema } from '@mini-harness/platform/config';
 
 export interface ApprovalRequest {
@@ -28,6 +28,7 @@ export interface ApprovalService {
 
 declare module '@catyugu/mini-harness/cordis' {
   interface Context {
+    'remote.approval': Remote.Client<typeof approvalRemote>;
     harnessApprovals: ApprovalService;
   }
   interface Events {
@@ -58,7 +59,7 @@ export const ConfigSchema = publicConfigSchema(
 export type ApprovalConfig = Static<typeof ConfigSchema>;
 export type ApprovalMode = ApprovalConfig['defaultMode'];
 
-export const approvalEndpoints = {
+export const approvalRemote = defineRemoteService('remote.approval', {
   list: endpoint({
     method: 'GET',
     path: '/api/approvals',
@@ -96,6 +97,6 @@ export const approvalEndpoints = {
     input: Type.Object({ id: Type.String(), mode: ApprovalModeSchema }),
     output: ApprovalModeSchema,
   }),
-};
+});
 
-export type PendingApproval = OutputOf<typeof approvalEndpoints.list>[number];
+export type PendingApproval = OutputOf<typeof approvalRemote.endpoints.list>[number];
