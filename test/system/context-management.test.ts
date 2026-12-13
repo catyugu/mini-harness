@@ -340,6 +340,7 @@ test('session overrides inherit defaults, reject invalid ratios and accept unstr
   const sessionLog = ctx.harnessSessions.log(session.id);
   const before = modelContext(sessionLog);
   const pending = request(path + '/compact', 'POST');
+  let cancelledTask: string | undefined;
   try {
     await entered.promise;
     const active = ctx.harnessConversation.snapshot(session.id);
@@ -348,6 +349,7 @@ test('session overrides inherit defaults, reject invalid ratios and accept unstr
     assert.ok(active.records.some((record) => record.activity));
     const task = active.summary.task;
     assert.ok(task);
+    cancelledTask = task.id;
     assert.equal(ctx.harnessConversation.stop(session.id, task.id), true);
     assert.equal((await pending).body.outcome, 'cancelled');
     assert.equal(ctx.harnessConversation.snapshot(session.id).summary.task, undefined);
@@ -357,6 +359,8 @@ test('session overrides inherit defaults, reject invalid ratios and accept unstr
     hold = false;
     release.resolve();
   }
+  assert.ok(cancelledTask);
+  assert.equal(ctx.harnessConversation.stop(session.id, cancelledTask), false);
   const compacted = await request(path + '/compact', 'POST');
   assert.equal(compacted.status, 200, JSON.stringify(compacted.body));
   assert.equal(compacted.body.outcome, 'compacted');

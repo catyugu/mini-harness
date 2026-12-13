@@ -171,9 +171,9 @@ export function createSession(
         ),
       );
     },
-    async cancel() {
+    async cancel(taskId) {
       const task = state.data?.summary.task;
-      if (!task || task.cancellationRequested || state.operation === 'cancel') return;
+      if (task?.id !== taskId || task.cancellationRequested || state.operation === 'cancel') return;
       await mutate('cancel', () => remoteCall(ctx, execution.cancel, { id, run: task.id }, signal));
     },
     async cancelQueue(item) {

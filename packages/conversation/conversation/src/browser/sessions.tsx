@@ -3,7 +3,6 @@ import type { SessionSearchResult } from '@mini-harness/sessions/identity';
 import { Button, StateDot, type StateDotState } from '@mini-harness/ui-primitives';
 import type { TranslateNS } from '@mini-harness/ui-slots';
 import type { SessionSummary } from '../shared/stream.ts';
-import { isRunning } from '../shared/stream.ts';
 import { terminalResult } from './session-data/receipts.ts';
 
 function highlight(text: string, start: number, end: number) {
@@ -58,7 +57,7 @@ export function SessionTree({
         const unread = result !== undefined && options.receipts.get(item.id) !== result;
         let status: { state: StateDotState; label: string } | undefined;
         if (item.waitingForUser) status = { state: 'warning', label: t('waiting') };
-        else if (isRunning(item.run)) status = { state: 'ongoing', label: t('running') };
+        else if (item.task) status = { state: 'ongoing', label: t('running') };
         else if (unread && item.run)
           status = { state: item.run.state === 'completed' ? 'done' : 'error', label: t(item.run.state) };
         const indicator = status && (

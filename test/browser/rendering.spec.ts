@@ -144,9 +144,6 @@ test('keeps record and message-footer occurrences across History re-renders', as
 test('renders Markdown, tool output and checkpoint records in history', async ({ page, launch }) => {
   const longLine = 'x'.repeat(1200);
   const summaryGate = Promise.withResolvers<void>();
-  test
-    .info()
-    .annotations.push({ type: 'verification', description: 'Final-answer clipboard and pending compaction' });
   let continueTools!: () => void;
   const toolsReady = new Promise<void>((resolve) => {
     continueTools = resolve;
@@ -444,11 +441,11 @@ Below display math`,
     const summary = page.getByLabel('Latest run');
     await expect(summary).toContainText('Compacting context');
     await expect(summary).toHaveAttribute('data-state', 'running');
-    await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeVisible();
-    await expect.poll(() => summary.locator('time').textContent()).not.toBe('0s');
+    await expect(page.getByRole('button', { name: 'Stop response', exact: true })).toBeVisible();
+    await expect(summary.locator('time')).toHaveText(/^[1-9]\d* s$/);
     await page.reload();
     await expect(summary).toContainText('Compacting context');
-    await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Stop response', exact: true })).toBeVisible();
   } finally {
     summaryGate.resolve();
   }

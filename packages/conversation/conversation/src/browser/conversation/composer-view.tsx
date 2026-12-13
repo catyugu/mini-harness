@@ -158,11 +158,11 @@ export function registerComposer(ctx: Context) {
     send: () => model.send(),
     addFiles: (files: File[]) => model.addFiles(files),
     cancelEdit: () => model.cancelEdit(),
-    cancelRun: (signal: AbortSignal) => {
+    cancelRun: (taskId: string, signal: AbortSignal) => {
       const visit = current.signal;
       void current
         .current()
-        ?.cancel()
+        ?.cancel(taskId)
         .catch((error) => {
           if (!signal.aborted && !visit.aborted) report(error);
         });
@@ -343,7 +343,7 @@ export function Composer({
               variant="primary"
               disabled={run?.operation === 'cancel' || task?.cancellationRequested}
               onClick={() => {
-                if (!signal.aborted) cancelRun(signal);
+                if (!signal.aborted && task) cancelRun(task.id, signal);
               }}
             />
           ) : (
