@@ -1,7 +1,7 @@
 import css from './style.module.css';
 import { Button, ConfigField, SettingsForm } from '@mini-harness/ui-primitives';
 import type { Context } from '@mini-harness/cordis';
-import type {} from '@mini-harness/conversation/client';
+import type { ClientSessions } from '@mini-harness/conversation/client';
 import { ToolCard, toolView } from '@mini-harness/ui-tool';
 import { toolRecordId } from '@mini-harness/conversation/tool-record';
 import type {} from '@mini-harness/settings/client';
@@ -105,9 +105,10 @@ function setupQuestions(ctx: Context) {
     ctx.fiber,
     (error) => ctx.logger.error(error),
   );
+  const sessions: ClientSessions = ctx.miniSessions;
   ctx.effect(() =>
-    ctx.miniSessions.subscribe(() => {
-      for (const id of drafts.keys()) if (!ctx.miniSessions.find(id)) drafts.delete(id);
+    sessions.subscribe(() => {
+      for (const id of drafts.keys()) if (!sessions.find(id)) drafts.delete(id);
     }),
   );
 

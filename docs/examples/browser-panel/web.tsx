@@ -2,11 +2,11 @@ import './panel.css';
 import { useState } from 'react';
 import type { Context } from '@catyugu/mini-harness/cordis';
 import { Button, Modal } from '@catyugu/mini-harness/ui-primitives';
-import type {} from '@catyugu/mini-harness/ui-layout';
+import type { PagesPort } from '@catyugu/mini-harness/ui-layout';
 import type {} from '@catyugu/mini-harness/settings/client';
 import type { LocaleService } from '@catyugu/mini-harness/client-locale';
-import type {} from '@catyugu/mini-harness/conversation/client';
-import type {} from '@catyugu/mini-harness/ui-slots';
+import type { ComposerModel } from '@catyugu/mini-harness/conversation/client';
+import type { SlotPort } from '@catyugu/mini-harness/ui-slots';
 import { browserPluginId } from '@catyugu/mini-harness/ui-runtime';
 import { remoteCall } from '@catyugu/mini-harness/transport/client';
 import { statusEndpoint } from './web/shared.ts';
@@ -68,21 +68,24 @@ export async function apply(ctx: Context) {
     replaceComposer(ctx);
   }
   const page = id + ':example';
-  ctx.miniSlots.inject('sidebar.actions', () =>
-    ctx.miniSlots.register(
+  const pages: PagesPort = ctx.miniPages;
+  const composer: ComposerModel = ctx.miniComposer;
+  const slots: SlotPort = ctx.miniSlots;
+  slots.inject('sidebar.actions', () =>
+    slots.register(
       {
         name: 'sidebar.actions',
         id: page,
         locale: 'example-panel',
-        inject: () => ({ open: () => ctx.miniPages.open(page) }),
+        inject: () => ({ open: () => pages.open(page) }),
       },
       function Launcher({ open, t }) {
         return <Button onClick={open}>{t('title')}</Button>;
       },
     ),
   );
-  ctx.miniSlots.inject('main', () =>
-    ctx.miniSlots.register({ name: 'main', key: page, locale: 'example-panel' }, function Panel({ t }) {
+  slots.inject('main', () =>
+    slots.register({ name: 'main', key: page, locale: 'example-panel' }, function Panel({ t }) {
       const [open, setOpen] = useState(false);
       return (
         <section className="example-panel">
@@ -99,8 +102,8 @@ export async function apply(ctx: Context) {
       );
     }),
   );
-  ctx.miniSlots.inject('settings.section', () =>
-    ctx.miniSlots.register(
+  slots.inject('settings.section', () =>
+    slots.register(
       {
         name: 'settings.section',
         id: 'browser-panel',
@@ -113,13 +116,13 @@ export async function apply(ctx: Context) {
       },
     ),
   );
-  ctx.miniSlots.inject('conversation.message-footer', () =>
-    ctx.miniSlots.register(
+  slots.inject('conversation.message-footer', () =>
+    slots.register(
       {
         name: 'conversation.message-footer',
         id: id + ':use-message',
         locale: 'example-panel',
-        inject: () => ({ insert: (text: string) => ctx.miniComposer.insert(text) }),
+        inject: () => ({ insert: (text: string) => composer.insert(text) }),
       },
       function Footer({ target, insert, t }) {
         return target.type === 'assistant-turn' && target.rawText ? (

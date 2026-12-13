@@ -8,7 +8,7 @@ import { profileModuleParent, resolveModule } from '@mini-harness/platform/modul
 import type { BrowserBootstrap } from '@mini-harness/transport/client-bootstrap';
 import type { Context } from '@mini-harness/cordis';
 import { configurationFields } from '@mini-harness/platform/config';
-import { profileEntries } from '@mini-harness/cordis-include/profile';
+import { assertData, profileEntries } from '@mini-harness/cordis-include/profile';
 
 export const publicRoot = dirname(fileURLToPath(import.meta.resolve('@catyugu/mini-harness/web-app/shell')));
 export const mimeTypes = new Map([
@@ -247,6 +247,17 @@ export function browserPublication(ctx: Context, build: ReturnType<typeof browse
     const entry = ctx.harnessLoader.get(id);
     try {
       if (declaration.runtime === 'web') {
+        const { group: nested, required, disabled, inject, isolate, intercept, config } = declaration;
+        if (
+          nested ||
+          required ||
+          inject ||
+          isolate ||
+          intercept ||
+          (disabled != null && typeof disabled !== 'boolean')
+        )
+          throw new Error('Web entries accept a module, data configuration and a boolean disabled option');
+        assertData(config);
         const group = id.slice(0, Math.max(0, id.lastIndexOf('/')));
         if (declaration.disabled || (group && !ctx.harnessLoader.get(group)?.active)) continue;
         const module = declaration.name!;

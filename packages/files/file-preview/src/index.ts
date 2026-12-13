@@ -3,6 +3,7 @@ export {
   decodeText,
   textLimit,
   imageMime,
+  type FilePreviewPort,
   type PreviewContent,
   type PreviewResource,
   type PreviewTarget,

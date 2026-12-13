@@ -1,5 +1,5 @@
 import css from './style.module.css';
-import type {} from '@mini-harness/ui-layout';
+import type { RightTabsPort } from '@mini-harness/ui-layout';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createResourceProvider, type ResourceProvider } from '@mini-harness/ui-runtime';
 import { createNotifier, type Observable } from '@mini-harness/ui-runtime';
@@ -337,6 +337,7 @@ function previewTarget(resource: PreviewResource, owner?: string): PreviewTarget
 }
 
 export function setup(ctx: Context) {
+  const tabs: RightTabsPort = ctx.miniTabs;
   let workspace: Context['remote.file-preview'] | undefined;
   ctx.locale.register('preview', { en, zh });
   function identity(resource: PreviewResource) {
@@ -407,7 +408,7 @@ export function setup(ctx: Context) {
     ),
   );
   const lifetime = ctx.fiber.signal;
-  const tab = ctx.miniTabs.register<PreviewResource>('file-preview.resource', {
+  const tab = tabs.register<PreviewResource>('file-preview.resource', {
     persistence: {
       save(resource) {
         if (resource.kind === 'workspace')

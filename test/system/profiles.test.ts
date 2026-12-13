@@ -124,6 +124,7 @@ test('bundle and home patches use declaration paths while CLI overrides stay tem
         { id: 'consumer', name: 'profile-bundle/consumer', config: { suffix: '!' } },
         { id: 'provider', name: './provider.mjs', config: { value: 'base', inheritedOnly: true } },
         { id: 'disabled', name: './disabled.mjs', disabled: true },
+        { id: 'other-runtime', name: './disabled.mjs', runtime: 'separate-runtime' },
         { id: 'bundle-dependency', name: dependency, config: { service: 'bundleDependency' } },
         {
           id: 'group',
@@ -163,6 +164,7 @@ test('bundle and home patches use declaration paths while CLI overrides stay tem
     const nested = () => loader.get('group/nested')?.fiber?.ctx.get('profileResult');
     assert.equal(nested(), 'group.');
     assert.equal(existsSync(disabledTrace), false);
+    assert.equal(loader.get('other-runtime'), undefined);
     const profile = app.ctx.harnessProfile;
     await assert.rejects(
       profile.update([{ id: 'provider', config: { value: 'ignored' } }]),

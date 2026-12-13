@@ -458,18 +458,19 @@ async function checkPackage() {
       `
       import type { Context } from '@catyugu/mini-harness/cordis';
       import type { RoutePort } from '@catyugu/mini-harness/transport';
-      import type {} from '@catyugu/mini-harness/files/host';
+      import type { FilesPort } from '@catyugu/mini-harness/files/host';
       import type { WorkspacePort } from '@catyugu/mini-harness/workspaces';
       import { filesRemote } from '@catyugu/mini-harness/files';
       export const inject = ['harnessRoutes', 'harnessFiles', 'harnessWorkspaces'];
       export function apply(ctx: Context) {
         const routes: RoutePort = ctx.harnessRoutes;
         const workspaces: WorkspacePort = ctx.harnessWorkspaces;
+        const files: FilesPort = ctx.harnessFiles;
         routes.expose(filesRemote, {
           tree: async ({ id, sessionId, path = '.' }, { signal }) =>
-            ctx.harnessFiles.tree(await workspaces.files(id, sessionId ?? null, signal), path),
+            files.tree(await workspaces.files(id, sessionId ?? null, signal), path),
           search: async ({ id, sessionId, q = '' }, { signal }) =>
-            ctx.harnessFiles.search(await workspaces.files(id, sessionId ?? null, signal), q, signal),
+            files.search(await workspaces.files(id, sessionId ?? null, signal), q, signal),
         });
       }
       `,

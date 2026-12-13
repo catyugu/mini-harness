@@ -66,7 +66,7 @@ export interface ProfileConfigurationStore {
 export type ProfileEntry = Partial<Omit<EntryOptions, 'id' | 'resources' | 'placement'>> & {
   id: string;
   required?: boolean;
-  runtime?: 'host' | 'web';
+  runtime?: string;
 };
 
 export interface ProfileConfiguration {

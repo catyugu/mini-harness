@@ -1,7 +1,7 @@
 import { type DirectoryScope } from '../index.ts';
-import type {} from '@mini-harness/ui-layout';
-import type {} from '@mini-harness/workspaces/client';
-import type {} from '@mini-harness/file-preview';
+import type { RightTabsPort } from '@mini-harness/ui-layout';
+import type { WorkspacesData } from '@mini-harness/workspaces/client';
+import type { FilePreviewPort } from '@mini-harness/file-preview';
 import { isCanonicalWorkspacePath, normalizeWorkspacePath } from '@mini-harness/workspaces';
 import type { Context } from '@mini-harness/cordis';
 import { fileCompletion } from './completion.ts';
@@ -18,6 +18,8 @@ import { registerDirectoryRows, FileTree } from './tree.tsx';
 import { registerMutationRecords } from './mutation-records.tsx';
 
 export function setup(ctx: Context) {
+  const tabs: RightTabsPort = ctx.miniTabs;
+  const workspaces: WorkspacesData = ctx.miniWorkspaces;
   const files = ctx['remote.files'];
   ctx.locale.register('files', { en, zh });
   const directories = createResourceProvider(
@@ -52,7 +54,7 @@ export function setup(ctx: Context) {
   };
   const absentSnapshot: DirectorySnapshot = { expanded: new Set(), listings: new Map() };
   const absentDirectory = { getSnapshot: () => absentSnapshot, subscribe: () => () => {} };
-  const tab = ctx.miniTabs.register<Directory>('files.directory', {
+  const tab = tabs.register<Directory>('files.directory', {
     persistence: {
       save: ({ path }) => path,
       restore: (data, scope) =>
@@ -66,7 +68,7 @@ export function setup(ctx: Context) {
         name: 'panel.tab',
         key: 'files.directory',
         inject: () => ({
-          hooks: { workspaces: ctx.miniWorkspaces, preview },
+          hooks: { workspaces, preview },
           keyedHooks: { directory: (directory: Directory | undefined) => directory ?? absentDirectory },
           refresh: (scope: string, directory: Directory) =>
             directories.invalidate(
@@ -77,8 +79,9 @@ export function setup(ctx: Context) {
           toggle: (directory: Directory, path: string, open: boolean) => directory.toggle(path, open),
           open: (path: string, scope: string) => open(path, { workspaceId: scope }),
           preview: (path: string, scope: string, signal: AbortSignal) => {
-            if (!signal.aborted)
-              ctx.get('miniFilePreview')?.open({ kind: 'workspace', workspaceId: scope, path });
+            if (signal.aborted) return;
+            const preview: FilePreviewPort | undefined = ctx.get('miniFilePreview');
+            preview?.open({ kind: 'workspace', workspaceId: scope, path });
           },
         }),
         locale: 'files',
@@ -131,7 +134,7 @@ export function setup(ctx: Context) {
     tab.open({ owner: workspaceId, key: path, data: createDirectory(ctx, workspaceId, path, directories) });
   }
   ctx.provide('miniFileTree', { open });
-  ctx.miniTabs.contribute('files', {
+  tabs.contribute('files', {
     title: { en: en.workspaceFiles, zh: zh.workspaceFiles },
     icon: 'files',
     description: { en: en.browse, zh: zh.browse },

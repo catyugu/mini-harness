@@ -43,16 +43,14 @@ interface WorkspaceFiles {
   files: FileView;
 }
 
+export interface FilesPort {
+  tree(workspace: WorkspaceFiles, path: string): ReturnType<FileView['entries']>;
+  search(workspace: WorkspaceFiles, query: string, signal: AbortSignal): Promise<string[]>;
+}
+
 declare module '@mini-harness/cordis' {
   interface Context {
-    harnessFiles: {
-      tree(workspace: WorkspaceFiles, path: string): ReturnType<FileView['entries']>;
-      search(
-        workspace: WorkspaceFiles,
-        query: string,
-        signal: AbortSignal,
-      ): ReturnType<FileSearch['searchFiles']>;
-    };
+    harnessFiles: FilesPort;
   }
 }
 

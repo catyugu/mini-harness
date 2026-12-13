@@ -54,7 +54,7 @@ export async function bootProfile(name: string, paths: Paths, launch: LaunchOpti
       {
         id: '@profile',
         name: '@catyugu/mini-harness/cordis-include',
-        config: { file, patches },
+        config: { file, patches, runtime: 'host' },
       },
     ]);
     if (errors.has('@profile') || !loader.get('@profile')?.active)
