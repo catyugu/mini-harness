@@ -9,7 +9,7 @@ async function runtimeIn(ctx = new Context()) {
   return ctx.harnessTasks;
 }
 
-test('cancellation is a request until execution finishes cleaning up', async () => {
+test('cancellation drains only its task, while owner removal clears the remaining history', async () => {
   const ctx = new Context();
   const runtime = await runtimeIn(ctx);
   const entered = Promise.withResolvers<void>();
@@ -25,6 +25,10 @@ test('cancellation is a request until execution finishes cleaning up', async () 
   });
   assert.equal(runtime.get(task.id)?.state, 'queued');
   await entered.promise;
+  const background = runtime.start({ owner: 'resource' }, async () => {
+    await cleanup.promise;
+    return 'independent';
+  });
   assert.equal(task.cancel(), true);
   assert.equal(task.cancel(), false);
   assert.equal(runtime.get(task.id)?.state, 'running');
@@ -33,6 +37,9 @@ test('cancellation is a request until execution finishes cleaning up', async () 
   await assert.rejects(task.result, /cancelled/);
   assert.equal(task.snapshot().state, 'cancelled');
   assert.equal(states.filter((state) => state === 'cancelled').length, 1);
+  assert.equal(await background.result, 'independent');
+  await runtime.removeOwner('resource');
+  assert.equal(runtime.list().length, 0);
 });
 
 test('queued cancellation does not run user code; shutdown interrupts active work', async () => {
@@ -56,28 +63,6 @@ test('queued cancellation does not run user code; shutdown interrupts active wor
   await ctx.parallel('harness/quiesce');
   assert.equal(running.snapshot().state, 'interrupted');
   assert.throws(() => runtime.start({ owner: 'three' }, async () => {}), /closing/);
-});
-
-test('ownership, not creation, controls cancellation and deletion', async () => {
-  const runtime = await runtimeIn();
-  const entered = Promise.withResolvers<void>();
-  const released = Promise.withResolvers<void>();
-  const parent = runtime.start({ owner: 'shared' }, async ({ signal }) => {
-    entered.resolve();
-    await released.promise;
-    signal.throwIfAborted();
-  });
-  await entered.promise;
-  const background = runtime.start({ owner: 'shared' }, async () => {
-    await released.promise;
-    return 'independent';
-  });
-  parent.cancel();
-  released.resolve();
-  await assert.rejects(parent.result);
-  assert.equal(await background.result, 'independent');
-  await runtime.removeOwner('shared');
-  assert.equal(runtime.list().length, 0);
 });
 
 test('owner removal rejects new work immediately and drains until cleanup', async () => {

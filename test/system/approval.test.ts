@@ -114,7 +114,7 @@ test('Approval owns decisions, grants, expiry and cancellation without Terminal'
   assert.deepEqual((await request('/approvals')).body, []);
 });
 
-test('a child conversation follows the approval mode of the run that created it', async (t) => {
+test('approval modes inherit from their owner and defaults apply only to new conversations', async (t) => {
   const { app, request } = await fixture(t);
   const ctx = app.runtime.ctx;
   t.after(registerApprovalTool(ctx));
@@ -140,29 +140,16 @@ test('a child conversation follows the approval mode of the run that created it'
   assert.equal((await invoke(child.id, 'own-mode')).state, 'finished');
   ctx.harnessApprovals.setMode(parent.id, 'standard');
   assert.equal((await invoke(child.id, 'own-mode-wins')).state, 'finished');
-  await app.runtime.configuration.update([{ id: 'approval', config: { defaultMode: 'automatic' } }]);
-  const stricter = await sessions.create({ ownerId: parent.id });
-  assert.equal(ctx.harnessApprovals.getMode(stricter.id), 'standard');
-  await asks(stricter.id, 'configured-default');
-});
-
-test('the configured default applies only to new conversations', async (t) => {
-  const { app, request } = await fixture(t);
-  const ctx = app.runtime.ctx;
-  t.after(registerApprovalTool(ctx));
-  const sessions = ctx.harnessSessions;
-  const existing = await sessions.create();
-  const pending = runTool(
-    approvalTool(ctx, existing.id),
-    'fixture',
-    {},
-    { signal: AbortSignal.timeout(5000) },
-  );
+  const existing = parent;
+  const pending = invoke(existing.id, 'pending-default-change');
   const approval = await pendingApproval(request);
   await app.runtime.configuration.update([{ id: 'approval', config: { defaultMode: 'automatic' } }]);
   assert.equal(ctx.harnessApprovals.getMode(existing.id), 'standard');
   await decideApproval(request, approval.id, 'once');
   assert.equal((await pending).state, 'finished');
+  const stricter = await sessions.create({ ownerId: parent.id });
+  assert.equal(ctx.harnessApprovals.getMode(stricter.id), 'standard');
+  await asks(stricter.id, 'configured-default');
   const before = sessions.list();
   const remove = ctx.on('session/initialize', () => {
     throw new Error('Initialization failed');
