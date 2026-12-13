@@ -19,7 +19,7 @@ import {
 import { extname, join, relative } from 'node:path';
 import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import type { AddressInfo } from 'node:net';
-import type { Context, Fiber } from '@catyugu/mini-harness/cordis';
+import type { Context, Fiber } from '@mini-harness/cordis';
 import { errorStatus, HttpError, type GatewayRequest } from '@mini-harness/transport';
 import { json } from '@mini-harness/transport/http';
 import { isDeepStrictEqual } from 'node:util';
@@ -34,7 +34,7 @@ import {
   type PublishedAsset,
 } from './browser-assets.ts';
 
-declare module '@catyugu/mini-harness/cordis' {
+declare module '@mini-harness/cordis' {
   interface Events {
     'web/theme'(): 'system' | 'light' | 'dark' | undefined;
   }

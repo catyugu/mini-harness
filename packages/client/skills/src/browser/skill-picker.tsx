@@ -1,6 +1,6 @@
 import { createResourceProvider } from '@mini-harness/ui-runtime';
 import { en, zh } from './locale.ts';
-import type { Context } from '@catyugu/mini-harness/cordis';
+import type { Context } from '@mini-harness/cordis';
 import { Button } from '@mini-harness/ui-primitives';
 
 export const setup = (ctx: Context) => {

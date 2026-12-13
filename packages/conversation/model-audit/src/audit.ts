@@ -6,7 +6,7 @@ import {
 } from '@mini-harness/conversation/model-context';
 import { isDeepStrictEqual } from 'node:util';
 import { validateRequestSnapshot, type ModelRequestSnapshot, type NativeMessage } from '@mini-harness/llm';
-import type { Plugin } from '@catyugu/mini-harness/cordis';
+import type { Plugin } from '@mini-harness/cordis';
 import { modelRecord, requestSettings } from '@mini-harness/conversation/model-requests';
 import {
   recordIn,
@@ -113,7 +113,7 @@ const audit = {
   diagnostic: recordModelDiagnostic,
 };
 
-declare module '@catyugu/mini-harness/cordis' {
+declare module '@mini-harness/cordis' {
   interface Context {
     harnessModelAudit: typeof audit;
   }

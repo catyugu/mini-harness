@@ -1,7 +1,7 @@
 import { contributeFrontend } from '@mini-harness/platform/modules';
 import { gitRemote } from '../index.ts';
 import type {} from '@mini-harness/workspaces';
-import type { Context, Plugin } from '@catyugu/mini-harness/cordis';
+import type { Context, Plugin } from '@mini-harness/cordis';
 import { GitInspection } from './git.ts';
 
 function setup(ctx: Context) {

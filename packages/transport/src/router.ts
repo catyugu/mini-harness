@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { FiberState, Service, type Context, type Fiber } from '@catyugu/mini-harness/cordis';
+import { FiberState, Service, type Context, type Fiber } from '@mini-harness/cordis';
 import { METHODS, type IncomingMessage, type ServerResponse } from 'node:http';
 import { RequestWork } from './request-work.ts';
 import { HttpError, HttpReply, type EndpointHandler, type RouteHandler, type RoutePort } from './index.ts';

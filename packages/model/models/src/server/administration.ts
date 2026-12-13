@@ -1,6 +1,6 @@
 import { DomainError } from '@mini-harness/platform/errors';
 import { contributeFrontend } from '@mini-harness/platform/modules';
-import type { Context } from '@catyugu/mini-harness/cordis';
+import type { Context } from '@mini-harness/cordis';
 import { providerId } from './provider-settings.ts';
 import { modelRemote } from '../shared/endpoints.ts';
 import type { ModelDirectory } from '../index.ts';

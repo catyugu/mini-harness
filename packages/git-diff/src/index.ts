@@ -24,7 +24,7 @@ export const gitRemote = defineRemoteService('remote.git-diff', {
   }),
 });
 
-declare module '@catyugu/mini-harness/cordis' {
+declare module '@mini-harness/cordis' {
   interface Context {
     'remote.git-diff': Remote.Client<typeof gitRemote>;
   }

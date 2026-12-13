@@ -17,6 +17,7 @@
     "@mini-harness/sessions": "workspace:*",
     "@mini-harness/tasks": "workspace:*",
     "@mini-harness/tools": "workspace:*",
-    "@mini-harness/transport": "workspace:*"
+    "@mini-harness/transport": "workspace:*",
+    "@mini-harness/cordis": "workspace:*"
   }
 }

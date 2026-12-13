@@ -56,7 +56,7 @@ export type PreviewResource =
 
 export type PreviewTarget = { kind: 'tab'; owner: string } | { kind: 'media' | 'dialog' };
 
-declare module '@catyugu/mini-harness/cordis' {
+declare module '@mini-harness/cordis' {
   interface Context {
     miniFilePreview: {
       target(resource: PreviewResource, owner?: string): PreviewTarget;

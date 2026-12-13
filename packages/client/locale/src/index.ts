@@ -17,7 +17,7 @@ export interface LocaleService extends LocaleFace {
   setLocale(locale: LocaleId): Promise<void>;
 }
 
-declare module '@catyugu/mini-harness/cordis' {
+declare module '@mini-harness/cordis' {
   interface Context {
     locale: LocaleService;
   }

@@ -1,5 +1,5 @@
 import { type ApprovalMode } from '@mini-harness/approval';
-import type { Context } from '@catyugu/mini-harness/cordis';
+import type { Context } from '@mini-harness/cordis';
 import { createResourceProvider, createNotifier } from '@mini-harness/ui-runtime';
 import type { ApprovalModeModel } from '../index.ts';
 

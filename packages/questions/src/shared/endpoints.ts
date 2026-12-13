@@ -31,7 +31,7 @@ export const questionRemote = defineRemoteService('remote.questions', {
   }),
 });
 
-declare module '@catyugu/mini-harness/cordis' {
+declare module '@mini-harness/cordis' {
   interface Context {
     'remote.questions': Remote.Client<typeof questionRemote>;
   }

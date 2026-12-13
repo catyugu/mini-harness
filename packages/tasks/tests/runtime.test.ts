@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import tasksPlugin from '../src/runtime.ts';
-import { Context } from '@catyugu/mini-harness/cordis';
+import { Context } from '@mini-harness/cordis';
 import { TaskPool, type TaskHandle } from '../src/index.ts';
 
 async function runtimeIn(ctx = new Context()) {

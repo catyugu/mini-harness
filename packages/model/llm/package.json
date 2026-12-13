@@ -11,6 +11,7 @@
     "./host": "./src/catalog.ts"
   },
   "dependencies": {
-    "@mini-harness/scopes": "workspace:*"
+    "@mini-harness/scopes": "workspace:*",
+    "@mini-harness/cordis": "workspace:*"
   }
 }

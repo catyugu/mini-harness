@@ -317,7 +317,7 @@ export function validateNativeMessage(value: unknown) {
     throw new Error('Invalid tool result');
 }
 
-declare module '@catyugu/mini-harness/cordis' {
+declare module '@mini-harness/cordis' {
   interface Context {
     harnessModels: ModelCatalogPort;
   }

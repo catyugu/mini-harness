@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import { ToolCard, toolView as readToolView } from '@mini-harness/ui-tool';
 import type { PropsLocale, TranslateNS } from '@mini-harness/ui-slots';
 import { en, zh } from './locale.ts';
-import type { Context } from '@catyugu/mini-harness/cordis';
+import type { Context } from '@mini-harness/cordis';
 import type { Work } from '@mini-harness/background';
 import { createResourceProvider } from '@mini-harness/ui-runtime';
 import { createNotifier } from '@mini-harness/ui-runtime';

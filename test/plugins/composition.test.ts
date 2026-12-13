@@ -2,7 +2,7 @@ import { scopeComposition, scopeDeclarations } from '../support/profile.ts';
 import { toolRecords, conversationHistory, sendRun } from '../support/runs.ts';
 import { runTool } from '@mini-harness/tools/execution';
 import { expectPresent } from '../support/required.ts';
-import { Context } from '@catyugu/mini-harness/cordis';
+import { Context } from '@mini-harness/cordis';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';

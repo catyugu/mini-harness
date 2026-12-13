@@ -1,4 +1,4 @@
-import type { Context, Plugin } from '@catyugu/mini-harness/cordis';
+import type { Context, Plugin } from '@mini-harness/cordis';
 import type { PromptSection } from '@mini-harness/prompt';
 import type { InputContext } from '@mini-harness/conversation';
 import type { Sessions } from '@mini-harness/sessions';

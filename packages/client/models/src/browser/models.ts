@@ -1,5 +1,5 @@
 import { modelRemote } from '@mini-harness/models';
-import type { Context } from '@catyugu/mini-harness/cordis';
+import type { Context } from '@mini-harness/cordis';
 import { RemoteStore } from '@mini-harness/ui-runtime';
 import type {} from '../index.ts';
 import { en, zh } from './locale.ts';

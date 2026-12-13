@@ -1,5 +1,5 @@
 import { contributeFrontend } from '@mini-harness/platform/modules';
-import type { Context } from '@catyugu/mini-harness/cordis';
+import type { Context } from '@mini-harness/cordis';
 import { toolRecordId } from './shared/tool-record.ts';
 import { projectTool, toolRecord } from './tool-projection.ts';
 

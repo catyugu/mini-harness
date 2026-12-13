@@ -1,6 +1,6 @@
 import { pluginRemote, PluginMetadataSchema } from '../shared/endpoints.ts';
 import { Type, Check } from '@mini-harness/transport/endpoint';
-import { Context, type Plugin } from '@catyugu/mini-harness/cordis';
+import { Context, type Plugin } from '@mini-harness/cordis';
 import { readFileSync } from 'node:fs';
 import { isAbsolute, join } from 'node:path';
 import { contributeFrontend, profileModuleParent, resolveModule } from '@mini-harness/platform/modules';

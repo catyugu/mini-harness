@@ -8,7 +8,7 @@ export interface BackgroundPort {
   cancel(sessionId: string, id: string): boolean;
 }
 
-declare module '@catyugu/mini-harness/cordis' {
+declare module '@mini-harness/cordis' {
   interface Context {
     harnessBackground: BackgroundPort;
   }

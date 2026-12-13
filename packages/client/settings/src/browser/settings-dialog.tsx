@@ -1,6 +1,6 @@
 import css from './style.module.css';
 import { useCallback, useLayoutEffect, useRef } from 'react';
-import type { Context } from '@catyugu/mini-harness/cordis';
+import type { Context } from '@mini-harness/cordis';
 import type { PluginIcon } from '@mini-harness/platform/presentation';
 import { Button, Modal, Icon } from '@mini-harness/ui-primitives';
 import type { FactoryComponentPropsOf } from '@mini-harness/ui-slots';

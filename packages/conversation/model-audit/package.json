@@ -12,6 +12,7 @@
   "dependencies": {
     "@mini-harness/conversation": "workspace:*",
     "@mini-harness/llm": "workspace:*",
-    "@mini-harness/sessions": "workspace:*"
+    "@mini-harness/sessions": "workspace:*",
+    "@mini-harness/cordis": "workspace:*"
   }
 }

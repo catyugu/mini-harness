@@ -23,7 +23,7 @@ export interface DirectoryScope {
   workspaceId: string;
   sessionId?: string;
 }
-declare module '@catyugu/mini-harness/cordis' {
+declare module '@mini-harness/cordis' {
   interface Context {
     'remote.files': Remote.Client<typeof filesRemote>;
     miniFileTree: { open(path: string, scope: DirectoryScope): void };

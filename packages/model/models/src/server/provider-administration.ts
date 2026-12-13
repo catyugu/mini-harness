@@ -1,8 +1,8 @@
 import { DomainError } from '@mini-harness/platform/errors';
 import { entryAddress } from '@mini-harness/scopes';
 import { profileEntries, type ProfileEntry } from '@mini-harness/cordis-include/profile';
-import { type Context } from '@catyugu/mini-harness/cordis';
-import { isJsExpr } from '@catyugu/mini-harness/cordis-loader';
+import { type Context } from '@mini-harness/cordis';
+import { isJsExpr } from '@mini-harness/cordis-loader';
 import type { CatalogProvider, ProviderAdministrationPort } from './provider-api.ts';
 import type { PiModels } from './pi-adapter.ts';
 import { definition, providerDetails, type Provider } from './provider.ts';

@@ -74,7 +74,7 @@ export interface RoutePort {
   raw<Path extends string>(method: string, path: Path, handler: RouteHandler<Path>): () => Promise<void>;
   dispatch(req: IncomingMessage, res: ServerResponse, url: URL): Promise<void> | undefined;
 }
-declare module '@catyugu/mini-harness/cordis' {
+declare module '@mini-harness/cordis' {
   interface Context {
     harnessRoutes: RoutePort;
     harnessChanges: ProjectionPort;
@@ -99,7 +99,7 @@ export interface NetworkPort {
   forward(request: IncomingMessage, response: ServerResponse, access: GatewayRequest): Promise<void>;
 }
 
-declare module '@catyugu/mini-harness/cordis' {
+declare module '@mini-harness/cordis' {
   interface Context {
     harnessNetwork: NetworkPort;
   }
@@ -117,13 +117,13 @@ export interface UpgradePort {
   close(): void;
 }
 
-declare module '@catyugu/mini-harness/cordis' {
+declare module '@mini-harness/cordis' {
   interface Context {
     harnessUpgrades: UpgradePort;
   }
 }
 
-declare module '@catyugu/mini-harness/cordis' {
+declare module '@mini-harness/cordis' {
   interface Events {
     'transport/services-changed'(): void;
   }

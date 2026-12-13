@@ -1,6 +1,6 @@
 import { remoteServices } from '@mini-harness/transport/client';
-import { type Context } from '@catyugu/mini-harness/cordis';
-import { EntryTree, pluginModule, type EntryOptions } from '@catyugu/mini-harness/cordis-loader';
+import { type Context } from '@mini-harness/cordis';
+import { EntryTree, pluginModule, type EntryOptions } from '@mini-harness/cordis-loader';
 import type {
   BrowserProfile,
   BrowserEntry,

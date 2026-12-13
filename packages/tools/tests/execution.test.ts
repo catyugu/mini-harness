@@ -4,7 +4,7 @@ import { Type } from 'typebox';
 import { defineTool } from '../src/index.ts';
 import { executeTools } from '../src/execution.ts';
 import toolsPlugin from '../src/registry.ts';
-import { Context } from '@catyugu/mini-harness/cordis';
+import { Context } from '@mini-harness/cordis';
 import type { ToolDefinition } from '../src/index.ts';
 
 const registered = async (tool: ToolDefinition) => {

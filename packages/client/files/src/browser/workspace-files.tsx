@@ -3,7 +3,7 @@ import type {} from '@mini-harness/ui-layout';
 import type {} from '@mini-harness/workspaces/client';
 import type {} from '@mini-harness/file-preview';
 import { isCanonicalWorkspacePath, normalizeWorkspacePath } from '@mini-harness/workspaces';
-import type { Context } from '@catyugu/mini-harness/cordis';
+import type { Context } from '@mini-harness/cordis';
 import { fileCompletion } from './completion.ts';
 import {
   createDirectory,

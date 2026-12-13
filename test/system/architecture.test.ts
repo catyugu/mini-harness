@@ -145,7 +145,7 @@ test('a Cordis capability contract has one owner', () => {
         if (
           !ts.isModuleDeclaration(statement) ||
           !ts.isStringLiteral(statement.name) ||
-          statement.name.text !== '@catyugu/mini-harness/cordis' ||
+          statement.name.text !== '@mini-harness/cordis' ||
           !statement.body ||
           !ts.isModuleBlock(statement.body)
         )

@@ -46,7 +46,7 @@ export const pluginRemote = defineRemoteService('remote.plugins', {
 
 export type PluginMetadata = Static<typeof PluginMetadataSchema>;
 
-declare module '@catyugu/mini-harness/cordis' {
+declare module '@mini-harness/cordis' {
   interface Context {
     'remote.plugins': Remote.Client<typeof pluginRemote>;
   }

@@ -1,6 +1,6 @@
 import type {} from '@mini-harness/platform/modules';
-import type { Context } from '@catyugu/mini-harness/cordis';
-import { pluginEntryFiber } from '@catyugu/mini-harness/cordis-loader';
+import type { Context } from '@mini-harness/cordis';
+import { pluginEntryFiber } from '@mini-harness/cordis-loader';
 import { defineConfig } from '@mini-harness/platform/config';
 import { Type, type Static } from '@mini-harness/transport/endpoint';
 

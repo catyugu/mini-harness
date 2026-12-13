@@ -47,7 +47,7 @@ export interface AgentPort {
   run(input: AgentRun): Promise<NativeAssistantMessage>;
 }
 
-declare module '@catyugu/mini-harness/cordis' {
+declare module '@mini-harness/cordis' {
   interface Context {
     harnessAgent: AgentPort;
   }

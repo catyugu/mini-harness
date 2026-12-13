@@ -1,4 +1,4 @@
-import type { Context } from '@catyugu/mini-harness/cordis';
+import type { Context } from '@mini-harness/cordis';
 import type { ConversationPort } from '@mini-harness/conversation';
 import type { PluginRecordQuery, SessionLogPort } from '@mini-harness/sessions';
 import { DomainError } from '@mini-harness/platform/errors';

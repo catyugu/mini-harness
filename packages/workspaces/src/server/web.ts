@@ -1,6 +1,6 @@
 import { contributeFrontend } from '@mini-harness/platform/modules';
 import { waitFor } from '@mini-harness/platform/wait';
-import type { Context, Plugin } from '@catyugu/mini-harness/cordis';
+import type { Context, Plugin } from '@mini-harness/cordis';
 import { workspaceRemote } from '../shared/endpoints.ts';
 export default {
   inject: ['harnessRoutes', 'harnessChanges', 'harnessWorkspaces'],

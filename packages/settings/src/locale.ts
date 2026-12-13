@@ -1,4 +1,4 @@
-import type { Context } from '@catyugu/mini-harness/cordis';
+import type { Context } from '@mini-harness/cordis';
 import { contributeFrontend } from '@mini-harness/platform/modules';
 import { defineConfig } from '@mini-harness/platform/config';
 import { LocaleConfigSchema } from './index.ts';

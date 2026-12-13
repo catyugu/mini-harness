@@ -17,5 +17,8 @@
     "./config": "./src/config.ts",
     "./presentation": "./src/presentation.ts"
   },
-  "dependencies": {}
+  "dependencies": {
+    "@mini-harness/cordis": "workspace:*",
+    "@mini-harness/cordis-loader": "workspace:*"
+  }
 }

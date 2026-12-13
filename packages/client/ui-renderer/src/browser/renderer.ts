@@ -1,5 +1,5 @@
 import { createElement, type ComponentType } from 'react';
-import { Service, type Context } from '@catyugu/mini-harness/cordis';
+import { Service, type Context } from '@mini-harness/cordis';
 import type {
   InjectFace,
   FactoryComponentPropsOf,
@@ -25,7 +25,7 @@ import type {
   LocalProps,
   LocalScope,
 } from '@mini-harness/ui-slots';
-import { entryFiber } from '@catyugu/mini-harness/cordis-loader';
+import { entryFiber } from '@mini-harness/cordis-loader';
 import { SlotCore } from '@mini-harness/ui-slots';
 import { Slot } from './slot.tsx';
 

@@ -6,7 +6,7 @@ export interface PermissionsData {
   draft: Observable<ConversationPermission>;
   set(sessionId: string | undefined, mode: ConversationPermission): Promise<void>;
 }
-declare module '@catyugu/mini-harness/cordis' {
+declare module '@mini-harness/cordis' {
   interface Context {
     miniPermissions: PermissionsData;
   }

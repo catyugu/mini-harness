@@ -1,5 +1,5 @@
 import { workspaceRemote } from '../index.ts';
-import type { Context } from '@catyugu/mini-harness/cordis';
+import type { Context } from '@mini-harness/cordis';
 import type { WorkspacesData } from './client.ts';
 import { RemoteStore } from '@mini-harness/ui-runtime';
 

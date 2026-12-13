@@ -111,16 +111,6 @@ export async function buildWeb(workspace: ReturnType<typeof workspacePackages>, 
     'react-dom': './react-dom.ts',
     'react-dom/client': './react-dom-client.ts',
   };
-  const aliases = [
-    {
-      find: packageName + '/cordis',
-      replacement: resolve(workspaceExport(workspace, '@mini-harness/cordis').target),
-    },
-    {
-      find: packageName + '/cordis-loader',
-      replacement: resolve(workspaceExport(workspace, '@mini-harness/cordis-loader').target),
-    },
-  ];
   const inputs: Record<string, string> = {};
   const address = (specifier: string) => {
     const { owner, target } = workspaceExport(workspace, specifier);
@@ -144,7 +134,7 @@ export async function buildWeb(workspace: ReturnType<typeof workspacePackages>, 
   const output = await build(
     mergeConfig(browserLibrary(inputs), {
       configFile: false,
-      resolve: { alias: aliases, dedupe: ['react', 'react-dom'] },
+      resolve: { dedupe: ['react', 'react-dom'] },
       plugins: [
         licenses,
         {

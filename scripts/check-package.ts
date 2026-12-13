@@ -388,7 +388,7 @@ async function checkPackage() {
     const provider = await readFile(resolve('test/support/session-persistence.ts'), 'utf8');
     await writeFile(
       join(installed, persistence + '.ts'),
-      provider.replace('@mini-harness/sessions/persistence', '@catyugu/mini-harness/sessions/persistence'),
+      provider.replaceAll('@mini-harness/', '@catyugu/mini-harness/'),
     );
     await writeFile(
       join(installed, persistenceReader + '.ts'),

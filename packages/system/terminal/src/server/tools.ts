@@ -1,5 +1,5 @@
 import { defineTool, type ToolResult } from '@mini-harness/tools';
-import type { Context, Plugin } from '@catyugu/mini-harness/cordis';
+import type { Context, Plugin } from '@mini-harness/cordis';
 import { contributeFrontend } from '@mini-harness/platform/modules';
 import { defineConfig } from '@mini-harness/platform/config';
 import { Type } from 'typebox';
@@ -121,7 +121,7 @@ function apply(ctx: Context) {
   });
 }
 
-declare module '@catyugu/mini-harness/cordis' {
+declare module '@mini-harness/cordis' {
   interface Context {
     harnessTerminal: {
       dialects(): ShellInfo[];

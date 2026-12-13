@@ -1,4 +1,4 @@
-import type { Context } from '@catyugu/mini-harness/cordis';
+import type { Context } from '@mini-harness/cordis';
 import { toolFailure, type ResolvedTool, type ToolInvocation, type ToolUpdate } from './index.ts';
 import { runBatch } from './batch.ts';
 import { invokeTool, prepareTool, type PreparedTool } from './invocation.ts';
@@ -101,7 +101,7 @@ async function executeTool(
   }
 }
 
-declare module '@catyugu/mini-harness/cordis' {
+declare module '@mini-harness/cordis' {
   interface Context {
     harnessToolExecutor: ToolExecutor;
   }

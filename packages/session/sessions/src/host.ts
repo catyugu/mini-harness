@@ -1,4 +1,4 @@
-import type { Context, Plugin } from '@catyugu/mini-harness/cordis';
+import type { Context, Plugin } from '@mini-harness/cordis';
 import { applicationResources } from '@mini-harness/scopes';
 import { SessionRegistry } from './registry.ts';
 

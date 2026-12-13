@@ -23,7 +23,7 @@ type Invocation = {
 
 export type LaunchOptions = Invocation & { patches?: readonly string[] };
 
-declare module '@catyugu/mini-harness/cordis' {
+declare module '@mini-harness/cordis' {
   interface Context {
     harnessLaunch: Readonly<Invocation & { profile: string; patches: readonly string[] }>;
   }

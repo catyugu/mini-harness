@@ -239,7 +239,7 @@ export type PropsLocale<N extends LocaleNamespace> = [N] extends [never]
       formatError(error: unknown): string;
     };
 
-declare module '@catyugu/mini-harness/cordis' {
+declare module '@mini-harness/cordis' {
   interface Context {
     miniSlots: {
       declare<N extends SlotName>(

@@ -1,7 +1,7 @@
 import { contributeFrontend } from '@mini-harness/platform/modules';
 import { questionRemote } from '../shared/endpoints.ts';
 import type { InputOf } from '@mini-harness/transport/endpoint';
-import type { Context, Plugin } from '@catyugu/mini-harness/cordis';
+import type { Context, Plugin } from '@mini-harness/cordis';
 import { sessionEvent } from '@mini-harness/conversation';
 import type {} from '@mini-harness/transport';
 import { DomainError } from '@mini-harness/platform/errors';

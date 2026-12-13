@@ -5,7 +5,7 @@ import { Button, DiffBlock, FileTypeIcon, PathLabel, type DiffPart } from '@mini
 import { createResourceProvider } from '@mini-harness/ui-runtime';
 import { gitRemote } from '../index.ts';
 import type { TranslateNS } from '@mini-harness/ui-slots';
-import type { Context } from '@catyugu/mini-harness/cordis';
+import type { Context } from '@mini-harness/cordis';
 import type { ReactNode } from 'react';
 import { en, zh } from './locale.ts';
 

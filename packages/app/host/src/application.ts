@@ -1,5 +1,5 @@
-import { Context } from '@catyugu/mini-harness/cordis';
-import { EntryTree, pluginModule } from '@catyugu/mini-harness/cordis-loader';
+import { Context } from '@mini-harness/cordis';
+import { EntryTree, pluginModule } from '@mini-harness/cordis-loader';
 import { profileModuleParent, resolveModule } from '@mini-harness/platform/modules';
 import { resolve } from 'node:path';
 import type { Paths } from '@mini-harness/platform';

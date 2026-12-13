@@ -1,4 +1,4 @@
-import type { Plugin } from '@catyugu/mini-harness/cordis';
+import type { Plugin } from '@mini-harness/cordis';
 import type { StandardSchemaV1 } from '@standard-schema/spec';
 import { entryAddress } from '@mini-harness/scopes';
 import type { DeliveredInput } from '@mini-harness/input';

@@ -64,7 +64,7 @@ export const terminalRemote = defineRemoteService('remote.terminal', {
 /** Interpreter discovery result shown in Settings. */
 export type ShellInfo = OutputOf<typeof terminalRemote.endpoints.dialects>[number];
 
-declare module '@catyugu/mini-harness/cordis' {
+declare module '@mini-harness/cordis' {
   interface Context {
     'remote.terminal': Remote.Client<typeof terminalRemote>;
   }

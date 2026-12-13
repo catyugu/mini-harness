@@ -10,7 +10,8 @@
     "@mini-harness/ui-runtime": "workspace:*",
     "@mini-harness/ui-slots": "workspace:*",
     "@mini-harness/ui-tool": "workspace:*",
-    "@mini-harness/conversation": "workspace:*"
+    "@mini-harness/conversation": "workspace:*",
+    "@mini-harness/cordis": "workspace:*"
   },
   "exports": {
     ".": "./src/index.ts"

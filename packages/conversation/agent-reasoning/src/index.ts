@@ -1,5 +1,5 @@
 import { contributeFrontend } from '@mini-harness/platform/modules';
-import type { Context } from '@catyugu/mini-harness/cordis';
+import type { Context } from '@mini-harness/cordis';
 import { reasoningRecords } from './reasoning.ts';
 
 export function apply(ctx: Context) {

@@ -1,5 +1,5 @@
 import { runTool } from '../src/execution.ts';
-import { Context } from '@catyugu/mini-harness/cordis';
+import { Context } from '@mini-harness/cordis';
 import toolsPlugin from '../src/registry.ts';
 import { createScopeKey, tagScope } from '@mini-harness/scopes';
 import test from 'node:test';

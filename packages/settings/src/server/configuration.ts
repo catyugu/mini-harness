@@ -2,8 +2,8 @@ import { DomainError } from '@mini-harness/platform/errors';
 import { assertData } from '@mini-harness/cordis-include/profile';
 import { configurationFields } from '@mini-harness/platform/config';
 import { entryAddress } from '@mini-harness/scopes';
-import { ValidationError, type Context } from '@catyugu/mini-harness/cordis';
-import { isJsExpr } from '@catyugu/mini-harness/cordis-loader';
+import { ValidationError, type Context } from '@mini-harness/cordis';
+import { isJsExpr } from '@mini-harness/cordis-loader';
 import type { ConfigSnapshot, ConfigTarget } from '@mini-harness/transport/configuration';
 
 function record(value: unknown): Record<string, unknown> {

@@ -51,7 +51,7 @@ export const workspaceRemote = defineRemoteService('remote.workspaces', {
   }),
 });
 
-declare module '@catyugu/mini-harness/cordis' {
+declare module '@mini-harness/cordis' {
   interface Context {
     'remote.workspaces': Remote.Client<typeof workspaceRemote>;
   }

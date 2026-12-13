@@ -1,4 +1,4 @@
-import { Service, type Context, type Fiber } from '@catyugu/mini-harness/cordis';
+import { Service, type Context, type Fiber } from '@mini-harness/cordis';
 import {
   Check,
   Type,

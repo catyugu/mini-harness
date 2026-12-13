@@ -1,6 +1,6 @@
 import type { PluginIcon } from '@mini-harness/platform/presentation';
 
-declare module '@catyugu/mini-harness/cordis' {
+declare module '@mini-harness/cordis' {
   interface Context {
     miniSettings: {
       open(sectionId?: string): void;

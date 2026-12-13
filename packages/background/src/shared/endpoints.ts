@@ -71,7 +71,7 @@ export type Work = Omit<Static<typeof WorkSchema>, 'progress'> & { progress?: To
 export type WorkOutput = Static<typeof WorkOutputSchema>;
 export type OutputChunk = WorkOutput['chunks'][number];
 
-declare module '@catyugu/mini-harness/cordis' {
+declare module '@mini-harness/cordis' {
   interface Context {
     'remote.background': Remote.Client<typeof backgroundRemote>;
   }

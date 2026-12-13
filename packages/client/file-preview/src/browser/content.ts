@@ -1,6 +1,6 @@
 import { RemoteError } from '@mini-harness/transport/client';
 import type {} from '@mini-harness/conversation/client';
-import type { Context } from '@catyugu/mini-harness/cordis';
+import type { Context } from '@mini-harness/cordis';
 import { decodeText, mediaType, textLimit, type PreviewContent } from '@mini-harness/file-preview';
 import type { PreviewResource } from '@mini-harness/file-preview';
 

@@ -4,7 +4,7 @@ export interface Paths {
   cwd: string;
 }
 
-declare module '@catyugu/mini-harness/cordis' {
+declare module '@mini-harness/cordis' {
   interface Context {
     harnessState: { paths: Paths };
   }

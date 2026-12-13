@@ -21,7 +21,7 @@ export const previewRemote = defineRemoteService('remote.file-preview', {
   }),
 });
 
-declare module '@catyugu/mini-harness/cordis' {
+declare module '@mini-harness/cordis' {
   interface Context {
     'remote.file-preview': Remote.Client<typeof previewRemote>;
   }

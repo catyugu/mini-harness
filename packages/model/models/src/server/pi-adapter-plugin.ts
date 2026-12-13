@@ -1,4 +1,4 @@
-import type { Plugin } from '@catyugu/mini-harness/cordis';
+import type { Plugin } from '@mini-harness/cordis';
 import { applicationResources } from '@mini-harness/scopes';
 import { PiModels } from './pi-adapter.ts';
 import { PiCredentials } from './credentials.ts';

@@ -1,6 +1,6 @@
 import { ScopedLayers, scopeOf } from '@mini-harness/scopes';
 import { toolNamePattern } from '@mini-harness/llm';
-import { Service, type Context, type Plugin } from '@catyugu/mini-harness/cordis';
+import { Service, type Context, type Plugin } from '@mini-harness/cordis';
 import {
   type ToolDefinition,
   type ResolvedTool,

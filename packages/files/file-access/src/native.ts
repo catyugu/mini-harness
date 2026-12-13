@@ -1,5 +1,5 @@
 import * as fs from 'node:fs/promises';
-import type { Plugin } from '@catyugu/mini-harness/cordis';
+import type { Plugin } from '@mini-harness/cordis';
 import type { FileAccessPort } from './index.ts';
 
 export default {
