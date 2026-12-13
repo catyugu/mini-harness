@@ -178,20 +178,18 @@ export class RouteRegistry implements RoutePort {
     return caller.effect(() => {
       this.admission.signal.throwIfAborted();
       const keys = new Set<string>();
-      for (const [key, route] of registrations) {
+      for (const [key] of registrations) {
         if (keys.has(key) || this.routes.has(key)) throw new Error('Duplicate route: ' + key);
         keys.add(key);
-        if (
-          route.service &&
-          [...this.routes.values()].some((existing) => existing.service?.name === route.service!.name)
-        )
-          throw new Error('Duplicate remote service: ' + route.service.name);
       }
+      const service = registrations[0]?.[1].service;
+      if (service && [...this.routes.values()].some((route) => route.service?.name === service.name))
+        throw new Error('Duplicate remote service: ' + service.name);
       for (const [key, route] of registrations) this.routes.set(key, route);
-      if (registrations.some(([, route]) => route.service)) caller.emit('transport/services-changed');
+      if (service) caller.emit('transport/services-changed');
       return async () => {
         for (const [key] of registrations) this.routes.delete(key);
-        if (registrations.some(([, route]) => route.service)) caller.emit('transport/services-changed');
+        if (service) caller.emit('transport/services-changed');
         await Promise.all(
           registrations.map(([, route]) =>
             this.work.close(route, new HttpError('invalid_input', 'Route is no longer available')),
