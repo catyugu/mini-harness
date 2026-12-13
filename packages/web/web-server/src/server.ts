@@ -22,7 +22,7 @@ import type { Context, Fiber } from '@catyugu/mini-harness/cordis';
 import { errorStatus, HttpError, type GatewayRequest } from '@mini-harness/transport';
 import { json } from '@mini-harness/transport/http';
 import { isDeepStrictEqual } from 'node:util';
-import { profileEntries } from '@mini-harness/plugin-api/configuration';
+import { profileEntries } from '@mini-harness/cordis-include/profile';
 import {
   browserBuild,
   browserPublication,

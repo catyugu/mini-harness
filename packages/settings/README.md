@@ -4,7 +4,7 @@ The Profile service in [Cordis Include](../../vendor/cordis-include/README.md) i
 
 ## Configuration contract
 
-A native `Config` schema declares public fields with `x-public: true` and editable fields with `x-editable: true`. [`publicConfigSchema`](../plugins/plugin-api/src/shared/config-schema.ts) marks every property in an explicitly public object schema with both flags. Host validation and Client typing share the same schema. Private fields never enter the browser mirror.
+A native `Config` schema declares public fields with `x-public: true` and editable fields with `x-editable: true`. [`publicConfigSchema`](../platform/src/config.ts) marks every property in an explicitly public object schema with both flags. Host validation and Client typing share the same schema. Private fields never enter the browser mirror.
 
 `GET /api/settings/plugins/:id` accepts `target: profile | home` and returns distinct `config`, `inherited`, `override`, `version`, `editable` and optional `reason` fields. `config` is the current evaluated public value. `inherited` is the evaluated value with this target's override removed, or `null` when no valid inherited configuration exists. `override` contains only the target's authored public source fields. A higher patch or inactive owner makes the editor read-only. Reasons retain a stable `code` and optional diagnostic `detail`; the Renderer translates them on every language change.
 

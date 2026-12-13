@@ -1,7 +1,7 @@
 import { DomainError } from '@mini-harness/platform/errors';
-import { assertData } from '@mini-harness/plugin-api/configuration';
-import { configurationFields } from '@mini-harness/plugin-api/config-schema';
-import { entryAddress } from '@mini-harness/plugin-api/entry-address';
+import { assertData } from '@mini-harness/cordis-include/profile';
+import { configurationFields } from '@mini-harness/platform/config';
+import { entryAddress } from '@mini-harness/scopes';
 import { ValidationError, type Context } from '@catyugu/mini-harness/cordis';
 import { isJsExpr } from '@catyugu/mini-harness/cordis-loader';
 import type { ConfigSnapshot, ConfigTarget } from '@mini-harness/transport/configuration';

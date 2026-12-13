@@ -1,6 +1,6 @@
 import type { Context } from '@catyugu/mini-harness/cordis';
 import type { ModelFailure } from '@mini-harness/llm/request';
-import { scopeTarget } from '@mini-harness/plugin-api/scopes';
+import { scopeTarget } from '@mini-harness/scopes';
 
 /** Shared inside Conversation; other features use its service. */
 export function retryPolicy(scope: Context, sessionId: string, ownerSignal = scope.fiber.signal) {

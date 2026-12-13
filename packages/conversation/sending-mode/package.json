@@ -11,6 +11,6 @@
   },
   "dependencies": {
     "@mini-harness/conversation": "workspace:*",
-    "@mini-harness/plugin-api": "workspace:*"
+    "@mini-harness/platform": "workspace:*"
   }
 }

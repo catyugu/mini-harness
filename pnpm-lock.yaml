@@ -75,9 +75,9 @@ importers:
       '@mini-harness/platform':
         specifier: workspace:*
         version: link:packages/platform
-      '@mini-harness/plugin-api':
+      '@mini-harness/scopes':
         specifier: workspace:*
-        version: link:packages/plugins/plugin-api
+        version: link:packages/plugins/scopes
       '@mini-harness/plugins':
         specifier: workspace:*
         version: link:packages/plugins/plugins
@@ -126,18 +126,18 @@ importers:
       '@mini-harness/llm':
         specifier: workspace:*
         version: link:../../model/llm
-      '@mini-harness/plugin-api':
+      '@mini-harness/platform':
         specifier: workspace:*
-        version: link:../../plugins/plugin-api
+        version: link:../../platform
       '@mini-harness/tools':
         specifier: workspace:*
         version: link:../../tools
 
   packages/agent/prompt:
     dependencies:
-      '@mini-harness/plugin-api':
+      '@mini-harness/scopes':
         specifier: workspace:*
-        version: link:../../plugins/plugin-api
+        version: link:../../plugins/scopes
 
   packages/agent/prompt-defaults:
     dependencies:
@@ -327,9 +327,9 @@ importers:
       '@mini-harness/llm':
         specifier: workspace:*
         version: link:../../model/llm
-      '@mini-harness/plugin-api':
+      '@mini-harness/platform':
         specifier: workspace:*
-        version: link:../../plugins/plugin-api
+        version: link:../../platform
       '@mini-harness/sessions':
         specifier: workspace:*
         version: link:../../session/sessions
@@ -456,9 +456,9 @@ importers:
 
   packages/client/locale:
     dependencies:
-      '@mini-harness/plugin-api':
+      '@mini-harness/platform':
         specifier: workspace:*
-        version: link:../../plugins/plugin-api
+        version: link:../../platform
       '@mini-harness/settings':
         specifier: workspace:*
         version: link:../../settings
@@ -597,9 +597,9 @@ importers:
 
   packages/client/settings:
     dependencies:
-      '@mini-harness/plugin-api':
+      '@mini-harness/platform':
         specifier: workspace:*
-        version: link:../../plugins/plugin-api
+        version: link:../../platform
       '@mini-harness/ui-primitives':
         specifier: workspace:*
         version: link:../ui-primitives
@@ -708,9 +708,9 @@ importers:
 
   packages/client/ui-layout:
     dependencies:
-      '@mini-harness/plugin-api':
+      '@mini-harness/platform':
         specifier: workspace:*
-        version: link:../../plugins/plugin-api
+        version: link:../../platform
       '@mini-harness/ui-primitives':
         specifier: workspace:*
         version: link:../ui-primitives
@@ -726,18 +726,15 @@ importers:
 
   packages/client/ui-primitives:
     dependencies:
-      '@mini-harness/plugin-api':
+      '@mini-harness/platform':
         specifier: workspace:*
-        version: link:../../plugins/plugin-api
+        version: link:../../platform
       react:
         specifier: 19.3.1
         version: 19.3.1
 
   packages/client/ui-renderer:
     dependencies:
-      '@mini-harness/plugin-api':
-        specifier: workspace:*
-        version: link:../../plugins/plugin-api
       '@mini-harness/ui-slots':
         specifier: workspace:*
         version: link:../ui-slots
@@ -750,18 +747,15 @@ importers:
 
   packages/client/ui-runtime:
     dependencies:
-      '@mini-harness/plugin-api':
-        specifier: workspace:*
-        version: link:../../plugins/plugin-api
       '@mini-harness/transport':
         specifier: workspace:*
         version: link:../../transport
 
   packages/client/ui-slots:
     dependencies:
-      '@mini-harness/plugin-api':
+      '@mini-harness/platform':
         specifier: workspace:*
-        version: link:../../plugins/plugin-api
+        version: link:../../platform
       '@mini-harness/ui-runtime':
         specifier: workspace:*
         version: link:../ui-runtime
@@ -771,9 +765,9 @@ importers:
 
   packages/client/ui-theme:
     dependencies:
-      '@mini-harness/plugin-api':
+      '@mini-harness/platform':
         specifier: workspace:*
-        version: link:../../plugins/plugin-api
+        version: link:../../platform
       '@mini-harness/ui-primitives':
         specifier: workspace:*
         version: link:../ui-primitives
@@ -834,9 +828,6 @@ importers:
       '@mini-harness/platform':
         specifier: workspace:*
         version: link:../platform
-      '@mini-harness/plugin-api':
-        specifier: workspace:*
-        version: link:../plugins/plugin-api
       '@mini-harness/sessions':
         specifier: workspace:*
         version: link:../session/sessions
@@ -870,9 +861,9 @@ importers:
       '@mini-harness/platform':
         specifier: workspace:*
         version: link:../../platform
-      '@mini-harness/plugin-api':
+      '@mini-harness/scopes':
         specifier: workspace:*
-        version: link:../../plugins/plugin-api
+        version: link:../../plugins/scopes
       '@mini-harness/sessions':
         specifier: workspace:*
         version: link:../../session/sessions
@@ -927,9 +918,9 @@ importers:
       '@mini-harness/conversation':
         specifier: workspace:*
         version: link:../conversation
-      '@mini-harness/plugin-api':
+      '@mini-harness/platform':
         specifier: workspace:*
-        version: link:../../plugins/plugin-api
+        version: link:../../platform
 
   packages/conversation/tool-policy:
     dependencies:
@@ -1008,9 +999,9 @@ importers:
 
   packages/model/llm:
     dependencies:
-      '@mini-harness/plugin-api':
+      '@mini-harness/scopes':
         specifier: workspace:*
-        version: link:../../plugins/plugin-api
+        version: link:../../plugins/scopes
 
   packages/model/model-preference:
     dependencies:
@@ -1020,9 +1011,9 @@ importers:
       '@mini-harness/llm':
         specifier: workspace:*
         version: link:../llm
-      '@mini-harness/plugin-api':
+      '@mini-harness/scopes':
         specifier: workspace:*
-        version: link:../../plugins/plugin-api
+        version: link:../../plugins/scopes
 
   packages/model/model-selection:
     dependencies:
@@ -1038,16 +1029,34 @@ importers:
       '@mini-harness/platform':
         specifier: workspace:*
         version: link:../../platform
-      '@mini-harness/plugin-api':
+      '@mini-harness/scopes':
         specifier: workspace:*
-        version: link:../../plugins/plugin-api
+        version: link:../../plugins/scopes
+      '@mini-harness/cordis-include':
+        specifier: workspace:*
+        version: link:../../../vendor/cordis-include
+      '@mini-harness/plugin-data':
+        specifier: workspace:*
+        version: link:../../plugins/plugin-data
       '@mini-harness/transport':
         specifier: workspace:*
         version: link:../../transport
 
   packages/platform: {}
 
-  packages/plugins/plugin-api:
+  packages/plugins/plugin-data:
+    dependencies:
+      '@mini-harness/cordis-include':
+        specifier: workspace:*
+        version: link:../../../vendor/cordis-include
+      '@mini-harness/platform':
+        specifier: workspace:*
+        version: link:../../platform
+      '@mini-harness/scopes':
+        specifier: workspace:*
+        version: link:../scopes
+
+  packages/plugins/scopes:
     dependencies:
       '@mini-harness/cordis-include':
         specifier: workspace:*
@@ -1061,9 +1070,12 @@ importers:
       '@mini-harness/platform':
         specifier: workspace:*
         version: link:../../platform
-      '@mini-harness/plugin-api':
+      '@mini-harness/cordis-include':
         specifier: workspace:*
-        version: link:../plugin-api
+        version: link:../../../vendor/cordis-include
+      '@mini-harness/scopes':
+        specifier: workspace:*
+        version: link:../scopes
       '@mini-harness/transport':
         specifier: workspace:*
         version: link:../../transport
@@ -1079,9 +1091,6 @@ importers:
       '@mini-harness/platform':
         specifier: workspace:*
         version: link:../platform
-      '@mini-harness/plugin-api':
-        specifier: workspace:*
-        version: link:../plugins/plugin-api
       '@mini-harness/sessions':
         specifier: workspace:*
         version: link:../session/sessions
@@ -1109,9 +1118,9 @@ importers:
       '@mini-harness/platform':
         specifier: workspace:*
         version: link:../../platform
-      '@mini-harness/plugin-api':
+      '@mini-harness/scopes':
         specifier: workspace:*
-        version: link:../../plugins/plugin-api
+        version: link:../../plugins/scopes
       '@mini-harness/transport':
         specifier: workspace:*
         version: link:../../transport
@@ -1124,9 +1133,12 @@ importers:
       '@mini-harness/platform':
         specifier: workspace:*
         version: link:../platform
-      '@mini-harness/plugin-api':
+      '@mini-harness/cordis-include':
         specifier: workspace:*
-        version: link:../plugins/plugin-api
+        version: link:../../vendor/cordis-include
+      '@mini-harness/scopes':
+        specifier: workspace:*
+        version: link:../plugins/scopes
       '@mini-harness/transport':
         specifier: workspace:*
         version: link:../transport
@@ -1163,9 +1175,6 @@ importers:
       '@mini-harness/platform':
         specifier: workspace:*
         version: link:../platform
-      '@mini-harness/plugin-api':
-        specifier: workspace:*
-        version: link:../plugins/plugin-api
       '@mini-harness/sessions':
         specifier: workspace:*
         version: link:../session/sessions
@@ -1186,9 +1195,6 @@ importers:
       '@mini-harness/platform':
         specifier: workspace:*
         version: link:../../platform
-      '@mini-harness/plugin-api':
-        specifier: workspace:*
-        version: link:../../plugins/plugin-api
       '@mini-harness/process':
         specifier: workspace:*
         version: link:../process
@@ -1210,9 +1216,6 @@ importers:
       '@mini-harness/platform':
         specifier: workspace:*
         version: link:../../../platform
-      '@mini-harness/plugin-api':
-        specifier: workspace:*
-        version: link:../../../plugins/plugin-api
       '@mini-harness/sessions':
         specifier: workspace:*
         version: link:../../../session/sessions
@@ -1230,9 +1233,9 @@ importers:
       '@mini-harness/llm':
         specifier: workspace:*
         version: link:../model/llm
-      '@mini-harness/plugin-api':
+      '@mini-harness/scopes':
         specifier: workspace:*
-        version: link:../plugins/plugin-api
+        version: link:../plugins/scopes
 
   packages/transport:
     dependencies:
@@ -1248,9 +1251,9 @@ importers:
       '@mini-harness/platform':
         specifier: workspace:*
         version: link:../../platform
-      '@mini-harness/plugin-api':
+      '@mini-harness/cordis-include':
         specifier: workspace:*
-        version: link:../../plugins/plugin-api
+        version: link:../../../vendor/cordis-include
       '@mini-harness/transport':
         specifier: workspace:*
         version: link:../../transport
@@ -1263,9 +1266,9 @@ importers:
       '@mini-harness/platform':
         specifier: workspace:*
         version: link:../platform
-      '@mini-harness/plugin-api':
+      '@mini-harness/scopes':
         specifier: workspace:*
-        version: link:../plugins/plugin-api
+        version: link:../plugins/scopes
       '@mini-harness/transport':
         specifier: workspace:*
         version: link:../transport

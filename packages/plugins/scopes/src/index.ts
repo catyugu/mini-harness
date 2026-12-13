@@ -1,4 +1,6 @@
 import { Context } from '@catyugu/mini-harness/cordis';
+import type { ScopeAddress } from '@mini-harness/cordis-include/profile';
+export { entryAddress } from './entry-address.ts';
 
 /** Opaque, identity-compared runtime scope. Scope routing is not an access boundary. */
 export type ScopeKey = object;
@@ -88,5 +90,34 @@ export class ScopedLayers<T> {
       const layer = this.layers.get(key);
       return layer ? [layer] : [];
     });
+  }
+}
+
+/** A domain's binding from persistent composition to a runtime identity. */
+export interface ScopeBinding {
+  key: ScopeKey;
+  parent?: ScopeAddress;
+}
+
+export type ScopeResolver = (id: string) => ScopeBinding | undefined;
+
+export interface ProfileScopes {
+  /** Register a domain resolver for the lifetime of its owning Fiber. */
+  register(owner: Context, namespace: string, resolve: ScopeResolver): () => void;
+  /** Notify configured compositions after membership changes. Lifecycle callbacks only schedule work. */
+  changed(address: ScopeAddress): Promise<void>;
+  /** Wait for the composition from a runtime handler, subject to cancellation. */
+  resolve(address: ScopeAddress, signal?: AbortSignal): Promise<Context>;
+  context(address?: ScopeAddress | null): Context;
+  address(address: ScopeAddress): readonly ScopeAddress[];
+  forget(keys: readonly ScopeAddress[], signal: AbortSignal): Promise<void>;
+}
+
+declare module '@catyugu/mini-harness/cordis' {
+  interface Context {
+    harnessProfileScopes: ProfileScopes;
+  }
+  interface Events {
+    'profile/scopes-forgotten'(keys: readonly ScopeAddress[]): void;
   }
 }

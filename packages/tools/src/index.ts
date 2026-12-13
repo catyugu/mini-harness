@@ -1,7 +1,7 @@
 import type { EventIdentity } from '@mini-harness/llm';
 import type { ImagePart } from '@mini-harness/llm';
 import type { Context } from '@catyugu/mini-harness/cordis';
-import type { ScopeKey } from '@mini-harness/plugin-api/scopes';
+import type { ScopeKey } from '@mini-harness/scopes';
 import type { Static, TSchema } from 'typebox';
 import type { NativeToolMessage, TextPart, ToolCallPart, ToolResultState } from '@mini-harness/llm';
 

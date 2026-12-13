@@ -13,7 +13,7 @@
   "dependencies": {
     "@mini-harness/host": "workspace:*",
     "@mini-harness/platform": "workspace:*",
-    "@mini-harness/plugin-api": "workspace:*",
-    "@mini-harness/transport": "workspace:*"
+    "@mini-harness/transport": "workspace:*",
+    "@mini-harness/cordis-include": "workspace:*"
   }
 }

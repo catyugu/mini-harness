@@ -2,7 +2,7 @@ import { bootProfile, initializeProfile, profileFile } from '@mini-harness/host'
 import { readProfile } from '@mini-harness/cordis-include';
 import { writeJson } from '@mini-harness/platform/json';
 import type { Paths } from '@mini-harness/platform';
-import type { ProfileEntry } from '@mini-harness/plugin-api/configuration';
+import type { ProfileEntry } from '@mini-harness/cordis-include/profile';
 import { join } from 'node:path';
 
 export async function startTestProfile(paths: Paths, name: string, plugins: readonly ProfileEntry[]) {

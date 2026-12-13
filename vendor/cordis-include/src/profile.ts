@@ -89,3 +89,14 @@ export function assertData(value: unknown): void {
     throw new DomainError('invalid_input', 'JavaScript expressions are only allowed in local profile files');
   for (const item of Object.values(value)) assertData(item);
 }
+
+/** Root composition entries with their Loader identities, excluding dynamic scope instances. */
+export function profileEntries(
+  entries: readonly ProfileEntry[],
+  prefix = '',
+): { id: string; declaration: ProfileEntry }[] {
+  return entries.flatMap((declaration) => {
+    const id = prefix + declaration.id;
+    return [{ id, declaration }, ...(declaration.group ? profileEntries(declaration.config, id + '/') : [])];
+  });
+}

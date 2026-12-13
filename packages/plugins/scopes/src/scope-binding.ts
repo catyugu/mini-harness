@@ -2,13 +2,14 @@ import { Context, FiberState, Service, type Plugin } from '@catyugu/mini-harness
 import { type EntryComposition, type EntryOptions } from '@catyugu/mini-harness/cordis-loader';
 import { DomainError } from '@mini-harness/platform/errors';
 import { waitFor } from '@mini-harness/platform/wait';
-import type { ProfileScopes, ScopeAddress, ScopeBinding, ScopeResolver } from './configuration.ts';
+import type { ProfileScopes, ScopeBinding, ScopeResolver } from './index.ts';
+import type { ScopeAddress } from '@mini-harness/cordis-include/profile';
 import {
   inProfileLifecycle,
   runProfileLifecycle,
   isScopeAddress,
 } from '@mini-harness/cordis-include/profile';
-import { applicationResources, tagScope } from './scopes.ts';
+import { applicationResources, tagScope } from './index.ts';
 import { scopeEntryPath } from './entry-address.ts';
 
 const sourcePrefix = 'scope-source:';

@@ -1,7 +1,7 @@
 import { runTool } from '../src/execution.ts';
 import { Context } from '@catyugu/mini-harness/cordis';
 import toolsPlugin from '../src/registry.ts';
-import { createScopeKey, tagScope } from '@mini-harness/plugin-api/scopes';
+import { createScopeKey, tagScope } from '@mini-harness/scopes';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Type } from 'typebox';

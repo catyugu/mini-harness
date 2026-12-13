@@ -8,14 +8,9 @@ import { writeJson } from '@mini-harness/platform/json';
 import { getPaths } from '@mini-harness/platform/paths';
 import { Context, type Plugin } from '@catyugu/mini-harness/cordis';
 import { EntryTree, pluginModule, type EntryOptions } from '@catyugu/mini-harness/cordis-loader';
-import { defineConfig, type ScopeResolver } from '@mini-harness/plugin-api/configuration';
-import {
-  createScopeKey,
-  scopeChainOf,
-  scopeOf,
-  scopeTarget,
-  tagScope,
-} from '@mini-harness/plugin-api/scopes';
+import { defineConfig } from '@mini-harness/platform/config';
+import { type ScopeResolver } from '@mini-harness/scopes';
+import { createScopeKey, scopeChainOf, scopeOf, scopeTarget, tagScope } from '@mini-harness/scopes';
 
 const scopePlugin: EntryOptions = {
   id: 'profile-scopes',

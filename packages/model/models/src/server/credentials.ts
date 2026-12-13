@@ -1,5 +1,5 @@
 import type { Credential, CredentialStore } from '@earendil-works/pi-ai';
-import type { CredentialDocument, CredentialRecord } from '@mini-harness/plugin-api/credentials';
+import type { CredentialDocument, CredentialRecord } from '@mini-harness/plugin-data/credentials';
 import type { CatalogProvider } from './provider-api.ts';
 
 export const credentialPrefix = 'llm-pi-ai/';

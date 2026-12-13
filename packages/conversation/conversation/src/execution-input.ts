@@ -2,7 +2,7 @@ import { branchEntries } from '@mini-harness/sessions/projection';
 import type { Context } from '@catyugu/mini-harness/cordis';
 import { DomainError } from '@mini-harness/platform/errors';
 import { waitFor } from '@mini-harness/platform/wait';
-import { scopeTarget } from '@mini-harness/plugin-api/scopes';
+import { scopeTarget } from '@mini-harness/scopes';
 import type { SessionLogPort } from '@mini-harness/sessions/log-api';
 import { deliverEvents } from './session-events.ts';
 import { messageRecord } from './transcript.ts';

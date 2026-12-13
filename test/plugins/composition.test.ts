@@ -151,7 +151,7 @@ test('scoped plugins inherit services and contributions and release their own re
     `
 export const provide = ["exampleGreeting"];
 export const inject = ["harnessSessions","harnessWorkspaces","harnessRoutes","harnessPluginData","harnessTools"];
-import { scopeOf } from '@catyugu/mini-harness/plugin-api/scopes';
+import { scopeOf } from '@catyugu/mini-harness/scopes';
 import { appendFileSync } from 'node:fs';
 export const apply = (ctx, config) => {
       if (config.fail) throw new Error('Scoped setup failed');

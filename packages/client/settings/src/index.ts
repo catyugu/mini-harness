@@ -1,4 +1,4 @@
-import type { PluginIcon } from '@mini-harness/plugin-api/descriptor';
+import type { PluginIcon } from '@mini-harness/platform/presentation';
 
 declare module '@catyugu/mini-harness/cordis' {
   interface Context {

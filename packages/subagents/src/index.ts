@@ -1,5 +1,5 @@
 import { Type } from 'typebox';
-import { publicConfigSchema } from '@mini-harness/plugin-api/config-schema';
+import { publicConfigSchema } from '@mini-harness/platform/config';
 
 export const childLimits = {
   maxDepth: { title: 'Maximum child depth', minimum: 0, maximum: 8, default: 1 },

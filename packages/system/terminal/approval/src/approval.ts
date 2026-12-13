@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { Context, Plugin } from '@catyugu/mini-harness/cordis';
-import { defineConfig } from '@mini-harness/plugin-api/configuration';
+import { defineConfig } from '@mini-harness/platform/config';
 import { DomainError } from '@mini-harness/platform/errors';
 import { ToolDenied } from '@mini-harness/tools';
 import type {} from '@mini-harness/conversation';

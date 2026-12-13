@@ -1,7 +1,7 @@
 import { messageRecord, transcriptMessage } from '@mini-harness/conversation/transcript';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { scopeParentOf } from '@mini-harness/plugin-api/scopes';
+import { scopeParentOf } from '@mini-harness/scopes';
 import test from 'node:test';
 import type { NativeAssistantMessage } from '@mini-harness/llm';
 import {

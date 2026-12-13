@@ -1,5 +1,5 @@
 import type { Context, Plugin } from '@catyugu/mini-harness/cordis';
-import { applicationResources } from '@mini-harness/plugin-api/scopes';
+import { applicationResources } from '@mini-harness/scopes';
 import { SessionRegistry } from './registry.ts';
 
 function setup(ctx: Context) {

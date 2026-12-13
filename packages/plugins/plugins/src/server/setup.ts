@@ -5,12 +5,12 @@ import { readFileSync } from 'node:fs';
 import { isAbsolute } from 'node:path';
 import { resolveModule } from '@mini-harness/platform/modules';
 import { fileURLToPath } from 'node:url';
-import type { PluginInfo } from '@mini-harness/plugin-api/descriptor';
-import { profileEntries, type ProfileEntry } from '@mini-harness/plugin-api/configuration';
-import { entryAddress } from '@mini-harness/plugin-api/entry-address';
+
+import { profileEntries, type ProfileEntry } from '@mini-harness/cordis-include/profile';
+import { entryAddress } from '@mini-harness/scopes';
 import type { PluginMetadata } from '../shared/endpoints.ts';
 
-function presentation(declaration: ProfileEntry): PluginInfo & { metadataError?: string } {
+function presentation(declaration: ProfileEntry): Pick<PluginMetadata, 'title' | 'description' | 'icon'> & { metadataError?: string } {
   const { id, name, source } = declaration;
   const fallback = {
     title: id.replace(/(^|[-:])(\w)/g, (_, prefix, letter) => (prefix ? ' ' : '') + letter.toUpperCase()),

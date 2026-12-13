@@ -1,8 +1,8 @@
-import type { LocalizedText } from '@mini-harness/plugin-api/descriptor';
+import type { LocalizedText } from '@mini-harness/platform/presentation';
 import type { ToolContext } from '@mini-harness/tools';
 import { Type, type Static } from 'typebox';
 import { endpoint, type OutputOf } from '@mini-harness/transport/endpoint';
-import { publicConfigSchema } from '@mini-harness/plugin-api/config-schema';
+import { publicConfigSchema } from '@mini-harness/platform/config';
 
 export interface ApprovalRequest {
   /** Provider-owned key identifying equivalent operations. */

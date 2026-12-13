@@ -14,6 +14,6 @@
     "./locale/zh.json": "./locale/zh.json"
   },
   "dependencies": {
-    "@mini-harness/plugin-api": "workspace:*"
+    "@mini-harness/scopes": "workspace:*"
   }
 }

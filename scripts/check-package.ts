@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { parse, stringify } from 'yaml';
-import type { ProfileEntry } from '@mini-harness/plugin-api/configuration';
+import type { ProfileEntry } from '@mini-harness/cordis-include/profile';
 import type { PluginMetadata } from '@mini-harness/plugins';
 import { parseNpmPackResult } from './npm-pack.ts';
 import { readEventsUntil, toolRecords } from '../test/support/runs.ts';
@@ -214,8 +214,8 @@ async function checkPackage() {
       join(installed, 'plugin-types.mts'),
       `
       import type { Context, Plugin } from '@catyugu/mini-harness/cordis';
-      import { createScopeKey } from '@catyugu/mini-harness/plugin-api/scopes';
-      import type { ProfileScopes } from '@catyugu/mini-harness/plugin-api/configuration';
+      import { createScopeKey } from '@catyugu/mini-harness/scopes';
+      import type { ProfileScopes } from '@catyugu/mini-harness/scopes';
       import type { Sessions } from '@catyugu/mini-harness/sessions';
       import type { UpgradeHandler } from '@catyugu/mini-harness/transport';
       import type { ProcessPort } from '@catyugu/mini-harness/process';
@@ -725,6 +725,14 @@ async function checkPackage() {
             ),
           )
           .toBe(true);
+        await configure([{ id: 'browser-panel', disabled: true }]);
+        await expect(replacement).toHaveCount(0);
+        await expect(panelStyle).toHaveCount(0);
+        assert.equal((await get(panel.browser)).status, 404);
+        await configure([{ id: 'browser-panel', disabled: false }]);
+        await expect(replacement).toBeVisible();
+        await expect(panelStyle).toHaveCount(1);
+        assert.equal((await get(panel.browser)).status, 200);
         await replacement.fill('Preserve this draft');
         // Acquire the replacement root before unloading the current layout: module activation is async.
         await configure([{ id: 'workbench', disabled: false }]);
@@ -741,20 +749,14 @@ async function checkPackage() {
         await expect(workbench).toHaveValue('Preserve this draft');
         await page.getByRole('button', { name: 'Send', exact: true }).click();
         await expect(page.getByText('Preserve this draft', { exact: true })).toBeVisible();
-        await configure([
-          { id: 'layout', disabled: false },
-          { id: 'conversation', disabled: false },
-          { id: 'browser-panel', disabled: false },
-        ]);
-        await configure([{ id: 'workbench', disabled: true }]);
-        await expect(replacement).toBeVisible();
-        await expect(panelStyle).toHaveCount(1);
-        assert.equal((await get(panel.browser)).status, 200);
       } finally {
         await browser.close();
       }
     }
-    await assert.rejects(access(join(paths.home, 'sessions.json')), { code: 'ENOENT' });
+    assert.deepEqual(
+      JSON.parse(await readFile(join(paths.home, 'sessions.json'), 'utf8')).sessions.map(({ id }: { id: string }) => id),
+      [filesystemId],
+    );
     assert.match((await cli('status')).stdout, /is running/);
     assert.match((await cli('stop')).stdout, /stopped/);
     started = false;

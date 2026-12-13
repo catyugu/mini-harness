@@ -6,8 +6,8 @@ import { fileURLToPath } from 'node:url';
 import { resolveClientModule } from '@mini-harness/platform/modules';
 import type { BrowserBootstrap } from '@mini-harness/transport/client-bootstrap';
 import type { Context } from '@catyugu/mini-harness/cordis';
-import { configurationFields } from '@mini-harness/plugin-api/config-schema';
-import { profileEntries } from '@mini-harness/plugin-api/configuration';
+import { configurationFields } from '@mini-harness/platform/config';
+import { profileEntries } from '@mini-harness/cordis-include/profile';
 
 const distribution = realpathSync(fileURLToPath(new URL('../../../../', import.meta.url)));
 export const publicRoot = join(distribution, 'public');

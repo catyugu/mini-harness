@@ -1,5 +1,5 @@
 import { Service, type Context, type Plugin } from '@catyugu/mini-harness/cordis';
-import { ScopedLayers, scopeOf } from '@mini-harness/plugin-api/scopes';
+import { ScopedLayers, scopeOf } from '@mini-harness/scopes';
 import type { PromptPort, PromptContext, PromptSection } from './index.ts';
 
 type Section = Required<PromptSection> & { owner: Context; signal: AbortSignal };

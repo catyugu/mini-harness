@@ -46,7 +46,6 @@
     "@mini-harness/input": "workspace:*",
     "@mini-harness/llm": "workspace:*",
     "@mini-harness/platform": "workspace:*",
-    "@mini-harness/plugin-api": "workspace:*",
     "@mini-harness/plugins": "workspace:*",
     "@mini-harness/conversation": "workspace:*",
     "@mini-harness/sessions": "workspace:*",
@@ -63,7 +62,8 @@
     "react-dom": "19.3.1",
     "typescript": "~5.9.3",
     "@mini-harness/model-audit": "workspace:*",
-    "@mini-harness/models": "workspace:*"
+    "@mini-harness/models": "workspace:*",
+    "@mini-harness/scopes": "workspace:*"
   },
   "repository": {
     "type": "git",

@@ -1,4 +1,4 @@
-import type { ScopeKey } from '@mini-harness/plugin-api/scopes';
+import type { ScopeKey } from '@mini-harness/scopes';
 import type { HashedBytes } from '@mini-harness/platform/content-address';
 import type { SessionOrigin, SessionRecord } from './shared/identity.ts';
 import type {

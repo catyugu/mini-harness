@@ -1,6 +1,6 @@
 import { ConfigSchema, endpoints } from './shared.ts';
 import type { Context } from '@catyugu/mini-harness/cordis';
-import { defineConfig } from '@catyugu/mini-harness/plugin-api/configuration';
+import { defineConfig } from '@catyugu/mini-harness/platform/config';
 export const provide = ['taskNotes'];
 export const inject = [
   'harnessSessions',
@@ -17,7 +17,7 @@ export const inject = [
 import { HttpError } from '@catyugu/mini-harness/transport';
 import type { Sessions, SessionRecords } from '@catyugu/mini-harness/sessions';
 import type { ConversationPort } from '@catyugu/mini-harness/conversation';
-import type { PluginData, PluginSecrets } from '@catyugu/mini-harness/plugin-api';
+import type { PluginData, PluginSecrets } from '@catyugu/mini-harness/plugin-data';
 import type { PromptPort } from '@catyugu/mini-harness/prompt';
 import type { ToolDefinition } from '@catyugu/mini-harness/tools';
 import type { ModelCatalogPort } from '@catyugu/mini-harness/llm';

@@ -5,7 +5,7 @@ import { sessionEvent } from '@mini-harness/conversation';
 import type {} from '@mini-harness/transport';
 import { DomainError } from '@mini-harness/platform/errors';
 import { defineTool, type ToolResult } from '@mini-harness/tools';
-import { defineConfig } from '@mini-harness/plugin-api/configuration';
+import { defineConfig } from '@mini-harness/platform/config';
 import type { QuestionsSnapshot } from '../shared/endpoints.ts';
 import {
   ConfigSchema,

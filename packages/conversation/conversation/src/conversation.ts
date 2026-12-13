@@ -9,7 +9,7 @@ import { transcriptSelection } from './model-context.ts';
 import type { Context, Plugin } from '@catyugu/mini-harness/cordis';
 import { DomainError } from '@mini-harness/platform/errors';
 import type { SessionCommit, SessionHistoryPosition, Sessions } from '@mini-harness/sessions';
-import { tagScope, scopeTarget } from '@mini-harness/plugin-api/scopes';
+import { tagScope, scopeTarget } from '@mini-harness/scopes';
 import { terminal, type TaskContext, type TaskEvent, type TaskOptions } from '@mini-harness/tasks';
 import type { SessionLogReader } from '@mini-harness/sessions/log-api';
 import { isUserRecord, transcriptMessage, transcriptNamespace } from './transcript.ts';

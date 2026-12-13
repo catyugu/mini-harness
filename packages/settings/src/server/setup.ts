@@ -1,5 +1,5 @@
 import type { Context, Plugin } from '@catyugu/mini-harness/cordis';
-import { assertData } from '@mini-harness/plugin-api/configuration';
+import { assertData } from '@mini-harness/cordis-include/profile';
 import { readConfig, writeConfig, restoreConfig } from '@mini-harness/transport/configuration';
 import { patchSettings } from '../index.ts';
 import { readConfiguration, saveConfiguration } from './configuration.ts';

@@ -11,7 +11,6 @@
     "./boot": "./src/browser/boot.ts"
   },
   "dependencies": {
-    "@mini-harness/plugin-api": "workspace:*",
     "@mini-harness/transport": "workspace:*"
   }
 }

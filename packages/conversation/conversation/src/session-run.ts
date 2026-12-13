@@ -1,7 +1,7 @@
 import { modelMessages, transcriptSelection } from './model-context.ts';
 import { recordToolExecution } from './tool-journal.ts';
 import { FiberState, type Context, type Plugin } from '@catyugu/mini-harness/cordis';
-import { scopeTarget } from '@mini-harness/plugin-api/scopes';
+import { scopeTarget } from '@mini-harness/scopes';
 import type { ModelOptions, ResolvedModelOptions } from '@mini-harness/llm';
 import type { AgentTurn } from '@mini-harness/agent';
 import type { InputContext, StepContext, RequestPreparation, ToolActivity } from './execution-events.ts';

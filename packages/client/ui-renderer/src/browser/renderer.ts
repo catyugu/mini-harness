@@ -25,7 +25,7 @@ import type {
   LocalProps,
   LocalScope,
 } from '@mini-harness/ui-slots';
-import { entryFiber } from '@mini-harness/plugin-api/plugin-configuration';
+import { entryFiber } from '@catyugu/mini-harness/cordis-loader';
 import { SlotCore } from '@mini-harness/ui-slots';
 import { Slot } from './slot.tsx';
 

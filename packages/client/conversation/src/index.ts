@@ -1,4 +1,4 @@
-import type { LocalizedText } from '@mini-harness/plugin-api/descriptor';
+import type { LocalizedText } from '@mini-harness/platform/presentation';
 import type { ViewMessage } from '@mini-harness/conversation/message';
 import type { Attachment } from '@mini-harness/input';
 import type { ModelOptions } from '@mini-harness/llm';

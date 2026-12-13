@@ -26,8 +26,8 @@
   "dependencies": {
     "@mini-harness/cordis-include": "workspace:*",
     "@mini-harness/platform": "workspace:*",
-    "@mini-harness/plugin-api": "workspace:*",
     "@mini-harness/transport": "workspace:*",
-    "@mini-harness/workspaces": "workspace:*"
+    "@mini-harness/workspaces": "workspace:*",
+    "@mini-harness/scopes": "workspace:*"
   }
 }

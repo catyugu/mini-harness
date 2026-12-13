@@ -12,10 +12,10 @@
   },
   "dependencies": {
     "react": "19.3.1",
-    "@mini-harness/plugin-api": "workspace:*",
     "@mini-harness/settings": "workspace:*",
     "@mini-harness/ui-primitives": "workspace:*",
     "@mini-harness/ui-runtime": "workspace:*",
-    "@mini-harness/ui-slots": "workspace:*"
+    "@mini-harness/ui-slots": "workspace:*",
+    "@mini-harness/platform": "workspace:*"
   }
 }

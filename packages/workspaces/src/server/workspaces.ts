@@ -1,5 +1,5 @@
 import { Service, type Context, type Plugin } from '@catyugu/mini-harness/cordis';
-import { applicationResources } from '@mini-harness/plugin-api/scopes';
+import { applicationResources } from '@mini-harness/scopes';
 import { DomainError } from '@mini-harness/platform/errors';
 import { WorkspaceCatalog } from './catalog.ts';
 

@@ -1,5 +1,5 @@
 import { endpoint, Type, type OutputOf } from '@mini-harness/transport/endpoint';
-import { publicConfigSchema } from '@mini-harness/plugin-api/config-schema';
+import { publicConfigSchema } from '@mini-harness/platform/config';
 
 export const shellIds = ['sh', 'bash', 'pwsh', 'powershell', 'cmd'] as const;
 export type ShellDialect = (typeof shellIds)[number];

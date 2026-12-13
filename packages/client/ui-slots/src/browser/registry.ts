@@ -1,5 +1,5 @@
 import type { ComponentType } from 'react';
-import type { LocalizedText } from '@mini-harness/plugin-api/descriptor';
+import type { LocalizedText } from '@mini-harness/platform/presentation';
 import { createNotifier } from '@mini-harness/ui-runtime';
 import type {
   SlotDeclarations,
