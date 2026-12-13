@@ -8,32 +8,44 @@ import { promisify } from 'node:util';
 import { join, resolve } from 'node:path';
 import { waitUntil } from '../support/api-fixture.ts';
 
-async function unusedPort() {
-  const server = createServer();
-  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-  const address = server.address();
-  if (!address || typeof address === 'string') throw new Error('Missing port');
-  const port = address.port;
-  await new Promise<void>((resolve) => server.close(() => resolve()));
-  return port;
-}
-
 const execute = promisify(execFile);
+
+function reportStartupFailure(home: string, error: unknown): never {
+  const path = join(home, 'server.log');
+  if (existsSync(path)) {
+    const log = readFileSync(path, 'utf8');
+    const evidence = log.split(/\r?\n/).flatMap((line) => {
+      if (/EADDRINUSE|HTTP port is already in use/.test(line)) return ['HTTP port collision'];
+      if (/already running|instance lock|EEXIST/.test(line)) return ['Instance lock conflict'];
+      if (/Required plugin.*inactive|Profile.*(?:failed|error)/i.test(line)) return ['Profile initialization failed'];
+      const kind = /\b(?:TypeError|RangeError|ReferenceError|SyntaxError|Error)\b/.exec(line)?.[0];
+      const code = /\bE(?:ACCES|PERM|NOENT|CONNREFUSED|PIPE|INVAL|NOTDIR)\b/.exec(line)?.[0];
+      return kind || code ? [[kind, code].filter(Boolean).join(' ')] : [];
+    });
+    console.error('Detached child startup diagnostics (classified, credentials omitted):', [...new Set(evidence)].join('; ') || 'No recognized error in server.log');
+  } else {
+    console.error('Detached child startup diagnostics: server.log not created');
+  }
+  throw error;
+}
 
 test('--detached starts an independent, accessible server', { timeout: 50000 }, async (t) => {
   const root = mkdtempSync(join(tmpdir(), 'mini-harness-detached-'));
   const cwd = join(root, 'work');
   const home = join(root, 'home');
   mkdirSync(cwd);
-  t.after(() => rmSync(root, { recursive: true, force: true }));
-  const port = await unusedPort();
   const cli = resolve('dist/bin/mini-harness.js');
   const env = { ...process.env, MINI_HARNESS_HOME: home };
   const command = (...args: string[]) => execute(process.execPath, [cli, ...args], { env, timeout: 35000 });
+  t.after(async () => {
+    await command('stop').catch(() => {});
+    rmSync(root, { recursive: true, force: true });
+  });
   mkdirSync(home, { mode: 0o700 });
   await assert.rejects(command('status'), { code: 1, stdout: 'mini-harness is not running\n' });
-  const args = ['--cwd', cwd, '--detached', '--port', String(port)];
-  const { stdout } = await command(...args);
+  const args = ['--cwd', cwd, '--detached', '--port', '0'];
+  const start = (...extra: string[]) => command(...args, ...extra).catch((error) => reportStartupFailure(home, error));
+  const { stdout } = await start();
   try {
     const pid = /started independently \(PID (\d+)\)/.exec(stdout)?.[1];
     assert.ok(pid);
@@ -44,7 +56,8 @@ test('--detached starts an independent, accessible server', { timeout: 50000 }, 
     const announced = /http:\/\/\S+/.exec(stdout)?.[0];
     assert.ok(announced);
     const base = new URL(announced).origin;
-    assert.equal(base, 'http://127.0.0.1:' + port);
+    assert.match(base, /^http:\/\/127\.0\.0\.1:\d+$/);
+    assert.ok(Number(new URL(base).port) >= 1024);
     const reported = (await command('status')).stdout;
     assert.ok(reported.includes(' at ' + announced), reported);
     assert.match(reported, new RegExp('PID ' + pid));
@@ -59,7 +72,7 @@ test('--detached starts an independent, accessible server', { timeout: 50000 }, 
     } finally {
       renameSync(credentialPath + '.held', credentialPath);
     }
-    const response = await fetch('http://127.0.0.1:' + port + '/api/bootstrap', {
+    const response = await fetch(base + '/api/bootstrap', {
       headers: { Authorization: 'Bearer ' + token },
     });
     assert.equal(response.status, 200);
@@ -80,21 +93,22 @@ test('--detached starts an independent, accessible server', { timeout: 50000 }, 
       /core:transport/,
     );
     assert.match((await command('status')).stdout, new RegExp(String(pid)));
-    const otherPort = await unusedPort();
-    await assert.rejects(command('--cwd', cwd, '--port', String(otherPort)), /already running/);
+    await assert.rejects(command('--cwd', cwd, '--port', '0'), /already running/);
     assert.equal((await fetch(base + '/api/shutdown', { method: 'POST' })).status, 401);
     assert.match((await command('stop')).stdout, /stopped/);
     assert.equal(existsSync(join(home, 'server.json')), false);
     await assert.rejects(command('status'), /Command failed/);
-    const restarted = await command(...args);
+    const restarted = await start();
     assert.match(restarted.stdout, new RegExp('#token=' + token));
     await command('stop');
-    const reset = await command(...args, '--reset-token');
+    const reset = await start('--reset-token');
     const replacement = /#token=([a-f0-9]{64})/.exec(reset.stdout)?.[1];
     assert.ok(replacement);
     assert.notEqual(replacement, token);
+    const resetAddress = /http:\/\/\S+/.exec(reset.stdout)?.[0];
+    assert.ok(resetAddress);
     assert.equal(
-      (await fetch(base + '/api/bootstrap', { headers: { Authorization: 'Bearer ' + token } })).status,
+      (await fetch(new URL(resetAddress).origin + '/api/bootstrap', { headers: { Authorization: 'Bearer ' + token } })).status,
       401,
     );
   } finally {

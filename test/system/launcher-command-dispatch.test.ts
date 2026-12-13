@@ -1,22 +1,30 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
-import { createServer } from 'node:net';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 
 const execute = promisify(execFile);
 
-async function unusedPort() {
-  const server = createServer();
-  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-  const address = server.address();
-  if (!address || typeof address === 'string') throw new Error('Missing port');
-  const port = address.port;
-  await new Promise<void>((resolve) => server.close(() => resolve()));
-  return port;
+function reportStartupFailure(home: string, error: unknown): never {
+  const path = join(home, 'server.log');
+  if (existsSync(path)) {
+    const log = readFileSync(path, 'utf8');
+    const evidence = log.split(/\r?\n/).flatMap((line) => {
+      if (/EADDRINUSE|HTTP port is already in use/.test(line)) return ['HTTP port collision'];
+      if (/already running|instance lock|EEXIST/.test(line)) return ['Instance lock conflict'];
+      if (/Required plugin.*inactive|Profile.*(?:failed|error)/i.test(line)) return ['Profile initialization failed'];
+      const kind = /\b(?:TypeError|RangeError|ReferenceError|SyntaxError|Error)\b/.exec(line)?.[0];
+      const code = /\bE(?:ACCES|PERM|NOENT|CONNREFUSED|PIPE|INVAL|NOTDIR)\b/.exec(line)?.[0];
+      return kind || code ? [[kind, code].filter(Boolean).join(' ')] : [];
+    });
+    console.error('Detached child startup diagnostics (classified, credentials omitted):', [...new Set(evidence)].join('; ') || 'No recognized error in server.log');
+  } else {
+    console.error('Detached child startup diagnostics: server.log not created');
+  }
+  throw error;
 }
 
 test('launcher dispatches a command before it consults the instance lock', { timeout: 90000 }, async (t) => {
@@ -42,9 +50,8 @@ test('launcher dispatches a command before it consults the instance lock', { tim
     rmSync(root, { recursive: true, force: true });
   });
 
-  const port = await unusedPort();
   assert.match(
-    await run('--cwd', cwd, '--detached', '--port', String(port)),
+    await run('--cwd', cwd, '--detached', '--port', '0').catch((error) => reportStartupFailure(home, error)),
     /started independently \(PID \d+\)/,
   );
 
@@ -60,8 +67,7 @@ test('launcher dispatches a command before it consults the instance lock', { tim
   assert.equal(await runningPid(), pid);
 
   // The lock still refuses a second instance of the same home and names what holds it.
-  const other = await unusedPort();
-  const refusal = await run('--cwd', cwd, '--port', String(other)).catch((error: Error) => error.message);
+  const refusal = await run('--cwd', cwd, '--port', '0').catch((error: Error) => error.message);
   assert.match(refusal, new RegExp(`already running \\(Profile web, PID ${pid}\\)`));
   assert.ok(refusal.includes(home));
   assert.equal(await runningPid(), pid);
