@@ -10,7 +10,7 @@ import { DomainError } from '@mini-harness/platform/errors';
 import { Type } from 'typebox';
 import type { ContextSettings, ContextState } from '../shared/state.ts';
 import { Config, validateSettings } from './config.ts';
-import { configuration, ContextManagement } from './management.ts';
+import { configuration, ContextManagement, withCompaction } from './management.ts';
 import { statistics } from './statistics.ts';
 
 function setup(ctx: Context) {
@@ -42,6 +42,7 @@ function setup(ctx: Context) {
       configuration(settings(step.sessionId), defaults()).settings,
       step.taskId,
       reason,
+      step.context.harnessRunRecords,
     );
     return prepared;
   };
@@ -52,10 +53,10 @@ function setup(ctx: Context) {
   });
 
   async function compact(id: string) {
-    const task = execution.runTask(ctx, id, async (scoped, { signal, id: taskId }) => {
+    const task = execution.runTask(ctx, id, (scoped, { signal, id: taskId }) => withCompaction(scoped.harnessRunRecords, async (recordId) => {
       const log = sessions.log(id);
       const messages = modelMessages(log);
-      if (!messages.length) throw new DomainError('invalid_input', 'Nothing to compact in this conversation');
+      if (!messages.length) return;
       const settingsForRequest = latestRequestSettings(log);
       if (!settingsForRequest)
         throw new DomainError('invalid_input', 'No model request has been prepared for this branch');
@@ -88,13 +89,13 @@ function setup(ctx: Context) {
         projectMessages,
         configuration(settings(id), defaults()).settings,
         taskId,
+        recordId,
       );
-    });
+    }));
     try {
-      return Boolean(await task.result);
+      return (await task.result) ? 'compacted' as const : 'unchanged' as const;
     } catch (error) {
-      if (task.signal.aborted && error === task.signal.reason)
-        throw new DomainError('unavailable', 'Compaction interrupted', { cause: error });
+      if (task.signal.aborted && error === task.signal.reason) return 'cancelled' as const;
       throw error;
     }
   }

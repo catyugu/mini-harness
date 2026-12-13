@@ -43,6 +43,9 @@ export const en = {
   openCompact: 'Open a conversation to compact it.',
   nothingCompact: 'Nothing to compact.',
   checkpoint: 'Context compacted',
+  compacting: 'Compacting context…',
+  compactCancelled: 'Context compaction cancelled.',
+  elapsed: '{seconds} s',
 } as const;
 export const zh: Record<keyof typeof en, string> = {
   compaction: '上下文压缩',
@@ -89,6 +92,9 @@ export const zh: Record<keyof typeof en, string> = {
   openCompact: '请先打开要压缩的对话。',
   nothingCompact: '没有需要压缩的内容。',
   checkpoint: '上下文已压缩',
+  compacting: '正在压缩上下文…',
+  compactCancelled: '已取消上下文压缩。',
+  elapsed: '{seconds} 秒',
 };
 declare module '@mini-harness/ui-slots' {
   interface LocaleNamespaceMap {

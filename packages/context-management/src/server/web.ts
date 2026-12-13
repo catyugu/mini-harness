@@ -16,7 +16,7 @@ function setupRoutes(ctx: Context) {
     if (commit) changes.invalidate('context-management', id);
   });
   routes.expose(contextRemote, {
-    compact: async ({ id }) => ({ compacted: await context.compact(id) }),
+    compact: async ({ id }) => ({ outcome: await context.compact(id) }),
     read: ({ id }) => context.inspect(id),
     write: ({ id, settings }) => {
       context.configure(id, settings);
