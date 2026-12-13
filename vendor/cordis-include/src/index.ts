@@ -11,6 +11,8 @@ import { DomainError } from '@mini-harness/platform/errors';
 import { writeAtomic } from '@mini-harness/platform/json';
 import { resolveModule } from '@mini-harness/platform/modules';
 import {
+  entryRuntime,
+  profileEntries,
   inProfileLifecycle,
   runProfileLifecycle,
   type ProfileConfigurationStore,
@@ -235,7 +237,7 @@ function compose(layers: readonly Layer[], warn: (message: string, ...args: any[
   return { settings, index, origins };
 }
 
-function loaderEntry(entry: ProfileEntry, runtime: string | undefined, prefix: string): EntryOptions {
+function loaderEntry(entry: ProfileEntry, placement: Placement, prefix: string): EntryOptions {
   const { id: localId, name, config, required: _required, runtime: _runtime, ...options } = entry;
   const id = prefix + localId;
   if (!name) throw invalid('Loader entry requires a name: ' + id);
@@ -243,27 +245,22 @@ function loaderEntry(entry: ProfileEntry, runtime: string | undefined, prefix: s
     ...options,
     id,
     name,
-    config: entry.group ? loaderEntries(config, runtime, id + '/') : config,
+    config: entry.group ? loaderEntries(config, placement, id + '/') : config,
   };
 }
 
-function belongsTo(entry: ProfileEntry, runtime: string | undefined) {
-  return entry.runtime === undefined || entry.runtime === runtime;
-}
+type Placement = Pick<IncludeConfig, 'runtime' | 'defaultRuntime'>;
 
-function loaderEntries(
-  entries: readonly ProfileEntry[],
-  runtime: string | undefined,
-  prefix = '',
-): EntryOptions[] {
+function loaderEntries(entries: readonly ProfileEntry[], placement: Placement, prefix = ''): EntryOptions[] {
   return entries
-    .filter((entry) => belongsTo(entry, runtime))
-    .map((entry) => loaderEntry(entry, runtime, prefix));
+    .filter((entry) => entryRuntime(entry, placement.defaultRuntime) === placement.runtime)
+    .map((entry) => loaderEntry(entry, placement, prefix));
 }
 
-function checkRequiredEntries(ctx: Context, { plugins }: ProfileConfiguration, runtime: string | undefined) {
+function checkRequiredEntries(ctx: Context, { plugins }: ProfileConfiguration, placement: Placement) {
   for (const declaration of plugins) {
-    if (!declaration.required || !belongsTo(declaration, runtime)) continue;
+    if (!declaration.required || entryRuntime(declaration, placement.defaultRuntime) !== placement.runtime)
+      continue;
     const { id } = declaration;
     const entry = ctx.harnessLoader.get(id);
     if (!entry?.active || entry.error !== undefined)
@@ -491,11 +488,13 @@ function assertVisible(
   }
 }
 
-function profileStore(ctx: Context, { file, patches, runtime }: IncludeConfig) {
+function profileStore(ctx: Context, config: IncludeConfig) {
+  const { file, patches, runtime, defaultRuntime, validate } = config;
   const initial = readLayers(file, patches);
   let accepted = compose([...initial.bundles, initial.user, ...initial.higher], (...args) =>
     ctx.logger.warn(...args),
   ).settings;
+  validate?.(accepted);
   let closing = false;
 
   function assertWritable() {
@@ -527,8 +526,9 @@ function profileStore(ctx: Context, { file, patches, runtime }: IncludeConfig) {
         if (String(user.document) === before) return;
         const candidate = compose(all, warn).settings;
         if (masked) assertVisible(previous, compose(lower, warn).settings, candidate);
-        await composition.children(ctx, loaderEntries(candidate.plugins, runtime), () => {
-          checkRequiredEntries(ctx, candidate, runtime);
+        validate?.(candidate);
+        await composition.children(ctx, loaderEntries(candidate.plugins, config), () => {
+          checkRequiredEntries(ctx, candidate, config);
           signal?.throwIfAborted();
           writeAtomic(user.file, String(user.document));
           accepted = candidate;
@@ -561,6 +561,8 @@ function profileStore(ctx: Context, { file, patches, runtime }: IncludeConfig) {
 
   const profile = Service.track<ProfileConfigurationStore>({
     assertWritable,
+    runtime,
+    entries: () => profileEntries(structuredClone(accepted.plugins), defaultRuntime),
     get settings() {
       return structuredClone(accepted);
     },
@@ -661,6 +663,8 @@ interface IncludeConfig {
   file: string;
   patches: readonly string[];
   runtime?: string;
+  defaultRuntime?: string;
+  validate?(settings: ProfileConfiguration): void;
 }
 
 export default {
@@ -673,9 +677,9 @@ export default {
     loader.compose(ctx, (_, composition) =>
       runProfileLifecycle(loader, async () => {
         const settings = profile.settings;
-        const errors = await composition.children(ctx, loaderEntries(settings.plugins, config.runtime));
+        const errors = await composition.children(ctx, loaderEntries(settings.plugins, config));
         for (const [id, error] of errors) ctx.logger.error('Plugin %s: %s', id, error);
-        checkRequiredEntries(ctx, settings, config.runtime);
+        checkRequiredEntries(ctx, settings, config);
       }),
     );
   },

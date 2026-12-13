@@ -2,9 +2,30 @@ import { Context } from '@mini-harness/cordis';
 import { EntryTree, pluginModule } from '@mini-harness/cordis-loader';
 import { profileModuleParent, resolveModule } from '@mini-harness/platform/modules';
 import { resolve } from 'node:path';
+import { DomainError } from '@mini-harness/platform/errors';
+import { assertData, profileEntries, type ProfileConfiguration } from '@mini-harness/cordis-include/profile';
 import type { Paths } from '@mini-harness/platform';
 import type { LaunchOptions } from './index.ts';
 import { profileFile } from './profile.ts';
+
+const hostRuntime = 'host';
+
+function validateProfile(settings: ProfileConfiguration) {
+  for (const { id, runtime, declaration } of profileEntries(settings.plugins, hostRuntime)) {
+    if (runtime !== 'web') continue;
+    const { group, required, disabled, inject, isolate, intercept, config } = declaration;
+    if (
+      group ||
+      required ||
+      inject ||
+      isolate ||
+      intercept ||
+      (disabled != null && typeof disabled !== 'boolean')
+    )
+      throw new DomainError('invalid_input', 'Web entry requires a module and data configuration: ' + id);
+    assertData(config);
+  }
+}
 
 export async function bootProfile(name: string, paths: Paths, launch: LaunchOptions) {
   const ctx = new Context();
@@ -54,7 +75,13 @@ export async function bootProfile(name: string, paths: Paths, launch: LaunchOpti
       {
         id: '@profile',
         name: '@catyugu/mini-harness/cordis-include',
-        config: { file, patches, runtime: 'host' },
+        config: {
+          file,
+          patches,
+          runtime: hostRuntime,
+          defaultRuntime: hostRuntime,
+          validate: validateProfile,
+        },
       },
     ]);
     if (errors.has('@profile') || !loader.get('@profile')?.active)

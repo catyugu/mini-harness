@@ -3,10 +3,40 @@ import { FiberState, Service, type Context, type Fiber } from '@mini-harness/cor
 import { METHODS, type IncomingMessage, type ServerResponse } from 'node:http';
 import { RequestWork } from './request-work.ts';
 import { HttpError, HttpReply, type EndpointHandler, type RouteHandler, type RoutePort } from './index.ts';
-import { eventStream, json } from './http.ts';
+import { json } from './http.ts';
 import type { RemoteProvider } from './shared/client-bootstrap.ts';
 import { RemoteProviderSchema, remoteSignature, readRemoteSignature } from './shared/remote.ts';
 import { Check, queryInput, type Endpoint, type Remote } from './shared/endpoint.ts';
+
+function eventStream(res: ServerResponse) {
+  function start() {
+    if (res.headersSent || res.destroyed) return;
+    res.writeHead(200, {
+      'Content-Type': 'application/x-ndjson; charset=utf-8',
+      'Cache-Control': 'no-store',
+      'X-Content-Type-Options': 'nosniff',
+    });
+    res.flushHeaders();
+    const heartbeat = setInterval(() => {
+      if (!res.destroyed) res.write('\n');
+    }, 15000);
+    heartbeat.unref();
+    res.once('close', () => clearInterval(heartbeat));
+  }
+  return {
+    closed: new Promise<void>((resolve) => res.once('close', resolve)),
+    start,
+    send(event: unknown) {
+      if (res.destroyed || res.writableEnded) return;
+      if (res.writableLength > 1024 * 1024) {
+        res.destroy();
+        return;
+      }
+      start();
+      res.write(JSON.stringify(event) + '\n');
+    },
+  };
+}
 
 function requestBody(req: IncomingMessage, signal: AbortSignal, max = 1024 * 1024): Promise<unknown> {
   return new Promise((resolve, reject) => {

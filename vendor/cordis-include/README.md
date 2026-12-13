@@ -4,6 +4,8 @@ The patch evaluator and YAML expression syntax are adapted from DeepSeek Harness
 
 `patch.ts` composes ordered insert and override rows with global Entry identities. `yaml.ts` preserves the native `!!js` tag. `index.ts` resolves the manifest's bundle files, composes user/home/CLI patches, mounts server Entries, and owns the transactional Profile/Home document editor. Runtime scope resources are supplied by mini-harness's scope plugin. See [Profiles](../../docs/profiles.md).
 
+The caller selects a runtime and supplies the default for declarations that omit one. Include selects entries by exact runtime identity and passes ordinary EntryOptions to the Loader. Its transaction covers declaration validation, the selected Loader and YAML persistence. Other runtimes consume the accepted declaration in their own lifecycle.
+
 ## Configuration edits
 
 `harnessProfile.configuration(id, target)` reads raw current, inherited and target-owned configuration independently, together with an Entry version and editability. The inherited composition removes only that target's configuration fields, retaining declarations, other fields, raw expressions and other layers.

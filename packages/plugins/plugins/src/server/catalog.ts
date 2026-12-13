@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { profileDirectory } from '@mini-harness/platform/paths';
 import { PROFILE_PATCH_FILENAME } from '@mini-harness/cordis-include';
 
-import { profileEntries, type ProfileEntry } from '@mini-harness/cordis-include/profile';
+import type { ProfileEntry } from '@mini-harness/cordis-include/profile';
 import { entryAddress } from '@mini-harness/scopes';
 import type { PluginMetadata } from '../shared/endpoints.ts';
 
@@ -108,8 +108,8 @@ function setup(ctx: Context) {
           },
         ];
       }),
-    list: (): PluginMetadata[] => {
-      return profileEntries(profile.settings.plugins).map(({ id, declaration }) => {
+    list: (): PluginMetadata[] =>
+      profile.entries().map(({ id, runtime, declaration }) => {
         const { name: module } = declaration;
         const entry = loader.get(id);
         const disabled = entry ? entry.disabled : declaration.disabled === true;
@@ -120,7 +120,8 @@ function setup(ctx: Context) {
         let state: PluginMetadata['state'] = 'inactive';
         if (disabled) state = 'disabled';
         else if (error) state = 'failed';
-        else if (entry?.active || declaration.runtime === 'web') state = 'ready';
+        else if (entry?.active) state = 'ready';
+        else if (runtime !== profile.runtime) state = 'declared';
         return {
           id,
           title,
@@ -131,8 +132,7 @@ function setup(ctx: Context) {
           external: !builtIn(module ?? ''),
           state,
         };
-      });
-    },
+      }),
   });
 }
 

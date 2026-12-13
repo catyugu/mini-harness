@@ -51,6 +51,8 @@ export interface ConfigurationEdit {
 
 export interface ProfileConfigurationStore {
   readonly settings: ProfileConfiguration;
+  readonly runtime: string | undefined;
+  entries(): ReturnType<typeof profileEntries>;
   assertWritable(): void;
   configuration(id: string, target?: ConfigurationTarget): EntryConfiguration;
   update(patches: unknown, signal?: AbortSignal): Promise<void>;
@@ -91,13 +93,21 @@ export function assertData(value: unknown): void {
   for (const item of Object.values(value)) assertData(item);
 }
 
+export function entryRuntime(entry: ProfileEntry, defaultRuntime?: string) {
+  return entry.runtime ?? defaultRuntime;
+}
+
 /** Root composition entries with their Loader identities, excluding dynamic scope instances. */
 export function profileEntries(
   entries: readonly ProfileEntry[],
-  prefix = '',
-): { id: string; declaration: ProfileEntry }[] {
+  defaultRuntime?: string,
+  parentId?: string,
+): { id: string; parentId: string | undefined; runtime: string | undefined; declaration: ProfileEntry }[] {
   return entries.flatMap((declaration) => {
-    const id = prefix + declaration.id;
-    return [{ id, declaration }, ...(declaration.group ? profileEntries(declaration.config, id + '/') : [])];
+    const id = parentId === undefined ? declaration.id : parentId + '/' + declaration.id;
+    return [
+      { id, parentId, runtime: entryRuntime(declaration, defaultRuntime), declaration },
+      ...(declaration.group ? profileEntries(declaration.config, defaultRuntime, id) : []),
+    ];
   });
 }

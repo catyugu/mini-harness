@@ -1,3 +1,6 @@
+import { Context } from '@mini-harness/cordis';
+import { EntryTree } from '@mini-harness/cordis-loader';
+import include from '@mini-harness/cordis-include';
 import { sendRun } from '../support/runs.ts';
 import { runTool } from '@mini-harness/tools/execution';
 import type { NativeMessage } from '@mini-harness/llm';
@@ -154,6 +157,31 @@ test('bundle and home patches use declaration paths while CLI overrides stay tem
     { id: 'provider', config: { value: 'temporary' } },
     { insert: [{ id: 'overlay-dependency', name: dependency, config: { service: 'overlayDependency' } }] },
   ]);
+  const alternate = new Context();
+  const selected: string[] = [];
+  const alternateLoader = new EntryTree(alternate, ({ id }) => ({
+    plugin:
+      id === '@profile'
+        ? include
+        : {
+            apply() {
+              selected.push(id);
+            },
+          },
+  }));
+  alternate.provide('harnessLoader', alternateLoader);
+  t.after(() => alternateLoader.close());
+  assert.deepEqual(
+    await alternateLoader.update([
+      {
+        id: '@profile',
+        name: '@catyugu/mini-harness/cordis-include',
+        config: { file, patches: [extra], runtime: 'separate-runtime', defaultRuntime: 'host' },
+      },
+    ]),
+    new Map(),
+  );
+  assert.deepEqual(selected, ['other-runtime']);
   const app = await bootProfile('custom', paths, { ...launch, patches: [extra] });
   try {
     assert.equal(app.ctx.get('profileResult'), 'temporary!');

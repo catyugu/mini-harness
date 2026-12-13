@@ -23,7 +23,6 @@ import type { Context, Fiber } from '@mini-harness/cordis';
 import { errorStatus, HttpError, type GatewayRequest } from '@mini-harness/transport';
 import { json } from '@mini-harness/transport/http';
 import { isDeepStrictEqual } from 'node:util';
-import { profileEntries } from '@mini-harness/cordis-include/profile';
 import { PROFILE_PATCH_FILENAME } from '@mini-harness/cordis-include';
 import {
   browserBuild,
@@ -119,7 +118,7 @@ export function webServer(
     while (!owner.entry && owner.runtime) owner = owner.parent.fiber;
     const id = owner.entry?.options.id;
     if (queued || loader.reconciling || id === undefined) return;
-    if (!profileEntries(ctx.harnessProfile.settings.plugins).some((entry) => entry.id === id)) return;
+    if (!ctx.harnessProfile.entries().some((entry) => entry.id === id)) return;
     queued = true;
     queueMicrotask(() => {
       queued = false;

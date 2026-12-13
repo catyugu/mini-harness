@@ -14,7 +14,7 @@ export const PluginMetadataSchema = Type.Object({
   external: Type.Boolean(),
   module: Type.Optional(Type.String()),
   error: Type.Optional(Type.String()),
-  state: Type.Enum(['disabled', 'inactive', 'ready', 'failed']),
+  state: Type.Enum(['disabled', 'inactive', 'declared', 'ready', 'failed']),
   title: text,
   description: text,
   icon: Type.Optional(

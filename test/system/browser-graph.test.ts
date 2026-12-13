@@ -22,6 +22,12 @@ test('native configuration rejects a browser settings proposal before publishing
   });
   assert.equal(rejected.status, 400);
   assert.equal(readFileSync(profileFile, 'utf8'), previous);
+  const webEntry = { id: 'missing-web-fixture', name: 'missing-web-fixture/frontend/web', runtime: 'web' };
+  const invalidWeb = await request('/settings', 'PATCH', {
+    patches: [{ insert: [{ ...webEntry, required: true }] }],
+  });
+  assert.equal(invalidWeb.status, 400);
+  assert.equal(readFileSync(profileFile, 'utf8'), previous);
   assert.match(await (await fetch(base)).text(), /<html lang="en" data-theme="dark">/);
   const { body: published }: { body: BrowserBootstrap } = await request('/bootstrap');
   assert.equal(published.errors, undefined);
@@ -33,6 +39,14 @@ test('native configuration rejects a browser settings proposal before publishing
   assert.deepEqual(app.runtime.settings.plugins.find(({ id }) => id === 'theme')?.config, {
     appearance: 'dark',
   });
+  const savedWeb = await request('/settings', 'PATCH', { patches: [{ insert: [webEntry] }] });
+  assert.equal(savedWeb.status, 200);
+  assert.match(readFileSync(profileFile, 'utf8'), /missing-web-fixture/);
+  const { body: afterCommit }: { body: BrowserBootstrap } = await request('/bootstrap');
+  assert.match(afterCommit.errors?.[webEntry.id] ?? '', /missing-web-fixture/);
+  assert.ok(!afterCommit.ui.some(({ id }) => id === webEntry.id));
+  const { body: catalog } = await request('/plugins');
+  assert.equal(catalog.find(({ id }: { id: string }) => id === webEntry.id)?.state, 'declared');
 });
 
 test('explicit browser module declarations never import browser code in Node and limits external assets to the declared output', async (t) => {

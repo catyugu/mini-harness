@@ -8,7 +8,6 @@ import { profileModuleParent, resolveModule } from '@mini-harness/platform/modul
 import type { BrowserBootstrap } from '@mini-harness/transport/client-bootstrap';
 import type { Context } from '@mini-harness/cordis';
 import { configurationFields } from '@mini-harness/platform/config';
-import { assertData, profileEntries } from '@mini-harness/cordis-include/profile';
 
 export const publicRoot = dirname(fileURLToPath(import.meta.resolve('@catyugu/mini-harness/web-app/shell')));
 export const mimeTypes = new Map([
@@ -186,11 +185,9 @@ export function browserBuild(profile: string, libraries: readonly string[] = [])
 
   // The installed app's browser conditions describe its intentionally shared libraries.
   for (const [key, target] of Object.entries(runtime.manifest.exports ?? {})) {
-    if (typeof target === 'object' && typeof target.browser === 'string')
-      publish(
-        runtime.manifest.name + key.slice(1),
-        resolveBrowser(runtime.manifest.name + key.slice(1), runtime.file),
-      );
+    if (typeof target !== 'object' || typeof target.browser !== 'string') continue;
+    const name = runtime.manifest.name + key.slice(1);
+    publish(name, resolveBrowser(name, runtime.file));
   }
   // Shell-owned bundled dependencies have no corresponding npm exports.
   for (const [root, build] of builds) {
@@ -243,31 +240,16 @@ export function browserPublication(ctx: Context, build: ReturnType<typeof browse
     if (!builds.has(dirname(path))) build.checkDependencies(path);
     ui.push({ id, ...build.load(path, builds), ...(config === undefined ? {} : { config }) });
   }
-  for (const { id, declaration } of profileEntries(ctx.harnessProfile.settings.plugins)) {
+  const { home } = ctx.harnessState.paths;
+  const { patches } = ctx.harnessLaunch;
+  for (const { id, parentId, runtime, declaration } of ctx.harnessProfile.entries()) {
     const entry = ctx.harnessLoader.get(id);
     try {
-      if (declaration.runtime === 'web') {
-        const { group: nested, required, disabled, inject, isolate, intercept, config } = declaration;
-        if (
-          nested ||
-          required ||
-          inject ||
-          isolate ||
-          intercept ||
-          (disabled != null && typeof disabled !== 'boolean')
-        )
-          throw new Error('Web entries accept a module, data configuration and a boolean disabled option');
-        assertData(config);
-        const group = id.slice(0, Math.max(0, id.lastIndexOf('/')));
-        if (declaration.disabled || (group && !ctx.harnessLoader.get(group)?.active)) continue;
+      if (runtime === 'web') {
+        if (declaration.disabled || (parentId !== undefined && !ctx.harnessLoader.get(parentId)?.active))
+          continue;
         const module = declaration.name!;
-        const parent = profileModuleParent(
-          module,
-          declaration.source,
-          build.profile,
-          ctx.harnessState.paths.home,
-          ctx.harnessLaunch.patches,
-        );
+        const parent = profileModuleParent(module, declaration.source, build.profile, home, patches);
         publish(id, module, parent, declaration.config);
         continue;
       }
