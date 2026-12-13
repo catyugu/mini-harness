@@ -434,11 +434,9 @@ async function checkPackage() {
     await npm(['run', 'build'], { cwd: plugin });
     const examples = join(installed, 'plugin-examples');
     await mkdir(examples);
-    const runtimeExamples = ['browser-panel', 'run-strategy', 'model-provider', 'workbench'];
+    const runtimeExamples = ['browser-panel', 'run-strategy', 'model-provider', 'workbench', 'greeting-service', 'greeting-route'];
     for (const example of [
       ...runtimeExamples,
-      'greeting-service',
-      'greeting-route',
       'scoped-tool',
       'conversation-policy',
       'process-preview',
@@ -462,9 +460,16 @@ async function checkPackage() {
     const additional: (PackedArtifact & { id: string })[] = [];
     for (const id of runtimeExamples) {
       const directory = join(examples, id);
+      if (id === 'greeting-service' || id === 'workbench') {
+        await npm(['run', 'build'], { cwd: directory });
+        const packed = parseNpmPackResult(
+          (await npm(['pack', '--json', '--pack-destination', work], { cwd: directory })).stdout,
+        );
+        additional.push({ ...packed, id });
+        continue;
+      }
       let exports: string | Record<string, string> = './plugin.js';
       if (id === 'model-provider') exports = { '.': './plugin.js', './transport': './transport.js' };
-      else if (id === 'workbench') exports = { './client': './browser/manifest.json' };
       else if (id === 'browser-panel')
         exports = { '.': './plugin.js', './client': './web-output/manifest.json' };
       else if (id === 'conversation-policy')
@@ -551,16 +556,18 @@ async function checkPackage() {
     );
     const sharedFile = Object.values(providerBuild).find(({ name }) => name === sharedSpecifier);
     assert.ok(sharedFile);
+    await rename(join(providerDirectory, 'shared-output'), join(providerDirectory, 'published-assets'));
+    await rename(join(providerDirectory, 'types'), join(providerDirectory, 'declarations'));
     await writeFile(
       join(providerDirectory, 'package.json'),
       JSON.stringify({
         ...sharedPackage,
         name: providerName,
         exports: {
-          './library': { types: './types/library.d.ts', browser: './shared-output/' + sharedFile.file },
-          './browser-manifest': './shared-output/manifest.json',
+          './library': { types: './declarations/library.d.ts', browser: './published-assets/' + sharedFile.file },
+          './browser-manifest': './published-assets/manifest.json',
         },
-        files: ['types/', 'shared-output/'],
+        files: ['declarations/', 'published-assets/'],
       }),
     );
     const providerPack = parseNpmPackResult(
@@ -697,6 +704,7 @@ async function checkPackage() {
             { id: 'task-notes', name: pluginPack.name },
             ...additional.map(({ id, name }) => {
               if (id === 'browser-panel') return { id, name, config: { replaceComposer: true } };
+              if (id === 'greeting-service' || id === 'greeting-route') return { id, name };
               if (id === 'shared-provider' || id === 'shared-consumer') {
                 return {
                   id,
@@ -712,7 +720,7 @@ async function checkPackage() {
                   id,
                   name: '@catyugu/mini-harness/web-app/frontend',
                   disabled: true,
-                  config: { manifest: name + '/client', entry: 'web.tsx' },
+                  config: { manifest: name + '/browser-manifest', entry: 'web' },
                 };
               }
               return { id, name, disabled: true };
@@ -736,6 +744,11 @@ async function checkPackage() {
       const response = await write('/api/settings', 'PATCH', { patches: patch });
       assert.equal(response.status, 200, await response.text());
     };
+    assert.deepEqual(await (await get('/api/greeting/hello/mini-harness')).json(), { greeting: 'Hello, mini-harness' });
+    await configure([{ id: 'greeting-service', disabled: true }]);
+    assert.equal((await get('/api/greeting/hello/mini-harness')).status, 404);
+    await configure([{ id: 'greeting-service', disabled: false }]);
+    assert.equal((await get('/api/greeting/hello/mini-harness')).status, 200);
     const persistenceCatalog = '/api/extensions/persistence-catalog';
     const catalogIds = async () => {
       const response = await get(persistenceCatalog);

@@ -1,0 +1,23 @@
+{
+  "name": "mini-harness-example-workbench",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "peerDependencies": {
+    "@catyugu/mini-harness": "^0.1.0-alpha.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "typescript": "~5.9.3",
+    "vite": "7.3.8"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json && vite build"
+  },
+  "exports": {
+    "./browser-manifest": "./web-output/manifest.json"
+  },
+  "files": [
+    "web-output/"
+  ]
+}
