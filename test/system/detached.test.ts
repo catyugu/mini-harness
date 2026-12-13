@@ -17,12 +17,16 @@ function reportStartupFailure(home: string, error: unknown): never {
     const evidence = log.split(/\r?\n/).flatMap((line) => {
       if (/EADDRINUSE|HTTP port is already in use/.test(line)) return ['HTTP port collision'];
       if (/already running|instance lock|EEXIST/.test(line)) return ['Instance lock conflict'];
-      if (/Required plugin.*inactive|Profile.*(?:failed|error)/i.test(line)) return ['Profile initialization failed'];
+      if (/Required plugin.*inactive|Profile.*(?:failed|error)/i.test(line))
+        return ['Profile initialization failed'];
       const kind = /\b(?:TypeError|RangeError|ReferenceError|SyntaxError|Error)\b/.exec(line)?.[0];
       const code = /\bE(?:ACCES|PERM|NOENT|CONNREFUSED|PIPE|INVAL|NOTDIR)\b/.exec(line)?.[0];
       return kind || code ? [[kind, code].filter(Boolean).join(' ')] : [];
     });
-    console.error('Detached child startup diagnostics (classified, credentials omitted):', [...new Set(evidence)].join('; ') || 'No recognized error in server.log');
+    console.error(
+      'Detached child startup diagnostics (classified, credentials omitted):',
+      [...new Set(evidence)].join('; ') || 'No recognized error in server.log',
+    );
   } else {
     console.error('Detached child startup diagnostics: server.log not created');
   }
@@ -44,7 +48,8 @@ test('--detached starts an independent, accessible server', { timeout: 50000 }, 
   mkdirSync(home, { mode: 0o700 });
   await assert.rejects(command('status'), { code: 1, stdout: 'mini-harness is not running\n' });
   const args = ['--cwd', cwd, '--detached', '--port', '0'];
-  const start = (...extra: string[]) => command(...args, ...extra).catch((error) => reportStartupFailure(home, error));
+  const start = (...extra: string[]) =>
+    command(...args, ...extra).catch((error) => reportStartupFailure(home, error));
   const { stdout } = await start();
   try {
     const pid = /started independently \(PID (\d+)\)/.exec(stdout)?.[1];
@@ -108,7 +113,11 @@ test('--detached starts an independent, accessible server', { timeout: 50000 }, 
     const resetAddress = /http:\/\/\S+/.exec(reset.stdout)?.[0];
     assert.ok(resetAddress);
     assert.equal(
-      (await fetch(new URL(resetAddress).origin + '/api/bootstrap', { headers: { Authorization: 'Bearer ' + token } })).status,
+      (
+        await fetch(new URL(resetAddress).origin + '/api/bootstrap', {
+          headers: { Authorization: 'Bearer ' + token },
+        })
+      ).status,
       401,
     );
   } finally {

@@ -78,7 +78,13 @@ const plugin: Plugin.Object = {
         return;
       }
       const port = values.port === undefined ? config.port : Number(values.port);
-      if ((values.port !== undefined && !/^\d+$/.test(values.port)) || !Number.isInteger(port) || (port !== 0 && port < 1024) || port > 65535) throw new Error('Invalid port');
+      if (
+        (values.port !== undefined && !/^\d+$/.test(values.port)) ||
+        !Number.isInteger(port) ||
+        (port !== 0 && port < 1024) ||
+        port > 65535
+      )
+        throw new Error('Invalid port');
       const background = values.detached && process.env.MINI_HARNESS_WEB_BACKGROUND === '1';
       if (background) delete process.env.MINI_HARNESS_WEB_BACKGROUND;
       if (values.detached && !background) {

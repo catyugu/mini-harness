@@ -15,12 +15,16 @@ function reportStartupFailure(home: string, error: unknown): never {
     const evidence = log.split(/\r?\n/).flatMap((line) => {
       if (/EADDRINUSE|HTTP port is already in use/.test(line)) return ['HTTP port collision'];
       if (/already running|instance lock|EEXIST/.test(line)) return ['Instance lock conflict'];
-      if (/Required plugin.*inactive|Profile.*(?:failed|error)/i.test(line)) return ['Profile initialization failed'];
+      if (/Required plugin.*inactive|Profile.*(?:failed|error)/i.test(line))
+        return ['Profile initialization failed'];
       const kind = /\b(?:TypeError|RangeError|ReferenceError|SyntaxError|Error)\b/.exec(line)?.[0];
       const code = /\bE(?:ACCES|PERM|NOENT|CONNREFUSED|PIPE|INVAL|NOTDIR)\b/.exec(line)?.[0];
       return kind || code ? [[kind, code].filter(Boolean).join(' ')] : [];
     });
-    console.error('Detached child startup diagnostics (classified, credentials omitted):', [...new Set(evidence)].join('; ') || 'No recognized error in server.log');
+    console.error(
+      'Detached child startup diagnostics (classified, credentials omitted):',
+      [...new Set(evidence)].join('; ') || 'No recognized error in server.log',
+    );
   } else {
     console.error('Detached child startup diagnostics: server.log not created');
   }
