@@ -2,6 +2,7 @@ import css from './style.module.css';
 import { useEffect, useState } from 'react';
 import { Button, CodeBlock } from '@mini-harness/ui-primitives';
 import type { Context } from '@mini-harness/cordis';
+import type { ComposerModel } from '@mini-harness/conversation/client';
 import { approvalChoices, type ApprovalChoice } from '../index.ts';
 import type { ApprovalView } from '../client.ts';
 import { isRunning } from '@mini-harness/conversation/stream';
@@ -69,7 +70,8 @@ function ApprovalCard({
 }
 
 export function registerApprovals(ctx: Context) {
-  const { miniApprovals: approvals, miniComposer: composer } = ctx;
+  const approvals = ctx.miniApprovals;
+  const composer: ComposerModel = ctx.miniComposer;
   return ctx.miniSlots.inject('conversation.composer-header', () =>
     ctx.miniSlots.register(
       {

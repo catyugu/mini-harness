@@ -1,5 +1,5 @@
 import css from './style.module.css';
-import type {} from '@mini-harness/conversation/client';
+import type { ComposerModel } from '@mini-harness/conversation/client';
 import type { Context } from '@mini-harness/cordis';
 import type { ModelChoice, ThinkingLevel } from '@mini-harness/llm';
 import { ModelPicker } from './model-picker-view.tsx';
@@ -8,7 +8,8 @@ import type { ModelPickerHandle } from '../client.ts';
 import { previewModel } from './selection.ts';
 
 export function registerModelControls(ctx: Context) {
-  const { miniComposer: model, miniSelection: selection, miniModels: catalog } = ctx;
+  const model: ComposerModel = ctx.miniComposer;
+  const { miniSelection: selection, miniModels: catalog } = ctx;
   const picker = { current: null as ModelPickerHandle | null };
   model.command({
     name: 'model',

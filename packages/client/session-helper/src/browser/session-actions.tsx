@@ -33,99 +33,76 @@ export function setup(ctx: Context) {
       },
     ),
   );
-  slots.inject('conversation.message-footer', () =>
-    slots.register(
-      {
-        name: 'conversation.message-footer',
-        id: 'session-helper:edit',
-        order: 20,
-        locale: 'sessionHelper',
-        inject: () => ({
-          report,
-          async run(owner: MessageFooterContext) {
-            if (owner.target.type !== 'user-message') return;
-            await ctx.miniComposer.beginEdit(
-              { sessionId: owner.sessionId, message: owner.target.message, expectedLeafId: owner.leafId },
-              owner.signal,
-            );
-          },
-        }),
-      },
-      function EditMessage({ target, sessionId, leafId, signal, run, report, t }) {
-        const [pending, setPending] = useState(false);
-        if (target.type !== 'user-message') return null;
-        return (
-          <Tooltip label={t('editMessage')} side="bottom" disabled={pending}>
-            <Button
-              size="sm"
-              data-message-action="session-helper:edit"
-              label={t('editMessage')}
-              title=""
-              icon="edit"
-              disabled={pending}
-              onClick={async () => {
-                setPending(true);
-                try {
-                  await run({ target, sessionId, leafId, signal });
-                } catch (error) {
-                  if (!signal.aborted) report(error);
-                } finally {
-                  if (!signal.aborted) setPending(false);
-                }
-              }}
-            />
-          </Tooltip>
+  const actions = [
+    {
+      id: 'session-helper:edit',
+      order: 20,
+      label: 'editMessage',
+      icon: 'edit',
+      available: (target: MessageFooterTarget) => target.type === 'user-message',
+      async run(owner: MessageFooterContext) {
+        if (owner.target.type !== 'user-message') return;
+        await ctx.miniComposer.beginEdit(
+          { sessionId: owner.sessionId, message: owner.target.message, expectedLeafId: owner.leafId },
+          owner.signal,
         );
       },
-    ),
-  );
-  slots.inject('conversation.message-footer', () =>
-    slots.register(
-      {
-        name: 'conversation.message-footer',
-        id: 'session-helper:fork',
-        order: 30,
-        locale: 'sessionHelper',
-        inject: () => ({
-          report,
-          async run(owner: MessageFooterContext) {
-            const source = forkPoint(owner.target);
-            if (!source) return;
-            const visit = ctx.miniSessions.current.signal;
-            const fork = await ctx.miniSessions.acquire(owner.sessionId, owner.signal).fork(source);
-            await ctx.miniSessions.refresh(fork.id);
-            if (!visit.aborted && !owner.signal.aborted) ctx.miniSelection.selectConversation(fork.id);
-          },
-        }),
+    },
+    {
+      id: 'session-helper:fork',
+      order: 30,
+      label: 'forkHere',
+      icon: 'git-branch',
+      available: (target: MessageFooterTarget) => forkPoint(target) !== undefined,
+      async run(owner: MessageFooterContext) {
+        const source = forkPoint(owner.target);
+        if (!source) return;
+        const visit = ctx.miniSessions.current.signal;
+        const fork = await ctx.miniSessions.acquire(owner.sessionId, owner.signal).fork(source);
+        await ctx.miniSessions.refresh(fork.id);
+        if (!visit.aborted && !owner.signal.aborted) ctx.miniSelection.selectConversation(fork.id);
       },
-      function ForkMessage({ target, sessionId, leafId, signal, run, report, t }) {
-        const [pending, setPending] = useState(false);
-        if (forkPoint(target) === undefined) return null;
-        return (
-          <Tooltip label={t('forkHere')} side="bottom" disabled={pending}>
-            <Button
-              size="sm"
-              data-message-action="session-helper:fork"
-              label={t('forkHere')}
-              title=""
-              icon="git-branch"
-              disabled={pending}
-              onClick={async () => {
-                setPending(true);
-                try {
-                  await run({ target, sessionId, leafId, signal });
-                } catch (error) {
-                  if (!signal.aborted) report(error);
-                } finally {
-                  if (!signal.aborted) setPending(false);
-                }
-              }}
-            />
-          </Tooltip>
-        );
-      },
-    ),
-  );
+    },
+  ] as const;
+  for (const { id, order, label, icon, available, run } of actions) {
+    slots.inject('conversation.message-footer', () =>
+      slots.register(
+        {
+          name: 'conversation.message-footer',
+          id,
+          order,
+          locale: 'sessionHelper',
+          inject: () => ({ report, run, available }),
+        },
+        function MessageAction({ target, sessionId, leafId, signal, run, available, report, t }) {
+          const [pending, setPending] = useState(false);
+          if (!available(target)) return null;
+          return (
+            <Tooltip label={t(label)} side="bottom" disabled={pending}>
+              <Button
+                size="sm"
+                data-message-action={id}
+                label={t(label)}
+                title=""
+                icon={icon}
+                disabled={pending}
+                onClick={async () => {
+                  setPending(true);
+                  try {
+                    await run({ target, sessionId, leafId, signal });
+                  } catch (error) {
+                    if (!signal.aborted) report(error);
+                  } finally {
+                    if (!signal.aborted) setPending(false);
+                  }
+                }}
+              />
+            </Tooltip>
+          );
+        },
+      ),
+    );
+  }
 }
 
 function forkPoint(target: MessageFooterTarget) {

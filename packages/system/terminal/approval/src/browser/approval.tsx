@@ -1,6 +1,5 @@
 import { approvalRemote } from '../index.ts';
 import type { Context } from '@mini-harness/cordis';
-import type {} from '@mini-harness/conversation/client';
 import { useState } from 'react';
 import { Button, Menu } from '@mini-harness/ui-primitives';
 import { registerApprovals } from './approval-panel.tsx';

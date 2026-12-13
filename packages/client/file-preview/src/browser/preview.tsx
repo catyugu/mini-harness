@@ -10,7 +10,7 @@ import { Button, FileTypeIcon, Modal, PathLabel, MarkdownText, CodeBlock } from 
 import type { Context } from '@mini-harness/cordis';
 import { codeExtensions, extension } from '@mini-harness/workspaces';
 import type { PreviewResource, PreviewTarget } from '@mini-harness/file-preview';
-import type {} from '@mini-harness/files';
+import type { FileTreePort } from '@mini-harness/files';
 import { imageMime, mediaType, previewRemote, type PreviewContent } from '@mini-harness/file-preview';
 import { blobUrl, copyFileText, downloadFile, fetchContent, nameOf } from './content.ts';
 import { bindMarkdownNavigation, workspaceLinkPath } from '@mini-harness/workspaces/navigation';
@@ -37,7 +37,9 @@ function previewInjection(
     copyFile: (resource: PreviewResource, signal: AbortSignal) =>
       copyFileText(ctx.miniSessions, workspace(), resource, signal),
     browse: (resource: PreviewResource, path: string, signal: AbortSignal) => {
-      if (resource.kind === 'workspace' && !signal.aborted) ctx.get('miniFileTree')?.open(path, resource);
+      if (resource.kind !== 'workspace' || signal.aborted) return;
+      const files: FileTreePort | undefined = ctx.get('miniFileTree');
+      files?.open(path, resource);
     },
     openRelative: (resource: PreviewResource, path: string, signal: AbortSignal) => {
       if (resource.kind === 'workspace' && !signal.aborted)
@@ -486,7 +488,7 @@ export function setup(ctx: Context) {
     if (lifetime.aborted) return;
     if (resource.kind === 'workspace') {
       if (resource.path.endsWith('/')) {
-        const files = ctx.get('miniFileTree');
+        const files: FileTreePort | undefined = ctx.get('miniFileTree');
         if (files) {
           files.open(resource.path, { workspaceId: resource.workspaceId });
           return;
