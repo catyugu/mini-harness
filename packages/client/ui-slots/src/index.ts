@@ -218,11 +218,7 @@ type SlotContributions<N extends SlotName> = Observable<
 >;
 
 export interface SlotPort {
-  declare<N extends SlotName>(
-    name: N,
-    kind: SlotMap[N]['kind'],
-    scope: ScopeOf<N>,
-  ): SlotContributions<N>;
+  declare<N extends SlotName>(name: N, kind: SlotMap[N]['kind'], scope: ScopeOf<N>): SlotContributions<N>;
   inject<N extends SlotName>(name: N, callback: () => (() => void) | Iterable<() => void>): () => void;
   outlet<N extends SlotName>(name: N): SlotContributions<N>;
   register<

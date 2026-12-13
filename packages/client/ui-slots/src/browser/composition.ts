@@ -1,10 +1,5 @@
 import { createContext, createElement, useContext, useLayoutEffect, useMemo, useState } from 'react';
-import type {
-  LocaleFace,
-  PropsRenderSlots,
-  PropsRenderFactorySlots,
-  SessionAreaProps,
-} from '../index.ts';
+import type { LocaleFace, PropsRenderSlots, PropsRenderFactorySlots, SessionAreaProps } from '../index.ts';
 import type { SlotView } from './composition-types.ts';
 
 export const SessionScope = createContext<string | undefined>(undefined);
