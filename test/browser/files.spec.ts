@@ -67,19 +67,21 @@ test('workspace previews follow relative links and restore canonical tabs', asyn
   await guideEntry.click();
   const guide = panel.getByRole('tab', { name: 'guide.md', exact: true });
   await expect(guide.locator('img[data-file-type-icon]')).toHaveAttribute('src', /\/markdown\.svg$/);
-  await expect.poll(() =>
-    guide.evaluate((tab) => {
-      const icon = tab.querySelector('img')!.getBoundingClientRect();
-      const text = document.createTreeWalker(tab, NodeFilter.SHOW_TEXT).nextNode()!;
-      const range = document.createRange();
-      range.selectNodeContents(text);
-      const label = range.getBoundingClientRect();
-      return {
-        aligned: Math.abs(icon.top + icon.height / 2 - label.top - label.height / 2) <= 2.5,
-        spaced: label.left - icon.right >= 3,
-      };
-    }),
-  ).toEqual({ aligned: true, spaced: true });
+  await expect
+    .poll(() =>
+      guide.evaluate((tab) => {
+        const icon = tab.querySelector('img')!.getBoundingClientRect();
+        const text = document.createTreeWalker(tab, NodeFilter.SHOW_TEXT).nextNode()!;
+        const range = document.createRange();
+        range.selectNodeContents(text);
+        const label = range.getBoundingClientRect();
+        return {
+          aligned: Math.abs(icon.top + icon.height / 2 - label.top - label.height / 2) <= 2.5,
+          spaced: label.left - icon.right >= 3,
+        };
+      }),
+    )
+    .toEqual({ aligned: true, spaced: true });
   const preview = panel.getByRole('tabpanel', { name: 'guide.md' });
   await expect(preview.getByRole('heading', { name: 'Guide' })).toBeVisible();
   await expect(preview.locator('[data-path-label]')).toHaveAttribute('title', 'docs/guide.md');
