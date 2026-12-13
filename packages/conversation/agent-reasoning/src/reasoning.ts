@@ -4,7 +4,7 @@ import type { RecordPublisher } from '@mini-harness/sessions/display-record';
 
 const owner = { pluginId: 'agent-reasoning', instanceId: 'agent-reasoning' };
 const kind = 'reasoning';
-const title = 'Reasoning';
+const title = 'Thinking';
 
 /** Associate live reasoning with its single durable assistant message. */
 export function reasoningRecords() {

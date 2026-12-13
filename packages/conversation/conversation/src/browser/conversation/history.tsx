@@ -2,7 +2,7 @@ import css from '../style.module.css';
 import { Fragment, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Context } from '@mini-harness/cordis';
 import type { ViewMessage } from '../../shared/message.ts';
-import type { LiveRecord, RunTermination, InputMessage } from '../../shared/stream.ts';
+import { isRunning, type LiveRecord, type RunTermination, type InputMessage } from '../../shared/stream.ts';
 import { bindMarkdownNavigation, workspaceLinkPath } from '@mini-harness/workspaces/navigation';
 import type { PreviewResource } from '@mini-harness/file-preview';
 import {
@@ -25,7 +25,7 @@ import { FileAttachment } from './attachment-view.tsx';
 import { references } from './file-references.ts';
 import { notificationLabel } from './notification.ts';
 import { terminalResult } from '../session-data/receipts.ts';
-import { createTimeline, type TurnPart } from './timeline.ts';
+import { createTimeline, finalAnswerText, type TurnPart } from './timeline.ts';
 
 interface Visit {
   workspaceId: string | undefined;
@@ -524,7 +524,10 @@ export function registerHistory(ctx: Context) {
               );
             return <LiveMarkdown key="partial" useSession={useSession} labels={labels} />;
           };
-          return rows.map((row) => {
+          const activeBoundary = isRunning(run)
+            ? rows.findLastIndex((row) => row.type === 'message')
+            : -1;
+          return rows.map((row, index) => {
             let key = row.type + ':' + row.id;
             if (row.type === 'input') key = 'user:' + row.id;
             else if (row.type === 'message' && row.messageId) key = 'user:' + row.messageId;
@@ -574,7 +577,7 @@ export function registerHistory(ctx: Context) {
                       </DisclosureRow>
                     )}
                     {reply.map(part)}
-                    {messages && (
+                    {messages && !(isRunning(run) && row.runId === run?.id && index > activeBoundary) && (
                       <Footer
                         renderSlot={renderSlot}
                         t={t}
@@ -582,9 +585,7 @@ export function registerHistory(ctx: Context) {
                         target={{
                           type: 'assistant-turn',
                           messages,
-                          rawText: [...execution, ...reply]
-                            .flatMap((part) => (part.type === 'text' ? [part.text] : []))
-                            .join('\n\n'),
+                          rawText: finalAnswerText(messages),
                         }}
                       />
                     )}

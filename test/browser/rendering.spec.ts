@@ -280,11 +280,12 @@ Below display math`,
   const reasonHeader = reasoning.locator('[data-disclosure-row]');
   try {
     await expect(execution.locator('[data-execution-parts] > *')).toHaveText([
-      /Reasoning/,
+      /Thinking/,
       'Checking the workspace (intermediate file).',
       'Tool progress record',
       /ls/,
     ]);
+    await expect(history.locator('[data-message-row=assistant] [role=group]')).toHaveCount(0);
     const intermediateLink = execution.getByRole('link', { name: 'intermediate file' });
     await expect(executionHeader).toHaveText('Execution details');
     await expect(intermediateLink).toBeVisible();
@@ -385,7 +386,7 @@ Below display math`,
   await expect(tasks.last()).toBeDisabled();
   await expect(page.locator('[data-message-role] input')).toHaveCount(2);
   await expect(listCard.locator('[data-disclosure-header]').first()).toContainText('Done');
-  await expect(reasonHeader).toHaveText('Reasoning');
+  await expect(reasonHeader).toHaveText('Thinking');
   await expect(reasoning.locator('p')).toBeHidden();
   await reasonHeader.click();
   await expect(reasoning.locator('p')).toHaveText('Inspect the workspace first.');

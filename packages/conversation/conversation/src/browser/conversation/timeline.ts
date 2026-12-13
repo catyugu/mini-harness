@@ -18,6 +18,13 @@ export function hasContent(entry: RunHistoryEntry | InputMessage) {
 
 export type TurnPart = { type: 'text'; id: string; text: string } | { type: 'partial' } | LiveRecord;
 type AssistantMessage = Extract<ViewMessage, { role: 'assistant' }>;
+/** Delivery is determined by committed messages, not record placement. */
+export function finalAnswerText(messages: readonly AssistantMessage[]) {
+  const last = messages.at(-1);
+  if (!last || last.content.some((part) => part.type === 'toolCall')) return '';
+  return last.content.flatMap((part) => part.type === 'text' && part.text ? [part.text] : []).join('\n\n');
+}
+
 interface Turn {
   type: 'turn';
   id: string;
@@ -129,6 +136,10 @@ export function createTimeline(
             else current.reply.push({ type: 'text', id: entry.id + ':' + index, text: block.text });
             adjacent = true;
           } else adjacent = false;
+        }
+        if (entry.content.some((part) => part.type === 'toolCall')) {
+          current.execution.push(...current.reply);
+          current.reply = [];
         }
       }
     }
