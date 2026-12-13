@@ -249,21 +249,32 @@ test('cyclic services stay waiting without activating either plugin', async (t) 
   }
 });
 
-test('disabled optional builtins cannot block boot or reload because their config is malformed', async (t) => {
+test('disabled malformed and failed optional plugins do not block the Profile and can be changed independently', async (t) => {
   const mock = await createMockProvider();
   const { root, paths } = createFixturePaths(mock.url);
-  const runtime = new MiniHarnessRuntime(paths);
   t.after(async () => {
-    await runtime.stop();
+    await restored.stop();
     await mock.close();
     rmSync(root, { recursive: true, force: true });
   });
+  const folder = join(paths.plugins, 'fails-to-start');
+  mkdirSync(folder);
+  writeFileSync(join(folder, 'plugin.js'), "export default () => { throw new Error('Startup failed'); };");
+  writeClientFixture(folder, 'export default () => {};');
+  installClientFixture(paths, 'fails-to-start');
   writeJson(join(paths.home, 'profiles', 'web', 'cordis.patch.yml'), [
     ...parse(readFileSync(join(paths.home, 'profiles', 'web', 'cordis.patch.yml'), 'utf8')),
     { id: 'subagents', disabled: true, config: { maxDepth: 100 } },
+    {
+      insert: [
+        {
+          id: 'fails-to-start',
+          name: 'fails-to-start',
+        },
+      ],
+    },
   ]);
   const restored = new MiniHarnessRuntime(paths);
-  t.after(() => restored.stop());
   await restored.start();
   assert.equal(restored.loader.get('subagents')?.fiber, undefined);
   await restored.configuration.update([{ id: 'subagents', config: { maxDepth: 101 } }]);
@@ -285,47 +296,18 @@ test('disabled optional builtins cannot block boot or reload because their confi
       })
       .some(({ name }) => name === 'spawn'),
   );
-});
-
-test('an optional plugin that fails at startup reports its state without blocking other capabilities', async (t) => {
-  const mock = await createMockProvider();
-  const { root, paths } = createFixturePaths(mock.url);
-  const folder = join(paths.plugins, 'fails-to-start');
-  mkdirSync(folder);
-  writeFileSync(join(folder, 'plugin.js'), "export default () => { throw new Error('Startup failed'); };");
-  writeClientFixture(folder, 'export default () => {};');
-  installClientFixture(paths, 'fails-to-start');
-  writeJson(join(paths.home, 'profiles', 'web', 'cordis.patch.yml'), [
-    ...parse(readFileSync(join(paths.home, 'profiles', 'web', 'cordis.patch.yml'), 'utf8')),
-    {
-      insert: [
-        {
-          id: 'fails-to-start',
-          name: 'fails-to-start',
-        },
-      ],
-    },
-  ]);
-  const restarted = new MiniHarnessRuntime(paths);
-  t.after(async () => {
-    await restarted.stop();
-    await mock.close();
-    rmSync(root, { recursive: true, force: true });
-  });
-  await restarted.start();
-  assert.match(String(restarted.loader.get('fails-to-start')?.error), /Startup failed/);
-  const port = await restarted.ctx.harnessWeb.listen(0);
+  assert.match(String(restored.loader.get('fails-to-start')?.error), /Startup failed/);
+  const port = await restored.ctx.harnessWeb.listen(0);
   const response = await fetch('http://127.0.0.1:' + port + '/api/bootstrap', {
-    headers: { Authorization: 'Bearer ' + restarted.ctx.harnessWeb.token },
+    headers: { Authorization: 'Bearer ' + restored.ctx.harnessWeb.token },
   });
   assert.equal(response.status, 200);
   const bootstrap: import('@mini-harness/transport/client-bootstrap').BrowserBootstrap =
     await response.json();
   assert.ok(!bootstrap.ui.some(({ id }) => id === 'fails-to-start'));
-  await restarted.configuration.update([{ id: 'theme', config: { appearance: 'dark' } }]);
-  assert.equal(restarted.settings.plugins.find(({ id }) => id === 'theme')?.config?.appearance, 'dark');
-  await restarted.configuration.update([{ id: 'fails-to-start', disabled: true }]);
-  assert.equal(restarted.loader.get('fails-to-start')?.fiber, undefined);
+  assert.equal(restored.settings.plugins.find(({ id }) => id === 'theme')?.config?.appearance, 'dark');
+  await restored.configuration.update([{ id: 'fails-to-start', disabled: true }]);
+  assert.equal(restored.loader.get('fails-to-start')?.fiber, undefined);
 });
 
 test('ordinary routes and upgrades drain on unload and can request their own removal', async (t) => {

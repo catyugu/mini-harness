@@ -217,11 +217,13 @@ test(
   },
 );
 
-test('invalid input and failed initialization never publish a child', async (t) => {
+test('child initialization distinguishes uncommitted input from uncertain catalog publication', async (t) => {
   const { app, mock, paths } = await fixture(t);
-  const ctx = app.runtime.ctx;
+  const { runtime } = app;
+  const ctx = runtime.ctx;
   const { harnessSessions: sessions, harnessSessionPersistence: storage } = ctx;
   const parent = await sessions.create();
+  seedInboxPause(sessions.log(parent.id));
   const published: string[] = [];
   const observe = (id: string) => {
     published.push(id);
@@ -257,6 +259,49 @@ test('invalid input and failed initialization never publish a child', async (t) 
   if (existsSync(folder))
     assert.ok(!readdirSync(folder, { recursive: true }).some((file) => String(file).includes(unpublishedId)));
   assert.equal(mock.requests.length, 0);
+
+  const commit = storage.commitCatalog.bind(storage);
+  const loseAcknowledgement = t.mock.method(
+    storage,
+    'commitCatalog',
+    (catalog: Parameters<typeof commit>[0]) => {
+      commit(catalog);
+      if (catalog.sessions.some(({ ownerId }) => ownerId === parent.id))
+        throw new Error('Lost publication acknowledgement');
+    },
+  );
+  try {
+    await assert.rejects(spawn(ctx, parent.id, 'Deliver committed input'), /Restart the Profile/);
+  } finally {
+    loseAcknowledgement.mock.restore();
+  }
+  assert.deepEqual(sessions.descendants([parent.id]), [parent.id]);
+  const child = expectPresent(
+    storage.loadCatalog().sessions.find(({ ownerId }) => ownerId === parent.id),
+    'published child',
+  );
+  for (let restart = 0; restart < 2; restart++) {
+    await runtime.stop();
+    await runtime.start();
+    const execution = runtime.ctx.harnessConversation;
+    await waitUntil(
+      () => execution.settlements(child.id),
+      (runs) => runs.length === 1,
+    );
+    const [run] = execution.settlements(child.id);
+    assert.ok(run);
+    assert.equal(run.state, 'completed');
+    assert.deepEqual(execution.snapshot(child.id).queue, []);
+    assert.equal(inputs(runtime.ctx, child.id).length, 1);
+    const events = await waitUntil(
+      () => notices(runtime.ctx, parent.id),
+      (items) => items.length === 1,
+    );
+    assert.equal(events[0]?.key, run.id + ':settled');
+    assert.deepEqual(execution.snapshot(parent.id).queue, []);
+  }
+  assert.equal(mock.requests.length, 1);
+
 });
 
 test('reopening a log after a failed settlement does not replay accepted input', async (t) => {
@@ -325,56 +370,6 @@ test('reopening a log after a failed settlement does not replay accepted input',
   } finally {
     fault.mock.restore();
   }
-});
-
-test('startup delivers an initial Inbox input after uncertain session publication', async (t) => {
-  const { app, mock } = await fixture(t);
-  const { runtime } = app;
-  const ctx = runtime.ctx;
-  const { harnessSessions: sessions, harnessSessionPersistence: storage } = ctx;
-  const parent = await sessions.create();
-  seedInboxPause(sessions.log(parent.id));
-  const commit = storage.commitCatalog.bind(storage);
-  const loseAcknowledgement = t.mock.method(
-    storage,
-    'commitCatalog',
-    (catalog: Parameters<typeof commit>[0]) => {
-      commit(catalog);
-      if (catalog.sessions.some(({ ownerId }) => ownerId === parent.id))
-        throw new Error('Lost publication acknowledgement');
-    },
-  );
-  try {
-    await assert.rejects(spawn(ctx, parent.id, 'Deliver committed input'), /Restart the Profile/);
-  } finally {
-    loseAcknowledgement.mock.restore();
-  }
-  assert.deepEqual(sessions.descendants([parent.id]), [parent.id]);
-  const child = expectPresent(
-    storage.loadCatalog().sessions.find(({ ownerId }) => ownerId === parent.id),
-    'published child',
-  );
-  for (let restart = 0; restart < 2; restart++) {
-    await runtime.stop();
-    await runtime.start();
-    const execution = runtime.ctx.harnessConversation;
-    await waitUntil(
-      () => execution.settlements(child.id),
-      (runs) => runs.length === 1,
-    );
-    const [run] = execution.settlements(child.id);
-    assert.ok(run);
-    assert.equal(run.state, 'completed');
-    assert.deepEqual(execution.snapshot(child.id).queue, []);
-    assert.equal(inputs(runtime.ctx, child.id).length, 1);
-    const events = await waitUntil(
-      () => notices(runtime.ctx, parent.id),
-      (items) => items.length === 1,
-    );
-    assert.equal(events[0]?.key, run.id + ':settled');
-    assert.deepEqual(execution.snapshot(parent.id).queue, []);
-  }
-  assert.equal(mock.requests.length, 1);
 });
 
 test('tool call lookup ignores other branches even for the active Run', async (t) => {
@@ -719,10 +714,18 @@ test(
     const { harnessSessions: sessions, harnessConversation: execution } = ctx;
     const parent = await sessions.create();
     seedInboxPause(sessions.log(parent.id));
+    const empty = await sessions.create({ ownerId: parent.id });
+    const grandchild = await sessions.create({ ownerId: empty.id });
     const child = await spawn(ctx, parent.id, 'Write the note');
     await entered.promise;
     const childRun = expectPresent(execution.currentRun(child.sessionId), 'running child');
     const control = agentTool(ctx, parent.id, 'subagent_control');
+    const foreign = (sessionId: string) =>
+      runTool(control, 'trajectory-foreign', { action: 'trajectory', sessionId });
+    await assert.rejects(foreign(parent.id), /Only a direct child/);
+    await assert.rejects(foreign(grandchild.id), /Only a direct child/);
+    await assert.rejects(foreign('deadbeefdeadbeef'), /Agent not found in this ownership tree/);
+    await assert.rejects(foreign(empty.id), /has no recorded steps/);
     const read = async (steps?: number) => {
       const result = finishedJson(
         await runTool(control, 'trajectory', {
@@ -779,22 +782,6 @@ test(
     assert.deepEqual(settled.steps.at(-1), { kind: 'text', text: 'Child wrote the note' });
   },
 );
-
-test('trajectory requires a direct child and refuses an unknown session', async (t) => {
-  const { app } = await fixture(t);
-  const { harnessSessions: sessions } = app.runtime.ctx;
-  const parent = await sessions.create();
-  const caller = await sessions.create({ ownerId: parent.id, title: 'Caller' });
-  const child = await sessions.create({ ownerId: caller.id, title: 'Child' });
-  const grandchild = await sessions.create({ ownerId: child.id, title: 'Grandchild' });
-  const control = agentTool(app.runtime.ctx, caller.id, 'subagent_control');
-  const read = (sessionId: string) =>
-    runTool(control, 'trajectory-foreign', { action: 'trajectory', sessionId });
-  await assert.rejects(read(parent.id), /Only a direct child/);
-  await assert.rejects(read(grandchild.id), /Only a direct child/);
-  await assert.rejects(read('deadbeefdeadbeef'), /Agent not found in this ownership tree/);
-  await assert.rejects(read(child.id), /has no recorded steps/);
-});
 
 test('agent messages wake an idle owner without stopping the sender', { timeout: 15000 }, async (t) => {
   const entered = gate();
