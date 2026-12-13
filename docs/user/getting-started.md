@@ -19,7 +19,7 @@ Configuration and conversation data live in `~/.mini-harness`, or the directory 
 | ------------------------------------- | -------------------------------------------------------------------- |
 | `mini-harness --cwd /path/to/project` | Use a working directory for unbound conversations and tools          |
 | `mini-harness --port 3838`            | Use a different Web port                                             |
-| `mini-harness --detached`             | Start independently of the current terminal                          |
+| `mini-harness --detached`             | Start Web independently of the current terminal                          |
 | `mini-harness status`                 | Show the running instance's phase, Profile, PID and openable address |
 | `mini-harness stop`                   | Stop the instance                                                    |
 | `mini-harness web --reset-token`      | Start Web with a new browser credential after stopping the instance  |

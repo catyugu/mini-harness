@@ -32,7 +32,7 @@ test('--detached starts an independent, accessible server', { timeout: 50000 }, 
   const command = (...args: string[]) => execute(process.execPath, [cli, ...args], { env, timeout: 35000 });
   mkdirSync(home, { mode: 0o700 });
   await assert.rejects(command('status'), { code: 1, stdout: 'mini-harness is not running\n' });
-  const args = ['--detached', '--cwd', cwd, '--port', String(port)];
+  const args = ['--cwd', cwd, '--detached', '--port', String(port)];
   const { stdout } = await command(...args);
   try {
     const pid = /started independently \(PID (\d+)\)/.exec(stdout)?.[1];
@@ -102,7 +102,7 @@ test('--detached starts an independent, accessible server', { timeout: 50000 }, 
   }
 });
 
-test('--detached supports an empty Profile and an unrelated plugin', { timeout: 50000 }, async (t) => {
+test('an empty Profile and an unrelated plugin require no Web runtime', { timeout: 50000 }, async (t) => {
   const root = mkdtempSync(join(tmpdir(), 'mini-harness-process-'));
   const home = join(root, 'home');
   const profile = join(home, 'profiles', 'independent');
@@ -110,7 +110,7 @@ test('--detached supports an empty Profile and an unrelated plugin', { timeout: 
   mkdirSync(profile, { recursive: true, mode: 0o700 });
   writeFileSync(
     join(profile, 'package.json'),
-    JSON.stringify({ miniHarness: { profile: { bundles: [], detached: true } } }),
+    JSON.stringify({ miniHarness: { profile: { bundles: [] } } }),
   );
   writeFileSync(join(profile, 'cordis.patch.yml'), '[]\n');
   const command = (...args: string[]) =>
@@ -122,15 +122,21 @@ test('--detached supports an empty Profile and an unrelated plugin', { timeout: 
     await command('stop');
     rmSync(root, { recursive: true, force: true });
   });
-  const { stdout } = await command('independent', '--detached', '--cwd', root);
-  const pid = /started independently \(PID (\d+)\)/.exec(stdout)?.[1];
-  assert.ok(pid);
-  assert.doesNotMatch(stdout, /https?:/);
-  assert.match((await command('status')).stdout, new RegExp(`Profile independent, PID ${pid}`));
-  assert.equal(existsSync(join(home, 'server.json')), false);
+  const running = command('independent', '--cwd', root);
+  const status = await Promise.race([
+    running.then(() => {
+      throw new Error('Empty Profile exited before Stop');
+    }),
+    waitUntil(
+      () => command('status').then(({ stdout }) => stdout, () => ''),
+      (stdout) => stdout.includes('is running (Profile independent, PID '),
+    ),
+  ]);
+  assert.doesNotMatch(status, /https?:/);
   assert.equal(existsSync(join(home, 'instance-credential.json')), false);
   assert.equal(existsSync(join(home, 'sessions')), false);
   assert.match((await command('stop')).stdout, /stopped/);
+  await running;
 
   writeFileSync(
     join(profile, 'entry.mjs'),
@@ -141,21 +147,21 @@ export function apply(ctx) {
   }
   const args = ctx.harnessLaunch.args;
   if (!Object.isFrozen(args)) throw new Error('Invocation arguments must be immutable');
-  ctx.on('harness/status', () => JSON.stringify(args));
+  ctx.on('harness/open', () => {
+    console.log(JSON.stringify(args));
+    ctx.harnessLaunch.shutdown();
+  });
 }`,
   );
   writeFileSync(
     join(profile, 'cordis.patch.yml'),
     JSON.stringify([{ insert: [{ id: 'entry', name: './entry.mjs', required: true }] }]),
   );
-  const appArgs = ['--custom', '--version', '--cwd', 'status', '--detached', '--', '--help'];
-  await command('independent', '--detached', ...appArgs);
-  assert.ok((await command('status')).stdout.endsWith(JSON.stringify(appArgs) + '\n'));
+  const appArgs = ['--detached', '--version', '--cwd', 'status', '--', '--help'];
+  assert.equal((await command('independent', ...appArgs)).stdout, JSON.stringify(appArgs) + '\n');
   assert.equal(existsSync(join(home, 'server.json')), false);
   assert.equal(existsSync(join(home, 'instance-credential.json')), false);
   assert.equal(existsSync(join(home, 'sessions')), false);
-  await command('stop');
-
   writeFileSync(
     join(profile, 'entry.mjs'),
     "export const inject = ['missingService']; export function apply() {}",
@@ -164,7 +170,7 @@ export function apply(ctx) {
     join(profile, 'cordis.patch.yml'),
     JSON.stringify([{ insert: [{ id: 'entry', name: './entry.mjs', required: true }] }]),
   );
-  await assert.rejects(command('independent', '--detached'), /Required plugin entry is inactive/);
+  await assert.rejects(command('independent'), /Required plugin entry is inactive/);
   await assert.rejects(command('status'), { code: 1 });
 });
 

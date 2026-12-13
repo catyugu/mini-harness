@@ -478,7 +478,7 @@ async function checkPackage() {
       ]),
     );
     const port = await availablePort();
-    const launch = await cli('--detached', '--cwd', paths.cwd, '--port', String(port));
+    const launch = await cli('--cwd', paths.cwd, '--detached', '--port', String(port));
     assert.match(launch.stdout, /started independently/);
     started = true;
     const origin = 'http://127.0.0.1:' + port;

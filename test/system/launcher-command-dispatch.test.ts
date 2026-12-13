@@ -44,7 +44,7 @@ test('launcher dispatches a command before it consults the instance lock', { tim
 
   const port = await unusedPort();
   assert.match(
-    await run('--detached', '--cwd', cwd, '--port', String(port)),
+    await run('--cwd', cwd, '--detached', '--port', String(port)),
     /started independently \(PID \d+\)/,
   );
 
@@ -70,9 +70,12 @@ test('launcher dispatches a command before it consults the instance lock', { tim
   assert.match(await run('web', 'stop'), /^mini-harness stopped\n$/);
   await assert.rejects(run('status'), { code: 1 });
 
+  assert.doesNotMatch(await run('--help'), /--detached/);
+  assert.match(await run('web', '--help'), /--detached/);
   assert.match(await run('web', '--help'), /--port <number>/);
   assert.match(await run('headless', '--help'), /--prompt <text>/);
   await assert.rejects(run('headless', '--port', '3838'), /Unknown option/);
+  await assert.rejects(run('headless', '--detached'), /Unknown option/);
   await assert.rejects(run('web', '--port', 'invalid'), /Invalid port/);
   await assert.rejects(run('status'), { code: 1 });
 });

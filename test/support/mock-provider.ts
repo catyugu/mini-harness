@@ -272,7 +272,6 @@ export function createFixturePaths(mockUrl: string) {
             '@catyugu/mini-harness/profiles/base.patch.yml',
             '@catyugu/mini-harness/profiles/' + name + '.patch.yml',
           ],
-          detached: name === 'web',
         },
       },
     });
