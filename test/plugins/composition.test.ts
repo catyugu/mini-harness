@@ -11,6 +11,7 @@ import { writePlugin } from '../support/plugin-fixture.ts';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { fixture } from '../support/api-fixture.ts';
+import { readProviderConfiguration } from '../support/mock-provider.ts';
 
 const providerFixture = new URL('../support/scoped-providers.js', import.meta.url).href;
 
@@ -863,4 +864,59 @@ export function apply(ctx) {
   assert.ok(tools().some(({ name }) => name === 'workspace_contribution'));
   await sendRun(ctx, child.id, 'Continue after reactivation');
   assert.match(JSON.stringify(mock.requests.at(-1)?.messages), /Workspace contribution/);
+});
+
+test('scoped Pi collections override only explicit provider identities and retain shared credentials', async (t) => {
+  const { app, paths } = await fixture(t);
+  const ctx = app.runtime.ctx;
+  const workspace = ctx.harnessWorkspaces.defaultId!;
+  const parent = await ctx.harnessSessions.create({ workspaceId: workspace });
+  const child = await ctx.harnessSessions.create({ ownerId: parent.id });
+  const sibling = await ctx.harnessSessions.create({ workspaceId: workspace });
+  const { id, ...connection } = readProviderConfiguration(paths.home);
+  const choice = { provider: id, id: connection.models[0]!.id };
+  const pi = (entry: string, name: string) => ({
+    id: entry,
+    name: '@catyugu/mini-harness/models/pi',
+    config: {
+      providers: {
+        [id]: { ...connection, models: [{ ...connection.models[0]!, name }] },
+      },
+    },
+  });
+  const workspaceKey = 'workspace:' + workspace;
+  const parentKey = 'session:' + parent.id;
+  const childKey = 'session:' + child.id;
+  await app.runtime.configuration.update([
+    scopeComposition({
+      [workspaceKey]: { config: [pi('workspace-pi', 'Workspace')] },
+      [parentKey]: { config: [pi('parent-pi', 'Ancestor')] },
+      [childKey]: { config: [pi('child-pi', 'Child')] },
+    }),
+  ]);
+  const modelName = async (session: string) =>
+    (await ctx.harnessProfileScopes.resolve(`session:${session}`)).harnessModels.resolve(choice)?.capabilities.name;
+  assert.equal(ctx.harnessModels.resolve(choice)?.capabilities.name, connection.models[0]!.name);
+  assert.equal(await modelName(parent.id), 'Ancestor');
+  assert.equal(await modelName(child.id), 'Child');
+  assert.equal(await modelName(sibling.id), 'Workspace');
+  const parentScope = await ctx.harnessProfileScopes.resolve(`session:${parent.id}`);
+  assert.equal(
+    parentScope.harnessModels.list().filter(({ provider }) => provider === 'openai').length,
+    ctx.harnessModels.list().filter(({ provider }) => provider === 'openai').length,
+  );
+  const admin = ctx.harnessProviderAdministration;
+  const provider = expectPresent(admin.providers().find((provider) => provider.id === id), id);
+  await admin.saveProvider({ id, version: provider.version, key: 'scoped-shared-key' });
+  await admin.removeProvider({ id, version: provider.version });
+  assert.equal(ctx.harnessModels.resolve(choice), undefined);
+  assert.equal(await modelName(parent.id), 'Ancestor');
+  assert.equal(ctx.harnessCredentials.read('llm-pi-ai/' + id)?.kind, 'api-key');
+  await app.runtime.configuration.update([
+    scopeComposition({
+      [workspaceKey]: { config: [pi('workspace-pi', 'Workspace')] },
+      [parentKey]: { config: [pi('parent-pi', 'Ancestor')] },
+    }),
+  ]);
+  assert.equal(await modelName(child.id), 'Ancestor');
 });

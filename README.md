@@ -13,7 +13,7 @@ npm install -g @catyugu/mini-harness@alpha
 mini-harness --detached
 ```
 
-Configure a provider in Settings → Model, register a workspace and start a conversation. Each provider is an independently managed plugin Entry. Settings → General offers English and Chinese; the language preference is shared through the Harness Home patch. The detached command prints the local URL. See the [user guide](docs/user/getting-started.md) for installation, process controls, tools, skills, permissions and conversation management.
+Configure a provider in Settings → Model, register a workspace and start a conversation. One Pi plugin supplies native providers and custom connections, each managed independently in Model settings. Settings → General offers English and Chinese; the language preference is shared through the Harness Home patch. The detached command prints the local URL. See the [user guide](docs/user/getting-started.md) for installation, process controls, tools, skills, permissions and conversation management.
 
 **Security:** mini-harness runs locally without a sandbox. Shell commands and trusted plugins have the operating-system permissions of your account. Review the [security model](SECURITY.md) before using it with sensitive files or credentials.
 

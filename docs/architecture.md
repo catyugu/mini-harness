@@ -103,7 +103,7 @@ Sessions drives deterministic domain projections from its branch-aware log/index
 | Child creation, cooperation, concurrency and initial Run notices             | Subagents                     |
 | Context preparation policy, token meter and derived usage statistics         | Context Management            |
 | Tool registrations and invocation contract                                   | Tools                         |
-| Provider configuration and model contribution for one Entry                  | That Provider Entry           |
+| Pi provider configuration and independent contribution generations          | Pi plugin instance            |
 | Provider credentials                                                         | Credential document           |
 | Native provider templates and protocol execution                             | Pi adapter                    |
 | Recent application model                                                     | Model preference              |
@@ -124,7 +124,7 @@ Sessions drives deterministic domain projections from its branch-aware log/index
 
 The owner exposes the authoritative contract; a derived view, historical record or transport projection is not another mutable owner. Client Selection holds IDs. Client Sessions owns the shared current-visit binding and per-session mutation locks. `miniSessions.acquire(id, consumerSignal)` retains an identity-stable Session Model; several views can observe different Sessions at the same time. Each initiated command also retains its model until settlement. Synchronization ends after the final view and command release, without cancelling server execution. Plugin-private data stays in its own identity-keyed provider. Renderer acquires view bindings after commit and subscribes to selected snapshots; its cleanup releases references and drains owned work.
 
-Each model provider is also a separate Loader Entry. The model runtime owns scoped selection, and a request binding captures a fixed provider generation. Configuration replacement or removal cancels that generation's owned work. Management holds Entry references and never creates a second routing catalog.
+The Pi plugin owns its native provider collection and sparse connection overrides. The model runtime owns scoped selection, and a request binding captures a fixed provider generation. Changing or removing a connection withdraws only that generation. External plugins register contributions independently; management never creates a second routing catalog.
 
 Every public configuration editor distinguishes current value, inherited value, authored override, version and editability. The Profile transaction owns validation, Loader reconciliation and atomic persistence. Locale preference uses the same editor with the Harness Home patch target; dictionaries and metadata change language live without remounting drafts.
 

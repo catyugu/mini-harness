@@ -59,7 +59,7 @@ A service needs either domain ownership or a real replacement/composition bounda
 
 Libraries contain domain-neutral mechanisms; Features own business semantics. Host code does not import Client implementations. A shared endpoint descriptor owns both wire schemas, and a shared Config schema owns public/editable fields. Consumers derive types from those declarations instead of adding unchecked generic readers or duplicate DTOs.
 
-Independent provider identities belong to independent Loader Entries. A provider's native template is read-only input to that Entry; scoped routing stays in the existing model registry. Client Sessions likewise have stable per-ID models with reference-owned synchronization. UI selection must not own their data or mutation locks.
+Independent model plugins register through the existing model registry. One integration may own a provider collection supplied by its upstream library; its individual connections have independent contribution lifetimes without synthetic Loader Entries. Scoped routing stays in the existing model registry. Client Sessions likewise have stable per-ID models with reference-owned synchronization. UI selection must not own their data or mutation locks.
 
 Locale follows the same composition: a typed namespace belongs to its Feature, static metadata remains `LocalizedText`, and the preferred language is a versioned Home Config field. Keep common mechanics in Renderer and Locale, not in per-Feature forwarding hooks.
 

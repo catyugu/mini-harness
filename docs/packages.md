@@ -81,4 +81,4 @@ The Library/Feature rules in [Architecture](architecture.md#library-and-feature-
 
 ## 包边界说明
 
-源码中的工作区包按职责组织，发布时仍组合为单个 npm 包。库提供通用机制，功能包负责业务状态和行为。Host 与 Client 通过共享 endpoint 和 Config schema 通信，Host 不加载浏览器实现。会话模型、提供方条目与配置持久化各有单一拥有者，不增加只转发默认值、缓存副本或订阅的中间服务。
+源码中的工作区包按职责组织，发布时仍组合为单个 npm 包。库提供通用机制，功能包负责业务状态和行为。Host 与 Client 通过共享 endpoint 和 Config schema 通信，Host 不加载浏览器实现。会话模型、提供方连接与配置持久化各有单一拥有者，不增加只转发默认值、缓存副本或订阅的中间服务。
