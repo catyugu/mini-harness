@@ -20,7 +20,7 @@ import type { Attachment } from '@catyugu/mini-harness/input';
 const attachments: Attachment[] = [{ name: 'note.txt', mimeType: 'text/plain', data: 'aGVsbG8=' }];
 ```
 
-Pass this array with the message to the [Conversation API](../conversation/README.md). Conversation prepares the input and stores the originals through Sessions. [Client Conversation](../../client/conversation/README.md) owns draft attachments, the file chooser and the `/file` command. The composer and server preparation share attachment limits.
+Pass this array with the message to the [Conversation](../conversation/README.md). Conversation prepares the input and stores the originals through Sessions. [Conversation client](../conversation/README.md) owns draft attachments, the file chooser and the `/file` command. The composer and server preparation share attachment limits.
 
 ## Preparation behavior
 

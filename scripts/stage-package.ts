@@ -40,11 +40,13 @@ function publish(specifier: string, directory: string, target: string) {
     return;
   }
   const types = './types/' + path.replace(/\.js$/, '.d.ts');
-  const url = browser.imports.get(name + specifier.slice(1));
+  const address = name + specifier.slice(1);
+  const url = browser.imports.get(address);
+  const frontend = browser.frontendExports.get(address);
   exports[specifier] = {
     types,
     ...(url === undefined ? {} : { browser: './' + url }),
-    default: output,
+    default: frontend === undefined ? output : './' + frontend,
   };
 }
 

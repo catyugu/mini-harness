@@ -1,6 +1,6 @@
 # Add a model provider
 
-A provider pairs model discovery with a streaming adapter. The complete [local echo example](../examples/model-provider/plugin.ts) uses public SDK imports and runs without a network service or credentials. It demonstrates registration and native events; it does not perform inference or call tools.
+A provider pairs model discovery with a streaming adapter. The complete [local echo example](../examples/model-provider/plugin.ts) uses ordinary package imports and runs without a network service or credentials. It demonstrates registration and native events; it does not perform inference or call tools.
 
 ## 1. Define discovery and capabilities
 

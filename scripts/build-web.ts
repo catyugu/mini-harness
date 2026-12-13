@@ -51,21 +51,16 @@ export async function buildWeb(workspace: ReturnType<typeof workspacePackages>, 
       replacement: resolve(workspaceExport(workspace, '@mini-harness/cordis-loader').target),
     },
   ];
-  const specifiers = new Map<string, string>();
   const inputs: Record<string, string> = {};
-  for (const specifier of libraries) {
+  const address = (specifier: string) => {
     const { owner, target } = workspaceExport(workspace, specifier);
     const key = '.' + specifier.slice(owner.length);
-    const address = packageName + installedAddress(owner, key).slice(1);
-    specifiers.set(specifier, address);
-    inputs[address] = resolve(target);
-  }
-  for (const specifier of frontends) {
-    const { owner, target } = workspaceExport(workspace, specifier);
-    const key = '.' + specifier.slice(owner.length);
-    const address = packageName + installedAddress(owner, key).slice(1);
-    inputs[address] = resolve(target);
-  }
+    const installed = packageName + installedAddress(owner, key).slice(1);
+    inputs[installed] = resolve(target);
+    return [specifier, installed] as const;
+  };
+  const specifiers = new Map(libraries.map(address));
+  const features = new Map(frontends.map(address));
   for (const [name, file] of Object.entries(runtime)) inputs[name] = resolve(shell, 'src/react', file);
 
   const licenses: Plugin = {
@@ -74,6 +69,7 @@ export async function buildWeb(workspace: ReturnType<typeof workspacePackages>, 
       copyLicenses(this.getModuleIds());
     },
   };
+  const primitives = resolve(workspace.get('@mini-harness/ui-primitives')!.directory).replaceAll('\\', '/');
   await build(
     mergeConfig(browserLibrary(inputs, []), {
       configFile: false,
@@ -92,7 +88,17 @@ export async function buildWeb(workspace: ReturnType<typeof workspacePackages>, 
           },
         },
       ],
-      build: { outDir: resolve('dist', root) },
+      build: {
+        outDir: resolve('dist', root),
+        rollupOptions: {
+          output: {
+            onlyExplicitManualChunks: true,
+            manualChunks(id: string) {
+              if (id.replaceAll('\\', '/').startsWith(primitives + '/')) return 'ui-primitives';
+            },
+          },
+        },
+      },
     }),
   );
   const manifest: Manifest = JSON.parse(readFileSync(join('dist', root, 'manifest.json'), 'utf8'));
@@ -101,12 +107,13 @@ export async function buildWeb(workspace: ReturnType<typeof workspacePackages>, 
       .filter(({ isEntry }) => isEntry)
       .map((entry) => [entry.name, entry]),
   );
-  const imports = new Map<string, string>();
-  for (const name of [...specifiers.values(), ...Object.keys(runtime)]) {
+  const resource = (name: string) => {
     const entry = entries.get(name);
     if (!entry) throw new Error('Missing browser entry: ' + name);
-    imports.set(name, posix.join(root, entry.file));
-  }
+    return [name, posix.join(root, entry.file)] as const;
+  };
+  const imports = new Map([...specifiers.values(), ...Object.keys(runtime)].map(resource));
+  const frontendExports = new Map([...features.values()].map(resource));
 
   const publicRoot = 'apps/web/shell';
   await build({
@@ -131,5 +138,6 @@ export async function buildWeb(workspace: ReturnType<typeof workspacePackages>, 
     manifest: posix.join(root, 'manifest.json'),
     shell: posix.join(publicRoot, 'index.html'),
     imports,
+    frontendExports,
   };
 }

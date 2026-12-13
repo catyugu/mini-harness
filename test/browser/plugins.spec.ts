@@ -368,11 +368,11 @@ export function apply(ctx) {
           {
             configFile: false,
             root,
-            build: { outDir: join(paths.plugins, 'browser-panel', 'browser'), emptyOutDir: true },
+            build: { outDir: join(paths.plugins, 'browser-panel', 'web-output'), emptyOutDir: true },
           },
         ),
       );
-      installClientFixture(paths, 'browser-panel');
+      installClientFixture(paths, 'browser-panel', 'plugin.js', [], 'web-output');
       addWebProfileEntries(paths, [
         { insert: [{ id: 'replace-new', name: 'replace-new' }] },
         {

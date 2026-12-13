@@ -26,9 +26,9 @@ test('configured scopes share application resource owners', async (t) => {
   const address = `session:${session.id}` as const;
 
   for (const [name, service] of [
-    ['pi-adapter', 'harnessPiModels'],
-    ['sessions', 'harnessSessions'],
-    ['workspaces', 'harnessWorkspaces'],
+    ['@catyugu/mini-harness/models/pi-adapter', 'harnessPiModels'],
+    ['@catyugu/mini-harness/sessions/setup', 'harnessSessions'],
+    ['@catyugu/mini-harness/workspaces/setup', 'harnessWorkspaces'],
   ] as const) {
     const slot = expectPresent(root[Context.isolate][service], service + ' application slot');
     const owner = expectPresent(root.reflect.store[slot], service + ' application owner').uid;
@@ -37,7 +37,7 @@ test('configured scopes share application resource owners', async (t) => {
         scopeComposition({
           [address]: {
             isolate: { [service]: true },
-            config: [{ id: 'duplicate', name: '@catyugu/mini-harness/plugins/' + name, disabled: false }],
+            config: [{ id: 'duplicate', name, disabled: false }],
           },
         }),
       ]),

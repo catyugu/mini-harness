@@ -38,14 +38,16 @@ await access(npmPath);
 const npm = (args: string[], options = {}) =>
   execFile(process.execPath, [npmPath, ...args], { timeout: 120000, ...options });
 
-async function bundleClient(directory: string, entryPoints: string[]) {
+async function bundleClient(directory: string, entryPoints: string[], outDir = 'browser') {
   const entries = Object.fromEntries(entryPoints.map((file) => [file.replace(/\.tsx$/, ''), './' + file]));
   const config =
     'import { browserLibrary } from "@catyugu/mini-harness/build";\n' +
     'const config = browserLibrary(' +
     JSON.stringify(entries) +
     ', (id) => !id.startsWith(".") && !id.startsWith("/") && !/^[A-Za-z]:/.test(id));\n' +
-    'export default { ...config, build: { ...config.build, outDir: "browser" } };\n';
+    'export default { ...config, build: { ...config.build, outDir: ' +
+    JSON.stringify(outDir) +
+    ' } };\n';
   await writeFile(join(directory, 'vite.config.mjs'), config);
   await execFile(process.execPath, [resolve('node_modules/vite/bin/vite.js'), 'build'], { cwd: directory });
 }
@@ -399,7 +401,9 @@ async function checkPackage() {
       let exports: string | Record<string, string> = './plugin.js';
       if (id === 'model-provider') exports = { '.': './plugin.js', './transport': './transport.js' };
       else if (id === 'workbench') exports = { '.': './plugin.js', './client': './browser/manifest.json' };
-      else if (id === 'browser-panel' || id === 'conversation-policy')
+      else if (id === 'browser-panel')
+        exports = { '.': './plugin.js', './client': './web-output/manifest.json' };
+      else if (id === 'conversation-policy')
         exports = { '.': './plugin.js', './client': './browser/manifest.json' };
       await writeFile(
         join(directory, 'package.json'),
@@ -411,8 +415,10 @@ async function checkPackage() {
           peerDependencies: { [name]: '^' + manifest.version },
         }),
       );
-      if (typeof exports === 'object' && './client' in exports)
-        await bundleClient(directory, id === 'browser-panel' ? ['web.tsx', 'web/composer.tsx'] : ['web.tsx']);
+      if (id === 'browser-panel')
+        await bundleClient(directory, ['web.tsx', 'web/composer.tsx'], 'web-output');
+      else if (typeof exports === 'object' && './client' in exports)
+        await bundleClient(directory, ['web.tsx']);
       const packed = parseNpmPackResult(
         (await npm(['pack', '--json', '--pack-destination', work], { cwd: directory })).stdout,
       );

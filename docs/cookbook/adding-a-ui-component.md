@@ -12,7 +12,7 @@ The example injects only the services it uses, imports controls from `@catyugu/m
 
 Compile the Host with TypeScript and build the browser module with Vite using the [Task notes configuration](../examples/task-notes/vite.config.mjs). The Host exports the native `Config` that validates `replaceComposer`.
 
-Export `.` as `./plugin.js` and `./client` as `./browser/web.js` in the package manifest. Install the package into the example Profile using the plugin CLI.
+Export `.` as `./plugin.js` and publish the Vite manifest declared by the Node plugin. Install the package into the example Profile using the plugin CLI.
 
 ```yaml
 - insert:
@@ -22,7 +22,7 @@ Export `.` as `./plugin.js` and `./client` as `./browser/web.js` in the package 
         replaceComposer: false
 ```
 
-The panel imports its CSS in the Client source. Esbuild emits `browser/web.css` alongside the entry. See [SDK packaging](../plugins.md) for the publication and shared dependency contract.
+The panel imports CSS in its browser source. Vite records its stylesheet in the manifest. See [Plugin composition and packaging](../plugins.md).
 
 ## 3. Exercise the contributions
 

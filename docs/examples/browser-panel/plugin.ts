@@ -8,4 +8,4 @@ export function apply(ctx: Context, config: { replaceComposer: boolean }) {
   ctx.harnessRoutes.register(statusEndpoint(id), () => ({ replaceComposer: config.replaceComposer }));
 }
 
-export const metadata = { browser: { manifest: './browser/manifest.json', entry: 'web.tsx' } };
+export const metadata = { browser: { manifest: './web-output/manifest.json', entry: 'web.tsx' } };

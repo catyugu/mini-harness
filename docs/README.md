@@ -29,7 +29,7 @@
 
 ## Extend mini-harness
 
-- [Plugin SDK and packaging](plugins.md)
+- [Plugin composition and packaging](plugins.md)
 - [Create a plugin](cookbook/creating-a-plugin.md)
 - [Add a tool](cookbook/adding-a-tool.md)
 - [Add a model provider](cookbook/adding-a-model-provider.md)

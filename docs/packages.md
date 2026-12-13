@@ -57,8 +57,9 @@ The Library/Feature rules in [Architecture](architecture.md#library-and-feature-
 ## UI infrastructure
 
 - [transport](../packages/transport/README.md): Host HTTP registration, authenticated Client calls and projection revision transport.
-- [web-server](../packages/app/web-app/README.md): Browser bootstrap and change feed.
-- [ui-runtime](../packages/client/ui-runtime/README.md): Browser Cordis graph and projection client.
+- [web-app](../packages/app/web-app/README.md): HTTP listener, shell hosting and browser publication.
+- [Web Shell](../apps/web/index.html): Browser Cordis startup, activation and projection delivery.
+- [ui-runtime](../packages/client/ui-runtime/README.md): Client observables, remote stores and configuration models.
 - [ui-slots](../packages/client/ui-slots/README.md): Outlets, ordered contributions and renderer lifetimes.
 - [ui-layout](../packages/client/ui-layout/README.md): Responsive frame, pages, tabs and dialogs.
 - [ui-primitives](../packages/client/ui-primitives/README.md): Shared native controls and icons.

@@ -2,7 +2,7 @@
 
 ## Install and start
 
-Requires Node.js 22.19 or later, with npm available for plugin installation. Windows and Linux are covered by CI; macOS is not yet verified. The public alpha may introduce breaking changes to the SDK, configuration and persisted data.
+Requires Node.js 22.19 or later, with npm available for plugin installation. Windows and Linux are covered by CI; macOS is not yet verified. The public alpha may introduce breaking changes to package exports, configuration and persisted data.
 
 ```sh
 npm install -g @catyugu/mini-harness@alpha
