@@ -1,5 +1,5 @@
 import { defineProperty, isNullable } from '@mini-harness/cosmokit'
-import { Context } from './index.ts'
+import { Context } from './context.ts'
 import { locate } from './reflect.ts'
 import { createCallable, joinPrototype, symbols, type Tracker } from './utils.ts'
 

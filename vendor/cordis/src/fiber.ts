@@ -1,12 +1,12 @@
 import { defineProperty, isNullable } from '@mini-harness/cosmokit'
 import type { Awaitable, Dict } from '@mini-harness/cosmokit'
-import { Context } from './index.ts'
+import { Context } from './context.ts'
 import type { Inject, Plugin } from './registry.ts'
 import { buildOuterStack, composeError, DisposableList, getTraceable, isConstructor, isObject, symbols } from './utils.ts'
 import type { Impl } from './reflect.ts'
 import type { StandardSchemaV1 } from '@standard-schema/spec'
 
-declare module './index.ts' {
+declare module './context.ts' {
   export interface Context extends Pick<Fiber, 'effect'> {
     /** The fiber (plugin runtime instance) that owns this context. */
     fiber: Fiber
