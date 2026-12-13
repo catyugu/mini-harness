@@ -53,47 +53,49 @@ function setup(ctx: Context) {
   });
 
   async function compact(id: string) {
-    const task = execution.runTask(ctx, id, (scoped, { signal, id: taskId }) => withCompaction(scoped.harnessRunRecords, async (recordId) => {
-      const log = sessions.log(id);
-      const messages = modelMessages(log);
-      if (!messages.length) return;
-      const settingsForRequest = latestRequestSettings(log);
-      if (!settingsForRequest)
-        throw new DomainError('invalid_input', 'No model request has been prepared for this branch');
-      const models = scoped.get('harnessModels');
-      if (!models) throw new DomainError('unavailable', 'Context management requires the model runtime');
-      const binding = models.resolve(settingsForRequest.model);
-      if (!binding) throw new DomainError('invalid_input', 'Selected model is no longer available');
-      const { model, capabilities } = binding;
-      const manager = new ContextManagement(
-        models,
-        binding,
-        execution.retryPolicy(scoped, id),
-        scoped.get('harnessModelAudit')?.request,
-      );
-      const projectMessages = async (messages: ModelRequestSnapshot['messages']) =>
-        prepareModelMessages(capabilities, messages);
-      const request = await manager.prune(
-        log,
-        {
-          ...settingsForRequest,
-          model,
-          messages: await projectMessages(messages),
-          signal,
-        },
-        projectMessages,
-      );
-      return manager.compact(
-        log,
-        request,
-        projectMessages,
-        configuration(settings(id), defaults()).settings,
-        taskId,
-        recordId,
-      );
-    }));
+    const task = execution.runTask(ctx, id, (scoped, { signal, id: taskId }) =>
+      withCompaction(scoped.harnessRunRecords, async (recordId) => {
+        const log = sessions.log(id);
+        const messages = modelMessages(log);
+        if (!messages.length) return;
+        const settingsForRequest = latestRequestSettings(log);
+        if (!settingsForRequest)
+          throw new DomainError('invalid_input', 'No model request has been prepared for this branch');
+        const models = scoped.get('harnessModels');
+        if (!models) throw new DomainError('unavailable', 'Context management requires the model runtime');
+        const binding = models.resolve(settingsForRequest.model);
+        if (!binding) throw new DomainError('invalid_input', 'Selected model is no longer available');
+        const { model, capabilities } = binding;
+        const manager = new ContextManagement(
+          models,
+          binding,
+          execution.retryPolicy(scoped, id),
+          scoped.get('harnessModelAudit')?.request,
+        );
+        const projectMessages = async (messages: ModelRequestSnapshot['messages']) =>
+          prepareModelMessages(capabilities, messages);
+        const request = await manager.prune(
+          log,
+          {
+            ...settingsForRequest,
+            model,
+            messages: await projectMessages(messages),
+            signal,
+          },
+          projectMessages,
+        );
+        return manager.compact(
+          log,
+          request,
+          projectMessages,
+          configuration(settings(id), defaults()).settings,
+          taskId,
+          recordId,
+        );
+      }),
+    );
     try {
-      return (await task.result) ? 'compacted' as const : 'unchanged' as const;
+      return (await task.result) ? ('compacted' as const) : ('unchanged' as const);
     } catch (error) {
       if (task.signal.aborted && error === task.signal.reason) return 'cancelled' as const;
       throw error;

@@ -250,7 +250,9 @@ export class ContextManagement {
     }
     const overflow = reason === 'context-overflow';
     if (settings.autoCompact && (overflow || pressure())) {
-      const next = await withCompaction(records, (id) => this.compact(log, current, projectMessages, settings, taskId, id));
+      const next = await withCompaction(records, (id) =>
+        this.compact(log, current, projectMessages, settings, taskId, id),
+      );
       if (next) return next;
     }
     if (totalTokens(current.inputMeasurement) > current.inputMeasurement.budget)

@@ -268,7 +268,8 @@ function mountStats(ctx: Context, defaults: () => ContextSettings) {
     const visit = ctx.miniSessions.current.signal;
     const { outcome } = await remote.compact({ id: sessionId }, visit);
     if (visit.aborted) return;
-    if (outcome !== 'compacted') ctx.emit('conversation/feedback', t(outcome === 'cancelled' ? 'compactCancelled' : 'nothingCompact'));
+    if (outcome !== 'compacted')
+      ctx.emit('conversation/feedback', t(outcome === 'cancelled' ? 'compactCancelled' : 'nothingCompact'));
   };
 
   ctx.miniSlots.inject('conversation.composer', () =>
@@ -406,7 +407,12 @@ function setup(ctx: Context) {
 
   ctx.miniSlots.inject('conversation.record', () =>
     ctx.miniSlots.register(
-      { name: 'conversation.record', key: 'context-management:compacting', metadata: { placement: 'standalone' }, locale: 'context' },
+      {
+        name: 'conversation.record',
+        key: 'context-management:compacting',
+        metadata: { placement: 'standalone' },
+        locale: 'context',
+      },
       function Compacting({ record, t }) {
         const [now, setNow] = useState(Date.now);
         useEffect(() => {
@@ -415,7 +421,16 @@ function setup(ctx: Context) {
         }, []);
         const startedAt = record.content;
         const elapsed = typeof startedAt === 'number' ? Math.max(0, Math.floor((now - startedAt) / 1000)) : 0;
-        return <DisclosureRow title={t('compacting')} running open={false} expandable={false} onToggle={() => {}} headerAccessory={<time>{t('elapsed', { seconds: elapsed })}</time>} />;
+        return (
+          <DisclosureRow
+            title={t('compacting')}
+            running
+            open={false}
+            expandable={false}
+            onToggle={() => {}}
+            headerAccessory={<time>{t('elapsed', { seconds: elapsed })}</time>}
+          />
+        );
       },
     ),
   );
