@@ -174,7 +174,7 @@ export function createSession(
     async cancel(taskId) {
       const task = state.data?.summary.task;
       if (task?.id !== taskId || task.cancellationRequested || state.operation === 'cancel') return;
-      await mutate('cancel', () => remoteCall(ctx, execution.cancel, { id, run: task.id }, signal));
+      await mutate('cancel', () => remoteCall(ctx, execution.cancel, { id, taskId }, signal));
     },
     async cancelQueue(item) {
       await mutate('queue', () =>

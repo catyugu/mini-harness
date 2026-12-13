@@ -91,8 +91,8 @@ export interface ConversationPort {
   ): Pick<SessionInitialization, 'records' | 'attachments'>;
   /** Dispatch pending input when unrestricted and return the live Run. */
   wake(id: string): TaskHandle<void> | undefined;
-  /** Pause the Inbox and cancel only the matching live Run. */
-  stop(id: string, runId: string): boolean;
+  /** Cancel only the matching live session task; pause the Inbox for an Agent Run. */
+  stop(id: string, taskId: string): boolean;
   revise(id: string, input: RevisionInput): string;
   /** Retry failed delivery with the same Message ID, or continue a delivered Run on its existing branch. */
   retry(id: string, runId: string, expectedLeafId: string | null, options?: ModelOptions): void;

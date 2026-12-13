@@ -43,8 +43,8 @@ function setupRoutes(ctx: Context) {
   routes.register(endpoints.discardInput, ({ id, item }, { signal }) =>
     execution.cancelQueue(id, item, signal),
   );
-  routes.register(endpoints.cancel, ({ id, run }) => {
-    const cancelled = execution.stop(id, run);
+  routes.register(endpoints.cancel, ({ id, taskId }) => {
+    const cancelled = execution.stop(id, taskId);
     if (!cancelled) sessions.assertAvailable(id);
     return { cancelled };
   });

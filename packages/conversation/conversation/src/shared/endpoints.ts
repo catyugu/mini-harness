@@ -72,8 +72,8 @@ export const executionEndpoints = {
   }),
   cancel: endpoint({
     method: 'POST',
-    path: '/api/sessions/:id/runs/:run/cancel',
-    input: Type.Object(run),
+    path: '/api/sessions/:id/tasks/:taskId/cancel',
+    input: Type.Object({ ...id, taskId: Type.String() }),
     output: Type.Object({ cancelled: Type.Boolean() }),
   }),
   retry: endpoint({

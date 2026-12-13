@@ -441,11 +441,11 @@ Below display math`,
     const summary = page.getByLabel('Latest run');
     await expect(summary).toContainText('Compacting context');
     await expect(summary).toHaveAttribute('data-state', 'running');
-    await expect(page.getByRole('button', { name: 'Stop response', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeVisible();
     await expect(summary.locator('time')).toHaveText(/^[1-9]\d* s$/);
     await page.reload();
     await expect(summary).toContainText('Compacting context');
-    await expect(page.getByRole('button', { name: 'Stop response', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeVisible();
   } finally {
     summaryGate.resolve();
   }

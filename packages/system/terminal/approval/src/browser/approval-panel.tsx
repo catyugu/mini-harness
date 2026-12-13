@@ -123,7 +123,7 @@ export function registerApprovals(ctx: Context) {
               <div data-approval-stop className={css['approval-actions']!}>
                 <Button
                   icon="stop"
-                  label={t('stopResponse')}
+                  label={t('stop')}
                   disabled={run.operation === 'cancel' || task.cancellationRequested}
                   onClick={() => {
                     setError(undefined);

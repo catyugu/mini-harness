@@ -411,7 +411,7 @@ test('the configured sending mode applies when a user submission omits its mode'
       pending.map(({ id, text }: { id: string; text: string }) => ({ id, text })),
       [{ id: steer.body.messageId, text: 'Steering input' }],
     );
-    assert.equal((await request(runs + '/' + run.id + '/cancel', 'POST', {})).status, 200);
+    assert.equal((await request('/sessions/' + session.id + '/tasks/' + run.id + '/cancel', 'POST', {})).status, 200);
     const stopped = (await request('/sessions/' + session.id + '/history')).body;
     assert.deepEqual(stopped.queue, []);
     assert.equal(
@@ -675,11 +675,24 @@ test('Stop targets only the current Run and preserves a paused Inbox across rest
   execution.send(id, { message: 'First' });
   const first = expectPresent(execution.currentRun(id), 'first run');
   await first.result;
+  const pluginEntered = gate();
+  const pluginRelease = gate();
+  t.after(pluginRelease.release);
+  const plugin = execution.runTask(ctx, id, async (_, { signal }) => {
+    pluginEntered.release();
+    await pluginRelease.promise;
+    signal.throwIfAborted();
+    return 'Plugin task finished';
+  });
+  await pluginEntered.promise;
+  const stop = (taskId: string) => request('/sessions/' + id + '/tasks/' + taskId + '/cancel', 'POST');
+  assert.deepEqual((await stop(first.id)).body, { cancelled: false });
+  pluginRelease.release();
+  assert.equal(await plugin.result, 'Plugin task finished');
   execution.send(id, { message: 'Replacement' });
   const replacement = expectPresent(execution.currentRun(id), 'replacement run');
   await entered.promise;
-  const stop = (runId: string) => request('/sessions/' + id + '/runs/' + runId + '/cancel', 'POST');
-  assert.deepEqual((await stop(first.id)).body, { cancelled: false });
+  assert.deepEqual((await stop(plugin.id)).body, { cancelled: false });
   assert.equal(replacement.signal.aborted, false);
   execution.send(id, { message: 'Queued behind replacement' });
   held.release();
@@ -765,7 +778,7 @@ test('uncertain catalog deletion rejects new input and lets an existing run stop
   assert.equal(readFileSync(file, 'utf8').trim().split('\n').length, 2);
 
   const cancelled = assert.rejects(run.result, /Stopped by the user/);
-  const stop = await request('/sessions/' + survivor.id + '/runs/' + run.id + '/cancel', 'POST');
+  const stop = await request('/sessions/' + survivor.id + '/tasks/' + run.id + '/cancel', 'POST');
   assert.deepEqual(stop.body, { cancelled: true });
   await cancelled;
   held.release();

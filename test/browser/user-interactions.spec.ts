@@ -138,7 +138,7 @@ test('the composer and approval swap the stop control by input state', async ({ 
   await prompt.fill('Stop draft');
   await expect(approvalStop).toBeVisible();
   await expect(composerStop).toHaveCount(0);
-  await approvalStop.getByRole('button', { name: 'Stop response' }).click();
+  await approvalStop.getByRole('button', { name: 'Stop' }).click();
   await expect(page.locator('[data-approval]')).toHaveCount(0);
   await expect(composerStop).toHaveCount(0);
 });

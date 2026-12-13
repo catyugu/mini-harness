@@ -158,7 +158,7 @@ export function registerComposer(ctx: Context) {
     send: () => model.send(),
     addFiles: (files: File[]) => model.addFiles(files),
     cancelEdit: () => model.cancelEdit(),
-    cancelRun: (taskId: string, signal: AbortSignal) => {
+    cancelTask: (taskId: string, signal: AbortSignal) => {
       const visit = current.signal;
       void current
         .current()
@@ -197,7 +197,7 @@ export function Composer({
   send,
   addFiles,
   cancelEdit,
-  cancelRun,
+  cancelTask,
   report,
   visit,
   t,
@@ -339,11 +339,11 @@ export function Composer({
             <Button
               id="stop"
               icon="stop"
-              label={t('stopResponse')}
+              label={t('stop')}
               variant="primary"
               disabled={run?.operation === 'cancel' || task?.cancellationRequested}
               onClick={() => {
-                if (!signal.aborted && task) cancelRun(task.id, signal);
+                if (!signal.aborted && task) cancelTask(task.id, signal);
               }}
             />
           ) : (

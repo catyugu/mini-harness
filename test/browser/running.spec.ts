@@ -223,7 +223,7 @@ export function apply(ctx) {
     await expect(page.locator('body')).toHaveAttribute('data-retained-session', 'released');
     await page.getByRole('button', { name: 'Keep working', exact: true }).click();
     await expect(heading).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Stop response' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Stop' })).toBeVisible();
     await prompt.fill('Draft during streaming');
     const originalEditor = await prompt.elementHandle();
     await page.evaluate(() => window.dispatchEvent(new Event('replace-composer')));
@@ -310,7 +310,7 @@ test('the composer can queue, stop and interrupt responses without mixing their 
       await expect(mode).toBeEnabled();
       await page.getByRole('button', { name: 'Close settings' }).click();
     };
-    const stop = page.getByRole('button', { name: 'Stop response' });
+    const stop = page.getByRole('button', { name: 'Stop' });
     const answers = page.locator('[data-message-role=assistant]');
     await prompt.fill('Wait for the queue');
     await page.getByRole('button', { name: 'Send', exact: true }).click();
@@ -354,14 +354,14 @@ test('the composer can queue, stop and interrupt responses without mixing their 
     const stopped = page.getByRole('heading', { name: 'Stoppable response' });
     await expect(stopped).toBeVisible();
     await expect(answers.locator('.katex')).toHaveCount(0);
-    const stopRoute = '**/api/sessions/*/runs/*/cancel';
+    const stopRoute = '**/api/sessions/*/tasks/*/cancel';
     await page.route(stopRoute, async (route) => {
       const response = await route.fetch();
       expect(response.ok()).toBe(true);
       await stopReceipt.promise;
       await route.fulfill({ status: 503, json: { error: 'Old conversation stop receipt failed' } });
     });
-    await page.getByRole('button', { name: 'Stop response' }).click();
+    await page.getByRole('button', { name: 'Stop' }).click();
     await expect(page.getByLabel('Latest run')).toHaveAttribute('data-state', 'cancelled');
     await page.getByRole('button', { name: 'New conversation', exact: true }).click();
     await expect(prompt).toHaveText('Independent draft');
@@ -470,7 +470,7 @@ test('accepted steering is visible once in history and clearing the queue preser
     await openApp(page, host);
     const prompt = page.getByRole('textbox', { name: 'Message', exact: true });
     const send = page.getByRole('button', { name: 'Send', exact: true });
-    const stop = page.getByRole('button', { name: 'Stop response' });
+    const stop = page.getByRole('button', { name: 'Stop' });
     const mode = async (value: 'steer' | 'queue') => {
       await page.getByRole('button', { name: 'Settings', exact: true }).click();
       await settingsSection(page, 'General').click();
@@ -589,7 +589,7 @@ test('terminal indicators acknowledge visible results, persist receipts, and ign
     await prompt.fill('Stop this');
     await send.click();
     await expect(page.locator('[data-message-role=assistant]').last()).toContainText('Working on Stop this');
-    await page.getByRole('button', { name: 'Stop response' }).click();
+    await page.getByRole('button', { name: 'Stop' }).click();
     await expect(page.getByLabel('Latest run')).toHaveAttribute('data-state', 'cancelled');
     await page.getByRole('button', { name: 'New conversation', exact: true }).click();
     await expect(indicator).toHaveCount(0);
