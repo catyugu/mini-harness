@@ -1,15 +1,15 @@
 import { Context } from '@catyugu/mini-harness/cordis';
 import { EntryTree, pluginModule } from '@catyugu/mini-harness/cordis-loader';
-import { bindSdk, resolveModule } from '@mini-harness/platform/modules';
+import { resolveModule } from '@mini-harness/platform/modules';
 import type { Paths } from '@mini-harness/platform';
 import type { LaunchOptions } from './index.ts';
 import { profileFile } from './profile.ts';
 
 export async function bootProfile(name: string, paths: Paths, launch: LaunchOptions) {
   const ctx = new Context();
-  const releaseSdk = bindSdk();
+  const file = profileFile(name, paths);
   const loader = new EntryTree(ctx, async ({ name, source }) => {
-    const url = resolveModule(name, source);
+    const url = resolveModule(name, source, file);
     const namespace = await import(url);
     return {
       url,
@@ -28,12 +28,8 @@ export async function bootProfile(name: string, paths: Paths, launch: LaunchOpti
           await ctx.parallel('harness/drain');
         }
       } finally {
-        try {
-          await loader.close();
-          await ctx.fiber.dispose();
-        } finally {
-          releaseSdk();
-        }
+        await loader.close();
+        await ctx.fiber.dispose();
       }
     })());
   try {
@@ -50,7 +46,7 @@ export async function bootProfile(name: string, paths: Paths, launch: LaunchOpti
       {
         id: '@profile',
         name: '@catyugu/mini-harness/plugins/profile-include',
-        config: { file: profileFile(name, paths), patches },
+        config: { file, patches },
       },
     ]);
     if (errors.has('@profile') || !loader.get('@profile')?.active)

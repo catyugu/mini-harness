@@ -2,10 +2,10 @@ import { registerHooks } from 'node:module';
 import { isAbsolute } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-/** Use Node's ESM package exports and the declaring file's package environment. */
-export function resolveModule(name: string, source?: string) {
+/** Resolve an ESM specifier in the declaring file's package environment. */
+export function resolveModule(name: string, source?: string, fallback?: string): string {
   const specifier = isAbsolute(name) ? pathToFileURL(name).href : name;
-  if (!source || specifier.startsWith('@catyugu/mini-harness/')) return import.meta.resolve(specifier);
+  if (!source) return import.meta.resolve(specifier);
   const parentURL = pathToFileURL(source).href;
   const hook = registerHooks({
     resolve(request, context, next) {
@@ -16,20 +16,13 @@ export function resolveModule(name: string, source?: string) {
   });
   try {
     return import.meta.resolve(specifier);
+  } catch (error) {
+    if (
+      !fallback || fallback === source || name.startsWith('.') || isAbsolute(name) ||
+      (error as NodeJS.ErrnoException).code !== 'ERR_MODULE_NOT_FOUND'
+    ) throw error;
   } finally {
     hook.deregister();
   }
-}
-
-/** Plugins resolve the SDK through this installation, even outside its node_modules tree. */
-export function bindSdk() {
-  const hook = registerHooks({
-    resolve(name, context, next) {
-      return next(
-        name,
-        name.startsWith('@catyugu/mini-harness/') ? { ...context, parentURL: import.meta.url } : context,
-      );
-    },
-  });
-  return () => hook.deregister();
+  return resolveModule(name, fallback);
 }

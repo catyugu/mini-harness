@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import ts from 'typescript';
 import { moduleReferences } from './module-references.ts';
 import { execFile as exec } from 'node:child_process';
-import { access, cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { access, cp, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -472,7 +472,6 @@ async function checkPackage() {
       'add',
       join(work, pluginPack.filename),
       ...additional.map(({ filename }) => join(work, filename)),
-      '--legacy-peer-deps',
       '--no-audit',
       '--no-fund',
     );
@@ -481,6 +480,8 @@ async function checkPackage() {
       await cp(join(installed, id + '.js'), join(profileDirectory, id + '.js'));
     const profileManifest = JSON.parse(await readFile(join(profileDirectory, 'package.json'), 'utf8'));
     assert.ok(profileManifest.dependencies[pluginPack.name]);
+    assert.equal(await realpath(join(profileDirectory, 'node_modules', name)), await realpath(published));
+    assert.equal(await realpath(join(paths.home, 'node_modules', name)), await realpath(published));
     await access(join(profileDirectory, 'node_modules', pluginPack.name, 'plugin.js'));
     const profileFile = join(profileDirectory, 'cordis.patch.yml');
     await writeFile(
@@ -769,7 +770,6 @@ async function checkPackage() {
       'remove',
       pluginPack.name,
       ...additional.map(({ name }) => name),
-      '--legacy-peer-deps',
       '--no-audit',
       '--no-fund',
     );

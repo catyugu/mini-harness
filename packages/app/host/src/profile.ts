@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { accessSync, constants, existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { accessSync, constants, existsSync, mkdirSync, readFileSync, rmSync, lstatSync, realpathSync, symlinkSync, unlinkSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
@@ -12,6 +12,35 @@ import {
   PROFILE_PATCH_FILENAME,
   type ProfileManifest,
 } from '@mini-harness/cordis-include';
+
+const installation = realpathSync(fileURLToPath(new URL('../../../../', import.meta.url)));
+const runtimeName: string = JSON.parse(readFileSync(join(installation, 'package.json'), 'utf8')).name;
+const runtimeDependency = 'file:' + installation.replaceAll('\\', '/');
+
+function linkRuntime(directory: string) {
+  const link = join(directory, 'node_modules', runtimeName);
+  const stat = lstatSync(link, { throwIfNoEntry: false });
+  if (stat) {
+    if (existsSync(link) && realpathSync(link) === installation) return;
+    if (!stat.isSymbolicLink()) throw new Error('Profile contains another runtime installation: ' + link);
+    unlinkSync(link);
+  }
+  mkdirSync(dirname(link), { recursive: true });
+  symlinkSync(installation, link, 'junction');
+}
+
+function prepareDependencies(directory: string, paths: Paths) {
+  const file = join(directory, 'package.json');
+  const manifest = JSON.parse(readFileSync(file, 'utf8'));
+  if (manifest.dependencies?.[runtimeName] !== runtimeDependency) {
+    manifest.dependencies = { ...manifest.dependencies, [runtimeName]: runtimeDependency };
+    writeJson(file, manifest);
+  }
+  // Local Home modules and Profile npm dependencies share the native ESM module identity.
+  linkRuntime(paths.home);
+  linkRuntime(directory);
+  return directory;
+}
 
 const profileName = /^[a-z0-9][a-z0-9._-]*$/i;
 
@@ -40,17 +69,18 @@ function createProfile(name: string, paths: Paths, profile: ProfileManifest) {
     name: 'mini-harness-profile-' + name.toLowerCase(),
     private: true,
     type: 'module',
+    dependencies: { [runtimeName]: runtimeDependency },
     miniHarness: { profile },
   });
   writeAtomic(join(directory, PROFILE_PATCH_FILENAME), '[]\n');
-  return directory;
+  return prepareDependencies(directory, paths);
 }
 
 export function ensureProfile(name: string, paths: Paths) {
   const directory = profileDirectory(name, paths);
   if (existsSync(join(directory, 'package.json'))) {
     readProfileManifest(directory);
-    return directory;
+    return prepareDependencies(directory, paths);
   }
   const template = defaultFile(name);
   if (!existsSync(template)) throw new Error('Unknown Profile: ' + name);
@@ -99,7 +129,7 @@ export function runPackageManager(directory: string, args: readonly string[]) {
   return new Promise<void>((resolve, reject) => {
     const child = spawn(process.execPath, [npmCli(), ...args], {
       cwd: directory,
-      env: { ...process.env, npm_config_ignore_scripts: process.env.npm_config_ignore_scripts ?? 'true' },
+      env: { ...process.env, npm_config_install_links: 'false', npm_config_ignore_scripts: process.env.npm_config_ignore_scripts ?? 'true' },
       stdio: 'inherit',
       windowsHide: true,
     });

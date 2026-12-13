@@ -1,6 +1,6 @@
 # Profiles
 
-A Profile is a private npm project under `$MINI_HARNESS_HOME/profiles/<name>/` (default home: `~/.mini-harness`). Its `package.json` selects ordered bundles, and `cordis.patch.yml` contains the user's Cordis patches. The manifest and lockfile also manage npm dependencies.
+A Profile is a private npm project under `$MINI_HARNESS_HOME/profiles/<name>/` (default home: `~/.mini-harness`). Its `package.json` selects ordered bundles, and `cordis.patch.yml` contains the user's Cordis patches. The manifest and lockfile also manage npm dependencies. The launcher declares its actual installation as a local npm dependency of the Profile and links that same installation in the Profile and Home module environments. This preserves one native Cordis module identity, including for local and npm-installed plugins. Modules outside these environments must resolve their own ordinary peer dependencies to the same installation.
 
 ## Select and inspect
 
@@ -33,7 +33,7 @@ A custom Profile manifest can declare:
 }
 ```
 
-The `bundles` array contains ordinary module specifiers resolving to YAML patch resources, in composition order. Third-party packages export these resources using standard `package.json` exports, for example `"./patch": "./provider.patch.yml"`. Bundle entries and explicit local plugin paths resolve from their declaring file.
+The `bundles` array contains ordinary module specifiers resolving to YAML patch resources, in composition order. Third-party packages export these resources using standard `package.json` exports, for example `"./patch": "./provider.patch.yml"`. Bundle entries and explicit local plugin paths resolve from their declaring file. Bare package specifiers can fall back to the selected Profile's npm environment when absent in the declaring file's environment.
 
 `--from-default-profile` replaces the selected Profile directory, including its dependencies and user patches. Shared credentials and domain state outside the directory survive. The effective dump does not import plugins or apply native schema defaults.
 
@@ -99,7 +99,7 @@ A group owns the lifetime of its child Entries.
 
 Trusted local YAML also supports the DSH `!!js` scalar tag. The loader evaluates expressions in the plugin's context; do not put untrusted values in expressions. HTTP settings accept data only.
 
-See [Scoped providers](scoped-providers.md) for resource-bound groups and [Plugin SDK](plugins.md) for Client exports.
+See [Scoped providers](scoped-providers.md) for resource-bound groups and [Plugin packaging](plugins.md) for Client exports.
 
 ## Install and update packages
 
