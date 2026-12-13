@@ -28,7 +28,6 @@ const exports: Record<string, string | { types: string; browser?: string; defaul
   './package.json': './package.json',
   './profiles/*': './profiles/*',
   './web-app/shell': './' + browser.shell,
-  './web-app/manifest': './' + browser.manifest,
 };
 function publish(specifier: string, directory: string, target: string) {
   if (Object.hasOwn(exports, specifier)) throw new Error('Duplicate installed export: ' + specifier);

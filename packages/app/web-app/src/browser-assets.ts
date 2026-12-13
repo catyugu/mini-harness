@@ -1,7 +1,7 @@
 import { Type, Check } from '@mini-harness/transport/endpoint';
 import { createHash } from 'node:crypto';
 import { lstatSync, readFileSync, realpathSync, type Stats } from 'node:fs';
-import { dirname, extname, join, relative, resolve, toNamespacedPath } from 'node:path';
+import { dirname, extname, join, relative, toNamespacedPath } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { findPackageJSON } from 'node:module';
 import { resolveModule } from '@mini-harness/platform/modules';
@@ -56,7 +56,8 @@ function publishFiles(root: string, files: ReadonlySet<string>) {
   const hash = createHash('sha256').update(root);
   const published = new Map<string, PublishedAsset>();
   for (const file of [...files].sort()) {
-    if (!publicPath(file) || !publishableAsset(extname(file))) throw new Error('Invalid Vite asset: ' + file);
+    if (file === 'manifest.json' || !publicPath(file) || !publishableAsset(extname(file)))
+      throw new Error('Invalid Vite asset: ' + file);
     const path = join(root, file);
     const info = lstatSync(path, { throwIfNoEntry: false });
     if (!info?.isFile() || info.nlink !== 1 || relative(path, realpathSync(path)))
@@ -86,7 +87,8 @@ const viteChunk = Type.Object({
   assets: Type.Optional(Type.Array(Type.String())),
 });
 const viteManifest = Type.Record(Type.String(), viteChunk);
-function readBuild(path: string) {
+function readBuild(root: string) {
+  const path = join(root, 'manifest.json');
   const info = lstatSync(path);
   if (!info.isFile() || info.nlink !== 1 || relative(path, realpathSync(path)) || extname(path) !== '.json')
     throw new Error('Invalid browser manifest');
@@ -98,18 +100,16 @@ function readBuild(path: string) {
     files.add(chunk.file);
     for (const asset of [...(chunk.css ?? []), ...(chunk.assets ?? [])]) files.add(asset);
   }
-  const output = publishFiles(dirname(path), files);
+  const output = publishFiles(root, files);
   const entries = new Map<string, string>();
   for (const [key, chunk] of Object.entries(manifest)) {
     if (!chunk.isEntry) continue;
-    for (const entry of new Set([key, chunk.name ?? key])) {
-      if (entries.has(entry)) throw new Error('Ambiguous Vite entry: ' + entry);
-      entries.set(entry, key);
-    }
+    if (entries.has(chunk.file)) throw new Error('Ambiguous Vite entry: ' + chunk.file);
+    entries.set(chunk.file, key);
   }
-  function entry(name: string) {
-    const key = entries.get(name);
-    if (key === undefined) throw new Error('Missing Vite entry: ' + name);
+  function entry(file: string) {
+    const key = entries.get(file);
+    if (key === undefined) throw new Error('Missing Vite entry: ' + file);
     const styles = new Set<string>();
     const visited = new Set<string>();
     function collect(key: string) {
@@ -124,7 +124,7 @@ function readBuild(path: string) {
     collect(key);
     return { browser: assetUrl(output, manifest[key]!.file, scriptExtensions), styles: [...styles] };
   }
-  return { entry, entries, output };
+  return { entry, manifest, output };
 }
 
 // Node's package lookup can return a Win32 extended-length path for the same file.
@@ -146,15 +146,28 @@ function packageManifest(path: string) {
   };
 }
 
-export function browserBuild(ctx: Context, libraries: readonly string[] = []) {
-  const path = fileURLToPath(import.meta.resolve('@catyugu/mini-harness/web-app/manifest'));
-  const shell = readBuild(path);
-  const builds = new Map([[path, shell]]);
+const browserConditions = ['browser', 'import', 'node', 'node-addons'];
+
+export function browserBuild(profile: string, libraries: readonly string[] = []) {
+  const builds = new Map<string, ReturnType<typeof readBuild>>();
   const imports = new Map<string, string>();
   const styles = new Set<string>();
   const providers = new Map<string, string>();
+  const runtime = packageManifest(fileURLToPath(import.meta.resolve('@catyugu/mini-harness/package.json')))!;
 
-  function publish(name: string, asset: ReturnType<typeof shell.entry>) {
+  function resolveBrowser(name: string, source = profile) {
+    return fileURLToPath(resolveModule(name, source, browserConditions));
+  }
+
+  function load(path: string, output: typeof builds) {
+    const root = dirname(path);
+    const build = output.get(root) ?? readBuild(root);
+    const asset = build.entry(relative(root, path));
+    output.set(root, build);
+    return asset;
+  }
+
+  function publish(name: string, asset: ReturnType<ReturnType<typeof readBuild>['entry']>) {
     const existing = imports.get(name);
     if (existing !== undefined && existing !== asset.browser)
       throw new Error('Conflicting browser module providers: ' + name);
@@ -162,51 +175,30 @@ export function browserBuild(ctx: Context, libraries: readonly string[] = []) {
     for (const style of asset.styles) styles.add(style);
   }
 
-  function publishExports(path: string, build: typeof shell) {
+  function publishModule(name: string, source: string) {
+    const path = resolveBrowser(name, source);
     const owner = packageManifest(path);
-    if (!owner) throw new Error('Browser resource has no owning package: ' + path);
-    const { file, manifest } = owner;
-    let count = 0;
-    for (const [key, target] of Object.entries(manifest.exports ?? {})) {
-      if (!target || typeof target !== 'object' || typeof target.browser !== 'string') continue;
-      const name = manifest.name + key.slice(1);
-      if (!build.entries.has(name)) continue;
-      const asset = build.entry(name);
-      const published = build.output.files.get(asset.browser.slice(build.output.prefix.length));
-      const expected = resolve(dirname(file), target.browser);
-      if (!published || !samePath(realpathSync.native(expected), realpathSync.native(published.path)))
-        throw new Error(
-          'Browser export does not match its Vite entry: ' +
-            name +
-            ' (' +
-            expected +
-            ' != ' +
-            published?.path +
-            ')',
-        );
-      const previous = providers.get(manifest.name);
-      if (previous !== undefined && !samePath(previous, file))
-        throw new Error('Conflicting browser package providers: ' + manifest.name);
-      providers.set(manifest.name, file);
-      publish(name, asset);
-      count++;
-    }
-    if (!count) throw new Error('No public browser exports in Vite manifest: ' + path);
-    return manifest.name;
+    if (!owner) throw new Error('Browser module has no owning package: ' + name);
+    const previous = providers.get(owner.manifest.name);
+    if (previous !== undefined && !samePath(previous, owner.file))
+      throw new Error('Conflicting browser package providers: ' + owner.manifest.name);
+    providers.set(owner.manifest.name, owner.file);
+    publish(name, load(path, builds));
   }
 
-  const packageName = publishExports(path, shell);
-  // React and its entry points are shell-owned dependencies, not feature exports.
-  for (const [name, key] of shell.entries) {
-    if (name !== key && !name.startsWith(packageName + '/')) publish(name, shell.entry(name));
+  // The installed app's browser conditions describe its intentionally shared libraries.
+  for (const [key, target] of Object.entries(runtime.manifest.exports ?? {})) {
+    if (typeof target === 'object' && typeof target.browser === 'string')
+      publishModule(runtime.manifest.name + key.slice(1), runtime.file);
   }
-  for (const address of libraries) {
-    const path = fileURLToPath(ctx.harnessLaunch.resolveModule(address));
-    if (builds.has(path)) continue;
-    const build = readBuild(path);
-    publishExports(path, build);
-    builds.set(path, build);
+  // Shell-owned bundled dependencies have no corresponding npm exports.
+  for (const build of builds.values()) {
+    for (const chunk of Object.values(build.manifest)) {
+      if (chunk.isEntry && chunk.name && !chunk.name.startsWith(runtime.manifest.name + '/'))
+        publish(chunk.name, build.entry(chunk.file));
+    }
   }
+  for (const address of libraries) publishModule(address, profile);
 
   function checkDependencies(path: string) {
     const owner = packageManifest(path);
@@ -222,8 +214,8 @@ export function browserBuild(ctx: Context, libraries: readonly string[] = []) {
       }
     }
   }
-  for (const path of builds.keys()) checkDependencies(path);
-  return { builds, styles, imports: Object.fromEntries(imports), checkDependencies };
+  for (const root of builds.keys()) checkDependencies(join(root, 'manifest.json'));
+  return { builds, styles, imports: Object.fromEntries(imports), checkDependencies, resolveBrowser, load };
 }
 
 function record(value: unknown): Record<string, unknown> {
@@ -258,22 +250,20 @@ export function browserPublication(ctx: Context, build: ReturnType<typeof browse
       const metadata = record(entry.module.metadata);
       const browser = contribution ?? metadata.browser;
       if (browser === undefined) continue;
-      if (!Check(browserDeclaration, browser)) throw new Error('Invalid browser resource declaration');
-      const requiredRoutes = browser.clientEndpoints ?? metadata.clientEndpoints;
+      const binding = typeof browser === 'string' ? { module: browser } : browser;
+      if (!Check(browserDeclaration, binding)) throw new Error('Invalid browser module declaration');
+      const requiredRoutes = binding.clientEndpoints ?? metadata.clientEndpoints;
       if (requiredRoutes !== undefined) {
         if (!Check(clientEndpointsSchema, requiredRoutes))
           throw new Error('Invalid Client endpoint requirements');
         if (!requiredRoutes.every(({ method, path }) => ctx.harnessRoutes.has(method, path))) continue;
       }
-      const path = fileURLToPath(
-        contribution
-          ? ctx.harnessLaunch.resolveModule(browser.manifest)
-          : resolveModule(browser.manifest, entry.module.url ? fileURLToPath(entry.module.url) : undefined),
+      const path = build.resolveBrowser(
+        binding.module,
+        contribution || !entry.module.url ? undefined : fileURLToPath(entry.module.url),
       );
-      const output = builds.get(path) ?? readBuild(path);
-      if (!builds.has(path)) build.checkDependencies(path);
-      ui.push({ id, ...output.entry(browser.entry) });
-      builds.set(path, output);
+      build.checkDependencies(path);
+      ui.push({ id, ...build.load(path, builds) });
     } catch (error) {
       errors.push([id, error instanceof Error ? error.message : String(error)]);
     }

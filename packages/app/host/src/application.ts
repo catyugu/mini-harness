@@ -1,6 +1,8 @@
 import { Context } from '@catyugu/mini-harness/cordis';
 import { EntryTree, pluginModule } from '@catyugu/mini-harness/cordis-loader';
 import { resolveModule } from '@mini-harness/platform/modules';
+import { findPackageJSON } from 'node:module';
+import { pathToFileURL } from 'node:url';
 import type { Paths } from '@mini-harness/platform';
 import type { LaunchOptions } from './index.ts';
 import { profileFile } from './profile.ts';
@@ -8,10 +10,10 @@ import { profileFile } from './profile.ts';
 export async function bootProfile(name: string, paths: Paths, launch: LaunchOptions) {
   const ctx = new Context();
   const file = profileFile(name, paths);
-  const resolveProfileModule = (name: string, conditions?: readonly string[]) =>
-    resolveModule(name, file, conditions);
   const loader = new EntryTree(ctx, async ({ name, source }) => {
-    const url = name.startsWith('.') && source ? resolveModule(name, source) : resolveProfileModule(name);
+    // Package-owned declarations retain their own dependency environment.
+    const parent = source && (name.startsWith('.') || findPackageJSON(pathToFileURL(source))) ? source : file;
+    const url = resolveModule(name, parent);
     const namespace = await import(url);
     return {
       url,
@@ -43,9 +45,9 @@ export async function bootProfile(name: string, paths: Paths, launch: LaunchOpti
             ...runtime,
             args: Object.freeze([...runtime.args]),
             argv: Object.freeze([...runtime.argv]),
-            resolveModule: resolveProfileModule,
+            profile: name,
           }
-        : { ...runtime, resolveModule: resolveProfileModule },
+        : { ...runtime, profile: name },
     );
     ctx.provide('harnessLaunch', invocation);
     ctx.provide('harnessLoader', loader);
