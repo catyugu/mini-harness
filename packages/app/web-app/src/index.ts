@@ -9,8 +9,9 @@ import { detachWeb } from './detached.ts';
 
 const openedPorts = new WeakMap<Context['harnessLaunch'], number>();
 
+const defaultPort = 3837;
 const schema = Type.Object({
-  port: Type.Union([Type.Literal(0), Type.Integer({ minimum: 1024, maximum: 65535 })], { default: 3837 }),
+  port: Type.Union([Type.Literal(0), Type.Integer({ minimum: 1024, maximum: 65535 })], { default: defaultPort }),
   libraries: Type.Optional(Type.Array(Type.String({ minLength: 1 }))),
 });
 
@@ -70,7 +71,7 @@ const plugin: Plugin.Object = {
       });
       if (values.help) {
         console.log(`Web options:
-  --port <number>  Listen port (default ${schema.properties.port.default}; 0 selects an OS-assigned port)
+  --port <number>  Listen port (default ${defaultPort}; 0 selects an OS-assigned port)
   --detached       Run independently of the terminal
   --no-open        Do not open a browser
   --reset-token    Replace the stored browser credential`);

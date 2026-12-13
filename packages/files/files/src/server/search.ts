@@ -24,10 +24,10 @@ export async function readLimited(
 
 interface SearchInput {
   pattern: string;
-  path?: string;
+  path: string;
   glob?: string;
-  literal?: boolean;
-  ignoreCase?: boolean;
+  literal: boolean;
+  ignoreCase: boolean;
   limit: number;
   context: number;
 }
@@ -133,7 +133,7 @@ export class FileSearch {
       literal ? pattern.replace(/[.*+?^$${}()|[\]\\]/g, '\\$&') : pattern,
       ignoreCase ? 'ui' : 'u',
     );
-    const path = resolve(this.cwd, input.path ?? '.');
+    const path = resolve(this.cwd, input.path);
     const directory = (await this.files.stat(path)).isDirectory();
     const files = directory ? this.walk(path, signal) : [{ path, directory: false, name: basename(path) }];
     const matches: string[] = [];

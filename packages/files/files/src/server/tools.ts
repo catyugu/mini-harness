@@ -7,7 +7,7 @@ import { DomainError } from '@mini-harness/platform/errors';
 import { detectImageMimeType } from '@mini-harness/platform/media';
 import { FileSearch, readLimited } from './search.ts';
 
-const grepDefaults = { limit: 100, context: 0 };
+const grepDefaults = { path: '.', literal: false, ignoreCase: false, limit: 100, context: 0 };
 const outputLimit = 48 * 1024;
 const pathSchema = Type.String({ minLength: 1, maxLength: 4096 });
 const limitSchema = Type.Optional(Type.Integer({ minimum: 1, maximum: 2000 }));
@@ -225,7 +225,7 @@ export const fileTools = {
             Type.String({
               minLength: 1,
               maxLength: 4096,
-              default: '.',
+              default: grepDefaults.path,
               description:
                 'Absolute or working-directory-relative file or directory path, not a glob. Defaults to the working directory.',
             }),
@@ -239,13 +239,13 @@ export const fileTools = {
           ),
           literal: Type.Optional(
             Type.Boolean({
-              default: false,
+              default: grepDefaults.literal,
               description: 'Treat pattern as plain text rather than a regular expression.',
             }),
           ),
           ignoreCase: Type.Optional(
             Type.Boolean({
-              default: false,
+              default: grepDefaults.ignoreCase,
               description: 'Match without regard to case; otherwise matching is case-sensitive.',
             }),
           ),
@@ -269,11 +269,14 @@ export const fileTools = {
         },
         { additionalProperties: false },
       ),
-      async execute({ limit = grepDefaults.limit, context = grepDefaults.context, ...input }, { signal }) {
+      async execute(
+        { path = grepDefaults.path, literal = grepDefaults.literal, ignoreCase = grepDefaults.ignoreCase, limit = grepDefaults.limit, context = grepDefaults.context, ...input },
+        { signal },
+      ) {
         const files = access().view;
         signal.throwIfAborted();
         const { matches, limited } = await new FileSearch(cwd, files).grep(
-          { ...input, limit, context },
+          { ...input, path, literal, ignoreCase, limit, context },
           signal,
         );
         return textResult(

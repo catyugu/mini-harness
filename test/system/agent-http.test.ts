@@ -14,6 +14,15 @@ test(
     let lastInput = '';
     const mock = await createMockProvider(({ messages }) => {
       lastInput = messages.at(-1)?.content ?? '';
+      if (lastInput === 'Check invalid search arguments')
+        return {
+          tools: [
+            { tool: 'grep', args: { pattern: 'text', limit: 1001 } },
+            { tool: 'grep', args: { pattern: 'text', context: 21 } },
+            { tool: 'grep', args: { pattern: 'text', glob: 'x'.repeat(513) } },
+            { tool: 'grep', args: { pattern: '(?=text)' } },
+          ],
+        };
       if (lastInput === 'Load verification skill')
         return { tool: 'load_skill', args: { name: 'verification' } };
       const reference = /directory="([^"]+)"/.exec(lastInput)?.[1];
@@ -147,6 +156,15 @@ test(
       ),
     );
     assert.match(lastInput, /Verification reference contents/);
+
+    await sendRun(app.runtime.ctx, session.id, 'Check invalid search arguments');
+    const searchErrors = (mock.requests.at(-1)?.messages as { role: string; content: string }[])
+      .filter((message) => message.role === 'tool')
+      .slice(-4)
+      .map((message) => message.content);
+    assert.equal(searchErrors.length, 4);
+    for (const error of searchErrors.slice(0, 3)) assert.match(error, /Invalid arguments for grep: Schema mismatch/);
+    assert.match(searchErrors[3]!, /(?:invalid|unsupported).*\(\?=/i);
 
     await sendRun(app.runtime.ctx, session.id, 'Load verification skill');
     assert.match(lastInput, /Verification reference contents/);
