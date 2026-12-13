@@ -465,6 +465,7 @@ export function setup(ctx: Context) {
       function Receipt(props) {
         const { useData, inspect, signal, t } = props;
         const tool = readToolView(props);
+        const args = tool.arguments as Record<string, unknown> | undefined;
         const taskId = typeof tool.details?.workId === 'string' ? tool.details.workId : undefined;
         const data = useData((value) => value.data);
         const task = taskId ? data?.tasks.find(({ id }) => id === taskId) : undefined;
@@ -484,11 +485,7 @@ export function setup(ctx: Context) {
         return (
           <ToolCard
             {...props}
-            preview={
-              typeof (tool.arguments as Record<string, unknown> | undefined)?.tool === 'string'
-                ? (tool.arguments as { tool: string }).tool
-                : undefined
-            }
+            preview={task?.name ?? (typeof args?.tool === 'string' ? args.tool : undefined)}
             status={tool.details?.state === 'accepted' ? t('accepted') : undefined}
           >
             {receipt}

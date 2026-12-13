@@ -83,7 +83,7 @@ function registerChildToolViews(ctx: Context, sessions: ClientSessions, selectio
         { name: 'conversation.tool-view', key, locale: 'subagents' },
         function AgentControl(props) {
           const args = toolView(props).arguments as Record<string, unknown> | undefined;
-          const preview = [args?.action, args?.sessionId]
+          const preview = [args?.action, args?.sessionId, args?.mode]
             .filter((value): value is string => typeof value === 'string')
             .join(' · ');
           return <ToolCard {...props} preview={preview} />;

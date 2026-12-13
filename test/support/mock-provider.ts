@@ -28,7 +28,7 @@ type MockAnswer =
   | string
   | AsyncIterable<string>
   | { overflow: 'context' | 'image' }
-  | ((MockToolCall | { tools: MockToolCall[] }) & { text?: string; thinking?: string });
+  | ((MockToolCall | { tools: MockToolCall[] }) & { text?: string; thinking?: string | AsyncIterable<string> });
 
 export const checkpointFixture = [
   '## Goal and constraints\nContinue the original task.',
@@ -124,10 +124,11 @@ export async function createMockProvider(
         res.write('data: ' + item({}, 'stop') + '\n\n');
       } else {
         const calls = 'tools' in answer ? answer.tools : [answer];
-        if (answer.thinking)
-          res.write(
-            'data: ' + item({ role: 'assistant', reasoning_content: answer.thinking }, null) + '\n\n',
-          );
+        if (answer.thinking) {
+          const chunks = typeof answer.thinking === 'string' ? [answer.thinking] : answer.thinking;
+          for await (const reasoning_content of chunks)
+            res.write('data: ' + item({ role: 'assistant', reasoning_content }, null) + '\n\n');
+        }
         if (answer.text)
           res.write('data: ' + item({ role: 'assistant', content: answer.text }, null) + '\n\n');
         res.write(

@@ -65,5 +65,6 @@ test('launcher dispatches a command before it consults the instance lock', { tim
   await assert.rejects(run('headless', '--port', '3838'), /Unknown option/);
   await assert.rejects(run('headless', '--detached'), /Unknown option/);
   await assert.rejects(run('web', '--port', 'invalid'), /Invalid port/);
+  await assert.rejects(run('web', '--port', ''), /Invalid port/);
   await assert.rejects(run('status'), { code: 1 });
 });

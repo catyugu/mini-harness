@@ -81,7 +81,8 @@ export function createTimeline(
       data?.timeline === previous?.timeline &&
       data?.records === previous?.records &&
       Boolean(data?.partial) === Boolean(previous?.partial) &&
-      data?.run?.id === previous?.run?.id
+      data?.run?.id === previous?.run?.id &&
+      data?.run?.state === previous?.run?.state
     )
       return rows;
     const entries = data?.timeline ?? [];

@@ -144,6 +144,10 @@ test('keeps record and message-footer occurrences across History re-renders', as
 test('renders Markdown, tool output and checkpoint records in history', async ({ page, launch }) => {
   const longLine = 'x'.repeat(1200);
   const summaryGate = Promise.withResolvers<void>();
+  const thinkingNext = Promise.withResolvers<void>();
+  const thinkingDone = Promise.withResolvers<void>();
+  const firstThought = 'Inspect the workspace first.';
+  const nextThought = '\n' + 'Review the existing files. '.repeat(30) + 'Ready to list the directory.';
   let continueTools!: () => void;
   const toolsReady = new Promise<void>((resolve) => {
     continueTools = resolve;
@@ -184,7 +188,14 @@ Below display math`,
           tool: 'ls',
           args: { path: '.' },
           text: 'Checking the workspace ([intermediate file](<docs/Sample File.txt>)).',
-          ...(last.content.startsWith('Show a result') ? { thinking: 'Inspect the workspace first.' } : {}),
+          ...(last.content.startsWith('Show a result') ? {
+            thinking: (async function* () {
+              yield firstThought;
+              await thinkingNext.promise;
+              yield nextThought;
+              await thinkingDone.promise;
+            })(),
+          } : {}),
           callId: 'reused-tool',
         };
       if (last.content.includes('sample.txt')) {
@@ -285,6 +296,20 @@ Below display math`,
   const reasoning = page.locator('[data-reasoning]');
   const reasonHeader = reasoning.locator('[data-disclosure-row]');
   try {
+    const preview = reasoning.locator('[data-disclosure-preview]');
+    try {
+      await expect(preview).toHaveText(firstThought);
+      await reasonHeader.click();
+      await expect(preview).toHaveCount(0);
+      thinkingNext.resolve();
+      await expect(reasoning.locator('p')).toContainText('Ready to list the directory.');
+      await reasonHeader.click();
+      await expect(preview).toHaveText(/Ready to list the directory\.$/);
+      await expect(history.locator('[data-message-row=assistant] [role=group]')).toHaveCount(0);
+    } finally {
+      thinkingNext.resolve();
+      thinkingDone.resolve();
+    }
     await expect(execution.locator('[data-execution-parts] > *')).toHaveText([
       /Thinking/,
       'Checking the workspace (intermediate file).',
@@ -312,7 +337,7 @@ Below display math`,
       .locator('[data-message-row=assistant]')
       .getByRole('button', { name: 'Copy message', exact: true });
     await copy.click();
-    await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(finalMarkdown);
+    await expect.poll(() => page.evaluate(async () => (await navigator.clipboard.readText()).replace(/\r\n/g, '\n'))).toBe(finalMarkdown);
   };
   await expect(execution).toHaveAttribute('data-open', 'true');
   await copyFinal();
@@ -374,8 +399,11 @@ Below display math`,
     }
     const before = await horizontalLayout();
     expect(before.overflow).toBe(0);
+    await expect(shellCard.locator('[data-disclosure-preview]')).toHaveText('echo ' + longLine);
+    await expect(reasoning.locator('[data-disclosure-preview]')).toHaveText(/Ready to list the directory\.$/);
     await list.click();
     await shell.click();
+    await expect(shellCard.locator('[data-disclosure-preview]')).toHaveCount(0);
     await expect.poll(horizontalLayout).toEqual(before);
     const output = shellCard.locator('pre').last();
     await expect(output).toContainText(longLine);
@@ -403,11 +431,11 @@ Below display math`,
   await expect(tasks.last()).toBeDisabled();
   await expect(page.locator('[data-message-role] input')).toHaveCount(2);
   await expect(listCard.locator('[data-disclosure-header]').first()).toContainText('Done');
-  await expect(reasoning.locator('[data-disclosure-preview]')).toHaveText('Inspect the workspace first.');
+  await expect(reasoning.locator('[data-disclosure-preview]')).toHaveText(/Ready to list the directory\.$/);
   await expect(reasoning.locator('p')).toBeHidden();
   await reasonHeader.click();
   await expect(reasonHeader).toHaveText('Thinking');
-  await expect(reasoning.locator('p')).toHaveText('Inspect the workspace first.');
+  await expect(reasoning.locator('p')).toHaveText(firstThought + nextThought);
   await expect(reasoning.locator('p')).toBeVisible();
   await reasonHeader.click();
   await expect(reasoning.locator('p')).toBeHidden();
@@ -429,6 +457,7 @@ Below display math`,
   await expect(executionHeader).toHaveText('Execution details');
   await expect(execution.getByRole('link', { name: 'intermediate file' })).toBeVisible();
   await copyFinal();
+  await expect(reasoning.locator('[data-disclosure-preview]')).toHaveText(/Ready to list the directory\.$/);
 
   const prompt = page.getByRole('textbox', { name: 'Message' });
   await prompt.fill('Add latest notes. ' + 'More workspace details. '.repeat(300));
