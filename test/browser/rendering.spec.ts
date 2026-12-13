@@ -16,7 +16,7 @@ async function serveRendererFixture(page: Page, origin: string) {
       build: {
         write: false,
         manifest: false,
-        rollupOptions: { external: (id) => /^(?:react|react-dom)(?:\/|$)/.test(id) },
+        rollupOptions: { external: (id: string) => /^(?:react|react-dom)(?:\/|$)/.test(id) },
       },
     }),
   );

@@ -369,7 +369,7 @@ export function apply(ctx) {
           build: {
             outDir: join(paths.plugins, 'browser-panel', 'web-output'),
             emptyOutDir: true,
-            rollupOptions: { external: (id) => /^(?:@catyugu\/mini-harness|react)(?:\/|$)/.test(id) },
+            rollupOptions: { external: (id: string) => /^(?:@catyugu\/mini-harness|react)(?:\/|$)/.test(id) },
           },
         }),
       );
