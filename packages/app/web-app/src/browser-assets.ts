@@ -146,7 +146,7 @@ function packageManifest(path: string) {
   };
 }
 
-const browserConditions = ['browser', 'import', 'node', 'node-addons'];
+const browserConditions = ['browser', 'import'];
 
 export function browserBuild(profile: string, libraries: readonly string[] = []) {
   const builds = new Map<string, ReturnType<typeof readBuild>>();
@@ -176,8 +176,8 @@ export function browserBuild(profile: string, libraries: readonly string[] = [])
     for (const style of asset.styles) styles.add(style);
   }
 
-  function publishModule(name: string, source: string) {
-    const path = resolveBrowser(name, source);
+  function publishModule(name: string) {
+    const path = resolveBrowser(name);
     const owner = packageManifest(path);
     if (!owner) throw new Error('Browser module has no owning package: ' + name);
     const previous = providers.get(owner.manifest.name);
@@ -202,7 +202,7 @@ export function browserBuild(profile: string, libraries: readonly string[] = [])
         publish(chunk.name, join(root, chunk.file));
     }
   }
-  for (const address of libraries) publishModule(address, profile);
+  for (const address of libraries) publishModule(address);
 
   function checkDependencies(path: string) {
     const owner = packageManifest(path);

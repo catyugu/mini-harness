@@ -252,7 +252,7 @@ test('explicit browser module declarations never import browser code in Node and
         JSON.stringify({
           name: 'frontend-dependency',
           type: 'module',
-          exports: { './frontend/web': './web.js' },
+          exports: { './frontend/web': { node: './private.js', browser: './web.js' } },
         }),
       );
       writeFileSync(
