@@ -35,12 +35,14 @@ test('native records and their selected display content survive reopen without m
   const snapshot = log.append({
     ...note('answer'),
     data: payload,
-    displays: [{
-      owner: { pluginId: 'notes', instanceId: 'notes' },
-      kind: 'progress',
-      title: 'Progress',
-      source: ['data', 'nested', 'value'],
-    }],
+    displays: [
+      {
+        owner: { pluginId: 'notes', instanceId: 'notes' },
+        kind: 'progress',
+        title: 'Progress',
+        source: ['data', 'nested', 'value'],
+      },
+    ],
   });
   payload.nested.value = 'caller edit';
   assert.ok(snapshot.type === 'plugin-record');
@@ -50,17 +52,20 @@ test('native records and their selected display content survive reopen without m
   const restored = reopen();
   assert.deepEqual(restored.entry(id, snapshot.id), snapshot);
   assert.deepEqual(restored.inspectLog(id, notes), ['question', { nested: { value: 'answer' } }]);
-  assert.deepEqual(restored.inspectLog(id, (history) => history.branch().flatMap(displayRecords)), [
-    {
-      type: 'record',
-      id: snapshot.id,
-      plugin: 'notes',
-      instanceId: 'notes',
-      kind: 'progress',
-      title: 'Progress',
-      content: 'answer',
-    },
-  ]);
+  assert.deepEqual(
+    restored.inspectLog(id, (history) => history.branch().flatMap(displayRecords)),
+    [
+      {
+        type: 'record',
+        id: snapshot.id,
+        plugin: 'notes',
+        instanceId: 'notes',
+        kind: 'progress',
+        title: 'Progress',
+        content: 'answer',
+      },
+    ],
+  );
 });
 
 test('selection restores a history node without changing the heads', async (t) => {
