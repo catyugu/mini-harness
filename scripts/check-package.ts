@@ -784,7 +784,10 @@ export default { ...config, build: { ...config.build, outDir: 'relocated/web' } 
       /Scoped model transport/,
     );
     if (process.argv.includes('--browser')) {
-      await writeFile(join(paths.home, 'default-workspace', 'extraction-proof.md'), '# Extracted file browser');
+      await writeFile(
+        join(paths.home, 'default-workspace', 'extraction-proof.md'),
+        '# Extracted file browser',
+      );
       await configure([scopeComposition({ [scope]: null }), { id: 'model-provider', disabled: true }]);
       await runIn(scopedId, {
         message: 'Select the mock model for the browser',
