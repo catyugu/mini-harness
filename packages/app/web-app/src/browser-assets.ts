@@ -168,8 +168,11 @@ export function browserBuild(libraries: readonly string[] = [], source?: string,
       if (!build.entries.has(name)) continue;
       const asset = build.entry(name);
       const published = build.output.files.get(asset.browser.slice(build.output.prefix.length));
-      if (!published || relative(resolve(dirname(file), target.browser), published.path))
-        throw new Error('Browser export does not match its Vite entry: ' + name);
+      const expected = resolve(dirname(file), target.browser);
+      if (!published || relative(realpathSync(expected), realpathSync(published.path)))
+        throw new Error(
+          'Browser export does not match its Vite entry: ' + name + ' (' + expected + ' != ' + published?.path + ')',
+        );
       const previous = providers.get(manifest.name);
       if (previous !== undefined && relative(previous, file))
         throw new Error('Conflicting browser package providers: ' + manifest.name);

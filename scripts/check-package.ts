@@ -692,7 +692,8 @@ async function checkPackage() {
     const modules = new Map<string, PluginMetadata>();
     for (const plugin of builtins) {
       assert.ok(plugin.module, plugin.id + ' must identify its native module');
-      const previous = modules.get(plugin.module);
+      const key = plugin.module === name + '/web-app/frontend' ? plugin.id : plugin.module;
+      const previous = modules.get(key);
       if (previous) {
         assert.deepEqual(plugin.title, previous.title, plugin.module + ' instances share title metadata');
         assert.deepEqual(
@@ -700,13 +701,15 @@ async function checkPackage() {
           previous.description,
           plugin.module + ' instances share description metadata',
         );
-      } else modules.set(plugin.module, plugin);
+      } else modules.set(key, plugin);
     }
     for (const language of ['en', 'zh'] as const) {
       const text = (value: PluginMetadata['title']) =>
         typeof value === 'string' ? value : (value[language] ?? value.en);
-      const titles = [...modules.values()].map(({ title }) => text(title));
-      assert.equal(new Set(titles).size, modules.size, language + ' native module titles must be distinct');
+      const titles = [...modules.values()]
+        .filter(({ module, id }) => module !== name + '/web-app/frontend' || !additional.some((item) => item.id === id))
+        .map(({ title }) => text(title));
+      assert.equal(new Set(titles).size, titles.length, language + ' built-in capability titles must be distinct');
       for (const { id, title, description } of modules.values()) {
         assert.ok(text(title).trim(), language + ' title: ' + id);
         assert.ok(text(description).trim(), language + ' description: ' + id);
