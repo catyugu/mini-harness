@@ -307,16 +307,7 @@ async function checkPackage() {
     const tsc = resolve('node_modules/typescript/bin/tsc');
     await execFile(
       process.execPath,
-      [
-        tsc,
-        '--strict',
-        '--noEmitOnError',
-        '--target',
-        'ES2022',
-        '--module',
-        'NodeNext',
-        'plugin-types.mts',
-      ],
+      [tsc, '--strict', '--noEmitOnError', '--target', 'ES2022', '--module', 'NodeNext', 'plugin-types.mts'],
       { cwd: installed },
     );
     assert.match((await cli('--help')).stdout, /minimal native agent harness/);

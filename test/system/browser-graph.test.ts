@@ -1,13 +1,6 @@
 import { parse } from 'yaml';
 import assert from 'node:assert/strict';
-import {
-  linkSync,
-  mkdirSync,
-  readFileSync,
-  symlinkSync,
-  unlinkSync,
-  writeFileSync,
-} from 'node:fs';
+import { linkSync, mkdirSync, readFileSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 import type { BrowserBootstrap } from '@mini-harness/transport/client-bootstrap';
