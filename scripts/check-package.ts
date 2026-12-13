@@ -316,10 +316,32 @@ async function checkPackage() {
     );
     const tsc = resolve('node_modules/typescript/bin/tsc');
     const persistence = 'memory-session-persistence';
+    const persistenceReader = 'persistence-reader';
     const provider = await readFile(resolve('test/support/session-persistence.ts'), 'utf8');
     await writeFile(
       join(installed, persistence + '.ts'),
       provider.replace('@mini-harness/sessions/persistence', '@catyugu/mini-harness/sessions/persistence'),
+    );
+    await writeFile(
+      join(installed, persistenceReader + '.ts'),
+      `
+      import type { Context } from '@catyugu/mini-harness/cordis';
+      import type { SessionPersistence } from '@catyugu/mini-harness/sessions/persistence';
+      import type { RoutePort } from '@catyugu/mini-harness/transport';
+      import { endpoint, Type } from '@catyugu/mini-harness/transport/endpoint';
+
+      export const inject = ['harnessSessionPersistence', 'harnessRoutes'];
+      export function apply(ctx: Context) {
+        const persistence: SessionPersistence = ctx.harnessSessionPersistence;
+        const routes: RoutePort = ctx.harnessRoutes;
+        routes.register(endpoint({
+          method: 'GET',
+          path: '/api/extensions/persistence-catalog',
+          input: Type.Object({}),
+          output: Type.Array(Type.String()),
+        }), () => persistence.loadCatalog().sessions.map(({ id }) => id));
+      }
+      `,
     );
     await execFile(
       process.execPath,
@@ -333,6 +355,7 @@ async function checkPackage() {
         'NodeNext',
         'sdk-types.mts',
         persistence + '.ts',
+        persistenceReader + '.ts',
       ],
       { cwd: installed },
     );
@@ -454,7 +477,8 @@ async function checkPackage() {
       '--no-fund',
     );
     const profileDirectory = join(paths.home, 'profiles', 'web');
-    await cp(join(installed, persistence + '.js'), join(profileDirectory, persistence + '.js'));
+    for (const id of [persistence, persistenceReader])
+      await cp(join(installed, id + '.js'), join(profileDirectory, id + '.js'));
     const profileManifest = JSON.parse(await readFile(join(profileDirectory, 'package.json'), 'utf8'));
     assert.ok(profileManifest.dependencies[pluginPack.name]);
     await access(join(profileDirectory, 'node_modules', pluginPack.name, 'plugin.js'));
@@ -463,10 +487,10 @@ async function checkPackage() {
       profileFile,
       stringify([
         ...fixturePatches,
-        { id: 'session-fs', disabled: true },
         {
           insert: [
-            { id: persistence, name: './' + persistence + '.js' },
+            { id: persistence, name: './' + persistence + '.js', disabled: true },
+            { id: persistenceReader, name: './' + persistenceReader + '.js' },
             { id: 'task-notes', name: pluginPack.name },
             ...additional.map(({ id, name }) => {
               if (id === 'browser-panel') return { id, name, config: { replaceComposer: true } };
@@ -487,6 +511,26 @@ async function checkPackage() {
     const get = (path: string) => fetch(origin + path, { headers });
     const write = (path: string, method: string, body: unknown) =>
       fetch(origin + path, { method, headers, body: JSON.stringify(body) });
+    const configure = async (patch: unknown) => {
+      const response = await write('/api/settings', 'PATCH', { patches: patch });
+      assert.equal(response.status, 200, await response.text());
+    };
+    const persistenceCatalog = '/api/extensions/persistence-catalog';
+    const catalogIds = async () => {
+      const response = await get(persistenceCatalog);
+      assert.equal(response.status, 200);
+      return response.json();
+    };
+    const filesystemSession = await write('/api/sessions', 'POST', {});
+    assert.equal(filesystemSession.status, 201);
+    const { id: filesystemId } = await filesystemSession.json();
+    assert.deepEqual(await catalogIds(), [filesystemId]);
+    await configure([
+      { id: 'session-fs', disabled: true },
+      { id: persistence, disabled: false },
+    ]);
+    assert.deepEqual(await catalogIds(), []);
+    assert.deepEqual(await (await get('/api/sessions')).json(), []);
     const catalog: PluginMetadata[] = await (await get('/api/plugins')).json();
     assert.equal(catalog.find(({ id }) => id === 'task-notes')?.title, 'Task notes');
     const builtins = catalog.filter(({ external }) => !external);
@@ -582,6 +626,11 @@ async function checkPackage() {
       return JSON.stringify(events);
     };
     const { id: sessionId } = await (await write('/api/sessions', 'POST', {})).json();
+    assert.deepEqual(await catalogIds(), [sessionId]);
+    await configure([{ id: persistenceReader, disabled: true }]);
+    assert.equal((await get(persistenceCatalog)).status, 404);
+    await configure([{ id: persistenceReader, disabled: false }]);
+    assert.deepEqual(await catalogIds(), [sessionId]);
     assert.match(await runIn(sessionId, { message: 'Pack smoke test' }), /Mock response/);
     const conversation: {
       timeline: import('@mini-harness/conversation/stream').RunHistoryEntry[];
@@ -605,10 +654,6 @@ async function checkPackage() {
 
     const { id: scopedId } = await (await write('/api/sessions', 'POST', {})).json();
     const scope = 'session:' + scopedId;
-    const configure = async (patch: unknown) => {
-      const response = await write('/api/settings', 'PATCH', { patches: patch });
-      assert.equal(response.status, 200, await response.text());
-    };
     assert.equal(
       (await write('/api/sessions/' + scopedId + '/approval-mode', 'PATCH', { mode: 'automatic' })).status,
       200,
