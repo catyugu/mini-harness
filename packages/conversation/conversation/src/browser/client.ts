@@ -7,7 +7,21 @@ import type { LiveRecord, SessionSummary, SessionSnapshot } from '../shared/stre
 import type { Observable } from '@mini-harness/ui-runtime';
 import type { Resource, ResourceSnapshot } from '@mini-harness/ui-runtime';
 import type { SessionRecord, SessionSearchResult } from '@mini-harness/sessions/identity';
-export type { Selection, SelectionState } from './selection.ts';
+
+export interface SelectionState {
+  workspaceId: string | undefined;
+  sessionId: string | undefined;
+}
+
+export interface SelectionPort extends Observable<Readonly<SelectionState>> {
+  readonly selectedWorkspace: string | undefined;
+  readonly activeConversation: string | undefined;
+  scope(): { workspaceId: string; sessionId: string | undefined } | undefined;
+  selectWorkspace(id: string): void;
+  selectConversation(id: string): void;
+  removeConversations(ids: string[]): Promise<void>;
+  clearConversation(): void;
+}
 
 export interface ComposerCommand {
   name: string;
@@ -221,5 +235,9 @@ export interface ClientSessions {
 declare module '@mini-harness/cordis' {
   interface Context {
     miniSessions: ClientSessions;
+    miniSelection: SelectionPort;
+  }
+  interface Events {
+    'selection/changed'(): void;
   }
 }

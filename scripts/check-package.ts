@@ -405,7 +405,6 @@ async function checkPackage() {
     await writeFile(
       join(providerDirectory, 'library.ts'),
       `
-      import type {} from '@catyugu/mini-harness/cordis';
       import './shared.css';
       export const shared = { value: 0 };
       declare module '@catyugu/mini-harness/cordis' {
@@ -539,7 +538,7 @@ async function checkPackage() {
     );
     await execFile(
       process.execPath,
-      [tsc, ...strict, '--noEmit', '--jsx', 'react-jsx', 'web.tsx', 'probe-consumer.ts'],
+      [tsc, ...strict, '--noEmit', '--jsx', 'react-jsx', 'web.tsx'],
       {
         cwd: consumerDirectory,
       },

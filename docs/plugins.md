@@ -56,6 +56,8 @@ The Host owns configuration validation and persistence. Its Config schema marks 
 
 Register components directly through `miniSlots.register({ name, inject, locale, store, children }, View)`, inside `miniSlots.inject(name, effect)` when the declaration belongs to another plugin. Components receive derived owner/runtime, child-render, Factory-render, store and business shares. Passive `hooks` and `keyedHooks` become selector hooks; locale supplies `t`, `text` and `formatError`. Each declaration states its kind and root/session/session-maybe scope. The Renderer owns identity, selection, subscription and supervision; feature components do not import service owners.
 
+Import the actual named service or view contracts used by a plugin. A contributor that only uses another plugin's augmented event or slot declarations may need an explicit type-only augmentation import for independent compilation; it is not a substitute for Cordis runtime injection.
+
 For independently replaceable remote capabilities, define one shared contract and declare it as a normal Cordis dependency. Use a namespaced semantic service name. The normalized endpoint group (operation names, method, path and complete wire schemas) determines compatibility independently of that name: only an identical contract satisfies the injection.
 
 ```ts

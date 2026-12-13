@@ -1,5 +1,5 @@
 import css from './style.module.css';
-import type { Selection } from '@mini-harness/conversation/client';
+import type { SelectionPort } from '@mini-harness/conversation/client';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { ToolCard, toolView as readToolView } from '@mini-harness/ui-tool';
 import type { PropsLocale, TranslateNS } from '@mini-harness/ui-slots';
@@ -248,7 +248,7 @@ export function setup(ctx: Context) {
   const remote = ctx['remote.background'];
   ctx.locale.register('background', { en, zh });
   const slots = ctx.miniSlots;
-  const selection: Selection = ctx.miniSelection;
+  const selection: SelectionPort = ctx.miniSelection;
   const current = ctx.miniSessions.current.identity;
   const report = (error: unknown) => ctx.emit('conversation/feedback', error);
   const signal = ctx.fiber.signal;

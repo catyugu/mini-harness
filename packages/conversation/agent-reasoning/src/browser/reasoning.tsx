@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import type {} from '@mini-harness/conversation/client';
+import type { RecordViewProps } from '@mini-harness/conversation/client';
+import type { PropsLocale } from '@mini-harness/ui-slots';
 import css from './style.module.css';
 import { DisclosureRow } from '@mini-harness/ui-primitives';
 import type { Context } from '@mini-harness/cordis';
@@ -16,7 +17,7 @@ function setup(ctx: Context) {
         inject: () => ({}),
         locale: 'reasoning',
       },
-      function Reasoning({ record, t }) {
+      function Reasoning({ record, t }: RecordViewProps & PropsLocale<'reasoning'>) {
         const [open, setOpen] = useState(false);
         const text = Array.isArray(record.content)
           ? record.content

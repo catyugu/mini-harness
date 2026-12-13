@@ -1,5 +1,5 @@
 import css from './style.module.css';
-import type {} from '@mini-harness/conversation/client';
+import type { ClientSessions, SelectionPort } from '@mini-harness/conversation/client';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ToolCard, toolView, type ToolView } from '@mini-harness/ui-tool';
 import type { SlotComponentPropsOf, PropsLocale, InjectFace, TranslateNS } from '@mini-harness/ui-slots';
@@ -29,8 +29,7 @@ function childReceipt({ details }: ToolView) {
   if (typeof sessionId === 'string' && typeof runId === 'string') return { sessionId, runId };
 }
 
-function registerChildToolViews(ctx: Context) {
-  const { miniSessions: sessions, miniSelection: selection } = ctx;
+function registerChildToolViews(ctx: Context, sessions: ClientSessions, selection: SelectionPort) {
   const inject = () => ({
     hooks: { sessions },
     open: (id: string, owner: string) => {
@@ -217,5 +216,5 @@ export const setup = (ctx: Context) => {
       },
     ),
   );
-  registerChildToolViews(ctx);
+  registerChildToolViews(ctx, sessions, selection);
 };
