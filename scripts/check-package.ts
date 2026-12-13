@@ -434,13 +434,15 @@ async function checkPackage() {
     await npm(['run', 'build'], { cwd: plugin });
     const examples = join(installed, 'plugin-examples');
     await mkdir(examples);
-    const runtimeExamples = ['browser-panel', 'run-strategy', 'model-provider', 'workbench', 'greeting-service', 'greeting-route'];
-    for (const example of [
-      ...runtimeExamples,
-      'scoped-tool',
-      'conversation-policy',
-      'process-preview',
-    ])
+    const runtimeExamples = [
+      'browser-panel',
+      'run-strategy',
+      'model-provider',
+      'workbench',
+      'greeting-service',
+      'greeting-route',
+    ];
+    for (const example of [...runtimeExamples, 'scoped-tool', 'conversation-policy', 'process-preview'])
       await cp(resolve('docs/examples', example), join(examples, example), { recursive: true });
     await writeFile(
       join(examples, 'tsconfig.json'),
@@ -564,7 +566,10 @@ async function checkPackage() {
         ...sharedPackage,
         name: providerName,
         exports: {
-          './library': { types: './declarations/library.d.ts', browser: './published-assets/' + sharedFile.file },
+          './library': {
+            types: './declarations/library.d.ts',
+            browser: './published-assets/' + sharedFile.file,
+          },
           './browser-manifest': './published-assets/manifest.json',
         },
         files: ['declarations/', 'published-assets/'],
@@ -744,7 +749,9 @@ async function checkPackage() {
       const response = await write('/api/settings', 'PATCH', { patches: patch });
       assert.equal(response.status, 200, await response.text());
     };
-    assert.deepEqual(await (await get('/api/greeting/hello/mini-harness')).json(), { greeting: 'Hello, mini-harness' });
+    assert.deepEqual(await (await get('/api/greeting/hello/mini-harness')).json(), {
+      greeting: 'Hello, mini-harness',
+    });
     await configure([{ id: 'greeting-service', disabled: true }]);
     assert.equal((await get('/api/greeting/hello/mini-harness')).status, 404);
     await configure([{ id: 'greeting-service', disabled: false }]);
