@@ -272,6 +272,7 @@ async function checkPackage() {
       import type { Context, Plugin } from '@catyugu/mini-harness/cordis';
       import type { FunctionComponent } from 'react';
       import type { SlotComponentPropsOf } from '@catyugu/mini-harness/ui-slots';
+      import type {} from '@catyugu/mini-harness/ui-layout';
 
       declare module '@catyugu/mini-harness/cordis' {
         interface Context { example: { greet(name: string): string } }
