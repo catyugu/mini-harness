@@ -27,6 +27,11 @@ const plugin: Plugin.Object = {
     const paths = ctx.harnessState.paths;
     const web = webServer(ctx, () => ctx.harnessWebToken(), launch.shutdown);
     ctx.provide('harnessWeb', web);
+    ctx.on('harness/status', () => {
+      const address = web.server.address();
+      if (!address || typeof address === 'string') return;
+      return `at http://127.0.0.1:${address.port}/#token=${web.token}`;
+    });
     let published = false;
     ctx.effect(() => async () => {
       try {

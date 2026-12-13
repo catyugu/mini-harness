@@ -17,6 +17,7 @@ declare module '@catyugu/mini-harness/cordis' {
     'harness/ready'(): void | Promise<void>;
     'harness/start'(): void | Promise<void>;
     'harness/open'(): void | Promise<void>;
+    'harness/status'(): string | undefined;
     'harness/seal'(): void;
     'harness/quiesce'(): void | Promise<void>;
     'harness/drain'(): void | Promise<void>;

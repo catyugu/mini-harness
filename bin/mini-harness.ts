@@ -12,33 +12,12 @@ import {
 import { profileSchema } from '@mini-harness/cordis-include';
 import { spawn } from 'node:child_process';
 import { openSync, closeSync, readFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { readJson } from '@mini-harness/platform/json';
-import { readLocalSecret } from '@mini-harness/platform/local-secret';
 import { getPaths, ensurePaths } from '@mini-harness/platform/paths';
 
 const executable = fileURLToPath(import.meta.url);
-/** The Web plugin's credential store, encrypted for the current user by `writeLocalSecret`. */
-const credentialFile = 'instance-credential.json';
-const credentialFormat = /^[a-f0-9]{64}$/;
-
-/**
- * The address the Web server published under `paths.pid`, and only for the process answering now.
- * The file names an address without a credential, so `status` adds the fragment from the store
- * instead of a token ever being written in the clear.
- */
-function publishedUrl(file: string, pid: number) {
-  let state: { pid?: unknown; url?: unknown };
-  try {
-    state = readJson<{ pid?: unknown; url?: unknown }>(file, {});
-  } catch {
-    return;
-  }
-  if (!state || state.pid !== pid || typeof state.url !== 'string') return;
-  return state.url;
-}
 type StartupResult = { ready: string[] } | { error: string };
 
 function help() {
@@ -63,7 +42,7 @@ Options:
 Examples:
   mini-harness web
   mini-harness rescue --from-default-profile web
-  mini-harness web --patch ./extra.yml --port 3838
+  mini-harness web --patch ./extra.yml
   mini-harness web --help
 
 Commands: status, stop (a Profile name may precede them)
@@ -213,8 +192,22 @@ async function serve(
     });
   }
 
+  let runtime: Awaited<ReturnType<typeof bootProfile>> | undefined;
   const unlock = await lockInstance(paths.home, {
-    status: () => ({ pid: process.pid, profile, phase }),
+    status(operation) {
+      const details: string[] = [];
+      if (operation === 'status' && runtime) {
+        for (const { callback } of runtime.ctx.events.listeners('harness/status')) {
+          try {
+            const detail = callback();
+            if (detail) details.push(detail);
+          } catch (error) {
+            details.push('Status unavailable: ' + (error instanceof Error ? error.message : String(error)));
+          }
+        }
+      }
+      return { pid: process.pid, profile, phase, details };
+    },
     shutdown: () => shutdown(),
   }).catch(async (error: Error) => {
     await report({ error: error.message });
@@ -257,7 +250,7 @@ async function serve(
   });
 
   try {
-    await boot;
+    runtime = await boot;
     if (!ending) {
       phase = 'running';
       await report({ ready: announcements });
@@ -326,22 +319,7 @@ async function main() {
     }
     if (args.command === 'status') {
       const line = `mini-harness is ${status.phase} (Profile ${status.profile}, PID ${status.pid})`;
-      const url = publishedUrl(paths.pid, status.pid);
-      if (!url) {
-        console.log(line);
-        return;
-      }
-      const credential = readLocalSecret(join(paths.home, credentialFile));
-      if (!credential || !credentialFormat.test(credential)) {
-        console.log(line);
-        console.error(
-          'mini-harness cannot print the Web address: its credential is missing or unreadable. ' +
-            'Restart the instance with --reset-token to store a new one.',
-        );
-        process.exitCode = 1;
-        return;
-      }
-      console.log(line + ' at ' + url + '/#token=' + credential);
+      console.log([line, ...status.details].join(' '));
       return;
     }
     const deadline = Date.now() + 10000;

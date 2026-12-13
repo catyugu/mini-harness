@@ -8,10 +8,11 @@ export interface InstanceStatus {
   pid: number;
   profile: string;
   phase: 'starting' | 'running' | 'stopping';
+  details: string[];
 }
 
 interface InstanceControl {
-  status(): InstanceStatus;
+  status(operation: Operation): InstanceStatus;
   shutdown(): void;
 }
 
@@ -75,7 +76,7 @@ export async function lockInstance(home: string, control?: InstanceControl): Pro
         socket.destroy();
         return;
       }
-      const status = control.status();
+      const status = control.status(match[1] === 'stop' ? 'stop' : 'status');
       socket.end(JSON.stringify(status), () => {
         if (match[1] === 'stop') control.shutdown();
       });
@@ -121,15 +122,17 @@ export async function lockInstance(home: string, control?: InstanceControl): Pro
 
 function readStatus(value: unknown): InstanceStatus | undefined {
   if (!value || typeof value !== 'object') return;
-  const { pid, profile, phase } = value as Partial<InstanceStatus>;
+  const { pid, profile, phase, details } = value as Partial<InstanceStatus>;
   if (
     typeof pid === 'number' &&
     Number.isSafeInteger(pid) &&
     pid > 0 &&
     typeof profile === 'string' &&
-    (phase === 'starting' || phase === 'running' || phase === 'stopping')
+    (phase === 'starting' || phase === 'running' || phase === 'stopping') &&
+    Array.isArray(details) &&
+    details.every((detail) => typeof detail === 'string')
   )
-    return { pid, profile, phase };
+    return { pid, profile, phase, details };
 }
 
 function exchange(address: LockAddress, request: string): Promise<InstanceStatus | undefined> {

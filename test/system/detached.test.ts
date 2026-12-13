@@ -55,7 +55,8 @@ test('--detached starts an independent, accessible server', { timeout: 50000 }, 
     const credentialPath = join(home, 'instance-credential.json');
     renameSync(credentialPath, credentialPath + '.held');
     try {
-      await assert.rejects(command('status'), { code: 1, stderr: /cannot print the Web address/ });
+      // Status is a query of the authenticated live process, not of the persisted browser token.
+      assert.equal((await command('status')).stdout, reported);
     } finally {
       renameSync(credentialPath + '.held', credentialPath);
     }
@@ -132,6 +133,20 @@ test('--detached supports a Profile with no Web entries', { timeout: 50000 }, as
   assert.equal(existsSync(join(home, 'server.json')), false);
   assert.equal(existsSync(join(home, 'instance-credential.json')), false);
   assert.match((await command('stop')).stdout, /stopped/);
+
+  writeFileSync(
+    join(profile, 'entry.mjs'),
+    "export function apply(ctx) { ctx.on('harness/status', () => 'independent fixture ready'); }",
+  );
+  writeFileSync(
+    join(profile, 'cordis.patch.yml'),
+    JSON.stringify([{ insert: [{ id: 'entry', name: './entry.mjs', required: true }] }]),
+  );
+  await command('independent', '--detached');
+  assert.match((await command('status')).stdout, /independent fixture ready/);
+  assert.equal(existsSync(join(home, 'server.json')), false);
+  assert.equal(existsSync(join(home, 'instance-credential.json')), false);
+  await command('stop');
 
   writeFileSync(
     join(profile, 'entry.mjs'),

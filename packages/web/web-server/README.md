@@ -1,6 +1,6 @@
 # Web Server
 
-The [Web Profile](../../../profiles/web.patch.yml) enables `core:web-server`. It owns the HTTP listener, public assets and authenticated upgrades. The separate Web authentication plugin owns the instance credential. Transport owns HTTP routes, upgrade handlers and revision notifications.
+The [Web Profile](../../../profiles/web.patch.yml) enables `core:web-server`. It owns the HTTP listener, public assets and authenticated upgrades. The separate Web authentication plugin owns the instance credential. The Web server contributes its current openable address to the authenticated local process status query; it does not require the CLI to read the persisted credential. Transport owns HTTP routes, upgrade handlers and revision notifications.
 
 The server serves the built public directory and versioned browser output trees from active installed plugins. The package's [Client export](../../../docs/plugins.md#browser-entries) identifies its JavaScript entry. Static files must be regular files inside their published root. The page includes the build-derived SDK import map and shared styles, using the existing CSP nonce for the import map and editor style engine.
 
