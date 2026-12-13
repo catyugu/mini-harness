@@ -7,6 +7,7 @@ import { DomainError } from '@mini-harness/platform/errors';
 import { detectImageMimeType } from '@mini-harness/platform/media';
 import { FileSearch, readLimited } from './search.ts';
 
+const grepDefaults = { limit: 100, context: 0 };
 const outputLimit = 48 * 1024;
 const pathSchema = Type.String({ minLength: 1, maxLength: 4096 });
 const limitSchema = Type.Optional(Type.Integer({ minimum: 1, maximum: 2000 }));
@@ -211,24 +212,24 @@ export const fileTools = {
       access: 'always',
       label: 'Search',
       description:
-        'Search text files below an absolute or working-directory-relative path with a literal or RE2 pattern. Respects .gitignore and skips links.',
+        'Structured text search, not a shell command. Match individual lines using RE2 (no lookaround or backreferences), or literal text. Directory traversal respects .gitignore and skips links; an explicit file is searched directly. Files containing NUL bytes are skipped. Returns path, 1-based line number and text; matching lines use a colon and surrounding context uses a hyphen.',
       metadata: { guidance: ['Search text files below the working directory'] },
       parameters: Type.Object(
         {
-          pattern: Type.String({ minLength: 1, maxLength: 4096 }),
-          path: Type.Optional(pathSchema),
-          glob: Type.Optional(Type.String({ maxLength: 4096 })),
-          literal: Type.Optional(Type.Boolean()),
-          ignoreCase: Type.Optional(Type.Boolean()),
-          limit: limitSchema,
-          context: Type.Optional(Type.Integer({ minimum: 0, maximum: 10 })),
+          pattern: Type.String({ minLength: 1, maxLength: 4096, description: 'Nonempty RE2 expression or literal text, matched against each line separately.' }),
+          path: Type.Optional(Type.String({ minLength: 1, maxLength: 4096, default: '.', description: 'Absolute or working-directory-relative file or directory path, not a glob. Defaults to the working directory.' })),
+          glob: Type.Optional(Type.String({ maxLength: 512, description: 'Optional filename glob, or search-root-relative glob when it contains a slash. Filters files, not line contents.' })),
+          literal: Type.Optional(Type.Boolean({ default: false, description: 'Treat pattern as plain text rather than a regular expression.' })),
+          ignoreCase: Type.Optional(Type.Boolean({ default: false, description: 'Match without regard to case; otherwise matching is case-sensitive.' })),
+          limit: Type.Optional(Type.Integer({ minimum: 1, maximum: 1000, default: grepDefaults.limit, description: 'Maximum number of matching lines across all files, excluding surrounding context.' })),
+          context: Type.Optional(Type.Integer({ minimum: 0, maximum: 20, default: grepDefaults.context, description: 'Number of surrounding lines before and after each match.' })),
         },
         { additionalProperties: false },
       ),
-      async execute(input, { signal }) {
+      async execute({ limit = grepDefaults.limit, context = grepDefaults.context, ...input }, { signal }) {
         const files = access().view;
         signal.throwIfAborted();
-        const { matches, limited } = await new FileSearch(cwd, files).grep(input, signal);
+        const { matches, limited } = await new FileSearch(cwd, files).grep({ ...input, limit, context }, signal);
         return textResult(
           (matches.join('\n') || 'No matches found') + (limited ? '\n[Results limited]' : ''),
         );
