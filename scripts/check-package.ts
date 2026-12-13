@@ -414,7 +414,11 @@ async function checkPackage() {
         }),
       );
       if (id === 'browser-panel')
-        await bundleClient(directory, { web: './web.tsx', 'web/composer': './web/composer.tsx' }, 'web-output');
+        await bundleClient(
+          directory,
+          { web: './web.tsx', 'web/composer': './web/composer.tsx' },
+          'web-output',
+        );
       else if (typeof exports === 'object' && './client' in exports)
         await bundleClient(directory, { web: './web.tsx' });
       const packed = parseNpmPackResult(
@@ -437,56 +441,90 @@ async function checkPackage() {
       type: 'module',
       peerDependencies: { [name]: '^' + manifest.version },
     };
-    await writeFile(join(providerDirectory, 'package.json'), JSON.stringify({
-      ...sharedPackage, name: providerName,
-    }));
-    await writeFile(join(providerDirectory, 'library.ts'), `
+    await writeFile(
+      join(providerDirectory, 'package.json'),
+      JSON.stringify({
+        ...sharedPackage,
+        name: providerName,
+      }),
+    );
+    await writeFile(
+      join(providerDirectory, 'library.ts'),
+      `
       import type {} from '@catyugu/mini-harness/cordis';
       import './shared.css';
       export const shared = { value: 0 };
       declare module '@catyugu/mini-harness/cordis' {
         interface Context { sharedFixture: typeof shared }
       }
-    `);
+    `,
+    );
     await writeFile(join(providerDirectory, 'shared.css'), '.shared-fixture { color: rgb(1, 2, 3); }');
-    await writeFile(join(providerDirectory, 'web.ts'), `
+    await writeFile(
+      join(providerDirectory, 'web.ts'),
+      `
       import type { Context } from '@catyugu/mini-harness/cordis';
       import { shared } from './library.ts';
       export const provide = ['sharedFixture'];
       export function apply(ctx: Context) { ctx.provide('sharedFixture', shared); }
-    `);
+    `,
+    );
     const strict = ['--strict', '--target', 'ES2022', '--module', 'NodeNext', '--allowImportingTsExtensions'];
-    await execFile(process.execPath, [
-      tsc, ...strict, '--declaration', '--emitDeclarationOnly', '--outDir', 'types', 'library.ts', 'web.ts',
-    ], { cwd: providerDirectory });
-    await bundleClient(providerDirectory, { [sharedSpecifier]: './library.ts', web: './web.ts' }, 'shared-output');
+    await execFile(
+      process.execPath,
+      [tsc, ...strict, '--declaration', '--emitDeclarationOnly', '--outDir', 'types', 'library.ts', 'web.ts'],
+      { cwd: providerDirectory },
+    );
+    await bundleClient(
+      providerDirectory,
+      { [sharedSpecifier]: './library.ts', web: './web.ts' },
+      'shared-output',
+    );
     const providerBuild: Record<string, { name?: string; file: string }> = JSON.parse(
       await readFile(join(providerDirectory, 'shared-output/manifest.json'), 'utf8'),
     );
     const sharedFile = Object.values(providerBuild).find(({ name }) => name === sharedSpecifier);
     assert.ok(sharedFile);
-    await writeFile(join(providerDirectory, 'package.json'), JSON.stringify({
-      ...sharedPackage,
-      name: providerName,
-      exports: {
-        './library': { types: './types/library.d.ts', browser: './shared-output/' + sharedFile.file },
-        './browser-manifest': './shared-output/manifest.json',
-      },
-      files: ['types/', 'shared-output/'],
-    }));
+    await writeFile(
+      join(providerDirectory, 'package.json'),
+      JSON.stringify({
+        ...sharedPackage,
+        name: providerName,
+        exports: {
+          './library': { types: './types/library.d.ts', browser: './shared-output/' + sharedFile.file },
+          './browser-manifest': './shared-output/manifest.json',
+        },
+        files: ['types/', 'shared-output/'],
+      }),
+    );
     const providerPack = parseNpmPackResult(
       (await npm(['pack', '--json', '--pack-destination', work], { cwd: providerDirectory })).stdout,
     );
-    await npm(['install', '--no-save', '--ignore-scripts', '--no-audit', '--no-fund', '--prefer-offline',
-      join(work, providerPack.filename)], { cwd: installed, timeout: 240000 });
-    await writeFile(join(consumerDirectory, 'package.json'), JSON.stringify({
-      ...sharedPackage,
-      name: consumerName,
-      peerDependencies: { ...sharedPackage.peerDependencies, [providerName]: '1.0.0' },
-      exports: { './browser-manifest': './consumer-output/manifest.json' },
-      files: ['consumer-output/'],
-    }));
-    await writeFile(join(consumerDirectory, 'web.tsx'), `
+    await npm(
+      [
+        'install',
+        '--no-save',
+        '--ignore-scripts',
+        '--no-audit',
+        '--no-fund',
+        '--prefer-offline',
+        join(work, providerPack.filename),
+      ],
+      { cwd: installed, timeout: 240000 },
+    );
+    await writeFile(
+      join(consumerDirectory, 'package.json'),
+      JSON.stringify({
+        ...sharedPackage,
+        name: consumerName,
+        peerDependencies: { ...sharedPackage.peerDependencies, [providerName]: '1.0.0' },
+        exports: { './browser-manifest': './consumer-output/manifest.json' },
+        files: ['consumer-output/'],
+      }),
+    );
+    await writeFile(
+      join(consumerDirectory, 'web.tsx'),
+      `
       import type { Context } from '@catyugu/mini-harness/cordis';
       import type {} from '@catyugu/mini-harness/ui-layout';
       import type {} from '@catyugu/mini-harness/ui-slots';
@@ -503,10 +541,11 @@ async function checkPackage() {
           },
         ));
       }
-    `);
-    await execFile(process.execPath, [
-      tsc, ...strict, '--noEmit', '--jsx', 'react-jsx', 'web.tsx',
-    ], { cwd: consumerDirectory });
+    `,
+    );
+    await execFile(process.execPath, [tsc, ...strict, '--noEmit', '--jsx', 'react-jsx', 'web.tsx'], {
+      cwd: consumerDirectory,
+    });
     await bundleClient(consumerDirectory, { web: './web.tsx' }, 'consumer-output');
     const consumerPack = parseNpmPackResult(
       (await npm(['pack', '--json', '--pack-destination', work], { cwd: consumerDirectory })).stdout,
@@ -596,7 +635,10 @@ async function checkPackage() {
                 return {
                   id,
                   name: '@catyugu/mini-harness/web-app/frontend',
-                  config: { manifest: id === 'shared-provider' ? providerManifest : consumerManifest, entry: 'web' },
+                  config: {
+                    manifest: id === 'shared-provider' ? providerManifest : consumerManifest,
+                    entry: 'web',
+                  },
                 };
               }
               if (id === 'workbench') {
@@ -837,16 +879,19 @@ async function checkPackage() {
         await expect(sharedButton).toHaveCSS('color', 'rgb(1, 2, 3)');
         await sharedButton.click();
         await expect(page.getByRole('button', { name: 'Shared fixture 1' })).toBeVisible();
-        const sharedStyles = await page.locator('link[data-shell-style]').evaluateAll(
-          (links) => links.map((link) => (link as HTMLLinkElement).href),
-        );
+        const sharedStyles = await page
+          .locator('link[data-shell-style]')
+          .evaluateAll((links) => links.map((link) => (link as HTMLLinkElement).href));
         await configure([{ id: 'shared-provider', disabled: true }]);
         await expect(page.getByRole('button', { name: 'Shared fixture 1' })).toHaveCount(0);
         await configure([{ id: 'shared-provider', disabled: false }]);
         await expect(page.getByRole('button', { name: 'Shared fixture 1' })).toBeVisible({ timeout: 15000 });
-        assert.deepEqual(await page.locator('link[data-shell-style]').evaluateAll(
-          (links) => links.map((link) => (link as HTMLLinkElement).href),
-        ), sharedStyles);
+        assert.deepEqual(
+          await page
+            .locator('link[data-shell-style]')
+            .evaluateAll((links) => links.map((link) => (link as HTMLLinkElement).href)),
+          sharedStyles,
+        );
         await configure([{ id: 'shared-consumer', disabled: true }]);
         await expect(page.getByRole('button', { name: 'Shared fixture 1' })).toHaveCount(0);
         await configure([{ id: 'shared-consumer', disabled: false }]);
