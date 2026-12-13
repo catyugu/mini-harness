@@ -63,6 +63,21 @@ jobs:
       # The pinned official image contains Chromium Headless Shell and system dependencies.
       - name: Build with strict TypeScript
         run: pnpm run build
+      - name: One-time PR 210 baseline and final artifact measurement
+        run: |
+          echo "FINAL $(git rev-parse HEAD)"
+          node scripts/measure-plugin-parity.mjs
+          pnpm exec playwright test startup-metrics.spec.ts --workers=1
+          git fetch --depth=1 https://github.com/catyugu/mini-harness.git 34f8964a0a8b924ed6f756a7089dd1165c521604
+          git worktree add --detach "$RUNNER_TEMP/plugin-parity-baseline" FETCH_HEAD
+          cp test/browser/startup-metrics.spec.ts "$RUNNER_TEMP/plugin-parity-baseline/test/browser/"
+          cp scripts/measure-plugin-parity.mjs "$RUNNER_TEMP/plugin-parity-baseline/scripts/"
+          cd "$RUNNER_TEMP/plugin-parity-baseline"
+          echo "BASELINE $(git rev-parse HEAD)"
+          pnpm install --frozen-lockfile
+          pnpm run build
+          node scripts/measure-plugin-parity.mjs
+          pnpm exec playwright test startup-metrics.spec.ts --workers=1
       - name: Run Playwright tests
         run: pnpm run test:playwright
       - uses: actions/upload-artifact@v4
