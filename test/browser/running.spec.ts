@@ -541,13 +541,16 @@ test('terminal indicators acknowledge visible results, persist receipts, and ign
   let finish = () => {};
   const { host } = await launch({
     reply({ messages }) {
-      const input = messages.at(-1)?.content;
+      const last = messages.at(-1);
+      const input = last?.content;
+      if (last?.role === 'user' && input === 'Fail unseen')
+        return { tool: 'ls', args: { path: '.' }, text: 'Working on Fail unseen' };
       return (async function* () {
-        yield 'Working on ' + input;
+        yield last?.role === 'tool' ? 'Provider checking result' : 'Working on ' + input;
         await new Promise<void>((resolve) => {
           finish = resolve;
         });
-        if (input === 'Fail unseen') throw new Error('Provider failed');
+        if (last?.role === 'tool') throw new Error('Provider failed');
         yield '\nDone';
       })();
     },
@@ -588,12 +591,16 @@ test('terminal indicators acknowledge visible results, persist receipts, and ign
     await expect(page.locator('[data-message-role=assistant]').last()).toContainText(
       'Working on Fail unseen',
     );
+    await expect(page.getByText('Provider checking result', { exact: true })).toBeVisible();
+    const failedTurn = page.locator('[data-message-row=assistant]').filter({ hasText: 'Working on Fail unseen' });
+    await expect(failedTurn.getByRole('group')).toHaveCount(0);
     await page.getByRole('button', { name: 'New conversation', exact: true }).click();
     finish();
     await expect(indicator).toHaveAccessibleName('Failed');
     await expect(indicator.locator('[data-state]')).toHaveAttribute('data-state', 'error');
     await session.click();
     await expect(page.locator('[data-run-termination][data-state=failed]')).toBeVisible();
+    await expect(failedTurn.getByRole('group')).toBeVisible();
     await expect(indicator).toHaveCount(0);
     await prompt.fill('Stop this');
     await send.click();
