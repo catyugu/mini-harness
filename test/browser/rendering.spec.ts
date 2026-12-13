@@ -11,17 +11,14 @@ import { writeClientFixture, installClientFixture, writePlugin } from '../suppor
 
 async function serveRendererFixture(page: Page, origin: string) {
   const output = await build(
-    mergeConfig(
-      browserLibrary({ slot: './packages/client/ui-renderer/src/browser/slot.tsx' }),
-      {
-        configFile: false,
-        build: {
-          write: false,
-          manifest: false,
-          rollupOptions: { external: (id) => /^(?:react|react-dom)(?:\/|$)/.test(id) },
-        },
+    mergeConfig(browserLibrary({ slot: './packages/client/ui-renderer/src/browser/slot.tsx' }), {
+      configFile: false,
+      build: {
+        write: false,
+        manifest: false,
+        rollupOptions: { external: (id) => /^(?:react|react-dom)(?:\/|$)/.test(id) },
       },
-    ),
+    }),
   );
   if (!('output' in output)) throw new Error('Expected renderer fixture output');
   const renderer = output.output.find((chunk) => chunk.type === 'chunk' && chunk.isEntry);

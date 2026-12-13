@@ -174,7 +174,11 @@ export async function buildWeb(workspace: ReturnType<typeof workspacePackages>, 
     }),
   );
   if (!('output' in output)) throw new Error('Expected browser build output');
-  const entries = new Map(output.output.flatMap((chunk) => chunk.type === 'chunk' && chunk.isEntry ? [[chunk.name, chunk.fileName] as const] : []));
+  const entries = new Map(
+    output.output.flatMap((chunk) =>
+      chunk.type === 'chunk' && chunk.isEntry ? [[chunk.name, chunk.fileName] as const] : [],
+    ),
+  );
   const resource = (name: string) => {
     const entry = entries.get(name);
     if (!entry) throw new Error('Missing browser entry: ' + name);

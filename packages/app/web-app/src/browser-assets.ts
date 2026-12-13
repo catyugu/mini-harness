@@ -190,7 +190,10 @@ export function browserBuild(profile: string, libraries: readonly string[] = [])
   // The installed app's browser conditions describe its intentionally shared libraries.
   for (const [key, target] of Object.entries(runtime.manifest.exports ?? {})) {
     if (typeof target === 'object' && typeof target.browser === 'string')
-      publish(runtime.manifest.name + key.slice(1), resolveBrowser(runtime.manifest.name + key.slice(1), runtime.file));
+      publish(
+        runtime.manifest.name + key.slice(1),
+        resolveBrowser(runtime.manifest.name + key.slice(1), runtime.file),
+      );
   }
   // Shell-owned bundled dependencies have no corresponding npm exports.
   for (const [root, build] of builds) {

@@ -57,7 +57,6 @@ function prepareDependencies(directory: string, paths: Paths) {
 
 const profileName = /^[a-z0-9][a-z0-9._-]*$/i;
 
-
 function defaultFile(name: string) {
   if (!profileName.test(name)) throw new Error('Invalid Profile template name: ' + name);
   return fileURLToPath(import.meta.resolve('@catyugu/mini-harness/profiles/defaults/' + name + '.yml'));
