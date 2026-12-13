@@ -19,14 +19,13 @@ export function resolveImports(
     const original = readFileSync(file, 'utf8');
     const ast = ts.createSourceFile(file, original, ts.ScriptTarget.Latest, true);
     let content = original;
-    for (const { literal } of moduleReferences(ast).reverse()) {
+    for (const literal of moduleReferences(ast).reverse()) {
       const parts = literal.text.split('/');
       const packageLength = literal.text.startsWith('@') ? 2 : 1;
       const owner = parts.slice(0, packageLength).join('/');
       let specifier: string;
       if (workspace.has(owner)) {
-        workspaceExport(workspace, literal.text);
-        const key = '.' + literal.text.slice(owner.length);
+        const { key } = workspaceExport(workspace, literal.text);
         specifier = packageName + installedAddress(owner, key).slice(1);
       } else if (file.endsWith('.d.ts') && literal.text.startsWith('.') && /\.tsx?$/.test(literal.text)) {
         // TypeScript rewrites JavaScript imports but preserves declaration specifiers.

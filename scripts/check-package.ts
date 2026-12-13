@@ -260,7 +260,7 @@ async function checkPackage() {
     for (const { path } of files.filter(({ path }) => /\.(?:js|d\.ts)$/.test(path))) {
       const emitted = await readFile(join(published, path), 'utf8');
       const source = ts.createSourceFile(path, emitted, ts.ScriptTarget.Latest, true);
-      for (const { literal } of moduleReferences(source))
+      for (const literal of moduleReferences(source))
         assert.ok(
           !literal.text.startsWith('@mini-harness/'),
           path + ' depends on a private workspace: ' + literal.text,

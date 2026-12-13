@@ -1,7 +1,7 @@
 import ts from 'typescript';
 
 export function moduleReferences(source: ts.SourceFile) {
-  const imports: { literal: ts.StringLiteral }[] = [];
+  const imports: ts.StringLiteral[] = [];
   function visit(node: ts.Node) {
     let literal: ts.Node | undefined;
     if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
@@ -13,7 +13,7 @@ export function moduleReferences(source: ts.SourceFile) {
     } else if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
       literal = node.arguments[0];
     }
-    if (literal && ts.isStringLiteral(literal)) imports.push({ literal });
+    if (literal && ts.isStringLiteral(literal)) imports.push(literal);
     ts.forEachChild(node, visit);
   }
   visit(source);

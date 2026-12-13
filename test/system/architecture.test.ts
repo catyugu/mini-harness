@@ -69,7 +69,7 @@ test('workspace packages use declared public dependencies without cycles', () =>
       const path = join(directory, folder);
       if (!existsSync(path)) continue;
       for (const file of sources(path)) {
-        for (const { literal } of references(file)) {
+        for (const literal of references(file)) {
           const specifier = literal.text;
           const reason = file + ' references ' + specifier;
           if (specifier.startsWith('.')) {
@@ -94,7 +94,7 @@ test('workspace packages use declared public dependencies without cycles', () =>
   checkCycles(graph);
   for (const folder of ['test', 'scripts', 'bin']) {
     for (const file of sources(join(root, folder))) {
-      for (const { literal } of references(file)) {
+      for (const literal of references(file)) {
         const specifier = literal.text;
         if (specifier.startsWith('.')) {
           const target = resolve(dirname(file), specifier);

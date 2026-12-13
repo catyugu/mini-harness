@@ -113,15 +113,14 @@ export async function buildWeb(workspace: ReturnType<typeof workspacePackages>, 
   };
   const inputs: Record<string, string> = {};
   const address = (specifier: string) => {
-    const { owner, target } = workspaceExport(workspace, specifier);
-    const key = '.' + specifier.slice(owner.length);
+    const { owner, target, key } = workspaceExport(workspace, specifier);
     const installed = packageName + installedAddress(owner, key).slice(1);
     if (Object.hasOwn(inputs, installed)) throw new Error('Duplicate browser input: ' + installed);
     inputs[installed] = resolve(target);
     return [specifier, installed] as const;
   };
   const specifiers = new Map(libraries.map(address));
-  const features = new Map(frontends.map(address));
+  const features = frontends.map((specifier) => address(specifier)[1]);
   for (const [name, file] of Object.entries(runtime)) inputs[name] = resolve(shell, 'src/react', file);
 
   const licenses: Plugin = {
@@ -176,7 +175,7 @@ export async function buildWeb(workspace: ReturnType<typeof workspacePackages>, 
     return [name, posix.join(root, entry)] as const;
   };
   const imports = new Map([...specifiers.values(), ...Object.keys(runtime)].map(resource));
-  const frontendExports = new Map([...features.values()].map(resource));
+  const frontendExports = new Map(features.map(resource));
 
   const publicRoot = 'apps/web/shell';
   await build({

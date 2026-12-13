@@ -46,10 +46,12 @@ export function workspaceExport(workspace: ReturnType<typeof workspacePackages>,
   const owner = parts.slice(0, packageLength).join('/');
   const manifest = workspace.get(owner);
   const subpath = parts.slice(packageLength);
-  const target = manifest?.exports?.[subpath.length ? './' + subpath.join('/') : '.'];
+  const key = subpath.length ? './' + subpath.join('/') : '.';
+  const target = manifest?.exports?.[key];
   if (!manifest || !target) throw new Error('Missing workspace export: ' + specifier);
   return {
     owner,
+    key,
     target: posix.join(manifest.directory, target),
   };
 }
