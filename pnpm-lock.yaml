@@ -132,6 +132,18 @@ importers:
       '@mini-harness/tools':
         specifier: workspace:*
         version: link:../../tools
+      '@mini-harness/ui-primitives':
+        specifier: workspace:*
+        version: link:../../client/ui-primitives
+      '@mini-harness/ui-runtime':
+        specifier: workspace:*
+        version: link:../../client/ui-runtime
+      '@mini-harness/ui-slots':
+        specifier: workspace:*
+        version: link:../../client/ui-slots
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
 
   packages/agent/prompt:
     dependencies:
@@ -195,39 +207,6 @@ importers:
       '@mini-harness/transport':
         specifier: workspace:*
         version: link:../transport
-
-  packages/client/agent:
-    dependencies:
-      '@mini-harness/agent':
-        specifier: workspace:*
-        version: link:../../agent/agent
-      '@mini-harness/ui-primitives':
-        specifier: workspace:*
-        version: link:../ui-primitives
-      '@mini-harness/ui-runtime':
-        specifier: workspace:*
-        version: link:../ui-runtime
-      '@mini-harness/ui-slots':
-        specifier: workspace:*
-        version: link:../ui-slots
-      react:
-        specifier: 19.3.1
-        version: 19.3.1
-
-  packages/client/agent-reasoning:
-    dependencies:
-      '@mini-harness/client-conversation':
-        specifier: workspace:*
-        version: link:../conversation
-      '@mini-harness/ui-primitives':
-        specifier: workspace:*
-        version: link:../ui-primitives
-      '@mini-harness/ui-slots':
-        specifier: workspace:*
-        version: link:../ui-slots
-      react:
-        specifier: 19.3.1
-        version: 19.3.1
 
   packages/client/approval:
     dependencies:
@@ -843,9 +822,21 @@ importers:
       '@mini-harness/agent':
         specifier: workspace:*
         version: link:../../agent/agent
+      '@mini-harness/client-conversation':
+        specifier: workspace:*
+        version: link:../../client/conversation
       '@mini-harness/sessions':
         specifier: workspace:*
         version: link:../../session/sessions
+      '@mini-harness/ui-primitives':
+        specifier: workspace:*
+        version: link:../../client/ui-primitives
+      '@mini-harness/ui-slots':
+        specifier: workspace:*
+        version: link:../../client/ui-slots
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
 
   packages/conversation/conversation:
     dependencies:

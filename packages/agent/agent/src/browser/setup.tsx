@@ -1,10 +1,10 @@
 import type { Context } from '@catyugu/mini-harness/cordis';
 import { clientConfig, SettingsFormModel, settingsNumberField } from '@mini-harness/ui-runtime';
 import { ConfigField, SettingsForm } from '@mini-harness/ui-primitives';
-import { ConfigSchema, turnLimit } from '@mini-harness/agent';
+import { ConfigSchema, turnLimit } from '../index.ts';
 import { en, zh } from './locale.ts';
 
-export function registerConfiguration(ctx: Context) {
+function registerConfiguration(ctx: Context) {
   ctx.locale.register('agent', { en, zh });
   const configuration = clientConfig(ctx, ConfigSchema);
   const form = new SettingsFormModel(configuration, [settingsNumberField('maxTurns')], ctx.fiber.signal);
@@ -47,3 +47,5 @@ export function registerConfiguration(ctx: Context) {
     ),
   );
 }
+
+export default { inject: ['miniSlots', 'miniConfig', 'locale'], apply: registerConfiguration };

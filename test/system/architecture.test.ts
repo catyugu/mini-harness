@@ -67,12 +67,13 @@ test('workspace packages use declared public dependencies without cycles', () =>
     graph.set(manifest.name, dependencies);
     if (manifest.directory.startsWith('vendor/')) continue;
     const directory = join(root, manifest.directory);
-    const client = manifest.directory.startsWith('packages/client/');
     const actual = new Set<string>();
     for (const folder of ['src', 'tests']) {
       const path = join(directory, folder);
       if (!existsSync(path)) continue;
       for (const file of sources(path)) {
+        const client =
+          manifest.directory.startsWith('packages/client/') || file.startsWith(join(directory, 'src', 'browser') + sep);
         for (const { literal, typeOnly } of references(file)) {
           const specifier = literal.text;
           const reason = file + ' references ' + specifier;
@@ -91,7 +92,9 @@ test('workspace packages use declared public dependencies without cycles', () =>
           assert.ok(dependencies.has(owner), reason + ' without a declared dependency');
           actual.add(owner);
           assert.ok(
-            client || !workspace.get(owner)!.directory.startsWith('packages/client/'),
+            client ||
+              (!workspace.get(owner)!.directory.startsWith('packages/client/') &&
+                !target.includes(sep + 'src' + sep + 'browser' + sep)),
             'Host depends on Client: ' + reason,
           );
           if (!typeOnly) {

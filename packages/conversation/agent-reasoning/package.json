@@ -7,10 +7,15 @@
     ".": "./src/index.ts",
     "./plugin/agent-reasoning": "./src/index.ts",
     "./locale/en.json": "./locale/en.json",
-    "./locale/zh.json": "./locale/zh.json"
+    "./locale/zh.json": "./locale/zh.json",
+    "./plugin/agent-reasoning/client": "./src/browser/setup.tsx"
   },
   "dependencies": {
     "@mini-harness/agent": "workspace:*",
-    "@mini-harness/sessions": "workspace:*"
+    "@mini-harness/sessions": "workspace:*",
+    "react": "19.3.1",
+    "@mini-harness/client-conversation": "workspace:*",
+    "@mini-harness/ui-primitives": "workspace:*",
+    "@mini-harness/ui-slots": "workspace:*"
   }
 }

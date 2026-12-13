@@ -48,7 +48,7 @@ The source tree keeps related private packages together at any workspace depth. 
 
 ## Client layer
 
-UI implementations live in `packages/client/`; the UI-independent Transport browser face lives in `packages/transport/src/browser/`. Host domain packages own business state, configuration and API contracts; Host API adapters expose services and projections through Transport. Client packages consume those contracts and own browser interaction state, views and contributions. Host packages must not import Client packages. The architecture test enforces this dependency direction.
+Shared UI packages live in `packages/client/`; domain-owned browser implementations can live in their owning package under `src/browser/`. The UI-independent Transport browser implementation lives in `packages/transport/src/browser/`. Host domain packages own business state, configuration and API contracts; Host API adapters expose services and projections through Transport. Client packages consume those contracts and own browser interaction state, views and contributions. Host implementation modules must not import Client implementation modules. The architecture test enforces this dependency direction.
 
 Client entries may be composed independently of API entries: they need no Host activation. An optional metadata export declares shared endpoint descriptors in `metadata.clientEndpoints`, and Web Server checks those descriptors against active registrations. Disabling the Client does not stop the domain service or API.
 
