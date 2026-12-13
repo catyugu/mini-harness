@@ -171,7 +171,13 @@ export function browserBuild(libraries: readonly string[] = [], source?: string,
       const expected = resolve(dirname(file), target.browser);
       if (!published || relative(realpathSync(expected), realpathSync(published.path)))
         throw new Error(
-          'Browser export does not match its Vite entry: ' + name + ' (' + expected + ' != ' + published?.path + ')',
+          'Browser export does not match its Vite entry: ' +
+            name +
+            ' (' +
+            expected +
+            ' != ' +
+            published?.path +
+            ')',
         );
       const previous = providers.get(manifest.name);
       if (previous !== undefined && relative(previous, file))

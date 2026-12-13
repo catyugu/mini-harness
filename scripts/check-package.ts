@@ -3,7 +3,18 @@ import assert from 'node:assert/strict';
 import ts from 'typescript';
 import { moduleReferences } from '@mini-harness/build/assembly';
 import { execFile as exec } from 'node:child_process';
-import { access, cp, mkdir, mkdtemp, readFile, realpath, rename, rm, stat, writeFile } from 'node:fs/promises';
+import {
+  access,
+  cp,
+  mkdir,
+  mkdtemp,
+  readFile,
+  realpath,
+  rename,
+  rm,
+  stat,
+  writeFile,
+} from 'node:fs/promises';
 import { createServer } from 'node:net';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -157,12 +168,15 @@ async function checkPackage() {
         (sum, file) => sum + file.size,
         0,
       );
-    console.log('Normal package metrics:', JSON.stringify({
-      compressed: (await stat(join(work, filename))).size,
-      unpacked: await bytes(normalFiles),
-      publicFiles: publicFiles.length,
-      publicBytes: await bytes(publicFiles),
-    }));
+    console.log(
+      'Normal package metrics:',
+      JSON.stringify({
+        compressed: (await stat(join(work, filename))).size,
+        unpacked: await bytes(normalFiles),
+        publicFiles: publicFiles.length,
+        publicBytes: await bytes(publicFiles),
+      }),
+    );
 
     // Test the installed contracts independently of the repository's emitted directory layout.
     const relocated = join(work, 'relocated');
@@ -189,7 +203,9 @@ async function checkPackage() {
       relocatedManifest.exports[key] =
         typeof target === 'string'
           ? relocate(target)
-          : Object.fromEntries(Object.entries(target).map(([condition, path]) => [condition, relocate(path)]));
+          : Object.fromEntries(
+              Object.entries(target).map(([condition, path]) => [condition, relocate(path)]),
+            );
     }
     relocatedManifest.files = relocatedManifest.files.map(relocate);
     await writeFile(relocatedManifestPath, JSON.stringify(relocatedManifest));
@@ -198,7 +214,10 @@ async function checkPackage() {
     const { files } = parseNpmPackResult(
       (await npm(['pack', '--json', '--pack-destination', relocatedPack], { cwd: relocated })).stdout,
     );
-    assert.deepEqual(files.map(({ path }) => path).sort(), normalFiles.map(({ path }) => relocate(path)).sort());
+    assert.deepEqual(
+      files.map(({ path }) => path).sort(),
+      normalFiles.map(({ path }) => relocate(path)).sort(),
+    );
     await mkdir(installed);
     const tarball = 'file:../relocated-pack/' + filename;
     const { version: nodeTypes } = JSON.parse(
@@ -754,9 +773,16 @@ async function checkPackage() {
       const text = (value: PluginMetadata['title']) =>
         typeof value === 'string' ? value : (value[language] ?? value.en);
       const titles = [...modules.values()]
-        .filter(({ module, id }) => module !== name + '/web-app/frontend' || !additional.some((item) => item.id === id))
+        .filter(
+          ({ module, id }) =>
+            module !== name + '/web-app/frontend' || !additional.some((item) => item.id === id),
+        )
         .map(({ title }) => text(title));
-      assert.equal(new Set(titles).size, titles.length, language + ' built-in capability titles must be distinct');
+      assert.equal(
+        new Set(titles).size,
+        titles.length,
+        language + ' built-in capability titles must be distinct',
+      );
       for (const { id, title, description } of modules.values()) {
         assert.ok(text(title).trim(), language + ' title: ' + id);
         assert.ok(text(description).trim(), language + ' description: ' + id);
