@@ -405,6 +405,7 @@ async function checkPackage() {
     await writeFile(
       join(providerDirectory, 'library.ts'),
       `
+      import type {} from '@catyugu/mini-harness/cordis';
       import './shared.css';
       export const shared = { value: 0 };
       declare module '@catyugu/mini-harness/cordis' {
