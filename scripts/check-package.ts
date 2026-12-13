@@ -565,13 +565,15 @@ async function checkPackage() {
     await writeFile(
       join(providerDirectory, 'files.mjs'),
       `
-      import { fileEndpoints } from '@catyugu/mini-harness/files';
+      import { filesRemote } from '@catyugu/mini-harness/files';
       export const inject = ['harnessRoutes', 'harnessFiles', 'harnessWorkspaces'];
       export function apply(ctx) {
-        ctx.harnessRoutes.register(fileEndpoints.tree, async ({ id, sessionId, path = '.' }, { signal }) =>
-          ctx.harnessFiles.tree(await ctx.harnessWorkspaces.files(id, sessionId ?? null, signal), path));
-        ctx.harnessRoutes.register(fileEndpoints.search, async ({ id, sessionId, q = '' }, { signal }) =>
-          ctx.harnessFiles.search(await ctx.harnessWorkspaces.files(id, sessionId ?? null, signal), q, signal));
+        ctx.harnessRoutes.expose(filesRemote, {
+          tree: async ({ id, sessionId, path = '.' }, { signal }) =>
+            ctx.harnessFiles.tree(await ctx.harnessWorkspaces.files(id, sessionId ?? null, signal), path),
+          search: async ({ id, sessionId, q = '' }, { signal }) =>
+            ctx.harnessFiles.search(await ctx.harnessWorkspaces.files(id, sessionId ?? null, signal), q, signal),
+        });
       }
       `,
     );
@@ -608,9 +610,8 @@ async function checkPackage() {
       import type {} from '@catyugu/mini-harness/ui-slots';
       import { useState } from 'react';
       import { shared } from '${sharedSpecifier}';
-      import { fileEndpoints } from '@catyugu/mini-harness/files';
-      export const clientEndpoints = Object.values(fileEndpoints);
-      export const inject = ['sharedFixture', 'miniSlots'];
+      import { filesRemote } from '@catyugu/mini-harness/files';
+      export const inject = [filesRemote.key, 'sharedFixture', 'miniSlots'];
       export function apply(ctx: Context) {
         if (ctx.sharedFixture !== shared) throw new Error('Duplicate shared browser module');
         ctx.miniSlots.inject('sidebar.footer', () => ctx.miniSlots.register(

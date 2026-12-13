@@ -1,4 +1,4 @@
-import { endpoint, Type } from '@mini-harness/transport/endpoint';
+import { defineRemoteService, endpoint, Type } from '@mini-harness/transport/endpoint';
 import { ModelChoiceSchema } from '@mini-harness/llm';
 import { ConfigSchema } from './state.ts';
 const tokens = Type.Object({
@@ -51,3 +51,5 @@ export const contextEndpoints = {
     output: Type.Object({ compacted: Type.Boolean() }),
   }),
 };
+export const contextRemote = defineRemoteService('@catyugu/mini-harness/context-management:1', contextEndpoints);
+

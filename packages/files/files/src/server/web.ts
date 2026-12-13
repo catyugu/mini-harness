@@ -1,6 +1,6 @@
 import type { Context, Plugin } from '@catyugu/mini-harness/cordis';
 import type { RoutePort } from '@mini-harness/transport';
-import { fileEndpoints as endpoints } from '../index.ts';
+import { filesRemote } from '../index.ts';
 import type {} from '@mini-harness/workspaces';
 
 export default {
@@ -11,12 +11,14 @@ export default {
 function setupRoutes(ctx: Context) {
   const routes: RoutePort = ctx.harnessRoutes;
   const { harnessFiles: files } = ctx;
-  routes.register(endpoints.tree, async ({ id, sessionId, path = '.' }, { signal }) => {
-    const workspace = await ctx.harnessWorkspaces.files(id, sessionId ?? null, signal);
-    return files.tree(workspace, path);
-  });
-  routes.register(endpoints.search, async ({ id, sessionId, q = '' }, { signal }) => {
-    const workspace = await ctx.harnessWorkspaces.files(id, sessionId ?? null, signal);
-    return files.search(workspace, q, signal);
+  routes.expose(filesRemote, {
+    tree: async ({ id, sessionId, path = '.' }, { signal }) => {
+      const workspace = await ctx.harnessWorkspaces.files(id, sessionId ?? null, signal);
+      return files.tree(workspace, path);
+    },
+    search: async ({ id, sessionId, q = '' }, { signal }) => {
+      const workspace = await ctx.harnessWorkspaces.files(id, sessionId ?? null, signal);
+      return files.search(workspace, q, signal);
+    },
   });
 }

@@ -1,13 +1,14 @@
 import { registerPermissionsView } from './permissions-view.tsx';
 import type { Context } from '@catyugu/mini-harness/cordis';
 import type { ConversationPermission } from '@mini-harness/tool-policy';
-import { permissionEndpoints } from '@mini-harness/tool-policy';
-import { remoteCall } from '@mini-harness/transport/client';
+import { permissionRemote } from '@mini-harness/tool-policy';
+import { remoteService } from '@mini-harness/transport/client';
 import { createResourceProvider } from '@mini-harness/ui-runtime';
 import { createNotifier } from '@mini-harness/ui-runtime';
 import { en, zh } from './locale.ts';
 
 export function setup(ctx: Context) {
+  const remote = remoteService(ctx, permissionRemote);
   ctx.locale.register('permissions', { en, zh });
   const selection = ctx.miniSelection;
   const drafts = new Map<string, ConversationPermission>();
@@ -15,7 +16,7 @@ export function setup(ctx: Context) {
   const provider = createResourceProvider(
     {
       key: (id: string) => id,
-      load: (id, signal) => remoteCall(ctx, permissionEndpoints.read, { id }, signal),
+      load: (id, signal) => remote.read({ id }, signal),
     },
     ctx.fiber,
     (error) => ctx.logger.error(error),
@@ -39,7 +40,7 @@ export function setup(ctx: Context) {
     draft: { getSnapshot: () => drafts.get(selection.selectedWorkspace ?? '') ?? 'normal', subscribe },
     async set(id, mode) {
       if (id) {
-        await remoteCall(ctx, permissionEndpoints.write, { id, mode });
+        await remote.write({ id, mode });
         await provider.invalidate((key) => key === id);
       } else if (selection.selectedWorkspace) {
         drafts.set(selection.selectedWorkspace, mode);
@@ -51,9 +52,7 @@ export function setup(ctx: Context) {
 }
 
 export default {
-  inject: ['miniSelection', 'miniProjections', 'locale'],
+  inject: [permissionRemote.key, 'miniSelection', 'miniProjections', 'locale'],
   provide: ['miniPermissions'],
   apply: setup,
 };
-
-export const clientEndpoints = Object.values(permissionEndpoints);

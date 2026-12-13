@@ -1,4 +1,4 @@
-import { endpoint, Type, type OutputOf } from '@mini-harness/transport/endpoint';
+import { defineRemoteService, endpoint, Type, type OutputOf } from '@mini-harness/transport/endpoint';
 export const skillEndpoints = {
   list: endpoint({
     method: 'GET',
@@ -7,6 +7,8 @@ export const skillEndpoints = {
     output: Type.Array(Type.Object({ name: Type.String(), description: Type.String() })),
   }),
 };
+export const skillsRemote = defineRemoteService('@catyugu/mini-harness/skills:1', skillEndpoints);
+
 
 export interface Skills {
   list(cwd: string): Promise<OutputOf<typeof skillEndpoints.list>>;

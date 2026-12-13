@@ -1,4 +1,4 @@
-import type { Context } from '@catyugu/mini-harness/cordis';
+import type { Context, Fiber } from '@catyugu/mini-harness/cordis';
 import {
   Check,
   Type,
@@ -8,7 +8,11 @@ import {
   type Endpoint,
   type InputOf,
   type OutputOf,
+  type RemoteContract,
+  type RemoteEndpoints,
+  type RemoteKey,
 } from '../shared/endpoint.ts';
+import type { RemoteProvider } from '../shared/client-bootstrap.ts';
 import { changesEndpoint, type ProjectionNotice } from '../shared/projection-notice.ts';
 
 /** The one instruction a browser without a live credential can act on. */
@@ -70,10 +74,11 @@ export function wait(ms: number, signal: AbortSignal) {
   });
 }
 
-async function request<E extends Endpoint>(contract: E, input: InputOf<E>, signal?: AbortSignal) {
+async function request<E extends Endpoint>(contract: E, input: InputOf<E>, signal?: AbortSignal, provider?: string) {
   const { path, body } = endpointUrl(contract, input);
   return api(path.slice(4), {
     method: contract.method,
+    ...(provider === undefined ? {} : { headers: { 'X-Mini-Harness-Provider': provider } }),
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     ...(signal === undefined ? {} : { signal }),
   });
@@ -83,9 +88,12 @@ export async function call<E extends Endpoint>(
   contract: E,
   input: InputOf<E>,
   signal?: AbortSignal,
+  provider?: string,
 ): Promise<OutputOf<E>> {
-  const response = await request(contract, input, signal);
-  return decode(contract, await response.text());
+  const response = await request(contract, input, signal, provider);
+  const text = await response.text();
+  signal?.throwIfAborted();
+  return decode(contract, text);
 }
 
 /** Feature-owned work is cancelled with both its caller and its plugin activation. */
@@ -96,6 +104,55 @@ export function remoteCall<E extends Endpoint>(
   signal?: AbortSignal,
 ) {
   return call(contract, input, signal ? AbortSignal.any([ctx.fiber.signal, signal]) : ctx.fiber.signal);
+}
+
+interface RemoteLease {
+  readonly provider: string;
+  readonly signal: AbortSignal;
+}
+
+declare module '@catyugu/mini-harness/cordis' {
+  interface Context {
+    readonly [key: RemoteKey]: RemoteLease;
+  }
+}
+
+export type RemoteService<E extends RemoteEndpoints> = {
+  [K in keyof E]: (input: InputOf<E[K]>, signal?: AbortSignal) => Promise<OutputOf<E[K]>>;
+};
+
+/** Bind the locally imported contract to the injected provider and caller activation. */
+export function remoteService<E extends RemoteEndpoints>(ctx: Context, contract: RemoteContract<E>): RemoteService<E> {
+  const lease = ctx[contract.key];
+  const lifetime = AbortSignal.any([ctx.fiber.signal, lease.signal]);
+  return Object.fromEntries(Object.entries(contract.endpoints).map(([name, endpoint]) => [
+    name, (input: InputOf<typeof endpoint>, signal?: AbortSignal) =>
+      call(endpoint, input, signal ? AbortSignal.any([lifetime, signal]) : lifetime, lease.provider),
+  ])) as RemoteService<E>;
+}
+
+/** Reconcile a derived projection using ordinary Cordis provider Fibers. */
+export function remoteServices(ctx: Context) {
+  const active = new Map<string, { provider: string; fiber: Fiber }>();
+  return async (providers: readonly RemoteProvider[]) => {
+    const next = new Map(providers.map(({ key, provider }) => [key, provider]));
+    const removing: Promise<void>[] = [];
+    for (const [key, current] of active) {
+      if (next.get(key) === current.provider) continue;
+      active.delete(key);
+      removing.push(current.fiber.dispose());
+    }
+    await Promise.all(removing);
+    for (const [key, provider] of next) {
+      if (active.has(key)) continue;
+      const fiber = ctx.plugin({
+        provide: [key],
+        apply(owner) { owner.provide(key, { provider, signal: owner.fiber.signal }); },
+      });
+      active.set(key, { provider, fiber });
+      await fiber;
+    }
+  };
 }
 
 export async function* stream<E extends Endpoint>(
@@ -139,6 +196,7 @@ function decode<E extends Endpoint>(contract: E, text: string): OutputOf<E> {
 export async function observeChanges(
   signal: AbortSignal,
   dispatch: (notice: ProjectionNotice) => void | Promise<void>,
+  disconnected?: () => void | Promise<void>,
 ) {
   let backoff = 300;
   while (!signal.aborted) {
@@ -148,8 +206,12 @@ export async function observeChanges(
       if (performance.now() - connectedAt > 10000) backoff = 300;
     } catch (error) {
       if (signal.aborted) break;
-      if (error instanceof AuthenticationError) throw error;
+      if (error instanceof AuthenticationError) {
+        await disconnected?.();
+        throw error;
+      }
     }
+    if (!signal.aborted) await disconnected?.();
     await wait(backoff, signal);
     backoff = Math.min(5000, backoff * 2);
   }

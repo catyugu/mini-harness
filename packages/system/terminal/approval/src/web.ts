@@ -1,5 +1,5 @@
 import type { Context, Plugin } from '@catyugu/mini-harness/cordis';
-import { approvalEndpoints as endpoints } from './index.ts';
+import { approvalRemote } from './index.ts';
 import type {} from '@mini-harness/transport';
 
 function setup(ctx: Context) {
@@ -13,18 +13,20 @@ function setup(ctx: Context) {
   changes.register('approval-mode');
   ctx.on('approval/changed', (id) => changes.invalidate('approvals', id));
   ctx.on('approval/mode-changed', (id) => changes.invalidate('approval-mode', id));
-  routes.register(endpoints.list, approvals.list);
-  routes.register(endpoints.decide, ({ id, choice }) => {
-    approvals.decide(id, choice);
-    return { ok: true as const };
-  });
-  routes.register(endpoints.readMode, ({ id }) => {
-    sessions.assertAvailable(id);
-    return approvals.getMode(id);
-  });
-  routes.register(endpoints.writeMode, ({ id, mode }) => {
-    approvals.setMode(id, mode);
-    return mode;
+  routes.expose(approvalRemote, {
+    list: approvals.list,
+    decide: ({ id, choice }) => {
+      approvals.decide(id, choice);
+      return { ok: true as const };
+    },
+    readMode: ({ id }) => {
+      sessions.assertAvailable(id);
+      return approvals.getMode(id);
+    },
+    writeMode: ({ id, mode }) => {
+      approvals.setMode(id, mode);
+      return mode;
+    },
   });
 }
 

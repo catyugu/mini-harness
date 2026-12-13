@@ -1,5 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import type { Endpoint, InputOf, OutputOf, ReadonlyData } from './shared/endpoint.ts';
+import type { Endpoint, InputOf, OutputOf, ReadonlyData, RemoteContract, RemoteEndpoints } from './shared/endpoint.ts';
 import type { ProjectionPort } from './projections.ts';
 
 import { DomainError, type ErrorCode } from '@mini-harness/platform/errors';
@@ -62,12 +62,15 @@ export type EndpointHandler<E extends Endpoint> = (
   ? void | Promise<void>
   : ReadonlyData<OutputOf<E>> | Promise<ReadonlyData<OutputOf<E>>>;
 
+export type RemoteHandlers<E extends RemoteEndpoints> = { [K in keyof E]: EndpointHandler<E[K]> };
+
 export interface RoutePort {
+  expose<E extends RemoteEndpoints>(contract: RemoteContract<E>, handlers: RemoteHandlers<E>): () => Promise<void>;
+  services(): import('./shared/client-bootstrap.ts').RemoteProvider[];
   /** Owned by the calling Fiber; disposal withdraws admission and drains requests. */
   register<E extends Endpoint>(contract: E, handler: EndpointHandler<E>): () => Promise<void>;
   /** Raw HTTP is reserved for downloads, assets and other non-JSON protocols. */
   raw<Path extends string>(method: string, path: Path, handler: RouteHandler<Path>): () => Promise<void>;
-  available(): string[];
   dispatch(req: IncomingMessage, res: ServerResponse, url: URL): Promise<void> | undefined;
 }
 declare module '@catyugu/mini-harness/cordis' {
@@ -116,5 +119,11 @@ export interface UpgradePort {
 declare module '@catyugu/mini-harness/cordis' {
   interface Context {
     harnessUpgrades: UpgradePort;
+  }
+}
+
+declare module '@catyugu/mini-harness/cordis' {
+  interface Events {
+    'transport/services-changed'(): void;
   }
 }

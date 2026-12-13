@@ -1,4 +1,4 @@
-import { endpoint, Type } from '@mini-harness/transport/endpoint';
+import { defineRemoteService, endpoint, Type } from '@mini-harness/transport/endpoint';
 export const WorkspaceFileInput = {
   id: Type.String(),
   sessionId: Type.Optional(Type.String()),
@@ -18,6 +18,8 @@ export const fileEndpoints = {
     output: Type.Array(Type.String()),
   }),
 };
+export const filesRemote = defineRemoteService('@catyugu/mini-harness/files:1', fileEndpoints);
+
 
 export interface DirectoryScope {
   workspaceId: string;

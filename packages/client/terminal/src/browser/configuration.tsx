@@ -6,15 +6,16 @@ import {
   settingsNumberField,
   settingsTextField,
 } from '@mini-harness/ui-runtime';
-import { remoteCall } from '@mini-harness/transport/client';
+import { remoteService } from '@mini-harness/transport/client';
 import { createNotifier } from '@mini-harness/ui-runtime';
 import { ConfigField, SettingsForm } from '@mini-harness/ui-primitives';
 import { ConfigSchema, shellLimits } from '@mini-harness/terminal';
-import { terminalEndpoints } from '@mini-harness/terminal';
+import { terminalRemote } from '@mini-harness/terminal';
 import { defaultShell, type ShellInfo } from '@mini-harness/terminal';
 import { en, zh } from './locale.ts';
 
 function registerConfiguration(ctx: Context) {
+  const remote = remoteService(ctx, terminalRemote);
   ctx.locale.register('terminal-settings', { en, zh });
   const configuration = clientConfig(ctx, ConfigSchema);
   let status: { shells?: ShellInfo[]; error?: unknown } = {};
@@ -27,7 +28,7 @@ function registerConfiguration(ctx: Context) {
     status = value;
     notifications.notify();
   };
-  void remoteCall(ctx, terminalEndpoints.dialects, {})
+  void remote.dialects({})
     .then((shells) => publish({ shells }))
     .catch((error: unknown) => {
       if (!ctx.fiber.signal.aborted) publish({ error });
@@ -139,6 +140,4 @@ function registerConfiguration(ctx: Context) {
     ),
   );
 }
-export default { inject: ['miniSlots', 'miniConfig', 'locale'], apply: registerConfiguration };
-
-export const clientEndpoints = [terminalEndpoints.dialects];
+export default { inject: [terminalRemote.key, 'miniSlots', 'miniConfig', 'locale'], apply: registerConfiguration };

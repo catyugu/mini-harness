@@ -1,4 +1,4 @@
-import { endpoint, Type } from '@mini-harness/transport/endpoint';
+import { defineRemoteService, endpoint, Type } from '@mini-harness/transport/endpoint';
 import type { Static } from 'typebox';
 export const WorkspaceRecordSchema = Type.Object({
   id: Type.String(),
@@ -50,3 +50,5 @@ export const workspaceEndpoints = {
     output: Type.Object({ removed: Type.String(), deleted: Type.Array(Type.String()) }),
   }),
 };
+export const workspaceRemote = defineRemoteService('@catyugu/mini-harness/workspaces:1', workspaceEndpoints);
+

@@ -1,8 +1,9 @@
-import { fileEndpoints } from '@mini-harness/files';
+import { filesRemote } from '@mini-harness/files';
 import { setup } from './browser/workspace-files.tsx';
 
 export default {
   inject: [
+    filesRemote.key,
     'miniSelection',
     'miniWorkspaces',
     'miniProjections',
@@ -14,5 +15,3 @@ export default {
   provide: ['miniFileTree'],
   apply: setup,
 };
-
-export const clientEndpoints = Object.values(fileEndpoints);

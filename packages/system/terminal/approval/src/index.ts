@@ -1,7 +1,7 @@
 import type { LocalizedText } from '@mini-harness/platform/presentation';
 import type { ToolContext } from '@mini-harness/tools';
 import { Type, type Static } from 'typebox';
-import { endpoint, type OutputOf } from '@mini-harness/transport/endpoint';
+import { defineRemoteService, endpoint, type OutputOf } from '@mini-harness/transport/endpoint';
 import { publicConfigSchema } from '@mini-harness/platform/config';
 
 export interface ApprovalRequest {
@@ -97,5 +97,7 @@ export const approvalEndpoints = {
     output: ApprovalModeSchema,
   }),
 };
+export const approvalRemote = defineRemoteService('@catyugu/mini-harness/approval:1', approvalEndpoints);
+
 
 export type PendingApproval = OutputOf<typeof approvalEndpoints.list>[number];

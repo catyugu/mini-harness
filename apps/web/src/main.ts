@@ -71,10 +71,12 @@ async function boot() {
     failures: { getSnapshot: () => currentFailures, subscribe: failureChanges.subscribe },
     refresh,
   });
+  let connection = 0;
   async function refresh() {
+    const generation = connection;
     const epoch = latest?.epoch;
     const profile = await call(bootstrapEndpoint, {}, signal);
-    if (latest?.epoch !== epoch && latest?.epoch !== profile.epoch) return;
+    if (generation !== connection || (latest?.epoch !== epoch && latest?.epoch !== profile.epoch)) return;
     const failures = await apply(profile);
     if (failures.size) report(new Error('Browser plugins failed: ' + [...failures.keys()].join(', ')));
   }
@@ -82,7 +84,11 @@ async function boot() {
     await refresh();
     ctx.miniProjections.register('plugins', { sync: refresh });
     void ctx.fiber
-      .run((signal) => observeChanges(signal, (event) => projections.dispatch(event)))
+      .run((signal) => observeChanges(signal, (event) => projections.dispatch(event), () => {
+        connection++;
+        latest = undefined;
+        return modules.disconnect();
+      }))
       .catch((error) => {
         if (signal.aborted) return;
         if (error instanceof AuthenticationError) showAuthenticationError(error, ctx);

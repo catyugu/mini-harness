@@ -1,10 +1,11 @@
-import { fileEndpoints } from '@mini-harness/files';
-import { remoteCall, wait } from '@mini-harness/transport/client';
+import { filesRemote } from '@mini-harness/files';
+import { remoteService, wait } from '@mini-harness/transport/client';
 import type { Suggestion } from '@mini-harness/conversation/client';
 import type { Context } from '@catyugu/mini-harness/cordis';
 import { readDirectory } from './data.ts';
 
 export function fileCompletion(ctx: Context) {
+  const files = remoteService(ctx, filesRemote);
   const selection = ctx.miniSelection;
   const t = ctx.locale.bind('files');
   return ctx.miniComposer.completion('@', async ({ query, signal, show, replace }) => {
@@ -17,9 +18,7 @@ export function fileCompletion(ctx: Context) {
     if (query) {
       await wait(120, signal);
       if (signal.aborted) return;
-      const paths = await remoteCall(
-        ctx,
-        fileEndpoints.search,
+      const paths = await files.search(
         { id: workspaceId, ...(sessionId === undefined ? {} : { sessionId }), q: query },
         signal,
       );
@@ -74,7 +73,7 @@ export function fileCompletion(ctx: Context) {
     const expand = async (path: string) => {
       loading.add(path);
       try {
-        if (!listing.has(path)) listing.set(path, await readDirectory(ctx, scope, path, signal));
+        if (!listing.has(path)) listing.set(path, await readDirectory(files, scope, path, signal));
         open.add(path);
         draw();
       } finally {

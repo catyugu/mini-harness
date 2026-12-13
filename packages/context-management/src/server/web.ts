@@ -1,4 +1,4 @@
-import { contextEndpoints as endpoints } from '../index.ts';
+import { contextRemote } from '../index.ts';
 import type { Context, Plugin } from '@catyugu/mini-harness/cordis';
 import type { RoutePort } from '@mini-harness/transport';
 
@@ -15,10 +15,12 @@ function setupRoutes(ctx: Context) {
   ctx.on('session/changed', ({ id, commit }) => {
     if (commit) changes.invalidate('context-management', id);
   });
-  routes.register(endpoints.compact, async ({ id }) => ({ compacted: await context.compact(id) }));
-  routes.register(endpoints.read, ({ id }) => context.inspect(id));
-  routes.register(endpoints.write, ({ id, settings }) => {
-    context.configure(id, settings);
-    return { ok: true as const };
+  routes.expose(contextRemote, {
+    compact: async ({ id }) => ({ compacted: await context.compact(id) }),
+    read: ({ id }) => context.inspect(id),
+    write: ({ id, settings }) => {
+      context.configure(id, settings);
+      return { ok: true as const };
+    },
   });
 }

@@ -260,7 +260,7 @@ export function browserPublication(ctx: Context, build: ReturnType<typeof browse
   }
   const bootstrap: BrowserBootstrap = {
     ui,
-    routes: ctx.harnessRoutes.available(),
+    services: ctx.harnessRoutes.services(),
     settings: Object.fromEntries(settings),
   };
   if (errors.length) bootstrap.errors = Object.fromEntries(errors);

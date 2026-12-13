@@ -111,7 +111,9 @@ export function webServer(
     if (changed || graphSettled) changes.invalidate('plugins');
   }
   function refreshAfterStatus(fiber: Fiber) {
-    const id = fiber.entry?.options.id;
+    let owner = fiber;
+    while (!owner.entry && owner.runtime) owner = owner.parent.fiber;
+    const id = owner.entry?.options.id;
     if (queued || loader.reconciling || id === undefined) return;
     if (!profileEntries(ctx.harnessProfile.settings.plugins).some((entry) => entry.id === id)) return;
     queued = true;
@@ -122,6 +124,9 @@ export function webServer(
   }
   changes.register('plugins');
   ctx.on('internal/status', refreshAfterStatus, { global: true });
+  ctx.on('transport/services-changed', () => {
+    queueMicrotask(() => refresh());
+  });
   ctx.on('loader/settled', () => refresh(true));
   routes.register(
     bootstrapEndpoint,

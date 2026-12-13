@@ -1,4 +1,4 @@
-import { endpoint, Type, type Static } from '@mini-harness/transport/endpoint';
+import { defineRemoteService, endpoint, Type, type Static } from '@mini-harness/transport/endpoint';
 
 export const ConversationPermissionSchema = Type.Enum(['normal', 'readOnly']);
 export type ConversationPermission = Static<typeof ConversationPermissionSchema>;
@@ -39,3 +39,5 @@ export const permissionEndpoints = {
     output: EffectivePermissionSchema,
   }),
 };
+export const permissionRemote = defineRemoteService('@catyugu/mini-harness/tool-policy:1', permissionEndpoints);
+

@@ -6,10 +6,10 @@ import type { PropsLocale, TranslateNS } from '@mini-harness/ui-slots';
 import { en, zh } from './locale.ts';
 import type { Context } from '@catyugu/mini-harness/cordis';
 import type { Work } from '@mini-harness/background';
-import { remoteCall } from '@mini-harness/transport/client';
+import { remoteService } from '@mini-harness/transport/client';
 import { createResourceProvider } from '@mini-harness/ui-runtime';
 import { createNotifier } from '@mini-harness/ui-runtime';
-import { backgroundEndpoints } from '@mini-harness/background';
+import { backgroundRemote } from '@mini-harness/background';
 import { useClipboardCopy, Button, Icon, StateDot, type StateDotState } from '@mini-harness/ui-primitives';
 
 const statusDot = {
@@ -247,6 +247,7 @@ function TaskRow({
 }
 
 export function setup(ctx: Context) {
+  const remote = remoteService(ctx, backgroundRemote);
   ctx.locale.register('background', { en, zh });
   const slots = ctx.miniSlots;
   const selection = ctx.miniSelection;
@@ -267,7 +268,7 @@ export function setup(ctx: Context) {
       key: (id: string) => id,
       load: async (id, signal) => ({
         id,
-        tasks: await remoteCall(ctx, backgroundEndpoints.list, { id }, signal),
+        tasks: await remote.list({ id }, signal),
       }),
     },
     ctx.fiber,
@@ -289,9 +290,9 @@ export function setup(ctx: Context) {
           hooks: { current, request: requests },
           keyedHooks: { data: resources.source },
           readOutput: (id: string, work: string, after: number, signal: AbortSignal) =>
-            remoteCall(ctx, backgroundEndpoints.output, { id, work, after }, signal),
+            remote.output({ id, work, after }, signal),
           cancelTask: (id: string, work: string, signal: AbortSignal) =>
-            remoteCall(ctx, backgroundEndpoints.cancel, { id, work }, signal),
+            remote.cancel({ id, work }, signal),
           report,
         }),
         locale: 'background',

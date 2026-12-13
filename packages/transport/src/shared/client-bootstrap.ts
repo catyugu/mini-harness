@@ -10,9 +10,14 @@ const PublicPluginConfigSchema = Type.Object({
   config: Type.Record(Type.String(), Type.Unknown()),
   version: Type.String(),
 });
+const RemoteProviderSchema = Type.Object({
+  key: Type.String({ pattern: '^remote:' }),
+  provider: Type.String(),
+});
+export type RemoteProvider = Static<typeof RemoteProviderSchema>;
 const BrowserProfileSchema = Type.Object({
   ui: Type.Array(BrowserEntrySchema),
-  routes: Type.Array(Type.String()),
+  services: Type.Array(RemoteProviderSchema),
   settings: Type.Record(Type.String(), PublicPluginConfigSchema),
   errors: Type.Optional(Type.Record(Type.String(), Type.String())),
   epoch: Type.String(),

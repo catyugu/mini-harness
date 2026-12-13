@@ -1,13 +1,11 @@
+import { remoteServices } from '@mini-harness/transport/client';
 import { type Context } from '@catyugu/mini-harness/cordis';
 import { EntryTree, pluginModule, type EntryOptions } from '@catyugu/mini-harness/cordis-loader';
-import { Type, Check } from '@mini-harness/transport/endpoint';
 import type {
   BrowserBootstrap,
   BrowserEntry,
   PublicPluginConfig,
 } from '@mini-harness/transport/client-bootstrap';
-
-const clientEndpointsSchema = Type.Array(Type.Object({ method: Type.String(), path: Type.String() }));
 
 function entry({ id, browser, styles }: BrowserEntry): EntryOptions {
   return { id, name: browser, resources: styles };
@@ -79,6 +77,7 @@ export function browserModules(ctx: Context) {
       void resource.ready.then(resolve, reject).finally(() => signal.removeEventListener('abort', abort));
     });
   }
+  const services = remoteServices(ctx);
   const entries = new EntryTree(ctx, async ({ name, resources = [] }) => ({
     plugin: pluginModule(await import(name)),
     async prepare(context) {
@@ -87,31 +86,13 @@ export function browserModules(ctx: Context) {
   }));
   ctx.effect(() => () => entries.close());
   return {
+    disconnect() {
+      return entries.run(() => services([]));
+    },
     sync(snapshot: BrowserBootstrap) {
       return entries.run(async (composition) => {
         const errors = new Map<string, unknown>();
-        const selected = (
-          await Promise.all(
-            snapshot.ui.map(async (item) => {
-              try {
-                const { clientEndpoints } = await import(item.browser);
-                if (clientEndpoints !== undefined) {
-                  if (!Check(clientEndpointsSchema, clientEndpoints))
-                    throw new Error('Invalid Client endpoint requirements');
-                  if (
-                    !clientEndpoints.every(({ method, path }) =>
-                      snapshot.routes.includes(method + ' ' + path),
-                    )
-                  )
-                    return;
-                }
-                return item;
-              } catch (error) {
-                errors.set(item.id, error);
-              }
-            }),
-          )
-        ).filter((item): item is BrowserEntry => item !== undefined);
+        const selected = snapshot.ui;
         const retry = new Set<string>();
         for (const id of new Set([...configurations.keys(), ...Object.keys(snapshot.settings)])) {
           let source = configurations.get(id);
@@ -137,6 +118,7 @@ export function browserModules(ctx: Context) {
           }
           if (!value && !source.listeners.size) configurations.delete(id);
         }
+        await services(snapshot.services);
         if (retry.size) await composition.update(selected.filter(({ id }) => !retry.has(id)).map(entry));
         for (const [id, error] of await composition.update(selected.map(entry))) errors.set(id, error);
         return new Map(

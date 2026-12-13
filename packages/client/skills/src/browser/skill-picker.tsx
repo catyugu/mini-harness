@@ -1,11 +1,12 @@
-import { remoteCall } from '@mini-harness/transport/client';
+import { remoteService } from '@mini-harness/transport/client';
 import { createResourceProvider } from '@mini-harness/ui-runtime';
-import { skillEndpoints } from '@mini-harness/skills';
+import { skillsRemote } from '@mini-harness/skills';
 import { en, zh } from './locale.ts';
 import type { Context } from '@catyugu/mini-harness/cordis';
 import { Button } from '@mini-harness/ui-primitives';
 
 export const setup = (ctx: Context) => {
+  const remote = remoteService(ctx, skillsRemote);
   ctx.locale.register('skills', { en, zh });
   const signal = ctx.fiber.signal;
   const selection = ctx.miniSelection;
@@ -14,10 +15,7 @@ export const setup = (ctx: Context) => {
       key: ({ workspaceId, sessionId }: { workspaceId: string; sessionId: string | undefined }) =>
         JSON.stringify([workspaceId, sessionId]),
       load: ({ workspaceId, sessionId }, signal) =>
-        remoteCall(
-          ctx,
-          skillEndpoints.list,
-          { id: workspaceId, ...(sessionId ? { sessionId } : {}) },
+        remote.list({ id: workspaceId, ...(sessionId ? { sessionId } : {}) },
           signal,
         ),
     },

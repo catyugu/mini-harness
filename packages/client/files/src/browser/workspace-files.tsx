@@ -1,4 +1,5 @@
-import type { DirectoryScope } from '@mini-harness/files';
+import { filesRemote, type DirectoryScope } from '@mini-harness/files';
+import { remoteService } from '@mini-harness/transport/client';
 import type {} from '@mini-harness/ui-layout';
 import type {} from '@mini-harness/workspaces/client';
 import type {} from '@mini-harness/file-preview';
@@ -18,12 +19,13 @@ import { registerDirectoryRows, FileTree } from './tree.tsx';
 import { registerMutationRecords } from './mutation-records.tsx';
 
 export function setup(ctx: Context) {
+  const files = remoteService(ctx, filesRemote);
   ctx.locale.register('files', { en, zh });
   const directories = createResourceProvider(
     {
       key: ({ workspaceId, path }: DirectoryResource) => JSON.stringify([workspaceId, path]),
       load: ({ workspaceId, path }: DirectoryResource, signal: AbortSignal) =>
-        readDirectory(ctx, { workspaceId }, path, signal),
+        readDirectory(files, { workspaceId }, path, signal),
     },
     ctx.fiber,
     (error) => ctx.logger.error(error),

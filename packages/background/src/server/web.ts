@@ -1,4 +1,4 @@
-import { backgroundEndpoints as endpoints } from '../index.ts';
+import { backgroundRemote } from '../index.ts';
 import type { Context, Plugin } from '@catyugu/mini-harness/cordis';
 
 export default {
@@ -10,9 +10,11 @@ function setupRoutes(ctx: Context) {
   const { harnessRoutes: routes, harnessChanges: changes, harnessBackground: work } = ctx;
   changes.register('background');
   ctx.on('background/changed', (id) => changes.invalidate('background', id));
-  routes.register(endpoints.list, ({ id }) => work.list(id));
-  routes.register(endpoints.output, ({ id, work: workId, after = 0 }) => work.output(id, workId, after));
-  routes.register(endpoints.cancel, ({ id, work: workId }) => ({
-    cancelled: work.cancel(id, workId),
-  }));
+  routes.expose(backgroundRemote, {
+    list: ({ id }) => work.list(id),
+    output: ({ id, work: workId, after = 0 }) => work.output(id, workId, after),
+    cancel: ({ id, work: workId }) => ({
+      cancelled: work.cancel(id, workId),
+    }),
+  });
 }

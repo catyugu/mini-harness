@@ -477,7 +477,7 @@ test('inactive pages unmount and discard form edits while Composer retains its a
   await expect(page.locator('[data-plugin-status]')).toHaveText('');
 });
 
-test('independent frontend waits for its typed routes and accepts a replacement provider', async ({
+test('independent frontend waits for its native service and accepts a replacement provider', async ({
   page,
   launch,
 }) => {
@@ -488,10 +488,9 @@ test('independent frontend waits for its typed routes and accepts a replacement 
       writeClientFixture(
         folder,
         `
-import { fileEndpoints } from '@catyugu/mini-harness/files';
+import { filesRemote } from '@catyugu/mini-harness/files';
 import { jsx } from 'react/jsx-runtime';
-export const clientEndpoints = Object.values(fileEndpoints);
-export const inject = ['miniSlots'];
+export const inject = [filesRemote.key, 'miniSlots'];
 export function apply(ctx) {
   ctx.miniSlots.inject('sidebar.footer', () => ctx.miniSlots.register({ name: 'sidebar.footer', id: 'route-fixture' }, () => jsx('button', { children: 'Route fixture' })));
   ctx.effect(() => () => { document.body.dataset.routesDisposed = 'yes'; });
@@ -501,14 +500,16 @@ export function apply(ctx) {
       writeFileSync(
         join(folder, 'plugin.js'),
         `
-import { fileEndpoints } from '@catyugu/mini-harness/files';
+import { filesRemote } from '@catyugu/mini-harness/files';
 export const inject = ['harnessRoutes', 'harnessFiles', 'harnessWorkspaces'];
 export function apply(ctx) {
   const { harnessRoutes: routes, harnessFiles: files, harnessWorkspaces: workspaces } = ctx;
-  routes.register(fileEndpoints.tree, async ({ id, sessionId, path = '.' }, { signal }) =>
-    files.tree(await workspaces.files(id, sessionId ?? null, signal), path));
-  routes.register(fileEndpoints.search, async ({ id, sessionId, q = '' }, { signal }) =>
-    files.search(await workspaces.files(id, sessionId ?? null, signal), q, signal));
+  routes.expose(filesRemote, {
+    tree: async ({ id, sessionId, path = '.' }, { signal }) =>
+      files.tree(await workspaces.files(id, sessionId ?? null, signal), path),
+    search: async ({ id, sessionId, q = '' }, { signal }) =>
+      files.search(await workspaces.files(id, sessionId ?? null, signal), q, signal),
+  });
 }
 `,
       );

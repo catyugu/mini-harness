@@ -1,4 +1,4 @@
-import { endpoint, Type, type Static } from '@mini-harness/transport/endpoint';
+import { defineRemoteService, endpoint, Type, type Static } from '@mini-harness/transport/endpoint';
 import type { ToolUpdate } from '@mini-harness/tools';
 import { TaskStateSchema } from '@mini-harness/conversation/wire';
 import { TextPartSchema } from '@mini-harness/llm';
@@ -60,6 +60,8 @@ export const backgroundEndpoints = {
     output: Type.Object({ cancelled: Type.Boolean() }),
   }),
 };
+export const backgroundRemote = defineRemoteService('@catyugu/mini-harness/background:1', backgroundEndpoints);
+
 
 export type Work = Omit<Static<typeof WorkSchema>, 'progress'> & { progress?: ToolUpdate };
 export type WorkOutput = Static<typeof WorkOutputSchema>;

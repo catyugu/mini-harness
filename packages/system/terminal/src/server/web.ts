@@ -1,4 +1,4 @@
-import { terminalEndpoints } from '../index.ts';
+import { terminalRemote } from '../index.ts';
 import type { Context, Plugin } from '@catyugu/mini-harness/cordis';
 import type { RoutePort } from '@mini-harness/transport';
 
@@ -6,6 +6,6 @@ export default {
   inject: ['harnessRoutes', 'harnessTerminal'],
   apply(ctx: Context) {
     const routes: RoutePort = ctx.harnessRoutes;
-    routes.register(terminalEndpoints.dialects, ctx.harnessTerminal.dialects);
+    routes.expose(terminalRemote, { dialects: ctx.harnessTerminal.dialects });
   },
 } satisfies Plugin.Object;

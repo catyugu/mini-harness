@@ -49,13 +49,16 @@ test('the composed browser graph serves its runtime dependencies and excludes se
   assert.deepEqual(snapshot.settings['sending-mode']?.config, { messageMode: 'interrupt' });
   const files = mounted.get('ui-files');
   assert.ok(files);
+  const filesService = snapshot.services.find(({ key }) => key.startsWith('remote:@catyugu/mini-harness/files:1:'));
+  assert.ok(filesService);
   const filesProvider = app.runtime.loader.get('files')?.fiber;
   assert.ok(filesProvider);
   const filesApi = app.runtime.loader.get('files-web')?.fiber;
   assert.ok(filesApi);
   await app.runtime.configuration.update([{ id: 'ui-files', disabled: true }]);
   assert.equal(app.runtime.loader.get('files-web')?.fiber, filesApi);
-  assert.ok((await request('/bootstrap')).body.routes.includes('GET /api/workspaces/:id/files/tree'));
+  const { body: independentFiles }: { body: BrowserBootstrap } = await request('/bootstrap');
+  assert.deepEqual(independentFiles.services.find(({ key }) => key === filesService.key), filesService);
   assert.ok(!(await request('/bootstrap')).body.ui.some(({ id }: { id: string }) => id === 'ui-files'));
   // Compose an independently selected built-in contribution without changing the shipping build.
   await app.runtime.configuration.update([
@@ -82,11 +85,13 @@ test('the composed browser graph serves its runtime dependencies and excludes se
   assert.equal(app.runtime.loader.get('files')?.fiber, filesProvider);
   const missing: BrowserBootstrap = (await request('/bootstrap')).body;
   assert.ok(missing.ui.some(({ id }) => id === 'ui-files'));
-  assert.ok(!missing.routes.includes('GET /api/workspaces/:id/files/tree'));
+  assert.ok(!missing.services.some(({ key }) => key === filesService.key));
   assert.ok(app.runtime.loader.get('ui-files')?.active);
   await app.runtime.configuration.update([{ id: 'files-web', disabled: false }]);
   const restored: BrowserBootstrap = (await request('/bootstrap')).body;
-  assert.ok(restored.routes.includes('GET /api/workspaces/:id/files/tree'));
+  const replacement = restored.services.find(({ key }) => key === filesService.key);
+  assert.ok(replacement);
+  assert.notEqual(replacement.provider, filesService.provider);
   const terminalOwner = app.runtime.loader.get('terminal')?.fiber;
   assert.ok(terminalOwner);
   await app.runtime.configuration.update([{ id: 'ui-terminal', disabled: true }]);
@@ -147,7 +152,7 @@ test('the composed browser graph serves its runtime dependencies and excludes se
   );
   const { body: changed }: { body: BrowserBootstrap } = await request('/bootstrap');
   assert.ok(changed.ui.some(({ id }) => id === 'ui-files'));
-  assert.ok(!changed.routes.includes('GET /api/workspaces/:id/files/tree'));
+  assert.ok(!changed.services.some(({ key }) => key.startsWith('remote:@catyugu/mini-harness/files:1:')));
   assert.equal((await fetch(base + files.browser)).status, 200);
   assert.equal((await fetch(base + declaredStyle)).status, 200);
   const terminal = changed.ui.find(({ id }) => id === 'ui-terminal');
@@ -171,7 +176,7 @@ test('native configuration rejects a browser settings proposal before publishing
   const { app, base, paths, request } = await fixture(t);
   const module = '@catyugu/mini-harness/ui-layout/frontend/web';
   for (const config of [
-    { module, clientEndpoints: [] },
+    { module, services: [] },
     { module, entries: {} },
   ]) {
     const rejected = await request('/settings', 'PATCH', { patches: [{ id: 'layout', config }] });
