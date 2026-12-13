@@ -9,7 +9,6 @@
     "./invocation": "./src/invocation.ts",
     "./locale/en.json": "./locale/en.json",
     "./locale/zh.json": "./locale/zh.json",
-    "./tool-executor": "./src/execution.ts",
     "./host": "./src/registry.ts"
   },
   "dependencies": {

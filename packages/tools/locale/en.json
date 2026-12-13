@@ -1,6 +1,6 @@
 {
   "meta": {
-    "@catyugu/mini-harness/tools/tool-executor": {
+    "@catyugu/mini-harness/tools/execution": {
       "title": "Tool execution",
       "description": "Invoke resolved tools and manage their execution results."
     },

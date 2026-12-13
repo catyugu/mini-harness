@@ -22,7 +22,7 @@
     - id: agent
       name: '@catyugu/mini-harness/agent/host'
     - id: tool-executor
-      name: '@catyugu/mini-harness/tools/tool-executor'
+      name: '@catyugu/mini-harness/tools/execution'
     - id: context-management
       name: '@catyugu/mini-harness/context-management/host'
     - id: prompt
