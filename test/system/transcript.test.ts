@@ -22,10 +22,27 @@ const user = (content: string) => ({
   timestamp: 1,
 });
 
-test('transcript commits normalize once and model context shares the immutable message', async (t) => {
+test('transcript rejects invalid presentation and shares each immutable committed message', async (t) => {
   const { app } = await fixture(t);
   const sessions = app.runtime.ctx.harnessSessions;
   const log = sessions.log((await sessions.create()).id);
+  for (const field of ['id', 'size']) {
+    const upload = { id: 'a'.repeat(64), size: 0, name: 'note.txt', mimeType: 'text/plain' };
+    Reflect.deleteProperty(upload, field);
+    assert.throws(
+      () =>
+        log.append(
+          messageRecord({
+            runId: 'historical-run',
+            message: user('upload'),
+            presentation: { userText: 'upload', attachments: [upload] },
+            origin: { source: 'user' },
+          }),
+        ),
+      /Invalid transcript input presentation/,
+    );
+  }
+  assert.deepEqual(log.entries(), []);
   let normalizations = 0;
   const content = [{ type: 'text' as const, text: 'saved' }];
   const record = messageRecord({
@@ -55,29 +72,6 @@ test('transcript commits normalize once and model context shares the immutable m
   assert.strictEqual(workingMessages[0], committed);
   workingMessages.pop();
   assert.equal(modelContext(log).entries.length, 1);
-});
-
-test('transcript rejects attachment labels without stored upload metadata', async (t) => {
-  const { app } = await fixture(t);
-  const sessions = app.runtime.ctx.harnessSessions;
-  const log = sessions.log((await sessions.create()).id);
-  for (const field of ['id', 'size']) {
-    const upload = { id: 'a'.repeat(64), size: 0, name: 'note.txt', mimeType: 'text/plain' };
-    Reflect.deleteProperty(upload, field);
-    assert.throws(
-      () =>
-        log.append(
-          messageRecord({
-            runId: 'historical-run',
-            message: user('upload'),
-            presentation: { userText: 'upload', attachments: [upload] },
-            origin: { source: 'user' },
-          }),
-        ),
-      /Invalid transcript input presentation/,
-    );
-  }
-  assert.deepEqual(log.entries(), []);
 });
 
 test('compaction and context edits change model context without deleting conversation history', async (t) => {

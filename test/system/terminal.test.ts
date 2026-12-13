@@ -100,37 +100,6 @@ function killJobs(pids: Iterable<number>) {
   }
 }
 
-test('Approval can be disabled and re-enabled independently of Terminal', async (t) => {
-  const { app, request } = await fixture(t);
-  const ctx = app.runtime.ctx;
-  const { id } = await ctx.harnessSessions.create();
-  const target = join(workspaceRoot(ctx), 'approval-disabled-target');
-  const command =
-    process.platform === 'win32' ? 'rmdir /s /q approval-disabled-target' : 'rm -rf approval-disabled-target';
-  mkdirSync(target);
-  const run = () => runTool(tool(ctx, id, 'shell'), 'approval-toggle', { command });
-  const open = () => runTool(tool(ctx, id, 'terminal_open'), 'approval-toggle-terminal', {});
-
-  const pending = assert.rejects(run(), { name: 'AbortError' });
-  await pendingApproval(request);
-  await app.runtime.configuration.update([{ id: 'approval', disabled: true }]);
-  await pending;
-  assert.ok(existsSync(target));
-  assert.equal((await run()).state, 'finished');
-  assert.ok(!existsSync(target));
-  assert.equal((await open()).state, 'finished');
-  ctx.harnessConversationPermissions.set(id, 'readOnly');
-  assert.ok(!sessionTools(ctx, id).some(({ name }) => name === 'shell'));
-  ctx.harnessConversationPermissions.set(id, 'normal');
-  assert.equal((await open()).state, 'finished');
-
-  await app.runtime.configuration.update([{ id: 'approval', disabled: false }]);
-  assert.deepEqual(await terminalResult(ctx, id, 'terminal_list'), []);
-  const opening = open();
-  await decideApproval(request, (await pendingApproval(request)).id, 'deny');
-  assert.equal((await opening).state, 'denied');
-});
-
 test('Shell preserves workspace, environment and native interpreter output', async (t) => {
   const { app, paths, request } = await fixture(t);
   const ctx = app.runtime.ctx;
@@ -284,16 +253,15 @@ test('foreground Shell streams live output and commits one final result', async 
   }
 });
 
-test('dangerous Shell commands start only after approval and grants match exact commands', async (t) => {
+test('Shell grants match exact commands and Approval can be withdrawn independently', async (t) => {
   const { app, request } = await fixture(t);
   const ctx = app.runtime.ctx;
   const session = await ctx.harnessSessions.create();
-  const shell = tool(ctx, session.id, 'shell');
   const target = join(workspaceRoot(ctx), 'approval-target');
   mkdirSync(target);
   const command = process.platform === 'win32' ? 'rmdir /s /q approval-target' : 'rm -rf approval-target';
   const run = (value = command) =>
-    runTool(shell, 'risk', { command: value }, { signal: AbortSignal.timeout(5000) });
+    runTool(tool(ctx, session.id, 'shell'), 'risk', { command: value }, { signal: AbortSignal.timeout(5000) });
 
   const denied = run();
   const first = await pendingApproval(request);
@@ -343,6 +311,26 @@ test('dangerous Shell commands start only after approval and grants match exact 
   const fourth = await pendingApproval(request);
   await decideApproval(request, fourth.id, 'deny');
   assert.equal((await different).state, 'denied');
+
+  mkdirSync(target);
+  const pending = assert.rejects(run(command + ' '), { name: 'AbortError' });
+  await pendingApproval(request);
+  await app.runtime.configuration.update([{ id: 'approval', disabled: true }]);
+  await pending;
+  assert.ok(existsSync(target));
+  assert.equal((await run(command + ' ')).state, 'finished');
+  assert.ok(!existsSync(target));
+  const open = () => runTool(tool(ctx, session.id, 'terminal_open'), 'approval-toggle-terminal', {});
+  assert.equal((await open()).state, 'finished');
+  ctx.harnessConversationPermissions.set(session.id, 'readOnly');
+  assert.ok(!sessionTools(ctx, session.id).some(({ name }) => name === 'shell'));
+  ctx.harnessConversationPermissions.set(session.id, 'normal');
+  assert.equal((await open()).state, 'finished');
+  await app.runtime.configuration.update([{ id: 'approval', disabled: false }]);
+  assert.deepEqual(await terminalResult(ctx, session.id, 'terminal_list'), []);
+  const opening = open();
+  await decideApproval(request, (await pendingApproval(request)).id, 'deny');
+  assert.equal((await opening).state, 'denied');
 });
 
 test(

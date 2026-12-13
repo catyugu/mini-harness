@@ -829,16 +829,22 @@ test('agent messages wake an idle owner without stopping the sender', { timeout:
 });
 
 test(
-  're-enabling subagents recovers the initial settlement and restart does not repeat it',
+  'missed child settlements are delivered once after re-enable or restart',
   { timeout: 15000 },
   async (t) => {
     const entered = gate();
     const held = gate();
+    const shutdownEntered = gate();
+    const shutdownHeld = gate();
     t.after(held.release);
+    t.after(shutdownHeld.release);
     const { app } = await fixture(t, async ({ messages }) => {
       if (messages.at(-1)?.content.endsWith('] Start before disabling')) {
         entered.release();
         await held.promise;
+      } else if (messages.at(-1)?.content.endsWith('] Start before shutdown')) {
+        shutdownEntered.release();
+        await shutdownHeld.promise;
       }
       return 'Acknowledged';
     });
@@ -881,11 +887,27 @@ test(
     assert.deepEqual(inputs(ctx, parent.id), []);
     assert.deepEqual(execution.snapshot(parent.id).queue, []);
 
-    await runtime.stop();
+    seedInboxPause(sessions.log(parent.id));
+    const interrupted = await spawn(ctx, parent.id, 'Start before shutdown');
+    await shutdownEntered.promise;
+    const interruptedRun = expectPresent(execution.currentRun(interrupted.sessionId), 'running child');
+    const closing = runtime.stop();
+    try {
+      await waitUntil(() => interruptedRun.signal.aborted, Boolean);
+    } finally {
+      shutdownHeld.release();
+      await closing;
+    }
     await runtime.start();
     const restored = runtime.ctx;
     const restoredExecution = restored.harnessConversation;
-    assert.deepEqual(notices(restored, parent.id), [notice]);
+    assert.equal(restoredExecution.result(interrupted.sessionId, interrupted.runId)?.run.state, 'interrupted');
+    const [first, second] = notices(restored, parent.id);
+    assert.deepEqual(first, notice);
+    assert.equal(notices(restored, parent.id).length, 2);
+    assert.ok(second?.text.includes(interrupted.sessionId));
+    assert.equal(second.key, interrupted.runId + ':settled');
+    assert.match(second.text, /^Child run interrupted/);
     assert.deepEqual(inputs(restored, parent.id), []);
     assert.deepEqual(restoredExecution.snapshot(parent.id).queue, []);
     const historical = finishedJson(
@@ -939,47 +961,3 @@ test('restart projects an unknown creation outcome without starting another chil
   assert.deepEqual(toolRecords(ctx.harnessConversation.history(parent.id).timeline), []);
   assert.deepEqual(ctx.harnessSessions.descendants([parent.id]), [parent.id, existing.id]);
 });
-
-test(
-  'restart delivers an initial child settlement that could not be sent during shutdown',
-  { timeout: 15000 },
-  async (t) => {
-    const entered = gate();
-    const held = gate();
-    t.after(held.release);
-    const { app } = await fixture(t, async ({ messages }) => {
-      if (messages.at(-1)?.content.endsWith('] Start before shutdown')) {
-        entered.release();
-        await held.promise;
-      }
-      return 'Acknowledged';
-    });
-    const { runtime } = app;
-    const ctx = runtime.ctx;
-    const { harnessSessions: sessions, harnessConversation: execution } = ctx;
-    const parent = await sessions.create();
-    seedInboxPause(sessions.log(parent.id));
-    const child = await spawn(ctx, parent.id, 'Start before shutdown');
-    await entered.promise;
-    const childRun = expectPresent(execution.currentRun(child.sessionId), 'running child');
-    const closing = runtime.stop();
-    try {
-      await waitUntil(() => childRun.signal.aborted, Boolean);
-    } finally {
-      held.release();
-      await closing;
-    }
-
-    await runtime.start();
-    const restored = runtime.ctx.harnessConversation;
-    assert.equal(restored.result(child.sessionId, child.runId)?.run.state, 'interrupted');
-    const events = notices(runtime.ctx, parent.id);
-    assert.equal(events.length, 1);
-    const [event] = events;
-    assert.ok(event);
-    assert.ok(event.text.includes(child.sessionId));
-    assert.equal(event.key, child.runId + ':settled');
-    assert.match(event.text, /^Child run interrupted/);
-    assert.deepEqual(restored.snapshot(parent.id).queue, []);
-  },
-);
