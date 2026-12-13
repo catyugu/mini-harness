@@ -126,11 +126,6 @@ export class RouteRegistry implements RoutePort {
     });
   }
 
-  has(method: string, path: string) {
-    const route = this.routes.get(method + ' ' + path);
-    return route !== undefined && !route.lifetime.aborted && !this.admission.signal.aborted;
-  }
-
   available() {
     if (this.admission.signal.aborted) return [];
     return [...this.routes]

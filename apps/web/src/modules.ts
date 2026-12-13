@@ -89,7 +89,6 @@ export function browserModules(ctx: Context) {
   return {
     sync(snapshot: BrowserBootstrap) {
       return entries.run(async (composition) => {
-        const available = new Set(snapshot.routes);
         const errors = new Map<string, unknown>();
         const selected = (
           await Promise.all(
@@ -99,12 +98,12 @@ export function browserModules(ctx: Context) {
                 if (clientEndpoints !== undefined) {
                   if (!Check(clientEndpointsSchema, clientEndpoints))
                     throw new Error('Invalid Client endpoint requirements');
-                  if (!clientEndpoints.every(({ method, path }) => available.has(method + ' ' + path)))
+                  if (!clientEndpoints.every(({ method, path }) => snapshot.routes.includes(method + ' ' + path)))
                     return;
                 }
                 return item;
               } catch (error) {
-                errors.set(item.id, new Error('Browser setup failed: ' + String(error), { cause: error }));
+                errors.set(item.id, error);
               }
             }),
           )
@@ -135,14 +134,13 @@ export function browserModules(ctx: Context) {
           if (!value && !source.listeners.size) configurations.delete(id);
         }
         if (retry.size) await composition.update(selected.filter(({ id }) => !retry.has(id)).map(entry));
-        const activationErrors = await composition.update(selected.map(entry));
-        for (const { id } of selected) {
-          if (activationErrors.has(id)) {
-            const error = activationErrors.get(id);
-            errors.set(id, new Error('Browser setup failed: ' + String(error), { cause: error }));
-          }
-        }
-        return errors;
+        for (const [id, error] of await composition.update(selected.map(entry))) errors.set(id, error);
+        return new Map(
+          [...errors].map(([id, error]) => [
+            id,
+            new Error('Browser setup failed: ' + String(error), { cause: error }),
+          ]),
+        );
       });
     },
   };

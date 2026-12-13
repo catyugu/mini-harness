@@ -55,7 +55,7 @@ test('the composed browser graph serves its runtime dependencies and excludes se
   assert.ok(filesApi);
   await app.runtime.configuration.update([{ id: 'ui-files', disabled: true }]);
   assert.equal(app.runtime.loader.get('files-web')?.fiber, filesApi);
-  assert.ok(app.runtime.ctx.harnessRoutes.has('GET', '/api/workspaces/:id/files/tree'));
+  assert.ok((await request('/bootstrap')).body.routes.includes('GET /api/workspaces/:id/files/tree'));
   assert.ok(!(await request('/bootstrap')).body.ui.some(({ id }: { id: string }) => id === 'ui-files'));
   // Compose an independently selected built-in contribution without changing the shipping build.
   await app.runtime.configuration.update([
@@ -84,7 +84,6 @@ test('the composed browser graph serves its runtime dependencies and excludes se
   assert.ok(missing.ui.some(({ id }) => id === 'ui-files'));
   assert.ok(!missing.routes.includes('GET /api/workspaces/:id/files/tree'));
   assert.ok(app.runtime.loader.get('ui-files')?.active);
-  assert.ok(!app.runtime.ctx.harnessRoutes.has('GET', '/api/workspaces/:id/files/tree'));
   await app.runtime.configuration.update([{ id: 'files-web', disabled: false }]);
   const restored: BrowserBootstrap = (await request('/bootstrap')).body;
   assert.ok(restored.routes.includes('GET /api/workspaces/:id/files/tree'));
