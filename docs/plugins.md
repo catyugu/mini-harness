@@ -26,7 +26,7 @@ export const metadata = {
 };
 ```
 
-Export `./browser-manifest` in the package manifest with a target such as `./web-output/manifest.json`. A Node module can also use an explicit relative resource address. The [Task notes example](examples/task-notes) uses the published `@catyugu/mini-harness/build/tsconfig.json` and `browserLibrary` preset with the ordinary `tsc` and `vite build` commands. An independently configured Vite build can supply the same manifest. Keep React and the host's browser public modules external to share their identity. Bundle other dependencies or arrange for the composing shell to supply their ESM addresses.
+Export `./browser-manifest` in the package manifest with a target such as `./web-output/manifest.json`. The output directory is private to the package: consumers use the exported manifest address, and its relative asset paths are interpreted within that browser build. A Node module can also use an explicit relative resource address. The [Task notes example](examples/task-notes) uses the published `@catyugu/mini-harness/build/tsconfig.json` and `browserLibrary` preset with the ordinary `tsc` and `vite build` commands. An independently configured Vite build can supply the same manifest. Keep React and the host's browser public modules external to share their identity. Bundle other dependencies or arrange for the composing shell to supply their ESM addresses.
 
 A frontend-only package can export the Vite manifest and use the Web App's ordinary registration plugin in the Profile.
 
