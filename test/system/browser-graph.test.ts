@@ -397,7 +397,10 @@ test('a frontend cannot resolve an incompatible installed instance of a shared d
         exports: { './browser-manifest': './manifest.json' },
       }),
     );
-    writeFileSync(join(consumer, 'entry.js'), "import { state } from 'shared-fixture/library'; export { state };");
+    writeFileSync(
+      join(consumer, 'entry.js'),
+      "import { state } from 'shared-fixture/library'; export { state };",
+    );
     writeFileSync(
       join(consumer, 'manifest.json'),
       JSON.stringify({ entry: { file: 'entry.js', isEntry: true } }),
@@ -421,7 +424,10 @@ test('a frontend cannot resolve an incompatible installed instance of a shared d
     );
   });
   const { body: snapshot }: { body: BrowserBootstrap } = await request('/bootstrap');
-  assert.match(snapshot.errors?.['conflicting-consumer'] ?? '', /Browser dependency resolves to a different package: shared-fixture/);
+  assert.match(
+    snapshot.errors?.['conflicting-consumer'] ?? '',
+    /Browser dependency resolves to a different package: shared-fixture/,
+  );
   assert.ok(!snapshot.ui.some(({ id }) => id === 'conflicting-consumer'));
   const html = await (await fetch(base)).text();
   const importMap = html.match(/<script type="importmap" nonce="[^"]+">(.*?)<\/script>/)?.[1];
