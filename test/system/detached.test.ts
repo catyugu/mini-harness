@@ -102,7 +102,7 @@ test('--detached starts an independent, accessible server', { timeout: 50000 }, 
   }
 });
 
-test('--detached supports a Profile with no Web entries', { timeout: 50000 }, async (t) => {
+test('--detached supports an empty Profile and an unrelated plugin', { timeout: 50000 }, async (t) => {
   const root = mkdtempSync(join(tmpdir(), 'mini-harness-process-'));
   const home = join(root, 'home');
   const profile = join(home, 'profiles', 'independent');
@@ -129,12 +129,16 @@ test('--detached supports a Profile with no Web entries', { timeout: 50000 }, as
   assert.match((await command('status')).stdout, new RegExp(`Profile independent, PID ${pid}`));
   assert.equal(existsSync(join(home, 'server.json')), false);
   assert.equal(existsSync(join(home, 'instance-credential.json')), false);
+  assert.equal(existsSync(join(home, 'sessions')), false);
   assert.match((await command('stop')).stdout, /stopped/);
 
   writeFileSync(
     join(profile, 'entry.mjs'),
     `export const inject = ['harnessLaunch'];
 export function apply(ctx) {
+  for (const name of ['harnessAgent', 'harnessSessions', 'harnessWeb']) {
+    if (ctx.get(name) !== undefined) throw new Error('Unexpected service: ' + name);
+  }
   const args = ctx.harnessLaunch.args;
   if (!Object.isFrozen(args)) throw new Error('Invocation arguments must be immutable');
   ctx.on('harness/status', () => JSON.stringify(args));
@@ -149,6 +153,7 @@ export function apply(ctx) {
   assert.ok((await command('status')).stdout.endsWith(JSON.stringify(appArgs) + '\n'));
   assert.equal(existsSync(join(home, 'server.json')), false);
   assert.equal(existsSync(join(home, 'instance-credential.json')), false);
+  assert.equal(existsSync(join(home, 'sessions')), false);
   await command('stop');
 
   writeFileSync(
