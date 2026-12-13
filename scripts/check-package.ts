@@ -53,7 +53,9 @@ async function bundleClient(directory: string, entries: Record<string, string>) 
   await writeFile(
     join(directory, 'vite.config.mjs'),
     'import { browserLibrary } from "@catyugu/mini-harness/build";\n' +
-      'export default browserLibrary(' + JSON.stringify(entries) + ');\n',
+      'export default browserLibrary(' +
+      JSON.stringify(entries) +
+      ');\n',
   );
   await execFile(process.execPath, [resolve('node_modules/vite/bin/vite.js'), 'build'], { cwd: directory });
 }
@@ -477,7 +479,10 @@ async function checkPackage() {
           version: '1.0.0',
           type: 'module',
           exports,
-          peerDependencies: { [name]: '^' + manifest.version, ...(id === 'browser-panel' ? { react: '^19.0.0' } : {}) },
+          peerDependencies: {
+            [name]: '^' + manifest.version,
+            ...(id === 'browser-panel' ? { react: '^19.0.0' } : {}),
+          },
         }),
       );
       if (id === 'browser-panel') await bundleClient(directory, { web: './web.tsx' });
