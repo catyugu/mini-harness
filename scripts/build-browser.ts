@@ -165,7 +165,8 @@ export async function buildBrowser(workspace: ReturnType<typeof workspacePackage
     }
     const client = clients.get(source);
     const name =
-      publicModules.get(source) ?? (source.startsWith('runtime:') ? source.slice('runtime:'.length) : undefined);
+      publicModules.get(source) ??
+      (source.startsWith('runtime:') ? source.slice('runtime:'.length) : undefined);
     if (client) {
       entries.set(client, {
         file: file.slice('dist/'.length),
