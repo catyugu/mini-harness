@@ -2,10 +2,17 @@ import { createResourceProvider } from '@mini-harness/ui-runtime';
 import { en, zh } from './locale.ts';
 import type { Context } from '@mini-harness/cordis';
 import { Button } from '@mini-harness/ui-primitives';
+import { ToolCard, toolView } from '@mini-harness/ui-tool';
 
 export const setup = (ctx: Context) => {
   const remote = ctx['remote.skills'];
   ctx.locale.register('skills', { en, zh });
+  ctx.miniSlots.inject('conversation.tool-view', () =>
+    ctx.miniSlots.register({ name: 'conversation.tool-view', key: 'load_skill', locale: 'skills' }, function LoadSkill(props) {
+      const args = toolView(props).arguments as Record<string, unknown> | undefined;
+      return <ToolCard {...props} preview={typeof args?.name === 'string' ? args.name : undefined} />;
+    }),
+  );
   const signal = ctx.fiber.signal;
   const selection = ctx.miniSelection;
   const resources = createResourceProvider(

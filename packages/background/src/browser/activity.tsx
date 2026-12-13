@@ -482,11 +482,18 @@ export function setup(ctx: Context) {
           );
         }
         return (
-          <ToolCard {...props} status={tool.details?.state === 'accepted' ? t('accepted') : undefined}>
+          <ToolCard {...props} preview={typeof (tool.arguments as Record<string, unknown> | undefined)?.tool === 'string' ? (tool.arguments as { tool: string }).tool : undefined} status={tool.details?.state === 'accepted' ? t('accepted') : undefined}>
             {receipt}
           </ToolCard>
         );
       },
     ),
+  );
+  slots.inject('conversation.tool-view', () =>
+    slots.register({ name: 'conversation.tool-view', key: 'background_control', locale: 'background' }, function BackgroundControl(props) {
+      const args = readToolView(props).arguments as Record<string, unknown> | undefined;
+      const preview = [args?.action, args?.workId].filter((value): value is string => typeof value === 'string').join(' · ');
+      return <ToolCard {...props} preview={preview} />;
+    }),
   );
 }

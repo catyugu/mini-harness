@@ -218,6 +218,11 @@ function setupQuestions(ctx: Context) {
           <ToolCard
             {...props}
             input={null}
+            preview={batch?.questions[0]?.text ?? (() => {
+              const args = tool.arguments as Record<string, unknown> | undefined;
+              const first = Array.isArray(args?.questions) ? args.questions[0] : undefined;
+              return typeof first?.text === 'string' ? first.text : undefined;
+            })()}
             status={t(batch?.state ?? (tool.state === 'running' ? 'waiting' : 'closed'))}
           >
             <div className={css['question-reply']!} hidden={!reply}>
