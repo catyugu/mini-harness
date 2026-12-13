@@ -754,7 +754,9 @@ async function checkPackage() {
       }
     }
     assert.deepEqual(
-      JSON.parse(await readFile(join(paths.home, 'sessions.json'), 'utf8')).sessions.map(({ id }: { id: string }) => id),
+      JSON.parse(await readFile(join(paths.home, 'sessions.json'), 'utf8')).sessions.map(
+        ({ id }: { id: string }) => id,
+      ),
       [filesystemId],
     );
     assert.match((await cli('status')).stdout, /is running/);

@@ -10,7 +10,9 @@ import { profileEntries, type ProfileEntry } from '@mini-harness/cordis-include/
 import { entryAddress } from '@mini-harness/scopes';
 import type { PluginMetadata } from '../shared/endpoints.ts';
 
-function presentation(declaration: ProfileEntry): Pick<PluginMetadata, 'title' | 'description' | 'icon'> & { metadataError?: string } {
+function presentation(
+  declaration: ProfileEntry,
+): Pick<PluginMetadata, 'title' | 'description' | 'icon'> & { metadataError?: string } {
   const { id, name, source } = declaration;
   const fallback = {
     title: id.replace(/(^|[-:])(\w)/g, (_, prefix, letter) => (prefix ? ' ' : '') + letter.toUpperCase()),
