@@ -23,7 +23,8 @@ jobs:
         with:
           node-version: '24'
           cache: pnpm
-      - run: pnpm install --frozen-lockfile
+      # Temporary: regenerate the pinned Pi dependency lockfile with pnpm, then restore frozen installation.
+      - run: pnpm install --no-frozen-lockfile
       - run: pnpm run format
       - run: pnpm run format:check
       - name: Commit and push formatting changes
