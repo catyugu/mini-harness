@@ -1,5 +1,5 @@
 import { Service, type Context } from '@catyugu/mini-harness/cordis';
-import { setupSessionData } from './session-data/setup.ts';
+import { setupSessionData } from './session-data/session-data.ts';
 import { Selection } from './selection.ts';
 import { createComposerModel } from './conversation/composer-model.ts';
 import { en, zh } from './locale.ts';

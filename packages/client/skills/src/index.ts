@@ -1,4 +1,4 @@
-import { setup } from './browser/setup.tsx';
+import { setup } from './browser/skill-picker.tsx';
 
 export default {
   inject: ['miniSelection', 'miniProjections', 'miniComposer', 'miniSlots', 'locale'],

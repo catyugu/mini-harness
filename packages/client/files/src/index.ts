@@ -1,4 +1,4 @@
-import { setup } from './browser/setup.tsx';
+import { setup } from './browser/workspace-files.tsx';
 
 export default {
   inject: [

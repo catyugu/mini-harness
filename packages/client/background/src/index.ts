@@ -1,4 +1,4 @@
-import { setup } from './browser/setup.tsx';
+import { setup } from './browser/activity.tsx';
 
 export default {
   inject: ['miniSelection', 'miniSessions', 'miniSlots', 'miniProjections', 'locale'],

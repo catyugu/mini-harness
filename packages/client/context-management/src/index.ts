@@ -1,3 +1,3 @@
-import { setup } from './browser/setup.tsx';
+import { setup } from './browser/context-panel.tsx';
 
 export default { inject: ['miniSlots', 'locale'], apply: setup };

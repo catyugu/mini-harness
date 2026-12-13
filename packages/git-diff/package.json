@@ -7,7 +7,7 @@
     ".": "./src/index.ts",
     "./locale/en.json": "./locale/en.json",
     "./locale/zh.json": "./locale/zh.json",
-    "./setup": "./src/server/setup.ts",
+    "./setup": "./src/server/host.ts",
     "./frontend/web": "./src/browser/web.ts"
   },
   "dependencies": {

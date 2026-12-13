@@ -88,7 +88,7 @@ test('the composed browser graph serves its runtime dependencies and excludes se
     '/packages/conversation/input/src/prepare.js',
     '/packages/settings/src/server/configuration.js',
     '/packages/transport/src/router.js',
-    '/packages/system/terminal/src/server/setup.js',
+    '/packages/system/terminal/src/server/tools.js',
     '/packages/subagents/src/server/trajectory.js',
     '/vendor/cordis-include/src/index.js',
   ]) {

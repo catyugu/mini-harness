@@ -1,4 +1,4 @@
-import { setup } from './browser/setup.tsx';
+import { setup } from './browser/subagent-records.tsx';
 
 export default {
   inject: ['miniSelection', 'miniSessions', 'miniSlots', 'locale'],

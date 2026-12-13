@@ -1,3 +1,3 @@
-import { setup } from './browser/setup.tsx';
+import { setup } from './browser/rendering.tsx';
 
 export default { inject: [], provide: ['miniSlots'], apply: setup };

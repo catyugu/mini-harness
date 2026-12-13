@@ -7,7 +7,7 @@
     ".": "./src/index.ts",
     "./locale/en.json": "./locale/en.json",
     "./locale/zh.json": "./locale/zh.json",
-    "./frontend/web/ui-approval": "./src/browser/setup.tsx",
+    "./frontend/web/ui-approval": "./src/browser/approval.tsx",
     "./frontend/web/approval": "./src/browser/configuration.tsx",
     "./approval": "./src/metadata.ts"
   },

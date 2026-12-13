@@ -7,7 +7,7 @@
     ".": "./src/index.ts",
     "./locale/en.json": "./locale/en.json",
     "./locale/zh.json": "./locale/zh.json",
-    "./ui-plugins": "./src/server/setup.ts"
+    "./ui-plugins": "./src/server/catalog.ts"
   },
   "dependencies": {
     "@mini-harness/platform": "workspace:*",

@@ -16,7 +16,7 @@ See [Profiles](../../../docs/profiles.md) for editing an existing Entry and laye
 
 ## Browser behavior and ownership
 
-The host plugin supplies the initial color scheme to the Web listener. [`setup.tsx`](src/browser/setup.tsx) applies `data-theme` to the document root and subscribes to accepted updates. The [stylesheet](src/browser/style.css) defines the tokens and system-color-scheme behavior. There is no separate theme service or public SDK module. Tokens include semantic colors, typography, spacing, control and icon sizes, shadows and motion. Native CSS layers are ordered by the startup stylesheet; unlayered custom styles can override these defaults.
+The host plugin supplies the initial color scheme to the Web listener. [`appearance.tsx`](src/browser/appearance.tsx) applies `data-theme` to the document root and subscribes to accepted updates. The [stylesheet](src/browser/style.css) defines the tokens and system-color-scheme behavior. There is no separate theme service or public SDK module. Tokens include semantic colors, typography, spacing, control and icon sizes, shadows and motion. Native CSS layers are ordered by the startup stylesheet; unlayered custom styles can override these defaults.
 
 Theme contributes three native Light, Dark, and System buttons in `settings.general.item`, following DSH’s Appearance row, and reads the same typed Entry mirror through its registration-owned settings model. Theme activation and changes also work without Settings. Unloading Theme releases the subscription, removes the document attribute and removes its Entry-owned stylesheet; the optional Settings contribution follows its injected lifetime.
 
