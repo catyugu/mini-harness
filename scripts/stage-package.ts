@@ -30,17 +30,22 @@ function publish(specifier: string, directory: string, target: string, sdk = fal
   const path = directory + '/' + target.slice(2).replace(/\.tsx?$/, '.js');
   const output = './' + path;
   if (!existsSync(join('dist', output))) throw new Error('Missing staged export: ' + output);
+  if (!/\.tsx?$/.test(target)) {
+    exports[specifier] = output;
+    return;
+  }
   const client = browser.clients.get(specifier);
-  if (client) exports[specifier] = './' + client.file;
-  else if (sdk && /\.tsx?$/.test(target)) {
-    const types = './types/' + path.replace(/\.js$/, '.d.ts');
-    const url = browser.imports[name + specifier.slice(1)];
-    exports[specifier] = {
-      types,
-      ...(url === undefined ? {} : { browser: './public' + url }),
-      ...(directory.startsWith('packages/client/') ? {} : { default: output }),
-    };
-  } else exports[specifier] = output;
+  const types = './types/' + path.replace(/\.js$/, '.d.ts');
+  const url = browser.imports[name + specifier.slice(1)];
+  exports[specifier] = {
+    types,
+    ...(url === undefined ? {} : { browser: './public' + url }),
+    ...(client
+      ? { default: './' + client.file }
+      : sdk && directory.startsWith('packages/client/')
+        ? {}
+        : { default: output }),
+  };
 }
 
 const packages = [...workspace.values()];
