@@ -490,8 +490,15 @@ test('independent frontend waits for its native service and accepts a replacemen
         `
 import { filesRemote } from '@catyugu/mini-harness/files';
 import { jsx } from 'react/jsx-runtime';
-export const inject = [filesRemote.key, 'miniSlots'];
-export function apply(ctx) {
+import { workspaceRemote } from '@catyugu/mini-harness/workspaces';
+import { remoteService } from '@catyugu/mini-harness/transport/client';
+export const inject = [filesRemote.key, workspaceRemote.key, 'miniSlots'];
+export async function apply(ctx) {
+  const files = remoteService(ctx, filesRemote);
+  const [workspace] = await remoteService(ctx, workspaceRemote).list({});
+  const read = () => files.tree({ id: workspace.id });
+  await read();
+  window.routeFixtureRead = read;
   ctx.miniSlots.inject('sidebar.footer', () => ctx.miniSlots.register({ name: 'sidebar.footer', id: 'route-fixture' }, () => jsx('button', { children: 'Route fixture' })));
   ctx.effect(() => () => { document.body.dataset.routesDisposed = 'yes'; });
 }
@@ -533,11 +540,23 @@ export function apply(ctx) {
   const draft = page.getByRole('textbox', { name: 'Message', exact: true });
   await expect(button).toBeVisible();
   await draft.fill('Draft survives route changes');
+  await page.evaluate(() => { Reflect.set(window, 'retiredFixtureRead', Reflect.get(window, 'routeFixtureRead')); });
   await patchSettings(host, [{ id: 'files-web', disabled: true }]);
   await expect(button).toHaveCount(0);
   await expect(page.locator('body')).toHaveAttribute('data-routes-disposed', 'yes');
   await patchSettings(host, [{ id: 'alternate-files', disabled: false }]);
   await expect(button).toBeVisible();
+  {
+    const rejected = await page.evaluate(async () => {
+      try {
+        await Reflect.get(window, 'retiredFixtureRead')();
+        return false;
+      } catch {
+        return true;
+      }
+    });
+    expect(rejected).toBe(true);
+  }
   await patchSettings(host, [{ id: 'alternate-files', disabled: true }]);
   await expect(button).toHaveCount(0);
   await patchSettings(host, [{ id: 'files-web', disabled: false }]);
