@@ -25,25 +25,25 @@ export type ConfigTarget = Static<typeof ConfigTargetSchema>;
 const owner = { id: Type.String(), target: ConfigTargetSchema };
 export const configurationRemote = defineRemoteService('@catyugu/mini-harness/configuration:1', {
   read: endpoint({
-  method: 'GET',
-  path: '/api/settings/plugins/:id',
-  input: Type.Object(owner),
-  output: ConfigSnapshotSchema,
+    method: 'GET',
+    path: '/api/settings/plugins/:id',
+    input: Type.Object(owner),
+    output: ConfigSnapshotSchema,
   }),
   write: endpoint({
-  method: 'PUT',
-  path: '/api/settings/plugins/:id',
-  input: Type.Object({
-    ...owner,
-    version: Type.String(),
-    config: Type.Record(Type.String(), Type.Unknown()),
-  }),
-  output: ConfigSnapshotSchema,
+    method: 'PUT',
+    path: '/api/settings/plugins/:id',
+    input: Type.Object({
+      ...owner,
+      version: Type.String(),
+      config: Type.Record(Type.String(), Type.Unknown()),
+    }),
+    output: ConfigSnapshotSchema,
   }),
   restore: endpoint({
-  method: 'DELETE',
-  path: '/api/settings/plugins/:id',
-  input: Type.Object({ ...owner, version: Type.String() }),
-  output: ConfigSnapshotSchema,
+    method: 'DELETE',
+    path: '/api/settings/plugins/:id',
+    input: Type.Object({ ...owner, version: Type.String() }),
+    output: ConfigSnapshotSchema,
   }),
 });

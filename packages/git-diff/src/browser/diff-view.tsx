@@ -210,4 +210,7 @@ function setup(ctx: Context) {
   });
 }
 
-export default { inject: [gitRemote.key, 'miniTabs', 'miniSlots', 'miniProjections', 'locale'], apply: setup };
+export default {
+  inject: [gitRemote.key, 'miniTabs', 'miniSlots', 'miniProjections', 'locale'],
+  apply: setup,
+};

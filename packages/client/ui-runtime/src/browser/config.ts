@@ -321,7 +321,10 @@ export function clientConfig<S extends TObject>(
     if (name !== configurationRemote.key) return;
     snapshot = { ...snapshot, editable: false, reason: { code: 'loading_config' } };
     notify();
-    void Promise.resolve(loading).catch(() => {}).then(load).catch(failed);
+    void Promise.resolve(loading)
+      .catch(() => {})
+      .then(load)
+      .catch(failed);
   });
   void load().catch(failed);
   return {
