@@ -39,6 +39,9 @@ Options:
   --cwd <path>                     Select the workspace
   -h, --help                       Show launcher help (or the selected application's help)
 
+Launcher options must precede application arguments. The selected Profile's
+plugins own everything from the first unrecognized argument onward.
+
 Examples:
   mini-harness web
   mini-harness rescue --from-default-profile web
@@ -61,7 +64,7 @@ function parse(argv: string[]) {
     cwd: string;
     profile: string;
     patches: string[];
-    flags: string[];
+    appArgs: string[];
     command?: 'status' | 'stop';
     named: boolean;
   } = {
@@ -70,7 +73,7 @@ function parse(argv: string[]) {
     cwd: process.cwd(),
     profile: 'web',
     patches: [],
-    flags: [],
+    appArgs: [],
     named: false,
   };
   const value = (index: number, option: string) => {
@@ -80,7 +83,7 @@ function parse(argv: string[]) {
   };
   for (let i = 0, flag: string | undefined; (flag = argv[i]) !== undefined; i++) {
     if (flag === '--') {
-      args.flags.push(...argv.slice(i + 1));
+      args.appArgs.push(...argv.slice(i + 1));
       break;
     } else if (flag === '--profile') {
       if (args.named) throw new Error('Specify one Profile');
@@ -96,26 +99,29 @@ function parse(argv: string[]) {
     else if (flag === '--detached') args.detached = true;
     else if (flag === '--serve') args.serve = true;
     else if (flag === '--cwd') args.cwd = resolve(value(i++, flag));
-    else if (!args.flags.length && (flag === 'status' || flag === 'stop')) {
+    else if (flag === 'status' || flag === 'stop') {
       if (args.command) throw new Error('Specify one command');
       args.command = flag;
-    } else if (!args.named && !args.command && !args.flags.length && !flag.startsWith('-')) {
+    } else if (!args.named && !args.command && !flag.startsWith('-')) {
       args.profile = flag;
       args.named = true;
-    } else args.flags.push(flag);
+    } else {
+      args.appArgs.push(...argv.slice(i));
+      break;
+    }
   }
   if (
     args.command &&
-    (args.detached || args.serve || args.flags.length || args.patches.length || args.template || args.dump)
+    (args.detached || args.serve || args.appArgs.length || args.patches.length || args.template || args.dump)
   )
-    throw new Error('Profile startup flags require the start command');
+    throw new Error('Profile startup options require the start command');
   return args;
 }
 
 async function detached(
   paths: ReturnType<typeof getPaths>,
   profile: string,
-  flags: string[],
+  appArgs: string[],
   patches: string[],
 ) {
   if (!allowsDetachment(profile, paths, patches))
@@ -136,7 +142,7 @@ async function detached(
         paths.cwd,
         ...patches.flatMap((patch) => ['--patch', patch]),
         '--',
-        ...flags,
+        ...appArgs,
       ],
       {
         cwd: paths.cwd,
@@ -180,7 +186,7 @@ async function detached(
 async function serve(
   paths: ReturnType<typeof getPaths>,
   profile: string,
-  flags: string[],
+  appArgs: string[],
   detached: boolean,
   patches: string[],
 ) {
@@ -241,7 +247,7 @@ async function serve(
   process.on('SIGINT', signal);
   const boot = bootProfile(profile, paths, {
     interactive: true,
-    flags,
+    args: appArgs,
     detached,
     patches,
     signal: controller.signal,
@@ -332,8 +338,8 @@ async function main() {
     } while (Date.now() < deadline);
     throw new Error('mini-harness is still shutting down');
   }
-  if (args.detached && !args.serve) await detached(paths, args.profile, args.flags, args.patches);
-  else await serve(paths, args.profile, args.flags, args.serve, args.patches);
+  if (args.detached && !args.serve) await detached(paths, args.profile, args.appArgs, args.patches);
+  else await serve(paths, args.profile, args.appArgs, args.serve, args.patches);
 }
 
 main().catch((error) => {

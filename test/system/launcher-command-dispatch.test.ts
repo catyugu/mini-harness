@@ -69,4 +69,10 @@ test('launcher dispatches a command before it consults the instance lock', { tim
   // The documented stop command still stops the instance, with or without a Profile name.
   assert.match(await run('web', 'stop'), /^mini-harness stopped\n$/);
   await assert.rejects(run('status'), { code: 1 });
+
+  assert.match(await run('web', '--help'), /--port <number>/);
+  assert.match(await run('headless', '--help'), /--prompt <text>/);
+  await assert.rejects(run('headless', '--port', '3838'), /Unknown option/);
+  await assert.rejects(run('web', '--port', 'invalid'), /Invalid port/);
+  await assert.rejects(run('status'), { code: 1 });
 });

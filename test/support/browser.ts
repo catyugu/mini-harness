@@ -42,7 +42,7 @@ async function availablePort(): Promise<number> {
 async function startHost(paths: ReturnType<typeof createFixturePaths>['paths'], selected: number) {
   const child: ChildProcess = spawn(
     process.execPath,
-    [resolve('dist/bin/mini-harness.js'), '--no-open', '--cwd', paths.cwd, '--port', String(selected)],
+    [resolve('dist/bin/mini-harness.js'), '--cwd', paths.cwd, '--no-open', '--port', String(selected)],
     {
       env: { ...process.env, MINI_HARNESS_HOME: paths.home },
       stdio: ['ignore', 'pipe', 'pipe'],

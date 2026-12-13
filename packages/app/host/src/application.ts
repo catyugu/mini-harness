@@ -43,7 +43,8 @@ export async function bootProfile(name: string, paths: Paths, launch: LaunchOpti
     })());
   try {
     ctx.provide('harnessState', { paths });
-    ctx.provide('harnessLaunch', launch);
+    const invocation = Object.freeze({ ...launch, args: Object.freeze([...(launch.args ?? [])]) });
+    ctx.provide('harnessLaunch', invocation);
     ctx.provide('harnessLoader', loader);
     const errors = await loader.update([
       {

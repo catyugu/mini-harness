@@ -136,14 +136,20 @@ test('--detached supports a Profile with no Web entries', { timeout: 50000 }, as
 
   writeFileSync(
     join(profile, 'entry.mjs'),
-    "export function apply(ctx) { ctx.on('harness/status', () => 'independent fixture ready'); }",
+    `export const inject = ['harnessLaunch'];
+export function apply(ctx) {
+  const args = ctx.harnessLaunch.args;
+  if (!Object.isFrozen(args)) throw new Error('Invocation arguments must be immutable');
+  ctx.on('harness/status', () => JSON.stringify(args));
+}`,
   );
   writeFileSync(
     join(profile, 'cordis.patch.yml'),
     JSON.stringify([{ insert: [{ id: 'entry', name: './entry.mjs', required: true }] }]),
   );
-  await command('independent', '--detached');
-  assert.match((await command('status')).stdout, /independent fixture ready/);
+  const appArgs = ['--custom', '--version', '--cwd', 'status', '--detached', '--', '--help'];
+  await command('independent', '--detached', ...appArgs);
+  assert.ok((await command('status')).stdout.endsWith(JSON.stringify(appArgs) + '\n'));
   assert.equal(existsSync(join(home, 'server.json')), false);
   assert.equal(existsSync(join(home, 'instance-credential.json')), false);
   await command('stop');

@@ -1,5 +1,5 @@
 export interface LaunchOptions {
-  flags?: readonly string[];
+  args?: readonly string[];
   patches?: readonly string[];
   detached?: boolean;
   signal?: AbortSignal;

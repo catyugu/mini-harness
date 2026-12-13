@@ -1,6 +1,7 @@
 import type { Context, Plugin } from '@catyugu/mini-harness/cordis';
 import { spawn } from 'node:child_process';
 import { rmSync } from 'node:fs';
+import { parseArgs } from 'node:util';
 import { DomainError } from '@mini-harness/platform/errors';
 import { writeJson } from '@mini-harness/platform/json';
 import { webServer } from './server.ts';
@@ -62,8 +63,16 @@ const plugin: Plugin.Object = {
 
     ctx.on('harness/open', async () => {
       if (!launch.interactive) return;
-      const flags = launch.flags ?? [];
-      if (flags.includes('--help') || flags.includes('-h')) {
+      const { values } = parseArgs({
+        args: [...(launch.args ?? [])],
+        options: {
+          help: { type: 'boolean', short: 'h' },
+          port: { type: 'string' },
+          'no-open': { type: 'boolean' },
+          'reset-token': { type: 'boolean' },
+        },
+      });
+      if (values.help) {
         console.log(`Web options:
   --port <number>  Listen port (default 3837)
   --no-open        Do not open a browser
@@ -71,17 +80,10 @@ const plugin: Plugin.Object = {
         launch.shutdown();
         return;
       }
-      let port = config.port ?? 3837;
-      let open = !launch.detached;
-      let reset = false;
-      for (let index = 0; index < flags.length; index++) {
-        if (flags[index] === '--no-open') open = false;
-        else if (flags[index] === '--port') port = Number(flags[++index]);
-        else if (flags[index] === '--reset-token') reset = true;
-        else throw new Error('Unknown Web option: ' + flags[index]);
-      }
+      const port = values.port === undefined ? (config.port ?? 3837) : Number(values.port);
+      const open = !launch.detached && !values['no-open'];
       if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error('Invalid port');
-      const token = ctx.harnessWebToken(reset);
+      const token = ctx.harnessWebToken(values['reset-token']);
       const url = await listen(port);
       openedPorts.set(launch, port);
       const address = url + '/#token=' + token;

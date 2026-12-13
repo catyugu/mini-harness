@@ -43,7 +43,7 @@ export default {
       let exitCode = 0;
       try {
         const { values } = parseArgs({
-          args: [...(launch.flags ?? [])],
+          args: [...(launch.args ?? [])],
           options: {
             help: { type: 'boolean', short: 'h' },
             prompt: { type: 'string' },

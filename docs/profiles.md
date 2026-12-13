@@ -40,6 +40,8 @@ A third-party npm bundle declares its patch file(s) under `miniHarness.bundle.pa
 
 ## Patch composition
 
+Put launcher options (`--profile`, `--patch`, `--cwd`, `--detached`) before application arguments. The first unrecognized argument and everything after it belong verbatim to the selected Profile's application plugins. For example, `mini-harness web --detached --port 3838` uses the launcher's detached mode and the Web plugin's port option. Run `mini-harness web --help` or `mini-harness headless --help` for the corresponding application's options.
+
 Patches apply in this order: the manifest's bundles, the selected Profile's `cordis.patch.yml`, the application home's `cordis.patch.yml`, then CLI `--patch` files in argument order. Each document is a top-level list.
 
 ```yaml
