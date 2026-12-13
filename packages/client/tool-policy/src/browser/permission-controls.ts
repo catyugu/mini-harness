@@ -51,7 +51,12 @@ export function setup(ctx: Context) {
 }
 
 export default {
-  inject: { 'remote.tool-policy': permissionRemote, miniSelection: null, miniProjections: null, locale: null },
+  inject: {
+    'remote.tool-policy': permissionRemote,
+    miniSelection: null,
+    miniProjections: null,
+    locale: null,
+  },
   provide: ['miniPermissions'],
   apply: setup,
 };

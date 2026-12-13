@@ -75,7 +75,15 @@ export async function setup(ctx: Context) {
 }
 
 export default {
-  inject: { 'remote.approval': approvalRemote, miniSelection: null, miniSessions: null, miniProjections: null, miniConfig: null, miniComposer: null, locale: null },
+  inject: {
+    'remote.approval': approvalRemote,
+    miniSelection: null,
+    miniSessions: null,
+    miniProjections: null,
+    miniConfig: null,
+    miniComposer: null,
+    locale: null,
+  },
   provide: ['miniApprovals'],
   apply: setup,
 };

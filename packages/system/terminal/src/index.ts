@@ -1,4 +1,10 @@
-import { defineRemoteService, endpoint, Type, type OutputOf, type Remote } from '@mini-harness/transport/endpoint';
+import {
+  defineRemoteService,
+  endpoint,
+  Type,
+  type OutputOf,
+  type Remote,
+} from '@mini-harness/transport/endpoint';
 import { publicConfigSchema } from '@mini-harness/platform/config';
 
 export const shellIds = ['sh', 'bash', 'pwsh', 'powershell', 'cmd'] as const;

@@ -550,8 +550,8 @@ const handlers = {
   };
   const providers = async () => {
     const { body } = await request('/bootstrap');
-    return (body.services as { name: string; signature: string; provider: string }[]).filter(({ name }) =>
-      name === 'remote.fixture/probe',
+    return (body.services as { name: string; signature: string; provider: string }[]).filter(
+      ({ name }) => name === 'remote.fixture/probe',
     );
   };
   const path = '/extensions/remote-probe/read?value=hello';

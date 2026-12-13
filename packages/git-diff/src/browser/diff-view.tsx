@@ -210,6 +210,12 @@ function setup(ctx: Context) {
 }
 
 export default {
-  inject: { 'remote.git-diff': gitRemote, miniTabs: null, miniSlots: null, miniProjections: null, locale: null },
+  inject: {
+    'remote.git-diff': gitRemote,
+    miniTabs: null,
+    miniSlots: null,
+    miniProjections: null,
+    locale: null,
+  },
   apply: setup,
 };

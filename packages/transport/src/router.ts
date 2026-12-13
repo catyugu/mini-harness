@@ -13,12 +13,7 @@ import {
 import { eventStream, json } from './http.ts';
 import type { RemoteProvider } from './shared/client-bootstrap.ts';
 import { remoteSignature, readRemoteSignature } from './shared/remote.ts';
-import {
-  Check,
-  queryInput,
-  type Endpoint,
-  type Remote,
-} from './shared/endpoint.ts';
+import { Check, queryInput, type Endpoint, type Remote } from './shared/endpoint.ts';
 
 function requestBody(req: IncomingMessage, signal: AbortSignal, max = 1024 * 1024): Promise<unknown> {
   return new Promise((resolve, reject) => {

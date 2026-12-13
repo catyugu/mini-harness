@@ -129,7 +129,13 @@ export function remoteServices(ctx: Context) {
       removing.push(current.fiber.dispose());
     }
     await Promise.all(removing);
-    for (const [name, { provider: { provider, signature }, endpoints }] of next) {
+    for (const [
+      name,
+      {
+        provider: { provider, signature },
+        endpoints,
+      },
+    ] of next) {
       if (active.has(name)) continue;
       const fiber = ctx.plugin({
         provide: [name],
@@ -142,7 +148,12 @@ export function remoteServices(ctx: Context) {
               get(this: object) {
                 const activation = AbortSignal.any([Service.callerSignal(this), lifetime]);
                 return (input: InputOf<Endpoint>, signal?: AbortSignal) =>
-                  call(endpoint, input, signal ? AbortSignal.any([activation, signal]) : activation, provider);
+                  call(
+                    endpoint,
+                    input,
+                    signal ? AbortSignal.any([activation, signal]) : activation,
+                    provider,
+                  );
               },
             });
           }

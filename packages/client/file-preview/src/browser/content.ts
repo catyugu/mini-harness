@@ -20,7 +20,12 @@ export function blobUrl(data: string, mimeType: string, signal: AbortSignal) {
   return url;
 }
 
-async function readOriginal(ctx: Context, workspace: Context['remote.file-preview'] | undefined, resource: PreviewResource, signal: AbortSignal) {
+async function readOriginal(
+  ctx: Context,
+  workspace: Context['remote.file-preview'] | undefined,
+  resource: PreviewResource,
+  signal: AbortSignal,
+) {
   if (resource.kind === 'memory') return resource.data;
   if (resource.kind === 'workspace') {
     if (!workspace) throw new RemoteError('unavailable', 'Workspace file preview is unavailable', 503);
@@ -48,7 +53,12 @@ export async function fetchContent(
   return text === undefined ? { kind: 'binary' } : { kind: 'text', text, truncated };
 }
 
-export async function copyFileText(ctx: Context, workspace: Context['remote.file-preview'] | undefined, resource: PreviewResource, signal: AbortSignal) {
+export async function copyFileText(
+  ctx: Context,
+  workspace: Context['remote.file-preview'] | undefined,
+  resource: PreviewResource,
+  signal: AbortSignal,
+) {
   const clipboard = navigator.clipboard;
   if (!clipboard?.write || typeof ClipboardItem === 'undefined')
     throw Object.assign(new Error('Clipboard is unavailable.'), { code: 'clipboard_unavailable' });
@@ -63,7 +73,12 @@ export async function copyFileText(ctx: Context, workspace: Context['remote.file
   await Promise.all([payload, clipboard.write([new ClipboardItem({ 'text/plain': payload })])]);
 }
 
-export async function downloadFile(ctx: Context, workspace: Context['remote.file-preview'] | undefined, resource: PreviewResource, signal: AbortSignal) {
+export async function downloadFile(
+  ctx: Context,
+  workspace: Context['remote.file-preview'] | undefined,
+  resource: PreviewResource,
+  signal: AbortSignal,
+) {
   const data = await readOriginal(ctx, workspace, resource, signal);
   signal.throwIfAborted();
   const url = URL.createObjectURL(new Blob([bytes(data)], { type: 'application/octet-stream' }));

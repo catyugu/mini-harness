@@ -1,4 +1,10 @@
-import { defineRemoteService, endpoint, Type, type Static, type Remote } from '@mini-harness/transport/endpoint';
+import {
+  defineRemoteService,
+  endpoint,
+  Type,
+  type Static,
+  type Remote,
+} from '@mini-harness/transport/endpoint';
 import type { ToolUpdate } from '@mini-harness/tools';
 import { TaskStateSchema } from '@mini-harness/conversation/wire';
 import { TextPartSchema } from '@mini-harness/llm';

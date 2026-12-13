@@ -34,7 +34,10 @@ const EndpointsSchema = Type.Record(
         Type.Literal('PATCH'),
         Type.Literal('DELETE'),
       ]),
-      path: Type.String({ pattern: '^/api/(?:[a-zA-Z0-9_-]+|:[a-zA-Z][a-zA-Z0-9_]*)(?:/(?:[a-zA-Z0-9_-]+|:[a-zA-Z][a-zA-Z0-9_]*))*$' }),
+      path: Type.String({
+        pattern:
+          '^/api/(?:[a-zA-Z0-9_-]+|:[a-zA-Z][a-zA-Z0-9_]*)(?:/(?:[a-zA-Z0-9_-]+|:[a-zA-Z][a-zA-Z0-9_]*))*$',
+      }),
       input: Type.Object({ type: Type.Literal('object') }),
       output: Type.Record(Type.String(), Type.Unknown()),
       status: Type.Optional(Type.Integer({ minimum: 200, maximum: 299 })),
@@ -44,10 +47,7 @@ const EndpointsSchema = Type.Record(
   ),
 );
 
-export function defineRemoteService<const E extends Remote.Endpoints>(
-  name: string,
-  endpoints: E,
-): Remote<E> {
+export function defineRemoteService<const E extends Remote.Endpoints>(name: string, endpoints: E): Remote<E> {
   if (!new RegExp(namePattern).test(name)) throw new Error('Invalid remote service name: ' + name);
   readRemoteSignature(remoteSignature(endpoints));
   return Object.freeze({ name, endpoints: Object.freeze(endpoints) });

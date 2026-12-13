@@ -49,9 +49,7 @@ test('the composed browser graph serves its runtime dependencies and excludes se
   assert.deepEqual(snapshot.settings['sending-mode']?.config, { messageMode: 'interrupt' });
   const files = mounted.get('ui-files');
   assert.ok(files);
-  const filesService = snapshot.services.find(({ name }) =>
-    name === 'remote.files',
-  );
+  const filesService = snapshot.services.find(({ name }) => name === 'remote.files');
   assert.ok(filesService);
   const filesProvider = app.runtime.loader.get('files')?.fiber;
   assert.ok(filesProvider);
