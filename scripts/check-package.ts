@@ -400,7 +400,7 @@ async function checkPackage() {
       const directory = join(examples, id);
       let exports: string | Record<string, string> = './plugin.js';
       if (id === 'model-provider') exports = { '.': './plugin.js', './transport': './transport.js' };
-      else if (id === 'workbench') exports = { '.': './plugin.js', './client': './browser/manifest.json' };
+      else if (id === 'workbench') exports = { './client': './browser/manifest.json' };
       else if (id === 'browser-panel')
         exports = { '.': './plugin.js', './client': './web-output/manifest.json' };
       else if (id === 'conversation-policy')
@@ -503,6 +503,14 @@ async function checkPackage() {
             { id: 'task-notes', name: pluginPack.name },
             ...additional.map(({ id, name }) => {
               if (id === 'browser-panel') return { id, name, config: { replaceComposer: true } };
+              if (id === 'workbench') {
+                return {
+                  id,
+                  name: '@catyugu/mini-harness/web-app/frontend',
+                  disabled: true,
+                  config: { manifest: name + '/client', entry: 'web.tsx' },
+                };
+              }
               return { id, name, disabled: true };
             }),
           ],

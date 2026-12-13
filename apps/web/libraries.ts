@@ -61,9 +61,9 @@ export const frontends = [
   '@mini-harness/client-terminal/frontend/web/ui-terminal',
   '@mini-harness/client-tool-policy/frontend/web',
   '@mini-harness/workspaces/frontend/web',
-  '@mini-harness/session-helper/frontend/web',
+  '@mini-harness/session-helper',
   '@mini-harness/ui-layout/frontend/web',
-  '@mini-harness/ui-renderer/frontend/web',
+  '@mini-harness/ui-renderer',
   '@mini-harness/ui-theme/frontend/web',
   '@mini-harness/ui-tool/frontend/web',
 ];

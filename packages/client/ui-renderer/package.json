@@ -4,11 +4,7 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts",
-    "./locale/en.json": "./locale/en.json",
-    "./locale/zh.json": "./locale/zh.json",
-    "./frontend/web": "./src/index.ts",
-    "./setup": "./src/manifest.ts"
+    ".": "./src/index.ts"
   },
   "dependencies": {
     "react": "19.3.1",

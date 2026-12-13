@@ -1,8 +1,0 @@
-{
-  "meta": {
-    "@catyugu/mini-harness/ui-renderer/setup": {
-      "title": "UI slots",
-      "description": "Mount browser plugin contributions in shared outlets"
-    }
-  }
-}

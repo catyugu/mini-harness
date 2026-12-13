@@ -28,6 +28,17 @@ export const metadata = {
 
 Export `./browser-manifest` in the package manifest with a target such as `./web-output/manifest.json`. A Node module can also use an explicit relative resource address. The [Task notes example](examples/task-notes) uses the published `@catyugu/mini-harness/build/tsconfig.json` and `browserLibrary` preset with the ordinary `tsc` and `vite build` commands. An independently configured Vite build can supply the same manifest. Keep React and the host's browser public modules external to share their identity. Bundle other dependencies or arrange for the composing shell to supply their ESM addresses.
 
+A frontend-only package can export the Vite manifest and use the Web App's ordinary registration plugin in the Profile.
+
+```yaml
+- insert:
+    - id: workbench
+      name: '@catyugu/mini-harness/web-app/frontend'
+      config:
+        manifest: example-package/browser-manifest
+        entry: web.tsx
+```
+
 The Host owns configuration validation and persistence. Its Config schema marks public fields with `x-public: true` and editable fields with `x-editable: true`; `publicConfigSchema` marks an explicitly public object. Public values are mirrored separately from the Client roster, keyed by actual Entry identity. Client setup uses `clientConfig(ctx, schema, entryId?, target?)`, or the read-only `miniConfig.resolve(entryId)` source. Client plugins do not receive Host configuration as their `apply` argument. A form writes a complete editable subset with a version, and restores inheritance through the same Profile owner. Keep secrets outside public schemas.
 
 Register components directly through `miniSlots.register({ name, inject, locale, store, children }, View)`, inside `miniSlots.inject(name, effect)` when the declaration belongs to another plugin. Components receive derived owner/runtime, child-render, Factory-render, store and business shares. Passive `hooks` and `keyedHooks` become selector hooks; locale supplies `t`, `text` and `formatError`. Each declaration states its kind and root/session/session-maybe scope. The Renderer owns identity, selection, subscription and supervision; feature components do not import service owners.

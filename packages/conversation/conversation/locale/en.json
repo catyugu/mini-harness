@@ -15,10 +15,6 @@
     "@catyugu/mini-harness/conversation/services": {
       "title": "Conversation services",
       "description": "Expose conversation history, state and updates to the browser."
-    },
-    "@catyugu/mini-harness/conversation/view": {
-      "title": "Conversation",
-      "description": "Display the selected conversation and its controls"
     }
   }
 }

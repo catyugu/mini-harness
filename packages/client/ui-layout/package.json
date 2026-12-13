@@ -5,10 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./locale/en.json": "./locale/en.json",
-    "./locale/zh.json": "./locale/zh.json",
-    "./frontend/web": "./src/browser/setup.tsx",
-    "./setup": "./src/manifest.ts"
+    "./frontend/web": "./src/browser/setup.tsx"
   },
   "dependencies": {
     "react": "19.3.1",

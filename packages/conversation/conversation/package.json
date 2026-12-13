@@ -22,7 +22,6 @@
     "./services": "./src/conversation-web.ts",
     "./frontend/web": "./src/browser/conversation/setup.tsx",
     "./frontend/web/services": "./src/browser/services.ts",
-    "./view": "./src/browser/manifest.ts",
     "./client": "./src/browser/client.ts"
   },
   "dependencies": {

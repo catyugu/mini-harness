@@ -7,6 +7,22 @@
     "@catyugu/mini-harness/web-app": {
       "title": "Web server",
       "description": "Serve browser assets and application HTTP requests."
+    },
+    "@catyugu/mini-harness/web-app/renderer": {
+      "title": "UI slots",
+      "description": "Mount browser plugin contributions in shared outlets"
+    },
+    "@catyugu/mini-harness/web-app/layout": {
+      "title": "Layout",
+      "description": "Arrange the application frame, navigation and workspace panel"
+    },
+    "@catyugu/mini-harness/web-app/conversation": {
+      "title": "Conversation",
+      "description": "Display the selected conversation and its controls"
+    },
+    "@catyugu/mini-harness/web-app/session-helper": {
+      "title": "Session helper",
+      "description": "Copy messages, revise input and fork conversation history"
     }
   }
 }

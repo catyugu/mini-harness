@@ -8,6 +8,7 @@ import type { BrowserBootstrap } from '@mini-harness/transport/client-bootstrap'
 import type { Context } from '@catyugu/mini-harness/cordis';
 import { configurationFields } from '@mini-harness/platform/config';
 import { profileEntries } from '@mini-harness/cordis-include/profile';
+import { browserDeclaration } from './frontend.ts';
 
 export const publicRoot = dirname(fileURLToPath(import.meta.resolve('@catyugu/mini-harness/web-app/shell')));
 export const mimeTypes = new Map([
@@ -84,11 +85,6 @@ const viteChunk = Type.Object({
   assets: Type.Optional(Type.Array(Type.String())),
 });
 const viteManifest = Type.Record(Type.String(), viteChunk);
-const browserDeclaration = Type.Object({
-  manifest: Type.String({ minLength: 1 }),
-  entry: Type.String({ minLength: 1 }),
-});
-
 function readBuild(path: string) {
   const info = lstatSync(path);
   if (!info.isFile() || info.nlink !== 1 || relative(path, realpathSync(path)) || extname(path) !== '.json')
@@ -185,15 +181,13 @@ export function browserPublication(ctx: Context, build: ReturnType<typeof browse
           throw new Error('Invalid Client endpoint requirements');
         if (!requiredRoutes.every(({ method, path }) => ctx.harnessRoutes.has(method, path))) continue;
       }
-      const browser = record(entry.module.metadata).browser;
+      const contribution = ctx.bail('web/frontend', id);
+      const browser = contribution ?? record(entry.module.metadata).browser;
       if (browser === undefined) continue;
       if (!Check(browserDeclaration, browser)) throw new Error('Invalid browser resource declaration');
-      const path = fileURLToPath(
-        resolveModule(
-          browser.manifest,
-          entry.module.url ? fileURLToPath(entry.module.url) : entry.options.source,
-        ),
-      );
+      const source =
+        contribution || !entry.module.url ? entry.options.source : fileURLToPath(entry.module.url);
+      const path = fileURLToPath(resolveModule(browser.manifest, source));
       const output = builds.get(path) ?? readBuild(path);
       ui.push({ id, ...output.entry(browser.entry) });
       builds.set(path, output);

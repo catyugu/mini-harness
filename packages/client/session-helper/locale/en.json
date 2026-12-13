@@ -1,8 +1,0 @@
-{
-  "meta": {
-    "@catyugu/mini-harness/session-helper/setup": {
-      "title": "Session helper",
-      "description": "Copy messages, revise input and fork conversation history"
-    }
-  }
-}

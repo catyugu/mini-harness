@@ -1,8 +1,0 @@
-{
-  "meta": {
-    "@catyugu/mini-harness/plugins/ui-primitives": {
-      "title": "UI components",
-      "description": "Shared controls and icons"
-    }
-  }
-}
