@@ -478,14 +478,14 @@ export function apply(ctx) {
     console.log(ctx.fixtureFormatter(answer));
     ctx.harnessLaunch.shutdown();
   });
-}`
+}`,
     );
     await writeFile(
       join(terminalApp, 'formatter.mjs'),
       `export const provide = ['fixtureFormatter'];
 export function apply(ctx, config) {
   ctx.provide('fixtureFormatter', answer => config.prefix + answer);
-}`
+}`,
     );
     await build({
       absWorkingDir: terminalApp,
@@ -497,7 +497,13 @@ export function apply(ctx, config) {
     const terminalPack = parseNpmPackResult(
       (await npm(['pack', '--json', '--pack-destination', work], { cwd: terminalApp })).stdout,
     );
-    await cliWithHome(headlessHome, 'terminal-fixture', '--from-default-profile', 'headless', '--dump-config');
+    await cliWithHome(
+      headlessHome,
+      'terminal-fixture',
+      '--from-default-profile',
+      'headless',
+      '--dump-config',
+    );
     await cliWithHome(
       headlessHome,
       'plugin',
@@ -513,7 +519,9 @@ export function apply(ctx, config) {
       join(headlessHome, 'profiles', 'terminal-fixture', 'cordis.patch.yml'),
       stringify([
         { id: 'headless', name: terminalName },
-        { insert: [{ id: 'formatter', name: terminalName + '/formatter', config: { prefix: 'External: ' } }] },
+        {
+          insert: [{ id: 'formatter', name: terminalName + '/formatter', config: { prefix: 'External: ' } }],
+        },
       ]),
     );
     const terminal = await cliWithHome(
