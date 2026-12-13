@@ -713,7 +713,7 @@ async function checkPackage() {
     assert.equal((await get(panelStylesheet)).status, 200);
     const bundledPanel = await (await get(panel.browser)).text();
     const chunks = moduleReferences(ts.createSourceFile('panel.js', bundledPanel, ts.ScriptTarget.Latest))
-      .map(({ literal }) => literal.text)
+      .map((literal) => literal.text)
       .filter((specifier) => specifier.startsWith('./') && specifier.endsWith('.js'));
     assert.ok(chunks.length);
     for (const chunk of chunks) {
