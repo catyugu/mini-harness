@@ -1,9 +1,11 @@
+import { contributeFrontend } from '@mini-harness/platform/modules';
 import { gitEndpoints as endpoints } from '../index.ts';
 import type {} from '@mini-harness/workspaces';
 import type { Context, Plugin } from '@catyugu/mini-harness/cordis';
 import { GitInspection } from './git.ts';
 
 function setup(ctx: Context) {
+  contributeFrontend(ctx, 'web', '@catyugu/mini-harness/git-diff/frontend/web');
   const { harnessRoutes: routes } = ctx;
   routes.register(endpoints.changes, async ({ id, sessionId }, { signal }) => {
     const { root, files } = await ctx.harnessWorkspaces.files(id, sessionId ?? null, signal);
@@ -21,5 +23,3 @@ const plugin: Plugin.Object = {
 };
 
 export default plugin;
-
-export const metadata = { browser: '@catyugu/mini-harness/git-diff/frontend/web' };

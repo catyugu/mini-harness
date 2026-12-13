@@ -1,6 +1,8 @@
+import type { Context } from '@catyugu/mini-harness/cordis';
+import { entryFiber, type Entry } from '@catyugu/mini-harness/cordis-loader';
 import { registerHooks } from 'node:module';
 import { basename, isAbsolute, join } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 /** Resolve an ESM specifier from exactly one owning module environment. */
 export function resolveModule(name: string, source?: string, conditions?: readonly string[]): string {
@@ -33,4 +35,20 @@ export function profileModuleParent(
   overlays: readonly string[],
 ) {
   return !source || source === join(home, basename(profile)) || overlays.includes(source) ? profile : source;
+}
+
+/** Select a companion in another runtime for the lifetime of this activation. */
+export function contributeFrontend(ctx: Context, platform: string, module: string) {
+  const owner = entryFiber(ctx)?.entry;
+  ctx.on('runtime/frontend', (entry, target) => {
+    if (entry !== owner || target !== platform) return;
+    if (!entry.module?.url) throw new Error('Frontend companion requires a resolved owner module');
+    return { module, parent: fileURLToPath(entry.module.url) };
+  });
+}
+
+declare module '@catyugu/mini-harness/cordis' {
+  interface Events {
+    'runtime/frontend'(entry: Entry, platform: string): { module: string; parent?: string } | undefined;
+  }
 }

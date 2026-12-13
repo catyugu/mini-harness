@@ -13,6 +13,8 @@ Platform contains small operating-system and filesystem mechanisms shared by the
 | [local-secret.ts](src/local-secret.ts) | `readLocalSecret` and `writeLocalSecret` read and write a private JSON file; the caller owns the storage policy.                                                                                                                |
 | [wait.ts](src/wait.ts)                 | `waitFor` cancels a caller's wait when its signal aborts while allowing the owner of the underlying operation to finish settlement.                                                                                             |
 
+The Node-only `modules` export resolves ordinary ESM module addresses. Its `contributeFrontend(ctx, platform, module)` function contributes a runtime selection for the caller's activation, without importing the frontend code or requiring the destination runtime to exist. The declaring Loader Entry supplies the companion's configuration identity and module-resolution parent.
+
 For example, an internal persistence owner uses `writeJson` after validating its domain record. It must not treat `readJson<T>` as a validator: the generic type describes the caller's expected data, and parsed data still needs the owner's validation.
 
 ## Ownership and limitations

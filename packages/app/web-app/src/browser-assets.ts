@@ -249,15 +249,9 @@ export function browserPublication(ctx: Context, build: ReturnType<typeof browse
           version: ctx.harnessProfile.configuration(declaration.id, target).version,
         });
       }
-      const contribution = ctx.bail('web/frontend', id);
-      const metadata = record(entry.module.metadata);
-      const module = contribution ?? metadata.browser;
-      if (module === undefined) continue;
-      if (typeof module !== 'string' || !module) throw new Error('Invalid browser module declaration');
-      const path = build.resolveBrowser(
-        module,
-        contribution || !entry.module.url ? undefined : fileURLToPath(entry.module.url),
-      );
+      const contribution = ctx.bail('runtime/frontend', entry, 'web');
+      if (!contribution) continue;
+      const path = build.resolveBrowser(contribution.module, contribution.parent);
       if (!builds.has(dirname(path))) build.checkDependencies(path);
       ui.push({ id, ...build.load(path, builds) });
     } catch (error) {

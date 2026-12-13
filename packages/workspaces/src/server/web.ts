@@ -1,3 +1,4 @@
+import { contributeFrontend } from '@mini-harness/platform/modules';
 import { waitFor } from '@mini-harness/platform/wait';
 import type { Context, Plugin } from '@catyugu/mini-harness/cordis';
 import { workspaceEndpoints as endpoints } from '../shared/endpoints.ts';
@@ -6,6 +7,7 @@ export default {
   apply: setupRoutes,
 } satisfies Plugin.Object;
 function setupRoutes(ctx: Context) {
+  contributeFrontend(ctx, 'web', '@catyugu/mini-harness/workspaces/frontend/web');
   const { harnessRoutes: routes, harnessChanges: changes, harnessWorkspaces: workspaces } = ctx;
   changes.register('workspaces');
   changes.register('files');
@@ -18,5 +20,3 @@ function setupRoutes(ctx: Context) {
   routes.register(endpoints.rename, ({ id, name }) => workspaces.rename(id, name));
   routes.register(endpoints.remove, ({ id }, { signal }) => waitFor(workspaces.remove(id), signal));
 }
-
-export const metadata = { browser: '@catyugu/mini-harness/workspaces/frontend/web' };

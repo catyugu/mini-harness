@@ -1,4 +1,4 @@
-import { appendFileSync, cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 export function writePlugin(directory: string, id: string, source: string) {
@@ -23,11 +23,10 @@ export function installClientFixture(
   outDir = 'browser',
 ) {
   const folder = join(paths.plugins, name);
-  if (!existsSync(join(folder, host))) writeFileSync(join(folder, host), 'export function apply() {}');
-  if (!readFileSync(join(folder, host), 'utf8').includes('export const metadata'))
-    appendFileSync(
+  if (!existsSync(join(folder, host)))
+    writeFileSync(
       join(folder, host),
-      `\nexport const metadata = { browser: ${JSON.stringify(name + '/frontend/web')} };\n`,
+      `import { contributeFrontend } from '@catyugu/mini-harness/platform/modules';\nexport function apply(ctx) { contributeFrontend(ctx, 'web', ${JSON.stringify(name + '/frontend/web')}); }\n`,
     );
   const manifest = join(folder, outDir, 'manifest.json');
   if (!existsSync(manifest)) {

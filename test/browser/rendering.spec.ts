@@ -915,7 +915,9 @@ test('keeps record and message-footer occurrences across History re-renders', as
         import { existsSync } from 'node:fs';
         import { setTimeout } from 'node:timers/promises';
         export const inject = ['harnessSessions', 'harnessTools'];
+        import { contributeFrontend } from '@catyugu/mini-harness/platform/modules';
         export const apply = (ctx) => {
+          contributeFrontend(ctx, 'web', 'binding-probe/frontend/web');
           ctx.on('runs/tool-result', async (_content, { sessionId, tool }) => {
             if (tool !== 'ls') return;
             await ctx.harnessSessions.records(sessionId, {
@@ -1068,7 +1070,9 @@ Below display math`,
         'bad-renderer',
         `
     export const inject = ["harnessSessions"];
+    import { contributeFrontend } from '@catyugu/mini-harness/platform/modules';
     export const apply = (ctx) => {
+          contributeFrontend(ctx, 'web', 'bad-renderer/frontend/web');
           ctx.on("runs/tool-result", async (_content, { sessionId, tool }) => {
             if (tool === 'ls') await ctx.harnessSessions.records(sessionId, {
               pluginId: 'bad-renderer', instanceId: 'bad-renderer'

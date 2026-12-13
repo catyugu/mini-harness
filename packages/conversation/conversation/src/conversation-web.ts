@@ -1,3 +1,4 @@
+import { contributeFrontend } from '@mini-harness/platform/modules';
 import type { Context, Plugin } from '@catyugu/mini-harness/cordis';
 import { conversationEndpoints, executionEndpoints as endpoints } from './shared/endpoints.ts';
 export default {
@@ -5,6 +6,7 @@ export default {
   apply: setupRoutes,
 } satisfies Plugin.Object;
 function setupRoutes(ctx: Context) {
+  contributeFrontend(ctx, 'web', '@catyugu/mini-harness/conversation/client-services');
   const {
     harnessRoutes: routes,
     harnessChanges: changes,
@@ -54,5 +56,3 @@ function setupRoutes(ctx: Context) {
     messageId: execution.send(id, { ...input, origin: { source: 'user' } }),
   }));
 }
-
-export const metadata = { browser: '@catyugu/mini-harness/conversation/client-services' };

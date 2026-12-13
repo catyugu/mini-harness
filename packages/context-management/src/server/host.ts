@@ -1,3 +1,4 @@
+import { contributeFrontend } from '@mini-harness/platform/modules';
 import { modelMessages, storedMessage } from '@mini-harness/conversation/model-context';
 import type { ConversationPort, RequestPreparation } from '@mini-harness/conversation';
 import { latestRequestSettings } from '@mini-harness/conversation/model-requests';
@@ -13,6 +14,7 @@ import { configuration, ContextManagement } from './management.ts';
 import { statistics } from './statistics.ts';
 
 function setup(ctx: Context) {
+  contributeFrontend(ctx, 'web', '@catyugu/mini-harness/client-context-management/configuration');
   const sessions = ctx.harnessSessions;
   const execution: ConversationPort = ctx.harnessConversation;
   const defaults = () => ctx.fiber.effectiveConfig as ContextSettings;
@@ -193,5 +195,3 @@ const plugin: Plugin.Object = {
 };
 
 export default plugin;
-
-export const metadata = { browser: '@catyugu/mini-harness/client-context-management/configuration' };

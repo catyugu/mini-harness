@@ -29,7 +29,6 @@ export type EntryOptions = FiberEntry['options'] & {
 
 export type LoadedModule = {
   url?: string
-  metadata?: unknown
   prepare?: (ctx: Context) => void | Promise<void>
   plugin: Plugin
 }

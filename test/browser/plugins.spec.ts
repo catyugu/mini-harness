@@ -237,7 +237,8 @@ test('a failed browser plugin reports the saved state and can be retried', async
 import { defineConfig } from '@catyugu/mini-harness/platform/config';
 import { readFileSync } from 'node:fs';
 export const Config = defineConfig(JSON.parse(readFileSync(new URL('./schema.json', import.meta.url), 'utf8')));
-export function apply() {}
+import { contributeFrontend } from '@catyugu/mini-harness/platform/modules';
+export function apply(ctx) { contributeFrontend(ctx, 'web', 'retry-ui/frontend/web'); }
 `,
       );
       writeFileSync(
@@ -509,7 +510,6 @@ export function apply(ctx) {
   routes.register(fileEndpoints.search, async ({ id, sessionId, q = '' }, { signal }) =>
     files.search(await workspaces.files(id, sessionId ?? null, signal), q, signal));
 }
-export const metadata = {};
 `,
       );
       installClientFixture(paths, 'alternate-files');

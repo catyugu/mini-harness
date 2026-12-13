@@ -1,3 +1,4 @@
+import { contributeFrontend } from '@mini-harness/platform/modules';
 import { questionEndpoints as endpoints } from '../shared/endpoints.ts';
 import type { InputOf } from '@mini-harness/transport/endpoint';
 import type { Context, Plugin } from '@catyugu/mini-harness/cordis';
@@ -48,6 +49,7 @@ function formatReply(questions: Question[], answers: Answer[]) {
 }
 
 function setupQuestions(ctx: Context) {
+  contributeFrontend(ctx, 'web', '@catyugu/mini-harness/client-questions');
   ctx.on('internal/update', () => {});
   const {
     harnessSessions: sessions,
@@ -189,5 +191,3 @@ export default {
   inject: ['harnessSessions', 'harnessConversation', 'harnessTools', 'harnessRoutes', 'harnessChanges'],
   apply: setupQuestions,
 } satisfies Plugin.Object;
-
-export const metadata = { browser: '@catyugu/mini-harness/client-questions' };

@@ -1,3 +1,4 @@
+import { contributeFrontend } from '@catyugu/mini-harness/platform/modules';
 import { ConfigSchema, endpoints } from './shared.ts';
 import type { Context } from '@catyugu/mini-harness/cordis';
 import { defineConfig } from '@catyugu/mini-harness/platform/config';
@@ -29,6 +30,7 @@ declare module '@catyugu/mini-harness/cordis' {
 }
 export const Config = defineConfig(ConfigSchema);
 export function apply(ctx: Context) {
+  contributeFrontend(ctx, 'web', 'mini-harness-task-notes/frontend/web');
   const sessions: Sessions = ctx.harnessSessions;
   const execution: ConversationPort = ctx.harnessConversation;
   const followUps = new Map<string, () => boolean>();
@@ -115,7 +117,3 @@ export function apply(ctx: Context) {
     }
   });
 }
-
-export const metadata = {
-  browser: 'mini-harness-task-notes/frontend/web',
-};

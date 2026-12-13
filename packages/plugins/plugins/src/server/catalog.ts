@@ -3,7 +3,7 @@ import { Type, Check } from '@mini-harness/transport/endpoint';
 import { Context, type Plugin } from '@catyugu/mini-harness/cordis';
 import { readFileSync } from 'node:fs';
 import { isAbsolute, join } from 'node:path';
-import { profileModuleParent, resolveModule } from '@mini-harness/platform/modules';
+import { contributeFrontend, profileModuleParent, resolveModule } from '@mini-harness/platform/modules';
 import { fileURLToPath } from 'node:url';
 import { profileDirectory } from '@mini-harness/platform/paths';
 import { PROFILE_PATCH_FILENAME } from '@mini-harness/cordis-include';
@@ -82,6 +82,7 @@ function presentation(
 }
 
 function setup(ctx: Context) {
+  contributeFrontend(ctx, 'web', '@catyugu/mini-harness/client-plugins');
   const loader = ctx.harnessLoader;
   const profile = ctx.harnessProfile;
   const { paths } = ctx.harnessState;
@@ -140,5 +141,3 @@ const plugin: Plugin.Object = {
 };
 
 export default plugin;
-
-export const metadata = { browser: '@catyugu/mini-harness/client-plugins' };

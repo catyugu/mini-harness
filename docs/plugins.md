@@ -18,12 +18,15 @@ The installed `@catyugu/mini-harness` package maps workspace names and exported 
 
 ### Browser entries
 
-Export the actual browser ESM module, for example `"./frontend/web": "./web-output/web.js"`. A Host plugin associates its lifetime and configuration with a browser companion through its metadata:
+Export the actual browser ESM module, for example `"./frontend/web": "./web-output/web.js"`. A Host plugin selects its companion during its own activation:
 
 ```ts
-export const metadata = {
-  browser: 'example-package/frontend/web',
-};
+import type { Context } from '@catyugu/mini-harness/cordis';
+import { contributeFrontend } from '@catyugu/mini-harness/platform/modules';
+
+export function apply(ctx: Context) {
+  contributeFrontend(ctx, 'web', 'example-package/frontend/web');
+}
 ```
 
 Resolve companion addresses from the owning Host module, not the selected Profile; package self-references and explicit relative paths are both valid. A frontend-only plugin needs no Host module. Select its exported module using the ordinary Web registration plugin:
@@ -36,7 +39,7 @@ Resolve companion addresses from the owning Host module, not the selected Profil
         module: example-package/frontend/web
 ```
 
-Web registration and shared-library selections use the selected Profile's npm environment, including when inherited from a bundle and overridden by a later configuration layer. Relative configuration addresses are Profile-relative; package-owned relative companion addresses belong in the Host metadata.
+Web registration and shared-library selections use the selected Profile's npm environment, including when inherited from a bundle and overridden by a later configuration layer. Relative configuration addresses are Profile-relative; package-owned relative companion addresses belong in the Host contribution.
 
 Build from the owning npm package directory with the [Task notes preset](examples/task-notes/vite.config.mjs) and ordinary `tsc` and `vite build` commands:
 

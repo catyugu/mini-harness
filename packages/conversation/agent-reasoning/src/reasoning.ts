@@ -1,3 +1,4 @@
+import { contributeFrontend } from '@mini-harness/platform/modules';
 import type { Plugin } from '@catyugu/mini-harness/cordis';
 import { randomUUID } from 'node:crypto';
 import type { AgentEvent } from '@mini-harness/agent';
@@ -36,6 +37,7 @@ function reasoningRecords() {
 
 export default {
   apply(ctx) {
+    contributeFrontend(ctx, 'web', '@catyugu/mini-harness/agent-reasoning/frontend/web');
     ctx.on('runs/agent-event', reasoningRecords());
   },
 } satisfies Plugin.Object;

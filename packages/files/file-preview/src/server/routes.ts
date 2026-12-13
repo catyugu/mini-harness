@@ -1,3 +1,4 @@
+import { contributeFrontend } from '@mini-harness/platform/modules';
 import { previewEndpoints as endpoints } from '../index.ts';
 import type {} from '@mini-harness/workspaces';
 import type { PromptSection } from '@mini-harness/prompt';
@@ -5,6 +6,7 @@ import type { Context, Plugin } from '@catyugu/mini-harness/cordis';
 import { workspaceOriginal, workspacePreview } from './preview.ts';
 
 function setup(ctx: Context) {
+  contributeFrontend(ctx, 'web', '@catyugu/mini-harness/client-file-preview');
   const { harnessRoutes: routes } = ctx;
   ctx.inject(['harnessPrompt'], (prompt) => {
     const workspaceLinks: PromptSection = {
@@ -32,5 +34,3 @@ const plugin: Plugin.Object = {
 };
 
 export default plugin;
-
-export const metadata = { browser: '@catyugu/mini-harness/client-file-preview' };

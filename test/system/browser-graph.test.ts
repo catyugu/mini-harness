@@ -212,11 +212,11 @@ test('explicit browser module declarations never import browser code in Node and
     mkdirSync(output, { recursive: true });
     writeFileSync(
       join(plugin, 'paired.mjs'),
-      "export const metadata = { browser: 'asset-fixture/frontend/web' }; export function apply() {}",
+      "import { contributeFrontend } from '@catyugu/mini-harness/platform/modules'; export function apply(ctx) { contributeFrontend(ctx, 'web', 'asset-fixture/frontend/web'); }",
     );
     writeFileSync(
       join(plugin, 'standalone.mjs'),
-      "export const metadata = { browser: './web-output/standalone.mjs' }; export function apply() {}",
+      "import { contributeFrontend } from '@catyugu/mini-harness/platform/modules'; export function apply(ctx) { contributeFrontend(ctx, 'web', './web-output/standalone.mjs'); }",
     );
     writeFileSync(
       join(plugin, 'package.json'),
@@ -239,12 +239,12 @@ test('explicit browser module declarations never import browser code in Node and
     );
     writeFileSync(
       join(plugin, 'server.mjs'),
-      "export const metadata = { browser: 'asset-fixture/invalid/frontend/web' }; export function apply() {}",
+      "import { contributeFrontend } from '@catyugu/mini-harness/platform/modules'; export function apply(ctx) { contributeFrontend(ctx, 'web', 'asset-fixture/invalid/frontend/web'); }",
     );
     writeFileSync(join(plugin, 'unrelated.mjs'), 'export function apply() {}');
     writeFileSync(
       join(plugin, 'dependent.mjs'),
-      "export const metadata = { browser: 'frontend-dependency/frontend/web' }; export function apply() {}",
+      "import { contributeFrontend } from '@catyugu/mini-harness/platform/modules'; export function apply(ctx) { contributeFrontend(ctx, 'web', 'frontend-dependency/frontend/web'); }",
     );
     writeFileSync(
       join(plugin, 'locale.json'),

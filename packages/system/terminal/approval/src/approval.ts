@@ -1,3 +1,4 @@
+import { contributeFrontend } from '@mini-harness/platform/modules';
 import { randomUUID } from 'node:crypto';
 import type { Context, Plugin } from '@catyugu/mini-harness/cordis';
 import { defineConfig } from '@mini-harness/platform/config';
@@ -27,6 +28,7 @@ const modeRecord = (data: ApprovalMode): PluginRecord<ApprovalMode> => ({
 });
 
 function setup(ctx: Context) {
+  contributeFrontend(ctx, 'web', '@catyugu/mini-harness/client-approval/configuration');
   const sessions = ctx.harnessSessions;
   const config = () => ctx.fiber.effectiveConfig as ApprovalConfig;
   ctx.on('internal/update', () => {});
@@ -205,5 +207,3 @@ export default {
   provide: ['harnessApprovals'],
   apply: setup,
 } satisfies Plugin.Object;
-
-export const metadata = { browser: '@catyugu/mini-harness/client-approval/configuration' };

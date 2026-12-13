@@ -1,3 +1,4 @@
+import { contributeFrontend } from '@mini-harness/platform/modules';
 import type { Context, Plugin } from '@catyugu/mini-harness/cordis';
 import { assertData } from '@mini-harness/cordis-include/profile';
 import { readConfig, writeConfig, restoreConfig } from '@mini-harness/transport/configuration';
@@ -5,6 +6,7 @@ import { patchSettings } from '../index.ts';
 import { readConfiguration, saveConfiguration } from './configuration.ts';
 
 function setup(ctx: Context) {
+  contributeFrontend(ctx, 'web', '@catyugu/mini-harness/client-settings/frontend/web');
   const routes = ctx.harnessRoutes;
   routes.register(readConfig, ({ id, target }) => readConfiguration(ctx, id, target));
   routes.register(writeConfig, ({ id, target, version, config }, { signal }) =>
@@ -26,5 +28,3 @@ const plugin: Plugin.Object = {
 };
 
 export default plugin;
-
-export const metadata = { browser: '@catyugu/mini-harness/client-settings/frontend/web' };
