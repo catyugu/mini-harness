@@ -15,7 +15,6 @@ import type {
   SlotMetadata,
   SlotName,
   SlotOptions,
-  SlotOutlet,
   RegistrationProps,
   PropsStore,
   Store,
@@ -25,6 +24,7 @@ import type {
   LocalProps,
   LocalScope,
 } from '../index.ts';
+import type { SlotOutlet } from './composition-types.ts';
 import { entryFiber } from '@mini-harness/cordis-loader';
 import { SlotCore } from './registry.ts';
 import { Slot } from './slot.tsx';

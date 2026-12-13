@@ -40,6 +40,4 @@ export type {
   ConfigSnapshotView,
   SettingsFieldSpec,
   SettingsFieldState,
-  SettingsFieldWrite,
-  SettingsFormState,
 } from './browser/config.ts';

@@ -4,8 +4,8 @@ import type {
   PropsRenderSlots,
   PropsRenderFactorySlots,
   SessionAreaProps,
-  SlotView,
 } from '../index.ts';
+import type { SlotView } from './composition-types.ts';
 
 export const SessionScope = createContext<string | undefined>(undefined);
 

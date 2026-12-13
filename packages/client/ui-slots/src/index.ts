@@ -3,7 +3,6 @@ import type { en } from './browser/common.ts';
 import type { LocalizedText } from '@mini-harness/platform/presentation';
 import type { Observable } from '@mini-harness/ui-runtime';
 import type { FactoryKit, ChainName, OrdinaryName, InjectArgs } from './browser/composition-types.ts';
-export type { Observable } from '@mini-harness/ui-runtime';
 export { en, zh, errorKeys } from './browser/common.ts';
 
 /** Plugins declare the data and composition semantics of the positions they own. */
@@ -84,31 +83,6 @@ export type SlotRenderOwner<N extends SlotName> = Omit<
 >;
 export type SlotMetadata<N extends SlotName> = SlotMap[N] extends { metadata?: infer M } ? M : never;
 export type SlotDeclarations = { [K in SlotName]?: { kind: SlotMap[K]['kind']; scope: ScopeOf<K> } };
-export interface SlotView<P extends object = SlotViewProps, M = never> {
-  id: number;
-  key: string;
-  signal: AbortSignal;
-  children: SlotDeclarations;
-  scope: SlotScope;
-  slots?: Readonly<Record<string, { scope: SlotScope }>>;
-  metadata?: M;
-  label?: LocalizedText;
-  registrant?: string;
-  dispatchKey?: string;
-  inject?: (...args: never[]) => Injection;
-  locale?: LocaleNamespace;
-  store?: StoreDefinition;
-  select?(owner: object): unknown;
-  View: ComponentType<P>;
-}
-export interface SlotOutlet<
-  P extends object = SlotViewProps & PropsRenderSlots & PropsRenderFactorySlots,
-  M = never,
-> extends Observable<readonly SlotView<P, M>[]> {
-  readonly name: CompositionName;
-  readonly kind: SlotKind | undefined;
-  readonly scope: SlotScope | undefined;
-}
 export type SlotOptions<N extends SlotName = SlotName, M = unknown> = {
   children?: SlotDeclarations;
   order?: number;
@@ -238,14 +212,19 @@ export type PropsLocale<N extends LocaleNamespace> = [N] extends [never]
       formatError(error: unknown): string;
     };
 
+/** Selected contribution metadata; renderer state and view implementations remain private. */
+type SlotContributions<N extends SlotName> = Observable<
+  readonly { key: string; label?: LocalizedText; metadata?: SlotMetadata<N> }[]
+>;
+
 export interface SlotPort {
   declare<N extends SlotName>(
     name: N,
     kind: SlotMap[N]['kind'],
     scope: ScopeOf<N>,
-  ): SlotOutlet<SlotComponentPropsOf<N>, SlotMetadata<N>>;
+  ): SlotContributions<N>;
   inject<N extends SlotName>(name: N, callback: () => (() => void) | Iterable<() => void>): () => void;
-  outlet<N extends SlotName>(name: N): SlotOutlet<SlotComponentPropsOf<N>, SlotMetadata<N>>;
+  outlet<N extends SlotName>(name: N): SlotContributions<N>;
   register<
     N extends SlotName,
     M = unknown,

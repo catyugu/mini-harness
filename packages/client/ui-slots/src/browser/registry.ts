@@ -7,13 +7,12 @@ import type {
   SlotScope,
   SlotName,
   CompositionName,
-  SlotOutlet,
-  SlotView,
   SlotViewProps,
   Injection,
   LocaleNamespace,
   StoreDefinition,
 } from '../index.ts';
+import type { SlotView, SlotOutlet } from './composition-types.ts';
 
 type View = ComponentType<SlotViewProps>;
 type Entry = {

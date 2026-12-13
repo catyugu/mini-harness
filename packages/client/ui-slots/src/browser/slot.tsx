@@ -28,12 +28,11 @@ import type {
   PropsRenderSlots,
   PropsRenderFactorySlots,
   UseFactorySlot,
-  SlotOutlet,
-  SlotView,
   SlotViewProps,
   LocaleFace,
   SlotScope,
 } from '../index.ts';
+import type { SlotView, SlotOutlet } from './composition-types.ts';
 
 const FactoryAncestry = createContext<ReadonlySet<string>>(new Set());
 const emptySubscribe = () => () => {};
