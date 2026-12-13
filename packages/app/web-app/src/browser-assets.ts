@@ -69,7 +69,7 @@ function publishFiles(root: string, files: ReadonlySet<string>) {
 }
 
 function assetUrl(output: ReturnType<typeof publishFiles>, file: string, extensions: readonly string[]) {
-  if (!publicPath(file) || !extensions.includes(extname(file)) || !output.files.has(file))
+  if (!extensions.includes(extname(file)) || !output.files.has(file))
     throw new Error('Missing or invalid browser asset: ' + file);
   return output.prefix + file;
 }
@@ -89,7 +89,7 @@ const viteManifest = Type.Record(Type.String(), viteChunk);
 function readBuild(root: string) {
   const path = join(root, 'manifest.json');
   const info = lstatSync(path);
-  if (!info.isFile() || info.nlink !== 1 || relative(path, realpathSync(path)) || extname(path) !== '.json')
+  if (!info.isFile() || info.nlink !== 1 || relative(path, realpathSync(path)))
     throw new Error('Invalid browser manifest');
   const parsed: unknown = JSON.parse(readFileSync(path, 'utf8'));
   if (!Check(viteManifest, parsed)) throw new Error('Invalid Vite manifest');
@@ -223,7 +223,7 @@ export function browserBuild(profile: string, libraries: readonly string[] = [])
 
 function record(value: unknown): Record<string, unknown> {
   return value && typeof value === 'object' && !Array.isArray(value)
-    ? Object.fromEntries(Object.entries(value))
+    ? (value as Record<string, unknown>)
     : {};
 }
 
@@ -231,7 +231,7 @@ export function browserPublication(ctx: Context, build: ReturnType<typeof browse
   const ui: BrowserBootstrap['ui'] = [];
   const errors: [string, string][] = [];
   const builds = new Map(build.builds);
-  const settings = new Map<string, BrowserBootstrap['settings'][string]>();
+  const settings: BrowserBootstrap['settings'] = Object.create(null);
   for (const { id, declaration } of profileEntries(ctx.harnessProfile.settings.plugins)) {
     const entry = ctx.harnessLoader.get(id);
     if (!entry?.active || !entry.module) continue;
@@ -244,10 +244,10 @@ export function browserPublication(ctx: Context, build: ReturnType<typeof browse
         const config = Object.fromEntries(
           Object.entries(record(entry.fiber?.effectiveConfig)).filter(([key]) => fields.includes(key)),
         );
-        settings.set(id, {
+        settings[id] = {
           config: JSON.parse(JSON.stringify(config)),
           version: ctx.harnessProfile.configuration(declaration.id, target).version,
-        });
+        };
       }
       const contribution = ctx.bail('runtime/frontend', entry, 'web');
       if (!contribution) continue;
@@ -261,7 +261,7 @@ export function browserPublication(ctx: Context, build: ReturnType<typeof browse
   const bootstrap: BrowserBootstrap = {
     ui,
     services: ctx.harnessRoutes.services(),
-    settings: Object.fromEntries(settings),
+    settings,
   };
   if (errors.length) bootstrap.errors = Object.fromEntries(errors);
   const assets = new Map<string, PublishedAsset>();

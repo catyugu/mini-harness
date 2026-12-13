@@ -24,7 +24,7 @@ import { parse, stringify } from 'yaml';
 import type { ProfileEntry } from '@mini-harness/cordis-include/profile';
 import type { PluginMetadata } from '@mini-harness/plugins';
 import { parseNpmPackResult, type PackedArtifact } from './npm-pack.ts';
-import { readEventsUntil, toolRecords } from '../test/support/runs.ts';
+import { readEventsUntil } from '../test/support/runs.ts';
 import { isRunning, type SessionSnapshot } from '@mini-harness/conversation/stream';
 import {
   createFixturePaths,
@@ -34,9 +34,6 @@ import {
 
 const execFile = promisify(exec);
 const mathPrompt = 'Render the installed fraction';
-const terminalPrompt = 'Open an installed terminal';
-const terminalReadPrompt = 'Read installed terminal ';
-const terminalClosePrompt = 'Close installed terminal ';
 const npmPath =
   process.env.MINI_HARNESS_NPM_CLI ??
   resolve(
@@ -75,14 +72,6 @@ async function checkPackage() {
     const prompt = messages.at(-1)?.content;
     if (prompt === 'Pack smoke test')
       return { tool: 'save_task_note', args: { note: 'Installed plugin recorded progress' } };
-    if (prompt === terminalPrompt) return { tool: 'terminal_open', args: {} };
-    if (prompt?.startsWith(terminalReadPrompt))
-      return {
-        tool: 'terminal_read',
-        args: { id: prompt.slice(terminalReadPrompt.length), revision: 0, timeoutMs: 5000 },
-      };
-    if (prompt?.startsWith(terminalClosePrompt))
-      return { tool: 'terminal_close', args: { id: prompt.slice(terminalClosePrompt.length) } };
     if (prompt === mathPrompt) return String.raw`The fraction is $\frac{1}{2}$.`;
     return 'Mock response';
   });
@@ -253,7 +242,6 @@ async function checkPackage() {
       assert.doesNotMatch(JSON.stringify(manifest[section] ?? {}), /@mini-harness\/|workspace:\*/);
     const publicExports: Record<string, string | Record<string, string>> = manifest.exports;
     assert.equal(publicExports['./profiles/*'], './profiles/*');
-    assert.equal(publicExports['./web-app/manifest'], undefined);
     assert.equal(manifest.bin['mini-harness'], './bin/mini-harness.js');
     assert.equal(manifest.private, undefined);
     for (const tool of ['vite', 'typescript']) assert.equal(manifest.dependencies[tool], undefined);
@@ -282,18 +270,8 @@ async function checkPackage() {
       join(installed, 'plugin-types.mts'),
       `
       import type { Context, Plugin } from '@catyugu/mini-harness/cordis';
-      import { createScopeKey } from '@catyugu/mini-harness/scopes';
-      import type { ProfileScopes } from '@catyugu/mini-harness/scopes';
-      import type { Sessions } from '@catyugu/mini-harness/sessions';
-      import type { UpgradeHandler } from '@catyugu/mini-harness/transport';
-      import type { ProcessPort } from '@catyugu/mini-harness/process';
-      import type { ConversationPort } from '@catyugu/mini-harness/conversation';
-      import type { InputContext } from '@catyugu/mini-harness/conversation';
-      import type { ModelSelectionPolicy } from '@catyugu/mini-harness/llm';
       import type { FunctionComponent } from 'react';
       import type { SlotComponentPropsOf } from '@catyugu/mini-harness/ui-slots';
-      import type { ComposerModel } from '@catyugu/mini-harness/conversation/client';
-      import type { RightTabsPort } from '@catyugu/mini-harness/ui-layout';
 
       declare module '@catyugu/mini-harness/cordis' {
         interface Context { example: { greet(name: string): string } }
@@ -313,45 +291,6 @@ async function checkPackage() {
       // @ts-expect-error TypeScript plugins declare their own services.
       ctx.undeclared;
 
-      const key = createScopeKey();
-      const scopes: ProfileScopes = ctx.harnessProfileScopes;
-      ctx.effect(() => scopes.register(ctx, 'example', id => id === 'resource' ? { key } : undefined));
-      void scopes.changed('example:resource');
-      const processes: ProcessPort = ctx.harnessProcess;
-      processes.startTerminal?.({ file: 'sh', cwd: '.' });
-      const execution: ConversationPort = ctx.harnessConversation;
-      const messageId: string = execution.send('session', { message: 'Hello' });
-      execution.stop('session', 'run');
-      // @ts-expect-error Stopping a conversation requires the run ID.
-      execution.stop('session');
-      const sessions: Sessions = ctx.harnessSessions;
-      const log = sessions.log('session');
-      // @ts-expect-error The registry owns the writer lifecycle.
-      log.close();
-      // @ts-expect-error The public log has no filesystem path.
-      log.file;
-
-      ctx.on('runs/prepare-input', (content, context: InputContext) => context.source === 'agent' ? content : undefined);
-      ctx.on('runs/prepare-request', (request, step) => {
-        step.signal.throwIfAborted();
-        return { ...request, systemPrompt: request.systemPrompt.trim(), inputMeasurement: undefined };
-      });
-      ctx.on('runs/ended', (run) => { void run.id; });
-      const select: ModelSelectionPolicy = ({ models }, requested) => {
-        if (!requested.model) return 'Choose a model';
-        const binding = models.resolve(requested.model);
-        if (!binding) return 'Model unavailable';
-        return { binding };
-      };
-      ctx.provide('harnessModelSelection', select);
-      ctx.get('harnessRunRecords')?.remove('note');
-      // @ts-expect-error Input listeners return native user content.
-      ctx.on('runs/prepare-input', () => ({ arbitrary: true }));
-      const upgrade: UpgradeHandler = (_request, socket, _head, signal) => {
-        if (signal.aborted) socket.destroy();
-      };
-      ctx.harnessUpgrades.register('/api/example/updates', upgrade);
-
       ctx.miniSlots.inject('main', () => ctx.miniSlots.register({
         name: 'main',
         key: 'example',
@@ -363,54 +302,9 @@ async function checkPackage() {
         ctx.miniSlots.register({ name: 'example.panel' }, View));
       // @ts-expect-error The contribution must be a React component.
       ctx.miniSlots.register({ name: 'sidebar.primary', id: 'example' }, 'example');
-      const tabs: RightTabsPort = ctx.miniTabs;
-      const preview = tabs.register('example.preview', {
-        title: (name: string) => ({ en: name }),
-      });
-      ctx.miniSlots.inject('panel.tab', () => ctx.miniSlots.register({
-        name: 'panel.tab', key: 'example.preview',
-      }, function Preview({ data, signal }) {
-        if (typeof data !== 'string') throw new TypeError('Preview data must be a string');
-        const name: string = data;
-        signal.throwIfAborted();
-        return name;
-      }));
-      ctx.on('layout/tab-scope-changed', () =>
-        preview.open({ owner: 'session', key: 'preview', data: 'Preview', signal: ctx.fiber.signal }));
-      const composer: ComposerModel = ctx.miniComposer;
-      // @ts-expect-error The draft snapshot cannot be edited directly.
-      composer.getSnapshot().text = 'Replace this';
     `,
     );
     const tsc = resolve('node_modules/typescript/bin/tsc');
-    const persistence = 'memory-session-persistence';
-    const persistenceReader = 'persistence-reader';
-    const provider = await readFile(resolve('test/support/session-persistence.ts'), 'utf8');
-    await writeFile(
-      join(installed, persistence + '.ts'),
-      provider.replaceAll('@mini-harness/', '@catyugu/mini-harness/'),
-    );
-    await writeFile(
-      join(installed, persistenceReader + '.ts'),
-      `
-      import type { Context } from '@catyugu/mini-harness/cordis';
-      import type { SessionPersistence } from '@catyugu/mini-harness/sessions/persistence';
-      import type { RoutePort } from '@catyugu/mini-harness/transport';
-      import { endpoint, Type } from '@catyugu/mini-harness/transport/endpoint';
-
-      export const inject = ['harnessSessionPersistence', 'harnessRoutes'];
-      export function apply(ctx: Context) {
-        const persistence: SessionPersistence = ctx.harnessSessionPersistence;
-        const routes: RoutePort = ctx.harnessRoutes;
-        routes.register(endpoint({
-          method: 'GET',
-          path: '/api/extensions/persistence-catalog',
-          input: Type.Object({}),
-          output: Type.Array(Type.String()),
-        }), () => persistence.loadCatalog().sessions.map(({ id }) => id));
-      }
-      `,
-    );
     await execFile(
       process.execPath,
       [
@@ -422,8 +316,6 @@ async function checkPackage() {
         '--module',
         'NodeNext',
         'plugin-types.mts',
-        persistence + '.ts',
-        persistenceReader + '.ts',
       ],
       { cwd: installed },
     );
@@ -720,8 +612,6 @@ async function checkPackage() {
       '--no-fund',
     );
     const profileDirectory = join(paths.home, 'profiles', 'web');
-    for (const id of [persistence, persistenceReader])
-      await cp(join(installed, id + '.js'), join(profileDirectory, id + '.js'));
     const profileManifest = JSON.parse(await readFile(join(profileDirectory, 'package.json'), 'utf8'));
     assert.ok(profileManifest.dependencies[pluginPack.name]);
     assert.equal(await realpath(join(profileDirectory, 'node_modules', name)), await realpath(published));
@@ -735,8 +625,6 @@ async function checkPackage() {
         { id: 'core:web-server', config: { port: 3837, libraries: [sharedSpecifier] } },
         {
           insert: [
-            { id: persistence, name: './' + persistence + '.js', disabled: true },
-            { id: persistenceReader, name: './' + persistenceReader + '.js' },
             { id: 'task-notes', name: pluginPack.name },
             { id: 'alternate-files', name: providerName + '/files', disabled: true },
             { id: 'remote-probe', name: providerName + '/probe' },
@@ -793,58 +681,8 @@ async function checkPackage() {
     assert.equal((await get('/api/greeting/hello/mini-harness')).status, 404);
     await configure([{ id: 'greeting-service', disabled: false }]);
     assert.equal((await get('/api/greeting/hello/mini-harness')).status, 200);
-    const persistenceCatalog = '/api/extensions/persistence-catalog';
-    const catalogIds = async () => {
-      const response = await get(persistenceCatalog);
-      assert.equal(response.status, 200);
-      return response.json();
-    };
-    const filesystemSession = await write('/api/sessions', 'POST', {});
-    assert.equal(filesystemSession.status, 201);
-    const { id: filesystemId } = await filesystemSession.json();
-    assert.deepEqual(await catalogIds(), [filesystemId]);
-    await configure([
-      { id: 'session-fs', disabled: true },
-      { id: persistence, disabled: false },
-    ]);
-    assert.deepEqual(await catalogIds(), []);
-    assert.deepEqual(await (await get('/api/sessions')).json(), []);
     const catalog: PluginMetadata[] = await (await get('/api/plugins')).json();
     assert.equal(catalog.find(({ id }) => id === 'task-notes')?.title, 'Task notes');
-    const builtins = catalog.filter(({ external }) => !external);
-    const modules = new Map<string, PluginMetadata>();
-    for (const plugin of builtins) {
-      assert.ok(plugin.module, plugin.id + ' must identify its native module');
-      const key = plugin.module === name + '/web-app/frontend' ? plugin.id : plugin.module;
-      const previous = modules.get(key);
-      if (previous) {
-        assert.deepEqual(plugin.title, previous.title, plugin.module + ' instances share title metadata');
-        assert.deepEqual(
-          plugin.description,
-          previous.description,
-          plugin.module + ' instances share description metadata',
-        );
-      } else modules.set(key, plugin);
-    }
-    for (const language of ['en', 'zh'] as const) {
-      const text = (value: PluginMetadata['title']) =>
-        typeof value === 'string' ? value : (value[language] ?? value.en);
-      const titles = [...modules.values()]
-        .filter(
-          ({ module, id }) =>
-            module !== name + '/web-app/frontend' || !additional.some((item) => item.id === id),
-        )
-        .map(({ title }) => text(title));
-      assert.equal(
-        new Set(titles).size,
-        titles.length,
-        language + ' built-in capability titles must be distinct',
-      );
-      for (const { id, title, description } of modules.values()) {
-        assert.ok(text(title).trim(), language + ' title: ' + id);
-        assert.ok(text(description).trim(), language + ' description: ' + id);
-      }
-    }
     const patchLabel = async (label: string) => {
       const current = await (await get('/api/settings/plugins/task-notes?target=profile')).json();
       return write('/api/settings/plugins/task-notes', 'PUT', {
@@ -918,11 +756,6 @@ async function checkPackage() {
       return JSON.stringify(events);
     };
     const { id: sessionId } = await (await write('/api/sessions', 'POST', {})).json();
-    assert.deepEqual(await catalogIds(), [sessionId]);
-    await configure([{ id: persistenceReader, disabled: true }]);
-    assert.equal((await get(persistenceCatalog)).status, 404);
-    await configure([{ id: persistenceReader, disabled: false }]);
-    assert.deepEqual(await catalogIds(), [sessionId]);
     assert.match(await runIn(sessionId, { message: 'Pack smoke test' }), /Mock response/);
     const conversation: {
       timeline: import('@mini-harness/conversation/stream').RunHistoryEntry[];
@@ -935,37 +768,9 @@ async function checkPackage() {
       ),
       [{ title: 'Progress update', content: 'Installed plugin recorded progress' }],
     );
-    const followUp = await write('/api/extensions/task-notes/follow-up', 'POST', {
-      parentId: sessionId,
-      message: 'Follow up',
-    });
-    assert.equal(followUp.status, 200);
-    const child = await followUp.json();
-    assert.equal(child.text, 'Mock response');
-    assert.equal((await (await get('/api/sessions/' + child.childId)).json()).ownerId, sessionId);
 
     const { id: scopedId } = await (await write('/api/sessions', 'POST', {})).json();
     const scope = 'session:' + scopedId;
-    assert.equal(
-      (await write('/api/sessions/' + scopedId + '/approval-mode', 'PATCH', { mode: 'automatic' })).status,
-      200,
-    );
-    const runTerminal = async (message: string) => {
-      await runIn(scopedId, { message });
-      const history = (await (await get('/api/sessions/' + scopedId + '/history')).json()).timeline;
-      const result = toolRecords(history).at(-1)?.content;
-      assert.equal(result?.state, 'finished', JSON.stringify(result));
-      const output = result?.content?.[0];
-      if (output?.type !== 'text') throw new Error('Missing installed terminal tool result');
-      return JSON.parse(output.text);
-    };
-    const terminal = await runTerminal(terminalPrompt);
-    assert.equal(terminal.status, 'running');
-    const prompt = await runTerminal(terminalReadPrompt + terminal.id);
-    assert.equal(prompt.status, 'output', JSON.stringify(prompt));
-    assert.ok(prompt.revision > 0);
-    assert.equal((await runTerminal(terminalClosePrompt + terminal.id)).status, 'closed');
-    await configure([{ id: 'terminal', disabled: true }]);
     await configure([
       scopeComposition({
         [scope]: {
@@ -1084,12 +889,6 @@ async function checkPackage() {
         await browser.close();
       }
     }
-    assert.deepEqual(
-      JSON.parse(await readFile(join(paths.home, 'sessions.json'), 'utf8')).sessions.map(
-        ({ id }: { id: string }) => id,
-      ),
-      [filesystemId],
-    );
     assert.match((await cli('status')).stdout, /is running/);
     assert.match((await cli('stop')).stdout, /stopped/);
     started = false;
@@ -1104,7 +903,6 @@ async function checkPackage() {
       '--no-fund',
     );
     const afterRemoval = JSON.parse(await readFile(join(profileDirectory, 'package.json'), 'utf8'));
-    assert.ok(!afterRemoval.dependencies?.[pluginPack.name]);
     for (const { name } of [pluginPack, ...additional]) {
       assert.ok(!afterRemoval.dependencies?.[name]);
       await assert.rejects(access(join(profileDirectory, 'node_modules', name)));

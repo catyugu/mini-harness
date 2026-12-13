@@ -74,12 +74,6 @@ export interface RoutePort {
   raw<Path extends string>(method: string, path: Path, handler: RouteHandler<Path>): () => Promise<void>;
   dispatch(req: IncomingMessage, res: ServerResponse, url: URL): Promise<void> | undefined;
 }
-declare module '@mini-harness/cordis' {
-  interface Context {
-    harnessRoutes: RoutePort;
-    harnessChanges: ProjectionPort;
-  }
-}
 
 /** A trusted gateway authenticates the viewer and authorizes the requested route before forwarding. */
 export interface GatewayRequest {
@@ -99,12 +93,6 @@ export interface NetworkPort {
   forward(request: IncomingMessage, response: ServerResponse, access: GatewayRequest): Promise<void>;
 }
 
-declare module '@mini-harness/cordis' {
-  interface Context {
-    harnessNetwork: NetworkPort;
-  }
-}
-
 export interface UpgradePort {
   /** Owned by the calling Fiber; disposal closes and drains accepted upgrades. */
   register(path: string, handler: UpgradeHandler): () => Promise<void>;
@@ -119,11 +107,11 @@ export interface UpgradePort {
 
 declare module '@mini-harness/cordis' {
   interface Context {
+    harnessRoutes: RoutePort;
+    harnessChanges: ProjectionPort;
+    harnessNetwork: NetworkPort;
     harnessUpgrades: UpgradePort;
   }
-}
-
-declare module '@mini-harness/cordis' {
   interface Events {
     'transport/services-changed'(): void;
   }

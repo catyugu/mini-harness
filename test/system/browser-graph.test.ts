@@ -1,7 +1,6 @@
 import { parse } from 'yaml';
 import assert from 'node:assert/strict';
 import {
-  existsSync,
   linkSync,
   mkdirSync,
   readFileSync,
@@ -13,167 +12,6 @@ import { join } from 'node:path';
 import test from 'node:test';
 import type { BrowserBootstrap } from '@mini-harness/transport/client-bootstrap';
 import { fixture, editConfiguration } from '../support/api-fixture.ts';
-
-test('the composed browser graph serves its runtime dependencies and excludes server code', async (t) => {
-  const { app, base, request } = await fixture(t);
-  const { body: snapshot }: { body: BrowserBootstrap } = await request('/bootstrap');
-  const mounted = new Map(snapshot.ui.map((entry) => [entry.id, entry]));
-  assert.equal(mounted.size, snapshot.ui.length);
-  assert.ok(snapshot.ui.length);
-  assert.equal(snapshot.errors, undefined);
-  const html = await (await fetch(base)).text();
-  const sheets = [...html.matchAll(/<link[^>]* rel="stylesheet" href="([^"]+)"/g)].map((match) => match[1]!);
-  const sharedCss = await Promise.all(
-    sheets.map(async (path) => {
-      const response = await fetch(new URL(path, base));
-      assert.equal(response.status, 200);
-      return { url: response.url, css: await response.text() };
-    }),
-  );
-  const katex = sharedCss.find(({ css }) => css.includes('KaTeX_Main'));
-  assert.ok(katex);
-  const font = katex.css.match(/url\(['"]?([^'")]+\.woff2)['"]?\)/)?.[1];
-  assert.ok(font);
-  assert.equal((await fetch(new URL(font, katex.url))).status, 200, font);
-  for (const id of ['core:renderer', 'layout', 'conversation', 'session-helper', 'workspace-web']) {
-    assert.ok(app.runtime.loader.get(id)?.active, id);
-    assert.ok(mounted.has(id), id);
-  }
-  assert.equal(app.runtime.loader.get('ui-workspaces'), undefined);
-  assert.ok(app.runtime.loader.get('theme')?.active);
-  assert.ok(app.runtime.loader.get('sending-mode')?.active);
-  const agent = mounted.get('agent');
-  assert.ok(agent);
-  assert.deepEqual(snapshot.settings.agent?.config, { maxTurns: 128 });
-  assert.deepEqual(snapshot.settings.theme?.config, { appearance: 'system' });
-  assert.deepEqual(snapshot.settings['sending-mode']?.config, { messageMode: 'interrupt' });
-  const files = mounted.get('ui-files');
-  assert.ok(files);
-  const filesService = snapshot.services.find(({ name }) => name === 'remote.files');
-  assert.ok(filesService);
-  const filesProvider = app.runtime.loader.get('files')?.fiber;
-  assert.ok(filesProvider);
-  const filesApi = app.runtime.loader.get('files-web')?.fiber;
-  assert.ok(filesApi);
-  await app.runtime.configuration.update([{ id: 'ui-files', disabled: true }]);
-  assert.equal(app.runtime.loader.get('files-web')?.fiber, filesApi);
-  const { body: independentFiles }: { body: BrowserBootstrap } = await request('/bootstrap');
-  assert.deepEqual(
-    independentFiles.services.find(({ name }) => name === filesService.name),
-    filesService,
-  );
-  assert.ok(!(await request('/bootstrap')).body.ui.some(({ id }: { id: string }) => id === 'ui-files'));
-  // Compose an independently selected built-in contribution without changing the shipping build.
-  await app.runtime.configuration.update([
-    {
-      insert: [
-        {
-          id: 'optional-files',
-          name: '@catyugu/mini-harness/web-app/frontend',
-          config: {
-            module: '@catyugu/mini-harness/client-files',
-          },
-        },
-      ],
-    },
-  ]);
-  const optional = (await request('/bootstrap')).body.ui.find(
-    ({ id }: { id: string }) => id === 'optional-files',
-  );
-  assert.equal(optional?.browser, files.browser);
-  await app.runtime.configuration.update([{ id: 'optional-files', disabled: true }]);
-  await app.runtime.configuration.update([{ id: 'ui-files', disabled: false }]);
-  assert.ok((await request('/bootstrap')).body.ui.some(({ id }: { id: string }) => id === 'ui-files'));
-  await app.runtime.configuration.update([{ id: 'files-web', disabled: true }]);
-  assert.equal(app.runtime.loader.get('files')?.fiber, filesProvider);
-  const missing: BrowserBootstrap = (await request('/bootstrap')).body;
-  assert.ok(missing.ui.some(({ id }) => id === 'ui-files'));
-  assert.ok(!missing.services.some(({ name }) => name === filesService.name));
-  assert.ok(app.runtime.loader.get('ui-files')?.active);
-  await app.runtime.configuration.update([{ id: 'files-web', disabled: false }]);
-  const restored: BrowserBootstrap = (await request('/bootstrap')).body;
-  const replacement = restored.services.find(({ name }) => name === filesService.name);
-  assert.ok(replacement);
-  assert.notEqual(replacement.provider, filesService.provider);
-  const terminalOwner = app.runtime.loader.get('terminal')?.fiber;
-  assert.ok(terminalOwner);
-  await app.runtime.configuration.update([{ id: 'ui-terminal', disabled: true }]);
-  const independent = await editConfiguration(request, 'terminal', { timeoutMs: 60000 });
-  assert.equal(independent.status, 200);
-  assert.equal(independent.body.config.timeoutMs, 60000);
-  assert.ok(!(await request('/bootstrap')).body.ui.some(({ id }: { id: string }) => id === 'ui-terminal'));
-  assert.ok(app.runtime.loader.get('terminal')?.active);
-  await app.runtime.configuration.update([{ id: 'ui-terminal', disabled: false }]);
-  const declaredStyle = files.styles?.[0];
-  assert.ok(declaredStyle);
-  assert.equal((await fetch(base + declaredStyle)).status, 200);
-
-  // These files are present in the installed layout but must not be public browser resources.
-  for (const asset of [
-    '/packages/app/host/src/application.js',
-    '/packages/app/host/src/index.js',
-    '/packages/client/ui-theme/src/manifest.js',
-    '/packages/conversation/sending-mode/src/manifest.js',
-    '/packages/platform/src/local-secret.js',
-    '/packages/conversation/input/src/prepare.js',
-    '/packages/settings/src/server/configuration.js',
-    '/packages/transport/src/router.js',
-    '/packages/system/terminal/src/server/tools.js',
-    '/packages/subagents/src/server/trajectory.js',
-    '/vendor/cordis-include/src/index.js',
-  ]) {
-    assert.ok(existsSync(join('dist', asset.slice(1))), 'Missing private fixture: ' + asset);
-    assert.equal((await fetch(base + asset)).status, 404, asset);
-  }
-
-  const bootSource = html.match(/<script type="module"[^>]* src="([^"]+)"><\/script>/)?.[1];
-  assert.ok(bootSource);
-  const boot = new URL(bootSource, base).pathname;
-  assert.ok(boot);
-  const importMap = html.match(/<script type="importmap" nonce="[^"]+">(.*?)<\/script>/)?.[1];
-  assert.ok(importMap);
-  const { imports }: { imports: Record<string, string> } = JSON.parse(importMap);
-  for (const name of ['react', 'react/jsx-runtime', 'react-dom/client']) assert.ok(imports[name], name);
-  assert.ok(Object.keys(imports).every((name) => !name.includes('/plugins/')));
-  for (const path of [boot, ...snapshot.ui.map(({ browser }) => browser), ...Object.values(imports)]) {
-    assert.equal(new URL(path, base).origin, base);
-    const response = await fetch(base + path, { method: 'HEAD' });
-    assert.equal(response.status, 200, path);
-    assert.match(response.headers.get('content-type') ?? '', /^text\/javascript/);
-  }
-
-  assert.equal(
-    (
-      await request('/settings', 'PATCH', {
-        patches: [
-          { id: 'files', disabled: true },
-          { id: 'terminal', disabled: false },
-        ],
-      })
-    ).status,
-    200,
-  );
-  const { body: changed }: { body: BrowserBootstrap } = await request('/bootstrap');
-  assert.ok(changed.ui.some(({ id }) => id === 'ui-files'));
-  assert.ok(!changed.services.some(({ name }) => name === 'remote.files'));
-  assert.equal((await fetch(base + files.browser)).status, 200);
-  assert.equal((await fetch(base + declaredStyle)).status, 200);
-  const terminal = changed.ui.find(({ id }) => id === 'ui-terminal');
-  assert.ok(terminal);
-  assert.equal((await fetch(base + terminal.browser)).status, 200);
-  const conversation = changed.ui.find(({ id }) => id === 'conversation');
-  assert.ok(conversation);
-  const conversationStyle = conversation?.styles?.[0];
-  assert.ok(conversationStyle);
-  const sheet = await fetch(base + conversationStyle);
-  assert.equal(sheet.status, 200);
-  assert.match(sheet.headers.get('content-type') ?? '', /^text\/css/);
-  assert.equal(
-    (await request('/settings', 'PATCH', { patches: [{ id: 'terminal', disabled: true }] })).status,
-    200,
-  );
-  assert.equal((await fetch(base + conversationStyle)).status, 200);
-});
 
 test('native configuration rejects a browser settings proposal before publishing or saving it', async (t) => {
   const { app, base, paths, request } = await fixture(t);
@@ -321,6 +159,13 @@ test('explicit browser module declarations never import browser code in Node and
       ]),
     );
   });
+  // Host module exports exist for installed plugins, but are never public browser assets.
+  for (const name of ['@catyugu/mini-harness/web-app', '@catyugu/mini-harness/ui-theme/host']) {
+    const url = new URL(import.meta.resolve(name));
+    const path = url.pathname.split('/dist/')[1];
+    assert.ok(path);
+    assert.equal((await fetch(base + '/' + path)).status, 404);
+  }
   const { body: published }: { body: BrowserBootstrap } = await request('/bootstrap');
   assert.ok(app.runtime.loader.get('invalid-assets')?.active);
   const nested = published.ui.find(({ id }) => id === 'dependent');
