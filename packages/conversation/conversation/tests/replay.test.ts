@@ -38,6 +38,7 @@ test('watchers preserve reentrant publication order and skip cancelled deliverie
     joining: initial,
   };
   const seen = { first: [] as number[], second: [] as number[], joining: [] as number[] };
+  const ended: string[] = [];
   const receive = (name: keyof typeof states, event: SessionEvent) => {
     seen[name].push(event.sequence);
     states[name] = applySessionEvent(states[name], event);
@@ -72,18 +73,18 @@ test('watchers preserve reentrant publication order and skip cancelled deliverie
           publish(' third');
         },
         current,
-        () => {},
+        () => ended.push('joining'),
       );
     },
     current,
-    () => {},
+    () => ended.push('first'),
   );
   const stopSecond = replay.watch(
     1,
     replay.epoch,
     (event) => receive('second', event),
     current,
-    () => {},
+    () => ended.push('second'),
   );
   states.second = { ...states.first };
   publish(' first');
@@ -95,6 +96,7 @@ test('watchers preserve reentrant publication order and skip cancelled deliverie
   publish(' shutdown');
   assert.deepEqual(seen.first, [0, 1, 2, 3, 4, 5, 6]);
   assert.deepEqual(seen.second, [2, 3, 4]);
+  assert.deepEqual(ended, ['first', 'joining']);
   assert.equal(replay.watched, false);
   stopFirst();
 });

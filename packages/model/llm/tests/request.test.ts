@@ -65,7 +65,7 @@ test('cancellation records metrics only for stream invocations that started', as
   assert.equal(attempt.usage, undefined);
 });
 
-test('recovery opens a separate request version with its own bounded retry budget', async () => {
+test('recovery opens a separate request version within the bounded retry budget', async () => {
   const versions: { systemPrompt: string; attempts: ModelAttemptMetrics[] }[] = [];
   const prompts: string[] = [];
   const binding: Pick<ModelBinding, 'stream'> = {
@@ -100,7 +100,7 @@ test('recovery opens a separate request version with its own bounded retry budge
   );
 
   assert.equal(result.stopReason, 'error');
-  assert.deepEqual(prompts, ['original', ...Array<string>(5).fill('recovered')]);
+  assert.deepEqual(prompts, ['original', ...Array<string>(4).fill('recovered')]);
   assert.deepEqual(
     versions.map(({ systemPrompt, attempts }) => ({
       systemPrompt,
@@ -108,7 +108,7 @@ test('recovery opens a separate request version with its own bounded retry budge
     })),
     [
       { systemPrompt: 'original', usage: [undefined] },
-      { systemPrompt: 'recovered', usage: Array(5).fill(answer.usage) },
+      { systemPrompt: 'recovered', usage: Array(4).fill(answer.usage) },
     ],
   );
 });
