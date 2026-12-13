@@ -4,13 +4,7 @@ import type { ModelOptions } from '@mini-harness/llm';
 import type { Attachment } from '@mini-harness/input';
 import type { RunSubmission, RevisionTarget } from '../../index.ts';
 import { en, zh } from '../locale.ts';
-import type {
-  Completer,
-  ComposerCommand,
-  ComposerDraft,
-  ComposerModel,
-  DraftAttachment,
-} from '../client.ts';
+import type { Completer, ComposerCommand, ComposerDraft, ComposerModel, DraftAttachment } from '../client.ts';
 
 interface DraftContent {
   text: string;

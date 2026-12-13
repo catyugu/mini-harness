@@ -34,10 +34,7 @@ export function workspacePackages(cwd = '.') {
   return workspace;
 }
 
-export function workspaceExport(
-  workspace: ReturnType<typeof workspacePackages>,
-  specifier: string,
-) {
+export function workspaceExport(workspace: ReturnType<typeof workspacePackages>, specifier: string) {
   const parts = specifier.split('/');
   const packageLength = specifier.startsWith('@') ? 2 : 1;
   const owner = parts.slice(0, packageLength).join('/');

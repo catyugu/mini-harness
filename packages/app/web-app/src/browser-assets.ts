@@ -9,9 +9,7 @@ import type { Context } from '@catyugu/mini-harness/cordis';
 import { configurationFields } from '@mini-harness/platform/config';
 import { profileEntries } from '@mini-harness/cordis-include/profile';
 
-export const publicRoot = dirname(
-  fileURLToPath(import.meta.resolve('@catyugu/mini-harness/web-app/shell')),
-);
+export const publicRoot = dirname(fileURLToPath(import.meta.resolve('@catyugu/mini-harness/web-app/shell')));
 export const mimeTypes = new Map([
   ['.avif', 'image/avif'],
   ['.css', 'text/css'],

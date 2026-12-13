@@ -88,7 +88,9 @@ export function webServer(ctx: Context, token: () => string, shutdown: () => voi
   const upgrades = ctx.harnessUpgrades;
   const build = browserBuild();
   const importMap = JSON.stringify({ imports: build.imports });
-  const sharedStyles = [...build.styles].map((url) => '<link data-shell-style rel="stylesheet" href="' + url + '">').join('');
+  const sharedStyles = [...build.styles]
+    .map((url) => '<link data-shell-style rel="stylesheet" href="' + url + '">')
+    .join('');
   const epoch = randomUUID();
   const { harnessLoader: loader, harnessChanges: changes } = ctx;
   const signal = ctx.fiber.signal;
