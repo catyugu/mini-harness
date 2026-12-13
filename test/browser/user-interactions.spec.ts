@@ -103,7 +103,12 @@ test('the composer and approval swap the stop control by input state', async ({ 
     reply: async ({ messages }) => {
       const last = messages.at(-1);
       if (last?.content === 'Request approval' && last.role === 'user')
-        return { tool: 'terminal_open', args: {}, text: 'Preparing the terminal.', thinking: 'Check whether approval is required.' };
+        return {
+          tool: 'terminal_open',
+          args: {},
+          text: 'Preparing the terminal.',
+          thinking: 'Check whether approval is required.',
+        };
       if (last?.role === 'tool') return 'After approval';
       await waiting;
       return 'Waited';
@@ -150,7 +155,9 @@ test('the composer and approval swap the stop control by input state', async ({ 
   await expect(composerStop).toHaveCount(0);
   await expect(page.getByLabel('Latest run')).toHaveAttribute('data-state', 'cancelled');
   await expect(turns.last()).toContainText('Preparing the terminal.');
-  await expect(turns.last().locator('[data-reasoning] [data-disclosure-preview]')).toHaveText('Check whether approval is required.');
+  await expect(turns.last().locator('[data-reasoning] [data-disclosure-preview]')).toHaveText(
+    'Check whether approval is required.',
+  );
   await expect(actions(turns.last())).toHaveCount(1);
   await expect(turns.last().getByRole('button', { name: 'Copy message', exact: true })).toHaveCount(0);
 });
