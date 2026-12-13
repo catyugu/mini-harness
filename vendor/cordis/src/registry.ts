@@ -1,7 +1,7 @@
 import { defineProperty } from '@mini-harness/cosmokit'
 import type { Dict } from '@mini-harness/cosmokit'
 import type { StandardSchemaV1 } from '@standard-schema/spec'
-import { Context } from './context.ts'
+import { Context } from './index.ts'
 import { Fiber, type FiberEntry } from './fiber.ts'
 import { buildOuterStack, DisposableList, symbols, withProps } from './utils.ts'
 
@@ -161,7 +161,7 @@ type GetPluginConfig<P> =
   ? S
   : GetPluginParameters<P>[0]
 
-declare module './context.ts' {
+declare module './index.ts' {
   export interface Context {
     /**
      * Run a callback once the requested services are available.

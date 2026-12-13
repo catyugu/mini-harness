@@ -1,5 +1,5 @@
 import { defineProperty } from '@mini-harness/cosmokit'
-import type { Context } from './context.ts'
+import type { Context } from './index.ts'
 import type { Service } from './service.ts'
 
 /** Ordered collection of disposable values with O(1) deletion by value. */
