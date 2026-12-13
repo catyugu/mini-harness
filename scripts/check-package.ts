@@ -322,7 +322,13 @@ async function checkPackage() {
       'greeting-service',
       'greeting-route',
     ];
-    for (const example of [...runtimeExamples, 'model-provider', 'scoped-tool', 'conversation-policy', 'process-preview'])
+    for (const example of [
+      ...runtimeExamples,
+      'model-provider',
+      'scoped-tool',
+      'conversation-policy',
+      'process-preview',
+    ])
       await cp(resolve('docs/examples', example), join(examples, example), { recursive: true });
     await writeFile(
       join(examples, 'tsconfig.json'),
@@ -351,8 +357,7 @@ async function checkPackage() {
         continue;
       }
       let exports: string | Record<string, string> = './plugin.js';
-      if (id === 'browser-panel')
-        exports = { '.': './plugin.js', './frontend/web': './web-output/web.js' };
+      if (id === 'browser-panel') exports = { '.': './plugin.js', './frontend/web': './web-output/web.js' };
       await writeFile(
         join(directory, 'package.json'),
         JSON.stringify({

@@ -301,7 +301,6 @@ test('child initialization distinguishes uncommitted input from uncertain catalo
     assert.deepEqual(execution.snapshot(parent.id).queue, []);
   }
   assert.equal(mock.requests.length, 1);
-
 });
 
 test('reopening a log after a failed settlement does not replay accepted input', async (t) => {
