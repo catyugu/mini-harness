@@ -61,26 +61,16 @@ export async function executeToolCalls(
         prepared = error instanceof Error ? error.message : String(error);
       }
       const deliver = execution.bind(call, typeof prepared === 'string' ? undefined : prepared.tool);
-      const admit = () => {
+      const run = async (signal: AbortSignal, reason?: string) => {
         if (pending.get(call.id) !== 'ready') throw new Error('Tool call already started: ' + call.id);
         pending.set(call.id, 'running');
-      };
-      const settle = async (result: ToolExecutionFact, workSignal: AbortSignal) => {
-        await deliver(result, workSignal);
+        const result = reason === undefined
+          ? await executeTool(call, prepared, execution, signal)
+          : toolFailure(call, reason, 'skipped');
+        await deliver(result, signal);
         pending.delete(call.id);
       };
-      yield {
-        call,
-        parallel,
-        async run(batchSignal) {
-          admit();
-          await settle(await executeTool(call, prepared, execution, batchSignal), batchSignal);
-        },
-        async skip(reason, workSignal) {
-          admit();
-          await settle(toolFailure(call, reason, 'skipped'), workSignal);
-        },
-      };
+      yield { call, parallel, run, skip: (reason, signal) => run(signal, reason) };
     }
   }
   await scheduler(jobs(), signal);

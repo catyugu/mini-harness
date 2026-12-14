@@ -153,9 +153,8 @@ export async function withExecutionInput(
       const issued = toolCall(log, task.id, id);
       if (!issued || issued.call.name !== name || (tool && tool.name !== name))
         throw new Error('Tool binding does not match an assistant call: ' + id);
-      const key = JSON.stringify([issued.entry.id, id]);
-      if (bindings.has(key)) throw new Error('Tool call is already bound: ' + id);
-      bindings.add(key);
+      if (bindings.has(id)) throw new Error('Tool call is already bound: ' + id);
+      bindings.add(id);
       const acknowledge = toolAcknowledgements(ctx, tool);
       return async (fact, signal, transform) => {
         assertActive();

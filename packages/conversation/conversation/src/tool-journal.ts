@@ -90,7 +90,7 @@ export function acceptToolResult(
   if (owner !== runId) throw new Error('Tool result does not belong to this run');
   if (!branchEntry(log, executionId))
     throw new Error('Tool acceptance does not belong to the execution branch');
-  if (delivery === 'accepted' || toolRecord(log.latest(namespace, executionId))?.type === 'accepted')
+  if (delivery === 'accepted' || log.latest(namespace, executionId))
     throw new Error('Tool execution has already been delivered');
   const delta = contentDelta(JSON.stringify(fact.content), JSON.stringify(content));
   const data: ToolRecord = {
@@ -117,7 +117,7 @@ export function toolEventAcknowledgements(entry: SessionEntry) {
 export function originalToolExecution(log: Pick<SessionLogReader, 'entry'>, entry: SessionEntry | undefined) {
   const record = toolRecord(entry);
   if (record?.type === 'accepted') return toolExecution(log.entry(record.executionId));
-  return toolExecution(entry);
+  if (record?.type === 'execution') return { runId: record.runId, fact: record.fact };
 }
 
 /** Model delivery and its stable association with the actual execution. */

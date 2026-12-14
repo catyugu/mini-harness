@@ -21,8 +21,7 @@ export function contentDelta(original: string, transformed: string): ContentDelt
   return { prefix, suffix, insert: transformed.slice(prefix, transformed.length - suffix) };
 }
 
-export function applyContentDelta(original: string, patch?: ContentDelta) {
-  if (!patch) return original;
+export function applyContentDelta(original: string, patch: ContentDelta) {
   if (
     !Number.isSafeInteger(patch.prefix) ||
     patch.prefix < 0 ||

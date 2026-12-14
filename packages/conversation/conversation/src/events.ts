@@ -59,24 +59,16 @@ export class SessionReplay {
   sequence = 0;
   private live: SessionActivity = { partial: '', records: Object.freeze([]) };
   private readonly claims = new Map<AbortSignal, Set<string>>();
-  private collecting:
-    | { event: LogRecord; records: { display: RecordPresentation; claims: Set<string> }[] }
-    | undefined;
+  private collecting: { event: LogRecord; displays: RecordPresentation[] } | undefined;
 
   /** Only contributions from a publisher in this commit reach the durable message. */
   commit(log: SessionLogPort, event: LogRecord, observe?: () => void) {
     if (this.collecting) throw new Error('Nested record contribution');
-    const batch: NonNullable<SessionReplay['collecting']> = { event, records: [] };
+    const batch = { event, displays: [] as RecordPresentation[] };
     this.collecting = batch;
     try {
       observe?.();
-      const displays = batch.records.map(({ display }) => display);
-      log.append(displays.length ? { ...event, displays } : event);
-      for (const {
-        display: { id },
-        claims,
-      } of batch.records)
-        if (id !== undefined) claims.add(id);
+      log.append(batch.displays.length ? { ...event, displays: batch.displays } : event);
     } finally {
       this.collecting = undefined;
     }
@@ -102,8 +94,8 @@ export class SessionReplay {
       const cleanup = () => {
         if (!active()) return;
         for (const { id } of this.live.records)
-          if (claimed.has(id)) this.publish({ type: 'record-update', operation: 'remove', id });
-        this.claims.delete(lifetime);
+          if (claimed.delete(id)) this.publish({ type: 'record-update', operation: 'remove', id });
+        if (!claimed.size) this.claims.delete(lifetime);
       };
       lifetime.addEventListener('abort', cleanup, { once: true });
       const detach = () => lifetime.removeEventListener('abort', cleanup);
@@ -114,14 +106,7 @@ export class SessionReplay {
       lifetime.throwIfAborted();
       if (!active()) throw new Error('Session task has settled');
     };
-    const claim = (id: string) => {
-      check();
-      if (
-        this.collecting?.records.some(({ display }) => display.id === id) ||
-        (claimed.has(id) ? !visible(id) : [...this.claims.values()].some((ids) => ids.has(id)))
-      )
-        throw new Error('Conflicting record identity: ' + id);
-    };
+    const presenting = (id: string) => this.collecting?.displays.some((display) => display.id === id);
     return {
       owner: Object.freeze(owner),
       get live() {
@@ -130,8 +115,11 @@ export class SessionReplay {
       },
       set: (draft) => {
         const record = ownedRecord(owner, draft);
-        claim(record.id);
-        claimed.add(record.id);
+        check();
+        const { id } = record;
+        if (presenting(id) || (claimed.has(id) ? !visible(id) : [...this.claims.values()].some((ids) => ids.has(id))))
+          throw new Error('Conflicting record identity: ' + id);
+        claimed.add(id);
         this.publish({ type: 'record-update', operation: 'set', record });
       },
       append: (id, channel, text) => {
@@ -142,7 +130,7 @@ export class SessionReplay {
       },
       remove: (id) => {
         if (!active() || lifetime.aborted || !visible(id)) return;
-        if (!claimed.delete(id)) throw new Error('Record identity belongs to another producer: ' + id);
+        if (presenting(id) || !claimed.delete(id)) throw new Error('Conflicting record identity: ' + id);
         this.publish({ type: 'record-update', operation: 'remove', id });
       },
       present: ({ id, kind, title, content, source }) => {
@@ -152,9 +140,10 @@ export class SessionReplay {
           JSON.stringify({ id, kind, title, content, source, owner }),
         );
         validateRecordPresentation(batch.event, display);
-        if (display.id === undefined) check();
-        else claim(display.id);
-        batch.records.push({ display, claims: claimed });
+        check();
+        if (display.id !== undefined && (!claimed.has(display.id) || !visible(display.id) || presenting(display.id)))
+          throw new Error('Record presentation must settle an owned live record: ' + display.id);
+        batch.displays.push(display);
       },
     };
   }

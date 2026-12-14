@@ -455,7 +455,10 @@ export const apply = (ctx) => {
     JSON.stringify({ events, projection: conversationHistory(app.runtime.ctx, session.id) }),
     /private (value|progress)/,
   );
-  assert.match(JSON.stringify(modelMessages(log).at(-1)), /transformation failed/);
+  assert.match(
+    JSON.stringify([modelMessages(log).at(-1), toolRecords(conversationHistory(app.runtime.ctx, session.id).timeline).map(({ content }) => content)]),
+    /"role":"toolResult".*transformation failed.*"state":"pending".*transformation failed/,
+  );
 });
 
 test('an invalid transformed request fails before the provider is invoked', async (t) => {
