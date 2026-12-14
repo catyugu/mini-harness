@@ -60,22 +60,27 @@ test('a fatal pipeline failure stops dispatch and drains active calls', async ()
   const started: string[] = [];
   let drained = 0;
   await assert.rejects(
-    executeToolCalls(calls, tools, {
-      signal: new AbortController().signal,
-      start(call) {
-        started.push(call.id);
-        return undefined;
+    executeToolCalls(
+      calls,
+      tools,
+      {
+        signal: new AbortController().signal,
+        start(call) {
+          started.push(call.id);
+          return undefined;
+        },
+        update() {},
+        bind: () => async (result, signal) => {
+          if (result.toolCallId === '0') throw new Error('Log write failed');
+          await new Promise<void>((resolve) => {
+            if (signal.aborted) return resolve();
+            signal.addEventListener('abort', () => resolve(), { once: true });
+          });
+          drained++;
+        },
       },
-      update() {},
-      bind: () => async (result, signal) => {
-        if (result.toolCallId === '0') throw new Error('Log write failed');
-        await new Promise<void>((resolve) => {
-          if (signal.aborted) return resolve();
-          signal.addEventListener('abort', () => resolve(), { once: true });
-        });
-        drained++;
-      },
-    }, executeTools),
+      executeTools,
+    ),
     /Log write failed/,
   );
   assert.equal(started.length, 16);
