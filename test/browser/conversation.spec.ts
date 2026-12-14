@@ -36,7 +36,10 @@ test('workspace references and uploaded files preserve draft identity and previe
       );
       const longSkill = join(paths.home, 'skills', longName);
       mkdirSync(longSkill, { recursive: true });
-      writeFileSync(join(longSkill, 'SKILL.md'), '---\nname: ' + longName + '\ndescription: Long name\n---\n\nReview carefully.');
+      writeFileSync(
+        join(longSkill, 'SKILL.md'),
+        '---\nname: ' + longName + '\ndescription: Long name\n---\n\nReview carefully.',
+      );
     },
   });
   await page.setViewportSize({ width: 1440, height: 760 });

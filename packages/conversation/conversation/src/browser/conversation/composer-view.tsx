@@ -1,12 +1,5 @@
 import css from '../style.module.css';
-import {
-  Fragment,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type CSSProperties,
-  type RefObject,
-} from 'react';
+import { Fragment, useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from 'react';
 import {
   FileTypeIcon,
   Icon,
