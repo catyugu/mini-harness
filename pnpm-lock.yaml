@@ -639,6 +639,9 @@ importers:
       '@mini-harness/platform':
         specifier: workspace:*
         version: link:../../platform
+      '@mini-harness/scopes':
+        specifier: workspace:*
+        version: link:../../plugins/scopes
       '@mini-harness/sessions':
         specifier: workspace:*
         version: link:../../session/sessions
@@ -1200,6 +1203,9 @@ importers:
       '@mini-harness/platform':
         specifier: workspace:*
         version: link:../../../platform
+      '@mini-harness/scopes':
+        specifier: workspace:*
+        version: link:../../../plugins/scopes
       '@mini-harness/sessions':
         specifier: workspace:*
         version: link:../../../session/sessions

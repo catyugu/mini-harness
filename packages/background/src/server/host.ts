@@ -20,9 +20,9 @@ function setup(ctx: Context) {
     return () => work.settle().finally(unregister);
   });
   ctx.on('harness/start', () => work.recover());
-  ctx.on('conversation/tool-acknowledgements', (_sessionId, fact) => {
+  ctx.on('conversation/tool-acknowledgements', (sessionId, fact) => {
     const workId = fact.details?.workId;
-    if (fact.toolName === 'background_control' && typeof workId === 'string')
+    if (fact.toolName === 'background_control' && typeof workId === 'string' && work.settled(sessionId, workId))
       return [{ namespace: 'background', key: workId + ':settled' }];
   });
   ctx.harnessTools.register({

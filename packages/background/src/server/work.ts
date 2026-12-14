@@ -167,6 +167,10 @@ export class Background {
     return { work, live };
   }
 
+  settled(sessionId: string, id: string) {
+    return this.history(sessionId, { key: id }).some(({ state }) => terminal(state));
+  }
+
   status(sessionId: string, id: string) {
     return this.find(sessionId, id).work;
   }

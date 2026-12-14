@@ -245,7 +245,8 @@ function apply(ctx: Context) {
       fact.toolName === 'subagent_control' &&
       typeof sessionId === 'string' &&
       typeof runId === 'string' &&
-      sessions.get(sessionId)?.ownerId === id
+      sessions.get(sessionId)?.ownerId === id &&
+      execution.result(sessionId, runId)
     )
       return [{ namespace: 'subagents', key: runId + ':settled' }];
   });

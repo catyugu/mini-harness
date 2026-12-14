@@ -18,6 +18,7 @@
   "dependencies": {
     "@mini-harness/conversation": "workspace:*",
     "@mini-harness/platform": "workspace:*",
+    "@mini-harness/scopes": "workspace:*",
     "@mini-harness/sessions": "workspace:*",
     "@mini-harness/tools": "workspace:*",
     "@mini-harness/transport": "workspace:*",
