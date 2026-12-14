@@ -26,7 +26,7 @@ export function apply(ctx: Context) {
 }
 ```
 
-The [greeting route example](../../docs/examples/greeting-route/plugin.ts) shows a route consuming another plugin's service.
+The [greeting route example](../../docs/examples/greeting-route/src/plugin.ts) shows a route consuming another plugin's service.
 
 The internal [`client-bootstrap` contract](src/shared/client-bootstrap.ts) is the wire format a browser host reads from `GET /api/bootstrap`: the published browser entries, their per-entry publication errors and the epoch/revision a browser reconciles. Its TypeBox schema derives the wire type and validates the boundary; [Web App](../app/web-app/README.md) produces it and [Web Shell](../../apps/web/index.html) consumes it.
 
