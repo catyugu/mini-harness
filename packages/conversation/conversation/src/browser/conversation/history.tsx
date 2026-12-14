@@ -10,6 +10,9 @@ import {
   FileTypeIcon,
   Button,
   MarkdownText,
+  UserMessageBubble,
+  UserTextRun,
+  ReferenceChip,
   type MarkdownLabels,
 } from '@mini-harness/ui-primitives';
 import type { SessionState } from '../client.ts';
@@ -139,33 +142,20 @@ function UserText({ text, open }: { text: string; open(path: string): void }) {
     offset = end;
     return (
       <Fragment key={start}>
-        <span className={css['user-text']!}>{before}</span>
-        <button
-          type="button"
-          className={css['reference-chip']!}
-          data-ref-chip
+        <UserTextRun text={before} />
+        <ReferenceChip
+          icon={<FileTypeIcon path={path} />}
+          label={path}
           title={path}
-          onClick={(event) => {
-            if (
-              event.detail > 1 ||
-              (event.detail !== 0 && event.currentTarget.ownerDocument.getSelection()?.isCollapsed === false)
-            )
-              return;
-            open(path);
-          }}
-        >
-          <span className={css['reference-icon']!}>
-            <FileTypeIcon path={path} />
-          </span>
-          {path}
-        </button>
+          onActivate={() => open(path)}
+        />
       </Fragment>
     );
   });
   return (
     <>
       {links}
-      <span className={css['user-text']!}>{text.slice(offset)}</span>
+      <UserTextRun text={text.slice(offset)} />
     </>
   );
 }
@@ -468,9 +458,7 @@ export function registerHistory(ctx: Context) {
           const body = notification ? (
             <article className={css['async-message-body']!}>{content}</article>
           ) : (
-            <div className={css['user-bubble']!} data-message-role="user">
-              {content}
-            </div>
+            <UserMessageBubble data-message-role="user">{content}</UserMessageBubble>
           );
           if (notification) {
             const sender = message.origin.senderSessionId;

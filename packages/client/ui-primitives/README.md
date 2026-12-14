@@ -37,6 +37,7 @@ export function Choices({ choose }: { choose(id: string): void }) {
 | Menus            | `Menu`, `MenuSurface`, `MenuItemButton`, `MenuGroup`         | Open state, anchor, entries, search or pane content, selection and close commands |
 | Dialogs          | `Modal`                                                      | Open state, title, body/footer or headless content and close command              |
 | Disclosure       | `DisclosureRow`, `TextShimmer`                               | Open/running state, title, independent header actions and body                    |
+| User content     | `UserMessageBubble`, `UserTextRun`, `ReferenceChip`          | Resolved text/reference labels, glyphs and activation callbacks                   |
 | Rich content     | `MarkdownText`, `CodeBlock`, `DiffBlock`, `ImagePreview`     | Content, localized chrome, link classification and image source/status labels     |
 | Compact metadata | `FileTypeIcon`, `PathLabel`, `StateDot`, `Tag`               | File identity, complete path, resolved state and status text                      |
 | Clipboard        | `useClipboardCopy(text)`                                     | Exact current text; pending/success/error feedback stays with the mounted control |

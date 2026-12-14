@@ -16,6 +16,8 @@ export { MarkdownText, type MarkdownLabels, type MarkdownLinkPath } from './brow
 export { Input } from './browser/input.tsx';
 export { Checkbox } from './browser/checkbox.tsx';
 export { TextShimmer } from './browser/text-shimmer.tsx';
+export { UserMessageBubble } from './browser/user-message-bubble.tsx';
+export { UserTextRun, ReferenceChip } from './browser/user-text.tsx';
 export { ImagePreview } from './browser/image-preview.tsx';
 export { Tooltip } from './browser/tooltip.tsx';
 export { Tag } from './browser/tag.tsx';
