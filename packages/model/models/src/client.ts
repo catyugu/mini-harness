@@ -3,7 +3,6 @@ import type { ModelDirectory } from './index.ts';
 export interface ModelsData {
   getSnapshot(): ModelDirectory;
   subscribe(listener: () => void): () => void;
-  refresh(): Promise<void>;
 }
 
 declare module '@mini-harness/cordis' {

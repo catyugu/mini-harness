@@ -4,7 +4,7 @@ import { DomainError } from '@mini-harness/platform/errors';
 import { entryAddress, scopeOf } from '@mini-harness/scopes';
 import type { Context } from '@mini-harness/cordis';
 import { isJsExpr } from '@mini-harness/cordis-loader';
-import type { ProviderAdministration, ProviderInfo } from '../index.ts';
+import type { ProviderDirectory, ProviderInfo, ProviderModelDefinition } from '../index.ts';
 import { credentialPrefix } from './credentials.ts';
 import type { PiModels } from './pi-adapter.ts';
 import { definition, providerDetails, Provider } from './provider.ts';
@@ -19,6 +19,20 @@ import {
   type PiConfig,
 } from './provider-settings.ts';
 import { discover, protocolOptions } from './protocols.ts';
+
+interface ProviderAdministration {
+  directory(): Promise<ProviderDirectory>;
+  defaultModels(id: string): ProviderModelDefinition[];
+  saveProvider(input: unknown, signal?: AbortSignal): Promise<string>;
+  removeProvider(input: unknown, signal?: AbortSignal): Promise<string>;
+  discoverModels(input: unknown, signal: AbortSignal): Promise<ProviderModelDefinition[]>;
+}
+
+declare module '@mini-harness/cordis' {
+  interface Context {
+    harnessProviderAdministration: ProviderAdministration;
+  }
+}
 
 type Generation = { provider: Provider; dispose: () => Promise<void> };
 const pluginName = '@catyugu/mini-harness/provider-pi/host';
@@ -99,20 +113,32 @@ export class ProviderCollection implements ProviderAdministration {
     await Promise.all(closing);
   }
 
-  async available() {
-    await Promise.all([...this.generations.values()].map(({ provider }) => provider.available()));
-  }
-
-  protocols() {
-    return protocolOptions();
+  async directory(): Promise<ProviderDirectory> {
+    for (;;) {
+      this.ctx.fiber.signal.throwIfAborted();
+      const generations = [...this.generations.values()];
+      await this.ctx.harnessModels.available();
+      await Promise.all(generations.map(({ provider }) => provider.available()));
+      if (generations.length !== this.generations.size ||
+          generations.some((generation) => this.generations.get(generation.provider.catalog.id) !== generation))
+        continue;
+      return {
+        providers: this.providers(),
+        protocols: protocolOptions(),
+        hasConfiguredModel: this.ctx.harnessModels.list().some((model) => model.configured),
+      };
+    }
   }
 
   private get entryId() {
     return entryAddress(this.ctx.fiber).id;
   }
 
-  providers(): ProviderInfo[] {
-    const raw = rawProviders(this.ctx.harnessProfile.configuration(this.entryId).config, false);
+  private providers(): ProviderInfo[] {
+    const { config: committed } = this.ctx.harnessProfile.configuration(this.entryId);
+    if (!isDeepStrictEqual(committed, this.ctx.fiber.rawConfig ?? {}))
+      throw new DomainError('conflict', 'Provider configuration is changing; reload the directory');
+    const raw = rawProviders(committed, false);
     return [...this.configurations(this.config)].map(([id, config]) => {
       const native = this.pi.native(id);
       const revision = version(raw[id]);

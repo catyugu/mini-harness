@@ -1,9 +1,8 @@
 import { DomainError } from '@mini-harness/platform/errors';
 import { mapValues } from '@mini-harness/cosmokit';
 import { Check } from 'typebox/value';
-import { ThinkingLevelMapSchema, ModelCostSchema } from '@earendil-works/pi-ai/providers/model-schema';
-import { CompatSchemasByApi, ProviderCompatSchema } from '@earendil-works/pi-ai/providers/compat-schema';
-import { modelCapacity, providerIdPattern, type ProviderModelDefinition } from '../index.ts';
+import { CompatSchemasByApi } from '@earendil-works/pi-ai/providers/compat-schema';
+import { ProviderModelSchema, providerIdPattern, type ProviderModelDefinition } from '../index.ts';
 import type { CatalogModel } from './pi-adapter.ts';
 import { protocols } from './protocols.ts';
 
@@ -74,49 +73,10 @@ function modelName(value: unknown, id: string) {
 
 /** HTTP edits and persisted definitions share one complete metadata contract. */
 function parseModel(entry: RecordValue): ModelConfig {
-  const {
-    id: rawId,
-    name,
-    input,
-    reasoning,
-    contextWindow,
-    maxTokens,
-    thinkingLevelMap,
-    compat,
-    cost,
-    ...extra
-  } = entry;
-  const id = modelId(rawId);
-  if (Object.keys(extra).length) throw invalid('Unsupported model fields for ' + id);
-  if (typeof name !== 'string' || !name.trim()) throw invalid('Missing model display name for ' + id);
-  if (!modelCapacity(contextWindow) || !modelCapacity(maxTokens))
-    throw invalid('Invalid model token limits for ' + id);
-  if (
-    !Array.isArray(input) ||
-    !input.length ||
-    new Set(input).size !== input.length ||
-    input.some((value: unknown) => value !== 'text' && value !== 'image')
-  )
-    throw invalid('Invalid model input modalities for ' + id);
-  if (typeof reasoning !== 'boolean') throw invalid('Invalid reasoning capability for ' + id);
-  if (thinkingLevelMap !== undefined && !Check(ThinkingLevelMapSchema, thinkingLevelMap))
-    throw invalid('Invalid thinking level map for ' + id);
-  if (compat !== undefined && !Check({ ...ProviderCompatSchema, additionalProperties: false }, compat))
-    throw invalid('Invalid compatibility settings for ' + id);
-  if (cost !== undefined && !Check(ModelCostSchema, cost)) throw invalid('Invalid model cost for ' + id);
-  return {
-    id,
-    name: modelName(name, id),
-    input,
-    reasoning,
-    contextWindow,
-    maxTokens,
-    ...(thinkingLevelMap === undefined
-      ? {}
-      : { thinkingLevelMap: thinkingLevelMap as NonNullable<ModelConfig['thinkingLevelMap']> }),
-    ...(compat === undefined ? {} : { compat: compat as NonNullable<ModelConfig['compat']> }),
-    ...(cost === undefined ? {} : { cost: cost as NonNullable<ModelConfig['cost']> }),
-  };
+  const id = modelId(entry.id);
+  if (Object.hasOwn(entry, 'templateId') || !Check(ProviderModelSchema, entry) || !entry.name.trim())
+    throw invalid('Invalid model configuration for ' + id);
+  return { ...entry, id, name: modelName(entry.name, id) };
 }
 
 function parseModels<T extends ModelConfig>(value: unknown, parse: (entry: RecordValue) => T): T[] {

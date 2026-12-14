@@ -1,7 +1,6 @@
 import { RemoteStore } from '@mini-harness/ui-runtime';
 import { providerRemote } from '../shared/endpoints.ts';
 import type { Context } from '@mini-harness/cordis';
-import type { ModelsData } from '@mini-harness/models';
 import type { ProviderInfo } from '../index.ts';
 import { ProviderManager } from './provider-manager.tsx';
 import { en, zh } from './provider-locale.ts';
@@ -51,10 +50,7 @@ async function setup(ctx: Context) {
   await state.refresh();
   ctx.locale.register('providers', { en, zh });
   const settings = ctx.miniSettings;
-  const models: ModelsData = ctx.miniModels;
-  const actions = createProviderActions(ctx, async () => {
-    await Promise.all([state.refresh(), models.refresh()]);
-  });
+  const actions = createProviderActions(ctx, state.refresh);
 
   ctx.miniSlots.inject('settings.section', () =>
     ctx.miniSlots.register(
@@ -81,14 +77,13 @@ async function setup(ctx: Context) {
       },
     ),
   );
-  if (!models.getSnapshot().models.some((model) => model.configured)) settings.open('model');
+  if (!state.getSnapshot().hasConfiguredModel) settings.open('model');
 }
 
 export default {
   inject: {
     'remote.provider-pi': providerRemote,
     miniProjections: null,
-    miniModels: null,
     miniSettings: null,
     miniSlots: null,
     miniDialogs: null,

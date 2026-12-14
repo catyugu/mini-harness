@@ -139,7 +139,7 @@ export function definition({
   return {
     id,
     name,
-    input,
+    input: [...input],
     contextWindow,
     maxTokens,
     reasoning,

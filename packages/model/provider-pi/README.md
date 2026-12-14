@@ -42,6 +42,6 @@ The shared `.credentials.yaml` document owns secrets under `llm-pi-ai/<provider-
 
 配置更新仅撤回变更的提供方代次，其他提供方的请求不受影响。设置界面以提供方 ID 和配置版本编辑连接，保留其他连接和私有表达式。凭据由独立的 `.credentials.yaml` 文档拥有；停用原生提供方保留凭据，删除自定义连接后仅在没有其他引用时移除凭据。
 
-The `provider-admin` Web entry depends on the Pi administration service and contributes its own settings page and projection. Disabling Pi withdraws its management interface while leaving the generic model directory active. Management reads wait for Loader settlement so raw configuration revisions match the committed Profile.
+The `provider-admin` Web entry depends on the Pi administration service and contributes its own settings page and projection. Disabling Pi withdraws its management interface while leaving the generic model directory active. Its settings do not require the generic model browser feature. The Host directory joins the active authentication work and rejects mixed Profile revisions rather than waiting for unrelated Loader work. The generic catalog refreshes from its own model-change notices. A failed credential operation does not undo the already committed Profile edit; reload before retrying the credential operation. Failed credential cleanup must be reported, not treated as a successful removal.
 
 [Adapter tests](tests/adapter.test.ts) cover protocol conversion, credentials, refresh failures and cancellation.

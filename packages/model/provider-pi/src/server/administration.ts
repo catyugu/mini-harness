@@ -2,9 +2,8 @@ import { contributeFrontend } from '@mini-harness/platform/modules';
 import type { Context } from '@mini-harness/cordis';
 import { providerRemote } from '../shared/endpoints.ts';
 import { providerId } from './provider-settings.ts';
-import type { ProviderDirectory } from '../index.ts';
 
-export const inject = ['harnessProviderAdministration', 'harnessRoutes', 'harnessChanges', 'harnessLoader'];
+export const inject = ['harnessProviderAdministration', 'harnessRoutes', 'harnessChanges'];
 
 export function apply(ctx: Context) {
   contributeFrontend(ctx, 'browser', '@catyugu/mini-harness/provider-pi/frontend/browser');
@@ -17,11 +16,7 @@ export function apply(ctx: Context) {
 
   const admin = ctx.harnessProviderAdministration;
   ctx.harnessRoutes.expose(providerRemote, {
-    directory: async (): Promise<ProviderDirectory> => {
-      await admin.available();
-      await ctx.harnessLoader.idle();
-      return { providers: admin.providers(), protocols: admin.protocols() };
-    },
+    directory: () => admin.directory(),
     defaults: ({ id }) => admin.defaultModels(providerId(id)),
     discover: (input, { signal }) => admin.discoverModels(input, signal),
     save: async (input, { signal }) => ({ id: await admin.saveProvider(input, signal) }),
