@@ -1,6 +1,13 @@
 import css from '../style.module.css';
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
-import { FileTypeIcon, Icon, Button, MenuSurface, MenuGroup, MenuItemButton } from '@mini-harness/ui-primitives';
+import {
+  FileTypeIcon,
+  Icon,
+  Button,
+  MenuSurface,
+  MenuGroup,
+  MenuItemButton,
+} from '@mini-harness/ui-primitives';
 import type {
   SlotViewProps,
   TranslateNS,
@@ -34,9 +41,10 @@ function SuggestionList({
   const notice = error === undefined ? emptyText : formatError(error);
   function item(entry: Suggestions['entries'][number], index: number) {
     const description = entry.description ? text(entry.description) : '';
-    const suffix = entry.expanded === undefined
-      ? description && ' ' + description
-      : t(entry.expanded ? 'collapseFolder' : 'expandFolder');
+    const suffix =
+      entry.expanded === undefined
+        ? description && ' ' + description
+        : t(entry.expanded ? 'collapseFolder' : 'expandFolder');
     return (
       <MenuItemButton
         key={index}

@@ -60,7 +60,7 @@ export function Menu({
   const id = useId();
   const anchorName = '--menu-' + id.replace(/[^\w-]/g, '');
   const attachPanel = useCallback(
-      (surface: HTMLDivElement | null) => {
+    (surface: HTMLDivElement | null) => {
       if (!surface) return;
       const source = surface.parentElement!.querySelector<HTMLElement>('button, input, [tabindex]')!;
       const controls = source.getAttribute('aria-controls');
@@ -77,10 +77,15 @@ export function Menu({
       };
       const observer = new MutationObserver(checkAnchor);
       for (let element: HTMLElement | null = source; element; element = element.parentElement)
-        observer.observe(element, { attributes: true, attributeFilter: ['inert', 'hidden', 'style', 'class'] });
+        observer.observe(element, {
+          attributes: true,
+          attributeFilter: ['inert', 'hidden', 'style', 'class'],
+        });
       if (autoFocus)
         (
-          surface.querySelector<HTMLElement>('[data-menu-item][aria-checked="true"], [aria-selected="true"]') ??
+          surface.querySelector<HTMLElement>(
+            '[data-menu-item][aria-checked="true"], [aria-selected="true"]',
+          ) ??
           surface.querySelector<HTMLElement>(
             '[role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"], [role="switch"]',
           )
@@ -159,7 +164,9 @@ export function Menu({
             <MenuItemButton
               key={item.id}
               role={role === 'listbox' ? 'option' : selectedId === undefined ? 'menuitem' : 'menuitemradio'}
-              aria-checked={role === 'listbox' || selectedId !== undefined ? item.id === selectedId : undefined}
+              aria-checked={
+                role === 'listbox' || selectedId !== undefined ? item.id === selectedId : undefined
+              }
               aria-disabled={item.disabled || undefined}
               data-danger={item.danger || undefined}
               {...(item.description ? { description: item.description } : {})}

@@ -71,7 +71,9 @@ test('workspace references and uploaded files preserve draft identity and previe
     expect(
       await palette.evaluate((node) => {
         const color = getComputedStyle(node).backgroundColor;
-        return color !== 'rgba(0, 0, 0, 0)' && color === getComputedStyle(node.closest('form')!).backgroundColor;
+        return (
+          color !== 'rgba(0, 0, 0, 0)' && color === getComputedStyle(node.closest('form')!).backgroundColor
+        );
       }),
     ).toBe(true);
   }
