@@ -34,13 +34,11 @@ declare module '@mini-harness/cordis' {
 }
 
 export function toolAcknowledgements(ctx: Context, tool: ResolvedTool | undefined) {
-  if (!tool)
-    return (_source: ToolAcknowledgementSource, _fact: ToolExecutionFact): SessionEventIdentity[] => [];
-  const { fiber } = tool.binding;
-  const activation = fiber.signal;
+  const fiber = tool?.binding.fiber;
+  const activation = fiber?.signal;
   return (source: ToolAcknowledgementSource, fact: ToolExecutionFact) => {
     const events: SessionEventIdentity[] = [];
-    if (fact.state !== 'finished') return events;
+    if (!fiber || fact.state !== 'finished') return events;
     Object.freeze(source);
     for (const { context, callback } of ctx.events.listeners(
       'conversation/tool-acknowledgements',

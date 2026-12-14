@@ -223,7 +223,9 @@ async function runAgent(
       tools: advertisedTools,
       execution: {
         executionId: runId,
-        waitFor,
+        async waitFor(id, signal) {
+          await waitFor(id, signal);
+        },
         start(call) {
           if (signal.aborted) return { state: 'skipped', reason: 'Agent run cancelled' };
           publishTool({ type: 'progress', call });
