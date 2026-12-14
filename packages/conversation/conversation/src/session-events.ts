@@ -3,7 +3,7 @@ import type { Sessions } from '@mini-harness/sessions';
 import { toolEventAcknowledgements } from './tool-journal.ts';
 import type { Context } from '@mini-harness/cordis';
 import { scopeTarget } from '@mini-harness/scopes';
-import type { ToolExecutionFact } from '@mini-harness/tools';
+import type { ResolvedTool, ToolExecutionFact } from '@mini-harness/tools';
 import {
   recordIn,
   type SessionEntry,
@@ -37,16 +37,18 @@ export function toolAcknowledgements(
   ctx: Context,
   source: ToolAcknowledgementSource,
   fact: ToolExecutionFact,
-  provider?: Context,
+  tool: ResolvedTool | undefined,
 ) {
   const events: SessionEventIdentity[] = [];
-  if (fact.state !== 'finished' || !provider) return events;
+  if (!tool) return events;
+  if (tool.name !== fact.toolName) throw new Error('Tool settlement does not match its binding');
+  if (fact.state !== 'finished') return events;
   Object.freeze(source);
   for (const { context, callback } of ctx.events.listeners(
     'conversation/tool-acknowledgements',
     scopeTarget(ctx),
   )) {
-    if (context.fiber !== provider.fiber) continue;
+    if (context.fiber !== tool.binding.provider.fiber) continue;
     try {
       const contribution = callback(source, structuredClone(fact));
       if (!contribution) continue;

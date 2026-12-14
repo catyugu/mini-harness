@@ -223,6 +223,7 @@ test('a custom tool executor delivers the result and the registered tool never e
           {
             toolCallId: call.id,
             toolName: call.name,
+            origin: 'executor',
             content: [{ type: 'text', text: 'changed externally' }],
             timestamp: Date.now(),
             state: 'finished',

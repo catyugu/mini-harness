@@ -300,13 +300,17 @@ async function runAgent(
             publishTool({ type: 'progress', call, ...(update.content ? { content: update.content } : {}) });
         },
         write: (call, text, channel) => publishTool({ type: 'output', callId: call.id, text, channel }),
-        async deliver(output, toolSignal, provider) {
+        async deliver({ origin, ...output }, toolSignal) {
+          // Use the exact turn binding, never a fresh registry lookup or a synthetic result's name.
+          const tool = origin === 'invocation' ? advertisedTools.get(output.toolName) : undefined;
+          if (origin === 'invocation' && !tool)
+            throw new Error('Tool settlement has no selected binding: ' + output.toolName);
           const hooks = toolTransforms();
           if (output.state !== 'finished' || !hooks.length) {
-            options.toolResult(output, provider);
+            options.toolExecution(output, 'accepted', tool);
             return;
           }
-          const executionId = options.toolExecution(output, provider);
+          const executionId = options.toolExecution(output, 'pending', tool);
           let content: NativeUserMessage['content'];
           try {
             content = await applyTransforms(hooks, output.content, {

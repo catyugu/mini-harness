@@ -1,7 +1,7 @@
 import type { Context } from '@mini-harness/cordis';
 import type { MessageOrigin, PreparedMessage } from '@mini-harness/input';
 import type { ImagePart, ModelOptions, ResolvedModelOptions } from '@mini-harness/llm';
-import type { ToolExecutionFact } from '@mini-harness/tools';
+import type { ResolvedTool, ToolExecutionFact } from '@mini-harness/tools';
 import type { TaskContext } from '@mini-harness/tasks';
 import type { AssistantStreamEvent, MessageMode } from './shared/stream.ts';
 import type { NativeAssistantMessage, NativeToolMessage, NativeUserMessage } from '@mini-harness/llm';
@@ -34,13 +34,16 @@ export interface RunExecutionInput {
   }): Promise<boolean>;
   assistant(message: NativeAssistantMessage, displays?: readonly RecordPresentation[]): void;
   /** Commit actual execution before transforming its model-visible output. */
-  toolExecution(fact: ToolExecutionFact, provider?: Context): string;
-  toolResult(
-    result:
-      | ToolExecutionFact
-      | { executionId: string; content: NativeToolMessage['content']; state?: 'error' | 'cancelled' },
-    provider?: Context,
-  ): void;
+  toolExecution(
+    fact: ToolExecutionFact,
+    delivery: 'pending' | 'accepted',
+    tool: ResolvedTool | undefined,
+  ): string;
+  toolResult(result: {
+    executionId: string;
+    content: NativeToolMessage['content'];
+    state?: 'error' | 'cancelled';
+  }): void;
   /** Stream an assistant draft. Publish plugin records through the scope. */
   emit(event: AssistantStreamEvent): void;
 }

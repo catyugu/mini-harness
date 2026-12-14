@@ -67,13 +67,18 @@ class AgentLoop implements AgentPort {
         await executeTools(calls, step.tools, {
           ...execution,
           signal,
-          async deliver(result, workSignal, provider) {
+          async deliver(result, workSignal) {
             const call = pending.get(result.toolCallId);
             if (!call || call.name !== result.toolName)
               throw new Error('Unmatched tool executor result: ' + result.toolCallId);
             validateToolExecutionFact(result);
+            if (
+              result.origin !== 'executor' &&
+              (result.origin !== 'invocation' || !step.tools.has(call.name))
+            )
+              throw new Error('Invalid tool settlement origin: ' + call.id);
             pending.delete(call.id);
-            await execution.deliver(result, workSignal, provider);
+            await execution.deliver(result, workSignal);
           },
         });
         signal.throwIfAborted();

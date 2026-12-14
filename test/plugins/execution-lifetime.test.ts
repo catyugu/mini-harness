@@ -116,13 +116,17 @@ test(
     assert.throws(() => input.assistant({ ...answer, content: [] }), /strategy has finished/);
     assert.throws(
       () =>
-        input.toolResult({
-          toolCallId: 'late',
-          toolName: 'fixture',
-          timestamp: 2,
-          state: 'cancelled',
-          content: [],
-        }),
+        input.toolExecution(
+          {
+            toolCallId: 'late',
+            toolName: 'fixture',
+            timestamp: 2,
+            state: 'cancelled',
+            content: [],
+          },
+          'accepted',
+          undefined,
+        ),
       /strategy has finished/,
     );
     assert.throws(() => input.emit({ type: 'delta', text: 'Late output' }), /strategy has finished/);

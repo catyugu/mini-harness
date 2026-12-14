@@ -138,7 +138,7 @@ export async function withExecutionInput(
       assertActive();
       log.append({ ...messageRecord({ message, runId: task.id }), ...(displays ? { displays } : {}) });
     },
-    toolExecution(fact, provider) {
+    toolExecution(fact, delivery, tool) {
       assertActive();
       return recordToolExecution(
         log,
@@ -148,27 +148,14 @@ export async function withExecutionInput(
           ctx,
           { sessionId: log.sessionId, runId: task.id, leafId: log.leafId },
           fact,
-          provider,
+          tool,
         ),
+        delivery,
       ).id;
     },
-    toolResult(result, provider) {
+    toolResult({ executionId, content, state }) {
       assertActive();
-      if ('executionId' in result)
-        acceptToolResult(log, task.id, result.executionId, result.content, result.state);
-      else
-        recordToolExecution(
-          log,
-          task.id,
-          result,
-          toolAcknowledgements(
-            ctx,
-            { sessionId: log.sessionId, runId: task.id, leafId: log.leafId },
-            result,
-            provider,
-          ),
-          'accepted',
-        );
+      acceptToolResult(log, task.id, executionId, content, state);
     },
     emit(event) {
       assertActive();

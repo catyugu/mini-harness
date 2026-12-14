@@ -11,6 +11,11 @@ import { invokeTool, prepareTool, type PreparedTool } from './invocation.ts';
 export { runTool } from './invocation.ts';
 import type { ToolCallPart } from '@mini-harness/llm';
 
+/** Executor settlements identify whether the fixed, selected tool was actually invoked.
+ * Synthetic results (including admission failures) never acknowledge tool-owned events.
+ */
+export type ToolSettlement = ToolExecutionFact & { readonly origin: 'invocation' | 'executor' };
+
 export interface ToolExecution {
   readonly signal: AbortSignal;
   readonly executionId?: string;
@@ -19,9 +24,10 @@ export interface ToolExecution {
   start?(call: ToolCallPart): { state: 'skipped' | 'denied'; reason: string } | undefined;
   update?(call: ToolCallPart, result: ToolUpdate): void;
   write?(call: ToolCallPart, text: string, channel: string): void;
-  deliver(result: ToolExecutionFact, signal: AbortSignal, provider?: Context): Promise<void>;
+  deliver(result: ToolSettlement, signal: AbortSignal): Promise<void>;
 }
 
+/** Invoke only the supplied tool bindings, or explicitly settle a synthetic result. */
 export type ToolExecutor = (
   calls: readonly ToolCallPart[],
   tools: ReadonlyMap<string, ResolvedTool>,
@@ -51,10 +57,10 @@ export const executeTools: ToolExecutor = async (calls, tools, execution) => {
         parallel,
         async run(batchSignal: AbortSignal) {
           const skipped = execution.start?.(call);
-          const result = skipped
-            ? toolFailure(call, skipped.reason, skipped.state)
+          const result: ToolSettlement = skipped
+            ? { ...toolFailure(call, skipped.reason, skipped.state), origin: 'executor' }
             : await executeTool(call, prepared, execution, batchSignal);
-          await execution.deliver(result, batchSignal, tool?.binding.provider);
+          await execution.deliver(result, batchSignal);
         },
       };
     }
@@ -67,16 +73,19 @@ async function executeTool(
   prepared: PreparedTool | string,
   execution: ToolExecution,
   signal: AbortSignal,
-): Promise<ToolExecutionFact> {
+): Promise<ToolSettlement> {
   if (signal.aborted)
-    return toolFailure(
-      call,
-      signal.reason instanceof Error ? signal.reason.message : String(signal.reason),
-      'skipped',
-    );
+    return {
+      ...toolFailure(
+        call,
+        signal.reason instanceof Error ? signal.reason.message : String(signal.reason),
+        'skipped',
+      ),
+      origin: 'executor',
+    };
   const start = performance.now();
   if (typeof prepared === 'string')
-    return { ...toolFailure(call, prepared), elapsedMs: performance.now() - start };
+    return { ...toolFailure(call, prepared), elapsedMs: performance.now() - start, origin: 'executor' };
   try {
     const result = await invokeTool(prepared, call.id, {
       signal,
@@ -87,6 +96,7 @@ async function executeTool(
     });
     return {
       ...result,
+      origin: 'invocation',
       toolCallId: call.id,
       toolName: call.name,
       timestamp: Date.now(),
@@ -102,6 +112,7 @@ async function executeTool(
         cancelled ? 'cancelled' : 'error',
       ),
       elapsedMs: performance.now() - start,
+      origin: 'executor',
     };
   }
 }
