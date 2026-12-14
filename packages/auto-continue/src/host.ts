@@ -8,8 +8,10 @@ import {
   type RunInfo,
 } from '@mini-harness/conversation';
 import { defineConfig } from '@mini-harness/platform/config';
+import { DomainError } from '@mini-harness/platform/errors';
+import type { PluginRecord } from '@mini-harness/sessions/log-api';
 import { contributeFrontend } from '@mini-harness/platform/modules';
-import { ConfigSchema, continuation, type Mode } from './index.ts';
+import { ConfigSchema, continuation, modes, type Mode } from './index.ts';
 import { marked, Guard } from './guard.ts';
 
 const namespace = 'auto-continue';
@@ -22,6 +24,9 @@ interface State {
   source?: string;
 }
 const initial: State = { mode: 'default', paused: false, retries: 0, iterations: 0 };
+function policyRecord(data: State): PluginRecord<State> {
+  return { type: 'plugin-record', namespace, key: 'policy', category: 'execution', data };
+}
 function offline() {
   // Interface enumeration can be unavailable, and local proxies need no external interface.
   if (process.env.HTTPS_PROXY || process.env.HTTP_PROXY || process.env.ALL_PROXY) return false;
@@ -41,6 +46,13 @@ function setup(ctx: Context) {
   const read = (id: string): State =>
     sessions.pluginRecords<State>(id, namespace, { key: 'policy' })[0]?.data ?? initial;
   const resolveMode = (mode: State['mode']) => (mode === 'default' ? config().defaultMode : mode);
+  ctx.on('session/initialize', (_session, records, options) => {
+    if (!options.has(namespace)) return;
+    const mode = modes.find((value) => value === options.get(namespace));
+    if (!mode) throw new DomainError('invalid_input', 'Invalid Auto Continue mode');
+    options.delete(namespace);
+    records.push(policyRecord({ ...initial, mode }));
+  });
   const enabled = (id: string) => {
     const state = read(id);
     if (state.paused || !sessions.get(id)) return 'off';
@@ -59,7 +71,7 @@ function setup(ctx: Context) {
   };
   const changed = (id: string) => ctx.get('harnessChanges')?.invalidate(namespace, id);
   function save(id: string, data: State) {
-    sessions.log(id).append({ type: 'plugin-record', namespace, key: 'policy', category: 'execution', data });
+    sessions.log(id).append(policyRecord(data));
     changed(id);
   }
   function cancel(id: string) {

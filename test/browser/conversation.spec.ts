@@ -217,8 +217,17 @@ test('the model picker filters providers and restores an accepted choice after r
       writeProviderConfiguration(paths.home, models);
     },
   });
+  await patchSettings(host, [{ id: 'recent-model', config: { model: null } }]);
   await openApp(page, host);
-  await expect(modelButton(page)).toHaveText('Automatic');
+  await expect(modelButton(page)).toHaveAccessibleName('Choose model');
+  const draft = page.getByRole('textbox', { name: 'Message' });
+  await draft.fill('New model conversation');
+  await draft.press('Enter');
+  await expect(page.getByText('Choose a model before starting a conversation.')).toBeVisible();
+  await patchSettings(host, [
+    { id: 'recent-model', config: { model: { provider: 'local-mock', id: 'mock-model' } } },
+  ]);
+  await expect(modelButton(page)).toHaveAccessibleName('Model: Mock Model');
   await modelButton(page).click();
   const rootMenu = page.getByRole('menu', { name: 'Choose model', exact: true });
   await rootMenu.locator('[data-model-root]').click();
@@ -226,7 +235,7 @@ test('the model picker filters providers and restores an accepted choice after r
   const search = modelSearch(page);
   await expect(search).toBeFocused();
   await expect(models.getByRole('menuitemradio')).toHaveCount(3);
-  await expect(models.getByRole('menuitemradio', { checked: true })).toHaveCount(0);
+  await expect(models.getByRole('menuitemradio', { checked: true })).toContainText('Mock Model');
   await expect(models).toHaveCSS('width', '320px');
   await search.fill('MOCK-MODEL');
   await expect(models.getByRole('menuitemradio')).toHaveCount(2);
@@ -372,10 +381,21 @@ test('the optional continuation menu follows the active session', async ({ page,
   const { host } = await launch({ reply: () => 'Ready for review.' });
   await openApp(page, host);
   const draft = page.getByRole('textbox', { name: 'Message', exact: true });
-  await draft.fill('Check the current task');
-  await draft.press('Enter');
-  await expect(page.getByText('Ready for review.', { exact: true }).first()).toBeVisible();
   const button = page.getByRole('button', { name: /Auto continue/i });
+  await expect(button).toHaveAccessibleName(/Recovery only/);
+  await patchSettings(host, [{ id: 'auto-continue', config: { defaultMode: 'off' } }]);
+  await expect(button).toHaveAccessibleName(/Off/);
+  await button.click();
+  await expect(page.getByRole('menuitemradio', { checked: true })).toHaveText('Off');
+  await expect(page.getByRole('menuitem', { name: 'Pause', exact: true })).toHaveCount(0);
+  await page.getByRole('menuitemradio', { name: 'Recovery only', exact: true }).click();
+  await draft.fill('Check the current task');
+  const creation = page.waitForRequest(
+    (request) => request.method() === 'POST' && request.url().endsWith('/api/conversations'),
+  );
+  await draft.press('Enter');
+  expect((await creation).postDataJSON().options['auto-continue']).toBe('recovery');
+  await expect(page.getByText('Ready for review.', { exact: true }).first()).toBeVisible();
   await expect(button).toHaveAccessibleName(/Recovery only/);
   for (const width of [1240, 390]) {
     await page.setViewportSize({ width, height: 800 });
@@ -389,8 +409,6 @@ test('the optional continuation menu follows the active session', async ({ page,
   await button.click();
   await page.keyboard.press('Enter');
   await expect(button).toBeFocused();
-  await patchSettings(host, [{ id: 'auto-continue', config: { defaultMode: 'off' } }]);
-  await expect(button).toHaveAccessibleName(/Off/);
   await button.click();
   await page.getByRole('menuitemradio', { name: 'Autonomous loop', exact: true }).click();
   await expect(button).toHaveAccessibleName(/Autonomous loop/);

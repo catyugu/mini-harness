@@ -56,7 +56,7 @@ Refreshing, disconnecting or switching conversations leaves runs active. Reopen 
 
 ## Continue a task
 
-In an existing conversation, open **Auto continue** beside the attachment controls. Until you choose a mode, the conversation uses the default in **Plugins → Auto continue** (initially **Recovery only**). It can recover a temporary provider failure, truncated or silent response, detected repetition or recent host interruption. Authentication failures, permanent limits and unclassified errors need your attention.
+In a new or existing conversation, open **Auto continue** beside the attachment controls. Until you choose a mode, the conversation uses the default in **Plugins → Auto continue** (initially **Recovery only**). It can recover a temporary provider failure, truncated or silent response, detected repetition or recent host interruption. Authentication failures, permanent limits and unclassified errors need your attention.
 
 **Autonomous loop** also asks the model to check unfinished work after a successful answer. By default it ends at a standalone `[DONE]` line or after 20 follow-ups. Each follow-up can incur additional model charges. **Pause** cancels a scheduled attempt. **Resume** applies to future responses. Choose **Off** for this conversation or disable the plugin in **Settings → Built-in plugins**.
 

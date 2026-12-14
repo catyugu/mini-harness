@@ -22,7 +22,10 @@ export function apply(ctx: Context) {
       const preference = ctx.get('harnessModelPreference')?.recent();
       const recent =
         preference &&
-        models.some(({ provider, id }) => provider === preference.provider && id === preference.id);
+        models.some(
+          ({ configured, provider, id }) =>
+            configured && provider === preference.provider && id === preference.id,
+        );
       return { models, recent: recent ? preference : null };
     },
   });
