@@ -1,10 +1,7 @@
 import type { Context } from '@mini-harness/cordis';
 import { rankScoped, scopeOf, scopeTarget, type ScopeKey } from '@mini-harness/scopes';
 import type { ToolExecutionFact } from '@mini-harness/tools';
-import type {
-  RecordPublisher,
-  SessionDisplayRecord,
-} from '@mini-harness/sessions/display-record';
+import type { RecordPublisher, SessionDisplayRecord } from '@mini-harness/sessions/display-record';
 import type { ModelChoice } from '@mini-harness/llm';
 import type { InputSource, PreparedMessage } from '@mini-harness/input';
 import type {

@@ -8,11 +8,7 @@ export type {
   RunExecutionInput,
   RunExecution,
 } from './execution-api.ts';
-export type {
-  StepContext,
-  InputContext,
-  ToolPresentationActivity,
-} from './execution-events.ts';
+export type { StepContext, InputContext, ToolPresentationActivity } from './execution-events.ts';
 import type { SessionCreation, SessionInitialization } from '@mini-harness/sessions';
 import type { ModelOptions } from '@mini-harness/llm';
 import type { Attachment, MessageOrigin } from '@mini-harness/input';
