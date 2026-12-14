@@ -69,9 +69,7 @@ function SuggestionList({
               ? entry.label + (description ? ' ' + description : '')
               : undefined
         }
-        style={
-          entry.icon ? ({ '--file-depth': Math.min(entry.depth ?? 0, 8) } as CSSProperties) : undefined
-        }
+        style={entry.icon ? ({ '--file-depth': Math.min(entry.depth ?? 0, 8) } as CSSProperties) : undefined}
         onMouseDown={(event) => event.preventDefault()}
         onPointerMove={() => highlight(index)}
         onClick={() => entry.run()}
@@ -79,9 +77,7 @@ function SuggestionList({
         {entry.expanded !== undefined && (
           <Icon
             name="chevron"
-            className={
-              entry.expanded ? `${css['folder-chevron']!} ${css.expanded!}` : css['folder-chevron']!
-            }
+            className={entry.expanded ? `${css['folder-chevron']!} ${css.expanded!}` : css['folder-chevron']!}
           />
         )}
         {entry.icon && <FileTypeIcon path={entry.label} kind={entry.icon} size={15} />}

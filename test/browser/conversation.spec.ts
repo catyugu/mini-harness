@@ -29,7 +29,9 @@ test('workspace references and uploaded files preserve draft identity and previe
       mkdirSync(skill, { recursive: true });
       writeFileSync(
         join(skill, 'SKILL.md'),
-        '---\nname: review\ndescription: Review the work ' + 'carefully '.repeat(30).trim() + '\n---\n\nReview carefully.',
+        '---\nname: review\ndescription: Review the work ' +
+          'carefully '.repeat(30).trim() +
+          '\n---\n\nReview carefully.',
       );
     },
   });
@@ -48,15 +50,22 @@ test('workspace references and uploaded files preserve draft identity and previe
   for (let index = 0; index < optionIndex; index++) await draft.press('ArrowDown');
   await expect(review).toHaveAttribute('aria-selected', 'true');
   await expect(review.locator('svg')).toHaveCount(0);
-  for (const [width, colorScheme] of [[1440, 'light'], [390, 'dark']] as const) {
+  for (const [width, colorScheme] of [
+    [1440, 'light'],
+    [390, 'dark'],
+  ] as const) {
     await page.setViewportSize({ width, height: 760 });
     await page.emulateMedia({ colorScheme });
     await expectInViewport(palette, { width, height: 760 });
-    expect(await palette.evaluate((node) => {
-      const background = getComputedStyle(node).backgroundColor;
-      return background !== 'rgba(0, 0, 0, 0)' &&
-        background === getComputedStyle(node.closest('form')!).backgroundColor;
-    })).toBe(true);
+    expect(
+      await palette.evaluate((node) => {
+        const background = getComputedStyle(node).backgroundColor;
+        return (
+          background !== 'rgba(0, 0, 0, 0)' &&
+          background === getComputedStyle(node.closest('form')!).backgroundColor
+        );
+      }),
+    ).toBe(true);
     await expect(review.locator('small')).toHaveCSS('white-space', 'nowrap');
   }
   await draft.press('Tab');
