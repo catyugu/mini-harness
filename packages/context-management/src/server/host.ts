@@ -1,7 +1,6 @@
 import { contributeFrontend } from '@mini-harness/platform/modules';
 import { modelMessages } from '@mini-harness/conversation/model-context';
-import { deliveredMessage, transcriptMessage } from '@mini-harness/conversation/transcript';
-import { originalToolExecution } from '@mini-harness/conversation/tool-journal';
+import { deliveredMessage, transcriptMessage, originalToolExecution } from '@mini-harness/conversation';
 import type { ConversationPort } from '@mini-harness/conversation';
 import type { RequestPreparation } from '@mini-harness/conversation/run-execution';
 import { latestRequestSettings, recordModelRequests } from '@mini-harness/conversation/model-requests';

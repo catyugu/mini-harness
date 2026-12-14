@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { RecordPublisher } from '@mini-harness/sessions/display-record';
-import { transcriptMessage } from '@mini-harness/conversation/transcript';
+import { transcriptMessage } from '@mini-harness/conversation';
 import {
   assistantFailed,
   validateRequestSnapshot,

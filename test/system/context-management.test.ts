@@ -1,5 +1,5 @@
 import { prepareInput } from '@mini-harness/input/prepare';
-import { deliveredMessage, messageRecord, transcriptMessage } from '@mini-harness/conversation/transcript';
+import { deliveredMessage, transcriptMessage } from '@mini-harness/conversation';
 import { contextSplice, modelContext, modelMessages } from '@mini-harness/conversation/model-context';
 import { modelAuditEntries, requestSnapshot } from '@mini-harness/model-audit';
 import { modelRecord } from '@mini-harness/conversation/model-requests';
@@ -14,7 +14,7 @@ import {
   writeProviderConfiguration,
 } from '../support/mock-provider.ts';
 import { fixture } from '../support/api-fixture.ts';
-import { conversationHistory, sendRun } from '../support/runs.ts';
+import { historicalMessage, conversationHistory, sendRun } from '../support/runs.ts';
 import { createMiniHarnessServer } from '../support/profile.ts';
 import { isViewMessage } from '@mini-harness/conversation/message';
 import type { SessionLogPort } from '@mini-harness/sessions/log-api';
@@ -585,7 +585,7 @@ test('manual compaction preserves message identities and reports usage without m
   ]);
   app.runtime.ctx.harnessSessions.storeAttachments(session.id, files);
   log.append(
-    messageRecord({
+    historicalMessage({
       runId: 'historical-run',
       message: { role: 'user', content: [image], timestamp: 1 },
       presentation: original,

@@ -4,14 +4,13 @@ import { existsSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 import { isViewMessage } from '@mini-harness/conversation/message';
-import { messageRecord } from '@mini-harness/conversation/transcript';
 import { modelMessages } from '@mini-harness/conversation/model-context';
 import type { ToolDisplay } from '@mini-harness/tool-presentation';
 import { runTool } from '@mini-harness/tools/execution';
 import type { Context } from '@mini-harness/cordis';
 import { fixture, waitUntil } from '../support/api-fixture.ts';
 import { expectPresent } from '../support/required.ts';
-import { activeRunCount, seedInboxPause, sendRun, toolRecords } from '../support/runs.ts';
+import { historicalMessage, activeRunCount, seedInboxPause, sendRun, toolRecords } from '../support/runs.ts';
 
 function gate() {
   const { promise, resolve } = Promise.withResolvers<void>();
@@ -386,7 +385,7 @@ test('tool call lookup ignores other branches even for the active Run', async (t
   const log = sessions.log(id);
   const leaf = log.leafId;
   const outside = log.appendAt(
-    messageRecord({
+    historicalMessage({
       runId: run.id,
       message: {
         role: 'assistant',
@@ -933,7 +932,7 @@ test('restart projects an unknown creation outcome without starting another chil
   const parent = await runtime.ctx.harnessSessions.create();
   const existing = await runtime.ctx.harnessSessions.create({ ownerId: parent.id, title: 'Previous child' });
   runtime.ctx.harnessSessions.log(parent.id).append(
-    messageRecord({
+    historicalMessage({
       runId: 'interrupted-run',
       message: {
         role: 'assistant',

@@ -5,7 +5,9 @@ import type { RunHistoryEntry, StreamEvent, SessionEvent } from '@mini-harness/c
 import { toolRecordOwner, type ToolDisplay } from '@mini-harness/tool-presentation';
 import type { SessionLogPort } from '@mini-harness/sessions';
 import type { ToolResult } from '@mini-harness/tools';
-import type { InputSource } from '@mini-harness/input';
+import type { InputSource, MessageOrigin, PreparedMessage } from '@mini-harness/input';
+import type { NativeAssistantMessage, NativeUserMessage } from '@mini-harness/llm';
+import type { PluginRecord } from '@mini-harness/sessions';
 
 export async function sendRun(
   { harnessConversation: execution }: Pick<Context, 'harnessConversation'>,
@@ -49,6 +51,19 @@ export function toolJson(result: Pick<ToolResult, 'content'>) {
 
 export function activeRunCount(ctx: Pick<Context, 'harnessConversation' | 'harnessSessions'>) {
   return ctx.harnessSessions.list().filter(({ id }) => ctx.harnessConversation.currentRun(id)).length;
+}
+
+/** Historical log fixture: seed an already persisted message without starting an execution. */
+export function historicalMessage(data: { runId: string } & (
+  | { message: NativeAssistantMessage; presentation?: never; origin?: never }
+  | { message: NativeUserMessage; presentation: PreparedMessage; origin: MessageOrigin }
+)): PluginRecord {
+  return {
+    type: 'plugin-record',
+    namespace: 'conversation/message',
+    data,
+    ...(data.presentation ? { attachments: data.presentation.attachments.map(({ id }) => id) } : {}),
+  };
 }
 
 export function seedInboxPause(log: SessionLogPort) {

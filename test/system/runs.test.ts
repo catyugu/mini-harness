@@ -1,7 +1,6 @@
 import { modelMessages } from '@mini-harness/conversation/model-context';
 import { sessionEvent } from '@mini-harness/conversation';
-import { messageRecord } from '@mini-harness/conversation/transcript';
-import {
+import { historicalMessage,
   toolRecords,
   conversationHistory,
   sendRun,
@@ -227,7 +226,7 @@ test(
       },
     });
     sessions.log(id).append(
-      messageRecord({
+      historicalMessage({
         runId: 'earlier-run',
         message: {
           role: 'assistant',
@@ -277,7 +276,7 @@ test(
     );
     assert.deepEqual(toolRecords(execution.history(id).timeline), []);
     const outsider = sessions.log(id).append(
-      messageRecord({
+      historicalMessage({
         runId: 'earlier-run',
         message: { role: 'assistant', timestamp: 2, stopReason: 'stop', content: [] },
       }),

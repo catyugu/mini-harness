@@ -1,5 +1,7 @@
 import type { SessionEvent } from './session-events.ts';
 export { sessionEvent } from './session-events.ts';
+export { transcriptMessage, isUserRecord, deliveredMessage } from './transcript.ts';
+export { toolExecution, originalToolExecution, deliveredToolResult } from './tool-journal.ts';
 export type { SessionEvent } from './session-events.ts';
 export type {
   PreparedInput,
