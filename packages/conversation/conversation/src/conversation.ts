@@ -115,11 +115,7 @@ class Conversation implements ConversationPort {
   records(id: string): RecordPublisher {
     const task = this.laneTask(id);
     if (!task || terminal(task.snapshot().state)) throw new Error('No active conversation task');
-    return this.replay(id).records(
-      recordOwner(Service.caller(this)),
-      Service.callerSignal(this),
-      task,
-    );
+    return this.replay(id).records(recordOwner(Service.caller(this)), Service.callerSignal(this), task);
   }
 
   runTask<T>(id: string, work: (ctx: Context, task: TaskContext) => Promise<T>) {
