@@ -19,7 +19,7 @@ test('workspace references and uploaded files preserve draft identity and previe
   launch,
 }) => {
   const video = readFileSync(new URL('../fixtures/preview.webm', import.meta.url));
-  const longName = 'a-very-long-skill-name-for-checking-single-line-command-truncation';
+  const longName = 'very-long-skill-name-for-checking-single-line-command-truncation';
   const { host, mock } = await launch({
     prepare(paths) {
       const workspace = join(paths.home, 'default-workspace');
