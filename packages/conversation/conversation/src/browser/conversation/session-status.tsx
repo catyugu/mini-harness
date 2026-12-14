@@ -1,6 +1,5 @@
 import css from '../style.module.css';
 import { useEffect, useState } from 'react';
-import { isRunning } from '../../shared/stream.ts';
 import type { SessionState } from '../client.ts';
 import type { PropsLocale, TranslateNS } from '@mini-harness/ui-slots';
 
@@ -18,12 +17,12 @@ function statusLabel(
   if (task?.state === 'queued') return t('queued');
   if (task) {
     const activity = state?.data?.records.filter((record) => record.activity).at(-1)?.activity;
-    return activity ? text(activity) : t(isRunning(state?.data?.run) ? 'thinking' : 'working');
+    return activity ? text(activity) : t(task.id === state?.data?.run?.id ? 'thinking' : 'working');
   }
   return state?.data?.run ? t(state.data.run.state) : '';
 }
 
-export function RunSummary({
+export function SessionStatus({
   state,
   waitingForUser,
   t,
@@ -56,9 +55,9 @@ export function RunSummary({
       : t('minutesSeconds', { minutes: Math.floor(seconds / 60), seconds: seconds % 60 });
   return (
     <div
-      id="runSummary"
-      className={css['run-summary']!}
-      aria-label={t('latestRun')}
+      id="sessionStatus"
+      className={css['session-status']!}
+      aria-label={t('sessionStatus')}
       data-state={waitingForUser ? 'waiting' : current?.state}
     >
       <span>{label}</span>

@@ -35,6 +35,7 @@ import { calibration, estimate, measure, totalTokens, type MeasuredRequest } fro
 import { offloadImages, offloadMessage, prune } from './prune.ts';
 
 const owner = 'context-management';
+const compacting = { en: 'Compacting context…', zh: '正在压缩上下文…' };
 
 export async function withCompaction<T>(records: RecordPublisher, work: (recordId: string) => Promise<T>) {
   const id = randomUUID();
@@ -44,8 +45,8 @@ export async function withCompaction<T>(records: RecordPublisher, work: (recordI
     plugin: owner,
     instanceId: owner,
     kind: 'compacting',
-    title: 'Compacting context…',
-    activity: { en: 'Compacting context…', zh: '正在压缩上下文…' },
+    title: compacting.en,
+    activity: compacting,
     content: Date.now(),
   });
   try {

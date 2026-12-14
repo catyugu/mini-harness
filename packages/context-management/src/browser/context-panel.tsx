@@ -413,7 +413,7 @@ function setup(ctx: Context) {
         metadata: { placement: 'standalone' },
         locale: 'context',
       },
-      function Compacting({ record, t }) {
+      function Compacting({ record, t, text }) {
         const [now, setNow] = useState(Date.now);
         useEffect(() => {
           const timer = window.setInterval(() => setNow(Date.now()), 1000);
@@ -423,11 +423,8 @@ function setup(ctx: Context) {
         const elapsed = typeof startedAt === 'number' ? Math.max(0, Math.floor((now - startedAt) / 1000)) : 0;
         return (
           <DisclosureRow
-            title={t('compacting')}
+            title={text(record.activity ?? record.title)}
             running
-            open={false}
-            expandable={false}
-            onToggle={() => {}}
             headerAccessory={<time>{t('elapsed', { seconds: elapsed })}</time>}
           />
         );

@@ -1,16 +1,16 @@
-.mutation-path {
+.tool-path {
   display: flex;
   align-items: center;
   gap: var(--space);
   min-width: 0;
 }
-.mutation-path [data-path-label] {
+.tool-path [data-path-label] {
   font-size: inherit;
 }
-.mutation-path [data-path-name] {
+.tool-path [data-path-name] {
   color: inherit;
 }
-.mutation-path > :last-child {
+.tool-path > :last-child {
   white-space: nowrap;
 }
 .file-tree > p {

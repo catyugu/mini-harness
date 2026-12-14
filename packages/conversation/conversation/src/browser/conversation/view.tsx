@@ -2,7 +2,7 @@ import css from '../style.module.css';
 import type { Context } from '@mini-harness/cordis';
 import { Composer, type registerComposer } from './composer-view.tsx';
 import { hasContent } from './timeline.ts';
-import { RunSummary } from './run-summary.tsx';
+import { SessionStatus } from './session-status.tsx';
 import { QueueView } from './queue-view.tsx';
 import { createNotifier } from '@mini-harness/ui-runtime';
 
@@ -122,7 +122,7 @@ export function mountConversationLayout(ctx: Context, composerFace: ReturnType<t
                   ),
                 },
               )}
-              <RunSummary t={t} text={text} state={state} waitingForUser={session?.waitingForUser ?? false} />
+              <SessionStatus t={t} text={text} state={state} waitingForUser={session?.waitingForUser ?? false} />
               <div className={css['composer-wrap']!}>
                 <div id="composerHeader" className={css['composer-panes']!}>
                   {renderSlot('conversation.composer-header', {})}
