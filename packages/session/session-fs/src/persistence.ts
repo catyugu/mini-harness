@@ -12,7 +12,12 @@ import {
 } from '@mini-harness/sessions/persistence';
 import { HistoryFile, readRecordAt, readHistory, type FileIndex } from './history.ts';
 import { missing, nativeFile } from './storage.ts';
-import { attachmentDirectory, deleteAttachments, readAttachmentFile, storeAttachments } from './attachments.ts';
+import {
+  attachmentDirectory,
+  deleteAttachments,
+  readAttachmentFile,
+  storeAttachments,
+} from './attachments.ts';
 
 export class SessionFS implements SessionPersistence {
   private readonly histories = new Map<string, FileIndex>();
