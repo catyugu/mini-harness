@@ -2,6 +2,7 @@ import type { Context, Plugin } from '@mini-harness/cordis';
 import { spawn } from 'node:child_process';
 import { parseArgs } from 'node:util';
 import { DomainError } from '@mini-harness/platform/errors';
+import { assertData, type profileEntries } from '@mini-harness/cordis-include/profile';
 import { defineConfig } from '@mini-harness/platform/config';
 import { Check, Type, type Static } from '@mini-harness/transport/endpoint';
 import { webServer } from './server.ts';
@@ -16,6 +17,28 @@ const schema = Type.Object({
   }),
   libraries: Type.Optional(Type.Array(Type.String({ minLength: 1 }))),
 });
+
+function validateWebEntries(entries: ReturnType<typeof profileEntries>) {
+  for (const { id, runtime, declaration } of entries) {
+    if (runtime !== 'browser') continue;
+    const { group, required, disabled, inject, isolate, intercept, config } = declaration;
+    if (
+      group ||
+      required ||
+      inject ||
+      isolate ||
+      intercept ||
+      (disabled != null && typeof disabled !== 'boolean')
+    )
+      throw new DomainError('invalid_input', 'Web entry requires a module and data configuration: ' + id);
+    assertData(config);
+  }
+}
+
+export interface WebPort {
+  readonly token: string;
+  listen(port: number): Promise<number>;
+}
 
 const plugin: Plugin.Object = {
   Config: defineConfig(schema),
@@ -34,9 +57,15 @@ const plugin: Plugin.Object = {
     ctx.on('internal/update', () => {
       throw new DomainError('conflict', 'Changing HTTP server configuration requires a Profile restart');
     });
+    ctx.on('profile/validate', validateWebEntries);
     const launch = ctx.harnessLaunch;
     const web = webServer(ctx, () => ctx.harnessWebToken(), launch.shutdown, config.libraries);
-    ctx.provide('harnessWeb', web);
+    ctx.provide('harnessWeb', {
+      get token() {
+        return web.token;
+      },
+      listen: web.listen,
+    });
     ctx.on('harness/status', () => {
       const address = web.server.address();
       if (!address || typeof address === 'string') return;
@@ -117,6 +146,6 @@ export default plugin;
 
 declare module '@mini-harness/cordis' {
   interface Context {
-    harnessWeb: ReturnType<typeof webServer>;
+    harnessWeb: WebPort;
   }
 }

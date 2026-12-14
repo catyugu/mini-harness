@@ -89,8 +89,8 @@ class Files implements FileView {
     }
   }
 
-  async validatePath(path: string) {
-    await this.location(path, true);
+  resolvePath(path: string) {
+    return this.location(path, true);
   }
 
   async access(path: string) {

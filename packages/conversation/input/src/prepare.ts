@@ -51,11 +51,3 @@ export function prepareInput(text: unknown, attachments: Attachment[] = []) {
     files,
   };
 }
-
-export function attachmentLocation(directory: string) {
-  return (
-    'Original uploads are stored in ' +
-    JSON.stringify(directory) +
-    '. Each indexed hash is the filename. Use ordinary filesystem paths. Do not modify original uploads.'
-  );
-}

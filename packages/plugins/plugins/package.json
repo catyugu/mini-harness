@@ -4,11 +4,14 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts",
+    ".": {
+      "browser": "./src/index.ts",
+      "default": "./src/index.ts"
+    },
     "./locale/en.json": "./locale/en.json",
     "./locale/zh.json": "./locale/zh.json",
     "./ui-plugins": "./src/server/catalog.ts",
-    "./frontend/web": "./src/frontend.ts"
+    "./frontend/browser": "./src/frontend.ts"
   },
   "dependencies": {
     "@mini-harness/platform": "workspace:*",

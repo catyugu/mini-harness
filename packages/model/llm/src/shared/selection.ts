@@ -3,7 +3,6 @@ import {
   isThinkingLevel,
   type ModelChoice,
   type ModelOptions,
-  type ModelSelection,
   type ProviderModel,
   type ResolvedModelOptions,
   type ThinkingLevel,
@@ -18,19 +17,6 @@ export type ModelSelectionPolicy = (
 
 export interface ModelPreference {
   recent(): ModelChoice | null;
-}
-
-export function modelCandidates(
-  requested: ModelSelection | undefined,
-  inherited: ModelChoice | undefined,
-  recent: ModelChoice | undefined,
-): readonly ModelSelection[] {
-  if (requested) return [requested];
-  const choices: ModelSelection[] = [];
-  if (inherited) choices.push(inherited);
-  if (recent && (recent.provider !== inherited?.provider || recent.id !== inherited?.id))
-    choices.push(recent);
-  return choices;
 }
 
 export function thinkingPreference(explicit?: ThinkingLevel | null, inherited?: ThinkingLevel) {

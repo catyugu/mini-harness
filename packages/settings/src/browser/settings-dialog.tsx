@@ -71,8 +71,7 @@ function setup(ctx: Context) {
   };
   function open(id?: string) {
     const rows = navigationRows.getSnapshot();
-    const requested = rows.find((row) => row.id === id);
-    update({ selected: requested?.id ?? rows[0]?.id, detail: requested !== undefined });
+    update({ selected: id ?? rows[0]?.id, detail: id !== undefined });
   }
   ctx.provide('miniSettings', { open });
   slots.inject('settings.section', () =>
@@ -164,7 +163,9 @@ function setup(ctx: Context) {
             </header>
             <div
               className={
-                detail ? `${css['settings-body']!} ${css['settings-detail']!}` : css['settings-body']!
+                detail && active?.id === selected
+                  ? `${css['settings-body']!} ${css['settings-detail']!}`
+                  : css['settings-body']!
               }
             >
               <nav className={css['settings-nav']!} aria-label={t('settingsSections')} ref={navigation}>

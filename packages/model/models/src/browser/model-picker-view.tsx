@@ -1,19 +1,20 @@
 import css from './style.module.css';
 import { useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type Ref } from 'react';
-import type { ModelChoice, ModelSummary, ThinkingLevel } from '@mini-harness/llm';
+import type { ModelChoice, ModelSelection, ModelSummary, ThinkingLevel } from '@mini-harness/llm';
 import { Button, Icon, Input, Menu, MenuGroup, MenuItemButton } from '@mini-harness/ui-primitives';
 import type { ModelDirectory } from '../index.ts';
-import type { PropsLocale, PropsRenderSlots } from '@mini-harness/ui-slots';
+import type { PropsLocale, RenderSlot } from '@mini-harness/ui-slots';
 import type { ModelPickerHandle, ModelMenuPaneRef } from '../client.ts';
 
 type Pane = 'root' | 'models' | 'thinking' | ModelMenuPaneRef;
 type ModelSlots = 'conversation.model.label' | 'conversation.model.options' | 'conversation.model.pane';
-const key = ({ provider, id }: ModelChoice) => JSON.stringify([provider, id]);
+const key = ({ provider, id }: ModelSelection) => JSON.stringify([provider, id]);
 
 /** The composer owns its root/model/effort/detail panes; extensions contribute ordinary slots. */
 export function ModelPicker({
-  directory: { models, providers },
+  directory: { models },
   choice,
+  selection,
   thinking,
   levels,
   select,
@@ -24,18 +25,18 @@ export function ModelPicker({
   renderSlot,
   t,
   formatError,
-}: PropsLocale<'models'> &
-  PropsRenderSlots<ModelSlots> & {
-    directory: ModelDirectory;
-    choice: ModelChoice | null;
-    thinking: ThinkingLevel | null;
-    levels: readonly ThinkingLevel[];
-    select(model: ModelChoice): void;
-    think(level: ThinkingLevel | null): void;
-    locked: boolean;
-    signal: AbortSignal;
-    ref?: Ref<ModelPickerHandle>;
-  }) {
+}: PropsLocale<'models'> & { renderSlot: RenderSlot<ModelSlots> } & {
+  directory: ModelDirectory;
+  choice: ModelSelection | null;
+  selection: 'explicit' | 'previous' | 'automatic';
+  thinking: ThinkingLevel | null;
+  levels: readonly ThinkingLevel[];
+  select(model: ModelChoice): void;
+  think(level: ThinkingLevel | null): void;
+  locked: boolean;
+  signal: AbortSignal;
+  ref?: Ref<ModelPickerHandle>;
+}) {
   const [open, setOpen] = useState(false);
   const [pane, setPane] = useState<Pane>('root');
   const [query, setQuery] = useState('');
@@ -45,7 +46,10 @@ export function ModelPicker({
   const body = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const listId = useId();
-  const names = useMemo(() => new Map(providers.map(({ id, name }) => [id, name])), [providers]);
+  const names = useMemo(
+    () => new Map(models.map(({ provider, providerName }) => [provider, providerName ?? provider])),
+    [models],
+  );
   const provider = (id: string) => names.get(id) ?? id;
   const configured = useMemo(
     () =>
@@ -86,7 +90,8 @@ export function ModelPicker({
       },
       { fallback: model.name },
     );
-  const caption = selected ? label(selected, 'trigger') : choice?.id || t('chooseModel');
+  const name = selected?.name ?? choice?.id ?? (choice ? provider(choice.provider) : t('automatic'));
+  const caption = selected ? label(selected, 'trigger') : name;
   function dismiss() {
     setOpen(false);
     trigger.current?.focus();
@@ -143,7 +148,8 @@ export function ModelPicker({
             ref={trigger}
             variant="toolbar"
             className={css['model-select']}
-            aria-label={selected ? t('modelLabel', { name: selected.name }) : t('chooseModel')}
+            aria-label={choice ? t('modelLabel', { name }) : t('chooseModel')}
+            title={t(selection)}
             aria-expanded={open}
             aria-haspopup="menu"
             disabled={locked}
@@ -177,10 +183,8 @@ export function ModelPicker({
           {pane === 'root' && (
             <>
               <MenuItemButton className={css['model-setting']} data-model-root onClick={() => show('models')}>
-                <span>{t('model')}</span>
-                <span className={css['model-value']}>
-                  {selected ? label(selected, 'menu') : t('chooseModel')}
-                </span>
+                <span title={t(selection)}>{t('model')}</span>
+                <span className={css['model-value']}>{selected ? label(selected, 'menu') : name}</span>
                 <Icon name="chevron" />
               </MenuItemButton>
               {levels.length > 1 && (

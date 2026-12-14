@@ -5,20 +5,20 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./stream": "./src/shared/stream.ts",
+    "./stream": {
+      "browser": "./src/shared/stream.ts",
+      "default": "./src/shared/stream.ts"
+    },
     "./model-context": "./src/model-context.ts",
     "./message": "./src/shared/message.ts",
-    "./tool-record": "./src/shared/tool-record.ts",
-    "./transcript": "./src/transcript.ts",
     "./model-requests": "./src/model-requests.ts",
     "./locale/en.json": "./locale/en.json",
     "./locale/zh.json": "./locale/zh.json",
     "./runtime": "./src/conversation.ts",
     "./run-execution": "./src/session-run.ts",
-    "./tool-presentation": "./src/tool-presentation.ts",
     "./services": "./src/conversation-web.ts",
-    "./frontend/web": "./src/browser/conversation/conversation.tsx",
-    "./client-services": "./src/browser/services.ts",
+    "./frontend/browser": "./src/browser/conversation/conversation.tsx",
+    "./frontend/browser/services": "./src/browser/services.ts",
     "./client": "./src/browser/client.ts"
   },
   "dependencies": {

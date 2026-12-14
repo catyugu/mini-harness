@@ -26,7 +26,7 @@ The view resolves each path and checks its type; it applies no workspace confine
 
 Writes prepare and sync a temporary file, recheck the destination, then publish it atomically. A failed, aborted or superseded write removes its temporary file and preserves the existing destination. Existing-file replacement checks for an intervening filesystem change; creation does not overwrite a concurrently created file.
 
-`chunks` reads until EOF and closes its handle when iteration ends or aborts. The view itself imposes no workspace-preview byte limit. Callers must choose appropriate read limits and pass cancellation signals for long operations. `validatePath` checks the resolved location, permitting missing targets; use `access`, `stat` or a read when the target's existence or type matters.
+`chunks` reads until EOF and closes its handle when iteration ends or aborts. The view itself imposes no workspace-preview byte limit. Callers must choose appropriate read limits and pass cancellation signals for long operations. `resolvePath` returns the resolved location, permitting missing targets; use `access`, `stat` or a read when the target's existence or type matters.
 
 `harnessFileAccess` exposes the Node-compatible filesystem operations used by both interfaces, with the host process's permissions in the default implementation. `explicitFileReader(provider, cwd)` uses those operations for streamed reads and directory listings. It resolves relative paths from `cwd` and accepts absolute paths. The view is a consumer-selected interface that adds a base directory; it is not a sandbox for trusted plugin code. See [SECURITY.md](../../../SECURITY.md).
 

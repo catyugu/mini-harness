@@ -1,7 +1,10 @@
 import { contributeFrontend } from '@mini-harness/platform/modules';
-import { modelMessages, storedMessage } from '@mini-harness/conversation/model-context';
-import type { ConversationPort, RequestPreparation } from '@mini-harness/conversation';
-import { latestRequestSettings } from '@mini-harness/conversation/model-requests';
+import { modelMessages } from '@mini-harness/conversation/model-context';
+import { deliveredMessage, transcriptMessage, originalToolExecution } from '@mini-harness/conversation';
+import type { ConversationPort } from '@mini-harness/conversation';
+import type { RequestPreparation } from '@mini-harness/conversation/run-execution';
+import { latestRequestSettings, recordModelRequests } from '@mini-harness/conversation/model-requests';
+import { modelRetryPolicy } from '@mini-harness/llm/request';
 import type { Context, Plugin } from '@mini-harness/cordis';
 import type { ModelRequestSnapshot } from '@mini-harness/llm';
 import { prepareModelMessages } from '@mini-harness/llm';
@@ -14,7 +17,11 @@ import { configuration, ContextManagement, withCompaction } from './management.t
 import { statistics } from './statistics.ts';
 
 function setup(ctx: Context) {
-  contributeFrontend(ctx, 'web', '@catyugu/mini-harness/context-management/configuration');
+  contributeFrontend(
+    ctx,
+    'browser',
+    '@catyugu/mini-harness/context-management/frontend/browser/configuration',
+  );
   const sessions = ctx.harnessSessions;
   const execution: ConversationPort = ctx.harnessConversation;
   const defaults = () => ctx.fiber.effectiveConfig as ContextSettings;
@@ -28,21 +35,18 @@ function setup(ctx: Context) {
     reason: 'normal' | 'context-overflow' | 'image-limit',
   ) => {
     const log = sessions.log(step.sessionId);
-    const models = step.context.get('harnessModels');
-    if (!models) throw new DomainError('unavailable', 'Context management requires the model runtime');
     const { signal: _, ...prepared } = await new ContextManagement(
-      models,
+      step.models,
       step.binding,
-      execution.retryPolicy(step.context, step.sessionId),
-      step.context.get('harnessModelAudit')?.request,
+      step.retry,
+      step.recordAuxiliaryRequest,
     ).prepare(
       log,
       { ...request, signal: step.signal },
       step.projectMessages,
       configuration(settings(step.sessionId), defaults()).settings,
-      step.taskId,
       reason,
-      step.context.harnessTaskRecords,
+      execution.records(step.sessionId),
     );
     return prepared;
   };
@@ -53,8 +57,9 @@ function setup(ctx: Context) {
   });
 
   async function compact(id: string) {
-    const task = execution.runTask(ctx, id, (scoped, { signal, id: taskId }) =>
-      withCompaction(scoped.harnessTaskRecords, async (recordId) => {
+    const task = execution.runTask(id, (scoped, { signal, id: taskId }) => {
+      const records = execution.records(id);
+      return withCompaction(records, async (recordId) => {
         const log = sessions.log(id);
         const messages = modelMessages(log);
         if (!messages.length) return;
@@ -69,8 +74,8 @@ function setup(ctx: Context) {
         const manager = new ContextManagement(
           models,
           binding,
-          execution.retryPolicy(scoped, id),
-          scoped.get('harnessModelAudit')?.request,
+          modelRetryPolicy(scoped),
+          recordModelRequests(scoped, log, { purpose: 'summary', taskId }),
         );
         const projectMessages = async (messages: ModelRequestSnapshot['messages']) =>
           prepareModelMessages(capabilities, messages);
@@ -89,11 +94,11 @@ function setup(ctx: Context) {
           request,
           projectMessages,
           configuration(settings(id), defaults()).settings,
-          taskId,
           recordId,
+          records,
         );
-      }),
-    );
+      });
+    });
     try {
       return (await task.result) ? ('compacted' as const) : ('unchanged' as const);
     } catch (error) {
@@ -162,7 +167,10 @@ function setup(ctx: Context) {
         ),
         async execute({ entry, offset = 0, limit = 2400, image, raw }) {
           const log = sessions.log(id);
-          const message = storedMessage(log, log.entry(entry), raw)?.message;
+          const stored = log.entry(entry);
+          const message = raw
+            ? (originalToolExecution(log, stored)?.fact ?? transcriptMessage(stored)?.message)
+            : deliveredMessage(log, stored)?.message;
           if (!message)
             return { state: 'error', content: [{ type: 'text', text: 'Original message not found' }] };
           const parts = message.content;

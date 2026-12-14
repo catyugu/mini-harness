@@ -75,7 +75,7 @@ test('GUI APIs configure providers, persist keys privately, discover Skills and 
     503,
   );
   assert.equal(
-    (await request('/providers')).body.some(({ id }: { id: string }) => id === connection.id),
+    (await request('/providers')).body.providers.some(({ id }: { id: string }) => id === connection.id),
     false,
   );
   const created = await request('/providers', 'PUT', {
@@ -88,8 +88,11 @@ test('GUI APIs configure providers, persist keys privately, discover Skills and 
   assert.equal(created.status, 200, JSON.stringify(created.body));
   const providers = await request('/providers');
   assert.doesNotMatch(JSON.stringify(providers.body), /gui-private-key/);
-  assert.deepEqual(providers.body.find(({ id }: { id: string }) => id === connection.id).models, []);
-  const existingProvider = providers.body.find(({ id }: { id: string }) => id === connection.id);
+  assert.deepEqual(
+    providers.body.providers.find(({ id }: { id: string }) => id === connection.id).models,
+    [],
+  );
+  const existingProvider = providers.body.providers.find(({ id }: { id: string }) => id === connection.id);
   const save = await request('/providers', 'PUT', {
     ...connection,
     version: existingProvider.version,
@@ -178,10 +181,10 @@ test('GUI APIs configure providers, persist keys privately, discover Skills and 
         await request(
           '/providers',
           'DELETE',
-          (() => {
-            const provider = app.runtime.ctx.harnessProviderAdministration
-              .providers()
-              .find(({ id }) => id === 'gui-test')!;
+          await (async () => {
+            const provider = (await app.runtime.ctx.harnessProviderAdministration.directory()).providers.find(
+              ({ id }) => id === 'gui-test',
+            )!;
             return { id: provider.id, version: provider.version };
           })(),
         )
@@ -199,7 +202,9 @@ test('GUI APIs configure providers, persist keys privately, discover Skills and 
     model,
   );
   assert.equal(
-    (await request('/providers')).body.some((provider: { id: string }) => provider.id === 'gui-test'),
+    (await request('/providers')).body.providers.some(
+      (provider: { id: string }) => provider.id === 'gui-test',
+    ),
     false,
   );
   assert.equal(

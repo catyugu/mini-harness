@@ -1,7 +1,8 @@
-import { branchEntries, defineProjection } from '@mini-harness/sessions/projection';
+import { branchEntry } from '@mini-harness/sessions/projection';
 import { freezeJson } from '@mini-harness/platform/json';
-import { validateNativeMessage, type NativeMessage, type NativeToolMessage } from '@mini-harness/llm';
-import { transcriptMessage } from './transcript.ts';
+import type { NativeToolMessage } from '@mini-harness/llm';
+import { validateToolExecutionFact, type ToolExecutionFact } from '@mini-harness/tools';
+import type { SessionEventIdentity, ToolAcknowledgementSource } from './session-events.ts';
 import {
   recordIn,
   type SessionLogPort,
@@ -11,50 +12,68 @@ import {
 import { applyContentDelta, contentDelta, type ContentDelta } from './content-delta.ts';
 
 type ToolRecord =
-  | { type: 'execution'; runId: string; result: NativeToolMessage }
+  | {
+      type: 'execution';
+      runId: string;
+      fact: ToolExecutionFact;
+      delivery: 'pending' | 'accepted';
+      acknowledgements?: readonly SessionEventIdentity[];
+    }
   | { type: 'accepted'; executionId: string; delta?: ContentDelta; state?: 'error' | 'cancelled' };
 
 const namespace = 'tools/journal';
 
-export function toolRecord(entry: SessionEntry | undefined) {
+function toolRecord(entry: SessionEntry | undefined) {
   const record = recordIn<ToolRecord>(entry, namespace);
   if (!record) return;
-  const { data, id, parentId } = record;
-  if (data.type === 'execution' && (typeof data.runId !== 'string' || !data.runId))
-    throw new Error('Invalid tool execution run ID');
-  return { ...data, id, parentId };
+  const { data, id } = record;
+  if (data.type === 'execution') {
+    if (
+      typeof data.runId !== 'string' ||
+      !data.runId ||
+      (data.delivery !== 'pending' && data.delivery !== 'accepted')
+    )
+      throw new Error('Invalid tool execution');
+    validateToolExecutionFact(data.fact);
+    const events = data.acknowledgements;
+    if (
+      events !== undefined &&
+      (!Array.isArray(events) ||
+        events.some(
+          (event) => !event || typeof event.namespace !== 'string' || typeof event.key !== 'string',
+        ))
+    )
+      throw new Error('Invalid tool event acknowledgement');
+  }
+  return { ...data, id };
 }
 
-const callKey = (runId: string, callId: string) => JSON.stringify([runId, callId]);
-const calls = defineProjection({
-  source: 'branch',
-  initial: () =>
-    new Map<string, Readonly<{ parentId: string | null; arguments: Readonly<Record<string, unknown>> }>>(),
-  apply(state, entry) {
-    const record = transcriptMessage(entry);
-    if (record?.message.role !== 'assistant') return;
-    for (const part of record.message.content) {
-      if (part.type === 'toolCall')
-        state.set(
-          callKey(record.runId, part.id),
-          Object.freeze({ parentId: entry.parentId, arguments: part.arguments }),
-        );
-    }
-  },
-  view: (state) => state,
-});
-
-/** Selected-branch call metadata is shared by domain queries and presentation. */
-export function toolCall(log: SessionLogReader, runId: string, callId: string, leafId = log.leafId) {
-  return calls(log, leafId).get(callKey(runId, callId));
-}
-
-export function recordToolExecution(log: SessionLogPort, runId: string, result: NativeToolMessage) {
-  validateNativeMessage(result);
-  if (!runId || result.role !== 'toolResult' || result.state !== 'finished')
-    throw new Error('Invalid completed tool execution');
-  const data: ToolRecord = { type: 'execution', runId, result };
-  return log.append({ type: 'plugin-record', namespace, data });
+export function recordToolExecution(
+  log: SessionLogPort,
+  runId: string,
+  fact: ToolExecutionFact,
+  callEntryId: string,
+  acknowledge: (
+    source: ToolAcknowledgementSource,
+    fact: ToolExecutionFact,
+  ) => readonly SessionEventIdentity[] = () => [],
+  delivery: 'pending' | 'accepted' = 'pending',
+) {
+  validateToolExecutionFact(fact);
+  if (!runId || (delivery === 'pending' && fact.state !== 'finished'))
+    throw new Error('Invalid tool execution');
+  const leaf = log.leafId;
+  const key = JSON.stringify([callEntryId, fact.toolCallId]);
+  const acknowledgements = acknowledge({ sessionId: log.sessionId, runId, leafId: leaf }, fact);
+  if (log.latest(namespace, key)) throw new Error('Tool call has already settled: ' + fact.toolCallId);
+  const data: ToolRecord = {
+    type: 'execution',
+    runId,
+    fact,
+    delivery,
+    ...(acknowledgements.length ? { acknowledgements } : {}),
+  };
+  return log.append({ type: 'plugin-record', namespace, key, data }, leaf);
 }
 
 function execution(log: Pick<SessionLogReader, 'entry'>, id: string) {
@@ -70,37 +89,65 @@ export function acceptToolResult(
   content: NativeToolMessage['content'],
   state?: 'error' | 'cancelled',
 ) {
-  const { result, runId: owner } = execution(log, executionId);
+  const { fact, runId: owner, delivery } = execution(log, executionId);
   if (owner !== runId) throw new Error('Tool result does not belong to this run');
-  validateNativeMessage({ ...result, content });
-  if (!branchEntries(log).has(executionId))
+  if (!branchEntry(log, executionId))
     throw new Error('Tool acceptance does not belong to the execution branch');
-  const delta = contentDelta(JSON.stringify(result.content), JSON.stringify(content));
+  if (delivery === 'accepted' || log.latest(namespace, executionId))
+    throw new Error('Tool execution has already been delivered');
+  const delta = contentDelta(JSON.stringify(fact.content), JSON.stringify(content));
   const data: ToolRecord = {
     type: 'accepted',
     executionId,
     ...(state ? { state } : {}),
     ...(delta ? { delta } : {}),
   };
-  return log.append({ type: 'plugin-record', namespace, data });
+  return log.append({ type: 'plugin-record', namespace, key: executionId, data });
 }
 
-export function storedMessage(
-  log: Pick<SessionLogReader, 'entry'>,
-  entry: SessionEntry | undefined,
-  raw = false,
-): { message: NativeMessage; runId: string } | undefined {
-  const message = transcriptMessage(entry);
-  if (message) return message;
-  const accepted = toolRecord(entry);
-  if (accepted?.type !== 'accepted') return;
-  const { result, runId } = execution(log, accepted.executionId);
-  if (raw || (!accepted.delta && !accepted.state)) return { message: result, runId };
-  const content = accepted.delta
-    ? (JSON.parse(
-        applyContentDelta(JSON.stringify(result.content), accepted.delta),
-      ) as NativeToolMessage['content'])
-    : result.content;
+/** A settlement is counted once, independently of model delivery. */
+export function toolExecution(entry: SessionEntry | undefined) {
+  const record = toolRecord(entry);
+  if (record?.type === 'execution') return { runId: record.runId, fact: record.fact };
+}
+
+export function toolEventAcknowledgements(entry: SessionEntry) {
+  const record = toolRecord(entry);
+  return record?.type === 'execution' ? (record.acknowledgements ?? []) : [];
+}
+
+/** Read the actual execution even when a delivery entry identifies it. */
+export function originalToolExecution(log: Pick<SessionLogReader, 'entry'>, entry: SessionEntry | undefined) {
+  const record = toolRecord(entry);
+  if (record?.type === 'accepted') return toolExecution(log.entry(record.executionId));
+  if (record?.type === 'execution') return { runId: record.runId, fact: record.fact };
+}
+
+/** Model delivery and its stable association with the actual execution. */
+export function deliveredToolResult(log: Pick<SessionLogReader, 'entry'>, entry: SessionEntry | undefined) {
+  const record = toolRecord(entry);
+  if (!record || (record.type === 'execution' && record.delivery !== 'accepted')) return;
+  const {
+    fact,
+    runId,
+    id: executionId,
+  } = record.type === 'execution' ? record : execution(log, record.executionId);
+  const { toolCallId, toolName, timestamp } = fact;
+  const content =
+    record.type === 'accepted' && record.delta
+      ? (JSON.parse(
+          applyContentDelta(JSON.stringify(fact.content), record.delta),
+        ) as NativeToolMessage['content'])
+      : fact.content;
+  const state = record.type === 'accepted' ? (record.state ?? fact.state) : fact.state;
   freezeJson(content);
-  return { message: Object.freeze({ ...result, content, state: accepted.state ?? result.state }), runId };
+  const message: NativeToolMessage = Object.freeze({
+    role: 'toolResult',
+    toolCallId,
+    toolName,
+    timestamp,
+    content,
+    state,
+  });
+  return { executionId, runId, fact, message };
 }

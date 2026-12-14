@@ -5,7 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./frontend/web": "./src/browser/locale.tsx"
+    "./frontend/browser": "./src/browser/locale.tsx"
   },
   "dependencies": {
     "react": "19.3.1",

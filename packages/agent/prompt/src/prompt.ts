@@ -1,21 +1,23 @@
-import { Service, type Context, type Plugin } from '@mini-harness/cordis';
+import { Service, type Fiber, type Plugin } from '@mini-harness/cordis';
 import { ScopedLayers, scopeOf } from '@mini-harness/scopes';
 import type { PromptPort, PromptContext, PromptSection } from './index.ts';
 
-type Section = Required<PromptSection> & { owner: Context; signal: AbortSignal };
+type Section = Required<PromptSection> & { owner: Fiber; signal: AbortSignal };
 
 class Prompt implements PromptPort {
   private readonly sections = new ScopedLayers<Section>();
 
-  register(section: PromptSection, provider?: Context) {
+  register(section: PromptSection, fiber?: Fiber) {
     const caller = Service.caller(this);
-    const context = provider ?? caller;
+    const callerSignal = Service.callerSignal(this);
+    callerSignal.throwIfAborted();
+    const owner = fiber ?? caller.fiber;
     const { id, order = 500, priority = 0, render } = section;
     const install = () => {
       const lifetime = new AbortController();
-      const signal = AbortSignal.any([lifetime.signal, caller.fiber.signal, context.fiber.signal]);
-      const remove = this.sections.add(scopeOf(caller), context.fiber.uid + '/' + id, {
-        owner: context,
+      const signal = AbortSignal.any([lifetime.signal, callerSignal, owner.signal]);
+      const remove = this.sections.add(scopeOf(caller), owner.uid + '/' + id, {
+        owner,
         signal,
         id,
         order,
@@ -27,7 +29,7 @@ class Prompt implements PromptPort {
         lifetime.abort();
       };
     };
-    return caller.effect(() => (caller.fiber === context.fiber ? install() : context.effect(install)));
+    return caller.effect(() => (caller.fiber === owner ? install() : owner.effect(install)));
   }
 
   async build(context: PromptContext) {
@@ -48,7 +50,7 @@ class Prompt implements PromptPort {
     for (const { owner, render, signal: registration } of [...sections.values()].sort(
       (a, b) => a.order - b.order || a.id.localeCompare(b.id),
     )) {
-      const text = await owner.fiber.run(
+      const text = await owner.run(
         (signal) => render({ ...input, signal }),
         AbortSignal.any([signal, registration]),
       );

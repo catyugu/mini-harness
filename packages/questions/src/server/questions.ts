@@ -49,7 +49,7 @@ function formatReply(questions: Question[], answers: Answer[]) {
 }
 
 function setupQuestions(ctx: Context) {
-  contributeFrontend(ctx, 'web', '@catyugu/mini-harness/questions/frontend/web');
+  contributeFrontend(ctx, 'browser', '@catyugu/mini-harness/questions/frontend/browser');
   ctx.on('internal/update', () => {});
   const routes: RoutePort = ctx.harnessRoutes;
   const { harnessSessions: sessions, harnessConversation: execution, harnessChanges: changes } = ctx;

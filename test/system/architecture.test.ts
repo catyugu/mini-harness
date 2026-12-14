@@ -5,6 +5,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 import {
+  entryTarget,
   moduleReferences,
   readManifest,
   workspaceExport,
@@ -46,14 +47,6 @@ function references(file: string) {
   );
 }
 
-function workspaceTarget(specifier: string, file: string) {
-  const { owner, target } = workspaceExport(workspace, specifier);
-  const directory = resolve(root, workspace.get(owner)!.directory);
-  const absolute = resolve(root, target);
-  assert.ok(absolute.startsWith(directory + sep) && existsSync(absolute), file + ' references ' + specifier);
-  return { owner, target: absolute };
-}
-
 test('workspace packages use declared public dependencies without cycles', () => {
   const graph = new Map<string, Set<string>>();
   const support = join(root, 'test', 'support') + sep;
@@ -81,7 +74,7 @@ test('workspace packages use declared public dependencies without cycles', () =>
             continue;
           }
           if (!specifier.startsWith(prefix)) continue;
-          const { owner } = workspaceTarget(specifier, file);
+          const { owner } = workspaceExport(workspace, specifier);
           assert.notEqual(owner, manifest.name, reason);
           if (folder === 'tests') continue;
           assert.ok(dependencies.has(owner), reason + ' without a declared dependency');
@@ -102,7 +95,7 @@ test('workspace packages use declared public dependencies without cycles', () =>
             !target.startsWith(packages + sep) && !target.startsWith(vendor),
             file + ' references ' + specifier,
           );
-        } else if (specifier.startsWith(prefix)) workspaceTarget(specifier, file);
+        } else if (specifier.startsWith(prefix)) workspaceExport(workspace, specifier);
       }
     }
   }
@@ -117,10 +110,17 @@ test('workspace entry points belong to their owning package', () => {
   for (const { name, directory, exports: entries = {} } of workspace.values()) {
     if (!Object.keys(entries).length) continue;
     const entry = entries['.'];
-    assert.equal(entry, './src/index.ts', name + ' root');
-    for (const [key, target] of Object.entries(entries)) {
-      const file = resolve(root, directory, target);
-      assert.ok(file.startsWith(resolve(root, directory) + sep) && existsSync(file), name + key);
+    if (entry !== undefined)
+      assert.equal(
+        entryTarget(entry, 'node') ?? entryTarget(entry, 'browser'),
+        './src/index.ts',
+        name + ' root',
+      );
+    for (const [key, entry] of Object.entries(entries)) {
+      for (const target of typeof entry === 'string' ? [entry] : Object.values(entry)) {
+        const file = resolve(root, directory, target);
+        assert.ok(file.startsWith(resolve(root, directory) + sep) && existsSync(file), name + key);
+      }
     }
   }
   for (const { directory } of features) {

@@ -3,5 +3,5 @@
   "compilerOptions": {
     "jsx": "react-jsx"
   },
-  "files": ["plugin.ts", "web.tsx"]
+  "files": ["src/plugin.ts", "src/web.tsx"]
 }

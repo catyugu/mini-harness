@@ -1,7 +1,7 @@
 import { modelMessages } from '@mini-harness/conversation/model-context';
 import { sessionEvent } from '@mini-harness/conversation';
-import { messageRecord } from '@mini-harness/conversation/transcript';
 import {
+  historicalMessage,
   toolRecords,
   conversationHistory,
   sendRun,
@@ -227,7 +227,7 @@ test(
       },
     });
     sessions.log(id).append(
-      messageRecord({
+      historicalMessage({
         runId: 'earlier-run',
         message: {
           role: 'assistant',
@@ -277,7 +277,7 @@ test(
     );
     assert.deepEqual(toolRecords(execution.history(id).timeline), []);
     const outsider = sessions.log(id).append(
-      messageRecord({
+      historicalMessage({
         runId: 'earlier-run',
         message: { role: 'assistant', timestamp: 2, stopReason: 'stop', content: [] },
       }),
@@ -683,7 +683,7 @@ test('Stop targets only the current Run and preserves a paused Inbox across rest
   const pluginEntered = gate();
   const pluginRelease = gate();
   t.after(pluginRelease.release);
-  const plugin = execution.runTask(ctx, id, async (_, { signal }) => {
+  const plugin = execution.runTask(id, async (_, { signal }) => {
     pluginEntered.release();
     await pluginRelease.promise;
     signal.throwIfAborted();
@@ -1288,7 +1288,7 @@ test('independent work releases the conversation lane without consuming or inter
   const ctx = app.runtime.ctx;
   const execution = ctx.harnessConversation;
   const { id } = await ctx.harnessSessions.create();
-  const independent = execution.runTask(ctx, id, async (_, { signal }) => {
+  const independent = execution.runTask(id, async (_, { signal }) => {
     entered.release();
     await release.promise;
     signal.throwIfAborted();

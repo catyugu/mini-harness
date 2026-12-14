@@ -1,6 +1,6 @@
 # Create a plugin
 
-This walkthrough activates a service provider and a route consumer in a disposable Web Profile. It uses the build-checked [greeting service](../examples/greeting-service/plugin.ts) and [greeting route](../examples/greeting-route/plugin.ts). For an independent npm project, use [Task notes](../examples/task-notes/README.md).
+This walkthrough activates a service provider and a route consumer in a disposable Web Profile. It uses the build-checked [greeting service](../examples/greeting-service/src/plugin.ts) and [greeting route](../examples/greeting-route/src/plugin.ts). For an independent npm project, use [Task notes](../examples/task-notes/README.md).
 
 ## Independent Host-only package
 
@@ -23,7 +23,7 @@ From a checkout, follow [development setup](../development.md), then run:
 pnpm run build
 ```
 
-The compiled entries are `dist/docs/examples/greeting-service/plugin.js` and `dist/docs/examples/greeting-route/plugin.js`. Keep the two example directories together: the source consumer imports the provider's service type. The output uses public `@catyugu/mini-harness/*` imports.
+The compiled entries are `dist/docs/examples/greeting-service/src/plugin.js` and `dist/docs/examples/greeting-route/src/plugin.js`. Keep the two example directories together: the source consumer imports the provider's service type. The output uses public `@catyugu/mini-harness/*` imports.
 
 ## 2. Declare the contract
 
@@ -46,11 +46,11 @@ node dist/bin/mini-harness.js docs-example --from-default-profile web --dump-con
 ```yaml
 - insert:
     - id: greeting-service
-      name: /absolute/path/to/mini-harness/dist/docs/examples/greeting-service/plugin.js
+      name: /absolute/path/to/mini-harness/dist/docs/examples/greeting-service/src/plugin.js
       config:
         prefix: Hello
     - id: greeting-route
-      name: /absolute/path/to/mini-harness/dist/docs/examples/greeting-route/plugin.js
+      name: /absolute/path/to/mini-harness/dist/docs/examples/greeting-route/src/plugin.js
 ```
 
 Start the Profile from the checkout.

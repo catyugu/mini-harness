@@ -186,6 +186,7 @@ export function browserBuild(profile: string, libraries: readonly string[] = [])
   // The installed app's browser conditions describe its intentionally shared libraries.
   for (const [key, target] of Object.entries(runtime.manifest.exports ?? {})) {
     if (typeof target !== 'object' || typeof target.browser !== 'string') continue;
+    if (/^\.\/[^/]+\/frontend\/browser(?:\/|$)/.test(key)) continue;
     const name = runtime.manifest.name + key.slice(1);
     publish(name, resolveBrowser(name, runtime.file));
   }
@@ -244,7 +245,7 @@ export function browserPublication(ctx: Context, build: ReturnType<typeof browse
   const { patches } = ctx.harnessLaunch;
   for (const { id, parentId, runtime, declaration } of ctx.harnessProfile.entries()) {
     try {
-      if (runtime === 'web') {
+      if (runtime === 'browser') {
         if (declaration.disabled || (parentId !== undefined && !ctx.harnessLoader.get(parentId)?.active))
           continue;
         const module = declaration.name!;
@@ -267,7 +268,7 @@ export function browserPublication(ctx: Context, build: ReturnType<typeof browse
           version: ctx.harnessProfile.configuration(declaration.id, target).version,
         };
       }
-      const contribution = ctx.bail('runtime/frontend', entry, 'web');
+      const contribution = ctx.bail('runtime/frontend', entry, 'browser');
       if (contribution) publish(id, contribution.module, contribution.parent);
     } catch (error) {
       errors.push([id, error instanceof Error ? error.message : String(error)]);

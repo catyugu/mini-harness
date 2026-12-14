@@ -63,7 +63,9 @@ test('external services and their declared consumers compose through Cordis serv
     (
       await patch([
         {
-          insert: [{ id: 'greeting-route', name: '../../plugins/greeting-route/plugin.js', disabled: false }],
+          insert: [
+            { id: 'greeting-route', name: '../../plugins/greeting-route/src/plugin.js', disabled: false },
+          ],
         },
       ])
     ).status,
@@ -76,7 +78,7 @@ test('external services and their declared consumers compose through Cordis serv
         { id: 'greeting-route', disabled: false },
         {
           insert: [
-            { id: 'greeting-service', name: '../../plugins/greeting-service/plugin.js', disabled: false },
+            { id: 'greeting-service', name: '../../plugins/greeting-service/src/plugin.js', disabled: false },
           ],
         },
       ])
@@ -192,7 +194,7 @@ export const apply = (ctx, config) => {
       ],
     },
     [sessionKey]: {
-      config: [{ id: 'scoped-tool', name: '../../plugins/scoped-tool/plugin.js', disabled: false }],
+      config: [{ id: 'scoped-tool', name: '../../plugins/scoped-tool/src/plugin.js', disabled: false }],
     },
   };
   const enabled = await request('/settings', 'PATCH', { patches: [scopeComposition(scopes)] });
@@ -767,8 +769,8 @@ export function apply(ctx) {
       description: 'A run-local tool',
       parameters: { type: 'object', properties: {} },
       async execute() { return { state: 'finished', content: [{ type: 'text', text: id }] }; }
-    }, ctx);
-    prompt.register({ id: 'run-marker', render: () => 'Run marker ' + id }, ctx);
+    }, ctx.fiber);
+    prompt.register({ id: 'run-marker', render: () => 'Run marker ' + id }, ctx.fiber);
   });
 }
 `,
@@ -877,7 +879,7 @@ test('scoped Pi collections override only explicit provider identities and retai
   const choice = { provider: id, id: connection.models[0]!.id };
   const pi = (entry: string, name: string) => ({
     id: entry,
-    name: '@catyugu/mini-harness/models/pi',
+    name: '@catyugu/mini-harness/provider-pi/host',
     config: {
       providers: {
         [id]: { ...connection, models: [{ ...connection.models[0]!, name }] },
@@ -910,7 +912,7 @@ test('scoped Pi collections override only explicit provider identities and retai
   );
   const admin = ctx.harnessProviderAdministration;
   const provider = expectPresent(
-    admin.providers().find((provider) => provider.id === id),
+    (await admin.directory()).providers.find((provider) => provider.id === id),
     id,
   );
   await admin.saveProvider({ id, version: provider.version, key: 'scoped-shared-key' });

@@ -1,9 +1,7 @@
 import { defineProjection } from '@mini-harness/sessions/projection';
 import type { SessionLogReader } from '@mini-harness/sessions/log-api';
-import { transcriptMessage } from '@mini-harness/conversation/transcript';
-import { toolRecord } from '@mini-harness/conversation/model-context';
+import { transcriptMessage, toolExecution, sessionEvent, type RunInfo } from '@mini-harness/conversation';
 import { recordIn, type SessionEntry } from '@mini-harness/sessions/log-api';
-import { sessionEvent, type RunInfo } from '@mini-harness/conversation';
 import type { NativeAssistantMessage, ToolCallPart } from '@mini-harness/llm';
 import type { QuestionBatch } from '../shared/endpoints.ts';
 import { callKey, toolName, readQuestions } from '../shared/schema.ts';
@@ -24,16 +22,12 @@ function isQuestionCall(part: NativeAssistantMessage['content'][number]): part i
   return part.type === 'toolCall' && part.name === toolName && !part.argumentsError;
 }
 
-export function questionRecord(entry: SessionEntry): ReturnType<typeof transcriptMessage> {
+export function questionRecord(entry: SessionEntry) {
   const input = transcriptMessage(entry);
-  if (input?.message.role === 'assistant')
-    return input.message.content.some(isQuestionCall) ? input : undefined;
-  if (input?.message.role === 'toolResult') return input.message.toolName === toolName ? input : undefined;
-
-  // Use the tool's execution state, independent of model-visible result transformations.
-  const journal = toolRecord(entry);
-  if (journal?.type === 'execution' && journal.result.toolName === toolName)
-    return { runId: journal.runId, message: journal.result };
+  if (input?.message.role === 'assistant' && input.message.content.some(isQuestionCall))
+    return { runId: input.runId, message: input.message };
+  const execution = toolExecution(entry);
+  if (execution?.fact.toolName === toolName) return execution;
 }
 
 interface ProjectedQuestion {
@@ -55,18 +49,18 @@ const questions = defineProjection({
     }
     const record = questionRecord(entry);
     if (!record) return;
-    const { message, runId } = record;
-    if (message.role === 'assistant') {
-      for (const part of message.content) {
+    const { runId } = record;
+    if ('message' in record && record.message) {
+      for (const part of record.message.content) {
         if (!isQuestionCall(part)) continue;
         const questions = readQuestions(part.arguments);
         if (!questions) continue;
         const call = { runId, callId: part.id, questions };
         batches.set(callKey(call), { batch: { ...call, state: 'closed' } });
       }
-    } else if (message.role === 'toolResult') {
-      const value = batches.get(callKey({ runId, callId: message.toolCallId }));
-      if (value) value.finished = message.state === 'finished';
+    } else if ('fact' in record && record.fact) {
+      const value = batches.get(callKey({ runId, callId: record.fact.toolCallId }));
+      if (value) value.finished = record.fact.state === 'finished';
     }
   },
   view: (batches) => batches,

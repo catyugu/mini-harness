@@ -4,11 +4,14 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts",
+    ".": {
+      "browser": "./src/index.ts",
+      "default": "./src/index.ts"
+    },
     "./locale/en.json": "./locale/en.json",
     "./locale/zh.json": "./locale/zh.json",
     "./host": "./src/agent.ts",
-    "./frontend/web": "./src/browser/configuration.tsx"
+    "./frontend/browser": "./src/browser/configuration.tsx"
   },
   "dependencies": {
     "@mini-harness/llm": "workspace:*",

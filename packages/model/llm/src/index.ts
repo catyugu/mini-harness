@@ -15,7 +15,6 @@ export {
   assistantFailed,
   toolResultStates,
   type ToolResultState,
-  type EventIdentity,
   type NativeToolMessage,
   type NativeMessage,
   type LlmRequest,
@@ -55,7 +54,6 @@ export {
 export {
   type ModelSelectionPolicy,
   type ModelPreference,
-  modelCandidates,
   thinkingPreference,
   resolveThinking,
   imageInputError,

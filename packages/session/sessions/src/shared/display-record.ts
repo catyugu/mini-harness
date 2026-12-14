@@ -30,7 +30,11 @@ export interface LiveRecord extends SessionDisplayRecord {
 
 /** Producer-facing live publication; the session owns the stream state and wire protocol. */
 export interface RecordPublisher {
-  set(record: Omit<LiveRecord, 'streams'>): void;
+  readonly owner: Readonly<RecordOwner>;
+  readonly live: readonly LiveRecord[];
+  set(record: Omit<LiveRecord, 'streams' | 'type' | 'plugin' | 'instanceId'>): void;
+  /** Settle an owned live ID, or omit the ID for a new durable display. */
+  present(display: RecordDisplay): void;
   append(id: string, channel: string, text: string): void;
   remove(id: string): void;
 }

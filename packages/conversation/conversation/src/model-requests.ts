@@ -1,10 +1,19 @@
+import type { Context } from '@mini-harness/cordis';
+import { scopeTarget } from '@mini-harness/scopes';
+import { recordOwner } from './events.ts';
 import { defineProjection } from '@mini-harness/sessions/projection';
 import { createHash } from 'node:crypto';
-import type { ModelAttemptMetrics, ModelRequestMetadata, ModelRequestSnapshot } from '@mini-harness/llm';
+import type {
+  ModelAttemptMetrics,
+  ModelRequestMetadata,
+  ModelRequestSnapshot,
+  NativeAssistantMessage,
+} from '@mini-harness/llm';
 import type { ToolSchema } from '@mini-harness/llm';
 import {
   recordIn,
   type SessionEntry,
+  type PluginRecord,
   type SessionLogPort,
   type SessionLogReader,
 } from '@mini-harness/sessions/log-api';
@@ -25,14 +34,50 @@ export function modelRecord(entry: SessionEntry | undefined) {
   return { ...data, id, seq, parentId };
 }
 
+type ModelObservation =
+  | { type: 'request'; entry: Pick<SessionEntry, 'id' | 'parentId'>; snapshot: ModelRequestSnapshot }
+  | { type: 'diagnostic'; code: 'invalid-tool-calls'; message: NativeAssistantMessage };
+
+declare module '@mini-harness/cordis' {
+  interface Events {
+    'runs/model-observed'(
+      sessionId: string,
+      observation: ModelObservation,
+    ): Pick<PluginRecord, 'data' | 'key'> | undefined;
+  }
+}
+
+/** Observers contribute execution records, never a writer or the live request. */
+export function observeModel(ctx: Context, log: SessionLogPort, observation: ModelObservation) {
+  const target = scopeTarget(ctx);
+  for (const { context, callback } of ctx.events.listeners('runs/model-observed', target)) {
+    let record: PluginRecord;
+    try {
+      const contribution = callback(log.sessionId, structuredClone(observation));
+      if (!contribution) continue;
+      const { key, data } = contribution;
+      if (key !== undefined && (typeof key !== 'string' || !key)) throw new Error('Invalid observation key');
+      const owner = recordOwner(context).instanceId;
+      record = {
+        type: 'plugin-record',
+        category: 'execution',
+        namespace: 'plugin:' + owner,
+        ...(key === undefined ? {} : { key }),
+        data: JSON.parse(JSON.stringify(data)),
+      };
+    } catch (error) {
+      context.logger.warn('Model observation failed: %s', String(error));
+      continue;
+    }
+    // Only a validated, owner-bound record reaches the writer; real log faults remain fatal.
+    log.append(record);
+  }
+}
+
 export function recordModelRequests(
+  ctx: Context,
   log: SessionLogPort,
   origin: RequestOrigin,
-  audit?: (
-    log: SessionLogPort,
-    entry: Pick<SessionEntry, 'id' | 'parentId'>,
-    snapshot: ModelRequestSnapshot,
-  ) => void,
 ): (snapshot: ModelRequestSnapshot) => (metrics: ModelAttemptMetrics) => void {
   if (origin.purpose === 'step' && (!Number.isSafeInteger(origin.step) || origin.step < 1))
     throw new Error('Invalid model step');
@@ -50,7 +95,7 @@ export function recordModelRequests(
       request: { ...metadata, ...(toolSchema ? { toolSchema } : {}) },
     };
     const entry = log.append({ type: 'plugin-record', namespace, category: 'execution', data }, leaf);
-    audit?.(log, entry, snapshot);
+    observeModel(ctx, log, { type: 'request', entry: { id: entry.id, parentId: entry.parentId }, snapshot });
     return (metrics) => {
       const data: ModelRecord = { type: 'model-attempt', requestId: entry.id, ...metrics };
       log.append({ type: 'plugin-record', namespace, category: 'execution', data });

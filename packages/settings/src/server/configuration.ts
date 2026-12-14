@@ -1,4 +1,5 @@
 import { DomainError } from '@mini-harness/platform/errors';
+import { contain, filterKeys } from '@mini-harness/cosmokit';
 import { assertData } from '@mini-harness/cordis-include/profile';
 import { configurationFields } from '@mini-harness/platform/config';
 import { entryAddress } from '@mini-harness/scopes';
@@ -36,7 +37,7 @@ function owner(ctx: Context, id: string, target: ConfigTarget) {
 
 const select = (value: unknown, fields: readonly string[]) => {
   const source = record(value);
-  return Object.fromEntries(Object.entries(source).filter(([key]) => fields.includes(key)));
+  return filterKeys(source, (key) => fields.includes(key));
 };
 
 export function readConfiguration(
@@ -84,20 +85,18 @@ export async function saveConfiguration(
   if (!editableFields.length) throw new DomainError('conflict', 'Configuration is read-only');
   if (config !== null) {
     assertData(config);
-    if (Object.keys(config).some((key) => !editableFields.includes(key)))
+    if (!contain(editableFields, Object.keys(config)))
       throw new DomainError('invalid_input', 'Configuration contains private or read-only fields');
   }
   const source = ctx.harnessProfile.configuration(sourceId, target);
   const current = isJsExpr(source.config) ? record(entry.fiber.effectiveConfig) : record(source.config);
-  const restoreRow = config === null && Object.keys(current).every((key) => editableFields.includes(key));
+  const restoreRow = config === null && contain(editableFields, Object.keys(current));
   await ctx.harnessProfile.editConfig(
     sourceId,
     (raw) => {
       if (isJsExpr(raw))
         throw new DomainError('conflict', 'Edit the configuration expression in its source file');
-      const next = Object.fromEntries(
-        Object.entries(record(raw)).filter(([key]) => !editableFields.includes(key)),
-      );
+      const next = filterKeys(record(raw), (key) => !editableFields.includes(key));
       const values =
         config === null
           ? select(ctx.harnessProfile.configuration(sourceId, target).inherited, editableFields)

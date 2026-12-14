@@ -1,7 +1,7 @@
 import type { Context } from '@mini-harness/cordis';
 import { clientConfig, SettingsFormModel, settingsNumberField } from '@mini-harness/ui-runtime';
 import { ConfigField, SettingsForm } from '@mini-harness/ui-primitives';
-import { ConfigSchema, turnLimit } from '../index.ts';
+import { ConfigSchema, turnLimit } from '../config.ts';
 import { en, zh } from './locale.ts';
 
 function registerConfiguration(ctx: Context) {

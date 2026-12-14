@@ -55,6 +55,7 @@ export const ResolvedModelOptionsSchema = Type.Object({
 export const ModelSummarySchema = Type.Object({
   ...ModelChoiceSchema.properties,
   name: Type.String(),
+  providerName: Type.Optional(Type.String()),
   configured: Type.Boolean(),
   thinkingLevels: Type.Array(ThinkingLevelSchema),
   input: Type.Array(Type.Union([Type.Literal('text'), Type.Literal('image')])),

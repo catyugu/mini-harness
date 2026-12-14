@@ -1,28 +1,15 @@
 import type { Plugin } from '@mini-harness/cordis';
-import type { StandardSchemaV1 } from '@standard-schema/spec';
+import { Type, type Static } from 'typebox';
+import { defineConfig } from '@mini-harness/platform/config';
 import { entryAddress } from '@mini-harness/scopes';
 import type { DeliveredInput } from '@mini-harness/input';
-import type { ModelChoice } from '@mini-harness/llm';
+import { ModelChoiceSchema } from '@mini-harness/llm';
 
-interface Config {
-  model: ModelChoice | null;
-}
-
-const Config: StandardSchemaV1<unknown, Config> = {
-  '~standard': {
-    version: 1,
-    vendor: 'mini-harness',
-    validate(value) {
-      const model = (value as Partial<Config>)?.model ?? null;
-      if (
-        model !== null &&
-        (typeof model.provider !== 'string' || !model.provider || typeof model.id !== 'string' || !model.id)
-      )
-        return { issues: [{ message: 'Invalid default model selection' }] };
-      return { value: { model } };
-    },
-  },
-};
+const schema = Type.Object({ model: Type.Union([ModelChoiceSchema, Type.Null()], { default: null }) });
+type Config = Static<typeof schema>;
+const Config = defineConfig(schema, ({ model }) =>
+  model && (!model.provider || !model.id) ? 'Invalid default model selection' : undefined,
+);
 
 export default {
   Config,

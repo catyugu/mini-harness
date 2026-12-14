@@ -4,15 +4,19 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts",
+    ".": {
+      "browser": "./src/index.ts",
+      "default": "./src/index.ts"
+    },
     "./locale/en.json": "./locale/en.json",
     "./locale/zh.json": "./locale/zh.json",
     "./ui-settings": "./src/server/routes.ts",
     "./locale": "./src/locale.ts",
     "./client": "./src/client.ts",
-    "./frontend/web": "./src/browser/settings-dialog.tsx"
+    "./frontend/browser": "./src/browser/settings-dialog.tsx"
   },
   "dependencies": {
+    "@mini-harness/cosmokit": "workspace:*",
     "@mini-harness/platform": "workspace:*",
     "@mini-harness/transport": "workspace:*",
     "@mini-harness/cordis-include": "workspace:*",

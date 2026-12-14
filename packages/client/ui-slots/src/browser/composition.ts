@@ -1,14 +1,14 @@
 import { createContext, createElement, useContext, useLayoutEffect, useMemo, useState } from 'react';
-import type { LocaleFace, PropsRenderSlots, PropsRenderFactorySlots, SessionAreaProps } from '../index.ts';
+import type { LocaleFace, PropsRenderSlots, PropsRenderFactorySlots, ScopeAreaProps } from '../index.ts';
 import type { SlotView } from './composition-types.ts';
 
-export const SessionScope = createContext<string | undefined>(undefined);
+export const RenderScope = createContext<string | undefined>(undefined);
 
-/** An explicit target establishes an independent area; omission inherits its surrounding session. */
-export function SessionProvider(props: SessionAreaProps) {
-  const inherited = useContext(SessionScope);
-  const session = Object.hasOwn(props, 'session') ? props.session : inherited;
-  return createElement(SessionScope, { value: session }, props.children);
+/** An explicit target establishes an independent area; omission inherits its surrounding scope. */
+export function ScopeProvider(props: ScopeAreaProps) {
+  const inherited = useContext(RenderScope);
+  const scopeId = Object.hasOwn(props, 'id') ? props.id : inherited;
+  return createElement(RenderScope, { value: scopeId }, props.children);
 }
 
 export const ViewScope = createContext<

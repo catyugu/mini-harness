@@ -1,5 +1,4 @@
-import { spawn } from 'node:child_process';
-import { realpath } from 'node:fs/promises';
+import type { ProcessPort } from '@mini-harness/process';
 import { DomainError } from '@mini-harness/platform/errors';
 import { relative } from 'node:path';
 import type { FileView } from '@mini-harness/file-access';
@@ -11,57 +10,64 @@ export class GitInspection {
   constructor(
     private readonly cwd: string,
     readonly files: FileView,
+    private readonly process: ProcessPort,
     private readonly signal?: AbortSignal,
   ) {}
   private async git(args: string[], limit: number) {
     const timeout = AbortSignal.timeout(10000);
     const signal = this.signal ? AbortSignal.any([this.signal, timeout]) : timeout;
-    const child = spawn(
-      'git',
-      ['--no-optional-locks', '--literal-pathspecs', '-c', 'core.fsmonitor=false', ...args],
+    const bounded = new AbortController();
+    const child = this.process.start(
       {
+        file: 'git',
+        args: ['--no-optional-locks', '--literal-pathspecs', '-c', 'core.fsmonitor=false', ...args],
         cwd: this.cwd,
-        signal,
-        windowsHide: true,
-        stdio: ['ignore', 'pipe', 'ignore'],
         env: { ...process.env, GIT_PAGER: 'cat', GIT_TERMINAL_PROMPT: '0' },
       },
+      AbortSignal.any([signal, bounded.signal]),
     );
-    let failure: Error | undefined;
-    child.on('error', (error) => {
-      failure = error;
-    });
-    const closed = new Promise<number | null>((done) => {
-      child.once('close', done);
-    });
+    child.stdin.end();
     const chunks: Buffer[] = [];
-    let length = 0;
+    let remaining = limit;
     let truncated = false;
-    for await (const chunk of child.stdout) {
-      const bytes: Buffer = chunk;
-      const remaining = limit - length;
-      const piece = bytes.subarray(0, remaining);
-      if (piece.length) {
+    const collect = async () => {
+      for await (const chunk of child.stdout) {
+        if (truncated) continue;
+        const bytes = Buffer.from(chunk);
+        const piece = bytes.subarray(0, remaining);
         chunks.push(piece);
-        length += piece.length;
+        remaining -= piece.length;
+        if (piece.length < bytes.length) {
+          truncated = true;
+          bounded.abort();
+        }
       }
-      if (piece.length < bytes.length && !truncated) {
-        truncated = true;
-        child.kill();
+    };
+    const discard = async () => {
+      for await (const _chunk of child.stderr) {
+        /* Drain without retaining stderr. */
       }
+    };
+    const pending = [child.finished, collect(), discard()] as const;
+    try {
+      const [{ code }] = await Promise.all(pending);
+      signal.throwIfAborted();
+      if (!truncated && code !== 0) throw new Error('Git command failed: ' + args[0]);
+      return { content: Buffer.concat(chunks).toString('utf8'), truncated };
+    } catch (error) {
+      bounded.abort();
+      await Promise.allSettled(pending);
+      throw error;
     }
-    const code = await closed;
-    signal.throwIfAborted();
-    if (failure || (!truncated && code !== 0))
-      throw new Error('Git command failed: ' + args[0], { cause: failure });
-    return { content: Buffer.concat(chunks).toString('utf8'), truncated };
   }
 
   private async repository() {
     try {
       const [workspaceRoot, repositoryRoot] = await Promise.all([
-        realpath(this.cwd),
-        this.git(['rev-parse', '--show-toplevel'], 8192).then(({ content }) => realpath(content.trim())),
+        this.files.resolvePath(this.cwd),
+        this.git(['rev-parse', '--show-toplevel'], 8192).then(({ content }) =>
+          this.files.resolvePath(content.trim()),
+        ),
       ]);
       if (relative(workspaceRoot, repositoryRoot)) return 'Open the repository root to inspect Git changes.';
     } catch (error) {
@@ -96,7 +102,7 @@ export class GitInspection {
   }
 
   async diff(path: string) {
-    await this.files.validatePath(path);
+    await this.files.resolvePath(path);
     const reason = await this.repository();
     if (reason) return { path, content: reason };
     try {

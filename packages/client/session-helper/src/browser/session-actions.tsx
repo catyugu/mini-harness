@@ -74,7 +74,7 @@ export function setup(ctx: Context) {
           locale: 'sessionHelper',
           inject: () => ({ report, run, available }),
         },
-        function MessageAction({ target, sessionId, leafId, signal, run, available, report, t }) {
+        function MessageAction({ target, scopeId: sessionId, leafId, signal, run, available, report, t }) {
           const [pending, setPending] = useState(false);
           if (!available(target)) return null;
           return (

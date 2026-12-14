@@ -1,14 +1,12 @@
-import { Type } from 'typebox';
-import { publicConfigSchema } from '@mini-harness/platform/config';
 import type { ModelFailure, ModelRequestLifecycle } from '@mini-harness/llm/request';
 import type { ModelRequestSnapshot, ModelBinding, NativeAssistantMessage } from '@mini-harness/llm';
 import type { ResolvedTool } from '@mini-harness/tools';
-import type { ToolExecution, ToolExecutor } from '@mini-harness/tools/execution';
+import type { ToolExecution, ToolScheduler } from '@mini-harness/tools/execution';
 
 export interface AgentTurn {
   binding: ModelBinding;
   request: ModelRequestSnapshot;
-  executeTools: ToolExecutor;
+  scheduleTools: ToolScheduler;
   tools: ReadonlyMap<string, ResolvedTool>;
   execution: Omit<ToolExecution, 'signal'>;
   /** Observe each request version and its attempts for this turn. */
@@ -52,9 +50,3 @@ declare module '@mini-harness/cordis' {
     harnessAgent: AgentPort;
   }
 }
-
-export const turnLimit = { minimum: 1, maximum: 1024, default: 128 };
-
-export const ConfigSchema = publicConfigSchema(
-  Type.Object({ maxTurns: Type.Integer(turnLimit) }, { additionalProperties: false }),
-);

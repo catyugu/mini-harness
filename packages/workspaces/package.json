@@ -4,13 +4,19 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts",
+    ".": {
+      "browser": "./src/index.ts",
+      "default": "./src/index.ts"
+    },
     "./locale/en.json": "./locale/en.json",
     "./locale/zh.json": "./locale/zh.json",
-    "./navigation": "./src/shared/navigation.ts",
+    "./navigation": {
+      "browser": "./src/shared/navigation.ts",
+      "default": "./src/shared/navigation.ts"
+    },
     "./host": "./src/server/workspaces.ts",
     "./web": "./src/server/web.ts",
-    "./frontend/web": "./src/browser/workspaces.ts",
+    "./frontend/browser": "./src/browser/workspaces.ts",
     "./client": "./src/browser/client.ts"
   },
   "dependencies": {

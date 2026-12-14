@@ -6,7 +6,7 @@ import type { Context, Plugin } from '@mini-harness/cordis';
 import { workspaceOriginal, workspacePreview } from './preview.ts';
 
 function setup(ctx: Context) {
-  contributeFrontend(ctx, 'web', '@catyugu/mini-harness/client-file-preview');
+  contributeFrontend(ctx, 'browser', '@catyugu/mini-harness/client-file-preview/frontend/browser');
   const { harnessRoutes: routes } = ctx;
   ctx.inject(['harnessPrompt'], (prompt) => {
     const workspaceLinks: PromptSection = {
@@ -32,7 +32,7 @@ function setup(ctx: Context) {
 }
 
 const plugin: Plugin.Object = {
-  inject: ['harnessRoutes', 'harnessWorkspaces', 'harnessProfileScopes', 'harnessFileAccess'],
+  inject: ['harnessRoutes', 'harnessWorkspaces'],
   apply: setup,
 };
 

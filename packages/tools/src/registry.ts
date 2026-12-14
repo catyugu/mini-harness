@@ -1,6 +1,6 @@
 import { ScopedLayers, scopeOf } from '@mini-harness/scopes';
 import { toolNamePattern } from '@mini-harness/llm';
-import { Service, type Context, type Plugin } from '@mini-harness/cordis';
+import { Service, type Context, type Fiber, type Plugin } from '@mini-harness/cordis';
 import {
   type ToolDefinition,
   type ResolvedTool,
@@ -15,23 +15,25 @@ function assertAccess(tool: ToolDefinition) {
 
 interface ToolRegistration {
   definition: ToolDefinition | ToolFactory;
-  owner: Context;
+  fiber: Fiber;
   signal: AbortSignal;
 }
 
 class ToolRegistry implements ToolPort {
   private readonly tools = new ScopedLayers<ToolRegistration>();
 
-  register(definition: ToolDefinition | ToolFactory, provider?: Context) {
+  register(definition: ToolDefinition | ToolFactory, fiber?: Fiber) {
     const target = Service.caller(this);
-    const owner = provider ?? target;
+    const callerSignal = Service.callerSignal(this);
+    callerSignal.throwIfAborted();
+    const owner = fiber ?? target.fiber;
     const scope = scopeOf(target);
     const { name } = definition;
     if ('execute' in definition) assertAccess(definition);
     if (!toolNamePattern.test(name)) throw new Error('Invalid tool name: ' + name);
     const lifetime = new AbortController();
-    const signal = AbortSignal.any([lifetime.signal, owner.fiber.signal, target.fiber.signal]);
-    const entry = { definition, owner, signal };
+    const signal = AbortSignal.any([lifetime.signal, owner.signal, callerSignal]);
+    const entry = { definition, fiber: owner, signal };
     const install = () => {
       const remove = this.tools.add(scope, name, entry);
       return () => {
@@ -39,7 +41,7 @@ class ToolRegistry implements ToolPort {
         lifetime.abort(new DOMException('Tool is no longer available: ' + name, 'AbortError'));
       };
     };
-    return target.effect(() => (target.fiber === owner.fiber ? install() : owner.effect(install)));
+    return target.effect(() => (target.fiber === owner ? install() : owner.effect(install)));
   }
 
   private selected(name: string, { scope, resourceId }: ToolSelection, caller: Context) {
@@ -68,7 +70,7 @@ class ToolRegistry implements ToolPort {
     for (const name of names) {
       const selected = this.selected(name, selection, caller);
       if (!selected) continue;
-      const { definition, owner, signal } = selected;
+      const { definition, fiber, signal } = selected;
       const tool = 'resolve' in definition ? definition.resolve(selection.resourceId!, caller) : definition;
       if ('resolve' in definition) assertAccess(tool);
       if (tool.name !== name) throw new Error('Tool binding changed its registered name: ' + name);
@@ -78,12 +80,12 @@ class ToolRegistry implements ToolPort {
       if (allowed()) {
         available.push({
           ...tool,
-          binding: {
-            provider: owner,
+          binding: Object.freeze({
+            fiber,
             signal,
             available: () => this.selected(name, selection, caller) === selected,
             allowed,
-          },
+          }),
         });
       }
     }

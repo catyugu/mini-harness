@@ -1,4 +1,4 @@
-import type { Context } from '@mini-harness/cordis';
+import type { Fiber } from '@mini-harness/cordis';
 import type { TaskPool } from './pool.ts';
 export { TaskPool } from './pool.ts';
 
@@ -14,8 +14,8 @@ export interface TaskOptions {
   id?: string;
   /** Opaque resource lifetime key. */
   owner: string;
-  /** The fiber whose code/resources execute the work, defaulting to the submitting caller. */
-  provider?: Context;
+  /** Explicit delegation to another Fiber; ordinary submissions use the caller activation. */
+  fiber?: Fiber;
   signal?: AbortSignal;
   /** Capacity is held during execution and released at a whole-task wait point. */
   pool?: TaskPool;
@@ -54,7 +54,7 @@ export interface TaskContext {
   readonly id: string;
   readonly signal: AbortSignal;
   /** Run under a Fiber whose disposal cancels the task and drains this work. */
-  runIn<T>(context: Context, work: () => Promise<T>): Promise<T>;
+  runIn<T>(fiber: Fiber, work: () => Promise<T>): Promise<T>;
   /** Wait at a whole-task boundary, releasing pool capacity. */
   waitFor(id: string, signal?: AbortSignal): Promise<TaskSnapshot>;
 }

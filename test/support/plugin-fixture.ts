@@ -11,10 +11,10 @@ export function writePlugin(directory: string, id: string, source: string) {
 export function writeClientFixture(folder: string, source: string) {
   const directory = join(folder, 'browser');
   mkdirSync(directory, { recursive: true });
-  writeFileSync(join(directory, 'web.js'), source);
+  writeFileSync(join(directory, 'browser.js'), source);
 }
 
-/** Install a local browser fixture as an ordinary package with a separate Web Frontend export. */
+/** Install a local browser fixture as an ordinary package with a separate Browser Frontend export. */
 export function installClientFixture(
   paths: { home: string; plugins: string },
   name: string,
@@ -25,7 +25,10 @@ export function installClientFixture(
   const folder = join(paths.plugins, name);
   const manifest = join(folder, outDir, 'manifest.json');
   if (!existsSync(manifest)) {
-    writeFileSync(manifest, JSON.stringify({ 'web.js': { file: 'web.js', isEntry: true, css: styles } }));
+    writeFileSync(
+      manifest,
+      JSON.stringify({ 'browser.js': { file: 'browser.js', isEntry: true, css: styles } }),
+    );
   }
   writeFileSync(
     join(folder, 'package.json'),
@@ -34,7 +37,7 @@ export function installClientFixture(
       type: 'module',
       exports: {
         ...(existsSync(join(folder, host)) ? { '.': './' + host } : {}),
-        './frontend/web': './' + outDir + '/web.js',
+        './frontend/browser': { browser: './' + outDir + '/browser.js' },
       },
     }),
   );

@@ -38,19 +38,19 @@ test(
     } as const;
     const strategy = app.ctx.plugin({
       provide: ['harnessRunExecution'],
+      inject: ['harnessConversation'],
       apply(ctx) {
         ctx.provide('harnessRunExecution', {
-          provider: ctx,
-          async execute(scope, id, input) {
+          async execute(_scope, id, input) {
             await input.advance();
-            const records = expectPresent(scope.get('harnessTaskRecords'), 'Run record publisher');
+            const records = ctx.harnessConversation.records(id);
             capture({ input, records });
             try {
               await input.task.waitFor(child.id);
               assert.fail('Waiting succeeded after the strategy was unloaded');
             } finally {
               sessions
-                .records(id, { pluginId: 'fixture', instanceId: 'fixture' })
+                .records(id, records.owner)
                 .append({ saved: true }, { id: 'live', kind: 'note', title: 'Saved' });
               input.assistant({ ...answer, content: [...answer.content] });
             }
@@ -75,10 +75,7 @@ test(
     const content = { text: 'Published' };
     const cursor = execution.snapshot(id).sequence;
     records.set({
-      type: 'record',
       id: 'live',
-      plugin: 'fixture',
-      instanceId: 'fixture',
       kind: 'note',
       title: 'Live',
       content,
@@ -116,14 +113,16 @@ test(
     assert.throws(() => input.assistant({ ...answer, content: [] }), /strategy has finished/);
     assert.throws(
       () =>
-        input.toolResult({
-          role: 'toolResult',
-          toolCallId: 'late',
-          toolName: 'fixture',
-          timestamp: 2,
-          state: 'cancelled',
-          content: [],
-        }),
+        input.bindToolExecution('late', undefined)(
+          {
+            toolCallId: 'late',
+            toolName: 'fixture',
+            timestamp: 2,
+            state: 'cancelled',
+            content: [],
+          },
+          input.task.signal,
+        ),
       /strategy has finished/,
     );
     assert.throws(() => input.emit({ type: 'delta', text: 'Late output' }), /strategy has finished/);
@@ -131,13 +130,10 @@ test(
     assert.equal(execution.snapshot(id).summary.task, undefined);
     assert.deepEqual(execution.snapshot(id).records, []);
     assert.equal(execution.snapshot(id).partial, '');
-    const successor = execution.runTask(app.ctx, id, async (scope) => {
-      const publisher = expectPresent(scope.get('harnessTaskRecords'), 'Task record publisher');
+    const successor = execution.runTask(id, async () => {
+      const publisher = execution.records(id);
       publisher.set({
-        type: 'record',
         id: 'live',
-        plugin: 'fixture',
-        instanceId: 'fixture',
         kind: 'note',
         title: 'Successor',
         content: { text: 'New task' },

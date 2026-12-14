@@ -21,7 +21,7 @@ export function registerPermissionsView(ctx: Context) {
         }),
         locale: 'permissions',
       },
-      function ToolAccess({ signal, sessionId, usePermissions, useDraft, select, t }) {
+      function ToolAccess({ signal, scopeId: sessionId, usePermissions, useDraft, select, t }) {
         const stored = usePermissions((value) => value.data);
         const draft = useDraft((value) => value);
         const current = sessionId === undefined ? draft : stored;

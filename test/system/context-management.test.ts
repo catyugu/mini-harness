@@ -1,11 +1,6 @@
 import { prepareInput } from '@mini-harness/input/prepare';
-import { messageRecord, transcriptMessage } from '@mini-harness/conversation/transcript';
-import {
-  contextSplice,
-  modelContext,
-  modelMessages,
-  storedMessage,
-} from '@mini-harness/conversation/model-context';
+import { deliveredMessage, transcriptMessage } from '@mini-harness/conversation';
+import { contextSplice, modelContext, modelMessages } from '@mini-harness/conversation/model-context';
 import { modelAuditEntries, requestSnapshot } from '@mini-harness/model-audit';
 import { modelRecord } from '@mini-harness/conversation/model-requests';
 import assert from 'node:assert/strict';
@@ -19,7 +14,7 @@ import {
   writeProviderConfiguration,
 } from '../support/mock-provider.ts';
 import { fixture } from '../support/api-fixture.ts';
-import { conversationHistory, sendRun } from '../support/runs.ts';
+import { historicalMessage, conversationHistory, sendRun } from '../support/runs.ts';
 import { createMiniHarnessServer } from '../support/profile.ts';
 import { isViewMessage } from '@mini-harness/conversation/message';
 import type { SessionLogPort } from '@mini-harness/sessions/log-api';
@@ -280,7 +275,7 @@ test('context overflow repairs the current request and leaves raw tool results r
           return {
             state: 'finished',
             content: [{ type: 'text', text: payload }],
-            displayDetails: { stdoutOverflow: 'display metadata marker' },
+            details: { stdoutOverflow: 'display metadata marker' },
           };
         },
       }),
@@ -293,12 +288,12 @@ test('context overflow repairs the current request and leaves raw tool results r
   assert.equal(overflowed, true);
   const log = ctx.harnessSessions.log(session.id);
   const latest = log.branch().find((entry) => {
-    const message = storedMessage(log, entry)?.message;
+    const message = deliveredMessage(log, entry)?.message;
     return message?.role === 'toolResult' && message.toolCallId === 'second-probe';
   });
   assert.ok(latest);
   entryId = latest.id;
-  assert.deepEqual(storedMessage(log, log.entry(entryId))?.message.content, [
+  assert.deepEqual(deliveredMessage(log, log.entry(entryId))?.message.content, [
     { type: 'text', text: payload },
   ]);
   for (const entry of modelAuditEntries(log).filter(({ type }) => type === 'model-request'))
@@ -590,7 +585,7 @@ test('manual compaction preserves message identities and reports usage without m
   ]);
   app.runtime.ctx.harnessSessions.storeAttachments(session.id, files);
   log.append(
-    messageRecord({
+    historicalMessage({
       runId: 'historical-run',
       message: { role: 'user', content: [image], timestamp: 1 },
       presentation: original,

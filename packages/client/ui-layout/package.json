@@ -4,12 +4,16 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts",
-    "./frontend/web": "./src/browser/shell.tsx",
+    ".": {
+      "types": "./src/index.ts",
+      "browser": "./src/index.ts"
+    },
+    "./frontend/browser": "./src/browser/shell.tsx",
     "./locale/en.json": "./locale/en.json",
     "./locale/zh.json": "./locale/zh.json"
   },
   "dependencies": {
+    "@mini-harness/cosmokit": "workspace:*",
     "react": "19.3.1",
     "@mini-harness/ui-primitives": "workspace:*",
     "@mini-harness/ui-runtime": "workspace:*",

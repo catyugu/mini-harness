@@ -489,12 +489,11 @@ function assertVisible(
 }
 
 function profileStore(ctx: Context, config: IncludeConfig) {
-  const { file, patches, runtime, defaultRuntime, validate } = config;
+  const { file, patches, runtime, defaultRuntime } = config;
   const initial = readLayers(file, patches);
   let accepted = compose([...initial.bundles, initial.user, ...initial.higher], (...args) =>
     ctx.logger.warn(...args),
   ).settings;
-  validate?.(accepted);
   let closing = false;
 
   function assertWritable() {
@@ -526,9 +525,13 @@ function profileStore(ctx: Context, config: IncludeConfig) {
         if (String(user.document) === before) return;
         const candidate = compose(all, warn).settings;
         if (masked) assertVisible(previous, compose(lower, warn).settings, candidate);
-        validate?.(candidate);
+        const validate = () =>
+          ctx.emit('profile/validate', profileEntries(structuredClone(candidate.plugins), defaultRuntime));
+        validate();
         await composition.children(ctx, loaderEntries(candidate.plugins, config), () => {
           checkRequiredEntries(ctx, candidate, config);
+          // The candidate can activate a new runtime validator.
+          validate();
           signal?.throwIfAborted();
           writeAtomic(user.file, String(user.document));
           accepted = candidate;
@@ -664,7 +667,6 @@ interface IncludeConfig {
   patches: readonly string[];
   runtime?: string;
   defaultRuntime?: string;
-  validate?(settings: ProfileConfiguration): void;
 }
 
 export default {
@@ -680,6 +682,7 @@ export default {
         const errors = await composition.children(ctx, loaderEntries(settings.plugins, config));
         for (const [id, error] of errors) ctx.logger.error('Plugin %s: %s', id, error);
         checkRequiredEntries(ctx, settings, config);
+        ctx.emit('profile/validate', profileEntries(settings.plugins, config.defaultRuntime));
       }),
     );
   },

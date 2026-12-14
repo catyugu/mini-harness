@@ -14,6 +14,11 @@
       "title": "终端界面",
       "description": "在浏览器中查看持久终端并与其交互。",
       "icon": "terminal"
+    },
+    "@catyugu/mini-harness/terminal/approval-policy": {
+      "title": "终端审批策略",
+      "description": "判断危险命令及交互式终端开启是否需要审批。",
+      "icon": "terminal"
     }
   }
 }

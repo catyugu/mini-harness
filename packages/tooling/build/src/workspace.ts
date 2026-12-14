@@ -2,9 +2,11 @@ import { globSync, readFileSync } from 'node:fs';
 import { posix } from 'node:path';
 import { parse } from 'yaml';
 
+export type WorkspaceEntry = string | Partial<Record<'types' | 'browser' | 'node' | 'default', string>>;
+
 export interface WorkspaceManifest {
   name: string;
-  exports?: Record<string, string>;
+  exports?: Record<string, WorkspaceEntry>;
   dependencies?: Record<string, string>;
 }
 
@@ -34,20 +36,21 @@ export function workspacePackages(cwd = '.') {
   return workspace;
 }
 
+export function entryTarget(entry: WorkspaceEntry, environment: 'node' | 'browser') {
+  if (typeof entry === 'string') return entry;
+  return Object.entries(entry).find(
+    ([condition]) => condition === environment || condition === 'default',
+  )?.[1];
+}
+
 export function workspaceExport(workspace: ReturnType<typeof workspacePackages>, specifier: string) {
   const parts = specifier.split('/');
   const packageLength = specifier.startsWith('@') ? 2 : 1;
   const owner = parts.slice(0, packageLength).join('/');
-  const manifest = workspace.get(owner);
   const subpath = parts.slice(packageLength);
   const key = subpath.length ? './' + subpath.join('/') : '.';
-  const target = manifest?.exports?.[key];
-  if (!manifest || !target) throw new Error('Missing workspace export: ' + specifier);
-  return {
-    owner,
-    key,
-    target: posix.join(manifest.directory, target),
-  };
+  if (!workspace.get(owner)?.exports?.[key]) throw new Error('Missing workspace export: ' + specifier);
+  return { owner, key };
 }
 
 export function installedAddress(name: string, key: string) {

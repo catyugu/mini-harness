@@ -81,6 +81,8 @@ declare module '@mini-harness/cordis' {
     harnessProfile: ProfileConfigurationStore;
   }
   interface Events {
+    /** Synchronous, side-effect-free validation of candidate declarations. Throw to reject. */
+    'profile/validate'(entries: ReturnType<typeof profileEntries>): void;
     'profile/committed'(): void;
   }
 }

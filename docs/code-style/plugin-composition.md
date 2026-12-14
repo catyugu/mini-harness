@@ -26,12 +26,12 @@ These rules apply to built-in and installed plugins on both server and browser. 
 
 Capabilities have an explicit owner; these roles do not imply additional packages:
 
-| Role                   | Existing owners                                                                  | Extension contract                                                |
-| ---------------------- | -------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| Core services          | Sessions, Tasks, Conversation                                                    | Identity, durable facts, admission and lifecycle                  |
-| Replaceable capability | LLM, Session persistence, Tools/Tool Executor, Run Strategy, file/process access | Injected service provided by an independent Loader entry          |
-| Composition point      | Agent Prompt/instructions/skills, Slots, plugin records                          | Owner registration with identity, ordering and withdrawal         |
-| Independent feature    | Approval, Context Management, Subagents, Tool Policy                             | Private resource state and operations; shared lifetime mechanisms |
+| Role                   | Existing owners                                                                   | Extension contract                                                |
+| ---------------------- | --------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| Core services          | Sessions, Tasks, Conversation                                                     | Identity, durable facts, admission and lifecycle                  |
+| Replaceable capability | LLM, Session persistence, Tools/Tool Scheduler, Run Strategy, file/process access | Injected service provided by an independent Loader entry          |
+| Composition point      | Agent Prompt/instructions/skills, Slots, plugin records                           | Owner registration with identity, ordering and withdrawal         |
+| Independent feature    | Approval, Context Management, Subagents, Tool Policy                              | Private resource state and operations; shared lifetime mechanisms |
 
 A service needs either domain ownership or a real replacement/composition boundary. Remove a service whose only purpose is forwarding to another owner. Remote endpoints belong to those same capabilities, not to the page that happens to display them.
 

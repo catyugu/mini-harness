@@ -1,6 +1,7 @@
 import { scopeComposition } from '../support/profile.ts';
 import { modelRecord } from '@mini-harness/conversation/model-requests';
-import { modelContext, modelMessages, toolRecord } from '@mini-harness/conversation/model-context';
+import { modelContext, modelMessages } from '@mini-harness/conversation/model-context';
+import { deliveredToolResult, toolExecution } from '@mini-harness/conversation';
 import { modelAuditEntries, requestSnapshot } from '@mini-harness/model-audit';
 import { conversationHistory, sendRun, seedInbox, toolRecords, readEventsUntil } from '../support/runs.ts';
 import { isViewMessage } from '@mini-harness/conversation/message';
@@ -233,7 +234,7 @@ export const apply = (ctx) => {
     ctx.on("runs/project-messages", (messages, { turn }) => turn === 1 ? [
       ...messages, { role: 'user', content: [{ type: 'text', text: 'Temporary context' }], timestamp: Date.now() }
     ] : undefined);
-    ctx.on("runs/model-retry", ({ error, attempt }) => error === 'transient transport failure' && attempt === 1 ? 0 : undefined);
+    ctx.on("models/retry", ({ error, attempt }) => error === 'transient transport failure' && attempt === 1 ? 0 : undefined);
     ctx.harnessTools.register({ name: 'check', access: 'always', description: 'Check mode', parameters: { type: 'object' },
       async execute({ mode }) {
         if (mode !== 'allowed') throw new Error('denied input');
@@ -242,7 +243,7 @@ export const apply = (ctx) => {
     });
     ctx.on("runs/tool-result", (content, { tool }) => tool === 'check'
       ? [{ type: 'text', text: content[0].text + ' transformed' }] : undefined);
-    ctx.on("conversation/tool-projection", ({ content, tool }) =>
+    ctx.on("tool-presentation/content", ({ content, tool }) =>
       tool === 'check' && content[0]?.text === 'Value transformed'
         ? [{ type: 'text', text: 'Display value' }] : undefined);
   };
@@ -299,16 +300,14 @@ export const apply = (ctx) => {
     ],
   );
   assert.equal(mock.requests.length, 0);
-  const execution = sessionLog
-    .entries()
-    .map(toolRecord)
-    .find((entry) => entry?.type === 'execution');
-  const accepted = sessionLog
-    .entries()
-    .map(toolRecord)
-    .find((entry) => entry?.type === 'accepted');
+  const accepted = sessionLog.entries().find((entry) => {
+    const delivery = deliveredToolResult(sessionLog, entry);
+    return delivery && delivery.executionId !== entry.id;
+  });
+  const delivery = deliveredToolResult(sessionLog, accepted);
+  const execution = delivery && sessionLog.entry(delivery.executionId);
   assert.ok(execution && accepted);
-  assert.equal(accepted.executionId, execution.id);
+  assert.equal(delivery?.executionId, execution.id);
   assert.ok(JSON.stringify(accepted).length < JSON.stringify(execution).length);
   const projectionEvents: StreamEvent[] = [];
   const baseline = app.runtime.ctx.harnessConversation.snapshot(session.id);
@@ -363,7 +362,7 @@ test('foreground tool records preserve replay and detail boundaries when present
           return {
             state: 'finished',
             content: [{ type: 'text', text: 'Result' }],
-            displayDetails: { count: 1 },
+            details: { count: 1 },
           };
         },
       }),
@@ -382,7 +381,7 @@ test('foreground tool records preserve replay and detail boundaries when present
     assert.match(JSON.stringify(active.records[0]), /Progress/);
     await app.runtime.configuration.update([{ id: 'tool-presentation', disabled: true }]);
     t.after(
-      ctx.on('conversation/tool-projection', ({ content }) => {
+      ctx.on('tool-presentation/content', ({ content }) => {
         Reflect.set(content, 'length', 0);
         throw new Error('Broken presentation hook');
       }),
@@ -391,7 +390,9 @@ test('foreground tool records preserve replay and detail boundaries when present
     assert.equal(await work, 'Done');
     const { status, body: saved } = await request('/sessions/' + id + '/history');
     assert.equal(status, 200);
-    const [result] = toolRecords(saved.timeline);
+    assert.deepEqual(toolRecords(saved.timeline), []);
+    await app.runtime.configuration.update([{ id: 'tool-presentation', disabled: false }]);
+    const [result] = toolRecords(ctx.harnessConversation.history(id).timeline);
     assert.ok(result);
     assert.equal(result.id, active.records[0]?.id);
     assert.deepEqual(result.content.arguments, { query: 'example' });
@@ -399,7 +400,7 @@ test('foreground tool records preserve replay and detail boundaries when present
     assert.deepEqual(result.content.content, [{ type: 'text', text: 'Result' }]);
     assert.deepEqual(
       events.flatMap((event) => (event.type === 'branch' ? toolRecords(event.entries) : [])),
-      [result],
+      [],
     );
     assert.deepEqual(saved.records, []);
     assert.doesNotMatch(JSON.stringify(events), /Progress after unload/);
@@ -448,21 +449,19 @@ export const apply = (ctx) => {
   );
   const log = app.runtime.ctx.harnessSessions.log(session.id);
   assert.equal(mock.requests.length, 1);
-  assert.equal(log.entries().filter((entry) => toolRecord(entry)?.type === 'execution').length, 1);
-  assert.match(
-    JSON.stringify(
-      log
-        .entries()
-        .map(toolRecord)
-        .find((entry) => entry?.type === 'execution'),
-    ),
-    /private value/,
-  );
+  assert.equal(log.entries().filter((entry) => toolExecution(entry) !== undefined).length, 1);
+  assert.match(JSON.stringify(log.entries().map(toolExecution).find(Boolean)), /private value/);
   assert.doesNotMatch(
     JSON.stringify({ events, projection: conversationHistory(app.runtime.ctx, session.id) }),
     /private (value|progress)/,
   );
-  assert.match(JSON.stringify(modelMessages(log).at(-1)), /transformation failed/);
+  assert.match(
+    JSON.stringify([
+      modelMessages(log).at(-1),
+      toolRecords(conversationHistory(app.runtime.ctx, session.id).timeline).map(({ content }) => content),
+    ]),
+    /"role":"toolResult".*transformation failed.*"state":"pending".*transformation failed/,
+  );
 });
 
 test('an invalid transformed request fails before the provider is invoked', async (t) => {
@@ -620,10 +619,10 @@ export function apply(ctx) {
   assert.equal(app.runtime.ctx.get('harnessProviderAdministration'), undefined);
   const models = await request('/models');
   assert.equal(models.status, 200);
-  assert.equal(models.body.canManageProviders, false);
-  assert.deepEqual(models.body.protocols, []);
-  assert.deepEqual((await request('/providers')).body, []);
-  assert.equal((await request('/providers', 'PUT', { id: 'missing' })).status, 503);
+  assert.equal(Object.hasOwn(models.body, 'providers'), false);
+  assert.equal(Object.hasOwn(models.body, 'protocols'), false);
+  assert.equal((await request('/providers')).status, 404);
+  assert.equal((await request('/providers', 'PUT', { id: 'missing' })).status, 404);
   assert.ok(models.body.models.some((model: { provider: string }) => model.provider === 'local-fixture'));
   const session = await app.runtime.ctx.harnessSessions.create({ workspaceId: null });
   assert.equal(

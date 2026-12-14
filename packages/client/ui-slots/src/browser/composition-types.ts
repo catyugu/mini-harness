@@ -39,9 +39,9 @@ type StoreArgs<S> = [S] extends [never]
     : [];
 export type InjectArgs<S, Scope extends SlotScope> = Scope extends 'root'
   ? StoreArgs<S>
-  : Scope extends 'session'
-    ? [sessionId: string, ...StoreArgs<S>]
-    : [sessionId: string | undefined, ...StoreArgs<S>];
+  : Scope extends 'resource'
+    ? [scopeId: string, ...StoreArgs<S>]
+    : [scopeId: string | undefined, ...StoreArgs<S>];
 
 export interface SlotView<P extends object = SlotViewProps, M = never> {
   id: number;

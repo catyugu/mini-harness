@@ -1,94 +1,94 @@
 import { freezeJson } from '@mini-harness/platform/json';
 import { transcriptSelection } from './model-context.ts';
-import { storedMessage, toolCall } from './tool-journal.ts';
+import { deliveredToolResult, toolExecution } from './tool-journal.ts';
 import { displayMessage } from './message-view.ts';
-import { runTermination } from './shared/stream.ts';
+import { runTermination, mergeTimeline } from './shared/stream.ts';
 import type { HistoryEntry } from './shared/message.ts';
-import { transcriptMessage } from './transcript.ts';
+import { toolCall, transcriptMessage } from './transcript.ts';
 import { eventDelivery } from './session-events.ts';
 import { defineProjection, displayRecords } from '@mini-harness/sessions/projection';
-import { projectToolResult, type ToolContentProjection } from './tool-projection.ts';
+import type { ToolPresentationActivity } from './execution-events.ts';
+import type { SessionDisplayRecord } from '@mini-harness/sessions/display-record';
+
+type ProjectTool = (
+  source: { sessionId: string; runId: string },
+  activity: Extract<ToolPresentationActivity, { type: 'history' }>,
+) => SessionDisplayRecord | undefined | void;
 import type { SessionEntry, SessionLogReader } from '@mini-harness/sessions/log-api';
 import type { RunHistoryEntry } from './shared/stream.ts';
 
 import type { RunHistory } from './run-records.ts';
 
-interface TimelineState {
-  rows: { seq: number; entries: HistoryEntry[] }[];
-}
+type TimelineRow = { seq: number; entries: HistoryEntry[] };
 
-export function createTimelineProjection(content?: (sessionId: string) => ToolContentProjection) {
-  const read = defineProjection<
-    TimelineState,
-    { state: TimelineState; ancestry: ReadonlySet<string | null> }
-  >({
-    source: 'branch',
-    initial: () => ({ rows: [] }),
-    apply(state, entry, log) {
-      const entries = projectEntry(log, entry, content?.(log.sessionId));
-      freezeJson(entries);
-      state.rows.push({ seq: entry.seq, entries });
+export function createTimelineProjection(projectTool?: ProjectTool) {
+  const read = defineProjection<TimelineRow[], { rows: TimelineRow[]; ancestry: ReadonlySet<string | null> }>(
+    {
+      source: 'branch',
+      initial: () => [],
+      apply(rows, entry, log) {
+        const entries = projectEntry(log, entry, projectTool);
+        freezeJson(entries);
+        rows.push({ seq: entry.seq, entries });
+      },
+      view: (rows, _log, _leaf, ancestry) => ({ rows, ancestry }),
     },
-    view: (state, _log, _leaf, ancestry) => ({ state, ancestry }),
-  });
+  );
   return {
     entry(log: SessionLogReader, entry: SessionEntry) {
-      const { state } = read(log, entry.id);
+      const { rows } = read(log, entry.id);
       const selection = transcriptSelection(log, entry.id);
       return {
-        entries: state.rows.at(-1)!.entries,
+        entries: rows.at(-1)!.entries,
         ...(selection ? { selection } : {}),
       };
     },
     history(log: SessionLogReader, runs?: RunHistory, leafId = log.leafId) {
-      const { state, ancestry } = read(log, leafId);
+      const { rows, ancestry } = read(log, leafId);
       const selection = transcriptSelection(log, leafId);
       const settlements = runs?.settlements({ leafId, contains: (id) => ancestry.has(id) }) ?? [];
-      const timeline: RunHistoryEntry[] = [];
+      const timeline = new Map<string, RunHistoryEntry>();
       let index = 0;
       function advance(before: number) {
         for (let settlement; (settlement = settlements[index]) && settlement.seq < before; index++) {
           const termination = runTermination(settlement.data);
-          if (termination) timeline.push(termination);
+          if (termination) mergeTimeline(timeline, [termination]);
         }
       }
-      for (const row of state.rows) {
+      for (const row of rows) {
         advance(row.seq);
-        timeline.push(...row.entries);
+        mergeTimeline(timeline, row.entries);
       }
       advance(Infinity);
-      return { timeline, leafId, ...(selection ? { selection } : {}) };
+      return { timeline: [...timeline.values()], leafId, ...(selection ? { selection } : {}) };
     },
   };
 }
 
 /** Project the same committed entry for history and incremental replay. */
-function projectEntry(
-  log: SessionLogReader,
-  entry: SessionEntry,
-  projectContent: ToolContentProjection | undefined,
-) {
+function projectEntry(log: SessionLogReader, entry: SessionEntry, projectTool: ProjectTool | undefined) {
   const data = transcriptMessage(entry);
-  const stored = data ?? storedMessage(log, entry);
-  const displayRunId = stored?.runId ?? entry.displayGroup;
+  const delivered = deliveredToolResult(log, entry);
+  const tool = delivered ?? toolExecution(entry);
+  const displayRunId = (tool ?? data)?.runId ?? entry.displayGroup;
   const entries: HistoryEntry[] = displayRecords(entry).map((record) =>
     displayRunId === undefined ? record : { ...record, runId: displayRunId },
   );
   const delivery = eventDelivery(entry);
   if (delivery) entries.push({ type: 'continuation', id: entry.id, runId: delivery.runId });
-  if (stored) {
-    const { message, runId } = stored;
-    if (message.role !== 'toolResult') entries.push(displayMessage(entry, message, runId));
-    else
-      entries.push({
-        ...projectToolResult(
-          runId,
-          message,
-          toolCall(log, runId, message.toolCallId, entry.id)?.arguments,
-          projectContent,
-        ),
-        runId,
-      });
+  if (data) entries.push(displayMessage(entry, data.message, data.runId));
+  if (tool) {
+    const { fact, runId } = tool;
+    const record = projectTool?.(
+      { sessionId: log.sessionId, runId },
+      {
+        type: 'history',
+        fact,
+        ...(delivered ? { message: delivered.message } : {}),
+        arguments: toolCall(log, runId, fact.toolCallId, entry.id)?.call.arguments,
+      },
+    );
+    if (record) entries.push({ ...record, runId });
   }
   return entries;
 }

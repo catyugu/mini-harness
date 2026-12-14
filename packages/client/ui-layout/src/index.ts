@@ -44,8 +44,8 @@ export interface RightTabsPort {
   contribute(id: string, entry: RightPanelEntry): void;
 }
 
-/** The conversation contribution rendered when no page is open. */
-export const MAIN_CONVERSATION_KEY = '';
+/** Key of the default page in the main outlet. */
+export const DEFAULT_PAGE_KEY = '';
 
 export interface ConfirmationOptions {
   signal: AbortSignal;
@@ -54,8 +54,6 @@ export interface ConfirmationOptions {
 }
 
 export interface PagesPort {
-  /** Key of the conversation contribution in the `main` seat, selected when no page is open. */
-  readonly mainKey: string;
   getSnapshot(): string | undefined;
   subscribe(listener: () => void): () => void;
   open(id?: string): void;

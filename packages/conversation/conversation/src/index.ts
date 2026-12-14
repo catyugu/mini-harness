@@ -1,5 +1,7 @@
 import type { SessionEvent } from './session-events.ts';
 export { sessionEvent } from './session-events.ts';
+export { transcriptMessage, isUserRecord, deliveredMessage } from './transcript.ts';
+export { toolExecution, originalToolExecution, deliveredToolResult } from './tool-journal.ts';
 export type { SessionEvent } from './session-events.ts';
 export type {
   PreparedInput,
@@ -8,18 +10,12 @@ export type {
   RunExecutionInput,
   RunExecution,
 } from './execution-api.ts';
-export type {
-  StepContext,
-  InputContext,
-  RequestPreparation,
-  ToolProjection,
-  ToolActivity,
-} from './execution-events.ts';
+export type { StepContext, InputContext, ToolPresentationActivity } from './execution-events.ts';
 import type { SessionCreation, SessionInitialization } from '@mini-harness/sessions';
 import type { ModelOptions } from '@mini-harness/llm';
-import type { ModelFailure } from '@mini-harness/llm/request';
 import type { Attachment, MessageOrigin } from '@mini-harness/input';
 import type { Context } from '@mini-harness/cordis';
+import type { RecordPublisher } from '@mini-harness/sessions/display-record';
 import type { TaskContext, TaskHandle, TaskOptions } from '@mini-harness/tasks';
 import type {
   MessageMode,
@@ -64,20 +60,16 @@ export interface Branches {
 }
 
 export interface ConversationPort {
-  /** Bind model retries to the execution scope and its lifetime. */
-  retryPolicy(scope: Context, sessionId: string): (failure: ModelFailure) => Promise<number | undefined>;
   /** Live Task handle, available after the admitted Run launches. */
   currentRun(id: string): TaskHandle<void> | undefined;
   /** Live Run or latest settlement on the selected branch. */
   info(id: string): RunInfo | undefined;
   /** List durable terminal states without loading Assistant messages. */
   settlements(id: string): RunInfo[];
-  /** Execute provider-owned work in the conversation's exclusive lane and agent scope. */
-  runTask<T>(
-    provider: Context,
-    id: string,
-    work: (ctx: Context, task: TaskContext) => Promise<T>,
-  ): TaskHandle<T>;
+  /** Execute caller-owned work in the conversation's exclusive lane and agent scope. */
+  runTask<T>(id: string, work: (ctx: Context, task: TaskContext) => Promise<T>): TaskHandle<T>;
+  /** Publish records in the current task under the caller's own activation. */
+  records(id: string): RecordPublisher;
   /** Return the current reason to reject user input and suspend Inbox delivery. */
   inputRestriction(id: string): string | undefined;
   /** Accept an input and return its stable message ID, including on an idempotent retry. */

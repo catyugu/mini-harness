@@ -1,18 +1,18 @@
-import { branchEntries } from '@mini-harness/sessions/projection';
+import { branchEntry } from '@mini-harness/sessions/projection';
 import { searchSessions } from './search.ts';
 import { hasEvent, pendingEvents, postEvent, type SessionEvent } from './session-events.ts';
 import type { SessionCreation, SessionInitialization } from '@mini-harness/sessions';
 import type { ModelOptions, ResolvedModelOptions } from '@mini-harness/llm';
 import type { PreparedInput } from './execution-api.ts';
-import { attachmentLocation } from '@mini-harness/input/prepare';
 import { transcriptSelection } from './model-context.ts';
-import type { Context, Plugin } from '@mini-harness/cordis';
+import { FiberState, Service, type Context, type Plugin } from '@mini-harness/cordis';
 import { DomainError } from '@mini-harness/platform/errors';
 import type { SessionCommit, SessionHistoryPosition, Sessions } from '@mini-harness/sessions';
 import { tagScope, scopeTarget } from '@mini-harness/scopes';
 import { terminal, type TaskContext, type TaskEvent, type TaskOptions } from '@mini-harness/tasks';
+import type { RecordPublisher } from '@mini-harness/sessions/display-record';
 import type { SessionLogReader } from '@mini-harness/sessions/log-api';
-import { isUserRecord, transcriptMessage, transcriptNamespace } from './transcript.ts';
+import { isUserRecord, toolCall, transcriptMessage, transcriptNamespace } from './transcript.ts';
 import {
   submissionIdentity,
   prepareInboxSubmission,
@@ -22,19 +22,16 @@ import {
 import { assertNoPendingInput, failedSubmission, Inbox, inboxNamespace, inboxProjection } from './inbox.ts';
 import {
   isRunning,
-  recordPublisher,
   type SessionEvent as ConversationEvent,
   type SessionSnapshot,
   type RunInfo,
   type InputMessage,
 } from './shared/stream.ts';
-import { ActiveRun, SessionReplay } from './events.ts';
-import { toolCall } from './tool-journal.ts';
+import { ActiveRun, SessionReplay, recordOwner } from './events.ts';
 import { createTimelineProjection } from './history.ts';
-import { projectTool, type ToolContentProjection } from './tool-projection.ts';
+import { presentTool } from './execution-events.ts';
 import { recordRun, runAnswer, runProjection, runNamespace, runMessages } from './run-records.ts';
 import { withExecutionInput } from './execution-input.ts';
-import { retryPolicy } from './retry-policy.ts';
 import { entryIdPattern } from '@mini-harness/sessions/log-api';
 import type { BranchSelectionInput, ConversationPort, RevisionInput, RunSubmission } from './index.ts';
 
@@ -55,7 +52,9 @@ function pendingWork(log: SessionLogReader) {
 }
 
 class Conversation implements ConversationPort {
-  private timeline = createTimelineProjection((id) => this.toolContent(id));
+  private timeline = createTimelineProjection((source, activity) =>
+    presentTool(this.ctx, this.registry.runScope(source.sessionId), source, activity),
+  );
   private readonly replays = new Map<string, SessionReplay>();
   private readonly activeRuns = new Map<string, ActiveRun>();
   private readonly waking = new Set<string>();
@@ -64,10 +63,6 @@ class Conversation implements ConversationPort {
     private readonly ctx: Context,
     private readonly registry: Sessions,
   ) {}
-
-  retryPolicy(scope: Context, sessionId: string) {
-    return retryPolicy(scope, sessionId, this.ctx.fiber.signal);
-  }
 
   private changed(id: string) {
     void this.ctx
@@ -100,10 +95,9 @@ class Conversation implements ConversationPort {
   }
 
   private startTask<T>(
-    provider: Context,
     id: string,
     work: (ctx: Context, task: TaskContext) => Promise<T>,
-    options?: Pick<TaskOptions, 'pool'>,
+    options?: Pick<TaskOptions, 'pool' | 'signal'>,
   ) {
     this.assertIdle(id);
     const lane = lanePrefix + id;
@@ -113,18 +107,22 @@ class Conversation implements ConversationPort {
         lane,
         ...options,
         onEvent: (event) => this.taskChanged(id, event),
-        provider: this.ctx,
-        signal: provider.fiber.signal,
       },
-      (task) =>
-        this.withTaskContext(id, task, (ctx) =>
-          provider.fiber === this.ctx.fiber ? work(ctx, task) : task.runIn(provider, () => work(ctx, task)),
-        ),
+      (task) => this.withTaskContext(id, task, (ctx) => work(ctx, task)),
     );
   }
 
-  runTask<T>(provider: Context, id: string, work: (ctx: Context, task: TaskContext) => Promise<T>) {
-    return this.startTask(provider, id, work);
+  records(id: string): RecordPublisher {
+    const task = this.laneTask(id);
+    if (!task || terminal(task.snapshot().state)) throw new Error('No active conversation task');
+    return this.replay(id).records(recordOwner(Service.caller(this)), Service.callerSignal(this), task);
+  }
+
+  runTask<T>(id: string, work: (ctx: Context, task: TaskContext) => Promise<T>) {
+    const caller = Service.caller(this);
+    return this.startTask(id, (ctx, task) => task.runIn(caller.fiber, () => work(ctx, task)), {
+      signal: Service.callerSignal(this),
+    });
   }
 
   private launch(id: string) {
@@ -141,22 +139,27 @@ class Conversation implements ConversationPort {
     const policy = this.ctx.harnessProfileScopes.context(`session:${id}`).bail('runs/policy', id);
     let run: ActiveRun;
     const task = this.startTask(
-      this.ctx,
       id,
       async (ctx, task) => {
-        const strategy = ctx.get('harnessRunExecution');
-        if (!strategy)
-          throw new DomainError('unavailable', 'No conversation execution strategy is available');
-        return task.runIn(strategy.provider, () =>
-          withExecutionInput(
-            ctx,
-            log,
-            task,
-            (event) => this.replay(id).publish(event),
-            (input) => strategy.execute(ctx, id, input),
-            () => this.inputRestriction(id),
-          ),
-        );
+        const dependency = ctx.inject(['harnessRunExecution'], () => {});
+        try {
+          const fiber = await dependency;
+          if (fiber.state !== FiberState.ACTIVE)
+            throw new DomainError('unavailable', 'No conversation execution strategy is available');
+          const strategy = fiber.ctx.harnessRunExecution;
+          return await task.runIn(fiber, () =>
+            withExecutionInput(
+              ctx,
+              log,
+              task,
+              this.replay(id),
+              (input) => strategy.execute(ctx, id, input),
+              () => this.inputRestriction(id),
+            ),
+          );
+        } finally {
+          await dependency.dispose();
+        }
       },
       policy,
     );
@@ -331,7 +334,9 @@ class Conversation implements ConversationPort {
   }
 
   projectionChanged() {
-    this.timeline = createTimelineProjection((id) => this.toolContent(id));
+    this.timeline = createTimelineProjection((source, activity) =>
+      presentTool(this.ctx, this.registry.runScope(source.sessionId), source, activity),
+    );
     for (const [id, replay] of [...this.replays]) {
       if (!replay.watched || !this.registry.get(id) || this.registry.logError(id)) continue;
       this.publishSnapshot(id);
@@ -623,7 +628,7 @@ class Conversation implements ConversationPort {
     this.assertInputAllowed(id);
     assertHistoryPointer(input.expectedLeafId);
     assertNoPendingInput(log);
-    if (input.expectedLeafId !== null && !branchEntries(log).has(input.expectedLeafId))
+    if (input.expectedLeafId !== null && !branchEntry(log, input.expectedLeafId))
       throw new DomainError('conflict', 'Conversation branch changed; refresh before editing');
     if (!this.currentRun(id)) this.assertIdle(id);
     if (this.waking.has(id)) throw new DomainError('conflict', 'Conversation operation is in progress');
@@ -650,7 +655,8 @@ class Conversation implements ConversationPort {
           'conflict',
           'Conversation changed; refresh before editing or selecting history',
         );
-      branchEntries(log, leafId);
+      if (leafId !== null && !branchEntry(log, leafId, leafId))
+        throw new DomainError('invalid_input', 'Unknown session branch');
     });
     if (leafId !== expectedLeafId) this.registry.log(id).select(leafId, expectedLeafId);
   }
@@ -660,7 +666,7 @@ class Conversation implements ConversationPort {
       throw new DomainError('not_found', 'Tool call not found in active conversation history');
     return this.registry.inspectLog(id, (log) => {
       const call = toolCall(log, runId, callId);
-      if (call) return call.parentId;
+      if (call) return call.entry.parentId;
       throw new DomainError('not_found', 'Tool call not found in active conversation history');
     });
   }
@@ -714,16 +720,6 @@ class Conversation implements ConversationPort {
       text: 'Continue.',
       ...options,
     });
-  }
-
-  private toolContent(sessionId: string): ToolContentProjection {
-    let target: Context | undefined;
-    return (tool, content) =>
-      projectTool((target ??= scopeTarget(this.ctx, this.registry.runScope(sessionId))), {
-        sessionId,
-        tool,
-        content,
-      });
   }
 
   history(id: string, leafId?: string | null) {
@@ -818,27 +814,10 @@ class Conversation implements ConversationPort {
     signal.throwIfAborted();
     const scopeKey = this.registry.runScope(id);
     if (!scopeKey) throw new DomainError('not_found', 'Conversation not found');
-    const fiber = tagScope(scope.isolate('harnessTaskRecords'), scopeKey).plugin({
-      provide: ['harnessTaskRecords'],
-      apply: (ctx) => {
-        ctx.provide(
-          'harnessTaskRecords',
-          recordPublisher((event) => {
-            const active = this.laneTask(id)?.id === task.id;
-            if (event.operation === 'remove' && (!active || ctx.fiber.signal.aborted)) return;
-            ctx.fiber.signal.throwIfAborted();
-            if (!active) throw new Error('Session task has settled');
-            const replay = this.replay(id);
-            if (event.operation === 'remove' && !replay.activity().records.some(({ id }) => id === event.id))
-              return;
-            replay.publish(event);
-          }),
-        );
-      },
-    });
+    const fiber = tagScope(scope.extend(), scopeKey).plugin(() => {});
     try {
       await fiber;
-      return await task.runIn(fiber.ctx, async () => {
+      return await task.runIn(fiber, async () => {
         for (const { context, callback } of fiber.ctx.events.listeners(
           'runs/setup',
           scopeTarget(fiber.ctx),
@@ -859,23 +838,11 @@ export default {
   apply(ctx) {
     const catalog = ctx.harnessSessions;
     const execution = new Conversation(ctx, catalog);
-    ctx.provide('harnessConversation', execution);
+    ctx.provide('harnessConversation', Service.track(execution));
     ctx.effect(() => () => execution.dispose());
     ctx.on('conversation/waiting-for-user-changed', (id) => execution.metadataChanged(id));
     ctx.on('harness/start', () => execution.recover());
     ctx.on('profile/committed', () => execution.projectionChanged());
-    ctx.on(
-      'runs/prepare-request',
-      (request, { sessionId }) => {
-        const directory = catalog.attachmentDirectory(sessionId);
-        if (!directory) return;
-        return {
-          ...request,
-          systemPrompt: [request.systemPrompt, attachmentLocation(directory)].filter(Boolean).join('\n\n'),
-        };
-      },
-      { prepend: true },
-    );
     ctx.on('conversation/input-restriction-changed', (id) => queueMicrotask(() => execution.wake(id)));
     ctx.on('session/display-group', (id, record) => {
       if (record.type === 'plugin-record' && record.namespace !== transcriptNamespace)

@@ -1,5 +1,5 @@
 import type { HistoryEntry } from './message.ts';
-import type { LiveRecord, RecordPublisher } from '@mini-harness/sessions/display-record';
+import type { LiveRecord } from '@mini-harness/sessions/display-record';
 import type { Static } from 'typebox';
 import { terminal } from '@mini-harness/tasks';
 import type {
@@ -56,7 +56,6 @@ export type SessionEvent =
 type Unsequenced<E> = E extends { sequence: number } ? Omit<E, 'sequence' | 'epoch'> : never;
 export type StreamEvent = Unsequenced<SessionEvent>;
 export type AssistantStreamEvent = Extract<StreamEvent, { type: 'assistant-start' | 'delta' }>;
-export type RunStreamEvent = RecordUpdate | AssistantStreamEvent;
 
 export type { LiveRecord } from '@mini-harness/sessions/display-record';
 /** Volatile presentation updates. Only the producer interprets its data and channel names. */
@@ -69,7 +68,8 @@ function updateRecords(records: readonly LiveRecord[], event: RecordUpdate): Liv
   if (event.operation === 'remove') return records.filter((record) => record.id !== id);
   const next = [...records];
   if (event.operation === 'set') {
-    const streams = next[index]?.streams;
+    const previous = next[index];
+    const streams = previous?.streams;
     next.splice(
       index < 0 ? next.length : index,
       index < 0 ? 0 : 1,
@@ -97,7 +97,8 @@ function commitActivity(
   entries: readonly HistoryEntry[],
 ): SessionActivity {
   for (const entry of entries) {
-    if (entry.type === 'record') records = records.filter(({ id }) => id !== entry.id);
+    if (entry.type === 'record')
+      records = records.filter(({ id, instanceId }) => id !== entry.id || instanceId !== entry.instanceId);
     else if (entry.type === 'message' && entry.role === 'assistant') partial = '';
   }
   return { partial, records };
@@ -123,13 +124,18 @@ export function applyActivity({ partial, records }: SessionActivity, event: Stre
   }
 }
 
-/** Bind a live record producer to a conversation replay. */
-export function recordPublisher(emit: (event: RecordUpdate) => void): RecordPublisher {
-  return {
-    set: (record) => emit({ type: 'record-update', operation: 'set', record }),
-    append: (id, channel, text) => emit({ type: 'record-update', operation: 'append', id, channel, text }),
-    remove: (id) => emit({ type: 'record-update', operation: 'remove', id }),
-  };
+/** Apply history entries in commit order; a new presentation replaces the same owned record. */
+export function mergeTimeline<T extends RunHistoryEntry | InputMessage>(
+  timeline: Map<string, T>,
+  entries: readonly T[],
+) {
+  for (const entry of entries) {
+    const key =
+      entry.type === 'record' ? JSON.stringify([entry.instanceId, entry.id]) : entry.type + ':' + entry.id;
+    timeline.delete(key);
+    timeline.set(key, entry);
+  }
+  return timeline;
 }
 
 /** Keep durable history and incremental mirrors on the same termination contract. */
@@ -202,7 +208,13 @@ export function applySessionEvent(state: SessionSnapshot, event: SessionEvent): 
         ...version,
         ...applyActivity(state, event),
         leafId: event.leafId,
-        timeline: [...committed, ...event.entries, ...inputs],
+        timeline: [
+          ...mergeTimeline(new Map<string, RunHistoryEntry | InputMessage>(), [
+            ...committed,
+            ...event.entries,
+            ...inputs,
+          ]).values(),
+        ],
         ...(event.selection ? { selection: event.selection } : {}),
       };
     }

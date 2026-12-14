@@ -1,27 +1,36 @@
 import { contributeFrontend } from '@mini-harness/platform/modules';
+import { DomainError } from '@mini-harness/platform/errors';
 import { gitRemote } from '../index.ts';
 import type { WorkspacePort } from '@mini-harness/workspaces';
+import type { ProcessPort } from '@mini-harness/process';
+import type { ProfileScopes } from '@mini-harness/scopes';
 import type { Context, Plugin } from '@mini-harness/cordis';
 import { GitInspection } from './git.ts';
 
 function setup(ctx: Context) {
-  contributeFrontend(ctx, 'web', '@catyugu/mini-harness/git-diff/frontend/web');
+  contributeFrontend(ctx, 'browser', '@catyugu/mini-harness/git-diff/frontend/browser');
   const { harnessRoutes: routes } = ctx;
   const workspaces: WorkspacePort = ctx.harnessWorkspaces;
+  const scopes: ProfileScopes = ctx.harnessProfileScopes;
+  async function inspection(id: string, sessionId: string | undefined, signal: AbortSignal) {
+    const { root, files } = await workspaces.files(id, sessionId ?? null, signal);
+    const scope = scopes.context(sessionId ? `session:${sessionId}` : `workspace:${id}`);
+    const process: ProcessPort | undefined = scope.get('harnessProcess');
+    if (!process) throw new DomainError('unavailable', 'Process execution is unavailable in this scope');
+    return new GitInspection(root, files, process, signal);
+  }
   routes.expose(gitRemote, {
     async changes({ id, sessionId }, { signal }) {
-      const { root, files } = await workspaces.files(id, sessionId ?? null, signal);
-      return new GitInspection(root, files, signal).changes();
+      return (await inspection(id, sessionId, signal)).changes();
     },
     async diff({ id, sessionId, path = '.' }, { signal }) {
-      const { root, files } = await workspaces.files(id, sessionId ?? null, signal);
-      return new GitInspection(root, files, signal).diff(path);
+      return (await inspection(id, sessionId, signal)).diff(path);
     },
   });
 }
 
 const plugin: Plugin.Object = {
-  inject: ['harnessRoutes', 'harnessWorkspaces', 'harnessProfileScopes', 'harnessFileAccess'],
+  inject: ['harnessRoutes', 'harnessWorkspaces', 'harnessProfileScopes'],
   apply: setup,
 };
 

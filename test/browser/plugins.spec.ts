@@ -75,7 +75,7 @@ export function apply(ctx) {
               id: 'ui-example-group',
               name: 'cordis:group',
               group: true,
-              config: [{ id: 'ui-example', name: 'ui-example/frontend/web', runtime: 'web' }],
+              config: [{ id: 'ui-example', name: 'ui-example/frontend/browser', runtime: 'browser' }],
             },
           ],
         },
@@ -163,7 +163,7 @@ import { defineConfig } from '@catyugu/mini-harness/platform/config';
 import { readFileSync } from 'node:fs';
 export const Config = defineConfig(JSON.parse(readFileSync(new URL('./schema.json', import.meta.url), 'utf8')));
 import { contributeFrontend } from '@catyugu/mini-harness/platform/modules';
-export function apply(ctx) { contributeFrontend(ctx, 'web', 'retry-ui/frontend/web'); }
+export function apply(ctx) { contributeFrontend(ctx, 'browser', 'retry-ui/frontend/browser'); }
 `,
       );
       writeFileSync(
@@ -220,7 +220,7 @@ export function apply(ctx) {
       installClientFixture(paths, 'retry-dependent');
       addWebProfileEntries(paths, [
         { insert: [{ id: 'retry-ui', name: 'retry-ui', disabled: true }] },
-        { insert: [{ id: 'retry-dependent', name: 'retry-dependent/frontend/web', runtime: 'web' }] },
+        { insert: [{ id: 'retry-dependent', name: 'retry-dependent/frontend/browser', runtime: 'browser' }] },
       ]);
     },
   });
@@ -289,25 +289,25 @@ export function apply(ctx) {
 }
 `,
       );
-      cpSync(resolve('dist/docs/examples/browser-panel'), join(paths.plugins, 'browser-panel'), {
+      cpSync(resolve('dist/docs/examples/browser-panel/src'), join(paths.plugins, 'browser-panel', 'dist'), {
         recursive: true,
       });
       installClientFixture(paths, 'replace-new');
       const root = resolve('docs/examples/browser-panel');
       await build(
-        mergeConfig(browserLibrary({ web: resolve(root, 'web.tsx') }), {
+        mergeConfig(browserLibrary({ browser: resolve(root, 'src/web.tsx') }), {
           configFile: false,
           root,
           build: {
-            outDir: join(paths.plugins, 'browser-panel', 'web-output'),
+            outDir: join(paths.plugins, 'browser-panel', 'dist/browser'),
             emptyOutDir: true,
             rollupOptions: { external: (id: string) => /^(?:@catyugu\/mini-harness|react)(?:\/|$)/.test(id) },
           },
         }),
       );
-      installClientFixture(paths, 'browser-panel', 'plugin.js', [], 'web-output');
+      installClientFixture(paths, 'browser-panel', 'dist/plugin.js', [], 'dist/browser');
       addWebProfileEntries(paths, [
-        { insert: [{ id: 'replace-new', name: 'replace-new/frontend/web', runtime: 'web' }] },
+        { insert: [{ id: 'replace-new', name: 'replace-new/frontend/browser', runtime: 'browser' }] },
         {
           insert: [
             {
@@ -418,8 +418,8 @@ export function apply(ctx) {
             { id: 'alternate-files', name: 'alternate-files', disabled: true },
             {
               id: 'route-fixture',
-              name: 'alternate-files/frontend/web',
-              runtime: 'web',
+              name: 'alternate-files/frontend/browser',
+              runtime: 'browser',
             },
           ],
         },

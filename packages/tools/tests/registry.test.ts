@@ -143,7 +143,7 @@ test('a contribution to another Fiber is withdrawn when either owner ends', asyn
       const provider = ctx.plugin(() => {});
       const target = ctx.inject(['harnessTools'], () => {});
       await Promise.all([provider, target]);
-      const dispose = target.ctx.harnessTools.register(make('Temporary'), provider.ctx);
+      const dispose = target.ctx.harnessTools.register(make('Temporary'), provider);
       const selected = ctx.harnessTools.list()[0];
       assert.ok(selected);
       assert.equal(selected.binding.available(), true);

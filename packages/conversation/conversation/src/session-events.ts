@@ -1,6 +1,9 @@
 import { defineProjection } from '@mini-harness/sessions/projection';
 import type { Sessions } from '@mini-harness/sessions';
-import { storedMessage } from './tool-journal.ts';
+import { toolEventAcknowledgements } from './tool-journal.ts';
+import type { Context } from '@mini-harness/cordis';
+import { scopeTarget } from '@mini-harness/scopes';
+import type { ResolvedTool, ToolExecutionFact } from '@mini-harness/tools';
 import {
   recordIn,
   type SessionEntry,
@@ -15,6 +18,48 @@ export interface SessionEvent extends ModelOptions {
   key: string;
   title: string;
   text: string;
+}
+
+export type SessionEventIdentity = Pick<SessionEvent, 'namespace' | 'key'>;
+export type ToolAcknowledgementSource = Readonly<{ sessionId: string; runId: string; leafId: string | null }>;
+
+declare module '@mini-harness/cordis' {
+  interface Events {
+    /** The event owner acknowledges a successfully settled invocation, not a transformed result. */
+    'conversation/tool-acknowledgements'(
+      source: ToolAcknowledgementSource,
+      fact: ToolExecutionFact,
+    ): readonly SessionEventIdentity[] | undefined;
+  }
+}
+
+export function toolAcknowledgements(ctx: Context, tool: ResolvedTool | undefined) {
+  const fiber = tool?.binding.fiber;
+  const activation = fiber?.signal;
+  return (source: ToolAcknowledgementSource, fact: ToolExecutionFact) => {
+    const events: SessionEventIdentity[] = [];
+    if (!fiber || fact.state !== 'finished') return events;
+    Object.freeze(source);
+    for (const { context, callback } of ctx.events.listeners(
+      'conversation/tool-acknowledgements',
+      scopeTarget(ctx),
+    )) {
+      if (context.fiber !== fiber || context.fiber.signal !== activation) continue;
+      try {
+        const contribution = callback(source, structuredClone(fact));
+        if (!contribution) continue;
+        const accepted = contribution.map(({ namespace, key }) => {
+          if (typeof namespace !== 'string' || typeof key !== 'string')
+            throw new Error('Invalid session event acknowledgement');
+          return { namespace, key };
+        });
+        events.push(...accepted);
+      } catch (error) {
+        context.logger.warn('Tool acknowledgement failed: %s', String(error));
+      }
+    }
+    return events;
+  };
 }
 
 const namespace = 'runs/event';
@@ -65,7 +110,6 @@ const eventProjection = defineProjection({
     keys: new Set<string>(),
     pending: new Map<string, string>(),
     acknowledged: new Set<string>(),
-    delivered: new Set<string>(),
   }),
   apply(state, entry, log) {
     const event = sessionEvent(entry);
@@ -77,12 +121,13 @@ const eventProjection = defineProjection({
     }
     const delivery = eventDelivery(entry);
     if (delivery) {
-      for (const id of delivery.eventIds) state.delivered.add(id);
+      for (const id of delivery.eventIds) {
+        const event = sessionEvent(log.entry(id));
+        if (event) state.pending.delete(eventKey(event));
+      }
       return;
     }
-    const message = storedMessage(log, entry)?.message;
-    if (message?.role !== 'toolResult' || message.state !== 'finished') return;
-    for (const event of message.acknowledgedEvents ?? []) {
+    for (const event of toolEventAcknowledgements(entry)) {
       const key = eventKey(event);
       state.acknowledged.add(key);
       state.pending.delete(key);
@@ -92,8 +137,7 @@ const eventProjection = defineProjection({
 });
 
 export function pendingEvents(log: SessionLogReader) {
-  const { pending, delivered } = eventProjection(log);
-  return [...pending.values()].filter((id) => !delivered.has(id));
+  return [...eventProjection(log).pending.values()];
 }
 
 export function deliverEvents(

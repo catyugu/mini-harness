@@ -1,7 +1,13 @@
 import { copyFileSync, cpSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, posix } from 'node:path';
 import { buildWeb } from '../apps/web/build.ts';
-import { installedAddress, resolveImports, workspacePackages } from '@mini-harness/build/assembly';
+import {
+  entryTarget,
+  installedAddress,
+  resolveImports,
+  workspacePackages,
+  type WorkspaceEntry,
+} from '@mini-harness/build/assembly';
 
 const workspace = workspacePackages();
 
@@ -11,10 +17,12 @@ const { name, version, description, license, type, engines, dependencies, reposi
 resolveImports('dist', name, workspace);
 const browser = await buildWeb(workspace, name);
 for (const { directory, exports } of workspace.values()) {
-  for (const target of Object.values(exports ?? {})) {
-    if (/\.tsx?$/.test(target)) continue;
-    const source = join(directory, target);
-    cpSync(source, join('dist', source), { recursive: true });
+  for (const entry of Object.values(exports ?? {})) {
+    for (const target of new Set(typeof entry === 'string' ? [entry] : Object.values(entry))) {
+      if (/\.tsx?$/.test(target)) continue;
+      const source = join(directory, target);
+      cpSync(source, join('dist', source), { recursive: true });
+    }
   }
   const notices = directory.startsWith('vendor/')
     ? ['LICENSE', 'README.md']
@@ -24,34 +32,57 @@ for (const { directory, exports } of workspace.values()) {
     if (existsSync(source)) copyFileSync(source, join('dist', source));
   }
 }
-const exports: Record<string, string | { types: string; browser?: string; default?: string }> = {
-  './package.json': './package.json',
-  './profiles/*': './profiles/*',
-  './web-app/shell': './' + browser.shell,
-};
-function publish(specifier: string, directory: string, target: string) {
+const exports: Record<string, string | { types: string; browser?: string; node?: string; default?: string }> =
+  {
+    './package.json': './package.json',
+    './profiles/*': './profiles/*',
+    './web-app/shell': './' + browser.shell,
+  };
+function publish(specifier: string, directory: string, entry: WorkspaceEntry) {
   if (Object.hasOwn(exports, specifier)) throw new Error('Duplicate installed export: ' + specifier);
-  const path = directory + '/' + target.slice(2).replace(/\.tsx?$/, '.js');
-  const output = './' + path;
-  if (!existsSync(join('dist', output))) throw new Error('Missing staged export: ' + output);
+  const address = name + specifier.slice(1);
+  const frontend = browser.frontendExports.get(address);
+  const target =
+    frontend === undefined
+      ? (entryTarget(entry, 'node') ?? entryTarget(entry, 'browser'))
+      : entryTarget(entry, 'browser');
+  if (!target) throw new Error('Missing workspace target: ' + address);
+  function staged(source: string) {
+    const output = './' + directory + '/' + source.slice(2).replace(/\.tsx?$/, '.js');
+    if (!existsSync(join('dist', output))) throw new Error('Missing staged export: ' + output);
+    return output;
+  }
   if (!/\.tsx?$/.test(target)) {
-    exports[specifier] = output;
+    exports[specifier] = staged(target);
     return;
   }
-  const types = './types/' + path.replace(/\.js$/, '.d.ts');
-  const address = name + specifier.slice(1);
-  const url = browser.imports.get(address);
-  const frontend = browser.frontendExports.get(address);
-  exports[specifier] = {
-    types,
-    ...(url === undefined ? {} : { browser: './' + url }),
-    default: frontend === undefined ? output : './' + frontend,
-  };
+  const declaration = typeof entry === 'string' ? target : (entry.types ?? target);
+  const types = './types/' + directory + '/' + declaration.slice(2).replace(/\.tsx?$/, '.d.ts');
+  if (frontend !== undefined) {
+    exports[specifier] = { types, browser: './' + frontend };
+    return;
+  }
+  if (typeof entry === 'string') {
+    exports[specifier] = { types, default: staged(entry) };
+    return;
+  }
+  const published = { types } as { types: string; browser?: string; node?: string; default?: string };
+  for (const [condition, source] of Object.entries(entry)) {
+    if (condition === 'types') continue;
+    if (condition === 'browser') {
+      const url = browser.imports.get(address);
+      if (!url) throw new Error('Missing browser library: ' + address);
+      published.browser = './' + url;
+    } else if (condition === 'node' || condition === 'default') {
+      published[condition] = staged(source);
+    }
+  }
+  exports[specifier] = published;
 }
 
 for (const { name: owner, directory, exports: entries = {} } of workspace.values()) {
-  for (const [key, target] of Object.entries(entries)) {
-    publish(installedAddress(owner, key), directory, target);
+  for (const [key, entry] of Object.entries(entries)) {
+    publish(installedAddress(owner, key), directory, entry);
   }
 }
 

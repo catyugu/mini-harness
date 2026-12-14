@@ -14,9 +14,12 @@
     "build": "tsc -p tsconfig.json"
   },
   "exports": {
-    ".": "./plugin.js"
+    ".": {
+      "types": "./dist/plugin.d.ts",
+      "default": "./dist/plugin.js"
+    }
   },
   "files": [
-    "plugin.js"
+    "dist/"
   ]
 }

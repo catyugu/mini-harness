@@ -4,21 +4,20 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts",
+    ".": {
+      "browser": "./src/index.ts",
+      "default": "./src/index.ts"
+    },
     "./locale/en.json": "./locale/en.json",
     "./locale/zh.json": "./locale/zh.json",
-    "./ui-models": "./src/server/administration.ts",
-    "./frontend/web": "./src/browser/models.ts",
-    "./pi": "./src/server/pi.ts"
+    "./web": "./src/server/administration.ts",
+    "./frontend/browser": "./src/browser/models.ts"
   },
   "dependencies": {
     "@mini-harness/llm": "workspace:*",
     "@mini-harness/platform": "workspace:*",
     "@mini-harness/transport": "workspace:*",
-    "@mini-harness/scopes": "workspace:*",
-    "@mini-harness/plugin-data": "workspace:*",
     "@mini-harness/cordis": "workspace:*",
-    "@mini-harness/cordis-loader": "workspace:*",
     "react": "19.3.1",
     "@mini-harness/ui-primitives": "workspace:*",
     "@mini-harness/ui-runtime": "workspace:*",

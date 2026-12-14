@@ -1,4 +1,5 @@
-import type { ShellDialect } from '../index.ts';
+import type { Context } from '@mini-harness/cordis';
+import type { ShellDialect, TerminalApprovalPolicy } from '../index.ts';
 
 // Recognize simple literal commands for accident prevention, not containment.
 // Unsupported shell grammar is deliberately left to the shell.
@@ -15,7 +16,7 @@ const riskLabels = {
 } as const;
 type CommandRisk = keyof typeof riskLabels;
 
-export function riskTitle(risk: CommandRisk) {
+function riskTitle(risk: CommandRisk) {
   return { en: 'Dangerous command: ' + risk, zh: '危险命令：' + riskLabels[risk] };
 }
 function* simpleCommands(source: string, dialect: ShellDialect): Generator<Command> {
@@ -229,3 +230,31 @@ export function dangerousCommand(command: string, dialect: ShellDialect): Comman
     if (risk) return risk;
   }
 }
+
+const policy: TerminalApprovalPolicy = (operation) => {
+  const { dialect, executable, cwd } = operation;
+  const source = executable + ' · ' + cwd;
+  if (operation.type === 'terminal/open')
+    return {
+      key: 'terminal/open',
+      title: { en: 'Interactive terminal', zh: '交互式终端' },
+      source,
+      message:
+        'Allow interactive programs? A session grant covers pending and future terminals here and in later forks.',
+    };
+  const risk = dangerousCommand(operation.command, dialect);
+  if (risk)
+    return {
+      key: JSON.stringify(['shell', dialect, executable, cwd, operation.command]),
+      title: riskTitle(risk),
+      source,
+      message: operation.command,
+    };
+};
+
+export default {
+  provide: ['harnessTerminalApprovalPolicy'],
+  apply(ctx: Context) {
+    ctx.provide('harnessTerminalApprovalPolicy', policy);
+  },
+};

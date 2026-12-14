@@ -8,7 +8,7 @@
     ".": "./src/index.ts",
     "./locale/zh.json": "./locale/zh.json",
     "./host": "./src/host.ts",
-    "./frontend/web": "./src/browser/sending-mode-view.tsx"
+    "./frontend/browser": "./src/browser/sending-mode-view.tsx"
   },
   "dependencies": {
     "@mini-harness/conversation": "workspace:*",

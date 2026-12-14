@@ -4,7 +4,10 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./identity": "./src/shared/identity.ts",
+    "./identity": {
+      "browser": "./src/shared/identity.ts",
+      "default": "./src/shared/identity.ts"
+    },
     "./log-api": "./src/log-api.ts",
     "./projection": "./src/projection.ts",
     ".": "./src/index.ts",
@@ -12,7 +15,10 @@
     "./persistence": "./src/persistence.ts",
     "./jsonl": "./src/jsonl.ts",
     "./locale/en.json": "./locale/en.json",
-    "./endpoints": "./src/shared/endpoints.ts",
+    "./endpoints": {
+      "browser": "./src/shared/endpoints.ts",
+      "default": "./src/shared/endpoints.ts"
+    },
     "./locale/zh.json": "./locale/zh.json",
     "./host": "./src/host.ts",
     "./web": "./src/web.ts"

@@ -2,9 +2,8 @@ import { DomainError } from '@mini-harness/platform/errors';
 import type { Context } from '@mini-harness/cordis';
 import type { ProcessLaunch, ProcessPort } from '@mini-harness/process';
 import type { ShellDialect } from '../index.ts';
-import type { ApprovalGrant } from '@mini-harness/approval';
 import type { ConversationPermission } from '@mini-harness/tool-policy';
-import { Terminal } from './terminal.ts';
+import { Terminal, type TerminalAccess } from './terminal.ts';
 
 const maxTerminals = 8;
 /** A terminal's output collapses into at most one workspace refresh per window. */
@@ -72,22 +71,20 @@ export function manageTerminals(ctx: Context, maxOutputBytes: number) {
   ctx.on('conversation/permission-changed', (id, mode: ConversationPermission) => {
     if (mode === 'readOnly') mine(id).filter(isOperable).forEach(retire);
   });
-  ctx.inject(['harnessApprovals'], (ctx) => {
+  function reconcileApprovals() {
     for (const terminal of terminals.values()) {
-      if (
-        isOperable(terminal) &&
-        terminal.access === 'automatic' &&
-        ctx.harnessApprovals.getMode(terminal.sessionId) === 'standard'
-      )
+      if (!isOperable(terminal) || terminal.access !== 'automatic') continue;
+      try {
+        const caller = ctx.harnessProfileScopes.context(`session:${terminal.sessionId}`);
+        if (caller.get('harnessApprovals')?.getMode(terminal.sessionId) === 'standard') retire(terminal);
+      } catch (error) {
+        ctx.logger.error(error);
         retire(terminal);
+      }
     }
-  });
-  ctx.on('approval/mode-changed', (id, mode) => {
-    if (mode === 'standard')
-      mine(id)
-        .filter((terminal) => isOperable(terminal) && terminal.access === 'automatic')
-        .forEach(retire);
-  });
+  }
+  ctx.on('loader/settled', reconcileApprovals);
+  ctx.on('approval/mode-changed', reconcileApprovals);
   ctx.on('session/log-fault', (id) => mine(id).forEach(retire));
 
   return {
@@ -102,7 +99,7 @@ export function manageTerminals(ctx: Context, maxOutputBytes: number) {
       id: string,
       shell: ShellDialect,
       command: ProcessLaunch,
-      access: ApprovalGrant,
+      access: TerminalAccess,
       start: NonNullable<ProcessPort['startTerminal']>,
     ) {
       owner.throwIfAborted();

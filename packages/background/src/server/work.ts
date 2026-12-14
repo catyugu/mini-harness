@@ -60,9 +60,9 @@ export class Background {
   start(sessionId: string, name: string, args: Record<string, unknown>, callId: string) {
     const { harnessTasks: tasks, harnessSessions: sessions } = this.ctx;
     sessions.assertAvailable(sessionId);
-    const provider = this.ctx.harnessProfileScopes.context(`session:${sessionId}`);
-    const tool = provider.harnessTools
-      .list({ resourceId: sessionId, scope: sessions.scope(sessionId) })
+    const scope = this.ctx.harnessProfileScopes.context(`session:${sessionId}`);
+    const tool = scope.harnessTools
+      .list({ resourceId: sessionId })
       .find((candidate) => candidate.name === name);
     if (!tool?.tags?.includes('background'))
       throw new Error('Tool does not support background execution: ' + name);
@@ -76,7 +76,7 @@ export class Background {
     const handle = tasks.start(
       {
         owner: 'background:' + sessionId,
-        provider: tool.binding.provider,
+        fiber: tool.binding.fiber,
         signal: AbortSignal.any([tool.binding.signal, this.ctx.fiber.signal]),
         onEvent: ({ task }) => {
           if (!terminal(task.state) && this.active.has(task.id)) this.change(sessionId);
@@ -167,6 +167,10 @@ export class Background {
     return { work, live };
   }
 
+  settled(sessionId: string, id: string) {
+    return this.history(sessionId, { key: id }).some(({ state }) => terminal(state));
+  }
+
   status(sessionId: string, id: string) {
     return this.find(sessionId, id).work;
   }
@@ -237,13 +241,13 @@ export class Background {
   }
 }
 
-function projectResult({ content, summary, state, displayDetails }: ToolResult) {
+function projectResult({ content, summary, state, details }: ToolResult) {
   return {
     content:
       typeof summary === 'string'
         ? [summary.slice(0, 4000)]
         : content.flatMap((part) => (part.type === 'text' ? [part.text.slice(0, 4000)] : [])),
     toolState: state,
-    ...(displayDetails === undefined ? {} : { details: displayDetails }),
+    ...(details === undefined ? {} : { details: details }),
   };
 }

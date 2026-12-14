@@ -39,11 +39,14 @@ class TaskRuntime implements TaskPort {
 
   start<T>(options: TaskOptions, execute: (context: TaskContext) => Promise<T>): TaskHandle<T> {
     if (this.sealed) throw new Error('Task runtime is closing');
-    const { signal: lifetime, provider = Service.caller(this), pool, onEvent, owner, lane } = options;
+    const callerSignal = Service.callerSignal(this);
+    callerSignal.throwIfAborted();
+    const { signal: lifetime, pool, onEvent, owner, lane } = options;
+    const fiber = options.fiber ?? Service.caller(this).fiber;
     if (this.removing.has(owner)) throw new Error('Task owner has been removed');
     if (lane !== undefined && this.active(lane)) throw new Error('Task lane is already occupied');
     const controller = new AbortController();
-    const signals = [controller.signal, provider.fiber.signal];
+    const signals = [controller.signal, options.fiber?.signal ?? callerSignal];
     if (lifetime) signals.push(lifetime);
     const signal = AbortSignal.any(signals);
     signal.throwIfAborted();
@@ -76,9 +79,8 @@ class TaskRuntime implements TaskPort {
     const context: TaskContext = {
       id: snapshot.id,
       signal,
-      async runIn(context, work) {
+      async runIn(fiber, work) {
         if (snapshot.state !== 'running') throw new Error('Scoped work requires a running task');
-        const fiber = context.fiber;
         const lifetime = fiber.signal;
         const cancel = () => controller.abort(lifetime.reason);
         if (lifetime.aborted) cancel();
@@ -157,7 +159,7 @@ class TaskRuntime implements TaskPort {
       }
       return settle(outcome);
     };
-    const result = provider.fiber.run(run, signal).catch((error) => {
+    const result = fiber.run(run, signal).catch((error) => {
       if (terminal(snapshot.state)) throw error;
       return settle({ error });
     });
@@ -209,7 +211,7 @@ class TaskRuntime implements TaskPort {
   wait(id: string, signal?: AbortSignal): Promise<TaskSnapshot> {
     const entry = this.entries.get(id);
     if (!entry) return Promise.reject(new Error('Task not found: ' + id));
-    const lifetime = Service.caller(this).fiber.signal;
+    const lifetime = Service.callerSignal(this);
     return this.waitForEntry(entry, signal ? AbortSignal.any([signal, lifetime]) : lifetime);
   }
 

@@ -2,55 +2,7 @@ import { build, mergeConfig, type Plugin } from 'vite';
 import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, posix, resolve } from 'node:path';
 import { browserLibrary } from '@mini-harness/build';
-import { installedAddress, workspaceExport, type workspacePackages } from '@mini-harness/build/assembly';
-
-// The application ships these browser-safe public libraries and activation entries, independently of its default Profile.
-const libraries = [
-  '@mini-harness/agent',
-  '@mini-harness/background',
-  '@mini-harness/ui-layout',
-  '@mini-harness/ui-primitives',
-  '@mini-harness/ui-runtime',
-  '@mini-harness/ui-slots',
-  '@mini-harness/ui-tool',
-  '@mini-harness/context-management',
-  '@mini-harness/conversation/stream',
-  '@mini-harness/conversation/tool-record',
-  '@mini-harness/input',
-  '@mini-harness/tool-policy',
-  '@mini-harness/file-preview',
-  '@mini-harness/files',
-  '@mini-harness/git-diff',
-  '@mini-harness/llm',
-  '@mini-harness/models',
-  '@mini-harness/platform/config',
-  '@mini-harness/plugins',
-  '@mini-harness/questions',
-  '@mini-harness/sessions/identity',
-  '@mini-harness/sessions/endpoints',
-  '@mini-harness/settings',
-  '@mini-harness/skills',
-  '@mini-harness/approval',
-  '@mini-harness/terminal',
-  '@mini-harness/transport/endpoint',
-  '@mini-harness/transport/client',
-  '@mini-harness/transport/client-bootstrap',
-  '@mini-harness/workspaces',
-  '@mini-harness/workspaces/navigation',
-  '@mini-harness/cordis-loader',
-  '@mini-harness/cordis',
-];
-
-// Other activation faces have independent public meanings, such as configuration views.
-const additionalFrontends = [
-  '@mini-harness/approval/configuration',
-  '@mini-harness/context-management/configuration',
-  '@mini-harness/conversation/client-services',
-  '@mini-harness/client-file-preview',
-  '@mini-harness/terminal/configuration',
-  '@mini-harness/session-helper',
-  '@mini-harness/ui-theme',
-];
+import { entryTarget, installedAddress, type workspacePackages } from '@mini-harness/build/assembly';
 
 function copyLicenses(modules: Iterable<string>) {
   const output = 'dist/browser-licenses';
@@ -89,18 +41,20 @@ export async function buildWeb(workspace: ReturnType<typeof workspacePackages>, 
     'react-dom/client': './react-dom-client.ts',
   };
   const inputs: Record<string, string> = {};
-  const address = (specifier: string) => {
-    const { owner, target, key } = workspaceExport(workspace, specifier);
-    const installed = packageName + installedAddress(owner, key).slice(1);
-    if (Object.hasOwn(inputs, installed)) throw new Error('Duplicate browser input: ' + installed);
-    inputs[installed] = resolve(target);
-    return [specifier, installed] as const;
-  };
-  const specifiers = new Map(libraries.map(address));
-  const frontends = [...workspace.values()]
-    .filter(({ exports }) => exports?.['./frontend/web'])
-    .map(({ name }) => name + '/frontend/web');
-  const features = [...frontends, ...additionalFrontends].map((specifier) => address(specifier)[1]);
+  const specifiers = new Map<string, string>();
+  const features: string[] = [];
+  for (const { name: owner, directory, exports: entries = {} } of workspace.values()) {
+    for (const [key, target] of Object.entries(entries)) {
+      const address = packageName + installedAddress(owner, key).slice(1);
+      const frontend = key === './frontend/browser' || key.startsWith('./frontend/browser/');
+      if (!frontend && (typeof target === 'string' || !target.browser)) continue;
+      const source = entryTarget(target, 'browser');
+      if (!source) throw new Error('Missing browser target: ' + address);
+      inputs[address] = resolve(directory, source);
+      if (frontend) features.push(address);
+      else specifiers.set(owner + (key === '.' ? '' : key.slice(1)), address);
+    }
+  }
   for (const [name, file] of Object.entries(runtime)) inputs[name] = resolve(shell, 'src/react', file);
 
   const licenses: Plugin = {

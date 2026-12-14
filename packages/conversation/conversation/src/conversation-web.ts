@@ -6,7 +6,7 @@ export default {
   apply: setupRoutes,
 } satisfies Plugin.Object;
 function setupRoutes(ctx: Context) {
-  contributeFrontend(ctx, 'web', '@catyugu/mini-harness/conversation/client-services');
+  contributeFrontend(ctx, 'browser', '@catyugu/mini-harness/conversation/frontend/browser/services');
   const {
     harnessRoutes: routes,
     harnessChanges: changes,

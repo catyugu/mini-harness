@@ -36,10 +36,7 @@ export function registerConfiguration(ctx: Context) {
           { value: 'null', label: t('inheritModel') },
           ...models.models.map((model) => ({
             value: JSON.stringify({ provider: model.provider, id: model.id }),
-            label:
-              (models.providers.find((provider) => provider.id === model.provider)?.name ?? model.provider) +
-              ' / ' +
-              model.name,
+            label: (model.providerName ?? model.provider) + ' / ' + model.name,
           })),
         ];
         if (!choices.some(({ value }) => value === selected)) {

@@ -2,9 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fixture, waitUntil } from '../support/api-fixture.ts';
 import { expectPresent } from '../support/required.ts';
-import { sendRun, toolRecords } from '../support/runs.ts';
-import { storedMessage } from '@mini-harness/conversation/model-context';
-import { isUserRecord, messageRecord, transcriptMessage } from '@mini-harness/conversation/transcript';
+import { historicalMessage, sendRun, toolRecords } from '../support/runs.ts';
+import { deliveredMessage, isUserRecord, transcriptMessage } from '@mini-harness/conversation';
 
 const tool = 'ask_user_question';
 const questions = [
@@ -75,7 +74,7 @@ test('a read-only root can answer a waiting tool while ordinary input remains av
   assert.ok(committed.type === 'plugin-record');
   assert.deepEqual(committed.data, { runId: batch.runId, callId: batch.callId, reply: answer });
   const delivered = branch.find((entry) => {
-    const message = storedMessage(log, entry)?.message;
+    const message = deliveredMessage(log, entry)?.message;
     return message?.role === 'toolResult' && message.toolCallId === batch.callId;
   });
   assert.ok(delivered && delivered.seq > committed.seq);
@@ -250,7 +249,7 @@ test('an unsettled Run recovers unanswered calls and answers committed before to
     },
   });
   log.append(
-    messageRecord({
+    historicalMessage({
       runId,
       message: {
         role: 'assistant',

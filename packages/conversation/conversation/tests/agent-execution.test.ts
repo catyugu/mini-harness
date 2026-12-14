@@ -1,4 +1,5 @@
 import { messageRecord, transcriptMessage } from '../src/transcript.ts';
+import { toolExecution } from '../src/tool-journal.ts';
 import { prepareInput } from '@mini-harness/input/prepare';
 import { createTimelineProjection } from '../src/history.ts';
 import { modelMessages } from '../src/model-context.ts';
@@ -15,10 +16,11 @@ import { randomUUID } from 'node:crypto';
 import { Inbox, inboxRecord, inboxProjection, type InboxItem } from '../src/inbox.ts';
 import { postEvent } from '../src/session-events.ts';
 import { withExecutionInput } from '../src/execution-input.ts';
+import { SessionReplay } from '../src/events.ts';
 import type { Attachment } from '@mini-harness/input';
-import { recordPublisher, type RunStreamEvent } from '../src/shared/stream.ts';
+import type { AssistantStreamEvent } from '../src/shared/stream.ts';
 import type { RunExecution } from '../src/index.ts';
-import { executeTools, type ToolExecutor } from '@mini-harness/tools/execution';
+import { scheduleTools, type ToolScheduler } from '@mini-harness/tools/execution';
 import type { SessionChange, Sessions } from '@mini-harness/sessions';
 import { startTestProfile } from '../../../../test/support/profile.ts';
 import { defineTool } from '@mini-harness/tools';
@@ -51,7 +53,7 @@ async function fixture(
   llm: Pick<LlmAdapter, 'stream'>,
   retryModel?: () => Promise<number>,
   thinkingLevels: (id: string) => ThinkingLevel[] | undefined = () => undefined,
-  executor: ToolExecutor = executeTools,
+  scheduler: ToolScheduler = scheduleTools,
 ) {
   const { root, paths } = createFixturePaths('http://127.0.0.1:1/v1');
   const app = await startTestProfile(paths, 'execution', [
@@ -99,9 +101,9 @@ async function fixture(
     }),
   });
   ctx.provide('harnessModelPreference', { recent: () => model });
-  ctx.provide('harnessToolExecutor', executor);
+  ctx.provide('harnessToolScheduler', scheduler);
   ctx.provide('harnessPrompt', { build: async () => 'Fixture', register: () => () => {} });
-  if (retryModel) ctx.on('runs/model-retry', retryModel);
+  if (retryModel) ctx.on('models/retry', retryModel);
   const record = await sessions.create();
   type Run = Parameters<RunExecution['execute']>;
   const agent = {
@@ -109,7 +111,7 @@ async function fixture(
       ctx: Run[0],
       record: { id: Run[1] },
       text: string,
-      emit: (event: RunStreamEvent) => void,
+      emit: (event: AssistantStreamEvent) => void,
       options: {
         signal: AbortSignal;
         choice?: InboxItem['model'];
@@ -140,28 +142,29 @@ async function fixture(
           },
         }),
       );
-      const fiber = ctx.isolate('harnessTaskRecords').plugin({
-        provide: ['harnessTaskRecords'],
-        apply(scope) {
-          scope.provide('harnessTaskRecords', recordPublisher(emit));
+      const replay = new SessionReplay();
+      replay.watch(
+        0,
+        replay.epoch,
+        ({ epoch: _epoch, sequence: _sequence, ...event }) => {
+          if (event.type === 'assistant-start' || event.type === 'delta') emit(event);
         },
-      });
-      try {
-        const { ctx: scope } = await fiber;
-        while (new Inbox(log).pending().length)
-          await runtime.start({ owner: 'session:' + record.id, signal: options.signal }, (task) =>
-            withExecutionInput(
-              scope,
-              log,
-              task,
-              emit,
-              (input) => ctx.harnessRunExecution.execute(scope, record.id, input),
-              () => undefined,
-            ),
-          ).result;
-      } finally {
-        await fiber.dispose();
-      }
+        () => {
+          throw new Error('Unexpected replay snapshot');
+        },
+        () => {},
+      );
+      while (new Inbox(log).pending().length)
+        await runtime.start({ owner: 'session:' + record.id, signal: options.signal }, (task) =>
+          withExecutionInput(
+            ctx,
+            log,
+            task,
+            replay,
+            (input) => ctx.harnessRunExecution.execute(ctx, record.id, input),
+            () => undefined,
+          ),
+        ).result;
       const last = modelMessages(log).at(-1);
       return last?.role === 'assistant'
         ? last.content.flatMap((part) => (part.type === 'text' ? [part.text] : [])).join('')
@@ -201,7 +204,7 @@ function queueInput(
   return inboxProjection(log).queue();
 }
 
-test('a custom tool executor delivers the result and the registered tool never executes', async (t) => {
+test('a custom tool scheduler skips a call and the registered tool never executes', async (t) => {
   let requests = 0,
     executions = 0;
   const { agent, ctx, tools, record, sessions } = await fixture(
@@ -216,20 +219,8 @@ test('a custom tool executor delivers the result and the registered tool never e
     },
     undefined,
     undefined,
-    async (calls, _tools, execution) => {
-      for (const call of calls) {
-        await execution.deliver(
-          {
-            role: 'toolResult',
-            toolCallId: call.id,
-            toolName: call.name,
-            content: [{ type: 'text', text: 'changed externally' }],
-            timestamp: Date.now(),
-            state: 'finished',
-          },
-          execution.signal,
-        );
-      }
+    async (jobs, signal) => {
+      for (const job of jobs) await job.skip('Skipped by scheduler', signal);
     },
   );
   tools.register(
@@ -253,7 +244,10 @@ test('a custom tool executor delivers the result and the registered tool never e
     (message) => message.role === 'toolResult' && message.toolCallId === 'custom-call',
   );
   assert.ok(delivered?.role === 'toolResult');
-  assert.deepEqual(delivered.content, [{ type: 'text', text: 'changed externally' }]);
+  assert.deepEqual(
+    { state: delivered.state, content: delivered.content },
+    { state: 'skipped', content: [{ type: 'text', text: 'Skipped by scheduler' }] },
+  );
 });
 
 test('duplicate tool call identities fail before executing any side effect', async (t) => {
@@ -628,8 +622,10 @@ test(
       sessions
         .log(record.id)
         .branch()
-        .map((entry) => transcriptMessage(entry)?.message)
-        .filter((message) => message?.role === 'toolResult');
+        .flatMap((entry) => {
+          const execution = toolExecution(entry);
+          return execution ? [execution.fact] : [];
+        });
     const started: string[] = [];
     let release: () => void = () => {
       throw new Error('Not started');
@@ -672,8 +668,8 @@ test(
     );
     const snapshots: string[][] = [];
     const committed = ({ commit }: SessionChange) => {
-      const message = transcriptMessage(commit?.entry)?.message;
-      if (message?.role !== 'toolResult') return;
+      const message = toolExecution(commit?.entry)?.fact;
+      if (!message) return;
       snapshots.push(log().map(({ toolCallId }) => toolCallId));
       if (message.toolCallId === 'two') release();
     };

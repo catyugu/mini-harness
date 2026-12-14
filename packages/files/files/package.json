@@ -4,12 +4,15 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts",
+    ".": {
+      "browser": "./src/index.ts",
+      "default": "./src/index.ts"
+    },
     "./locale/en.json": "./locale/en.json",
     "./locale/zh.json": "./locale/zh.json",
     "./host": "./src/server/host.ts",
     "./web": "./src/server/web.ts",
-    "./frontend/web": "./src/frontend.ts"
+    "./frontend/browser": "./src/frontend.ts"
   },
   "dependencies": {
     "@mini-harness/file-access": "workspace:*",
@@ -25,7 +28,7 @@
     "@mini-harness/ui-runtime": "workspace:*",
     "@mini-harness/ui-slots": "workspace:*",
     "@mini-harness/file-preview": "workspace:*",
-    "@mini-harness/ui-tool": "workspace:*",
+    "@mini-harness/tool-presentation": "workspace:*",
     "@mini-harness/conversation": "workspace:*"
   }
 }

@@ -21,7 +21,7 @@
       name: '@catyugu/mini-harness/tasks/host'
     - id: agent
       name: '@catyugu/mini-harness/agent/host'
-    - id: tool-executor
+    - id: tool-scheduler
       name: '@catyugu/mini-harness/tools/execution'
     - id: context-management
       name: '@catyugu/mini-harness/context-management/host'
@@ -32,7 +32,7 @@
     - id: model-runtime
       name: '@catyugu/mini-harness/llm/host'
     - id: pi
-      name: '@catyugu/mini-harness/models/pi'
+      name: '@catyugu/mini-harness/provider-pi/host'
     - id: model-selection
       name: '@catyugu/mini-harness/model-selection'
     - id: conversation-runtime
@@ -42,7 +42,7 @@
     - id: model-audit
       name: '@catyugu/mini-harness/model-audit'
     - id: tool-presentation
-      name: '@catyugu/mini-harness/conversation/tool-presentation'
+      name: '@catyugu/mini-harness/tool-presentation/host'
     - id: agent-reasoning
       name: '@catyugu/mini-harness/agent-reasoning'
     - id: default-conversation-title
@@ -61,6 +61,8 @@
       name: '@catyugu/mini-harness/background/host'
     - id: subagents
       name: '@catyugu/mini-harness/subagents/host'
+    - id: terminal-approval-policy
+      name: '@catyugu/mini-harness/terminal/approval-policy'
     - id: terminal
       name: '@catyugu/mini-harness/terminal/host'
     - id: process

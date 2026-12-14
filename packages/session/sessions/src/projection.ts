@@ -1,4 +1,5 @@
 import { DomainError } from '@mini-harness/platform/errors';
+import { pluginIdPattern, isScopeAddress } from '@mini-harness/cordis-include/profile';
 import type { RecordPresentation, SessionDisplayRecord } from './shared/display-record.ts';
 import type { SessionEntry } from './log-api.ts';
 
@@ -17,6 +18,34 @@ export function displayContent(event: object, display: RecordPresentation): unkn
     value = (value as Record<string | number, unknown>)[key];
   }
   return value;
+}
+
+export function validateRecordPresentation(event: object, display: RecordPresentation) {
+  if (!display || typeof display !== 'object') throw new Error('Invalid record presentation');
+  const { owner } = display;
+  if (
+    !owner ||
+    typeof owner.pluginId !== 'string' ||
+    !pluginIdPattern.test(owner.pluginId) ||
+    typeof owner.instanceId !== 'string' ||
+    !ownsRecord(owner.pluginId, owner.instanceId) ||
+    (display.id !== undefined && (typeof display.id !== 'string' || !display.id.trim())) ||
+    typeof display.kind !== 'string' ||
+    !display.kind.trim() ||
+    typeof display.title !== 'string' ||
+    !display.title.trim() ||
+    display.title.length > 140 ||
+    (display.source !== undefined &&
+      (!Array.isArray(display.source) || !display.source.length || Object.hasOwn(display, 'content')))
+  )
+    throw new Error('Invalid record presentation');
+  displayContent(event, display);
+}
+
+function ownsRecord(pluginId: string, instanceId: string) {
+  if (instanceId === pluginId) return true;
+  const slash = instanceId.indexOf('/');
+  return slash > 0 && isScopeAddress(instanceId.slice(0, slash)) && instanceId.slice(slash + 1) === pluginId;
 }
 
 export function displayRecords(entry: SessionEntry): SessionDisplayRecord[] {
@@ -150,7 +179,7 @@ export function defineProjection<
 }
 
 /** The same selected-path membership is shared by transactional precondition checks. */
-export const branchEntries = defineProjection({
+const branchEntries = defineProjection({
   source: 'branch',
   initial: () => new Map<string, SessionEntry>(),
   apply: (entries, entry) => {
@@ -158,3 +187,8 @@ export const branchEntries = defineProjection({
   },
   view: (entries): ReadonlyMap<string, SessionEntry> => entries,
 });
+
+/** Find a record on the selected path without exposing the shared index. */
+export function branchEntry(log: import('./log-api.ts').SessionLogReader, id: string, leafId = log.leafId) {
+  return branchEntries(log, leafId).get(id);
+}

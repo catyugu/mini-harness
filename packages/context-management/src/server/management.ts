@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { RecordPublisher } from '@mini-harness/sessions/display-record';
-import { transcriptMessage } from '@mini-harness/conversation/transcript';
-import { recordModelRequests } from '@mini-harness/conversation/model-requests';
+import { transcriptMessage } from '@mini-harness/conversation';
 import {
   assistantFailed,
   validateRequestSnapshot,
@@ -10,8 +9,8 @@ import {
   type NativeMessage,
 } from '@mini-harness/llm';
 import type { ModelCatalogPort } from '@mini-harness/llm';
-import type { RequestPreparation } from '@mini-harness/conversation';
-import { requestModel, type ModelFailure } from '@mini-harness/llm/request';
+import type { RequestPreparation } from '@mini-harness/conversation/run-execution';
+import { requestModel, type ModelFailure, type ModelRequestLifecycle } from '@mini-harness/llm/request';
 import { DomainError } from '@mini-harness/platform/errors';
 import {
   modelContext,
@@ -34,16 +33,12 @@ import { validateSettings } from './config.ts';
 import { calibration, estimate, measure, totalTokens, type MeasuredRequest } from './meter.ts';
 import { offloadImages, offloadMessage, prune } from './prune.ts';
 
-const owner = 'context-management';
 const compacting = { en: 'Compacting context…', zh: '正在压缩上下文…' };
 
 export async function withCompaction<T>(records: RecordPublisher, work: (recordId: string) => Promise<T>) {
   const id = randomUUID();
   records.set({
-    type: 'record',
     id,
-    plugin: owner,
-    instanceId: owner,
     kind: 'compacting',
     title: compacting.en,
     activity: compacting,
@@ -81,10 +76,10 @@ function pendingInputStart(log: SessionLogPort, projection: SessionContext) {
 
 export class ContextManagement {
   constructor(
-    private readonly models: ModelCatalogPort,
+    private readonly models: Pick<ModelCatalogPort, 'resolve'>,
     private readonly binding: ModelBinding,
     private readonly retry: (failure: ModelFailure) => Promise<number | undefined>,
-    private readonly auditRequest?: Parameters<typeof recordModelRequests>[2],
+    private readonly onRequest: ModelRequestLifecycle,
   ) {}
 
   private measure(log: SessionLogPort, request: LlmRequest) {
@@ -121,8 +116,8 @@ export class ContextManagement {
     request: MeasuredRequest,
     projectMessages: ProjectMessages,
     settings: ContextSettings,
-    taskId: string,
     recordId: string,
+    records: RecordPublisher,
   ) {
     const counts = request.inputMeasurement;
     const projection = modelContext(log);
@@ -185,12 +180,11 @@ export class ContextManagement {
       checkpointTarget +
       ' tokens of checkpoint text.';
     summaryRequest.maxTokens = outputLimit;
-    const onRequest = recordModelRequests(log, { purpose: 'summary', taskId }, this.auditRequest);
     const summary = await checkpoint(
       summaryRequest,
       binding,
       projection.entries.slice(0, cut).map(({ message, entryId }) => offloadMessage(message, entryId)),
-      (outgoing) => requestModel(binding, outgoing, { retry: this.retry, onRequest }),
+      (outgoing) => requestModel(binding, outgoing, { retry: this.retry, onRequest: this.onRequest }),
       summaryCalibration,
     );
     const next = await this.measureContext(log, request, [summary, ...kept], projectMessages);
@@ -211,7 +205,7 @@ export class ContextManagement {
       projection.leafId,
       [
         {
-          owner: { pluginId: owner, instanceId: owner },
+          owner: records.owner,
           id: recordId,
           kind: 'checkpoint',
           title: 'Context compacted',
@@ -227,7 +221,6 @@ export class ContextManagement {
     request: LlmRequest,
     projectMessages: ProjectMessages,
     settings: ContextSettings,
-    taskId: string,
     reason: 'normal' | 'context-overflow' | 'image-limit',
     records: RecordPublisher,
   ) {
@@ -252,7 +245,7 @@ export class ContextManagement {
     const overflow = reason === 'context-overflow';
     if (settings.autoCompact && (overflow || pressure())) {
       const next = await withCompaction(records, (id) =>
-        this.compact(log, current, projectMessages, settings, taskId, id),
+        this.compact(log, current, projectMessages, settings, id, records),
       );
       if (next) return next;
     }

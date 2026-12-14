@@ -1,4 +1,6 @@
 import { setTimeout as sleep } from 'node:timers/promises';
+import type { Context } from '@mini-harness/cordis';
+import { scopeTarget } from '@mini-harness/scopes';
 import { ModelStreamError, validateNativeMessage, validateRequestSnapshot } from './shared/protocol.ts';
 import type {
   ModelBinding,
@@ -22,6 +24,25 @@ export interface ModelFailure {
   readonly error: string;
   readonly kind?: ModelErrorKind;
   readonly signal: AbortSignal;
+}
+
+declare module '@mini-harness/cordis' {
+  interface Events {
+    'models/retry'(failure: ModelFailure): number | undefined | Promise<number | undefined>;
+  }
+}
+
+export function modelRetryPolicy(scope: Context) {
+  return async (failure: ModelFailure) => {
+    const { signal: callerSignal, ...input } = failure;
+    const signal = AbortSignal.any([callerSignal, scope.fiber.signal]);
+    signal.throwIfAborted();
+    for (const { context, callback } of scope.events.listeners('models/retry', scopeTarget(scope))) {
+      const retry = await context.fiber.run((signal) => callback({ ...input, signal }), signal);
+      signal.throwIfAborted();
+      if (retry !== undefined) return retry;
+    }
+  };
 }
 
 function failedMessage(

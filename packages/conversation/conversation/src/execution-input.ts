@@ -1,16 +1,18 @@
-import { branchEntries } from '@mini-harness/sessions/projection';
+import { branchEntry } from '@mini-harness/sessions/projection';
 import type { Context } from '@mini-harness/cordis';
+import { isTextImageContent, type NativeToolMessage } from '@mini-harness/llm';
 import { DomainError } from '@mini-harness/platform/errors';
 import { waitFor } from '@mini-harness/platform/wait';
 import { scopeTarget } from '@mini-harness/scopes';
 import type { SessionLogPort } from '@mini-harness/sessions/log-api';
-import { deliverEvents } from './session-events.ts';
-import { messageRecord } from './transcript.ts';
+import { deliverEvents, toolAcknowledgements } from './session-events.ts';
+import { messageRecord, toolCall } from './transcript.ts';
 import type { TaskContext } from '@mini-harness/tasks';
 import type { PrepareDelivery, PreparedDelivery, PreparedInput, RunExecutionInput } from './execution-api.ts';
 import { assertNoPendingInput, Inbox, type InboxItem } from './inbox.ts';
-import type { MessageMode, RunStreamEvent } from './shared/stream.ts';
-import { acceptToolResult } from './tool-journal.ts';
+import type { MessageMode } from './shared/stream.ts';
+import type { SessionReplay } from './events.ts';
+import { acceptToolResult, recordToolExecution } from './tool-journal.ts';
 
 const prepareUnchanged: PrepareDelivery = async ({ text, images }) => ({
   content: [{ type: 'text', text }, ...images],
@@ -21,15 +23,15 @@ export async function withExecutionInput(
   ctx: Context,
   log: SessionLogPort,
   task: TaskContext,
-  emit: (event: RunStreamEvent) => void,
+  replay: SessionReplay,
   execute: (input: RunExecutionInput) => Promise<void>,
   inputRestriction: () => string | undefined,
 ): Promise<void> {
   const submissions = new AbortController();
   const signal = AbortSignal.any([submissions.signal, task.signal]);
-  const assertActive = () => submissions.signal.throwIfAborted();
   let starting = true;
   const inbox = new Inbox(log);
+  const bindings = new Set<string>();
 
   async function atDelivery<T>(apply: () => T) {
     for (;;) {
@@ -63,7 +65,7 @@ export async function withExecutionInput(
       messageId,
       origin,
     });
-    if (edit && !(edit.expectedLeafId === null || branchEntries(log).has(edit.expectedLeafId)))
+    if (edit && !(edit.expectedLeafId === null || branchEntry(log, edit.expectedLeafId)))
       throw new Error('Conversation branch changed before revision was committed');
     const entry = edit ? log.appendAt(event, edit.parentId, log.leafId) : log.append(event);
     if (edit) inbox.resume();
@@ -134,19 +136,74 @@ export async function withExecutionInput(
       const events = selectEvents && (await atDelivery(() => deliverEvents(log, task.id, selectEvents)));
       return received || events === true;
     },
-    assistant(message, displays) {
-      assertActive();
-      log.append({ ...messageRecord({ message, runId: task.id }), ...(displays ? { displays } : {}) });
+    assistant(message, observe) {
+      submissions.signal.throwIfAborted();
+      const calls = new Set<string>();
+      for (const part of message.content) {
+        if (part.type !== 'toolCall') continue;
+        if (calls.has(part.id) || toolCall(log, task.id, part.id))
+          throw new Error('Duplicate tool call: ' + part.id);
+        calls.add(part.id);
+      }
+      replay.commit(log, messageRecord({ message, runId: task.id }), observe);
     },
-    toolResult(result) {
-      assertActive();
-      if ('executionId' in result)
-        acceptToolResult(log, task.id, result.executionId, result.content, result.state);
-      else log.append(messageRecord({ message: result, runId: task.id }));
+    bindToolExecution(id, tool) {
+      submissions.signal.throwIfAborted();
+      const issued = toolCall(log, task.id, id);
+      if (!issued || (tool && tool.name !== issued.call.name))
+        throw new Error('Tool binding does not match an assistant call: ' + id);
+      const { name } = issued.call;
+      if (bindings.has(id)) throw new Error('Tool call is already bound: ' + id);
+      bindings.add(id);
+      const acknowledge = toolAcknowledgements(ctx, tool);
+      return async (fact, signal, transform) => {
+        submissions.signal.throwIfAborted();
+        if (
+          toolCall(log, task.id, id)?.entry.id !== issued.entry.id ||
+          fact.toolCallId !== id ||
+          fact.toolName !== name ||
+          (!tool && fact.state === 'finished')
+        )
+          throw new Error('Tool settlement does not match an unsettled bound call: ' + id);
+        const pending = transform && fact.state === 'finished';
+        const { id: executionId } = recordToolExecution(
+          log,
+          task.id,
+          fact,
+          issued.entry.id,
+          acknowledge,
+          pending ? 'pending' : 'accepted',
+        );
+        if (!pending) return;
+        let content: NativeToolMessage['content'];
+        let state: 'error' | 'cancelled' | undefined;
+        let failure: unknown;
+        try {
+          content = JSON.parse(JSON.stringify(await transform(fact.content)));
+          if (!isTextImageContent(content)) throw new Error('Invalid tool result content');
+          signal.throwIfAborted();
+        } catch (error) {
+          state = signal.aborted ? 'cancelled' : 'error';
+          failure = error;
+          content = [
+            {
+              type: 'text',
+              text:
+                state === 'cancelled'
+                  ? 'Tool execution completed, but model delivery was cancelled.'
+                  : 'Tool execution completed, but the model-visible result transformation failed.',
+            },
+          ];
+        }
+        submissions.signal.throwIfAborted();
+        acceptToolResult(log, task.id, executionId, content, state);
+        if (state === 'error')
+          throw new Error('Could not transform the result of ' + name, { cause: failure });
+      };
     },
     emit(event) {
-      assertActive();
-      emit(event);
+      submissions.signal.throwIfAborted();
+      replay.publish(event);
     },
   };
   try {

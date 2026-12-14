@@ -20,21 +20,21 @@ inside managed storage; symlinked directories, symlinked files, aliased hardlink
 and files replaced while open are rejected. New directories use mode `0700` and
 new log files use `0600` where supported.
 
-Sessions stores original uploads under `<application-home>/attachments/<conversation-id>/<sha256>`, independently of the history provider. Catalog version 3 requires this layout; version 2 is rejected without modifying the old catalog or files. No migration is provided. The original name, MIME type, byte size and content identity are recorded in message or inbox presentation metadata. The store validates and flushes the uploads before acknowledging input; identical bytes share a file only within the same conversation. Historical model inputs remain in the log.
+Session FS stores original uploads under `<application-home>/attachments/<conversation-id>/<sha256>`. Catalog version 3 requires this layout; version 2 is rejected without modifying the old catalog or files. No migration is provided. The original name, MIME type, byte size and content identity are recorded in message or inbox presentation metadata. The store validates and flushes the uploads before acknowledging input; identical bytes share a file only within the same conversation. Historical model inputs remain in the log.
 
-Sessions owns the durable envelope, sequence, ancestry and logical record indexes. The version 3 `session` header specifies the JSONL format. Every later line contains a
+Sessions owns the durable envelope, sequence, ancestry and logical record indexes. The version 4 `session` header specifies the JSONL format. Every later line contains a
 native event, a monotonically increasing `seq`, a stable hexadecimal `id`, a
 `parentId`, an ISO timestamp and a SHA-256 checksum. Native entry IDs contain 32
 hexadecimal characters and are scoped to the session. The parent references an earlier
 history node in the same log or is null. Unsupported catalog and log versions are rejected before recovery can modify them.
 
-The [model request ledger](../packages/conversation/conversation/README.md) uses the `runs/model-requests` namespace. A `model-request` entry stores request settings, purpose and `taskId` before streaming. A manual compaction has a Task ID even when it runs outside a Conversation Run. Its parent identifies the active branch snapshot. Each `model-attempt` entry references its request ID and stores timing and provider usage when available. The optional Model Audit plugin stores replay data separately in `runs/model-audit`. Its `messagesPatch` splices only changed messages into the request's branch snapshot, including transforms and compaction inputs.
+The [model request ledger](../packages/conversation/conversation/README.md) uses the `runs/model-requests` namespace. A `model-request` entry stores request settings, purpose and `taskId` before streaming. A manual compaction has a Task ID even when it runs outside a Conversation Run. Its parent identifies the active branch snapshot. Each `model-attempt` entry references its request ID and stores timing and provider usage when available. The optional Model Audit plugin stores replay data separately in owner-bound `plugin:<instanceId>` audit records. Its `messagesPatch` splices only changed messages into the request's branch snapshot, including transforms and compaction inputs.
 A content-addressed `tool-schema` record stores each distinct advertised tool list once
 per conversation. Model requests refer to its SHA-256 hash via `toolSchema`.
 `requestSnapshot(log, id)` from `@catyugu/mini-harness/model-audit` reconstructs the validated exact model-visible
 input for audit and retry. The session ID comes from the log header.
 
-The tool journal records a completed side effect as a history record before transforming the result. Acceptance appends a history record referencing that execution and stores only a reversible JSON splice if the content differs. Both records belong to the branch, so a fork retains the original result and the accepted representation without rewriting either. Chat and model projections expose only accepted content. Tool schemas and model request diagnostics are execution records, not inherited history.
+The tool journal records each settled execution once as a fact. Untransformed deliveries are represented in that same branch record. A transformed result appends an acceptance referencing its execution and stores only a reversible JSON splice when the content differs and an explicit delivery state when needed. The fork retains the original fact and its delivery. Chat and model projections expose only accepted content; execution queries expose the original fact. Tool schemas and model request diagnostics are execution records, not inherited history.
 
 ## Appending and recovering
 
@@ -110,7 +110,7 @@ native JSONL string in `log`, plus an `attachments` map of content identities to
 conversations must be stopped before exporting, so each export is a coherent
 snapshot. Sessions encodes the same export for every provider.
 
-Deletion first marks the selected tree as unavailable, drains registered participants, checks storage can be removed safely and closes its writers. Sessions commits catalog removal together with the cleanup journal, releases scoped configurations and instances, then asks the provider to remove history and removes original uploads. Restart finishes any remaining cleanup. Deleting a workspace
+Deletion first marks the selected tree as unavailable, drains registered participants, checks storage can be removed safely and closes its writers. Sessions commits catalog removal together with the cleanup journal, releases scoped configurations and instances, then asks the provider to remove history and original uploads. Restart finishes any remaining cleanup. Deleting a workspace
 cascades through its conversations while retaining the user's project files.
 There is no archive state.
 
@@ -123,3 +123,5 @@ A `LogRecord` supplies the data to append. A committed `SessionEntry` adds seque
 A failed Run records the stable entry ID of its accepted input. If the Run failed before acceptance, the entry ID is null. An explicit Run retry retrieves its accepted input from the transcript entry or, if preparation failed before acceptance, the failed Inbox submission associated with that Run. Missing attachment content requires user input before resubmission.
 
 File Preview reads stored attachment bytes through the conversation attachment endpoint. Workspace references remain part of the original user text and resolve through File Access when opened.
+
+Tool invocation facts and model-visible messages have separate contracts. Only the tool journal persists settled execution facts; the transcript stores user and assistant messages. Event acknowledgements belong to the same atomic journal record but remain separate from the fact and the model protocol. Version 3 logs use a different encoding and are rejected before modification. Preserve the original Profile directory and use the previous release to inspect or export existing sessions; initialize a new Profile for version 4. There is no in-place conversion or silent deletion.

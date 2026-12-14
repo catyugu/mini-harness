@@ -38,6 +38,12 @@ test('Web runs with management disabled and persists edits to the sole user laye
       profile.update([{ id: 'core:transport', disabled: true }]),
       /Required plugin core:web-server is inactive/,
     );
+    const beforeInvalid = readFileSync(file, 'utf8');
+    await assert.rejects(
+      profile.update([{ id: 'layout', required: true }]),
+      /Web entry requires a module and data configuration/,
+    );
+    assert.equal(readFileSync(file, 'utf8'), beforeInvalid);
     const web = app.ctx.harnessWeb;
     const base = 'http://127.0.0.1:' + (await web.listen(0));
     const readBootstrap = async (): Promise<
@@ -422,11 +428,11 @@ test('a third-party plugin uses tools, models and subprocesses from a Profile wi
     join(directory, 'consumer.mjs'),
     `
     import { defineTool } from '@catyugu/mini-harness/tools';
-    import { executeTools } from '@catyugu/mini-harness/tools/execution';
-    export const provide = ['harnessToolExecutor'];
+    import { scheduleTools } from '@catyugu/mini-harness/tools/execution';
+    export const provide = ['harnessToolScheduler'];
     export const inject = ['harnessTools', 'harnessModels', 'harnessProcess', 'harnessState'];
     export function apply(ctx) {
-      ctx.provide('harnessToolExecutor', executeTools);
+      ctx.provide('harnessToolScheduler', scheduleTools);
       for (const id of ['adapter-one', 'adapter-two']) {
         const resolve = (choice) => choice.provider === id
           ? { provider: id, id: choice.id }
@@ -501,7 +507,7 @@ test('a third-party plugin uses tools, models and subprocesses from a Profile wi
         { role: 'user', content: [{ type: 'text', text: 'Use the tool' }], timestamp: Date.now() },
       ];
       const tools = new Map(app.ctx.harnessTools.list().map((tool) => [tool.name, tool]));
-      const executor = app.ctx.harnessToolExecutor;
+      const scheduler = app.ctx.harnessToolScheduler;
       const schemas = [...tools.values()].map(({ name, description, parameters }) => ({
         name,
         description,
@@ -520,11 +526,12 @@ test('a third-party plugin uses tools, models and subprocesses from a Profile wi
               systemPrompt: '',
               tools: schemas,
             },
-            executeTools: executor,
+            scheduleTools: scheduler,
             tools,
             execution: {
-              async deliver(result) {
-                messages.push(result);
+              bind: () => async (result) => {
+                const { toolCallId, toolName, content, state, timestamp } = result;
+                messages.push({ role: 'toolResult', toolCallId, toolName, content, state, timestamp });
               },
             },
           };

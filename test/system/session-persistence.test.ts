@@ -6,7 +6,7 @@ import test from 'node:test';
 import { fixture } from '../support/api-fixture.ts';
 
 test('the web Profile runs end to end with a replacement session backend', async (t) => {
-  const { app, paths, request, finish } = await fixture(t, undefined, (paths) => {
+  const { app, paths, request, finish, mock } = await fixture(t, undefined, (paths) => {
     const profile = join(paths.home, 'profiles', 'web');
     copyFileSync(
       new URL('../support/session-persistence.js', import.meta.url),
@@ -46,10 +46,10 @@ test('the web Profile runs end to end with a replacement session backend', async
     ['retained'],
   );
 
-  const directory = sessions.attachmentDirectory(id);
-  assert.ok(directory);
-  const file = join(directory, attachment);
-  assert.deepEqual(readFileSync(file), bytes);
+  const directory = join(paths.home, 'attachments');
+  assert.equal(existsSync(directory), false);
+  assert.equal(sessions.localAttachmentDirectory(id), undefined);
+  assert.doesNotMatch(JSON.stringify(mock.requests[0]), /Original uploads are stored in/);
   assert.deepEqual(sessions.readAttachment(id, attachment), bytes);
 
   const exported = await request('/sessions/export', 'POST', { ids: [id] });
@@ -64,7 +64,7 @@ test('the web Profile runs end to end with a replacement session backend', async
     .trimEnd()
     .split('\n')
     .map((line: string) => JSON.parse(line));
-  assert.deepEqual(header, { type: 'session', version: 3, id, createdAt: sessions.get(id)?.createdAt });
+  assert.deepEqual(header, { type: 'session', version: 4, id, createdAt: sessions.get(id)?.createdAt });
   const parentEntries = log.entries();
   assert.deepEqual(
     records.map(({ checksum, ...record }: { checksum: string }) => {

@@ -1,4 +1,4 @@
-import { branchEntries } from '@mini-harness/sessions/projection';
+import { branchEntry } from '@mini-harness/sessions/projection';
 import { randomUUID } from 'node:crypto';
 import { entryIdPattern, type SessionLogReader } from '@mini-harness/sessions/log-api';
 import { prepareInput } from '@mini-harness/input/prepare';
@@ -66,7 +66,7 @@ export function prepareModelOptions({ model, thinkingLevel }: ModelOptions) {
 function revisionTarget(log: SessionLogReader, sourceEntryId: string) {
   if (typeof sourceEntryId !== 'string' || !entryIdPattern.test(sourceEntryId))
     throw new DomainError('invalid_input', 'Invalid revision target');
-  const source = branchEntries(log).get(sourceEntryId);
+  const source = branchEntry(log, sourceEntryId);
   const data = transcriptMessage(source);
   if (!source || !isUserRecord(data))
     throw new DomainError('invalid_input', 'User message not found on active branch');

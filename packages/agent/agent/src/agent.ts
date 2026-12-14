@@ -1,8 +1,9 @@
 import { contributeFrontend } from '@mini-harness/platform/modules';
 import { assistantFailed, validateNativeMessage, type ToolCallPart } from '@mini-harness/llm';
 import type { AgentEvent, AgentPort, AgentRun } from './index.ts';
+import { executeToolCalls } from '@mini-harness/tools/execution';
 import { requestModel } from '@mini-harness/llm/request';
-import { ConfigSchema } from './index.ts';
+import { ConfigSchema } from './config.ts';
 import { defineConfig } from '@mini-harness/platform/config';
 import type { Plugin } from '@mini-harness/cordis';
 
@@ -37,7 +38,7 @@ class AgentLoop implements AgentPort {
           },
         },
       );
-      const { executeTools, execution } = step;
+      const { scheduleTools, execution } = step;
       let result = original;
       let diagnostic: Extract<AgentEvent, { type: 'assistant' }>['diagnostic'];
       const calls = result.content.filter((part): part is ToolCallPart => part.type === 'toolCall');
@@ -61,23 +62,7 @@ class AgentLoop implements AgentPort {
         throw new Error(result.errorMessage || 'Model request failed');
       }
 
-      if (calls.length) {
-        const pending = new Map(calls.map((call) => [call.id, call]));
-        await executeTools(calls, step.tools, {
-          ...execution,
-          signal,
-          async deliver(result, workSignal) {
-            const call = pending.get(result.toolCallId);
-            if (!call || call.name !== result.toolName)
-              throw new Error('Unmatched tool executor result: ' + result.toolCallId);
-            validateNativeMessage(result);
-            pending.delete(call.id);
-            await execution.deliver(result, workSignal);
-          },
-        });
-        signal.throwIfAborted();
-        if (pending.size) throw new Error('Tool executor omitted results: ' + [...pending.keys()].join(', '));
-      }
+      if (calls.length) await executeToolCalls(calls, step.tools, { ...execution, signal }, scheduleTools);
       signal.throwIfAborted();
       const receivedInput = await input.afterTurn?.();
       if (!receivedInput && !calls.length) return result;
@@ -92,7 +77,7 @@ export default {
   Config,
   provide: ['harnessAgent'],
   apply(ctx) {
-    contributeFrontend(ctx, 'web', '@catyugu/mini-harness/agent/frontend/web');
+    contributeFrontend(ctx, 'browser', '@catyugu/mini-harness/agent/frontend/browser');
     ctx.provide(
       'harnessAgent',
       new AgentLoop(() => (ctx.fiber.effectiveConfig as { maxTurns: number }).maxTurns),

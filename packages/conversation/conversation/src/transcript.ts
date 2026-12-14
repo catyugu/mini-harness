@@ -1,15 +1,23 @@
 import {
   validateNativeMessage,
   type NativeAssistantMessage,
-  type NativeToolMessage,
+  type NativeMessage,
   type NativeUserMessage,
+  type ToolCallPart,
 } from '@mini-harness/llm';
 import { isThinkingLevel, type ResolvedModelOptions } from '@mini-harness/llm';
 import { MessageOriginSchema, type MessageOrigin, type PreparedMessage } from '@mini-harness/input';
 import { Check } from 'typebox/value';
-import { recordIn, type SessionEntry, type StoredData } from '@mini-harness/sessions/log-api';
+import {
+  recordIn,
+  type SessionEntry,
+  type SessionLogReader,
+  type StoredData,
+} from '@mini-harness/sessions/log-api';
 import { sha256Pattern } from '@mini-harness/platform/content-address';
 import type { PluginRecord } from '@mini-harness/sessions';
+import { defineProjection } from '@mini-harness/sessions/projection';
+import { deliveredToolResult } from './tool-journal.ts';
 
 export const transcriptNamespace = 'conversation/message';
 
@@ -25,7 +33,7 @@ interface UserMessageRecord {
 type MessageRecord =
   | UserMessageRecord
   | {
-      message: NativeAssistantMessage | NativeToolMessage;
+      message: NativeAssistantMessage;
       runId: string;
       presentation?: never;
       origin?: never;
@@ -47,6 +55,7 @@ function validate(data: unknown): asserts data is StoredData<MessageRecord> {
   if (!object(data) || !object(data.message)) throw new Error('Invalid transcript message');
   const { message, presentation, origin, messageId, selection, runId } = data;
   if (typeof runId !== 'string' || !runId) throw new Error('Invalid transcript run ID');
+  if (message.role === 'toolResult') throw new Error('Tool results belong to the tool journal');
   validateNativeMessage(message);
   if (message.role !== 'user') {
     if (
@@ -121,4 +130,35 @@ export function messageRecord(input: MessageRecord): PluginRecord<MessageRecord>
     data: input,
     ...(input.presentation ? { attachments: input.presentation.attachments.map(({ id }) => id) } : {}),
   };
+}
+
+const callKey = (runId: string, callId: string) => JSON.stringify([runId, callId]);
+const calls = defineProjection({
+  source: 'branch',
+  initial: () => new Map<string, Readonly<{ entry: SessionEntry; call: StoredData<ToolCallPart> }>>(),
+  apply(state, entry) {
+    const record = transcriptMessage(entry);
+    if (record?.message.role !== 'assistant') return;
+    for (const part of record.message.content) {
+      if (part.type === 'toolCall')
+        state.set(callKey(record.runId, part.id), Object.freeze({ entry, call: part }));
+    }
+  },
+  view: (state) => state,
+});
+
+/** Selected-branch call metadata is shared by domain queries and presentation. */
+export function toolCall(log: SessionLogReader, runId: string, callId: string, leafId = log.leafId) {
+  return calls(log, leafId).get(callKey(runId, callId));
+}
+
+/** Read the message actually delivered to the model, without exposing its storage encoding. */
+export function deliveredMessage(
+  log: Pick<SessionLogReader, 'entry'>,
+  entry: SessionEntry | undefined,
+): { message: NativeMessage; runId: string } | undefined {
+  const transcript = transcriptMessage(entry);
+  if (transcript) return transcript;
+  const delivery = deliveredToolResult(log, entry);
+  if (delivery) return { message: delivery.message, runId: delivery.runId };
 }

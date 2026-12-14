@@ -7,7 +7,7 @@ import type { Context } from '@mini-harness/cordis';
 export const Config = defineConfig(ConfigSchema);
 
 export function apply(ctx: Context) {
-  contributeFrontend(ctx, 'web', '@catyugu/mini-harness/sending-mode/frontend/web');
+  contributeFrontend(ctx, 'browser', '@catyugu/mini-harness/sending-mode/frontend/browser');
   ctx.on('runs/default-message-mode', () => {
     const config = ctx.fiber.effectiveConfig as { messageMode: MessageMode };
     return config.messageMode;

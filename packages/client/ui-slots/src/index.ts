@@ -45,20 +45,20 @@ export type FactoryComponentPropsOf<N extends FactoryName, K extends SlotName = 
 export type SlotName = keyof SlotMap & string;
 export type CompositionName = SlotName | FactoryName;
 export type SlotKind = 'single' | 'list' | 'keyed' | 'chain' | 'hoc' | 'factory';
-export type SlotScope = 'root' | 'session' | 'session-maybe';
+export type SlotScope = 'root' | 'resource' | 'optional-resource';
 export type ScopeOf<N extends CompositionName> = (
   N extends SlotName ? SlotMap[N] : N extends FactoryName ? SlotFactoryMap[N] : never
 ) extends { scope: infer S extends SlotScope }
   ? S
   : never;
-export interface SessionAreaProps {
-  session?: string | undefined;
+export interface ScopeAreaProps {
+  id?: string | undefined;
   children: ReactNode;
 }
-export type PropsScope<S extends SlotScope> = S extends 'session'
-  ? { sessionId: string }
-  : S extends 'session-maybe'
-    ? { sessionId: string | undefined }
+export type PropsScope<S extends SlotScope> = S extends 'resource'
+  ? { scopeId: string }
+  : S extends 'optional-resource'
+    ? { scopeId: string | undefined }
     : object;
 export type SlotOwnerProps<N extends SlotName> = SlotMap[N] extends { props: infer P extends object }
   ? P
@@ -149,7 +149,7 @@ export type PropsRenderSlots<K extends SlotName = SlotName> = {
   renderSlot: RenderSlot<K>;
   renderSlotChain: RenderSlotChain<K>;
   readonly __renders?: (name: K) => void;
-  SessionProvider: ComponentType<SessionAreaProps>;
+  ScopeProvider: ComponentType<ScopeAreaProps>;
 };
 
 export type FactoryRenderOptions<N extends FactoryName> = Pick<RenderSlotOptions, 'signal' | 'fallback'> & {

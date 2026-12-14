@@ -1,32 +1,50 @@
 import type { Context } from '@mini-harness/cordis';
-import { toolFailure, type ResolvedTool, type ToolInvocation, type ToolUpdate } from './index.ts';
-import { runBatch } from './batch.ts';
+import {
+  toolFailure,
+  type ResolvedTool,
+  type ToolInvocation,
+  type ToolUpdate,
+  type ToolExecutionFact,
+} from './index.ts';
+import { runBatch, type TaskJob } from './batch.ts';
 import { invokeTool, prepareTool, type PreparedTool } from './invocation.ts';
 export { runTool } from './invocation.ts';
-import type { NativeToolMessage, ToolCallPart } from '@mini-harness/llm';
+import type { ToolCallPart } from '@mini-harness/llm';
+
+type Deliver = (result: ToolExecutionFact, signal: AbortSignal) => Promise<void>;
 
 export interface ToolExecution {
   readonly signal: AbortSignal;
   readonly executionId?: string;
   waitFor?: ToolInvocation['waitFor'];
-  /** Decides whether to start the call. A rejection still produces a model-visible result. */
-  start?(call: ToolCallPart): { state: 'skipped' | 'denied'; reason: string } | undefined;
+  /** Observe invocation progress, including its initial empty update. */
   update?(call: ToolCallPart, result: ToolUpdate): void;
   write?(call: ToolCallPart, text: string, channel: string): void;
-  deliver(result: NativeToolMessage, signal: AbortSignal): Promise<void>;
+  /** Bind this call to its selected tool before invocation. */
+  bind(callId: string, tool: ResolvedTool | undefined): Deliver;
 }
 
-export type ToolExecutor = (
+export interface ToolJob extends TaskJob {
+  readonly call: ToolCallPart;
+  /** Skip the call without invoking the selected tool. */
+  skip(reason: string, signal: AbortSignal): Promise<void>;
+}
+
+/** Schedule bound calls or skip them; drain started jobs before returning. */
+export type ToolScheduler = (jobs: Iterable<ToolJob>, signal: AbortSignal) => Promise<void>;
+
+export const scheduleTools: ToolScheduler = (jobs, signal) => runBatch(jobs, { signal, limit: 16 });
+
+/** Own invocation and settlement identity independently of the selected scheduler. */
+export async function executeToolCalls(
   calls: readonly ToolCallPart[],
   tools: ReadonlyMap<string, ResolvedTool>,
   execution: ToolExecution,
-) => Promise<void>;
-
-const parallelLimit = 16;
-
-export const executeTools: ToolExecutor = async (calls, tools, execution) => {
+  scheduler: ToolScheduler,
+): Promise<void> {
   const { signal } = execution;
-  function* jobs() {
+  const pending = new Map<string, 'ready' | 'running'>(calls.map(({ id }) => [id, 'ready']));
+  function* jobs(): Iterable<ToolJob> {
     for (const call of calls) {
       const tool = tools.get(call.name);
       let prepared: PreparedTool | string;
@@ -41,33 +59,44 @@ export const executeTools: ToolExecutor = async (calls, tools, execution) => {
       } catch (error) {
         prepared = error instanceof Error ? error.message : String(error);
       }
+      const deliver = execution.bind(call.id, typeof prepared === 'string' ? undefined : prepared.tool);
+      const settle = async (batchSignal: AbortSignal, reason?: string) => {
+        if (pending.get(call.id) !== 'ready') throw new Error('Tool call already started: ' + call.id);
+        pending.set(call.id, 'running');
+        const workSignal = AbortSignal.any([signal, batchSignal]);
+        const result =
+          reason === undefined
+            ? await executeTool(call, prepared, execution, workSignal)
+            : toolFailure(call, reason, 'skipped');
+        await deliver(result, workSignal);
+        pending.delete(call.id);
+      };
       yield {
+        call,
         parallel,
-        async run(batchSignal: AbortSignal) {
-          const skipped = execution.start?.(call);
-          const result = skipped
-            ? toolFailure(call, skipped.reason, skipped.state)
-            : await executeTool(call, prepared, execution, batchSignal);
-          await execution.deliver(result, batchSignal);
-        },
+        run: (signal) => settle(signal),
+        skip: (reason, signal) => settle(signal, reason),
       };
     }
   }
-  await runBatch(jobs(), { signal, limit: parallelLimit });
-};
+  await scheduler(jobs(), signal);
+  if (!signal.aborted && pending.size)
+    throw new Error('Tool scheduler omitted results: ' + [...pending.keys()].join(', '));
+}
 
 async function executeTool(
   call: ToolCallPart,
   prepared: PreparedTool | string,
   execution: ToolExecution,
   signal: AbortSignal,
-): Promise<NativeToolMessage> {
+): Promise<ToolExecutionFact> {
   if (signal.aborted)
     return toolFailure(
       call,
       signal.reason instanceof Error ? signal.reason.message : String(signal.reason),
       'skipped',
     );
+  execution.update?.(call, {});
   const start = performance.now();
   if (typeof prepared === 'string')
     return { ...toolFailure(call, prepared), elapsedMs: performance.now() - start };
@@ -81,7 +110,6 @@ async function executeTool(
     });
     return {
       ...result,
-      role: 'toolResult',
       toolCallId: call.id,
       toolName: call.name,
       timestamp: Date.now(),
@@ -103,13 +131,13 @@ async function executeTool(
 
 declare module '@mini-harness/cordis' {
   interface Context {
-    harnessToolExecutor: ToolExecutor;
+    harnessToolScheduler: ToolScheduler;
   }
 }
 
 export default {
-  provide: ['harnessToolExecutor'],
+  provide: ['harnessToolScheduler'],
   apply(ctx: Context) {
-    ctx.provide('harnessToolExecutor', executeTools);
+    ctx.provide('harnessToolScheduler', scheduleTools);
   },
 };

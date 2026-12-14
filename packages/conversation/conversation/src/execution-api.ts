@@ -1,10 +1,10 @@
 import type { Context } from '@mini-harness/cordis';
 import type { MessageOrigin, PreparedMessage } from '@mini-harness/input';
 import type { ImagePart, ModelOptions, ResolvedModelOptions } from '@mini-harness/llm';
+import type { ResolvedTool, ToolExecutionFact } from '@mini-harness/tools';
 import type { TaskContext } from '@mini-harness/tasks';
 import type { AssistantStreamEvent, MessageMode } from './shared/stream.ts';
 import type { NativeAssistantMessage, NativeToolMessage, NativeUserMessage } from '@mini-harness/llm';
-import type { RecordPresentation, RecordPublisher } from '@mini-harness/sessions/display-record';
 
 export interface PreparedInput extends ModelOptions {
   text: string;
@@ -31,18 +31,22 @@ export interface RunExecutionInput {
     prepare?: PrepareDelivery;
     selectEvents?: (options: ModelOptions) => ResolvedModelOptions;
   }): Promise<boolean>;
-  assistant(message: NativeAssistantMessage, displays?: readonly RecordPresentation[]): void;
-  toolResult(
-    result:
-      | NativeToolMessage
-      | { executionId: string; content: NativeToolMessage['content']; state?: 'error' | 'cancelled' },
-  ): void;
+  /** Commit the assistant message with synchronous, owner-bound record contributions. */
+  assistant(message: NativeAssistantMessage, observe?: () => void): void;
+  /** Bind a committed assistant call to its selected tool before execution. */
+  bindToolExecution(
+    id: string,
+    tool: ResolvedTool | undefined,
+  ): (
+    fact: ToolExecutionFact,
+    signal: AbortSignal,
+    transform?: (content: NativeToolMessage['content']) => Promise<NativeToolMessage['content']>,
+  ) => Promise<void>;
   /** Stream an assistant draft. Publish plugin records through the scope. */
   emit(event: AssistantStreamEvent): void;
 }
 
 export interface RunExecution {
-  readonly provider: Context;
   /** Pure admission checks; delivery transforms run only at an execution boundary. */
   validateInput?(
     ctx: Context,
@@ -55,7 +59,5 @@ export interface RunExecution {
 declare module '@mini-harness/cordis' {
   interface Context {
     harnessRunExecution: RunExecution;
-    /** Available only inside a live conversation task, including plugin tasks. */
-    harnessTaskRecords: RecordPublisher;
   }
 }

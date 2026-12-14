@@ -5,7 +5,6 @@ import type { ModelChoice, ThinkingLevel } from '@mini-harness/llm';
 import { ModelPicker } from './model-picker-view.tsx';
 import { thinkingPreference } from '@mini-harness/llm';
 import type { ModelPickerHandle } from '../client.ts';
-import { previewModel } from './selection.ts';
 
 export function registerModelControls(ctx: Context) {
   const model: ComposerModel = ctx.miniComposer;
@@ -27,9 +26,9 @@ export function registerModelControls(ctx: Context) {
         name: 'conversation.composer-primary',
         key: 'primary',
         children: {
-          'conversation.model.label': { kind: 'single', scope: 'session-maybe' },
-          'conversation.model.options': { kind: 'list', scope: 'session-maybe' },
-          'conversation.model.pane': { kind: 'keyed', scope: 'session-maybe' },
+          'conversation.model.label': { kind: 'single', scope: 'optional-resource' },
+          'conversation.model.options': { kind: 'list', scope: 'optional-resource' },
+          'conversation.model.pane': { kind: 'keyed', scope: 'optional-resource' },
         },
         inject: (sessionId) => ({
           hooks: { composer: model, selection, catalog, session: ctx.miniSessions.source(sessionId) },
@@ -52,8 +51,6 @@ export function registerModelControls(ctx: Context) {
         useCatalog,
         useSession,
         renderSlot,
-        renderSlotChain,
-        SessionProvider,
         picker,
         select,
         think,
@@ -66,17 +63,22 @@ export function registerModelControls(ctx: Context) {
         const options = draft.options;
         const directory = useCatalog((value) => value);
         const state = useSession((value) => value);
-        const choice = previewModel(directory, state?.data?.selection?.model, options);
+        const previous = state?.data?.selection?.model;
+        const choice = options.model ?? previous;
+        const summary = directory.models.find(
+          (entry) => entry.provider === choice?.provider && entry.id === choice.id,
+        );
         const thinking = thinkingPreference(options.thinkingLevel, state?.data?.selection?.thinkingLevel);
         const levels: ThinkingLevel[] = [
           'off',
-          ...(choice?.thinkingLevels ?? []).filter((level) => level !== 'off'),
+          ...(summary?.thinkingLevels ?? []).filter((level) => level !== 'off'),
         ];
         return (
           <div className={css['model-controls']!}>
             <ModelPicker
               directory={directory}
               choice={choice ?? null}
+              selection={options.model ? 'explicit' : previous ? 'previous' : 'automatic'}
               select={select}
               think={think}
               thinking={thinking && levels.includes(thinking) ? thinking : null}
@@ -85,8 +87,6 @@ export function registerModelControls(ctx: Context) {
               signal={signal}
               ref={picker}
               renderSlot={renderSlot}
-              renderSlotChain={renderSlotChain}
-              SessionProvider={SessionProvider}
               t={t}
               text={text}
               formatError={formatError}

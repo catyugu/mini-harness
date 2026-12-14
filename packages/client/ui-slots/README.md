@@ -33,15 +33,15 @@ Owners augment `SlotMap` with `kind`, `scope` and optional owner `props`. Child 
 
 | Share              | Contract                                                                                                                                                                              |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Runtime and owner  | `SlotComponentPropsOf` supplies declared owner data, the occurrence `signal`, and `sessionId` for scoped seats.                                                                       |
-| Child rendering    | `PropsRenderSlots<Keys>` authorizes exactly the registration's declared children. `renderSlotChain` dispatches chain seats. `SessionProvider` establishes or inherits a session area. |
+| Runtime and owner  | `SlotComponentPropsOf` supplies declared owner data, the occurrence `signal`, and `scopeId` for scoped seats.                                                                         |
+| Child rendering    | `PropsRenderSlots<Keys>` authorizes exactly the registration's declared children. `renderSlotChain` dispatches chain seats. `ScopeProvider` establishes or inherits a resource scope. |
 | Factory rendering  | `PropsRenderFactorySlots` renders reusable definitions. The supplier's registration owns this capability.                                                                             |
 | Store              | `store: model` supplies `useStore(selector)` and the same model's `actions`. The model remains the sole state owner.                                                                  |
 | Business injection | `inject` supplies callbacks, values, `hooks` and `keyedHooks`; `InjectFace` derives the component face. `locale` supplies typed `t`, `text` and `formatError`.                        |
 
 The render share is stable for its registration. Calling an undeclared child or retaining a render method after registration revocation throws. Its TypeScript key union and runtime authority check enforce the same declaration. Root infrastructure uses `declare(name, kind, scope)`; feature parents declare their children in registration options.
 
-A `root` seat receives no session argument. A `session` seat requires a surrounding `SessionProvider` and calls `inject(sessionId)`. A `session-maybe` seat calls `inject(sessionId | undefined)`. With a store, the final injection argument is that model's actions. An explicit `<SessionProvider session={id}>` establishes an independent target; omission inherits the surrounding target, while explicit `undefined` establishes absence. Nested slots and Factories inherit this area. Session-bound components remount when the target changes. An optional seat born without a session adopts its first session without resetting its DOM, then remounts on later target changes.
+A `root` seat receives no scope argument. A `resource` seat requires a surrounding `ScopeProvider` and calls `inject(scopeId)`. An `optional-resource` seat calls `inject(scopeId | undefined)`. With a store, the final injection argument is that model's actions. An explicit `<ScopeProvider id={id}>` establishes an independent target; omission inherits the surrounding target, while explicit `undefined` establishes absence. Nested slots and Factories inherit this scope. Resource-bound views remount when their identity changes. An optional seat born without an identity adopts its first identity without resetting its DOM, then remounts on later target changes. The feature chooses what the resource identity means.
 
 ## Selection and failure
 

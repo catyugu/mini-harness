@@ -1,9 +1,8 @@
 import { DomainError } from '@mini-harness/platform/errors';
 import { freezeJson } from '@mini-harness/platform/json';
-import { pluginIdPattern, isScopeAddress } from '@mini-harness/cordis-include/profile';
 import { randomBytes } from 'node:crypto';
 import { sha256Pattern } from '@mini-harness/platform/content-address';
-import { displayContent } from './projection.ts';
+import { validateRecordPresentation } from './projection.ts';
 import {
   entryIdPattern,
   recordIn,
@@ -12,6 +11,8 @@ import {
   type SessionLogReader,
   type StoredData,
 } from './log-api.ts';
+
+import type { SessionHistoryPosition } from './index.ts';
 
 export class HistoryIndex {
   readonly records = new Map<string, Map<string, string>>();
@@ -28,9 +29,19 @@ export class HistoryIndex {
     for (let id = this.leafId; id !== null; id = this.entries.get(id)!.parentId) yield id;
   }
 
-  hasRecords(namespace: string) {
-    return this.records.has(namespace);
-  }
+  readonly position: SessionHistoryPosition = (() => {
+    const index = this;
+    return Object.freeze({
+      get sequence() {
+        return index.sequence;
+      },
+      get leafId() {
+        return index.leafId;
+      },
+      ancestors: () => index.ancestors(),
+      hasRecords: (namespace: string) => index.records.has(namespace),
+    });
+  })();
 }
 
 export class SessionHistory implements SessionLogReader {
@@ -156,27 +167,7 @@ function validateEvent(event: StoredData<LogRecord>) {
     (!event.displays?.length || typeof event.displayGroup !== 'string' || !event.displayGroup.trim())
   )
     throw new Error('Invalid record display group');
-  for (const display of event.displays ?? []) {
-    if (!display || typeof display !== 'object') throw new Error('Invalid record presentation');
-    const { owner } = display;
-    if (
-      !owner ||
-      typeof owner.pluginId !== 'string' ||
-      !pluginIdPattern.test(owner.pluginId) ||
-      typeof owner.instanceId !== 'string' ||
-      !ownsRecord(owner.pluginId, owner.instanceId) ||
-      (display.id !== undefined && (typeof display.id !== 'string' || !display.id.trim())) ||
-      typeof display.kind !== 'string' ||
-      !display.kind.trim() ||
-      typeof display.title !== 'string' ||
-      !display.title.trim() ||
-      display.title.length > 140 ||
-      (display.source !== undefined &&
-        (!Array.isArray(display.source) || !display.source.length || Object.hasOwn(display, 'content')))
-    )
-      throw new Error('Invalid record presentation');
-    displayContent(event, display);
-  }
+  for (const display of event.displays ?? []) validateRecordPresentation(event, display);
   switch (event.type) {
     case 'plugin-record': {
       if (typeof event.namespace !== 'string' || !event.namespace.trim())
@@ -203,12 +194,6 @@ function validateEvent(event: StoredData<LogRecord>) {
     default:
       throw new Error('Unknown session event');
   }
-}
-
-function ownsRecord(pluginId: string, instanceId: string) {
-  if (instanceId === pluginId) return true;
-  const slash = instanceId.indexOf('/');
-  return slash > 0 && isScopeAddress(instanceId.slice(0, slash)) && instanceId.slice(slash + 1) === pluginId;
 }
 
 export function isHistoryNode(entry: LogRecord) {
