@@ -56,7 +56,6 @@ export type SessionEvent =
 type Unsequenced<E> = E extends { sequence: number } ? Omit<E, 'sequence' | 'epoch'> : never;
 export type StreamEvent = Unsequenced<SessionEvent>;
 export type AssistantStreamEvent = Extract<StreamEvent, { type: 'assistant-start' | 'delta' }>;
-export type RunStreamEvent = RecordUpdate | AssistantStreamEvent;
 
 export type { LiveRecord } from '@mini-harness/sessions/display-record';
 /** Volatile presentation updates. Only the producer interprets its data and channel names. */

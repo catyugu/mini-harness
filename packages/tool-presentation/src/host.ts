@@ -9,10 +9,11 @@ function projectTool(target: Context, projection: ToolProjection) {
   let { content } = projection;
   for (const { context, callback } of target.events.listeners('tool-presentation/content', target)) {
     try {
-      const result = callback(structuredClone({ ...projection, content }));
-      if (result === undefined) continue;
+      const draft = callback(structuredClone({ ...projection, content }));
+      if (draft === undefined) continue;
+      const result: unknown = JSON.parse(JSON.stringify(draft));
       if (!isTextImageContent(result)) throw new Error('Invalid tool projection');
-      content = JSON.parse(JSON.stringify(result));
+      content = result;
     } catch (error) {
       context.logger.warn('Tool projection failed: %s', String(error));
     }

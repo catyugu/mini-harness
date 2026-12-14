@@ -819,7 +819,7 @@ class Conversation implements ConversationPort {
     signal.throwIfAborted();
     const scopeKey = this.registry.runScope(id);
     if (!scopeKey) throw new DomainError('not_found', 'Conversation not found');
-    const fiber = tagScope(scope, scopeKey).plugin(() => {});
+    const fiber = tagScope(scope.extend(), scopeKey).plugin(() => {});
     try {
       await fiber;
       return await task.runIn(fiber, async () => {

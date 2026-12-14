@@ -17,7 +17,7 @@ import { Inbox, inboxRecord, inboxProjection, type InboxItem } from '../src/inbo
 import { postEvent } from '../src/session-events.ts';
 import { withExecutionInput } from '../src/execution-input.ts';
 import type { Attachment } from '@mini-harness/input';
-import type { RunStreamEvent } from '../src/shared/stream.ts';
+import type { AssistantStreamEvent } from '../src/shared/stream.ts';
 import type { RunExecution } from '../src/index.ts';
 import { scheduleTools, type ToolScheduler } from '@mini-harness/tools/execution';
 import type { SessionChange, Sessions } from '@mini-harness/sessions';
@@ -110,7 +110,7 @@ async function fixture(
       ctx: Run[0],
       record: { id: Run[1] },
       text: string,
-      emit: (event: RunStreamEvent) => void,
+      emit: (event: AssistantStreamEvent) => void,
       options: {
         signal: AbortSignal;
         choice?: InboxItem['model'];

@@ -1,5 +1,5 @@
 import { modelMessages, transcriptSelection } from './model-context.ts';
-import { FiberState, getTraceable, type Context, type Plugin } from '@mini-harness/cordis';
+import { FiberState, type Context, type Plugin } from '@mini-harness/cordis';
 import { scopeOf, scopeTarget } from '@mini-harness/scopes';
 import type {
   ModelOptions,
@@ -267,7 +267,7 @@ async function runAgent(
         event.type === 'assistant' ? messageRecord({ message: event.message, runId }) : undefined;
       for (const { context, callback } of ctx.events.listeners('runs/agent-event', target)) {
         try {
-          const sink = getTraceable(context, ctx.get('harnessConversation')!).records(id);
+          const sink = context.get('harnessConversation')!.records(id);
           const contribution = callback(structuredClone(event), sink);
           if (!contribution?.length) continue;
           if (!record) throw new Error('Record presentations require a committed assistant message');

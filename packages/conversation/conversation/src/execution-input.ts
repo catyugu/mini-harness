@@ -10,7 +10,7 @@ import { messageRecord, toolCall } from './transcript.ts';
 import type { TaskContext } from '@mini-harness/tasks';
 import type { PrepareDelivery, PreparedDelivery, PreparedInput, RunExecutionInput } from './execution-api.ts';
 import { assertNoPendingInput, Inbox, type InboxItem } from './inbox.ts';
-import type { MessageMode, RunStreamEvent } from './shared/stream.ts';
+import type { MessageMode, AssistantStreamEvent } from './shared/stream.ts';
 import { acceptToolResult, recordToolExecution } from './tool-journal.ts';
 
 const prepareUnchanged: PrepareDelivery = async ({ text, images }) => ({
@@ -22,7 +22,7 @@ export async function withExecutionInput(
   ctx: Context,
   log: SessionLogPort,
   task: TaskContext,
-  emit: (event: RunStreamEvent) => void,
+  emit: (event: AssistantStreamEvent) => void,
   execute: (input: RunExecutionInput) => Promise<void>,
   inputRestriction: () => string | undefined,
 ): Promise<void> {

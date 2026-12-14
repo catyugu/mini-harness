@@ -111,15 +111,14 @@ export class SessionReplay {
         this.publish({ type: 'record-update', operation: 'set', record });
       },
       append: (id, channel, text) => {
-        check(id);
+        check();
         if (!claimed.has(id) || !visible(id) || typeof channel !== 'string' || typeof text !== 'string')
           throw new Error('Invalid record append: ' + id);
         this.publish({ type: 'record-update', operation: 'append', id, channel, text });
       },
       remove: (id) => {
         if (!active() || lifetime.aborted || !visible(id)) return;
-        check(id);
-        claimed.delete(id);
+        if (!claimed.delete(id)) throw new Error('Record identity belongs to another producer: ' + id);
         this.publish({ type: 'record-update', operation: 'remove', id });
       },
       present: (event, { id, kind, title, content, source }) => {
