@@ -45,12 +45,9 @@ interface ToolResultContext extends StepContext {
 
 type ToolResultTransform = Transform<NativeToolMessage['content'], ToolResultContext>;
 
-type ToolActivity =
-  | { type: 'progress'; call: ToolCallPart; content?: NativeToolMessage['content'] }
-  | { type: 'output'; callId: string; text: string; channel: string };
-
 export type ToolPresentationActivity =
-  | { type: 'live'; activity: ToolActivity }
+  | { type: 'progress'; call: ToolCallPart; content?: NativeToolMessage['content'] }
+  | { type: 'output'; callId: string; text: string; channel: string }
   | { type: 'history'; fact: ToolExecutionFact; message?: NativeToolMessage; arguments: unknown };
 
 type ToolPresentationSource = Readonly<{ sessionId: string; runId: string }>;

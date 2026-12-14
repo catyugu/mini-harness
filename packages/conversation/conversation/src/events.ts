@@ -8,7 +8,7 @@ import { validateRecordPresentation } from '@mini-harness/sessions/projection';
 import type { LiveRecord, RecordOwner, RecordPublisher } from '@mini-harness/sessions/display-record';
 import { Check } from 'typebox/value';
 import { LiveRecordSchema } from './shared/wire.ts';
-import type { TaskHandle } from '@mini-harness/tasks';
+import { terminal, type TaskHandle } from '@mini-harness/tasks';
 import { applyActivity, type SessionActivity, type SessionEvent, type StreamEvent } from './shared/stream.ts';
 
 export function recordOwner(context: Context): RecordOwner {
@@ -65,18 +65,12 @@ export class SessionReplay {
   private draining = false;
 
   /** Publication rights are scoped to the current task and the caller's activation. */
-  records(
-    owner: RecordOwner,
-    lifetime: AbortSignal,
-    task: TaskHandle,
-    active: () => boolean,
-  ): RecordPublisher {
+  records(owner: RecordOwner, lifetime: AbortSignal, task: TaskHandle): RecordPublisher {
     lifetime.throwIfAborted();
+    const active = () => !terminal(task.snapshot().state);
     const replay = this;
-    let ids = this.claims.get(lifetime);
-    if (!ids) {
-      const claimed = new Set<string>();
-      ids = claimed;
+    const claimed = this.claims.get(lifetime) ?? new Set<string>();
+    if (!this.claims.has(lifetime)) {
       this.claims.set(lifetime, claimed);
       const cleanup = () => {
         if (!active()) return;
@@ -88,7 +82,6 @@ export class SessionReplay {
       const detach = () => lifetime.removeEventListener('abort', cleanup);
       void task.result.then(detach, detach);
     }
-    const claimed = ids;
     const visible = (id: string) => this.live.records.some((record) => record.id === id);
     const check = (id?: string) => {
       lifetime.throwIfAborted();

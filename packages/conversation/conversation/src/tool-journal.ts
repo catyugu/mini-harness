@@ -53,7 +53,7 @@ export function recordToolExecution(
   runId: string,
   fact: ToolExecutionFact,
   callEntryId: string,
-  acknowledgements: readonly SessionEventIdentity[] = [],
+  acknowledge: () => readonly SessionEventIdentity[] = () => [],
   delivery: 'pending' | 'accepted' = 'pending',
 ) {
   validateToolExecutionFact(fact);
@@ -61,6 +61,7 @@ export function recordToolExecution(
     throw new Error('Invalid tool execution');
   const key = JSON.stringify([callEntryId, fact.toolCallId]);
   if (log.latest(namespace, key)) throw new Error('Tool call has already settled: ' + fact.toolCallId);
+  const acknowledgements = acknowledge();
   const data: ToolRecord = {
     type: 'execution',
     runId,

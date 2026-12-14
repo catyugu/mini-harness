@@ -166,7 +166,7 @@ test('context replacement resets request validation to the effective messages', 
   };
   log.append(messageRecord({ message: call, runId: 'tool-run' }));
   const { role: _role, ...fact } = result;
-  recordToolExecution(log, 'tool-run', fact, log.leafId!, [], 'accepted');
+  recordToolExecution(log, 'tool-run', fact, log.leafId!, () => [], 'accepted');
   const summary = user('summary');
   replaceContext(
     log,
@@ -176,7 +176,7 @@ test('context replacement resets request validation to the effective messages', 
     log.leafId,
   );
   log.append(messageRecord({ message: call, runId: 'tool-run' }));
-  recordToolExecution(log, 'tool-run', fact, log.leafId!, [], 'accepted');
+  recordToolExecution(log, 'tool-run', fact, log.leafId!, () => [], 'accepted');
   await app.close();
   const restored = await createMiniHarnessServer(paths);
   try {

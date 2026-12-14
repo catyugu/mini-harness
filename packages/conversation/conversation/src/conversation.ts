@@ -119,7 +119,6 @@ class Conversation implements ConversationPort {
       recordOwner(Service.caller(this)),
       Service.callerSignal(this),
       task,
-      () => this.laneTask(id)?.id === task.id,
     );
   }
 

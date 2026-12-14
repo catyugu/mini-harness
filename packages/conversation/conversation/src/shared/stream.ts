@@ -98,10 +98,7 @@ function commitActivity(
 ): SessionActivity {
   for (const entry of entries) {
     if (entry.type === 'record')
-      records = records.filter(
-        ({ id, plugin, instanceId }) =>
-          id !== entry.id || plugin !== entry.plugin || instanceId !== entry.instanceId,
-      );
+      records = records.filter(({ id, instanceId }) => id !== entry.id || instanceId !== entry.instanceId);
     else if (entry.type === 'message' && entry.role === 'assistant') partial = '';
   }
   return { partial, records };

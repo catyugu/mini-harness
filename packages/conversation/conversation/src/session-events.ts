@@ -113,9 +113,8 @@ const eventProjection = defineProjection({
     keys: new Set<string>(),
     pending: new Map<string, string>(),
     acknowledged: new Set<string>(),
-    delivered: new Set<string>(),
   }),
-  apply(state, entry) {
+  apply(state, entry, log) {
     const event = sessionEvent(entry);
     if (event) {
       const key = eventKey(event);
@@ -125,7 +124,10 @@ const eventProjection = defineProjection({
     }
     const delivery = eventDelivery(entry);
     if (delivery) {
-      for (const id of delivery.eventIds) state.delivered.add(id);
+      for (const id of delivery.eventIds) {
+        const event = sessionEvent(log.entry(id));
+        if (event) state.pending.delete(eventKey(event));
+      }
       return;
     }
     for (const event of toolEventAcknowledgements(entry)) {
@@ -138,8 +140,7 @@ const eventProjection = defineProjection({
 });
 
 export function pendingEvents(log: SessionLogReader) {
-  const { pending, delivered } = eventProjection(log);
-  return [...pending.values()].filter((id) => !delivered.has(id));
+  return [...eventProjection(log).pending.values()];
 }
 
 export function deliverEvents(

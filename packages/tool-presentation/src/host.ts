@@ -50,14 +50,13 @@ export default {
           ...(message && details !== undefined ? { details } : {}),
         });
       }
-      const { activity } = event;
       const records = ctx.harnessConversation.records(sessionId);
-      if (activity.type === 'output') {
-        const id = toolRecordId(runId, activity.callId);
-        records.append(id, activity.channel, activity.text);
+      if (event.type === 'output') {
+        const id = toolRecordId(runId, event.callId);
+        records.append(id, event.channel, event.text);
         return;
       }
-      const { call, content } = activity;
+      const { call, content } = event;
       const value = record(runId, call.id, {
         name: call.name,
         arguments: call.arguments,

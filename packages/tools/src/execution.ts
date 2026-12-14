@@ -44,7 +44,7 @@ export async function executeToolCalls(
   scheduler: ToolScheduler,
 ): Promise<void> {
   const { signal } = execution;
-  const pending = new Set(calls.map(({ id }) => id));
+  const pending = new Map<string, 'ready' | 'running'>(calls.map(({ id }) => [id, 'ready']));
   function* jobs(): Iterable<ToolJob> {
     for (const call of calls) {
       const tool = tools.get(call.name);
@@ -61,10 +61,9 @@ export async function executeToolCalls(
         prepared = error instanceof Error ? error.message : String(error);
       }
       const deliver = execution.bind(call, typeof prepared === 'string' ? undefined : prepared.tool);
-      let started = false;
       const admit = () => {
-        if (started) throw new Error('Tool call already started: ' + call.id);
-        started = true;
+        if (pending.get(call.id) !== 'ready') throw new Error('Tool call already started: ' + call.id);
+        pending.set(call.id, 'running');
       };
       const settle = async (result: ToolExecutionFact, workSignal: AbortSignal) => {
         await deliver(result, workSignal);
@@ -92,7 +91,7 @@ export async function executeToolCalls(
   }
   await scheduler(jobs(), signal);
   if (!signal.aborted && pending.size)
-    throw new Error('Tool scheduler omitted results: ' + [...pending].join(', '));
+    throw new Error('Tool scheduler omitted results: ' + [...pending.keys()].join(', '));
 }
 
 async function executeTool(

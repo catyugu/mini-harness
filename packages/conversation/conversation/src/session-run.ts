@@ -207,8 +207,8 @@ async function runAgent(
     const thinking = resolveThinking(capabilities, request.thinkingLevel);
     if (typeof thinking === 'string') throw new DomainError('invalid_input', thinking);
     const source = Object.freeze({ sessionId: id, runId });
-    const publishTool = (activity: Extract<ToolPresentationActivity, { type: 'live' }>['activity']) =>
-      presentTool(ctx, scopeOf(ctx), source, { type: 'live', activity });
+    const publishTool = (activity: Exclude<ToolPresentationActivity, { type: 'history' }>) =>
+      presentTool(ctx, scopeOf(ctx), source, activity);
     return {
       binding,
       request,
@@ -223,9 +223,7 @@ async function runAgent(
       tools: advertisedTools,
       execution: {
         executionId: runId,
-        async waitFor(id, signal) {
-          await waitFor(id, signal);
-        },
+        waitFor,
         start(call) {
           if (signal.aborted) return { state: 'skipped', reason: 'Agent run cancelled' };
           publishTool({ type: 'progress', call });
