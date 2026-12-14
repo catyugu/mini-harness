@@ -217,7 +217,16 @@ test('the model picker filters providers and restores an accepted choice after r
       writeProviderConfiguration(paths.home, models);
     },
   });
+  await patchSettings(host, [{ id: 'recent-model', config: { model: null } }]);
   await openApp(page, host);
+  await expect(modelButton(page)).toHaveAccessibleName('Choose model');
+  const draft = page.getByRole('textbox', { name: 'Message' });
+  await draft.fill('New model conversation');
+  await draft.press('Enter');
+  await expect(page.getByText('Choose a model before starting a conversation.')).toBeVisible();
+  await patchSettings(host, [
+    { id: 'recent-model', config: { model: { provider: 'local-mock', id: 'mock-model' } } },
+  ]);
   await expect(modelButton(page)).toHaveAccessibleName('Model: Mock Model');
   await modelButton(page).click();
   const rootMenu = page.getByRole('menu', { name: 'Choose model', exact: true });

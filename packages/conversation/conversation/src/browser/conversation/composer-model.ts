@@ -126,6 +126,7 @@ export function createComposerModel(ctx: Context): ComposerModel {
     if (id) return sessions.submit(id, input, revision);
     const workspace = selection.selectedWorkspace;
     if (!workspace) throw inputError('workspaceRequired');
+    if (!options.model?.id) throw inputError('modelRequired');
     const visit = sessions.current.signal;
     const origin = 'workspace:' + workspace;
     const owner = entryFor(origin);
