@@ -227,16 +227,7 @@ export class ProviderCollection implements ProviderAdministration {
           id,
           async () => {
             const raw = this.ctx.harnessProfile.configuration(this.entryId).config;
-            const current = this.config.providers[id];
-            if ((!native && !current) || current?.enabled === false)
-              throw new DomainError(
-                'conflict',
-                'The provider was removed or disabled before credentials were saved',
-              );
-            if (
-              !isDeepStrictEqual(raw, this.ctx.fiber.rawConfig ?? {}) ||
-              !isDeepStrictEqual(rawProviders(raw)[id], accepted)
-            )
+            if (!isDeepStrictEqual(rawProviders(raw)[id], accepted))
               throw new DomainError(
                 'conflict',
                 'Provider configuration is changing; reload before saving credentials',

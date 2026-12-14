@@ -67,13 +67,13 @@ class AgentLoop implements AgentPort {
         await executeTools(calls, step.tools, {
           ...execution,
           signal,
-          async deliver(result, workSignal) {
+          async deliver(result, workSignal, provider) {
             const call = pending.get(result.toolCallId);
             if (!call || call.name !== result.toolName)
               throw new Error('Unmatched tool executor result: ' + result.toolCallId);
             validateToolExecutionFact(result);
             pending.delete(call.id);
-            await execution.deliver(result, workSignal);
+            await execution.deliver(result, workSignal, provider);
           },
         });
         signal.throwIfAborted();
