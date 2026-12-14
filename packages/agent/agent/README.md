@@ -31,7 +31,7 @@ export function respond(ctx: Context, request: ModelRequestSnapshot, signal: Abo
 
 Await the returned Promise for the assistant message. `prepare(turn)` supplies the request, selected model binding, executor and tool map for each turn. The returned turn may supply a `recover(request, failure)` callback to repair the last attempted `ModelRequestSnapshot` without preparing a new turn. The failure context carries the signal. For multi-turn work the caller retains assistant messages from `onEvent` and tool results from the delivery function returned by `execution.bind`, then prepares the next request from that context. `afterTurn` can request another turn after accepting new input. Use Conversation when the work belongs to a persisted conversation.
 
-The caller supplies the request and its tool schemas; the Tools contract binds invocation and delivery. Agent rejects duplicate call IDs; Tools rejects unmatched, repeated and omitted settlements before another model turn. Executor implementations and reusable execution helpers belong to [Tools](../../tools/README.md).
+The caller supplies the request and its tool schemas; the Tools contract binds invocation and delivery. Agent rejects duplicate call IDs; Tools rejects repeated invocation and omitted settlements before another model turn. Executor implementations and reusable execution helpers belong to [Tools](../../tools/README.md).
 
 ## Prompt capability
 

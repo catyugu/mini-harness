@@ -5,7 +5,7 @@ import { waitFor } from '@mini-harness/platform/wait';
 import { scopeTarget } from '@mini-harness/scopes';
 import type { SessionLogPort } from '@mini-harness/sessions/log-api';
 import { deliverEvents, toolAcknowledgements } from './session-events.ts';
-import { messageRecord } from './transcript.ts';
+import { messageRecord, toolCall } from './transcript.ts';
 import type { TaskContext } from '@mini-harness/tasks';
 import type { PrepareDelivery, PreparedDelivery, PreparedInput, RunExecutionInput } from './execution-api.ts';
 import { assertNoPendingInput, Inbox, type InboxItem } from './inbox.ts';
@@ -30,6 +30,7 @@ export async function withExecutionInput(
   const assertActive = () => submissions.signal.throwIfAborted();
   let starting = true;
   const inbox = new Inbox(log);
+  const bindings = new Map<string, 'bound' | 'submitted'>();
 
   async function atDelivery<T>(apply: () => T) {
     for (;;) {
@@ -138,11 +139,27 @@ export async function withExecutionInput(
       assertActive();
       log.append({ ...messageRecord({ message, runId: task.id }), ...(displays ? { displays } : {}) });
     },
-    bindToolExecution(tool) {
+    bindToolExecution(call, tool) {
       assertActive();
+      const issued = toolCall(log, task.id, call.id);
+      if (!issued || issued.name !== call.name || issued.executionId || (tool && tool.name !== call.name))
+        throw new Error('Tool binding does not match an unsettled assistant call: ' + call.id);
+      const key = JSON.stringify([issued.entryId, call.id]);
+      if (bindings.has(key)) throw new Error('Tool call is already bound: ' + call.id);
+      bindings.set(key, 'bound');
       const acknowledge = toolAcknowledgements(ctx, tool);
       return (fact, delivery) => {
         assertActive();
+        const current = toolCall(log, task.id, call.id);
+        if (
+          current?.entryId !== issued.entryId ||
+          current.executionId ||
+          fact.toolCallId !== call.id ||
+          fact.toolName !== call.name ||
+          bindings.get(key) !== 'bound'
+        )
+          throw new Error('Tool settlement does not match an unsettled bound call: ' + call.id);
+        bindings.set(key, 'submitted');
         return recordToolExecution(
           log,
           task.id,

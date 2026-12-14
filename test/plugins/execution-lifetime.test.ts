@@ -115,7 +115,7 @@ test(
     assert.throws(() => input.assistant({ ...answer, content: [] }), /strategy has finished/);
     assert.throws(
       () =>
-        input.bindToolExecution(undefined)(
+        input.bindToolExecution({ id: 'late', name: 'fixture' }, undefined)(
           {
             toolCallId: 'late',
             toolName: 'fixture',

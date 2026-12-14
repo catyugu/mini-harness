@@ -202,7 +202,7 @@ function queueInput(
   return inboxProjection(log).queue();
 }
 
-test('a custom tool executor delivers the result and the registered tool never executes', async (t) => {
+test('a custom tool executor skips a call and the registered tool never executes', async (t) => {
   let requests = 0,
     executions = 0;
   const { agent, ctx, tools, record, sessions } = await fixture(
@@ -218,18 +218,7 @@ test('a custom tool executor delivers the result and the registered tool never e
     undefined,
     undefined,
     async (jobs, signal) => {
-      for (const { call, deliver } of jobs) {
-        await deliver(
-          {
-            toolCallId: call.id,
-            toolName: call.name,
-            content: [{ type: 'text', text: 'changed externally' }],
-            timestamp: Date.now(),
-            state: 'finished',
-          },
-          signal,
-        );
-      }
+      for (const job of jobs) await job.skip('Skipped by scheduler', signal);
     },
   );
   tools.register(
@@ -253,7 +242,10 @@ test('a custom tool executor delivers the result and the registered tool never e
     (message) => message.role === 'toolResult' && message.toolCallId === 'custom-call',
   );
   assert.ok(delivered?.role === 'toolResult');
-  assert.deepEqual(delivered.content, [{ type: 'text', text: 'changed externally' }]);
+  assert.deepEqual(
+    { state: delivered.state, content: delivered.content },
+    { state: 'skipped', content: [{ type: 'text', text: 'Skipped by scheduler' }] },
+  );
 });
 
 test('duplicate tool call identities fail before executing any side effect', async (t) => {

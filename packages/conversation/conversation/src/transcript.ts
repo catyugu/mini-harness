@@ -16,7 +16,7 @@ import {
 import { sha256Pattern } from '@mini-harness/platform/content-address';
 import type { PluginRecord } from '@mini-harness/sessions';
 import { defineProjection } from '@mini-harness/sessions/projection';
-import { deliveredToolResult } from './tool-journal.ts';
+import { deliveredToolResult, toolExecution } from './tool-journal.ts';
 
 export const transcriptNamespace = 'conversation/message';
 
@@ -135,15 +135,28 @@ const callKey = (runId: string, callId: string) => JSON.stringify([runId, callId
 const calls = defineProjection({
   source: 'branch',
   initial: () =>
-    new Map<string, Readonly<{ parentId: string | null; arguments: Readonly<Record<string, unknown>> }>>(),
+    new Map<string, Readonly<{
+      entryId: string;
+      parentId: string | null;
+      name: string;
+      arguments: Readonly<Record<string, unknown>>;
+      executionId?: string;
+    }>>(),
   apply(state, entry) {
+    const settlement = toolExecution(entry);
+    if (settlement) {
+      const key = callKey(settlement.runId, settlement.fact.toolCallId);
+      const call = state.get(key);
+      if (call) state.set(key, Object.freeze({ ...call, executionId: entry.id }));
+      return;
+    }
     const record = transcriptMessage(entry);
     if (record?.message.role !== 'assistant') return;
     for (const part of record.message.content) {
       if (part.type === 'toolCall')
         state.set(
           callKey(record.runId, part.id),
-          Object.freeze({ parentId: entry.parentId, arguments: part.arguments }),
+          Object.freeze({ entryId: entry.id, parentId: entry.parentId, name: part.name, arguments: part.arguments }),
         );
     }
   },

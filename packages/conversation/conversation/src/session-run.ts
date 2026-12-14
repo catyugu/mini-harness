@@ -301,8 +301,8 @@ async function runAgent(
             publishTool({ type: 'progress', call, ...(update.content ? { content: update.content } : {}) });
         },
         write: (call, text, channel) => publishTool({ type: 'output', callId: call.id, text, channel }),
-        bind(tool) {
-          const commit = options.bindToolExecution(tool);
+        bind(call, tool) {
+          const commit = options.bindToolExecution(call, tool);
           return async (output, toolSignal) => {
             const hooks = toolTransforms();
             if (output.state !== 'finished' || !hooks.length) {

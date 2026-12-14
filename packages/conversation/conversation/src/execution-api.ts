@@ -4,7 +4,7 @@ import type { ImagePart, ModelOptions, ResolvedModelOptions } from '@mini-harnes
 import type { ResolvedTool, ToolExecutionFact } from '@mini-harness/tools';
 import type { TaskContext } from '@mini-harness/tasks';
 import type { AssistantStreamEvent, MessageMode } from './shared/stream.ts';
-import type { NativeAssistantMessage, NativeToolMessage, NativeUserMessage } from '@mini-harness/llm';
+import type { NativeAssistantMessage, NativeToolMessage, NativeUserMessage, ToolCallPart } from '@mini-harness/llm';
 import type { RecordPresentation, RecordPublisher } from '@mini-harness/sessions/display-record';
 
 export interface PreparedInput extends ModelOptions {
@@ -33,8 +33,9 @@ export interface RunExecutionInput {
     selectEvents?: (options: ModelOptions) => ResolvedModelOptions;
   }): Promise<boolean>;
   assistant(message: NativeAssistantMessage, displays?: readonly RecordPresentation[]): void;
-  /** Bind the original settlement to its selected tool before execution. */
+  /** Bind a committed assistant call to its selected tool before execution. */
   bindToolExecution(
+    call: Pick<ToolCallPart, 'id' | 'name'>,
     tool: ResolvedTool | undefined,
   ): (fact: ToolExecutionFact, delivery: 'pending' | 'accepted') => string;
   toolResult(result: {

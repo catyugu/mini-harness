@@ -1,7 +1,6 @@
 import type { Context } from '@mini-harness/cordis';
 import {
   toolFailure,
-  validateToolExecutionFact,
   type ResolvedTool,
   type ToolInvocation,
   type ToolUpdate,
@@ -22,17 +21,17 @@ export interface ToolExecution {
   start?(call: ToolCallPart): { state: 'skipped' | 'denied'; reason: string } | undefined;
   update?(call: ToolCallPart, result: ToolUpdate): void;
   write?(call: ToolCallPart, text: string, channel: string): void;
-  /** Bind delivery to the selected tool, or to a synthetic result without a tool owner. */
-  bind(tool: ResolvedTool | undefined): Deliver;
+  /** Bind this call to its selected tool before invocation. */
+  bind(call: ToolCallPart, tool: ResolvedTool | undefined): Deliver;
 }
 
 export interface ToolJob extends TaskJob {
   readonly call: ToolCallPart;
-  /** Settle without invoking the selected tool. */
-  deliver: Deliver;
+  /** Skip the call without invoking the selected tool. */
+  skip(reason: string, signal: AbortSignal): Promise<void>;
 }
 
-/** Schedule bound calls or settle synthetic results; drain started jobs before returning. */
+/** Schedule bound calls or skip them; drain started jobs before returning. */
 export type ToolExecutor = (jobs: Iterable<ToolJob>, signal: AbortSignal) => Promise<void>;
 
 export const executeTools: ToolExecutor = (jobs, signal) => runBatch(jobs, { signal, limit: 16 });
@@ -46,7 +45,6 @@ export async function executeToolCalls(
 ): Promise<void> {
   const { signal } = execution;
   const pending = new Set(calls.map(({ id }) => id));
-  const synthetic = execution.bind(undefined);
   function* jobs(): Iterable<ToolJob> {
     for (const call of calls) {
       const tool = tools.get(call.name);
@@ -62,17 +60,14 @@ export async function executeToolCalls(
       } catch (error) {
         prepared = error instanceof Error ? error.message : String(error);
       }
-      const deliver = typeof prepared === 'string' ? synthetic : execution.bind(prepared.tool);
+      const deliver = execution.bind(call, typeof prepared === 'string' ? undefined : prepared.tool);
       let started = false;
       const admit = () => {
         if (started) throw new Error('Tool call already started: ' + call.id);
         started = true;
       };
-      const settle = async (result: ToolExecutionFact, workSignal: AbortSignal, sink: Deliver) => {
-        validateToolExecutionFact(result);
-        if (result.toolCallId !== call.id || result.toolName !== call.name)
-          throw new Error('Unmatched tool executor result: ' + result.toolCallId);
-        await sink(result, workSignal);
+      const settle = async (result: ToolExecutionFact, workSignal: AbortSignal) => {
+        await deliver(result, workSignal);
         pending.delete(call.id);
       };
       yield {
@@ -81,12 +76,14 @@ export async function executeToolCalls(
         async run(batchSignal) {
           admit();
           const skipped = execution.start?.(call);
-          if (skipped) await settle(toolFailure(call, skipped.reason, skipped.state), batchSignal, synthetic);
-          else await settle(await executeTool(call, prepared, execution, batchSignal), batchSignal, deliver);
+          await settle(
+            skipped ? toolFailure(call, skipped.reason, skipped.state) : await executeTool(call, prepared, execution, batchSignal),
+            batchSignal,
+          );
         },
-        async deliver(result, workSignal) {
+        async skip(reason, workSignal) {
           admit();
-          await settle(result, workSignal, synthetic);
+          await settle(toolFailure(call, reason, 'skipped'), workSignal);
         },
       };
     }
