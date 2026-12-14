@@ -43,23 +43,6 @@ export function entryTarget(entry: WorkspaceEntry, environment: 'node' | 'browse
   )?.[1];
 }
 
-export function workspaceExport(workspace: ReturnType<typeof workspacePackages>, specifier: string) {
-  const parts = specifier.split('/');
-  const packageLength = specifier.startsWith('@') ? 2 : 1;
-  const owner = parts.slice(0, packageLength).join('/');
-  const manifest = workspace.get(owner);
-  const subpath = parts.slice(packageLength);
-  const key = subpath.length ? './' + subpath.join('/') : '.';
-  const entry = manifest?.exports?.[key];
-  const target = entry && (entryTarget(entry, 'node') ?? entryTarget(entry, 'browser'));
-  if (!manifest || !target) throw new Error('Missing workspace export: ' + specifier);
-  return {
-    owner,
-    key,
-    target: posix.join(manifest.directory, target),
-  };
-}
-
 export function installedAddress(name: string, key: string) {
   return './' + name.slice(name.indexOf('/') + 1) + (key === '.' ? '' : key.slice(1));
 }

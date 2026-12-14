@@ -28,11 +28,12 @@ export class SessionReplay {
     const value =
       event.type === 'record-update' && event.operation === 'set' ? structuredClone(event) : event;
     const activity = applyActivity(this.live, value);
-    freezeJson(activity);
-    this.live = activity;
-    const item = { ...value, epoch: this.epoch, sequence: ++this.sequence } as SessionEvent;
-    freezeJson(item);
+    const item = { ...value, epoch: this.epoch, sequence: this.sequence + 1 } as SessionEvent;
     const bytes = Buffer.byteLength(JSON.stringify(item));
+    freezeJson(activity);
+    freezeJson(item);
+    this.live = activity;
+    this.sequence = item.sequence;
     this.events.push({ event: item, bytes });
     this.bytes += bytes;
     while (this.events.length > 2048 || this.bytes > 1024 * 1024) this.bytes -= this.events.shift()!.bytes;
