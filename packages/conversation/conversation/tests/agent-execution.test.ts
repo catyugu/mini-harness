@@ -20,7 +20,7 @@ import type { Attachment } from '@mini-harness/input';
 import { applyActivity, type SessionActivity, type RunStreamEvent } from '../src/shared/stream.ts';
 import { recordPublisher } from '../src/events.ts';
 import type { RunExecution } from '../src/index.ts';
-import { executeTools, type ToolExecutor } from '@mini-harness/tools/execution';
+import { scheduleTools, type ToolScheduler } from '@mini-harness/tools/execution';
 import type { SessionChange, Sessions } from '@mini-harness/sessions';
 import { startTestProfile } from '../../../../test/support/profile.ts';
 import { defineTool } from '@mini-harness/tools';
@@ -53,7 +53,7 @@ async function fixture(
   llm: Pick<LlmAdapter, 'stream'>,
   retryModel?: () => Promise<number>,
   thinkingLevels: (id: string) => ThinkingLevel[] | undefined = () => undefined,
-  executor: ToolExecutor = executeTools,
+  scheduler: ToolScheduler = scheduleTools,
 ) {
   const { root, paths } = createFixturePaths('http://127.0.0.1:1/v1');
   const app = await startTestProfile(paths, 'execution', [
@@ -101,7 +101,7 @@ async function fixture(
     }),
   });
   ctx.provide('harnessModelPreference', { recent: () => model });
-  ctx.provide('harnessToolExecutor', executor);
+  ctx.provide('harnessToolScheduler', scheduler);
   ctx.provide('harnessPrompt', { build: async () => 'Fixture', register: () => () => {} });
   if (retryModel) ctx.on('models/retry', retryModel);
   const record = await sessions.create();
@@ -215,7 +215,7 @@ function queueInput(
   return inboxProjection(log).queue();
 }
 
-test('a custom tool executor skips a call and the registered tool never executes', async (t) => {
+test('a custom tool scheduler skips a call and the registered tool never executes', async (t) => {
   let requests = 0,
     executions = 0;
   const { agent, ctx, tools, record, sessions } = await fixture(

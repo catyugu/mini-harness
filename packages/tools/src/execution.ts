@@ -32,16 +32,16 @@ export interface ToolJob extends TaskJob {
 }
 
 /** Schedule bound calls or skip them; drain started jobs before returning. */
-export type ToolExecutor = (jobs: Iterable<ToolJob>, signal: AbortSignal) => Promise<void>;
+export type ToolScheduler = (jobs: Iterable<ToolJob>, signal: AbortSignal) => Promise<void>;
 
-export const executeTools: ToolExecutor = (jobs, signal) => runBatch(jobs, { signal, limit: 16 });
+export const scheduleTools: ToolScheduler = (jobs, signal) => runBatch(jobs, { signal, limit: 16 });
 
 /** Own invocation and settlement identity independently of the selected scheduler. */
 export async function executeToolCalls(
   calls: readonly ToolCallPart[],
   tools: ReadonlyMap<string, ResolvedTool>,
   execution: ToolExecution,
-  executor: ToolExecutor,
+  scheduler: ToolScheduler,
 ): Promise<void> {
   const { signal } = execution;
   const pending = new Set(calls.map(({ id }) => id));
@@ -90,9 +90,9 @@ export async function executeToolCalls(
       };
     }
   }
-  await executor(jobs(), signal);
+  await scheduler(jobs(), signal);
   if (!signal.aborted && pending.size)
-    throw new Error('Tool executor omitted results: ' + [...pending].join(', '));
+    throw new Error('Tool scheduler omitted results: ' + [...pending].join(', '));
 }
 
 async function executeTool(
@@ -141,13 +141,13 @@ async function executeTool(
 
 declare module '@mini-harness/cordis' {
   interface Context {
-    harnessToolExecutor: ToolExecutor;
+    harnessToolScheduler: ToolScheduler;
   }
 }
 
 export default {
-  provide: ['harnessToolExecutor'],
+  provide: ['harnessToolScheduler'],
   apply(ctx: Context) {
-    ctx.provide('harnessToolExecutor', executeTools);
+    ctx.provide('harnessToolScheduler', scheduleTools);
   },
 };

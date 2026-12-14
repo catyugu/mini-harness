@@ -21,7 +21,7 @@
       name: '@catyugu/mini-harness/tasks/host'
     - id: agent
       name: '@catyugu/mini-harness/agent/host'
-    - id: tool-executor
+    - id: tool-scheduler
       name: '@catyugu/mini-harness/tools/execution'
     - id: context-management
       name: '@catyugu/mini-harness/context-management/host'

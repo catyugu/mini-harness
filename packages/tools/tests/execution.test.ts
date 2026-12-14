@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Type } from 'typebox';
 import { defineTool } from '../src/index.ts';
-import { executeToolCalls, executeTools } from '../src/execution.ts';
+import { executeToolCalls, scheduleTools } from '../src/execution.ts';
 import toolsPlugin from '../src/registry.ts';
 import { Context } from '@mini-harness/cordis';
 import type { ToolDefinition } from '../src/index.ts';
@@ -39,7 +39,7 @@ test('a concurrent cancellation does not hide a genuine tool failure', async () 
         states.push(result.state);
       },
     },
-    executeTools,
+    scheduleTools,
   );
   assert.deepEqual(states, ['error', 'skipped']);
 });
@@ -79,7 +79,7 @@ test('a fatal pipeline failure stops dispatch and drains active calls', async ()
           drained++;
         },
       },
-      executeTools,
+      scheduleTools,
     ),
     /Log write failed/,
   );

@@ -81,7 +81,7 @@ async function executeSession(sessions: Sessions, scope: Context, id: string, in
     'harnessModels',
     'harnessModelSelection',
     'harnessAgent',
-    'harnessToolExecutor',
+    'harnessToolScheduler',
     'harnessTaskRecords',
   ];
   const dependencies = scope.inject(required, () => {});
@@ -90,7 +90,7 @@ async function executeSession(sessions: Sessions, scope: Context, id: string, in
     if (fiber.state !== FiberState.ACTIVE)
       throw new DomainError(
         'unavailable',
-        'Conversation execution requires Models, Model Selection, Agent and a Tool Executor',
+        'Conversation execution requires Models, Model Selection, Agent and a Tool Scheduler',
       );
     await input.task.runIn(fiber, () => runAgent(sessions, fiber.ctx, id, input));
   } finally {
@@ -108,7 +108,7 @@ async function runAgent(
     task: { signal, id: runId, waitFor },
     emit,
   } = options;
-  const { harnessModels: models, harnessAgent: agent, harnessToolExecutor: executeTools } = ctx;
+  const { harnessModels: models, harnessAgent: agent, harnessToolScheduler: scheduleTools } = ctx;
   signal.throwIfAborted();
   const log = sessions.log(id);
   const selection = (item: PreparedInput, leafId = log.leafId) =>
@@ -235,7 +235,7 @@ async function runAgent(
           signal: failure.signal,
           failure,
         }),
-      executeTools,
+      scheduleTools,
       tools: advertisedTools,
       execution: {
         executionId: runId,

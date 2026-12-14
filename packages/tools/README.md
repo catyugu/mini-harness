@@ -15,9 +15,9 @@ Tool execution uses the providing Cordis Fiber. Registration uses the caller’s
 
 `ToolContext` provides the call ID, cancellation signal, progress updates and an output writer. An execution environment can also supply a whole-task wait function or a background report function. A tool that supports independent execution declares the `background` tag. [Background](../background/README.md) owns independent admission and result projection.
 
-An executor delivers tool results and does not build the model request or transform conversation messages. Conversation owns the system prompt, tool schemas and message projection, with scoped hooks for request preparation and projection.
+Conversation owns the system prompt, tool schemas, settlement submission and model delivery, with scoped hooks for request preparation and projection.
 
-`executeToolCalls` binds each call to its selected tool and owns invocation and settlement. The `ToolExecutor` schedules the resulting jobs and drains started work before returning. A job can run its bound invocation or explicitly skip it; skipped calls cannot acknowledge tool-owned events. The default executor runs concurrency-safe jobs in bounded groups, with serial jobs acting as barriers. Tool failures and skipped calls close the model protocol through tool results. The `toolFailure` helper is exported from the root Tools contract so model projections need not load the executor.
+`executeToolCalls` binds each call to its selected tool and owns invocation and settlement. The `ToolScheduler` schedules the resulting jobs and drains started work before returning. A job can run its bound invocation or explicitly skip it; skipped calls cannot acknowledge tool-owned events. The default scheduler runs concurrency-safe jobs in bounded groups, with serial jobs acting as barriers. Tool failures and skipped calls close the model protocol through tool results. The `toolFailure` helper is exported from the root Tools contract so model projections need not load execution helpers.
 
 Tool results supply public presentation metadata directly in `details`. Tool-specific business results belong in `content`; durable plugin state belongs to its owning plugin. The execution layer transports `ToolContext.write(text, channel)` for both foreground and background work; consumers own the output buffers.
 

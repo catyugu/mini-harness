@@ -29,7 +29,7 @@ Capabilities have an explicit owner; these roles do not imply additional package
 | Role                   | Existing owners                                                                  | Extension contract                                                |
 | ---------------------- | -------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
 | Core services          | Sessions, Tasks, Conversation                                                    | Identity, durable facts, admission and lifecycle                  |
-| Replaceable capability | LLM, Session persistence, Tools/Tool Executor, Run Strategy, file/process access | Injected service provided by an independent Loader entry          |
+| Replaceable capability | LLM, Session persistence, Tools/Tool Scheduler, Run Strategy, file/process access | Injected service provided by an independent Loader entry          |
 | Composition point      | Agent Prompt/instructions/skills, Slots, plugin records                          | Owner registration with identity, ordering and withdrawal         |
 | Independent feature    | Approval, Context Management, Subagents, Tool Policy                             | Private resource state and operations; shared lifetime mechanisms |
 

@@ -38,7 +38,7 @@ class AgentLoop implements AgentPort {
           },
         },
       );
-      const { executeTools, execution } = step;
+      const { scheduleTools, execution } = step;
       let result = original;
       let diagnostic: Extract<AgentEvent, { type: 'assistant' }>['diagnostic'];
       const calls = result.content.filter((part): part is ToolCallPart => part.type === 'toolCall');
@@ -62,7 +62,7 @@ class AgentLoop implements AgentPort {
         throw new Error(result.errorMessage || 'Model request failed');
       }
 
-      if (calls.length) await executeToolCalls(calls, step.tools, { ...execution, signal }, executeTools);
+      if (calls.length) await executeToolCalls(calls, step.tools, { ...execution, signal }, scheduleTools);
       signal.throwIfAborted();
       const receivedInput = await input.afterTurn?.();
       if (!receivedInput && !calls.length) return result;

@@ -428,11 +428,11 @@ test('a third-party plugin uses tools, models and subprocesses from a Profile wi
     join(directory, 'consumer.mjs'),
     `
     import { defineTool } from '@catyugu/mini-harness/tools';
-    import { executeTools } from '@catyugu/mini-harness/tools/execution';
-    export const provide = ['harnessToolExecutor'];
+    import { scheduleTools } from '@catyugu/mini-harness/tools/execution';
+    export const provide = ['harnessToolScheduler'];
     export const inject = ['harnessTools', 'harnessModels', 'harnessProcess', 'harnessState'];
     export function apply(ctx) {
-      ctx.provide('harnessToolExecutor', executeTools);
+      ctx.provide('harnessToolScheduler', scheduleTools);
       for (const id of ['adapter-one', 'adapter-two']) {
         const resolve = (choice) => choice.provider === id
           ? { provider: id, id: choice.id }
@@ -507,7 +507,7 @@ test('a third-party plugin uses tools, models and subprocesses from a Profile wi
         { role: 'user', content: [{ type: 'text', text: 'Use the tool' }], timestamp: Date.now() },
       ];
       const tools = new Map(app.ctx.harnessTools.list().map((tool) => [tool.name, tool]));
-      const executor = app.ctx.harnessToolExecutor;
+      const scheduler = app.ctx.harnessToolScheduler;
       const schemas = [...tools.values()].map(({ name, description, parameters }) => ({
         name,
         description,
@@ -526,7 +526,7 @@ test('a third-party plugin uses tools, models and subprocesses from a Profile wi
               systemPrompt: '',
               tools: schemas,
             },
-            executeTools: executor,
+            scheduleTools: scheduler,
             tools,
             execution: {
               bind: () => async (result) => {
