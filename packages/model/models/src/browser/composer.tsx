@@ -67,7 +67,9 @@ export function registerModelControls(ctx: Context) {
         const state = useSession((value) => value);
         const previous = state?.data?.selection?.model;
         const choice = options.model ?? previous;
-        const summary = directory.models.find((entry) => entry.provider === choice?.provider && entry.id === choice.id);
+        const summary = directory.models.find(
+          (entry) => entry.provider === choice?.provider && entry.id === choice.id,
+        );
         const thinking = thinkingPreference(options.thinkingLevel, state?.data?.selection?.thinkingLevel);
         const levels: ThinkingLevel[] = [
           'off',

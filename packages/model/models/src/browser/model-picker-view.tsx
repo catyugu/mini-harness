@@ -185,9 +185,7 @@ export function ModelPicker({
             <>
               <MenuItemButton className={css['model-setting']} data-model-root onClick={() => show('models')}>
                 <span title={t(selection)}>{t('model')}</span>
-                <span className={css['model-value']}>
-                  {selected ? label(selected, 'menu') : name}
-                </span>
+                <span className={css['model-value']}>{selected ? label(selected, 'menu') : name}</span>
                 <Icon name="chevron" />
               </MenuItemButton>
               {levels.length > 1 && (

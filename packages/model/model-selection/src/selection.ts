@@ -1,5 +1,10 @@
 import type { Context } from '@mini-harness/cordis';
-import { resolveThinking, type ModelSelectionPolicy, type ModelChoice, type ModelSelection } from '@mini-harness/llm';
+import {
+  resolveThinking,
+  type ModelSelectionPolicy,
+  type ModelChoice,
+  type ModelSelection,
+} from '@mini-harness/llm';
 
 function modelCandidates(
   requested: ModelSelection | undefined,
