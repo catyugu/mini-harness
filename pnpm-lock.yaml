@@ -96,6 +96,9 @@ importers:
       '@mini-harness/tasks':
         specifier: workspace:*
         version: link:packages/tasks
+      '@mini-harness/tool-presentation':
+        specifier: workspace:*
+        version: link:packages/tool-presentation
       '@mini-harness/tools':
         specifier: workspace:*
         version: link:packages/tools
