@@ -1,4 +1,4 @@
-import { branchEntries } from '@mini-harness/sessions/projection';
+import { branchEntry } from '@mini-harness/sessions/projection';
 import { searchSessions } from './search.ts';
 import { hasEvent, pendingEvents, postEvent, type SessionEvent } from './session-events.ts';
 import type { SessionCreation, SessionInitialization } from '@mini-harness/sessions';
@@ -620,7 +620,7 @@ class Conversation implements ConversationPort {
     this.assertInputAllowed(id);
     assertHistoryPointer(input.expectedLeafId);
     assertNoPendingInput(log);
-    if (input.expectedLeafId !== null && !branchEntries(log).has(input.expectedLeafId))
+    if (input.expectedLeafId !== null && !branchEntry(log, input.expectedLeafId))
       throw new DomainError('conflict', 'Conversation branch changed; refresh before editing');
     if (!this.currentRun(id)) this.assertIdle(id);
     if (this.waking.has(id)) throw new DomainError('conflict', 'Conversation operation is in progress');
@@ -647,7 +647,8 @@ class Conversation implements ConversationPort {
           'conflict',
           'Conversation changed; refresh before editing or selecting history',
         );
-      branchEntries(log, leafId);
+      if (leafId !== null && !branchEntry(log, leafId, leafId))
+        throw new DomainError('invalid_input', 'Unknown session branch');
     });
     if (leafId !== expectedLeafId) this.registry.log(id).select(leafId, expectedLeafId);
   }

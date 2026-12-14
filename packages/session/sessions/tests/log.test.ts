@@ -3,7 +3,7 @@ import test from 'node:test';
 import { Context } from '@mini-harness/cordis';
 import { sessionPaths, MemorySessionPersistence } from '../../../../test/support/session-persistence.ts';
 import type { SessionHistoryPosition } from '../src/index.ts';
-import { branchEntries, defineProjection, displayRecords } from '../src/projection.ts';
+import { branchEntry, defineProjection, displayRecords } from '../src/projection.ts';
 import { SessionRegistry } from '../src/registry.ts';
 import type { SessionLogReader } from '../src/log-api.ts';
 
@@ -132,7 +132,7 @@ test('shared projections reduce append suffixes, rebuild selected branches and r
   const other = log.append(note('other'));
   log.append({ ...note('other operation'), category: 'execution' });
   assert.deepEqual(reduce(log), ['first', 'first operation', 'other', 'other operation']);
-  assert.deepEqual([...branchEntries(log).keys()], [first.id, other.id]);
+  assert.deepEqual([first.id, second.id, other.id].map((id) => branchEntry(log, id)?.id), [first.id, undefined, other.id]);
   assert.deepEqual(reduce(log, second.id), ['first', 'first operation', 'second', 'second operation']);
   const inspected = reopen();
   assert.deepEqual(

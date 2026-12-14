@@ -1,4 +1,4 @@
-import { branchEntries } from '@mini-harness/sessions/projection';
+import { branchEntry } from '@mini-harness/sessions/projection';
 import type { Context } from '@mini-harness/cordis';
 import { DomainError } from '@mini-harness/platform/errors';
 import { waitFor } from '@mini-harness/platform/wait';
@@ -63,7 +63,7 @@ export async function withExecutionInput(
       messageId,
       origin,
     });
-    if (edit && !(edit.expectedLeafId === null || branchEntries(log).has(edit.expectedLeafId)))
+    if (edit && !(edit.expectedLeafId === null || branchEntry(log, edit.expectedLeafId)))
       throw new Error('Conversation branch changed before revision was committed');
     const entry = edit ? log.appendAt(event, edit.parentId, log.leafId) : log.append(event);
     if (edit) inbox.resume();

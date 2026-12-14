@@ -443,7 +443,7 @@ export class SessionRegistry implements Sessions {
 
   historyPosition(id: string): SessionHistoryPosition | undefined {
     this.assertLogReadable(id);
-    return this.indexes.get(id);
+    return this.indexes.get(id)?.position;
   }
 
   entry(id: string, entryId: string) {

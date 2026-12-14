@@ -179,7 +179,7 @@ export function defineProjection<
 }
 
 /** The same selected-path membership is shared by transactional precondition checks. */
-export const branchEntries = defineProjection({
+const branchEntries = defineProjection({
   source: 'branch',
   initial: () => new Map<string, SessionEntry>(),
   apply: (entries, entry) => {
@@ -187,3 +187,8 @@ export const branchEntries = defineProjection({
   },
   view: (entries): ReadonlyMap<string, SessionEntry> => entries,
 });
+
+/** Find a record on the selected path without exposing the shared index. */
+export function branchEntry(log: import('./log-api.ts').SessionLogReader, id: string, leafId = log.leafId) {
+  return branchEntries(log, leafId).get(id);
+}

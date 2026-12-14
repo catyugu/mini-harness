@@ -12,6 +12,8 @@ import {
   type StoredData,
 } from './log-api.ts';
 
+import type { SessionHistoryPosition } from './index.ts';
+
 export class HistoryIndex {
   readonly records = new Map<string, Map<string, string>>();
   readonly entries = new Map<string, Pick<SessionEntry, 'seq' | 'parentId'>>();
@@ -27,9 +29,15 @@ export class HistoryIndex {
     for (let id = this.leafId; id !== null; id = this.entries.get(id)!.parentId) yield id;
   }
 
-  hasRecords(namespace: string) {
-    return this.records.has(namespace);
-  }
+  readonly position: SessionHistoryPosition = (() => {
+    const index = this;
+    return Object.freeze({
+      get sequence() { return index.sequence; },
+      get leafId() { return index.leafId; },
+      ancestors: () => index.ancestors(),
+      hasRecords: (namespace: string) => index.records.has(namespace),
+    });
+  })();
 }
 
 export class SessionHistory implements SessionLogReader {

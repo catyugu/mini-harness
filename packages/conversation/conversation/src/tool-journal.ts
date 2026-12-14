@@ -1,4 +1,4 @@
-import { branchEntries, defineProjection } from '@mini-harness/sessions/projection';
+import { branchEntry, defineProjection } from '@mini-harness/sessions/projection';
 import { freezeJson } from '@mini-harness/platform/json';
 import { validateNativeMessage, type NativeToolMessage } from '@mini-harness/llm';
 import { validateToolExecutionFact, type ToolExecutionFact } from '@mini-harness/tools';
@@ -93,7 +93,7 @@ export function acceptToolResult(
 ) {
   const { fact, runId: owner, delivery } = execution(log, executionId);
   if (owner !== runId) throw new Error('Tool result does not belong to this run');
-  if (!branchEntries(log).has(executionId))
+  if (!branchEntry(log, executionId))
     throw new Error('Tool acceptance does not belong to the execution branch');
   if (delivery === 'accepted' || acceptedExecutions(log).has(executionId))
     throw new Error('Tool execution has already been delivered');
