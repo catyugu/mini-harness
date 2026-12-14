@@ -14,7 +14,7 @@ import { marked, Guard } from './guard.ts';
 
 const namespace = 'auto-continue';
 interface State {
-  mode: Mode;
+  mode: Mode | 'default';
   paused: boolean;
   retries: number;
   iterations: number | 'done';
@@ -40,6 +40,7 @@ function setup(ctx: Context) {
   const guards = new Map<string, Guard>();
   const read = (id: string): State =>
     sessions.pluginRecords<State>(id, namespace, { key: 'policy' })[0]?.data ?? initial;
+  const resolveMode = (mode: State['mode']) => (mode === 'default' ? config().defaultMode : mode);
   const enabled = (id: string) => {
     const state = read(id);
     if (state.paused || !sessions.get(id)) return 'off';
@@ -54,7 +55,7 @@ function setup(ctx: Context) {
         }))
     )
       return 'off';
-    return state.mode === 'default' ? config().defaultMode : state.mode;
+    return resolveMode(state.mode);
   };
   const changed = (id: string) => ctx.get('harnessChanges')?.invalidate(namespace, id);
   function save(id: string, data: State) {
@@ -95,7 +96,7 @@ function setup(ctx: Context) {
     const status = (id: string) => {
       sessions.assertAvailable(id);
       const { mode, paused } = read(id);
-      return { mode, paused, pending: plans.has(id) };
+      return { mode: resolveMode(mode), paused, pending: plans.has(id) };
     };
     web.harnessRoutes.expose(continuation, {
       read: ({ id }) => status(id),

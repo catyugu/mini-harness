@@ -9,6 +9,16 @@ import type { ModelPickerHandle, ModelMenuPaneRef } from '../client.ts';
 type Pane = 'root' | 'models' | 'thinking' | ModelMenuPaneRef;
 type ModelSlots = 'conversation.model.label' | 'conversation.model.options' | 'conversation.model.pane';
 const key = ({ provider, id }: ModelSelection) => JSON.stringify([provider, id]);
+const thinkingLabels: Record<ThinkingLevel, string> = {
+  off: 'Off',
+  minimal: 'Minimal',
+  low: 'Low',
+  medium: 'Medium',
+  high: 'High',
+  xhigh: 'Extra high',
+  max: 'Max',
+};
+const thinkingLabel = (level: ThinkingLevel | null) => (level ? thinkingLabels[level] : 'Default');
 
 /** The composer owns its root/model/effort/detail panes; extensions contribute ordinary slots. */
 export function ModelPicker({
@@ -156,7 +166,7 @@ export function ModelPicker({
             onClick={() => (open ? dismiss() : show())}
           >
             <span>{caption}</span>
-            {levels.length > 1 && <small>{thinking ? t(thinking) : t('default')}</small>}
+            {levels.length > 1 && <small>{thinkingLabel(thinking)}</small>}
             <Icon name="chevron" />
           </Button>
         }
@@ -190,7 +200,7 @@ export function ModelPicker({
               {levels.length > 1 && (
                 <MenuItemButton className={css['model-setting']} onClick={() => show('thinking')}>
                   <span>{t('thinking')}</span>
-                  <span className={css['model-value']}>{thinking ? t(thinking) : t('default')}</span>
+                  <span className={css['model-value']}>{thinkingLabel(thinking)}</span>
                   <Icon name="chevron" />
                 </MenuItemButton>
               )}
@@ -280,7 +290,7 @@ export function ModelPicker({
                     think(level);
                   }}
                 >
-                  {level ? t(level) : t('default')}
+                  {thinkingLabel(level)}
                 </MenuItemButton>
               ))}
             </>

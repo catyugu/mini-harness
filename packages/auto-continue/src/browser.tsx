@@ -1,7 +1,7 @@
 import type {} from '@mini-harness/settings/client';
 import { useState } from 'react';
 import type { Context } from '@mini-harness/cordis';
-import { Button, Menu, ConfigField, SettingsForm, Switch } from '@mini-harness/ui-primitives';
+import { Button, Menu, MenuItemButton, ConfigField, SettingsForm, Switch } from '@mini-harness/ui-primitives';
 import {
   clientConfig,
   SettingsFormModel,
@@ -14,7 +14,6 @@ import { ConfigSchema, continuation, modes } from './index.ts';
 
 const en = {
   title: 'Auto continue',
-  default: 'Use default',
   off: 'Off',
   recovery: 'Recovery only',
   loop: 'Autonomous loop',
@@ -40,7 +39,6 @@ const en = {
 };
 const zh: Record<keyof typeof en, string> = {
   title: '自动继续',
-  default: '跟随默认',
   off: '关闭',
   recovery: '仅故障恢复',
   loop: '自主循环',
@@ -141,6 +139,7 @@ function setup(ctx: Context) {
   ctx.miniProjections.register(locale, {
     sync: (_, reconnect, id) => resources.invalidate((key) => reconnect || !id || id === key),
   });
+  ctx.miniProjections.register('plugins', { sync: () => resources.invalidate() });
   ctx.miniSlots.inject('conversation.composer', () =>
     ctx.miniSlots.register(
       {
@@ -161,7 +160,7 @@ function setup(ctx: Context) {
         const [open, setOpen] = useState(false);
         const policy = usePolicy((s) => s.data);
         if (!policy) return null;
-        const items = ['default', ...modes, policy.paused ? 'resume' : 'pause'] as const;
+        const action = policy.paused ? 'resume' : 'pause';
         const label =
           t('title') +
           ' · ' +
@@ -174,13 +173,6 @@ function setup(ctx: Context) {
             side="top"
             autoFocus
             label={label}
-            selectedId={policy.mode}
-            items={items.map((id) => ({ id, label: t(id) }))}
-            onSelect={(key) => {
-              const action = items.find((item) => item === key);
-              if (action) change(action);
-              setOpen(false);
-            }}
             anchor={
               <Button
                 icon="refresh"
@@ -191,7 +183,29 @@ function setup(ctx: Context) {
                 onClick={() => setOpen(!open)}
               />
             }
-          />
+          >
+            {modes.map((mode) => (
+              <MenuItemButton
+                key={mode}
+                role="menuitemradio"
+                aria-checked={policy.mode === mode}
+                onClick={() => {
+                  change(mode);
+                  setOpen(false);
+                }}
+              >
+                {t(mode)}
+              </MenuItemButton>
+            ))}
+            <MenuItemButton
+              onClick={() => {
+                change(action);
+                setOpen(false);
+              }}
+            >
+              {t(action)}
+            </MenuItemButton>
+          </Menu>
         );
       },
     ),

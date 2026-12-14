@@ -12,13 +12,6 @@ export const en = {
   noMatches: 'No matching models.',
   configureProvider: 'Configure a provider in Settings to use a model.',
   thinking: 'Thinking level',
-  off: 'Off',
-  minimal: 'Minimal',
-  low: 'Low',
-  medium: 'Medium',
-  high: 'High',
-  xhigh: 'Extra high',
-  max: 'Max',
   pickerUnavailable: 'Model picker is unavailable.',
 } as const;
 export const zh: Record<keyof typeof en, string> = {
@@ -35,13 +28,6 @@ export const zh: Record<keyof typeof en, string> = {
   noMatches: '没有匹配的模型。',
   configureProvider: '请在设置中配置提供商以使用模型。',
   thinking: '思考强度',
-  off: '关闭',
-  minimal: '最低',
-  low: '低',
-  medium: '中',
-  high: '高',
-  xhigh: '很高',
-  max: '最高',
   pickerUnavailable: '模型选择器不可用。',
 };
 declare module '@mini-harness/ui-slots' {

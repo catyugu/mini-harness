@@ -15,7 +15,6 @@ export function MenuSurface({ className, ...props }: ComponentProps<'div'>) {
       {...props}
       className={[css.surface, className].filter(Boolean).join(' ')}
       data-menu-surface
-      popover="auto"
     />
   );
 }
@@ -120,6 +119,7 @@ export function Menu({
       {open && (
         <MenuSurface
           ref={panel}
+          popover="auto"
           id={id}
           className={listClassName}
           role={role}
@@ -201,7 +201,7 @@ export function MenuItemButton({
   description,
   children,
   ...props
-}: ComponentProps<'button'> & { description?: string }) {
+}: ComponentProps<'button'> & { description?: string; 'data-highlighted'?: boolean | undefined }) {
   const selected =
     props['aria-selected'] === true ||
     props['aria-selected'] === 'true' ||
@@ -224,7 +224,9 @@ export function MenuItemButton({
           <small>{description}</small>
         </span>
       )}
-      {selected && <Icon name="check" className={css.check!} />}
+      {selected && !(role === 'option' && props['data-highlighted']) && (
+        <Icon name="check" className={css.check!} />
+      )}
     </button>
   );
 }

@@ -4,7 +4,7 @@ This optional Profile entry owns follow-up policy. Conversation owns admission, 
 
 ## Configuration
 
-The [configuration schema](src/index.ts) defines the defaults and bounds. `defaultMode` applies to sessions set to **Use default**. `graceMs` gives the user time to intervene. After the first recovery, the delay doubles from `cooldownMs` up to `maxBackoffMs`, with the grace period as a floor. `maxRetries` counts accepted recovery inputs across the task, including length, silent, repetition and startup recovery. Set it to zero to disable recovery attempts. Request-level retries and context repair finish before this policy evaluates a failure.
+The [configuration schema](src/index.ts) defines the defaults and bounds. `defaultMode` applies to sessions without an explicit mode. `graceMs` gives the user time to intervene. After the first recovery, the delay doubles from `cooldownMs` up to `maxBackoffMs`, with the grace period as a floor. `maxRetries` counts accepted recovery inputs across the task, including length, silent, repetition and startup recovery. Set it to zero to disable recovery attempts. Request-level retries and context repair finish before this policy evaluates a failure.
 
 `resumeOnStartup` and `resumeWindowMs` limit recovery to recent interruptions with delivered input. The selected history node supplies the activity time. A restarted host discards uncommitted automatic follow-ups. Ordinary pending messages remain with Conversation. A confirmed lack of external network interfaces defers transient recovery without spending a retry. Proxy environments and missing interface information are inconclusive. No probe contacts the provider.
 
