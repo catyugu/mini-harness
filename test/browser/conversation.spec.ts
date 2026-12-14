@@ -19,6 +19,7 @@ test('workspace references and uploaded files preserve draft identity and previe
   launch,
 }) => {
   const video = readFileSync(new URL('../fixtures/preview.webm', import.meta.url));
+  const longName = 'a-very-long-skill-name-for-checking-single-line-command-truncation';
   const { host, mock } = await launch({
     prepare(paths) {
       const workspace = join(paths.home, 'default-workspace');
@@ -33,6 +34,9 @@ test('workspace references and uploaded files preserve draft identity and previe
           'carefully '.repeat(30).trim() +
           '\n---\n\nReview carefully.',
       );
+      const longSkill = join(paths.home, 'skills', longName);
+      mkdirSync(longSkill, { recursive: true });
+      writeFileSync(join(longSkill, 'SKILL.md'), '---\nname: ' + longName + '\ndescription: Long name\n---\n\nReview carefully.');
     },
   });
   await page.setViewportSize({ width: 1440, height: 760 });
@@ -67,6 +71,9 @@ test('workspace references and uploaded files preserve draft identity and previe
       }),
     ).toBe(true);
     await expect(review.locator('small')).toHaveCSS('white-space', 'nowrap');
+    const longLabel = palette.getByRole('option', { name: /Long name/ }).locator('strong');
+    await expect(longLabel).toHaveCSS('white-space', 'nowrap');
+    await expect(longLabel).toHaveCSS('text-overflow', 'ellipsis');
   }
   await draft.press('Tab');
   await expect(draft).toHaveText('/skill:review');
@@ -268,6 +275,21 @@ test('the model picker filters providers and restores an accepted choice after r
   await page.reload();
   await expect(modelButton(page)).toHaveAccessibleName('Model: Second Model');
   await expect(modelButton(page).getByText('High', { exact: true })).toBeVisible();
+  const headers = { Authorization: 'Bearer ' + host.token };
+  const configurationUrl = host.url + '/api/settings/plugins/locale';
+  const configuration = await (await page.request.get(configurationUrl + '?target=home', { headers })).json();
+  const update = await page.request.put(configurationUrl, {
+    headers,
+    data: { target: 'home', version: configuration.version, config: { preference: 'zh' } },
+  });
+  expect(update.ok()).toBe(true);
+  const translatedModel = page.getByRole('button', { name: '模型：Second Model', exact: true });
+  await expect(translatedModel.getByText('High', { exact: true })).toBeVisible();
+  await translatedModel.click();
+  await page.getByRole('menuitem', { name: /^思考强度/ }).click();
+  const translatedLevels = page.getByRole('menu', { name: '思考强度', exact: true });
+  await expect(translatedLevels.getByRole('menuitemradio', { name: 'Default', exact: true })).toBeVisible();
+  await expect(translatedLevels.getByRole('menuitemradio', { name: 'High', exact: true })).toBeChecked();
 });
 
 test('unavailable conversation permissions do not appear as Normal', async ({ page, launch }) => {
@@ -366,6 +388,8 @@ test('the optional continuation menu follows the active session', async ({ page,
     await expect(menu.getByRole('menuitemradio')).toHaveCount(3);
     await page.keyboard.press('Escape');
   }
+  await patchSettings(host, [{ id: 'auto-continue', config: { defaultMode: 'off' } }]);
+  await expect(button).toHaveAccessibleName(/Off/);
   await button.click();
   await page.getByRole('menuitemradio', { name: 'Autonomous loop', exact: true }).click();
   await expect(button).toHaveAccessibleName(/Autonomous loop/);

@@ -5,7 +5,6 @@ import {
   useRef,
   useState,
   type CSSProperties,
-  type ReactNode,
   type RefObject,
 } from 'react';
 import {
@@ -27,12 +26,12 @@ import type { Context } from '@mini-harness/cordis';
 import { createComposer, emptySuggestions, type Suggestions } from './composer.ts';
 import { decodedSize } from '@mini-harness/input';
 import type { PreviewResource } from '@mini-harness/file-preview';
-import type { DraftAttachment } from '../client.ts';
+import type { DraftAttachment, Suggestion } from '../client.ts';
 import { FileAttachment } from './attachment-view.tsx';
 import { hasPluginTask } from './composer-model.ts';
 
 function SuggestionList({
-  state: { entries, selected, emptyText, error },
+  state: { groups, selected, emptyText, error },
   host,
   highlight,
   t,
@@ -47,14 +46,11 @@ function SuggestionList({
   formatError: PropsLocale<'conversation'>['formatError'];
 }) {
   const notice = error === undefined ? emptyText : formatError(error);
-  const groups = new Map<string, ReactNode[]>();
-  entries.forEach((entry, index) => {
-    const group = entry.group ? text(entry.group) : '';
+  function item(entry: Suggestion, index: number, group: string) {
     const label = group ? entry.label.replace(/^\/(?:[\w-]+:)*/, '') : entry.label;
     const description = entry.description ? text(entry.description) : '';
     const action = entry.expanded ? t('collapseFolder') : t('expandFolder');
-    const items = groups.get(group) ?? [];
-    items.push(
+    return (
       <MenuItemButton
         key={index}
         id={'input-option-' + index}
@@ -83,10 +79,10 @@ function SuggestionList({
         {entry.icon && <FileTypeIcon path={entry.label} kind={entry.icon} size={15} />}
         <strong title={entry.label}>{label}</strong>
         {description && <small className={css['suggestion-description']!}>{description}</small>}
-      </MenuItemButton>,
+      </MenuItemButton>
     );
-    groups.set(group, items);
-  });
+  }
+  let index = 0;
   return (
     <MenuSurface
       id="suggestions"
@@ -94,18 +90,19 @@ function SuggestionList({
       role="listbox"
       aria-label={t('inputSuggestions')}
       ref={host}
-      hidden={!entries.length && !notice}
+      hidden={!groups.size && !notice}
     >
-      {[...groups].map(([label, items]) =>
-        label ? (
+      {[...groups].map(([label, entries]) => {
+        const items = entries.map((entry) => item(entry, index++, label));
+        return label ? (
           <MenuGroup key={label} label={label}>
             {items}
           </MenuGroup>
         ) : (
           <Fragment key={label}>{items}</Fragment>
-        ),
-      )}
-      {!entries.length && notice && (
+        );
+      })}
+      {!groups.size && notice && (
         <p className={css['suggestions-empty']!} role="status">
           {notice}
         </p>

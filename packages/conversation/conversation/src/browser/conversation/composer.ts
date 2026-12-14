@@ -6,13 +6,13 @@ import { EditorView } from '@codemirror/view';
 import type { Suggestion } from '../client.ts';
 
 export interface Suggestions {
-  entries: readonly Suggestion[];
+  groups: ReadonlyMap<string, readonly Suggestion[]>;
   selected: number;
   emptyText: string;
   error?: unknown;
 }
 
-export const emptySuggestions: Suggestions = { entries: [], selected: -1, emptyText: '' };
+export const emptySuggestions: Suggestions = { groups: new Map(), selected: -1, emptyText: '' };
 
 export function createComposer(
   ctx: Context,
@@ -64,11 +64,10 @@ export function createComposer(
       items.push(entry);
       groups.set(group, items);
     }
-    entries = [...groups.values()].flat();
     setSuggestions((previous) => {
       if (!entries.length && !emptyText) return emptySuggestions;
       return {
-        entries,
+        groups,
         selected: entries.length ? Math.min(Math.max(previous.selected, 0), entries.length - 1) : -1,
         emptyText,
       };
@@ -197,7 +196,7 @@ export function createComposer(
   prompt.addEventListener('click', () => refresh(), { signal });
   function keydown(
     event: KeyboardEvent<HTMLFormElement>,
-    { entries, selected, emptyText, error }: Suggestions,
+    { groups, selected, emptyText, error }: Suggestions,
   ) {
     if (
       !prompt.contains(event.target as Node) ||
@@ -207,6 +206,7 @@ export function createComposer(
       event.keyCode === 229
     )
       return;
+    const entries = [...groups.values()].flat();
     const selectedEntry = entries[selected];
     if (event.key === 'Escape' && (entries.length || emptyText || error !== undefined)) {
       event.preventDefault();
