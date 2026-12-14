@@ -266,18 +266,12 @@ test('file tool cards replay mutations and refresh workspace views', async ({ pa
   await expect(source).toContainText('const updated = 3;');
   await send('Fail to edit');
   const failed = card('edit', 'Failed');
-  const pathLabel = failed.locator('[data-path-label]');
-  await expect(pathLabel).toHaveAttribute('title', longPath);
-  await expect(pathLabel).toHaveAttribute('data-path-clipped', '');
+  const pathPreview = failed.locator('[data-disclosure-preview]');
+  await expect(pathPreview).toHaveText(longPath);
+  await expect(pathPreview).toHaveCSS('text-overflow', 'ellipsis');
   await expect
-    .poll(() =>
-      pathLabel.evaluate((label) => {
-        const box = label.getBoundingClientRect();
-        const name = label.querySelector('[data-path-name]')!.getBoundingClientRect();
-        return name.left >= box.left && name.right <= box.right + 1;
-      }),
-    )
-    .toBe(true);
+    .poll(() => pathPreview.evaluate((node) => node.scrollWidth - node.clientWidth))
+    .toBeGreaterThan(0);
   const openTool = async (item: Locator) => {
     await item.locator('[data-disclosure-row]').click();
   };

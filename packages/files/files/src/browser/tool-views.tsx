@@ -1,14 +1,13 @@
-import css from './style.module.css';
 import { ToolCard, toolView, type ToolView } from '@mini-harness/ui-tool';
 import type { SlotComponentPropsOf, PropsLocale, TranslateNS } from '@mini-harness/ui-slots';
-import { CodeBlock, DiffBlock, FileTypeIcon, PathLabel, type DiffPart } from '@mini-harness/ui-primitives';
+import { CodeBlock, DiffBlock, type DiffPart } from '@mini-harness/ui-primitives';
 import type { Context } from '@mini-harness/cordis';
 
 function recordedArgs(args: unknown) {
   return args && typeof args === 'object' ? (args as Record<string, unknown>) : {};
 }
 
-function FilePreview({ tool }: { tool: ToolView }) {
+function filePreview(tool: ToolView) {
   const { path, pattern, glob, offset, limit } = recordedArgs(tool.arguments);
   if (tool.name === 'grep' || tool.name === 'find')
     return [pattern, path, glob]
@@ -21,14 +20,8 @@ function FilePreview({ tool }: { tool: ToolView }) {
           .filter(Boolean)
           .join(' ')
       : '';
-  if (typeof path !== 'string') return null;
-  return (
-    <span className={css['tool-path']!}>
-      <FileTypeIcon path={path} kind={tool.name === 'ls' ? 'folder' : 'file'} />
-      <PathLabel path={path.replace(/\s+/g, ' ')} />
-      {range && <span>{range}</span>}
-    </span>
-  );
+  if (typeof path !== 'string') return;
+  return [path, range].filter(Boolean).join(' ');
 }
 
 function writeInput({ arguments: args }: ToolView) {
@@ -96,7 +89,7 @@ export function registerToolViews(ctx: Context) {
       else if (tool.state === 'finished')
         input = tool.name === 'write' ? writeInput(tool) : editInput(tool, props.t);
     }
-    return <ToolCard {...props} preview={<FilePreview tool={tool} />} input={input} />;
+    return <ToolCard {...props} preview={filePreview(tool)} input={input} />;
   }
   for (const key of ['read', 'read_image', 'write', 'edit', 'ls', 'find', 'grep'])
     slots.inject('conversation.tool-view', () =>

@@ -2,7 +2,6 @@ import css from './style.module.css';
 import {
   Fragment,
   useId,
-  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -413,21 +412,8 @@ function setup(ctx: Context) {
         metadata: { placement: 'standalone' },
         locale: 'context',
       },
-      function Compacting({ record, t, text }) {
-        const [now, setNow] = useState(Date.now);
-        useEffect(() => {
-          const timer = window.setInterval(() => setNow(Date.now()), 1000);
-          return () => window.clearInterval(timer);
-        }, []);
-        const startedAt = record.content;
-        const elapsed = typeof startedAt === 'number' ? Math.max(0, Math.floor((now - startedAt) / 1000)) : 0;
-        return (
-          <DisclosureRow
-            title={text(record.activity ?? record.title)}
-            running
-            headerAccessory={<time>{t('elapsed', { seconds: elapsed })}</time>}
-          />
-        );
+      function Compacting({ record, text }) {
+        return <DisclosureRow title={text(record.activity ?? record.title)} running />;
       },
     ),
   );
