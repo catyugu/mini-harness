@@ -60,7 +60,9 @@ export function presentTool(
   ctx: Context,
   scope: ScopeKey | undefined,
   source: ToolPresentationSource,
-  activity: Omit<Extract<ToolPresentationActivity, { type: 'live' }>, 'records'> | Extract<ToolPresentationActivity, { type: 'history' }>,
+  activity:
+    | Omit<Extract<ToolPresentationActivity, { type: 'live' }>, 'records'>
+    | Extract<ToolPresentationActivity, { type: 'history' }>,
 ) {
   const target = scopeTarget(ctx, scope);
   const selected = rankScoped(
@@ -74,7 +76,11 @@ export function presentTool(
   try {
     const input =
       activity.type === 'live'
-        ? { ...activity, activity: structuredClone(activity.activity), records: taskRecords(ctx, selected.context) }
+        ? {
+            ...activity,
+            activity: structuredClone(activity.activity),
+            records: taskRecords(ctx, selected.context),
+          }
         : structuredClone(activity);
     const display = selected.callback.call(target, source, input);
     if (activity.type === 'history' && display) return ownedRecord(recordOwner(selected.context), display);

@@ -23,7 +23,11 @@ function projectTool(target: Context, projection: ToolProjection) {
 export default {
   apply(ctx: Context) {
     contributeFrontend(ctx, 'browser', '@catyugu/mini-harness/tool-presentation/frontend/browser');
-    const record = (runId: string, callId: string, content: ToolDisplay): Omit<SessionDisplayRecord, 'type' | 'plugin' | 'instanceId'> => ({
+    const record = (
+      runId: string,
+      callId: string,
+      content: ToolDisplay,
+    ): Omit<SessionDisplayRecord, 'type' | 'plugin' | 'instanceId'> => ({
       id: toolRecordId(runId, callId),
       kind: content.name,
       title: content.name,

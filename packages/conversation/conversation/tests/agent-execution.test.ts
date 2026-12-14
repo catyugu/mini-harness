@@ -146,10 +146,18 @@ async function fixture(
         provide: ['harnessTaskRecords'],
         apply(scope) {
           let activity: SessionActivity = { partial: '', records: [] };
-          scope.provide('harnessTaskRecords', recordPublisher(scope, (event) => {
-            activity = applyActivity(activity, event);
-            emit(event);
-          }, () => activity.records, () => !scope.fiber.signal.aborted));
+          scope.provide(
+            'harnessTaskRecords',
+            recordPublisher(
+              scope,
+              (event) => {
+                activity = applyActivity(activity, event);
+                emit(event);
+              },
+              () => activity.records,
+              () => !scope.fiber.signal.aborted,
+            ),
+          );
         },
       });
       try {

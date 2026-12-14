@@ -114,9 +114,13 @@ class Conversation implements ConversationPort {
 
   runTask<T>(id: string, work: (ctx: Context, task: TaskContext, records: RecordPublisher) => Promise<T>) {
     const caller = Service.caller(this);
-    return this.startTask(id, (ctx, task) => task.runIn(caller.fiber, () => work(ctx, task, taskRecords(ctx, caller))), {
-      signal: Service.callerSignal(this),
-    });
+    return this.startTask(
+      id,
+      (ctx, task) => task.runIn(caller.fiber, () => work(ctx, task, taskRecords(ctx, caller))),
+      {
+        signal: Service.callerSignal(this),
+      },
+    );
   }
 
   private launch(id: string) {

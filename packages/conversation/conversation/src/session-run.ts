@@ -167,11 +167,12 @@ async function runAgent(
   const retry = modelRetryPolicy(ctx);
   const requestHooks = <I extends RequestPreparation>(
     hooks: { context: Context; callback: Transform<ModelRequestSnapshot, I> }[],
-  ) => hooks.map(({ context, callback }) => ({
-    context,
-    callback: (request: ModelRequestSnapshot, input: Omit<I, 'records'>) =>
-      callback(request, { ...input, records: taskRecords(ctx, context) } as I),
-  }));
+  ) =>
+    hooks.map(({ context, callback }) => ({
+      context,
+      callback: (request: ModelRequestSnapshot, input: Omit<I, 'records'>) =>
+        callback(request, { ...input, records: taskRecords(ctx, context) } as I),
+    }));
   const target = scopeTarget(ctx);
   const toolTransforms = () => ctx.events.listeners('runs/tool-result', target);
   const prepareTurn = async (turn: number): Promise<AgentTurn> => {

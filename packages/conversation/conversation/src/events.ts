@@ -23,10 +23,18 @@ export function recordOwner(context: Context): RecordOwner {
   return { pluginId: id, instanceId: path.join('/') };
 }
 
-export function ownedRecord(owner: RecordOwner, draft: Omit<LiveRecord, 'type' | 'plugin' | 'instanceId' | 'streams'>): LiveRecord {
-  const record = JSON.parse(JSON.stringify({
-    ...draft, type: 'record', plugin: owner.pluginId, instanceId: owner.instanceId,
-  })) as LiveRecord;
+export function ownedRecord(
+  owner: RecordOwner,
+  draft: Omit<LiveRecord, 'type' | 'plugin' | 'instanceId' | 'streams'>,
+): LiveRecord {
+  const record = JSON.parse(
+    JSON.stringify({
+      ...draft,
+      type: 'record',
+      plugin: owner.pluginId,
+      instanceId: owner.instanceId,
+    }),
+  ) as LiveRecord;
   if (!Check(LiveRecordSchema, record)) throw new Error('Invalid display record');
   validateRecordPresentation({}, { ...record, owner });
   return record;
@@ -76,7 +84,12 @@ export function recordPublisher(
         },
         append(id, channel, text) {
           check(id);
-          if (claims.get(id) !== lifetime || !visible(id) || typeof channel !== 'string' || typeof text !== 'string')
+          if (
+            claims.get(id) !== lifetime ||
+            !visible(id) ||
+            typeof channel !== 'string' ||
+            typeof text !== 'string'
+          )
             throw new Error('Invalid record append: ' + id);
           emit({ type: 'record-update', operation: 'append', id, channel, text });
         },
@@ -101,8 +114,10 @@ export function recordPublisher(
 }
 
 export function taskRecords(scope: Context, contributor: Context): RecordPublisher {
-  return contributor.isolate('harnessTaskRecords', scope[Context.isolate].harnessTaskRecords)
-    .get('harnessTaskRecords')!.publisher();
+  return contributor
+    .isolate('harnessTaskRecords', scope[Context.isolate].harnessTaskRecords)
+    .get('harnessTaskRecords')!
+    .publisher();
 }
 
 interface ReplayListener {

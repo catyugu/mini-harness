@@ -18,8 +18,10 @@ export function apply(ctx: Context) {
       });
       if (!received) return;
       input.task.signal.throwIfAborted();
-      const records = ctx.isolate('harnessTaskRecords', scope[Context.isolate].harnessTaskRecords)
-        .get('harnessTaskRecords')!.publisher();
+      const records = ctx
+        .isolate('harnessTaskRecords', scope[Context.isolate].harnessTaskRecords)
+        .get('harnessTaskRecords')!
+        .publisher();
       const id = input.task.id + ':echo';
       records.set({
         id,
