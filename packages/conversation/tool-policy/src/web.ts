@@ -32,6 +32,8 @@ function setupRoutes(ctx: Context) {
     read: async ({ id }, { signal }) => (await selected(id, signal)).effective(id),
     write: async ({ id, mode }, { signal }) => {
       const permissions = await selected(id, signal);
+      if (mode === 'normal' && permissions.effective(id) === 'inheritedReadOnly')
+        throw new DomainError('conflict', 'Tool access is restricted by a parent conversation');
       permissions.set(id, mode);
       return permissions.effective(id);
     },

@@ -32,8 +32,6 @@ const plugin: Plugin.Object = {
     }
     function set(id: string, permission: ConversationPermission) {
       sessions.assertAvailable(id);
-      if (permission === 'normal' && effective(id) === 'inheritedReadOnly')
-        throw new DomainError('conflict', 'Tool access is restricted by a parent conversation');
       if (get(id) === permission) return;
       sessions.log(id).append(permissionRecord(permission));
       for (const affected of sessions.descendants([id]))
