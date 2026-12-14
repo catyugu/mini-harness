@@ -63,14 +63,166 @@ jobs:
       # The pinned official image contains Chromium Headless Shell and system dependencies.
       - name: Build with strict TypeScript
         run: pnpm run build
+      - name: Collect one-time requested release evidence
+        run: |
+          set -eu
+          evidence="$PWD/release-evidence"
+          baseline="$RUNNER_TEMP/mini-harness-baseline"
+          collector="$RUNNER_TEMP/mini-harness-release-evidence.mjs"
+          mkdir -p "$evidence"
+          git config --global --add safe.directory "$PWD"
+          git config --global --add safe.directory "$baseline"
+          cat > "$collector" <<'RELEASE_EVIDENCE_EOF'
+          import { readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync } from 'node:fs';
+          import { join, resolve, dirname } from 'node:path';
+          import { execFileSync } from 'node:child_process';
+          import { createRequire } from 'node:module';
+
+          const [root, evidence, phase] = process.argv.slice(2);
+          const output = join(evidence, phase);
+          mkdirSync(output, { recursive: true });
+          const read = (file) => readFileSync(file, 'utf8');
+          const json = (file) => JSON.parse(read(file));
+          const ts = createRequire(join(root, 'package.json'))('typescript');
+          const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' });
+          const tracked = git('ls-files', '-z').split('\0').filter(Boolean);
+          const manifestFiles = tracked.filter((file) => /^(packages|vendor|apps)\/.+\/package\.json$/.test(file));
+          const workspaces = manifestFiles.map((file) => ({ ...json(join(root, file)), directory: dirname(file) }));
+          const workspaceNames = new Set(workspaces.map(({name}) => name));
+          const byDirectory = [...workspaces].sort((a, b) => b.directory.length - a.directory.length);
+          const published = json(join(root, 'dist/package.json'));
+          const typedEntries = Object.entries(published.exports)
+            .filter(([, entry]) => typeof entry === 'object' && typeof entry.types === 'string')
+            .map(([address, entry]) => [address, resolve(root, 'dist', entry.types)]);
+          const program = ts.createProgram(typedEntries.map(([, file]) => file), {
+            module: ts.ModuleKind.NodeNext, moduleResolution: ts.ModuleResolutionKind.NodeNext,
+            noEmit: true, skipLibCheck: true,
+          });
+          const checker = program.getTypeChecker();
+          const publicSymbols = {};
+          for (const [address, file] of typedEntries) {
+            const source = program.getSourceFile(file);
+            if (!source) throw new Error('Missing declaration: ' + file);
+            const symbol = checker.getSymbolAtLocation(source);
+            publicSymbols[address] = symbol ? checker.getExportsOfModule(symbol).map((entry) => entry.getName()).sort() : [];
+          }
+          const typeEdges = new Set();
+          const runtimeEdges = new Set();
+          const declaredEdges = new Set();
+          const sourceOnly = new Set();
+          const ownerOf = (specifier) => {
+            const name = specifier.startsWith(published.name + '/')
+              ? '@mini-harness/' + specifier.slice(published.name.length + 1).split('/')[0]
+              : specifier.split('/').slice(0, specifier.startsWith('@') ? 2 : 1).join('/');
+            return workspaceNames.has(name) ? name : undefined;
+          };
+          for (const workspace of workspaces) {
+            for (const name of Object.keys(workspace.dependencies ?? {})) {
+              if (workspaceNames.has(name)) declaredEdges.add(workspace.name + ' -> ' + name);
+            }
+          }
+          function references(file) {
+            const source = ts.createSourceFile(file, read(file), ts.ScriptTarget.Latest, true);
+            const refs = [];
+            const add = (node, type) => {
+              if (!node || !ts.isStringLiteralLike(node)) return;
+              const owner = ownerOf(node.text);
+              if (owner) refs.push({ owner, type });
+            };
+            const visit = (node) => {
+              if (ts.isImportDeclaration(node)) {
+                const clause = node.importClause;
+                const named = clause?.namedBindings;
+                const hasType = clause?.isTypeOnly || (named && ts.isNamedImports(named) && named.elements.some((el) => el.isTypeOnly));
+                add(node.moduleSpecifier, Boolean(hasType));
+              } else if (ts.isExportDeclaration(node)) {
+                const clause = node.exportClause;
+                add(node.moduleSpecifier, Boolean(node.isTypeOnly || (clause && ts.isNamedExports(clause) && clause.elements.some((el) => el.isTypeOnly))));
+              } else if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument)) {
+                add(node.argument.literal, true);
+              } else if (ts.isModuleDeclaration(node) && ts.isStringLiteral(node.name)) {
+                add(node.name, true);
+              } else if (ts.isImportEqualsDeclaration(node) && ts.isExternalModuleReference(node.moduleReference)) {
+                add(node.moduleReference.expression, node.isTypeOnly);
+              } else if (ts.isCallExpression(node) && (node.expression.kind === ts.SyntaxKind.ImportKeyword || (ts.isIdentifier(node.expression) && node.expression.text === 'require'))) {
+                add(node.arguments[0], false);
+              }
+              ts.forEachChild(node, visit);
+            };
+            visit(source);
+            return refs;
+          }
+          for (const file of tracked) {
+            if (!/\.(?:tsx?|[cm]?[jt]s|jsx)$/.test(file) || /(^|\/)(?:tests?|node_modules)\//.test(file) || /\.(?:test|spec|d)\.[^.]+$/.test(file)) continue;
+            const workspace = byDirectory.find(({directory}) => file.startsWith(directory + '/'));
+            if (!workspace) continue;
+            const source = references(join(root, file));
+            const emitted = /\.(?:tsx?|[cm]ts)$/.test(file)
+              ? join(root, 'dist', file.replace(/\.tsx?$/, '.js').replace(/\.mts$/, '.mjs').replace(/\.cts$/, '.cjs'))
+              : join(root, file);
+            const runtime = new Set(existsSync(emitted) ? references(emitted).filter((ref) => !ref.type).map((ref) => ref.owner) : []);
+            for (const name of runtime) if (name !== workspace.name) runtimeEdges.add(workspace.name + ' -> ' + name);
+            for (const ref of source) {
+              if (ref.owner === workspace.name) continue;
+              const edge = workspace.name + ' -> ' + ref.owner;
+              if (ref.type || (existsSync(emitted) && !runtime.has(ref.owner))) typeEdges.add(edge);
+              else if (!existsSync(emitted)) sourceOnly.add(edge);
+            }
+          }
+          const metrics = {
+            phase,
+            checkout: git('rev-parse', 'HEAD').trim(),
+            publicSubpaths: Object.keys(published.exports).length,
+            typedSubpaths: typedEntries.length,
+            publicSymbols: Object.values(publicSymbols).reduce((n, names) => n + names.length, 0),
+            workspaces: workspaces.length,
+            declaredEdges: declaredEdges.size,
+            typeEdges: typeEdges.size,
+            runtimeEdges: runtimeEdges.size,
+            overlap: [...typeEdges].filter((edge) => runtimeEdges.has(edge)).length,
+            sourceOnlyEdges: [...sourceOnly].sort(),
+          };
+          writeFileSync(join(output, 'metrics.json'), JSON.stringify({
+            metrics, publicSymbols, typeEdges: [...typeEdges].sort(), runtimeEdges: [...runtimeEdges].sort(),
+            declaredEdges: [...declaredEdges].sort(),
+          }, null, 2) + '\n');
+          console.log('RELEASE_EVIDENCE ' + JSON.stringify(metrics));
+
+          const spec = 'test/browser/rendering.spec.ts';
+          const file = join(root, spec);
+          const original = read(file);
+          try {
+            const test = original.indexOf("test('keeps process cards open when parallel tools finish out of order'");
+            if (test < 0) throw new Error('Missing existing parallel tool scenario');
+            let content = original.slice(0, test).replace('import { mkdirSync, writeFileSync }', 'import { existsSync, mkdirSync, writeFileSync }');
+            let scenario = original.slice(test);
+            const marker = 'export const apply = (ctx) => {';
+            const end = scenario.indexOf('  const namesInOrder =');
+            if (end < 0 || !scenario.includes(marker)) throw new Error('Missing capture points');
+            scenario = scenario.slice(0, end).replace('import { existsSync }', 'import { existsSync, writeFileSync }').replace(marker, marker + '\n' + "          ctx.on('runs/tool-result', async (content, { tool, signal }) => {\n            if (tool !== 'second_probe') return content;\n            writeFileSync(join(${JSON.stringify(root)}, 'delivery-started'), '');\n            while (!existsSync(join(${JSON.stringify(root)}, 'delivery-release'))) await setTimeout(10, undefined, { signal });\n            throw new Error('fixture delivery failure');\n          });");
+            const tail = "  const second = cards.filter({ has: page.getByText('second probe', { exact: true }) });\n  try {\n    await expect(cards.filter({ hasText: 'Running' })).toHaveCount(2);\n    writeFileSync(join(root, 'second_probe'), '');\n    await expect.poll(() => existsSync(join(root, 'delivery-started'))).toBe(true);\n    await expect(second).toHaveAttribute('data-state', PHASE === 'before' ? 'running' : 'pending');\n    await page.screenshot({ path: PENDING_FILE, animations: 'disabled' });\n  } finally {\n    writeFileSync(join(root, 'delivery-release'), '');\n    for (const name of names) writeFileSync(join(root, name), '');\n  }\n  await expect(page.locator('[data-run-termination][data-state=failed]')).toBeVisible();\n  await expect(second).toHaveAttribute('data-state', PHASE === 'before' ? 'finished' : 'pending');\n  if (await second.getAttribute('data-open') !== 'true') await second.locator('[data-disclosure-row]').click();\n  await expect(second).toContainText('transformation failed');\n  await page.screenshot({ path: FAILED_FILE, animations: 'disabled' });\n});".replaceAll('PHASE', JSON.stringify(phase)).replace('PENDING_FILE', JSON.stringify(join(output, 'settled-awaiting-delivery.png'))).replace('FAILED_FILE', JSON.stringify(join(output, 'delivery-failed.png')));
+            writeFileSync(file, content + scenario + tail + '\n');
+            execFileSync('pnpm', ['exec', 'playwright', 'test', '-c', 'playwright.config.ts', spec, '-g', 'keeps process cards open when parallel tools finish out of order', '--workers=1'], { cwd: root, stdio: 'inherit' });
+          } finally {
+            writeFileSync(file, original);
+            console.log('RELEASE_SCREENSHOTS ' + phase + ' ' + readdirSync(output).filter((name) => name.endsWith('.png')).sort().join(', '));
+          }
+          RELEASE_EVIDENCE_EOF
+          node "$collector" "$PWD" "$evidence" after
+          git fetch --no-tags --depth=1 origin aacb982172fc3511ba512a9d0244caf8bb857a91
+          git worktree add --detach "$baseline" aacb982172fc3511ba512a9d0244caf8bb857a91
+          (cd "$baseline" && pnpm install --frozen-lockfile && pnpm run build)
+          node "$collector" "$baseline" "$evidence" before
       - name: Run Playwright tests
         run: pnpm run test:playwright
       - uses: actions/upload-artifact@v4
-        if: failure()
+        if: always()
         with:
-          name: browser-failure-details-ubuntu-24.04
-          path: test-results/
-          retention-days: 7
+          name: release-evidence-ubuntu-24.04
+          path: |
+            test-results/
+            release-evidence/
+          retention-days: 30
 
   browser-windows:
     needs: format
