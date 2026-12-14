@@ -61,31 +61,25 @@ export const runProjection = defineProjection<
 
 export const runMessages = defineProjection({
   source: 'branch',
-  initial: () => new Map<string, Pick<RunInfo, 'inputEntryId' | 'answerEntryId'>>(),
+  initial: () => new Map<string, Pick<RunInfo, 'inputEntryId' | 'assistantEntryId'>>(),
   apply(runs, entry) {
     const message = transcriptMessage(entry);
     const event = eventDelivery(entry);
     const runId = message?.runId ?? event?.runId;
     if (!runId) return;
     const current = runs.get(runId) ?? { inputEntryId: null };
-    if (isUserRecord(message)) {
-      current.inputEntryId = entry.id;
-      delete current.answerEntryId;
-    } else if (event) {
-      if (current.inputEntryId === null) current.inputEntryId = entry.id;
-      delete current.answerEntryId;
-    } else if (message?.message.role === 'assistant') {
-      if (deliveredAnswer(message.message.content)) current.answerEntryId = entry.id;
-      else delete current.answerEntryId;
-    }
+    if (isUserRecord(message) || event) {
+      if (!event || current.inputEntryId === null) current.inputEntryId = entry.id;
+      delete current.assistantEntryId;
+    } else if (message?.message.role === 'assistant') current.assistantEntryId = entry.id;
     runs.set(runId, current);
   },
   view: (runs) => runs,
 });
 
 export function runAnswer(sessions: Sessions, run: RunInfo): string | undefined {
-  if (run.state !== 'completed' || !run.answerEntryId) return;
-  const message = transcriptMessage(sessions.entry(run.sessionId, run.answerEntryId))?.message;
+  if (run.state !== 'completed' || !run.assistantEntryId) return;
+  const message = transcriptMessage(sessions.entry(run.sessionId, run.assistantEntryId))?.message;
   if (message?.role === 'assistant') return deliveredAnswer(message.content);
 }
 

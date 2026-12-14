@@ -313,3 +313,26 @@ test('unavailable conversation permissions do not appear as Normal', async ({ pa
   await page.getByRole('button', { name: 'Save configuration', exact: true }).click();
   expect((await saved).ok()).toBe(true);
 });
+
+test('the optional continuation menu follows the active session', async ({ page, launch }) => {
+  const { host } = await launch({ reply: () => 'Ready for review.' });
+  await openApp(page, host);
+  const draft = page.getByRole('textbox', { name: 'Message', exact: true });
+  await draft.fill('Check the current task');
+  await draft.press('Enter');
+  await expect(page.getByText('Ready for review.', { exact: true }).first()).toBeVisible();
+  const button = page.getByRole('button', { name: /Auto continue/i });
+  await expect(button).toBeVisible();
+  for (const width of [1240, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    await button.click();
+    await expectInViewport(page.getByText('Autonomous loop', { exact: true }), { width, height: 800 });
+    await page.keyboard.press('Escape');
+  }
+  await button.click();
+  await page.getByText('Recovery only', { exact: true }).click();
+  await expect(button).toHaveAccessibleName(/Recovery only/);
+  await patchSettings(host, [{ id: 'auto-continue', disabled: true }]);
+  await expect(button).toHaveCount(0);
+  await expect(draft).toBeVisible();
+});

@@ -54,6 +54,14 @@ Separate **Tasks** and **Subagents** counts beside the working directory open in
 
 Refreshing, disconnecting or switching conversations leaves runs active. Reopen a conversation to reconnect, or choose **Stop** to cancel that run and its inline work. Independently owned child conversations continue. Restart marks unfinished work interrupted and never retries unknown tool outcomes automatically. Durable pending input resumes unless the conversation is paused; already delivered messages are not repeated.
 
+## Continue a task
+
+In an existing conversation, open **Auto continue** beside the attachment controls. **Use default** follows **Plugins → Auto continue**. **Recovery only** is the initial default. It can recover a temporary provider failure, truncated or silent response, detected repetition or recent host interruption. Authentication failures, permanent limits and unclassified errors need your attention.
+
+**Autonomous loop** also asks the model to check unfinished work after a successful answer. By default it ends at a standalone `[DONE]` line or after 20 follow-ups. Each follow-up can incur additional model charges. **Pause** cancels a scheduled attempt. **Resume** applies to future responses. Choose **Off** for this conversation or disable the plugin in **Settings → Built-in plugins**.
+
+Sending your own message takes priority. An unanswered question or pending approval blocks automatic continuation. Review external changes when a tool outcome is unknown. Child recovery is off by default. See [policy and limits](../../packages/auto-continue/README.md).
+
 ## Answer questions and review approvals
 
 Open the question pane above the message box to choose answers. Recommended choices are marked in the original option order. Use **Add a custom answer** to enter your own response. **Use recommended** or **Skip all** answers the entire batch in one step. You can still send messages during the wait. Queue and Steer deliver at their usual boundaries, while Interrupt cancels the current response. When the countdown ends, you can still answer the question. The pane and your draft stay available on the question's branch, and the original tool row shows the submitted answers. Adjust the wait in the Questions plugin settings.

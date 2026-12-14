@@ -1,0 +1,28 @@
+{
+  "name": "@mini-harness/auto-continue",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "browser": "./src/index.ts",
+      "default": "./src/index.ts"
+    },
+    "./locale/en.json": "./locale/en.json",
+    "./locale/zh.json": "./locale/zh.json",
+    "./host": "./src/host.ts",
+    "./frontend/browser": "./src/browser.tsx"
+  },
+  "dependencies": {
+    "@mini-harness/conversation": "workspace:*",
+    "@mini-harness/platform": "workspace:*",
+    "@mini-harness/sessions": "workspace:*",
+    "@mini-harness/transport": "workspace:*",
+    "@mini-harness/cordis": "workspace:*",
+    "react": "19.3.1",
+    "@mini-harness/ui-primitives": "workspace:*",
+    "@mini-harness/ui-runtime": "workspace:*",
+    "@mini-harness/ui-slots": "workspace:*",
+    "@mini-harness/settings": "workspace:*"
+  }
+}

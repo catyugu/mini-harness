@@ -161,7 +161,7 @@ export function createSession(
     async retry(options: ModelOptions = {}) {
       const data = state.data;
       const run = data?.run;
-      if (!data || !run || run.state !== 'failed' || !run.retryable || state.operation === 'retry') return;
+      if (!data || !run?.retryable || state.operation === 'retry') return;
       await mutate('retry', () =>
         remoteCall(
           ctx,

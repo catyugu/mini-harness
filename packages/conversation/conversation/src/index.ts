@@ -1,3 +1,5 @@
+import type { Static } from 'typebox';
+import type { SubmissionTarget } from './shared/wire.ts';
 import type { SessionEvent } from './session-events.ts';
 export { sessionEvent } from './session-events.ts';
 export { transcriptMessage, isUserRecord, deliveredMessage } from './transcript.ts';
@@ -37,7 +39,7 @@ export interface RunSubmission extends ModelOptions {
   origin?: MessageOrigin;
   messageId?: string;
   /** HTTP input requires a displayed history position or a live Run; native delivery may omit it. */
-  target?: { leafId: string | null } | { runId: string };
+  target?: Static<typeof SubmissionTarget>;
 }
 
 export interface RevisionTarget {
@@ -87,7 +89,12 @@ export interface ConversationPort {
   stop(id: string, taskId: string): boolean;
   revise(id: string, input: RevisionInput): string;
   /** Retry failed delivery with the same Message ID, or continue a delivered Run on its existing branch. */
-  retry(id: string, runId: string, expectedLeafId: string | null, options?: ModelOptions): void;
+  retry(
+    id: string,
+    runId: string,
+    expectedLeafId: string | null,
+    request: ModelOptions & Pick<RunSubmission, 'message' | 'origin'>,
+  ): void;
   selectBranch(id: string, input: BranchSelectionInput): void;
   /** Read the history position immediately before the Assistant message that issued a tool call. */
   toolCallParent(id: string, runId: string, callId: string): string | null;

@@ -1,0 +1,8 @@
+{
+  "meta": {
+    "@catyugu/mini-harness/auto-continue/host": {
+      "title": "Auto continue",
+      "description": "Recover interrupted work or run a limited number of follow-ups."
+    }
+  }
+}

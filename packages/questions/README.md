@@ -12,6 +12,8 @@ The tool call waits for up to `waitSeconds` (120 seconds by default). The ordina
 
 ## Ownership and recovery
 
+`conversation/waiting-for-user` reflects live and persistent pending batches on the selected branch. It does not restrict the ordinary composer.
+
 Questions owns the live waits and the Web draft. The original Assistant tool call and tool result identify a batch by Run and call ID. Questions appends a branch-scoped `questions/answer` record before completing a live wait. The service projects batches from the selected branch's question calls, answer records, late answer events and tool execution states. A committed answer remains recorded even if its tool result is never delivered to the model. It stays independent of context compaction. Late replies and skipped batches become timeline events keyed by the original tool call. The batch settles immediately on the selected branch; the model receives the event at a safe boundary, without an Inbox entry.
 
 After the tool has returned pending, stopping a Run, disconnecting and restarting leave the question available on its branch. Forks copy visible history and settled answers. Pending questions require a Run belonging to the current conversation. Deleting the conversation removes all its questions. The server projects a recorded valid call with outcome unknown as pending when restart marks its Run interrupted. A hard crash can leave both an unstarted call and a started call without a durable result. The existing records cannot distinguish these two cases. A recorded cancellation, skip or failure closes an unanswered call.

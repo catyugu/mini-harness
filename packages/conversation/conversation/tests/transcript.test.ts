@@ -388,7 +388,11 @@ test('fork inherits complete context, accepted tool results and original uploads
   assert.equal(execution.result(fork.id, original.id), undefined);
   assert.equal(execution.info(fork.id), undefined);
   assert.throws(
-    () => execution.retry(fork.id, original.id, execution.history(fork.id).leafId),
+    () =>
+      execution.retry(fork.id, original.id, execution.history(fork.id).leafId, {
+        message: 'Continue.',
+        origin: { source: 'user' },
+      }),
     /no longer the failed/,
   );
 

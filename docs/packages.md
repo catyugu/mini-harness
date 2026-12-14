@@ -17,6 +17,7 @@ The source tree keeps related private packages together at any workspace depth. 
 - [agent](../packages/agent/agent/README.md): Native model-turn loop and its Web settings.
 - [prompt](../packages/agent/prompt/README.md): Scoped prompt composition.
 - [prompt-defaults](../packages/agent/prompt-defaults/README.md): Default prompt contributions.
+- [auto-continue](../packages/auto-continue/README.md) handles bounded recovery and optional autonomous follow-ups.
 - [agent-reasoning](../packages/conversation/agent-reasoning/README.md): Optional reasoning records and rendering.
 - [model-audit](../packages/conversation/model-audit/README.md): Optional model request replay and diagnostics.
 - [tool-policy](../packages/conversation/tool-policy/README.md): Conversation tool access.

@@ -77,7 +77,10 @@ function setupQuestions(ctx: Context) {
   const waiting = new Map<string, { id: string; deadline: number; finish(reply?: string): void }>();
   ctx.on(
     'conversation/waiting-for-user',
-    (id) => [...waiting.values()].some((wait) => wait.id === id) || undefined,
+    (id) =>
+      (!sessions.logError(id) &&
+        batches(id).some(({ state }) => state === 'waiting' || state === 'pending')) ||
+      undefined,
   );
 
   function wait(id: string, key: string, signal: AbortSignal): Promise<ToolResult> {

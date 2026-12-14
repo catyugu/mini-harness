@@ -82,6 +82,7 @@ class InboxProjection {
           this.accepted.has(item.id)
         )
           throw new Error('Invalid queued input');
+        if (item.origin.source === 'user') this.discardFollowups();
         this.accepted.set(item.id, { item, timestamp: Date.parse(entry.timestamp) });
         this.pending.set(item.id, item);
         if (item.origin.source === 'user') this.paused = false;
@@ -90,6 +91,7 @@ class InboxProjection {
       case 'pause':
       case 'resume':
         this.paused = event.type === 'pause';
+        if (this.paused) this.discardFollowups();
         break;
       case 'cancel':
         for (const id of event.ids) {
@@ -115,6 +117,11 @@ class InboxProjection {
     }
     const message = transcriptMessage(entry);
     if (message?.messageId) this.pending.delete(message.messageId);
+  }
+
+  private discardFollowups() {
+    for (const { id, origin } of this.pending.values())
+      if (origin.source === 'plugin' && origin.taskId) this.pending.delete(id);
   }
 
   queue() {

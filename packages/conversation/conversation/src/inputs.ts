@@ -2,7 +2,7 @@ import { branchEntry } from '@mini-harness/sessions/projection';
 import { randomUUID } from 'node:crypto';
 import { entryIdPattern, type SessionLogReader } from '@mini-harness/sessions/log-api';
 import { prepareInput } from '@mini-harness/input/prepare';
-import { isThinkingLevel, type ModelOptions } from '@mini-harness/llm';
+import { ModelOptionsProperties, type ModelOptions } from '@mini-harness/llm';
 import { DomainError } from '@mini-harness/platform/errors';
 import type { RevisionInput, RunSubmission } from './index.ts';
 import type { InboxItem } from './inbox.ts';
@@ -45,17 +45,9 @@ export function prepareInboxSubmission(
 }
 
 export function prepareModelOptions({ model, thinkingLevel }: ModelOptions) {
-  if (thinkingLevel !== undefined && thinkingLevel !== null && !isThinkingLevel(thinkingLevel))
+  if (thinkingLevel !== undefined && !Check(ModelOptionsProperties.thinkingLevel, thinkingLevel))
     throw new DomainError('invalid_input', 'Invalid thinking level');
-  if (
-    model !== undefined &&
-    (!model ||
-      typeof model !== 'object' ||
-      typeof model.provider !== 'string' ||
-      !model.provider ||
-      model.provider.length > 160 ||
-      (model.id !== undefined && (typeof model.id !== 'string' || !model.id || model.id.length > 160)))
-  )
+  if (model !== undefined && !Check(ModelOptionsProperties.model, model))
     throw new DomainError('invalid_input', 'Invalid model choice');
   return {
     ...(model === undefined ? {} : { model }),
