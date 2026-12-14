@@ -57,7 +57,7 @@ test('explicit browser module declarations never import browser code in Node and
   const { app, base, paths, request } = await fixture(t, undefined, (paths) => {
     const profile = join(paths.home, 'profiles', 'web');
     const plugin = join(profile, 'node_modules', 'asset-fixture');
-    const output = join(plugin, 'browser-output');
+    const output = join(plugin, 'dist/browser');
     mkdirSync(output, { recursive: true });
     writeFileSync(
       join(plugin, 'paired.mjs'),
@@ -70,14 +70,14 @@ test('explicit browser module declarations never import browser code in Node and
         type: 'module',
         exports: {
           '.': './paired.mjs',
-          './frontend/browser': './browser-output/paired.mjs',
+          './frontend/browser': './dist/browser/paired.mjs',
           './dependent': './dependent.mjs',
           './locale/en.json': './locale.json',
-          './standalone/frontend/browser': './browser-output/standalone.mjs',
+          './standalone/frontend/browser': './dist/browser/standalone.mjs',
           './invalid': './server.mjs',
-          './invalid/frontend/browser': './browser-output/missing.mjs',
+          './invalid/frontend/browser': './dist/browser/missing.mjs',
           './unrelated': './unrelated.mjs',
-          './browser-only/frontend/browser': './browser-output/standalone.mjs',
+          './browser-only/frontend/browser': './dist/browser/standalone.mjs',
         },
       }),
     );
@@ -215,7 +215,7 @@ test('explicit browser module declarations never import browser code in Node and
   }
   const paired = published.ui.find(({ id }) => id === 'paired')!;
   const externalRoot = join(paths.home, 'profiles', 'web', 'node_modules', 'asset-fixture');
-  const sheet = join(externalRoot, 'browser-output', 'palette.css');
+  const sheet = join(externalRoot, 'dist/browser', 'palette.css');
   const css = readFileSync(sheet);
   unlinkSync(sheet);
   if (process.platform !== 'win32') {
