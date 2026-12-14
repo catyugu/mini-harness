@@ -37,7 +37,11 @@ export class PiCredentials {
     delete: (id, options) => this.remove(id, options?.signal),
   };
   async remove(id: string, signal?: AbortSignal, retained = () => false) {
-    await this.document.modify(credentialPrefix + id, (current) => retained() ? current : undefined, signal);
+    await this.document.modify(
+      credentialPrefix + id,
+      (current) => (retained() ? current : undefined),
+      signal,
+    );
   }
 }
 

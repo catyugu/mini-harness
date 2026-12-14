@@ -333,7 +333,6 @@ test('credential updates serialize across providers and survive adapter replacem
     'first-secret',
   );
   await replacement.close();
-
 });
 
 test('built-in edits retain native routing and credentials, including after restoring the catalog', async (t) => {

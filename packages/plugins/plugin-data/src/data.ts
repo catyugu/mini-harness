@@ -61,7 +61,11 @@ function pluginSecrets(credentials: CredentialPort): PluginSecrets {
     async write(name, value) {
       if (typeof value !== 'string' || Buffer.byteLength(value) > 16384)
         throw new Error('Invalid plugin credential');
-      await credentials.modify(secretKey(this, name), () => ({ kind: 'grant', payload: value }), Service.caller(this).fiber.signal);
+      await credentials.modify(
+        secretKey(this, name),
+        () => ({ kind: 'grant', payload: value }),
+        Service.caller(this).fiber.signal,
+      );
     },
     async remove(name) {
       await credentials.modify(secretKey(this, name), () => undefined, Service.caller(this).fiber.signal);
@@ -84,7 +88,8 @@ export default {
       for (const key of keys) {
         const scope = credentialScope(key);
         await credentials.idle();
-        for (const id of credentials.records(scope).keys()) await credentials.modify(scope + '/' + id, () => undefined);
+        for (const id of credentials.records(scope).keys())
+          await credentials.modify(scope + '/' + id, () => undefined);
       }
     });
   },

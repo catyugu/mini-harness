@@ -11,7 +11,9 @@ export interface CredentialPort {
   /** Return the current record unchanged to retain it, or undefined to remove it. */
   modify(
     key: string,
-    update: (current: CredentialRecord | undefined) => CredentialRecord | undefined | Promise<CredentialRecord | undefined>,
+    update: (
+      current: CredentialRecord | undefined,
+    ) => CredentialRecord | undefined | Promise<CredentialRecord | undefined>,
     signal?: AbortSignal,
   ): Promise<CredentialRecord | undefined>;
   idle(): Promise<void>;
