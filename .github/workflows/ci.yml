@@ -65,12 +65,183 @@ jobs:
         run: pnpm run build
       - name: Run Playwright tests
         run: pnpm run test:playwright
+      - name: Collect one-time requested release evidence
+        run: |
+          set -eu
+          evidence="$RUNNER_TEMP/mini-harness-release-evidence"
+          baseline="$RUNNER_TEMP/mini-harness-baseline"
+          collector="$RUNNER_TEMP/mini-harness-release-evidence.mjs"
+          mkdir -p "$evidence"
+          cat > "$collector" <<'RELEASE_EVIDENCE_EOF'
+          import { readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync } from 'node:fs';
+          import { join, resolve, dirname } from 'node:path';
+          import { execFileSync } from 'node:child_process';
+          import { createRequire } from 'node:module';
+
+          const [root, evidence, phase] = process.argv.slice(2);
+          const output = join(evidence, phase);
+          mkdirSync(output, { recursive: true });
+          const read = (file) => readFileSync(file, 'utf8');
+          const json = (file) => JSON.parse(read(file));
+          const ts = createRequire(join(root, 'package.json'))('typescript');
+          const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' });
+          const tracked = git('ls-files', '-z').split('\0').filter(Boolean);
+          const manifestFiles = tracked.filter((file) => /^(packages|vendor|apps)\/.+\/package\.json$/.test(file));
+          const workspaces = manifestFiles.map((file) => ({ ...json(join(root, file)), directory: dirname(file) }));
+          const workspaceNames = new Set(workspaces.map(({name}) => name));
+          const byDirectory = [...workspaces].sort((a, b) => b.directory.length - a.directory.length);
+          const published = json(join(root, 'dist/package.json'));
+          const typedEntries = Object.entries(published.exports)
+            .filter(([, entry]) => typeof entry === 'object' && typeof entry.types === 'string')
+            .map(([address, entry]) => [address, resolve(root, 'dist', entry.types)]);
+          const program = ts.createProgram(typedEntries.map(([, file]) => file), {
+            module: ts.ModuleKind.NodeNext, moduleResolution: ts.ModuleResolutionKind.NodeNext,
+            noEmit: true, skipLibCheck: true,
+          });
+          const checker = program.getTypeChecker();
+          const publicSymbols = {};
+          for (const [address, file] of typedEntries) {
+            const source = program.getSourceFile(file);
+            if (!source) throw new Error('Missing declaration: ' + file);
+            const symbol = checker.getSymbolAtLocation(source);
+            publicSymbols[address] = symbol ? checker.getExportsOfModule(symbol).map((entry) => entry.getName()).sort() : [];
+          }
+          const typeEdges = new Set();
+          const runtimeEdges = new Set();
+          const declaredEdges = new Set();
+          const sourceOnly = new Set();
+          const ownerOf = (specifier) => {
+            const name = specifier.startsWith(published.name + '/')
+              ? '@mini-harness/' + specifier.slice(published.name.length + 1).split('/')[0]
+              : specifier.split('/').slice(0, specifier.startsWith('@') ? 2 : 1).join('/');
+            return workspaceNames.has(name) ? name : undefined;
+          };
+          for (const workspace of workspaces) {
+            for (const name of Object.keys(workspace.dependencies ?? {})) {
+              if (workspaceNames.has(name)) declaredEdges.add(workspace.name + ' -> ' + name);
+            }
+          }
+          function references(file) {
+            const source = ts.createSourceFile(file, read(file), ts.ScriptTarget.Latest, true);
+            const refs = [];
+            const add = (node, type) => {
+              if (!node || !ts.isStringLiteralLike(node)) return;
+              const owner = ownerOf(node.text);
+              if (owner) refs.push({ owner, type });
+            };
+            const visit = (node) => {
+              if (ts.isImportDeclaration(node)) {
+                const clause = node.importClause;
+                const named = clause?.namedBindings;
+                const hasType = clause?.isTypeOnly || (named && ts.isNamedImports(named) && named.elements.some((el) => el.isTypeOnly));
+                add(node.moduleSpecifier, Boolean(hasType));
+              } else if (ts.isExportDeclaration(node)) {
+                const clause = node.exportClause;
+                add(node.moduleSpecifier, Boolean(node.isTypeOnly || (clause && ts.isNamedExports(clause) && clause.elements.some((el) => el.isTypeOnly))));
+              } else if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument)) {
+                add(node.argument.literal, true);
+              } else if (ts.isModuleDeclaration(node) && ts.isStringLiteral(node.name)) {
+                add(node.name, true);
+              } else if (ts.isImportEqualsDeclaration(node) && ts.isExternalModuleReference(node.moduleReference)) {
+                add(node.moduleReference.expression, node.isTypeOnly);
+              } else if (ts.isCallExpression(node) && (node.expression.kind === ts.SyntaxKind.ImportKeyword || (ts.isIdentifier(node.expression) && node.expression.text === 'require'))) {
+                add(node.arguments[0], false);
+              }
+              ts.forEachChild(node, visit);
+            };
+            visit(source);
+            return refs;
+          }
+          for (const file of tracked) {
+            if (!/\.(?:tsx?|[cm]?[jt]s|jsx)$/.test(file) || /(^|\/)(?:tests?|node_modules)\//.test(file) || /\.(?:test|spec|d)\.[^.]+$/.test(file)) continue;
+            const workspace = byDirectory.find(({directory}) => file.startsWith(directory + '/'));
+            if (!workspace) continue;
+            const source = references(join(root, file));
+            const emitted = /\.(?:tsx?|[cm]ts)$/.test(file)
+              ? join(root, 'dist', file.replace(/\.tsx?$/, '.js').replace(/\.mts$/, '.mjs').replace(/\.cts$/, '.cjs'))
+              : join(root, file);
+            const runtime = new Set(existsSync(emitted) ? references(emitted).filter((ref) => !ref.type).map((ref) => ref.owner) : []);
+            for (const name of runtime) if (name !== workspace.name) runtimeEdges.add(workspace.name + ' -> ' + name);
+            for (const ref of source) {
+              if (ref.owner === workspace.name) continue;
+              const edge = workspace.name + ' -> ' + ref.owner;
+              if (ref.type || (existsSync(emitted) && !runtime.has(ref.owner))) typeEdges.add(edge);
+              else if (!existsSync(emitted)) sourceOnly.add(edge);
+            }
+          }
+          const metrics = {
+            phase,
+            checkout: git('rev-parse', 'HEAD').trim(),
+            publicSubpaths: Object.keys(published.exports).length,
+            typedSubpaths: typedEntries.length,
+            publicSymbols: Object.values(publicSymbols).reduce((n, names) => n + names.length, 0),
+            workspaces: workspaces.length,
+            declaredEdges: declaredEdges.size,
+            typeEdges: typeEdges.size,
+            runtimeEdges: runtimeEdges.size,
+            overlap: [...typeEdges].filter((edge) => runtimeEdges.has(edge)).length,
+            sourceOnlyEdges: [...sourceOnly].sort(),
+          };
+          writeFileSync(join(output, 'metrics.json'), JSON.stringify({
+            metrics, publicSymbols, typeEdges: [...typeEdges].sort(), runtimeEdges: [...runtimeEdges].sort(),
+            declaredEdges: [...declaredEdges].sort(),
+          }, null, 2) + '\n');
+          console.log('RELEASE_EVIDENCE ' + JSON.stringify(metrics));
+
+          const captures = {
+            'test/browser/conversation.spec.ts': [
+              ["  await modelButton(page).click();", 'model-default', 'before'],
+              ["  await expect(models.getByRole('menuitemradio')).toHaveCount(3);", 'model-directory', 'after'],
+              ["  await expectInViewport(models, mobile);", 'model-mobile', 'after'],
+              ["  await expect(modelButton(page)).toHaveAccessibleName('Model: Second Model');", 'model-explicit', 'after'],
+            ],
+            'test/browser/onboarding.spec.ts': [
+              ["  await expect(form.getByLabel('Provider ID')).toHaveValue('gui-added');", 'provider-mobile', 'after'],
+              ["  await expect(settings.getByText('Provider saved.', { exact: true })).toBeVisible();", 'provider-saved', 'after'],
+            ],
+            'test/browser/running.spec.ts': [
+              ["    await expect(page.getByText('Replacement composer')).toBeVisible();", 'replacement-composer', 'after'],
+              ["    await expect(prompt).toHaveText('Draft during streaming');", 'preserved-draft', 'after'],
+            ],
+            'test/browser/rendering.spec.ts': [
+              ["    await expect(grepCard).toContainText('A second tool result');", 'tool-history', 'after'],
+            ],
+          };
+          const originals = new Map();
+          try {
+            for (const [path, points] of Object.entries(captures)) {
+              const file = join(root, path);
+              const original = read(file);
+              originals.set(file, original);
+              let content = original;
+              for (const [marker, label, position] of points) {
+                const index = content.indexOf(marker);
+                if (index < 0) throw new Error('Missing screenshot capture point: ' + marker);
+                const line = marker.match(/^\s*/)[0] + 'await page.screenshot({ path: ' + JSON.stringify(join(output, label + '.png')) + ', animations: "disabled" });';
+                const at = position === 'before' ? index : index + marker.length;
+                content = content.slice(0, at) + (position === 'before' ? line + '\n' : '\n' + line) + content.slice(at);
+              }
+              writeFileSync(file, content);
+            }
+            execFileSync('pnpm', ['exec', 'playwright', 'test', '-c', 'playwright.config.ts', ...Object.keys(captures), '-g', 'the model picker|create and edit a provider|live Markdown survives|renders Markdown, tool output', '--workers=1'], { cwd: root, stdio: 'inherit' });
+          } finally {
+            for (const [file, original] of originals) writeFileSync(file, original);
+            console.log('RELEASE_SCREENSHOTS ' + phase + ' ' + readdirSync(output).filter((name) => name.endsWith('.png')).sort().join(', '));
+          }
+          RELEASE_EVIDENCE_EOF
+          node "$collector" "$PWD" "$evidence" after
+          git fetch --no-tags --depth=1 origin 12fd6450003f6dbc914888a775a41a7259877da1
+          git worktree add --detach "$baseline" 12fd6450003f6dbc914888a775a41a7259877da1
+          (cd "$baseline" && pnpm install --frozen-lockfile && pnpm run build)
+          node "$collector" "$baseline" "$evidence" before
       - uses: actions/upload-artifact@v4
-        if: failure()
+        if: always()
         with:
-          name: browser-failure-details-ubuntu-24.04
-          path: test-results/
-          retention-days: 7
+          name: release-evidence-ubuntu-24.04
+          path: |
+            test-results/
+            ${{ runner.temp }}/mini-harness-release-evidence/
+          retention-days: 30
 
   browser-windows:
     needs: format
