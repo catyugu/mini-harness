@@ -35,13 +35,10 @@ export const RunInfoSchema = Type.Object({
 });
 export const RunSummarySchema = Type.Pick(RunInfoSchema, ['id', 'state', 'createdAt', 'finishedAt', 'error']);
 export const RunTerminationSchema = Type.Object({
+  ...RunSummarySchema.properties,
   type: Type.Literal('termination'),
   cancellationReason: RunInfoSchema.properties.cancellationReason,
-  id: Type.String(),
-  state: Type.Union([Type.Literal('failed'), Type.Literal('cancelled'), Type.Literal('interrupted')]),
-  createdAt: Type.String(),
-  finishedAt: Type.Optional(Type.String()),
-  error: Type.Optional(Type.String()),
+  state: Type.Enum(['failed', 'cancelled', 'interrupted']),
 });
 export const DisplayRecordSchema = Type.Object({
   type: Type.Literal('record'),

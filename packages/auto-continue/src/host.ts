@@ -1,4 +1,5 @@
 import { networkInterfaces } from 'node:os';
+import type { Static } from 'typebox';
 import type { Context, Plugin } from '@mini-harness/cordis';
 import {
   transcriptMessage,
@@ -12,7 +13,7 @@ import { ConfigSchema, continuation, type Mode } from './index.ts';
 import { marked, Guard } from './guard.ts';
 
 const namespace = 'auto-continue';
-const initial = { mode: 'default' as Mode, paused: false, retries: 0, iterations: 0 };
+const initial = { mode: 'default' as Mode, paused: false, retries: 0, iterations: 0 as number | 'done' };
 type State = typeof initial & { guard?: string; source?: string };
 function offline() {
   // Interface enumeration can be unavailable, and local proxies need no external interface.
@@ -25,7 +26,7 @@ function offline() {
 }
 function setup(ctx: Context) {
   const { harnessConversation: runs, harnessSessions: sessions } = ctx;
-  const config = () => ctx.fiber.effectiveConfig as import('typebox').Static<typeof ConfigSchema>;
+  const config = () => ctx.fiber.effectiveConfig as Static<typeof ConfigSchema>;
   const signal = ctx.fiber.signal;
   const plans = new Map<string, ReturnType<typeof setTimeout>>();
   const queued = new Map<string, string>();
@@ -38,9 +39,12 @@ function setup(ctx: Context) {
     if (
       sessions.get(id)?.ownerId &&
       (!config().resumeSubagents ||
-        sessions
-          .ancestors(id)
-          .some((parent) => read(parent.id).paused || runs.info(parent.id)?.cancellationReason === 'stop'))
+        sessions.ancestors(id).some((parent) => {
+          const policy = read(parent.id);
+          return (
+            policy.paused || policy.mode === 'off' || runs.info(parent.id)?.cancellationReason === 'stop'
+          );
+        }))
     )
       return 'off';
     return state.mode === 'default' ? config().defaultMode : state.mode;
@@ -91,6 +95,8 @@ function setup(ctx: Context) {
       change({ id, action }) {
         const { mode } = status(id);
         cancel(id);
+        if (action === 'off' || action === 'pause')
+          for (const child of sessions.descendants([id])) cancel(child);
         save(
           id,
           action === 'pause' || action === 'resume'
@@ -139,7 +145,7 @@ function setup(ctx: Context) {
     if (messageId === queued.get(id)) queued.delete(id);
     if (source === 'user') {
       const state = read(id);
-      if (state.retries || state.iterations || state.guard)
+      if (state.retries || state.iterations || state.guard || state.source)
         save(id, { ...initial, mode: state.mode, paused: state.paused });
     }
   });
@@ -148,13 +154,14 @@ function setup(ctx: Context) {
     const mode = enabled(id);
     const settings = config();
     if (mode === 'off' || !run.inputEntryId || signal.aborted || runs.info(id)?.id !== run.id) return;
+    if (run.state === 'cancelled' && run.cancellationReason) return;
     const state = read(id);
     if (state.source === run.id || plans.has(id)) return;
     const position = sessions.historyPosition(id)!;
     const entry = run.assistantEntryId ? sessions.entry(id, run.assistantEntryId) : undefined;
     const assistant = transcriptMessage(entry)?.message;
     const output = assistant?.role === 'assistant' ? assistant : undefined;
-    const answer = runs.result(id, run.id)?.answer;
+
     let reason: string;
     let loop = false;
     if (run.state === 'interrupted') {
@@ -166,6 +173,7 @@ function setup(ctx: Context) {
       )
         return;
       if (output?.stopReason === 'error' && output.errorKind !== 'transient') return;
+      if (output?.stopReason === 'aborted' && output.errorKind && output.errorKind !== 'transient') return;
       reason = 'The host was interrupted.';
     } else if (run.state === 'cancelled' && !run.cancellationReason && state.guard === run.id) {
       reason = 'Repetition detected. Change approach and verify progress before continuing.';
@@ -174,8 +182,13 @@ function setup(ctx: Context) {
     } else if (run.state === 'completed' && output?.stopReason === 'length') {
       reason = 'The previous response reached its output limit. Resume without repeating it.';
     } else if (run.state === 'completed' && output?.stopReason === 'stop') {
+      const answer = runs.result(id, run.id)?.answer;
       if (!answer?.trim()) reason = 'The last turn produced no visible answer. Provide the missing result.';
-      else if (mode === 'loop' && !marked(answer, settings.stopMarker)) {
+      else if (mode === 'loop') {
+        if (marked(answer, settings.stopMarker)) {
+          save(id, { ...state, iterations: 'done' });
+          return;
+        }
         reason =
           settings.loopPrompt +
           ' When complete, finish with this marker alone on a line: ' +
@@ -184,6 +197,7 @@ function setup(ctx: Context) {
       } else return;
     } else return;
     const { iterations, retries } = state;
+    if (iterations === 'done') return;
     if (loop ? iterations >= settings.maxLoopIterations : retries >= settings.maxRetries) return;
     if (runs.summary(id).waitingForUser || runs.inputRestriction(id)) return;
     const sequence = position.sequence;
@@ -258,14 +272,7 @@ function setup(ctx: Context) {
                   namespace,
                   key: next.id,
                   title: 'Subagent recovery',
-                  text:
-                    'Subagent ' +
-                    id +
-                    ' continues Run ' +
-                    run.id +
-                    ' as ' +
-                    next.id +
-                    '. Check this Run before reassigning.',
+                  text: `Subagent ${id} continues Run ${run.id} as ${next.id}. Check this Run before reassigning.`,
                 });
             }
           } catch (error) {
@@ -277,33 +284,41 @@ function setup(ctx: Context) {
     }
     schedule(delay);
   }
+  ctx.once('harness/open', () => {
+    if (!config().resumeOnStartup) return;
+    for (const session of sessions.list()) {
+      if (
+        sessions.logError(session.id) ||
+        Date.now() - Date.parse(sessions.modifiedAt(session)) > config().resumeWindowMs
+      )
+        continue;
+      const latest = runs.info(session.id);
+      if (latest?.state === 'interrupted') plan(latest);
+    }
+  });
   ctx.on('runs/ended', (run) => {
     const id = run.sessionId;
     if (run.cancellationReason === 'stop') {
       for (const child of sessions.descendants([id])) cancel(child);
     }
+    queued.delete(id);
     const parent = sessions.get(id)?.ownerId;
     if (parent && config().resumeSubagents && run.inputEntryId) {
       const original = transcriptMessage(sessions.entry(id, run.inputEntryId))?.origin;
-      if (original?.label === 'Auto continue' && original.taskId && sessions.get(parent))
+      if (
+        original?.source === 'plugin' &&
+        original.taskId &&
+        original.taskId === read(id).source &&
+        sessions.get(parent)
+      )
         runs.postEvent(parent, {
           namespace,
           key: run.id + ':end',
           title: 'Subagent recovery settled',
-          text:
-            'Subagent ' +
-            id +
-            ' recovery ' +
-            run.id +
-            ' for ' +
-            original.taskId +
-            ' ' +
-            run.state +
-            '. ' +
-            (runs.result(id, run.id)?.answer ?? run.error ?? ''),
+          text: `Subagent ${id} recovery ${run.id} for ${original.taskId} ${run.state}. ${runs.result(id, run.id)?.answer ?? run.error ?? ''}`,
         });
     }
-    plan(run);
+    if (run.state !== 'interrupted') plan(run);
   });
 }
 export default {

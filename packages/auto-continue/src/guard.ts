@@ -1,42 +1,50 @@
 import { toolExecution, transcriptMessage } from '@mini-harness/conversation';
 import type { SessionEntry } from '@mini-harness/sessions';
 
-export function marked(answer: string, marker: string) {
-  let fence = '';
-  for (const line of answer.split(/\r?\n/)) {
+class Prose {
+  private fence = '';
+  accepts(line: string) {
     const token = /^ {0,3}(`{3,}|~{3,})/.exec(line)?.[1];
-    if (fence) {
-      if (token?.startsWith(fence) && line.trim() === token) fence = '';
-    } else if (token) fence = token;
-    else if (!/^(?: {4}|\t|\s*>)/.test(line) && line.trim() === marker) return true;
+    if (this.fence) {
+      if (token?.startsWith(this.fence) && line.trim() === token) this.fence = '';
+    } else if (token) this.fence = token;
+    else return !/^(?: {4}|\t|\s*>)/.test(line);
+    return false;
   }
-  return false;
+}
+export function marked(answer: string, marker: string) {
+  const prose = new Prose();
+  return answer.split(/\r?\n/).some((line) => prose.accepts(line) && line.trim() === marker);
 }
 
 export class Guard {
+  private prose = new Prose();
   private tail = '';
-  private scanned = 0;
+  private previous = '';
+  private repeats = 0;
   private call = '';
   private signature = '';
   private count = 0;
   start() {
-    this.tail = '';
-    this.scanned = 0;
+    this.prose = new Prose();
+    this.previous = this.tail = '';
+    this.repeats = 0;
   }
   delta(text: string) {
-    this.tail = (this.tail + text).slice(-4096);
-    this.scanned += text.length;
-    if (this.scanned < 128) return false;
-    this.scanned = 0;
-    const lines = this.tail.trimEnd().split('\n');
-    const last = lines.at(-1)!;
-    return (
-      last.length >= 80 &&
-      /[\p{L}]{4}/u.test(last) &&
-      !/[{}`]|^\s*(?:[|>#*~-]|\d+\.)/.test(last) &&
-      lines.length >= 6 &&
-      lines.slice(-6).every((line) => line === last)
-    );
+    const lines = (this.tail + text).split('\n');
+    this.tail = lines.pop()!.slice(0, 1025);
+    for (const line of lines) {
+      const eligible =
+        this.prose.accepts(line) &&
+        line.length >= 80 &&
+        line.length <= 1024 &&
+        /\p{L}{4}/u.test(line) &&
+        !/[{}`]|^\s*(?:[|>#*~-]|\d+\.)/.test(line);
+      this.repeats = eligible && line === this.previous ? this.repeats + 1 : 0;
+      this.previous = eligible ? line : '';
+      if (this.repeats >= 5) return true;
+    }
+    return false;
   }
   observe(entry: SessionEntry) {
     const message = transcriptMessage(entry)?.message;
@@ -54,6 +62,14 @@ export class Guard {
     }
     const fact = toolExecution(entry)?.fact;
     if (!fact || !this.call) return false;
+    if (
+      fact.content.length > 16 ||
+      fact.content.some((part) => part.type !== 'text' || part.text.length > 4096)
+    ) {
+      this.count = 0;
+      this.call = '';
+      return false;
+    }
     const signature = this.call + JSON.stringify([fact.state, fact.content]);
     this.call = '';
     if (signature.length > 8192) {

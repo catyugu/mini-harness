@@ -13,7 +13,7 @@ import type { SessionCommit, SessionHistoryPosition, Sessions } from '@mini-harn
 import { tagScope, scopeTarget } from '@mini-harness/scopes';
 import { terminal, type TaskContext, type TaskEvent, type TaskOptions } from '@mini-harness/tasks';
 import type { RecordPublisher } from '@mini-harness/sessions/display-record';
-import type { SessionLogReader } from '@mini-harness/sessions/log-api';
+import type { SessionLogReader, SessionLogPort } from '@mini-harness/sessions/log-api';
 import { isUserRecord, toolCall, transcriptMessage, transcriptNamespace } from './transcript.ts';
 import {
   submissionIdentity,
@@ -131,12 +131,7 @@ class Conversation implements ConversationPort {
     this.registry.assertAvailable(id);
     const log = this.registry.log(id);
     const position = this.registry.historyPosition(id);
-    const unfinished = position && this.runHistory(id, position).history.unfinished();
-    if (unfinished) {
-      const interrupted = this.interruptedRun(log, unfinished);
-      recordRun(this.registry, interrupted);
-      this.runEnded(interrupted);
-    }
+    if (position) this.recoverRun(id, position);
     const pending = pendingWork(log);
     const policy = this.ctx.harnessProfileScopes.context(`session:${id}`).bail('runs/policy', id);
     let run: ActiveRun;
@@ -183,34 +178,28 @@ class Conversation implements ConversationPort {
   }
 
   private projectRun(id: string, run: ActiveRun): RunInfo {
-    const { id: taskId, state, createdAt, startedAt, finishedAt, error } = run.handle.snapshot();
-    const messages = runMessages(run.log).get(taskId);
-    let cancellationReason: RunInfo['cancellationReason'];
-    if (state === 'cancelled') {
-      if (run.handle.signal.reason === interruptReason) cancellationReason = 'interrupt';
-      else if (run.handle.signal.reason === stopReason) cancellationReason = 'stop';
-    }
-    return {
-      id: taskId,
+    const { owner: _owner, lane: _lane, cancellationRequested: _requested, ...task } = run.handle.snapshot();
+    const info: RunInfo = {
+      ...task,
       sessionId: id,
-      state,
-      createdAt,
-      ...(startedAt === undefined ? {} : { startedAt }),
-      ...(finishedAt === undefined ? {} : { finishedAt }),
-      ...(error === undefined ? {} : { error }),
       inputEntryId: null,
-      ...messages,
-      ...(cancellationReason === undefined ? {} : { cancellationReason }),
+      ...runMessages(run.log).get(task.id),
     };
+    if (task.state === 'cancelled') {
+      if (run.handle.signal.reason === interruptReason) info.cancellationReason = 'interrupt';
+      if (run.handle.signal.reason === stopReason) info.cancellationReason = 'stop';
+    }
+    return info;
   }
 
   private taskChanged(id: string, { type, task }: TaskEvent) {
     const active = this.activeRuns.get(id);
     const run = active?.handle.id === task.id ? active : undefined;
     const ended = terminal(task.state);
+    let info: RunInfo | undefined;
     try {
       if (run && type === 'transition') {
-        const info = this.projectRun(id, run);
+        info = this.projectRun(id, run);
         if (ended) {
           try {
             recordRun(this.registry, info);
@@ -218,8 +207,8 @@ class Conversation implements ConversationPort {
             run.writeError = new Error('Run settlement could not be saved', { cause: error });
             this.ctx.logger.error('Could not record run ' + task.id, error);
           }
+          this.activeRuns.delete(id);
         }
-        if (ended) this.activeRuns.delete(id);
         this.replay(id).publish({
           type: 'run',
           run: ended ? (this.info(id) ?? info) : info,
@@ -228,7 +217,7 @@ class Conversation implements ConversationPort {
       } else this.metadataChanged(id);
     } finally {
       if (ended) {
-        if (run && !run.writeError) this.runEnded(this.projectRun(id, run));
+        if (info && !run?.writeError) this.runEnded(info);
         const interrupted = run?.handle.signal.reason === interruptReason;
         if (!run?.writeError) queueMicrotask(() => this.wake(id, interrupted ? undefined : run?.pending));
       }
@@ -257,10 +246,7 @@ class Conversation implements ConversationPort {
     if (run) return this.projectRun(id, run);
     if (this.registry.logError(id)) return;
     const position = this.registry.historyPosition(id);
-    if (!position) return;
-    const runs = this.runHistory(id, position);
-    if (!runs) return;
-    const latest = runs.latest;
+    const latest = position && this.runHistory(id, position).latest;
     if (
       (latest?.state === 'failed' || latest?.state === 'interrupted') &&
       (latest.inputEntryId !== null ||
@@ -474,12 +460,8 @@ class Conversation implements ConversationPort {
     if (followup) {
       this.assertIdle(id);
       assertNoPendingInput(log);
-      if (
-        this.info(id)?.id !== followup ||
-        inbox.paused ||
-        this.summary(id).waitingForUser ||
-        pendingEvents(log).length
-      )
+      const { run, waitingForUser } = this.summary(id);
+      if (run?.id !== followup || inbox.paused || waitingForUser || pendingEvents(log).length)
         throw new DomainError('conflict', 'Conversation is no longer available for follow-up');
     }
     if (followup || origin.source === 'user') this.assertInputAllowed(id);
@@ -501,17 +483,22 @@ class Conversation implements ConversationPort {
       input.mode ??
       (origin.source === 'user' ? this.ctx.bail(scope, 'runs/default-message-mode') : undefined);
     const mode = inbox.admit(origin, preferredMode);
-    const prepared = prepareInboxSubmission(input, mode, identity);
-    if (followup || origin.source === 'user')
+    return this.enqueue(log, prepareInboxSubmission(input, mode, identity));
+  }
+
+  private enqueue(log: SessionLogPort, prepared: ReturnType<typeof prepareInboxSubmission>) {
+    const { sessionId: id } = log;
+    const { item } = prepared.record.data;
+    if (item.origin.source === 'user' || (item.origin.source === 'plugin' && item.origin.taskId))
       this.validateInput(
         this.ctx.harnessProfileScopes.context(`session:${id}`),
-        prepared.record.data.item,
-        transcriptSelection(log),
+        item,
+        transcriptSelection(log, item.revision ? item.revision.parentId : log.leafId),
       );
     this.registry.storeAttachments(id, prepared.attachments);
     log.append(prepared.record);
     this.wake(id);
-    return messageId;
+    return prepared.messageId;
   }
 
   postEvent(id: string, event: SessionEvent) {
@@ -597,12 +584,7 @@ class Conversation implements ConversationPort {
         for (const item of inbox.pending.values())
           if (item.origin.source === 'plugin' && item.origin.taskId)
             new Inbox(this.registry.log(id)).cancel(item.id);
-        const unfinished = this.runHistory(id, position).history.unfinished();
-        if (unfinished) {
-          const interrupted = this.registry.inspectLog(id, (log) => this.interruptedRun(log, unfinished));
-          recordRun(this.registry, interrupted);
-          this.runEnded(interrupted);
-        }
+        this.recoverRun(id, position);
         if (
           !inbox.paused &&
           (inbox.pending.size > 0 ||
@@ -616,15 +598,18 @@ class Conversation implements ConversationPort {
     }
   }
 
-  private interruptedRun(log: SessionLogReader, run: RunInfo): RunInfo {
-    const messages = runMessages(log).get(run.id);
-    return {
+  private recoverRun(id: string, position: SessionHistoryPosition) {
+    const run = this.runHistory(id, position).history.unfinished();
+    if (!run) return;
+    const interrupted: RunInfo = {
       ...run,
-      ...messages,
+      ...this.registry.inspectLog(id, (log) => runMessages(log).get(run.id)),
       state: 'interrupted',
       finishedAt: new Date().toISOString(),
       error: 'Run interrupted before settlement was recorded',
     };
+    recordRun(this.registry, interrupted);
+    this.runEnded(interrupted);
   }
 
   revise(id: string, input: RevisionInput) {
@@ -639,16 +624,7 @@ class Conversation implements ConversationPort {
       throw new DomainError('conflict', 'Conversation branch changed; refresh before editing');
     if (!this.currentRun(id)) this.assertIdle(id);
     if (this.waking.has(id)) throw new DomainError('conflict', 'Conversation operation is in progress');
-    const prepared = prepareRevision(log, input);
-    this.validateInput(
-      this.ctx.harnessProfileScopes.context(`session:${id}`),
-      prepared.record.data.item,
-      transcriptSelection(log, prepared.record.data.item.revision!.parentId),
-    );
-    this.registry.storeAttachments(id, prepared.attachments);
-    log.append(prepared.record);
-    this.wake(id);
-    return prepared.messageId;
+    return this.enqueue(log, prepareRevision(log, input));
   }
 
   selectBranch(id: string, { leafId, expectedLeafId }: BranchSelectionInput) {
@@ -685,7 +661,6 @@ class Conversation implements ConversationPort {
     requested: ModelOptions & Pick<RunSubmission, 'message' | 'origin'>,
   ) {
     this.assertIdle(id);
-    const options = prepareModelOptions(requested);
     this.assertInputAllowed(id);
     const log = this.registry.log(id);
     if (log.leafId !== expectedLeafId)
@@ -693,13 +668,19 @@ class Conversation implements ConversationPort {
     const run = this.info(id);
     if (run?.id !== runId || (run.state !== 'failed' && run.state !== 'interrupted'))
       throw new DomainError('conflict', 'This run is no longer the failed conversation run');
-    if (run.inputEntryId === null) {
-      if (requested.origin?.source !== 'user')
+    if (requested.origin?.source !== 'user') {
+      if (run.inputEntryId === null)
         throw new DomainError('conflict', 'Only the user may resubmit an undelivered input');
+      this.send(id, { ...requested, origin: { ...requested.origin, source: 'plugin', taskId: runId } });
+      return;
+    }
+    const options = prepareModelOptions(requested);
+    const scope = this.ctx.harnessProfileScopes.context(`session:${id}`);
+    if (run.inputEntryId === null) {
       const input = failedSubmission(log, runId);
       if (!input) throw new DomainError('conflict', 'No failed delivery to retry');
       this.validateInput(
-        this.ctx.harnessProfileScopes.context(`session:${id}`),
+        scope,
         { ...input, ...options },
         transcriptSelection(log, input.revision ? input.revision.parentId : log.leafId),
       );
@@ -715,13 +696,9 @@ class Conversation implements ConversationPort {
       this.wake(id);
       return;
     }
-    if (requested.origin?.source !== 'user') {
-      this.send(id, { ...requested, origin: { ...requested.origin, source: 'plugin', taskId: runId } });
-      return;
-    }
     const { message: text, origin } = requested;
     this.validateInput(
-      this.ctx.harnessProfileScopes.context(`session:${id}`),
+      scope,
       { ...options, text, images: [], original: { userText: text, attachments: [] }, origin },
       transcriptSelection(log),
     );

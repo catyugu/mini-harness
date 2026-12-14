@@ -325,7 +325,7 @@ test('the optional continuation menu follows the active session', async ({ page,
   await expect(button).toBeVisible();
   async function evidence(name: string) {
     if (process.platform !== 'linux') return;
-    const bytes = await page.screenshot({ type: 'jpeg', quality: 78 });
+    const bytes = await page.screenshot({ type: 'jpeg', quality: 87, animations: 'disabled' });
     const data = bytes.toString('base64');
     for (let i = 0; i < data.length; i += 6000)
       console.log('UI217-' + name + '-' + i + '=' + data.slice(i, i + 6000) + ';');

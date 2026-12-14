@@ -7,19 +7,21 @@ import { createFixturePaths } from '../support/mock-provider.ts';
 import { startTestProfile } from '../support/profile.ts';
 import { expectPresent } from '../support/required.ts';
 
+const base = [
+  { id: 'profile-scopes', name: '@catyugu/mini-harness/scopes/profile-scopes' },
+  { id: 'workspaces', name: '@catyugu/mini-harness/workspaces/host' },
+  { id: 'session-fs', name: '@catyugu/mini-harness/session-fs' },
+  { id: 'sessions', name: '@catyugu/mini-harness/sessions/host' },
+  { id: 'tasks', name: '@catyugu/mini-harness/tasks/host' },
+  { id: 'conversation-runtime', name: '@catyugu/mini-harness/conversation/runtime' },
+];
+
 test(
   'unloading a strategy cancels its task wait, then revokes its submissions after cleanup',
   { timeout: 15000 },
   async (t) => {
     const { root, paths } = createFixturePaths('http://127.0.0.1:1/v1');
-    const app = await startTestProfile(paths, 'execution-lifetime', [
-      { id: 'profile-scopes', name: '@catyugu/mini-harness/scopes/profile-scopes' },
-      { id: 'workspaces', name: '@catyugu/mini-harness/workspaces/host' },
-      { id: 'session-fs', name: '@catyugu/mini-harness/session-fs' },
-      { id: 'sessions', name: '@catyugu/mini-harness/sessions/host' },
-      { id: 'tasks', name: '@catyugu/mini-harness/tasks/host' },
-      { id: 'conversation-runtime', name: '@catyugu/mini-harness/conversation/runtime' },
-    ]);
+    const app = await startTestProfile(paths, 'execution-lifetime', base);
     const { harnessSessions: sessions, harnessTasks: tasks, harnessConversation: execution } = app.ctx;
     let release!: () => void;
     const hold = new Promise<void>((resolve) => {
@@ -154,3 +156,99 @@ test(
     assert.deepEqual(execution.snapshot(id).records, []);
   },
 );
+
+test('a replacement strategy can recover once, yield to the user and release scheduled work on unload', async (t) => {
+  const { root, paths } = createFixturePaths('http://127.0.0.1:1/v1');
+  const app = await startTestProfile(paths, 'follow-ups', [
+    ...base,
+    {
+      id: 'auto-continue',
+      name: '@catyugu/mini-harness/auto-continue/host',
+      config: { defaultMode: 'loop', maxRetries: 1, graceMs: 80 },
+    },
+  ]);
+  t.after(async () => {
+    await app.close();
+    rmSync(root, { recursive: true, force: true });
+  });
+  const { harnessConversation: runs, harnessSessions: sessions } = app.ctx;
+  const { id } = await sessions.create();
+  const sources: string[] = [];
+  let reply = 'transient';
+  await app.ctx.plugin({
+    provide: ['harnessRunExecution'],
+    apply(ctx) {
+      ctx.provide('harnessRunExecution', {
+        async execute(_, __, input) {
+          await input.advance({
+            prepare: async (item) => {
+              sources.push(item.origin.source);
+              return { content: [{ type: 'text', text: item.text }] };
+            },
+          });
+          if (reply === 'repeat') {
+            input.emit({ type: 'assistant-start' });
+            input.emit({
+              type: 'delta',
+              text: 'I am still attempting the same operation without any progress or change in the outcome.\n'.repeat(
+                7,
+              ),
+            });
+            input.task.signal.throwIfAborted();
+          }
+          const error = reply === 'transient' || reply === 'permanent';
+          input.assistant({
+            role: 'assistant',
+            timestamp: Date.now(),
+            content: reply ? [{ type: 'text', text: reply }] : [],
+            ...(error
+              ? {
+                  stopReason: 'error' as const,
+                  errorKind: reply === 'transient' ? ('transient' as const) : ('permanent' as const),
+                }
+              : { stopReason: reply === 'length' ? ('length' as const) : ('stop' as const) }),
+          });
+          if (error) throw new Error('model failure');
+        },
+      });
+    },
+  });
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  function send() {
+    runs.send(id, { message: 'task', origin: { source: 'user' } });
+    return expectPresent(runs.currentRun(id), 'user run').result;
+  }
+  function advance() {
+    t.mock.timers.tick(80);
+    return runs.currentRun(id)?.result;
+  }
+  await assert.rejects(send(), /model failure/);
+  assert.ok(runs.info(id)?.assistantEntryId);
+  reply = 'length';
+  await advance();
+  assert.deepEqual(sources, ['user', 'plugin']);
+  assert.equal(advance(), undefined);
+  reply = 'permanent';
+  await assert.rejects(send(), /model failure/);
+  assert.equal(advance(), undefined);
+  reply = 'repeat';
+  await assert.rejects(send(), /Repeated output/);
+  reply = '~~~\n[DONE]\n~~~\n> [DONE]';
+  await advance();
+  reply = 'Done\n[DONE]';
+  await advance();
+  assert.equal(advance(), undefined);
+  assert.deepEqual(sources.slice(-3), ['user', 'plugin', 'plugin']);
+  reply = '';
+  await send();
+  reply = '[DONE]';
+  await send();
+  assert.equal(advance(), undefined);
+  assert.deepEqual(sources.slice(-2), ['user', 'user']);
+  reply = 'incomplete';
+  await send();
+  await expectPresent(app.ctx.harnessLoader.get('auto-continue')?.fiber, 'policy').dispose();
+  assert.equal(advance(), undefined);
+  await send();
+  assert.equal(advance(), undefined);
+});
