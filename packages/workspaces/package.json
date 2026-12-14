@@ -10,7 +10,7 @@
     "./navigation": "./src/shared/navigation.ts",
     "./host": "./src/server/workspaces.ts",
     "./web": "./src/server/web.ts",
-    "./frontend/web": "./src/browser/workspaces.ts",
+    "./frontend/browser": "./src/browser/workspaces.ts",
     "./client": "./src/browser/client.ts"
   },
   "dependencies": {

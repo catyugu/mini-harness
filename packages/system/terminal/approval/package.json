@@ -9,7 +9,7 @@
     "./locale/zh.json": "./locale/zh.json",
     "./host": "./src/approval.ts",
     "./web": "./src/web.ts",
-    "./frontend/web": "./src/browser/approval.tsx",
+    "./frontend/browser": "./src/browser/approval.tsx",
     "./configuration": "./src/browser/configuration.tsx"
   },
   "dependencies": {

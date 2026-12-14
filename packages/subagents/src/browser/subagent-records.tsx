@@ -1,7 +1,7 @@
 import css from './style.module.css';
 import type { ClientSessions, SelectionPort } from '@mini-harness/conversation/client';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ToolCard, toolView, type ToolView } from '@mini-harness/ui-tool';
+import { ToolCard, toolView, type ToolView } from '@mini-harness/tool-presentation';
 import type { SlotComponentPropsOf, PropsLocale, InjectFace, TranslateNS } from '@mini-harness/ui-slots';
 import { en, zh } from './locale.ts';
 import { registerConfiguration } from './configuration.tsx';

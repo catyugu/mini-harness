@@ -8,7 +8,7 @@
     "./locale/en.json": "./locale/en.json",
     "./locale/zh.json": "./locale/zh.json",
     "./web": "./src/server/administration.ts",
-    "./frontend/web": "./src/browser/models.ts"
+    "./frontend/browser": "./src/browser/models.ts"
   },
   "dependencies": {
     "@mini-harness/llm": "workspace:*",

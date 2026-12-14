@@ -1,11 +1,11 @@
 {
-  "name": "@mini-harness/ui-tool",
+  "name": "@mini-harness/tool-presentation",
   "version": "0.0.0",
   "private": true,
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./frontend/web": "./src/browser/records.tsx"
+    "./frontend/browser": "./src/browser/records.tsx"
   },
   "dependencies": {
     "react": "19.3.1",

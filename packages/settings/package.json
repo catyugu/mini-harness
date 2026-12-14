@@ -10,7 +10,7 @@
     "./ui-settings": "./src/server/routes.ts",
     "./locale": "./src/locale.ts",
     "./client": "./src/client.ts",
-    "./frontend/web": "./src/browser/settings-dialog.tsx"
+    "./frontend/browser": "./src/browser/settings-dialog.tsx"
   },
   "dependencies": {
     "@mini-harness/cosmokit": "workspace:*",

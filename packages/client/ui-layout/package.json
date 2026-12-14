@@ -5,7 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./frontend/web": "./src/browser/shell.tsx",
+    "./frontend/browser": "./src/browser/shell.tsx",
     "./locale/en.json": "./locale/en.json",
     "./locale/zh.json": "./locale/zh.json"
   },

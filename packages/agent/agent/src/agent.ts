@@ -92,7 +92,7 @@ export default {
   Config,
   provide: ['harnessAgent'],
   apply(ctx) {
-    contributeFrontend(ctx, 'web', '@catyugu/mini-harness/agent/frontend/web');
+    contributeFrontend(ctx, 'browser', '@catyugu/mini-harness/agent/frontend/browser');
     ctx.provide(
       'harnessAgent',
       new AgentLoop(() => (ctx.fiber.effectiveConfig as { maxTurns: number }).maxTurns),

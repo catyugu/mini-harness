@@ -34,7 +34,7 @@ export function installClientFixture(
       type: 'module',
       exports: {
         ...(existsSync(join(folder, host)) ? { '.': './' + host } : {}),
-        './frontend/web': './' + outDir + '/web.js',
+        './frontend/browser': './' + outDir + '/web.js',
       },
     }),
   );

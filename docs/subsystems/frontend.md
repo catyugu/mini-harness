@@ -4,10 +4,10 @@ The Web interface is a separate Cordis graph. Server services publish a bootstra
 
 | Layer                                                                             | Owner                                                              |
 | --------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| Visual tokens and scheme                                                          | [UI Theme](../../packages/client/ui-theme/README.md)               |
+| Visual tokens and scheme                                                          | [UI Theme](../../packages/ui-theme/README.md)               |
 | Shared controls and icons                                                         | [UI Primitives](../../packages/client/ui-primitives/README.md)     |
 | Markdown and math rendering                                                       | [UI Primitives](../../packages/client/ui-primitives/README.md)     |
-| Tool-record dispatch and shared tool cards                                        | [UI Tool](../../packages/client/ui-tool/README.md)                 |
+| Tool-record dispatch and shared tool cards                                        | [UI Tool](../../packages/tool-presentation/README.md)                 |
 | Outlet registry and renderer selection                                            | [UI Slots](../../packages/client/ui-slots/README.md)               |
 | Responsive frame, pages, dialogs and workspace tabs                               | [UI Layout](../../packages/client/ui-layout/README.md)             |
 | Conversation selection, independent Session Models, drafts and composer contracts | [Conversation](../../packages/conversation/conversation/README.md) |

@@ -5,7 +5,7 @@ import { projectTool, toolRecord } from './tool-projection.ts';
 
 export default {
   apply(ctx: Context) {
-    contributeFrontend(ctx, 'web', '@catyugu/mini-harness/ui-tool/frontend/web');
+    contributeFrontend(ctx, 'browser', '@catyugu/mini-harness/tool-presentation/frontend/browser');
     ctx.on('runs/tool-activity', function ({ sessionId, runId }, activity, records) {
       if (activity.type === 'output') {
         records.append(toolRecordId(runId, activity.callId), activity.channel, activity.text);

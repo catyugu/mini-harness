@@ -14,7 +14,7 @@ import { configuration, ContextManagement, withCompaction } from './management.t
 import { statistics } from './statistics.ts';
 
 function setup(ctx: Context) {
-  contributeFrontend(ctx, 'web', '@catyugu/mini-harness/context-management/configuration');
+  contributeFrontend(ctx, 'browser', '@catyugu/mini-harness/context-management/configuration');
   const sessions = ctx.harnessSessions;
   const execution: ConversationPort = ctx.harnessConversation;
   const defaults = () => ctx.fiber.effectiveConfig as ContextSettings;

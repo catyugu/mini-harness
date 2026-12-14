@@ -7,13 +7,13 @@
       name: '@catyugu/mini-harness/web-app'
       required: true
     - id: core:renderer
-      name: '@catyugu/mini-harness/ui-slots/frontend/web'
-      runtime: web
+      name: '@catyugu/mini-harness/ui-slots/frontend/browser'
+      runtime: browser
     - id: theme
       name: '@catyugu/mini-harness/ui-theme/host'
     - id: layout
-      name: '@catyugu/mini-harness/ui-layout/frontend/web'
-      runtime: web
+      name: '@catyugu/mini-harness/ui-layout/frontend/browser'
+      runtime: browser
     - id: workspace-web
       name: '@catyugu/mini-harness/workspaces/web'
     - id: sessions-web
@@ -23,40 +23,40 @@
     - id: tool-policy-web
       name: '@catyugu/mini-harness/tool-policy/web'
     - id: ui-tool-policy
-      name: '@catyugu/mini-harness/tool-policy/frontend/web'
-      runtime: web
+      name: '@catyugu/mini-harness/tool-policy/frontend/browser'
+      runtime: browser
     - id: approval-web
       name: '@catyugu/mini-harness/approval/web'
     - id: ui-approval
-      name: '@catyugu/mini-harness/approval/frontend/web'
-      runtime: web
+      name: '@catyugu/mini-harness/approval/frontend/browser'
+      runtime: browser
     - id: context-management-web
       name: '@catyugu/mini-harness/context-management/web'
     - id: ui-context-management
-      name: '@catyugu/mini-harness/context-management/frontend/web'
-      runtime: web
+      name: '@catyugu/mini-harness/context-management/frontend/browser'
+      runtime: browser
     - id: background-web
       name: '@catyugu/mini-harness/background/web'
     - id: ui-background
-      name: '@catyugu/mini-harness/background/frontend/web'
-      runtime: web
+      name: '@catyugu/mini-harness/background/frontend/browser'
+      runtime: browser
     - id: files-web
       name: '@catyugu/mini-harness/files/web'
     - id: ui-files
-      name: '@catyugu/mini-harness/files/frontend/web'
-      runtime: web
+      name: '@catyugu/mini-harness/files/frontend/browser'
+      runtime: browser
     - id: questions
       name: '@catyugu/mini-harness/questions/host'
     - id: terminal-web
       name: '@catyugu/mini-harness/terminal/web-host'
     - id: ui-terminal
-      name: '@catyugu/mini-harness/terminal/frontend/web'
-      runtime: web
+      name: '@catyugu/mini-harness/terminal/frontend/browser'
+      runtime: browser
     - id: skills-web
       name: '@catyugu/mini-harness/skills/web'
     - id: ui-skills
-      name: '@catyugu/mini-harness/skills/frontend/web'
-      runtime: web
+      name: '@catyugu/mini-harness/skills/frontend/browser'
+      runtime: browser
     - id: settings
       name: '@catyugu/mini-harness/settings/ui-settings'
     - id: model-admin
@@ -70,10 +70,10 @@
     - id: git-diff
       name: '@catyugu/mini-harness/git-diff/host'
     - id: conversation
-      name: '@catyugu/mini-harness/conversation/frontend/web'
-      runtime: web
+      name: '@catyugu/mini-harness/conversation/frontend/browser'
+      runtime: browser
     - id: sending-mode
       name: '@catyugu/mini-harness/sending-mode/host'
     - id: session-helper
       name: '@catyugu/mini-harness/session-helper'
-      runtime: web
+      runtime: browser

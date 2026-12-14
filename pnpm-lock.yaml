@@ -279,9 +279,9 @@ importers:
       '@mini-harness/ui-slots':
         specifier: workspace:*
         version: link:../client/ui-slots
-      '@mini-harness/ui-tool':
+      '@mini-harness/tool-presentation':
         specifier: workspace:*
-        version: link:../client/ui-tool
+        version: link:../tool-presentation
       react:
         specifier: 19.3.1
         version: 19.3.1
@@ -433,48 +433,6 @@ importers:
         specifier: 19.3.1
         version: 19.3.1(react@19.3.1)
 
-  packages/client/ui-theme:
-    dependencies:
-      '@mini-harness/cordis':
-        specifier: workspace:*
-        version: link:../../../vendor/cordis
-      '@mini-harness/platform':
-        specifier: workspace:*
-        version: link:../../platform
-      '@mini-harness/ui-primitives':
-        specifier: workspace:*
-        version: link:../ui-primitives
-      '@mini-harness/ui-runtime':
-        specifier: workspace:*
-        version: link:../ui-runtime
-      '@mini-harness/ui-slots':
-        specifier: workspace:*
-        version: link:../ui-slots
-      react:
-        specifier: 19.3.1
-        version: 19.3.1
-
-  packages/client/ui-tool:
-    dependencies:
-      '@mini-harness/conversation':
-        specifier: workspace:*
-        version: link:../../conversation/conversation
-      '@mini-harness/cordis':
-        specifier: workspace:*
-        version: link:../../../vendor/cordis
-      '@mini-harness/input':
-        specifier: workspace:*
-        version: link:../../conversation/input
-      '@mini-harness/ui-primitives':
-        specifier: workspace:*
-        version: link:../ui-primitives
-      '@mini-harness/ui-slots':
-        specifier: workspace:*
-        version: link:../ui-slots
-      react:
-        specifier: 19.3.1
-        version: 19.3.1
-
   packages/context-management:
     dependencies:
       '@mini-harness/conversation':
@@ -510,9 +468,9 @@ importers:
       '@mini-harness/ui-slots':
         specifier: workspace:*
         version: link:../client/ui-slots
-      '@mini-harness/ui-tool':
+      '@mini-harness/tool-presentation':
         specifier: workspace:*
-        version: link:../client/ui-tool
+        version: link:../tool-presentation
       react:
         specifier: 19.3.1
         version: 19.3.1
@@ -765,9 +723,9 @@ importers:
       '@mini-harness/ui-slots':
         specifier: workspace:*
         version: link:../../client/ui-slots
-      '@mini-harness/ui-tool':
+      '@mini-harness/tool-presentation':
         specifier: workspace:*
-        version: link:../../client/ui-tool
+        version: link:../../tool-presentation
       '@mini-harness/workspaces':
         specifier: workspace:*
         version: link:../../workspaces
@@ -1032,9 +990,9 @@ importers:
       '@mini-harness/ui-slots':
         specifier: workspace:*
         version: link:../client/ui-slots
-      '@mini-harness/ui-tool':
+      '@mini-harness/tool-presentation':
         specifier: workspace:*
-        version: link:../client/ui-tool
+        version: link:../tool-presentation
       react:
         specifier: 19.3.1
         version: 19.3.1
@@ -1140,9 +1098,9 @@ importers:
       '@mini-harness/ui-slots':
         specifier: workspace:*
         version: link:../client/ui-slots
-      '@mini-harness/ui-tool':
+      '@mini-harness/tool-presentation':
         specifier: workspace:*
-        version: link:../client/ui-tool
+        version: link:../tool-presentation
       react:
         specifier: 19.3.1
         version: 19.3.1
@@ -1179,9 +1137,9 @@ importers:
       '@mini-harness/ui-slots':
         specifier: workspace:*
         version: link:../client/ui-slots
-      '@mini-harness/ui-tool':
+      '@mini-harness/tool-presentation':
         specifier: workspace:*
-        version: link:../client/ui-tool
+        version: link:../tool-presentation
       react:
         specifier: 19.3.1
         version: 19.3.1
@@ -1224,9 +1182,9 @@ importers:
       '@mini-harness/ui-slots':
         specifier: workspace:*
         version: link:../../client/ui-slots
-      '@mini-harness/ui-tool':
+      '@mini-harness/tool-presentation':
         specifier: workspace:*
-        version: link:../../client/ui-tool
+        version: link:../../tool-presentation
       react:
         specifier: 19.3.1
         version: 19.3.1
@@ -1270,6 +1228,27 @@ importers:
         specifier: workspace:*
         version: link:../../vendor/cordis
 
+  packages/tool-presentation:
+    dependencies:
+      '@mini-harness/conversation':
+        specifier: workspace:*
+        version: link:../conversation/conversation
+      '@mini-harness/cordis':
+        specifier: workspace:*
+        version: link:../../vendor/cordis
+      '@mini-harness/input':
+        specifier: workspace:*
+        version: link:../conversation/input
+      '@mini-harness/ui-primitives':
+        specifier: workspace:*
+        version: link:../client/ui-primitives
+      '@mini-harness/ui-slots':
+        specifier: workspace:*
+        version: link:../client/ui-slots
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
+
   packages/tooling/build:
     dependencies:
       yaml:
@@ -1303,6 +1282,27 @@ importers:
       '@mini-harness/platform':
         specifier: workspace:*
         version: link:../platform
+
+  packages/ui-theme:
+    dependencies:
+      '@mini-harness/cordis':
+        specifier: workspace:*
+        version: link:../../vendor/cordis
+      '@mini-harness/platform':
+        specifier: workspace:*
+        version: link:../platform
+      '@mini-harness/ui-primitives':
+        specifier: workspace:*
+        version: link:../client/ui-primitives
+      '@mini-harness/ui-runtime':
+        specifier: workspace:*
+        version: link:../client/ui-runtime
+      '@mini-harness/ui-slots':
+        specifier: workspace:*
+        version: link:../client/ui-slots
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
 
   packages/workspaces:
     dependencies:

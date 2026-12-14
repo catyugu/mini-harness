@@ -54,8 +54,8 @@ Patches apply in this order: the manifest's bundles, the selected Profile's `cor
     - id: local-worker
       name: ./plugins/worker.mjs
     - id: indicator
-      name: '@example/indicator/frontend/web'
-      runtime: web
+      name: '@example/indicator/frontend/browser'
+      runtime: browser
 - id: greeting
   name: '@example/greeting'
   config:
@@ -68,7 +68,7 @@ Patches apply in this order: the manifest's bundles, the selected Profile's `cor
 | ----------- | ---------------------------------------------------------------------- |
 | `id`        | Unique Entry identity; specify it explicitly for reliable addressing   |
 | `name`      | Cordis plugin module specifier                                         |
-| `runtime`   | `host` by default, or `web` for a browser Entry                        |
+| `runtime`   | `host` by default, or `browser` for a browser Entry                        |
 | `group`     | Treat `config` as child Entries                                        |
 | `config`    | Native Cordis configuration                                            |
 | `disabled`  | Keep the declaration without loading the Entry                         |

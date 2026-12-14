@@ -22,7 +22,7 @@ test('native configuration rejects a browser settings proposal before publishing
   });
   assert.equal(rejected.status, 400);
   assert.equal(readFileSync(profileFile, 'utf8'), previous);
-  const webEntry = { id: 'missing-web-fixture', name: 'missing-web-fixture/frontend/web', runtime: 'web' };
+  const webEntry = { id: 'missing-web-fixture', name: 'missing-web-fixture/frontend/browser', runtime: 'browser' };
   const invalidWeb = await request('/settings', 'PATCH', {
     patches: [{ insert: [{ ...webEntry, required: true }] }],
   });
@@ -57,7 +57,7 @@ test('explicit browser module declarations never import browser code in Node and
     mkdirSync(output, { recursive: true });
     writeFileSync(
       join(plugin, 'paired.mjs'),
-      "import { contributeFrontend } from '@catyugu/mini-harness/platform/modules'; export function apply(ctx) { contributeFrontend(ctx, 'web', 'asset-fixture/frontend/web'); }",
+      "import { contributeFrontend } from '@catyugu/mini-harness/platform/modules'; export function apply(ctx) { contributeFrontend(ctx, 'browser', 'asset-fixture/frontend/browser'); }",
     );
     writeFileSync(
       join(plugin, 'package.json'),
@@ -66,25 +66,25 @@ test('explicit browser module declarations never import browser code in Node and
         type: 'module',
         exports: {
           '.': './paired.mjs',
-          './frontend/web': './web-output/paired.mjs',
+          './frontend/browser': './web-output/paired.mjs',
           './dependent': './dependent.mjs',
           './locale/en.json': './locale.json',
-          './standalone/frontend/web': './web-output/standalone.mjs',
+          './standalone/frontend/browser': './web-output/standalone.mjs',
           './invalid': './server.mjs',
-          './invalid/frontend/web': './web-output/missing.mjs',
+          './invalid/frontend/browser': './web-output/missing.mjs',
           './unrelated': './unrelated.mjs',
-          './browser-only/frontend/web': './web-output/standalone.mjs',
+          './browser-only/frontend/browser': './web-output/standalone.mjs',
         },
       }),
     );
     writeFileSync(
       join(plugin, 'server.mjs'),
-      "import { contributeFrontend } from '@catyugu/mini-harness/platform/modules'; export function apply(ctx) { contributeFrontend(ctx, 'web', 'asset-fixture/invalid/frontend/web'); }",
+      "import { contributeFrontend } from '@catyugu/mini-harness/platform/modules'; export function apply(ctx) { contributeFrontend(ctx, 'browser', 'asset-fixture/invalid/frontend/browser'); }",
     );
     writeFileSync(join(plugin, 'unrelated.mjs'), 'export function apply() {}');
     writeFileSync(
       join(plugin, 'dependent.mjs'),
-      "import { contributeFrontend } from '@catyugu/mini-harness/platform/modules'; export function apply(ctx) { contributeFrontend(ctx, 'web', 'frontend-dependency/frontend/web'); }",
+      "import { contributeFrontend } from '@catyugu/mini-harness/platform/modules'; export function apply(ctx) { contributeFrontend(ctx, 'browser', 'frontend-dependency/frontend/browser'); }",
     );
     writeFileSync(
       join(plugin, 'locale.json'),
@@ -101,7 +101,7 @@ test('explicit browser module declarations never import browser code in Node and
         JSON.stringify({
           name: 'frontend-dependency',
           type: 'module',
-          exports: { './frontend/web': { node: './private.js', browser: './web.js' } },
+          exports: { './frontend/browser': { node: './private.js', browser: './web.js' } },
         }),
       );
       writeFileSync(
@@ -142,11 +142,11 @@ test('explicit browser module declarations never import browser code in Node and
           insert: [
             {
               id: 'standalone',
-              name: 'asset-fixture/standalone/frontend/web',
-              runtime: 'web',
+              name: 'asset-fixture/standalone/frontend/browser',
+              runtime: 'browser',
               config: { label: 'public' },
             },
-            { id: 'profile-dependency', name: 'frontend-dependency/frontend/web', runtime: 'web' },
+            { id: 'profile-dependency', name: 'frontend-dependency/frontend/browser', runtime: 'browser' },
             { id: 'paired', name: 'asset-fixture' },
             { id: 'dependent', name: 'asset-fixture/dependent' },
             { id: 'invalid-assets', name: 'asset-fixture/invalid' },
@@ -308,7 +308,7 @@ test('a frontend cannot resolve an incompatible installed instance of a shared d
         name: 'consumer-fixture',
         type: 'module',
         dependencies: { 'shared-fixture': '^2.0.0' },
-        exports: { './frontend/web': './entry.js' },
+        exports: { './frontend/browser': './entry.js' },
       }),
     );
     writeFileSync(
@@ -329,8 +329,8 @@ test('a frontend cannot resolve an incompatible installed instance of a shared d
           insert: [
             {
               id: 'conflicting-consumer',
-              name: 'consumer-fixture/frontend/web',
-              runtime: 'web',
+              name: 'consumer-fixture/frontend/browser',
+              runtime: 'browser',
             },
           ],
         },

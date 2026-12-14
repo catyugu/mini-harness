@@ -18,24 +18,24 @@ The installed `@catyugu/mini-harness` package maps workspace names and exported 
 
 ### Browser entries
 
-Export the actual browser ESM module, for example `"./frontend/web": "./web-output/web.js"`. A Host plugin selects its companion during its own activation:
+Export the actual browser ESM module, for example `"./frontend/browser": "./web-output/web.js"`. A Host plugin selects its companion during its own activation:
 
 ```ts
 import type { Context } from '@catyugu/mini-harness/cordis';
 import { contributeFrontend } from '@catyugu/mini-harness/platform/modules';
 
 export function apply(ctx: Context) {
-  contributeFrontend(ctx, 'web', 'example-package/frontend/web');
+  contributeFrontend(ctx, 'browser', 'example-package/frontend/browser');
 }
 ```
 
-Resolve companion addresses from the owning Host module, not the selected Profile; package self-references and explicit relative paths are both valid. A frontend-only plugin needs no Host module. Select its exported module with `runtime: web`:
+Resolve companion addresses from the owning Host module, not the selected Profile; package self-references and explicit relative paths are both valid. A frontend-only plugin needs no Host module. Select its exported module with `runtime: browser`:
 
 ```yaml
 - insert:
     - id: workbench
-      name: example-package/frontend/web
-      runtime: web
+      name: example-package/frontend/browser
+      runtime: browser
 ```
 
 A directly selected browser module follows the same source-relative and npm resolution rules as other [Profile Entries](profiles.md#patch-composition). Shared libraries use the selected Profile's npm environment.

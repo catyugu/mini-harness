@@ -7,7 +7,7 @@
     ".": "./src/index.ts",
     "./locale/en.json": "./locale/en.json",
     "./locale/zh.json": "./locale/zh.json",
-    "./frontend/web": "./src/browser/rendering.tsx"
+    "./frontend/browser": "./src/browser/rendering.tsx"
   },
   "dependencies": {
     "react": "19.3.1",

@@ -8,7 +8,7 @@ import type { Context, Plugin } from '@mini-harness/cordis';
 import { GitInspection } from './git.ts';
 
 function setup(ctx: Context) {
-  contributeFrontend(ctx, 'web', '@catyugu/mini-harness/git-diff/frontend/web');
+  contributeFrontend(ctx, 'browser', '@catyugu/mini-harness/git-diff/frontend/browser');
   const { harnessRoutes: routes } = ctx;
   const workspaces: WorkspacePort = ctx.harnessWorkspaces;
   const scopes: ProfileScopes = ctx.harnessProfileScopes;

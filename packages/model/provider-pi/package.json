@@ -9,7 +9,7 @@
     "./locale/zh.json": "./locale/zh.json",
     "./host": "./src/server/pi.ts",
     "./web": "./src/server/administration.ts",
-    "./frontend/web": "./src/browser/administration.tsx"
+    "./frontend/browser": "./src/browser/administration.tsx"
   },
   "dependencies": {
     "@mini-harness/cosmokit": "workspace:*",

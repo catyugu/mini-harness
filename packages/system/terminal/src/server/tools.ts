@@ -17,7 +17,7 @@ export default {
 } satisfies Plugin.Object;
 
 function apply(ctx: Context) {
-  contributeFrontend(ctx, 'web', '@catyugu/mini-harness/terminal/configuration');
+  contributeFrontend(ctx, 'browser', '@catyugu/mini-harness/terminal/configuration');
   const sessions = ctx.harnessSessions;
   const options = ctx.fiber.effectiveConfig as {
     shell: ShellSetting;

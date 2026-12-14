@@ -11,7 +11,7 @@ export const Config = defineConfig(ConfigSchema);
 export const provide = ['harnessToolPolicy'];
 
 export function apply(ctx: Context) {
-  contributeFrontend(ctx, 'web', './web-output/web.js');
+  contributeFrontend(ctx, 'browser', './web-output/web.js');
   ctx.provide('harnessToolPolicy', (_sessionId: string, tool: Pick<ToolDefinition, 'access'>) => {
     const { mode } = ctx.fiber.effectiveConfig as { mode: string };
     return mode === 'standard' || tool.access === 'always';

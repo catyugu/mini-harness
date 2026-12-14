@@ -357,7 +357,7 @@ async function checkPackage() {
         continue;
       }
       let exports: string | Record<string, string> = './plugin.js';
-      if (id === 'browser-panel') exports = { '.': './plugin.js', './frontend/web': './web-output/web.js' };
+      if (id === 'browser-panel') exports = { '.': './plugin.js', './frontend/browser': './web-output/web.js' };
       await writeFile(
         join(directory, 'package.json'),
         JSON.stringify({
@@ -446,7 +446,7 @@ async function checkPackage() {
             types: './declarations/library.d.ts',
             browser: './published-assets/library.js',
           },
-          './frontend/web': './published-assets/web.js',
+          './frontend/browser': './published-assets/web.js',
           './files': './files.js',
           './probe': './probe.js',
         },
@@ -498,7 +498,7 @@ async function checkPackage() {
         ...sharedPackage,
         name: consumerName,
         peerDependencies: { ...sharedPackage.peerDependencies, [providerName]: '1.0.0', react: '^19.0.0' },
-        exports: { './frontend/web': './web-output/web.js', './frontend/probe': './web-output/probe.js' },
+        exports: { './frontend/browser': './web-output/web.js', './frontend/probe': './web-output/probe.js' },
         files: ['web-output/'],
       }),
     );
@@ -603,7 +603,7 @@ async function checkPackage() {
             {
               id: 'remote-probe-consumer',
               name: consumerName + '/frontend/probe',
-              runtime: 'web',
+              runtime: 'browser',
             },
             ...additional.map(({ id, name }) => {
               if (id === 'browser-panel') return { id, name, config: { replaceComposer: true } };
@@ -611,15 +611,15 @@ async function checkPackage() {
               if (id === 'shared-provider' || id === 'shared-consumer') {
                 return {
                   id,
-                  name: name + '/frontend/web',
-                  runtime: 'web',
+                  name: name + '/frontend/browser',
+                  runtime: 'browser',
                 };
               }
               if (id === 'workbench') {
                 return {
                   id,
-                  name: name + '/frontend/web',
-                  runtime: 'web',
+                  name: name + '/frontend/browser',
+                  runtime: 'browser',
                   disabled: true,
                 };
               }

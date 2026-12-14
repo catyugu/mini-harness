@@ -7,7 +7,7 @@ import type { ProviderDirectory } from '../index.ts';
 export const inject = ['harnessProviderAdministration', 'harnessRoutes', 'harnessChanges', 'harnessLoader'];
 
 export function apply(ctx: Context) {
-  contributeFrontend(ctx, 'web', '@catyugu/mini-harness/provider-pi/frontend/web');
+  contributeFrontend(ctx, 'browser', '@catyugu/mini-harness/provider-pi/frontend/browser');
   const changes = ctx.harnessChanges;
   const invalidate = () => changes.invalidate('provider-pi');
   changes.register('provider-pi');

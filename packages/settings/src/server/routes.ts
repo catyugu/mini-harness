@@ -6,7 +6,7 @@ import { patchSettings } from '../index.ts';
 import { readConfiguration, saveConfiguration } from './configuration.ts';
 
 function setup(ctx: Context) {
-  contributeFrontend(ctx, 'web', '@catyugu/mini-harness/settings/frontend/web');
+  contributeFrontend(ctx, 'browser', '@catyugu/mini-harness/settings/frontend/browser');
   const routes = ctx.harnessRoutes;
   routes.expose(configurationRemote, {
     read: ({ id, target }) => readConfiguration(ctx, id, target),

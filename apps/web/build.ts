@@ -12,7 +12,7 @@ const libraries = [
   '@mini-harness/ui-primitives',
   '@mini-harness/ui-runtime',
   '@mini-harness/ui-slots',
-  '@mini-harness/ui-tool',
+  '@mini-harness/tool-presentation',
   '@mini-harness/context-management',
   '@mini-harness/conversation/stream',
   '@mini-harness/conversation/tool-record',
@@ -49,7 +49,6 @@ const additionalFrontends = [
   '@mini-harness/client-file-preview',
   '@mini-harness/terminal/configuration',
   '@mini-harness/session-helper',
-  '@mini-harness/ui-theme',
 ];
 
 function copyLicenses(modules: Iterable<string>) {
@@ -98,8 +97,8 @@ export async function buildWeb(workspace: ReturnType<typeof workspacePackages>, 
   };
   const specifiers = new Map(libraries.map(address));
   const frontends = [...workspace.values()]
-    .filter(({ exports }) => exports?.['./frontend/web'])
-    .map(({ name }) => name + '/frontend/web');
+    .filter(({ exports }) => exports?.['./frontend/browser'])
+    .map(({ name }) => name + '/frontend/browser');
   const features = [...frontends, ...additionalFrontends].map((specifier) => address(specifier)[1]);
   for (const [name, file] of Object.entries(runtime)) inputs[name] = resolve(shell, 'src/react', file);
 

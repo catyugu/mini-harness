@@ -9,7 +9,7 @@
     "./locale/zh.json": "./locale/zh.json",
     "./host": "./src/host.ts",
     "./web": "./src/web.ts",
-    "./frontend/web": "./src/browser/permission-controls.ts"
+    "./frontend/browser": "./src/browser/permission-controls.ts"
   },
   "dependencies": {
     "@mini-harness/platform": "workspace:*",

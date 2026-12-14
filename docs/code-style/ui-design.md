@@ -14,4 +14,4 @@ The explicit artwork exceptions are the compact mini-harness brand and the curat
 - Keep data and decisions with their existing owner. Components receive values and callbacks or native event handlers; slots own mounting. SettingsForm and ConfigField draw controlled state; the feature’s SettingsFormModel owns staged text, its baseline version, save/restore and feedback. Do not introduce parallel shared state for UI.
 - Review the assembled interface, not just the isolated controls: compare alignment, density, hierarchy, repeated controls, overflow, dark/light theme and touch interaction in context. Component conformance alone cannot establish visual quality.
 
-See [Theme](../../packages/client/ui-theme/README.md), [Components](../../packages/client/ui-primitives/README.md) and [frontend composition](../subsystems/frontend.md).
+See [Theme](../../packages/ui-theme/README.md), [Components](../../packages/client/ui-primitives/README.md) and [frontend composition](../subsystems/frontend.md).

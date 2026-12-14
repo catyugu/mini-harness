@@ -29,7 +29,7 @@ declare module '@catyugu/mini-harness/cordis' {
 }
 export const Config = defineConfig(ConfigSchema);
 export function apply(ctx: Context) {
-  contributeFrontend(ctx, 'web', 'mini-harness-task-notes/frontend/web');
+  contributeFrontend(ctx, 'browser', 'mini-harness-task-notes/frontend/browser');
   const sessions: Sessions = ctx.harnessSessions;
   const execution: ConversationPort = ctx.harnessConversation;
   const followUps = new Map<string, () => boolean>();

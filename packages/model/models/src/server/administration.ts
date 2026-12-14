@@ -6,7 +6,7 @@ import type { ModelDirectory } from '../index.ts';
 export const inject = ['harnessModels', 'harnessRoutes', 'harnessChanges'];
 
 export function apply(ctx: Context) {
-  contributeFrontend(ctx, 'web', '@catyugu/mini-harness/models/frontend/web');
+  contributeFrontend(ctx, 'browser', '@catyugu/mini-harness/models/frontend/browser');
   const changes = ctx.harnessChanges;
   const invalidate = () => changes.invalidate('models');
   changes.register('models');

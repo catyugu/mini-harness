@@ -17,7 +17,7 @@
   },
   "exports": {
     ".": "./plugin.js",
-    "./frontend/web": "./web-output/web.js",
+    "./frontend/browser": "./web-output/web.js",
     "./locale/en.json": "./locale/en.json"
   },
   "files": [

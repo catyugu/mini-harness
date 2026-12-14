@@ -12,7 +12,7 @@ The example injects only the services it uses, imports controls from `@catyugu/m
 
 Compile the Host with TypeScript and build the browser module with Vite using the [Task notes configuration](../examples/task-notes/vite.config.mjs). The Host exports the native `Config` that validates `replaceComposer`.
 
-Export `.` as `./plugin.js` and `./frontend/web` as `./web-output/web.js`. The Host activation contributes that emitted module using `contributeFrontend`. Install the package into the example Profile using the plugin CLI.
+Export `.` as `./plugin.js` and `./frontend/browser` as `./web-output/web.js`. The Host activation contributes that emitted module using `contributeFrontend`. Install the package into the example Profile using the plugin CLI.
 
 ```yaml
 - insert:
