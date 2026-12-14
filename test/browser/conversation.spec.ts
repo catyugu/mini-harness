@@ -45,16 +45,19 @@ test('workspace references and uploaded files preserve draft identity and previe
   await page.setViewportSize({ width: 1440, height: 760 });
   await openApp(page, host);
   const draft = page.getByRole('textbox', { name: 'Message', exact: true });
+  await page.mouse.move(0, 0);
   await draft.fill('/');
   const palette = suggestions(page);
   const review = palette.getByRole('group', { name: 'Skill', exact: true }).getByRole('option', {
     name: /Review the work/,
   });
   await expect(review.locator('strong')).toHaveText('review');
-  const optionIndex = await review.evaluate((node) =>
-    Array.from(node.closest('[role=listbox]')!.querySelectorAll('[role=option]')).indexOf(node),
-  );
-  for (let index = 0; index < optionIndex; index++) await draft.press('ArrowDown');
+  const optionCount = await palette.getByRole('option').count();
+  for (let index = 0; index < optionCount && (await review.getAttribute('aria-selected')) !== 'true'; index++) {
+    const active = await draft.getAttribute('aria-activedescendant');
+    await page.keyboard.press('ArrowDown');
+    await expect(draft).not.toHaveAttribute('aria-activedescendant', active!);
+  }
   await expect(review).toHaveAttribute('aria-selected', 'true');
   await expect(review.locator('svg')).toHaveCount(0);
   for (const [width, colorScheme] of [

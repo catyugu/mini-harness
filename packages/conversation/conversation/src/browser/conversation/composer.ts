@@ -214,6 +214,7 @@ export function createComposer(
       hide();
     } else if (entries.length && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
       event.preventDefault();
+      event.stopPropagation();
       const index = (selected + (event.key === 'ArrowDown' ? 1 : -1) + entries.length) % entries.length;
       setSuggestions((previous) => ({ ...previous, selected: index }));
       document.getElementById('input-option-' + index)?.scrollIntoView({ block: 'nearest' });
@@ -223,9 +224,11 @@ export function createComposer(
       (event.key === 'Tab' || (event.key === 'Enter' && !model.isCommand()))
     ) {
       event.preventDefault();
+      event.stopPropagation();
       selectedEntry.run(event.key === 'Tab');
     } else if (!event.shiftKey && event.key === 'Enter') {
       event.preventDefault();
+      event.stopPropagation();
       form.requestSubmit();
     }
   }

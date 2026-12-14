@@ -97,7 +97,6 @@ export function Menu({
       else source.setAttribute('aria-controls', controls);
     };
   }, [open, autoFocus, id]);
-  const radio = role === 'menu' && selectedId !== undefined;
   function select(id: string) {
     const active = document.activeElement;
     onSelect?.(id);
@@ -171,9 +170,8 @@ export function Menu({
           {items.map((item) => (
             <MenuItemButton
               key={item.id}
-              role={role === 'listbox' ? 'option' : radio ? 'menuitemradio' : 'menuitem'}
+              role={role === 'listbox' ? 'option' : 'menuitem'}
               aria-selected={role === 'listbox' ? item.id === selectedId : undefined}
-              aria-checked={radio ? item.id === selectedId : undefined}
               aria-disabled={item.disabled || undefined}
               data-danger={item.danger || undefined}
               {...(item.description ? { description: item.description } : {})}

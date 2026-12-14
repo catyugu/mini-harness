@@ -173,12 +173,6 @@ function setup(ctx: Context) {
             side="top"
             autoFocus
             label={label}
-            selectedId={policy.mode}
-            items={modes.map((id) => ({ id, label: t(id) }))}
-            onSelect={(id) => {
-              const mode = modes.find((mode) => mode === id);
-              if (mode) change(mode);
-            }}
             anchor={
               <Button
                 icon="refresh"
@@ -190,14 +184,19 @@ function setup(ctx: Context) {
               />
             }
           >
-            <MenuItemButton
-              onClick={() => {
-                change(action);
-                setOpen(false);
-              }}
-            >
-              {t(action)}
-            </MenuItemButton>
+            {[...modes, action].map((id) => (
+              <MenuItemButton
+                key={id}
+                role={id === action ? 'menuitem' : 'menuitemradio'}
+                aria-checked={id === action ? undefined : policy.mode === id}
+                onClick={() => {
+                  change(id);
+                  setOpen(false);
+                }}
+              >
+                {t(id)}
+              </MenuItemButton>
+            ))}
           </Menu>
         );
       },
