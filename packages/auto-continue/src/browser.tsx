@@ -184,7 +184,7 @@ function setup(ctx: Context) {
               />
             }
           >
-            {[...modes, action].map((id) => (
+            {([...modes, action] as const).map((id) => (
               <MenuItemButton
                 key={id}
                 role={id === action ? 'menuitem' : 'menuitemradio'}
