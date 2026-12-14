@@ -263,25 +263,16 @@ async function runAgent(
     retry,
     onEvent: (event) => {
       const displays: RecordPresentation[] = [];
+      const record = event.type === 'assistant' ? messageRecord({ message: event.message, runId }) : undefined;
       for (const { context, callback } of ctx.events.listeners('runs/agent-event', target)) {
         try {
           const sink = getTraceable(context, ctx.get('harnessConversation')!).records(id);
           const contribution = callback(structuredClone(event), sink);
           if (!contribution?.length) continue;
-          if (event.type !== 'assistant')
-            throw new Error('Record presentations require a committed assistant message');
-          const record = messageRecord({ message: event.message, runId });
-          const accepted: RecordPresentation[] = [];
-          for (const value of contribution) {
-            const display = sink.present(record, value);
-            if (
-              display.id &&
-              (displays.some((other) => other.id === display.id) ||
-                accepted.some((other) => other.id === display.id))
-            )
-              throw new Error('Conflicting observer record identity');
-            accepted.push(display);
-          }
+          if (!record) throw new Error('Record presentations require a committed assistant message');
+          const accepted = contribution.map((display) => sink.present(record, display));
+          const ids = [...displays, ...accepted].flatMap(({ id }) => id === undefined ? [] : [id]);
+          if (new Set(ids).size !== ids.length) throw new Error('Conflicting observer record identity');
           displays.push(...accepted);
         } catch (error) {
           context.logger.warn('Agent observation failed: %s', String(error));

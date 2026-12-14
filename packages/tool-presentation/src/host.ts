@@ -21,6 +21,7 @@ function projectTool(target: Context, projection: ToolProjection) {
 }
 
 export default {
+  inject: ['harnessConversation'],
   apply(ctx: Context) {
     contributeFrontend(ctx, 'browser', '@catyugu/mini-harness/tool-presentation/frontend/browser');
     const record = (
@@ -48,7 +49,8 @@ export default {
           ...(message && details !== undefined ? { details } : {}),
         });
       }
-      const { activity, records } = event;
+      const { activity } = event;
+      const records = ctx.harnessConversation.records(sessionId);
       if (activity.type === 'output') {
         const id = toolRecordId(runId, activity.callId);
         records.append(id, activity.channel, activity.text);

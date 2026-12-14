@@ -1,8 +1,8 @@
 import { ownedRecord, recordOwner } from './events.ts';
-import { getTraceable, type Context } from '@mini-harness/cordis';
+import type { Context } from '@mini-harness/cordis';
 import { rankScoped, scopeOf, scopeTarget, type ScopeKey } from '@mini-harness/scopes';
 import type { ToolExecutionFact } from '@mini-harness/tools';
-import type { RecordPublisher, SessionDisplayRecord } from '@mini-harness/sessions/display-record';
+import type { SessionDisplayRecord } from '@mini-harness/sessions/display-record';
 import type { ModelChoice } from '@mini-harness/llm';
 import type { InputSource, PreparedMessage } from '@mini-harness/input';
 import type {
@@ -50,7 +50,7 @@ type ToolActivity =
   | { type: 'output'; callId: string; text: string; channel: string };
 
 export type ToolPresentationActivity =
-  | { type: 'live'; activity: ToolActivity; records: RecordPublisher }
+  | { type: 'live'; activity: ToolActivity }
   | { type: 'history'; fact: ToolExecutionFact; message?: NativeToolMessage; arguments: unknown };
 
 type ToolPresentationSource = Readonly<{ sessionId: string; runId: string }>;
@@ -60,9 +60,7 @@ export function presentTool(
   ctx: Context,
   scope: ScopeKey | undefined,
   source: ToolPresentationSource,
-  activity:
-    | Omit<Extract<ToolPresentationActivity, { type: 'live' }>, 'records'>
-    | Extract<ToolPresentationActivity, { type: 'history' }>,
+  activity: ToolPresentationActivity,
 ) {
   const target = scopeTarget(ctx, scope);
   const selected = rankScoped(
@@ -74,17 +72,7 @@ export function presentTool(
   )[0];
   if (!selected) return;
   try {
-    const input =
-      activity.type === 'live'
-        ? {
-            ...activity,
-            activity: structuredClone(activity.activity),
-            records: getTraceable(selected.context, ctx.get('harnessConversation')!).records(
-              source.sessionId,
-            ),
-          }
-        : structuredClone(activity);
-    const display = selected.callback.call(target, source, input);
+    const display = selected.callback.call(target, source, structuredClone(activity));
     if (activity.type === 'history' && display) return ownedRecord(recordOwner(selected.context), display);
   } catch (error) {
     selected.context.logger.warn('Tool presentation failed: %s', String(error));
