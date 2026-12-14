@@ -2,7 +2,7 @@ import { branchEntry } from '@mini-harness/sessions/projection';
 import { freezeJson } from '@mini-harness/platform/json';
 import type { NativeToolMessage } from '@mini-harness/llm';
 import { validateToolExecutionFact, type ToolExecutionFact } from '@mini-harness/tools';
-import type { SessionEventIdentity } from './session-events.ts';
+import type { SessionEventIdentity, ToolAcknowledgementSource } from './session-events.ts';
 import {
   recordIn,
   type SessionLogPort,
@@ -53,7 +53,7 @@ export function recordToolExecution(
   runId: string,
   fact: ToolExecutionFact,
   callEntryId: string,
-  acknowledge: () => readonly SessionEventIdentity[] = () => [],
+  acknowledge: (source: ToolAcknowledgementSource, fact: ToolExecutionFact) => readonly SessionEventIdentity[] = () => [],
   delivery: 'pending' | 'accepted' = 'pending',
 ) {
   validateToolExecutionFact(fact);
@@ -61,7 +61,7 @@ export function recordToolExecution(
     throw new Error('Invalid tool execution');
   const leaf = log.leafId;
   const key = JSON.stringify([callEntryId, fact.toolCallId]);
-  const acknowledgements = acknowledge();
+  const acknowledgements = acknowledge({ sessionId: log.sessionId, runId, leafId: leaf }, fact);
   if (log.latest(namespace, key)) throw new Error('Tool call has already settled: ' + fact.toolCallId);
   const data: ToolRecord = {
     type: 'execution',

@@ -17,8 +17,7 @@ export interface ToolExecution {
   readonly signal: AbortSignal;
   readonly executionId?: string;
   waitFor?: ToolInvocation['waitFor'];
-  /** Observe the start of an invocation that has not been cancelled. */
-  start?(call: ToolCallPart): void;
+  /** Observe invocation progress, including its initial empty update. */
   update?(call: ToolCallPart, result: ToolUpdate): void;
   write?(call: ToolCallPart, text: string, channel: string): void;
   /** Bind this call to its selected tool before invocation. */
@@ -61,17 +60,18 @@ export async function executeToolCalls(
         prepared = error instanceof Error ? error.message : String(error);
       }
       const deliver = execution.bind(call, typeof prepared === 'string' ? undefined : prepared.tool);
-      const run = async (signal: AbortSignal, reason?: string) => {
+      const settle = async (batchSignal: AbortSignal, reason?: string) => {
         if (pending.get(call.id) !== 'ready') throw new Error('Tool call already started: ' + call.id);
         pending.set(call.id, 'running');
+        const workSignal = AbortSignal.any([signal, batchSignal]);
         const result =
           reason === undefined
-            ? await executeTool(call, prepared, execution, signal)
+            ? await executeTool(call, prepared, execution, workSignal)
             : toolFailure(call, reason, 'skipped');
-        await deliver(result, signal);
+        await deliver(result, workSignal);
         pending.delete(call.id);
       };
-      yield { call, parallel, run, skip: (reason, signal) => run(signal, reason) };
+      yield { call, parallel, run: (signal) => settle(signal), skip: (reason, signal) => settle(signal, reason) };
     }
   }
   await scheduler(jobs(), signal);
@@ -91,7 +91,7 @@ async function executeTool(
       signal.reason instanceof Error ? signal.reason.message : String(signal.reason),
       'skipped',
     );
-  execution.start?.(call);
+  execution.update?.(call, {});
   const start = performance.now();
   if (typeof prepared === 'string')
     return { ...toolFailure(call, prepared), elapsedMs: performance.now() - start };

@@ -21,7 +21,7 @@ export interface SessionEvent extends ModelOptions {
 }
 
 export type SessionEventIdentity = Pick<SessionEvent, 'namespace' | 'key'>;
-type ToolAcknowledgementSource = Readonly<{ sessionId: string; runId: string; leafId: string | null }>;
+export type ToolAcknowledgementSource = Readonly<{ sessionId: string; runId: string; leafId: string | null }>;
 
 declare module '@mini-harness/cordis' {
   interface Events {
@@ -48,13 +48,12 @@ export function toolAcknowledgements(ctx: Context, tool: ResolvedTool | undefine
       try {
         const contribution = callback(source, structuredClone(fact));
         if (!contribution) continue;
-        if (
-          contribution.some(
-            (event) => !event || typeof event.namespace !== 'string' || typeof event.key !== 'string',
-          )
-        )
-          throw new Error('Invalid session event acknowledgement');
-        events.push(...contribution.map(({ namespace, key }) => ({ namespace, key })));
+        const accepted = contribution.map(({ namespace, key }) => {
+          if (typeof namespace !== 'string' || typeof key !== 'string')
+            throw new Error('Invalid session event acknowledgement');
+          return { namespace, key };
+        });
+        events.push(...accepted);
       } catch (error) {
         context.logger.warn('Tool acknowledgement failed: %s', String(error));
       }

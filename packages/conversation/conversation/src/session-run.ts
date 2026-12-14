@@ -218,13 +218,9 @@ async function runAgent(
         async waitFor(id, signal) {
           await waitFor(id, signal);
         },
-        start: (call) => {
-          publishTool({ type: 'progress', call });
-        },
-        update: (call, update) => {
-          if (!toolTransforms().length)
-            publishTool({ type: 'progress', call, ...(update.content ? { content: update.content } : {}) });
-        },
+        update: (call, { content }) => publishTool({
+          type: 'progress', call, ...(content && !toolTransforms().length ? { content } : {}),
+        }),
         write: (call, text, channel) => publishTool({ type: 'output', callId: call.id, text, channel }),
         bind(call, tool) {
           const commit = options.bindToolExecution(call, tool);

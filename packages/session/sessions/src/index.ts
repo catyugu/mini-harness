@@ -13,7 +13,6 @@ import type {
 export type { SessionLogPort, SessionEntry, LogRecord, SessionCommit, PluginRecord } from './log-api.ts';
 
 import type { RecordDisplay, RecordOwner } from './shared/display-record.ts';
-export type { RecordDisplay, RecordOwner } from './shared/display-record.ts';
 
 export interface SessionRecords<Data = unknown> {
   list(): { id: string; timestamp: string; data: StoredData<Data> }[];

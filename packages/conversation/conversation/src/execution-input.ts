@@ -171,7 +171,7 @@ export async function withExecutionInput(
           task.id,
           fact,
           issued.entry.id,
-          () => acknowledge({ sessionId: log.sessionId, runId: task.id, leafId: log.leafId }, fact),
+          acknowledge,
           pending ? 'pending' : 'accepted',
         );
         if (!pending) return;

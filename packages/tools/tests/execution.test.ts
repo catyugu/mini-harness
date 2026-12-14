@@ -65,10 +65,9 @@ test('a fatal pipeline failure stops dispatch and drains active calls', async ()
       tools,
       {
         signal: new AbortController().signal,
-        start(call) {
+        update(call) {
           started.push(call.id);
         },
-        update() {},
         bind: () => async (result, signal) => {
           if (result.toolCallId === '0') throw new Error('Log write failed');
           await new Promise<void>((resolve) => {
