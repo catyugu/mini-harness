@@ -77,7 +77,9 @@ export async function executeToolCalls(
           admit();
           const skipped = execution.start?.(call);
           await settle(
-            skipped ? toolFailure(call, skipped.reason, skipped.state) : await executeTool(call, prepared, execution, batchSignal),
+            skipped
+              ? toolFailure(call, skipped.reason, skipped.state)
+              : await executeTool(call, prepared, execution, batchSignal),
             batchSignal,
           );
         },

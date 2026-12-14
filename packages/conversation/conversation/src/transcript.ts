@@ -135,13 +135,16 @@ const callKey = (runId: string, callId: string) => JSON.stringify([runId, callId
 const calls = defineProjection({
   source: 'branch',
   initial: () =>
-    new Map<string, Readonly<{
-      entryId: string;
-      parentId: string | null;
-      name: string;
-      arguments: Readonly<Record<string, unknown>>;
-      executionId?: string;
-    }>>(),
+    new Map<
+      string,
+      Readonly<{
+        entryId: string;
+        parentId: string | null;
+        name: string;
+        arguments: Readonly<Record<string, unknown>>;
+        executionId?: string;
+      }>
+    >(),
   apply(state, entry) {
     const settlement = toolExecution(entry);
     if (settlement) {
@@ -156,7 +159,12 @@ const calls = defineProjection({
       if (part.type === 'toolCall')
         state.set(
           callKey(record.runId, part.id),
-          Object.freeze({ entryId: entry.id, parentId: entry.parentId, name: part.name, arguments: part.arguments }),
+          Object.freeze({
+            entryId: entry.id,
+            parentId: entry.parentId,
+            name: part.name,
+            arguments: part.arguments,
+          }),
         );
     }
   },

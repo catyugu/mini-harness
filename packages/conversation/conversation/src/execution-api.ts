@@ -4,7 +4,12 @@ import type { ImagePart, ModelOptions, ResolvedModelOptions } from '@mini-harnes
 import type { ResolvedTool, ToolExecutionFact } from '@mini-harness/tools';
 import type { TaskContext } from '@mini-harness/tasks';
 import type { AssistantStreamEvent, MessageMode } from './shared/stream.ts';
-import type { NativeAssistantMessage, NativeToolMessage, NativeUserMessage, ToolCallPart } from '@mini-harness/llm';
+import type {
+  NativeAssistantMessage,
+  NativeToolMessage,
+  NativeUserMessage,
+  ToolCallPart,
+} from '@mini-harness/llm';
 import type { RecordPresentation, RecordPublisher } from '@mini-harness/sessions/display-record';
 
 export interface PreparedInput extends ModelOptions {
