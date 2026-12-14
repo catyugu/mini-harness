@@ -241,8 +241,12 @@ function apply(ctx: Context) {
   });
   ctx.on('conversation/tool-acknowledgements', (id, fact) => {
     const { sessionId, runId } = fact.details ?? {};
-    if (fact.toolName === 'subagent_control' && typeof sessionId === 'string' && typeof runId === 'string' &&
-        sessions.get(sessionId)?.ownerId === id)
+    if (
+      fact.toolName === 'subagent_control' &&
+      typeof sessionId === 'string' &&
+      typeof runId === 'string' &&
+      sessions.get(sessionId)?.ownerId === id
+    )
       return [{ namespace: 'subagents', key: runId + ':settled' }];
   });
   ctx.harnessTools.register({

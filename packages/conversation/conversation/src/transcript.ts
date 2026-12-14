@@ -30,7 +30,10 @@ export type StoredToolFact = Omit<ToolExecutionFact, 'details'> & {
   readonly acknowledgedEvents?: readonly SessionEventIdentity[];
 };
 
-export function encodeToolFact(fact: ToolExecutionFact, acknowledgedEvents: readonly SessionEventIdentity[]): StoredToolFact {
+export function encodeToolFact(
+  fact: ToolExecutionFact,
+  acknowledgedEvents: readonly SessionEventIdentity[],
+): StoredToolFact {
   validateToolExecutionFact(fact);
   const { details, ...result } = fact;
   return {
@@ -41,7 +44,12 @@ export function encodeToolFact(fact: ToolExecutionFact, acknowledgedEvents: read
   };
 }
 
-export function decodeToolFact({ role: _, displayDetails, acknowledgedEvents: _events, ...fact }: StoredToolFact): ToolExecutionFact {
+export function decodeToolFact({
+  role: _,
+  displayDetails,
+  acknowledgedEvents: _events,
+  ...fact
+}: StoredToolFact): ToolExecutionFact {
   return { ...fact, ...(displayDetails === undefined ? {} : { details: displayDetails }) };
 }
 
@@ -73,8 +81,13 @@ function validate(data: unknown): asserts data is StoredData<MessageRecord> {
   if (message.role === 'toolResult') {
     validateToolExecutionFact(message);
     const events = message.acknowledgedEvents;
-    if (events !== undefined && (!Array.isArray(events) ||
-        events.some((event) => !event || typeof event.namespace !== 'string' || typeof event.key !== 'string')))
+    if (
+      events !== undefined &&
+      (!Array.isArray(events) ||
+        events.some(
+          (event) => !event || typeof event.namespace !== 'string' || typeof event.key !== 'string',
+        ))
+    )
       throw new Error('Invalid tool event acknowledgement');
   } else validateNativeMessage(message);
   if (message.role !== 'user') {

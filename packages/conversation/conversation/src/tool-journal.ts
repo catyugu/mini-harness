@@ -1,7 +1,13 @@
 import { branchEntries, defineProjection } from '@mini-harness/sessions/projection';
 import { freezeJson } from '@mini-harness/platform/json';
 import { validateNativeMessage, type NativeMessage, type NativeToolMessage } from '@mini-harness/llm';
-import { decodeToolFact, encodeToolFact, messageRecord, transcriptMessage, type StoredToolFact } from './transcript.ts';
+import {
+  decodeToolFact,
+  encodeToolFact,
+  messageRecord,
+  transcriptMessage,
+  type StoredToolFact,
+} from './transcript.ts';
 import type { ToolExecutionFact } from '@mini-harness/tools';
 import type { SessionEventIdentity } from './session-events.ts';
 import {
@@ -52,7 +58,10 @@ export function toolCall(log: SessionLogReader, runId: string, callId: string, l
 }
 
 export function recordToolExecution(
-  log: SessionLogPort, runId: string, fact: ToolExecutionFact, acknowledgements: readonly SessionEventIdentity[] = [],
+  log: SessionLogPort,
+  runId: string,
+  fact: ToolExecutionFact,
+  acknowledgements: readonly SessionEventIdentity[] = [],
 ) {
   if (!runId || fact.state !== 'finished') throw new Error('Invalid completed tool execution');
   const data: ToolRecord = { type: 'execution', runId, result: encodeToolFact(fact, acknowledgements) };
@@ -60,7 +69,10 @@ export function recordToolExecution(
 }
 
 export function recordDeliveredToolResult(
-  log: SessionLogPort, runId: string, fact: ToolExecutionFact, acknowledgements: readonly SessionEventIdentity[],
+  log: SessionLogPort,
+  runId: string,
+  fact: ToolExecutionFact,
+  acknowledgements: readonly SessionEventIdentity[],
 ) {
   return log.append(messageRecord({ message: encodeToolFact(fact, acknowledgements), runId }));
 }
@@ -93,7 +105,13 @@ export function acceptToolResult(
   return log.append({ type: 'plugin-record', namespace, data });
 }
 
-function modelToolMessage({ toolCallId, toolName, content, timestamp, state }: StoredToolFact): NativeToolMessage {
+function modelToolMessage({
+  toolCallId,
+  toolName,
+  content,
+  timestamp,
+  state,
+}: StoredToolFact): NativeToolMessage {
   return Object.freeze({ role: 'toolResult', toolCallId, toolName, content, timestamp, state });
 }
 
@@ -101,22 +119,33 @@ function modelToolMessage({ toolCallId, toolName, content, timestamp, state }: S
 export function toolExecution(entry: SessionEntry | undefined) {
   const raw = toolRecord(entry);
   const transcript = raw ? undefined : transcriptMessage(entry);
-  const source = raw?.type === 'execution' ? { result: raw.result, runId: raw.runId }
-    : transcript?.message.role === 'toolResult' ? { result: transcript.message, runId: transcript.runId }
-    : undefined;
-  if (source) return {
-    runId: source.runId,
-    fact: decodeToolFact(source.result),
-    acknowledgements: source.result.acknowledgedEvents ?? [],
-  };
+  const source =
+    raw?.type === 'execution'
+      ? { result: raw.result, runId: raw.runId }
+      : transcript?.message.role === 'toolResult'
+        ? { result: transcript.message, runId: transcript.runId }
+        : undefined;
+  if (source)
+    return {
+      runId: source.runId,
+      fact: decodeToolFact(source.result),
+      acknowledgements: source.result.acknowledgedEvents ?? [],
+    };
 }
 
 /** Match the actual execution with the accepted model-visible result without duplicating output. */
-export function deliveredToolResult(log: Pick<SessionLogReader, 'entry'>, entry: SessionEntry | undefined, raw = false) {
+export function deliveredToolResult(
+  log: Pick<SessionLogReader, 'entry'>,
+  entry: SessionEntry | undefined,
+  raw = false,
+) {
   const transcript = transcriptMessage(entry);
-  if (transcript?.message.role === 'toolResult') return {
-    runId: transcript.runId, fact: decodeToolFact(transcript.message), message: modelToolMessage(transcript.message),
-  };
+  if (transcript?.message.role === 'toolResult')
+    return {
+      runId: transcript.runId,
+      fact: decodeToolFact(transcript.message),
+      message: modelToolMessage(transcript.message),
+    };
   const accepted = toolRecord(entry);
   if (accepted?.type !== 'accepted') return;
   const { result, runId } = execution(log, accepted.executionId);
@@ -129,7 +158,11 @@ export function deliveredToolResult(log: Pick<SessionLogReader, 'entry'>, entry:
       ) as NativeToolMessage['content'])
     : result.content;
   freezeJson(content);
-  return { fact, message: Object.freeze({ ...message, content, state: accepted.state ?? result.state }), runId };
+  return {
+    fact,
+    message: Object.freeze({ ...message, content, state: accepted.state ?? result.state }),
+    runId,
+  };
 }
 
 export function storedMessage(

@@ -25,18 +25,28 @@ export type SessionEventIdentity = Pick<SessionEvent, 'namespace' | 'key'>;
 declare module '@mini-harness/cordis' {
   interface Events {
     /** The event owner acknowledges a successfully settled invocation, not a transformed result. */
-    'conversation/tool-acknowledgements'(sessionId: string, fact: ToolExecutionFact): readonly SessionEventIdentity[] | undefined;
+    'conversation/tool-acknowledgements'(
+      sessionId: string,
+      fact: ToolExecutionFact,
+    ): readonly SessionEventIdentity[] | undefined;
   }
 }
 
 export function toolAcknowledgements(ctx: Context, sessionId: string, fact: ToolExecutionFact) {
   const events: SessionEventIdentity[] = [];
   if (fact.state !== 'finished') return events;
-  for (const { context, callback } of ctx.events.listeners('conversation/tool-acknowledgements', scopeTarget(ctx))) {
+  for (const { context, callback } of ctx.events.listeners(
+    'conversation/tool-acknowledgements',
+    scopeTarget(ctx),
+  )) {
     try {
       const contribution = callback(sessionId, structuredClone(fact));
       if (!contribution) continue;
-      if (contribution.some((event) => !event || typeof event.namespace !== 'string' || typeof event.key !== 'string'))
+      if (
+        contribution.some(
+          (event) => !event || typeof event.namespace !== 'string' || typeof event.key !== 'string',
+        )
+      )
         throw new Error('Invalid session event acknowledgement');
       events.push(...contribution);
     } catch (error) {

@@ -11,7 +11,13 @@ export type TrajectoryStep =
   | { kind: 'text'; text: string }
   | { kind: 'reasoning'; text: string }
   | { kind: 'tool-call'; tool: string; arguments: string }
-  | { kind: 'tool-result'; tool: string; state: ToolExecutionFact['state']; text?: string; elapsedMs?: number };
+  | {
+      kind: 'tool-result';
+      tool: string;
+      state: ToolExecutionFact['state'];
+      text?: string;
+      elapsedMs?: number;
+    };
 
 const clip = (text: string) =>
   text.length > trajectoryLimits.text ? text.slice(0, trajectoryLimits.text) : text;
@@ -38,9 +44,11 @@ export function trajectorySteps(log: SessionLogReader, partial: string, limit: n
     const result = deliveredToolResult(log, entry);
     if (!result) continue;
     const { fact, message } = result;
-    const text = message.content.flatMap((part) => part.type === 'text' ? [part.text] : []).join(' ');
+    const text = message.content.flatMap((part) => (part.type === 'text' ? [part.text] : [])).join(' ');
     steps.push({
-      kind: 'tool-result', tool: fact.toolName, state: fact.state,
+      kind: 'tool-result',
+      tool: fact.toolName,
+      state: fact.state,
       ...(text ? { text: clip(text) } : {}),
       ...(fact.elapsedMs === undefined ? {} : { elapsedMs: fact.elapsedMs }),
     });
