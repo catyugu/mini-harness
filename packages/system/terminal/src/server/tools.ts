@@ -5,7 +5,6 @@ import { defineConfig } from '@mini-harness/platform/config';
 import { Type } from 'typebox';
 import { createShellRunner } from './command.ts';
 import type { ApprovalService } from '@mini-harness/approval';
-import { dangerousCommand, riskTitle } from './risk.ts';
 import { discoverShells, shellArgument, shellEnvironment } from './dialects.ts';
 import { registerTerminalTools } from './terminal-tools.ts';
 import { ConfigSchema, type ShellDialect, type ShellInfo, type ShellSetting } from '../index.ts';
@@ -62,8 +61,10 @@ function apply(ctx: Context) {
         const dialect = shells.select(args.shell);
         const execution = caller.get('harnessProcess');
         if (!execution) throw new Error('Process execution is unavailable');
-        const approvals: ApprovalService | undefined = ctx.get('harnessApprovals');
-        const risk = approvals && dangerousCommand(args.command, dialect.id);
+        const approvals: ApprovalService | undefined = caller.get('harnessApprovals');
+        const request = caller.get('harnessTerminalApprovalPolicy')?.({
+          type: 'shell', sessionId, cwd, dialect: dialect.id, executable: dialect.file, command: args.command,
+        });
         const launch = async (): Promise<ToolResult> => {
           const env = shellEnvironment();
           const command = {
@@ -100,19 +101,7 @@ function apply(ctx: Context) {
             if (workspaceId) ctx.emit('workspace/files-changed', workspaceId);
           }
         };
-        return approvals && risk
-          ? approvals.request(
-              sessionId,
-              {
-                key: JSON.stringify(['shell', dialect.id, dialect.file, cwd, args.command]),
-                source: dialect.file + ' · ' + cwd,
-                title: riskTitle(risk),
-                message: args.command,
-              },
-              invocation,
-              launch,
-            )
-          : launch();
+        return approvals && request ? approvals.request(sessionId, request, invocation, launch) : launch();
       },
     });
   ctx.harnessTools.register({

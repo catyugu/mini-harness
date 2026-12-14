@@ -3,7 +3,7 @@ import { defineTool, type ToolAccess, type ToolContext } from '@mini-harness/too
 import { DomainError } from '@mini-harness/platform/errors';
 import { Type, type Static, type TSchema } from 'typebox';
 import type { ApprovalService } from '@mini-harness/approval';
-import type { ApprovalGrant } from '@mini-harness/approval';
+import type { TerminalAccess } from './terminal.ts';
 import { shellArgument, shellEnvironment, type Shells } from './dialects.ts';
 import { manageTerminals } from './terminals.ts';
 
@@ -69,24 +69,15 @@ export function registerTerminalTools(ctx: Context, shells: Shells, maxOutputByt
       if (!provider?.startTerminal)
         throw new DomainError('unavailable', 'The conversation process provider cannot open terminals');
       const start = provider.startTerminal.bind(provider);
-      const open = (grant: ApprovalGrant) => {
+      const open = (grant: TerminalAccess) => {
         invocation.assertAllowed();
         return { ...terminals.open(id, dialect.id, command, grant, start), revision: 0 };
       };
-      const approvals: ApprovalService | undefined = ctx.get('harnessApprovals');
-      if (!approvals) return open('automatic');
-      return approvals.request(
-        id,
-        {
-          key: 'terminal/open',
-          title: { en: 'Interactive terminal', zh: '交互式终端' },
-          source: dialect.file + ' · ' + cwd,
-          message:
-            'Allow interactive programs? A session grant covers pending and future terminals here and in later forks.',
-        },
-        invocation,
-        open,
-      );
+      const approvals: ApprovalService | undefined = caller.get('harnessApprovals');
+      const policy = caller.get('harnessTerminalApprovalPolicy');
+      const request = policy?.({ type: 'terminal/open', sessionId: id, cwd, dialect: dialect.id, executable: dialect.file });
+      if (!approvals || !policy) return open('automatic');
+      return request ? approvals.request(id, request, invocation, open) : open('not-required');
     },
   });
   register({

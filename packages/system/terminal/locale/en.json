@@ -14,6 +14,11 @@
       "title": "Terminal UI",
       "description": "Inspect and interact with persistent terminals in the browser.",
       "icon": "terminal"
+    },
+    "@catyugu/mini-harness/terminal/approval-policy": {
+      "title": "Terminal approval policy",
+      "description": "Classify dangerous commands and interactive terminal openings for approval.",
+      "icon": "terminal"
     }
   }
 }

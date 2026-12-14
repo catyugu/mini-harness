@@ -6,11 +6,22 @@ import {
   type Remote,
 } from '@mini-harness/transport/endpoint';
 import { publicConfigSchema } from '@mini-harness/platform/config';
+import type { ApprovalRequest } from '@mini-harness/approval';
 
 export const shellIds = ['sh', 'bash', 'pwsh', 'powershell', 'cmd'] as const;
 export type ShellDialect = (typeof shellIds)[number];
 export const defaultShell = 'auto';
 export type ShellSetting = ShellDialect | typeof defaultShell;
+
+/** Facts of a proposed operation, before approval or process admission. */
+export type TerminalOperation = {
+  sessionId: string;
+  cwd: string;
+  dialect: ShellDialect;
+  executable: string;
+} & ({ type: 'shell'; command: string } | { type: 'terminal/open' });
+
+export type TerminalApprovalPolicy = (operation: Readonly<TerminalOperation>) => ApprovalRequest | undefined;
 
 export const shellLimits = {
   timeoutMs: {
@@ -67,5 +78,6 @@ export type ShellInfo = OutputOf<typeof terminalRemote.endpoints.dialects>[numbe
 declare module '@mini-harness/cordis' {
   interface Context {
     'remote.terminal': Remote.Client<typeof terminalRemote>;
+    harnessTerminalApprovalPolicy: TerminalApprovalPolicy;
   }
 }

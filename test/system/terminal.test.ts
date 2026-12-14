@@ -254,7 +254,7 @@ test('foreground Shell streams live output and commits one final result', async 
 });
 
 test('Shell grants match exact commands and Approval can be withdrawn independently', async (t) => {
-  const { app, request } = await fixture(t);
+  const { app, paths, request } = await fixture(t);
   const ctx = app.runtime.ctx;
   const session = await ctx.harnessSessions.create();
   const target = join(workspaceRoot(ctx), 'approval-target');
@@ -336,6 +336,27 @@ test('Shell grants match exact commands and Approval can be withdrawn independen
   const opening = open();
   await decideApproval(request, (await pendingApproval(request)).id, 'deny');
   assert.equal((await opening).state, 'denied');
+  writePlugin(paths.plugins, 'always-ask', `
+export const provide = ['harnessTerminalApprovalPolicy'];
+export function apply(ctx) {
+  ctx.provide('harnessTerminalApprovalPolicy', (operation) => ({
+    key: 'fixture/' + operation.type,
+    title: 'Fixture approval policy',
+    source: operation.executable,
+    message: operation.type === 'shell' ? operation.command : 'Open terminal',
+  }));
+}
+`);
+  await app.runtime.configuration.update([
+    { id: 'terminal-approval-policy', disabled: true },
+    { insert: [{ id: 'always-ask', name: '../../plugins/always-ask/plugin.js' }] },
+  ]);
+  const safe = run('echo fixture');
+  const replacement = await pendingApproval(request);
+  assert.equal(replacement.title, 'Fixture approval policy');
+  assert.equal(replacement.message, 'echo fixture');
+  await decideApproval(request, replacement.id, 'deny');
+  assert.equal((await safe).state, 'denied');
 });
 
 test(

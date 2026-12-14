@@ -2,9 +2,8 @@ import { DomainError } from '@mini-harness/platform/errors';
 import type { Context } from '@mini-harness/cordis';
 import type { ProcessLaunch, ProcessPort } from '@mini-harness/process';
 import type { ShellDialect } from '../index.ts';
-import type { ApprovalGrant } from '@mini-harness/approval';
 import type { ConversationPermission } from '@mini-harness/tool-policy';
-import { Terminal } from './terminal.ts';
+import { Terminal, type TerminalAccess } from './terminal.ts';
 
 const maxTerminals = 8;
 /** A terminal's output collapses into at most one workspace refresh per window. */
@@ -102,7 +101,7 @@ export function manageTerminals(ctx: Context, maxOutputBytes: number) {
       id: string,
       shell: ShellDialect,
       command: ProcessLaunch,
-      access: ApprovalGrant,
+      access: TerminalAccess,
       start: NonNullable<ProcessPort['startTerminal']>,
     ) {
       owner.throwIfAborted();

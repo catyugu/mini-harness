@@ -8,6 +8,7 @@
     ".": "./src/index.ts",
     "./locale/zh.json": "./locale/zh.json",
     "./host": "./src/server/tools.ts",
+    "./approval-policy": "./src/server/risk.ts",
     "./web-host": "./src/server/web.ts",
     "./frontend/web": "./src/browser/tool-views.tsx",
     "./configuration": "./src/browser/configuration.tsx"

@@ -5,6 +5,8 @@ import type { ShellDialect } from '../index.ts';
 import type { ApprovalGrant } from '@mini-harness/approval';
 import { TerminalOutput } from './terminal-output.ts';
 
+export type TerminalAccess = ApprovalGrant | 'not-required';
+
 type State = { status: 'running' } | { status: 'exited'; exit: ProcessExit } | { status: 'closing' };
 
 export interface TerminalCallbacks {
@@ -47,7 +49,7 @@ export class Terminal {
     readonly sessionId: string,
     readonly shell: ShellDialect,
     readonly cwd: string,
-    readonly access: ApprovalGrant,
+    readonly access: TerminalAccess,
     private readonly child: RunningTerminal,
     limit: number,
     private readonly callbacks: TerminalCallbacks,
