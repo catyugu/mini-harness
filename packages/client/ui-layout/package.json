@@ -5,8 +5,8 @@
   "type": "module",
   "exports": {
     ".": {
-      "browser": "./src/index.ts",
-      "default": "./src/index.ts"
+      "types": "./src/index.ts",
+      "browser": "./src/index.ts"
     },
     "./frontend/browser": "./src/browser/shell.tsx",
     "./locale/en.json": "./locale/en.json",
