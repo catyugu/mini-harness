@@ -176,12 +176,13 @@ async function runAgent(
   function observerRecords(context: Context) {
     const existing = observers.get(context);
     if (existing) return existing;
+    const lifetime = context.fiber.signal;
     const { id, path } = entryAddress(context.fiber);
     const owner = Object.freeze({ pluginId: id, instanceId: path.join('/') });
     const ids = new Set<string>();
     const sink: RecordPublisher = {
       set(record) {
-        context.fiber.signal.throwIfAborted();
+        lifetime.throwIfAborted();
         if (
           record.plugin !== owner.pluginId ||
           record.instanceId !== owner.instanceId ||
@@ -197,7 +198,7 @@ async function runAgent(
         ids.add(record.id);
       },
       append(id, channel, text) {
-        context.fiber.signal.throwIfAborted();
+        lifetime.throwIfAborted();
         if (!ids.has(id)) throw new Error('Observer does not own record ' + id);
         publisher.append(id, channel, text);
       },
