@@ -14,8 +14,10 @@ export function reasoningRecords(event: AgentEvent, sink: RecordPublisher) {
       sink.set({ id, kind, title });
     }
     sink.append(id, 'text', event.text);
-  } else if (event.type === 'assistant' &&
-    event.message.content.some((part) => part.type === 'thinking' && part.thinking && !part.redacted)) {
+  } else if (
+    event.type === 'assistant' &&
+    event.message.content.some((part) => part.type === 'thinking' && part.thinking && !part.redacted)
+  ) {
     sink.present({
       kind,
       title,
