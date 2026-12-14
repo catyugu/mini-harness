@@ -3,14 +3,8 @@ import { Type, type Static } from 'typebox';
 import { ThinkingLevelMapSchema, ModelCostSchema } from '@earendil-works/pi-ai/providers/model-schema';
 import { ProviderCompatSchema } from '@earendil-works/pi-ai/providers/compat-schema';
 
-export const providerIdPattern = /^[a-z][a-z0-9-]{0,63}$/;
-
 export const modelDefaults = { contextWindow: 128000, maxTokens: 8192 } as const;
 export const maxModelTokens = 10000000;
-
-export function modelCapacity(value: unknown): value is number {
-  return typeof value === 'number' && Number.isSafeInteger(value) && value > 0 && value <= maxModelTokens;
-}
 
 // Pi owns these JSON schemas and types; TypeBox validates their actual schema at the wire boundary.
 const thinkingLevelMap = Type.Unsafe<NonNullable<Model<Api>['thinkingLevelMap']>>(ThinkingLevelMapSchema);
@@ -34,7 +28,7 @@ export const ProviderModelSchema = Type.Object(
   },
   { additionalProperties: false },
 );
-export const ProviderInfoSchema = Type.Object({
+const ProviderInfoSchema = Type.Object({
   id: Type.String(),
   version: Type.String(),
   name: Type.String(),

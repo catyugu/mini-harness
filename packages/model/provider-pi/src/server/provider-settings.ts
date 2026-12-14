@@ -2,7 +2,7 @@ import { DomainError } from '@mini-harness/platform/errors';
 import { mapValues } from '@mini-harness/cosmokit';
 import { Check } from 'typebox/value';
 import { CompatSchemasByApi } from '@earendil-works/pi-ai/providers/compat-schema';
-import { ProviderModelSchema, providerIdPattern, type ProviderModelDefinition } from '../index.ts';
+import { ProviderModelSchema, type ProviderModelDefinition } from '../index.ts';
 import type { CatalogModel } from './pi-adapter.ts';
 import { protocols } from './protocols.ts';
 
@@ -36,7 +36,7 @@ export function record(value: unknown): RecordValue | undefined {
 }
 
 export function providerId(value: unknown) {
-  if (typeof value !== 'string' || !providerIdPattern.test(value)) throw invalid('Invalid provider ID');
+  if (typeof value !== 'string' || !/^[a-z][a-z0-9-]{0,63}$/.test(value)) throw invalid('Invalid provider ID');
   return value;
 }
 

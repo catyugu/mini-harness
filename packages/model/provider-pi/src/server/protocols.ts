@@ -1,7 +1,11 @@
 import type { ProviderStreams } from '@earendil-works/pi-ai';
 import { DomainError } from '@mini-harness/platform/errors';
-import { modelCapacity, modelDefaults, type ProviderModelDefinition } from '../index.ts';
+import { maxModelTokens, modelDefaults, type ProviderModelDefinition } from '../index.ts';
 import type { ProviderConnection } from './provider-settings.ts';
+
+function modelCapacity(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value > 0 && value <= maxModelTokens;
+}
 
 function record(value: unknown) {
   return value && typeof value === 'object' && !Array.isArray(value)

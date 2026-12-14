@@ -173,6 +173,7 @@ export class ProviderCollection implements ProviderAdministration {
     const key = credential(values.key);
     const native = this.pi.native(id);
     if (key && native && !native.canSetKey) throw invalid('This provider does not accept an API key');
+    let accepted: unknown;
     await this.ctx.harnessProfile.editConfig(
       this.entryId,
       (raw) => {
@@ -189,7 +190,10 @@ export class ProviderCollection implements ProviderAdministration {
         const connectionEdited = ['baseUrl', 'models', 'name', 'api'].some((field) =>
           Object.hasOwn(values, field),
         );
-        if (!values.create && !connectionEdited && existing?.enabled !== false) return raw;
+        if (!values.create && !connectionEdited && existing?.enabled !== false) {
+          accepted = providers[id];
+          return raw;
+        }
         if (isJsExpr(providers[id]))
           throw new DomainError('conflict', 'Edit the provider expression in its source file');
         const candidate: Record<string, unknown> = { id };
@@ -212,14 +216,38 @@ export class ProviderCollection implements ProviderAdministration {
         const next = { ...providers };
         if (Object.keys(updated).length) next[id] = updated;
         else delete next[id];
+        accepted = next[id];
         return Object.keys(next).length ? { providers: next } : {};
       },
       signal,
     );
-    if (key)
-      await this.pi.credentials.store.modify(id, async () => ({ type: 'api_key', key }), {
-        ...(signal ? { signal } : {}),
-      });
+    if (key) {
+      try {
+        await this.pi.credentials.store.modify(
+          id,
+          async () => {
+            const raw = this.ctx.harnessProfile.configuration(this.entryId).config;
+            const current = this.config.providers[id];
+            if ((!native && !current) || current?.enabled === false)
+              throw new DomainError('conflict', 'The provider was removed or disabled before credentials were saved');
+            if (
+              !isDeepStrictEqual(raw, this.ctx.fiber.rawConfig ?? {}) ||
+              !isDeepStrictEqual(rawProviders(raw)[id], accepted)
+            )
+              throw new DomainError('conflict', 'Provider configuration is changing; reload before saving credentials');
+            return { type: 'api_key', key };
+          },
+          { ...(signal ? { signal } : {}) },
+        );
+      } catch (error) {
+        if (signal?.aborted) throw error;
+        throw new DomainError(
+          'unavailable',
+          'Provider configuration was saved, but the credential update failed. Reload the provider before retrying.',
+          { cause: error },
+        );
+      }
+    }
     return id;
   }
 
@@ -243,15 +271,25 @@ export class ProviderCollection implements ProviderAdministration {
       },
       signal,
     );
-    if (!native)
-      await this.pi.credentials.remove(id, signal, () =>
-        this.ctx.harnessProfile.entries().some(({ declaration }) => {
-          if (declaration.name !== pluginName) return false;
-          const config = record(declaration.config);
-          if (isJsExpr(declaration.config) || isJsExpr(config?.providers)) return true;
-          return Object.hasOwn(record(config?.providers) ?? {}, id);
-        }),
-      );
+    if (!native) {
+      try {
+        await this.pi.credentials.remove(id, signal, () =>
+          this.ctx.harnessProfile.entries().some(({ declaration }) => {
+            if (declaration.name !== pluginName) return false;
+            const config = record(declaration.config);
+            if (isJsExpr(declaration.config) || isJsExpr(config?.providers)) return true;
+            return Object.hasOwn(record(config?.providers) ?? {}, id);
+          }),
+        );
+      } catch (error) {
+        if (signal?.aborted) throw error;
+        throw new DomainError(
+          'unavailable',
+          'Provider configuration was removed, but credential cleanup failed. The stored credential was not confirmed removed.',
+          { cause: error },
+        );
+      }
+    }
     return id;
   }
 
