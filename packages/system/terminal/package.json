@@ -14,7 +14,7 @@
     "./approval-policy": "./src/server/risk.ts",
     "./web-host": "./src/server/web.ts",
     "./frontend/browser": "./src/browser/tool-views.tsx",
-    "./configuration": "./src/browser/configuration.tsx"
+    "./frontend/browser/configuration": "./src/browser/configuration.tsx"
   },
   "dependencies": {
     "@mini-harness/approval": "workspace:*",

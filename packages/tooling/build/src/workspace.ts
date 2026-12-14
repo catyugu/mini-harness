@@ -2,9 +2,11 @@ import { globSync, readFileSync } from 'node:fs';
 import { posix } from 'node:path';
 import { parse } from 'yaml';
 
+export type WorkspaceEntry = string | Partial<Record<'types' | 'browser' | 'node' | 'default', string>>;
+
 export interface WorkspaceManifest {
   name: string;
-  exports?: Record<string, string | { browser: string; default: string }>;
+  exports?: Record<string, WorkspaceEntry>;
   dependencies?: Record<string, string>;
 }
 
@@ -34,6 +36,11 @@ export function workspacePackages(cwd = '.') {
   return workspace;
 }
 
+export function entryTarget(entry: WorkspaceEntry, environment: 'node' | 'browser') {
+  if (typeof entry === 'string') return entry;
+  return Object.entries(entry).find(([condition]) => condition === environment || condition === 'default')?.[1];
+}
+
 export function workspaceExport(workspace: ReturnType<typeof workspacePackages>, specifier: string) {
   const parts = specifier.split('/');
   const packageLength = specifier.startsWith('@') ? 2 : 1;
@@ -42,7 +49,7 @@ export function workspaceExport(workspace: ReturnType<typeof workspacePackages>,
   const subpath = parts.slice(packageLength);
   const key = subpath.length ? './' + subpath.join('/') : '.';
   const entry = manifest?.exports?.[key];
-  const target = typeof entry === 'string' ? entry : entry?.default;
+  const target = entry && (entryTarget(entry, 'node') ?? entryTarget(entry, 'browser'));
   if (!manifest || !target) throw new Error('Missing workspace export: ' + specifier);
   return {
     owner,

@@ -2,7 +2,7 @@ import { build, mergeConfig, type Plugin } from 'vite';
 import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, posix, resolve } from 'node:path';
 import { browserLibrary } from '@mini-harness/build';
-import { installedAddress, type workspacePackages } from '@mini-harness/build/assembly';
+import { entryTarget, installedAddress, type workspacePackages } from '@mini-harness/build/assembly';
 
 function copyLicenses(modules: Iterable<string>) {
   const output = 'dist/browser-licenses';
@@ -46,14 +46,13 @@ export async function buildWeb(workspace: ReturnType<typeof workspacePackages>, 
   for (const { name: owner, directory, exports: entries = {} } of workspace.values()) {
     for (const [key, target] of Object.entries(entries)) {
       const address = packageName + installedAddress(owner, key).slice(1);
-      if (typeof target !== 'string') {
-        const specifier = owner + (key === '.' ? '' : key.slice(1));
-        inputs[address] = resolve(directory, target.browser);
-        specifiers.set(specifier, address);
-      } else if (key === './frontend/browser' || key === './configuration' || key === './client-services') {
-        inputs[address] = resolve(directory, target);
-        features.push(address);
-      }
+      const frontend = key === './frontend/browser' || key.startsWith('./frontend/browser/');
+      if (!frontend && (typeof target === 'string' || !target.browser)) continue;
+      const source = entryTarget(target, 'browser');
+      if (!source) throw new Error('Missing browser target: ' + address);
+      inputs[address] = resolve(directory, source);
+      if (frontend) features.push(address);
+      else specifiers.set(owner + (key === '.' ? '' : key.slice(1)), address);
     }
   }
   for (const [name, file] of Object.entries(runtime)) inputs[name] = resolve(shell, 'src/react', file);

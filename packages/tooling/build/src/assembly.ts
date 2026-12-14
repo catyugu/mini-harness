@@ -5,7 +5,7 @@ import { moduleReferences } from './module-references.ts';
 import { installedAddress, workspaceExport, type workspacePackages } from './workspace.ts';
 
 export { moduleReferences } from './module-references.ts';
-export { installedAddress, readManifest, workspaceExport, workspacePackages } from './workspace.ts';
+export { entryTarget, installedAddress, readManifest, workspaceExport, workspacePackages, type WorkspaceEntry } from './workspace.ts';
 
 /** Rewrite workspace imports in TypeScript output to the final package's self-references. */
 export function resolveImports(

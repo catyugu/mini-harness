@@ -186,6 +186,7 @@ export function browserBuild(profile: string, libraries: readonly string[] = [])
   // The installed app's browser conditions describe its intentionally shared libraries.
   for (const [key, target] of Object.entries(runtime.manifest.exports ?? {})) {
     if (typeof target !== 'object' || typeof target.browser !== 'string') continue;
+    if (/^\.\/[^/]+\/frontend\/browser(?:\/|$)/.test(key)) continue;
     const name = runtime.manifest.name + key.slice(1);
     publish(name, resolveBrowser(name, runtime.file));
   }

@@ -5,6 +5,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 import {
+  entryTarget,
   moduleReferences,
   readManifest,
   workspaceExport,
@@ -118,7 +119,7 @@ test('workspace entry points belong to their owning package', () => {
     if (!Object.keys(entries).length) continue;
     const entry = entries['.'];
     if (entry !== undefined)
-      assert.equal(typeof entry === 'string' ? entry : entry.default, './src/index.ts', name + ' root');
+      assert.equal(entryTarget(entry, 'node') ?? entryTarget(entry, 'browser'), './src/index.ts', name + ' root');
     for (const [key, entry] of Object.entries(entries)) {
       for (const target of typeof entry === 'string' ? [entry] : Object.values(entry)) {
         const file = resolve(root, directory, target);
