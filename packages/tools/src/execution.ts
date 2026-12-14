@@ -92,8 +92,8 @@ export async function executeToolCalls(
     }
   }
   await executor(jobs(), signal);
-  signal.throwIfAborted();
-  if (pending.size) throw new Error('Tool executor omitted results: ' + [...pending].join(', '));
+  if (!signal.aborted && pending.size)
+    throw new Error('Tool executor omitted results: ' + [...pending].join(', '));
 }
 
 async function executeTool(
