@@ -136,13 +136,17 @@ export function applyActivity({ partial, records }: SessionActivity, event: Stre
 /** Later presentations of the same owned record replace its earlier projection. */
 export function latestRecords<T extends RunHistoryEntry | InputMessage>(timeline: T[]): T[] {
   const seen = new Set<string>();
-  return timeline.slice().reverse().filter((entry) => {
-    if (entry.type !== 'record') return true;
-    const key = JSON.stringify([entry.plugin, entry.instanceId, entry.id]);
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  }).reverse();
+  return timeline
+    .slice()
+    .reverse()
+    .filter((entry) => {
+      if (entry.type !== 'record') return true;
+      const key = JSON.stringify([entry.plugin, entry.instanceId, entry.id]);
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .reverse();
 }
 
 /** Keep durable history and incremental mirrors on the same termination contract. */

@@ -35,10 +35,7 @@ import { offloadImages, offloadMessage, prune } from './prune.ts';
 
 const compacting = { en: 'Compacting context…', zh: '正在压缩上下文…' };
 
-export async function withCompaction<T>(
-  records: RecordPublisher,
-  work: (recordId: string) => Promise<T>,
-) {
+export async function withCompaction<T>(records: RecordPublisher, work: (recordId: string) => Promise<T>) {
   const id = randomUUID();
   records.set({
     id,

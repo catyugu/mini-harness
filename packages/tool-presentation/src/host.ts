@@ -40,7 +40,9 @@ export default {
         return record(runId, toolCallId, {
           name: toolName,
           state: message?.state ?? 'pending',
-          ...(message ? { content: projectTool(this, { sessionId, tool: toolName, content: message.content }) } : {}),
+          ...(message
+            ? { content: projectTool(this, { sessionId, tool: toolName, content: message.content }) }
+            : {}),
           arguments: event.arguments,
           ...(elapsedMs === undefined ? {} : { elapsedMs }),
           ...(message && details !== undefined ? { details } : {}),

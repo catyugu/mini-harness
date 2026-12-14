@@ -28,10 +28,18 @@ export function ownedRecord(
   draft: Omit<LiveRecord, 'type' | 'plugin' | 'instanceId' | 'streams'>,
 ): LiveRecord {
   const { id, kind, title, content, activity } = draft;
-  const record = JSON.parse(JSON.stringify({
-    type: 'record', id, kind, title, content, activity,
-    plugin: owner.pluginId, instanceId: owner.instanceId,
-  })) as LiveRecord;
+  const record = JSON.parse(
+    JSON.stringify({
+      type: 'record',
+      id,
+      kind,
+      title,
+      content,
+      activity,
+      plugin: owner.pluginId,
+      instanceId: owner.instanceId,
+    }),
+  ) as LiveRecord;
   if (!Check(LiveRecordSchema, record)) throw new Error('Invalid display record');
   validateRecordPresentation({}, { ...record, owner });
   return record;

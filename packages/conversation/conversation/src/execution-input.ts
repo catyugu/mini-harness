@@ -152,9 +152,13 @@ export async function withExecutionInput(
       return (fact, delivery) => {
         assertActive();
         if (
-          submitted || toolCall(log, task.id, id)?.entryId !== issued.entryId ||
-          fact.toolCallId !== id || fact.toolName !== name || (!tool && fact.state === 'finished')
-        ) throw new Error('Tool settlement does not match an unsettled bound call: ' + id);
+          submitted ||
+          toolCall(log, task.id, id)?.entryId !== issued.entryId ||
+          fact.toolCallId !== id ||
+          fact.toolName !== name ||
+          (!tool && fact.state === 'finished')
+        )
+          throw new Error('Tool settlement does not match an unsettled bound call: ' + id);
         submitted = true;
         return recordToolExecution(
           log,

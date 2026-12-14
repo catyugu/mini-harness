@@ -82,11 +82,15 @@ function projectEntry(log: SessionLogReader, entry: SessionEntry, projectTool: P
   if (data) entries.push(displayMessage(entry, data.message, data.runId));
   if (tool) {
     const { fact, runId } = tool;
-    const record = projectTool?.({ sessionId: log.sessionId, runId }, {
-      type: 'history', fact,
-      ...(delivered ? { message: delivered.message } : {}),
-      arguments: toolCall(log, runId, fact.toolCallId, entry.id)?.arguments,
-    });
+    const record = projectTool?.(
+      { sessionId: log.sessionId, runId },
+      {
+        type: 'history',
+        fact,
+        ...(delivered ? { message: delivered.message } : {}),
+        arguments: toolCall(log, runId, fact.toolCallId, entry.id)?.arguments,
+      },
+    );
     if (record) entries.push({ ...record, runId });
   }
   return entries;
