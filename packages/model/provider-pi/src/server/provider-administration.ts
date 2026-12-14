@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { DomainError } from '@mini-harness/platform/errors';
+import { waitFor } from '@mini-harness/platform/wait';
 import { entryAddress, scopeOf } from '@mini-harness/scopes';
 import type { Context } from '@mini-harness/cordis';
 import { isJsExpr } from '@mini-harness/cordis-loader';
@@ -121,7 +122,7 @@ export class ProviderCollection implements ProviderAdministration {
     const lifetime = AbortSignal.any([signal, this.ctx.fiber.signal]);
     lifetime.throwIfAborted();
     const generations = [...this.generations.values()];
-    await Promise.all(generations.map(({ provider }) => provider.available()));
+    await waitFor(Promise.all(generations.map(({ provider }) => provider.available())), lifetime);
     lifetime.throwIfAborted();
     if (
       generations.length !== this.generations.size ||

@@ -8,20 +8,18 @@ import { isDeepStrictEqual } from 'node:util';
 import { validateRequestSnapshot, type NativeMessage } from '@mini-harness/llm';
 import type { Plugin } from '@mini-harness/cordis';
 import { modelRecord, requestSettings } from '@mini-harness/conversation/model-requests';
-import { recordIn, type SessionEntry, type SessionLogReader } from '@mini-harness/sessions/log-api';
+import { type SessionEntry, type SessionLogReader } from '@mini-harness/sessions/log-api';
 
 interface AuditedRequest {
-  type: 'request-replay';
+  type: 'model-audit/request-replay';
   messagesPatch?: MessagePatch;
 }
 
 interface ModelDiagnostic {
-  type: 'diagnostic';
+  type: 'model-audit/diagnostic';
   code: 'invalid-tool-calls';
   message: NativeMessage;
 }
-
-const namespace = 'runs/model-audit';
 
 /** Store only the divergent interval of a transformed model context. */
 function messagePatch(base: NativeMessage[], actual: NativeMessage[]): MessagePatch | undefined {
@@ -42,40 +40,46 @@ function messagePatch(base: NativeMessage[], actual: NativeMessage[]): MessagePa
   return { start, deleteCount: endBase - start, insert: actual.slice(start, endActual) };
 }
 
-function auditedRequest(log: SessionLogReader, entry: SessionEntry | undefined) {
-  const request = modelRecord(entry);
-  if (request?.type !== 'model-request') return;
-  const replay = recordIn<AuditedRequest>(log.latest(namespace, request.id), namespace)?.data;
-  if (replay?.type === 'request-replay') return { ...request, messagesPatch: replay.messagesPatch };
+function auditRecord(entry: SessionEntry) {
+  if (entry.type !== 'plugin-record' || entry.category !== 'execution' ||
+      !entry.namespace.startsWith('plugin:')) return;
+  const data = entry.data as AuditedRequest | ModelDiagnostic | undefined;
+  if (data?.type === 'model-audit/request-replay' || data?.type === 'model-audit/diagnostic')
+    return data;
 }
 
 type AuditEntry =
-  | NonNullable<ReturnType<typeof auditedRequest>>
-  | (ModelDiagnostic & Pick<SessionEntry, 'id' | 'seq' | 'parentId'>);
+  | (Extract<NonNullable<ReturnType<typeof modelRecord>>, { type: 'model-request' }> & {
+      messagesPatch?: MessagePatch;
+    })
+  | (Omit<ModelDiagnostic, 'type'> & { type: 'diagnostic' } & Pick<SessionEntry, 'id' | 'seq' | 'parentId'>);
 
-export const modelAuditEntries = defineProjection({
+const auditProjection = defineProjection({
   source: 'log',
   initial: () => new Map<string, AuditEntry>(),
   apply(entries, entry, log) {
-    const diagnostic = recordIn<ModelDiagnostic>(entry, namespace);
-    if (diagnostic?.data.type === 'diagnostic') {
-      const { id, seq, parentId, data } = diagnostic;
-      entries.set(id, { ...data, id, seq, parentId });
+    const record = auditRecord(entry);
+    if (!record) return;
+    if (record.type === 'model-audit/diagnostic') {
+      const { id, seq, parentId } = entry;
+      entries.set(id, { ...record, type: 'diagnostic', id, seq, parentId });
       return;
     }
-    const replay = recordIn<AuditedRequest>(entry, namespace);
-    const request = auditedRequest(
-      log,
-      replay?.data.type === 'request-replay' && replay.key ? log.entry(replay.key) : entry,
-    );
-    if (request) entries.set(request.id, request);
+    if (entry.type !== 'plugin-record' || !entry.key) return;
+    const request = modelRecord(log.entry(entry.key));
+    if (request?.type === 'model-request')
+      entries.set(request.id, { ...request, ...(record.messagesPatch ? { messagesPatch: record.messagesPatch } : {}) });
   },
-  view: (entries) => [...entries.values()],
+  view: (entries) => entries,
 });
 
+export function modelAuditEntries(log: SessionLogReader) {
+  return [...auditProjection(log).values()];
+}
+
 export function requestSnapshot(log: SessionLogReader, id: string) {
-  const entry = auditedRequest(log, log.entry(id));
-  if (!entry) throw new Error('Model request not found');
+  const entry = auditProjection(log).get(id);
+  if (entry?.type !== 'model-request') throw new Error('Model request not found');
   const { request, parentId, messagesPatch } = entry;
   const messages = modelMessages(log, parentId);
   if (messagesPatch) applyMessagePatch(messages, messagesPatch);
@@ -90,17 +94,17 @@ export default {
     ctx.on('runs/model-observed', (id, observation) => {
       if (observation.type === 'diagnostic') {
         const data: ModelDiagnostic = {
-          type: 'diagnostic',
+          type: 'model-audit/diagnostic',
           code: observation.code,
           message: observation.message,
         };
-        return { type: 'plugin-record', namespace, data };
+        return { data };
       }
       const { entry, snapshot } = observation;
       const base = ctx.harnessSessions.inspectLog(id, (log) => modelMessages(log, entry.parentId));
       const messagesPatch = messagePatch(base, snapshot.messages);
-      const data: AuditedRequest = { type: 'request-replay', ...(messagesPatch ? { messagesPatch } : {}) };
-      return { type: 'plugin-record', namespace, key: entry.id, data };
+      const data: AuditedRequest = { type: 'model-audit/request-replay', ...(messagesPatch ? { messagesPatch } : {}) };
+      return { key: entry.id, data };
     });
   },
 } satisfies Plugin.Object;

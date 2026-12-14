@@ -1,5 +1,5 @@
 import type { Context } from '@mini-harness/cordis';
-import { scopeTarget } from '@mini-harness/scopes';
+import { entryAddress, scopeTarget } from '@mini-harness/scopes';
 import { defineProjection } from '@mini-harness/sessions/projection';
 import { createHash } from 'node:crypto';
 import type {
@@ -42,7 +42,7 @@ declare module '@mini-harness/cordis' {
     'runs/model-observed'(
       sessionId: string,
       observation: ModelObservation,
-    ): Omit<PluginRecord, 'category'> | undefined;
+    ): Pick<PluginRecord, 'data' | 'key'> | undefined;
   }
 }
 
@@ -50,14 +50,27 @@ declare module '@mini-harness/cordis' {
 export function observeModel(ctx: Context, log: SessionLogPort, observation: ModelObservation) {
   const target = scopeTarget(ctx);
   for (const { context, callback } of ctx.events.listeners('runs/model-observed', target)) {
-    let record: ReturnType<typeof callback>;
+    let record: PluginRecord;
     try {
-      record = callback(log.sessionId, structuredClone(observation));
+      const contribution = callback(log.sessionId, structuredClone(observation));
+      if (!contribution) continue;
+      const { key, data } = contribution;
+      if (key !== undefined && (typeof key !== 'string' || !key))
+        throw new Error('Invalid observation key');
+      const owner = entryAddress(context.fiber).path.join('/');
+      record = {
+        type: 'plugin-record',
+        category: 'execution',
+        namespace: 'plugin:' + owner,
+        ...(key === undefined ? {} : { key }),
+        data: JSON.parse(JSON.stringify(data)),
+      };
     } catch (error) {
       context.logger.warn('Model observation failed: %s', String(error));
       continue;
     }
-    if (record) log.append({ ...record, category: 'execution' });
+    // Only a validated, owner-bound record reaches the writer; real log faults remain fatal.
+    log.append(record);
   }
 }
 

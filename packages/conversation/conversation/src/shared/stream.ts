@@ -69,7 +69,10 @@ function updateRecords(records: readonly LiveRecord[], event: RecordUpdate): Liv
   if (event.operation === 'remove') return records.filter((record) => record.id !== id);
   const next = [...records];
   if (event.operation === 'set') {
-    const streams = next[index]?.streams;
+    const previous = next[index];
+    if (previous && (previous.plugin !== event.record.plugin || previous.instanceId !== event.record.instanceId))
+      throw new Error('Record identity belongs to another producer: ' + id);
+    const streams = previous?.streams;
     next.splice(
       index < 0 ? next.length : index,
       index < 0 ? 0 : 1,
