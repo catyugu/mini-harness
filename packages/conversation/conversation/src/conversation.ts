@@ -816,17 +816,22 @@ class Conversation implements ConversationPort {
     const scopes = this.ctx.harnessProfileScopes;
     const scope = await scopes.resolve(key, signal);
     signal.throwIfAborted();
-    const keyForRun = this.registry.runScope(id);
-    if (!keyForRun) throw new DomainError('not_found', 'Conversation not found');
-    const fiber = tagScope(scope.isolate('harnessTaskRecords'), keyForRun).plugin({
+    const scopeKey = this.registry.runScope(id);
+    if (!scopeKey) throw new DomainError('not_found', 'Conversation not found');
+    const fiber = tagScope(scope.isolate('harnessTaskRecords'), scopeKey).plugin({
       provide: ['harnessTaskRecords'],
       apply: (ctx) => {
         ctx.provide(
           'harnessTaskRecords',
           recordPublisher((event) => {
+            const active = this.laneTask(id)?.id === task.id;
+            if (event.operation === 'remove' && (!active || ctx.fiber.signal.aborted)) return;
             ctx.fiber.signal.throwIfAborted();
-            if (this.laneTask(id)?.id !== task.id) throw new Error('Session task has settled');
-            this.replay(id).publish(event);
+            if (!active) throw new Error('Session task has settled');
+            const replay = this.replay(id);
+            if (event.operation === 'remove' && !replay.activity().records.some(({ id }) => id === event.id))
+              return;
+            replay.publish(event);
           }),
         );
       },

@@ -128,5 +128,33 @@ test(
     );
     assert.throws(() => input.emit({ type: 'delta', text: 'Late output' }), /strategy has finished/);
     assert.equal(sessions.log(id).leafId, leafId);
+    assert.equal(execution.snapshot(id).summary.task, undefined);
+    assert.deepEqual(execution.snapshot(id).records, []);
+    assert.equal(execution.snapshot(id).partial, '');
+    const successor = execution.runTask(app.ctx, id, async (scope) => {
+      const publisher = expectPresent(scope.get('harnessTaskRecords'), 'Task record publisher');
+      publisher.set({
+        type: 'record',
+        id: 'live',
+        plugin: 'fixture',
+        instanceId: 'fixture',
+        kind: 'note',
+        title: 'Successor',
+        content: { text: 'New task' },
+      });
+      const before = execution.snapshot(id);
+      records.remove('live');
+      assert.throws(() => records.append('live', 'text', 'Stale'));
+      assert.equal(execution.snapshot(id).sequence, before.sequence);
+      assert.equal(execution.snapshot(id).records[0]?.title, 'Successor');
+      publisher.remove('live');
+      const removed = execution.snapshot(id);
+      publisher.remove('live');
+      assert.equal(execution.snapshot(id).sequence, removed.sequence);
+      assert.deepEqual(removed.records, []);
+    });
+    await successor.result;
+    assert.equal(execution.snapshot(id).summary.task, undefined);
+    assert.deepEqual(execution.snapshot(id).records, []);
   },
 );
