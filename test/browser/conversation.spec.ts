@@ -53,7 +53,11 @@ test('workspace references and uploaded files preserve draft identity and previe
   });
   await expect(review.locator('strong')).toHaveText('review');
   const optionCount = await palette.getByRole('option').count();
-  for (let index = 0; index < optionCount && (await review.getAttribute('aria-selected')) !== 'true'; index++) {
+  for (
+    let index = 0;
+    index < optionCount && (await review.getAttribute('aria-selected')) !== 'true';
+    index++
+  ) {
     const active = await draft.getAttribute('aria-activedescendant');
     await page.keyboard.press('ArrowDown');
     await expect(draft).not.toHaveAttribute('aria-activedescendant', active!);
