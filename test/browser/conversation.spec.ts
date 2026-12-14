@@ -52,15 +52,18 @@ test('workspace references and uploaded files preserve draft identity and previe
     name: /Review the work/,
   });
   await expect(review.locator('strong')).toHaveText('review');
-  const optionCount = await palette.getByRole('option').count();
-  for (
-    let index = 0;
-    index < optionCount && (await review.getAttribute('aria-selected')) !== 'true';
-    index++
-  ) {
-    const active = await draft.getAttribute('aria-activedescendant');
-    await page.keyboard.press('ArrowDown');
-    await expect(draft).not.toHaveAttribute('aria-activedescendant', active!);
+  const options = palette.getByRole('option');
+  await expect(options).toHaveCount(6);
+  for (let step = 0; step < 6; step++) {
+    const selected = palette.getByRole('option', { selected: true });
+    await expect(selected).toHaveCount(1);
+    if ((await selected.getAttribute('id')) === (await review.getAttribute('id'))) break;
+    const next = await selected.evaluate((node) => {
+      const rows = [...node.closest('[role=listbox]')!.querySelectorAll('[role=option]')];
+      return rows[(rows.indexOf(node) + 1) % rows.length]!.id;
+    });
+    await draft.press('ArrowDown');
+    await expect(draft).toHaveAttribute('aria-activedescendant', next);
   }
   await expect(review).toHaveAttribute('aria-selected', 'true');
   await expect(review.locator('svg')).toHaveCount(0);
