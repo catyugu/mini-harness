@@ -86,8 +86,9 @@ export function Menu({
         });
       if (autoFocus)
         (
-          surface.querySelector<HTMLElement>(itemSelector + ':is([aria-checked=true], [aria-selected=true])') ??
-          surface.querySelector<HTMLElement>(itemSelector)
+          surface.querySelector<HTMLElement>(
+            itemSelector + ':is([aria-checked=true], [aria-selected=true])',
+          ) ?? surface.querySelector<HTMLElement>(itemSelector)
         )?.focus();
       return () => {
         observer.disconnect();
@@ -126,7 +127,9 @@ export function Menu({
               return;
             }
             if (event.target instanceof HTMLInputElement && event.key !== 'Tab') return;
-            const buttons = [...event.currentTarget.querySelectorAll<HTMLButtonElement>(itemSelector + ':enabled')];
+            const buttons = [
+              ...event.currentTarget.querySelectorAll<HTMLButtonElement>(itemSelector + ':enabled'),
+            ];
             if (!buttons.length) return;
             const current = buttons.findIndex((item) => item === document.activeElement);
             if (event.key === 'Tab' && current >= 0) {
