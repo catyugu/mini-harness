@@ -153,7 +153,7 @@ test('the composer and approval swap the stop control by input state', async ({ 
   await approvalStop.getByRole('button', { name: 'Stop' }).click();
   await expect(page.locator('[data-approval]')).toHaveCount(0);
   await expect(composerStop).toHaveCount(0);
-  await expect(page.getByLabel('Latest run')).toHaveAttribute('data-state', 'cancelled');
+  await expect(page.getByLabel('Session status')).toHaveAttribute('data-state', 'cancelled');
   await expect(turns.last()).toContainText('Preparing the terminal.');
   await expect(turns.last().locator('[data-reasoning] [data-disclosure-preview]')).toHaveText(
     'Check whether approval is required.',
