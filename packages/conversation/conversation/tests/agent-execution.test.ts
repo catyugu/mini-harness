@@ -143,7 +143,11 @@ async function fixture(
       );
       while (new Inbox(log).pending().length)
         await runtime.start({ owner: 'session:' + record.id, signal: options.signal }, (task) =>
-          withExecutionInput(ctx, log, task, emit,
+          withExecutionInput(
+            ctx,
+            log,
+            task,
+            emit,
             (input) => ctx.harnessRunExecution.execute(ctx, record.id, input),
             () => undefined,
           ),

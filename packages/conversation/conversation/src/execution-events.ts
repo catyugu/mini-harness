@@ -79,7 +79,9 @@ export function presentTool(
         ? {
             ...activity,
             activity: structuredClone(activity.activity),
-            records: getTraceable(selected.context, ctx.get('harnessConversation')!).records(source.sessionId),
+            records: getTraceable(selected.context, ctx.get('harnessConversation')!).records(
+              source.sessionId,
+            ),
           }
         : structuredClone(activity);
     const display = selected.callback.call(target, source, input);

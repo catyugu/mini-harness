@@ -75,12 +75,7 @@ function selectInput(
 }
 
 async function executeSession(sessions: Sessions, scope: Context, id: string, input: RunExecutionInput) {
-  const required = [
-    'harnessModels',
-    'harnessModelSelection',
-    'harnessAgent',
-    'harnessToolScheduler',
-  ];
+  const required = ['harnessModels', 'harnessModelSelection', 'harnessAgent', 'harnessToolScheduler'];
   const dependencies = scope.inject(required, () => {});
   try {
     const fiber = await dependencies;

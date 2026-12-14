@@ -65,7 +65,12 @@ export class SessionReplay {
   private draining = false;
 
   /** Publication rights are scoped to the current task and the caller's activation. */
-  records(owner: RecordOwner, lifetime: AbortSignal, task: TaskHandle, active: () => boolean): RecordPublisher {
+  records(
+    owner: RecordOwner,
+    lifetime: AbortSignal,
+    task: TaskHandle,
+    active: () => boolean,
+  ): RecordPublisher {
     lifetime.throwIfAborted();
     const replay = this;
     let ids = this.claims.get(lifetime);
@@ -100,7 +105,8 @@ export class SessionReplay {
       set: (draft) => {
         const record = ownedRecord(owner, draft);
         check(record.id);
-        if (claimed.has(record.id) && !visible(record.id)) throw new Error('Record has already settled: ' + record.id);
+        if (claimed.has(record.id) && !visible(record.id))
+          throw new Error('Record has already settled: ' + record.id);
         claimed.add(record.id);
         this.publish({ type: 'record-update', operation: 'set', record });
       },
