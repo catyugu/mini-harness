@@ -425,7 +425,7 @@ Below display math`,
     await expect(grepCard).toContainText('A second tool result');
     await expect.poll(horizontalLayout).toEqual(before);
     for (const card of [readCard, grepCard]) await card.locator('[data-disclosure-row]').click();
-    await expect(reasoning.locator('[data-disclosure-preview]')).toHaveText(/Ready to list the directory\.$/);
+    await expect(reasoning.locator('[data-disclosure-preview]')).toHaveText(/^Inspect the workspace first\./);
     await list.click();
     await shell.click();
     await expect(shellCard.locator('[data-disclosure-preview]')).toHaveCount(0);
@@ -456,7 +456,7 @@ Below display math`,
   await expect(tasks.last()).toBeDisabled();
   await expect(page.locator('[data-message-role] input')).toHaveCount(2);
   await expect(listCard.locator('[data-disclosure-header]').first()).toContainText('Done');
-  await expect(reasoning.locator('[data-disclosure-preview]')).toHaveText(/Ready to list the directory\.$/);
+  await expect(reasoning.locator('[data-disclosure-preview]')).toHaveText(/^Inspect the workspace first\./);
   await expect(reasoning.locator('p')).toBeHidden();
   await reasonHeader.click();
   await expect(reasonHeader).toHaveText('Thinking');
@@ -482,7 +482,7 @@ Below display math`,
   await expect(executionHeader).toHaveText('Execution details');
   await expect(execution.getByRole('link', { name: 'intermediate file' })).toBeVisible();
   await copyFinal();
-  await expect(reasoning.locator('[data-disclosure-preview]')).toHaveText(/Ready to list the directory\.$/);
+  await expect(reasoning.locator('[data-disclosure-preview]')).toHaveText(/^Inspect the workspace first\./);
 
   const prompt = page.getByRole('textbox', { name: 'Message' });
   await prompt.fill('Add latest notes. ' + 'More workspace details. '.repeat(300));

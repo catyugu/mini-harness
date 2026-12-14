@@ -1,11 +1,16 @@
+.tool-card > [data-disclosure-header] > [data-disclosure-row] {
+  margin-inline-end: auto;
+}
+.tool-card > [data-disclosure-header] > :not([data-disclosure-row]) {
+  flex: none;
+  white-space: nowrap;
+}
 .tool-duration {
-  flex-shrink: 0;
   color: var(--muted);
   font-size: var(--font-caption);
   font-variant-numeric: tabular-nums;
 }
 .tool-state {
-  flex-shrink: 0;
   padding: 1px 3px;
   color: var(--muted);
   font-size: var(--font-caption);
