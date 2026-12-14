@@ -1,5 +1,5 @@
 import { modelMessages, transcriptSelection } from './model-context.ts';
-import { FiberState, type Context, type Plugin } from '@mini-harness/cordis';
+import { FiberState, getTraceable, type Context, type Plugin } from '@mini-harness/cordis';
 import { scopeOf, scopeTarget } from '@mini-harness/scopes';
 import type {
   ModelOptions,
@@ -23,7 +23,6 @@ import type {
   RecordPresentation,
   RecordPublisher,
 } from '@mini-harness/sessions/display-record';
-import { taskRecords } from './events.ts';
 import { messageRecord } from './transcript.ts';
 import { observeModel, recordModelRequests } from './model-requests.ts';
 import { modelRetryPolicy, type ModelFailure, type ModelRequestLifecycle } from '@mini-harness/llm/request';
@@ -35,7 +34,6 @@ import { prepareModelMessages, resolveThinking, imageInputError } from '@mini-ha
 export interface RequestPreparation extends StepContext {
   readonly binding: ModelBinding;
   readonly models: Pick<ModelCatalogPort, 'resolve'>;
-  readonly records: RecordPublisher;
   readonly retry: (failure: ModelFailure) => Promise<number | undefined>;
   readonly recordAuxiliaryRequest: ModelRequestLifecycle;
   projectMessages(messages: NativeMessage[], signal: AbortSignal): Promise<NativeMessage[]>;
@@ -82,7 +80,6 @@ async function executeSession(sessions: Sessions, scope: Context, id: string, in
     'harnessModelSelection',
     'harnessAgent',
     'harnessToolScheduler',
-    'harnessTaskRecords',
   ];
   const dependencies = scope.inject(required, () => {});
   try {
@@ -160,14 +157,6 @@ async function runAgent(
     });
   if (!(await advance())) return;
   const retry = modelRetryPolicy(ctx);
-  const requestHooks = <I extends RequestPreparation>(
-    hooks: { context: Context; callback: Transform<ModelRequestSnapshot, I> }[],
-  ) =>
-    hooks.map(({ context, callback }) => ({
-      context,
-      callback: (request: ModelRequestSnapshot, input: Omit<I, 'records'>) =>
-        callback(request, { ...input, records: taskRecords(ctx, context) } as I),
-    }));
   const target = scopeTarget(ctx);
   const toolTransforms = () => ctx.events.listeners('runs/tool-result', target);
   const prepareTurn = async (turn: number): Promise<AgentTurn> => {
@@ -201,7 +190,7 @@ async function runAgent(
     const messages = await projectMessages(modelMessages(log), signal);
     const advertisedTools = new Map(tools.map((tool) => [tool.name, tool]));
     const schemas = metadata.map(({ name, description, parameters }) => ({ name, description, parameters }));
-    const preparation: Omit<RequestPreparation, 'records'> = {
+    const preparation: RequestPreparation = {
       ...step,
       binding,
       models: { resolve: (choice) => models.resolve(choice) },
@@ -210,7 +199,7 @@ async function runAgent(
       projectMessages,
     };
     const request = await applyTransforms(
-      requestHooks(ctx.events.listeners('runs/prepare-request', target)),
+      ctx.events.listeners('runs/prepare-request', target),
       {
         systemPrompt,
         tools: schemas,
@@ -230,7 +219,7 @@ async function runAgent(
       request,
       onRequest: recordModelRequests(ctx, log, { purpose: 'step', taskId: runId, step: turn }),
       recover: (request, failure) =>
-        recoverRequest(requestHooks(ctx.events.listeners('runs/recover-request', target)), request, {
+        recoverRequest(ctx.events.listeners('runs/recover-request', target), request, {
           ...preparation,
           signal: failure.signal,
           failure,
@@ -281,7 +270,7 @@ async function runAgent(
       const displays: RecordPresentation[] = [];
       for (const { context, callback } of ctx.events.listeners('runs/agent-event', target)) {
         try {
-          const sink = taskRecords(ctx, context);
+          const sink = getTraceable(context, ctx.get('harnessConversation')!).records(id);
           const contribution = callback(structuredClone(event), sink);
           if (!contribution?.length) continue;
           if (event.type !== 'assistant')

@@ -27,7 +27,7 @@ import {
   type RunInfo,
   type InputMessage,
 } from './shared/stream.ts';
-import { ActiveRun, SessionReplay, recordPublisher, taskRecords } from './events.ts';
+import { ActiveRun, SessionReplay, recordOwner } from './events.ts';
 import { createTimelineProjection } from './history.ts';
 import { presentTool } from './execution-events.ts';
 import { recordRun, runAnswer, runProjection, runNamespace, runMessages } from './run-records.ts';
@@ -112,11 +112,17 @@ class Conversation implements ConversationPort {
     );
   }
 
-  runTask<T>(id: string, work: (ctx: Context, task: TaskContext, records: RecordPublisher) => Promise<T>) {
+  records(id: string): RecordPublisher {
+    const task = this.laneTask(id);
+    if (!task || terminal(task.snapshot().state)) throw new Error('No active conversation task');
+    return this.replay(id).records(recordOwner(Service.caller(this)), Service.callerSignal(this), task, () => this.laneTask(id)?.id === task.id);
+  }
+
+  runTask<T>(id: string, work: (ctx: Context, task: TaskContext) => Promise<T>) {
     const caller = Service.caller(this);
     return this.startTask(
       id,
-      (ctx, task) => task.runIn(caller.fiber, () => work(ctx, task, taskRecords(ctx, caller))),
+      (ctx, task) => task.runIn(caller.fiber, () => work(ctx, task)),
       {
         signal: Service.callerSignal(this),
       },
@@ -812,20 +818,7 @@ class Conversation implements ConversationPort {
     signal.throwIfAborted();
     const scopeKey = this.registry.runScope(id);
     if (!scopeKey) throw new DomainError('not_found', 'Conversation not found');
-    const fiber = tagScope(scope.isolate('harnessTaskRecords'), scopeKey).plugin({
-      provide: ['harnessTaskRecords'],
-      apply: (ctx) => {
-        ctx.provide(
-          'harnessTaskRecords',
-          recordPublisher(
-            ctx,
-            (event) => this.replay(id).publish(event),
-            () => this.replay(id).activity().records,
-            () => this.laneTask(id)?.id === task.id && !ctx.fiber.signal.aborted,
-          ),
-        );
-      },
-    });
+    const fiber = tagScope(scope, scopeKey).plugin(() => {});
     try {
       await fiber;
       return await task.runIn(fiber, async () => {

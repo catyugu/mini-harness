@@ -1,5 +1,5 @@
-import { ownedRecord, recordOwner, taskRecords } from './events.ts';
-import type { Context } from '@mini-harness/cordis';
+import { ownedRecord, recordOwner } from './events.ts';
+import { getTraceable, type Context } from '@mini-harness/cordis';
 import { rankScoped, scopeOf, scopeTarget, type ScopeKey } from '@mini-harness/scopes';
 import type { ToolExecutionFact } from '@mini-harness/tools';
 import type { RecordPublisher, SessionDisplayRecord } from '@mini-harness/sessions/display-record';
@@ -79,7 +79,7 @@ export function presentTool(
         ? {
             ...activity,
             activity: structuredClone(activity.activity),
-            records: taskRecords(ctx, selected.context),
+            records: getTraceable(selected.context, ctx.get('harnessConversation')!).records(source.sessionId),
           }
         : structuredClone(activity);
     const display = selected.callback.call(target, source, input);

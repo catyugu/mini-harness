@@ -17,8 +17,7 @@ import { Inbox, inboxRecord, inboxProjection, type InboxItem } from '../src/inbo
 import { postEvent } from '../src/session-events.ts';
 import { withExecutionInput } from '../src/execution-input.ts';
 import type { Attachment } from '@mini-harness/input';
-import { applyActivity, type SessionActivity, type RunStreamEvent } from '../src/shared/stream.ts';
-import { recordPublisher } from '../src/events.ts';
+import type { RunStreamEvent } from '../src/shared/stream.ts';
 import type { RunExecution } from '../src/index.ts';
 import { scheduleTools, type ToolScheduler } from '@mini-harness/tools/execution';
 import type { SessionChange, Sessions } from '@mini-harness/sessions';
@@ -142,40 +141,13 @@ async function fixture(
           },
         }),
       );
-      const fiber = ctx.isolate('harnessTaskRecords').plugin({
-        provide: ['harnessTaskRecords'],
-        apply(scope) {
-          let activity: SessionActivity = { partial: '', records: [] };
-          scope.provide(
-            'harnessTaskRecords',
-            recordPublisher(
-              scope,
-              (event) => {
-                activity = applyActivity(activity, event);
-                emit(event);
-              },
-              () => activity.records,
-              () => !scope.fiber.signal.aborted,
-            ),
-          );
-        },
-      });
-      try {
-        const { ctx: scope } = await fiber;
-        while (new Inbox(log).pending().length)
-          await runtime.start({ owner: 'session:' + record.id, signal: options.signal }, (task) =>
-            withExecutionInput(
-              scope,
-              log,
-              task,
-              emit,
-              (input) => ctx.harnessRunExecution.execute(scope, record.id, input),
-              () => undefined,
-            ),
-          ).result;
-      } finally {
-        await fiber.dispose();
-      }
+      while (new Inbox(log).pending().length)
+        await runtime.start({ owner: 'session:' + record.id, signal: options.signal }, (task) =>
+          withExecutionInput(ctx, log, task, emit,
+            (input) => ctx.harnessRunExecution.execute(ctx, record.id, input),
+            () => undefined,
+          ),
+        ).result;
       const last = modelMessages(log).at(-1);
       return last?.role === 'assistant'
         ? last.content.flatMap((part) => (part.type === 'text' ? [part.text] : [])).join('')

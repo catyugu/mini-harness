@@ -1,14 +1,14 @@
-import { Context } from '@catyugu/mini-harness/cordis';
+import type { Context } from '@catyugu/mini-harness/cordis';
 import type { Sessions } from '@catyugu/mini-harness/sessions';
 import type { RunExecution } from '@catyugu/mini-harness/conversation';
 
-export const inject = ['harnessSessions'];
+export const inject = ['harnessSessions', 'harnessConversation'];
 export const provide = ['harnessRunExecution'];
 
 export function apply(ctx: Context) {
   const sessions: Sessions = ctx.harnessSessions;
   ctx.provide('harnessRunExecution', {
-    async execute(scope, sessionId, input) {
+    async execute(_scope, sessionId, input) {
       let text = '';
       const received = await input.advance({
         prepare: async (item) => {
@@ -18,10 +18,7 @@ export function apply(ctx: Context) {
       });
       if (!received) return;
       input.task.signal.throwIfAborted();
-      const records = ctx
-        .isolate('harnessTaskRecords', scope[Context.isolate].harnessTaskRecords)
-        .get('harnessTaskRecords')!
-        .publisher();
+      const records = ctx.harnessConversation.records(sessionId);
       const id = input.task.id + ':echo';
       records.set({
         id,

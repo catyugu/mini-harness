@@ -46,7 +46,7 @@ function setup(ctx: Context) {
       step.projectMessages,
       configuration(settings(step.sessionId), defaults()).settings,
       reason,
-      step.records,
+      execution.records(step.sessionId),
     );
     return prepared;
   };
@@ -57,8 +57,9 @@ function setup(ctx: Context) {
   });
 
   async function compact(id: string) {
-    const task = execution.runTask(id, (scoped, { signal, id: taskId }, records) =>
-      withCompaction(records, async (recordId) => {
+    const task = execution.runTask(id, (scoped, { signal, id: taskId }) => {
+      const records = execution.records(id);
+      return withCompaction(records, async (recordId) => {
         const log = sessions.log(id);
         const messages = modelMessages(log);
         if (!messages.length) return;
@@ -96,8 +97,8 @@ function setup(ctx: Context) {
           recordId,
           records,
         );
-      }),
-    );
+      });
+    });
     try {
       return (await task.result) ? ('compacted' as const) : ('unchanged' as const);
     } catch (error) {

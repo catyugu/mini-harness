@@ -67,10 +67,9 @@ export interface ConversationPort {
   /** List durable terminal states without loading Assistant messages. */
   settlements(id: string): RunInfo[];
   /** Execute caller-owned work in the conversation's exclusive lane and agent scope. */
-  runTask<T>(
-    id: string,
-    work: (ctx: Context, task: TaskContext, records: RecordPublisher) => Promise<T>,
-  ): TaskHandle<T>;
+  runTask<T>(id: string, work: (ctx: Context, task: TaskContext) => Promise<T>): TaskHandle<T>;
+  /** Publish records in the current task under the caller's own activation. */
+  records(id: string): RecordPublisher;
   /** Return the current reason to reject user input and suspend Inbox delivery. */
   inputRestriction(id: string): string | undefined;
   /** Accept an input and return its stable message ID, including on an idempotent retry. */

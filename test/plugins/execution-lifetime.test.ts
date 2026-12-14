@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { rmSync } from 'node:fs';
 import { test } from 'node:test';
-import { Context } from '@mini-harness/cordis';
 import type { RecordPublisher } from '@mini-harness/sessions/display-record';
 import type { RunExecutionInput } from '@mini-harness/conversation';
 import { createFixturePaths } from '../support/mock-provider.ts';
@@ -39,16 +38,12 @@ test(
     } as const;
     const strategy = app.ctx.plugin({
       provide: ['harnessRunExecution'],
+      inject: ['harnessConversation'],
       apply(ctx) {
         ctx.provide('harnessRunExecution', {
-          async execute(scope, id, input) {
+          async execute(_scope, id, input) {
             await input.advance();
-            const records = expectPresent(
-              ctx
-                .isolate('harnessTaskRecords', scope[Context.isolate].harnessTaskRecords)
-                .get('harnessTaskRecords'),
-              'Run record publisher',
-            ).publisher();
+            const records = ctx.harnessConversation.records(id);
             capture({ input, records });
             try {
               await input.task.waitFor(child.id);
@@ -135,7 +130,8 @@ test(
     assert.equal(execution.snapshot(id).summary.task, undefined);
     assert.deepEqual(execution.snapshot(id).records, []);
     assert.equal(execution.snapshot(id).partial, '');
-    const successor = execution.runTask(id, async (_scope, _task, publisher) => {
+    const successor = execution.runTask(id, async () => {
+      const publisher = execution.records(id);
       publisher.set({
         id: 'live',
         kind: 'note',

@@ -10,7 +10,7 @@ import type {
   NativeUserMessage,
   ToolCallPart,
 } from '@mini-harness/llm';
-import type { RecordPresentation, RecordPublisher } from '@mini-harness/sessions/display-record';
+import type { RecordPresentation } from '@mini-harness/sessions/display-record';
 
 export interface PreparedInput extends ModelOptions {
   text: string;
@@ -64,7 +64,5 @@ export interface RunExecution {
 declare module '@mini-harness/cordis' {
   interface Context {
     harnessRunExecution: RunExecution;
-    /** Available only inside a live conversation task, including plugin tasks. */
-    harnessTaskRecords: { publisher(): RecordPublisher };
   }
 }

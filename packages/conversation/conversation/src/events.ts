@@ -1,7 +1,7 @@
 import type { SessionLogReader } from '@mini-harness/sessions/log-api';
 import { randomUUID } from 'node:crypto';
 import { freezeJson } from '@mini-harness/platform/json';
-import { Context, Service } from '@mini-harness/cordis';
+import type { Context } from '@mini-harness/cordis';
 import { entryFiber } from '@mini-harness/cordis-loader';
 import { entryAddress } from '@mini-harness/scopes';
 import { validateRecordPresentation } from '@mini-harness/sessions/projection';
@@ -10,8 +10,6 @@ import { Check } from 'typebox/value';
 import { LiveRecordSchema } from './shared/wire.ts';
 import type { TaskHandle } from '@mini-harness/tasks';
 import { applyActivity, type SessionActivity, type SessionEvent, type StreamEvent } from './shared/stream.ts';
-
-type RecordUpdate = Extract<StreamEvent, { type: 'record-update' }>;
 
 export function recordOwner(context: Context): RecordOwner {
   const entry = entryFiber(context);
@@ -45,86 +43,6 @@ export function ownedRecord(
   return record;
 }
 
-/** One task owns publication rights, including the activation behind each visible record. */
-export function recordPublisher(
-  ctx: Context,
-  emit: (event: RecordUpdate) => void,
-  read: () => readonly LiveRecord[],
-  active: () => boolean,
-) {
-  const publishers = new Map<AbortSignal, RecordPublisher>();
-  const claims = new Map<string, AbortSignal>();
-  const visible = (id: string) => read().some((record) => record.id === id);
-  return Service.track({
-    publisher(): RecordPublisher {
-      const lifetime = Service.callerSignal(this);
-      lifetime.throwIfAborted();
-      const existing = publishers.get(lifetime);
-      if (existing) return existing;
-      const owner = Object.freeze(recordOwner(Service.caller(this)));
-      const check = (id?: string) => {
-        lifetime.throwIfAborted();
-        if (!active()) throw new Error('Session task has settled');
-        if (id !== undefined && claims.has(id) && claims.get(id) !== lifetime)
-          throw new Error('Record identity belongs to another producer: ' + id);
-      };
-      const remove = (id: string) => {
-        if (!active() || !visible(id)) return;
-        if (claims.get(id) !== lifetime) {
-          if (lifetime.aborted) return;
-          throw new Error('Record identity belongs to another producer: ' + id);
-        }
-        claims.delete(id);
-        emit({ type: 'record-update', operation: 'remove', id });
-      };
-      const publisher: RecordPublisher = {
-        owner,
-        set(draft) {
-          const record = ownedRecord(owner, draft);
-          check(record.id);
-          if (claims.has(record.id) && !visible(record.id))
-            throw new Error('Record has already settled: ' + record.id);
-          emit({ type: 'record-update', operation: 'set', record });
-          claims.set(record.id, lifetime);
-        },
-        append(id, channel, text) {
-          check(id);
-          if (
-            claims.get(id) !== lifetime ||
-            !visible(id) ||
-            typeof channel !== 'string' ||
-            typeof text !== 'string'
-          )
-            throw new Error('Invalid record append: ' + id);
-          emit({ type: 'record-update', operation: 'append', id, channel, text });
-        },
-        remove,
-        present(event, display) {
-          const value = JSON.parse(JSON.stringify({ ...display, owner }));
-          validateRecordPresentation(event, value);
-          check(value.id);
-          return value;
-        },
-      };
-      const cleanup = () => {
-        for (const [id, claimed] of claims) if (claimed === lifetime) remove(id);
-        publishers.delete(lifetime);
-      };
-      lifetime.addEventListener('abort', cleanup, { once: true });
-      ctx.effect(() => () => lifetime.removeEventListener('abort', cleanup));
-      publishers.set(lifetime, publisher);
-      return publisher;
-    },
-  });
-}
-
-export function taskRecords(scope: Context, contributor: Context): RecordPublisher {
-  return contributor
-    .isolate('harnessTaskRecords', scope[Context.isolate].harnessTaskRecords)
-    .get('harnessTaskRecords')!
-    .publisher();
-}
-
 interface ReplayListener {
   emit(event: SessionEvent): void;
   end(): void;
@@ -135,6 +53,7 @@ export class SessionReplay {
   readonly epoch = randomUUID();
   sequence = 0;
   private live: SessionActivity = { partial: '', records: Object.freeze([]) };
+  private readonly claims = new Map<AbortSignal, Set<string>>();
 
   activity() {
     return this.live;
@@ -145,16 +64,76 @@ export class SessionReplay {
   private readonly pending: { event: SessionEvent; listeners: ReplayListener[] }[] = [];
   private draining = false;
 
+  /** Publication rights are scoped to the current task and the caller's activation. */
+  records(owner: RecordOwner, lifetime: AbortSignal, task: TaskHandle, active: () => boolean): RecordPublisher {
+    lifetime.throwIfAborted();
+    const replay = this;
+    let ids = this.claims.get(lifetime);
+    if (!ids) {
+      const claimed = new Set<string>();
+      ids = claimed;
+      this.claims.set(lifetime, claimed);
+      const cleanup = () => {
+        if (!active()) return;
+        for (const { id } of this.live.records)
+          if (claimed.has(id)) this.publish({ type: 'record-update', operation: 'remove', id });
+        this.claims.delete(lifetime);
+      };
+      lifetime.addEventListener('abort', cleanup, { once: true });
+      const detach = () => lifetime.removeEventListener('abort', cleanup);
+      void task.result.then(detach, detach);
+    }
+    const claimed = ids;
+    const visible = (id: string) => this.live.records.some((record) => record.id === id);
+    const check = (id?: string) => {
+      lifetime.throwIfAborted();
+      if (!active()) throw new Error('Session task has settled');
+      if (id !== undefined && !claimed.has(id) && [...this.claims.values()].some((ids) => ids.has(id)))
+        throw new Error('Record identity belongs to another producer: ' + id);
+    };
+    return {
+      owner: Object.freeze(owner),
+      get live() {
+        check();
+        return replay.live.records.filter(({ id }) => claimed.has(id));
+      },
+      set: (draft) => {
+        const record = ownedRecord(owner, draft);
+        check(record.id);
+        if (claimed.has(record.id) && !visible(record.id)) throw new Error('Record has already settled: ' + record.id);
+        claimed.add(record.id);
+        this.publish({ type: 'record-update', operation: 'set', record });
+      },
+      append: (id, channel, text) => {
+        check(id);
+        if (!claimed.has(id) || !visible(id) || typeof channel !== 'string' || typeof text !== 'string')
+          throw new Error('Invalid record append: ' + id);
+        this.publish({ type: 'record-update', operation: 'append', id, channel, text });
+      },
+      remove: (id) => {
+        if (!active() || lifetime.aborted || !visible(id)) return;
+        check(id);
+        claimed.delete(id);
+        this.publish({ type: 'record-update', operation: 'remove', id });
+      },
+      present: (event, { id, kind, title, content, source }) => {
+        const value = JSON.parse(JSON.stringify({ id, kind, title, content, source, owner }));
+        validateRecordPresentation(event, value);
+        check(value.id);
+        return value;
+      },
+    };
+  }
+
   publish(event: StreamEvent) {
-    const value =
-      event.type === 'record-update' && event.operation === 'set' ? structuredClone(event) : event;
-    const activity = applyActivity(this.live, value);
-    const item = { ...value, epoch: this.epoch, sequence: this.sequence + 1 } as SessionEvent;
+    const activity = applyActivity(this.live, event);
+    const item = { ...event, epoch: this.epoch, sequence: this.sequence + 1 } as SessionEvent;
     const bytes = Buffer.byteLength(JSON.stringify(item));
     freezeJson(activity);
     freezeJson(item);
     this.live = activity;
     this.sequence = item.sequence;
+    if ('summary' in event && !event.summary.task) this.claims.clear();
     this.events.push({ event: item, bytes });
     this.bytes += bytes;
     while (this.events.length > 2048 || this.bytes > 1024 * 1024) this.bytes -= this.events.shift()!.bytes;

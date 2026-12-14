@@ -7,13 +7,11 @@ const title = 'Thinking';
 
 /** Associate live reasoning with its single durable assistant message. */
 export function reasoningRecords() {
-  const live = new WeakMap<RecordPublisher, string>();
   return (event: AgentEvent, sink: RecordPublisher) => {
-    let id = live.get(sink);
+    let id = sink.live.find((record) => record.kind === kind)?.id;
     if (event.type === 'thinking') {
       if (!id) {
         id = randomUUID();
-        live.set(sink, id);
         sink.set({ id, kind, title });
       }
       sink.append(id, 'text', event.text);
@@ -21,11 +19,9 @@ export function reasoningRecords() {
     }
     if (event.type === 'assistant-start') {
       if (id) sink.remove(id);
-      live.delete(sink);
       return;
     }
     if (event.type !== 'assistant') return;
-    live.delete(sink);
     if (event.message.content.some((part) => part.type === 'thinking' && part.thinking && !part.redacted))
       return [{ kind, title, id: id ?? randomUUID(), source: ['data', 'message', 'content'] }];
     if (id) sink.remove(id);
