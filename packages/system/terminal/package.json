@@ -5,7 +5,10 @@
   "type": "module",
   "exports": {
     "./locale/en.json": "./locale/en.json",
-    ".": "./src/index.ts",
+    ".": {
+      "browser": "./src/index.ts",
+      "default": "./src/index.ts"
+    },
     "./locale/zh.json": "./locale/zh.json",
     "./host": "./src/server/tools.ts",
     "./approval-policy": "./src/server/risk.ts",

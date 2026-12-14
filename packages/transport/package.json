@@ -5,14 +5,23 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./client-bootstrap": "./src/shared/client-bootstrap.ts",
+    "./client-bootstrap": {
+      "browser": "./src/shared/client-bootstrap.ts",
+      "default": "./src/shared/client-bootstrap.ts"
+    },
     "./http": "./src/http.ts",
     "./projection-notice": "./src/shared/projection-notice.ts",
     "./locale/en.json": "./locale/en.json",
-    "./endpoint": "./src/shared/endpoint.ts",
+    "./endpoint": {
+      "browser": "./src/shared/endpoint.ts",
+      "default": "./src/shared/endpoint.ts"
+    },
     "./locale/zh.json": "./locale/zh.json",
     "./configuration": "./src/shared/configuration.ts",
-    "./client": "./src/browser/client.ts",
+    "./client": {
+      "browser": "./src/browser/client.ts",
+      "default": "./src/browser/client.ts"
+    },
     "./runtime": "./src/runtime.ts"
   },
   "dependencies": {

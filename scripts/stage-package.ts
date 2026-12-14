@@ -11,7 +11,8 @@ const { name, version, description, license, type, engines, dependencies, reposi
 resolveImports('dist', name, workspace);
 const browser = await buildWeb(workspace, name);
 for (const { directory, exports } of workspace.values()) {
-  for (const target of Object.values(exports ?? {})) {
+  for (const entry of Object.values(exports ?? {})) {
+    const target = typeof entry === 'string' ? entry : entry.default;
     if (/\.tsx?$/.test(target)) continue;
     const source = join(directory, target);
     cpSync(source, join('dist', source), { recursive: true });
@@ -50,8 +51,8 @@ function publish(specifier: string, directory: string, target: string) {
 }
 
 for (const { name: owner, directory, exports: entries = {} } of workspace.values()) {
-  for (const [key, target] of Object.entries(entries)) {
-    publish(installedAddress(owner, key), directory, target);
+  for (const [key, entry] of Object.entries(entries)) {
+    publish(installedAddress(owner, key), directory, typeof entry === 'string' ? entry : entry.default);
   }
 }
 

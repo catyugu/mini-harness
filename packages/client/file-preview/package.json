@@ -17,6 +17,6 @@
     "@mini-harness/cordis": "workspace:*"
   },
   "exports": {
-    ".": "./src/index.ts"
+    "./frontend/browser": "./src/index.ts"
   }
 }

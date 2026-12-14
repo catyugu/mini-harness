@@ -5,7 +5,10 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./stream": "./src/shared/stream.ts",
+    "./stream": {
+      "browser": "./src/shared/stream.ts",
+      "default": "./src/shared/stream.ts"
+    },
     "./model-context": "./src/model-context.ts",
     "./message": "./src/shared/message.ts",
     "./transcript": "./src/transcript.ts",

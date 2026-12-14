@@ -75,5 +75,5 @@
     - id: sending-mode
       name: '@catyugu/mini-harness/sending-mode/host'
     - id: session-helper
-      name: '@catyugu/mini-harness/session-helper'
+      name: '@catyugu/mini-harness/session-helper/frontend/browser'
       runtime: browser

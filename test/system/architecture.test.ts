@@ -117,10 +117,13 @@ test('workspace entry points belong to their owning package', () => {
   for (const { name, directory, exports: entries = {} } of workspace.values()) {
     if (!Object.keys(entries).length) continue;
     const entry = entries['.'];
-    if (entry !== undefined) assert.equal(entry, './src/index.ts', name + ' root');
-    for (const [key, target] of Object.entries(entries)) {
-      const file = resolve(root, directory, target);
-      assert.ok(file.startsWith(resolve(root, directory) + sep) && existsSync(file), name + key);
+    if (entry !== undefined)
+      assert.equal(typeof entry === 'string' ? entry : entry.default, './src/index.ts', name + ' root');
+    for (const [key, entry] of Object.entries(entries)) {
+      for (const target of typeof entry === 'string' ? [entry] : Object.values(entry)) {
+        const file = resolve(root, directory, target);
+        assert.ok(file.startsWith(resolve(root, directory) + sep) && existsSync(file), name + key);
+      }
     }
   }
   for (const { directory } of features) {
