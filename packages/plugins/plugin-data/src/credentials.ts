@@ -7,9 +7,7 @@ import { Document, isMap, isScalar, parseDocument } from 'yaml';
 import { writeAtomic } from '@mini-harness/platform/json';
 import { writableNode } from '@mini-harness/platform/yaml';
 
-export type CredentialRecord =
-  | { kind: 'api-key'; key?: string; env?: Record<string, string> }
-  | { kind: 'grant'; payload: unknown };
+import type { CredentialPort, CredentialRecord } from './index.ts';
 
 const refPattern = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const recordPattern = /^[a-z][a-z0-9-]*\/[a-z][a-z0-9-]*$/;
@@ -99,7 +97,8 @@ function decode(document: Document) {
 }
 
 /** Owns the shared credential document, independently of declarative Profile configuration. */
-export class CredentialDocument {
+export class CredentialDocument implements CredentialPort {
+  private writes: Promise<void> = Promise.resolve();
   private snapshot: ReturnType<typeof decode>;
   private readonly listeners = new Set<(key: string) => void>();
 
@@ -144,7 +143,26 @@ export class CredentialDocument {
     };
   }
 
-  write(key: string, record: CredentialRecord | undefined) {
+  modify(key: string, update: Parameters<CredentialPort['modify']>[1], signal?: AbortSignal) {
+    const pending = this.writes.then(async () => {
+      signal?.throwIfAborted();
+      const next = await update(this.read(key));
+      signal?.throwIfAborted();
+      this.write(key, next);
+      return this.read(key);
+    });
+    this.writes = pending.then(
+      () => {},
+      () => {},
+    );
+    return pending;
+  }
+
+  idle() {
+    return this.writes;
+  }
+
+  private write(key: string, record: CredentialRecord | undefined) {
     recordKey(key);
     const { document, data } = this.load();
     if (isDeepStrictEqual(data.records.get(key), record)) {

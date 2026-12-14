@@ -27,9 +27,9 @@ export default {
   inject: ['harnessCredentials', 'harnessProfile', 'harnessModels'],
   provide: ['harnessProviderAdministration'],
   async apply(ctx, config) {
-    const pi = new PiModels(PiCredentials.for(ctx.harnessCredentials));
+    const pi = new PiModels(new PiCredentials(ctx.harnessCredentials));
     const collection = new ProviderCollection(ctx, pi);
-    ctx.effect(() => () => pi.credentials.close());
+    ctx.effect(() => () => pi.credentials.document.idle());
     await collection.update(config);
     ctx.on('internal/update', (next: PiConfig) => collection.update(next));
     if (!scopeOf(ctx)) ctx.provide('harnessProviderAdministration', collection);

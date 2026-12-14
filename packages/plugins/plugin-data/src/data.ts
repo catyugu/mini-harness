@@ -8,7 +8,7 @@ import type { Paths } from '@mini-harness/platform';
 import { CredentialDocument } from './credentials.ts';
 import { readJson, writeJson } from '@mini-harness/platform/json';
 import type { ScopeAddress } from '@mini-harness/cordis-include/profile';
-import type { PluginData, PluginSecrets } from './index.ts';
+import type { CredentialPort, PluginData, PluginSecrets } from './index.ts';
 import type { Context } from '@mini-harness/cordis';
 
 function storagePath(service: object, directory: string, name: string) {
@@ -49,7 +49,7 @@ function secretKey(service: object, name: string) {
   return credentialScope(scope) + '/p' + createHash('sha256').update(id).digest('hex') + '-' + name;
 }
 
-function pluginSecrets(credentials: CredentialDocument): PluginSecrets {
+function pluginSecrets(credentials: CredentialPort): PluginSecrets {
   return Service.track({
     read(name) {
       const record = credentials.read(secretKey(this, name));
@@ -58,13 +58,13 @@ function pluginSecrets(credentials: CredentialDocument): PluginSecrets {
         throw new Error('Invalid plugin credential');
       return record.payload;
     },
-    write(name, value) {
+    async write(name, value) {
       if (typeof value !== 'string' || Buffer.byteLength(value) > 16384)
         throw new Error('Invalid plugin credential');
-      credentials.write(secretKey(this, name), { kind: 'grant', payload: value });
+      await credentials.modify(secretKey(this, name), () => ({ kind: 'grant', payload: value }), Service.caller(this).fiber.signal);
     },
-    remove(name) {
-      credentials.write(secretKey(this, name), undefined);
+    async remove(name) {
+      await credentials.modify(secretKey(this, name), () => undefined, Service.caller(this).fiber.signal);
     },
   });
 }
@@ -76,13 +76,15 @@ export default {
     const directory = join(ctx.harnessState.paths.home, 'plugin-data');
     const credentials = new CredentialDocument(join(ctx.harnessState.paths.home, '.credentials.yaml'));
     ctx.provide('harnessCredentials', credentials);
+    ctx.effect(() => () => credentials.idle());
     ctx.provide('harnessPluginData', pluginData(directory));
     ctx.provide('harnessPluginSecrets', pluginSecrets(credentials));
-    ctx.on('profile/scopes-forgotten', (keys) => {
+    ctx.on('profile/scopes-forgotten', async (keys) => {
       removeScopeData(directory, keys);
       for (const key of keys) {
         const scope = credentialScope(key);
-        for (const id of credentials.records(scope).keys()) credentials.write(scope + '/' + id, undefined);
+        await credentials.idle();
+        for (const id of credentials.records(scope).keys()) await credentials.modify(scope + '/' + id, () => undefined);
       }
     });
   },

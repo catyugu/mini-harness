@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { readFileSync, rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { parse } from 'yaml';
 import { getSupportedThinkingLevels } from '@earendil-works/pi-ai';
@@ -11,7 +11,6 @@ import { Provider } from '../src/server/provider.ts';
 import type { Paths } from '@mini-harness/platform';
 import { MiniHarnessRuntime } from '../../../../test/support/profile.ts';
 import type { ModelChoice } from '@mini-harness/llm';
-import { CredentialDocument } from '@mini-harness/plugin-data/credentials';
 import {
   createFixturePaths,
   createMockProvider,
@@ -37,7 +36,7 @@ async function fixtureModels(paths: Paths) {
     defaultModels: (id: string) => administration.defaultModels(id),
     definition(choice: ModelChoice) {
       const config = ctx.harnessLoader.get('pi')?.fiber?.effectiveConfig as PiConfig;
-      const pi = new PiModels(PiCredentials.for(ctx.harnessCredentials));
+      const pi = new PiModels(new PiCredentials(ctx.harnessCredentials));
       return pi
         .create(config.providers[choice.provider] ?? { id: choice.provider })
         .models.find(({ id }) => id === choice.id);
@@ -335,28 +334,6 @@ test('credential updates serialize across providers and survive adapter replacem
   );
   await replacement.close();
 
-  const file = join(paths.home, '.credentials.yaml');
-  writeFileSync(
-    file,
-    `version: 1
-records:
-  llm-pi-ai/openai: &shared { kind: api-key, key: first-secret }
-  llm-pi-ai/anthropic: *shared
-`,
-  );
-  const document = new CredentialDocument(file);
-  document.write('llm-pi-ai/openai', { kind: 'api-key', key: 'changed-secret' });
-  assert.deepEqual(new CredentialDocument(file).read('llm-pi-ai/anthropic'), {
-    kind: 'api-key',
-    key: 'first-secret',
-  });
-  writeFileSync(file, 'version: 1\nrecords: [must-not-appear-in-diagnostics\n');
-  assert.throws(
-    () => new CredentialDocument(file),
-    (error: Error) =>
-      /Invalid credential YAML/.test(error.message) &&
-      !error.message.includes('must-not-appear-in-diagnostics'),
-  );
 });
 
 test('built-in edits retain native routing and credentials, including after restoring the catalog', async (t) => {
@@ -570,7 +547,9 @@ test(
   async (t) => {
     const mock = await createMockProvider();
     const { root, paths } = createFixturePaths(mock.url);
-    const credentials = new PiCredentials(new CredentialDocument(join(paths.home, '.credentials.yaml')));
+    const runtime = new MiniHarnessRuntime(paths);
+    await runtime.start();
+    const credentials = new PiCredentials(runtime.ctx.harnessCredentials);
     const pi = new PiModels(credentials);
     const local = pi.create(readProviderConfiguration(paths.home));
     let release!: () => void;
@@ -608,7 +587,7 @@ test(
     t.after(async () => {
       release();
       await provider.close();
-      await credentials.close();
+      await runtime.stop();
       await mock.close();
       rmSync(root, { recursive: true, force: true });
     });

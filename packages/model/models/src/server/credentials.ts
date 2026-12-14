@@ -1,23 +1,11 @@
 import type { Credential, CredentialStore } from '@earendil-works/pi-ai';
-import type { CredentialDocument, CredentialRecord } from '@mini-harness/plugin-data/credentials';
+import type { CredentialPort, CredentialRecord } from '@mini-harness/plugin-data';
 
 export const credentialPrefix = 'llm-pi-ai/';
 
-/** Serializes Pi's asynchronous credential modifications over the single document owner. */
+/** Adapts the credential authority to Pi's authentication protocol. */
 export class PiCredentials {
-  private static readonly bridges = new WeakMap<CredentialDocument, PiCredentials>();
-
-  static for(document: CredentialDocument) {
-    let bridge = this.bridges.get(document);
-    if (!bridge) {
-      bridge = new PiCredentials(document);
-      this.bridges.set(document, bridge);
-    }
-    return bridge;
-  }
-
-  private writes: Promise<unknown> = Promise.resolve();
-  constructor(readonly document: CredentialDocument) {}
+  constructor(readonly document: CredentialPort) {}
 
   stored(id: string) {
     const record = this.document.read(credentialPrefix + id);
@@ -25,42 +13,31 @@ export class PiCredentials {
   }
   readonly store: CredentialStore = {
     read: async (id) => {
-      await this.writes;
+      await this.document.idle();
       return this.stored(id);
     },
     list: async () => {
-      await this.writes;
+      await this.document.idle();
       return [...this.document.records('llm-pi-ai')].map(([providerId, value]) => ({
         providerId,
         type: toPiCredential(value).type,
       }));
     },
-    modify: (id, modify, options) =>
-      this.enqueue(async () => {
-        options?.signal?.throwIfAborted();
-        const current = this.stored(id);
-        const next = await modify(current);
-        options?.signal?.throwIfAborted();
-        if (next === undefined) return current;
-        this.document.write(credentialPrefix + id, toRecord(next));
-        return structuredClone(next);
-      }),
+    modify: async (id, modify, options) => {
+      const record = await this.document.modify(
+        credentialPrefix + id,
+        async (current) => {
+          const next = await modify(current === undefined ? undefined : toPiCredential(current));
+          return next === undefined ? current : toRecord(next);
+        },
+        options?.signal,
+      );
+      return record === undefined ? undefined : toPiCredential(record);
+    },
     delete: (id, options) => this.remove(id, options?.signal),
   };
-  remove(id: string, signal?: AbortSignal, retained = () => false) {
-    return this.enqueue(() => {
-      signal?.throwIfAborted();
-      // Evaluate references at the serialized write, after preceding credential operations settle.
-      if (!retained()) this.document.write(credentialPrefix + id, undefined);
-    });
-  }
-  private enqueue<T>(work: () => T | Promise<T>) {
-    const pending = this.writes.then(work);
-    this.writes = pending.catch(() => {});
-    return pending;
-  }
-  close() {
-    return this.writes;
+  async remove(id: string, signal?: AbortSignal, retained = () => false) {
+    await this.document.modify(credentialPrefix + id, (current) => retained() ? current : undefined, signal);
   }
 }
 

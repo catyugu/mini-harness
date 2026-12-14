@@ -79,8 +79,8 @@ export function apply(ctx: Context) {
     ready: data.read('seen', false),
     credential: hasCredential(),
   }));
-  routes.register(endpoints.credential, ({ token }) => {
-    secrets.write('service-token', token);
+  routes.register(endpoints.credential, async ({ token }) => {
+    await secrets.write('service-token', token);
     return { credential: hasCredential() };
   });
   routes.register(endpoints.followUp, async ({ parentId, message }, { signal }) => {

@@ -1,4 +1,4 @@
-import { HttpError } from '@mini-harness/transport';
+import { DomainError } from '@mini-harness/platform/errors';
 import type { Plugin } from '@mini-harness/cordis';
 import type { PluginRecord } from '@mini-harness/sessions/log-api';
 import type { ConversationPermission, EffectivePermission } from './index.ts';
@@ -22,7 +22,7 @@ const plugin: Plugin.Object = {
       const permission = options.get('permissions');
       options.delete('permissions');
       if (permission !== 'normal' && permission !== 'readOnly')
-        throw new HttpError('invalid_input', 'Choose Normal or Read-only tool access');
+        throw new DomainError('invalid_input', 'Choose Normal or Read-only tool access');
       if (permission === 'readOnly') records.push(permissionRecord(permission));
     });
     function effective(id: string): EffectivePermission {

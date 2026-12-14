@@ -675,6 +675,9 @@ importers:
       '@mini-harness/cordis':
         specifier: workspace:*
         version: link:../../../vendor/cordis
+      '@mini-harness/platform':
+        specifier: workspace:*
+        version: link:../../platform
       '@mini-harness/sessions':
         specifier: workspace:*
         version: link:../../session/sessions

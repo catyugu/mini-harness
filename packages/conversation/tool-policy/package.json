@@ -12,6 +12,7 @@
     "./frontend/web": "./src/browser/permission-controls.ts"
   },
   "dependencies": {
+    "@mini-harness/platform": "workspace:*",
     "@mini-harness/sessions": "workspace:*",
     "@mini-harness/transport": "workspace:*",
     "@mini-harness/cordis": "workspace:*",
