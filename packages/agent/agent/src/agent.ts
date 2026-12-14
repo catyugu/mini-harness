@@ -2,7 +2,7 @@ import { contributeFrontend } from '@mini-harness/platform/modules';
 import { assistantFailed, validateNativeMessage, type ToolCallPart } from '@mini-harness/llm';
 import type { AgentEvent, AgentPort, AgentRun } from './index.ts';
 import { requestModel } from '@mini-harness/llm/request';
-import { ConfigSchema } from './index.ts';
+import { ConfigSchema } from './config.ts';
 import { defineConfig } from '@mini-harness/platform/config';
 import type { Plugin } from '@mini-harness/cordis';
 

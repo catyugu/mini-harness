@@ -34,7 +34,7 @@ function setup(ctx: Context) {
       models,
       step.binding,
       execution.retryPolicy(step.context, step.sessionId),
-      step.context.get('harnessModelAudit')?.request,
+      step.context,
     ).prepare(
       log,
       { ...request, signal: step.signal },
@@ -70,7 +70,7 @@ function setup(ctx: Context) {
           models,
           binding,
           execution.retryPolicy(scoped, id),
-          scoped.get('harnessModelAudit')?.request,
+          scoped,
         );
         const projectMessages = async (messages: ModelRequestSnapshot['messages']) =>
           prepareModelMessages(capabilities, messages);

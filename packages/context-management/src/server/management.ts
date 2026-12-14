@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import type { Context } from '@mini-harness/cordis';
 import type { RecordPublisher } from '@mini-harness/sessions/display-record';
 import { transcriptMessage } from '@mini-harness/conversation/transcript';
 import { recordModelRequests } from '@mini-harness/conversation/model-requests';
@@ -84,7 +85,7 @@ export class ContextManagement {
     private readonly models: ModelCatalogPort,
     private readonly binding: ModelBinding,
     private readonly retry: (failure: ModelFailure) => Promise<number | undefined>,
-    private readonly auditRequest?: Parameters<typeof recordModelRequests>[2],
+    private readonly ctx: Context,
   ) {}
 
   private measure(log: SessionLogPort, request: LlmRequest) {
@@ -185,7 +186,7 @@ export class ContextManagement {
       checkpointTarget +
       ' tokens of checkpoint text.';
     summaryRequest.maxTokens = outputLimit;
-    const onRequest = recordModelRequests(log, { purpose: 'summary', taskId }, this.auditRequest);
+    const onRequest = recordModelRequests(this.ctx, log, { purpose: 'summary', taskId });
     const summary = await checkpoint(
       summaryRequest,
       binding,

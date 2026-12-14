@@ -14,7 +14,7 @@ import {
   type NativeUserMessage,
 } from '@mini-harness/llm';
 import type { RecordPresentation } from '@mini-harness/sessions/display-record';
-import { recordModelRequests } from './model-requests.ts';
+import { observeModel, recordModelRequests } from './model-requests.ts';
 import { retryPolicy } from './retry-policy.ts';
 import { applyTransforms, recoverRequest } from './transforms.ts';
 import type { PreparedInput, RunExecutionInput } from './execution-api.ts';
@@ -126,7 +126,6 @@ async function runAgent(
       },
     });
   if (!(await advance())) return;
-  const audit = ctx.get('harnessModelAudit');
   const publisher = ctx.harnessTaskRecords;
   const target = scopeTarget(ctx);
   const toolTransforms = () => ctx.events.listeners('runs/tool-result', target);
@@ -195,7 +194,7 @@ async function runAgent(
     return {
       binding,
       request,
-      onRequest: recordModelRequests(log, { purpose: 'step', taskId: runId, step: turn }, audit?.request),
+      onRequest: recordModelRequests(ctx, log, { purpose: 'step', taskId: runId, step: turn }),
       recover: (request, failure) =>
         recoverRequest(ctx.events.listeners('runs/recover-request', target), request, {
           ...preparation,
@@ -274,8 +273,8 @@ async function runAgent(
         return;
       }
       const { diagnostic, message: result } = event;
-      if (diagnostic) audit?.diagnostic(log, diagnostic);
       options.assistant(result, displays.length ? displays : undefined);
+      if (diagnostic) observeModel(ctx, log, { type: 'diagnostic', ...diagnostic });
     },
     afterTurn: advance,
     prepare: prepareTurn,

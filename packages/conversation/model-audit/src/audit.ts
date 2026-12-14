@@ -11,7 +11,6 @@ import { modelRecord, requestSettings } from '@mini-harness/conversation/model-r
 import {
   recordIn,
   type SessionEntry,
-  type SessionLogPort,
   type SessionLogReader,
 } from '@mini-harness/sessions/log-api';
 
@@ -78,25 +77,6 @@ export const modelAuditEntries = defineProjection({
   view: (entries) => [...entries.values()],
 });
 
-function auditRequest(
-  log: SessionLogPort,
-  { id, parentId }: Pick<SessionEntry, 'id' | 'parentId'>,
-  snapshot: ModelRequestSnapshot,
-) {
-  const messagesPatch = messagePatch(modelMessages(log, parentId), snapshot.messages);
-  const data: AuditedRequest = { type: 'request-replay', ...(messagesPatch ? { messagesPatch } : {}) };
-  log.append({ type: 'plugin-record', namespace, category: 'execution', key: id, data });
-}
-
-function recordModelDiagnostic(log: SessionLogPort, diagnostic: Omit<ModelDiagnostic, 'type'>) {
-  log.append({
-    type: 'plugin-record',
-    namespace,
-    category: 'execution',
-    data: { type: 'diagnostic', ...diagnostic },
-  });
-}
-
 export function requestSnapshot(log: SessionLogReader, id: string) {
   const entry = auditedRequest(log, log.entry(id));
   if (!entry) throw new Error('Model request not found');
@@ -108,20 +88,19 @@ export function requestSnapshot(log: SessionLogReader, id: string) {
   return snapshot;
 }
 
-const audit = {
-  request: auditRequest,
-  diagnostic: recordModelDiagnostic,
-};
-
-declare module '@mini-harness/cordis' {
-  interface Context {
-    harnessModelAudit: typeof audit;
-  }
-}
-
 export default {
-  provide: ['harnessModelAudit'],
+  inject: ['harnessSessions'],
   apply(ctx) {
-    ctx.provide('harnessModelAudit', audit);
+    ctx.on('runs/model-observed', (id, observation) => {
+      if (observation.type === 'diagnostic') {
+        const data: ModelDiagnostic = { type: 'diagnostic', code: observation.code, message: observation.message };
+        return { type: 'plugin-record', namespace, data };
+      }
+      const { entry, snapshot } = observation;
+      const base = ctx.harnessSessions.inspectLog(id, (log) => modelMessages(log, entry.parentId));
+      const messagesPatch = messagePatch(base, snapshot.messages);
+      const data: AuditedRequest = { type: 'request-replay', ...(messagesPatch ? { messagesPatch } : {}) };
+      return { type: 'plugin-record', namespace, key: entry.id, data };
+    });
   },
 } satisfies Plugin.Object;
