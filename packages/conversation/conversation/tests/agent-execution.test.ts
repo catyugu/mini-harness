@@ -217,18 +217,17 @@ test('a custom tool executor delivers the result and the registered tool never e
     },
     undefined,
     undefined,
-    async (calls, _tools, execution) => {
-      for (const call of calls) {
-        await execution.deliver(
+    async (jobs, signal) => {
+      for (const { call, deliver } of jobs) {
+        await deliver(
           {
             toolCallId: call.id,
             toolName: call.name,
-            origin: 'executor',
             content: [{ type: 'text', text: 'changed externally' }],
             timestamp: Date.now(),
             state: 'finished',
           },
-          execution.signal,
+          signal,
         );
       }
     },

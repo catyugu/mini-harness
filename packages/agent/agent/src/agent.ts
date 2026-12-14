@@ -1,7 +1,7 @@
 import { contributeFrontend } from '@mini-harness/platform/modules';
 import { assistantFailed, validateNativeMessage, type ToolCallPart } from '@mini-harness/llm';
 import type { AgentEvent, AgentPort, AgentRun } from './index.ts';
-import { validateToolExecutionFact } from '@mini-harness/tools';
+import { executeToolCalls } from '@mini-harness/tools/execution';
 import { requestModel } from '@mini-harness/llm/request';
 import { ConfigSchema } from './config.ts';
 import { defineConfig } from '@mini-harness/platform/config';
@@ -62,28 +62,7 @@ class AgentLoop implements AgentPort {
         throw new Error(result.errorMessage || 'Model request failed');
       }
 
-      if (calls.length) {
-        const pending = new Map(calls.map((call) => [call.id, call]));
-        await executeTools(calls, step.tools, {
-          ...execution,
-          signal,
-          async deliver(result, workSignal) {
-            const call = pending.get(result.toolCallId);
-            if (!call || call.name !== result.toolName)
-              throw new Error('Unmatched tool executor result: ' + result.toolCallId);
-            validateToolExecutionFact(result);
-            if (
-              result.origin !== 'executor' &&
-              (result.origin !== 'invocation' || !step.tools.has(call.name))
-            )
-              throw new Error('Invalid tool settlement origin: ' + call.id);
-            pending.delete(call.id);
-            await execution.deliver(result, workSignal);
-          },
-        });
-        signal.throwIfAborted();
-        if (pending.size) throw new Error('Tool executor omitted results: ' + [...pending.keys()].join(', '));
-      }
+      if (calls.length) await executeToolCalls(calls, step.tools, { ...execution, signal }, executeTools);
       signal.throwIfAborted();
       const receivedInput = await input.afterTurn?.();
       if (!receivedInput && !calls.length) return result;

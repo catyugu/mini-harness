@@ -1,20 +1,18 @@
 import type { Context } from '@mini-harness/cordis';
 import {
   toolFailure,
+  validateToolExecutionFact,
   type ResolvedTool,
   type ToolInvocation,
   type ToolUpdate,
   type ToolExecutionFact,
 } from './index.ts';
-import { runBatch } from './batch.ts';
+import { runBatch, type TaskJob } from './batch.ts';
 import { invokeTool, prepareTool, type PreparedTool } from './invocation.ts';
 export { runTool } from './invocation.ts';
 import type { ToolCallPart } from '@mini-harness/llm';
 
-/** Executor settlements identify whether the fixed, selected tool was actually invoked.
- * Synthetic results (including admission failures) never acknowledge tool-owned events.
- */
-export type ToolSettlement = ToolExecutionFact & { readonly origin: 'invocation' | 'executor' };
+type Deliver = (result: ToolExecutionFact, signal: AbortSignal) => Promise<void>;
 
 export interface ToolExecution {
   readonly signal: AbortSignal;
@@ -24,21 +22,32 @@ export interface ToolExecution {
   start?(call: ToolCallPart): { state: 'skipped' | 'denied'; reason: string } | undefined;
   update?(call: ToolCallPart, result: ToolUpdate): void;
   write?(call: ToolCallPart, text: string, channel: string): void;
-  deliver(result: ToolSettlement, signal: AbortSignal): Promise<void>;
+  /** Bind delivery to the selected tool, or to a synthetic result without a tool owner. */
+  bind(tool: ResolvedTool | undefined): Deliver;
 }
 
-/** Invoke only the supplied tool bindings, or explicitly settle a synthetic result. */
-export type ToolExecutor = (
+export interface ToolJob extends TaskJob {
+  readonly call: ToolCallPart;
+  /** Settle without invoking the selected tool. */
+  deliver: Deliver;
+}
+
+/** Schedule bound calls or settle synthetic results; drain started jobs before returning. */
+export type ToolExecutor = (jobs: Iterable<ToolJob>, signal: AbortSignal) => Promise<void>;
+
+export const executeTools: ToolExecutor = (jobs, signal) => runBatch(jobs, { signal, limit: 16 });
+
+/** Own invocation and settlement identity independently of the selected scheduler. */
+export async function executeToolCalls(
   calls: readonly ToolCallPart[],
   tools: ReadonlyMap<string, ResolvedTool>,
   execution: ToolExecution,
-) => Promise<void>;
-
-const parallelLimit = 16;
-
-export const executeTools: ToolExecutor = async (calls, tools, execution) => {
+  executor: ToolExecutor,
+): Promise<void> {
   const { signal } = execution;
-  function* jobs() {
+  const pending = new Set(calls.map(({ id }) => id));
+  const synthetic = execution.bind(undefined);
+  function* jobs(): Iterable<ToolJob> {
     for (const call of calls) {
       const tool = tools.get(call.name);
       let prepared: PreparedTool | string;
@@ -53,39 +62,55 @@ export const executeTools: ToolExecutor = async (calls, tools, execution) => {
       } catch (error) {
         prepared = error instanceof Error ? error.message : String(error);
       }
+      const deliver = typeof prepared === 'string' ? synthetic : execution.bind(prepared.tool);
+      let started = false;
+      const admit = () => {
+        if (started) throw new Error('Tool call already started: ' + call.id);
+        started = true;
+      };
+      const settle = async (result: ToolExecutionFact, workSignal: AbortSignal, sink: Deliver) => {
+        validateToolExecutionFact(result);
+        if (result.toolCallId !== call.id || result.toolName !== call.name)
+          throw new Error('Unmatched tool executor result: ' + result.toolCallId);
+        await sink(result, workSignal);
+        pending.delete(call.id);
+      };
       yield {
+        call,
         parallel,
-        async run(batchSignal: AbortSignal) {
+        async run(batchSignal) {
+          admit();
           const skipped = execution.start?.(call);
-          const result: ToolSettlement = skipped
-            ? { ...toolFailure(call, skipped.reason, skipped.state), origin: 'executor' }
-            : await executeTool(call, prepared, execution, batchSignal);
-          await execution.deliver(result, batchSignal);
+          if (skipped) await settle(toolFailure(call, skipped.reason, skipped.state), batchSignal, synthetic);
+          else await settle(await executeTool(call, prepared, execution, batchSignal), batchSignal, deliver);
+        },
+        async deliver(result, workSignal) {
+          admit();
+          await settle(result, workSignal, synthetic);
         },
       };
     }
   }
-  await runBatch(jobs(), { signal, limit: parallelLimit });
-};
+  await executor(jobs(), signal);
+  signal.throwIfAborted();
+  if (pending.size) throw new Error('Tool executor omitted results: ' + [...pending].join(', '));
+}
 
 async function executeTool(
   call: ToolCallPart,
   prepared: PreparedTool | string,
   execution: ToolExecution,
   signal: AbortSignal,
-): Promise<ToolSettlement> {
+): Promise<ToolExecutionFact> {
   if (signal.aborted)
-    return {
-      ...toolFailure(
-        call,
-        signal.reason instanceof Error ? signal.reason.message : String(signal.reason),
-        'skipped',
-      ),
-      origin: 'executor',
-    };
+    return toolFailure(
+      call,
+      signal.reason instanceof Error ? signal.reason.message : String(signal.reason),
+      'skipped',
+    );
   const start = performance.now();
   if (typeof prepared === 'string')
-    return { ...toolFailure(call, prepared), elapsedMs: performance.now() - start, origin: 'executor' };
+    return { ...toolFailure(call, prepared), elapsedMs: performance.now() - start };
   try {
     const result = await invokeTool(prepared, call.id, {
       signal,
@@ -96,7 +121,6 @@ async function executeTool(
     });
     return {
       ...result,
-      origin: 'invocation',
       toolCallId: call.id,
       toolName: call.name,
       timestamp: Date.now(),
@@ -112,7 +136,6 @@ async function executeTool(
         cancelled ? 'cancelled' : 'error',
       ),
       elapsedMs: performance.now() - start,
-      origin: 'executor',
     };
   }
 }

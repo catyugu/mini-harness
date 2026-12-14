@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Type } from 'typebox';
 import { defineTool } from '../src/index.ts';
-import { executeTools } from '../src/execution.ts';
+import { executeToolCalls, executeTools } from '../src/execution.ts';
 import toolsPlugin from '../src/registry.ts';
 import { Context } from '@mini-harness/cordis';
 import type { ToolDefinition } from '../src/index.ts';
@@ -30,12 +30,17 @@ test('a concurrent cancellation does not hide a genuine tool failure', async () 
     },
   });
   const states: string[] = [];
-  await executeTools([call('one', 'fail'), call('two', 'fail')], await registered(tool), {
-    signal: controller.signal,
-    async deliver(result) {
-      states.push(result.state);
+  await executeToolCalls(
+    [call('one', 'fail'), call('two', 'fail')],
+    await registered(tool),
+    {
+      signal: controller.signal,
+      bind: () => async (result) => {
+        states.push(result.state);
+      },
     },
-  });
+    executeTools,
+  );
   assert.deepEqual(states, ['error', 'skipped']);
 });
 
@@ -55,14 +60,14 @@ test('a fatal pipeline failure stops dispatch and drains active calls', async ()
   const started: string[] = [];
   let drained = 0;
   await assert.rejects(
-    executeTools(calls, tools, {
+    executeToolCalls(calls, tools, {
       signal: new AbortController().signal,
       start(call) {
         started.push(call.id);
         return undefined;
       },
       update() {},
-      async deliver(result, signal) {
+      bind: () => async (result, signal) => {
         if (result.toolCallId === '0') throw new Error('Log write failed');
         await new Promise<void>((resolve) => {
           if (signal.aborted) return resolve();
@@ -70,7 +75,7 @@ test('a fatal pipeline failure stops dispatch and drains active calls', async ()
         });
         drained++;
       },
-    }),
+    }, executeTools),
     /Log write failed/,
   );
   assert.equal(started.length, 16);

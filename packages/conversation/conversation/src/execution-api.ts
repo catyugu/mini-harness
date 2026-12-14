@@ -33,12 +33,10 @@ export interface RunExecutionInput {
     selectEvents?: (options: ModelOptions) => ResolvedModelOptions;
   }): Promise<boolean>;
   assistant(message: NativeAssistantMessage, displays?: readonly RecordPresentation[]): void;
-  /** Commit actual execution before transforming its model-visible output. */
-  toolExecution(
-    fact: ToolExecutionFact,
-    delivery: 'pending' | 'accepted',
+  /** Bind the original settlement to its selected tool before execution. */
+  bindToolExecution(
     tool: ResolvedTool | undefined,
-  ): string;
+  ): (fact: ToolExecutionFact, delivery: 'pending' | 'accepted') => string;
   toolResult(result: {
     executionId: string;
     content: NativeToolMessage['content'];

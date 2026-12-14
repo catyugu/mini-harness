@@ -300,43 +300,42 @@ async function runAgent(
             publishTool({ type: 'progress', call, ...(update.content ? { content: update.content } : {}) });
         },
         write: (call, text, channel) => publishTool({ type: 'output', callId: call.id, text, channel }),
-        async deliver({ origin, ...output }, toolSignal) {
-          // Use the exact turn binding, never a fresh registry lookup or a synthetic result's name.
-          const tool = origin === 'invocation' ? advertisedTools.get(output.toolName) : undefined;
-          if (origin === 'invocation' && !tool)
-            throw new Error('Tool settlement has no selected binding: ' + output.toolName);
-          const hooks = toolTransforms();
-          if (output.state !== 'finished' || !hooks.length) {
-            options.toolExecution(output, 'accepted', tool);
-            return;
-          }
-          const executionId = options.toolExecution(output, 'pending', tool);
-          let content: NativeUserMessage['content'];
-          try {
-            content = await applyTransforms(hooks, output.content, {
-              ...step,
-              signal: toolSignal,
-              tool: output.toolName,
-              callId: output.toolCallId,
-            });
-            if (!isTextImageContent(content)) throw new Error('Invalid tool result content');
-          } catch (error) {
-            const state = toolSignal.aborted ? 'cancelled' : 'error';
-            options.toolResult({
-              executionId,
-              state,
-              content: [
-                {
-                  type: 'text',
-                  text: 'Tool execution completed, but the model-visible result transformation failed.',
-                },
-              ],
-            });
-            if (!toolSignal.aborted)
-              throw new Error('Could not transform the result of ' + output.toolName, { cause: error });
-            return;
-          }
-          options.toolResult({ executionId, content });
+        bind(tool) {
+          const commit = options.bindToolExecution(tool);
+          return async (output, toolSignal) => {
+            const hooks = toolTransforms();
+            if (output.state !== 'finished' || !hooks.length) {
+              commit(output, 'accepted');
+              return;
+            }
+            const executionId = commit(output, 'pending');
+            let content: NativeUserMessage['content'];
+            try {
+              content = await applyTransforms(hooks, output.content, {
+                ...step,
+                signal: toolSignal,
+                tool: output.toolName,
+                callId: output.toolCallId,
+              });
+              if (!isTextImageContent(content)) throw new Error('Invalid tool result content');
+            } catch (error) {
+              const state = toolSignal.aborted ? 'cancelled' : 'error';
+              options.toolResult({
+                executionId,
+                state,
+                content: [
+                  {
+                    type: 'text',
+                    text: 'Tool execution completed, but the model-visible result transformation failed.',
+                  },
+                ],
+              });
+              if (!toolSignal.aborted)
+                throw new Error('Could not transform the result of ' + output.toolName, { cause: error });
+              return;
+            }
+            options.toolResult({ executionId, content });
+          };
         },
       },
     };

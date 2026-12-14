@@ -138,20 +138,23 @@ export async function withExecutionInput(
       assertActive();
       log.append({ ...messageRecord({ message, runId: task.id }), ...(displays ? { displays } : {}) });
     },
-    toolExecution(fact, delivery, tool) {
+    bindToolExecution(tool) {
       assertActive();
-      return recordToolExecution(
-        log,
-        task.id,
-        fact,
-        toolAcknowledgements(
-          ctx,
-          { sessionId: log.sessionId, runId: task.id, leafId: log.leafId },
+      return (fact, delivery) => {
+        assertActive();
+        return recordToolExecution(
+          log,
+          task.id,
           fact,
-          tool,
-        ),
-        delivery,
-      ).id;
+          toolAcknowledgements(
+            ctx,
+            { sessionId: log.sessionId, runId: task.id, leafId: log.leafId },
+            fact,
+            tool,
+          ),
+          delivery,
+        ).id;
+      };
     },
     toolResult({ executionId, content, state }) {
       assertActive();
