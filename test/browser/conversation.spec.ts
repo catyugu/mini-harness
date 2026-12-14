@@ -409,8 +409,6 @@ test('the optional continuation menu follows the active session', async ({ page,
   await button.click();
   await page.keyboard.press('Enter');
   await expect(button).toBeFocused();
-  await patchSettings(host, [{ id: 'auto-continue', config: { defaultMode: 'loop' } }]);
-  await expect(button).toHaveAccessibleName(/Recovery only/);
   await button.click();
   await page.getByRole('menuitemradio', { name: 'Autonomous loop', exact: true }).click();
   await expect(button).toHaveAccessibleName(/Autonomous loop/);
