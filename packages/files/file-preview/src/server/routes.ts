@@ -32,7 +32,7 @@ function setup(ctx: Context) {
 }
 
 const plugin: Plugin.Object = {
-  inject: ['harnessRoutes', 'harnessWorkspaces', 'harnessProfileScopes', 'harnessFileAccess'],
+  inject: ['harnessRoutes', 'harnessWorkspaces'],
   apply: setup,
 };
 

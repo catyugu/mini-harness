@@ -37,7 +37,6 @@ export function Choices({ choose }: { choose(id: string): void }) {
 | Menus            | `Menu`, `MenuSurface`, `MenuItemButton`, `MenuGroup`         | Open state, anchor, entries, search or pane content, selection and close commands |
 | Dialogs          | `Modal`                                                      | Open state, title, body/footer or headless content and close command              |
 | Disclosure       | `DisclosureRow`, `TextShimmer`                               | Open/running state, title, independent header actions and body                    |
-| User content     | `UserMessageBubble`, `UserTextRun`, `ReferenceChip`          | Resolved text/reference labels, glyphs and activation callbacks                   |
 | Rich content     | `MarkdownText`, `CodeBlock`, `DiffBlock`, `ImagePreview`     | Content, localized chrome, link classification and image source/status labels     |
 | Compact metadata | `FileTypeIcon`, `PathLabel`, `StateDot`, `Tag`               | File identity, complete path, resolved state and status text                      |
 | Clipboard        | `useClipboardCopy(text)`                                     | Exact current text; pending/success/error feedback stays with the mounted control |
@@ -72,6 +71,6 @@ The existing tool protocol exposes text and domain-specific records. Shell/PTY t
 
 ## Styles and assets
 
-Every component imports its own CSS Module. Features pass an owned layout class directly when needed and use [Theme](../ui-theme/README.md) semantic tokens. Shared components do not expose global utility class families. The Web Shell owns their page-lifetime styles, including the KaTeX stylesheet; [UI Slots](../ui-slots/README.md) owns contribution selection and lifetime.
+Every component imports its own CSS Module. Features pass an owned layout class directly when needed and use [Theme](../../ui-theme/README.md) semantic tokens. Shared components do not expose global utility class families. The Web Shell owns their page-lifetime styles, including the KaTeX stylesheet; [UI Slots](../ui-slots/README.md) owns contribution selection and lifetime.
 
 Use `PathLabel` for full paths in compact rows: it preserves the filename at the trailing edge and exposes the complete path on hover. `FileTypeIcon` owns file/folder classification and the curated Catppuccin artwork exception. Its [SVG subset](src/browser/file-icons/) is emitted by Vite as relative, hashed assets; the [MIT notice](THIRD_PARTY_NOTICES.md) ships with the package.

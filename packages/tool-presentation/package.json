@@ -10,8 +10,8 @@
     },
     "./host": "./src/host.ts",
     "./client": {
-      "browser": "./src/browser/tool-view.tsx",
-      "default": "./src/browser/tool-view.tsx"
+      "types": "./src/browser/tool-view.tsx",
+      "browser": "./src/browser/tool-view.tsx"
     },
     "./frontend/browser": "./src/browser/records.tsx",
     "./locale/en.json": "./locale/en.json",
