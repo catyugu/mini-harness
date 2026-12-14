@@ -54,10 +54,12 @@ export function activeRunCount(ctx: Pick<Context, 'harnessConversation' | 'harne
 }
 
 /** Historical log fixture: seed an already persisted message without starting an execution. */
-export function historicalMessage(data: { runId: string } & (
-  | { message: NativeAssistantMessage; presentation?: never; origin?: never }
-  | { message: NativeUserMessage; presentation: PreparedMessage; origin: MessageOrigin }
-)): PluginRecord {
+export function historicalMessage(
+  data: { runId: string } & (
+    | { message: NativeAssistantMessage; presentation?: never; origin?: never }
+    | { message: NativeUserMessage; presentation: PreparedMessage; origin: MessageOrigin }
+  ),
+): PluginRecord {
   return {
     type: 'plugin-record',
     namespace: 'conversation/message',

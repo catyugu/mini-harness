@@ -1,6 +1,7 @@
 import { modelMessages } from '@mini-harness/conversation/model-context';
 import { sessionEvent } from '@mini-harness/conversation';
-import { historicalMessage,
+import {
+  historicalMessage,
   toolRecords,
   conversationHistory,
   sendRun,

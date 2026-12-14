@@ -3,11 +3,7 @@ import assert from 'node:assert/strict';
 import { fixture, waitUntil } from '../support/api-fixture.ts';
 import { expectPresent } from '../support/required.ts';
 import { historicalMessage, sendRun, toolRecords } from '../support/runs.ts';
-import {
-  deliveredMessage,
-  isUserRecord,
-  transcriptMessage,
-} from '@mini-harness/conversation';
+import { deliveredMessage, isUserRecord, transcriptMessage } from '@mini-harness/conversation';
 
 const tool = 'ask_user_question';
 const questions = [
