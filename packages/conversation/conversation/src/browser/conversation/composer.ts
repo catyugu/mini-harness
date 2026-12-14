@@ -66,9 +66,11 @@ export function createComposer(
     }
     setSuggestions((previous) => {
       if (!entries.length && !emptyText) return emptySuggestions;
+      const active = [...previous.groups.values()].flat()[previous.selected]?.label;
+      const index = [...groups.values()].flat().findIndex((entry) => entry.label === active);
       return {
         groups,
-        selected: entries.length ? Math.min(Math.max(previous.selected, 0), entries.length - 1) : -1,
+        selected: index >= 0 ? index : Math.min(Math.max(previous.selected, 0), entries.length - 1),
         emptyText,
       };
     });
@@ -137,17 +139,16 @@ export function createComposer(
 
   function refresh(force = false) {
     const match = currentToken();
-    if (
-      !force &&
+    const same =
       token &&
       match &&
       token.start === match.start &&
       token.end === match.end &&
       token.query === match.query &&
-      token.kind === match.kind
-    )
-      return;
-    hide();
+      token.kind === match.kind;
+    if (same && !force) return;
+    if (same && match.kind === '/') completion?.abort();
+    else hide();
     if (!match) return;
     const provider = model.completer(match.kind);
     if (!provider) return;
