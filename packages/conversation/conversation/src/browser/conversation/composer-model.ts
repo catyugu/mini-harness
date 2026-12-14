@@ -171,6 +171,8 @@ export function createComposerModel(ctx: Context): ComposerModel {
           run(complete) {
             if (signal.aborted) return;
             if (command.run && !complete) {
+              const data = selected.getSnapshot()?.data;
+              if (data?.summary.task && data.summary.task.id !== data.run?.id) return;
               replace('');
               void execute(command.run);
             } else {
@@ -182,6 +184,9 @@ export function createComposerModel(ctx: Context): ComposerModel {
   }
 
   async function send() {
+    const data = selected.getSnapshot()?.data;
+    const task = data?.summary.task;
+    if (task && task.id !== data?.run?.id) return;
     const owner = entry();
     const current = owner.edit ?? owner.input;
     const command = exactCommand();

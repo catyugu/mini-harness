@@ -210,7 +210,7 @@ export function Composer({
   useSelection((value) => value);
   const run = useSession((value) => value);
   const task = run?.data?.summary.task;
-  const showStop = Boolean(task) && !draft.hasInput;
+  const showStop = Boolean(task && (task.id !== run?.data?.run?.id || !draft.hasInput));
   const disabled =
     !draft.hasInput ||
     draft.loading ||
@@ -255,7 +255,7 @@ export function Composer({
       onKeyDownCapture={(event) => controller.current?.keydown(event, suggestionState)}
       onSubmit={(event) => {
         event.preventDefault();
-        if (!signal.aborted) void send();
+        if (!signal.aborted && !showStop && !disabled) void send();
       }}
       onDragOver={(event) => {
         event.preventDefault();
