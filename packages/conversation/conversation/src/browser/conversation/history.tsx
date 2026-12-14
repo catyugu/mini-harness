@@ -2,7 +2,7 @@ import css from '../style.module.css';
 import { Fragment, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Context } from '@mini-harness/cordis';
 import type { ViewMessage } from '../../shared/message.ts';
-import { isRunning, type LiveRecord, type RunTermination, type InputMessage } from '../../shared/stream.ts';
+import { type LiveRecord, type RunTermination, type InputMessage } from '../../shared/stream.ts';
 import { bindMarkdownNavigation, workspaceLinkPath } from '@mini-harness/workspaces/navigation';
 import type { PreviewResource } from '@mini-harness/file-preview';
 import {
@@ -25,7 +25,7 @@ import { FileAttachment } from './attachment-view.tsx';
 import { references } from './file-references.ts';
 import { notificationLabel } from './notification.ts';
 import { terminalResult } from '../session-data/receipts.ts';
-import { createTimeline, finalAnswerText, type TurnPart } from './timeline.ts';
+import { createTimeline, type TurnPart } from './timeline.ts';
 
 interface Visit {
   workspaceId: string | undefined;
@@ -524,10 +524,7 @@ export function registerHistory(ctx: Context) {
               );
             return <LiveMarkdown key="partial" useSession={useSession} labels={labels} />;
           };
-          const activeBoundary = isRunning(run)
-            ? rows.reduce((last, row, index) => (row.type === 'message' ? index : last), -1)
-            : -1;
-          return rows.map((row, index) => {
+          return rows.map((row) => {
             let key = row.type + ':' + row.id;
             if (row.type === 'input') key = 'user:' + row.id;
             else if (row.type === 'message' && row.messageId) key = 'user:' + row.messageId;
@@ -555,7 +552,7 @@ export function registerHistory(ctx: Context) {
               case 'message':
                 return <Fragment key={key}>{userMessage(row, visit)}</Fragment>;
               case 'turn': {
-                const { execution, reply, messages } = row;
+                const { execution, reply, footer } = row;
                 return (
                   <div
                     key={key}
@@ -577,16 +574,12 @@ export function registerHistory(ctx: Context) {
                       </DisclosureRow>
                     )}
                     {reply.map(part)}
-                    {messages && !(isRunning(run) && row.runId === run?.id && index > activeBoundary) && (
+                    {footer && (
                       <Footer
                         renderSlot={renderSlot}
                         t={t}
                         visit={visit}
-                        target={{
-                          type: 'assistant-turn',
-                          messages,
-                          rawText: finalAnswerText(messages),
-                        }}
+                        target={footer}
                       />
                     )}
                   </div>
