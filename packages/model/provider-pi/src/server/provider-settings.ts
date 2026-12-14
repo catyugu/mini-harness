@@ -36,7 +36,8 @@ export function record(value: unknown): RecordValue | undefined {
 }
 
 export function providerId(value: unknown) {
-  if (typeof value !== 'string' || !/^[a-z][a-z0-9-]{0,63}$/.test(value)) throw invalid('Invalid provider ID');
+  if (typeof value !== 'string' || !/^[a-z][a-z0-9-]{0,63}$/.test(value))
+    throw invalid('Invalid provider ID');
   return value;
 }
 
