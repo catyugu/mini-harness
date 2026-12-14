@@ -30,7 +30,7 @@ import {
 import { ActiveRun, SessionReplay } from './events.ts';
 import { toolCall } from './tool-journal.ts';
 import { createTimelineProjection } from './history.ts';
-import { projectTool, type ToolContentProjection } from './tool-projection.ts';
+import { presentTool } from './execution-events.ts';
 import { recordRun, runAnswer, runProjection, runNamespace, runMessages } from './run-records.ts';
 import { withExecutionInput } from './execution-input.ts';
 import { retryPolicy } from './retry-policy.ts';
@@ -54,7 +54,9 @@ function pendingWork(log: SessionLogReader) {
 }
 
 class Conversation implements ConversationPort {
-  private timeline = createTimelineProjection((id) => this.toolContent(id));
+  private timeline = createTimelineProjection((source, activity) =>
+    presentTool(this.ctx, this.registry.runScope(source.sessionId), source, activity),
+  );
   private readonly replays = new Map<string, SessionReplay>();
   private readonly activeRuns = new Map<string, ActiveRun>();
   private readonly waking = new Set<string>();
@@ -330,7 +332,9 @@ class Conversation implements ConversationPort {
   }
 
   projectionChanged() {
-    this.timeline = createTimelineProjection((id) => this.toolContent(id));
+    this.timeline = createTimelineProjection((source, activity) =>
+    presentTool(this.ctx, this.registry.runScope(source.sessionId), source, activity),
+  );
     for (const [id, replay] of [...this.replays]) {
       if (!replay.watched || !this.registry.get(id) || this.registry.logError(id)) continue;
       this.publishSnapshot(id);
@@ -713,16 +717,6 @@ class Conversation implements ConversationPort {
       text: 'Continue.',
       ...options,
     });
-  }
-
-  private toolContent(sessionId: string): ToolContentProjection {
-    let target: Context | undefined;
-    return (tool, content) =>
-      projectTool((target ??= scopeTarget(this.ctx, this.registry.runScope(sessionId))), {
-        sessionId,
-        tool,
-        content,
-      });
   }
 
   history(id: string, leafId?: string | null) {

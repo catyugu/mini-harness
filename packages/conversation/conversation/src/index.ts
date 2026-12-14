@@ -12,8 +12,7 @@ export type {
   StepContext,
   InputContext,
   RequestPreparation,
-  ToolProjection,
-  ToolActivity,
+  ToolPresentationActivity,
 } from './execution-events.ts';
 import type { SessionCreation, SessionInitialization } from '@mini-harness/sessions';
 import type { ModelOptions } from '@mini-harness/llm';

@@ -242,7 +242,7 @@ export const apply = (ctx) => {
     });
     ctx.on("runs/tool-result", (content, { tool }) => tool === 'check'
       ? [{ type: 'text', text: content[0].text + ' transformed' }] : undefined);
-    ctx.on("conversation/tool-projection", ({ content, tool }) =>
+    ctx.on("tool-presentation/content", ({ content, tool }) =>
       tool === 'check' && content[0]?.text === 'Value transformed'
         ? [{ type: 'text', text: 'Display value' }] : undefined);
   };
@@ -382,7 +382,7 @@ test('foreground tool records preserve replay and detail boundaries when present
     assert.match(JSON.stringify(active.records[0]), /Progress/);
     await app.runtime.configuration.update([{ id: 'tool-presentation', disabled: true }]);
     t.after(
-      ctx.on('conversation/tool-projection', ({ content }) => {
+      ctx.on('tool-presentation/content', ({ content }) => {
         Reflect.set(content, 'length', 0);
         throw new Error('Broken presentation hook');
       }),
@@ -391,7 +391,9 @@ test('foreground tool records preserve replay and detail boundaries when present
     assert.equal(await work, 'Done');
     const { status, body: saved } = await request('/sessions/' + id + '/history');
     assert.equal(status, 200);
-    const [result] = toolRecords(saved.timeline);
+    assert.deepEqual(toolRecords(saved.timeline), []);
+    await app.runtime.configuration.update([{ id: 'tool-presentation', disabled: false }]);
+    const [result] = toolRecords(ctx.harnessConversation.history(id).timeline);
     assert.ok(result);
     assert.equal(result.id, active.records[0]?.id);
     assert.deepEqual(result.content.arguments, { query: 'example' });
@@ -399,7 +401,7 @@ test('foreground tool records preserve replay and detail boundaries when present
     assert.deepEqual(result.content.content, [{ type: 'text', text: 'Result' }]);
     assert.deepEqual(
       events.flatMap((event) => (event.type === 'branch' ? toolRecords(event.entries) : [])),
-      [result],
+      [],
     );
     assert.deepEqual(saved.records, []);
     assert.doesNotMatch(JSON.stringify(events), /Progress after unload/);

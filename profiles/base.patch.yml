@@ -42,7 +42,7 @@
     - id: model-audit
       name: '@catyugu/mini-harness/model-audit'
     - id: tool-presentation
-      name: '@catyugu/mini-harness/conversation/tool-presentation'
+      name: '@catyugu/mini-harness/tool-presentation/host'
     - id: agent-reasoning
       name: '@catyugu/mini-harness/agent-reasoning'
     - id: default-conversation-title

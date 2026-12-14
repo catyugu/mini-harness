@@ -1,0 +1,8 @@
+{
+  "meta": {
+    "@catyugu/mini-harness/tool-presentation/host": {
+      "title": "Tool call presentation",
+      "description": "Project tool activity and output into conversation records."
+    }
+  }
+}

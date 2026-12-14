@@ -530,7 +530,8 @@ test('a third-party plugin uses tools, models and subprocesses from a Profile wi
             tools,
             execution: {
               async deliver(result) {
-                messages.push(result);
+                const { toolCallId, toolName, content, state, timestamp } = result;
+                messages.push({ role: 'toolResult', toolCallId, toolName, content, state, timestamp });
               },
             },
           };

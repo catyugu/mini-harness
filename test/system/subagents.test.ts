@@ -6,7 +6,7 @@ import test from 'node:test';
 import { isViewMessage } from '@mini-harness/conversation/message';
 import { messageRecord } from '@mini-harness/conversation/transcript';
 import { modelMessages } from '@mini-harness/conversation/model-context';
-import type { ToolDisplay } from '@mini-harness/conversation/tool-record';
+import type { ToolDisplay } from '@mini-harness/tool-presentation';
 import { runTool } from '@mini-harness/tools/execution';
 import type { Context } from '@mini-harness/cordis';
 import { fixture, waitUntil } from '../support/api-fixture.ts';

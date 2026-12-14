@@ -1236,6 +1236,18 @@ importers:
       '@mini-harness/input':
         specifier: workspace:*
         version: link:../conversation/input
+      '@mini-harness/llm':
+        specifier: workspace:*
+        version: link:../model/llm
+      '@mini-harness/platform':
+        specifier: workspace:*
+        version: link:../platform
+      '@mini-harness/scopes':
+        specifier: workspace:*
+        version: link:../plugins/scopes
+      '@mini-harness/sessions':
+        specifier: workspace:*
+        version: link:../session/sessions
       '@mini-harness/ui-primitives':
         specifier: workspace:*
         version: link:../client/ui-primitives

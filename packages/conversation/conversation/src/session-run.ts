@@ -1,9 +1,9 @@
 import { modelMessages, transcriptSelection } from './model-context.ts';
 import { FiberState, type Context, type Plugin } from '@mini-harness/cordis';
-import { scopeTarget } from '@mini-harness/scopes';
+import { scopeOf, scopeTarget } from '@mini-harness/scopes';
 import type { ModelOptions, ResolvedModelOptions } from '@mini-harness/llm';
 import type { AgentTurn } from '@mini-harness/agent';
-import type { InputContext, StepContext, RequestPreparation, ToolActivity } from './execution-events.ts';
+import { presentTool, type InputContext, type StepContext, type RequestPreparation, type ToolPresentationActivity } from './execution-events.ts';
 import { DomainError } from '@mini-harness/platform/errors';
 import type { Sessions } from '@mini-harness/sessions';
 import {
@@ -179,17 +179,9 @@ async function runAgent(
     );
     const thinking = resolveThinking(capabilities, request.thinkingLevel);
     if (typeof thinking === 'string') throw new DomainError('invalid_input', thinking);
-    const observers = ctx.events.listeners('runs/tool-activity', target);
     const source = Object.freeze({ sessionId: id, runId });
-    const publishTool = (activity: ToolActivity) => {
-      for (const { context, callback } of observers) {
-        try {
-          callback.call(target, source, structuredClone(activity), publisher);
-        } catch (error) {
-          context.logger.warn('Tool presentation failed: %s', String(error));
-        }
-      }
-    };
+    const publishTool = (activity: Extract<ToolPresentationActivity, { type: 'live' }>['activity']) =>
+      presentTool(ctx, scopeOf(ctx), source, { type: 'live', activity, records: publisher });
     return {
       binding,
       request,

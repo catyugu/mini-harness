@@ -1,7 +1,9 @@
 import type { Context } from '@mini-harness/cordis';
+import { rankScoped, scopeOf, scopeTarget, type ScopeKey } from '@mini-harness/scopes';
+import type { ToolExecutionFact } from '@mini-harness/tools';
 import type { AgentEvent } from '@mini-harness/agent';
 import type { ModelFailure } from '@mini-harness/llm/request';
-import type { RecordPresentation, RecordPublisher } from '@mini-harness/sessions/display-record';
+import type { RecordPresentation, RecordPublisher, SessionDisplayRecord } from '@mini-harness/sessions/display-record';
 import type { ModelChoice } from '@mini-harness/llm';
 import type { InputSource, PreparedMessage } from '@mini-harness/input';
 import type {
@@ -62,29 +64,50 @@ interface ToolResultContext extends StepContext {
 
 type ToolResultTransform = Transform<NativeToolMessage['content'], ToolResultContext>;
 
-export interface ToolProjection {
-  sessionId: string;
-  tool: string;
-  content: NativeToolMessage['content'];
-}
-
-export type ToolActivity =
+type ToolActivity =
   | { type: 'progress'; call: ToolCallPart; content?: NativeToolMessage['content'] }
   | { type: 'output'; callId: string; text: string; channel: string };
+
+export type ToolPresentationActivity =
+  | { type: 'live'; activity: ToolActivity; records: RecordPublisher }
+  | { type: 'history'; fact: ToolExecutionFact; message: NativeToolMessage; arguments: unknown };
+
+type ToolPresentationSource = Readonly<{ sessionId: string; runId: string }>;
+
+/** One visible presentation provider per scope, for both live activity and replay. */
+export function presentTool(
+  ctx: Context,
+  scope: ScopeKey | undefined,
+  source: ToolPresentationSource,
+  activity: ToolPresentationActivity,
+) {
+  const target = scopeTarget(ctx, scope);
+  const selected = rankScoped(scope, ctx.events.listeners('conversation/tool-display', target).map(listener => {
+    const key = scopeOf(listener.context);
+    return { ...listener, priority: 0, ...(key ? { scope: key } : {}) };
+  }))[0];
+  if (!selected) return;
+  try {
+    const input = activity.type === 'live'
+      ? { ...activity, activity: structuredClone(activity.activity) }
+      : structuredClone(activity);
+    return selected.callback.call(target, source, input);
+  } catch (error) {
+    selected.context.logger.warn('Tool presentation failed: %s', String(error));
+  }
+}
 
 declare module '@mini-harness/cordis' {
   interface Events {
     /** Synchronous observer; presentations belong to the committed assistant message. */
     'runs/agent-event'(event: AgentEvent, sink: RecordPublisher): readonly RecordPresentation[] | void;
     'runs/tool-result': ToolResultTransform;
-    /** Observe foreground progress for the current model turn. */
-    'runs/tool-activity'(
+    /** Pure history projection or live record publication, selected by conversation scope. */
+    'conversation/tool-display'(
       this: Context,
-      source: Readonly<{ sessionId: string; runId: string }>,
-      activity: ToolActivity,
-      records: RecordPublisher,
-    ): void;
-    'conversation/tool-projection'(projection: ToolProjection): NativeToolMessage['content'] | undefined;
+      source: ToolPresentationSource,
+      activity: ToolPresentationActivity,
+    ): SessionDisplayRecord | undefined | void;
     'runs/prepare-input': InputPreparation;
     /** Repeatable message projection, including ephemeral message contributions. */
     'runs/project-messages': MessageProjection;

@@ -1,5 +1,5 @@
 import { CodeBlock, Tag } from '@mini-harness/ui-primitives';
-import { ToolCard, ToolOutput, toolView, type ToolView } from '@mini-harness/tool-presentation';
+import { ToolCard, ToolOutput, toolView, type ToolView } from '@mini-harness/tool-presentation/client';
 import type { SlotComponentPropsOf, PropsLocale, TranslateNS } from '@mini-harness/ui-slots';
 import { en, zh } from './locale.ts';
 import type { Context } from '@mini-harness/cordis';

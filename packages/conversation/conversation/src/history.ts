@@ -7,7 +7,10 @@ import type { HistoryEntry } from './shared/message.ts';
 import { transcriptMessage } from './transcript.ts';
 import { eventDelivery } from './session-events.ts';
 import { defineProjection, displayRecords } from '@mini-harness/sessions/projection';
-import { projectToolResult, type ToolContentProjection } from './tool-projection.ts';
+import type { ToolPresentationActivity } from './execution-events.ts';
+import type { SessionDisplayRecord } from '@mini-harness/sessions/display-record';
+
+type ProjectTool = (source: { sessionId: string; runId: string }, activity: Extract<ToolPresentationActivity, { type: 'history' }>) => SessionDisplayRecord | undefined | void;
 import type { SessionEntry, SessionLogReader } from '@mini-harness/sessions/log-api';
 import type { RunHistoryEntry } from './shared/stream.ts';
 
@@ -17,7 +20,7 @@ interface TimelineState {
   rows: { seq: number; entries: HistoryEntry[] }[];
 }
 
-export function createTimelineProjection(content?: (sessionId: string) => ToolContentProjection) {
+export function createTimelineProjection(projectTool?: ProjectTool) {
   const read = defineProjection<
     TimelineState,
     { state: TimelineState; ancestry: ReadonlySet<string | null> }
@@ -25,7 +28,7 @@ export function createTimelineProjection(content?: (sessionId: string) => ToolCo
     source: 'branch',
     initial: () => ({ rows: [] }),
     apply(state, entry, log) {
-      const entries = projectEntry(log, entry, content?.(log.sessionId));
+      const entries = projectEntry(log, entry, projectTool);
       freezeJson(entries);
       state.rows.push({ seq: entry.seq, entries });
     },
@@ -66,7 +69,7 @@ export function createTimelineProjection(content?: (sessionId: string) => ToolCo
 function projectEntry(
   log: SessionLogReader,
   entry: SessionEntry,
-  projectContent: ToolContentProjection | undefined,
+  projectTool: ProjectTool | undefined,
 ) {
   const data = transcriptMessage(entry);
   const tool = deliveredToolResult(log, entry);
@@ -80,17 +83,15 @@ function projectEntry(
   if (stored) {
     const { message, runId } = stored;
     if (message.role !== 'toolResult') entries.push(displayMessage(entry, message, runId));
-    else if (tool)
-      entries.push({
-        ...projectToolResult(
-          runId,
-          message,
-          tool.fact,
-          toolCall(log, runId, message.toolCallId, entry.id)?.arguments,
-          projectContent,
-        ),
-        runId,
+    else if (tool) {
+      const record = projectTool?.({ sessionId: log.sessionId, runId }, {
+        type: 'history',
+        message,
+        fact: tool.fact,
+        arguments: toolCall(log, runId, message.toolCallId, entry.id)?.arguments,
       });
+      if (record) entries.push({ ...record, runId });
+    }
   }
   return entries;
 }

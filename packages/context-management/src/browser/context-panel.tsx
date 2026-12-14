@@ -13,7 +13,7 @@ import type { Context } from '@mini-harness/cordis';
 import type { ComposerCommand } from '@mini-harness/conversation/client';
 import type { TranslateNS } from '@mini-harness/ui-slots';
 import { DisclosureRow, MarkdownText, Button } from '@mini-harness/ui-primitives';
-import { ToolCard, toolView } from '@mini-harness/tool-presentation';
+import { ToolCard, toolView } from '@mini-harness/tool-presentation/client';
 import { createResourceProvider } from '@mini-harness/ui-runtime';
 import { createNotifier } from '@mini-harness/ui-runtime';
 import { contextRemote } from '../index.ts';

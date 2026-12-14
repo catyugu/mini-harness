@@ -7,7 +7,7 @@ The Web interface is a separate Cordis graph. Server services publish a bootstra
 | Visual tokens and scheme                                                          | [UI Theme](../../packages/ui-theme/README.md)                      |
 | Shared controls and icons                                                         | [UI Primitives](../../packages/client/ui-primitives/README.md)     |
 | Markdown and math rendering                                                       | [UI Primitives](../../packages/client/ui-primitives/README.md)     |
-| Tool-record dispatch and shared tool cards                                        | [UI Tool](../../packages/tool-presentation/README.md)              |
+| Tool-record dispatch and shared tool cards                                        | [Tool Presentation](../../packages/tool-presentation/README.md)              |
 | Outlet registry and renderer selection                                            | [UI Slots](../../packages/client/ui-slots/README.md)               |
 | Responsive frame, pages, dialogs and workspace tabs                               | [UI Layout](../../packages/client/ui-layout/README.md)             |
 | Conversation selection, independent Session Models, drafts and composer contracts | [Conversation](../../packages/conversation/conversation/README.md) |
@@ -17,7 +17,7 @@ The Web Profile composes shared browser services separately from default views. 
 
 See the [UI design rules](../code-style/ui-design.md) for visual ownership and component reuse.
 
-UI Tool owns the tool-record contribution and its keyed child views under the existing `tool-presentation` Entry. Specialized tool features import its ordinary `ToolCard` and `ToolOutput` components directly. UI Tool references Conversation's public history types without loading its runtime implementation; timeline placement stays with Conversation, and tool-card styles stay with UI Tool.
+Tool Presentation owns the tool-record contribution and its keyed child views under the existing `tool-presentation` Entry. Specialized tool features import its ordinary `ToolCard` and `ToolOutput` components directly. Tool Presentation's Browser entry references Conversation's public history types without loading its runtime implementation; timeline placement stays with Conversation, and tool-card styles stay with Tool Presentation.
 
 ## Ownership in the browser
 

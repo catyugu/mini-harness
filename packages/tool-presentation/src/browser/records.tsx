@@ -1,7 +1,7 @@
 import type { Context } from '@mini-harness/cordis';
-import { ToolCard } from '../index.ts';
+import { ToolCard } from './tool-view.tsx';
 import type { SlotComponentPropsOf, PropsLocale } from '@mini-harness/ui-slots';
-import { toolRecordOwner } from '@mini-harness/conversation/tool-record';
+import { toolRecordOwner } from '../index.ts';
 
 export default {
   inject: ['miniSlots', 'locale'],
