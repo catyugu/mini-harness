@@ -101,7 +101,7 @@ async function fixture(
   ctx.provide('harnessModelPreference', { recent: () => model });
   ctx.provide('harnessToolExecutor', executor);
   ctx.provide('harnessPrompt', { build: async () => 'Fixture', register: () => () => {} });
-  if (retryModel) ctx.on('runs/model-retry', retryModel);
+  if (retryModel) ctx.on('models/retry', retryModel);
   const record = await sessions.create();
   type Run = Parameters<RunExecution['execute']>;
   const agent = {

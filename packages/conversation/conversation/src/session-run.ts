@@ -1,13 +1,18 @@
 import { modelMessages, transcriptSelection } from './model-context.ts';
 import { FiberState, type Context, type Plugin } from '@mini-harness/cordis';
 import { scopeOf, scopeTarget } from '@mini-harness/scopes';
-import type { ModelOptions, ResolvedModelOptions } from '@mini-harness/llm';
-import type { AgentTurn } from '@mini-harness/agent';
+import type {
+  ModelOptions,
+  ResolvedModelOptions,
+  ModelBinding,
+  ModelCatalogPort,
+  ModelRequestSnapshot,
+} from '@mini-harness/llm';
+import type { AgentEvent, AgentTurn } from '@mini-harness/agent';
 import {
   presentTool,
   type InputContext,
   type StepContext,
-  type RequestPreparation,
   type ToolPresentationActivity,
 } from './execution-events.ts';
 import { DomainError } from '@mini-harness/platform/errors';
@@ -18,12 +23,34 @@ import {
   type NativeMessage,
   type NativeUserMessage,
 } from '@mini-harness/llm';
-import type { RecordPresentation } from '@mini-harness/sessions/display-record';
+import type { RecordPresentation, RecordPublisher } from '@mini-harness/sessions/display-record';
 import { observeModel, recordModelRequests } from './model-requests.ts';
-import { retryPolicy } from './retry-policy.ts';
-import { applyTransforms, recoverRequest } from './transforms.ts';
+import { modelRetryPolicy, type ModelFailure, type ModelRequestLifecycle } from '@mini-harness/llm/request';
+import { applyTransforms, recoverRequest, type Transform } from './transforms.ts';
 import type { PreparedInput, RunExecutionInput } from './execution-api.ts';
 import { prepareModelMessages, resolveThinking, imageInputError } from '@mini-harness/llm';
+
+/** Extensions of the default request preparation strategy, not of RunExecution. */
+export interface RequestPreparation extends StepContext {
+  readonly binding: ModelBinding;
+  readonly models: Pick<ModelCatalogPort, 'resolve'>;
+  readonly records: RecordPublisher;
+  readonly retry: (failure: ModelFailure) => Promise<number | undefined>;
+  readonly recordAuxiliaryRequest: ModelRequestLifecycle;
+  projectMessages(messages: NativeMessage[], signal: AbortSignal): Promise<NativeMessage[]>;
+}
+
+interface RequestRecovery extends RequestPreparation {
+  readonly failure: ModelFailure;
+}
+
+declare module '@mini-harness/cordis' {
+  interface Events {
+    'runs/agent-event'(event: AgentEvent, sink: RecordPublisher): readonly RecordPresentation[] | void;
+    'runs/prepare-request': Transform<ModelRequestSnapshot, RequestPreparation>;
+    'runs/recover-request': Transform<ModelRequestSnapshot, RequestRecovery>;
+  }
+}
 
 function attachmentLocation(directory: string) {
   return (
@@ -132,6 +159,7 @@ async function runAgent(
     });
   if (!(await advance())) return;
   const publisher = ctx.harnessTaskRecords;
+  const retry = modelRetryPolicy(ctx);
   const target = scopeTarget(ctx);
   const toolTransforms = () => ctx.events.listeners('runs/tool-result', target);
   const prepareTurn = async (turn: number): Promise<AgentTurn> => {
@@ -167,9 +195,11 @@ async function runAgent(
     const schemas = metadata.map(({ name, description, parameters }) => ({ name, description, parameters }));
     const preparation: RequestPreparation = {
       ...step,
-      context: ctx,
-      taskId: runId,
       binding,
+      models: { resolve: (choice) => models.resolve(choice) },
+      records: publisher,
+      retry,
+      recordAuxiliaryRequest: recordModelRequests(ctx, log, { purpose: 'summary', taskId: runId }),
       projectMessages,
     };
     const request = await applyTransforms(
@@ -254,7 +284,7 @@ async function runAgent(
   };
   await agent.run({
     signal,
-    retry: retryPolicy(ctx, id),
+    retry,
     onEvent: (event) => {
       const displays: RecordPresentation[] = [];
       for (const { callback } of ctx.events.listeners('runs/agent-event', target)) {

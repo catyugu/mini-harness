@@ -33,7 +33,6 @@ import { createTimelineProjection } from './history.ts';
 import { presentTool } from './execution-events.ts';
 import { recordRun, runAnswer, runProjection, runNamespace, runMessages } from './run-records.ts';
 import { withExecutionInput } from './execution-input.ts';
-import { retryPolicy } from './retry-policy.ts';
 import { entryIdPattern } from '@mini-harness/sessions/log-api';
 import type { BranchSelectionInput, ConversationPort, RevisionInput, RunSubmission } from './index.ts';
 
@@ -65,10 +64,6 @@ class Conversation implements ConversationPort {
     private readonly ctx: Context,
     private readonly registry: Sessions,
   ) {}
-
-  retryPolicy(scope: Context, sessionId: string) {
-    return retryPolicy(scope, sessionId, this.ctx.fiber.signal);
-  }
 
   private changed(id: string) {
     void this.ctx

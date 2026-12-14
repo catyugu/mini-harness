@@ -1,7 +1,9 @@
 import { contributeFrontend } from '@mini-harness/platform/modules';
 import { modelMessages, storedMessage } from '@mini-harness/conversation/model-context';
-import type { ConversationPort, RequestPreparation } from '@mini-harness/conversation';
-import { latestRequestSettings } from '@mini-harness/conversation/model-requests';
+import type { ConversationPort } from '@mini-harness/conversation';
+import type { RequestPreparation } from '@mini-harness/conversation/run-execution';
+import { latestRequestSettings, recordModelRequests } from '@mini-harness/conversation/model-requests';
+import { modelRetryPolicy } from '@mini-harness/llm/request';
 import type { Context, Plugin } from '@mini-harness/cordis';
 import type { ModelRequestSnapshot } from '@mini-harness/llm';
 import { prepareModelMessages } from '@mini-harness/llm';
@@ -28,21 +30,18 @@ function setup(ctx: Context) {
     reason: 'normal' | 'context-overflow' | 'image-limit',
   ) => {
     const log = sessions.log(step.sessionId);
-    const models = step.context.get('harnessModels');
-    if (!models) throw new DomainError('unavailable', 'Context management requires the model runtime');
     const { signal: _, ...prepared } = await new ContextManagement(
-      models,
+      step.models,
       step.binding,
-      execution.retryPolicy(step.context, step.sessionId),
-      step.context,
+      step.retry,
+      step.recordAuxiliaryRequest,
     ).prepare(
       log,
       { ...request, signal: step.signal },
       step.projectMessages,
       configuration(settings(step.sessionId), defaults()).settings,
-      step.taskId,
       reason,
-      step.context.harnessTaskRecords,
+      step.records,
     );
     return prepared;
   };
@@ -66,7 +65,12 @@ function setup(ctx: Context) {
         const binding = models.resolve(settingsForRequest.model);
         if (!binding) throw new DomainError('invalid_input', 'Selected model is no longer available');
         const { model, capabilities } = binding;
-        const manager = new ContextManagement(models, binding, execution.retryPolicy(scoped, id), scoped);
+        const manager = new ContextManagement(
+          models,
+          binding,
+          modelRetryPolicy(scoped),
+          recordModelRequests(scoped, log, { purpose: 'summary', taskId }),
+        );
         const projectMessages = async (messages: ModelRequestSnapshot['messages']) =>
           prepareModelMessages(capabilities, messages);
         const request = await manager.prune(
@@ -84,7 +88,6 @@ function setup(ctx: Context) {
           request,
           projectMessages,
           configuration(settings(id), defaults()).settings,
-          taskId,
           recordId,
         );
       }),

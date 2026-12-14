@@ -11,12 +11,10 @@ export type {
 export type {
   StepContext,
   InputContext,
-  RequestPreparation,
   ToolPresentationActivity,
 } from './execution-events.ts';
 import type { SessionCreation, SessionInitialization } from '@mini-harness/sessions';
 import type { ModelOptions } from '@mini-harness/llm';
-import type { ModelFailure } from '@mini-harness/llm/request';
 import type { Attachment, MessageOrigin } from '@mini-harness/input';
 import type { Context } from '@mini-harness/cordis';
 import type { TaskContext, TaskHandle, TaskOptions } from '@mini-harness/tasks';
@@ -63,8 +61,6 @@ export interface Branches {
 }
 
 export interface ConversationPort {
-  /** Bind model retries to the execution scope and its lifetime. */
-  retryPolicy(scope: Context, sessionId: string): (failure: ModelFailure) => Promise<number | undefined>;
   /** Live Task handle, available after the admitted Run launches. */
   currentRun(id: string): TaskHandle<void> | undefined;
   /** Live Run or latest settlement on the selected branch. */

@@ -233,7 +233,7 @@ export const apply = (ctx) => {
     ctx.on("runs/project-messages", (messages, { turn }) => turn === 1 ? [
       ...messages, { role: 'user', content: [{ type: 'text', text: 'Temporary context' }], timestamp: Date.now() }
     ] : undefined);
-    ctx.on("runs/model-retry", ({ error, attempt }) => error === 'transient transport failure' && attempt === 1 ? 0 : undefined);
+    ctx.on("models/retry", ({ error, attempt }) => error === 'transient transport failure' && attempt === 1 ? 0 : undefined);
     ctx.harnessTools.register({ name: 'check', access: 'always', description: 'Check mode', parameters: { type: 'object' },
       async execute({ mode }) {
         if (mode !== 'allowed') throw new Error('denied input');
