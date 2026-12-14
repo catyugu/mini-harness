@@ -67,6 +67,9 @@ test('workspace references and uploaded files preserve draft identity and previe
   }
   await expect(review).toHaveAttribute('aria-selected', 'true');
   await expect(review.locator('svg')).toHaveCount(0);
+  await draft.press('Tab');
+  await expect(draft).toHaveText('/skill:review');
+  await draft.fill('/');
   for (const [width, colorScheme] of [
     [1440, 'light'],
     [390, 'dark'],
@@ -88,8 +91,6 @@ test('workspace references and uploaded files preserve draft identity and previe
     await expect(longLabel).toHaveCSS('white-space', 'nowrap');
     await expect(longLabel).toHaveCSS('text-overflow', 'ellipsis');
   }
-  await draft.press('Tab');
-  await expect(draft).toHaveText('/skill:review');
   await page.setViewportSize({ width: 1440, height: 760 });
   await page.emulateMedia({ colorScheme: 'light' });
   await draft.fill('/rev');
