@@ -5,7 +5,12 @@ import type { Context } from '@mini-harness/cordis';
 import { entryFiber } from '@mini-harness/cordis-loader';
 import { entryAddress } from '@mini-harness/scopes';
 import { validateRecordPresentation } from '@mini-harness/sessions/projection';
-import type { LiveRecord, RecordOwner, RecordPresentation, RecordPublisher } from '@mini-harness/sessions/display-record';
+import type {
+  LiveRecord,
+  RecordOwner,
+  RecordPresentation,
+  RecordPublisher,
+} from '@mini-harness/sessions/display-record';
 import { Check } from 'typebox/value';
 import { LiveRecordSchema } from './shared/wire.ts';
 import { terminal, type TaskHandle } from '@mini-harness/tasks';
@@ -54,7 +59,9 @@ export class SessionReplay {
   sequence = 0;
   private live: SessionActivity = { partial: '', records: Object.freeze([]) };
   private readonly claims = new Map<AbortSignal, Set<string>>();
-  private collecting: { event: LogRecord; displays: RecordPresentation[]; rollback: (() => void)[] } | undefined;
+  private collecting:
+    | { event: LogRecord; displays: RecordPresentation[]; rollback: (() => void)[] }
+    | undefined;
 
   /** Only contributions from a publisher in this commit reach the durable message. */
   commit(log: SessionLogPort, event: LogRecord, observe?: () => void) {

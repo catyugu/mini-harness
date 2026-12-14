@@ -143,9 +143,17 @@ async function fixture(
         }),
       );
       const replay = new SessionReplay();
-      replay.watch(0, replay.epoch, ({ epoch: _epoch, sequence: _sequence, ...event }) => {
-        if (event.type === 'assistant-start' || event.type === 'delta') emit(event);
-      }, () => { throw new Error('Unexpected replay snapshot'); }, () => {});
+      replay.watch(
+        0,
+        replay.epoch,
+        ({ epoch: _epoch, sequence: _sequence, ...event }) => {
+          if (event.type === 'assistant-start' || event.type === 'delta') emit(event);
+        },
+        () => {
+          throw new Error('Unexpected replay snapshot');
+        },
+        () => {},
+      );
       while (new Inbox(log).pending().length)
         await runtime.start({ owner: 'session:' + record.id, signal: options.signal }, (task) =>
           withExecutionInput(
