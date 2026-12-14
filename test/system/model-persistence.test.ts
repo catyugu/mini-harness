@@ -198,8 +198,14 @@ test('Pi provider edits retain private source expressions and persist the ordere
   await runtime.start();
   const store = runtime.ctx.harnessProviderAdministration;
   const { providers } = await store.directory();
-  const provider = expectPresent(providers.find(({ id }) => id === 'local-mock'), 'local mock');
-  const openai = expectPresent(providers.find(({ id }) => id === 'openai'), 'OpenAI');
+  const provider = expectPresent(
+    providers.find(({ id }) => id === 'local-mock'),
+    'local mock',
+  );
+  const openai = expectPresent(
+    providers.find(({ id }) => id === 'openai'),
+    'OpenAI',
+  );
   await Promise.all([
     store.saveProvider({
       id: provider.id,
