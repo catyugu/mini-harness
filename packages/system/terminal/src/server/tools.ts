@@ -11,7 +11,7 @@ import { ConfigSchema, type ShellDialect, type ShellInfo, type ShellSetting } fr
 
 export default {
   Config: defineConfig(ConfigSchema),
-  inject: ['harnessSessions', 'harnessProcess', 'harnessTools'],
+  inject: ['harnessSessions', 'harnessProfileScopes', 'harnessProcess', 'harnessTools'],
   provide: ['harnessTerminal'],
   apply,
 } satisfies Plugin.Object;

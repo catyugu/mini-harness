@@ -108,6 +108,9 @@ export class Terminal {
         this.callbacks.stalled(this);
         this.abandon();
       }
+    } catch (error) {
+      this.abandon();
+      throw error;
     } finally {
       this.output.dispose();
     }
