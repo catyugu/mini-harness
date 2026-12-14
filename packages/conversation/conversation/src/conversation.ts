@@ -333,8 +333,8 @@ class Conversation implements ConversationPort {
 
   projectionChanged() {
     this.timeline = createTimelineProjection((source, activity) =>
-    presentTool(this.ctx, this.registry.runScope(source.sessionId), source, activity),
-  );
+      presentTool(this.ctx, this.registry.runScope(source.sessionId), source, activity),
+    );
     for (const [id, replay] of [...this.replays]) {
       if (!replay.watched || !this.registry.get(id) || this.registry.logError(id)) continue;
       this.publishSnapshot(id);

@@ -21,7 +21,6 @@ function projectTool(target: Context, projection: ToolProjection) {
   return content;
 }
 
-
 export default {
   apply(ctx: Context) {
     contributeFrontend(ctx, 'browser', '@catyugu/mini-harness/tool-presentation/frontend/browser');
@@ -36,7 +35,9 @@ export default {
       title: content.name,
       content,
     });
-    ctx.on('runs/ended', (run) => { live.delete(run.id); });
+    ctx.on('runs/ended', (run) => {
+      live.delete(run.id);
+    });
     ctx.effect(() => () => {
       for (const calls of live.values()) for (const [id, records] of calls) records.remove(id);
       live.clear();

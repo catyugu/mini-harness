@@ -3,7 +3,11 @@ import { rankScoped, scopeOf, scopeTarget, type ScopeKey } from '@mini-harness/s
 import type { ToolExecutionFact } from '@mini-harness/tools';
 import type { AgentEvent } from '@mini-harness/agent';
 import type { ModelFailure } from '@mini-harness/llm/request';
-import type { RecordPresentation, RecordPublisher, SessionDisplayRecord } from '@mini-harness/sessions/display-record';
+import type {
+  RecordPresentation,
+  RecordPublisher,
+  SessionDisplayRecord,
+} from '@mini-harness/sessions/display-record';
 import type { ModelChoice } from '@mini-harness/llm';
 import type { InputSource, PreparedMessage } from '@mini-harness/input';
 import type {
@@ -82,15 +86,19 @@ export function presentTool(
   activity: ToolPresentationActivity,
 ) {
   const target = scopeTarget(ctx, scope);
-  const selected = rankScoped(scope, ctx.events.listeners('conversation/tool-display', target).map(listener => {
-    const key = scopeOf(listener.context);
-    return { ...listener, priority: 0, ...(key ? { scope: key } : {}) };
-  }))[0];
+  const selected = rankScoped(
+    scope,
+    ctx.events.listeners('conversation/tool-display', target).map((listener) => {
+      const key = scopeOf(listener.context);
+      return { ...listener, priority: 0, ...(key ? { scope: key } : {}) };
+    }),
+  )[0];
   if (!selected) return;
   try {
-    const input = activity.type === 'live'
-      ? { ...activity, activity: structuredClone(activity.activity) }
-      : structuredClone(activity);
+    const input =
+      activity.type === 'live'
+        ? { ...activity, activity: structuredClone(activity.activity) }
+        : structuredClone(activity);
     return selected.callback.call(target, source, input);
   } catch (error) {
     selected.context.logger.warn('Tool presentation failed: %s', String(error));

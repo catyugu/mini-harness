@@ -10,7 +10,10 @@ import { defineProjection, displayRecords } from '@mini-harness/sessions/project
 import type { ToolPresentationActivity } from './execution-events.ts';
 import type { SessionDisplayRecord } from '@mini-harness/sessions/display-record';
 
-type ProjectTool = (source: { sessionId: string; runId: string }, activity: Extract<ToolPresentationActivity, { type: 'history' }>) => SessionDisplayRecord | undefined | void;
+type ProjectTool = (
+  source: { sessionId: string; runId: string },
+  activity: Extract<ToolPresentationActivity, { type: 'history' }>,
+) => SessionDisplayRecord | undefined | void;
 import type { SessionEntry, SessionLogReader } from '@mini-harness/sessions/log-api';
 import type { RunHistoryEntry } from './shared/stream.ts';
 
@@ -66,11 +69,7 @@ export function createTimelineProjection(projectTool?: ProjectTool) {
 }
 
 /** Project the same committed entry for history and incremental replay. */
-function projectEntry(
-  log: SessionLogReader,
-  entry: SessionEntry,
-  projectTool: ProjectTool | undefined,
-) {
+function projectEntry(log: SessionLogReader, entry: SessionEntry, projectTool: ProjectTool | undefined) {
   const data = transcriptMessage(entry);
   const tool = deliveredToolResult(log, entry);
   const stored = tool ?? data;
@@ -84,12 +83,15 @@ function projectEntry(
     const { message, runId } = stored;
     if (message.role !== 'toolResult') entries.push(displayMessage(entry, message, runId));
     else if (tool) {
-      const record = projectTool?.({ sessionId: log.sessionId, runId }, {
-        type: 'history',
-        message,
-        fact: tool.fact,
-        arguments: toolCall(log, runId, message.toolCallId, entry.id)?.arguments,
-      });
+      const record = projectTool?.(
+        { sessionId: log.sessionId, runId },
+        {
+          type: 'history',
+          message,
+          fact: tool.fact,
+          arguments: toolCall(log, runId, message.toolCallId, entry.id)?.arguments,
+        },
+      );
       if (record) entries.push({ ...record, runId });
     }
   }

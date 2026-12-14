@@ -3,7 +3,13 @@ import { FiberState, type Context, type Plugin } from '@mini-harness/cordis';
 import { scopeOf, scopeTarget } from '@mini-harness/scopes';
 import type { ModelOptions, ResolvedModelOptions } from '@mini-harness/llm';
 import type { AgentTurn } from '@mini-harness/agent';
-import { presentTool, type InputContext, type StepContext, type RequestPreparation, type ToolPresentationActivity } from './execution-events.ts';
+import {
+  presentTool,
+  type InputContext,
+  type StepContext,
+  type RequestPreparation,
+  type ToolPresentationActivity,
+} from './execution-events.ts';
 import { DomainError } from '@mini-harness/platform/errors';
 import type { Sessions } from '@mini-harness/sessions';
 import {
