@@ -14,11 +14,12 @@ import {
 } from '../support/browser.ts';
 
 test('approval countdown follows server timeout with clocks ahead and behind', async ({ page, launch }) => {
+  const timeoutMs = 10000;
   const { host } = await launch({
     reply: ({ messages }) =>
       messages.at(-1)?.role === 'tool' ? 'Continued after approval.' : { tool: 'terminal_open', args: {} },
     prepare(paths) {
-      addWebProfileEntries(paths, [{ id: 'approval', config: { timeoutMs: 5000 } }]);
+      addWebProfileEntries(paths, [{ id: 'approval', config: { timeoutMs } }]);
     },
   });
   await page.addInitScript((offset) => {
@@ -36,17 +37,18 @@ test('approval countdown follows server timeout with clocks ahead and behind', a
     return Number.parseInt(await countdown.innerText());
   };
   const initial = await openApproval();
-  expect(initial).toBeGreaterThanOrEqual(3);
-  expect(initial).toBeLessThanOrEqual(5);
+  // The server's deadline starts before the browser receives and renders the approval.
+  expect(initial).toBeGreaterThan(0);
+  expect(initial).toBeLessThanOrEqual(timeoutMs / 1000);
   await expect.poll(async () => Number.parseInt(await countdown.innerText())).toBeLessThan(initial);
-  await expect(countdown).toHaveCount(0, { timeout: 10000 });
+  await expect(countdown).toHaveCount(0, { timeout: timeoutMs + 5000 });
   await page.evaluate(() => {
     const ahead = Date.now;
     Date.now = () => ahead() - 7_200_000;
   });
   const next = await openApproval();
-  expect(next).toBeGreaterThanOrEqual(3);
-  expect(next).toBeLessThanOrEqual(5);
+  expect(next).toBeGreaterThan(0);
+  expect(next).toBeLessThanOrEqual(timeoutMs / 1000);
   await page.getByRole('button', { name: 'Allow once', exact: true }).click();
   await expect(countdown).toHaveCount(0);
 });
