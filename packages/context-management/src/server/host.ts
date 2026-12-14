@@ -164,7 +164,7 @@ function setup(ctx: Context) {
           const log = sessions.log(id);
           const stored = log.entry(entry);
           const message = raw
-            ? originalToolExecution(log, stored)?.fact ?? transcriptMessage(stored)?.message
+            ? (originalToolExecution(log, stored)?.fact ?? transcriptMessage(stored)?.message)
             : deliveredMessage(log, stored)?.message;
           if (!message)
             return { state: 'error', content: [{ type: 'text', text: 'Original message not found' }] };

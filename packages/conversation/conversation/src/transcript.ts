@@ -7,7 +7,12 @@ import {
 import { isThinkingLevel, type ResolvedModelOptions } from '@mini-harness/llm';
 import { MessageOriginSchema, type MessageOrigin, type PreparedMessage } from '@mini-harness/input';
 import { Check } from 'typebox/value';
-import { recordIn, type SessionEntry, type SessionLogReader, type StoredData } from '@mini-harness/sessions/log-api';
+import {
+  recordIn,
+  type SessionEntry,
+  type SessionLogReader,
+  type StoredData,
+} from '@mini-harness/sessions/log-api';
 import { sha256Pattern } from '@mini-harness/platform/content-address';
 import type { PluginRecord } from '@mini-harness/sessions';
 import { defineProjection } from '@mini-harness/sessions/projection';

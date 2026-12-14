@@ -28,13 +28,21 @@ function toolRecord(entry: SessionEntry | undefined) {
   if (!record) return;
   const { data, id } = record;
   if (data.type === 'execution') {
-    if (typeof data.runId !== 'string' || !data.runId ||
-        (data.delivery !== 'pending' && data.delivery !== 'accepted'))
+    if (
+      typeof data.runId !== 'string' ||
+      !data.runId ||
+      (data.delivery !== 'pending' && data.delivery !== 'accepted')
+    )
       throw new Error('Invalid tool execution');
     validateToolExecutionFact(data.fact);
     const events = data.acknowledgements;
-    if (events !== undefined && (!Array.isArray(events) ||
-        events.some(event => !event || typeof event.namespace !== 'string' || typeof event.key !== 'string')))
+    if (
+      events !== undefined &&
+      (!Array.isArray(events) ||
+        events.some(
+          (event) => !event || typeof event.namespace !== 'string' || typeof event.key !== 'string',
+        ))
+    )
       throw new Error('Invalid tool event acknowledgement');
   }
   return { ...data, id };
@@ -47,7 +55,7 @@ const acceptedExecutions = defineProjection({
     const record = toolRecord(entry);
     if (record?.type === 'accepted') state.add(record.executionId);
   },
-  view: state => state,
+  view: (state) => state,
 });
 
 export function recordToolExecution(
@@ -61,7 +69,10 @@ export function recordToolExecution(
   if (!runId || (delivery === 'pending' && fact.state !== 'finished'))
     throw new Error('Invalid tool execution');
   const data: ToolRecord = {
-    type: 'execution', runId, fact, delivery,
+    type: 'execution',
+    runId,
+    fact,
+    delivery,
     ...(acknowledgements.length ? { acknowledgements } : {}),
   };
   return log.append({ type: 'plugin-record', namespace, data });
@@ -98,7 +109,11 @@ export function acceptToolResult(
 }
 
 function modelToolMessage({
-  toolCallId, toolName, content, timestamp, state,
+  toolCallId,
+  toolName,
+  content,
+  timestamp,
+  state,
 }: ToolExecutionFact): NativeToolMessage {
   return Object.freeze({ role: 'toolResult', toolCallId, toolName, content, timestamp, state });
 }
@@ -111,7 +126,7 @@ export function toolExecution(entry: SessionEntry | undefined) {
 
 export function toolEventAcknowledgements(entry: SessionEntry) {
   const record = toolRecord(entry);
-  return record?.type === 'execution' ? record.acknowledgements ?? [] : [];
+  return record?.type === 'execution' ? (record.acknowledgements ?? []) : [];
 }
 
 /** Read the actual execution even when a delivery entry identifies it. */
@@ -127,7 +142,12 @@ export function deliveredToolResult(log: Pick<SessionLogReader, 'entry'>, entry:
   if (!record) return;
   if (record.type === 'execution') {
     if (record.delivery !== 'accepted') return;
-    return { executionId: record.id, runId: record.runId, fact: record.fact, message: modelToolMessage(record.fact) };
+    return {
+      executionId: record.id,
+      runId: record.runId,
+      fact: record.fact,
+      message: modelToolMessage(record.fact),
+    };
   }
   const { fact, runId } = execution(log, record.executionId);
   const message = modelToolMessage(fact);

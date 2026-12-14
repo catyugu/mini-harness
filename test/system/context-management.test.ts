@@ -1,10 +1,6 @@
 import { prepareInput } from '@mini-harness/input/prepare';
 import { deliveredMessage, messageRecord, transcriptMessage } from '@mini-harness/conversation/transcript';
-import {
-  contextSplice,
-  modelContext,
-  modelMessages,
-} from '@mini-harness/conversation/model-context';
+import { contextSplice, modelContext, modelMessages } from '@mini-harness/conversation/model-context';
 import { modelAuditEntries, requestSnapshot } from '@mini-harness/model-audit';
 import { modelRecord } from '@mini-harness/conversation/model-requests';
 import assert from 'node:assert/strict';

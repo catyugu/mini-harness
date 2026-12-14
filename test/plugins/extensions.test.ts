@@ -450,15 +450,7 @@ export const apply = (ctx) => {
   const log = app.runtime.ctx.harnessSessions.log(session.id);
   assert.equal(mock.requests.length, 1);
   assert.equal(log.entries().filter((entry) => toolExecution(entry) !== undefined).length, 1);
-  assert.match(
-    JSON.stringify(
-      log
-        .entries()
-        .map(toolExecution)
-        .find(Boolean),
-    ),
-    /private value/,
-  );
+  assert.match(JSON.stringify(log.entries().map(toolExecution).find(Boolean)), /private value/);
   assert.doesNotMatch(
     JSON.stringify({ events, projection: conversationHistory(app.runtime.ctx, session.id) }),
     /private (value|progress)/,

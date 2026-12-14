@@ -146,7 +146,14 @@ export async function withExecutionInput(
       assertActive();
       if ('executionId' in result)
         acceptToolResult(log, task.id, result.executionId, result.content, result.state);
-      else recordToolExecution(log, task.id, result, toolAcknowledgements(ctx, log.sessionId, result), 'accepted');
+      else
+        recordToolExecution(
+          log,
+          task.id,
+          result,
+          toolAcknowledgements(ctx, log.sessionId, result),
+          'accepted',
+        );
     },
     emit(event) {
       assertActive();
