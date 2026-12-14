@@ -57,8 +57,8 @@ function setup(ctx: Context) {
   });
 
   async function compact(id: string) {
-    const task = execution.runTask(id, (scoped, { signal, id: taskId }) =>
-      withCompaction(scoped.harnessTaskRecords, async (recordId) => {
+    const task = execution.runTask(id, (scoped, { signal, id: taskId }, records) =>
+      withCompaction(records, async (recordId) => {
         const log = sessions.log(id);
         const messages = modelMessages(log);
         if (!messages.length) return;
@@ -94,6 +94,7 @@ function setup(ctx: Context) {
           projectMessages,
           configuration(settings(id), defaults()).settings,
           recordId,
+          records,
         );
       }),
     );

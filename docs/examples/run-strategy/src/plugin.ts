@@ -1,4 +1,4 @@
-import type { Context } from '@catyugu/mini-harness/cordis';
+import { Context } from '@catyugu/mini-harness/cordis';
 import type { Sessions } from '@catyugu/mini-harness/sessions';
 import type { RunExecution } from '@catyugu/mini-harness/conversation';
 
@@ -18,20 +18,16 @@ export function apply(ctx: Context) {
       });
       if (!received) return;
       input.task.signal.throwIfAborted();
-      const owner = { pluginId: 'run-strategy', instanceId: 'run-strategy' };
-      const records = scope.get('harnessTaskRecords');
-      if (!records) throw new Error('A live Run record publisher is required');
+      const records = ctx.isolate('harnessTaskRecords', scope[Context.isolate].harnessTaskRecords)
+        .get('harnessTaskRecords')!.publisher();
       const id = input.task.id + ':echo';
       records.set({
-        type: 'record',
         id,
-        plugin: owner.pluginId,
-        instanceId: owner.instanceId,
         kind: 'status',
         title: 'Echo',
       });
       records.append(id, 'text', 'Preparing echo');
-      sessions.records(sessionId, owner).append({}, { id, kind: 'status', title: 'Echo complete' });
+      sessions.records(sessionId, records.owner).append({}, { id, kind: 'status', title: 'Echo complete' });
       const answer = 'Scoped echo: ' + text;
       input.assistant({
         role: 'assistant',

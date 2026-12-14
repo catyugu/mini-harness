@@ -10,6 +10,7 @@ import { DomainError } from '@mini-harness/platform/errors';
 import type { SessionCommit, SessionHistoryPosition, Sessions } from '@mini-harness/sessions';
 import { tagScope, scopeTarget } from '@mini-harness/scopes';
 import { terminal, type TaskContext, type TaskEvent, type TaskOptions } from '@mini-harness/tasks';
+import type { RecordPublisher } from '@mini-harness/sessions/display-record';
 import type { SessionLogReader } from '@mini-harness/sessions/log-api';
 import { isUserRecord, toolCall, transcriptMessage, transcriptNamespace } from './transcript.ts';
 import {
@@ -21,13 +22,12 @@ import {
 import { assertNoPendingInput, failedSubmission, Inbox, inboxNamespace, inboxProjection } from './inbox.ts';
 import {
   isRunning,
-  recordPublisher,
   type SessionEvent as ConversationEvent,
   type SessionSnapshot,
   type RunInfo,
   type InputMessage,
 } from './shared/stream.ts';
-import { ActiveRun, SessionReplay } from './events.ts';
+import { ActiveRun, SessionReplay, recordPublisher, taskRecords } from './events.ts';
 import { createTimelineProjection } from './history.ts';
 import { presentTool } from './execution-events.ts';
 import { recordRun, runAnswer, runProjection, runNamespace, runMessages } from './run-records.ts';
@@ -112,9 +112,9 @@ class Conversation implements ConversationPort {
     );
   }
 
-  runTask<T>(id: string, work: (ctx: Context, task: TaskContext) => Promise<T>) {
-    const fiber = Service.caller(this).fiber;
-    return this.startTask(id, (ctx, task) => task.runIn(fiber, () => work(ctx, task)), {
+  runTask<T>(id: string, work: (ctx: Context, task: TaskContext, records: RecordPublisher) => Promise<T>) {
+    const caller = Service.caller(this);
+    return this.startTask(id, (ctx, task) => task.runIn(caller.fiber, () => work(ctx, task, taskRecords(ctx, caller))), {
       signal: Service.callerSignal(this),
     });
   }
@@ -813,16 +813,12 @@ class Conversation implements ConversationPort {
       apply: (ctx) => {
         ctx.provide(
           'harnessTaskRecords',
-          recordPublisher((event) => {
-            const active = this.laneTask(id)?.id === task.id;
-            if (event.operation === 'remove' && (!active || ctx.fiber.signal.aborted)) return;
-            ctx.fiber.signal.throwIfAborted();
-            if (!active) throw new Error('Session task has settled');
-            const replay = this.replay(id);
-            if (event.operation === 'remove' && !replay.activity().records.some(({ id }) => id === event.id))
-              return;
-            replay.publish(event);
-          }),
+          recordPublisher(
+            ctx,
+            (event) => this.replay(id).publish(event),
+            () => this.replay(id).activity().records,
+            () => this.laneTask(id)?.id === task.id && !ctx.fiber.signal.aborted,
+          ),
         );
       },
     });

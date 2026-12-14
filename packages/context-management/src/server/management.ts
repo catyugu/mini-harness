@@ -33,23 +33,19 @@ import { validateSettings } from './config.ts';
 import { calibration, estimate, measure, totalTokens, type MeasuredRequest } from './meter.ts';
 import { offloadImages, offloadMessage, prune } from './prune.ts';
 
-const owner = 'context-management';
 const compacting = { en: 'Compacting context…', zh: '正在压缩上下文…' };
 
-export async function withCompaction<T>(records: RecordPublisher, work: (recordId: string) => Promise<T>) {
+export async function withCompaction<T>(records: RecordPublisher, work: (recordId: string, records: RecordPublisher) => Promise<T>) {
   const id = randomUUID();
   records.set({
-    type: 'record',
     id,
-    plugin: owner,
-    instanceId: owner,
     kind: 'compacting',
     title: compacting.en,
     activity: compacting,
     content: Date.now(),
   });
   try {
-    return await work(id);
+    return await work(id, records);
   } finally {
     records.remove(id);
   }
@@ -121,6 +117,7 @@ export class ContextManagement {
     projectMessages: ProjectMessages,
     settings: ContextSettings,
     recordId: string,
+    records: RecordPublisher,
   ) {
     const counts = request.inputMeasurement;
     const projection = modelContext(log);
@@ -208,7 +205,7 @@ export class ContextManagement {
       projection.leafId,
       [
         {
-          owner: { pluginId: owner, instanceId: owner },
+          owner: records.owner,
           id: recordId,
           kind: 'checkpoint',
           title: 'Context compacted',
@@ -248,7 +245,7 @@ export class ContextManagement {
     const overflow = reason === 'context-overflow';
     if (settings.autoCompact && (overflow || pressure())) {
       const next = await withCompaction(records, (id) =>
-        this.compact(log, current, projectMessages, settings, id),
+        this.compact(log, current, projectMessages, settings, id, records),
       );
       if (next) return next;
     }

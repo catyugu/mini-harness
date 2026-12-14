@@ -15,6 +15,7 @@ import type { SessionCreation, SessionInitialization } from '@mini-harness/sessi
 import type { ModelOptions } from '@mini-harness/llm';
 import type { Attachment, MessageOrigin } from '@mini-harness/input';
 import type { Context } from '@mini-harness/cordis';
+import type { RecordPublisher } from '@mini-harness/sessions/display-record';
 import type { TaskContext, TaskHandle, TaskOptions } from '@mini-harness/tasks';
 import type {
   MessageMode,
@@ -66,7 +67,7 @@ export interface ConversationPort {
   /** List durable terminal states without loading Assistant messages. */
   settlements(id: string): RunInfo[];
   /** Execute caller-owned work in the conversation's exclusive lane and agent scope. */
-  runTask<T>(id: string, work: (ctx: Context, task: TaskContext) => Promise<T>): TaskHandle<T>;
+  runTask<T>(id: string, work: (ctx: Context, task: TaskContext, records: RecordPublisher) => Promise<T>): TaskHandle<T>;
   /** Return the current reason to reject user input and suspend Inbox delivery. */
   inputRestriction(id: string): string | undefined;
   /** Accept an input and return its stable message ID, including on an idempotent retry. */

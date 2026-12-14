@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { rmSync } from 'node:fs';
 import { test } from 'node:test';
+import { Context } from '@mini-harness/cordis';
 import type { RecordPublisher } from '@mini-harness/sessions/display-record';
 import type { RunExecutionInput } from '@mini-harness/conversation';
 import { createFixturePaths } from '../support/mock-provider.ts';
@@ -42,14 +43,14 @@ test(
         ctx.provide('harnessRunExecution', {
           async execute(scope, id, input) {
             await input.advance();
-            const records = expectPresent(scope.get('harnessTaskRecords'), 'Run record publisher');
+            const records = expectPresent(ctx.isolate('harnessTaskRecords', scope[Context.isolate].harnessTaskRecords).get('harnessTaskRecords'), 'Run record publisher').publisher();
             capture({ input, records });
             try {
               await input.task.waitFor(child.id);
               assert.fail('Waiting succeeded after the strategy was unloaded');
             } finally {
               sessions
-                .records(id, { pluginId: 'fixture', instanceId: 'fixture' })
+                .records(id, records.owner)
                 .append({ saved: true }, { id: 'live', kind: 'note', title: 'Saved' });
               input.assistant({ ...answer, content: [...answer.content] });
             }
@@ -74,10 +75,7 @@ test(
     const content = { text: 'Published' };
     const cursor = execution.snapshot(id).sequence;
     records.set({
-      type: 'record',
       id: 'live',
-      plugin: 'fixture',
-      instanceId: 'fixture',
       kind: 'note',
       title: 'Live',
       content,
@@ -132,13 +130,9 @@ test(
     assert.equal(execution.snapshot(id).summary.task, undefined);
     assert.deepEqual(execution.snapshot(id).records, []);
     assert.equal(execution.snapshot(id).partial, '');
-    const successor = execution.runTask(id, async (scope) => {
-      const publisher = expectPresent(scope.get('harnessTaskRecords'), 'Task record publisher');
+    const successor = execution.runTask(id, async (_scope, _task, publisher) => {
       publisher.set({
-        type: 'record',
         id: 'live',
-        plugin: 'fixture',
-        instanceId: 'fixture',
         kind: 'note',
         title: 'Successor',
         content: { text: 'New task' },

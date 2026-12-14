@@ -1,6 +1,6 @@
 import { modelMessages, transcriptSelection } from './model-context.ts';
 import { FiberState, type Context, type Plugin } from '@mini-harness/cordis';
-import { entryAddress, scopeOf, scopeTarget } from '@mini-harness/scopes';
+import { scopeOf, scopeTarget } from '@mini-harness/scopes';
 import type {
   ModelOptions,
   ResolvedModelOptions,
@@ -25,11 +25,10 @@ import {
 } from '@mini-harness/llm';
 import type {
   RecordDisplay,
-  RecordOwner,
   RecordPresentation,
   RecordPublisher,
 } from '@mini-harness/sessions/display-record';
-import { validateRecordPresentation } from '@mini-harness/sessions/projection';
+import { taskRecords } from './events.ts';
 import { messageRecord } from './transcript.ts';
 import { observeModel, recordModelRequests } from './model-requests.ts';
 import { modelRetryPolicy, type ModelFailure, type ModelRequestLifecycle } from '@mini-harness/llm/request';
@@ -53,11 +52,7 @@ interface RequestRecovery extends RequestPreparation {
 
 declare module '@mini-harness/cordis' {
   interface Events {
-    'runs/agent-event'(
-      event: AgentEvent,
-      sink: RecordPublisher,
-      owner: RecordOwner,
-    ): readonly RecordDisplay[] | void;
+    'runs/agent-event'(event: AgentEvent, sink: RecordPublisher): readonly RecordDisplay[] | void;
     'runs/prepare-request': Transform<ModelRequestSnapshot, RequestPreparation>;
     'runs/recover-request': Transform<ModelRequestSnapshot, RequestRecovery>;
   }
@@ -169,53 +164,14 @@ async function runAgent(
       },
     });
   if (!(await advance())) return;
-  const publisher = ctx.harnessTaskRecords;
   const retry = modelRetryPolicy(ctx);
-  // These handles track only the observer's publication rights and lifecycle, not record contents.
-  const observers = new Map<Context, { owner: RecordOwner; sink: RecordPublisher; ids: Set<string> }>();
-  function observerRecords(context: Context) {
-    const existing = observers.get(context);
-    if (existing) return existing;
-    const lifetime = context.fiber.signal;
-    const { id, path } = entryAddress(context.fiber);
-    const owner = Object.freeze({ pluginId: id, instanceId: path.join('/') });
-    const ids = new Set<string>();
-    const sink: RecordPublisher = {
-      set(record) {
-        lifetime.throwIfAborted();
-        if (
-          record.plugin !== owner.pluginId ||
-          record.instanceId !== owner.instanceId ||
-          typeof record.id !== 'string' ||
-          !record.id ||
-          typeof record.kind !== 'string' ||
-          !record.kind ||
-          typeof record.title !== 'string' ||
-          !record.title
-        )
-          throw new Error('Invalid observer record identity');
-        publisher.set(structuredClone(record));
-        ids.add(record.id);
-      },
-      append(id, channel, text) {
-        lifetime.throwIfAborted();
-        if (!ids.has(id)) throw new Error('Observer does not own record ' + id);
-        publisher.append(id, channel, text);
-      },
-      remove(id) {
-        if (!ids.delete(id)) return;
-        publisher.remove(id);
-      },
-    };
-    const entry = { owner, sink, ids };
-    observers.set(context, entry);
-    const dispose = context.effect(() => () => {
-      for (const id of ids) sink.remove(id);
-      observers.delete(context);
-    });
-    ctx.effect(() => dispose);
-    return entry;
-  }
+  const requestHooks = <I extends RequestPreparation>(
+    hooks: { context: Context; callback: Transform<ModelRequestSnapshot, I> }[],
+  ) => hooks.map(({ context, callback }) => ({
+    context,
+    callback: (request: ModelRequestSnapshot, input: Omit<I, 'records'>) =>
+      callback(request, { ...input, records: taskRecords(ctx, context) } as I),
+  }));
   const target = scopeTarget(ctx);
   const toolTransforms = () => ctx.events.listeners('runs/tool-result', target);
   const prepareTurn = async (turn: number): Promise<AgentTurn> => {
@@ -249,17 +205,16 @@ async function runAgent(
     const messages = await projectMessages(modelMessages(log), signal);
     const advertisedTools = new Map(tools.map((tool) => [tool.name, tool]));
     const schemas = metadata.map(({ name, description, parameters }) => ({ name, description, parameters }));
-    const preparation: RequestPreparation = {
+    const preparation: Omit<RequestPreparation, 'records'> = {
       ...step,
       binding,
       models: { resolve: (choice) => models.resolve(choice) },
-      records: publisher,
       retry,
       recordAuxiliaryRequest: recordModelRequests(ctx, log, { purpose: 'summary', taskId: runId }),
       projectMessages,
     };
     const request = await applyTransforms(
-      ctx.events.listeners('runs/prepare-request', target),
+      requestHooks(ctx.events.listeners('runs/prepare-request', target)),
       {
         systemPrompt,
         tools: schemas,
@@ -273,13 +228,13 @@ async function runAgent(
     if (typeof thinking === 'string') throw new DomainError('invalid_input', thinking);
     const source = Object.freeze({ sessionId: id, runId });
     const publishTool = (activity: Extract<ToolPresentationActivity, { type: 'live' }>['activity']) =>
-      presentTool(ctx, scopeOf(ctx), source, { type: 'live', activity, records: publisher });
+      presentTool(ctx, scopeOf(ctx), source, { type: 'live', activity });
     return {
       binding,
       request,
       onRequest: recordModelRequests(ctx, log, { purpose: 'step', taskId: runId, step: turn }),
       recover: (request, failure) =>
-        recoverRequest(ctx.events.listeners('runs/recover-request', target), request, {
+        recoverRequest(requestHooks(ctx.events.listeners('runs/recover-request', target)), request, {
           ...preparation,
           signal: failure.signal,
           failure,
@@ -348,21 +303,19 @@ async function runAgent(
       const displays: RecordPresentation[] = [];
       for (const { context, callback } of ctx.events.listeners('runs/agent-event', target)) {
         try {
-          const { owner, sink, ids } = observerRecords(context);
-          const contribution = callback(structuredClone(event), sink, owner);
+          const sink = taskRecords(ctx, context);
+          const contribution = callback(structuredClone(event), sink);
           if (!contribution?.length) continue;
           if (event.type !== 'assistant')
             throw new Error('Record presentations require a committed assistant message');
           const record = messageRecord({ message: event.message, runId });
           const accepted: RecordPresentation[] = [];
           for (const value of contribution) {
-            const display = { ...JSON.parse(JSON.stringify(value)), owner } as RecordPresentation;
-            validateRecordPresentation(record, display);
+            const display = sink.present(record, value);
             if (
               display.id &&
               (displays.some((other) => other.id === display.id) ||
-                accepted.some((other) => other.id === display.id) ||
-                [...observers.values()].some((other) => other.ids !== ids && other.ids.has(display.id!)))
+                accepted.some((other) => other.id === display.id))
             )
               throw new Error('Conflicting observer record identity');
             accepted.push(display);
@@ -379,8 +332,6 @@ async function runAgent(
       }
       const { diagnostic, message: result } = event;
       options.assistant(result, displays.length ? displays : undefined);
-      for (const display of displays)
-        if (display.id) for (const observer of observers.values()) observer.ids.delete(display.id);
       if (diagnostic) observeModel(ctx, log, { type: 'diagnostic', ...diagnostic });
     },
     afterTurn: advance,

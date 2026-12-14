@@ -1,5 +1,5 @@
 import type { HistoryEntry } from './message.ts';
-import type { LiveRecord, RecordPublisher } from '@mini-harness/sessions/display-record';
+import type { LiveRecord } from '@mini-harness/sessions/display-record';
 import type { Static } from 'typebox';
 import { terminal } from '@mini-harness/tasks';
 import type {
@@ -103,7 +103,10 @@ function commitActivity(
   entries: readonly HistoryEntry[],
 ): SessionActivity {
   for (const entry of entries) {
-    if (entry.type === 'record') records = records.filter(({ id }) => id !== entry.id);
+    if (entry.type === 'record')
+      records = records.filter(({ id, plugin, instanceId }) =>
+        id !== entry.id || plugin !== entry.plugin || instanceId !== entry.instanceId,
+      );
     else if (entry.type === 'message' && entry.role === 'assistant') partial = '';
   }
   return { partial, records };
@@ -127,15 +130,6 @@ export function applyActivity({ partial, records }: SessionActivity, event: Stre
     default:
       return { partial, records };
   }
-}
-
-/** Bind a live record producer to a conversation replay. */
-export function recordPublisher(emit: (event: RecordUpdate) => void): RecordPublisher {
-  return {
-    set: (record) => emit({ type: 'record-update', operation: 'set', record }),
-    append: (id, channel, text) => emit({ type: 'record-update', operation: 'append', id, channel, text }),
-    remove: (id) => emit({ type: 'record-update', operation: 'remove', id }),
-  };
 }
 
 /** Keep durable history and incremental mirrors on the same termination contract. */

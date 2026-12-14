@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { AgentEvent } from '@mini-harness/agent';
-import type { RecordOwner, RecordPublisher } from '@mini-harness/sessions/display-record';
+import type { RecordPublisher } from '@mini-harness/sessions/display-record';
 
 const kind = 'reasoning';
 const title = 'Thinking';
@@ -8,13 +8,13 @@ const title = 'Thinking';
 /** Associate live reasoning with its single durable assistant message. */
 export function reasoningRecords() {
   const live = new WeakMap<RecordPublisher, string>();
-  return (event: AgentEvent, sink: RecordPublisher, owner: RecordOwner) => {
+  return (event: AgentEvent, sink: RecordPublisher) => {
     let id = live.get(sink);
     if (event.type === 'thinking') {
       if (!id) {
         id = randomUUID();
         live.set(sink, id);
-        sink.set({ type: 'record', id, plugin: owner.pluginId, instanceId: owner.instanceId, kind, title });
+        sink.set({ id, kind, title });
       }
       sink.append(id, 'text', event.text);
       return;

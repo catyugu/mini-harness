@@ -1,8 +1,109 @@
 import type { SessionLogReader } from '@mini-harness/sessions/log-api';
 import { randomUUID } from 'node:crypto';
 import { freezeJson } from '@mini-harness/platform/json';
+import { Context, Service } from '@mini-harness/cordis';
+import { entryFiber } from '@mini-harness/cordis-loader';
+import { entryAddress } from '@mini-harness/scopes';
+import { validateRecordPresentation } from '@mini-harness/sessions/projection';
+import type { LiveRecord, RecordOwner, RecordPublisher } from '@mini-harness/sessions/display-record';
+import { Check } from 'typebox/value';
+import { LiveRecordSchema } from './shared/wire.ts';
 import type { TaskHandle } from '@mini-harness/tasks';
 import { applyActivity, type SessionActivity, type SessionEvent, type StreamEvent } from './shared/stream.ts';
+
+type RecordUpdate = Extract<StreamEvent, { type: 'record-update' }>;
+
+export function recordOwner(context: Context): RecordOwner {
+  const entry = entryFiber(context);
+  if (!entry) {
+    const id = 'fiber-' + context.fiber.uid;
+    return { pluginId: id, instanceId: id };
+  }
+  const { id, path } = entryAddress(entry);
+  return { pluginId: id, instanceId: path.join('/') };
+}
+
+export function ownedRecord(owner: RecordOwner, draft: Omit<LiveRecord, 'type' | 'plugin' | 'instanceId' | 'streams'>): LiveRecord {
+  const record = JSON.parse(JSON.stringify({
+    ...draft, type: 'record', plugin: owner.pluginId, instanceId: owner.instanceId,
+  })) as LiveRecord;
+  if (!Check(LiveRecordSchema, record)) throw new Error('Invalid display record');
+  validateRecordPresentation({}, { ...record, owner });
+  return record;
+}
+
+/** One task owns publication rights, including the activation behind each visible record. */
+export function recordPublisher(
+  ctx: Context,
+  emit: (event: RecordUpdate) => void,
+  read: () => readonly LiveRecord[],
+  active: () => boolean,
+) {
+  const publishers = new Map<AbortSignal, RecordPublisher>();
+  const claims = new Map<string, AbortSignal>();
+  const visible = (id: string) => read().some((record) => record.id === id);
+  return Service.track({
+    publisher(): RecordPublisher {
+      const lifetime = Service.callerSignal(this);
+      lifetime.throwIfAborted();
+      const existing = publishers.get(lifetime);
+      if (existing) return existing;
+      const owner = Object.freeze(recordOwner(Service.caller(this)));
+      const check = (id?: string) => {
+        lifetime.throwIfAborted();
+        if (!active()) throw new Error('Session task has settled');
+        if (id !== undefined && claims.has(id) && claims.get(id) !== lifetime)
+          throw new Error('Record identity belongs to another producer: ' + id);
+      };
+      const remove = (id: string) => {
+        if (!active() || !visible(id)) return;
+        if (claims.get(id) !== lifetime) {
+          if (lifetime.aborted) return;
+          throw new Error('Record identity belongs to another producer: ' + id);
+        }
+        claims.delete(id);
+        emit({ type: 'record-update', operation: 'remove', id });
+      };
+      const publisher: RecordPublisher = {
+        owner,
+        set(draft) {
+          const record = ownedRecord(owner, draft);
+          check(record.id);
+          if (claims.has(record.id) && !visible(record.id))
+            throw new Error('Record has already settled: ' + record.id);
+          claims.set(record.id, lifetime);
+          emit({ type: 'record-update', operation: 'set', record });
+        },
+        append(id, channel, text) {
+          check(id);
+          if (claims.get(id) !== lifetime || !visible(id) || typeof channel !== 'string' || typeof text !== 'string')
+            throw new Error('Invalid record append: ' + id);
+          emit({ type: 'record-update', operation: 'append', id, channel, text });
+        },
+        remove,
+        present(event, display) {
+          const value = JSON.parse(JSON.stringify({ ...display, owner }));
+          validateRecordPresentation(event, value);
+          check(value.id);
+          return value;
+        },
+      };
+      const cleanup = () => {
+        for (const [id, claimed] of claims) if (claimed === lifetime) remove(id);
+        publishers.delete(lifetime);
+      };
+      lifetime.addEventListener('abort', cleanup, { once: true });
+      ctx.effect(() => () => lifetime.removeEventListener('abort', cleanup));
+      publishers.set(lifetime, publisher);
+      return publisher;
+    },
+  });
+}
+
+export function taskRecords(scope: Context, contributor: Context): RecordPublisher {
+  return contributor.isolate('harnessTaskRecords', scope[Context.isolate].harnessTaskRecords)
+    .get('harnessTaskRecords')!.publisher();
+}
 
 interface ReplayListener {
   emit(event: SessionEvent): void;

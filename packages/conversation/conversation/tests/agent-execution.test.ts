@@ -17,7 +17,8 @@ import { Inbox, inboxRecord, inboxProjection, type InboxItem } from '../src/inbo
 import { postEvent } from '../src/session-events.ts';
 import { withExecutionInput } from '../src/execution-input.ts';
 import type { Attachment } from '@mini-harness/input';
-import { recordPublisher, type RunStreamEvent } from '../src/shared/stream.ts';
+import { applyActivity, type SessionActivity, type RunStreamEvent } from '../src/shared/stream.ts';
+import { recordPublisher } from '../src/events.ts';
 import type { RunExecution } from '../src/index.ts';
 import { executeTools, type ToolExecutor } from '@mini-harness/tools/execution';
 import type { SessionChange, Sessions } from '@mini-harness/sessions';
@@ -144,7 +145,11 @@ async function fixture(
       const fiber = ctx.isolate('harnessTaskRecords').plugin({
         provide: ['harnessTaskRecords'],
         apply(scope) {
-          scope.provide('harnessTaskRecords', recordPublisher(emit));
+          let activity: SessionActivity = { partial: '', records: [] };
+          scope.provide('harnessTaskRecords', recordPublisher(scope, (event) => {
+            activity = applyActivity(activity, event);
+            emit(event);
+          }, () => activity.records, () => !scope.fiber.signal.aborted));
         },
       });
       try {

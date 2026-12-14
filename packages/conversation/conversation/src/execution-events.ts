@@ -1,3 +1,4 @@
+import { ownedRecord, recordOwner, taskRecords } from './events.ts';
 import type { Context } from '@mini-harness/cordis';
 import { rankScoped, scopeOf, scopeTarget, type ScopeKey } from '@mini-harness/scopes';
 import type { ToolExecutionFact } from '@mini-harness/tools';
@@ -59,7 +60,7 @@ export function presentTool(
   ctx: Context,
   scope: ScopeKey | undefined,
   source: ToolPresentationSource,
-  activity: ToolPresentationActivity,
+  activity: Omit<Extract<ToolPresentationActivity, { type: 'live' }>, 'records'> | Extract<ToolPresentationActivity, { type: 'history' }>,
 ) {
   const target = scopeTarget(ctx, scope);
   const selected = rankScoped(
@@ -73,9 +74,10 @@ export function presentTool(
   try {
     const input =
       activity.type === 'live'
-        ? { ...activity, activity: structuredClone(activity.activity) }
+        ? { ...activity, activity: structuredClone(activity.activity), records: taskRecords(ctx, selected.context) }
         : structuredClone(activity);
-    return selected.callback.call(target, source, input);
+    const display = selected.callback.call(target, source, input);
+    if (activity.type === 'history' && display) return ownedRecord(recordOwner(selected.context), display);
   } catch (error) {
     selected.context.logger.warn('Tool presentation failed: %s', String(error));
   }
@@ -89,7 +91,7 @@ declare module '@mini-harness/cordis' {
       this: Context,
       source: ToolPresentationSource,
       activity: ToolPresentationActivity,
-    ): SessionDisplayRecord | undefined | void;
+    ): Omit<SessionDisplayRecord, 'type' | 'plugin' | 'instanceId'> | void;
     'runs/prepare-input': InputPreparation;
     /** Repeatable message projection, including ephemeral message contributions. */
     'runs/project-messages': MessageProjection;

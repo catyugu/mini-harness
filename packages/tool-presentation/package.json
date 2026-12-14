@@ -26,7 +26,6 @@
     "@mini-harness/cordis": "workspace:*",
     "@mini-harness/llm": "workspace:*",
     "@mini-harness/platform": "workspace:*",
-    "@mini-harness/scopes": "workspace:*",
     "@mini-harness/sessions": "workspace:*"
   }
 }
