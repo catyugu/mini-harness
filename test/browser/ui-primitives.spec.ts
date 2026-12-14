@@ -60,7 +60,11 @@ export function apply(ctx) {
       );
       installClientFixture(paths, 'primitive-fixture');
       addWebProfileEntries(paths, [
-        { insert: [{ id: 'primitive-fixture', name: 'primitive-fixture/frontend/browser', runtime: 'browser' }] },
+        {
+          insert: [
+            { id: 'primitive-fixture', name: 'primitive-fixture/frontend/browser', runtime: 'browser' },
+          ],
+        },
       ]);
     },
   });

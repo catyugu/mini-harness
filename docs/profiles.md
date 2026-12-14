@@ -68,7 +68,7 @@ Patches apply in this order: the manifest's bundles, the selected Profile's `cor
 | ----------- | ---------------------------------------------------------------------- |
 | `id`        | Unique Entry identity; specify it explicitly for reliable addressing   |
 | `name`      | Cordis plugin module specifier                                         |
-| `runtime`   | `host` by default, or `browser` for a browser Entry                        |
+| `runtime`   | `host` by default, or `browser` for a browser Entry                    |
 | `group`     | Treat `config` as child Entries                                        |
 | `config`    | Native Cordis configuration                                            |
 | `disabled`  | Keep the declaration without loading the Entry                         |

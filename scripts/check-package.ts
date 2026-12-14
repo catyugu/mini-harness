@@ -357,7 +357,8 @@ async function checkPackage() {
         continue;
       }
       let exports: string | Record<string, string> = './plugin.js';
-      if (id === 'browser-panel') exports = { '.': './plugin.js', './frontend/browser': './web-output/web.js' };
+      if (id === 'browser-panel')
+        exports = { '.': './plugin.js', './frontend/browser': './web-output/web.js' };
       await writeFile(
         join(directory, 'package.json'),
         JSON.stringify({
