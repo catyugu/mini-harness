@@ -282,12 +282,12 @@ export const fileTools = {
       ) {
         const files = access().view;
         signal.throwIfAborted();
-        const { matches, limited } = await new FileSearch(cwd, files).grep(
+        const { matches, limitReached } = await new FileSearch(cwd, files).grep(
           { ...input, path, literal, ignoreCase, limit, context },
           signal,
         );
         return textResult(
-          (matches.join('\n') || 'No matches found') + (limited ? '\n[Results limited]' : ''),
+          (matches.join('\n') || 'No matches found') + (limitReached ? '\n[Match limit reached]' : ''),
         );
       },
     }),

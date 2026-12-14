@@ -149,8 +149,9 @@ export class FileSearch {
       total += buffer.length;
       if (total > 32 * 1024 * 1024)
         throw new Error('Search byte limit reached. Select a narrower directory.');
-      if (buffer.includes(0)) continue;
+      if (!buffer.length || buffer.includes(0)) continue;
       const lines = buffer.toString('utf8').split(/\r?\n/);
+      if (lines.at(-1) === '') lines.pop();
       const selected = new Set<number>();
       for (const [index, line] of lines.entries()) {
         if (!expression.test(line)) continue;
@@ -170,6 +171,6 @@ export class FileSearch {
       }
       if (count >= limit) break search;
     }
-    return { matches, limited: count >= limit };
+    return { matches, limitReached: count >= limit };
   }
 }
