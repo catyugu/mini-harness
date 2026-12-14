@@ -64,9 +64,10 @@ export async function executeToolCalls(
       const run = async (signal: AbortSignal, reason?: string) => {
         if (pending.get(call.id) !== 'ready') throw new Error('Tool call already started: ' + call.id);
         pending.set(call.id, 'running');
-        const result = reason === undefined
-          ? await executeTool(call, prepared, execution, signal)
-          : toolFailure(call, reason, 'skipped');
+        const result =
+          reason === undefined
+            ? await executeTool(call, prepared, execution, signal)
+            : toolFailure(call, reason, 'skipped');
         await deliver(result, signal);
         pending.delete(call.id);
       };

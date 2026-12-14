@@ -117,7 +117,10 @@ export class SessionReplay {
         const record = ownedRecord(owner, draft);
         check();
         const { id } = record;
-        if (presenting(id) || (claimed.has(id) ? !visible(id) : [...this.claims.values()].some((ids) => ids.has(id))))
+        if (
+          presenting(id) ||
+          (claimed.has(id) ? !visible(id) : [...this.claims.values()].some((ids) => ids.has(id)))
+        )
           throw new Error('Conflicting record identity: ' + id);
         claimed.add(id);
         this.publish({ type: 'record-update', operation: 'set', record });
@@ -141,7 +144,10 @@ export class SessionReplay {
         );
         validateRecordPresentation(batch.event, display);
         check();
-        if (display.id !== undefined && (!claimed.has(display.id) || !visible(display.id) || presenting(display.id)))
+        if (
+          display.id !== undefined &&
+          (!claimed.has(display.id) || !visible(display.id) || presenting(display.id))
+        )
           throw new Error('Record presentation must settle an owned live record: ' + display.id);
         batch.displays.push(display);
       },

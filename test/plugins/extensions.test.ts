@@ -456,7 +456,10 @@ export const apply = (ctx) => {
     /private (value|progress)/,
   );
   assert.match(
-    JSON.stringify([modelMessages(log).at(-1), toolRecords(conversationHistory(app.runtime.ctx, session.id).timeline).map(({ content }) => content)]),
+    JSON.stringify([
+      modelMessages(log).at(-1),
+      toolRecords(conversationHistory(app.runtime.ctx, session.id).timeline).map(({ content }) => content),
+    ]),
     /"role":"toolResult".*transformation failed.*"state":"pending".*transformation failed/,
   );
 });
