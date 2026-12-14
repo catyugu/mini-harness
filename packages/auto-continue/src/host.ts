@@ -102,6 +102,7 @@ function setup(ctx: Context) {
       read: ({ id }) => status(id),
       change({ id, action }) {
         sessions.assertAvailable(id);
+        if (action === resolveMode(read(id).mode)) return status(id);
         if (action === 'off' || action === 'pause')
           for (const child of sessions.descendants([id])) cancel(child);
         else cancel(id);

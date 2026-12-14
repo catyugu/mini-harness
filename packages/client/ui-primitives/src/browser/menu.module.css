@@ -58,18 +58,14 @@
     flex: 0 0 16px;
     height: 16px;
   }
-  .item:is(
-    [aria-selected='true'],
-    [role='menuitemradio'][aria-checked='true'],
-    [role='menuitemcheckbox'][aria-checked='true']
-  ) {
+  .item[aria-checked='true'] {
     background: var(--selected);
   }
   .check {
     margin-inline-start: auto;
     color: var(--focus);
   }
-  .item:is(:hover, :focus-visible, [data-highlighted]) {
+  .item:is(:hover, :focus-visible, [data-highlighted], [aria-selected='true']) {
     background: var(--hover);
   }
   .item[data-danger] {

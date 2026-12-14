@@ -1,4 +1,5 @@
 import {
+  useCallback,
   useId,
   useLayoutEffect,
   useRef,
@@ -52,67 +53,57 @@ export function Menu({
   className?: string;
   listClassName?: string;
 }) {
-  const host = useRef<HTMLSpanElement>(null);
-  const panel = useRef<HTMLDivElement>(null);
   const close = useRef(onClose);
   useLayoutEffect(() => {
     close.current = onClose;
   }, [onClose]);
   const id = useId();
   const anchorName = '--menu-' + id.replace(/[^\w-]/g, '');
-  const focusAnchor = () =>
-    host.current?.querySelector<HTMLElement>('button, input, [tabindex]')?.focus({ preventScroll: true });
-  useLayoutEffect(() => {
-    if (!open) return;
-    const surface = panel.current!;
-    const source = host.current!.querySelector<HTMLElement>('button, input, [tabindex]')!;
-    const controls = source.getAttribute('aria-controls');
-    source.setAttribute('aria-controls', id);
-    const native = surface as HTMLElement & { showPopover(options: { source: HTMLElement }): void };
-    native.showPopover({ source });
-    const checkAnchor = () => {
-      if (
-        !source.isConnected ||
-        source.closest('[inert], [hidden]') ||
-        !source.checkVisibility({ visibilityProperty: true })
-      )
-        close.current();
-    };
-    const observer = new MutationObserver(checkAnchor);
-    for (let element: HTMLElement | null = source; element; element = element.parentElement)
-      observer.observe(element, { attributes: true, attributeFilter: ['inert', 'hidden', 'style', 'class'] });
-    if (autoFocus)
-      (
-        surface.querySelector<HTMLElement>(
-          '[aria-selected="true"], [role="menuitemradio"][aria-checked="true"]',
-        ) ??
-        surface.querySelector<HTMLElement>(
-          '[role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"], [role="switch"]',
+  const attachPanel = useCallback(
+      (surface: HTMLDivElement | null) => {
+      if (!surface) return;
+      const source = surface.parentElement!.querySelector<HTMLElement>('button, input, [tabindex]')!;
+      const controls = source.getAttribute('aria-controls');
+      source.setAttribute('aria-controls', id);
+      const native = surface as HTMLElement & { showPopover(options: { source: HTMLElement }): void };
+      native.showPopover({ source });
+      const checkAnchor = () => {
+        if (
+          !source.isConnected ||
+          source.closest('[inert], [hidden]') ||
+          !source.checkVisibility({ visibilityProperty: true })
         )
-      )?.focus();
-    return () => {
-      observer.disconnect();
-      if (surface.matches(':popover-open')) surface.hidePopover();
-      if (controls === null) source.removeAttribute('aria-controls');
-      else source.setAttribute('aria-controls', controls);
-    };
-  }, [open, autoFocus, id]);
-  function select(id: string) {
-    const active = document.activeElement;
-    onSelect?.(id);
-    onClose();
-    if (document.activeElement === active) focusAnchor();
-  }
+          close.current();
+      };
+      const observer = new MutationObserver(checkAnchor);
+      for (let element: HTMLElement | null = source; element; element = element.parentElement)
+        observer.observe(element, { attributes: true, attributeFilter: ['inert', 'hidden', 'style', 'class'] });
+      if (autoFocus)
+        (
+          surface.querySelector<HTMLElement>('[data-menu-item][aria-checked="true"], [aria-selected="true"]') ??
+          surface.querySelector<HTMLElement>(
+            '[role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"], [role="switch"]',
+          )
+        )?.focus();
+      return () => {
+        observer.disconnect();
+        if (surface.contains(document.activeElement)) source.focus({ preventScroll: true });
+        if (surface.matches(':popover-open')) surface.hidePopover();
+        if (controls === null) source.removeAttribute('aria-controls');
+        else source.setAttribute('aria-controls', controls);
+      };
+    },
+    [autoFocus, id],
+  );
   return (
     <span
-      ref={host}
       className={[css.anchor, className].filter(Boolean).join(' ')}
       style={{ '--menu-anchor': anchorName } as CSSProperties}
     >
       {anchor}
       {open && (
         <MenuSurface
-          ref={panel}
+          ref={attachPanel}
           popover="auto"
           id={id}
           className={listClassName}
@@ -128,7 +119,6 @@ export function Menu({
             if (event.key === 'Escape' || (event.key === 'Tab' && event.shiftKey)) {
               event.preventDefault();
               onClose();
-              focusAnchor();
               return;
             }
             if (event.target instanceof HTMLInputElement && event.key !== 'Tab') return;
@@ -141,9 +131,7 @@ export function Menu({
             const current = buttons.findIndex((item) => item === document.activeElement);
             if (event.key === 'Tab' && current >= 0) {
               event.preventDefault();
-              const active = document.activeElement;
               buttons[current]?.click();
-              if (document.activeElement === active) focusAnchor();
               return;
             }
             let next: number;
@@ -170,13 +158,15 @@ export function Menu({
           {items.map((item) => (
             <MenuItemButton
               key={item.id}
-              role={role === 'listbox' ? 'option' : 'menuitem'}
-              aria-selected={role === 'listbox' ? item.id === selectedId : undefined}
+              role={role === 'listbox' ? 'option' : selectedId === undefined ? 'menuitem' : 'menuitemradio'}
+              aria-checked={role === 'listbox' || selectedId !== undefined ? item.id === selectedId : undefined}
               aria-disabled={item.disabled || undefined}
               data-danger={item.danger || undefined}
               {...(item.description ? { description: item.description } : {})}
               onClick={() => {
-                if (!item.disabled) select(item.id);
+                if (item.disabled) return;
+                onSelect?.(item.id);
+                onClose();
               }}
             >
               {item.label}
@@ -196,11 +186,7 @@ export function MenuItemButton({
   children,
   ...props
 }: ComponentProps<'button'> & { description?: string; 'data-highlighted'?: boolean | undefined }) {
-  const selected =
-    props['aria-selected'] === true ||
-    props['aria-selected'] === 'true' ||
-    ((role === 'menuitemradio' || role === 'menuitemcheckbox') &&
-      (props['aria-checked'] === true || props['aria-checked'] === 'true'));
+  const checked = props['aria-checked'] === true || props['aria-checked'] === 'true';
   return (
     <button
       {...props}
@@ -218,9 +204,7 @@ export function MenuItemButton({
           <small>{description}</small>
         </span>
       )}
-      {selected && !(role === 'option' && props['data-highlighted']) && (
-        <Icon name="check" className={css.check!} />
-      )}
+      {checked && <Icon name="check" className={css.check!} />}
     </button>
   );
 }

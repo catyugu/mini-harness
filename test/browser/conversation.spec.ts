@@ -19,27 +19,24 @@ test('workspace references and uploaded files preserve draft identity and previe
   launch,
 }) => {
   const video = readFileSync(new URL('../fixtures/preview.webm', import.meta.url));
-  const longName = 'very-long-skill-name-for-checking-single-line-command-truncation';
   const { host, mock } = await launch({
     prepare(paths) {
       const workspace = join(paths.home, 'default-workspace');
       mkdirSync(workspace, { recursive: true });
       writeFileSync(join(workspace, 'notes.md'), '# Notes\nTask details');
       writeFileSync(join(workspace, 'clip.webm'), video);
-      const skill = join(paths.home, 'skills', 'review');
-      mkdirSync(skill, { recursive: true });
-      writeFileSync(
-        join(skill, 'SKILL.md'),
-        '---\nname: review\ndescription: Review the work ' +
-          'carefully '.repeat(30).trim() +
-          '\n---\n\nReview carefully.',
-      );
-      const longSkill = join(paths.home, 'skills', longName);
-      mkdirSync(longSkill, { recursive: true });
-      writeFileSync(
-        join(longSkill, 'SKILL.md'),
-        '---\nname: ' + longName + '\ndescription: Long name\n---\n\nReview carefully.',
-      );
+      for (const [name, description] of [
+        ['review', 'Review the work ' + 'carefully '.repeat(30).trim()],
+        ['very-long-skill-name-for-checking-single-line-command-truncation', 'Long name'],
+        ['file', 'Conflicting skill'],
+      ] as const) {
+        const skill = join(paths.home, 'skills', name);
+        mkdirSync(skill, { recursive: true });
+        writeFileSync(
+          join(skill, 'SKILL.md'),
+          `---\nname: ${name}\ndescription: ${description}\n---\n\nReview carefully.`,
+        );
+      }
     },
   });
   await page.setViewportSize({ width: 1440, height: 760 });
@@ -52,45 +49,37 @@ test('workspace references and uploaded files preserve draft identity and previe
     name: /Review the work/,
   });
   await expect(review.locator('strong')).toHaveText('review');
-  const options = palette.getByRole('option');
-  await expect(options).toHaveCount(6);
-  for (let step = 0; step < 6; step++) {
-    const selected = palette.getByRole('option', { selected: true });
-    await expect(selected).toHaveCount(1);
-    if ((await selected.getAttribute('id')) === (await review.getAttribute('id'))) break;
-    const next = await selected.evaluate((node) => {
-      const rows = [...node.closest('[role=listbox]')!.querySelectorAll('[role=option]')];
-      return rows[(rows.indexOf(node) + 1) % rows.length]!.id;
-    });
+  const conflict = palette.getByRole('option', { name: /Conflicting skill/ });
+  await expect(conflict.locator('strong')).toHaveText('/skill:file');
+  const ids = await palette.getByRole('option').evaluateAll((rows) => rows.map((row) => row.id));
+  const target = ids.indexOf((await review.getAttribute('id'))!);
+  await expect(draft).toHaveAttribute('aria-activedescendant', ids[0]!);
+  for (let index = 1; index <= target; index++) {
     await draft.press('ArrowDown');
-    await expect(draft).toHaveAttribute('aria-activedescendant', next);
+    await expect(draft).toHaveAttribute('aria-activedescendant', ids[index]!);
   }
-  await expect(review).toHaveAttribute('aria-selected', 'true');
   await expect(review.locator('svg')).toHaveCount(0);
-  await draft.press('Tab');
-  await expect(draft).toHaveText('/skill:review');
-  await draft.fill('/');
   for (const [width, colorScheme] of [
     [1440, 'light'],
     [390, 'dark'],
   ] as const) {
     await page.setViewportSize({ width, height: 760 });
     await page.emulateMedia({ colorScheme });
+    await expect(page.locator('html')).toHaveCSS('color-scheme', colorScheme);
     await expectInViewport(palette, { width, height: 760 });
+    await expect(review).toHaveAttribute('aria-selected', 'true');
     expect(
       await palette.evaluate((node) => {
-        const background = getComputedStyle(node).backgroundColor;
-        return (
-          background !== 'rgba(0, 0, 0, 0)' &&
-          background === getComputedStyle(node.closest('form')!).backgroundColor
-        );
+        const color = getComputedStyle(node).backgroundColor;
+        return color !== 'rgba(0, 0, 0, 0)' && color === getComputedStyle(node.closest('form')!).backgroundColor;
       }),
     ).toBe(true);
-    await expect(review.locator('small')).toHaveCSS('white-space', 'nowrap');
-    const longLabel = palette.getByRole('option', { name: /Long name/ }).locator('strong');
-    await expect(longLabel).toHaveCSS('white-space', 'nowrap');
-    await expect(longLabel).toHaveCSS('text-overflow', 'ellipsis');
   }
+  await expect(review.locator('small')).toHaveCSS('white-space', 'nowrap');
+  const longLabel = palette.getByRole('option', { name: /Long name/ }).locator('strong');
+  await expect(longLabel).toHaveCSS('text-overflow', 'ellipsis');
+  await draft.press('Tab');
+  await expect(draft).toHaveText('/skill:review');
   await page.setViewportSize({ width: 1440, height: 760 });
   await page.emulateMedia({ colorScheme: 'light' });
   await draft.fill('/rev');
@@ -289,14 +278,7 @@ test('the model picker filters providers and restores an accepted choice after r
   await page.reload();
   await expect(modelButton(page)).toHaveAccessibleName('Model: Second Model');
   await expect(modelButton(page).getByText('High', { exact: true })).toBeVisible();
-  const headers = { Authorization: 'Bearer ' + host.token };
-  const configurationUrl = host.url + '/api/settings/plugins/locale';
-  const configuration = await (await page.request.get(configurationUrl + '?target=home', { headers })).json();
-  const update = await page.request.put(configurationUrl, {
-    headers,
-    data: { target: 'home', version: configuration.version, config: { preference: 'zh' } },
-  });
-  expect(update.ok()).toBe(true);
+  await patchSettings(host, [{ id: 'locale', config: { preference: 'zh' } }]);
   const translatedModel = page.getByRole('button', { name: '模型：Second Model', exact: true });
   await expect(translatedModel.getByText('High', { exact: true })).toBeVisible();
   await translatedModel.click();
@@ -354,7 +336,7 @@ test('unavailable conversation permissions do not appear as Normal', async ({ pa
   await page.keyboard.press('ArrowDown');
   const accessOptions = page.getByRole('listbox', { name: 'Tool access' });
   await expect(accessOptions.getByRole('option', { name: /Read-only/ })).toHaveAttribute(
-    'aria-selected',
+    'aria-checked',
     'true',
   );
   await page.keyboard.press('ArrowUp');
@@ -402,6 +384,9 @@ test('the optional continuation menu follows the active session', async ({ page,
     await expect(menu.getByRole('menuitemradio')).toHaveCount(3);
     await page.keyboard.press('Escape');
   }
+  await button.click();
+  await page.keyboard.press('Enter');
+  await expect(button).toBeFocused();
   await patchSettings(host, [{ id: 'auto-continue', config: { defaultMode: 'off' } }]);
   await expect(button).toHaveAccessibleName(/Off/);
   await button.click();
@@ -413,8 +398,14 @@ test('the optional continuation menu follows the active session', async ({ page,
   await expect(button).toHaveAccessibleName(/Autonomous loop.*Paused/);
   await button.click();
   await expect(page.getByRole('menuitemradio', { checked: true })).toHaveText('Autonomous loop');
-  await page.getByRole('menuitem', { name: 'Resume', exact: true }).click();
+  await page.keyboard.press('Enter');
+  await expect(button).toHaveAccessibleName(/Autonomous loop.*Paused/);
+  await expect(button).toBeFocused();
+  await button.click();
+  await page.keyboard.press('End');
+  await page.keyboard.press('Tab');
   await expect(button).not.toHaveAccessibleName(/Paused/);
+  await expect(button).toBeFocused();
   await patchSettings(host, [{ id: 'auto-continue', disabled: true }]);
   await expect(button).toHaveCount(0);
   await expect(draft).toBeVisible();

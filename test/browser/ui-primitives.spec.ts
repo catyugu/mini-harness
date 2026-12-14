@@ -36,7 +36,6 @@ export function apply(ctx) {
         }),
         jsx(Input, { style: { width: '160px', maxWidth: '100%' }, 'aria-label': 'Draft' }),
         jsx(Menu, { open, onClose: () => setOpen(false), autoFocus: true, label: 'Details',
-          selectedId: selected,
           anchor: jsx(Button, { children: 'Open details', 'aria-haspopup': 'menu', 'aria-expanded': open,
             onClick: () => setOpen(!open) }),
           items: [

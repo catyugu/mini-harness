@@ -1,13 +1,6 @@
 import css from '../style.module.css';
-import { Fragment, useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from 'react';
-import {
-  FileTypeIcon,
-  Icon,
-  Button,
-  MenuSurface,
-  MenuGroup,
-  MenuItemButton,
-} from '@mini-harness/ui-primitives';
+import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
+import { FileTypeIcon, Icon, Button, MenuSurface, MenuGroup, MenuItemButton } from '@mini-harness/ui-primitives';
 import type {
   SlotViewProps,
   TranslateNS,
@@ -19,12 +12,12 @@ import type { Context } from '@mini-harness/cordis';
 import { createComposer, emptySuggestions, type Suggestions } from './composer.ts';
 import { decodedSize } from '@mini-harness/input';
 import type { PreviewResource } from '@mini-harness/file-preview';
-import type { DraftAttachment, Suggestion } from '../client.ts';
+import type { DraftAttachment } from '../client.ts';
 import { FileAttachment } from './attachment-view.tsx';
 import { hasPluginTask } from './composer-model.ts';
 
 function SuggestionList({
-  state: { groups, selected, emptyText, error },
+  state: { entries, selected, emptyText, error },
   host,
   highlight,
   t,
@@ -39,10 +32,11 @@ function SuggestionList({
   formatError: PropsLocale<'conversation'>['formatError'];
 }) {
   const notice = error === undefined ? emptyText : formatError(error);
-  function item(entry: Suggestion, index: number, group: string) {
-    const label = group ? entry.label.replace(/^\/(?:[\w-]+:)*/, '') : entry.label;
+  function item(entry: Suggestions['entries'][number], index: number) {
     const description = entry.description ? text(entry.description) : '';
-    const action = entry.expanded ? t('collapseFolder') : t('expandFolder');
+    const suffix = entry.expanded === undefined
+      ? description && ' ' + description
+      : t(entry.expanded ? 'collapseFolder' : 'expandFolder');
     return (
       <MenuItemButton
         key={index}
@@ -50,14 +44,7 @@ function SuggestionList({
         className={entry.icon ? css['reference-option']! : undefined}
         role="option"
         aria-selected={index === selected}
-        data-highlighted={index === selected || undefined}
-        aria-label={
-          entry.expanded !== undefined
-            ? entry.label + action
-            : label !== entry.label
-              ? entry.label + (description ? ' ' + description : '')
-              : undefined
-        }
+        aria-label={entry.label + suffix}
         style={entry.icon ? ({ '--file-depth': Math.min(entry.depth ?? 0, 8) } as CSSProperties) : undefined}
         onMouseDown={(event) => event.preventDefault()}
         onPointerMove={() => highlight(index)}
@@ -70,12 +57,26 @@ function SuggestionList({
           />
         )}
         {entry.icon && <FileTypeIcon path={entry.label} kind={entry.icon} size={15} />}
-        <strong title={entry.label}>{label}</strong>
+        <strong title={entry.label}>{entry.name}</strong>
         {description && <small className={css['suggestion-description']!}>{description}</small>}
       </MenuItemButton>
     );
   }
-  let index = 0;
+  const sections: ReactNode[] = [];
+  for (let start = 0; start < entries.length; ) {
+    const { section, group } = entries[start]!;
+    let end = start + 1;
+    while (entries[end]?.section === section) end++;
+    const items = entries.slice(start, end).map((entry, index) => item(entry, start + index));
+    if (group)
+      sections.push(
+        <MenuGroup key={start} label={text(group)}>
+          {items}
+        </MenuGroup>,
+      );
+    else sections.push(...items);
+    start = end;
+  }
   return (
     <MenuSurface
       id="suggestions"
@@ -83,19 +84,10 @@ function SuggestionList({
       role="listbox"
       aria-label={t('inputSuggestions')}
       ref={host}
-      hidden={!groups.size && !notice}
+      hidden={!entries.length && !notice}
     >
-      {[...groups].map(([label, entries]) => {
-        const items = entries.map((entry) => item(entry, index++, label));
-        return label ? (
-          <MenuGroup key={label} label={label}>
-            {items}
-          </MenuGroup>
-        ) : (
-          <Fragment key={label}>{items}</Fragment>
-        );
-      })}
-      {!groups.size && notice && (
+      {sections}
+      {!entries.length && notice && (
         <p className={css['suggestions-empty']!} role="status">
           {notice}
         </p>
