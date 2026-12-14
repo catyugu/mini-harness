@@ -430,11 +430,14 @@ async function checkPackage() {
       [tsc, ...strict, '--declaration', '--emitDeclarationOnly', '--outDir', 'types', 'library.ts', 'web.ts'],
       { cwd: providerDirectory },
     );
-    await bundleClient(providerDirectory, { library: './library.ts',  browser: './web.ts' });
+    await bundleClient(providerDirectory, { library: './library.ts', browser: './web.ts' });
     const firstBuild = await readFile(join(providerDirectory, 'browser-output/manifest.json'), 'utf8');
     await writeFile(join(providerDirectory, 'shared.css'), '.shared-fixture { color: rgb(1, 2, 3); }');
-    await bundleClient(providerDirectory, { library: './library.ts',  browser: './web.ts' });
-    assert.notEqual(await readFile(join(providerDirectory, 'browser-output/manifest.json'), 'utf8'), firstBuild);
+    await bundleClient(providerDirectory, { library: './library.ts', browser: './web.ts' });
+    assert.notEqual(
+      await readFile(join(providerDirectory, 'browser-output/manifest.json'), 'utf8'),
+      firstBuild,
+    );
     await rename(join(providerDirectory, 'browser-output'), join(providerDirectory, 'published-assets'));
     await rename(join(providerDirectory, 'types'), join(providerDirectory, 'declarations'));
     await writeFile(
@@ -499,7 +502,10 @@ async function checkPackage() {
         ...sharedPackage,
         name: consumerName,
         peerDependencies: { ...sharedPackage.peerDependencies, [providerName]: '1.0.0', react: '^19.0.0' },
-        exports: { './frontend/browser': './browser-output/browser.js', './frontend/probe': './browser-output/probe.js' },
+        exports: {
+          './frontend/browser': './browser-output/browser.js',
+          './frontend/probe': './browser-output/probe.js',
+        },
         files: ['browser-output/'],
       }),
     );

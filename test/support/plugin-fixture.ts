@@ -25,7 +25,10 @@ export function installClientFixture(
   const folder = join(paths.plugins, name);
   const manifest = join(folder, outDir, 'manifest.json');
   if (!existsSync(manifest)) {
-    writeFileSync(manifest, JSON.stringify({ 'browser.js': { file: 'browser.js', isEntry: true, css: styles } }));
+    writeFileSync(
+      manifest,
+      JSON.stringify({ 'browser.js': { file: 'browser.js', isEntry: true, css: styles } }),
+    );
   }
   writeFileSync(
     join(folder, 'package.json'),
