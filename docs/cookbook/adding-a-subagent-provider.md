@@ -10,7 +10,7 @@ Use the returned `sessionId` to find the child in the conversation tree and the 
 
 ## Submit a child from a plugin
 
-The complete [Task notes follow-up endpoint](../examples/task-notes/plugin.ts) demonstrates this sequence:
+The complete [Task notes follow-up endpoint](../examples/task-notes/src/plugin.ts) demonstrates this sequence:
 
 1. Inject Sessions, Conversation, Models and Profile Scopes through Cordis.
 2. Validate the parent and message; prepare `session:<parentId>` before resolving scoped model services.

@@ -63,7 +63,7 @@ test('external services and their declared consumers compose through Cordis serv
     (
       await patch([
         {
-          insert: [{ id: 'greeting-route', name: '../../plugins/greeting-route/plugin.js', disabled: false }],
+          insert: [{ id: 'greeting-route', name: '../../plugins/greeting-route/src/plugin.js', disabled: false }],
         },
       ])
     ).status,
@@ -76,7 +76,7 @@ test('external services and their declared consumers compose through Cordis serv
         { id: 'greeting-route', disabled: false },
         {
           insert: [
-            { id: 'greeting-service', name: '../../plugins/greeting-service/plugin.js', disabled: false },
+            { id: 'greeting-service', name: '../../plugins/greeting-service/src/plugin.js', disabled: false },
           ],
         },
       ])
@@ -192,7 +192,7 @@ export const apply = (ctx, config) => {
       ],
     },
     [sessionKey]: {
-      config: [{ id: 'scoped-tool', name: '../../plugins/scoped-tool/plugin.js', disabled: false }],
+      config: [{ id: 'scoped-tool', name: '../../plugins/scoped-tool/src/plugin.js', disabled: false }],
     },
   };
   const enabled = await request('/settings', 'PATCH', { patches: [scopeComposition(scopes)] });

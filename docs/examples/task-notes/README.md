@@ -4,7 +4,7 @@ This standalone TypeScript plugin records progress in the active conversation br
 
 ## Build and activate
 
-Copy this directory into an independent npm project. Install the compatible mini-harness peer and dev dependencies, then run `npm run build`. TypeScript checks the Node and browser sources using the published configuration. Vite uses the published preset and writes the browser ESM, styles, and manifest to `browser-output/`. The Node entry selects the exported `mini-harness-task-notes/frontend/browser` module. The preset derives external dependencies from the package's peers. The output directory and generated resource information are private to the example.
+Copy this directory into an independent npm project. Install the compatible mini-harness peer and dev dependencies, then run `npm run build`. TypeScript checks the Node and browser sources using the published configuration. Vite uses the published preset and writes the browser ESM, styles, and manifest to `dist/browser/`. The Node entry selects the exported `mini-harness-task-notes/frontend/browser` module. The preset derives external dependencies from the package's peers. The output directory and generated resource information are private to the example.
 
 ```sh
 npm install
@@ -23,7 +23,7 @@ Add this insert patch to `~/.mini-harness/profiles/docs-task-notes/cordis.patch.
 ```yaml
 - insert:
     - id: task-notes
-      name: mini-harness-task-notes
+      name: mini-harness-task-notes/host
 ```
 
 Keep the Entry ID `task-notes` for this example because its server records use that explicit owner. Start with `mini-harness --profile docs-task-notes`. Configure a tool-capable model, send a parent conversation message, and ask it to save a task note. Change **Task note label** under Settings → Task notes; new notes use the accepted label. A blank label is rejected.
@@ -45,6 +45,6 @@ Disable the plugin to release its tool, routes and browser contributions. Previo
 
 ## Read the implementation
 
-[plugin.ts](plugin.ts) contains the schema, scoped tool factory, prompt contribution, private data/secrets and route examples. [web.tsx](web.tsx) binds the Entry configuration and registers record/tool renderers. [locale/en.json](locale/en.json) supplies optional catalog metadata through the package export. No private workspace imports are required.
+[plugin.ts](src/plugin.ts) contains the schema, scoped tool factory, prompt contribution, private data/secrets and route examples. [web.tsx](src/web.tsx) binds the Entry configuration and registers record/tool renderers. [locale/en.json](locale/en.json) supplies optional catalog metadata through the package export. No private workspace imports are required.
 
 The existing package verification builds this example against the installed package, packs it, installs it into a Profile and verifies activation, configuration, execution and removal. See [development](../../development.md) for the `pack:check` command and [plugin packaging](../../plugins.md) when adapting the example.

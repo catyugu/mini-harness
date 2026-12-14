@@ -16,14 +16,21 @@
     "vite": "7.3.8"
   },
   "exports": {
-    ".": "./plugin.js",
-    "./frontend/browser": "./browser-output/browser.js",
+    "./host": {
+      "types": "./dist/plugin.d.ts",
+      "default": "./dist/plugin.js"
+    },
+    "./frontend/browser": {
+      "browser": "./dist/browser/browser.js"
+    },
     "./locale/en.json": "./locale/en.json"
   },
   "files": [
-    "plugin.js",
-    "shared.js",
-    "browser-output/",
+    "dist/plugin.js",
+    "dist/plugin.d.ts",
+    "dist/shared.js",
+    "dist/shared.d.ts",
+    "dist/browser/",
     "locale/"
   ]
 }

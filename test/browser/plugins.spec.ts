@@ -289,23 +289,23 @@ export function apply(ctx) {
 }
 `,
       );
-      cpSync(resolve('dist/docs/examples/browser-panel'), join(paths.plugins, 'browser-panel'), {
+      cpSync(resolve('dist/docs/examples/browser-panel/src'), join(paths.plugins, 'browser-panel', 'dist'), {
         recursive: true,
       });
       installClientFixture(paths, 'replace-new');
       const root = resolve('docs/examples/browser-panel');
       await build(
-        mergeConfig(browserLibrary({ browser: resolve(root, 'web.tsx') }), {
+        mergeConfig(browserLibrary({ browser: resolve(root, 'src/web.tsx') }), {
           configFile: false,
           root,
           build: {
-            outDir: join(paths.plugins, 'browser-panel', 'browser-output'),
+            outDir: join(paths.plugins, 'browser-panel', 'dist/browser'),
             emptyOutDir: true,
             rollupOptions: { external: (id: string) => /^(?:@catyugu\/mini-harness|react)(?:\/|$)/.test(id) },
           },
         }),
       );
-      installClientFixture(paths, 'browser-panel', 'plugin.js', [], 'browser-output');
+      installClientFixture(paths, 'browser-panel', 'dist/plugin.js', [], 'dist/browser');
       addWebProfileEntries(paths, [
         { insert: [{ id: 'replace-new', name: 'replace-new/frontend/browser', runtime: 'browser' }] },
         {

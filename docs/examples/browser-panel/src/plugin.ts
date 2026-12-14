@@ -5,7 +5,7 @@ import { ConfigSchema, statusEndpoint } from './web/shared.ts';
 export const inject = ['harnessRoutes'];
 export const Config = defineConfig(ConfigSchema);
 export function apply(ctx: Context, config: { replaceComposer: boolean }) {
-  contributeFrontend(ctx, 'browser', './browser-output/browser.js');
+  contributeFrontend(ctx, 'browser', './browser/browser.js');
   const id = ctx.fiber.entry!.options.id;
   ctx.harnessRoutes.register(statusEndpoint(id), () => ({ replaceComposer: config.replaceComposer }));
 }

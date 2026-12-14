@@ -3,7 +3,7 @@ import type { Context } from '@catyugu/mini-harness/cordis';
 import type { Sessions } from '@catyugu/mini-harness/sessions';
 import type { ToolPort } from '@catyugu/mini-harness/tools';
 import type { ToolProjection } from '@catyugu/mini-harness/tool-presentation';
-import type { Greeting } from '../greeting-service/plugin.ts';
+import type { Greeting } from '../../greeting-service/src/plugin.ts';
 
 export const inject = ['exampleGreeting', 'harnessTools', 'harnessSessions'];
 

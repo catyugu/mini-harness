@@ -4,5 +4,7 @@
     "jsx": "react-jsx",
     "noEmit": true
   },
-  "files": ["web.tsx"]
+  "files": [
+    "src/web.tsx"
+  ]
 }

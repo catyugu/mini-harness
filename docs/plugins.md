@@ -8,17 +8,17 @@ Public module and service contracts are in alpha; they may change incompatibly b
 
 The Web host supplies React and React DOM 19.3.1. Import Hooks and types from `react`. Only UI Renderer imports `createRoot` from `react-dom/client`; plugin views render through their registered contribution. TypeScript browser entries use `jsx: "react-jsx"`; the generated `react/jsx-runtime` import resolves through the host too.
 
-Build browser ESM and declare compatible `@catyugu/mini-harness` and `react` peer dependencies when used. Use matching React types in development. The browser preset externalizes peer names and their subpaths. The host Import Map resolves these modules to the shared runtime. See the [installed composer example](examples/browser-panel/web/composer.tsx).
+Build browser ESM and declare compatible `@catyugu/mini-harness` and `react` peer dependencies when used. Use matching React types in development. The browser preset externalizes peer names and their subpaths. The host Import Map resolves these modules to the shared runtime. See the [installed composer example](examples/browser-panel/src/web/composer.tsx).
 
 ## Activation and resources
 
 Use a package name, an exported package subpath, or an explicit path to a compiled file. Package authors can also export a YAML patch resource using ordinary package exports and list its specifier in the Profile's `bundles`. Declare a compatible `@catyugu/mini-harness` peer dependency in npm plugins. See [Profiles](profiles.md), the [creation cookbook](cookbook/creating-a-plugin.md), and the [Task notes package](examples/task-notes/package.json).
 
-The installed `@catyugu/mini-harness` package maps workspace names and exported subpaths to ordinary ESM addresses. A Host-only plugin can follow the [greeting service](examples/greeting-service/plugin.ts). See [Distribution](development.md#distribution) for workspace assembly.
+The installed `@catyugu/mini-harness` package maps workspace names and exported subpaths to ordinary ESM addresses. A Host-only plugin can follow the [greeting service](examples/greeting-service/src/plugin.ts). See [Distribution](development.md#distribution) for workspace assembly.
 
 ### Browser entries
 
-Export the actual browser ESM module, for example `"./frontend/browser": "./browser-output/browser.js"`. A Host plugin selects its companion during its own activation:
+Export the actual browser ESM module, for example `"./frontend/browser": { "browser": "./dist/browser/browser.js" }`. A Host plugin selects its companion during its own activation:
 
 ```ts
 import type { Context } from '@catyugu/mini-harness/cordis';
@@ -45,10 +45,10 @@ Build from the owning npm package directory with the [Task notes preset](example
 ```ts
 import { browserLibrary } from '@catyugu/mini-harness/build';
 
-export default browserLibrary({ browser: './web.tsx' });
+export default browserLibrary({ browser: './src/web.tsx' });
 ```
 
-The preset defaults to `browser-output/`, separate from Node emission. Public entry files are stable; private chunks and assets are hashed. A standard equivalent Vite configuration can use relative URLs, ESM, flat public entry files at the output root and a generated `manifest.json` alongside them. That manifest is private resource information, not an npm export or activation address. Import CSS and assets normally. Relocate the output by updating the owning build and package export targets, not consumer module specifiers. Declare shared dependencies in `peerDependencies`; the preset externalizes each exact name and its subpaths while bundling private dependencies. For exceptions, use ordinary Vite configuration and override the Rollup external predicate.
+The TypeScript preset reads `src/` and emits JavaScript and declarations into `dist/`. The browser preset emits into `dist/browser/`, clearing only that directory. A cross-end plugin exports its Host activation at `./host` and Browser activation at `./frontend/browser`; add a root contract only when another module consumes it. Public entry files are stable; private chunks and assets are hashed. A standard equivalent Vite configuration can use relative URLs, ESM, flat public entry files at the output root and a generated `manifest.json` alongside them. That manifest is private resource information, not an npm export or activation address. Import CSS and assets normally. Relocate the output by updating the owning build and package export targets, not consumer module specifiers. Declare shared dependencies in `peerDependencies`; the preset externalizes each exact name and its subpaths while bundling private dependencies. For exceptions, use ordinary Vite configuration and override the Rollup external predicate.
 
 To share an independently installed library, export its browser module, using the standard `browser` condition when a separate Host implementation exists. Declare the provider as a peer in its consumer and add the actual public module specifier (e.g. `example-provider/library`) to the Web App's `libraries` configuration. The app maps only its own shared browser exports and explicitly selected external libraries. A conflicting installed package instance or module URL is rejected; npm owns version-range enforcement. A missing selected module fails startup; an unselected externalized dependency fails native ESM resolution on activation. Restart the Profile and open a new page when changing shared-library selections or artifacts. Ordinary plugin toggles do not reload.
 
@@ -105,13 +105,13 @@ export async function apply(ctx: Context) {
 }
 ```
 
-The Host exposes all required handlers atomically through Transport. The authenticated bootstrap projects only complete live service registrations and their activation identities. The Client runtime provides callable services through native Cordis. Object-form injection supplies the locally imported expected contract, not a lease or transport key; dependent Fibers wait, unload and restart when a provider changes. Typed calls bind to both caller and provider lifetimes, and an old provider handle cannot target a replacement. This is not authorization: every HTTP request still uses the existing authenticated transport. A specialized stream or raw route retains its distinct transport contract. Neither service requirements nor companion mappings belong in the Profile. A contract-only npm dependency can be bundled into the Client; the contract does not require shared ESM identity or a Web library selection. See the [independently built provider and consumer](examples/remote-service/probe.ts).
+The Host exposes all required handlers atomically through Transport. The authenticated bootstrap projects only complete live service registrations and their activation identities. The Client runtime provides callable services through native Cordis. Object-form injection supplies the locally imported expected contract, not a lease or transport key; dependent Fibers wait, unload and restart when a provider changes. Typed calls bind to both caller and provider lifetimes, and an old provider handle cannot target a replacement. This is not authorization: every HTTP request still uses the existing authenticated transport. A specialized stream or raw route retains its distinct transport contract. Neither service requirements nor companion mappings belong in the Profile. A contract-only npm dependency can be bundled into the Client; the contract does not require shared ESM identity or a Web library selection. See the [independently built provider and consumer](examples/remote-service/src/probe.ts).
 
 Export `./locale/en.json` and `./locale/zh.json` from the package to supply catalog display fields without loading the plugin. The catalog looks for the nearest exported locale at the entry subpath or its parent. Key package metadata by its public module specifier; a composing application can supply distinct presentation for an actual Profile Entry ID when multiple entries share the same module. For example, `{ "meta": { "example-package/editor": { "title": "Editor", "description": "Edit files" } } }`. Missing fields use the Profile ID for the title and an empty description. Invalid dictionaries produce a catalog diagnostic.
 
 Import CSS and assets from the browser source. Vite's output manifest identifies the module, relative chunks, styles, and assets the Web App can publish. Client entry styles follow Cordis activation and disposal. Shared public-library styles belong to the shell for the lifetime of its import map.
 
-Disabling and re-enabling a contribution disposes and activates its Cordis entry. The browser reuses the module loaded from the same URL. Installing or upgrading an entry with new artifact URLs can use the existing shell import map when its shared dependencies match. Changes to the composition of already resolved shared modules require restarting the Profile and opening a new page; save any draft first. See the [installed composer example](examples/browser-panel/web/composer.tsx).
+Disabling and re-enabling a contribution disposes and activates its Cordis entry. The browser reuses the module loaded from the same URL. Installing or upgrading an entry with new artifact URLs can use the existing shell import map when its shared dependencies match. Changes to the composition of already resolved shared modules require restarting the Profile and opening a new page; save any draft first. See the [installed composer example](examples/browser-panel/src/web/composer.tsx).
 
 ## Find the owning contract
 

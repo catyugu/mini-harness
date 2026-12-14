@@ -1,4 +1,6 @@
 {
   "extends": "@catyugu/mini-harness/build/tsconfig.json",
-  "files": ["plugin.ts"]
+  "files": [
+    "src/plugin.ts"
+  ]
 }

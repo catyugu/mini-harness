@@ -340,8 +340,11 @@ async function checkPackage() {
           strict: true,
           noEmitOnError: true,
           rewriteRelativeImportExtensions: true,
+          rootDir: '.',
+          outDir: 'compiled',
+          declaration: true,
         },
-        include: ['**/*.ts', '**/*.tsx'],
+        include: ['*/src/**/*.ts', '*/src/**/*.tsx'],
       }),
     );
     await execFile(process.execPath, [tsc, '-p', 'tsconfig.json'], { cwd: examples });
@@ -356,9 +359,11 @@ async function checkPackage() {
         additional.push({ ...packed, id });
         continue;
       }
-      let exports: string | Record<string, string> = './plugin.js';
-      if (id === 'browser-panel')
-        exports = { '.': './plugin.js', './frontend/browser': './browser-output/browser.js' };
+      await cp(join(examples, 'compiled', id, 'src'), join(directory, 'dist'), { recursive: true });
+      const host = { types: './dist/plugin.d.ts', default: './dist/plugin.js' };
+      const exports = id === 'browser-panel'
+        ? { './host': host, './frontend/browser': { browser: './dist/browser/browser.js' } }
+        : { '.': host };
       await writeFile(
         join(directory, 'package.json'),
         JSON.stringify({
@@ -366,13 +371,14 @@ async function checkPackage() {
           version: '1.0.0',
           type: 'module',
           exports,
+          files: ['dist/'],
           peerDependencies: {
             [name]: '^' + manifest.version,
             ...(id === 'browser-panel' ? { react: '^19.0.0' } : {}),
           },
         }),
       );
-      if (id === 'browser-panel') await bundleClient(directory, { browser: './web.tsx' });
+      if (id === 'browser-panel') await bundleClient(directory, { browser: './src/web.tsx' });
       const packed = parseNpmPackResult(
         (await npm(['pack', '--json', '--pack-destination', work], { cwd: directory })).stdout,
       );
@@ -386,7 +392,7 @@ async function checkPackage() {
     const sharedSpecifier = providerName + '/library';
     await mkdir(providerDirectory);
     await mkdir(consumerDirectory);
-    const remoteExample = resolve('docs/examples/remote-service');
+    const remoteExample = resolve('docs/examples/remote-service/src');
     await cp(join(remoteExample, 'probe-contract.ts'), join(providerDirectory, 'probe-contract.ts'));
     await cp(join(remoteExample, 'probe-contract.ts'), join(consumerDirectory, 'probe-contract.ts'));
     await cp(join(remoteExample, 'probe.ts'), join(providerDirectory, 'probe.ts'));
@@ -431,14 +437,14 @@ async function checkPackage() {
       { cwd: providerDirectory },
     );
     await bundleClient(providerDirectory, { library: './library.ts', browser: './web.ts' });
-    const firstBuild = await readFile(join(providerDirectory, 'browser-output/manifest.json'), 'utf8');
+    const firstBuild = await readFile(join(providerDirectory, 'dist/browser/manifest.json'), 'utf8');
     await writeFile(join(providerDirectory, 'shared.css'), '.shared-fixture { color: rgb(1, 2, 3); }');
     await bundleClient(providerDirectory, { library: './library.ts', browser: './web.ts' });
     assert.notEqual(
-      await readFile(join(providerDirectory, 'browser-output/manifest.json'), 'utf8'),
+      await readFile(join(providerDirectory, 'dist/browser/manifest.json'), 'utf8'),
       firstBuild,
     );
-    await rename(join(providerDirectory, 'browser-output'), join(providerDirectory, 'published-assets'));
+    await rename(join(providerDirectory, 'dist/browser'), join(providerDirectory, 'published-assets'));
     await rename(join(providerDirectory, 'types'), join(providerDirectory, 'declarations'));
     await writeFile(
       join(providerDirectory, 'package.json'),
@@ -450,7 +456,7 @@ async function checkPackage() {
             types: './declarations/library.d.ts',
             browser: './published-assets/library.js',
           },
-          './frontend/browser': './published-assets/browser.js',
+          './frontend/browser': { browser: './published-assets/browser.js' },
           './files': './files.js',
           './probe': './probe.js',
         },
@@ -503,10 +509,10 @@ async function checkPackage() {
         name: consumerName,
         peerDependencies: { ...sharedPackage.peerDependencies, [providerName]: '1.0.0', react: '^19.0.0' },
         exports: {
-          './frontend/browser': './browser-output/browser.js',
-          './frontend/probe': './browser-output/probe.js',
+          './frontend/browser': { browser: './dist/browser/browser.js' },
+          './frontend/probe': { browser: './dist/browser/probe.js' },
         },
-        files: ['browser-output/'],
+        files: ['dist/browser/'],
       }),
     );
     await writeFile(
@@ -595,7 +601,7 @@ async function checkPackage() {
     assert.ok(profileManifest.dependencies[pluginPack.name]);
     assert.equal(await realpath(join(profileDirectory, 'node_modules', name)), await realpath(published));
     assert.equal(await realpath(join(paths.home, 'node_modules', name)), await realpath(published));
-    await access(join(profileDirectory, 'node_modules', pluginPack.name, 'plugin.js'));
+    await access(join(profileDirectory, 'node_modules', pluginPack.name, 'dist/plugin.js'));
     const profileFile = join(profileDirectory, 'cordis.patch.yml');
     await writeFile(
       profileFile,
@@ -604,7 +610,7 @@ async function checkPackage() {
         { id: 'core:web-server', config: { port: 3837, libraries: [sharedSpecifier] } },
         {
           insert: [
-            { id: 'task-notes', name: pluginPack.name },
+            { id: 'task-notes', name: pluginPack.name + '/host' },
             { id: 'alternate-files', name: providerName + '/files', disabled: true },
             { id: 'remote-probe', name: providerName + '/probe' },
             {
@@ -613,7 +619,7 @@ async function checkPackage() {
               runtime: 'browser',
             },
             ...additional.map(({ id, name }) => {
-              if (id === 'browser-panel') return { id, name, config: { replaceComposer: true } };
+              if (id === 'browser-panel') return { id, name: name + '/host', config: { replaceComposer: true } };
               if (id === 'greeting-service' || id === 'greeting-route') return { id, name };
               if (id === 'shared-provider' || id === 'shared-consumer') {
                 return {

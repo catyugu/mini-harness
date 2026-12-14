@@ -1,6 +1,6 @@
 # Add a model provider
 
-A provider pairs model discovery with a streaming adapter. The complete [local echo example](../examples/model-provider/plugin.ts) uses ordinary package imports and runs without a network service or credentials. It demonstrates registration and native events; it does not perform inference or call tools.
+A provider pairs model discovery with a streaming adapter. The complete [local echo example](../examples/model-provider/src/plugin.ts) uses ordinary package imports and runs without a network service or credentials. It demonstrates registration and native events; it does not perform inference or call tools.
 
 ## 1. Define discovery and capabilities
 
@@ -33,7 +33,7 @@ Build the repository, then add this entry to the example Profile created in [cre
 ```yaml
 plugins:
   - id: example-provider
-    module: /absolute/path/to/mini-harness/dist/docs/examples/model-provider/plugin.js
+    module: /absolute/path/to/mini-harness/dist/docs/examples/model-provider/src/plugin.js
 ```
 
 Start the Profile and choose **Example echo** in the model selector. Sending `Hello` produces `Echo: Hello`. Disable the entry and confirm its model disappears from discovery. The effect unregisters discovery and transport together.
