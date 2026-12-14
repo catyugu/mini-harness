@@ -270,7 +270,9 @@ test(
     assert.equal(input.inputEntryId, input.leafId);
     const entries = events.flatMap((event) => (event.type === 'branch' ? event.entries : []));
     assert.deepEqual(
-      entries.map((entry) => (entry.type === 'record' ? entry.kind : entry.type === 'message' ? entry.role : entry.type)),
+      entries.map((entry) =>
+        entry.type === 'record' ? entry.kind : entry.type === 'message' ? entry.role : entry.type,
+      ),
       ['user'],
     );
     assert.deepEqual(toolRecords(execution.history(id).timeline), []);
