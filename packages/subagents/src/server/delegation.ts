@@ -239,7 +239,7 @@ function apply(ctx: Context) {
         },
       }),
   });
-  ctx.on('conversation/tool-acknowledgements', (id, fact) => {
+  ctx.on('conversation/tool-acknowledgements', ({ sessionId: id }, fact) => {
     const { sessionId, runId } = fact.details ?? {};
     if (
       fact.toolName === 'subagent_control' &&

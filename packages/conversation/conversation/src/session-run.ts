@@ -300,13 +300,13 @@ async function runAgent(
             publishTool({ type: 'progress', call, ...(update.content ? { content: update.content } : {}) });
         },
         write: (call, text, channel) => publishTool({ type: 'output', callId: call.id, text, channel }),
-        async deliver(output, toolSignal) {
+        async deliver(output, toolSignal, provider) {
           const hooks = toolTransforms();
           if (output.state !== 'finished' || !hooks.length) {
-            options.toolResult(output);
+            options.toolResult(output, provider);
             return;
           }
-          const executionId = options.toolExecution(output);
+          const executionId = options.toolExecution(output, provider);
           let content: NativeUserMessage['content'];
           try {
             content = await applyTransforms(hooks, output.content, {

@@ -20,7 +20,7 @@ function setup(ctx: Context) {
     return () => work.settle().finally(unregister);
   });
   ctx.on('harness/start', () => work.recover());
-  ctx.on('conversation/tool-acknowledgements', (sessionId, fact) => {
+  ctx.on('conversation/tool-acknowledgements', ({ sessionId }, fact) => {
     const workId = fact.details?.workId;
     if (
       fact.toolName === 'background_control' &&

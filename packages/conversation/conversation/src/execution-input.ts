@@ -138,11 +138,16 @@ export async function withExecutionInput(
       assertActive();
       log.append({ ...messageRecord({ message, runId: task.id }), ...(displays ? { displays } : {}) });
     },
-    toolExecution(fact) {
+    toolExecution(fact, provider) {
       assertActive();
-      return recordToolExecution(log, task.id, fact, toolAcknowledgements(ctx, log.sessionId, fact)).id;
+      return recordToolExecution(
+        log,
+        task.id,
+        fact,
+        toolAcknowledgements(ctx, { sessionId: log.sessionId, runId: task.id, leafId: log.leafId }, fact, provider),
+      ).id;
     },
-    toolResult(result) {
+    toolResult(result, provider) {
       assertActive();
       if ('executionId' in result)
         acceptToolResult(log, task.id, result.executionId, result.content, result.state);
@@ -151,7 +156,7 @@ export async function withExecutionInput(
           log,
           task.id,
           result,
-          toolAcknowledgements(ctx, log.sessionId, result),
+          toolAcknowledgements(ctx, { sessionId: log.sessionId, runId: task.id, leafId: log.leafId }, result, provider),
           'accepted',
         );
     },

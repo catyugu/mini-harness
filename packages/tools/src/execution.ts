@@ -19,7 +19,7 @@ export interface ToolExecution {
   start?(call: ToolCallPart): { state: 'skipped' | 'denied'; reason: string } | undefined;
   update?(call: ToolCallPart, result: ToolUpdate): void;
   write?(call: ToolCallPart, text: string, channel: string): void;
-  deliver(result: ToolExecutionFact, signal: AbortSignal): Promise<void>;
+  deliver(result: ToolExecutionFact, signal: AbortSignal, provider?: Context): Promise<void>;
 }
 
 export type ToolExecutor = (
@@ -54,7 +54,7 @@ export const executeTools: ToolExecutor = async (calls, tools, execution) => {
           const result = skipped
             ? toolFailure(call, skipped.reason, skipped.state)
             : await executeTool(call, prepared, execution, batchSignal);
-          await execution.deliver(result, batchSignal);
+          await execution.deliver(result, batchSignal, tool?.binding.provider);
         },
       };
     }

@@ -34,11 +34,12 @@ export interface RunExecutionInput {
   }): Promise<boolean>;
   assistant(message: NativeAssistantMessage, displays?: readonly RecordPresentation[]): void;
   /** Commit actual execution before transforming its model-visible output. */
-  toolExecution(fact: ToolExecutionFact): string;
+  toolExecution(fact: ToolExecutionFact, provider?: Context): string;
   toolResult(
     result:
       | ToolExecutionFact
       | { executionId: string; content: NativeToolMessage['content']; state?: 'error' | 'cancelled' },
+    provider?: Context,
   ): void;
   /** Stream an assistant draft. Publish plugin records through the scope. */
   emit(event: AssistantStreamEvent): void;

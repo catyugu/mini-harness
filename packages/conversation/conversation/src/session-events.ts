@@ -21,26 +21,34 @@ export interface SessionEvent extends ModelOptions {
 }
 
 export type SessionEventIdentity = Pick<SessionEvent, 'namespace' | 'key'>;
+type ToolAcknowledgementSource = Readonly<{ sessionId: string; runId: string; leafId: string | null }>;
 
 declare module '@mini-harness/cordis' {
   interface Events {
     /** The event owner acknowledges a successfully settled invocation, not a transformed result. */
     'conversation/tool-acknowledgements'(
-      sessionId: string,
+      source: ToolAcknowledgementSource,
       fact: ToolExecutionFact,
     ): readonly SessionEventIdentity[] | undefined;
   }
 }
 
-export function toolAcknowledgements(ctx: Context, sessionId: string, fact: ToolExecutionFact) {
+export function toolAcknowledgements(
+  ctx: Context,
+  source: ToolAcknowledgementSource,
+  fact: ToolExecutionFact,
+  provider?: Context,
+) {
   const events: SessionEventIdentity[] = [];
-  if (fact.state !== 'finished') return events;
+  if (fact.state !== 'finished' || !provider) return events;
+  Object.freeze(source);
   for (const { context, callback } of ctx.events.listeners(
     'conversation/tool-acknowledgements',
     scopeTarget(ctx),
   )) {
+    if (context.fiber !== provider.fiber) continue;
     try {
-      const contribution = callback(sessionId, structuredClone(fact));
+      const contribution = callback(source, structuredClone(fact));
       if (!contribution) continue;
       if (
         contribution.some(
