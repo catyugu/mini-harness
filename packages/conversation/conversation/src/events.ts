@@ -102,6 +102,7 @@ export class SessionReplay {
       void task.result.then(detach, detach);
     }
     const visible = (id: string) => this.live.records.some((record) => record.id === id);
+    const owns = (id: string) => claimed.has(id) && visible(id);
     const check = () => {
       lifetime.throwIfAborted();
       if (!active()) throw new Error('Session task has settled');
@@ -127,7 +128,7 @@ export class SessionReplay {
       },
       append: (id, channel, text) => {
         check();
-        if (!claimed.has(id) || !visible(id) || typeof channel !== 'string' || typeof text !== 'string')
+        if (!owns(id) || typeof channel !== 'string' || typeof text !== 'string')
           throw new Error('Invalid record append: ' + id);
         this.publish({ type: 'record-update', operation: 'append', id, channel, text });
       },
@@ -144,10 +145,7 @@ export class SessionReplay {
         );
         validateRecordPresentation(batch.event, display);
         check();
-        if (
-          display.id !== undefined &&
-          (!claimed.has(display.id) || !visible(display.id) || presenting(display.id))
-        )
+        if (display.id !== undefined && (!owns(display.id) || presenting(display.id)))
           throw new Error('Record presentation must settle an owned live record: ' + display.id);
         batch.displays.push(display);
       },

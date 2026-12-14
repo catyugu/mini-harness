@@ -225,8 +225,8 @@ async function runAgent(
             ...(content && !toolTransforms().length ? { content } : {}),
           }),
         write: (call, text, channel) => publishTool({ type: 'output', callId: call.id, text, channel }),
-        bind(call, tool) {
-          const commit = options.bindToolExecution(call, tool);
+        bind(id, tool) {
+          const commit = options.bindToolExecution(id, tool);
           return (fact, signal) => {
             const hooks = toolTransforms();
             return commit(

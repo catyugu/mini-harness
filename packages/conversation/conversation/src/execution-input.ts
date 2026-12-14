@@ -148,11 +148,12 @@ export async function withExecutionInput(
       }
       replay.commit(log, messageRecord({ message, runId: task.id }), observe);
     },
-    bindToolExecution({ id, name }, tool) {
+    bindToolExecution(id, tool) {
       assertActive();
       const issued = toolCall(log, task.id, id);
-      if (!issued || issued.call.name !== name || (tool && tool.name !== name))
+      if (!issued || (tool && tool.name !== issued.call.name))
         throw new Error('Tool binding does not match an assistant call: ' + id);
+      const { name } = issued.call;
       if (bindings.has(id)) throw new Error('Tool call is already bound: ' + id);
       bindings.add(id);
       const acknowledge = toolAcknowledgements(ctx, tool);
@@ -176,31 +177,25 @@ export async function withExecutionInput(
         );
         if (!pending) return;
         let content: NativeToolMessage['content'];
+        let state: 'error' | 'cancelled' | undefined;
+        let failure: unknown;
         try {
           content = JSON.parse(JSON.stringify(await transform(fact.content)));
           if (!isTextImageContent(content)) throw new Error('Invalid tool result content');
           signal.throwIfAborted();
         } catch (error) {
-          assertActive();
-          acceptToolResult(
-            log,
-            task.id,
-            executionId,
-            [
-              {
-                type: 'text',
-                text: signal.aborted
-                  ? 'Tool execution completed, but model delivery was cancelled.'
-                  : 'Tool execution completed, but the model-visible result transformation failed.',
-              },
-            ],
-            signal.aborted ? 'cancelled' : 'error',
-          );
-          if (!signal.aborted) throw new Error('Could not transform the result of ' + name, { cause: error });
-          return;
+          state = signal.aborted ? 'cancelled' : 'error';
+          failure = error;
+          content = [{
+            type: 'text',
+            text: state === 'cancelled'
+              ? 'Tool execution completed, but model delivery was cancelled.'
+              : 'Tool execution completed, but the model-visible result transformation failed.',
+          }];
         }
         assertActive();
-        acceptToolResult(log, task.id, executionId, content);
+        acceptToolResult(log, task.id, executionId, content, state);
+        if (state === 'error') throw new Error('Could not transform the result of ' + name, { cause: failure });
       };
     },
     emit(event) {

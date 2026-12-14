@@ -21,7 +21,7 @@ export interface ToolExecution {
   update?(call: ToolCallPart, result: ToolUpdate): void;
   write?(call: ToolCallPart, text: string, channel: string): void;
   /** Bind this call to its selected tool before invocation. */
-  bind(call: ToolCallPart, tool: ResolvedTool | undefined): Deliver;
+  bind(callId: string, tool: ResolvedTool | undefined): Deliver;
 }
 
 export interface ToolJob extends TaskJob {
@@ -59,7 +59,7 @@ export async function executeToolCalls(
       } catch (error) {
         prepared = error instanceof Error ? error.message : String(error);
       }
-      const deliver = execution.bind(call, typeof prepared === 'string' ? undefined : prepared.tool);
+      const deliver = execution.bind(call.id, typeof prepared === 'string' ? undefined : prepared.tool);
       const settle = async (batchSignal: AbortSignal, reason?: string) => {
         if (pending.get(call.id) !== 'ready') throw new Error('Tool call already started: ' + call.id);
         pending.set(call.id, 'running');

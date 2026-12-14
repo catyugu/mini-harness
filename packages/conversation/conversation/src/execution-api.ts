@@ -4,12 +4,7 @@ import type { ImagePart, ModelOptions, ResolvedModelOptions } from '@mini-harnes
 import type { ResolvedTool, ToolExecutionFact } from '@mini-harness/tools';
 import type { TaskContext } from '@mini-harness/tasks';
 import type { AssistantStreamEvent, MessageMode } from './shared/stream.ts';
-import type {
-  NativeAssistantMessage,
-  NativeToolMessage,
-  NativeUserMessage,
-  ToolCallPart,
-} from '@mini-harness/llm';
+import type { NativeAssistantMessage, NativeToolMessage, NativeUserMessage } from '@mini-harness/llm';
 
 export interface PreparedInput extends ModelOptions {
   text: string;
@@ -40,7 +35,7 @@ export interface RunExecutionInput {
   assistant(message: NativeAssistantMessage, observe?: () => void): void;
   /** Bind a committed assistant call to its selected tool before execution. */
   bindToolExecution(
-    call: Pick<ToolCallPart, 'id' | 'name'>,
+    id: string,
     tool: ResolvedTool | undefined,
   ): (
     fact: ToolExecutionFact,
