@@ -18,12 +18,7 @@ import {
 import { DomainError } from '@mini-harness/platform/errors';
 import type { Sessions } from '@mini-harness/sessions';
 import { validateNativeMessage, type NativeMessage, type NativeUserMessage } from '@mini-harness/llm';
-import type {
-  RecordDisplay,
-  RecordPresentation,
-  RecordPublisher,
-} from '@mini-harness/sessions/display-record';
-import { messageRecord } from './transcript.ts';
+import type { RecordDisplay, RecordPublisher } from '@mini-harness/sessions/display-record';
 import { observeModel, recordModelRequests } from './model-requests.ts';
 import { modelRetryPolicy, type ModelFailure, type ModelRequestLifecycle } from '@mini-harness/llm/request';
 import { applyTransforms, recoverRequest, type Transform } from './transforms.ts';
@@ -262,31 +257,24 @@ async function runAgent(
     signal,
     retry,
     onEvent: (event) => {
-      const displays: RecordPresentation[] = [];
-      const record =
-        event.type === 'assistant' ? messageRecord({ message: event.message, runId }) : undefined;
-      for (const { context, callback } of ctx.events.listeners('runs/agent-event', target)) {
-        try {
-          const sink = context.get('harnessConversation')!.records(id);
-          const contribution = callback(structuredClone(event), sink);
-          if (!contribution?.length) continue;
-          if (!record) throw new Error('Record presentations require a committed assistant message');
-          const accepted = contribution.map((display) => sink.present(record, display));
-          const ids = [...displays, ...accepted].flatMap(({ id }) => (id === undefined ? [] : [id]));
-          if (new Set(ids).size !== ids.length) throw new Error('Conflicting observer record identity');
-          displays.push(...accepted);
-        } catch (error) {
-          context.logger.warn('Agent observation failed: %s', String(error));
+      const observe = () => {
+        for (const { context, callback } of ctx.events.listeners('runs/agent-event', target)) {
+          try {
+            const sink = context.get('harnessConversation')!.records(id);
+            const contribution = callback(structuredClone(event), sink);
+            if (contribution?.length) sink.present(contribution);
+          } catch (error) {
+            context.logger.warn('Agent observation failed: %s', String(error));
+          }
         }
+      };
+      if (event.type === 'assistant') {
+        options.assistant(event.message, observe);
+        if (event.diagnostic) observeModel(ctx, log, { type: 'diagnostic', ...event.diagnostic });
+      } else {
+        observe();
+        if (event.type !== 'thinking') emit(event);
       }
-      if (event.type === 'thinking') return;
-      if (event.type !== 'assistant') {
-        emit(event);
-        return;
-      }
-      const { diagnostic, message: result } = event;
-      options.assistant(result, displays.length ? displays : undefined);
-      if (diagnostic) observeModel(ctx, log, { type: 'diagnostic', ...diagnostic });
     },
     afterTurn: advance,
     prepare: prepareTurn,

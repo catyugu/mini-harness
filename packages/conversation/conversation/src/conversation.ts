@@ -152,7 +152,7 @@ class Conversation implements ConversationPort {
               ctx,
               log,
               task,
-              (event) => this.replay(id).publish(event),
+              this.replay(id),
               (input) => strategy.execute(ctx, id, input),
               () => this.inputRestriction(id),
             ),

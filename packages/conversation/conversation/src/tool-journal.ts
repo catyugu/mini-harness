@@ -59,9 +59,10 @@ export function recordToolExecution(
   validateToolExecutionFact(fact);
   if (!runId || (delivery === 'pending' && fact.state !== 'finished'))
     throw new Error('Invalid tool execution');
+  const leaf = log.leafId;
   const key = JSON.stringify([callEntryId, fact.toolCallId]);
-  if (log.latest(namespace, key)) throw new Error('Tool call has already settled: ' + fact.toolCallId);
   const acknowledgements = acknowledge();
+  if (log.latest(namespace, key)) throw new Error('Tool call has already settled: ' + fact.toolCallId);
   const data: ToolRecord = {
     type: 'execution',
     runId,
@@ -69,7 +70,7 @@ export function recordToolExecution(
     delivery,
     ...(acknowledgements.length ? { acknowledgements } : {}),
   };
-  return log.append({ type: 'plugin-record', namespace, key, data });
+  return log.append({ type: 'plugin-record', namespace, key, data }, leaf);
 }
 
 function execution(log: Pick<SessionLogReader, 'entry'>, id: string) {

@@ -10,7 +10,8 @@ import { messageRecord, toolCall } from './transcript.ts';
 import type { TaskContext } from '@mini-harness/tasks';
 import type { PrepareDelivery, PreparedDelivery, PreparedInput, RunExecutionInput } from './execution-api.ts';
 import { assertNoPendingInput, Inbox, type InboxItem } from './inbox.ts';
-import type { MessageMode, AssistantStreamEvent } from './shared/stream.ts';
+import type { MessageMode } from './shared/stream.ts';
+import type { SessionReplay } from './events.ts';
 import { acceptToolResult, recordToolExecution } from './tool-journal.ts';
 
 const prepareUnchanged: PrepareDelivery = async ({ text, images }) => ({
@@ -22,7 +23,7 @@ export async function withExecutionInput(
   ctx: Context,
   log: SessionLogPort,
   task: TaskContext,
-  emit: (event: AssistantStreamEvent) => void,
+  replay: SessionReplay,
   execute: (input: RunExecutionInput) => Promise<void>,
   inputRestriction: () => string | undefined,
 ): Promise<void> {
@@ -136,9 +137,9 @@ export async function withExecutionInput(
       const events = selectEvents && (await atDelivery(() => deliverEvents(log, task.id, selectEvents)));
       return received || events === true;
     },
-    assistant(message, displays) {
+    assistant(message, observe) {
       assertActive();
-      log.append({ ...messageRecord({ message, runId: task.id }), ...(displays ? { displays } : {}) });
+      replay.commit(log, messageRecord({ message, runId: task.id }), observe);
     },
     bindToolExecution({ id, name }, tool) {
       assertActive();
@@ -196,7 +197,7 @@ export async function withExecutionInput(
     },
     emit(event) {
       assertActive();
-      emit(event);
+      replay.publish(event);
     },
   };
   try {

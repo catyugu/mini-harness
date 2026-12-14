@@ -16,6 +16,7 @@ import { randomUUID } from 'node:crypto';
 import { Inbox, inboxRecord, inboxProjection, type InboxItem } from '../src/inbox.ts';
 import { postEvent } from '../src/session-events.ts';
 import { withExecutionInput } from '../src/execution-input.ts';
+import { SessionReplay } from '../src/events.ts';
 import type { Attachment } from '@mini-harness/input';
 import type { AssistantStreamEvent } from '../src/shared/stream.ts';
 import type { RunExecution } from '../src/index.ts';
@@ -141,13 +142,17 @@ async function fixture(
           },
         }),
       );
+      const replay = new SessionReplay();
+      replay.watch(0, replay.epoch, ({ epoch: _epoch, sequence: _sequence, ...event }) => {
+        if (event.type === 'assistant-start' || event.type === 'delta') emit(event);
+      }, () => { throw new Error('Unexpected replay snapshot'); }, () => {});
       while (new Inbox(log).pending().length)
         await runtime.start({ owner: 'session:' + record.id, signal: options.signal }, (task) =>
           withExecutionInput(
             ctx,
             log,
             task,
-            emit,
+            replay,
             (input) => ctx.harnessRunExecution.execute(ctx, record.id, input),
             () => undefined,
           ),

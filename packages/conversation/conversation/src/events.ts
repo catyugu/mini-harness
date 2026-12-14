@@ -1,11 +1,11 @@
-import type { SessionLogReader } from '@mini-harness/sessions/log-api';
+import type { LogRecord, SessionLogPort, SessionLogReader } from '@mini-harness/sessions/log-api';
 import { randomUUID } from 'node:crypto';
 import { freezeJson } from '@mini-harness/platform/json';
 import type { Context } from '@mini-harness/cordis';
 import { entryFiber } from '@mini-harness/cordis-loader';
 import { entryAddress } from '@mini-harness/scopes';
 import { validateRecordPresentation } from '@mini-harness/sessions/projection';
-import type { LiveRecord, RecordOwner, RecordPublisher } from '@mini-harness/sessions/display-record';
+import type { LiveRecord, RecordOwner, RecordPresentation, RecordPublisher } from '@mini-harness/sessions/display-record';
 import { Check } from 'typebox/value';
 import { LiveRecordSchema } from './shared/wire.ts';
 import { terminal, type TaskHandle } from '@mini-harness/tasks';
@@ -54,6 +54,24 @@ export class SessionReplay {
   sequence = 0;
   private live: SessionActivity = { partial: '', records: Object.freeze([]) };
   private readonly claims = new Map<AbortSignal, Set<string>>();
+  private collecting: { event: LogRecord; displays: RecordPresentation[]; rollback: (() => void)[] } | undefined;
+
+  /** Only contributions from a publisher in this commit reach the durable message. */
+  commit(log: SessionLogPort, event: LogRecord, observe?: () => void) {
+    if (this.collecting) throw new Error('Nested record contribution');
+    const batch = { event, displays: [] as RecordPresentation[], rollback: [] as (() => void)[] };
+    this.collecting = batch;
+    try {
+      observe?.();
+      this.collecting = undefined;
+      log.append(batch.displays.length ? { ...event, displays: batch.displays } : event);
+    } catch (error) {
+      for (const undo of batch.rollback) undo();
+      throw error;
+    } finally {
+      this.collecting = undefined;
+    }
+  }
 
   activity() {
     return this.live;
@@ -114,11 +132,26 @@ export class SessionReplay {
         if (!claimed.delete(id)) throw new Error('Record identity belongs to another producer: ' + id);
         this.publish({ type: 'record-update', operation: 'remove', id });
       },
-      present: (event, { id, kind, title, content, source }) => {
-        const value = JSON.parse(JSON.stringify({ id, kind, title, content, source, owner }));
-        validateRecordPresentation(event, value);
-        check(value.id);
-        return value;
+      present: (displays) => {
+        const batch = this.collecting;
+        if (!batch) throw new Error('Record presentations require a committed assistant message');
+        const ids = new Set(batch.displays.map(({ id }) => id));
+        const accepted = displays.map(({ id, kind, title, content, source }): RecordPresentation => {
+          const value = JSON.parse(JSON.stringify({ id, kind, title, content, source, owner }));
+          validateRecordPresentation(batch.event, value);
+          check(value.id);
+          if (id !== undefined && (ids.has(id) || (claimed.has(id) && !visible(id))))
+            throw new Error('Conflicting record identity: ' + id);
+          ids.add(id);
+          return value;
+        });
+        for (const { id } of accepted) {
+          if (id !== undefined && !claimed.has(id)) {
+            claimed.add(id);
+            batch.rollback.push(() => claimed.delete(id));
+          }
+        }
+        batch.displays.push(...accepted);
       },
     };
   }

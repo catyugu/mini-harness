@@ -10,7 +10,6 @@ import type {
   NativeUserMessage,
   ToolCallPart,
 } from '@mini-harness/llm';
-import type { RecordPresentation } from '@mini-harness/sessions/display-record';
 
 export interface PreparedInput extends ModelOptions {
   text: string;
@@ -37,7 +36,8 @@ export interface RunExecutionInput {
     prepare?: PrepareDelivery;
     selectEvents?: (options: ModelOptions) => ResolvedModelOptions;
   }): Promise<boolean>;
-  assistant(message: NativeAssistantMessage, displays?: readonly RecordPresentation[]): void;
+  /** Commit the assistant message with synchronous, owner-bound record contributions. */
+  assistant(message: NativeAssistantMessage, observe?: () => void): void;
   /** Bind a committed assistant call to its selected tool before execution. */
   bindToolExecution(
     call: Pick<ToolCallPart, 'id' | 'name'>,
