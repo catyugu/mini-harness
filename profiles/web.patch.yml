@@ -60,7 +60,9 @@
     - id: settings
       name: '@catyugu/mini-harness/settings/ui-settings'
     - id: model-admin
-      name: '@catyugu/mini-harness/models/ui-models'
+      name: '@catyugu/mini-harness/models/web'
+    - id: provider-admin
+      name: '@catyugu/mini-harness/provider-pi/web'
     - id: plugins
       name: '@catyugu/mini-harness/plugins/ui-plugins'
     - id: file-preview

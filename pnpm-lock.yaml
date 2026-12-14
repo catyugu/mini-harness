@@ -78,9 +78,9 @@ importers:
       '@mini-harness/model-audit':
         specifier: workspace:*
         version: link:packages/conversation/model-audit
-      '@mini-harness/models':
+      '@mini-harness/provider-pi':
         specifier: workspace:*
-        version: link:packages/model/models
+        version: link:packages/model/provider-pi
       '@mini-harness/platform':
         specifier: workspace:*
         version: link:packages/platform
@@ -849,6 +849,33 @@ importers:
       '@mini-harness/cordis':
         specifier: workspace:*
         version: link:../../../vendor/cordis
+      '@mini-harness/llm':
+        specifier: workspace:*
+        version: link:../llm
+      '@mini-harness/platform':
+        specifier: workspace:*
+        version: link:../../platform
+      '@mini-harness/transport':
+        specifier: workspace:*
+        version: link:../../transport
+      '@mini-harness/ui-primitives':
+        specifier: workspace:*
+        version: link:../../client/ui-primitives
+      '@mini-harness/ui-runtime':
+        specifier: workspace:*
+        version: link:../../client/ui-runtime
+      '@mini-harness/ui-slots':
+        specifier: workspace:*
+        version: link:../../client/ui-slots
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
+
+  packages/model/provider-pi:
+    dependencies:
+      '@mini-harness/cordis':
+        specifier: workspace:*
+        version: link:../../../vendor/cordis
       '@mini-harness/cordis-loader':
         specifier: workspace:*
         version: link:../../../vendor/cordis-loader
@@ -858,6 +885,9 @@ importers:
       '@mini-harness/llm':
         specifier: workspace:*
         version: link:../llm
+      '@mini-harness/models':
+        specifier: workspace:*
+        version: link:../models
       '@mini-harness/platform':
         specifier: workspace:*
         version: link:../../platform

@@ -1,12 +1,8 @@
 {
   "meta": {
-    "@catyugu/mini-harness/models/ui-models": {
-      "title": "模型管理",
-      "description": "在浏览器中配置模型和提供方凭据。"
-    },
-    "@catyugu/mini-harness/models/pi": {
-      "title": "Pi",
-      "description": "管理原生模型目录及自定义提供方连接。"
+    "@catyugu/mini-harness/models/web": {
+      "title": "模型目录",
+      "description": "发布与提供方实现无关的模型目录和选择器。"
     }
   }
 }

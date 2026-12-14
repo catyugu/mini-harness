@@ -37,7 +37,7 @@ export function registerConfiguration(ctx: Context) {
           ...models.models.map((model) => ({
             value: JSON.stringify({ provider: model.provider, id: model.id }),
             label:
-              (models.providers.find((provider) => provider.id === model.provider)?.name ?? model.provider) +
+              (model.providerName ?? model.provider) +
               ' / ' +
               model.name,
           })),

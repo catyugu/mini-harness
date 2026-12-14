@@ -1,12 +1,8 @@
 {
   "meta": {
-    "@catyugu/mini-harness/models/ui-models": {
-      "title": "Model administration",
-      "description": "Configure models and provider credentials in the browser."
-    },
-    "@catyugu/mini-harness/models/pi": {
-      "title": "Pi",
-      "description": "Manage the native model catalog and custom provider connections."
+    "@catyugu/mini-harness/models/web": {
+      "title": "Model directory",
+      "description": "Publish the provider-independent model catalog and selector."
     }
   }
 }

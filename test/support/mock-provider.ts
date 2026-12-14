@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { getPaths, ensurePaths } from '@mini-harness/platform/paths';
 import { writeAtomic, writeJson } from '@mini-harness/platform/json';
-import type { ProviderModelDefinition } from '@mini-harness/models';
+import type { ProviderModelDefinition } from '@mini-harness/provider-pi';
 
 export interface MockProvider {
   url: string;

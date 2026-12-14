@@ -9,7 +9,7 @@ The application uses `~/.mini-harness` (or `MINI_HARNESS_HOME`) for private runt
 | Plugin schemas and browser resources                            | [Plugin packaging](plugins.md)                                                   |
 | Runtime scope identities and scoped service replacement         | [Scoped providers](scoped-providers.md)                                          |
 | Settings UI and configuration contributions                     | [Settings](../packages/settings/README.md)                                       |
-| Provider definitions, credentials, model preference             | [Models](../packages/model/models/README.md)                                     |
+| Provider definitions, credentials, model preference             | [Pi provider](../packages/model/provider-pi/README.md)                                     |
 | Workspace roots                                                 | [Workspaces](../packages/workspaces/README.md)                                   |
 | Conversation permissions, records and attachments               | [Sessions](../packages/session/sessions/README.md)                               |
 | Command and terminal execution                                  | [Terminal](../packages/system/terminal/README.md) and [security](../SECURITY.md) |

@@ -4,7 +4,7 @@ import { DomainError } from '@mini-harness/platform/errors';
 import { entryAddress, scopeOf } from '@mini-harness/scopes';
 import type { Context } from '@mini-harness/cordis';
 import { isJsExpr } from '@mini-harness/cordis-loader';
-import type { ProviderInfo } from '../index.ts';
+import type { ProviderAdministration, ProviderInfo } from '../index.ts';
 import { credentialPrefix } from './credentials.ts';
 import type { PiModels } from './pi-adapter.ts';
 import { definition, providerDetails, Provider } from './provider.ts';
@@ -21,7 +21,7 @@ import {
 import { discover, protocolOptions } from './protocols.ts';
 
 type Generation = { provider: Provider; dispose: () => Promise<void> };
-const pluginName = '@catyugu/mini-harness/models/pi';
+const pluginName = '@catyugu/mini-harness/provider-pi/host';
 
 function rawProviders(raw: unknown, editable = true) {
   const config = record(raw);
@@ -40,7 +40,7 @@ function version(value: unknown) {
 }
 
 /** Provider generations belong to this activation; only changed contributions are withdrawn. */
-export class ProviderCollection {
+export class ProviderCollection implements ProviderAdministration {
   private readonly generations = new Map<string, Generation>();
 
   constructor(
@@ -244,20 +244,5 @@ export class ProviderCollection {
       else if (sameConnection) key = (await provider.discoveryKey(stored, signal)) ?? '';
     }
     return discover({ api, baseUrl }, key, signal);
-  }
-}
-
-declare module '@mini-harness/cordis' {
-  interface Context {
-    harnessProviderAdministration: Pick<
-      ProviderCollection,
-      | 'available'
-      | 'protocols'
-      | 'providers'
-      | 'defaultModels'
-      | 'saveProvider'
-      | 'removeProvider'
-      | 'discoverModels'
-    >;
   }
 }

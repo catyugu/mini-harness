@@ -1,5 +1,4 @@
 export const en = {
-  providedByPlugins: 'Models are provided by plugins.',
   modelCount: '{count} models',
   apiKeyNeeded: 'API key needed',
   authenticationRequired: 'Authentication required',
@@ -61,7 +60,6 @@ export const en = {
   edit: 'Edit',
 } as const;
 export const zh: Record<keyof typeof en, string> = {
-  providedByPlugins: '模型由插件提供。',
   modelCount: '{count} 个模型',
   apiKeyNeeded: '需要 API 密钥',
   authenticationRequired: '需要身份验证',

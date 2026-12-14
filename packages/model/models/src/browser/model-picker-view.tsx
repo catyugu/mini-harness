@@ -12,7 +12,7 @@ const key = ({ provider, id }: ModelChoice) => JSON.stringify([provider, id]);
 
 /** The composer owns its root/model/effort/detail panes; extensions contribute ordinary slots. */
 export function ModelPicker({
-  directory: { models, providers },
+  directory: { models },
   choice,
   thinking,
   levels,
@@ -45,7 +45,7 @@ export function ModelPicker({
   const body = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const listId = useId();
-  const names = useMemo(() => new Map(providers.map(({ id, name }) => [id, name])), [providers]);
+  const names = useMemo(() => new Map(models.map(({ provider, providerName }) => [provider, providerName ?? provider])), [models]);
   const provider = (id: string) => names.get(id) ?? id;
   const configured = useMemo(
     () =>

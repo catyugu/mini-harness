@@ -57,7 +57,7 @@ export function ContextFields({
       .map((model) => ({
         value: JSON.stringify({ provider: model.provider, id: model.id }),
         label:
-          (models.providers.find((provider) => provider.id === model.provider)?.name ?? model.provider) +
+          (model.providerName ?? model.provider) +
           ' / ' +
           model.name,
       })),

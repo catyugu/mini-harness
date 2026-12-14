@@ -1,0 +1,12 @@
+{
+  "meta": {
+    "@catyugu/mini-harness/provider-pi/host": {
+      "title": "Pi",
+      "description": "管理原生模型目录及自定义提供方连接。"
+    },
+    "@catyugu/mini-harness/provider-pi/web": {
+      "title": "模型管理",
+      "description": "在浏览器中配置模型和提供方凭据。"
+    }
+  }
+}

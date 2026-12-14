@@ -32,7 +32,7 @@
     - id: model-runtime
       name: '@catyugu/mini-harness/llm/host'
     - id: pi
-      name: '@catyugu/mini-harness/models/pi'
+      name: '@catyugu/mini-harness/provider-pi/host'
     - id: model-selection
       name: '@catyugu/mini-harness/model-selection'
     - id: conversation-runtime

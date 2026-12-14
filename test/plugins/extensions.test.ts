@@ -620,10 +620,10 @@ export function apply(ctx) {
   assert.equal(app.runtime.ctx.get('harnessProviderAdministration'), undefined);
   const models = await request('/models');
   assert.equal(models.status, 200);
-  assert.equal(models.body.canManageProviders, false);
-  assert.deepEqual(models.body.protocols, []);
-  assert.deepEqual((await request('/providers')).body, []);
-  assert.equal((await request('/providers', 'PUT', { id: 'missing' })).status, 503);
+  assert.equal(Object.hasOwn(models.body, 'providers'), false);
+  assert.equal(Object.hasOwn(models.body, 'protocols'), false);
+  assert.equal((await request('/providers')).status, 404);
+  assert.equal((await request('/providers', 'PUT', { id: 'missing' })).status, 404);
   assert.ok(models.body.models.some((model: { provider: string }) => model.provider === 'local-fixture'));
   const session = await app.runtime.ctx.harnessSessions.create({ workspaceId: null });
   assert.equal(

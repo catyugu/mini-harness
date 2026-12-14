@@ -24,7 +24,8 @@ The source tree keeps related private packages together at any workspace depth. 
 - [context-management](../packages/context-management/README.md): Context budget, pruning, checkpoints and usage projections.
 - [conversation](../packages/conversation/conversation/README.md): Input admission, delivery scheduling, transcript, queries and Session synchronization; independently replaceable Run Strategy.
 - [llm](../packages/model/llm/README.md): Native model protocol and adapter selection.
-- [models](../packages/model/models/README.md): Model catalog and provider data.
+- [models](../packages/model/models/README.md): Provider-independent model directory and selector.
+- [provider-pi](../packages/model/provider-pi/README.md): Optional Pi adapter, provider configuration and administration.
 - [model-selection](../packages/model/model-selection/README.md): Default model selection policy.
 - [model-preference](../packages/model/model-preference/README.md): Recent user model selection.
 - [tools](../packages/tools/README.md): Tool registration and invocation.

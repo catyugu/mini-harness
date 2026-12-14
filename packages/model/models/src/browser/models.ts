@@ -4,7 +4,6 @@ import { RemoteStore } from '@mini-harness/ui-runtime';
 import type { ModelsData } from '../client.ts';
 import { en, zh } from './locale.ts';
 import { registerModelControls } from './composer.tsx';
-import { registerModelSettings } from './administration.tsx';
 
 const setup = async (ctx: Context) => {
   const state = new RemoteStore(ctx.fiber.signal, () => ctx['remote.models'].directory({}));
@@ -18,7 +17,6 @@ const setup = async (ctx: Context) => {
   ctx.locale.register('models', { en, zh });
   ctx.provide('miniModels', catalog);
   ctx.inject(['miniComposer', 'miniSessions', 'miniSelection', 'miniSlots', 'locale'], registerModelControls);
-  ctx.inject(['miniSettings', 'miniSlots', 'miniDialogs', 'locale'], registerModelSettings);
 };
 
 export default {

@@ -71,6 +71,7 @@ export class Provider implements ModelSource {
       provider: this.catalog.id,
       id: model.id,
       name: model.name,
+      providerName: this.catalog.name,
       input: model.input,
       configured: this.configured,
       thinkingLevels: getSupportedThinkingLevels(model),
@@ -87,7 +88,12 @@ export class Provider implements ModelSource {
       model && {
         model: { provider: choice.provider, id: model.id },
         capabilities: {
-          ...definition(model),
+          id: model.id,
+          name: model.name,
+          input: model.input,
+          contextWindow: model.contextWindow,
+          maxTokens: model.maxTokens,
+          reasoning: model.reasoning,
           thinkingLevels: getSupportedThinkingLevels(model),
         },
       }

@@ -1,13 +1,15 @@
-import css from './style.module.css';
+import { RemoteStore } from '@mini-harness/ui-runtime';
+import { providerRemote } from '../shared/endpoints.ts';
 import type { Context } from '@mini-harness/cordis';
+import type { ModelsData } from '@mini-harness/models';
 import type { ProviderInfo } from '../index.ts';
 import { ProviderManager } from './provider-manager.tsx';
 import { en, zh } from './provider-locale.ts';
 
-export function createProviderActions(ctx: Context) {
-  const remote = ctx['remote.models'];
+function createProviderActions(ctx: Context, refresh: () => Promise<void>) {
+  const remote = ctx['remote.provider-pi'];
   return {
-    refresh: () => ctx.miniModels.refresh(),
+    refresh,
     save: remote.save,
     defaults: (id: string, signal: AbortSignal) => remote.defaults({ id }, signal),
     discover: remote.discover,
@@ -43,9 +45,16 @@ export function createProviderActions(ctx: Context) {
 }
 export type ProviderActions = ReturnType<typeof createProviderActions>;
 
-export function registerModelSettings(ctx: Context) {
+async function setup(ctx: Context) {
+  const state = new RemoteStore(ctx.fiber.signal, () => ctx['remote.provider-pi'].directory({}));
+  ctx.miniProjections.register('provider-pi', state);
+  await state.refresh();
   ctx.locale.register('providers', { en, zh });
-  const { miniSettings: settings, miniModels: models } = ctx;
+  const settings = ctx.miniSettings;
+  const models: ModelsData = ctx.miniModels;
+  const actions = createProviderActions(ctx, async () => {
+    await Promise.all([state.refresh(), models.refresh()]);
+  });
 
   ctx.miniSlots.inject('settings.section', () =>
     ctx.miniSlots.register(
@@ -55,24 +64,19 @@ export function registerModelSettings(ctx: Context) {
         order: 20,
         label: { en: 'Model', zh: '模型' },
         metadata: { icon: 'model' },
-        inject: () => ({ hooks: { models }, actions: createProviderActions(ctx) }),
+        inject: () => ({ hooks: { providers: state }, actions }),
         locale: 'providers',
       },
-      function ModelsSettings({ signal, useModels, actions, t, formatError }) {
-        const snapshot = useModels((value) => value);
-        return snapshot.canManageProviders ? (
-          <ProviderManager
-            actions={actions}
-            snapshot={snapshot}
-            signal={signal}
-            t={t}
-            formatError={formatError}
-          />
-        ) : (
-          <p className={css['provider-status']!}>{t('providedByPlugins')}</p>
-        );
+      function ModelsSettings({ signal, useProviders, actions, t, formatError }) {
+        const snapshot = useProviders((value) => value);
+        return <ProviderManager actions={actions} snapshot={snapshot} signal={signal} t={t} formatError={formatError} />;
       },
     ),
   );
   if (!models.getSnapshot().models.some((model) => model.configured)) settings.open('model');
 }
+
+export default {
+  inject: { 'remote.provider-pi': providerRemote, miniProjections: null, miniModels: null, miniSettings: null, miniSlots: null, miniDialogs: null, locale: null },
+  apply: setup,
+};
