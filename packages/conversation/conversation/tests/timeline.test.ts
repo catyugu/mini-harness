@@ -214,11 +214,17 @@ test('timeline streaming, placement and branch updates retain committed group id
     const withoutAnswer = snapshot([user('first'), preamble, record]);
     withoutAnswer.run = { ...withoutAnswer.run!, state: stateName };
     source.set(state(withoutAnswer));
-    assert.deepEqual(footers().map(({ copy }) => copy), ['']);
+    assert.deepEqual(
+      footers().map(({ copy }) => copy),
+      [''],
+    );
     const withAnswer = snapshot(delivered);
     withAnswer.run = { ...withAnswer.run!, state: stateName };
     source.set(state(withAnswer));
-    assert.deepEqual(footers().map(({ copy }) => copy), ['## Result\nFirst paragraph.\n\nSecond paragraph.']);
+    assert.deepEqual(
+      footers().map(({ copy }) => copy),
+      ['## Result\nFirst paragraph.\n\nSecond paragraph.'],
+    );
   }
 
   source.set(state(snapshot([user('branch')])));
