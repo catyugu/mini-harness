@@ -32,7 +32,7 @@ async function fixtureModels(paths: Paths) {
     list: () => ctx.harnessModels.list(),
     resolve: (choice: ModelChoice) => ctx.harnessModels.resolve(choice),
     available: () => ctx.harnessModels.available(),
-    providers: () => administration.providers(),
+    providers: async () => (await administration.directory()).providers,
     defaultModels: (id: string) => administration.defaultModels(id),
     definition(choice: ModelChoice) {
       const config = ctx.harnessLoader.get('pi')?.fiber?.effectiveConfig as PiConfig;
@@ -41,12 +41,12 @@ async function fixtureModels(paths: Paths) {
         .create(config.providers[choice.provider] ?? { id: choice.provider })
         .models.find(({ id }) => id === choice.id);
     },
-    saveProvider(input: Record<string, unknown>) {
-      const info = administration.providers().find(({ id }) => id === input.id);
+    async saveProvider(input: Record<string, unknown>) {
+      const info = (await administration.directory()).providers.find(({ id }) => id === input.id);
       return administration.saveProvider({ version: info?.version, ...input });
     },
-    removeProvider(input: { id: string }) {
-      const info = administration.providers().find(({ id }) => id === input.id);
+    async removeProvider(input: { id: string }) {
+      const info = (await administration.directory()).providers.find(({ id }) => id === input.id);
       return administration.removeProvider({ version: info?.version, ...input });
     },
     discoverModels(input: Record<string, unknown>, signal: AbortSignal) {
@@ -143,8 +143,7 @@ test('model adapter streams native messages, tool calls and metadata through the
   const builtin = builtinModels();
   assert.deepEqual(
     new Set(
-      adapter
-        .providers()
+      (await adapter.providers())
         .filter(({ custom }) => !custom)
         .map(({ id }) => id),
     ),
@@ -163,7 +162,7 @@ test('model adapter streams native messages, tool calls and metadata through the
   assert.ok(configured);
   assert.equal(configured.configured, true);
 
-  const models = adapter.providers().find(({ id }) => id === choice.provider)!.models;
+  const models = (await adapter.providers()).find(({ id }) => id === choice.provider)!.models;
   const edit = {
     id: choice.provider,
     name: 'Updated provider',
@@ -198,7 +197,7 @@ test('model adapter streams native messages, tool calls and metadata through the
     models: [{ ...advanced, compat: { supportsDeveloperRole: false } }],
   });
 
-  const restored = adapter.providers().find(({ id }) => id === choice.provider)?.models[0];
+  const restored = (await adapter.providers()).find(({ id }) => id === choice.provider)?.models[0];
   assert.ok(restored);
   assert.deepEqual(restored.thinkingLevelMap, advanced.thinkingLevelMap);
   assert.deepEqual(restored.cost, advanced.cost);
@@ -227,7 +226,7 @@ test('model discovery and validation preserve credentials and working model bind
     rmSync(root, { recursive: true, force: true });
   });
 
-  const provider = store.providers().find(({ id }) => id === 'local-mock');
+  const provider = (await store.providers()).find(({ id }) => id === 'local-mock');
   assert.ok(provider);
   const connection = { id: provider.id, api: provider.api, baseUrl: provider.baseUrl, key: '' };
   const changed = { ...connection, api: 'openai-responses', baseUrl: draft.url };
@@ -296,13 +295,13 @@ test('credential updates serialize across providers and survive adapter replacem
   assert.equal(saved.records['llm-pi-ai/anthropic'].key, 'second-secret');
   if (process.platform !== 'win32')
     assert.equal(statSync(join(paths.home, '.credentials.yaml')).mode & 0o777, 0o600);
-  assert.doesNotMatch(JSON.stringify(adapter.providers()), /first-secret|second-secret/);
+  assert.doesNotMatch(JSON.stringify(await adapter.providers()), /first-secret|second-secret/);
   for (const id of ['openai', 'anthropic'])
-    assert.equal(adapter.providers().find((provider) => provider.id === id)?.baseUrl, mock.url);
+    assert.equal((await adapter.providers()).find((provider) => provider.id === id)?.baseUrl, mock.url);
   const replacement = await fixtureModels(paths);
 
   await replacement.available();
-  const openai = replacement.providers().find(({ id }) => id === 'openai');
+  const openai = (await replacement.providers()).find(({ id }) => id === 'openai');
   assert.ok(openai?.configured && openai.storedCredential);
   await replacement.removeProvider({ id: 'openai' });
   assert.deepEqual(
@@ -313,7 +312,7 @@ test('credential updates serialize across providers and survive adapter replacem
     parse(readFileSync(join(paths.home, '.credentials.yaml'), 'utf8')).records['llm-pi-ai/anthropic'].key,
     'second-secret',
   );
-  const removed = replacement.providers().find(({ id }) => id === 'openai');
+  const removed = (await replacement.providers()).find(({ id }) => id === 'openai');
   assert.ok(removed && !removed.enabled && removed.storedCredential);
   assert.equal(
     replacement.list().some(({ provider }) => provider === 'openai'),
@@ -321,9 +320,9 @@ test('credential updates serialize across providers and survive adapter replacem
   );
   await replacement.saveProvider({ id: 'openai', version: removed.version });
   await replacement.available();
-  const restored = replacement.providers().find(({ id }) => id === 'openai');
+  const restored = (await replacement.providers()).find(({ id }) => id === 'openai');
   assert.ok(restored?.enabled && restored.configured && restored.storedCredential);
-  assert.equal(replacement.providers().filter(({ id }) => id === 'openai').length, 1);
+  assert.equal((await replacement.providers()).filter(({ id }) => id === 'openai').length, 1);
   await assert.rejects(
     replacement.saveProvider({ id: 'openai', version: removed.version, key: 'stale-secret' }),
     /Configuration changed/,
@@ -351,7 +350,7 @@ test('built-in edits retain native routing and credentials, including after rest
   assert.ok(first && second);
 
   await store.saveProvider({ id, baseUrl: mock.url, key: 'groq-local-key', models: [] });
-  assert.deepEqual(store.providers().find((provider) => provider.id === id)?.models, []);
+  assert.deepEqual((await store.providers()).find((provider) => provider.id === id)?.models, []);
   assert.equal(store.resolve({ provider: id, id: first.id }), undefined);
   const model = { provider: id, id: 'registered-model' };
   await store.saveProvider({
@@ -391,7 +390,7 @@ test('built-in edits retain native routing and credentials, including after rest
     baseUrl: mock.url,
     models: [{ ...original, name: 'Restored then edited' }],
   });
-  assert.equal(store.providers().find((provider) => provider.id === id)?.models[0]?.templateId, original.id);
+  assert.equal((await store.providers()).find((provider) => provider.id === id)?.models[0]?.templateId, original.id);
   const restoredChoice = { provider: id, id: original.id };
   const expected = store.definition(restoredChoice);
   assert.ok(expected);
@@ -406,7 +405,7 @@ test('built-in edits retain native routing and credentials, including after rest
   assert.throws(() => parseProvider({ id, models: [partial] }), /Missing model display name/);
   assert.deepEqual(store.definition(restoredChoice), expected);
   await store.saveProvider({ id, baseUrl: '' });
-  const restored = store.providers().find((provider) => provider.id === id);
+  const restored = (await store.providers()).find((provider) => provider.id === id);
   assert.ok(restored && restored.storedCredential && !restored.custom);
   assert.equal(restored.baseUrl, restored.defaultBaseUrl);
   assert.deepEqual(restored.models, defaults);

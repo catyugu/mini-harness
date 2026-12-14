@@ -74,8 +74,13 @@ function modelName(value: unknown, id: string) {
 /** HTTP edits and persisted definitions share one complete metadata contract. */
 function parseModel(entry: RecordValue): ModelConfig {
   const id = modelId(entry.id);
-  if (Object.hasOwn(entry, 'templateId') || !Check(ProviderModelSchema, entry) || !entry.name.trim())
+  if (typeof entry.name !== 'string' || !entry.name.trim())
+    throw invalid('Missing model display name for ' + id);
+  if (Object.hasOwn(entry, 'templateId') || !Check(ProviderModelSchema, entry)) {
+    if (entry.thinkingLevelMap !== undefined && !Check(ProviderModelSchema.properties.thinkingLevelMap, entry.thinkingLevelMap))
+      throw invalid('Invalid thinking level map for ' + id);
     throw invalid('Invalid model configuration for ' + id);
+  }
   return { ...entry, id, name: modelName(entry.name, id) };
 }
 

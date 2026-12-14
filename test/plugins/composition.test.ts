@@ -910,7 +910,7 @@ test('scoped Pi collections override only explicit provider identities and retai
   );
   const admin = ctx.harnessProviderAdministration;
   const provider = expectPresent(
-    admin.providers().find((provider) => provider.id === id),
+    (await admin.directory()).providers.find((provider) => provider.id === id),
     id,
   );
   await admin.saveProvider({ id, version: provider.version, key: 'scoped-shared-key' });
