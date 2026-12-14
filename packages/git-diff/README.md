@@ -6,7 +6,7 @@ Provides read-only Git status and diff inspection at a registered workspace's re
 
 The [web Profile](../../profiles/web.patch.yml) enables `@catyugu/mini-harness/git-diff/host` as `git-diff`. Open the workspace panel and choose **Git changes**, then select a file to open its diff tab. The plugin has no configuration schema; its public Endpoint contracts are exported by `@catyugu/mini-harness/git-diff`. It can be disabled independently of file browsing and previews.
 
-The [Host entry](src/server/host.ts) requires Routes, Workspaces, Profile Scopes and File Access on the server. The browser requires `miniTabs` and `miniProjections`. A local `git` executable must be available.
+The [Host entry](src/server/host.ts) requires Routes, Workspaces and Profile Scopes on the server. Each request selects File Access and Process in the validated workspace or session scope. The browser requires `miniTabs` and `miniProjections`. A local `git` executable must be available.
 
 ## Inspection contract
 
@@ -17,7 +17,7 @@ The [Host entry](src/server/host.ts) requires Routes, Workspaces, Profile Scopes
 
 The workspace root must be the repository root. A non-repository, missing Git installation or nested workspace produces an unavailable explanation rather than a misleading empty repository. No commit, stage, checkout or other repository mutation is exposed.
 
-[`GitInspection`](src/server/git.ts) bounds output and execution time, disables external diff/text conversion and filesystem-monitor commands, and treats paths as literal pathspecs. It validates requested paths through File Access; deleted files need no live target, while existing targets are checked before reading. Binary or metadata-only changes are reported as such. These are direct, fixed Git inspection commands, not Shell tool invocations or Task Runtime jobs.
+[`GitInspection`](src/server/git.ts) bounds output and execution time, disables external diff/text conversion and filesystem-monitor commands, and treats paths as literal pathspecs. It validates requested paths through File Access; deleted files need no live target, while existing targets are checked before reading. Binary or metadata-only changes are reported as such. These are fixed Git inspection commands issued through the selected Process provider, not Shell tool invocations or Task Runtime jobs. The provider owns process termination and draining; Git Diff owns the bounded inspection output.
 
 ## Tab and request lifetime
 

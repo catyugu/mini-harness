@@ -17,7 +17,8 @@ export interface FileAccessPort extends Pick<typeof fs, 'opendir' | 'mkdir' | 'l
 
 /** A filesystem view with a base directory for relative paths. */
 export interface FileView extends FileReader {
-  validatePath(path: string): Promise<void>;
+  /** Resolve through this provider; the target itself may be absent. */
+  resolvePath(path: string): Promise<string>;
   access(path: string): Promise<void>;
   readFile(path: string): Promise<Buffer>;
   writeFile(

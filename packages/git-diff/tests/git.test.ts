@@ -11,6 +11,7 @@ import { fixture } from '../../../test/support/api-fixture.ts';
 test('Git inspection includes staged, unstaged and untracked files', async (t) => {
   const { paths, root, app } = await fixture(t);
   const access = app.runtime.ctx.harnessFileAccess;
+  const processProvider = app.runtime.ctx.harnessProcess;
   const git = (...args: string[]) => execFileSync('git', args, { cwd: paths.cwd, encoding: 'utf8' });
   git('init', '-q');
   git('config', 'user.name', 'Test');
@@ -23,7 +24,7 @@ test('Git inspection includes staged, unstaged and untracked files', async (t) =
   writeFileSync(join(paths.cwd, 'file.txt'), 'after\n');
   writeFileSync(join(paths.cwd, 'new.txt'), 'new\n');
   const cwd = realpathSync.native(paths.cwd);
-  const inspection = new GitInspection(cwd, fileView(access, cwd));
+  const inspection = new GitInspection(cwd, fileView(access, cwd), processProvider);
   const changes = await inspection.changes();
   assert.equal(
     changes.available,
@@ -38,7 +39,7 @@ test('Git inspection includes staged, unstaged and untracked files', async (t) =
   const alias = join(root, 'workspace-alias');
   symlinkSync(paths.cwd, alias, process.platform === 'win32' ? 'junction' : 'dir');
   assert.equal(
-    (await new GitInspection(alias, fileView(access, cwd)).changes()).available,
+    (await new GitInspection(alias, fileView(access, cwd), processProvider).changes()).available,
     true,
     'Directory aliases must resolve to the same repository root',
   );
