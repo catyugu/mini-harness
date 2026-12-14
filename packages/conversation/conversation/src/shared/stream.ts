@@ -134,9 +134,13 @@ export function applyActivity({ partial, records }: SessionActivity, event: Stre
 }
 
 /** Apply history entries in commit order; a new presentation replaces the same owned record. */
-export function mergeTimeline<T extends RunHistoryEntry | InputMessage>(timeline: Map<string, T>, entries: readonly T[]) {
+export function mergeTimeline<T extends RunHistoryEntry | InputMessage>(
+  timeline: Map<string, T>,
+  entries: readonly T[],
+) {
   for (const entry of entries) {
-    const key = entry.type === 'record' ? JSON.stringify([entry.instanceId, entry.id]) : entry.type + ':' + entry.id;
+    const key =
+      entry.type === 'record' ? JSON.stringify([entry.instanceId, entry.id]) : entry.type + ':' + entry.id;
     timeline.delete(key);
     timeline.set(key, entry);
   }
@@ -213,7 +217,13 @@ export function applySessionEvent(state: SessionSnapshot, event: SessionEvent): 
         ...version,
         ...applyActivity(state, event),
         leafId: event.leafId,
-        timeline: [...mergeTimeline(new Map<string, RunHistoryEntry | InputMessage>(), [...committed, ...event.entries, ...inputs]).values()],
+        timeline: [
+          ...mergeTimeline(new Map<string, RunHistoryEntry | InputMessage>(), [
+            ...committed,
+            ...event.entries,
+            ...inputs,
+          ]).values(),
+        ],
         ...(event.selection ? { selection: event.selection } : {}),
       };
     }

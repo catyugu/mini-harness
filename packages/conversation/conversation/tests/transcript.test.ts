@@ -193,13 +193,18 @@ test('tool execution stays auditable while accepted content is stored as a compa
   const { id } = await sessions.create();
   const log = sessions.log(id);
   const content = 'x'.repeat(7200);
-  const raw = recordToolExecution(log, 'tool-run', {
-    toolCallId: 'read-1',
-    toolName: 'read',
-    content: [{ type: 'text', text: content }],
-    state: 'finished',
-    timestamp: 1,
-  }, 'isolated-fact');
+  const raw = recordToolExecution(
+    log,
+    'tool-run',
+    {
+      toolCallId: 'read-1',
+      toolName: 'read',
+      content: [{ type: 'text', text: content }],
+      state: 'finished',
+      timestamp: 1,
+    },
+    'isolated-fact',
+  );
   assert.throws(() => acceptToolResult(log, 'other-run', raw.id, []), /does not belong to this run/);
   const accepted = acceptToolResult(log, 'tool-run', raw.id, [{ type: 'text', text: content + ' redacted' }]);
   assert.equal(deliveredMessage(log, accepted)?.runId, 'tool-run');
@@ -274,13 +279,18 @@ test('fork inherits complete context, accepted tool results and original uploads
       },
     ],
   });
-  const raw = recordToolExecution(log, original.id, {
-    toolCallId: 'read-1',
-    toolName: 'read',
-    content: [{ type: 'text', text: 'unfiltered output' }],
-    state: 'finished',
-    timestamp: 2,
-  }, log.leafId!);
+  const raw = recordToolExecution(
+    log,
+    original.id,
+    {
+      toolCallId: 'read-1',
+      toolName: 'read',
+      content: [{ type: 'text', text: 'unfiltered output' }],
+      state: 'finished',
+      timestamp: 2,
+    },
+    log.leafId!,
+  );
   const visible = acceptToolResult(log, original.id, raw.id, [{ type: 'text', text: 'accepted output' }]);
   replaceContext(
     log,
