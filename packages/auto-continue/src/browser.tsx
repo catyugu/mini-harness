@@ -179,7 +179,7 @@ function setup(ctx: Context) {
         const policy = usePolicy((s) => s.data);
         const selected = useDraft((value) => value);
         const defaultMode = useConfig((value) => value.config.defaultMode);
-        const mode = scopeId === undefined ? selected ?? defaultMode : policy?.mode;
+        const mode = scopeId === undefined ? (selected ?? defaultMode) : policy?.mode;
         if (!mode) return null;
         const action = policy?.paused ? 'resume' : 'pause';
         const label =

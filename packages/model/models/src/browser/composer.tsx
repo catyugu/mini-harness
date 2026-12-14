@@ -14,9 +14,13 @@ export function registerModelControls(ctx: Context) {
     const draft = model.getSnapshot();
     if (selection.activeConversation || draft.options.model || draft.awaitingAcceptance) return;
     const { recent, models } = catalog.getSnapshot();
-    if (recent && models.some(({ configured, provider, id }) =>
-      configured && provider === recent.provider && id === recent.id
-    )) model.setOptions({ ...draft.options, model: recent });
+    if (
+      recent &&
+      models.some(
+        ({ configured, provider, id }) => configured && provider === recent.provider && id === recent.id,
+      )
+    )
+      model.setOptions({ ...draft.options, model: recent });
   }
   ctx.on('composer/changed', adoptRecent);
   ctx.effect(() => catalog.subscribe(adoptRecent));
@@ -47,16 +51,22 @@ export function registerModelControls(ctx: Context) {
           select: (next: ModelChoice) => {
             const { model: old, thinkingLevel, ...options } = model.getSnapshot().options;
             if (old?.provider === next.provider && old?.id === next.id) return;
-            const summary = catalog.getSnapshot().models.find(
-              ({ provider, id }) => provider === next.provider && id === next.id,
-            );
+            const summary = catalog
+              .getSnapshot()
+              .models.find(({ provider, id }) => provider === next.provider && id === next.id);
             model.setOptions({
               ...options,
               model: next,
-              ...(thinkingLevel === undefined ? {} : {
-                thinkingLevel: thinkingLevel === null || thinkingLevel === 'off' ||
-                  summary?.thinkingLevels.includes(thinkingLevel) ? thinkingLevel : null,
-              }),
+              ...(thinkingLevel === undefined
+                ? {}
+                : {
+                    thinkingLevel:
+                      thinkingLevel === null ||
+                      thinkingLevel === 'off' ||
+                      summary?.thinkingLevels.includes(thinkingLevel)
+                        ? thinkingLevel
+                        : null,
+                  }),
             });
           },
           think: (thinkingLevel: ThinkingLevel | null) => {
@@ -87,9 +97,12 @@ export function registerModelControls(ctx: Context) {
         const state = useSession((value) => value);
         const previous = state?.data?.selection?.model;
         const recent = directory.recent;
-        const choice = options.model ?? previous ?? directory.models.find(
-          ({ configured, provider, id }) => configured && provider === recent?.provider && id === recent.id,
-        );
+        const choice =
+          options.model ??
+          previous ??
+          directory.models.find(
+            ({ configured, provider, id }) => configured && provider === recent?.provider && id === recent.id,
+          );
         const summary = directory.models.find(
           (entry) => entry.provider === choice?.provider && entry.id === choice.id,
         );

@@ -381,8 +381,9 @@ test('the optional continuation menu follows the active session', async ({ page,
   await expect(page.getByRole('menuitem', { name: 'Pause', exact: true })).toHaveCount(0);
   await page.getByRole('menuitemradio', { name: 'Recovery only', exact: true }).click();
   await draft.fill('Check the current task');
-  const creation = page.waitForRequest((request) => request.method() === 'POST' &&
-    request.url().endsWith('/api/conversations'));
+  const creation = page.waitForRequest(
+    (request) => request.method() === 'POST' && request.url().endsWith('/api/conversations'),
+  );
   await draft.press('Enter');
   expect((await creation).postDataJSON().options['auto-continue']).toBe('recovery');
   await expect(page.getByText('Ready for review.', { exact: true }).first()).toBeVisible();
