@@ -5,7 +5,7 @@ import {
   type MessagePatch,
 } from '@mini-harness/conversation/model-context';
 import { isDeepStrictEqual } from 'node:util';
-import { validateRequestSnapshot, type ModelRequestSnapshot, type NativeMessage } from '@mini-harness/llm';
+import { validateRequestSnapshot, type NativeMessage } from '@mini-harness/llm';
 import type { Plugin } from '@mini-harness/cordis';
 import { modelRecord, requestSettings } from '@mini-harness/conversation/model-requests';
 import { recordIn, type SessionEntry, type SessionLogReader } from '@mini-harness/sessions/log-api';
