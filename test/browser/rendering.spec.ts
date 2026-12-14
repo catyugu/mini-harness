@@ -499,10 +499,33 @@ Below display math`,
     await expect(summary.locator('time')).toHaveText(/^[1-9]\d* s$/);
     await page.reload();
     await expect(summary).toContainText('Compacting context');
-    await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeVisible();
+    const stop = page.getByRole('button', { name: 'Stop', exact: true });
+    const send = page.getByRole('button', { name: 'Send', exact: true });
+    await expect(stop).toBeVisible();
+    await prompt.fill('Add latest notes after cancellation');
+    await page.locator('#composer input[type=file]').setInputFiles({
+      name: 'draft.txt',
+      mimeType: 'text/plain',
+      buffer: Buffer.from('Keep this attachment'),
+    });
+    const attachment = page.getByRole('button', { name: 'Remove draft.txt' });
+    await expect(attachment).toBeVisible();
+    await expect(stop).toBeEnabled();
+    await prompt.press('Enter');
+    await expect(send).toHaveCount(0);
+    await expect(prompt).toHaveText('Add latest notes after cancellation');
+    await stop.click();
+    await expect(send).toBeEnabled();
+    await expect(prompt).toHaveText('Add latest notes after cancellation');
+    await expect(attachment).toBeVisible();
   } finally {
     summaryGate.resolve();
   }
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect(page.getByText('Added notes', { exact: true })).toHaveCount(2);
+  await expect(page.getByLabel('Session status')).toHaveAttribute('data-state', 'completed');
+  await prompt.fill('/compact');
+  await prompt.press('Enter');
   const checkpoint = page.getByText('Context compacted', { exact: true });
   const checkpointHeading = page.getByRole('heading', { name: 'Goal and constraints' });
   await expect(checkpoint).toBeVisible();

@@ -113,38 +113,3 @@ test('explicit reads use native paths while searches and writes use the view', a
     { type: 'text', text: '../private/secret.txt' },
   ]);
 });
-, glob: '*.log' })).content, [
-    { type: 'text', text: 'src/search.log:5: ' },
-  ]);
-  const found = await execute('find', { path: '.', pattern: '*.txt' });
-  assert.deepEqual(found.content, [{ type: 'text', text: 'src/note.txt' }]);
-  assert.deepEqual((await execute('find', { pattern: 'src' })).content, [{ type: 'text', text: 'src/' }]);
-  for (const path of ['.', 'src', 'src/']) {
-    await assert.rejects(execute('read', { path }), { code: 'invalid_input', message: /Use ls/ });
-  }
-  await assert.rejects(execute('read', { path: 'missing.txt' }), { code: 'ENOENT' });
-  await assert.rejects(execute('read', { path: 'src/note.txt/child' }), { code: 'invalid_input' });
-  assert.match(JSON.stringify(await execute('read', { path: 'linked/secret.txt' })), /secret text/);
-  symlinkSync(join(cwd, 'src'), join(cwd, 'alias'), 'junction');
-  assert.match(JSON.stringify(await execute('read', { path: 'alias/note.txt' })), /marked text/);
-  assert.deepEqual((await execute('find', { path: '.', pattern: 'src/**/*.txt' })).content, found.content);
-  assert.doesNotMatch(
-    JSON.stringify(await execute('grep', { path: '.', pattern: 'marked text' })),
-    /hidden\.txt/,
-  );
-  assert.deepEqual((await execute('ls', { path: privateDir })).content, [
-    { type: 'text', text: 'secret.txt' },
-  ]);
-  assert.match(JSON.stringify(await execute('read', { path: '../private/secret.txt' })), /secret text/);
-  await execute('write', { path: '../private/secret.txt', content: 'changed outside' });
-  assert.equal(readFileSync(join(privateDir, 'secret.txt'), 'utf8'), 'changed outside');
-  await execute('write', { path: 'linked/secret.txt', content: 'through the link' });
-  assert.equal(readFileSync(join(privateDir, 'secret.txt'), 'utf8'), 'through the link');
-  assert.match(
-    JSON.stringify(await execute('grep', { path: 'linked/secret.txt', pattern: 'through' })),
-    /through the link/,
-  );
-  assert.deepEqual((await execute('find', { path: privateDir, pattern: '*.txt' })).content, [
-    { type: 'text', text: '../private/secret.txt' },
-  ]);
-});

@@ -1,6 +1,7 @@
 import type { HistoryEntry } from './message.ts';
 import type { LiveRecord, RecordPublisher } from '@mini-harness/sessions/display-record';
 import type { Static } from 'typebox';
+import { terminal } from '@mini-harness/tasks';
 import type {
   QueueEntrySchema,
   SessionEventSchema,
@@ -17,8 +18,7 @@ export type RunInfo = Static<typeof RunInfoSchema>;
 export type RunTermination = Static<typeof RunTerminationSchema>;
 export type RunSummary = Static<typeof RunSummarySchema>;
 
-export const isRunning = (run?: Pick<RunInfo, 'state'>) =>
-  run?.state === 'queued' || run?.state === 'running' || run?.state === 'waiting';
+export const isRunning = (run?: Pick<RunInfo, 'state'>) => run !== undefined && !terminal(run.state);
 
 export type RunHistoryEntry = HistoryEntry | RunTermination;
 

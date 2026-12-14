@@ -14,6 +14,7 @@ import { decodedSize } from '@mini-harness/input';
 import type { PreviewResource } from '@mini-harness/file-preview';
 import type { DraftAttachment } from '../client.ts';
 import { FileAttachment } from './attachment-view.tsx';
+import { hasPluginTask } from './composer-model.ts';
 
 function SuggestionList({
   state: { entries, selected, emptyText, error },
@@ -210,7 +211,7 @@ export function Composer({
   useSelection((value) => value);
   const run = useSession((value) => value);
   const task = run?.data?.summary.task;
-  const showStop = Boolean(task && (task.id !== run?.data?.run?.id || !draft.hasInput));
+  const showStop = Boolean(task && (hasPluginTask(run?.data) || !draft.hasInput));
   const disabled =
     !draft.hasInput ||
     draft.loading ||
@@ -255,7 +256,7 @@ export function Composer({
       onKeyDownCapture={(event) => controller.current?.keydown(event, suggestionState)}
       onSubmit={(event) => {
         event.preventDefault();
-        if (!signal.aborted && !showStop && !disabled) void send();
+        if (!signal.aborted) void send();
       }}
       onDragOver={(event) => {
         event.preventDefault();

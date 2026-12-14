@@ -143,6 +143,64 @@ test('timeline streaming, placement and branch updates retain committed group id
     ['message', 'turn', 'input'],
   );
 
+  const assistant = (
+    id: string,
+    content: Extract<ViewMessage, { role: 'assistant' }>['content'],
+  ): ViewMessage => ({
+    type: 'message',
+    role: 'assistant',
+    id,
+    runId: 'active',
+    parentId: null,
+    timestamp: 3,
+    content,
+  });
+  const preamble = assistant('preamble', [
+    { type: 'text', text: 'Checking files.' },
+    { type: 'toolCall', id: 'read-call', name: 'read', arguments: { path: 'note.txt' } },
+  ]);
+  const final = assistant('delivery', [
+    { type: 'text', text: '## Result' },
+    { type: 'text', text: '\nFirst paragraph.' },
+    { type: 'thinking', thinking: 'Private reasoning' },
+    { type: 'text', text: 'Second paragraph.' },
+  ]);
+  const delivered = [user('first'), preamble, record, final];
+  const footers = () =>
+    timeline.getSnapshot().flatMap((row) =>
+      row.type === 'turn' && row.footer
+        ? [{ identity: row.responseId, copy: row.footer.rawText, fork: row.footer.messages.at(-1)?.id }]
+        : [],
+    );
+  source.set(state(snapshot([...delivered, input])));
+  assert.deepEqual(footers(), [], 'pending input and display records cannot settle a response');
+  const steered = [...delivered, user('steered'), assistant('next', [{ type: 'text', text: 'Progress' }])];
+  source.set(state(snapshot(steered)));
+  const firstResponse = footers();
+  assert.equal(firstResponse.length, 1);
+  assert.equal(firstResponse[0]?.copy, '## Result\nFirst paragraph.\n\nSecond paragraph.');
+  assert.equal(firstResponse[0]?.fork, 'delivery');
+  renderers.set([{ key: 'example:checkpoint', metadata: { placement: 'standalone' } }]);
+  assert.deepEqual(footers(), firstResponse);
+  renderers.set([]);
+  assert.deepEqual(footers(), firstResponse);
+  const continuation = { type: 'continuation' as const, id: 'delivery-event', runId: 'active' };
+  const interrupted = snapshot([...steered, continuation]);
+  interrupted.run = { ...interrupted.run!, state: 'cancelled' };
+  source.set(state(interrupted));
+  assert.equal(footers().length, 2);
+  assert.deepEqual(footers().map(({ copy }) => copy), [
+    '## Result\nFirst paragraph.\n\nSecond paragraph.',
+    '',
+  ]);
+  const completed = snapshot([...steered, continuation, assistant('last', [{ type: 'text', text: 'Done' }])]);
+  completed.run = { ...completed.run!, state: 'completed' };
+  source.set(state(completed));
+  assert.deepEqual(footers().map(({ copy }) => copy), [
+    '## Result\nFirst paragraph.\n\nSecond paragraph.',
+    'Done',
+  ]);
+
   source.set(state(snapshot([user('branch')])));
   assert.equal(timeline.getSnapshot().length, 1);
   assert.equal(timeline.getSnapshot()[0]?.id, 'branch');
