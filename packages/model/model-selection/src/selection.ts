@@ -1,5 +1,18 @@
 import type { Context } from '@mini-harness/cordis';
-import { modelCandidates, resolveThinking, type ModelSelectionPolicy } from '@mini-harness/llm';
+import { resolveThinking, type ModelSelectionPolicy, type ModelChoice, type ModelSelection } from '@mini-harness/llm';
+
+function modelCandidates(
+  requested: ModelSelection | undefined,
+  inherited: ModelChoice | undefined,
+  recent: ModelChoice | undefined,
+): readonly ModelSelection[] {
+  if (requested) return [requested];
+  const choices: ModelSelection[] = [];
+  if (inherited) choices.push(inherited);
+  if (recent && (recent.provider !== inherited?.provider || recent.id !== inherited?.id))
+    choices.push(recent);
+  return choices;
+}
 
 const defaultSelection: ModelSelectionPolicy = ({ models, recent }, item, previous) => {
   const choices = modelCandidates(item.model, previous?.model, recent);

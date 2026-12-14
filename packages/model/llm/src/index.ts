@@ -55,7 +55,6 @@ export {
 export {
   type ModelSelectionPolicy,
   type ModelPreference,
-  modelCandidates,
   thinkingPreference,
   resolveThinking,
   imageInputError,

@@ -1,5 +1,8 @@
 export const en = {
   chooseModel: 'Choose model',
+  automatic: 'Automatic',
+  explicit: 'Explicit selection',
+  previous: 'Last used in this branch',
   back: 'Back',
   searchModels: 'Search models',
   configuredModels: 'Configured models',
@@ -20,6 +23,9 @@ export const en = {
 } as const;
 export const zh: Record<keyof typeof en, string> = {
   chooseModel: '选择模型',
+  automatic: '自动选择',
+  explicit: '显式指定',
+  previous: '当前分支上次实际使用',
   back: '返回',
   searchModels: '搜索模型',
   configuredModels: '已配置的模型',

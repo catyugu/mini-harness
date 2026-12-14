@@ -3,7 +3,7 @@ import type { Context } from '@mini-harness/cordis';
 import { modelRemote } from '../shared/endpoints.ts';
 import type { ModelDirectory } from '../index.ts';
 
-export const inject = ['harnessModels', 'harnessRoutes', 'harnessChanges', 'harnessLoader'];
+export const inject = ['harnessModels', 'harnessRoutes', 'harnessChanges'];
 
 export function apply(ctx: Context) {
   contributeFrontend(ctx, 'web', '@catyugu/mini-harness/models/frontend/web');
@@ -19,7 +19,6 @@ export function apply(ctx: Context) {
   ctx.harnessRoutes.expose(modelRemote, {
     directory: async (): Promise<ModelDirectory> => {
       const models = await catalog.available();
-      await ctx.harnessLoader.idle();
       const preference = ctx.get('harnessModelPreference')?.recent();
       const recent =
         preference &&

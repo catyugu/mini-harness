@@ -172,6 +172,7 @@ test('the model picker filters providers and restores an accepted choice after r
     },
   });
   await openApp(page, host);
+  await expect(modelButton(page)).toHaveText('Automatic');
   await modelButton(page).click();
   const rootMenu = page.getByRole('menu', { name: 'Choose model', exact: true });
   await rootMenu.locator('[data-model-root]').click();
@@ -179,6 +180,7 @@ test('the model picker filters providers and restores an accepted choice after r
   const search = modelSearch(page);
   await expect(search).toBeFocused();
   await expect(models.getByRole('menuitemradio')).toHaveCount(3);
+  await expect(models.getByRole('menuitemradio', { checked: true })).toHaveCount(0);
   await expect(models).toHaveCSS('width', '320px');
   await search.fill('MOCK-MODEL');
   await expect(models.getByRole('menuitemradio')).toHaveCount(2);
