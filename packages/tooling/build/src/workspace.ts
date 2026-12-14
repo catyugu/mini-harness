@@ -43,6 +43,16 @@ export function entryTarget(entry: WorkspaceEntry, environment: 'node' | 'browse
   )?.[1];
 }
 
+export function workspaceExport(workspace: ReturnType<typeof workspacePackages>, specifier: string) {
+  const parts = specifier.split('/');
+  const packageLength = specifier.startsWith('@') ? 2 : 1;
+  const owner = parts.slice(0, packageLength).join('/');
+  const subpath = parts.slice(packageLength);
+  const key = subpath.length ? './' + subpath.join('/') : '.';
+  if (!workspace.get(owner)?.exports?.[key]) throw new Error('Missing workspace export: ' + specifier);
+  return { owner, key };
+}
+
 export function installedAddress(name: string, key: string) {
   return './' + name.slice(name.indexOf('/') + 1) + (key === '.' ? '' : key.slice(1));
 }

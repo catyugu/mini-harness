@@ -2,13 +2,14 @@ import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import ts from 'typescript';
 import { moduleReferences } from './module-references.ts';
-import { installedAddress, type workspacePackages } from './workspace.ts';
+import { installedAddress, workspaceExport, type workspacePackages } from './workspace.ts';
 
 export { moduleReferences } from './module-references.ts';
 export {
   entryTarget,
   installedAddress,
   readManifest,
+  workspaceExport,
   workspacePackages,
   type WorkspaceEntry,
 } from './workspace.ts';
@@ -31,10 +32,7 @@ export function resolveImports(
       const owner = parts.slice(0, packageLength).join('/');
       let specifier: string;
       if (workspace.has(owner)) {
-        const subpath = parts.slice(packageLength);
-        const key = subpath.length ? './' + subpath.join('/') : '.';
-        if (!workspace.get(owner)?.exports?.[key])
-          throw new Error('Missing workspace export: ' + literal.text);
+        const { key } = workspaceExport(workspace, literal.text);
         specifier = packageName + installedAddress(owner, key).slice(1);
       } else if (file.endsWith('.d.ts') && literal.text.startsWith('.') && /\.tsx?$/.test(literal.text)) {
         // TypeScript rewrites JavaScript imports but preserves declaration specifiers.
