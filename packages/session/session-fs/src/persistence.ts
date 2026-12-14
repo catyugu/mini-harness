@@ -2,6 +2,7 @@ import { constants, unlinkSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { readJson, writeJson, syncDirectory } from '@mini-harness/platform/json';
 import type { Paths } from '@mini-harness/platform';
+import type { HashedBytes } from '@mini-harness/platform/content-address';
 import {
   sessionCatalogVersion,
   type SessionCatalog,
@@ -11,6 +12,7 @@ import {
 } from '@mini-harness/sessions/persistence';
 import { HistoryFile, readRecordAt, readHistory, type FileIndex } from './history.ts';
 import { missing, nativeFile } from './storage.ts';
+import { attachmentDirectory, deleteAttachments, readAttachmentFile, storeAttachments } from './attachments.ts';
 
 export class SessionFS implements SessionPersistence {
   private readonly histories = new Map<string, FileIndex>();
@@ -66,7 +68,17 @@ export class SessionFS implements SessionPersistence {
     return log;
   }
 
+  storeAttachments(session: SessionIdentity, files: readonly HashedBytes[]) {
+    storeAttachments(this.paths.home, session.id, files);
+  }
+
+  readAttachment(session: SessionIdentity, contentId: string) {
+    const directory = attachmentDirectory(this.paths.home, session.id);
+    return directory ? readAttachmentFile(directory, contentId) : undefined;
+  }
+
   checkRemoval(session: SessionIdentity) {
+    attachmentDirectory(this.paths.home, session.id);
     try {
       nativeFile(this.paths, session, false);
     } catch (error) {
@@ -87,5 +99,6 @@ export class SessionFS implements SessionPersistence {
       if (!missing(error)) throw error;
     }
     this.histories.delete(session.id);
+    deleteAttachments(this.paths.home, session.id);
   }
 }

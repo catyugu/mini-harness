@@ -1,5 +1,3 @@
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 import test from 'node:test';
 import { Context } from '@mini-harness/cordis';
@@ -70,10 +68,9 @@ test('journaled subtree deletion resumes after partial cleanup', async (t) => {
   const ctx = new Context();
   const sessions = new SessionRegistry(ctx, persistence, paths);
   sessions.storeAttachments(child.id, [{ id, bytes }]);
-  const directory = sessions.attachmentDirectory(child.id)!;
   await assert.rejects(sessions.delete([parent.id]), /Interrupted cleanup/);
   sessions.dispose();
-  assert.deepEqual(readFileSync(join(directory, id)), bytes);
+  assert.deepEqual(persistence.readAttachment(child, id), bytes);
 
   const forgotten: string[] = [];
   const restored = new SessionRegistry(new Context(), persistence, paths, async (keys) => {
@@ -83,7 +80,7 @@ test('journaled subtree deletion resumes after partial cleanup', async (t) => {
   await restored.recoverCleanup();
   assert.deepEqual(restored.list(), [unrelated]);
   assert.deepEqual(forgotten, ['session:' + parent.id, 'session:' + child.id]);
-  assert.equal(existsSync(directory), false);
+  assert.equal(persistence.readAttachment(child, id), undefined);
   assert.deepEqual(persistence.loadCatalog(), { version: 3, sessions: [unrelated] });
 });
 
@@ -167,7 +164,13 @@ test('a lost catalog acknowledgement blocks mutations until the catalog is reloa
 
 test('initialization publishes committed records and verifies original upload identities', async (t) => {
   const paths = sessionPaths(t);
-  const persistence = new MemorySessionPersistence();
+  class CorruptUpload extends MemorySessionPersistence {
+    corrupt = false;
+    override readAttachment(session: SessionIdentity, contentId: string) {
+      return this.corrupt ? Buffer.from('incorrect upload') : super.readAttachment(session, contentId);
+    }
+  }
+  const persistence = new CorruptUpload();
   const ctx = new Context();
   const sessions = new SessionRegistry(ctx, persistence, paths);
   t.after(() => sessions.dispose());
@@ -180,7 +183,7 @@ test('initialization publishes committed records and verifies original upload id
     () => sessions.storeAttachments(owner.id, [{ id, bytes: wrong }]),
     /Invalid attachment content identity/,
   );
-  assert.equal(sessions.attachmentDirectory(owner.id), undefined);
+  assert.equal(persistence.readAttachment(owner, id), undefined);
   sessions.storeAttachments(owner.id, [{ id, bytes }]);
   assert.equal(sessions.readAttachment(owner.id, id), undefined);
   const ownerLog = sessions.log(owner.id);
@@ -228,8 +231,7 @@ test('initialization publishes committed records and verifies original upload id
     sessions.inspectLog(child.id, (log) => log.branch()),
     [],
   );
-  const directory = sessions.attachmentDirectory(child.id)!;
-  writeFileSync(join(directory, id), wrong);
+  persistence.corrupt = true;
   assert.throws(() => sessions.readAttachment(child.id, id), /does not match its identity/);
   assert.throws(() => sessions.export([child.id]), /does not match its identity/);
 });

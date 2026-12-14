@@ -10,12 +10,6 @@ import type { Context } from '@mini-harness/cordis';
 import { DomainError } from '@mini-harness/platform/errors';
 import { freezeJson } from '@mini-harness/platform/json';
 import type { Paths } from '@mini-harness/platform';
-import {
-  attachmentDirectory,
-  readAttachmentFile,
-  storeAttachments,
-  deleteAttachments,
-} from './attachments.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import type { WorkspacePort } from '@mini-harness/workspaces';
 import type {
@@ -57,7 +51,7 @@ export class SessionRegistry implements Sessions {
   constructor(
     private readonly ctx: Context,
     private readonly persistence: SessionPersistence,
-    private readonly paths: Pick<Paths, 'home' | 'cwd'>,
+    private readonly paths: Pick<Paths, 'cwd'>,
     private readonly forgetScopes?: (keys: ScopeAddress[]) => Promise<void>,
     private readonly assertDeletable?: () => void,
   ) {
@@ -325,7 +319,7 @@ export class SessionRegistry implements Sessions {
     });
     try {
       for (const entry of history.entries()) writer.append(entry);
-      if (attachments.length) storeAttachments(this.paths.home, session.id, attachments);
+      if (attachments.length) this.persistence.storeAttachments(session, attachments);
     } finally {
       writer.close();
     }
@@ -366,12 +360,7 @@ export class SessionRegistry implements Sessions {
   storeAttachments(id: string, files: readonly HashedBytes[]) {
     const record = this.assertAvailable(id);
     for (const file of files) this.assertAttachmentIdentity(file);
-    if (files.length) storeAttachments(this.paths.home, record.id, files);
-  }
-
-  attachmentDirectory(id: string) {
-    this.assertAvailable(id);
-    return attachmentDirectory(this.paths.home, id);
+    if (files.length) this.persistence.storeAttachments(record, files);
   }
 
   private assertAttachmentIdentity({ id, bytes }: HashedBytes) {
@@ -379,8 +368,7 @@ export class SessionRegistry implements Sessions {
   }
 
   private attachmentBytes(record: SessionRecord, id: string) {
-    const directory = attachmentDirectory(this.paths.home, record.id);
-    const bytes = directory ? readAttachmentFile(directory, id) : undefined;
+    const bytes = this.persistence.readAttachment(record, id);
     if (bytes && sha256(bytes) !== id)
       throw new DomainError('unavailable', 'Stored attachment content does not match its identity: ' + id);
     return bytes;
@@ -655,10 +643,7 @@ export class SessionRegistry implements Sessions {
     this.assertCatalogValid();
     const chosen = new Set(all);
     const pendingCleanup = all.map((id) => ({ id, workspaceId: this.get(id)!.workspaceId }));
-    for (const record of pendingCleanup) {
-      this.persistence.checkRemoval(record);
-      attachmentDirectory(this.paths.home, record.id);
-    }
+    for (const record of pendingCleanup) this.persistence.checkRemoval(record);
     for (const id of all) {
       const history = this.histories.get(id);
       if (history instanceof SessionLog) history.close();
@@ -709,10 +694,7 @@ export class SessionRegistry implements Sessions {
 
   private removePending(pending: readonly SessionIdentity[]) {
     this.assertCatalogValid();
-    for (const entry of pending) {
-      this.persistence.remove(entry);
-      deleteAttachments(this.paths.home, entry.id);
-    }
+    for (const entry of pending) this.persistence.remove(entry);
     this.commit({ version: this.state.version, sessions: this.state.sessions });
   }
 }

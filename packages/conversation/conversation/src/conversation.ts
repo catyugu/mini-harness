@@ -4,7 +4,6 @@ import { hasEvent, pendingEvents, postEvent, type SessionEvent } from './session
 import type { SessionCreation, SessionInitialization } from '@mini-harness/sessions';
 import type { ModelOptions, ResolvedModelOptions } from '@mini-harness/llm';
 import type { PreparedInput } from './execution-api.ts';
-import { attachmentLocation } from '@mini-harness/input/prepare';
 import { transcriptSelection } from './model-context.ts';
 import type { Context, Plugin } from '@mini-harness/cordis';
 import { DomainError } from '@mini-harness/platform/errors';
@@ -864,18 +863,6 @@ export default {
     ctx.on('conversation/waiting-for-user-changed', (id) => execution.metadataChanged(id));
     ctx.on('harness/start', () => execution.recover());
     ctx.on('profile/committed', () => execution.projectionChanged());
-    ctx.on(
-      'runs/prepare-request',
-      (request, { sessionId }) => {
-        const directory = catalog.attachmentDirectory(sessionId);
-        if (!directory) return;
-        return {
-          ...request,
-          systemPrompt: [request.systemPrompt, attachmentLocation(directory)].filter(Boolean).join('\n\n'),
-        };
-      },
-      { prepend: true },
-    );
     ctx.on('conversation/input-restriction-changed', (id) => queueMicrotask(() => execution.wake(id)));
     ctx.on('session/display-group', (id, record) => {
       if (record.type === 'plugin-record' && record.namespace !== transcriptNamespace)

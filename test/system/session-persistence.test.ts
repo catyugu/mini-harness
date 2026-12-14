@@ -46,10 +46,8 @@ test('the web Profile runs end to end with a replacement session backend', async
     ['retained'],
   );
 
-  const directory = sessions.attachmentDirectory(id);
-  assert.ok(directory);
-  const file = join(directory, attachment);
-  assert.deepEqual(readFileSync(file), bytes);
+  const directory = join(paths.home, 'attachments');
+  assert.equal(existsSync(directory), false);
   assert.deepEqual(sessions.readAttachment(id, attachment), bytes);
 
   const exported = await request('/sessions/export', 'POST', { ids: [id] });

@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { TestContext } from 'node:test';
+import type { HashedBytes } from '@mini-harness/platform/content-address';
 import type {
   SessionCatalog,
   SessionIdentity,
@@ -14,6 +15,7 @@ import type {
 export class MemorySessionPersistence implements SessionPersistence {
   private catalog: SessionCatalog = { version: 3, sessions: [] };
   private readonly histories = new Map<string, SessionEntry[]>();
+  private readonly attachments = new Map<string, Map<string, Buffer>>();
 
   loadCatalog() {
     return structuredClone(this.catalog);
@@ -47,10 +49,26 @@ export class MemorySessionPersistence implements SessionPersistence {
     };
   }
 
+  storeAttachments(session: SessionIdentity, files: readonly HashedBytes[]) {
+    const uploads = this.attachments.get(session.id) ?? new Map<string, Buffer>();
+    this.attachments.set(session.id, uploads);
+    for (const { id, bytes } of files) {
+      const existing = uploads.get(id);
+      if (existing && !existing.equals(bytes)) throw new Error('Conflicting stored attachment');
+      uploads.set(id, Buffer.from(bytes));
+    }
+  }
+
+  readAttachment(session: SessionIdentity, contentId: string) {
+    const bytes = this.attachments.get(session.id)?.get(contentId);
+    return bytes && Buffer.from(bytes);
+  }
+
   checkRemoval() {}
 
   remove({ id }: SessionIdentity) {
     this.histories.delete(id);
+    this.attachments.delete(id);
   }
 }
 
