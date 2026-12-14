@@ -1,5 +1,6 @@
 import { branchEntry } from '@mini-harness/sessions/projection';
 import type { Context } from '@mini-harness/cordis';
+import { isTextImageContent, type NativeToolMessage } from '@mini-harness/llm';
 import { DomainError } from '@mini-harness/platform/errors';
 import { waitFor } from '@mini-harness/platform/wait';
 import { scopeTarget } from '@mini-harness/scopes';
@@ -149,7 +150,7 @@ export async function withExecutionInput(
       bindings.add(key);
       let submitted = false;
       const acknowledge = toolAcknowledgements(ctx, tool);
-      return (fact, delivery) => {
+      return async (fact, signal, transform) => {
         assertActive();
         if (
           submitted ||
@@ -160,18 +161,31 @@ export async function withExecutionInput(
         )
           throw new Error('Tool settlement does not match an unsettled bound call: ' + id);
         submitted = true;
-        return recordToolExecution(
-          log,
-          task.id,
-          fact,
+        const pending = transform && fact.state === 'finished';
+        const { id: executionId } = recordToolExecution(
+          log, task.id, fact,
           acknowledge({ sessionId: log.sessionId, runId: task.id, leafId: log.leafId }, fact),
-          delivery,
-        ).id;
+          pending ? 'pending' : 'accepted',
+        );
+        if (!pending) return;
+        let content: NativeToolMessage['content'];
+        try {
+          content = JSON.parse(JSON.stringify(await transform(fact.content)));
+          if (!isTextImageContent(content)) throw new Error('Invalid tool result content');
+          signal.throwIfAborted();
+        } catch (error) {
+          assertActive();
+          acceptToolResult(log, task.id, executionId, [{
+            type: 'text',
+            text: 'Tool execution completed, but the model-visible result transformation failed.',
+          }], signal.aborted ? 'cancelled' : 'error');
+          if (!signal.aborted)
+            throw new Error('Could not transform the result of ' + name, { cause: error });
+          return;
+        }
+        assertActive();
+        acceptToolResult(log, task.id, executionId, content);
       };
-    },
-    toolResult({ executionId, content, state }) {
-      assertActive();
-      acceptToolResult(log, task.id, executionId, content, state);
     },
     emit(event) {
       assertActive();

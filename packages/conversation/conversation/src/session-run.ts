@@ -18,7 +18,6 @@ import {
 import { DomainError } from '@mini-harness/platform/errors';
 import type { Sessions } from '@mini-harness/sessions';
 import {
-  isTextImageContent,
   validateNativeMessage,
   type NativeMessage,
   type NativeUserMessage,
@@ -259,39 +258,11 @@ async function runAgent(
         write: (call, text, channel) => publishTool({ type: 'output', callId: call.id, text, channel }),
         bind(call, tool) {
           const commit = options.bindToolExecution(call, tool);
-          return async (output, toolSignal) => {
+          return (fact, signal) => {
             const hooks = toolTransforms();
-            if (output.state !== 'finished' || !hooks.length) {
-              commit(output, 'accepted');
-              return;
-            }
-            const executionId = commit(output, 'pending');
-            let content: NativeUserMessage['content'];
-            try {
-              content = await applyTransforms(hooks, output.content, {
-                ...step,
-                signal: toolSignal,
-                tool: output.toolName,
-                callId: output.toolCallId,
-              });
-              if (!isTextImageContent(content)) throw new Error('Invalid tool result content');
-            } catch (error) {
-              const state = toolSignal.aborted ? 'cancelled' : 'error';
-              options.toolResult({
-                executionId,
-                state,
-                content: [
-                  {
-                    type: 'text',
-                    text: 'Tool execution completed, but the model-visible result transformation failed.',
-                  },
-                ],
-              });
-              if (!toolSignal.aborted)
-                throw new Error('Could not transform the result of ' + output.toolName, { cause: error });
-              return;
-            }
-            options.toolResult({ executionId, content });
+            return commit(fact, signal, hooks.length ? (content) => applyTransforms(hooks, content, {
+              ...step, signal, tool: fact.toolName, callId: fact.toolCallId,
+            }) : undefined);
           };
         },
       },

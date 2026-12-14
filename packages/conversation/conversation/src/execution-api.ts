@@ -42,12 +42,11 @@ export interface RunExecutionInput {
   bindToolExecution(
     call: Pick<ToolCallPart, 'id' | 'name'>,
     tool: ResolvedTool | undefined,
-  ): (fact: ToolExecutionFact, delivery: 'pending' | 'accepted') => string;
-  toolResult(result: {
-    executionId: string;
-    content: NativeToolMessage['content'];
-    state?: 'error' | 'cancelled';
-  }): void;
+  ): (
+    fact: ToolExecutionFact,
+    signal: AbortSignal,
+    transform?: (content: NativeToolMessage['content']) => Promise<NativeToolMessage['content']>,
+  ) => Promise<void>;
   /** Stream an assistant draft. Publish plugin records through the scope. */
   emit(event: AssistantStreamEvent): void;
 }

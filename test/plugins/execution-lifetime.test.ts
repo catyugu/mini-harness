@@ -126,7 +126,7 @@ test(
             state: 'cancelled',
             content: [],
           },
-          'accepted',
+          input.task.signal,
         ),
       /strategy has finished/,
     );
