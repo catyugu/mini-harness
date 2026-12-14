@@ -683,7 +683,7 @@ test('Stop targets only the current Run and preserves a paused Inbox across rest
   const pluginEntered = gate();
   const pluginRelease = gate();
   t.after(pluginRelease.release);
-  const plugin = execution.runTask(ctx, id, async (_, { signal }) => {
+  const plugin = execution.runTask(id, async (_, { signal }) => {
     pluginEntered.release();
     await pluginRelease.promise;
     signal.throwIfAborted();
@@ -1288,7 +1288,7 @@ test('independent work releases the conversation lane without consuming or inter
   const ctx = app.runtime.ctx;
   const execution = ctx.harnessConversation;
   const { id } = await ctx.harnessSessions.create();
-  const independent = execution.runTask(ctx, id, async (_, { signal }) => {
+  const independent = execution.runTask(id, async (_, { signal }) => {
     entered.release();
     await release.promise;
     signal.throwIfAborted();
