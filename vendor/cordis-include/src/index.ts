@@ -525,7 +525,8 @@ function profileStore(ctx: Context, config: IncludeConfig) {
         if (String(user.document) === before) return;
         const candidate = compose(all, warn).settings;
         if (masked) assertVisible(previous, compose(lower, warn).settings, candidate);
-        const validate = () => ctx.emit('profile/validate', profileEntries(structuredClone(candidate.plugins), defaultRuntime));
+        const validate = () =>
+          ctx.emit('profile/validate', profileEntries(structuredClone(candidate.plugins), defaultRuntime));
         validate();
         await composition.children(ctx, loaderEntries(candidate.plugins, config), () => {
           checkRequiredEntries(ctx, candidate, config);

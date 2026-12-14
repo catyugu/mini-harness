@@ -60,7 +60,12 @@ const plugin: Plugin.Object = {
     ctx.on('profile/validate', validateWebEntries);
     const launch = ctx.harnessLaunch;
     const web = webServer(ctx, () => ctx.harnessWebToken(), launch.shutdown, config.libraries);
-    ctx.provide('harnessWeb', { get token() { return web.token; }, listen: web.listen });
+    ctx.provide('harnessWeb', {
+      get token() {
+        return web.token;
+      },
+      listen: web.listen,
+    });
     ctx.on('harness/status', () => {
       const address = web.server.address();
       if (!address || typeof address === 'string') return;
