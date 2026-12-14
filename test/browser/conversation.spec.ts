@@ -29,17 +29,42 @@ test('workspace references and uploaded files preserve draft identity and previe
       mkdirSync(skill, { recursive: true });
       writeFileSync(
         join(skill, 'SKILL.md'),
-        '---\nname: review\ndescription: Review the work\n---\n\nReview carefully.',
+        '---\nname: review\ndescription: Review the work ' + 'carefully '.repeat(30).trim() + '\n---\n\nReview carefully.',
       );
     },
   });
   await page.setViewportSize({ width: 1440, height: 760 });
   await openApp(page, host);
   const draft = page.getByRole('textbox', { name: 'Message', exact: true });
+  await draft.fill('/');
+  const palette = suggestions(page);
+  const review = palette.getByRole('group', { name: 'Skill', exact: true }).getByRole('option', {
+    name: /Review the work/,
+  });
+  await expect(review.locator('strong')).toHaveText('review');
+  const optionIndex = await review.evaluate((node) =>
+    Array.from(node.closest('[role=listbox]')!.querySelectorAll('[role=option]')).indexOf(node),
+  );
+  for (let index = 0; index < optionIndex; index++) await draft.press('ArrowDown');
+  await expect(review).toHaveAttribute('aria-selected', 'true');
+  await expect(review.locator('svg')).toHaveCount(0);
+  for (const [width, colorScheme] of [[1440, 'light'], [390, 'dark']] as const) {
+    await page.setViewportSize({ width, height: 760 });
+    await page.emulateMedia({ colorScheme });
+    await expectInViewport(palette, { width, height: 760 });
+    expect(await palette.evaluate((node) => {
+      const background = getComputedStyle(node).backgroundColor;
+      return background !== 'rgba(0, 0, 0, 0)' &&
+        background === getComputedStyle(node.closest('form')!).backgroundColor;
+    })).toBe(true);
+    await expect(review.locator('small')).toHaveCSS('white-space', 'nowrap');
+  }
+  await draft.press('Tab');
+  await expect(draft).toHaveText('/skill:review');
+  await page.setViewportSize({ width: 1440, height: 760 });
+  await page.emulateMedia({ colorScheme: 'light' });
   await draft.fill('/rev');
-  await suggestions(page)
-    .getByRole('option', { name: /Review the work/ })
-    .click();
+  await review.click();
   await draft.press('End');
   await draft.press('Space');
   await draft.press('@');
@@ -322,16 +347,27 @@ test('the optional continuation menu follows the active session', async ({ page,
   await draft.press('Enter');
   await expect(page.getByText('Ready for review.', { exact: true }).first()).toBeVisible();
   const button = page.getByRole('button', { name: /Auto continue/i });
-  await expect(button).toBeVisible();
+  await expect(button).toHaveAccessibleName(/Recovery only/);
   for (const width of [1240, 390]) {
     await page.setViewportSize({ width, height: 800 });
     await button.click();
-    await expectInViewport(page.getByText('Autonomous loop', { exact: true }), { width, height: 800 });
+    const menu = page.getByRole('menu', { name: /Auto continue/ });
+    await expectInViewport(menu, { width, height: 800 });
+    await expect(menu.getByRole('menuitemradio', { checked: true })).toHaveText('Recovery only');
+    await expect(menu.getByRole('menuitemradio')).toHaveCount(3);
     await page.keyboard.press('Escape');
   }
   await button.click();
-  await page.getByText('Recovery only', { exact: true }).click();
-  await expect(button).toHaveAccessibleName(/Recovery only/);
+  await page.getByRole('menuitemradio', { name: 'Autonomous loop', exact: true }).click();
+  await expect(button).toHaveAccessibleName(/Autonomous loop/);
+  await button.click();
+  await expect(page.getByRole('menuitemradio', { checked: true })).toHaveText('Autonomous loop');
+  await page.getByRole('menuitem', { name: 'Pause', exact: true }).click();
+  await expect(button).toHaveAccessibleName(/Autonomous loop.*Paused/);
+  await button.click();
+  await expect(page.getByRole('menuitemradio', { checked: true })).toHaveText('Autonomous loop');
+  await page.getByRole('menuitem', { name: 'Resume', exact: true }).click();
+  await expect(button).not.toHaveAccessibleName(/Paused/);
   await patchSettings(host, [{ id: 'auto-continue', disabled: true }]);
   await expect(button).toHaveCount(0);
   await expect(draft).toBeVisible();

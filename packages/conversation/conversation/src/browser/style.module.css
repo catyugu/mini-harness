@@ -430,43 +430,45 @@
   border: 2px dashed var(--focus);
 }
 .suggestions {
+  --menu-surface-fill: var(--surface);
+  --menu-backdrop-filter: none;
   position: absolute;
   bottom: calc(100% + 6px);
   left: 0;
-  width: min(520px, 100%);
-  max-height: 280px;
-  overflow: auto;
-  padding: 5px;
+  width: 100%;
+  padding: var(--space-1);
   z-index: 1;
 }
 .suggestions-below {
   bottom: auto;
   top: calc(100% + 6px);
 }
-.suggestion-group {
-  margin-left: 9px;
-}
+.suggestions strong,
 .suggestion-description {
-  display: block;
+  min-width: 0;
   overflow: hidden;
+  white-space: nowrap;
   text-overflow: ellipsis;
 }
+.suggestions strong {
+  font-weight: 400;
+}
+.suggestions [data-menu-item]:has(.suggestion-description) > strong {
+  max-width: 55%;
+}
+.suggestion-description {
+  flex: 1;
+  text-align: right;
+  color: var(--muted);
+  font-size: var(--font-meta);
+}
 .reference-option {
-  display: flex;
-  align-items: center;
-  gap: 7px;
   padding-left: calc(10px + var(--file-depth) * 13px);
 }
 .reference-option svg {
   flex: 0 0 15px;
   height: 15px;
   color: var(--muted);
-}
-.reference-option strong {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  font-size: var(--font-ui);
 }
 .suggestions-empty {
   padding: 0 10px;

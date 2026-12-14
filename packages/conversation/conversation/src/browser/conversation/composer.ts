@@ -57,6 +57,14 @@ export function createComposer(
   type Token = { start: number; end: number; query: string; kind: string };
   let token: Token | undefined;
   function show(entries: Suggestion[], emptyText = '') {
+    const groups = new Map<string, Suggestion[]>();
+    for (const entry of entries) {
+      const group = entry.group ? ctx.locale.resolveText(entry.group) : '';
+      const items = groups.get(group) ?? [];
+      items.push(entry);
+      groups.set(group, items);
+    }
+    entries = [...groups.values()].flat();
     setSuggestions((previous) => {
       if (!entries.length && !emptyText) return emptySuggestions;
       return {
@@ -208,7 +216,7 @@ export function createComposer(
       event.preventDefault();
       const index = (selected + (event.key === 'ArrowDown' ? 1 : -1) + entries.length) % entries.length;
       setSuggestions((previous) => ({ ...previous, selected: index }));
-      suggestions.children.item(index)?.scrollIntoView({ block: 'nearest' });
+      document.getElementById('input-option-' + index)?.scrollIntoView({ block: 'nearest' });
     } else if (
       !event.shiftKey &&
       selectedEntry &&

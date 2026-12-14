@@ -96,7 +96,8 @@
   .group {
     position: sticky;
     top: calc(-1 * var(--space));
-    margin: 12px 10px 5px;
+    margin: 8px 10px 4px;
+    background: var(--menu-surface-fill);
     color: var(--muted);
     font-size: var(--font-caption);
     line-height: 1.4;
