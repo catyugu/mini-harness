@@ -64,9 +64,10 @@ export function createComposer(
       items.push(entry);
       groups.set(group, items);
     }
+    const commands = token?.kind === '/';
     setSuggestions((previous) => {
       if (!entries.length && !emptyText) return emptySuggestions;
-      const active = [...previous.groups.values()].flat()[previous.selected]?.label;
+      const active = commands ? [...previous.groups.values()].flat()[previous.selected]?.label : undefined;
       const index = [...groups.values()].flat().findIndex((entry) => entry.label === active);
       return {
         groups,
