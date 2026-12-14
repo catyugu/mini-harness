@@ -38,7 +38,9 @@ export function workspacePackages(cwd = '.') {
 
 export function entryTarget(entry: WorkspaceEntry, environment: 'node' | 'browser') {
   if (typeof entry === 'string') return entry;
-  return Object.entries(entry).find(([condition]) => condition === environment || condition === 'default')?.[1];
+  return Object.entries(entry).find(
+    ([condition]) => condition === environment || condition === 'default',
+  )?.[1];
 }
 
 export function workspaceExport(workspace: ReturnType<typeof workspacePackages>, specifier: string) {

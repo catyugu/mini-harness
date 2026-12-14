@@ -1,7 +1,13 @@
 import { copyFileSync, cpSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, posix } from 'node:path';
 import { buildWeb } from '../apps/web/build.ts';
-import { entryTarget, installedAddress, resolveImports, workspacePackages, type WorkspaceEntry } from '@mini-harness/build/assembly';
+import {
+  entryTarget,
+  installedAddress,
+  resolveImports,
+  workspacePackages,
+  type WorkspaceEntry,
+} from '@mini-harness/build/assembly';
 
 const workspace = workspacePackages();
 
@@ -26,18 +32,20 @@ for (const { directory, exports } of workspace.values()) {
     if (existsSync(source)) copyFileSync(source, join('dist', source));
   }
 }
-const exports: Record<string, string | { types: string; browser?: string; node?: string; default?: string }> = {
-  './package.json': './package.json',
-  './profiles/*': './profiles/*',
-  './web-app/shell': './' + browser.shell,
-};
+const exports: Record<string, string | { types: string; browser?: string; node?: string; default?: string }> =
+  {
+    './package.json': './package.json',
+    './profiles/*': './profiles/*',
+    './web-app/shell': './' + browser.shell,
+  };
 function publish(specifier: string, directory: string, entry: WorkspaceEntry) {
   if (Object.hasOwn(exports, specifier)) throw new Error('Duplicate installed export: ' + specifier);
   const address = name + specifier.slice(1);
   const frontend = browser.frontendExports.get(address);
-  const target = frontend === undefined
-    ? entryTarget(entry, 'node') ?? entryTarget(entry, 'browser')
-    : entryTarget(entry, 'browser');
+  const target =
+    frontend === undefined
+      ? (entryTarget(entry, 'node') ?? entryTarget(entry, 'browser'))
+      : entryTarget(entry, 'browser');
   if (!target) throw new Error('Missing workspace target: ' + address);
   function staged(source: string) {
     const output = './' + directory + '/' + source.slice(2).replace(/\.tsx?$/, '.js');
@@ -48,7 +56,7 @@ function publish(specifier: string, directory: string, entry: WorkspaceEntry) {
     exports[specifier] = staged(target);
     return;
   }
-  const declaration = typeof entry === 'string' ? target : entry.types ?? target;
+  const declaration = typeof entry === 'string' ? target : (entry.types ?? target);
   const types = './types/' + directory + '/' + declaration.slice(2).replace(/\.tsx?$/, '.d.ts');
   if (frontend !== undefined) {
     exports[specifier] = { types, browser: './' + frontend };
