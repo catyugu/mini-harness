@@ -1,3 +1,3 @@
 import { browserLibrary } from '@catyugu/mini-harness/build';
 
-export default browserLibrary({ web: './web.tsx' });
+export default browserLibrary({ browser: './web.tsx' });

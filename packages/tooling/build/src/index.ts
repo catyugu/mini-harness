@@ -10,7 +10,7 @@ export function browserLibrary(entry: Record<string, string>): UserConfig {
     define: { 'process.env.NODE_ENV': JSON.stringify('production') },
     esbuild: { jsx: 'automatic' },
     build: {
-      outDir: 'web-output',
+      outDir: 'browser-output',
       target: 'es2022',
       manifest: 'manifest.json',
       cssCodeSplit: true,

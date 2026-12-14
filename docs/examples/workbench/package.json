@@ -16,9 +16,9 @@
     "build": "tsc -p tsconfig.json && vite build"
   },
   "exports": {
-    "./frontend/browser": "./web-output/web.js"
+    "./frontend/browser": "./browser-output/browser.js"
   },
   "files": [
-    "web-output/"
+    "browser-output/"
   ]
 }

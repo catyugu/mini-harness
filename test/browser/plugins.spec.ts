@@ -295,17 +295,17 @@ export function apply(ctx) {
       installClientFixture(paths, 'replace-new');
       const root = resolve('docs/examples/browser-panel');
       await build(
-        mergeConfig(browserLibrary({ web: resolve(root, 'web.tsx') }), {
+        mergeConfig(browserLibrary({ browser: resolve(root, 'web.tsx') }), {
           configFile: false,
           root,
           build: {
-            outDir: join(paths.plugins, 'browser-panel', 'web-output'),
+            outDir: join(paths.plugins, 'browser-panel', 'browser-output'),
             emptyOutDir: true,
             rollupOptions: { external: (id: string) => /^(?:@catyugu\/mini-harness|react)(?:\/|$)/.test(id) },
           },
         }),
       );
-      installClientFixture(paths, 'browser-panel', 'plugin.js', [], 'web-output');
+      installClientFixture(paths, 'browser-panel', 'plugin.js', [], 'browser-output');
       addWebProfileEntries(paths, [
         { insert: [{ id: 'replace-new', name: 'replace-new/frontend/browser', runtime: 'browser' }] },
         {

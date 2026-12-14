@@ -358,7 +358,7 @@ async function checkPackage() {
       }
       let exports: string | Record<string, string> = './plugin.js';
       if (id === 'browser-panel')
-        exports = { '.': './plugin.js', './frontend/browser': './web-output/web.js' };
+        exports = { '.': './plugin.js', './frontend/browser': './browser-output/browser.js' };
       await writeFile(
         join(directory, 'package.json'),
         JSON.stringify({
@@ -372,7 +372,7 @@ async function checkPackage() {
           },
         }),
       );
-      if (id === 'browser-panel') await bundleClient(directory, { web: './web.tsx' });
+      if (id === 'browser-panel') await bundleClient(directory, { browser: './web.tsx' });
       const packed = parseNpmPackResult(
         (await npm(['pack', '--json', '--pack-destination', work], { cwd: directory })).stdout,
       );
@@ -430,12 +430,12 @@ async function checkPackage() {
       [tsc, ...strict, '--declaration', '--emitDeclarationOnly', '--outDir', 'types', 'library.ts', 'web.ts'],
       { cwd: providerDirectory },
     );
-    await bundleClient(providerDirectory, { library: './library.ts', web: './web.ts' });
-    const firstBuild = await readFile(join(providerDirectory, 'web-output/manifest.json'), 'utf8');
+    await bundleClient(providerDirectory, { library: './library.ts',  browser: './web.ts' });
+    const firstBuild = await readFile(join(providerDirectory, 'browser-output/manifest.json'), 'utf8');
     await writeFile(join(providerDirectory, 'shared.css'), '.shared-fixture { color: rgb(1, 2, 3); }');
-    await bundleClient(providerDirectory, { library: './library.ts', web: './web.ts' });
-    assert.notEqual(await readFile(join(providerDirectory, 'web-output/manifest.json'), 'utf8'), firstBuild);
-    await rename(join(providerDirectory, 'web-output'), join(providerDirectory, 'published-assets'));
+    await bundleClient(providerDirectory, { library: './library.ts',  browser: './web.ts' });
+    assert.notEqual(await readFile(join(providerDirectory, 'browser-output/manifest.json'), 'utf8'), firstBuild);
+    await rename(join(providerDirectory, 'browser-output'), join(providerDirectory, 'published-assets'));
     await rename(join(providerDirectory, 'types'), join(providerDirectory, 'declarations'));
     await writeFile(
       join(providerDirectory, 'package.json'),
@@ -447,7 +447,7 @@ async function checkPackage() {
             types: './declarations/library.d.ts',
             browser: './published-assets/library.js',
           },
-          './frontend/browser': './published-assets/web.js',
+          './frontend/browser': './published-assets/browser.js',
           './files': './files.js',
           './probe': './probe.js',
         },
@@ -499,8 +499,8 @@ async function checkPackage() {
         ...sharedPackage,
         name: consumerName,
         peerDependencies: { ...sharedPackage.peerDependencies, [providerName]: '1.0.0', react: '^19.0.0' },
-        exports: { './frontend/browser': './web-output/web.js', './frontend/probe': './web-output/probe.js' },
-        files: ['web-output/'],
+        exports: { './frontend/browser': './browser-output/browser.js', './frontend/probe': './browser-output/probe.js' },
+        files: ['browser-output/'],
       }),
     );
     await writeFile(
@@ -540,7 +540,7 @@ async function checkPackage() {
     await execFile(process.execPath, [tsc, ...strict, '--noEmit', '--jsx', 'react-jsx', 'web.tsx'], {
       cwd: consumerDirectory,
     });
-    await bundleClient(consumerDirectory, { web: './web.tsx', probe: './probe-consumer.ts' });
+    await bundleClient(consumerDirectory, { browser: './web.tsx', probe: './probe-consumer.ts' });
     const consumerPack = parseNpmPackResult(
       (await npm(['pack', '--json', '--pack-destination', work], { cwd: consumerDirectory })).stdout,
     );

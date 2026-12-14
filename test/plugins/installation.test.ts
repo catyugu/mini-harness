@@ -115,10 +115,10 @@ test(
       if (!files['index.js']) {
         exports = {};
         if (files['server/entry.mjs']) exports['.'] = './server/entry.mjs';
-        if (files['web-output/manifest.json']) exports['./frontend/browser'] = './web-output/main.js';
+        if (files['browser-output/manifest.json']) exports['./frontend/browser'] = './browser-output/main.js';
         if (files['server/standalone.mjs']) {
           exports['./standalone'] = './server/standalone.mjs';
-          exports['./standalone/frontend/browser'] = './web-output/main.js';
+          exports['./standalone/frontend/browser'] = './browser-output/main.js';
           exports['./standalone/locale/en.json'] = './locale/en.json';
         }
         if (files['locale/en.json']) {
@@ -170,10 +170,10 @@ export function apply(ctx) { contributeFrontend(ctx, 'browser', '${name}/standal
           [name + '/standalone']: { title: 'Fixture client' },
         },
       }),
-      'web-output/main.js':
+      'browser-output/main.js':
         "export const inject = ['miniPages']; export async function apply() { await import('./chunks/feature.mjs'); }",
-      'web-output/palette.css': '.panel { color: inherit; }',
-      'web-output/manifest.json': JSON.stringify({
+      'browser-output/palette.css': '.panel { color: inherit; }',
+      'browser-output/manifest.json': JSON.stringify({
         'main.js': {
           file: 'main.js',
           isEntry: true,
@@ -183,7 +183,7 @@ export function apply(ctx) { contributeFrontend(ctx, 'browser', '${name}/standal
         'chunks/feature.mjs': { file: 'chunks/feature.mjs', isDynamicEntry: true },
       }),
       'private.js': 'export const privateValue = "not published";',
-      'web-output/chunks/feature.mjs': 'export const feature = true;',
+      'browser-output/chunks/feature.mjs': 'export const feature = true;',
     };
     await publish('mini-setup-helper', '1.0.0', {
       'index.js': 'export const label = "From dependency";',
@@ -241,14 +241,14 @@ export function apply(ctx) { contributeFrontend(ctx, 'browser', '${name}/standal
     const entry = bootstrap.ui.find((entry: { id: string }) => entry.id === id);
     assert.deepEqual(bootstrap.settings[id].config, { greeting: 'preserved' });
     const asset = (path: string) => fetch('http://127.0.0.1:' + port + path);
-    assert.equal(await (await asset(entry.browser)).text(), files['web-output/main.js']);
+    assert.equal(await (await asset(entry.browser)).text(), files['browser-output/main.js']);
     const css = await asset(entry.styles[0]);
     assert.match(css.headers.get('Content-Type') ?? '', /^text\/css/);
-    assert.equal(await css.text(), files['web-output/palette.css']);
+    assert.equal(await css.text(), files['browser-output/palette.css']);
     assert.equal((await asset(entry.browser.replace(/main\.js$/, 'private.js'))).status, 404);
     assert.equal(
       await (await asset(entry.browser.replace(/main\.js$/, 'chunks/feature.mjs'))).text(),
-      files['web-output/chunks/feature.mjs'],
+      files['browser-output/chunks/feature.mjs'],
     );
     assert.equal(
       (await request('/settings', 'PATCH', { patches: [{ id: id, disabled: true }] })).status,

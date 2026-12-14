@@ -17,13 +17,13 @@
   },
   "exports": {
     ".": "./plugin.js",
-    "./frontend/browser": "./web-output/web.js",
+    "./frontend/browser": "./browser-output/browser.js",
     "./locale/en.json": "./locale/en.json"
   },
   "files": [
     "plugin.js",
     "shared.js",
-    "web-output/",
+    "browser-output/",
     "locale/"
   ]
 }

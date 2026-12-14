@@ -18,7 +18,7 @@ The installed `@catyugu/mini-harness` package maps workspace names and exported 
 
 ### Browser entries
 
-Export the actual browser ESM module, for example `"./frontend/browser": "./web-output/web.js"`. A Host plugin selects its companion during its own activation:
+Export the actual browser ESM module, for example `"./frontend/browser": "./browser-output/browser.js"`. A Host plugin selects its companion during its own activation:
 
 ```ts
 import type { Context } from '@catyugu/mini-harness/cordis';
@@ -45,10 +45,10 @@ Build from the owning npm package directory with the [Task notes preset](example
 ```ts
 import { browserLibrary } from '@catyugu/mini-harness/build';
 
-export default browserLibrary({ web: './web.tsx' });
+export default browserLibrary({ browser: './web.tsx' });
 ```
 
-The preset defaults to `web-output/`, separate from Node emission. Public entry files are stable; private chunks and assets are hashed. A standard equivalent Vite configuration can use relative URLs, ESM, flat public entry files at the output root and a generated `manifest.json` alongside them. That manifest is private resource information, not an npm export or activation address. Import CSS and assets normally. Relocate the output by updating the owning build and package export targets, not consumer module specifiers. Declare shared dependencies in `peerDependencies`; the preset externalizes each exact name and its subpaths while bundling private dependencies. For exceptions, use ordinary Vite configuration and override the Rollup external predicate.
+The preset defaults to `browser-output/`, separate from Node emission. Public entry files are stable; private chunks and assets are hashed. A standard equivalent Vite configuration can use relative URLs, ESM, flat public entry files at the output root and a generated `manifest.json` alongside them. That manifest is private resource information, not an npm export or activation address. Import CSS and assets normally. Relocate the output by updating the owning build and package export targets, not consumer module specifiers. Declare shared dependencies in `peerDependencies`; the preset externalizes each exact name and its subpaths while bundling private dependencies. For exceptions, use ordinary Vite configuration and override the Rollup external predicate.
 
 To share an independently installed library, export its browser module, using the standard `browser` condition when a separate Host implementation exists. Declare the provider as a peer in its consumer and add the actual public module specifier (e.g. `example-provider/library`) to the Web App's `libraries` configuration. The app maps only its own shared browser exports and explicitly selected external libraries. A conflicting installed package instance or module URL is rejected; npm owns version-range enforcement. A missing selected module fails startup; an unselected externalized dependency fails native ESM resolution on activation. Restart the Profile and open a new page when changing shared-library selections or artifacts. Ordinary plugin toggles do not reload.
 
