@@ -93,3 +93,26 @@ jobs:
         run: |
           test -n "$NODE_AUTH_TOKEN" || { echo 'Configure NPM_STAGE_TOKEN in the npm-release environment' >&2; exit 1; }
           npm stage publish ./release/mini-harness.tgz --access public --tag "$DIST_TAG"
+
+  github-release:
+    needs: [build, stage]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-tarball
+          path: release
+      - name: Create GitHub Release draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DIST_TAG: ${{ needs.build.outputs.tag }}
+        run: |
+          flags=()
+          if [ "$DIST_TAG" != latest ]; then
+            flags+=(--prerelease --latest=false)
+          fi
+          gh release create "$GITHUB_REF_NAME" release/mini-harness.tgz \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --draft --generate-notes \
+            "${flags[@]}"
