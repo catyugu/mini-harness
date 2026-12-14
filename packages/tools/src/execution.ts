@@ -71,7 +71,12 @@ export async function executeToolCalls(
         await deliver(result, workSignal);
         pending.delete(call.id);
       };
-      yield { call, parallel, run: (signal) => settle(signal), skip: (reason, signal) => settle(signal, reason) };
+      yield {
+        call,
+        parallel,
+        run: (signal) => settle(signal),
+        skip: (reason, signal) => settle(signal, reason),
+      };
     }
   }
   await scheduler(jobs(), signal);

@@ -53,7 +53,10 @@ export function recordToolExecution(
   runId: string,
   fact: ToolExecutionFact,
   callEntryId: string,
-  acknowledge: (source: ToolAcknowledgementSource, fact: ToolExecutionFact) => readonly SessionEventIdentity[] = () => [],
+  acknowledge: (
+    source: ToolAcknowledgementSource,
+    fact: ToolExecutionFact,
+  ) => readonly SessionEventIdentity[] = () => [],
   delivery: 'pending' | 'accepted' = 'pending',
 ) {
   validateToolExecutionFact(fact);
