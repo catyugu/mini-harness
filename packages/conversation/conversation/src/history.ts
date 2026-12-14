@@ -1,6 +1,6 @@
 import { freezeJson } from '@mini-harness/platform/json';
 import { transcriptSelection } from './model-context.ts';
-import { storedMessage, toolCall } from './tool-journal.ts';
+import { deliveredToolResult, toolCall } from './tool-journal.ts';
 import { displayMessage } from './message-view.ts';
 import { runTermination } from './shared/stream.ts';
 import type { HistoryEntry } from './shared/message.ts';
@@ -69,7 +69,8 @@ function projectEntry(
   projectContent: ToolContentProjection | undefined,
 ) {
   const data = transcriptMessage(entry);
-  const stored = data ?? storedMessage(log, entry);
+  const tool = deliveredToolResult(log, entry);
+  const stored = tool ?? data;
   const displayRunId = stored?.runId ?? entry.displayGroup;
   const entries: HistoryEntry[] = displayRecords(entry).map((record) =>
     displayRunId === undefined ? record : { ...record, runId: displayRunId },
@@ -79,11 +80,12 @@ function projectEntry(
   if (stored) {
     const { message, runId } = stored;
     if (message.role !== 'toolResult') entries.push(displayMessage(entry, message, runId));
-    else
+    else if (tool)
       entries.push({
         ...projectToolResult(
           runId,
           message,
+          tool.fact,
           toolCall(log, runId, message.toolCallId, entry.id)?.arguments,
           projectContent,
         ),

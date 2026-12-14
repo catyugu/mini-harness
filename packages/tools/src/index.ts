@@ -1,9 +1,9 @@
-import type { EventIdentity } from '@mini-harness/llm';
+import { isTextImageContent, toolResultStates } from '@mini-harness/llm';
 import type { ImagePart } from '@mini-harness/llm';
 import type { Context } from '@mini-harness/cordis';
 import type { ScopeKey } from '@mini-harness/scopes';
 import type { Static, TSchema } from 'typebox';
-import type { NativeToolMessage, TextPart, ToolCallPart, ToolResultState } from '@mini-harness/llm';
+import type { TextPart, ToolCallPart, ToolResultState } from '@mini-harness/llm';
 
 import type { ToolSchema } from '@mini-harness/llm';
 
@@ -15,11 +15,31 @@ export interface ToolResult {
   /** Compact description for consumers that display or retain the result separately. */
   summary?: string;
   state: ToolResultState;
-  /** Compact, explicitly public presentation metadata. */
-  displayDetails?: Record<string, unknown>;
-  acknowledgedEvents?: readonly EventIdentity[];
+  /** Structured facts supplied by the tool, independent of a renderer. */
+  details?: Readonly<Record<string, unknown>>;
   elapsedMs?: number;
 }
+/** A settled invocation, not a model communication message. */
+export interface ToolExecutionFact extends Omit<Readonly<ToolResult>, 'content'> {
+  readonly toolCallId: string;
+  readonly toolName: string;
+  readonly timestamp: number;
+  readonly content: readonly (TextPart | ImagePart)[];
+}
+
+export function validateToolExecutionFact(value: unknown): asserts value is ToolExecutionFact {
+  const fact = value as ToolExecutionFact;
+  if (
+    !fact ||
+    typeof fact.toolCallId !== 'string' ||
+    typeof fact.toolName !== 'string' ||
+    !Number.isFinite(fact.timestamp) ||
+    !toolResultStates.includes(fact.state) ||
+    !isTextImageContent(fact.content)
+  )
+    throw new Error('Invalid tool execution fact');
+}
+
 export type ToolAccess = 'normal' | 'always';
 
 export interface ToolDefinition<Arguments = Record<string, any>> extends ToolSchema {
@@ -103,8 +123,7 @@ export const toolFailure = (
   call: Pick<ToolCallPart, 'name' | 'id'>,
   reason: string,
   state: Exclude<ToolResultState, 'finished'> = 'error',
-): NativeToolMessage => ({
-  role: 'toolResult',
+): ToolExecutionFact => ({
   toolCallId: call.id,
   toolName: call.name,
   content: [{ type: 'text', text: reason }],

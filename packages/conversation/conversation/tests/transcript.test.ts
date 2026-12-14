@@ -193,7 +193,6 @@ test('tool execution stays auditable while accepted content is stored as a compa
   const log = sessions.log(id);
   const content = 'x'.repeat(7200);
   const raw = recordToolExecution(log, 'tool-run', {
-    role: 'toolResult',
     toolCallId: 'read-1',
     toolName: 'read',
     content: [{ type: 'text', text: content }],
@@ -275,7 +274,6 @@ test('fork inherits complete context, accepted tool results and original uploads
     ],
   });
   const raw = recordToolExecution(log, original.id, {
-    role: 'toolResult',
     toolCallId: 'read-1',
     toolName: 'read',
     content: [{ type: 'text', text: 'unfiltered output' }],

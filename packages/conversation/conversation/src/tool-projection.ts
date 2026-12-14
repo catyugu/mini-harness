@@ -1,3 +1,4 @@
+import type { ToolExecutionFact } from '@mini-harness/tools';
 import type { Context } from '@mini-harness/cordis';
 import { isTextImageContent, type NativeToolMessage } from '@mini-harness/llm';
 import type { SessionDisplayRecord } from '@mini-harness/sessions/display-record';
@@ -39,16 +40,18 @@ export type ToolContentProjection = (
 export function projectToolResult(
   runId: string,
   message: NativeToolMessage,
+  fact: ToolExecutionFact,
   args: unknown,
   projectContent?: ToolContentProjection,
 ) {
-  const { displayDetails, toolName, toolCallId, state, content, elapsedMs } = message;
+  const { toolName, toolCallId, state, content } = message;
+  const { details, elapsedMs } = fact;
   return toolRecord(runId, toolCallId, {
     name: toolName,
     state,
     content: projectContent ? projectContent(toolName, content) : content,
     arguments: args,
     ...(elapsedMs === undefined ? {} : { elapsedMs }),
-    ...(displayDetails === undefined ? {} : { details: displayDetails }),
+    ...(details === undefined ? {} : { details }),
   });
 }

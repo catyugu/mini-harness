@@ -150,7 +150,7 @@ function apply(ctx: Context) {
           isConcurrencySafe: () => true,
           async execute(request, context) {
             const receipt = await createChild(ownerId, name, request, context);
-            return { ...response(receipt), displayDetails: receipt };
+            return { ...response(receipt), details: receipt };
           },
         }),
     });
@@ -239,6 +239,12 @@ function apply(ctx: Context) {
         },
       }),
   });
+  ctx.on('conversation/tool-acknowledgements', (id, fact) => {
+    const { sessionId, runId } = fact.details ?? {};
+    if (fact.toolName === 'subagent_control' && typeof sessionId === 'string' && typeof runId === 'string' &&
+        sessions.get(sessionId)?.ownerId === id)
+      return [{ namespace: 'subagents', key: runId + ':settled' }];
+  });
   ctx.harnessTools.register({
     name: 'subagent_control',
     resolve: (id) =>
@@ -267,7 +273,9 @@ function apply(ctx: Context) {
             if (ownerId !== id)
               throw new DomainError('invalid_input', 'Only a direct child trajectory can be read');
             const projection = execution.snapshot(sessionId);
-            const trajectory = trajectorySteps(projection, steps ?? trajectoryLimits.steps);
+            const trajectory = sessions.inspectLog(sessionId, (log) =>
+              trajectorySteps(log, projection.partial, steps ?? trajectoryLimits.steps),
+            );
             if (!trajectory.length) throw new DomainError('not_found', 'The child has no recorded steps');
             return response({
               ...identity,
@@ -309,9 +317,7 @@ function apply(ctx: Context) {
           }
           return {
             ...response({ ...identity, ...result }),
-            ...(ownerId === id
-              ? { acknowledgedEvents: [{ namespace: 'subagents', key: selected + ':settled' }] }
-              : {}),
+            details: { sessionId, runId: selected },
           };
         },
       }),

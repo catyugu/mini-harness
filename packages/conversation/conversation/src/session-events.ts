@@ -1,6 +1,9 @@
 import { defineProjection } from '@mini-harness/sessions/projection';
 import type { Sessions } from '@mini-harness/sessions';
-import { storedMessage } from './tool-journal.ts';
+import { toolExecution } from './tool-journal.ts';
+import type { Context } from '@mini-harness/cordis';
+import { scopeTarget } from '@mini-harness/scopes';
+import type { ToolExecutionFact } from '@mini-harness/tools';
 import {
   recordIn,
   type SessionEntry,
@@ -15,6 +18,32 @@ export interface SessionEvent extends ModelOptions {
   key: string;
   title: string;
   text: string;
+}
+
+export type SessionEventIdentity = Pick<SessionEvent, 'namespace' | 'key'>;
+
+declare module '@mini-harness/cordis' {
+  interface Events {
+    /** The event owner acknowledges a successfully settled invocation, not a transformed result. */
+    'conversation/tool-acknowledgements'(sessionId: string, fact: ToolExecutionFact): readonly SessionEventIdentity[] | undefined;
+  }
+}
+
+export function toolAcknowledgements(ctx: Context, sessionId: string, fact: ToolExecutionFact) {
+  const events: SessionEventIdentity[] = [];
+  if (fact.state !== 'finished') return events;
+  for (const { context, callback } of ctx.events.listeners('conversation/tool-acknowledgements', scopeTarget(ctx))) {
+    try {
+      const contribution = callback(sessionId, structuredClone(fact));
+      if (!contribution) continue;
+      if (contribution.some((event) => !event || typeof event.namespace !== 'string' || typeof event.key !== 'string'))
+        throw new Error('Invalid session event acknowledgement');
+      events.push(...contribution);
+    } catch (error) {
+      context.logger.warn('Tool acknowledgement failed: %s', String(error));
+    }
+  }
+  return events;
 }
 
 const namespace = 'runs/event';
@@ -67,7 +96,7 @@ const eventProjection = defineProjection({
     acknowledged: new Set<string>(),
     delivered: new Set<string>(),
   }),
-  apply(state, entry, log) {
+  apply(state, entry) {
     const event = sessionEvent(entry);
     if (event) {
       const key = eventKey(event);
@@ -80,9 +109,9 @@ const eventProjection = defineProjection({
       for (const id of delivery.eventIds) state.delivered.add(id);
       return;
     }
-    const message = storedMessage(log, entry)?.message;
-    if (message?.role !== 'toolResult' || message.state !== 'finished') return;
-    for (const event of message.acknowledgedEvents ?? []) {
+    const execution = toolExecution(entry);
+    if (execution?.fact.state !== 'finished') return;
+    for (const event of execution.acknowledgements) {
       const key = eventKey(event);
       state.acknowledged.add(key);
       state.pending.delete(key);

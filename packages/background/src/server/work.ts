@@ -237,13 +237,13 @@ export class Background {
   }
 }
 
-function projectResult({ content, summary, state, displayDetails }: ToolResult) {
+function projectResult({ content, summary, state, details }: ToolResult) {
   return {
     content:
       typeof summary === 'string'
         ? [summary.slice(0, 4000)]
         : content.flatMap((part) => (part.type === 'text' ? [part.text.slice(0, 4000)] : [])),
     toolState: state,
-    ...(displayDetails === undefined ? {} : { details: displayDetails }),
+    ...(details === undefined ? {} : { details: details }),
   };
 }

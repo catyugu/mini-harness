@@ -59,7 +59,7 @@ test('recent main model survives child overrides and a restart through the nativ
     ['Override the configured child model', 'second-model', 'second-model'],
   ] as const) {
     const child = await runTool(spawn, task, { task, ...(model && { provider: 'local-mock', model }) });
-    const sessionId = child.displayDetails?.sessionId;
+    const sessionId = child.details?.sessionId;
     assert.ok(typeof sessionId === 'string');
     await runtime.ctx.harnessConversation.currentRun(sessionId)?.result;
     assert.deepEqual(conversationHistory(runtime.ctx, sessionId).selection?.model, {

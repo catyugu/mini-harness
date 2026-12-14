@@ -15,7 +15,6 @@ export {
   assistantFailed,
   toolResultStates,
   type ToolResultState,
-  type EventIdentity,
   type NativeToolMessage,
   type NativeMessage,
   type LlmRequest,

@@ -117,7 +117,6 @@ test(
     assert.throws(
       () =>
         input.toolResult({
-          role: 'toolResult',
           toolCallId: 'late',
           toolName: 'fixture',
           timestamp: 2,

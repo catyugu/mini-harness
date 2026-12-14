@@ -190,7 +190,7 @@ test('independent shell calls use one task, retain output channels and do not du
     tool: 'shell',
     arguments: { command, timeoutMs: 30000 },
   });
-  const id = String(receipt.displayDetails?.workId);
+  const id = String(receipt.details?.workId);
   const base = '/sessions/' + session.id + '/background';
   const [{ result }] = await waitUntil(
     async () => (await request(base)).body,
@@ -283,7 +283,7 @@ test('Shell grants match exact commands and Approval can be withdrawn independen
   seedInboxPause(ctx.harnessSessions.log(session.id));
   const receipt = await runTool(background, 'background-approval', { tool: 'shell', arguments: { command } });
   const base = '/sessions/' + session.id + '/background';
-  const workId = String(receipt.displayDetails?.workId);
+  const workId = String(receipt.details?.workId);
   const backgroundApproval = await pendingApproval(request);
   assert.equal((await request('/session-summaries?id=' + session.id)).body[0].waitingForUser, true);
   await decideApproval(request, backgroundApproval.id, 'deny');

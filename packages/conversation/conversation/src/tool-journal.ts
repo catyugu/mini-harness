@@ -1,7 +1,9 @@
 import { branchEntries, defineProjection } from '@mini-harness/sessions/projection';
 import { freezeJson } from '@mini-harness/platform/json';
 import { validateNativeMessage, type NativeMessage, type NativeToolMessage } from '@mini-harness/llm';
-import { transcriptMessage } from './transcript.ts';
+import { decodeToolFact, encodeToolFact, messageRecord, transcriptMessage, type StoredToolFact } from './transcript.ts';
+import type { ToolExecutionFact } from '@mini-harness/tools';
+import type { SessionEventIdentity } from './session-events.ts';
 import {
   recordIn,
   type SessionLogPort,
@@ -11,7 +13,7 @@ import {
 import { applyContentDelta, contentDelta, type ContentDelta } from './content-delta.ts';
 
 type ToolRecord =
-  | { type: 'execution'; runId: string; result: NativeToolMessage }
+  | { type: 'execution'; runId: string; result: StoredToolFact }
   | { type: 'accepted'; executionId: string; delta?: ContentDelta; state?: 'error' | 'cancelled' };
 
 const namespace = 'tools/journal';
@@ -49,12 +51,18 @@ export function toolCall(log: SessionLogReader, runId: string, callId: string, l
   return calls(log, leafId).get(callKey(runId, callId));
 }
 
-export function recordToolExecution(log: SessionLogPort, runId: string, result: NativeToolMessage) {
-  validateNativeMessage(result);
-  if (!runId || result.role !== 'toolResult' || result.state !== 'finished')
-    throw new Error('Invalid completed tool execution');
-  const data: ToolRecord = { type: 'execution', runId, result };
+export function recordToolExecution(
+  log: SessionLogPort, runId: string, fact: ToolExecutionFact, acknowledgements: readonly SessionEventIdentity[] = [],
+) {
+  if (!runId || fact.state !== 'finished') throw new Error('Invalid completed tool execution');
+  const data: ToolRecord = { type: 'execution', runId, result: encodeToolFact(fact, acknowledgements) };
   return log.append({ type: 'plugin-record', namespace, data });
+}
+
+export function recordDeliveredToolResult(
+  log: SessionLogPort, runId: string, fact: ToolExecutionFact, acknowledgements: readonly SessionEventIdentity[],
+) {
+  return log.append(messageRecord({ message: encodeToolFact(fact, acknowledgements), runId }));
 }
 
 function execution(log: Pick<SessionLogReader, 'entry'>, id: string) {
@@ -72,7 +80,7 @@ export function acceptToolResult(
 ) {
   const { result, runId: owner } = execution(log, executionId);
   if (owner !== runId) throw new Error('Tool result does not belong to this run');
-  validateNativeMessage({ ...result, content });
+  validateNativeMessage({ ...modelToolMessage(result), content, state: state ?? result.state });
   if (!branchEntries(log).has(executionId))
     throw new Error('Tool acceptance does not belong to the execution branch');
   const delta = contentDelta(JSON.stringify(result.content), JSON.stringify(content));
@@ -85,22 +93,52 @@ export function acceptToolResult(
   return log.append({ type: 'plugin-record', namespace, data });
 }
 
-export function storedMessage(
-  log: Pick<SessionLogReader, 'entry'>,
-  entry: SessionEntry | undefined,
-  raw = false,
-): { message: NativeMessage; runId: string } | undefined {
-  const message = transcriptMessage(entry);
-  if (message) return message;
+function modelToolMessage({ toolCallId, toolName, content, timestamp, state }: StoredToolFact): NativeToolMessage {
+  return Object.freeze({ role: 'toolResult', toolCallId, toolName, content, timestamp, state });
+}
+
+/** An actual execution appears once, at its durable result entry (not at acceptance). */
+export function toolExecution(entry: SessionEntry | undefined) {
+  const raw = toolRecord(entry);
+  const transcript = raw ? undefined : transcriptMessage(entry);
+  const source = raw?.type === 'execution' ? { result: raw.result, runId: raw.runId }
+    : transcript?.message.role === 'toolResult' ? { result: transcript.message, runId: transcript.runId }
+    : undefined;
+  if (source) return {
+    runId: source.runId,
+    fact: decodeToolFact(source.result),
+    acknowledgements: source.result.acknowledgedEvents ?? [],
+  };
+}
+
+/** Match the actual execution with the accepted model-visible result without duplicating output. */
+export function deliveredToolResult(log: Pick<SessionLogReader, 'entry'>, entry: SessionEntry | undefined, raw = false) {
+  const transcript = transcriptMessage(entry);
+  if (transcript?.message.role === 'toolResult') return {
+    runId: transcript.runId, fact: decodeToolFact(transcript.message), message: modelToolMessage(transcript.message),
+  };
   const accepted = toolRecord(entry);
   if (accepted?.type !== 'accepted') return;
   const { result, runId } = execution(log, accepted.executionId);
-  if (raw || (!accepted.delta && !accepted.state)) return { message: result, runId };
+  const fact = decodeToolFact(result);
+  const message = modelToolMessage(result);
+  if (raw || (!accepted.delta && !accepted.state)) return { fact, message, runId };
   const content = accepted.delta
     ? (JSON.parse(
         applyContentDelta(JSON.stringify(result.content), accepted.delta),
       ) as NativeToolMessage['content'])
     : result.content;
   freezeJson(content);
-  return { message: Object.freeze({ ...result, content, state: accepted.state ?? result.state }), runId };
+  return { fact, message: Object.freeze({ ...message, content, state: accepted.state ?? result.state }), runId };
+}
+
+export function storedMessage(
+  log: Pick<SessionLogReader, 'entry'>,
+  entry: SessionEntry | undefined,
+  raw = false,
+): { message: NativeMessage; runId: string } | undefined {
+  const transcript = transcriptMessage(entry);
+  if (transcript && transcript.message.role !== 'toolResult') return transcript;
+  const delivered = deliveredToolResult(log, entry, raw);
+  if (delivered) return { message: delivered.message, runId: delivered.runId };
 }

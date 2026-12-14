@@ -1,6 +1,7 @@
 import { contributeFrontend } from '@mini-harness/platform/modules';
 import { assistantFailed, validateNativeMessage, type ToolCallPart } from '@mini-harness/llm';
 import type { AgentEvent, AgentPort, AgentRun } from './index.ts';
+import { validateToolExecutionFact } from '@mini-harness/tools';
 import { requestModel } from '@mini-harness/llm/request';
 import { ConfigSchema } from './config.ts';
 import { defineConfig } from '@mini-harness/platform/config';
@@ -70,7 +71,7 @@ class AgentLoop implements AgentPort {
             const call = pending.get(result.toolCallId);
             if (!call || call.name !== result.toolName)
               throw new Error('Unmatched tool executor result: ' + result.toolCallId);
-            validateNativeMessage(result);
+            validateToolExecutionFact(result);
             pending.delete(call.id);
             await execution.deliver(result, workSignal);
           },

@@ -1,6 +1,5 @@
 import { eventDelivery, eventMessage } from './session-events.ts';
 import { transcriptMessage } from './transcript.ts';
-import { toolFailure } from '@mini-harness/tools';
 import { defineProjection } from '@mini-harness/sessions/projection';
 import { freezeJson } from '@mini-harness/platform/json';
 import {
@@ -20,7 +19,7 @@ import type { RecordPresentation } from '@mini-harness/sessions/display-record';
 import { storedMessage } from './tool-journal.ts';
 
 export { storedMessage };
-export { toolRecord } from './tool-journal.ts';
+export { toolRecord, toolExecution, deliveredToolResult } from './tool-journal.ts';
 
 /** Changes relative to the parent branch's model context, not a copied transcript. */
 export interface MessagePatch<Message = NativeMessage> {
@@ -108,8 +107,12 @@ function completeEntries(entries: readonly SourcedMessage[]) {
   const pending = new Map<string, { entryId: string; call: ToolCallPart; timestamp: number }>();
   const flush = () => {
     for (const { entryId, call, timestamp } of pending.values()) {
-      const message = {
-        ...toolFailure(call, 'Tool result unavailable in this history.', 'cancelled'),
+      const message: NativeMessage = {
+        role: 'toolResult',
+        toolCallId: call.id,
+        toolName: call.name,
+        content: [{ type: 'text', text: 'Tool result unavailable in this history.' }],
+        state: 'cancelled',
         timestamp,
       };
       freezeJson(message);

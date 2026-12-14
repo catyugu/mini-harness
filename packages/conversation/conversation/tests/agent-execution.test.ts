@@ -220,7 +220,6 @@ test('a custom tool executor delivers the result and the registered tool never e
       for (const call of calls) {
         await execution.deliver(
           {
-            role: 'toolResult',
             toolCallId: call.id,
             toolName: call.name,
             content: [{ type: 'text', text: 'changed externally' }],

@@ -1,5 +1,5 @@
 import { modelRecord } from '@mini-harness/conversation/model-requests';
-import { contextSplice, storedMessage } from '@mini-harness/conversation/model-context';
+import { contextSplice, toolExecution, storedMessage } from '@mini-harness/conversation/model-context';
 import type { ModelAttemptMetrics, NativeUsage } from '@mini-harness/llm';
 import type { SessionEntry, SessionLogReader } from '@mini-harness/sessions/log-api';
 import { defineProjection } from '@mini-harness/sessions/projection';
@@ -72,7 +72,12 @@ function observe(log: SessionLogReader, entry: SessionEntry): Observation | unde
       type: 'context-replace',
       occupancy: occupancy(splice.measurement, splice.measurement.model),
     };
-  const transcript = storedMessage(log, entry, true);
+  const actual = toolExecution(entry);
+  if (actual) {
+    const { elapsedMs } = actual.fact;
+    return elapsedMs === undefined ? undefined : { id, parentId, type: 'tool', elapsedMs };
+  }
+  const transcript = storedMessage(log, entry);
   if (!transcript) return;
   const { message, runId } = transcript;
   switch (message.role) {
@@ -80,10 +85,8 @@ function observe(log: SessionLogReader, entry: SessionEntry): Observation | unde
       return { id, parentId, type: 'user' };
     case 'assistant':
       return { id, parentId, type: 'assistant', runId };
-    case 'toolResult': {
-      const elapsedMs = message.elapsedMs;
-      if (elapsedMs !== undefined) return { id, parentId, type: 'tool', elapsedMs };
-    }
+    case 'toolResult':
+      return;
   }
 }
 

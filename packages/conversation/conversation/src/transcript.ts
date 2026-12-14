@@ -1,7 +1,6 @@
 import {
   validateNativeMessage,
   type NativeAssistantMessage,
-  type NativeToolMessage,
   type NativeUserMessage,
 } from '@mini-harness/llm';
 import { isThinkingLevel, type ResolvedModelOptions } from '@mini-harness/llm';
@@ -10,6 +9,8 @@ import { Check } from 'typebox/value';
 import { recordIn, type SessionEntry, type StoredData } from '@mini-harness/sessions/log-api';
 import { sha256Pattern } from '@mini-harness/platform/content-address';
 import type { PluginRecord } from '@mini-harness/sessions';
+import { validateToolExecutionFact, type ToolExecutionFact } from '@mini-harness/tools';
+import type { SessionEventIdentity } from './session-events.ts';
 
 export const transcriptNamespace = 'conversation/message';
 
@@ -22,10 +23,32 @@ interface UserMessageRecord {
   selection?: ResolvedModelOptions;
 }
 
+/** The existing durable JSON encoding; only the transcript/journal interprets these fields. */
+export type StoredToolFact = Omit<ToolExecutionFact, 'details'> & {
+  readonly role: 'toolResult';
+  readonly displayDetails?: ToolExecutionFact['details'];
+  readonly acknowledgedEvents?: readonly SessionEventIdentity[];
+};
+
+export function encodeToolFact(fact: ToolExecutionFact, acknowledgedEvents: readonly SessionEventIdentity[]): StoredToolFact {
+  validateToolExecutionFact(fact);
+  const { details, ...result } = fact;
+  return {
+    role: 'toolResult',
+    ...result,
+    ...(details === undefined ? {} : { displayDetails: details }),
+    ...(acknowledgedEvents.length ? { acknowledgedEvents } : {}),
+  };
+}
+
+export function decodeToolFact({ role: _, displayDetails, acknowledgedEvents: _events, ...fact }: StoredToolFact): ToolExecutionFact {
+  return { ...fact, ...(displayDetails === undefined ? {} : { details: displayDetails }) };
+}
+
 type MessageRecord =
   | UserMessageRecord
   | {
-      message: NativeAssistantMessage | NativeToolMessage;
+      message: NativeAssistantMessage | StoredToolFact;
       runId: string;
       presentation?: never;
       origin?: never;
@@ -47,7 +70,13 @@ function validate(data: unknown): asserts data is StoredData<MessageRecord> {
   if (!object(data) || !object(data.message)) throw new Error('Invalid transcript message');
   const { message, presentation, origin, messageId, selection, runId } = data;
   if (typeof runId !== 'string' || !runId) throw new Error('Invalid transcript run ID');
-  validateNativeMessage(message);
+  if (message.role === 'toolResult') {
+    validateToolExecutionFact(message);
+    const events = message.acknowledgedEvents;
+    if (events !== undefined && (!Array.isArray(events) ||
+        events.some((event) => !event || typeof event.namespace !== 'string' || typeof event.key !== 'string')))
+      throw new Error('Invalid tool event acknowledgement');
+  } else validateNativeMessage(message);
   if (message.role !== 'user') {
     if (
       presentation !== undefined ||

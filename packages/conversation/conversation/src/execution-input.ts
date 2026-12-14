@@ -4,13 +4,13 @@ import { DomainError } from '@mini-harness/platform/errors';
 import { waitFor } from '@mini-harness/platform/wait';
 import { scopeTarget } from '@mini-harness/scopes';
 import type { SessionLogPort } from '@mini-harness/sessions/log-api';
-import { deliverEvents } from './session-events.ts';
+import { deliverEvents, toolAcknowledgements } from './session-events.ts';
 import { messageRecord } from './transcript.ts';
 import type { TaskContext } from '@mini-harness/tasks';
 import type { PrepareDelivery, PreparedDelivery, PreparedInput, RunExecutionInput } from './execution-api.ts';
 import { assertNoPendingInput, Inbox, type InboxItem } from './inbox.ts';
 import type { MessageMode, RunStreamEvent } from './shared/stream.ts';
-import { acceptToolResult } from './tool-journal.ts';
+import { acceptToolResult, recordToolExecution, recordDeliveredToolResult } from './tool-journal.ts';
 
 const prepareUnchanged: PrepareDelivery = async ({ text, images }) => ({
   content: [{ type: 'text', text }, ...images],
@@ -138,11 +138,15 @@ export async function withExecutionInput(
       assertActive();
       log.append({ ...messageRecord({ message, runId: task.id }), ...(displays ? { displays } : {}) });
     },
+    toolExecution(fact) {
+      assertActive();
+      return recordToolExecution(log, task.id, fact, toolAcknowledgements(ctx, log.sessionId, fact)).id;
+    },
     toolResult(result) {
       assertActive();
       if ('executionId' in result)
         acceptToolResult(log, task.id, result.executionId, result.content, result.state);
-      else log.append(messageRecord({ message: result, runId: task.id }));
+      else recordDeliveredToolResult(log, task.id, result, toolAcknowledgements(ctx, log.sessionId, result));
     },
     emit(event) {
       assertActive();

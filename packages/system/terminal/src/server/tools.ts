@@ -93,7 +93,7 @@ function apply(ctx: Context) {
               content: [{ type: 'text', text: JSON.stringify(output) }],
               summary: output.reason ?? 'Exit ' + output.code,
               state,
-              displayDetails: {
+              details: {
                 exitCode: output.code,
                 timeoutMs,
                 stdoutOverflow: output.stdoutOverflow,

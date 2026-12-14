@@ -1,5 +1,4 @@
 import { modelMessages, transcriptSelection } from './model-context.ts';
-import { recordToolExecution } from './tool-journal.ts';
 import { FiberState, type Context, type Plugin } from '@mini-harness/cordis';
 import { scopeTarget } from '@mini-harness/scopes';
 import type { ModelOptions, ResolvedModelOptions } from '@mini-harness/llm';
@@ -224,7 +223,7 @@ async function runAgent(
             options.toolResult(output);
             return;
           }
-          const { id: executionId } = recordToolExecution(log, runId, output);
+          const executionId = options.toolExecution(output);
           let content: NativeUserMessage['content'];
           try {
             content = await applyTransforms(hooks, output.content, {

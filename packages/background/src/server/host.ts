@@ -20,6 +20,11 @@ function setup(ctx: Context) {
     return () => work.settle().finally(unregister);
   });
   ctx.on('harness/start', () => work.recover());
+  ctx.on('conversation/tool-acknowledgements', (_sessionId, fact) => {
+    const workId = fact.details?.workId;
+    if (fact.toolName === 'background_control' && typeof workId === 'string')
+      return [{ namespace: 'background', key: workId + ':settled' }];
+  });
   ctx.harnessTools.register({
     name: 'start_background',
     resolve: (id) =>
@@ -36,7 +41,7 @@ function setup(ctx: Context) {
         async execute(args, { callId, signal }) {
           signal.throwIfAborted();
           const receipt = work.start(id, args.tool, args.arguments, callId);
-          return { ...json(receipt), displayDetails: receipt };
+          return { ...json(receipt), details: receipt };
         },
       }),
   });
@@ -64,7 +69,7 @@ function setup(ctx: Context) {
           if (action === 'wait')
             return {
               ...json(await work.wait(id, workId, context)),
-              acknowledgedEvents: [{ namespace: 'background', key: workId + ':settled' }],
+              details: { workId },
             };
           if (action === 'cancel') work.cancel(id, workId);
           return json(work.status(id, workId));

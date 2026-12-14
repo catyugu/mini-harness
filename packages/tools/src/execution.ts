@@ -1,9 +1,9 @@
 import type { Context } from '@mini-harness/cordis';
-import { toolFailure, type ResolvedTool, type ToolInvocation, type ToolUpdate } from './index.ts';
+import { toolFailure, type ResolvedTool, type ToolInvocation, type ToolUpdate, type ToolExecutionFact } from './index.ts';
 import { runBatch } from './batch.ts';
 import { invokeTool, prepareTool, type PreparedTool } from './invocation.ts';
 export { runTool } from './invocation.ts';
-import type { NativeToolMessage, ToolCallPart } from '@mini-harness/llm';
+import type { ToolCallPart } from '@mini-harness/llm';
 
 export interface ToolExecution {
   readonly signal: AbortSignal;
@@ -13,7 +13,7 @@ export interface ToolExecution {
   start?(call: ToolCallPart): { state: 'skipped' | 'denied'; reason: string } | undefined;
   update?(call: ToolCallPart, result: ToolUpdate): void;
   write?(call: ToolCallPart, text: string, channel: string): void;
-  deliver(result: NativeToolMessage, signal: AbortSignal): Promise<void>;
+  deliver(result: ToolExecutionFact, signal: AbortSignal): Promise<void>;
 }
 
 export type ToolExecutor = (
@@ -61,7 +61,7 @@ async function executeTool(
   prepared: PreparedTool | string,
   execution: ToolExecution,
   signal: AbortSignal,
-): Promise<NativeToolMessage> {
+): Promise<ToolExecutionFact> {
   if (signal.aborted)
     return toolFailure(
       call,
@@ -81,7 +81,6 @@ async function executeTool(
     });
     return {
       ...result,
-      role: 'toolResult',
       toolCallId: call.id,
       toolName: call.name,
       timestamp: Date.now(),

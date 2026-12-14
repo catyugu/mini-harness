@@ -280,7 +280,7 @@ test('context overflow repairs the current request and leaves raw tool results r
           return {
             state: 'finished',
             content: [{ type: 'text', text: payload }],
-            displayDetails: { stdoutOverflow: 'display metadata marker' },
+            details: { stdoutOverflow: 'display metadata marker' },
           };
         },
       }),

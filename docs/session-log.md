@@ -123,3 +123,5 @@ A `LogRecord` supplies the data to append. A committed `SessionEntry` adds seque
 A failed Run records the stable entry ID of its accepted input. If the Run failed before acceptance, the entry ID is null. An explicit Run retry retrieves its accepted input from the transcript entry or, if preparation failed before acceptance, the failed Inbox submission associated with that Run. Missing attachment content requires user input before resubmission.
 
 File Preview reads stored attachment bytes through the conversation attachment endpoint. Workspace references remain part of the original user text and resolve through File Access when opened.
+
+Tool invocation facts and model-visible messages have separate runtime contracts. The log retains the existing `role: toolResult`, `displayDetails` and `acknowledgedEvents` encoding; the Conversation journal decodes it and projects only the protocol fields to the model. Tool metadata and event acknowledgement identities are not part of the LLM message.
