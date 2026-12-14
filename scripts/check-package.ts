@@ -361,9 +361,10 @@ async function checkPackage() {
       }
       await cp(join(examples, 'compiled', id, 'src'), join(directory, 'dist'), { recursive: true });
       const host = { types: './dist/plugin.d.ts', default: './dist/plugin.js' };
-      const exports = id === 'browser-panel'
-        ? { './host': host, './frontend/browser': { browser: './dist/browser/browser.js' } }
-        : { '.': host };
+      const exports =
+        id === 'browser-panel'
+          ? { './host': host, './frontend/browser': { browser: './dist/browser/browser.js' } }
+          : { '.': host };
       await writeFile(
         join(directory, 'package.json'),
         JSON.stringify({
@@ -619,7 +620,8 @@ async function checkPackage() {
               runtime: 'browser',
             },
             ...additional.map(({ id, name }) => {
-              if (id === 'browser-panel') return { id, name: name + '/host', config: { replaceComposer: true } };
+              if (id === 'browser-panel')
+                return { id, name: name + '/host', config: { replaceComposer: true } };
               if (id === 'greeting-service' || id === 'greeting-route') return { id, name };
               if (id === 'shared-provider' || id === 'shared-consumer') {
                 return {

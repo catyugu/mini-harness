@@ -63,7 +63,9 @@ test('external services and their declared consumers compose through Cordis serv
     (
       await patch([
         {
-          insert: [{ id: 'greeting-route', name: '../../plugins/greeting-route/src/plugin.js', disabled: false }],
+          insert: [
+            { id: 'greeting-route', name: '../../plugins/greeting-route/src/plugin.js', disabled: false },
+          ],
         },
       ])
     ).status,
