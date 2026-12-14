@@ -116,7 +116,9 @@ test('a failed recent-model write does not delay accepted input or terminate exe
   const context = runtime.ctx;
   const { harnessSessions: registry, harnessConversation: execution } = context;
   const session = await registry.create();
-  const providerBeforeFailure = (await context.harnessProviderAdministration.directory()).providers.find(({ id }) => id === 'local-mock')!;
+  const providerBeforeFailure = (await context.harnessProviderAdministration.directory()).providers.find(
+    ({ id }) => id === 'local-mock',
+  )!;
   const config = fixtureProfileFile(paths.home);
   const old = config + '.original';
   renameSync(config, old);
@@ -225,7 +227,9 @@ test('Pi provider edits retain private source expressions and persist the ordere
   runtime = new MiniHarnessRuntime(paths);
   await runtime.start();
   const reopened = expectPresent(
-    (await runtime.ctx.harnessProviderAdministration.directory()).providers.find(({ id }) => id === provider.id),
+    (await runtime.ctx.harnessProviderAdministration.directory()).providers.find(
+      ({ id }) => id === provider.id,
+    ),
     'reopened local mock',
   );
   assert.equal(reopened.name, 'Renamed provider');

@@ -142,11 +142,7 @@ test('model adapter streams native messages, tool calls and metadata through the
   assert.equal(capabilities.contextWindow, 32768);
   const builtin = builtinModels();
   assert.deepEqual(
-    new Set(
-      (await adapter.providers())
-        .filter(({ custom }) => !custom)
-        .map(({ id }) => id),
-    ),
+    new Set((await adapter.providers()).filter(({ custom }) => !custom).map(({ id }) => id)),
     new Set(builtin.getProviders().map(({ id }) => id)),
   );
   const expected = builtin.getModels();
@@ -390,7 +386,10 @@ test('built-in edits retain native routing and credentials, including after rest
     baseUrl: mock.url,
     models: [{ ...original, name: 'Restored then edited' }],
   });
-  assert.equal((await store.providers()).find((provider) => provider.id === id)?.models[0]?.templateId, original.id);
+  assert.equal(
+    (await store.providers()).find((provider) => provider.id === id)?.models[0]?.templateId,
+    original.id,
+  );
   const restoredChoice = { provider: id, id: original.id };
   const expected = store.definition(restoredChoice);
   assert.ok(expected);

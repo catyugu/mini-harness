@@ -77,7 +77,10 @@ function parseModel(entry: RecordValue): ModelConfig {
   if (typeof entry.name !== 'string' || !entry.name.trim())
     throw invalid('Missing model display name for ' + id);
   if (Object.hasOwn(entry, 'templateId') || !Check(ProviderModelSchema, entry)) {
-    if (entry.thinkingLevelMap !== undefined && !Check(ProviderModelSchema.properties.thinkingLevelMap, entry.thinkingLevelMap))
+    if (
+      entry.thinkingLevelMap !== undefined &&
+      !Check(ProviderModelSchema.properties.thinkingLevelMap, entry.thinkingLevelMap)
+    )
       throw invalid('Invalid thinking level map for ' + id);
     throw invalid('Invalid model configuration for ' + id);
   }
