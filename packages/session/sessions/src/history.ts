@@ -32,8 +32,12 @@ export class HistoryIndex {
   readonly position: SessionHistoryPosition = (() => {
     const index = this;
     return Object.freeze({
-      get sequence() { return index.sequence; },
-      get leafId() { return index.leafId; },
+      get sequence() {
+        return index.sequence;
+      },
+      get leafId() {
+        return index.leafId;
+      },
       ancestors: () => index.ancestors(),
       hasRecords: (namespace: string) => index.records.has(namespace),
     });

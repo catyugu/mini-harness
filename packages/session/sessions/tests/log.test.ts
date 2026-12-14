@@ -132,7 +132,10 @@ test('shared projections reduce append suffixes, rebuild selected branches and r
   const other = log.append(note('other'));
   log.append({ ...note('other operation'), category: 'execution' });
   assert.deepEqual(reduce(log), ['first', 'first operation', 'other', 'other operation']);
-  assert.deepEqual([first.id, second.id, other.id].map((id) => branchEntry(log, id)?.id), [first.id, undefined, other.id]);
+  assert.deepEqual(
+    [first.id, second.id, other.id].map((id) => branchEntry(log, id)?.id),
+    [first.id, undefined, other.id],
+  );
   assert.deepEqual(reduce(log, second.id), ['first', 'first operation', 'second', 'second operation']);
   const inspected = reopen();
   assert.deepEqual(
