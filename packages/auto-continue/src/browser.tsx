@@ -1,16 +1,18 @@
 import type {} from '@mini-harness/settings/client';
 import { useState } from 'react';
 import type { Context } from '@mini-harness/cordis';
+import type { SelectionPort } from '@mini-harness/conversation/client';
 import { Button, Menu, MenuItemButton, ConfigField, SettingsForm, Switch } from '@mini-harness/ui-primitives';
 import {
   clientConfig,
   SettingsFormModel,
   createResourceProvider,
+  createNotifier,
   settingsNumberField,
   settingsTextField,
   type SettingsFieldSpec,
 } from '@mini-harness/ui-runtime';
-import { ConfigSchema, continuation, modes } from './index.ts';
+import { ConfigSchema, continuation, modes, type Mode } from './index.ts';
 
 const en = {
   title: 'Auto continue',
@@ -75,8 +77,7 @@ const fields = (Object.keys(ConfigSchema.properties) as Field[]).map((field): Se
     return { field, format: String, parse: (text) => ({ kind: 'set', value: text === 'true' }) };
   return type === 'integer' ? settingsNumberField(field) : settingsTextField(field);
 });
-function settings(ctx: Context) {
-  const config = clientConfig(ctx, ConfigSchema);
+function settings(ctx: Context, config: ReturnType<typeof clientConfig<typeof ConfigSchema>>) {
   const form = new SettingsFormModel(config, fields, ctx.fiber.signal);
   ctx.miniSlots.inject('settings.plugin', () =>
     ctx.miniSlots.register(
@@ -129,7 +130,20 @@ function settings(ctx: Context) {
 }
 function setup(ctx: Context) {
   ctx.locale.register(locale, { en, zh });
-  ctx.inject(['miniConfig'], settings);
+  const config = clientConfig(ctx, ConfigSchema);
+  settings(ctx, config);
+  const selection: SelectionPort = ctx.miniSelection;
+  const drafts = new Map<string, Mode>();
+  const { subscribe, notify } = createNotifier(ctx.fiber.signal, (error) => ctx.logger.error(error));
+  const draft = { getSnapshot: () => drafts.get(selection.selectedWorkspace ?? ''), subscribe };
+  ctx.effect(() => selection.subscribe(notify));
+  ctx.on('conversation/draft-options', (workspace, options) => {
+    const mode = drafts.get(workspace);
+    if (mode !== undefined) options[locale] = mode;
+  });
+  ctx.on('conversation/created', (workspace, options) => {
+    if (options[locale] === drafts.get(workspace) && drafts.delete(workspace)) notify();
+  });
   const remote = ctx['remote.continuation'];
   const resources = createResourceProvider(
     { key: (id: string) => id, load: (id, signal) => remote.read({ id }, signal) },
@@ -147,25 +161,32 @@ function setup(ctx: Context) {
         id: locale,
         locale,
         inject: (id) => ({
-          hooks: { policy: resources.source(id) },
+          hooks: { policy: resources.source(id), draft, config },
           change: (action: Parameters<typeof remote.change>[0]['action']) => {
             if (id)
               void remote
                 .change({ id, action }, ctx.fiber.signal)
                 .catch((error) => ctx.emit('conversation/feedback', error));
+            else if (selection.selectedWorkspace && action !== 'pause' && action !== 'resume') {
+              drafts.set(selection.selectedWorkspace, action);
+              notify();
+            }
           },
         }),
       },
-      function ModeMenu({ usePolicy, change, t }) {
+      function ModeMenu({ scopeId, usePolicy, useDraft, useConfig, change, t }) {
         const [open, setOpen] = useState(false);
         const policy = usePolicy((s) => s.data);
-        if (!policy) return null;
-        const action = policy.paused ? 'resume' : 'pause';
+        const selected = useDraft((value) => value);
+        const defaultMode = useConfig((value) => value.config.defaultMode);
+        const mode = scopeId === undefined ? selected ?? defaultMode : policy?.mode;
+        if (!mode) return null;
+        const action = policy?.paused ? 'resume' : 'pause';
         const label =
           t('title') +
           ' · ' +
-          t(policy.mode) +
-          (policy.paused ? ' · ' + t('paused') : policy.pending ? ' · ' + t('pending') : '');
+          t(mode) +
+          (policy?.paused ? ' · ' + t('paused') : policy?.pending ? ' · ' + t('pending') : '');
         return (
           <Menu
             open={open}
@@ -173,7 +194,7 @@ function setup(ctx: Context) {
             side="top"
             autoFocus
             label={label}
-            selectedId={policy.mode}
+            selectedId={mode}
             items={modes.map((id) => ({ id, label: t(id) }))}
             onSelect={(id) => change(id as (typeof modes)[number])}
             anchor={
@@ -182,19 +203,21 @@ function setup(ctx: Context) {
                 label={label}
                 aria-expanded={open}
                 aria-haspopup="menu"
-                aria-pressed={policy.pending || (!policy.paused && policy.mode === 'loop')}
+                aria-pressed={Boolean(policy?.pending || (!policy?.paused && mode === 'loop'))}
                 onClick={() => setOpen(!open)}
               />
             }
           >
-            <MenuItemButton
-              onClick={() => {
-                change(action);
-                setOpen(false);
-              }}
-            >
-              {t(action)}
-            </MenuItemButton>
+            {scopeId !== undefined && (
+              <MenuItemButton
+                onClick={() => {
+                  change(action);
+                  setOpen(false);
+                }}
+              >
+                {t(action)}
+              </MenuItemButton>
+            )}
           </Menu>
         );
       },
@@ -202,6 +225,13 @@ function setup(ctx: Context) {
   );
 }
 export default {
-  inject: { 'remote.continuation': continuation, miniProjections: null, miniSlots: null, locale: null },
+  inject: {
+    'remote.continuation': continuation,
+    miniProjections: null,
+    miniSlots: null,
+    miniConfig: null,
+    miniSelection: null,
+    locale: null,
+  },
   apply: setup,
 };

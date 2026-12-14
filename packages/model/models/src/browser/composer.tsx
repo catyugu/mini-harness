@@ -10,6 +10,17 @@ export function registerModelControls(ctx: Context) {
   const model: ComposerModel = ctx.miniComposer;
   const { miniSelection: selection, miniModels: catalog } = ctx;
   const picker = { current: null as ModelPickerHandle | null };
+  function adoptRecent() {
+    const draft = model.getSnapshot();
+    if (selection.activeConversation || draft.options.model || draft.awaitingAcceptance) return;
+    const { recent, models } = catalog.getSnapshot();
+    if (recent && models.some(({ configured, provider, id }) =>
+      configured && provider === recent.provider && id === recent.id
+    )) model.setOptions({ ...draft.options, model: recent });
+  }
+  ctx.on('composer/changed', adoptRecent);
+  ctx.effect(() => catalog.subscribe(adoptRecent));
+  adoptRecent();
   model.command({
     name: 'model',
     group: { en: 'Conversation', zh: '对话' },
@@ -34,8 +45,19 @@ export function registerModelControls(ctx: Context) {
           hooks: { composer: model, selection, catalog, session: ctx.miniSessions.source(sessionId) },
           picker,
           select: (next: ModelChoice) => {
-            const old = model.getSnapshot().options.model;
-            if (old?.provider !== next.provider || old?.id !== next.id) model.setOptions({ model: next });
+            const { model: old, thinkingLevel, ...options } = model.getSnapshot().options;
+            if (old?.provider === next.provider && old?.id === next.id) return;
+            const summary = catalog.getSnapshot().models.find(
+              ({ provider, id }) => provider === next.provider && id === next.id,
+            );
+            model.setOptions({
+              ...options,
+              model: next,
+              ...(thinkingLevel === undefined ? {} : {
+                thinkingLevel: thinkingLevel === null || thinkingLevel === 'off' ||
+                  summary?.thinkingLevels.includes(thinkingLevel) ? thinkingLevel : null,
+              }),
+            });
           },
           think: (thinkingLevel: ThinkingLevel | null) => {
             const options = model.getSnapshot().options;
@@ -64,7 +86,10 @@ export function registerModelControls(ctx: Context) {
         const directory = useCatalog((value) => value);
         const state = useSession((value) => value);
         const previous = state?.data?.selection?.model;
-        const choice = options.model ?? previous;
+        const recent = directory.recent;
+        const choice = options.model ?? previous ?? directory.models.find(
+          ({ configured, provider, id }) => configured && provider === recent?.provider && id === recent.id,
+        );
         const summary = directory.models.find(
           (entry) => entry.provider === choice?.provider && entry.id === choice.id,
         );
@@ -78,7 +103,6 @@ export function registerModelControls(ctx: Context) {
             <ModelPicker
               directory={directory}
               choice={choice ?? null}
-              selection={options.model ? 'explicit' : previous ? 'previous' : 'automatic'}
               select={select}
               think={think}
               thinking={thinking && levels.includes(thinking) ? thinking : null}

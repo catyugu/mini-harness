@@ -24,7 +24,6 @@ const thinkingLabel = (level: ThinkingLevel | null) => (level ? thinkingLabels[l
 export function ModelPicker({
   directory: { models },
   choice,
-  selection,
   thinking,
   levels,
   select,
@@ -38,7 +37,6 @@ export function ModelPicker({
 }: PropsLocale<'models'> & { renderSlot: RenderSlot<ModelSlots> } & {
   directory: ModelDirectory;
   choice: ModelSelection | null;
-  selection: 'explicit' | 'previous' | 'automatic';
   thinking: ThinkingLevel | null;
   levels: readonly ThinkingLevel[];
   select(model: ModelChoice): void;
@@ -99,7 +97,7 @@ export function ModelPicker({
       },
       { fallback: model.name },
     );
-  const name = selected?.name ?? choice?.id ?? (choice ? provider(choice.provider) : t('automatic'));
+  const name = selected?.name ?? choice?.id ?? (choice ? provider(choice.provider) : t('chooseModel'));
   const caption = selected ? label(selected, 'trigger') : name;
   const dismiss = () => setOpen(false);
   function show(next: Pane = 'root') {
@@ -154,7 +152,6 @@ export function ModelPicker({
             variant="toolbar"
             className={css['model-select']}
             aria-label={choice ? t('modelLabel', { name }) : t('chooseModel')}
-            title={t(selection)}
             aria-expanded={open}
             aria-haspopup="menu"
             disabled={locked}
@@ -188,7 +185,7 @@ export function ModelPicker({
           {pane === 'root' && (
             <>
               <MenuItemButton className={css['model-setting']} data-model-root onClick={() => show('models')}>
-                <span title={t(selection)}>{t('model')}</span>
+                <span>{t('model')}</span>
                 <span className={css['model-value']}>{selected ? label(selected, 'menu') : name}</span>
                 <Icon name="chevron" />
               </MenuItemButton>
