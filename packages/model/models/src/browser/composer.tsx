@@ -48,7 +48,9 @@ export function registerModelControls(ctx: Context) {
             const { thinkingLevel } = options;
             const levels = catalog
               .getSnapshot()
-              .models.find(({ provider, id }) => provider === next.provider && id === next.id)?.thinkingLevels;
+              .models.find(
+                ({ provider, id }) => provider === next.provider && id === next.id,
+              )?.thinkingLevels;
             model.setOptions(
               thinkingLevel && thinkingLevel !== 'off' && !levels?.includes(thinkingLevel)
                 ? { ...options, model: next, thinkingLevel: null }

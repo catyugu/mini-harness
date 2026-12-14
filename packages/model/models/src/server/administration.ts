@@ -23,7 +23,8 @@ export function apply(ctx: Context) {
       const recent =
         preference &&
         models.some(
-          ({ configured, provider, id }) => configured && provider === preference.provider && id === preference.id,
+          ({ configured, provider, id }) =>
+            configured && provider === preference.provider && id === preference.id,
         );
       return { models, recent: recent ? preference : null };
     },
