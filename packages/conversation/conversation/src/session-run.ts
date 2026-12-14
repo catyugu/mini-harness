@@ -17,11 +17,7 @@ import {
 } from './execution-events.ts';
 import { DomainError } from '@mini-harness/platform/errors';
 import type { Sessions } from '@mini-harness/sessions';
-import {
-  validateNativeMessage,
-  type NativeMessage,
-  type NativeUserMessage,
-} from '@mini-harness/llm';
+import { validateNativeMessage, type NativeMessage, type NativeUserMessage } from '@mini-harness/llm';
 import type {
   RecordDisplay,
   RecordPresentation,
@@ -260,9 +256,19 @@ async function runAgent(
           const commit = options.bindToolExecution(call, tool);
           return (fact, signal) => {
             const hooks = toolTransforms();
-            return commit(fact, signal, hooks.length ? (content) => applyTransforms(hooks, content, {
-              ...step, signal, tool: fact.toolName, callId: fact.toolCallId,
-            }) : undefined);
+            return commit(
+              fact,
+              signal,
+              hooks.length
+                ? (content) =>
+                    applyTransforms(hooks, content, {
+                      ...step,
+                      signal,
+                      tool: fact.toolName,
+                      callId: fact.toolCallId,
+                    })
+                : undefined,
+            );
           };
         },
       },

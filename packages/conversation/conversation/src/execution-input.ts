@@ -163,7 +163,9 @@ export async function withExecutionInput(
         submitted = true;
         const pending = transform && fact.state === 'finished';
         const { id: executionId } = recordToolExecution(
-          log, task.id, fact,
+          log,
+          task.id,
+          fact,
           acknowledge({ sessionId: log.sessionId, runId: task.id, leafId: log.leafId }, fact),
           pending ? 'pending' : 'accepted',
         );
@@ -175,12 +177,19 @@ export async function withExecutionInput(
           signal.throwIfAborted();
         } catch (error) {
           assertActive();
-          acceptToolResult(log, task.id, executionId, [{
-            type: 'text',
-            text: 'Tool execution completed, but the model-visible result transformation failed.',
-          }], signal.aborted ? 'cancelled' : 'error');
-          if (!signal.aborted)
-            throw new Error('Could not transform the result of ' + name, { cause: error });
+          acceptToolResult(
+            log,
+            task.id,
+            executionId,
+            [
+              {
+                type: 'text',
+                text: 'Tool execution completed, but the model-visible result transformation failed.',
+              },
+            ],
+            signal.aborted ? 'cancelled' : 'error',
+          );
+          if (!signal.aborted) throw new Error('Could not transform the result of ' + name, { cause: error });
           return;
         }
         assertActive();
