@@ -12,7 +12,7 @@ export default {
           name: 'conversation.record',
           key: toolRecordOwner + ':*',
           locale: 'common',
-          children: { 'conversation.tool-view': { kind: 'keyed', scope: 'session' } },
+          children: { 'conversation.tool-view': { kind: 'keyed', scope: 'resource' } },
         },
         function ToolRecord(
           props: SlotComponentPropsOf<'conversation.record', unknown, 'conversation.tool-view'> &

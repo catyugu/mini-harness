@@ -106,22 +106,22 @@ declare module '@mini-harness/cordis' {
 
 declare module '@mini-harness/ui-slots' {
   interface SlotMap {
-    'conversation.composer': { kind: 'list'; scope: 'session-maybe' };
-    'conversation.composer-policy': { kind: 'single'; scope: 'session-maybe' };
+    'conversation.composer': { kind: 'list'; scope: 'optional-resource' };
+    'conversation.composer-policy': { kind: 'single'; scope: 'optional-resource' };
     'conversation.composer-submit': {
       kind: 'single';
-      scope: 'session-maybe';
+      scope: 'optional-resource';
       props: { disabled: boolean; label: string };
     };
-    'conversation.composer-primary': { kind: 'single'; scope: 'session-maybe' };
-    'conversation.composer-header': { kind: 'list'; scope: 'session-maybe' };
-    'conversation.composer-footer': { kind: 'list'; scope: 'session-maybe' };
+    'conversation.composer-primary': { kind: 'single'; scope: 'optional-resource' };
+    'conversation.composer-header': { kind: 'list'; scope: 'optional-resource' };
+    'conversation.composer-footer': { kind: 'list'; scope: 'optional-resource' };
     'conversation.composer-view': {
       kind: 'chain';
-      scope: 'session-maybe';
+      scope: 'optional-resource';
       props: { running: boolean; hasInput: boolean };
     };
-    'conversation.hero.frame': { kind: 'hoc'; scope: 'session-maybe'; props: { hero: boolean } };
+    'conversation.hero.frame': { kind: 'hoc'; scope: 'optional-resource'; props: { hero: boolean } };
   }
 }
 
@@ -153,23 +153,22 @@ export interface RecordPlacement {
 
 export interface RecordViewProps {
   readonly record: LiveRecord;
-  readonly sessionId: string;
   readonly signal: AbortSignal;
 }
 
 declare module '@mini-harness/ui-slots' {
   interface SlotMap {
     'workspace.welcome': { kind: 'single'; scope: 'root' };
-    'conversation.history': { kind: 'single'; scope: 'session' };
+    'conversation.history': { kind: 'single'; scope: 'resource' };
     'conversation.record': {
       kind: 'keyed';
-      scope: 'session';
+      scope: 'resource';
       props: Pick<RecordViewProps, 'record'>;
       metadata?: RecordPlacement;
     };
     'conversation.message-footer': {
       kind: 'list';
-      scope: 'session';
+      scope: 'resource';
       props: Omit<MessageFooterContext, 'signal' | 'sessionId'>;
     };
   }

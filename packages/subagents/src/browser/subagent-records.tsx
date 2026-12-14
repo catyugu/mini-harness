@@ -41,7 +41,7 @@ function registerChildToolViews(ctx: Context, sessions: ClientSessions, selectio
       InjectFace<ReturnType<typeof inject>> &
       PropsLocale<'subagents'>,
   ) {
-    const { sessionId: ownerId, signal, useSessions, open, t } = props;
+    const { scopeId: ownerId, signal, useSessions, open, t } = props;
     const tool = toolView(props);
     const args = tool.arguments as Record<string, unknown> | undefined;
     const preview = typeof args?.task === 'string' ? args.task : undefined;

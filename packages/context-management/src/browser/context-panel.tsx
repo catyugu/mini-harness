@@ -190,7 +190,7 @@ function mountStats(ctx: Context, defaults: () => ContextSettings) {
         inject: (sessionId) => ({ hooks: { state: resources.source(sessionId) } }),
         locale: 'context',
       },
-      function ConversationStatistics({ sessionId, useState, t }) {
+      function ConversationStatistics({ scopeId: sessionId, useState, t }) {
         const state = useState((value) => value.data);
         if (!sessionId) return null;
         const turns = state?.turns ?? 0;

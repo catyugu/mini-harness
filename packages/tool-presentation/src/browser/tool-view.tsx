@@ -10,7 +10,7 @@ export type ToolView = ToolDisplay & { streams?: Readonly<Record<string, string>
 
 declare module '@mini-harness/ui-slots' {
   interface SlotMap {
-    'conversation.tool-view': { kind: 'keyed'; scope: 'session'; props: Pick<RecordViewProps, 'record'> };
+    'conversation.tool-view': { kind: 'keyed'; scope: 'resource'; props: Pick<RecordViewProps, 'record'> };
   }
 }
 

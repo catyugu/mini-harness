@@ -9,7 +9,7 @@ import {
   type ComponentType,
   type ReactNode,
 } from 'react';
-import { SessionProvider, SessionScope, ViewScope, useViewSignal } from './composition.ts';
+import { ScopeProvider, RenderScope, ViewScope, useViewSignal } from './composition.ts';
 import { injectProps, observableHook } from './sources.ts';
 import type { SlotCore } from './registry.ts';
 import type {
@@ -123,7 +123,7 @@ function boundComposition(core: SlotCore, entry: Registration): Composition {
         ...options,
       });
     };
-    composition = { renderSlot, renderSlotChain, renderFactorySlot, SessionProvider };
+    composition = { renderSlot, renderSlotChain, renderFactorySlot, ScopeProvider };
     renderShares.set(entry, composition);
   }
   return composition;
@@ -146,18 +146,18 @@ function MountedView<P extends object>({
   ancestor?: AbortSignal;
   locale: LocaleFace | undefined;
 }) {
-  const session = useContext(SessionScope);
-  const sessionId = view.scope === 'root' ? undefined : session;
+  const resource = useContext(RenderScope);
+  const scopeId = view.scope === 'root' ? undefined : resource;
   const signal = useViewSignal(view.signal, parent, ancestor);
   const composition = boundComposition(core, view);
   // Exclusive constructors occur only on Factory definitions. They create passive state; sources
   // acquire their effects on subscription, so discarded renders retain no external resource.
   const store = useMemo(() => (typeof view.store === 'function' ? view.store() : view.store), [view]);
   const injection = useMemo(() => {
-    const args: unknown[] = view.scope === 'root' ? [] : [sessionId];
+    const args: unknown[] = view.scope === 'root' ? [] : [scopeId];
     if (store) args.push(store.actions);
     return injectProps(view.inject?.(...(args as never[])) ?? {});
-  }, [view, sessionId, store]);
+  }, [view, scopeId, store]);
   const stored = useMemo(
     () => (store ? { useStore: observableHook(store), actions: store.actions } : {}),
     [store],
@@ -192,11 +192,11 @@ function MountedView<P extends object>({
       ...stored,
       ...localized,
       signal,
-      ...(view.scope === 'root' ? {} : { sessionId }),
+      ...(view.scope === 'root' ? {} : { scopeId }),
     };
     assertNoPropOverlap(name + ' inject', kit, injection);
     return { ...kit, ...injection };
-  }, [composition, injection, stored, localized, signal, view.scope, sessionId, name]);
+  }, [composition, injection, stored, localized, signal, view.scope, scopeId, name]);
   assertNoPropOverlap(name + ' owner', props, owner ?? {});
   const scope = useMemo(
     () => (signal ? { ...composition, signal, locale, props, registration: view } : undefined),
@@ -211,17 +211,17 @@ function MountedView<P extends object>({
   );
 }
 
-/** A blank optional scope adopts its first session without losing the composing DOM. */
-function useScopeIdentity(scope: SlotScope | undefined, session: string | undefined) {
-  const [state, setState] = useState({ adopted: session, epoch: 0 });
+/** A blank optional scope adopts its first resource without losing the mounted view. */
+function useScopeIdentity(scope: SlotScope | undefined, resource: string | undefined) {
+  const [state, setState] = useState({ adopted: resource, epoch: 0 });
   let { adopted, epoch } = state;
-  if (scope === 'session-maybe' && session !== adopted) {
+  if (scope === 'optional-resource' && resource !== adopted) {
     if (adopted !== undefined) epoch++;
-    adopted = session;
+    adopted = resource;
     setState({ adopted, epoch });
   }
-  if (scope === 'session') return session;
-  if (scope === 'session-maybe') return epoch;
+  if (scope === 'resource') return resource;
+  if (scope === 'optional-resource') return epoch;
   return 'root';
 }
 
@@ -250,22 +250,22 @@ function useLocalComponent<P extends object>(
     () =>
       function LocalView(props: P) {
         const occurrence = useContext(ViewScope);
-        const session = useContext(SessionScope);
-        const identity = useScopeIdentity(declared.scope, session);
+        const resource = useContext(RenderScope);
+        const identity = useScopeIdentity(declared.scope, resource);
         if (!occurrence || occurrence.registration !== definition)
           throw new Error('Local component left its Factory occurrence: ' + origin);
         if (definition.signal.aborted)
           throw new Error('Local component belongs to a disposed Factory: ' + origin);
-        if (declared.scope === 'session' && session === undefined)
-          throw new AssemblyError('Strict session local slot has no session: ' + origin);
+        if (declared.scope === 'resource' && resource === undefined)
+          throw new AssemblyError('Strict resource local slot has no resource: ' + origin);
         const supplier = View === Fallback ? definition : caller;
         const { renderFactorySlot } = boundComposition(core, supplier);
         const provided = {
           ...occurrence.props,
           renderFactorySlot,
-          ...(declared.scope === 'root' ? {} : { sessionId: session }),
+          ...(declared.scope === 'root' ? {} : { scopeId: resource }),
         };
-        if (declared.scope === 'root') delete (provided as Record<string, unknown>).sessionId;
+        if (declared.scope === 'root') delete (provided as Record<string, unknown>).scopeId;
         assertNoPropOverlap(origin + ':' + name, provided, props);
         const localProps = { ...provided, ...props };
         const fallback = <Fallback {...localProps} />;
@@ -300,10 +300,10 @@ export function FactorySlot<N extends FactoryName>({
 } & FactoryRenderOptions<N>) {
   const parent = useContext(ViewScope);
   const ancestors = useContext(FactoryAncestry);
-  const session = useContext(SessionScope);
+  const resource = useContext(RenderScope);
   const views = useSyncExternalStore(outlet.subscribe, outlet.getSnapshot);
   const definition = views[0];
-  const identity = useScopeIdentity(outlet.scope, session);
+  const identity = useScopeIdentity(outlet.scope, resource);
   const nextAncestors = useMemo(() => new Set(ancestors).add(outlet.name), [ancestors, outlet.name]);
   const useFactorySlot: UseFactorySlot<N> = (name, fallback) =>
     useLocalComponent(
@@ -316,8 +316,8 @@ export function FactorySlot<N extends FactoryName>({
     ) as ReturnType<UseFactorySlot<N>>;
   if (!definition) return fallback;
   if (ancestors.has(outlet.name)) throw new Error('Recursive render of Factory: ' + outlet.name);
-  if (definition.scope === 'session' && session === undefined)
-    throw new AssemblyError('Strict session Factory has no session: ' + outlet.name);
+  if (definition.scope === 'resource' && resource === undefined)
+    throw new AssemblyError('Strict resource Factory has no resource: ' + outlet.name);
   for (const name of Object.keys(slots ?? {}))
     if (!definition.slots?.[name])
       throw new Error('Undeclared Factory local slot: ' + outlet.name + ':' + name);
@@ -357,11 +357,11 @@ export function Slot<P extends object = SlotViewProps & Composition>({
   locale,
 }: OutletProps<P>) {
   const scope = useContext(ViewScope);
-  const session = useContext(SessionScope);
+  const resource = useContext(RenderScope);
   const views = useSyncExternalStore(outlet.subscribe, outlet.getSnapshot);
-  const identity = useScopeIdentity(outlet.scope, session);
-  if (outlet.scope === 'session' && session === undefined)
-    throw new AssemblyError('Strict session slot has no session: ' + outlet.name);
+  const identity = useScopeIdentity(outlet.scope, resource);
+  if (outlet.scope === 'resource' && resource === undefined)
+    throw new AssemblyError('Strict resource slot has no resource: ' + outlet.name);
   if (!outlet.kind) return null;
   const crash = <span data-slot-error={outlet.name} />;
   let selected = views;

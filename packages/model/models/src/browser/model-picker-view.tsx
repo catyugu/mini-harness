@@ -3,7 +3,7 @@ import { useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState,
 import type { ModelChoice, ModelSelection, ModelSummary, ThinkingLevel } from '@mini-harness/llm';
 import { Button, Icon, Input, Menu, MenuGroup, MenuItemButton } from '@mini-harness/ui-primitives';
 import type { ModelDirectory } from '../index.ts';
-import type { PropsLocale, PropsRenderSlots } from '@mini-harness/ui-slots';
+import type { PropsLocale, RenderSlot } from '@mini-harness/ui-slots';
 import type { ModelPickerHandle, ModelMenuPaneRef } from '../client.ts';
 
 type Pane = 'root' | 'models' | 'thinking' | ModelMenuPaneRef;
@@ -26,7 +26,7 @@ export function ModelPicker({
   t,
   formatError,
 }: PropsLocale<'models'> &
-  PropsRenderSlots<ModelSlots> & {
+  { renderSlot: RenderSlot<ModelSlots> } & {
     directory: ModelDirectory;
     choice: ModelSelection | null;
     selection: 'explicit' | 'previous' | 'automatic';

@@ -26,9 +26,9 @@ export function registerModelControls(ctx: Context) {
         name: 'conversation.composer-primary',
         key: 'primary',
         children: {
-          'conversation.model.label': { kind: 'single', scope: 'session-maybe' },
-          'conversation.model.options': { kind: 'list', scope: 'session-maybe' },
-          'conversation.model.pane': { kind: 'keyed', scope: 'session-maybe' },
+          'conversation.model.label': { kind: 'single', scope: 'optional-resource' },
+          'conversation.model.options': { kind: 'list', scope: 'optional-resource' },
+          'conversation.model.pane': { kind: 'keyed', scope: 'optional-resource' },
         },
         inject: (sessionId) => ({
           hooks: { composer: model, selection, catalog, session: ctx.miniSessions.source(sessionId) },
@@ -51,8 +51,6 @@ export function registerModelControls(ctx: Context) {
         useCatalog,
         useSession,
         renderSlot,
-        renderSlotChain,
-        SessionProvider,
         picker,
         select,
         think,
@@ -89,8 +87,6 @@ export function registerModelControls(ctx: Context) {
               signal={signal}
               ref={picker}
               renderSlot={renderSlot}
-              renderSlotChain={renderSlotChain}
-              SessionProvider={SessionProvider}
               t={t}
               text={text}
               formatError={formatError}

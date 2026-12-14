@@ -87,7 +87,7 @@ export function registerApprovals(ctx: Context) {
       },
       function Approvals({
         signal,
-        sessionId,
+        scopeId: sessionId,
         useApprovals,
         useSession,
         useComposer,

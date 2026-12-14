@@ -237,8 +237,8 @@ export function registerHistory(ctx: Context) {
         name: 'conversation.history',
         key: 'history',
         children: {
-          'conversation.record': { kind: 'keyed', scope: 'session' },
-          'conversation.message-footer': { kind: 'list', scope: 'session' },
+          'conversation.record': { kind: 'keyed', scope: 'resource' },
+          'conversation.message-footer': { kind: 'list', scope: 'resource' },
         },
         locale: 'conversation',
         inject: (sessionId) => {
@@ -287,7 +287,7 @@ export function registerHistory(ctx: Context) {
         useImage,
         attachmentTarget,
         openAttachment,
-        sessionId,
+        scopeId: sessionId,
         useComposer,
         useSessions,
         renderSlot,

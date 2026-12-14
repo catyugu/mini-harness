@@ -200,7 +200,7 @@ function setupQuestions(ctx: Context) {
       function QuestionRecord(props) {
         const {
           record: { id },
-          sessionId,
+          scopeId: sessionId,
           signal,
           useQuestions,
           updateDraft,

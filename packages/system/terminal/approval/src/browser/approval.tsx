@@ -23,7 +23,7 @@ function registerControl(ctx: Context) {
         }),
         locale: 'approval',
       },
-      function ApprovalModePicker({ sessionId, useMode, useDraft, select, t }) {
+      function ApprovalModePicker({ scopeId: sessionId, useMode, useDraft, select, t }) {
         const stored = useMode((value) => value.data);
         const draft = useDraft((value) => value);
         const selected = sessionId === undefined ? draft : stored;

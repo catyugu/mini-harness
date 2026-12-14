@@ -35,8 +35,8 @@ export interface ModelMenuOptions extends ModelMenuControls {
 
 declare module '@mini-harness/ui-slots' {
   interface SlotMap {
-    'conversation.model.label': { kind: 'single'; scope: 'session-maybe'; props: ModelLabelOwner };
-    'conversation.model.options': { kind: 'list'; scope: 'session-maybe'; props: ModelMenuOptions };
-    'conversation.model.pane': { kind: 'keyed'; scope: 'session-maybe'; props: ModelMenuControls };
+    'conversation.model.label': { kind: 'single'; scope: 'optional-resource'; props: ModelLabelOwner };
+    'conversation.model.options': { kind: 'list'; scope: 'optional-resource'; props: ModelMenuOptions };
+    'conversation.model.pane': { kind: 'keyed'; scope: 'optional-resource'; props: ModelMenuControls };
   }
 }

@@ -51,15 +51,15 @@ export function mountConversationLayout(ctx: Context, composerFace: ReturnType<t
         key: DEFAULT_PAGE_KEY,
         children: {
           'workspace.welcome': { kind: 'single', scope: 'root' },
-          'conversation.history': { kind: 'single', scope: 'session' },
-          'conversation.composer-header': { kind: 'list', scope: 'session-maybe' },
-          'conversation.composer-view': { kind: 'chain', scope: 'session-maybe' },
-          'conversation.hero.frame': { kind: 'hoc', scope: 'session-maybe' },
-          'conversation.composer-policy': { kind: 'single', scope: 'session-maybe' },
-          'conversation.composer-primary': { kind: 'single', scope: 'session-maybe' },
-          'conversation.composer-submit': { kind: 'single', scope: 'session-maybe' },
-          'conversation.composer': { kind: 'list', scope: 'session-maybe' },
-          'conversation.composer-footer': { kind: 'list', scope: 'session-maybe' },
+          'conversation.history': { kind: 'single', scope: 'resource' },
+          'conversation.composer-header': { kind: 'list', scope: 'optional-resource' },
+          'conversation.composer-view': { kind: 'chain', scope: 'optional-resource' },
+          'conversation.hero.frame': { kind: 'hoc', scope: 'optional-resource' },
+          'conversation.composer-policy': { kind: 'single', scope: 'optional-resource' },
+          'conversation.composer-primary': { kind: 'single', scope: 'optional-resource' },
+          'conversation.composer-submit': { kind: 'single', scope: 'optional-resource' },
+          'conversation.composer': { kind: 'list', scope: 'optional-resource' },
+          'conversation.composer-footer': { kind: 'list', scope: 'optional-resource' },
         },
         inject: () => ({
           ...composerFace,
@@ -79,7 +79,7 @@ export function mountConversationLayout(ctx: Context, composerFace: ReturnType<t
       function Conversation(props) {
         const {
           signal,
-          SessionProvider,
+          ScopeProvider,
           useSession,
           useComposer,
           useFeedback,
@@ -101,7 +101,7 @@ export function mountConversationLayout(ctx: Context, composerFace: ReturnType<t
         const busy = state?.connection === 'loading' || draft.awaitingAcceptance;
         const showWelcome = !busy && !session?.task && !state?.data?.timeline.some(hasContent);
         return (
-          <SessionProvider session={session?.id}>
+          <ScopeProvider id={session?.id}>
             <div id="conversation" className={css.conversation!}>
               {renderSlot(
                 'conversation.hero.frame',
@@ -167,7 +167,7 @@ export function mountConversationLayout(ctx: Context, composerFace: ReturnType<t
                 <div id="composerFooter">{renderSlot('conversation.composer-footer', {})}</div>
               </div>
             </div>
-          </SessionProvider>
+          </ScopeProvider>
         );
       },
     ),
