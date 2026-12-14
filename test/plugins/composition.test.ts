@@ -769,8 +769,8 @@ export function apply(ctx) {
       description: 'A run-local tool',
       parameters: { type: 'object', properties: {} },
       async execute() { return { state: 'finished', content: [{ type: 'text', text: id }] }; }
-    }, ctx);
-    prompt.register({ id: 'run-marker', render: () => 'Run marker ' + id }, ctx);
+    }, ctx.fiber);
+    prompt.register({ id: 'run-marker', render: () => 'Run marker ' + id }, ctx.fiber);
   });
 }
 `,

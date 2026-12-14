@@ -1,6 +1,6 @@
 import { isTextImageContent, toolResultStates } from '@mini-harness/llm';
 import type { ImagePart } from '@mini-harness/llm';
-import type { Context } from '@mini-harness/cordis';
+import type { Context, Fiber } from '@mini-harness/cordis';
 import type { ScopeKey } from '@mini-harness/scopes';
 import type { Static, TSchema } from 'typebox';
 import type { TextPart, ToolCallPart, ToolResultState } from '@mini-harness/llm';
@@ -58,8 +58,8 @@ export interface ToolDefinition<Arguments = Record<string, any>> extends ToolSch
 /** A registry-selected definition whose provider owns execution. */
 export interface ResolvedTool extends ToolDefinition {
   readonly binding: {
-    provider: Context;
-    signal: AbortSignal;
+    readonly fiber: Fiber;
+    readonly signal: AbortSignal;
     available(): boolean;
     allowed(): boolean;
   };
@@ -108,7 +108,7 @@ export interface ToolPort {
    * The provider Fiber owns execution. Early disposal removes the registration and requests cancellation of accepted calls.
    * Dispose the provider Fiber before releasing resources used by active calls.
    */
-  register(tool: ToolDefinition | ToolFactory, provider?: Context): () => void;
+  register(tool: ToolDefinition | ToolFactory, fiber?: Fiber): () => void;
   list(selection?: ToolSelection): ResolvedTool[];
 }
 

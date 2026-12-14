@@ -40,7 +40,6 @@ test(
       provide: ['harnessRunExecution'],
       apply(ctx) {
         ctx.provide('harnessRunExecution', {
-          provider: ctx,
           async execute(scope, id, input) {
             await input.advance();
             const records = expectPresent(scope.get('harnessTaskRecords'), 'Run record publisher');
@@ -133,7 +132,7 @@ test(
     assert.equal(execution.snapshot(id).summary.task, undefined);
     assert.deepEqual(execution.snapshot(id).records, []);
     assert.equal(execution.snapshot(id).partial, '');
-    const successor = execution.runTask(app.ctx, id, async (scope) => {
+    const successor = execution.runTask(id, async (scope) => {
       const publisher = expectPresent(scope.get('harnessTaskRecords'), 'Task record publisher');
       publisher.set({
         type: 'record',

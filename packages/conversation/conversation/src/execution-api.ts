@@ -47,7 +47,6 @@ export interface RunExecutionInput {
 }
 
 export interface RunExecution {
-  readonly provider: Context;
   /** Pure admission checks; delivery transforms run only at an execution boundary. */
   validateInput?(
     ctx: Context,

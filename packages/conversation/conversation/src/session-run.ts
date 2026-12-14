@@ -102,7 +102,7 @@ async function executeSession(sessions: Sessions, scope: Context, id: string, in
         'unavailable',
         'Conversation execution requires Models, Model Selection, Agent and a Tool Executor',
       );
-    await input.task.runIn(fiber.ctx, () => runAgent(sessions, fiber.ctx, id, input));
+    await input.task.runIn(fiber, () => runAgent(sessions, fiber.ctx, id, input));
   } finally {
     await dependencies.dispose();
   }
@@ -392,7 +392,6 @@ const plugin: Plugin.Object = {
   provide: ['harnessRunExecution'],
   apply(ctx) {
     ctx.provide('harnessRunExecution', {
-      provider: ctx,
       validateInput(scope, input, previous) {
         const selected = selectInput(scope, input, previous, input.images.length);
         return typeof selected === 'string' ? selected : undefined;

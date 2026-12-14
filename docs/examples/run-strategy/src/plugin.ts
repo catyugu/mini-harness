@@ -8,7 +8,6 @@ export const provide = ['harnessRunExecution'];
 export function apply(ctx: Context) {
   const sessions: Sessions = ctx.harnessSessions;
   ctx.provide('harnessRunExecution', {
-    provider: ctx,
     async execute(scope, sessionId, input) {
       let text = '';
       const received = await input.advance({

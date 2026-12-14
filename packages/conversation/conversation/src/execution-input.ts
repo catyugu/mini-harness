@@ -140,18 +140,14 @@ export async function withExecutionInput(
     },
     bindToolExecution(tool) {
       assertActive();
+      const acknowledge = toolAcknowledgements(ctx, tool);
       return (fact, delivery) => {
         assertActive();
         return recordToolExecution(
           log,
           task.id,
           fact,
-          toolAcknowledgements(
-            ctx,
-            { sessionId: log.sessionId, runId: task.id, leafId: log.leafId },
-            fact,
-            tool,
-          ),
+          acknowledge({ sessionId: log.sessionId, runId: task.id, leafId: log.leafId }, fact),
           delivery,
         ).id;
       };

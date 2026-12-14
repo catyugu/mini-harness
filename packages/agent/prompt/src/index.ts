@@ -1,4 +1,4 @@
-import type { Context } from '@mini-harness/cordis';
+import type { Fiber } from '@mini-harness/cordis';
 
 export interface PromptContext {
   readonly signal: AbortSignal;
@@ -17,7 +17,7 @@ export interface PromptSection {
 export interface PromptPort {
   build(request: PromptContext): Promise<string>;
   /** Register in the caller's prompt service and scope until either caller or provider is disposed. */
-  register(section: PromptSection, provider?: Context): () => void;
+  register(section: PromptSection, fiber?: Fiber): () => void;
 }
 
 declare module '@mini-harness/cordis' {

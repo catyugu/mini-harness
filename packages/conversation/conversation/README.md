@@ -34,7 +34,7 @@ The optional preparation callback receives the original input and the selected d
 
 A strategy may supply a pure `validateInput(scope, input, previous)` admission check. Conversation invokes it before accepting user input, in the actual Session or Workspace scope and with the selected branch's model baseline. The default implementation shares Model Selection and original-image capability validation with delivery. Rejected input creates no durable acceptance; plugin input can still be accepted and fail at delivery. Repeated accepted Message IDs return their existing receipt before validation. Admission performs no input transforms or resource acquisition: `runs/prepare-input` runs only at the execution boundary. Strategies that do not use models can omit this check.
 
-The default strategy resolves Models, Model Selection, Agent and the Tool Executor in the Run scope. Providers can replace the `run-execution` entry or isolate `harnessRunExecution` in a resource scope. The strategy executes under its provider Fiber. It can commit assistant and tool cleanup output during cancellation; retained submission methods reject after the strategy settles. `bindToolExecution` binds the original settlement before invocation; the returned function commits it with pending or accepted delivery. `toolResult` accepts a journaled execution identity with transformed content. The original fact and its delivery remain separately queryable; transformed content is persisted as a delta.
+The default strategy resolves Models, Model Selection, Agent and the Tool Executor in the Run scope. Providers can replace the `run-execution` entry or isolate `harnessRunExecution` in a resource scope. The Run binds the selected strategy through Cordis injection; unloading that provision cancels and drains the dependent work. It can commit assistant and tool cleanup output during cancellation; retained submission methods reject after the strategy settles. `bindToolExecution` binds the original settlement before invocation; the returned function commits it with pending or accepted delivery. `toolResult` accepts a journaled execution identity with transformed content. The original fact and its delivery remain separately queryable; transformed content is persisted as a delta.
 
 ## Session snapshot and deltas
 
@@ -60,7 +60,7 @@ Run admission and settlement are execution records. On startup, the Inbox reduce
 
 A failed settlement write rejects the Run result and exposes the Sessions log diagnostic; subscribers can still observe the terminal Task state. `settlements` reads recovery metadata, and `result` reads a settled Run's original assistant answer.
 
-`runTask` admits independent provider work in the same exclusive conversation lane and scope. Its settlement releases the lane and wakes pending conversation work. Interrupt only cancels conversation Runs. Deleting a Session drains its owned tasks before storage removal.
+`runTask` admits independent caller-owned work in the same exclusive conversation lane and scope. Its settlement releases the lane and wakes pending conversation work. Interrupt only cancels conversation Runs. Deleting a Session drains its owned tasks before storage removal.
 
 `conversation/input-delivered`, declared by [Input](../input/README.md), reports both the Message ID and committed Entry ID, including revisions. It also reports the source and requested/effective models. `runs/ended` reports a durable settlement. These Cordis observers run in the conversation scope and do not own delivery decisions.
 

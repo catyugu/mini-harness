@@ -60,7 +60,7 @@ export function invokeTool(
   const signal = options.signal ? AbortSignal.any([binding.signal, options.signal]) : binding.signal;
   // Preserve a tool's observed result when cancellation races its return.
   let completed: ToolResult | undefined;
-  return binding.provider.fiber
+  return binding.fiber
     .run(async (signal) => {
       completed = await executePreparedTool(prepared, callId, { ...options, signal });
       return completed;

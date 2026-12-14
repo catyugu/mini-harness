@@ -5,7 +5,7 @@ import type { SessionCreation, SessionInitialization } from '@mini-harness/sessi
 import type { ModelOptions, ResolvedModelOptions } from '@mini-harness/llm';
 import type { PreparedInput } from './execution-api.ts';
 import { transcriptSelection } from './model-context.ts';
-import type { Context, Plugin } from '@mini-harness/cordis';
+import { FiberState, Service, type Context, type Plugin } from '@mini-harness/cordis';
 import { DomainError } from '@mini-harness/platform/errors';
 import type { SessionCommit, SessionHistoryPosition, Sessions } from '@mini-harness/sessions';
 import { tagScope, scopeTarget } from '@mini-harness/scopes';
@@ -95,10 +95,9 @@ class Conversation implements ConversationPort {
   }
 
   private startTask<T>(
-    provider: Context,
     id: string,
     work: (ctx: Context, task: TaskContext) => Promise<T>,
-    options?: Pick<TaskOptions, 'pool'>,
+    options?: Pick<TaskOptions, 'pool' | 'signal'>,
   ) {
     this.assertIdle(id);
     const lane = lanePrefix + id;
@@ -108,18 +107,16 @@ class Conversation implements ConversationPort {
         lane,
         ...options,
         onEvent: (event) => this.taskChanged(id, event),
-        provider: this.ctx,
-        signal: provider.fiber.signal,
       },
-      (task) =>
-        this.withTaskContext(id, task, (ctx) =>
-          provider.fiber === this.ctx.fiber ? work(ctx, task) : task.runIn(provider, () => work(ctx, task)),
-        ),
+      (task) => this.withTaskContext(id, task, (ctx) => work(ctx, task)),
     );
   }
 
-  runTask<T>(provider: Context, id: string, work: (ctx: Context, task: TaskContext) => Promise<T>) {
-    return this.startTask(provider, id, work);
+  runTask<T>(id: string, work: (ctx: Context, task: TaskContext) => Promise<T>) {
+    const fiber = Service.caller(this).fiber;
+    return this.startTask(id, (ctx, task) => task.runIn(fiber, () => work(ctx, task)), {
+      signal: Service.callerSignal(this),
+    });
   }
 
   private launch(id: string) {
@@ -136,22 +133,27 @@ class Conversation implements ConversationPort {
     const policy = this.ctx.harnessProfileScopes.context(`session:${id}`).bail('runs/policy', id);
     let run: ActiveRun;
     const task = this.startTask(
-      this.ctx,
       id,
       async (ctx, task) => {
-        const strategy = ctx.get('harnessRunExecution');
-        if (!strategy)
-          throw new DomainError('unavailable', 'No conversation execution strategy is available');
-        return task.runIn(strategy.provider, () =>
-          withExecutionInput(
-            ctx,
-            log,
-            task,
-            (event) => this.replay(id).publish(event),
-            (input) => strategy.execute(ctx, id, input),
-            () => this.inputRestriction(id),
-          ),
-        );
+        const dependency = ctx.inject(['harnessRunExecution'], () => {});
+        try {
+          const fiber = await dependency;
+          if (fiber.state !== FiberState.ACTIVE)
+            throw new DomainError('unavailable', 'No conversation execution strategy is available');
+          const strategy = fiber.ctx.harnessRunExecution;
+          return await task.runIn(fiber, () =>
+            withExecutionInput(
+              ctx,
+              log,
+              task,
+              (event) => this.replay(id).publish(event),
+              (input) => strategy.execute(ctx, id, input),
+              () => this.inputRestriction(id),
+            ),
+          );
+        } finally {
+          await dependency.dispose();
+        }
       },
       policy,
     );
@@ -826,7 +828,7 @@ class Conversation implements ConversationPort {
     });
     try {
       await fiber;
-      return await task.runIn(fiber.ctx, async () => {
+      return await task.runIn(fiber, async () => {
         for (const { context, callback } of fiber.ctx.events.listeners(
           'runs/setup',
           scopeTarget(fiber.ctx),
@@ -847,7 +849,7 @@ export default {
   apply(ctx) {
     const catalog = ctx.harnessSessions;
     const execution = new Conversation(ctx, catalog);
-    ctx.provide('harnessConversation', execution);
+    ctx.provide('harnessConversation', Service.track(execution));
     ctx.effect(() => () => execution.dispose());
     ctx.on('conversation/waiting-for-user-changed', (id) => execution.metadataChanged(id));
     ctx.on('harness/start', () => execution.recover());

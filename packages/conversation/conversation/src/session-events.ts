@@ -33,37 +33,36 @@ declare module '@mini-harness/cordis' {
   }
 }
 
-export function toolAcknowledgements(
-  ctx: Context,
-  source: ToolAcknowledgementSource,
-  fact: ToolExecutionFact,
-  tool: ResolvedTool | undefined,
-) {
-  const events: SessionEventIdentity[] = [];
-  if (!tool) return events;
-  if (tool.name !== fact.toolName) throw new Error('Tool settlement does not match its binding');
-  if (fact.state !== 'finished') return events;
-  Object.freeze(source);
-  for (const { context, callback } of ctx.events.listeners(
-    'conversation/tool-acknowledgements',
-    scopeTarget(ctx),
-  )) {
-    if (context.fiber !== tool.binding.provider.fiber) continue;
-    try {
-      const contribution = callback(source, structuredClone(fact));
-      if (!contribution) continue;
-      if (
-        contribution.some(
-          (event) => !event || typeof event.namespace !== 'string' || typeof event.key !== 'string',
+export function toolAcknowledgements(ctx: Context, tool: ResolvedTool | undefined) {
+  if (!tool) return (_source: ToolAcknowledgementSource, _fact: ToolExecutionFact): SessionEventIdentity[] => [];
+  const { fiber } = tool.binding;
+  const activation = fiber.signal;
+  return (source: ToolAcknowledgementSource, fact: ToolExecutionFact) => {
+    const events: SessionEventIdentity[] = [];
+    if (tool.name !== fact.toolName) throw new Error('Tool settlement does not match its binding');
+    if (fact.state !== 'finished') return events;
+    Object.freeze(source);
+    for (const { context, callback } of ctx.events.listeners(
+      'conversation/tool-acknowledgements',
+      scopeTarget(ctx),
+    )) {
+      if (context.fiber !== fiber || context.fiber.signal !== activation) continue;
+      try {
+        const contribution = callback(source, structuredClone(fact));
+        if (!contribution) continue;
+        if (
+          contribution.some(
+            (event) => !event || typeof event.namespace !== 'string' || typeof event.key !== 'string',
+          )
         )
-      )
-        throw new Error('Invalid session event acknowledgement');
-      events.push(...contribution);
-    } catch (error) {
-      context.logger.warn('Tool acknowledgement failed: %s', String(error));
+          throw new Error('Invalid session event acknowledgement');
+        events.push(...contribution);
+      } catch (error) {
+        context.logger.warn('Tool acknowledgement failed: %s', String(error));
+      }
     }
-  }
-  return events;
+    return events;
+  };
 }
 
 const namespace = 'runs/event';
