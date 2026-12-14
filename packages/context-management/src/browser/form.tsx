@@ -56,10 +56,7 @@ export function ContextFields({
       .filter((model) => model.configured)
       .map((model) => ({
         value: JSON.stringify({ provider: model.provider, id: model.id }),
-        label:
-          (model.providerName ?? model.provider) +
-          ' / ' +
-          model.name,
+        label: (model.providerName ?? model.provider) + ' / ' + model.name,
       })),
   ];
   const selected = fields.summaryModel.text;

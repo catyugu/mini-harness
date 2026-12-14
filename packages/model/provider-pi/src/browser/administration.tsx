@@ -69,7 +69,15 @@ async function setup(ctx: Context) {
       },
       function ModelsSettings({ signal, useProviders, actions, t, formatError }) {
         const snapshot = useProviders((value) => value);
-        return <ProviderManager actions={actions} snapshot={snapshot} signal={signal} t={t} formatError={formatError} />;
+        return (
+          <ProviderManager
+            actions={actions}
+            snapshot={snapshot}
+            signal={signal}
+            t={t}
+            formatError={formatError}
+          />
+        );
       },
     ),
   );
@@ -77,6 +85,14 @@ async function setup(ctx: Context) {
 }
 
 export default {
-  inject: { 'remote.provider-pi': providerRemote, miniProjections: null, miniModels: null, miniSettings: null, miniSlots: null, miniDialogs: null, locale: null },
+  inject: {
+    'remote.provider-pi': providerRemote,
+    miniProjections: null,
+    miniModels: null,
+    miniSettings: null,
+    miniSlots: null,
+    miniDialogs: null,
+    locale: null,
+  },
   apply: setup,
 };

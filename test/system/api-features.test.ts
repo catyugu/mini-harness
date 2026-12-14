@@ -88,7 +88,10 @@ test('GUI APIs configure providers, persist keys privately, discover Skills and 
   assert.equal(created.status, 200, JSON.stringify(created.body));
   const providers = await request('/providers');
   assert.doesNotMatch(JSON.stringify(providers.body), /gui-private-key/);
-  assert.deepEqual(providers.body.providers.find(({ id }: { id: string }) => id === connection.id).models, []);
+  assert.deepEqual(
+    providers.body.providers.find(({ id }: { id: string }) => id === connection.id).models,
+    [],
+  );
   const existingProvider = providers.body.providers.find(({ id }: { id: string }) => id === connection.id);
   const save = await request('/providers', 'PUT', {
     ...connection,
@@ -199,7 +202,9 @@ test('GUI APIs configure providers, persist keys privately, discover Skills and 
     model,
   );
   assert.equal(
-    (await request('/providers')).body.providers.some((provider: { id: string }) => provider.id === 'gui-test'),
+    (await request('/providers')).body.providers.some(
+      (provider: { id: string }) => provider.id === 'gui-test',
+    ),
     false,
   );
   assert.equal(

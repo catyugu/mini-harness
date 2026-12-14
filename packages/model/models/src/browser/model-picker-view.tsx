@@ -45,7 +45,10 @@ export function ModelPicker({
   const body = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const listId = useId();
-  const names = useMemo(() => new Map(models.map(({ provider, providerName }) => [provider, providerName ?? provider])), [models]);
+  const names = useMemo(
+    () => new Map(models.map(({ provider, providerName }) => [provider, providerName ?? provider])),
+    [models],
+  );
   const provider = (id: string) => names.get(id) ?? id;
   const configured = useMemo(
     () =>
