@@ -9,6 +9,7 @@
     "./locale/zh.json": "./locale/zh.json"
   },
   "dependencies": {
+    "@mini-harness/platform": "workspace:*",
     "@mini-harness/input": "workspace:*",
     "@mini-harness/llm": "workspace:*",
     "@mini-harness/scopes": "workspace:*",

@@ -4,7 +4,7 @@ import { Button } from '@mini-harness/ui-primitives';
 import { en, zh } from './locale.ts';
 import type { Context } from '@mini-harness/cordis';
 import { createNotifier } from '@mini-harness/ui-runtime';
-import { MAIN_CONVERSATION_KEY } from '../index.ts';
+import { DEFAULT_PAGE_KEY } from '../index.ts';
 import { createLayout } from './layout.ts';
 import { registerConfirmations } from './confirmation.tsx';
 import { createRightTabs } from './right-tabs.ts';
@@ -38,7 +38,6 @@ function setup(ctx: Context) {
     publish(id);
   }
   const pages = {
-    mainKey: MAIN_CONVERSATION_KEY,
     getSnapshot: () => active,
     subscribe,
     open: selectPage,
@@ -231,7 +230,7 @@ function setup(ctx: Context) {
                 />
               </header>
               <div id="mainSlot" className={css.mainSlot!} data-page={active === undefined ? undefined : ''}>
-                {renderSlot('main', {}, { entryKey: active ?? MAIN_CONVERSATION_KEY })}
+                {renderSlot('main', {}, { entryKey: active ?? DEFAULT_PAGE_KEY })}
               </div>
             </main>
             <aside

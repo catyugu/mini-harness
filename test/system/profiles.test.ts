@@ -38,6 +38,9 @@ test('Web runs with management disabled and persists edits to the sole user laye
       profile.update([{ id: 'core:transport', disabled: true }]),
       /Required plugin core:web-server is inactive/,
     );
+    const beforeInvalid = readFileSync(file, 'utf8');
+    await assert.rejects(profile.update([{ id: 'layout', required: true }]), /Web entry requires a module and data configuration/);
+    assert.equal(readFileSync(file, 'utf8'), beforeInvalid);
     const web = app.ctx.harnessWeb;
     const base = 'http://127.0.0.1:' + (await web.listen(0));
     const readBootstrap = async (): Promise<

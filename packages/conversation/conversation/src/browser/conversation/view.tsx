@@ -1,5 +1,6 @@
 import css from '../style.module.css';
 import type { Context } from '@mini-harness/cordis';
+import { DEFAULT_PAGE_KEY } from '@mini-harness/ui-layout';
 import { Composer, type registerComposer } from './composer-view.tsx';
 import { hasContent } from './timeline.ts';
 import { SessionStatus } from './session-status.tsx';
@@ -47,7 +48,7 @@ export function mountConversationLayout(ctx: Context, composerFace: ReturnType<t
     ctx.miniSlots.register(
       {
         name: 'main',
-        key: ctx.miniPages.mainKey,
+        key: DEFAULT_PAGE_KEY,
         children: {
           'workspace.welcome': { kind: 'single', scope: 'root' },
           'conversation.history': { kind: 'single', scope: 'session' },
