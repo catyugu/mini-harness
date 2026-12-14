@@ -50,7 +50,7 @@ type ToolActivity =
 
 export type ToolPresentationActivity =
   | { type: 'live'; activity: ToolActivity; records: RecordPublisher }
-  | { type: 'history'; fact: ToolExecutionFact; arguments: unknown };
+  | { type: 'history'; fact: ToolExecutionFact; message: NativeToolMessage; arguments: unknown };
 
 type ToolPresentationSource = Readonly<{ sessionId: string; runId: string }>;
 

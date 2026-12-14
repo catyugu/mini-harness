@@ -44,7 +44,8 @@ export default {
     });
     ctx.on('conversation/tool-display', function ({ sessionId, runId }, event: ToolPresentationActivity) {
       if (event.type === 'history') {
-        const { toolName, toolCallId, state, content, details, elapsedMs } = event.fact;
+        const { toolName, toolCallId, content } = event.message;
+        const { state, details, elapsedMs } = event.fact;
         return record(runId, toolCallId, {
           name: toolName,
           state,
