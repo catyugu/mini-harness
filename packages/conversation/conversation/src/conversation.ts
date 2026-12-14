@@ -671,7 +671,7 @@ class Conversation implements ConversationPort {
       throw new DomainError('not_found', 'Tool call not found in active conversation history');
     return this.registry.inspectLog(id, (log) => {
       const call = toolCall(log, runId, callId);
-      if (call) return call.parentId;
+      if (call) return call.entry.parentId;
       throw new DomainError('not_found', 'Tool call not found in active conversation history');
     });
   }

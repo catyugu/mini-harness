@@ -143,29 +143,27 @@ export async function withExecutionInput(
     bindToolExecution({ id, name }, tool) {
       assertActive();
       const issued = toolCall(log, task.id, id);
-      if (!issued || issued.name !== name || (tool && tool.name !== name))
+      if (!issued || issued.call.name !== name || (tool && tool.name !== name))
         throw new Error('Tool binding does not match an assistant call: ' + id);
-      const key = JSON.stringify([issued.entryId, id]);
+      const key = JSON.stringify([issued.entry.id, id]);
       if (bindings.has(key)) throw new Error('Tool call is already bound: ' + id);
       bindings.add(key);
-      let submitted = false;
       const acknowledge = toolAcknowledgements(ctx, tool);
       return async (fact, signal, transform) => {
         assertActive();
         if (
-          submitted ||
-          toolCall(log, task.id, id)?.entryId !== issued.entryId ||
+          toolCall(log, task.id, id)?.entry.id !== issued.entry.id ||
           fact.toolCallId !== id ||
           fact.toolName !== name ||
           (!tool && fact.state === 'finished')
         )
           throw new Error('Tool settlement does not match an unsettled bound call: ' + id);
-        submitted = true;
         const pending = transform && fact.state === 'finished';
         const { id: executionId } = recordToolExecution(
           log,
           task.id,
           fact,
+          issued.entry.id,
           acknowledge({ sessionId: log.sessionId, runId: task.id, leafId: log.leafId }, fact),
           pending ? 'pending' : 'accepted',
         );

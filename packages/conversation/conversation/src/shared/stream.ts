@@ -133,20 +133,14 @@ export function applyActivity({ partial, records }: SessionActivity, event: Stre
   }
 }
 
-/** Later presentations of the same owned record replace its earlier projection. */
-export function latestRecords<T extends RunHistoryEntry | InputMessage>(timeline: T[]): T[] {
-  const seen = new Set<string>();
-  return timeline
-    .slice()
-    .reverse()
-    .filter((entry) => {
-      if (entry.type !== 'record') return true;
-      const key = JSON.stringify([entry.plugin, entry.instanceId, entry.id]);
-      if (seen.has(key)) return false;
-      seen.add(key);
-      return true;
-    })
-    .reverse();
+/** Apply history entries in commit order; a new presentation replaces the same owned record. */
+export function mergeTimeline<T extends RunHistoryEntry | InputMessage>(timeline: Map<string, T>, entries: readonly T[]) {
+  for (const entry of entries) {
+    const key = entry.type === 'record' ? JSON.stringify([entry.instanceId, entry.id]) : entry.type + ':' + entry.id;
+    timeline.delete(key);
+    timeline.set(key, entry);
+  }
+  return timeline;
 }
 
 /** Keep durable history and incremental mirrors on the same termination contract. */
@@ -219,7 +213,7 @@ export function applySessionEvent(state: SessionSnapshot, event: SessionEvent): 
         ...version,
         ...applyActivity(state, event),
         leafId: event.leafId,
-        timeline: latestRecords([...committed, ...event.entries, ...inputs]),
+        timeline: [...mergeTimeline(new Map<string, RunHistoryEntry | InputMessage>(), [...committed, ...event.entries, ...inputs]).values()],
         ...(event.selection ? { selection: event.selection } : {}),
       };
     }

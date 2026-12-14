@@ -2,7 +2,7 @@ import { freezeJson } from '@mini-harness/platform/json';
 import { transcriptSelection } from './model-context.ts';
 import { deliveredToolResult, toolExecution } from './tool-journal.ts';
 import { displayMessage } from './message-view.ts';
-import { runTermination, latestRecords } from './shared/stream.ts';
+import { runTermination, mergeTimeline } from './shared/stream.ts';
 import type { HistoryEntry } from './shared/message.ts';
 import { toolCall, transcriptMessage } from './transcript.ts';
 import { eventDelivery } from './session-events.ts';
@@ -50,20 +50,20 @@ export function createTimelineProjection(projectTool?: ProjectTool) {
       const { state, ancestry } = read(log, leafId);
       const selection = transcriptSelection(log, leafId);
       const settlements = runs?.settlements({ leafId, contains: (id) => ancestry.has(id) }) ?? [];
-      const timeline: RunHistoryEntry[] = [];
+      const timeline = new Map<string, RunHistoryEntry>();
       let index = 0;
       function advance(before: number) {
         for (let settlement; (settlement = settlements[index]) && settlement.seq < before; index++) {
           const termination = runTermination(settlement.data);
-          if (termination) timeline.push(termination);
+          if (termination) mergeTimeline(timeline, [termination]);
         }
       }
       for (const row of state.rows) {
         advance(row.seq);
-        timeline.push(...row.entries);
+        mergeTimeline(timeline, row.entries);
       }
       advance(Infinity);
-      return { timeline: latestRecords(timeline), leafId, ...(selection ? { selection } : {}) };
+      return { timeline: [...timeline.values()], leafId, ...(selection ? { selection } : {}) };
     },
   };
 }
@@ -88,7 +88,7 @@ function projectEntry(log: SessionLogReader, entry: SessionEntry, projectTool: P
         type: 'history',
         fact,
         ...(delivered ? { message: delivered.message } : {}),
-        arguments: toolCall(log, runId, fact.toolCallId, entry.id)?.arguments,
+        arguments: toolCall(log, runId, fact.toolCallId, entry.id)?.call.arguments,
       },
     );
     if (record) entries.push({ ...record, runId });

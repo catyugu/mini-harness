@@ -3,6 +3,7 @@ import {
   type NativeAssistantMessage,
   type NativeMessage,
   type NativeUserMessage,
+  type ToolCallPart,
 } from '@mini-harness/llm';
 import { isThinkingLevel, type ResolvedModelOptions } from '@mini-harness/llm';
 import { MessageOriginSchema, type MessageOrigin, type PreparedMessage } from '@mini-harness/input';
@@ -134,30 +135,13 @@ export function messageRecord(input: MessageRecord): PluginRecord<MessageRecord>
 const callKey = (runId: string, callId: string) => JSON.stringify([runId, callId]);
 const calls = defineProjection({
   source: 'branch',
-  initial: () =>
-    new Map<
-      string,
-      Readonly<{
-        entryId: string;
-        parentId: string | null;
-        name: string;
-        arguments: Readonly<Record<string, unknown>>;
-      }>
-    >(),
+  initial: () => new Map<string, Readonly<{ entry: SessionEntry; call: StoredData<ToolCallPart> }>>(),
   apply(state, entry) {
     const record = transcriptMessage(entry);
     if (record?.message.role !== 'assistant') return;
     for (const part of record.message.content) {
       if (part.type === 'toolCall')
-        state.set(
-          callKey(record.runId, part.id),
-          Object.freeze({
-            entryId: entry.id,
-            parentId: entry.parentId,
-            name: part.name,
-            arguments: part.arguments,
-          }),
-        );
+        state.set(callKey(record.runId, part.id), Object.freeze({ entry, call: part }));
     }
   },
   view: (state) => state,

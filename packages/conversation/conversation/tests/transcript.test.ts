@@ -166,7 +166,7 @@ test('context replacement resets request validation to the effective messages', 
   };
   log.append(messageRecord({ message: call, runId: 'tool-run' }));
   const { role: _role, ...fact } = result;
-  recordToolExecution(log, 'tool-run', fact, [], 'accepted');
+  recordToolExecution(log, 'tool-run', fact, log.leafId!, [], 'accepted');
   const summary = user('summary');
   replaceContext(
     log,
@@ -176,7 +176,7 @@ test('context replacement resets request validation to the effective messages', 
     log.leafId,
   );
   log.append(messageRecord({ message: call, runId: 'tool-run' }));
-  recordToolExecution(log, 'tool-run', fact, [], 'accepted');
+  recordToolExecution(log, 'tool-run', fact, log.leafId!, [], 'accepted');
   await app.close();
   const restored = await createMiniHarnessServer(paths);
   try {
@@ -199,7 +199,7 @@ test('tool execution stays auditable while accepted content is stored as a compa
     content: [{ type: 'text', text: content }],
     state: 'finished',
     timestamp: 1,
-  });
+  }, 'isolated-fact');
   assert.throws(() => acceptToolResult(log, 'other-run', raw.id, []), /does not belong to this run/);
   const accepted = acceptToolResult(log, 'tool-run', raw.id, [{ type: 'text', text: content + ' redacted' }]);
   assert.equal(deliveredMessage(log, accepted)?.runId, 'tool-run');
@@ -280,7 +280,7 @@ test('fork inherits complete context, accepted tool results and original uploads
     content: [{ type: 'text', text: 'unfiltered output' }],
     state: 'finished',
     timestamp: 2,
-  });
+  }, log.leafId!);
   const visible = acceptToolResult(log, original.id, raw.id, [{ type: 'text', text: 'accepted output' }]);
   replaceContext(
     log,

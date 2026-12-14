@@ -1,4 +1,4 @@
-import { branchEntry, defineProjection } from '@mini-harness/sessions/projection';
+import { branchEntry } from '@mini-harness/sessions/projection';
 import { freezeJson } from '@mini-harness/platform/json';
 import { validateNativeMessage, type NativeToolMessage } from '@mini-harness/llm';
 import { validateToolExecutionFact, type ToolExecutionFact } from '@mini-harness/tools';
@@ -48,26 +48,19 @@ function toolRecord(entry: SessionEntry | undefined) {
   return { ...data, id };
 }
 
-const acceptedExecutions = defineProjection({
-  source: 'branch',
-  initial: () => new Set<string>(),
-  apply(state, entry) {
-    const record = toolRecord(entry);
-    if (record?.type === 'accepted') state.add(record.executionId);
-  },
-  view: (state) => state,
-});
-
 export function recordToolExecution(
   log: SessionLogPort,
   runId: string,
   fact: ToolExecutionFact,
+  callEntryId: string,
   acknowledgements: readonly SessionEventIdentity[] = [],
   delivery: 'pending' | 'accepted' = 'pending',
 ) {
   validateToolExecutionFact(fact);
   if (!runId || (delivery === 'pending' && fact.state !== 'finished'))
     throw new Error('Invalid tool execution');
+  const key = JSON.stringify([callEntryId, fact.toolCallId]);
+  if (log.latest(namespace, key)) throw new Error('Tool call has already settled: ' + fact.toolCallId);
   const data: ToolRecord = {
     type: 'execution',
     runId,
@@ -75,7 +68,7 @@ export function recordToolExecution(
     delivery,
     ...(acknowledgements.length ? { acknowledgements } : {}),
   };
-  return log.append({ type: 'plugin-record', namespace, data });
+  return log.append({ type: 'plugin-record', namespace, key, data });
 }
 
 function execution(log: Pick<SessionLogReader, 'entry'>, id: string) {
@@ -95,7 +88,7 @@ export function acceptToolResult(
   if (owner !== runId) throw new Error('Tool result does not belong to this run');
   if (!branchEntry(log, executionId))
     throw new Error('Tool acceptance does not belong to the execution branch');
-  if (delivery === 'accepted' || acceptedExecutions(log).has(executionId))
+  if (delivery === 'accepted' || log.latest(namespace, executionId))
     throw new Error('Tool execution has already been delivered');
   validateNativeMessage({ ...modelToolMessage(fact), content, state: state ?? fact.state });
   const delta = contentDelta(JSON.stringify(fact.content), JSON.stringify(content));
@@ -105,7 +98,7 @@ export function acceptToolResult(
     ...(state ? { state } : {}),
     ...(delta ? { delta } : {}),
   };
-  return log.append({ type: 'plugin-record', namespace, data });
+  return log.append({ type: 'plugin-record', namespace, key: executionId, data });
 }
 
 function modelToolMessage({
