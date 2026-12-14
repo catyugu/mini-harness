@@ -122,13 +122,27 @@ export function originalToolExecution(log: Pick<SessionLogReader, 'entry'>, entr
 export function deliveredToolResult(log: Pick<SessionLogReader, 'entry'>, entry: SessionEntry | undefined) {
   const record = toolRecord(entry);
   if (!record || (record.type === 'execution' && record.delivery !== 'accepted')) return;
-  const { fact, runId, id: executionId } = record.type === 'execution' ? record : execution(log, record.executionId);
+  const {
+    fact,
+    runId,
+    id: executionId,
+  } = record.type === 'execution' ? record : execution(log, record.executionId);
   const { toolCallId, toolName, timestamp } = fact;
-  const content = record.type === 'accepted' && record.delta
-    ? JSON.parse(applyContentDelta(JSON.stringify(fact.content), record.delta)) as NativeToolMessage['content']
-    : fact.content;
-  const state = record.type === 'accepted' ? record.state ?? fact.state : fact.state;
+  const content =
+    record.type === 'accepted' && record.delta
+      ? (JSON.parse(
+          applyContentDelta(JSON.stringify(fact.content), record.delta),
+        ) as NativeToolMessage['content'])
+      : fact.content;
+  const state = record.type === 'accepted' ? (record.state ?? fact.state) : fact.state;
   freezeJson(content);
-  const message: NativeToolMessage = Object.freeze({ role: 'toolResult', toolCallId, toolName, timestamp, content, state });
+  const message: NativeToolMessage = Object.freeze({
+    role: 'toolResult',
+    toolCallId,
+    toolName,
+    timestamp,
+    content,
+    state,
+  });
   return { executionId, runId, fact, message };
 }
