@@ -10,13 +10,7 @@ import { Icon } from './icon-view.tsx';
 import css from './menu.module.css';
 
 export function MenuSurface({ className, ...props }: ComponentProps<'div'>) {
-  return (
-    <div
-      {...props}
-      className={[css.surface, className].filter(Boolean).join(' ')}
-      data-menu-surface
-    />
-  );
+  return <div {...props} className={[css.surface, className].filter(Boolean).join(' ')} data-menu-surface />;
 }
 
 export interface MenuItem {
