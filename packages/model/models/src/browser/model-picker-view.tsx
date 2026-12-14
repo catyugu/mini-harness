@@ -52,7 +52,6 @@ export function ModelPicker({
   const [query, setQuery] = useState('');
   const [cursor, setCursor] = useState<string>();
   const [notice, setNotice] = useState('');
-  const trigger = useRef<HTMLButtonElement>(null);
   const body = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const listId = useId();
@@ -102,10 +101,7 @@ export function ModelPicker({
     );
   const name = selected?.name ?? choice?.id ?? (choice ? provider(choice.provider) : t('automatic'));
   const caption = selected ? label(selected, 'trigger') : name;
-  function dismiss() {
-    setOpen(false);
-    trigger.current?.focus();
-  }
+  const dismiss = () => setOpen(false);
   function show(next: Pane = 'root') {
     if (locked || signal.aborted) return;
     setPane(next);
@@ -155,7 +151,6 @@ export function ModelPicker({
         listClassName={css['model-picker']!}
         anchor={
           <Button
-            ref={trigger}
             variant="toolbar"
             className={css['model-select']}
             aria-label={choice ? t('modelLabel', { name }) : t('chooseModel')}

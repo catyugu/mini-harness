@@ -10,6 +10,9 @@ import {
 import { Icon } from './icon-view.tsx';
 import css from './menu.module.css';
 
+const itemSelector =
+  ':is([role=menuitem], [role=menuitemradio], [role=menuitemcheckbox], [role=option], [role=switch])';
+
 export function MenuSurface({ className, ...props }: ComponentProps<'div'>) {
   return <div {...props} className={[css.surface, className].filter(Boolean).join(' ')} data-menu-surface />;
 }
@@ -83,12 +86,8 @@ export function Menu({
         });
       if (autoFocus)
         (
-          surface.querySelector<HTMLElement>(
-            '[data-menu-item][aria-checked="true"], [aria-selected="true"]',
-          ) ??
-          surface.querySelector<HTMLElement>(
-            '[role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"], [role="switch"]',
-          )
+          surface.querySelector<HTMLElement>(itemSelector + ':is([aria-checked=true], [aria-selected=true])') ??
+          surface.querySelector<HTMLElement>(itemSelector)
         )?.focus();
       return () => {
         observer.disconnect();
@@ -127,11 +126,7 @@ export function Menu({
               return;
             }
             if (event.target instanceof HTMLInputElement && event.key !== 'Tab') return;
-            const buttons = Array.from(
-              event.currentTarget.querySelectorAll<HTMLButtonElement>(
-                '[role="menuitem"]:enabled, [role="menuitemradio"]:enabled, [role="menuitemcheckbox"]:enabled, [role="option"]:enabled, [role="switch"]:enabled',
-              ),
-            );
+            const buttons = [...event.currentTarget.querySelectorAll<HTMLButtonElement>(itemSelector + ':enabled')];
             if (!buttons.length) return;
             const current = buttons.findIndex((item) => item === document.activeElement);
             if (event.key === 'Tab' && current >= 0) {

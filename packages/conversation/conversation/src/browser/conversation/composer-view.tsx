@@ -1,5 +1,5 @@
 import css from '../style.module.css';
-import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
+import { useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from 'react';
 import {
   FileTypeIcon,
   Icon,
@@ -70,21 +70,17 @@ function SuggestionList({
       </MenuItemButton>
     );
   }
-  const sections: ReactNode[] = [];
-  for (let start = 0; start < entries.length; ) {
-    const { section, group } = entries[start]!;
-    let end = start + 1;
-    while (entries[end]?.section === section) end++;
-    const items = entries.slice(start, end).map((entry, index) => item(entry, start + index));
-    if (group)
-      sections.push(
-        <MenuGroup key={start} label={text(group)}>
-          {items}
-        </MenuGroup>,
-      );
-    else sections.push(...items);
-    start = end;
-  }
+  const sections = entries.flatMap((entry, index) => {
+    if (!entry.group) return item(entry, index);
+    if (entries[index - 1]?.section === entry.section) return [];
+    let end = index + 1;
+    while (entries[end]?.section === entry.section) end++;
+    return (
+      <MenuGroup key={index} label={text(entry.group)}>
+        {entries.slice(index, end).map((row, offset) => item(row, index + offset))}
+      </MenuGroup>
+    );
+  });
   return (
     <MenuSurface
       id="suggestions"
