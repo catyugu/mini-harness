@@ -22,7 +22,11 @@ function setup(ctx: Context) {
   ctx.on('harness/start', () => work.recover());
   ctx.on('conversation/tool-acknowledgements', (sessionId, fact) => {
     const workId = fact.details?.workId;
-    if (fact.toolName === 'background_control' && typeof workId === 'string' && work.settled(sessionId, workId))
+    if (
+      fact.toolName === 'background_control' &&
+      typeof workId === 'string' &&
+      work.settled(sessionId, workId)
+    )
       return [{ namespace: 'background', key: workId + ':settled' }];
   });
   ctx.harnessTools.register({

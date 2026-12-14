@@ -4,7 +4,13 @@ import { DomainError } from '@mini-harness/platform/errors';
 import type { ProfileScopes } from '@mini-harness/scopes';
 
 export default {
-  inject: ['harnessRoutes', 'harnessChanges', 'harnessConversationPermissions', 'harnessSessions', 'harnessProfileScopes'],
+  inject: [
+    'harnessRoutes',
+    'harnessChanges',
+    'harnessConversationPermissions',
+    'harnessSessions',
+    'harnessProfileScopes',
+  ],
   apply: setupRoutes,
 } satisfies Plugin.Object;
 

@@ -154,7 +154,9 @@ function UserText({ text, open }: { text: string; open(path: string): void }) {
             open(path);
           }}
         >
-          <span className={css['reference-icon']!}><FileTypeIcon path={path} /></span>
+          <span className={css['reference-icon']!}>
+            <FileTypeIcon path={path} />
+          </span>
           {path}
         </button>
       </Fragment>
@@ -466,7 +468,9 @@ export function registerHistory(ctx: Context) {
           const body = notification ? (
             <article className={css['async-message-body']!}>{content}</article>
           ) : (
-            <div className={css['user-bubble']!} data-message-role="user">{content}</div>
+            <div className={css['user-bubble']!} data-message-role="user">
+              {content}
+            </div>
           );
           if (notification) {
             const sender = message.origin.senderSessionId;
