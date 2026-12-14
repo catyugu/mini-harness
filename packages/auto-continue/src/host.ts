@@ -1,0 +1,313 @@
+import { networkInterfaces } from 'node:os';
+import type { Context, Plugin } from '@mini-harness/cordis';
+import {
+  transcriptMessage,
+  originalToolExecution,
+  deliveredToolResult,
+  type RunInfo,
+} from '@mini-harness/conversation';
+import { defineConfig } from '@mini-harness/platform/config';
+import { contributeFrontend } from '@mini-harness/platform/modules';
+import { ConfigSchema, continuation, type Mode } from './index.ts';
+import { marked, Guard } from './guard.ts';
+
+const namespace = 'auto-continue';
+const initial = { mode: 'default' as Mode, paused: false, retries: 0, iterations: 0 };
+type State = typeof initial & { guard?: string; source?: string };
+function offline() {
+  // Interface enumeration can be unavailable, and local proxies need no external interface.
+  if (process.env.HTTPS_PROXY || process.env.HTTP_PROXY || process.env.ALL_PROXY) return false;
+  try {
+    return !Object.values(networkInterfaces()).some((group) => group?.some((address) => !address.internal));
+  } catch {
+    return false;
+  }
+}
+function setup(ctx: Context) {
+  const { harnessConversation: runs, harnessSessions: sessions } = ctx;
+  const config = () => ctx.fiber.effectiveConfig as import('typebox').Static<typeof ConfigSchema>;
+  const signal = ctx.fiber.signal;
+  const plans = new Map<string, ReturnType<typeof setTimeout>>();
+  const queued = new Map<string, string>();
+  const guards = new Map<string, Guard>();
+  const read = (id: string): State =>
+    sessions.pluginRecords<State>(id, namespace, { key: 'policy' })[0]?.data ?? initial;
+  const enabled = (id: string) => {
+    const state = read(id);
+    if (state.paused || !sessions.get(id)) return 'off';
+    if (
+      sessions.get(id)?.ownerId &&
+      (!config().resumeSubagents ||
+        sessions
+          .ancestors(id)
+          .some((parent) => read(parent.id).paused || runs.info(parent.id)?.cancellationReason === 'stop'))
+    )
+      return 'off';
+    return state.mode === 'default' ? config().defaultMode : state.mode;
+  };
+  const changed = (id: string) => ctx.get('harnessChanges')?.invalidate(namespace, id);
+  function save(id: string, data: State) {
+    sessions.log(id).append({ type: 'plugin-record', namespace, key: 'policy', category: 'execution', data });
+    changed(id);
+  }
+  function cancel(id: string) {
+    const timeout = plans.get(id);
+    if (timeout) {
+      clearTimeout(timeout);
+      plans.delete(id);
+      changed(id);
+    }
+    const message = queued.get(id);
+    if (message) {
+      queued.delete(id);
+      if (sessions.get(id) && !signal.aborted) runs.cancelQueue(id, message);
+    }
+  }
+  ctx.effect(() => {
+    const remove = sessions.registerResources({
+      drain(ids) {
+        for (const id of ids) cancel(id);
+      },
+    });
+    return () => {
+      remove();
+      for (const timer of plans.values()) clearTimeout(timer);
+      plans.clear();
+      for (const [id, message] of queued) if (sessions.get(id)) runs.cancelQueue(id, message);
+      queued.clear();
+      guards.clear();
+    };
+  });
+  ctx.inject(['harnessRoutes', 'harnessChanges'], (web) => {
+    contributeFrontend(web, 'browser', '@catyugu/mini-harness/auto-continue/frontend/browser');
+    web.harnessChanges.register(namespace);
+    const status = (id: string) => {
+      sessions.assertAvailable(id);
+      const { mode, paused } = read(id);
+      return { mode, paused, pending: plans.has(id) };
+    };
+    web.harnessRoutes.expose(continuation, {
+      read: ({ id }) => status(id),
+      change({ id, action }) {
+        const { mode } = status(id);
+        cancel(id);
+        save(
+          id,
+          action === 'pause' || action === 'resume'
+            ? { ...read(id), mode, paused: action === 'pause' }
+            : { ...initial, mode: action },
+        );
+        return status(id);
+      },
+    });
+  });
+
+  function guard(id: string) {
+    const task = runs.currentRun(id);
+    if (!task || task.signal.aborted || enabled(id) === 'off' || runs.summary(id).waitingForUser) return;
+    if (task.cancel(new Error('Repeated output without progress'))) save(id, { ...read(id), guard: task.id });
+  }
+  ctx.on('runs/setup', (_, id) => {
+    const task = runs.currentRun(id);
+    if (!task || enabled(id) === 'off') return;
+    const detector = new Guard();
+    guards.set(id, detector);
+    const detach = runs.watch(id, 0, undefined, (event) => {
+      if (event.type === 'assistant-start') detector.start();
+      if (event.type === 'delta' && detector.delta(event.text) && runs.currentRun(id) === task) guard(id);
+    });
+    const close = () => {
+      signal.removeEventListener('abort', close);
+      detach();
+      if (guards.get(id) === detector) guards.delete(id);
+    };
+    void task.result.then(close, close);
+    signal.addEventListener('abort', close, { once: true });
+  });
+  ctx.on('session/changed', ({ id, commit }) => {
+    if (!commit) return;
+    if (plans.has(id)) cancel(id);
+    if (guards.get(id)?.observe(commit.entry)) guard(id);
+  });
+  ctx.on('conversation/input-restriction-changed', (id) => {
+    if (runs.inputRestriction(id)) cancel(id);
+  });
+  ctx.on('conversation/waiting-for-user-changed', (id) => {
+    if (runs.summary(id).waitingForUser) cancel(id);
+  });
+  ctx.on('conversation/input-delivered', ({ sessionId: id, source, messageId }) => {
+    if (messageId === queued.get(id)) queued.delete(id);
+    if (source === 'user') {
+      const state = read(id);
+      if (state.retries || state.iterations || state.guard)
+        save(id, { ...initial, mode: state.mode, paused: state.paused });
+    }
+  });
+  function plan(run: RunInfo) {
+    const { sessionId: id } = run;
+    const mode = enabled(id);
+    const settings = config();
+    if (mode === 'off' || !run.inputEntryId || signal.aborted || runs.info(id)?.id !== run.id) return;
+    const state = read(id);
+    if (state.source === run.id || plans.has(id)) return;
+    const position = sessions.historyPosition(id)!;
+    const entry = run.assistantEntryId ? sessions.entry(id, run.assistantEntryId) : undefined;
+    const assistant = transcriptMessage(entry)?.message;
+    const output = assistant?.role === 'assistant' ? assistant : undefined;
+    const answer = runs.result(id, run.id)?.answer;
+    let reason: string;
+    let loop = false;
+    if (run.state === 'interrupted') {
+      const activity = position.leafId && sessions.entry(id, position.leafId);
+      if (
+        !settings.resumeOnStartup ||
+        !activity ||
+        Date.now() - Date.parse(activity.timestamp) > settings.resumeWindowMs
+      )
+        return;
+      if (output?.stopReason === 'error' && output.errorKind !== 'transient') return;
+      reason = 'The host was interrupted.';
+    } else if (run.state === 'cancelled' && !run.cancellationReason && state.guard === run.id) {
+      reason = 'Repetition detected. Change approach and verify progress before continuing.';
+    } else if (run.state === 'failed' && output?.stopReason === 'error' && output.errorKind === 'transient') {
+      reason = 'The model request failed after request-level retries.';
+    } else if (run.state === 'completed' && output?.stopReason === 'length') {
+      reason = 'The previous response reached its output limit. Resume without repeating it.';
+    } else if (run.state === 'completed' && output?.stopReason === 'stop') {
+      if (!answer?.trim()) reason = 'The last turn produced no visible answer. Provide the missing result.';
+      else if (mode === 'loop' && !marked(answer, settings.stopMarker)) {
+        reason =
+          settings.loopPrompt +
+          ' When complete, finish with this marker alone on a line: ' +
+          settings.stopMarker;
+        loop = true;
+      } else return;
+    } else return;
+    const { iterations, retries } = state;
+    if (loop ? iterations >= settings.maxLoopIterations : retries >= settings.maxRetries) return;
+    if (runs.summary(id).waitingForUser || runs.inputRestriction(id)) return;
+    const sequence = position.sequence;
+    const delay =
+      loop || !retries
+        ? settings.graceMs
+        : Math.max(
+            settings.graceMs,
+            Math.min(settings.maxBackoffMs, settings.cooldownMs * 2 ** (retries - 1)),
+          );
+    function schedule(ms: number) {
+      plans.set(
+        id,
+        setTimeout(() => {
+          plans.delete(id);
+          if (signal.aborted) return;
+          try {
+            changed(id);
+            if (
+              sessions.historyPosition(id) !== position ||
+              position.sequence !== sequence ||
+              enabled(id) !== mode ||
+              runs.info(id)?.id !== run.id
+            )
+              return;
+            if (output?.errorKind === 'transient' && offline()) {
+              schedule(Math.max(5000, settings.cooldownMs));
+              return;
+            }
+            const last = position.leafId ? sessions.entry(id, position.leafId) : undefined;
+            const log = { entry: (key: string) => sessions.entry(id, key) };
+            const fact = originalToolExecution(log, last)?.fact;
+            const tool =
+              fact?.state === 'skipped' || fact?.state === 'denied'
+                ? 'The last tool did not run. Respect any refusal.'
+                : fact?.state === 'finished'
+                  ? deliveredToolResult(log, last)
+                    ? 'The last tool finished.'
+                    : 'The last tool finished without result delivery.'
+                  : 'Tool side effects may be unknown.';
+            const message = [
+              reason,
+              loop ? '' : settings.continuePrompt,
+              tool,
+              'Inspect workspace and external state first. Never replay uncertain side effects or bypass user approval.',
+            ]
+              .filter(Boolean)
+              .join(' ');
+            const messageId = namespace + ':' + run.id;
+            const request = {
+              message,
+              messageId,
+              origin: { source: 'plugin' as const, taskId: run.id, label: 'Auto continue' },
+            };
+            if (run.state === 'failed' || run.state === 'interrupted')
+              runs.retry(id, run.id, position.leafId, request);
+            else runs.send(id, request);
+            queued.set(id, messageId);
+            save(id, {
+              mode: state.mode,
+              paused: false,
+              source: run.id,
+              retries: retries + Number(!loop),
+              iterations: iterations + Number(loop),
+            });
+            const next = runs.currentRun(id);
+            if (next) {
+              runs.records(id).present({ kind: 'continuation', title: 'Auto continue', content: reason });
+              const parent = sessions.get(id)?.ownerId;
+              if (parent)
+                runs.postEvent(parent, {
+                  namespace,
+                  key: next.id,
+                  title: 'Subagent recovery',
+                  text:
+                    'Subagent ' +
+                    id +
+                    ' continues Run ' +
+                    run.id +
+                    ' as ' +
+                    next.id +
+                    '. Check this Run before reassigning.',
+                });
+            }
+          } catch (error) {
+            ctx.logger.debug('Follow-up skipped: %s', String(error));
+          }
+        }, ms),
+      );
+      changed(id);
+    }
+    schedule(delay);
+  }
+  ctx.on('runs/ended', (run) => {
+    const id = run.sessionId;
+    if (run.cancellationReason === 'stop') {
+      for (const child of sessions.descendants([id])) cancel(child);
+    }
+    const parent = sessions.get(id)?.ownerId;
+    if (parent && config().resumeSubagents && run.inputEntryId) {
+      const original = transcriptMessage(sessions.entry(id, run.inputEntryId))?.origin;
+      if (original?.label === 'Auto continue' && original.taskId && sessions.get(parent))
+        runs.postEvent(parent, {
+          namespace,
+          key: run.id + ':end',
+          title: 'Subagent recovery settled',
+          text:
+            'Subagent ' +
+            id +
+            ' recovery ' +
+            run.id +
+            ' for ' +
+            original.taskId +
+            ' ' +
+            run.state +
+            '. ' +
+            (runs.result(id, run.id)?.answer ?? run.error ?? ''),
+        });
+    }
+    plan(run);
+  });
+}
+export default {
+  Config: defineConfig(ConfigSchema),
+  inject: ['harnessConversation', 'harnessSessions'],
+  apply: setup,
+} satisfies Plugin.Object;

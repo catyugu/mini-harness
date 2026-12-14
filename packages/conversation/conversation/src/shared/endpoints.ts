@@ -2,6 +2,7 @@ import { ModelOptionsProperties } from '@mini-harness/llm';
 import { endpoint, Type } from '@mini-harness/transport/endpoint';
 import { SessionRecordSchema, SessionSearchResultSchema } from '@mini-harness/sessions/identity';
 import {
+  SubmissionTarget,
   SessionSummarySchema,
   SessionSnapshotSchema,
   RunHistorySchema,
@@ -91,10 +92,7 @@ export const executionEndpoints = {
         ...MessageInputProperties,
         mode: Type.Optional(MessageModeSchema),
         messageId: Type.Optional(Type.String()),
-        target: Type.Union([
-          Type.Object({ leafId: HistoryPositionSchema }, { additionalProperties: false }),
-          Type.Object({ runId: Type.String() }, { additionalProperties: false }),
-        ]),
+        target: SubmissionTarget,
       },
       { additionalProperties: false },
     ),

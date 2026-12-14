@@ -313,3 +313,38 @@ test('unavailable conversation permissions do not appear as Normal', async ({ pa
   await page.getByRole('button', { name: 'Save configuration', exact: true }).click();
   expect((await saved).ok()).toBe(true);
 });
+
+test('the optional continuation menu follows the active session', async ({ page, launch }) => {
+  const { host } = await launch({ reply: () => 'Ready for review.' });
+  await openApp(page, host);
+  const draft = page.getByRole('textbox', { name: 'Message', exact: true });
+  await draft.fill('Check the current task');
+  await draft.press('Enter');
+  await expect(page.getByText('Ready for review.', { exact: true }).first()).toBeVisible();
+  const button = page.getByRole('button', { name: /Auto continue/i });
+  await expect(button).toBeVisible();
+  async function evidence(name: string) {
+    if (process.platform !== 'linux') return;
+    const bytes = await page.screenshot({ type: 'jpeg', quality: 78 });
+    const data = bytes.toString('base64');
+    for (let i = 0; i < data.length; i += 6000)
+      console.log('UI217-' + name + '-' + i + '=' + data.slice(i, i + 6000) + ';');
+  }
+  for (const width of [1240, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    await button.click();
+    await expect(page.getByText('Autonomous loop', { exact: true })).toBeVisible();
+    await evidence('after' + width);
+    await page.keyboard.press('Escape');
+  }
+  await button.click();
+  await page.getByText('Recovery only', { exact: true }).click();
+  await expect(button).toHaveAccessibleName(/Recovery only/);
+  await patchSettings(host, [{ id: 'auto-continue', disabled: true }]);
+  await expect(button).toHaveCount(0);
+  for (const width of [1240, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    await expect(draft).toBeVisible();
+    await evidence('before' + width);
+  }
+});

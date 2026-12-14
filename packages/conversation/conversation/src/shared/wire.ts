@@ -9,6 +9,10 @@ import { AttachmentSchema, StoredAttachmentSchema, MessageOriginSchema } from '@
 import { messageModes } from './stream.ts';
 import { SessionRecordSchema } from '@mini-harness/sessions/identity';
 export const HistoryPositionSchema = Type.Union([Type.String(), Type.Null()]);
+export const SubmissionTarget = Type.Union([
+  Type.Object({ leafId: HistoryPositionSchema }, { additionalProperties: false }),
+  Type.Object({ runId: Type.String({ minLength: 1 }) }, { additionalProperties: false }),
+]);
 const TaskStateSchema = Type.Enum(taskStates);
 const taskIdentity = { id: Type.String(), createdAt: Type.String() };
 const ActiveTaskSchema = Type.Object({
@@ -18,7 +22,7 @@ const ActiveTaskSchema = Type.Object({
 });
 export const RunInfoSchema = Type.Object({
   inputEntryId: HistoryPositionSchema,
-  answerEntryId: Type.Optional(Type.String()),
+  assistantEntryId: Type.Optional(Type.String()),
   ...taskIdentity,
   sessionId: Type.String(),
   state: TaskStateSchema,
@@ -26,7 +30,7 @@ export const RunInfoSchema = Type.Object({
   finishedAt: Type.Optional(Type.String()),
   error: Type.Optional(Type.String()),
   cancellationReason: Type.Optional(Type.Enum(['stop', 'interrupt'])),
-  /** The latest failed Run has input available for explicit resubmission. */
+  /** The latest failed or interrupted Run has input available for explicit resubmission. */
   retryable: Type.Optional(Type.Literal(true)),
 });
 export const RunSummarySchema = Type.Pick(RunInfoSchema, ['id', 'state', 'createdAt', 'finishedAt', 'error']);

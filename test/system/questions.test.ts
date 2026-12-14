@@ -211,6 +211,7 @@ test(
     const headers = { Authorization: 'Bearer ' + web.token, 'Content-Type': 'application/json' };
     const getState = async () => (await (await fetch(url, { headers })).json()).batches[0].state;
     assert.equal(await getState(), 'pending');
+    assert.equal(restarted.harnessConversation.summary(id).waitingForUser, true);
     assert.equal((await fetch(url, { method: 'POST', headers, body: JSON.stringify(valid) })).status, 200);
     const restartedExecution = restarted.harnessConversation;
     await restartedExecution.currentRun(id)?.result;
@@ -221,6 +222,7 @@ test(
     assert.equal(await getState(), 'answered');
     restartedExecution.selectBranch(id, { leafId: unansweredLeaf, expectedLeafId: answeredLeaf });
     assert.equal(await getState(), 'pending');
+    assert.equal(restarted.harnessConversation.summary(id).waitingForUser, true);
     restartedExecution.selectBranch(id, { leafId: answeredLeaf, expectedLeafId: unansweredLeaf });
     assert.equal(await getState(), 'answered');
     await restarted.harnessSessions.delete([id]);

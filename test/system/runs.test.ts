@@ -282,7 +282,7 @@ test(
         message: { role: 'assistant', timestamp: 2, stopReason: 'stop', content: [] },
       }),
     );
-    assert.equal(execution.info(id)?.answerEntryId, undefined);
+    assert.equal(execution.info(id)?.assistantEntryId, undefined);
     const current = execution.snapshot(id);
     const log = sessions.log.bind(sessions);
     let failProjection = true;
@@ -313,7 +313,7 @@ test(
     assert.equal(failProjection, false);
     const result = expectPresent(execution.result(id, run.id), 'settled run');
     assert.equal(result.answer, 'Recovered');
-    assert.notEqual(result.run.answerEntryId, outsider.id);
+    assert.notEqual(result.run.assistantEntryId, outsider.id);
     const outsideMessage = execution
       .history(id)
       ?.timeline.filter(isViewMessage)
@@ -1025,7 +1025,11 @@ test('retry continues an accepted failure without duplicating its user input', a
     execution.history(session.id).timeline.some(({ type }) => type === 'termination'),
     false,
   );
-  assert.throws(() => execution.retry(session.id, failedId, log.leafId), /no longer the failed/);
+  assert.throws(
+    () =>
+      execution.retry(session.id, failedId, log.leafId, { message: 'Continue.', origin: { source: 'user' } }),
+    /no longer the failed/,
+  );
   execution.selectBranch(session.id, { leafId: failedLeaf, expectedLeafId: beforeFailure });
   assert.equal(execution.info(session.id)?.id, failedId);
   const attachment = {
@@ -1050,14 +1054,19 @@ test('retry continues an accepted failure without duplicating its user input', a
     accepted,
   );
   assert.throws(
-    () => execution.retry(session.id, failedId, log.leafId),
+    () =>
+      execution.retry(session.id, failedId, log.leafId, { message: 'Continue.', origin: { source: 'user' } }),
     /no longer the failed conversation run/,
   );
   const beforeRetry = execution
     .history(session.id)
     .timeline.filter(isViewMessage)
     .filter((message) => message.role === 'user');
-  execution.retry(session.id, acceptedId, log.leafId, { thinkingLevel: 'off' });
+  execution.retry(session.id, acceptedId, log.leafId, {
+    message: 'Continue.',
+    origin: { source: 'user' },
+    thinkingLevel: 'off',
+  });
   await expectPresent(execution.currentRun(session.id), 'continuation run').result;
   assert.deepEqual(
     execution
@@ -1103,6 +1112,8 @@ test('delivery failures retain their Message IDs across retry, discard and resta
   );
   blocked = false;
   conversation.retry(id, failed.id, sessions.log(id).leafId, {
+    message: 'Continue.',
+    origin: { source: 'user' },
     model: { provider: 'local-mock', id: 'mock-model' },
   });
   await expectPresent(conversation.currentRun(id), 'retried delivery').result;
@@ -1133,7 +1144,14 @@ test('delivery failures retain their Message IDs across retry, discard and resta
     false,
   );
   assert.equal(conversation.info(id)?.retryable, undefined);
-  assert.throws(() => conversation.retry(id, failure.id, sessions.log(id).leafId), /No failed delivery/);
+  assert.throws(
+    () =>
+      conversation.retry(id, failure.id, sessions.log(id).leafId, {
+        message: 'Continue.',
+        origin: { source: 'user' },
+      }),
+    /No failed delivery/,
+  );
   const previous = conversation.settlements(id).map(({ id }) => id);
   const requests = mock.requests.length;
   const model = { provider: 'unavailable-model', id: 'missing' };
@@ -1431,7 +1449,10 @@ test('a run without delivered input belongs to its settlement point and summarie
   assert.equal(execution.info(id)?.id, failed.id);
   assert.equal(execution.info(id)?.state, 'failed');
   assert.equal(execution.snapshot(id).run?.retryable, undefined);
-  assert.throws(() => execution.retry(id, failed.id, preparation), /No failed delivery/);
+  assert.throws(
+    () => execution.retry(id, failed.id, preparation, { message: 'Continue.', origin: { source: 'user' } }),
+    /No failed delivery/,
+  );
   assert.equal(execution.history(id).timeline.at(-1)?.id, failed.id);
   for (const leaf of [point, firstLeaf, secondLeaf])
     assert.equal(
@@ -1491,7 +1512,7 @@ test('plugin events are visible before delivery and continue the same Run at a t
   assert.equal(execution.result(id, active.id)?.answer, 'Event acknowledged');
   assert.equal(execution.info(id)?.inputEntryId, inputEntryId, 'Session events keep the user input identity');
   assert.equal(
-    execution.info(id)?.answerEntryId,
+    execution.info(id)?.assistantEntryId,
     execution
       .history(id)
       .timeline.filter(isViewMessage)

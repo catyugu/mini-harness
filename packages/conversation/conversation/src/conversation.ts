@@ -1,3 +1,5 @@
+import { Check } from 'typebox/value';
+import { SubmissionTarget } from './shared/wire.ts';
 import { branchEntry } from '@mini-harness/sessions/projection';
 import { searchSessions } from './search.ts';
 import { hasEvent, pendingEvents, postEvent, type SessionEvent } from './session-events.ts';
@@ -196,8 +198,8 @@ class Conversation implements ConversationPort {
       ...(startedAt === undefined ? {} : { startedAt }),
       ...(finishedAt === undefined ? {} : { finishedAt }),
       ...(error === undefined ? {} : { error }),
-      inputEntryId: messages?.inputEntryId ?? null,
-      ...(messages?.answerEntryId === undefined ? {} : { answerEntryId: messages.answerEntryId }),
+      inputEntryId: null,
+      ...messages,
       ...(cancellationReason === undefined ? {} : { cancellationReason }),
     };
   }
@@ -260,7 +262,7 @@ class Conversation implements ConversationPort {
     if (!runs) return;
     const latest = runs.latest;
     if (
-      latest?.state === 'failed' &&
+      (latest?.state === 'failed' || latest?.state === 'interrupted') &&
       (latest.inputEntryId !== null ||
         this.registry.inspectLog(id, (log) => failedSubmission(log, latest.id) !== undefined))
     )
@@ -468,23 +470,27 @@ class Conversation implements ConversationPort {
     const log = this.registry.log(id);
     const inbox = new Inbox(log);
     if (inbox.has(messageId)) return messageId;
-    if (origin.source === 'user') this.assertInputAllowed(id);
+    const followup = origin.source === 'plugin' && origin.taskId;
+    if (followup) {
+      this.assertIdle(id);
+      assertNoPendingInput(log);
+      if (
+        this.info(id)?.id !== followup ||
+        inbox.paused ||
+        this.summary(id).waitingForUser ||
+        pendingEvents(log).length
+      )
+        throw new DomainError('conflict', 'Conversation is no longer available for follow-up');
+    }
+    if (followup || origin.source === 'user') this.assertInputAllowed(id);
     const target = input.target;
     if (target !== undefined) {
-      if (
-        !target ||
-        typeof target !== 'object' ||
-        Array.isArray(target) ||
-        Object.hasOwn(target, 'leafId') === Object.hasOwn(target, 'runId')
-      )
-        throw new DomainError('invalid_input', 'Invalid input target');
+      if (!Check(SubmissionTarget, target)) throw new DomainError('invalid_input', 'Invalid input target');
       if ('leafId' in target) {
         assertHistoryPointer(target.leafId);
         if (log.leafId !== target.leafId)
           throw new DomainError('conflict', 'Conversation changed; refresh before sending');
       } else {
-        if (typeof target.runId !== 'string' || !target.runId)
-          throw new DomainError('invalid_input', 'Invalid Run target');
         const run = this.info(id);
         if (!run || !isRunning(run) || run.id !== target.runId)
           throw new DomainError('conflict', 'Conversation Run changed; refresh before sending');
@@ -496,7 +502,7 @@ class Conversation implements ConversationPort {
       (origin.source === 'user' ? this.ctx.bail(scope, 'runs/default-message-mode') : undefined);
     const mode = inbox.admit(origin, preferredMode);
     const prepared = prepareInboxSubmission(input, mode, identity);
-    if (origin.source === 'user')
+    if (followup || origin.source === 'user')
       this.validateInput(
         this.ctx.harnessProfileScopes.context(`session:${id}`),
         prepared.record.data.item,
@@ -588,6 +594,9 @@ class Conversation implements ConversationPort {
             ...this.registry.pluginRecords(id, transcriptNamespace, { after }),
           ].sort((left, right) => left.seq - right.seq),
         );
+        for (const item of inbox.pending.values())
+          if (item.origin.source === 'plugin' && item.origin.taskId)
+            new Inbox(this.registry.log(id)).cancel(item.id);
         const unfinished = this.runHistory(id, position).history.unfinished();
         if (unfinished) {
           const interrupted = this.registry.inspectLog(id, (log) => this.interruptedRun(log, unfinished));
@@ -609,11 +618,9 @@ class Conversation implements ConversationPort {
 
   private interruptedRun(log: SessionLogReader, run: RunInfo): RunInfo {
     const messages = runMessages(log).get(run.id);
-    const { answerEntryId: _answer, ...unfinished } = run;
     return {
-      ...unfinished,
+      ...run,
       ...messages,
-      inputEntryId: messages?.inputEntryId ?? run.inputEntryId,
       state: 'interrupted',
       finishedAt: new Date().toISOString(),
       error: 'Run interrupted before settlement was recorded',
@@ -671,7 +678,12 @@ class Conversation implements ConversationPort {
     });
   }
 
-  retry(id: string, runId: string, expectedLeafId: string | null, requested: ModelOptions = {}) {
+  retry(
+    id: string,
+    runId: string,
+    expectedLeafId: string | null,
+    requested: ModelOptions & Pick<RunSubmission, 'message' | 'origin'>,
+  ) {
     this.assertIdle(id);
     const options = prepareModelOptions(requested);
     this.assertInputAllowed(id);
@@ -679,9 +691,11 @@ class Conversation implements ConversationPort {
     if (log.leafId !== expectedLeafId)
       throw new DomainError('conflict', 'Conversation changed; refresh before retrying');
     const run = this.info(id);
-    if (run?.id !== runId || run.state !== 'failed')
+    if (run?.id !== runId || (run.state !== 'failed' && run.state !== 'interrupted'))
       throw new DomainError('conflict', 'This run is no longer the failed conversation run');
     if (run.inputEntryId === null) {
+      if (requested.origin?.source !== 'user')
+        throw new DomainError('conflict', 'Only the user may resubmit an undelivered input');
       const input = failedSubmission(log, runId);
       if (!input) throw new DomainError('conflict', 'No failed delivery to retry');
       this.validateInput(
@@ -701,15 +715,14 @@ class Conversation implements ConversationPort {
       this.wake(id);
       return;
     }
+    if (requested.origin?.source !== 'user') {
+      this.send(id, { ...requested, origin: { ...requested.origin, source: 'plugin', taskId: runId } });
+      return;
+    }
+    const { message: text, origin } = requested;
     this.validateInput(
       this.ctx.harnessProfileScopes.context(`session:${id}`),
-      {
-        ...options,
-        text: 'Continue.',
-        images: [],
-        original: { userText: 'Continue.', attachments: [] },
-        origin: { source: 'user' },
-      },
+      { ...options, text, images: [], original: { userText: text, attachments: [] }, origin },
       transcriptSelection(log),
     );
     new Inbox(log).resume();
@@ -717,7 +730,7 @@ class Conversation implements ConversationPort {
       namespace: 'conversation',
       key: 'retry:' + runId,
       title: 'Retry',
-      text: 'Continue.',
+      text,
       ...options,
     });
   }

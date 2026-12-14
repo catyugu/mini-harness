@@ -40,9 +40,10 @@ export interface ProviderModel {
 
 export const ThinkingLevelSchema = Type.Enum(thinkingLevels);
 export const ModelChoiceSchema = Type.Object({ provider: Type.String(), id: Type.String() });
+const modelKey = Type.String({ minLength: 1, maxLength: 160 });
 export const ModelSelectionSchema = Type.Object({
-  provider: Type.String(),
-  id: Type.Optional(Type.String()),
+  provider: modelKey,
+  id: Type.Optional(modelKey),
 });
 export const ModelOptionsProperties = {
   model: Type.Optional(ModelSelectionSchema),

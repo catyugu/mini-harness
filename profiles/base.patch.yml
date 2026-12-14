@@ -37,6 +37,8 @@
       name: '@catyugu/mini-harness/model-selection'
     - id: conversation-runtime
       name: '@catyugu/mini-harness/conversation/runtime'
+    - id: auto-continue
+      name: '@catyugu/mini-harness/auto-continue/host'
     - id: run-execution
       name: '@catyugu/mini-harness/conversation/run-execution'
     - id: model-audit

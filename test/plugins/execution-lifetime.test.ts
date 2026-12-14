@@ -106,7 +106,7 @@ test(
     );
     assert.throws(() => records.append('live', 'text', 'Late record output'));
     const leafId = sessions.log(id).leafId;
-    assert.equal(execution.result(id, run.id)?.run.answerEntryId, leafId);
+    assert.equal(execution.result(id, run.id)?.run.assistantEntryId, leafId);
     const saved = execution.history(id)?.timeline.find(({ id }) => id === leafId);
     assert.ok(saved?.type === 'message' && saved.role === 'assistant');
     assert.deepEqual(saved.content, answer.content);
