@@ -167,11 +167,13 @@ test('timeline streaming, placement and branch updates retain committed group id
   ]);
   const delivered = [user('first'), preamble, record, final];
   const footers = () =>
-    timeline.getSnapshot().flatMap((row) =>
-      row.type === 'turn' && row.footer
-        ? [{ identity: row.responseId, copy: row.footer.rawText, fork: row.footer.messages.at(-1)?.id }]
-        : [],
-    );
+    timeline
+      .getSnapshot()
+      .flatMap((row) =>
+        row.type === 'turn' && row.footer
+          ? [{ identity: row.responseId, copy: row.footer.rawText, fork: row.footer.messages.at(-1)?.id }]
+          : [],
+      );
   source.set(state(snapshot([...delivered, input])));
   assert.deepEqual(footers(), [], 'pending input and display records cannot settle a response');
   const steered = [...delivered, user('steered'), assistant('next', [{ type: 'text', text: 'Progress' }])];
@@ -189,17 +191,17 @@ test('timeline streaming, placement and branch updates retain committed group id
   interrupted.run = { ...interrupted.run!, state: 'cancelled' };
   source.set(state(interrupted));
   assert.equal(footers().length, 2);
-  assert.deepEqual(footers().map(({ copy }) => copy), [
-    '## Result\nFirst paragraph.\n\nSecond paragraph.',
-    '',
-  ]);
+  assert.deepEqual(
+    footers().map(({ copy }) => copy),
+    ['## Result\nFirst paragraph.\n\nSecond paragraph.', ''],
+  );
   const completed = snapshot([...steered, continuation, assistant('last', [{ type: 'text', text: 'Done' }])]);
   completed.run = { ...completed.run!, state: 'completed' };
   source.set(state(completed));
-  assert.deepEqual(footers().map(({ copy }) => copy), [
-    '## Result\nFirst paragraph.\n\nSecond paragraph.',
-    'Done',
-  ]);
+  assert.deepEqual(
+    footers().map(({ copy }) => copy),
+    ['## Result\nFirst paragraph.\n\nSecond paragraph.', 'Done'],
+  );
 
   source.set(state(snapshot([user('branch')])));
   assert.equal(timeline.getSnapshot().length, 1);

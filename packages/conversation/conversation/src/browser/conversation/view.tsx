@@ -122,7 +122,12 @@ export function mountConversationLayout(ctx: Context, composerFace: ReturnType<t
                   ),
                 },
               )}
-              <SessionStatus t={t} text={text} state={state} waitingForUser={session?.waitingForUser ?? false} />
+              <SessionStatus
+                t={t}
+                text={text}
+                state={state}
+                waitingForUser={session?.waitingForUser ?? false}
+              />
               <div className={css['composer-wrap']!}>
                 <div id="composerHeader" className={css['composer-panes']!}>
                   {renderSlot('conversation.composer-header', {})}

@@ -92,7 +92,10 @@ function updateRecords(records: readonly LiveRecord[], event: RecordUpdate): Liv
   return next;
 }
 
-function commitActivity({ partial, records }: SessionActivity, entries: readonly HistoryEntry[]): SessionActivity {
+function commitActivity(
+  { partial, records }: SessionActivity,
+  entries: readonly HistoryEntry[],
+): SessionActivity {
   for (const entry of entries) {
     if (entry.type === 'record') records = records.filter(({ id }) => id !== entry.id);
     else if (entry.type === 'message' && entry.role === 'assistant') partial = '';

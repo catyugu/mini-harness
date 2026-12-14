@@ -52,9 +52,11 @@ export function assistantTextParts(content: NativeAssistantMessage['content']) {
 
 export function deliveredAnswer(content: NativeAssistantMessage['content']): string | undefined {
   if (content.some((part) => part.type === 'toolCall')) return;
-  return assistantTextParts(content)
-    .map(({ text }) => text)
-    .join('\n\n') || undefined;
+  return (
+    assistantTextParts(content)
+      .map(({ text }) => text)
+      .join('\n\n') || undefined
+  );
 }
 
 export function isViewMessage(entry: { type: string }): entry is ViewMessage {

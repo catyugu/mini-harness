@@ -3,13 +3,7 @@ import type { TaskPool } from './pool.ts';
 export { TaskPool } from './pool.ts';
 
 export const activeTaskStates = ['queued', 'running', 'waiting'] as const;
-export const taskStates = [
-  ...activeTaskStates,
-  'completed',
-  'failed',
-  'cancelled',
-  'interrupted',
-] as const;
+export const taskStates = [...activeTaskStates, 'completed', 'failed', 'cancelled', 'interrupted'] as const;
 export type TaskState = (typeof taskStates)[number];
 
 export const terminal = (state: TaskState): state is Exclude<TaskState, (typeof activeTaskStates)[number]> =>

@@ -13,8 +13,7 @@ export function hasContent(entry: RunHistoryEntry | InputMessage) {
 export type TurnPart = { type: 'text'; id: string; text: string } | { type: 'partial' } | LiveRecord;
 type AssistantFooter = Extract<MessageFooterTarget, { type: 'assistant-turn' }>;
 
-const responseIdentity = (runId: string, boundary: string | null = null) =>
-  JSON.stringify([runId, boundary]);
+const responseIdentity = (runId: string, boundary: string | null = null) => JSON.stringify([runId, boundary]);
 
 /** Committed delivery facts determine response spans, regardless of record placement. */
 function projectResponses(entries: readonly (RunHistoryEntry | InputMessage)[]) {
@@ -55,7 +54,10 @@ interface Turn {
   reply: TurnPart[];
   footer?: AssistantFooter;
 }
-export type HistoryRow = Exclude<RunHistoryEntry, { role: 'assistant' } | { type: 'continuation' }> | InputMessage | Turn;
+export type HistoryRow =
+  | Exclude<RunHistoryEntry, { role: 'assistant' } | { type: 'continuation' }>
+  | InputMessage
+  | Turn;
 
 function clone(turn: Turn | undefined): Turn | undefined {
   return (

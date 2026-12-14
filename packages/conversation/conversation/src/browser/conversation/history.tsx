@@ -574,14 +574,7 @@ export function registerHistory(ctx: Context) {
                       </DisclosureRow>
                     )}
                     {reply.map(part)}
-                    {footer && (
-                      <Footer
-                        renderSlot={renderSlot}
-                        t={t}
-                        visit={visit}
-                        target={footer}
-                      />
-                    )}
+                    {footer && <Footer renderSlot={renderSlot} t={t} visit={visit} target={footer} />}
                   </div>
                 );
               }

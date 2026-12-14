@@ -86,8 +86,7 @@ export const runMessages = defineProjection({
 export function runAnswer(sessions: Sessions, run: RunInfo): string | undefined {
   if (run.state !== 'completed' || !run.answerEntryId) return;
   const message = transcriptMessage(sessions.entry(run.sessionId, run.answerEntryId))?.message;
-  if (message?.role === 'assistant')
-    return deliveredAnswer(message.content);
+  if (message?.role === 'assistant') return deliveredAnswer(message.content);
 }
 
 export function recordRun(sessions: Sessions, run: RunInfo) {
