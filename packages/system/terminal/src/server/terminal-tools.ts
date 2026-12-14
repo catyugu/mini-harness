@@ -75,7 +75,13 @@ export function registerTerminalTools(ctx: Context, shells: Shells, maxOutputByt
       };
       const approvals: ApprovalService | undefined = caller.get('harnessApprovals');
       const policy = caller.get('harnessTerminalApprovalPolicy');
-      const request = policy?.({ type: 'terminal/open', sessionId: id, cwd, dialect: dialect.id, executable: dialect.file });
+      const request = policy?.({
+        type: 'terminal/open',
+        sessionId: id,
+        cwd,
+        dialect: dialect.id,
+        executable: dialect.file,
+      });
       if (!approvals || !policy) return open('automatic');
       return request ? approvals.request(id, request, invocation, open) : open('not-required');
     },

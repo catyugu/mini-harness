@@ -234,19 +234,22 @@ export function dangerousCommand(command: string, dialect: ShellDialect): Comman
 const policy: TerminalApprovalPolicy = (operation) => {
   const { dialect, executable, cwd } = operation;
   const source = executable + ' · ' + cwd;
-  if (operation.type === 'terminal/open') return {
-    key: 'terminal/open',
-    title: { en: 'Interactive terminal', zh: '交互式终端' },
-    source,
-    message: 'Allow interactive programs? A session grant covers pending and future terminals here and in later forks.',
-  };
+  if (operation.type === 'terminal/open')
+    return {
+      key: 'terminal/open',
+      title: { en: 'Interactive terminal', zh: '交互式终端' },
+      source,
+      message:
+        'Allow interactive programs? A session grant covers pending and future terminals here and in later forks.',
+    };
   const risk = dangerousCommand(operation.command, dialect);
-  if (risk) return {
-    key: JSON.stringify(['shell', dialect, executable, cwd, operation.command]),
-    title: riskTitle(risk),
-    source,
-    message: operation.command,
-  };
+  if (risk)
+    return {
+      key: JSON.stringify(['shell', dialect, executable, cwd, operation.command]),
+      title: riskTitle(risk),
+      source,
+      message: operation.command,
+    };
 };
 
 export default {

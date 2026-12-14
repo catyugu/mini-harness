@@ -336,7 +336,10 @@ test('Shell grants match exact commands and Approval can be withdrawn independen
   const opening = open();
   await decideApproval(request, (await pendingApproval(request)).id, 'deny');
   assert.equal((await opening).state, 'denied');
-  writePlugin(paths.plugins, 'always-ask', `
+  writePlugin(
+    paths.plugins,
+    'always-ask',
+    `
 export const provide = ['harnessTerminalApprovalPolicy'];
 export function apply(ctx) {
   ctx.provide('harnessTerminalApprovalPolicy', (operation) => ({
@@ -346,7 +349,8 @@ export function apply(ctx) {
     message: operation.type === 'shell' ? operation.command : 'Open terminal',
   }));
 }
-`);
+`,
+  );
   await app.runtime.configuration.update([
     { id: 'terminal-approval-policy', disabled: true },
     { insert: [{ id: 'always-ask', name: '../../plugins/always-ask/plugin.js' }] },

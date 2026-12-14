@@ -63,7 +63,12 @@ function apply(ctx: Context) {
         if (!execution) throw new Error('Process execution is unavailable');
         const approvals: ApprovalService | undefined = caller.get('harnessApprovals');
         const request = caller.get('harnessTerminalApprovalPolicy')?.({
-          type: 'shell', sessionId, cwd, dialect: dialect.id, executable: dialect.file, command: args.command,
+          type: 'shell',
+          sessionId,
+          cwd,
+          dialect: dialect.id,
+          executable: dialect.file,
+          command: args.command,
         });
         const launch = async (): Promise<ToolResult> => {
           const env = shellEnvironment();
