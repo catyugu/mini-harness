@@ -2,7 +2,12 @@ import type { Context } from '@mini-harness/cordis';
 import { scopeTarget } from '@mini-harness/scopes';
 import { defineProjection } from '@mini-harness/sessions/projection';
 import { createHash } from 'node:crypto';
-import type { ModelAttemptMetrics, ModelRequestMetadata, ModelRequestSnapshot, NativeAssistantMessage } from '@mini-harness/llm';
+import type {
+  ModelAttemptMetrics,
+  ModelRequestMetadata,
+  ModelRequestSnapshot,
+  NativeAssistantMessage,
+} from '@mini-harness/llm';
 import type { ToolSchema } from '@mini-harness/llm';
 import {
   recordIn,

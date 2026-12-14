@@ -66,12 +66,7 @@ function setup(ctx: Context) {
         const binding = models.resolve(settingsForRequest.model);
         if (!binding) throw new DomainError('invalid_input', 'Selected model is no longer available');
         const { model, capabilities } = binding;
-        const manager = new ContextManagement(
-          models,
-          binding,
-          execution.retryPolicy(scoped, id),
-          scoped,
-        );
+        const manager = new ContextManagement(models, binding, execution.retryPolicy(scoped, id), scoped);
         const projectMessages = async (messages: ModelRequestSnapshot['messages']) =>
           prepareModelMessages(capabilities, messages);
         const request = await manager.prune(

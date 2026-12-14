@@ -8,11 +8,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { validateRequestSnapshot, type ModelRequestSnapshot, type NativeMessage } from '@mini-harness/llm';
 import type { Plugin } from '@mini-harness/cordis';
 import { modelRecord, requestSettings } from '@mini-harness/conversation/model-requests';
-import {
-  recordIn,
-  type SessionEntry,
-  type SessionLogReader,
-} from '@mini-harness/sessions/log-api';
+import { recordIn, type SessionEntry, type SessionLogReader } from '@mini-harness/sessions/log-api';
 
 interface AuditedRequest {
   type: 'request-replay';
@@ -93,7 +89,11 @@ export default {
   apply(ctx) {
     ctx.on('runs/model-observed', (id, observation) => {
       if (observation.type === 'diagnostic') {
-        const data: ModelDiagnostic = { type: 'diagnostic', code: observation.code, message: observation.message };
+        const data: ModelDiagnostic = {
+          type: 'diagnostic',
+          code: observation.code,
+          message: observation.message,
+        };
         return { type: 'plugin-record', namespace, data };
       }
       const { entry, snapshot } = observation;
