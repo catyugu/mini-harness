@@ -155,19 +155,16 @@ test('creator disposal does not cancel a task executed by another provider fiber
       caller.on('tasks/changed', () => {
         observations++;
       });
-      handle = caller.harnessTasks.start(
-        { owner: 'resource', fiber: provider },
-        async ({ signal }) => {
-          entered.resolve();
-          await new Promise<void>((_, reject) => {
-            if (signal.aborted) reject(signal.reason);
-            else signal.addEventListener('abort', () => reject(signal.reason), { once: true });
-          }).finally(async () => {
-            cleaning.resolve();
-            await release.promise;
-          });
-        },
-      );
+      handle = caller.harnessTasks.start({ owner: 'resource', fiber: provider }, async ({ signal }) => {
+        entered.resolve();
+        await new Promise<void>((_, reject) => {
+          if (signal.aborted) reject(signal.reason);
+          else signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+        }).finally(async () => {
+          cleaning.resolve();
+          await release.promise;
+        });
+      });
     },
   });
   try {
