@@ -1002,9 +1002,6 @@ importers:
 
   packages/session/session-fs:
     dependencies:
-      '@mini-harness/conversation':
-        specifier: workspace:*
-        version: link:../../conversation/conversation
       '@mini-harness/cordis':
         specifier: workspace:*
         version: link:../../../vendor/cordis

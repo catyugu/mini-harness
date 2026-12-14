@@ -38,6 +38,8 @@ export interface SessionPersistence {
   /** Store original bytes durably before publication. Existing content cannot be overwritten. */
   storeAttachments(session: SessionIdentity, files: readonly HashedBytes[]): void;
   readAttachment(session: SessionIdentity, contentId: string): Buffer | undefined;
+  /** Optional native directory with original uploads named by content identity. */
+  localAttachmentDirectory?(session: SessionIdentity): string | undefined;
   checkRemoval(session: SessionIdentity): void;
   /** Remove history and attachments. Safe to repeat after partial cleanup. */
   remove(session: SessionIdentity): void;

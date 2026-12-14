@@ -6,7 +6,7 @@ import test from 'node:test';
 import { fixture } from '../support/api-fixture.ts';
 
 test('the web Profile runs end to end with a replacement session backend', async (t) => {
-  const { app, paths, request, finish } = await fixture(t, undefined, (paths) => {
+  const { app, paths, request, finish, mock } = await fixture(t, undefined, (paths) => {
     const profile = join(paths.home, 'profiles', 'web');
     copyFileSync(
       new URL('../support/session-persistence.js', import.meta.url),
@@ -48,6 +48,8 @@ test('the web Profile runs end to end with a replacement session backend', async
 
   const directory = join(paths.home, 'attachments');
   assert.equal(existsSync(directory), false);
+  assert.equal(sessions.localAttachmentDirectory(id), undefined);
+  assert.doesNotMatch(JSON.stringify(mock.requests[0]), /Original uploads are stored in/);
   assert.deepEqual(sessions.readAttachment(id, attachment), bytes);
 
   const exported = await request('/sessions/export', 'POST', { ids: [id] });

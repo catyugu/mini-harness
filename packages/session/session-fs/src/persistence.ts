@@ -77,13 +77,17 @@ export class SessionFS implements SessionPersistence {
     storeAttachments(this.paths.home, session.id, files);
   }
 
+  localAttachmentDirectory(session: SessionIdentity) {
+    return attachmentDirectory(this.paths.home, session.id);
+  }
+
   readAttachment(session: SessionIdentity, contentId: string) {
-    const directory = attachmentDirectory(this.paths.home, session.id);
+    const directory = this.localAttachmentDirectory(session);
     return directory ? readAttachmentFile(directory, contentId) : undefined;
   }
 
   checkRemoval(session: SessionIdentity) {
-    attachmentDirectory(this.paths.home, session.id);
+    this.localAttachmentDirectory(session);
     try {
       nativeFile(this.paths, session, false);
     } catch (error) {

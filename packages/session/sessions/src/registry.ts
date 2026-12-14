@@ -374,6 +374,11 @@ export class SessionRegistry implements Sessions {
     return bytes;
   }
 
+  localAttachmentDirectory(id: string) {
+    const record = this.assertAvailable(id);
+    return this.persistence.localAttachmentDirectory?.(record);
+  }
+
   readAttachment(id: string, contentId: string) {
     const record = this.assertAvailable(id);
     this.assertLogReadable(id);
