@@ -13,8 +13,15 @@ import { ConfigSchema, continuation, type Mode } from './index.ts';
 import { marked, Guard } from './guard.ts';
 
 const namespace = 'auto-continue';
-const initial = { mode: 'default' as Mode, paused: false, retries: 0, iterations: 0 as number | 'done' };
-type State = typeof initial & { guard?: string; source?: string };
+interface State {
+  mode: Mode;
+  paused: boolean;
+  retries: number;
+  iterations: number | 'done';
+  guard?: string;
+  source?: string;
+}
+const initial: State = { mode: 'default', paused: false, retries: 0, iterations: 0 };
 function offline() {
   // Interface enumeration can be unavailable, and local proxies need no external interface.
   if (process.env.HTTPS_PROXY || process.env.HTTP_PROXY || process.env.ALL_PROXY) return false;
@@ -93,14 +100,14 @@ function setup(ctx: Context) {
     web.harnessRoutes.expose(continuation, {
       read: ({ id }) => status(id),
       change({ id, action }) {
-        const { mode } = status(id);
-        cancel(id);
+        sessions.assertAvailable(id);
         if (action === 'off' || action === 'pause')
           for (const child of sessions.descendants([id])) cancel(child);
+        else cancel(id);
         save(
           id,
           action === 'pause' || action === 'resume'
-            ? { ...read(id), mode, paused: action === 'pause' }
+            ? { ...read(id), paused: action === 'pause' }
             : { ...initial, mode: action },
         );
         return status(id);
@@ -156,7 +163,7 @@ function setup(ctx: Context) {
     if (mode === 'off' || !run.inputEntryId || signal.aborted || runs.info(id)?.id !== run.id) return;
     if (run.state === 'cancelled' && run.cancellationReason) return;
     const state = read(id);
-    if (state.source === run.id || plans.has(id)) return;
+    if (state.source === run.id || state.iterations === 'done' || plans.has(id)) return;
     const position = sessions.historyPosition(id)!;
     const entry = run.assistantEntryId ? sessions.entry(id, run.assistantEntryId) : undefined;
     const assistant = transcriptMessage(entry)?.message;
@@ -197,10 +204,11 @@ function setup(ctx: Context) {
       } else return;
     } else return;
     const { iterations, retries } = state;
-    if (iterations === 'done') return;
     const nextIterations = iterations + Number(loop);
     if (loop ? iterations >= settings.maxLoopIterations : retries >= settings.maxRetries) return;
     if (runs.summary(id).waitingForUser || runs.inputRestriction(id)) return;
+    // A cancelled startup plan must not be armed again by another restart.
+    if (run.state === 'interrupted') save(id, { ...state, source: run.id });
     const sequence = position.sequence;
     const delay =
       loop || !retries
@@ -210,78 +218,82 @@ function setup(ctx: Context) {
             Math.min(settings.maxBackoffMs, settings.cooldownMs * 2 ** (retries - 1)),
           );
     function schedule(ms: number) {
-      plans.set(
-        id,
-        setTimeout(() => {
-          plans.delete(id);
-          if (signal.aborted) return;
-          try {
-            changed(id);
-            if (
-              sessions.historyPosition(id) !== position ||
-              position.sequence !== sequence ||
-              enabled(id) !== mode ||
-              runs.info(id)?.id !== run.id
-            )
-              return;
-            if (output?.errorKind === 'transient' && offline()) {
-              schedule(Math.max(5000, settings.cooldownMs));
-              return;
-            }
-            const last = position.leafId ? sessions.entry(id, position.leafId) : undefined;
-            const log = { entry: (key: string) => sessions.entry(id, key) };
-            const fact = originalToolExecution(log, last)?.fact;
-            const tool =
-              fact?.state === 'skipped' || fact?.state === 'denied'
-                ? 'The last tool did not run. Respect any refusal.'
-                : fact?.state === 'finished'
-                  ? deliveredToolResult(log, last)
-                    ? 'The last tool finished.'
-                    : 'The last tool finished without result delivery.'
-                  : 'Tool side effects may be unknown.';
-            const message = [
-              reason,
-              loop ? '' : settings.continuePrompt,
-              tool,
-              'Inspect workspace and external state first. Never replay uncertain side effects or bypass user approval.',
-            ]
-              .filter(Boolean)
-              .join(' ');
-            const messageId = namespace + ':' + run.id;
-            const request = {
-              message,
-              messageId,
-              origin: { source: 'plugin' as const, taskId: run.id, label: 'Auto continue' },
-            };
-            if (run.state === 'failed' || run.state === 'interrupted')
-              runs.retry(id, run.id, position.leafId, request);
-            else runs.send(id, request);
-            queued.set(id, messageId);
-            save(id, {
-              mode: state.mode,
-              paused: false,
-              source: run.id,
-              retries: retries + Number(!loop),
-              iterations: nextIterations,
-            });
-            const next = runs.currentRun(id);
-            if (next) {
-              runs.records(id).present({ kind: 'continuation', title: 'Auto continue', content: reason });
-              const parent = sessions.get(id)?.ownerId;
-              if (parent)
-                runs.postEvent(parent, {
-                  namespace,
-                  key: next.id,
-                  title: 'Subagent recovery',
-                  text: `Subagent ${id} continues Run ${run.id} as ${next.id}. Check this Run before reassigning.`,
-                });
-            }
-          } catch (error) {
-            ctx.logger.debug('Follow-up skipped: %s', String(error));
-          }
-        }, ms),
-      );
+      plans.set(id, setTimeout(submit, ms));
       changed(id);
+    }
+    function submit() {
+      plans.delete(id);
+      if (signal.aborted) return;
+      try {
+        changed(id);
+        if (
+          sessions.historyPosition(id) !== position ||
+          position.sequence !== sequence ||
+          enabled(id) !== mode ||
+          runs.info(id)?.id !== run.id
+        )
+          return;
+        if (output?.errorKind === 'transient' && offline()) {
+          schedule(Math.max(5000, settings.cooldownMs));
+          return;
+        }
+        const log = { entry: (key: string) => sessions.entry(id, key) };
+        let last = position.leafId ? log.entry(position.leafId) : undefined;
+        if (
+          last?.id === entry?.id &&
+          last?.parentId &&
+          !output?.content.some((part) => part.type === 'toolCall')
+        )
+          last = log.entry(last.parentId);
+        const execution = originalToolExecution(log, last);
+        const fact = execution?.runId === run.id ? execution.fact : undefined;
+        let tool = 'Tool side effects may be unknown.';
+        if (fact?.state === 'skipped' || fact?.state === 'denied')
+          tool = 'The last tool did not run. Respect any refusal.';
+        if (fact?.state === 'finished')
+          tool = deliveredToolResult(log, last)
+            ? 'The last tool finished.'
+            : 'The last tool finished without result delivery.';
+        const message = [
+          reason,
+          loop ? '' : settings.continuePrompt,
+          tool,
+          'Inspect workspace and external state first. Never replay uncertain side effects or bypass user approval.',
+        ]
+          .filter(Boolean)
+          .join(' ');
+        const messageId = namespace + ':' + run.id;
+        const request = {
+          message,
+          messageId,
+          origin: { source: 'plugin' as const, taskId: run.id, label: 'Auto continue' },
+        };
+        if (run.state === 'failed' || run.state === 'interrupted')
+          runs.retry(id, run.id, position.leafId, request);
+        else runs.send(id, request);
+        queued.set(id, messageId);
+        save(id, {
+          mode: state.mode,
+          paused: false,
+          source: run.id,
+          retries: retries + Number(!loop),
+          iterations: nextIterations,
+        });
+        const next = runs.currentRun(id);
+        if (next) {
+          runs.records(id).present({ kind: 'continuation', title: 'Auto continue', content: reason });
+          const parent = sessions.get(id)?.ownerId;
+          if (parent)
+            runs.postEvent(parent, {
+              namespace,
+              key: next.id,
+              title: 'Subagent recovery',
+              text: `Subagent ${id} continues Run ${run.id} as ${next.id}. Check this Run before reassigning.`,
+            });
+        }
+      } catch (error) {
+        ctx.logger.debug('Follow-up skipped: %s', String(error));
+      }
     }
     schedule(delay);
   }
@@ -293,8 +305,12 @@ function setup(ctx: Context) {
         Date.now() - Date.parse(sessions.modifiedAt(session)) > config().resumeWindowMs
       )
         continue;
-      const latest = runs.info(session.id);
-      if (latest?.state === 'interrupted') plan(latest);
+      try {
+        const latest = runs.info(session.id);
+        if (latest?.state === 'interrupted') plan(latest);
+      } catch (error) {
+        ctx.logger.warn('Could not check interrupted Run: %s', String(error));
+      }
     }
   });
   ctx.on('runs/ended', (run) => {

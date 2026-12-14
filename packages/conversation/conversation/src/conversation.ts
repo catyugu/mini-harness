@@ -514,7 +514,7 @@ class Conversation implements ConversationPort {
 
   stop(id: string, taskId: string) {
     const current = this.laneTask(id);
-    if (current?.id !== taskId || current.signal.aborted || terminal(current.snapshot().state)) return false;
+    if (current?.id !== taskId || terminal(current.snapshot().state)) return false;
     this.assertOpen();
     if (this.currentRun(id)?.id !== taskId) return current.cancel(stopReason);
     let cancelled: boolean;

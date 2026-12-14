@@ -1,3 +1,5 @@
+import { bootProfile } from '@mini-harness/host';
+import { historicalMessage, seedInboxPause } from '../support/runs.ts';
 import assert from 'node:assert/strict';
 import { rmSync } from 'node:fs';
 import { test } from 'node:test';
@@ -245,10 +247,93 @@ test('a replacement strategy can recover once, yield to the user and release sch
   await send();
   assert.equal(advance(), undefined);
   assert.deepEqual(sources.slice(-2), ['user', 'user']);
+  reply = 'length';
+  await send();
+  const pending = expectPresent(advance(), 'admitted follow-up');
+  reply = '[DONE]';
+  runs.send(id, { message: 'take over', origin: { source: 'user' }, mode: 'queue' });
+  await pending;
+  assert.deepEqual(sources.slice(-2), ['user', 'user']);
+  assert.deepEqual(runs.snapshot(id).queue, []);
   reply = 'incomplete';
   await send();
   await expectPresent(app.ctx.harnessLoader.get('auto-continue')?.fiber, 'policy').dispose();
   assert.equal(advance(), undefined);
   await send();
   assert.equal(advance(), undefined);
+});
+
+test('startup recovers a delivered interruption once and leaves stopped inputs alone', async (t) => {
+  const { root, paths } = createFixturePaths('http://127.0.0.1:1/v1');
+  const start = () => bootProfile('restart', paths, { interactive: false, shutdown() {} });
+  let app = await startTestProfile(paths, 'restart', [
+    ...base,
+    { id: 'auto-continue', name: '@catyugu/mini-harness/auto-continue/host', config: { graceMs: 100 } },
+  ]);
+  t.after(async () => {
+    await app.close();
+    rmSync(root, { recursive: true, force: true });
+  });
+  const sessions = app.ctx.harnessSessions;
+  const { id } = await sessions.create();
+  const stopped = await sessions.create();
+  for (const session of [id, stopped.id]) {
+    const log = sessions.log(session);
+    const runId = 'interrupted-' + session;
+    log.append({
+      type: 'plugin-record',
+      namespace: 'runs/history',
+      key: runId,
+      category: 'execution',
+      data: {
+        id: runId,
+        sessionId: session,
+        createdAt: new Date().toISOString(),
+        state: 'running',
+        inputEntryId: null,
+      },
+    });
+    log.append(
+      historicalMessage({
+        runId,
+        origin: { source: 'user' },
+        presentation: { userText: 'finish', attachments: [] },
+        message: { role: 'user', timestamp: Date.now(), content: [{ type: 'text', text: 'finish' }] },
+      }),
+    );
+    if (session === stopped.id) seedInboxPause(log);
+  }
+  await app.close();
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  app = await start();
+  const runs = app.ctx.harnessConversation;
+  await app.ctx.plugin({
+    provide: ['harnessRunExecution'],
+    apply(ctx) {
+      ctx.provide('harnessRunExecution', {
+        async execute(_, __, input) {
+          assert.ok(await input.advance());
+          input.assistant({
+            role: 'assistant',
+            stopReason: 'stop',
+            timestamp: Date.now(),
+            content: [{ type: 'text', text: 'finished' }],
+          });
+        },
+      });
+    },
+  });
+  t.mock.timers.tick(100);
+  await expectPresent(runs.currentRun(id), 'recovery').result;
+  assert.deepEqual(
+    runs.settlements(id).map((run) => run.state),
+    ['interrupted', 'completed'],
+  );
+  assert.equal(runs.currentRun(stopped.id), undefined);
+  assert.equal(runs.settlements(stopped.id).length, 1);
+  await app.close();
+  app = await start();
+  t.mock.timers.tick(100);
+  assert.equal(app.ctx.harnessConversation.currentRun(id), undefined);
+  assert.equal(app.ctx.harnessConversation.settlements(id).length, 2);
 });
