@@ -1,4 +1,5 @@
 import { DomainError } from '@mini-harness/platform/errors';
+import { mapValues } from '@mini-harness/cosmokit';
 import { Check } from 'typebox/value';
 import { ThinkingLevelMapSchema, ModelCostSchema } from '@earendil-works/pi-ai/providers/model-schema';
 import { CompatSchemasByApi, ProviderCompatSchema } from '@earendil-works/pi-ai/providers/compat-schema';
@@ -207,13 +208,11 @@ export function parsePi(value: unknown): PiConfig {
   const providers = record(raw.providers === undefined ? {} : raw.providers);
   if (!providers) throw invalid('Invalid Pi provider collection');
   return {
-    providers: Object.fromEntries(
-      Object.entries(providers).map(([id, value]) => {
-        const item = record(value);
-        if (!item || Object.hasOwn(item, 'id')) throw invalid('Invalid provider configuration: ' + id);
-        return [providerId(id), parseProvider({ ...item, id })];
-      }),
-    ),
+    providers: mapValues(providers, (value, id) => {
+      const item = record(value);
+      if (!item || Object.hasOwn(item, 'id')) throw invalid('Invalid provider configuration: ' + id);
+      return parseProvider({ ...item, id });
+    }),
   };
 }
 

@@ -1,4 +1,5 @@
 import type { Context } from '@mini-harness/cordis';
+import { deepEqual } from '@mini-harness/cosmokit';
 import { Type, type Static, type TObject } from 'typebox';
 import { Check } from 'typebox/value';
 import { pluginEntryFiber } from '@mini-harness/cordis-loader';
@@ -306,11 +307,7 @@ export function clientConfig<S extends TObject>(
         notify();
         return;
       }
-      if (
-        snapshot.version === current.version &&
-        JSON.stringify(snapshot.config) === JSON.stringify(current.config)
-      )
-        return;
+      if (snapshot.version === current.version && deepEqual(snapshot.config, current.config, true)) return;
       snapshot = {
         ...snapshot,
         config: current.config,

@@ -12,6 +12,7 @@
     "./pi": "./src/server/pi.ts"
   },
   "dependencies": {
+    "@mini-harness/cosmokit": "workspace:*",
     "@mini-harness/llm": "workspace:*",
     "@mini-harness/platform": "workspace:*",
     "@mini-harness/transport": "workspace:*",

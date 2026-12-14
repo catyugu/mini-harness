@@ -13,6 +13,7 @@
     "./frontend/web": "./src/browser/settings-dialog.tsx"
   },
   "dependencies": {
+    "@mini-harness/cosmokit": "workspace:*",
     "@mini-harness/platform": "workspace:*",
     "@mini-harness/transport": "workspace:*",
     "@mini-harness/cordis-include": "workspace:*",

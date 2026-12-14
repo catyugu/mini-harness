@@ -1,5 +1,6 @@
 import type { LocalizedText } from '@mini-harness/platform/presentation';
 import { Service, type Context } from '@mini-harness/cordis';
+import { remove as removeItem } from '@mini-harness/cosmokit';
 import { createNotifier } from '@mini-harness/ui-runtime';
 import type { JsonValue, RightPanelEntry, RightTab, RightTabType } from '../index.ts';
 
@@ -276,7 +277,7 @@ export function createRightTabs(panelChanged: (focus: boolean) => void, ctx: Con
   }
 
   function remove(panel: PanelTabs, tab: Tab) {
-    panel.tabs.splice(panel.tabs.indexOf(tab), 1);
+    if (!removeItem(panel.tabs, tab)) return;
     if (panel.active === tab) panel.active = panel.tabs.at(-1);
     release(tab);
   }

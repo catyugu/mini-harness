@@ -10,6 +10,7 @@
     "./locale/zh.json": "./locale/zh.json"
   },
   "dependencies": {
+    "@mini-harness/cosmokit": "workspace:*",
     "react": "19.3.1",
     "@mini-harness/ui-primitives": "workspace:*",
     "@mini-harness/ui-runtime": "workspace:*",

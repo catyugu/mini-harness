@@ -19,7 +19,9 @@ Core and Loader were originally derived from DeepSeek Harness commit
 [`4b399c39a6d1479cd84ca591b4d7c88e24d38a96`](https://github.com/deepseek-ai/deepseek-harness/tree/4b399c39a6d1479cd84ca591b4d7c88e24d38a96/vendor).
 DSH based its core on Cordis 4.0.0-rc.12 and its Loader on 1.0.0-rc.9,
 both from Cordis commit `01b396240ce47cf2779c40af9bc445bb748fe112`.
-The Cosmokit package uses a subset of DSH's vendored Cosmokit 1.8.1.
+The Cosmokit package uses a subset of DSH's vendored Cosmokit 1.10.0 from
+[`07e65ec072aeebe77758fac83a9b6c87c1b8bbcb`](https://github.com/deepseek-ai/deepseek-harness/tree/07e65ec072aeebe77758fac83a9b6c87c1b8bbcb/vendor/cosmokit).
+It retains the runtime utilities, object filtering/mapping, array membership/removal and deep equality. The Volatile comparison branch is omitted; Binary, Time, clone and unconsumed exports are not included. The existing logger name conversion is unchanged. Loader `sameData` retains its distinct own-key and `Object.is` semantics.
 
 The following blocks were synced from DeepSeek Harness `master` at
 [`da0d9842537f4ce472691d53ad9467eaa5a0b0a8`](https://github.com/deepseek-ai/deepseek-harness/tree/da0d9842537f4ce472691d53ad9467eaa5a0b0a8/vendor):
