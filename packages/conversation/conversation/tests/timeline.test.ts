@@ -203,6 +203,24 @@ test('timeline streaming, placement and branch updates retain committed group id
     ['## Result\nFirst paragraph.\n\nSecond paragraph.', 'Done'],
   );
 
+  const settled = footers();
+  const nextRun = snapshot([...completed.timeline, { ...user('successor'), runId: 'successor' }]);
+  nextRun.run = { ...nextRun.run!, id: 'successor' };
+  nextRun.partial = 'Uncommitted successor text';
+  source.set(state(nextRun));
+  assert.deepEqual(footers(), settled, 'a later Run does not hide historical response footers');
+
+  for (const stateName of ['cancelled', 'failed'] as const) {
+    const withoutAnswer = snapshot([user('first'), preamble, record]);
+    withoutAnswer.run = { ...withoutAnswer.run!, state: stateName };
+    source.set(state(withoutAnswer));
+    assert.deepEqual(footers().map(({ copy }) => copy), ['']);
+    const withAnswer = snapshot(delivered);
+    withAnswer.run = { ...withAnswer.run!, state: stateName };
+    source.set(state(withAnswer));
+    assert.deepEqual(footers().map(({ copy }) => copy), ['## Result\nFirst paragraph.\n\nSecond paragraph.']);
+  }
+
   source.set(state(snapshot([user('branch')])));
   assert.equal(timeline.getSnapshot().length, 1);
   assert.equal(timeline.getSnapshot()[0]?.id, 'branch');
