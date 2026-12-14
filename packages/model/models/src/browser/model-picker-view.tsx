@@ -25,19 +25,18 @@ export function ModelPicker({
   renderSlot,
   t,
   formatError,
-}: PropsLocale<'models'> &
-  { renderSlot: RenderSlot<ModelSlots> } & {
-    directory: ModelDirectory;
-    choice: ModelSelection | null;
-    selection: 'explicit' | 'previous' | 'automatic';
-    thinking: ThinkingLevel | null;
-    levels: readonly ThinkingLevel[];
-    select(model: ModelChoice): void;
-    think(level: ThinkingLevel | null): void;
-    locked: boolean;
-    signal: AbortSignal;
-    ref?: Ref<ModelPickerHandle>;
-  }) {
+}: PropsLocale<'models'> & { renderSlot: RenderSlot<ModelSlots> } & {
+  directory: ModelDirectory;
+  choice: ModelSelection | null;
+  selection: 'explicit' | 'previous' | 'automatic';
+  thinking: ThinkingLevel | null;
+  levels: readonly ThinkingLevel[];
+  select(model: ModelChoice): void;
+  think(level: ThinkingLevel | null): void;
+  locked: boolean;
+  signal: AbortSignal;
+  ref?: Ref<ModelPickerHandle>;
+}) {
   const [open, setOpen] = useState(false);
   const [pane, setPane] = useState<Pane>('root');
   const [query, setQuery] = useState('');

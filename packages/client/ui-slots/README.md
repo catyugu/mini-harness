@@ -33,7 +33,7 @@ Owners augment `SlotMap` with `kind`, `scope` and optional owner `props`. Child 
 
 | Share              | Contract                                                                                                                                                                              |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Runtime and owner  | `SlotComponentPropsOf` supplies declared owner data, the occurrence `signal`, and `scopeId` for scoped seats.                                                                       |
+| Runtime and owner  | `SlotComponentPropsOf` supplies declared owner data, the occurrence `signal`, and `scopeId` for scoped seats.                                                                         |
 | Child rendering    | `PropsRenderSlots<Keys>` authorizes exactly the registration's declared children. `renderSlotChain` dispatches chain seats. `ScopeProvider` establishes or inherits a resource scope. |
 | Factory rendering  | `PropsRenderFactorySlots` renders reusable definitions. The supplier's registration owns this capability.                                                                             |
 | Store              | `store: model` supplies `useStore(selector)` and the same model's `actions`. The model remains the sole state owner.                                                                  |
