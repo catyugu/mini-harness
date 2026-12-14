@@ -1,5 +1,5 @@
 import { eventDelivery, eventMessage } from './session-events.ts';
-import { transcriptMessage } from './transcript.ts';
+import { deliveredMessage, transcriptMessage } from './transcript.ts';
 import { defineProjection } from '@mini-harness/sessions/projection';
 import { freezeJson } from '@mini-harness/platform/json';
 import {
@@ -16,10 +16,7 @@ import {
   type SessionEntry,
 } from '@mini-harness/sessions/log-api';
 import type { RecordPresentation } from '@mini-harness/sessions/display-record';
-import { storedMessage } from './tool-journal.ts';
 
-export { storedMessage };
-export { toolRecord, toolExecution, deliveredToolResult } from './tool-journal.ts';
 
 /** Changes relative to the parent branch's model context, not a copied transcript. */
 export interface MessagePatch<Message = NativeMessage> {
@@ -142,7 +139,7 @@ const contextProjection = defineProjection({
       state.entries = completeEntries(state.entries);
       applyReplacements(state.entries, splice.replacements, entry.id);
     } else {
-      const message = storedMessage(log, entry)?.message ?? eventMessage(log, entry);
+      const message = deliveredMessage(log, entry)?.message ?? eventMessage(log, entry);
       if (message) state.entries.push(Object.freeze({ entryId: entry.id, message }));
     }
     state.leafId = entry.id;

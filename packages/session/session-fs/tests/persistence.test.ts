@@ -105,7 +105,7 @@ test('unsupported versions, corrupt records and checksum changes fail closed', (
     assert.equal(readFileSync(file, 'utf8'), text);
   }
   const old =
-    JSON.stringify({ type: 'session', version: 2, id: session.id, createdAt: session.createdAt }) +
+    JSON.stringify({ type: 'session', version: 3, id: session.id, createdAt: session.createdAt }) +
     '\n{"unfinished"';
   writeFileSync(file, old);
   assert.throws(

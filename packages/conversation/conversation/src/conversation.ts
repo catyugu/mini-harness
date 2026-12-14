@@ -11,7 +11,7 @@ import type { SessionCommit, SessionHistoryPosition, Sessions } from '@mini-harn
 import { tagScope, scopeTarget } from '@mini-harness/scopes';
 import { terminal, type TaskContext, type TaskEvent, type TaskOptions } from '@mini-harness/tasks';
 import type { SessionLogReader } from '@mini-harness/sessions/log-api';
-import { isUserRecord, transcriptMessage, transcriptNamespace } from './transcript.ts';
+import { isUserRecord, toolCall, transcriptMessage, transcriptNamespace } from './transcript.ts';
 import {
   submissionIdentity,
   prepareInboxSubmission,
@@ -28,7 +28,6 @@ import {
   type InputMessage,
 } from './shared/stream.ts';
 import { ActiveRun, SessionReplay } from './events.ts';
-import { toolCall } from './tool-journal.ts';
 import { createTimelineProjection } from './history.ts';
 import { presentTool } from './execution-events.ts';
 import { recordRun, runAnswer, runProjection, runNamespace, runMessages } from './run-records.ts';

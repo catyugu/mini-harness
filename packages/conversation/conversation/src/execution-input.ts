@@ -10,7 +10,7 @@ import type { TaskContext } from '@mini-harness/tasks';
 import type { PrepareDelivery, PreparedDelivery, PreparedInput, RunExecutionInput } from './execution-api.ts';
 import { assertNoPendingInput, Inbox, type InboxItem } from './inbox.ts';
 import type { MessageMode, RunStreamEvent } from './shared/stream.ts';
-import { acceptToolResult, recordToolExecution, recordDeliveredToolResult } from './tool-journal.ts';
+import { acceptToolResult, recordToolExecution } from './tool-journal.ts';
 
 const prepareUnchanged: PrepareDelivery = async ({ text, images }) => ({
   content: [{ type: 'text', text }, ...images],
@@ -146,7 +146,7 @@ export async function withExecutionInput(
       assertActive();
       if ('executionId' in result)
         acceptToolResult(log, task.id, result.executionId, result.content, result.state);
-      else recordDeliveredToolResult(log, task.id, result, toolAcknowledgements(ctx, log.sessionId, result));
+      else recordToolExecution(log, task.id, result, toolAcknowledgements(ctx, log.sessionId, result), 'accepted');
     },
     emit(event) {
       assertActive();

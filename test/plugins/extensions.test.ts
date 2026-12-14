@@ -1,6 +1,7 @@
 import { scopeComposition } from '../support/profile.ts';
 import { modelRecord } from '@mini-harness/conversation/model-requests';
-import { modelContext, modelMessages, toolRecord } from '@mini-harness/conversation/model-context';
+import { modelContext, modelMessages } from '@mini-harness/conversation/model-context';
+import { deliveredToolResult, toolExecution } from '@mini-harness/conversation/tool-journal';
 import { modelAuditEntries, requestSnapshot } from '@mini-harness/model-audit';
 import { conversationHistory, sendRun, seedInbox, toolRecords, readEventsUntil } from '../support/runs.ts';
 import { isViewMessage } from '@mini-harness/conversation/message';
@@ -299,16 +300,14 @@ export const apply = (ctx) => {
     ],
   );
   assert.equal(mock.requests.length, 0);
-  const execution = sessionLog
-    .entries()
-    .map(toolRecord)
-    .find((entry) => entry?.type === 'execution');
-  const accepted = sessionLog
-    .entries()
-    .map(toolRecord)
-    .find((entry) => entry?.type === 'accepted');
+  const accepted = sessionLog.entries().find((entry) => {
+    const delivery = deliveredToolResult(sessionLog, entry);
+    return delivery && delivery.executionId !== entry.id;
+  });
+  const delivery = deliveredToolResult(sessionLog, accepted);
+  const execution = delivery && sessionLog.entry(delivery.executionId);
   assert.ok(execution && accepted);
-  assert.equal(accepted.executionId, execution.id);
+  assert.equal(delivery?.executionId, execution.id);
   assert.ok(JSON.stringify(accepted).length < JSON.stringify(execution).length);
   const projectionEvents: StreamEvent[] = [];
   const baseline = app.runtime.ctx.harnessConversation.snapshot(session.id);
@@ -450,13 +449,13 @@ export const apply = (ctx) => {
   );
   const log = app.runtime.ctx.harnessSessions.log(session.id);
   assert.equal(mock.requests.length, 1);
-  assert.equal(log.entries().filter((entry) => toolRecord(entry)?.type === 'execution').length, 1);
+  assert.equal(log.entries().filter((entry) => toolExecution(entry) !== undefined).length, 1);
   assert.match(
     JSON.stringify(
       log
         .entries()
-        .map(toolRecord)
-        .find((entry) => entry?.type === 'execution'),
+        .map(toolExecution)
+        .find(Boolean),
     ),
     /private value/,
   );

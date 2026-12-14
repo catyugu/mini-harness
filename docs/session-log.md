@@ -22,7 +22,7 @@ new log files use `0600` where supported.
 
 Session FS stores original uploads under `<application-home>/attachments/<conversation-id>/<sha256>`. Catalog version 3 requires this layout; version 2 is rejected without modifying the old catalog or files. No migration is provided. The original name, MIME type, byte size and content identity are recorded in message or inbox presentation metadata. The store validates and flushes the uploads before acknowledging input; identical bytes share a file only within the same conversation. Historical model inputs remain in the log.
 
-Sessions owns the durable envelope, sequence, ancestry and logical record indexes. The version 3 `session` header specifies the JSONL format. Every later line contains a
+Sessions owns the durable envelope, sequence, ancestry and logical record indexes. The version 4 `session` header specifies the JSONL format. Every later line contains a
 native event, a monotonically increasing `seq`, a stable hexadecimal `id`, a
 `parentId`, an ISO timestamp and a SHA-256 checksum. Native entry IDs contain 32
 hexadecimal characters and are scoped to the session. The parent references an earlier
@@ -34,7 +34,7 @@ per conversation. Model requests refer to its SHA-256 hash via `toolSchema`.
 `requestSnapshot(log, id)` from `@catyugu/mini-harness/model-audit` reconstructs the validated exact model-visible
 input for audit and retry. The session ID comes from the log header.
 
-The tool journal records a completed side effect as a history record before transforming the result. Acceptance appends a history record referencing that execution and stores only a reversible JSON splice if the content differs. Both records belong to the branch, so a fork retains the original result and the accepted representation without rewriting either. Chat and model projections expose only accepted content. Tool schemas and model request diagnostics are execution records, not inherited history.
+The tool journal records each settled execution once as a fact. Untransformed deliveries are represented in that same branch record. A transformed result appends an acceptance referencing its execution and stores only a reversible JSON splice when the content differs and an explicit delivery state when needed. The fork retains the original fact and its delivery. Chat and model projections expose only accepted content; execution queries expose the original fact. Tool schemas and model request diagnostics are execution records, not inherited history.
 
 ## Appending and recovering
 
@@ -124,4 +124,4 @@ A failed Run records the stable entry ID of its accepted input. If the Run faile
 
 File Preview reads stored attachment bytes through the conversation attachment endpoint. Workspace references remain part of the original user text and resolve through File Access when opened.
 
-Tool invocation facts and model-visible messages have separate runtime contracts. The log retains the existing `role: toolResult`, `displayDetails` and `acknowledgedEvents` encoding; the Conversation journal decodes it and projects only the protocol fields to the model. Tool metadata and event acknowledgement identities are not part of the LLM message.
+Tool invocation facts and model-visible messages have separate contracts. Only the tool journal persists settled execution facts; the transcript stores user and assistant messages. Event acknowledgements belong to the same atomic journal record but remain separate from the fact and the model protocol. Version 3 logs use a different encoding and are rejected before modification. Preserve the original Profile directory and use the previous release to inspect or export existing sessions; initialize a new Profile for version 4. There is no in-place conversion or silent deletion.

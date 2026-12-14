@@ -1,5 +1,7 @@
 import { modelRecord } from '@mini-harness/conversation/model-requests';
-import { contextSplice, toolExecution, storedMessage } from '@mini-harness/conversation/model-context';
+import { contextSplice } from '@mini-harness/conversation/model-context';
+import { toolExecution } from '@mini-harness/conversation/tool-journal';
+import { transcriptMessage } from '@mini-harness/conversation/transcript';
 import type { ModelAttemptMetrics, NativeUsage } from '@mini-harness/llm';
 import type { SessionEntry, SessionLogReader } from '@mini-harness/sessions/log-api';
 import { defineProjection } from '@mini-harness/sessions/projection';
@@ -77,7 +79,7 @@ function observe(log: SessionLogReader, entry: SessionEntry): Observation | unde
     const { elapsedMs } = actual.fact;
     return elapsedMs === undefined ? undefined : { id, parentId, type: 'tool', elapsedMs };
   }
-  const transcript = storedMessage(log, entry);
+  const transcript = transcriptMessage(entry);
   if (!transcript) return;
   const { message, runId } = transcript;
   switch (message.role) {
@@ -85,8 +87,6 @@ function observe(log: SessionLogReader, entry: SessionEntry): Observation | unde
       return { id, parentId, type: 'user' };
     case 'assistant':
       return { id, parentId, type: 'assistant', runId };
-    case 'toolResult':
-      return;
   }
 }
 

@@ -1,5 +1,5 @@
 import { isUserRecord, transcriptMessage } from '@mini-harness/conversation/transcript';
-import { deliveredToolResult } from '@mini-harness/conversation/model-context';
+import { toolExecution } from '@mini-harness/conversation/tool-journal';
 import type { SessionLogReader } from '@mini-harness/sessions/log-api';
 import type { ToolExecutionFact } from '@mini-harness/tools';
 
@@ -41,10 +41,10 @@ export function trajectorySteps(log: SessionLogReader, partial: string, limit: n
       }
       continue;
     }
-    const result = deliveredToolResult(log, entry);
+    const result = toolExecution(entry);
     if (!result) continue;
-    const { fact, message } = result;
-    const text = message.content.flatMap((part) => (part.type === 'text' ? [part.text] : [])).join(' ');
+    const { fact } = result;
+    const text = fact.content.flatMap((part) => (part.type === 'text' ? [part.text] : [])).join(' ');
     steps.push({
       kind: 'tool-result',
       tool: fact.toolName,

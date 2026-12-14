@@ -1,6 +1,6 @@
 import { defineProjection } from '@mini-harness/sessions/projection';
 import type { Sessions } from '@mini-harness/sessions';
-import { toolExecution } from './tool-journal.ts';
+import { toolEventAcknowledgements } from './tool-journal.ts';
 import type { Context } from '@mini-harness/cordis';
 import { scopeTarget } from '@mini-harness/scopes';
 import type { ToolExecutionFact } from '@mini-harness/tools';
@@ -119,9 +119,7 @@ const eventProjection = defineProjection({
       for (const id of delivery.eventIds) state.delivered.add(id);
       return;
     }
-    const execution = toolExecution(entry);
-    if (execution?.fact.state !== 'finished') return;
-    for (const event of execution.acknowledgements) {
+    for (const event of toolEventAcknowledgements(entry)) {
       const key = eventKey(event);
       state.acknowledged.add(key);
       state.pending.delete(key);

@@ -9,7 +9,7 @@ const searchMessages = defineProjection({
   initial: () => [] as string[],
   apply(messages, entry) {
     const data = transcriptMessage(entry);
-    if (!data || data.message.role === 'toolResult') return;
+    if (!data) return;
     messages.push(
       (
         data.presentation?.userText ??

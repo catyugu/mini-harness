@@ -1,10 +1,9 @@
 import { prepareInput } from '@mini-harness/input/prepare';
-import { messageRecord, transcriptMessage } from '@mini-harness/conversation/transcript';
+import { deliveredMessage, messageRecord, transcriptMessage } from '@mini-harness/conversation/transcript';
 import {
   contextSplice,
   modelContext,
   modelMessages,
-  storedMessage,
 } from '@mini-harness/conversation/model-context';
 import { modelAuditEntries, requestSnapshot } from '@mini-harness/model-audit';
 import { modelRecord } from '@mini-harness/conversation/model-requests';
@@ -293,12 +292,12 @@ test('context overflow repairs the current request and leaves raw tool results r
   assert.equal(overflowed, true);
   const log = ctx.harnessSessions.log(session.id);
   const latest = log.branch().find((entry) => {
-    const message = storedMessage(log, entry)?.message;
+    const message = deliveredMessage(log, entry)?.message;
     return message?.role === 'toolResult' && message.toolCallId === 'second-probe';
   });
   assert.ok(latest);
   entryId = latest.id;
-  assert.deepEqual(storedMessage(log, log.entry(entryId))?.message.content, [
+  assert.deepEqual(deliveredMessage(log, log.entry(entryId))?.message.content, [
     { type: 'text', text: payload },
   ]);
   for (const entry of modelAuditEntries(log).filter(({ type }) => type === 'model-request'))

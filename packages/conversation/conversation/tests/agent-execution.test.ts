@@ -1,4 +1,5 @@
 import { messageRecord, transcriptMessage } from '../src/transcript.ts';
+import { toolExecution } from '../src/tool-journal.ts';
 import { prepareInput } from '@mini-harness/input/prepare';
 import { createTimelineProjection } from '../src/history.ts';
 import { modelMessages } from '../src/model-context.ts';
@@ -627,8 +628,10 @@ test(
       sessions
         .log(record.id)
         .branch()
-        .map((entry) => transcriptMessage(entry)?.message)
-        .filter((message) => message?.role === 'toolResult');
+        .flatMap((entry) => {
+          const execution = toolExecution(entry);
+          return execution ? [execution.fact] : [];
+        });
     const started: string[] = [];
     let release: () => void = () => {
       throw new Error('Not started');
@@ -671,8 +674,8 @@ test(
     );
     const snapshots: string[][] = [];
     const committed = ({ commit }: SessionChange) => {
-      const message = transcriptMessage(commit?.entry)?.message;
-      if (message?.role !== 'toolResult') return;
+      const message = toolExecution(commit?.entry)?.fact;
+      if (!message) return;
       snapshots.push(log().map(({ toolCallId }) => toolCallId));
       if (message.toolCallId === 'two') release();
     };

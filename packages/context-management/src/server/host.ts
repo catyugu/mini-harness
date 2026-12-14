@@ -1,5 +1,7 @@
 import { contributeFrontend } from '@mini-harness/platform/modules';
-import { modelMessages, storedMessage } from '@mini-harness/conversation/model-context';
+import { modelMessages } from '@mini-harness/conversation/model-context';
+import { deliveredMessage, transcriptMessage } from '@mini-harness/conversation/transcript';
+import { originalToolExecution } from '@mini-harness/conversation/tool-journal';
 import type { ConversationPort } from '@mini-harness/conversation';
 import type { RequestPreparation } from '@mini-harness/conversation/run-execution';
 import { latestRequestSettings, recordModelRequests } from '@mini-harness/conversation/model-requests';
@@ -160,7 +162,10 @@ function setup(ctx: Context) {
         ),
         async execute({ entry, offset = 0, limit = 2400, image, raw }) {
           const log = sessions.log(id);
-          const message = storedMessage(log, log.entry(entry), raw)?.message;
+          const stored = log.entry(entry);
+          const message = raw
+            ? originalToolExecution(log, stored)?.fact ?? transcriptMessage(stored)?.message
+            : deliveredMessage(log, stored)?.message;
           if (!message)
             return { state: 'error', content: [{ type: 'text', text: 'Original message not found' }] };
           const parts = message.content;
