@@ -144,7 +144,12 @@ export async function withExecutionInput(
         log,
         task.id,
         fact,
-        toolAcknowledgements(ctx, { sessionId: log.sessionId, runId: task.id, leafId: log.leafId }, fact, provider),
+        toolAcknowledgements(
+          ctx,
+          { sessionId: log.sessionId, runId: task.id, leafId: log.leafId },
+          fact,
+          provider,
+        ),
       ).id;
     },
     toolResult(result, provider) {
@@ -156,7 +161,12 @@ export async function withExecutionInput(
           log,
           task.id,
           result,
-          toolAcknowledgements(ctx, { sessionId: log.sessionId, runId: task.id, leafId: log.leafId }, result, provider),
+          toolAcknowledgements(
+            ctx,
+            { sessionId: log.sessionId, runId: task.id, leafId: log.leafId },
+            result,
+            provider,
+          ),
           'accepted',
         );
     },
