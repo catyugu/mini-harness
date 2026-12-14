@@ -198,6 +198,7 @@ function setup(ctx: Context) {
     } else return;
     const { iterations, retries } = state;
     if (iterations === 'done') return;
+    const nextIterations = iterations + Number(loop);
     if (loop ? iterations >= settings.maxLoopIterations : retries >= settings.maxRetries) return;
     if (runs.summary(id).waitingForUser || runs.inputRestriction(id)) return;
     const sequence = position.sequence;
@@ -261,7 +262,7 @@ function setup(ctx: Context) {
               paused: false,
               source: run.id,
               retries: retries + Number(!loop),
-              iterations: iterations + Number(loop),
+              iterations: nextIterations,
             });
             const next = runs.currentRun(id);
             if (next) {
