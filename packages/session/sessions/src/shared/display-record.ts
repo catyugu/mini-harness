@@ -1,3 +1,5 @@
+import type { LocalizedText } from '@mini-harness/platform/presentation';
+
 export interface RecordOwner {
   pluginId: string;
   instanceId: string;
@@ -22,7 +24,7 @@ export interface SessionDisplayRecord {
 }
 
 export interface LiveRecord extends SessionDisplayRecord {
-  activity?: string | { readonly en: string; readonly zh?: string };
+  activity?: LocalizedText;
   streams?: Readonly<Record<string, string>>;
 }
 

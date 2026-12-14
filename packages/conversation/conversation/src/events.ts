@@ -2,7 +2,7 @@ import type { SessionLogReader } from '@mini-harness/sessions/log-api';
 import { randomUUID } from 'node:crypto';
 import { freezeJson } from '@mini-harness/platform/json';
 import type { TaskHandle } from '@mini-harness/tasks';
-import { applyActivity, type RunActivity, type SessionEvent, type StreamEvent } from './shared/stream.ts';
+import { applyActivity, type SessionActivity, type SessionEvent, type StreamEvent } from './shared/stream.ts';
 
 interface ReplayListener {
   emit(event: SessionEvent): void;
@@ -13,7 +13,7 @@ interface ReplayListener {
 export class SessionReplay {
   readonly epoch = randomUUID();
   sequence = 0;
-  private live: RunActivity = { partial: '', records: Object.freeze([]) };
+  private live: SessionActivity = { partial: '', records: Object.freeze([]) };
 
   activity() {
     return this.live;

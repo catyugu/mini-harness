@@ -382,13 +382,15 @@ class Conversation implements ConversationPort {
     };
     const lastRun = run?.finishedAt ?? run?.createdAt;
     const active = this.laneTask(id)?.snapshot();
-    const task = active && {
-      id: active.id,
-      state: active.state,
-      createdAt: active.createdAt,
-      ...(active.startedAt === undefined ? {} : { startedAt: active.startedAt }),
-      cancellationRequested: active.cancellationRequested,
-    };
+    const task =
+      active && !terminal(active.state)
+        ? {
+            id: active.id,
+            state: active.state,
+            createdAt: active.createdAt,
+            cancellationRequested: active.cancellationRequested,
+          }
+        : undefined;
     const scope = scopeTarget(this.ctx, this.registry.runScope(id));
     const logError = this.registry.logError(id);
     return {
@@ -832,11 +834,11 @@ class Conversation implements ConversationPort {
     signal.throwIfAborted();
     const keyForRun = this.registry.runScope(id);
     if (!keyForRun) throw new DomainError('not_found', 'Conversation not found');
-    const fiber = tagScope(scope.isolate('harnessRunRecords'), keyForRun).plugin({
-      provide: ['harnessRunRecords'],
+    const fiber = tagScope(scope.isolate('harnessTaskRecords'), keyForRun).plugin({
+      provide: ['harnessTaskRecords'],
       apply: (ctx) => {
         ctx.provide(
-          'harnessRunRecords',
+          'harnessTaskRecords',
           recordPublisher((event) => {
             ctx.fiber.signal.throwIfAborted();
             if (this.laneTask(id)?.id !== task.id) throw new Error('Session task has settled');

@@ -20,7 +20,7 @@ export function apply(ctx: Context) {
       if (!received) return;
       input.task.signal.throwIfAborted();
       const owner = { pluginId: 'run-strategy', instanceId: 'run-strategy' };
-      const records = scope.get('harnessRunRecords');
+      const records = scope.get('harnessTaskRecords');
       if (!records) throw new Error('A live Run record publisher is required');
       const id = input.task.id + ':echo';
       records.set({

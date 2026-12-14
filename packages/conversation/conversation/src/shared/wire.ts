@@ -1,5 +1,5 @@
 import { Type } from 'typebox';
-import { taskStates } from '@mini-harness/tasks';
+import { activeTaskStates, taskStates } from '@mini-harness/tasks';
 import {
   AssistantContentSchema,
   ModelOptionsProperties,
@@ -10,13 +10,18 @@ import { messageModes } from './stream.ts';
 import { SessionRecordSchema } from '@mini-harness/sessions/identity';
 export const HistoryPositionSchema = Type.Union([Type.String(), Type.Null()]);
 const TaskStateSchema = Type.Enum(taskStates);
+const taskIdentity = { id: Type.String(), createdAt: Type.String() };
+const ActiveTaskSchema = Type.Object({
+  ...taskIdentity,
+  state: Type.Enum(activeTaskStates),
+  cancellationRequested: Type.Boolean(),
+});
 export const RunInfoSchema = Type.Object({
   inputEntryId: HistoryPositionSchema,
   answerEntryId: Type.Optional(Type.String()),
-  id: Type.String(),
+  ...taskIdentity,
   sessionId: Type.String(),
   state: TaskStateSchema,
-  createdAt: Type.String(),
   startedAt: Type.Optional(Type.String()),
   finishedAt: Type.Optional(Type.String()),
   error: Type.Optional(Type.String()),
@@ -102,12 +107,7 @@ export const SessionSummarySchema = Type.Object({
   ...SessionRecordSchema.properties,
   updatedAt: Type.String(),
   waitingForUser: Type.Boolean(),
-  task: Type.Optional(
-    Type.Object({
-      ...Type.Pick(RunInfoSchema, ['id', 'state', 'createdAt', 'startedAt']).properties,
-      cancellationRequested: Type.Boolean(),
-    }),
-  ),
+  task: Type.Optional(ActiveTaskSchema),
   logError: Type.Optional(Type.String()),
   run: Type.Optional(RunSummarySchema),
 });

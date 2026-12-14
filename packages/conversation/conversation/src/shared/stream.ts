@@ -31,7 +31,7 @@ export type RunHistory = Omit<Static<typeof RunHistorySchema>, 'timeline'> & {
   timeline: RunHistoryEntry[];
 };
 
-export interface RunActivity {
+export interface SessionActivity {
   partial: string;
   records: readonly Readonly<LiveRecord>[];
 }
@@ -92,7 +92,7 @@ function updateRecords(records: readonly LiveRecord[], event: RecordUpdate): Liv
   return next;
 }
 
-function commitActivity({ partial, records }: RunActivity, entries: readonly HistoryEntry[]): RunActivity {
+function commitActivity({ partial, records }: SessionActivity, entries: readonly HistoryEntry[]): SessionActivity {
   for (const entry of entries) {
     if (entry.type === 'record') records = records.filter(({ id }) => id !== entry.id);
     else if (entry.role === 'assistant') partial = '';
@@ -100,7 +100,7 @@ function commitActivity({ partial, records }: RunActivity, entries: readonly His
   return { partial, records };
 }
 
-export function applyActivity({ partial, records }: RunActivity, event: StreamEvent): RunActivity {
+export function applyActivity({ partial, records }: SessionActivity, event: StreamEvent): SessionActivity {
   switch (event.type) {
     case 'snapshot':
       return { partial: event.partial, records: event.records };

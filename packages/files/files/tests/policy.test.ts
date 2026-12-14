@@ -78,7 +78,10 @@ test('explicit reads use native paths while searches and writes use the view', a
     { type: 'text', text: 'No matches found' },
   ]);
   writeFileSync(join(cwd, 'src/empty.log'), '');
-  assert.deepEqual((await execute('grep', { pattern: '^, { path: '.', pattern: '*.txt' });
+  assert.deepEqual((await execute('grep', { pattern: '^$', glob: '*.log' })).content, [
+    { type: 'text', text: 'src/search.log:5: ' },
+  ]);
+  const found = await execute('find', { path: '.', pattern: '*.txt' });
   assert.deepEqual(found.content, [{ type: 'text', text: 'src/note.txt' }]);
   assert.deepEqual((await execute('find', { pattern: 'src' })).content, [{ type: 'text', text: 'src/' }]);
   for (const path of ['.', 'src', 'src/']) {

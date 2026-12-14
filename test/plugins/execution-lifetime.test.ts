@@ -43,7 +43,7 @@ test(
           provider: ctx,
           async execute(scope, id, input) {
             await input.advance();
-            const records = expectPresent(scope.get('harnessRunRecords'), 'Run record publisher');
+            const records = expectPresent(scope.get('harnessTaskRecords'), 'Run record publisher');
             capture({ input, records });
             try {
               await input.task.waitFor(child.id);
