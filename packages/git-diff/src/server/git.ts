@@ -17,12 +17,15 @@ export class GitInspection {
     const timeout = AbortSignal.timeout(10000);
     const signal = this.signal ? AbortSignal.any([this.signal, timeout]) : timeout;
     const bounded = new AbortController();
-    const child = this.process.start({
-      file: 'git',
-      args: ['--no-optional-locks', '--literal-pathspecs', '-c', 'core.fsmonitor=false', ...args],
-      cwd: this.cwd,
-      env: { ...process.env, GIT_PAGER: 'cat', GIT_TERMINAL_PROMPT: '0' },
-    }, AbortSignal.any([signal, bounded.signal]));
+    const child = this.process.start(
+      {
+        file: 'git',
+        args: ['--no-optional-locks', '--literal-pathspecs', '-c', 'core.fsmonitor=false', ...args],
+        cwd: this.cwd,
+        env: { ...process.env, GIT_PAGER: 'cat', GIT_TERMINAL_PROMPT: '0' },
+      },
+      AbortSignal.any([signal, bounded.signal]),
+    );
     child.stdin.end();
     const chunks: Buffer[] = [];
     let remaining = limit;
@@ -41,7 +44,9 @@ export class GitInspection {
       }
     };
     const discard = async () => {
-      for await (const _chunk of child.stderr) { /* Drain without retaining stderr. */ }
+      for await (const _chunk of child.stderr) {
+        /* Drain without retaining stderr. */
+      }
     };
     const pending = [child.finished, collect(), discard()] as const;
     try {
@@ -60,7 +65,9 @@ export class GitInspection {
     try {
       const [workspaceRoot, repositoryRoot] = await Promise.all([
         this.files.resolvePath(this.cwd),
-        this.git(['rev-parse', '--show-toplevel'], 8192).then(({ content }) => this.files.resolvePath(content.trim())),
+        this.git(['rev-parse', '--show-toplevel'], 8192).then(({ content }) =>
+          this.files.resolvePath(content.trim()),
+        ),
       ]);
       if (relative(workspaceRoot, repositoryRoot)) return 'Open the repository root to inspect Git changes.';
     } catch (error) {
