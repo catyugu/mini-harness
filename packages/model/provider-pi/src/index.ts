@@ -53,7 +53,6 @@ export const ProviderInfoSchema = Type.Object({
 export const ProviderDirectorySchema = Type.Object({
   providers: Type.Array(ProviderInfoSchema),
   protocols: Type.Array(Type.Object({ api: Type.String(), label: Type.String() })),
-  hasConfiguredModel: Type.Boolean(),
 });
 export type ProviderModelDefinition = Static<typeof ProviderModelSchema>;
 export type ProviderInfo = Static<typeof ProviderInfoSchema>;

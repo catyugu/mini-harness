@@ -10,13 +10,12 @@ export function apply(ctx: Context) {
   const changes = ctx.harnessChanges;
   const invalidate = () => changes.invalidate('provider-pi');
   changes.register('provider-pi');
-  ctx.on('models/catalog-changed', invalidate);
-  ctx.on('models/auth-changed', invalidate);
+  ctx.on('provider-pi/changed', invalidate);
   ctx.on('profile/committed', invalidate);
 
   const admin = ctx.harnessProviderAdministration;
   ctx.harnessRoutes.expose(providerRemote, {
-    directory: () => admin.directory(),
+    directory: (_, { signal }) => admin.directory(signal),
     defaults: ({ id }) => admin.defaultModels(providerId(id)),
     discover: (input, { signal }) => admin.discoverModels(input, signal),
     save: async (input, { signal }) => ({ id: await admin.saveProvider(input, signal) }),

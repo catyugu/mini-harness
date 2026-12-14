@@ -21,7 +21,7 @@ import {
 import { discover, protocolOptions } from './protocols.ts';
 
 interface ProviderAdministration {
-  directory(): Promise<ProviderDirectory>;
+  directory(signal?: AbortSignal): Promise<ProviderDirectory>;
   defaultModels(id: string): ProviderModelDefinition[];
   saveProvider(input: unknown, signal?: AbortSignal): Promise<string>;
   removeProvider(input: unknown, signal?: AbortSignal): Promise<string>;
@@ -31,6 +31,9 @@ interface ProviderAdministration {
 declare module '@mini-harness/cordis' {
   interface Context {
     harnessProviderAdministration: ProviderAdministration;
+  }
+  interface Events {
+    'provider-pi/changed'(): void;
   }
 }
 
@@ -101,6 +104,7 @@ export class ProviderCollection implements ProviderAdministration {
           void this.ctx
             .parallel('models/source-changed', 'auth')
             .catch((error) => this.ctx.logger.warn(String(error)));
+          void this.ctx.parallel('provider-pi/changed').catch((error) => this.ctx.logger.warn(String(error)));
         },
         (error) => this.ctx.logger.warn(String(error)),
       );
@@ -113,23 +117,18 @@ export class ProviderCollection implements ProviderAdministration {
     await Promise.all(closing);
   }
 
-  async directory(): Promise<ProviderDirectory> {
-    for (;;) {
-      this.ctx.fiber.signal.throwIfAborted();
-      const generations = [...this.generations.values()];
-      await this.ctx.harnessModels.available();
-      await Promise.all(generations.map(({ provider }) => provider.available()));
-      if (
-        generations.length !== this.generations.size ||
-        generations.some((generation) => this.generations.get(generation.provider.catalog.id) !== generation)
-      )
-        continue;
-      return {
-        providers: this.providers(),
-        protocols: protocolOptions(),
-        hasConfiguredModel: this.ctx.harnessModels.list().some((model) => model.configured),
-      };
-    }
+  async directory(signal = this.ctx.fiber.signal): Promise<ProviderDirectory> {
+    const lifetime = AbortSignal.any([signal, this.ctx.fiber.signal]);
+    lifetime.throwIfAborted();
+    const generations = [...this.generations.values()];
+    await Promise.all(generations.map(({ provider }) => provider.available()));
+    lifetime.throwIfAborted();
+    if (
+      generations.length !== this.generations.size ||
+      generations.some((generation) => this.generations.get(generation.provider.catalog.id) !== generation)
+    )
+      throw new DomainError('conflict', 'Provider configuration is changing; reload the directory');
+    return { providers: this.providers(), protocols: protocolOptions() };
   }
 
   private get entryId() {

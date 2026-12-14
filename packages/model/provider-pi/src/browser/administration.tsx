@@ -49,7 +49,6 @@ async function setup(ctx: Context) {
   ctx.miniProjections.register('provider-pi', state);
   await state.refresh();
   ctx.locale.register('providers', { en, zh });
-  const settings = ctx.miniSettings;
   const actions = createProviderActions(ctx, state.refresh);
 
   ctx.miniSlots.inject('settings.section', () =>
@@ -77,14 +76,12 @@ async function setup(ctx: Context) {
       },
     ),
   );
-  if (!state.getSnapshot().hasConfiguredModel) settings.open('model');
 }
 
 export default {
   inject: {
     'remote.provider-pi': providerRemote,
     miniProjections: null,
-    miniSettings: null,
     miniSlots: null,
     miniDialogs: null,
     locale: null,
