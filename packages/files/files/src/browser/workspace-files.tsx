@@ -15,7 +15,7 @@ import {
 import { createResourceProvider } from '@mini-harness/ui-runtime';
 import { en, zh } from './locale.ts';
 import { registerDirectoryRows, FileTree } from './tree.tsx';
-import { registerMutationRecords } from './mutation-records.tsx';
+import { registerToolViews } from './tool-views.tsx';
 
 export function setup(ctx: Context) {
   const tabs: RightTabsPort = ctx.miniTabs;
@@ -141,5 +141,5 @@ export function setup(ctx: Context) {
     open: (workspaceId) => open('.', { workspaceId }),
   });
   fileCompletion(ctx);
-  ctx.inject(['miniSlots'], registerMutationRecords);
+  ctx.inject(['miniSlots'], registerToolViews);
 }

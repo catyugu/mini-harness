@@ -26,6 +26,27 @@
     overflow-wrap: anywhere;
     font-weight: 400;
   }
+  .trigger:has(.preview) .title {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .header:has(.preview) > :not(.trigger) {
+    flex: none;
+    white-space: nowrap;
+  }
+  .preview {
+    flex: 0 100 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: var(--font-caption);
+    color: var(--muted);
+  }
   .arrow {
     flex: none;
     width: var(--icon-sm);
@@ -37,19 +58,15 @@
     transform: rotate(-90deg);
     opacity: 1;
   }
-  .trigger:is(:hover, :focus-visible) {
+  button.trigger:is(:hover, :focus-visible) {
     color: var(--ink);
   }
-  .trigger:is(:hover, :focus-visible) .arrow {
+  button.trigger:is(:hover, :focus-visible) .arrow {
     opacity: 1;
   }
   .trigger:focus-visible {
     outline: 2px solid var(--focus);
     outline-offset: 2px;
-  }
-  .trigger:disabled {
-    cursor: default;
-    opacity: 1;
   }
   .body {
     min-width: 0;

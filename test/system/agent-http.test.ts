@@ -14,6 +14,15 @@ test(
     let lastInput = '';
     const mock = await createMockProvider(({ messages }) => {
       lastInput = messages.at(-1)?.content ?? '';
+      if (lastInput === 'Check invalid search arguments')
+        return {
+          tools: [
+            { tool: 'grep', args: { pattern: 'text', limit: 1001 } },
+            { tool: 'grep', args: { pattern: 'text', context: 21 } },
+            { tool: 'grep', args: { pattern: 'text', glob: 'x'.repeat(513) } },
+            { tool: 'grep', args: { pattern: '(?=text)' } },
+          ],
+        };
       if (lastInput === 'Load verification skill')
         return { tool: 'load_skill', args: { name: 'verification' } };
       const reference = /directory="([^"]+)"/.exec(lastInput)?.[1];
@@ -96,6 +105,33 @@ test(
     const completed = events.at(-1);
     assert.ok(completed?.type === 'run' && completed.run.state === 'completed');
     assert.ok(mock.requests.length > 0);
+    const tools = mock.requests[0]?.tools as {
+      function: {
+        name: string;
+        description: string;
+        parameters: {
+          properties: Record<string, Record<string, unknown>>;
+          required: string[];
+          additionalProperties: boolean;
+        };
+      };
+    }[];
+    const grep = tools.find(({ function: tool }) => tool.name === 'grep')?.function;
+    assert.ok(grep);
+    assert.match(grep.description, /RE2.*no lookaround or backreferences/);
+    const { properties, required, additionalProperties } = grep.parameters;
+    assert.deepEqual(required, ['pattern']);
+    assert.equal(additionalProperties, false);
+    assert.equal(properties.pattern?.minLength, 1);
+    assert.equal(properties.glob?.maxLength, 512);
+    assert.equal(properties.limit?.maximum, 1000);
+    assert.equal(properties.limit?.default, 100);
+    assert.equal(properties.context?.maximum, 20);
+    assert.equal(properties.context?.default, 0);
+    assert.equal(properties.path?.default, '.');
+    assert.equal(properties.literal?.default, false);
+    assert.equal(properties.ignoreCase?.default, false);
+    for (const field of Object.values(properties)) assert.equal(typeof field.description, 'string');
 
     const sessionPath = '/api/sessions/' + session.id;
     const stored = await (await get(sessionPath + '/history')).json();
@@ -120,6 +156,16 @@ test(
       ),
     );
     assert.match(lastInput, /Verification reference contents/);
+
+    await sendRun(app.runtime.ctx, session.id, 'Check invalid search arguments');
+    const searchErrors = (mock.requests.at(-1)?.messages as { role: string; content: string }[])
+      .filter((message) => message.role === 'tool')
+      .slice(-4)
+      .map((message) => message.content);
+    assert.equal(searchErrors.length, 4);
+    for (const error of searchErrors.slice(0, 3))
+      assert.match(error, /Invalid arguments for grep: Schema mismatch/);
+    assert.match(searchErrors[3]!, /(?:invalid|unsupported).*\(\?=/i);
 
     await sendRun(app.runtime.ctx, session.id, 'Load verification skill');
     assert.match(lastInput, /Verification reference contents/);

@@ -48,7 +48,7 @@ export const contextRemote = defineRemoteService('remote.context-management', {
     method: 'POST',
     path: '/api/sessions/:id/compact',
     input: Type.Object({ id: Type.String() }),
-    output: Type.Object({ compacted: Type.Boolean() }),
+    output: Type.Object({ outcome: Type.Enum(['compacted', 'unchanged', 'cancelled']) }),
   }),
 });
 

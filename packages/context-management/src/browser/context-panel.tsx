@@ -2,6 +2,7 @@ import css from './style.module.css';
 import {
   Fragment,
   useId,
+  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -13,6 +14,7 @@ import type { Context } from '@mini-harness/cordis';
 import type { ComposerCommand } from '@mini-harness/conversation/client';
 import type { TranslateNS } from '@mini-harness/ui-slots';
 import { DisclosureRow, MarkdownText, Button } from '@mini-harness/ui-primitives';
+import { ToolCard, toolView } from '@mini-harness/ui-tool';
 import { createResourceProvider } from '@mini-harness/ui-runtime';
 import { createNotifier } from '@mini-harness/ui-runtime';
 import { contextRemote } from '../index.ts';
@@ -264,8 +266,10 @@ function mountStats(ctx: Context, defaults: () => ContextSettings) {
     const sessionId = selection.getSnapshot().sessionId;
     if (!sessionId) throw new Error(t('openCompact'));
     const visit = ctx.miniSessions.current.signal;
-    const { compacted } = await remote.compact({ id: sessionId }, visit);
-    if (!compacted && !visit.aborted) ctx.emit('conversation/feedback', t('nothingCompact'));
+    const { outcome } = await remote.compact({ id: sessionId }, visit);
+    if (visit.aborted) return;
+    if (outcome !== 'compacted')
+      ctx.emit('conversation/feedback', t(outcome === 'cancelled' ? 'compactCancelled' : 'nothingCompact'));
   };
 
   ctx.miniSlots.inject('conversation.composer', () =>
@@ -390,7 +394,43 @@ function mountStats(ctx: Context, defaults: () => ContextSettings) {
 
 function setup(ctx: Context) {
   ctx.locale.register('context', { en, zh });
+  ctx.miniSlots.inject('conversation.tool-view', () =>
+    ctx.miniSlots.register(
+      { name: 'conversation.tool-view', key: 'read_context', locale: 'context' },
+      function ReadContext(props) {
+        const args = toolView(props).arguments as Record<string, unknown> | undefined;
+        const preview = typeof args?.entry === 'string' ? args.entry : undefined;
+        return <ToolCard {...props} preview={preview} />;
+      },
+    ),
+  );
 
+  ctx.miniSlots.inject('conversation.record', () =>
+    ctx.miniSlots.register(
+      {
+        name: 'conversation.record',
+        key: 'context-management:compacting',
+        metadata: { placement: 'standalone' },
+        locale: 'context',
+      },
+      function Compacting({ record, t, text }) {
+        const [now, setNow] = useState(Date.now);
+        useEffect(() => {
+          const timer = window.setInterval(() => setNow(Date.now()), 1000);
+          return () => window.clearInterval(timer);
+        }, []);
+        const startedAt = record.content;
+        const elapsed = typeof startedAt === 'number' ? Math.max(0, Math.floor((now - startedAt) / 1000)) : 0;
+        return (
+          <DisclosureRow
+            title={text(record.activity ?? record.title)}
+            running
+            headerAccessory={<time>{t('elapsed', { seconds: elapsed })}</time>}
+          />
+        );
+      },
+    ),
+  );
   ctx.miniSlots.inject('conversation.record', () =>
     ctx.miniSlots.register(
       {

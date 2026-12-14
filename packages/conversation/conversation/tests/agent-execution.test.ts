@@ -140,10 +140,10 @@ async function fixture(
           },
         }),
       );
-      const fiber = ctx.isolate('harnessRunRecords').plugin({
-        provide: ['harnessRunRecords'],
+      const fiber = ctx.isolate('harnessTaskRecords').plugin({
+        provide: ['harnessTaskRecords'],
         apply(scope) {
-          scope.provide('harnessRunRecords', recordPublisher(emit));
+          scope.provide('harnessTaskRecords', recordPublisher(emit));
         },
       });
       try {

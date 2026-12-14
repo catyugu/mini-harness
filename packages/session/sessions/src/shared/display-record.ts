@@ -1,3 +1,5 @@
+import type { LocalizedText } from '@mini-harness/platform/presentation';
+
 export interface RecordOwner {
   pluginId: string;
   instanceId: string;
@@ -22,11 +24,11 @@ export interface SessionDisplayRecord {
 }
 
 export interface LiveRecord extends SessionDisplayRecord {
-  activity?: string;
+  activity?: LocalizedText;
   streams?: Readonly<Record<string, string>>;
 }
 
-/** Producer-facing live publication; the run owns the stream state and wire protocol. */
+/** Producer-facing live publication; the session owns the stream state and wire protocol. */
 export interface RecordPublisher {
   set(record: Omit<LiveRecord, 'streams'>): void;
   append(id: string, channel: string, text: string): void;

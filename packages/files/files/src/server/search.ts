@@ -24,12 +24,12 @@ export async function readLimited(
 
 interface SearchInput {
   pattern: string;
-  path?: string;
+  path: string;
   glob?: string;
-  literal?: boolean;
-  ignoreCase?: boolean;
-  limit?: number;
-  context?: number;
+  literal: boolean;
+  ignoreCase: boolean;
+  limit: number;
+  context: number;
 }
 
 function samePath(a: string, b: string) {
@@ -128,19 +128,15 @@ export class FileSearch {
   }
 
   async grep(input: SearchInput, signal?: AbortSignal) {
-    const { pattern, glob, literal, ignoreCase } = input;
-    if (!pattern || pattern.length > 4096 || (glob?.length ?? 0) > 512)
-      throw new DomainError('invalid_input', 'Invalid search pattern');
+    const { pattern, glob, literal, ignoreCase, limit, context } = input;
     const expression = new RE2(
       literal ? pattern.replace(/[.*+?^$${}()|[\]\\]/g, '\\$&') : pattern,
       ignoreCase ? 'ui' : 'u',
     );
-    const path = resolve(this.cwd, input.path || '.');
+    const path = resolve(this.cwd, input.path);
     const directory = (await this.files.stat(path)).isDirectory();
     const files = directory ? this.walk(path, signal) : [{ path, directory: false, name: basename(path) }];
     const matches: string[] = [];
-    const limit = Math.max(1, Math.min(1000, Math.floor(input.limit ?? 100)));
-    const context = Math.max(0, Math.min(20, Math.floor(input.context ?? 0)));
     let total = 0;
     let count = 0;
     search: for await (const entry of files) {
@@ -153,20 +149,28 @@ export class FileSearch {
       total += buffer.length;
       if (total > 32 * 1024 * 1024)
         throw new Error('Search byte limit reached. Select a narrower directory.');
-      if (buffer.includes(0)) continue;
+      if (!buffer.length || buffer.includes(0)) continue;
       const lines = buffer.toString('utf8').split(/\r?\n/);
-      let previous = -1;
+      if (lines.at(-1) === '') lines.pop();
+      const selected = new Set<number>();
       for (const [index, line] of lines.entries()) {
         if (!expression.test(line)) continue;
+        selected.add(index);
+        if (++count >= limit) break;
+      }
+      let previous = -1;
+      for (const index of selected) {
         const start = Math.max(previous + 1, index - context, 0);
         const end = Math.min(lines.length, index + context + 1);
-        for (const [offset, line] of lines.slice(start, end).entries()) {
-          previous = start + offset;
-          matches.push(name + (previous === index ? ':' : '-') + (previous + 1) + ': ' + line.slice(0, 500));
+        for (let offset = start; offset < end; offset++) {
+          matches.push(
+            name + (selected.has(offset) ? ':' : '-') + (offset + 1) + ': ' + lines[offset]!.slice(0, 500),
+          );
+          previous = offset;
         }
-        if (++count >= limit) break search;
       }
+      if (count >= limit) break search;
     }
-    return { matches, limited: count >= limit };
+    return { matches, limitReached: count >= limit };
   }
 }

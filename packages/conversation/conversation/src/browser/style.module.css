@@ -9,7 +9,7 @@
 }
 .message-list,
 .composer-wrap,
-.run-summary {
+.session-status {
   width: min(100%, calc(var(--content-width, 960px) + 2 * var(--content-gutter, 16px)));
   margin-inline: auto;
   padding-inline: var(--content-gutter, 16px);
@@ -498,7 +498,7 @@
   flex: 1;
   min-width: 0;
 }
-.run-summary {
+.session-status {
   display: flex;
   flex-shrink: 0;
   flex-wrap: wrap;
@@ -509,14 +509,14 @@
   color: var(--muted);
   font-size: var(--font-caption);
 }
-.run-summary time {
+.session-status time {
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
-.run-summary:is([data-state='running'], [data-state='queued']) span {
+.session-status:is([data-state='running'], [data-state='queued']) span {
   color: var(--focus);
 }
-.run-summary:is([data-state='failed'], [data-state='interrupted']) span {
+.session-status:is([data-state='failed'], [data-state='interrupted']) span {
   color: var(--danger);
 }
 

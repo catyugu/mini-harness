@@ -1,5 +1,5 @@
 import { Type } from 'typebox';
-import { taskStates } from '@mini-harness/tasks';
+import { activeTaskStates, taskStates } from '@mini-harness/tasks';
 import {
   AssistantContentSchema,
   ModelOptionsProperties,
@@ -10,13 +10,18 @@ import { messageModes } from './stream.ts';
 import { SessionRecordSchema } from '@mini-harness/sessions/identity';
 export const HistoryPositionSchema = Type.Union([Type.String(), Type.Null()]);
 const TaskStateSchema = Type.Enum(taskStates);
+const taskIdentity = { id: Type.String(), createdAt: Type.String() };
+const ActiveTaskSchema = Type.Object({
+  ...taskIdentity,
+  state: Type.Enum(activeTaskStates),
+  cancellationRequested: Type.Boolean(),
+});
 export const RunInfoSchema = Type.Object({
   inputEntryId: HistoryPositionSchema,
   answerEntryId: Type.Optional(Type.String()),
-  id: Type.String(),
+  ...taskIdentity,
   sessionId: Type.String(),
   state: TaskStateSchema,
-  createdAt: Type.String(),
   startedAt: Type.Optional(Type.String()),
   finishedAt: Type.Optional(Type.String()),
   error: Type.Optional(Type.String()),
@@ -45,7 +50,9 @@ export const DisplayRecordSchema = Type.Object({
 });
 export const LiveRecordSchema = Type.Object({
   ...DisplayRecordSchema.properties,
-  activity: Type.Optional(Type.String()),
+  activity: Type.Optional(
+    Type.Union([Type.String(), Type.Object({ en: Type.String(), zh: Type.Optional(Type.String()) })]),
+  ),
   streams: Type.Optional(Type.Record(Type.String(), Type.String())),
 });
 const message = {
@@ -58,6 +65,7 @@ export const HistoryEntrySchema = Type.Union([
   Type.Object({
     ...message,
     role: Type.Literal('user'),
+    runId: Type.String(),
     text: Type.String(),
     attachments: Type.Array(StoredAttachmentSchema),
     messageId: Type.Optional(Type.String()),
@@ -70,6 +78,7 @@ export const HistoryEntrySchema = Type.Union([
     content: AssistantContentSchema,
   }),
   Type.Object({ ...DisplayRecordSchema.properties, runId: Type.Optional(Type.String()) }),
+  Type.Object({ type: Type.Literal('continuation'), id: Type.String(), runId: Type.String() }),
 ]);
 export const MessageModeSchema = Type.Enum(messageModes);
 export const QueueEntrySchema = Type.Object({
@@ -100,6 +109,7 @@ export const SessionSummarySchema = Type.Object({
   ...SessionRecordSchema.properties,
   updatedAt: Type.String(),
   waitingForUser: Type.Boolean(),
+  task: Type.Optional(ActiveTaskSchema),
   logError: Type.Optional(Type.String()),
   run: Type.Optional(RunSummarySchema),
 });

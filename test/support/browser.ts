@@ -2,7 +2,6 @@ import { expect, request as playwrightRequest, test, type Page } from '@playwrig
 import { parse } from 'yaml';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { readFileSync, rmSync } from 'node:fs';
-import { createServer } from 'node:net';
 import { join, resolve } from 'node:path';
 import { writeJson } from '@mini-harness/platform/json';
 import type { ProfileEntry } from '@mini-harness/cordis-include/profile';
@@ -30,19 +29,10 @@ export function addWebProfileEntries(
   writeJson(webProfileFile(paths), [...readProfile(paths), ...patches]);
 }
 
-async function availablePort(): Promise<number> {
-  const server = createServer();
-  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
-  const address = server.address();
-  if (!address || typeof address === 'string') throw new Error('Missing port');
-  await new Promise<void>((done) => server.close(() => done()));
-  return address.port;
-}
-
-async function startHost(paths: ReturnType<typeof createFixturePaths>['paths'], selected: number) {
+export async function startIsolatedHost(paths: ReturnType<typeof createFixturePaths>['paths'], port = 0) {
   const child: ChildProcess = spawn(
     process.execPath,
-    [resolve('dist/bin/mini-harness.js'), '--cwd', paths.cwd, '--no-open', '--port', String(selected)],
+    [resolve('dist/bin/mini-harness.js'), '--cwd', paths.cwd, '--no-open', '--port', String(port)],
     {
       env: { ...process.env, MINI_HARNESS_HOME: paths.home },
       stdio: ['ignore', 'pipe', 'pipe'],
@@ -59,10 +49,13 @@ async function startHost(paths: ReturnType<typeof createFixturePaths>['paths'], 
   child.stderr?.on('data', (data) => {
     output += data.toString();
   });
-  const url = 'http://127.0.0.1:' + selected;
   for (let attempt = 0; attempt < 200; attempt++) {
-    const token = /#token=([a-f0-9]{64})/.exec(output)?.[1];
-    if (output.includes('mini-harness listening at ' + url + '/#token=') && token) {
+    const listening = /mini-harness listening at (http:\/\/127\.0\.0\.1:\d+)\/#token=([a-f0-9]{64})/.exec(
+      output,
+    );
+    if (listening) {
+      const url = listening[1]!;
+      const token = listening[2]!;
       return {
         url: url,
         token,
@@ -107,27 +100,6 @@ async function startHost(paths: ReturnType<typeof createFixturePaths>['paths'], 
   }
   child.kill('SIGTERM');
   throw new Error('mini-harness did not start: ' + output);
-}
-
-/**
- * Two workers can choose the same free port between probing and binding. When the child exits
- * before it is ready, probe again with a new port; an explicitly requested port is a restart
- * contract and gets one attempt.
- */
-export async function startIsolatedHost(
-  paths: ReturnType<typeof createFixturePaths>['paths'],
-  port?: number,
-) {
-  if (port !== undefined) return startHost(paths, port);
-  const attempts = 5;
-  for (let attempt = 1; ; attempt++) {
-    const selected = await availablePort();
-    try {
-      return await startHost(paths, selected);
-    } catch (error) {
-      if (attempt >= attempts || !String(error).includes('exited before it is ready')) throw error;
-    }
-  }
 }
 
 /** Absorb one-time startup before the test's own waits, so default assertion windows stay short. */

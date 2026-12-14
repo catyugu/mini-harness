@@ -126,7 +126,7 @@ test('conversation edits branch the native session instead of appending and enfo
   );
   assert.deepEqual(
     after.timeline.map(({ runId }: { runId?: string }) => runId),
-    [undefined, after.run.id],
+    [after.run.id, after.run.id],
   );
   assert.equal(execution.history(session.id, before.leafId)?.timeline.at(-1)?.id, 'discarded-run');
   for (const [target, status] of [

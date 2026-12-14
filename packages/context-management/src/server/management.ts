@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+import type { RecordPublisher } from '@mini-harness/sessions/display-record';
 import { transcriptMessage } from '@mini-harness/conversation/transcript';
 import { recordModelRequests } from '@mini-harness/conversation/model-requests';
 import {
@@ -33,6 +35,26 @@ import { calibration, estimate, measure, totalTokens, type MeasuredRequest } fro
 import { offloadImages, offloadMessage, prune } from './prune.ts';
 
 const owner = 'context-management';
+const compacting = { en: 'Compacting context…', zh: '正在压缩上下文…' };
+
+export async function withCompaction<T>(records: RecordPublisher, work: (recordId: string) => Promise<T>) {
+  const id = randomUUID();
+  records.set({
+    type: 'record',
+    id,
+    plugin: owner,
+    instanceId: owner,
+    kind: 'compacting',
+    title: compacting.en,
+    activity: compacting,
+    content: Date.now(),
+  });
+  try {
+    return await work(id);
+  } finally {
+    records.remove(id);
+  }
+}
 
 export function configuration(stored: unknown, defaults: ContextSettings) {
   return { settings: stored == null ? defaults : validateSettings(stored), customized: stored != null };
@@ -100,6 +122,7 @@ export class ContextManagement {
     projectMessages: ProjectMessages,
     settings: ContextSettings,
     taskId: string,
+    recordId: string,
   ) {
     const counts = request.inputMeasurement;
     const projection = modelContext(log);
@@ -189,6 +212,7 @@ export class ContextManagement {
       [
         {
           owner: { pluginId: owner, instanceId: owner },
+          id: recordId,
           kind: 'checkpoint',
           title: 'Context compacted',
           source: ['data', 'replacements', 0, 'insert', 0, 'content', 0, 'text'],
@@ -205,6 +229,7 @@ export class ContextManagement {
     settings: ContextSettings,
     taskId: string,
     reason: 'normal' | 'context-overflow' | 'image-limit',
+    records: RecordPublisher,
   ) {
     const replacements = prune(modelContext(log));
     let changed = replacements.length > 0;
@@ -226,7 +251,9 @@ export class ContextManagement {
     }
     const overflow = reason === 'context-overflow';
     if (settings.autoCompact && (overflow || pressure())) {
-      const next = await this.compact(log, current, projectMessages, settings, taskId);
+      const next = await withCompaction(records, (id) =>
+        this.compact(log, current, projectMessages, settings, taskId, id),
+      );
       if (next) return next;
     }
     if (totalTokens(current.inputMeasurement) > current.inputMeasurement.budget)

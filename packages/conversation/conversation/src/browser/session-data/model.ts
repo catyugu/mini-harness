@@ -171,10 +171,10 @@ export function createSession(
         ),
       );
     },
-    async cancel() {
-      const run = state.data?.run;
-      if (!run || !isRunning(run) || state.operation === 'cancel') return;
-      await mutate('cancel', () => remoteCall(ctx, execution.cancel, { id, run: run.id }, signal));
+    async cancel(taskId) {
+      const task = state.data?.summary.task;
+      if (task?.id !== taskId || task.cancellationRequested || state.operation === 'cancel') return;
+      await mutate('cancel', () => remoteCall(ctx, execution.cancel, { id, taskId }, signal));
     },
     async cancelQueue(item) {
       await mutate('queue', () =>

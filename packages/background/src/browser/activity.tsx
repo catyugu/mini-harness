@@ -465,6 +465,7 @@ export function setup(ctx: Context) {
       function Receipt(props) {
         const { useData, inspect, signal, t } = props;
         const tool = readToolView(props);
+        const args = tool.arguments as Record<string, unknown> | undefined;
         const taskId = typeof tool.details?.workId === 'string' ? tool.details.workId : undefined;
         const data = useData((value) => value.data);
         const task = taskId ? data?.tasks.find(({ id }) => id === taskId) : undefined;
@@ -482,10 +483,26 @@ export function setup(ctx: Context) {
           );
         }
         return (
-          <ToolCard {...props} status={tool.details?.state === 'accepted' ? t('accepted') : undefined}>
+          <ToolCard
+            {...props}
+            preview={task?.name ?? (typeof args?.tool === 'string' ? args.tool : undefined)}
+            status={tool.details?.state === 'accepted' ? t('accepted') : undefined}
+          >
             {receipt}
           </ToolCard>
         );
+      },
+    ),
+  );
+  slots.inject('conversation.tool-view', () =>
+    slots.register(
+      { name: 'conversation.tool-view', key: 'background_control', locale: 'background' },
+      function BackgroundControl(props) {
+        const args = readToolView(props).arguments as Record<string, unknown> | undefined;
+        const preview = [args?.action, args?.workId]
+          .filter((value): value is string => typeof value === 'string')
+          .join(' · ');
+        return <ToolCard {...props} preview={preview} />;
       },
     ),
   );

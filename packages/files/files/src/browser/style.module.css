@@ -1,9 +1,17 @@
-.mutation-path {
+.tool-path {
   display: flex;
   align-items: center;
   gap: var(--space);
-  flex: 1;
   min-width: 0;
+}
+.tool-path [data-path-label] {
+  font-size: inherit;
+}
+.tool-path [data-path-name] {
+  color: inherit;
+}
+.tool-path > :last-child {
+  white-space: nowrap;
 }
 .file-tree > p {
   margin: 0;

@@ -2,7 +2,7 @@ import type { SessionLogReader } from '@mini-harness/sessions/log-api';
 import { randomUUID } from 'node:crypto';
 import { freezeJson } from '@mini-harness/platform/json';
 import type { TaskHandle } from '@mini-harness/tasks';
-import { applyActivity, type RunActivity, type SessionEvent, type StreamEvent } from './shared/stream.ts';
+import { applyActivity, type SessionActivity, type SessionEvent, type StreamEvent } from './shared/stream.ts';
 
 interface ReplayListener {
   emit(event: SessionEvent): void;
@@ -13,6 +13,11 @@ interface ReplayListener {
 export class SessionReplay {
   readonly epoch = randomUUID();
   sequence = 0;
+  private live: SessionActivity = { partial: '', records: Object.freeze([]) };
+
+  activity() {
+    return this.live;
+  }
   private events: { event: SessionEvent; bytes: number }[] = [];
   private bytes = 0;
   private readonly listeners = new Map<(event: SessionEvent) => void, ReplayListener>();
@@ -20,7 +25,12 @@ export class SessionReplay {
   private draining = false;
 
   publish(event: StreamEvent) {
-    const item = { ...event, epoch: this.epoch, sequence: ++this.sequence } as SessionEvent;
+    const value =
+      event.type === 'record-update' && event.operation === 'set' ? structuredClone(event) : event;
+    const activity = applyActivity(this.live, value);
+    freezeJson(activity);
+    this.live = activity;
+    const item = { ...value, epoch: this.epoch, sequence: ++this.sequence } as SessionEvent;
     freezeJson(item);
     const bytes = Buffer.byteLength(JSON.stringify(item));
     this.events.push({ event: item, bytes });
@@ -99,26 +109,11 @@ export class SessionReplay {
 }
 
 export class ActiveRun {
-  private live: RunActivity = { partial: '', records: Object.freeze([]) };
   writeError?: Error;
 
   constructor(
     readonly handle: TaskHandle<void>,
     readonly log: SessionLogReader,
     readonly pending: { inputs: ReadonlySet<string>; events: ReadonlySet<string> },
-    private readonly emit: (event: StreamEvent) => void,
   ) {}
-
-  activity() {
-    return this.live;
-  }
-
-  publish(event: StreamEvent) {
-    const value =
-      event.type === 'record-update' && event.operation === 'set' ? structuredClone(event) : event;
-    const activity = applyActivity(this.live, value);
-    freezeJson(activity);
-    this.live = activity;
-    this.emit(value);
-  }
 }

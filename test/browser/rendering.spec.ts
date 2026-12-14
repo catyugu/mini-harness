@@ -109,7 +109,7 @@ test('keeps record and message-footer occurrences across History re-renders', as
   const record = page.locator('.probe-record');
   const footers = page.locator('.probe-footer');
   await expect(record).toHaveText('record:0');
-  await expect(footers).toHaveCount(2);
+  await expect(footers).toHaveCount(1);
   await expect(footers.first()).toHaveText('footer:0');
   await record.click();
   await footers.first().click();
@@ -129,6 +129,7 @@ test('keeps record and message-footer occurrences across History re-renders', as
   returnTool();
   releaseModel();
   await expect(page.getByText('Probe complete', { exact: true })).toBeVisible();
+  await expect(footers).toHaveCount(2);
   const beforeRename = await probeStats();
   await page.getByRole('button', { name: 'Probe binding', exact: true }).hover();
   await page.getByRole('button', { name: 'Rename Probe binding' }).click();
@@ -142,55 +143,81 @@ test('keeps record and message-footer occurrences across History re-renders', as
 
 test('renders Markdown, tool output and checkpoint records in history', async ({ page, launch }) => {
   const longLine = 'x'.repeat(1200);
+  const longPath = 'x'.repeat(160) + '.txt';
+  const longPattern = '(?:A second tool result|' + 'z'.repeat(400) + ')';
+  const summaryGate = Promise.withResolvers<void>();
+  const thinkingNext = Promise.withResolvers<void>();
+  const thinkingDone = Promise.withResolvers<void>();
+  const firstThought = 'Inspect the workspace first.';
+  const nextThought = '\n' + 'Review the existing files. '.repeat(30) + 'Ready to list the directory.';
   let continueTools!: () => void;
   const toolsReady = new Promise<void>((resolve) => {
     continueTools = resolve;
   });
+  const finalMarkdown = [
+    '### Workspace',
+    '[Sample file](<docs/Sample File.txt>) and [Same file](./docs/../docs/Sample%20File.txt).',
+    '[External](https://example.test/).',
+    '```text\n$code$ and \\(code\\)\n$$code$$\n\\[code\\]\n```',
+    String.raw`Inline $x^2$ and \(\frac{1}{2}\).`,
+    String.raw`Above display math
+$$
+\sum_{i=1}^n i
+$$
+Below display math`,
+    String.raw`\[${'a+b+'.repeat(90)}c\]`,
+    'Code: `$code$`, `\\(code\\)` and <code>$raw$</code>.',
+    String.raw`Prices: $5.00 and $10.00. Escaped: \$x\$ and \\(not math\\). Use \[literal\] here.`,
+    String.raw`Unfinished math: $x + 1 and \(y + 2.`,
+    '$$unfinished display',
+    String.raw`Broken math: $\frac{1}$.`,
+    String.raw`Blocked math: \(\includegraphics{https://example.test/image.png}\).`,
+    '- [x] Complete\n  - Plain nested item\n- [ ] Pending\n\n  A second paragraph\n- Plain item',
+    '<img src=x onerror="alert(1)"><img class="file-type-icon" src=x>',
+    '<p class="overlay">A tool note</p><input type="checkbox" checked>',
+    '<ul><li><input type="text" value="Removed">Another item</li></ul>',
+  ].join('\n\n');
   const { host, mock } = await launch({
     reply: async ({ messages }) => {
       const last = expectPresent(messages.at(-1), 'model message');
       if (last.content.startsWith('Add latest notes')) return 'Added notes';
-      if (last.content.startsWith('Write a continuation checkpoint')) return checkpointFixture;
+      if (last.content.startsWith('Write a continuation checkpoint')) {
+        await summaryGate.promise;
+        return checkpointFixture;
+      }
       if (last.role === 'user')
         return {
           tool: 'ls',
           args: { path: '.' },
           text: 'Checking the workspace ([intermediate file](<docs/Sample File.txt>)).',
-          ...(last.content.startsWith('Show a result') ? { thinking: 'Inspect the workspace first.' } : {}),
+          ...(last.content.startsWith('Show a result')
+            ? {
+                thinking: (async function* () {
+                  yield firstThought;
+                  await thinkingNext.promise;
+                  yield nextThought;
+                  await thinkingDone.promise;
+                })(),
+              }
+            : {}),
           callId: 'reused-tool',
         };
-      if (last.content.includes('sample.txt')) {
+      if (last.role === 'tool' && last.content.split('\n').includes('sample.txt')) {
         await toolsReady;
-        return { tool: 'shell', args: { command: 'echo ' + longLine } };
+        return {
+          tools: [
+            { tool: 'read', args: { path: longPath, offset: 1, limit: 1 } },
+            { tool: 'grep', args: { pattern: longPattern, path: '.', glob: 'sample.txt' } },
+            { tool: 'shell', args: { command: 'echo ' + longLine } },
+          ],
+        };
       }
-      return [
-        '### Workspace',
-        '[Sample file](<docs/Sample File.txt>) and [Same file](./docs/../docs/Sample%20File.txt).',
-        '[External](https://example.test/).',
-        '```text\n$code$ and \\(code\\)\n$$code$$\n\\[code\\]\n```',
-        String.raw`Inline $x^2$ and \(\frac{1}{2}\).`,
-        String.raw`Above display math
-$$
-\sum_{i=1}^n i
-$$
-Below display math`,
-        String.raw`\[${'a+b+'.repeat(90)}c\]`,
-        'Code: `$code$`, `\\(code\\)` and <code>$raw$</code>.',
-        String.raw`Prices: $5.00 and $10.00. Escaped: \$x\$ and \\(not math\\). Use \[literal\] here.`,
-        String.raw`Unfinished math: $x + 1 and \(y + 2.`,
-        '$$unfinished display',
-        String.raw`Broken math: $\frac{1}$.`,
-        String.raw`Blocked math: \(\includegraphics{https://example.test/image.png}\).`,
-        '- [x] Complete\n  - Plain nested item\n- [ ] Pending\n\n  A second paragraph\n- Plain item',
-        '<img src=x onerror="alert(1)"><img class="file-type-icon" src=x>',
-        '<p class="overlay">A tool note</p><input type="checkbox" checked>',
-        '<ul><li><input type="text" value="Removed">Another item</li></ul>',
-      ].join('\n\n');
+      return finalMarkdown;
     },
     prepare(paths) {
       const cwd = join(paths.home, 'default-workspace');
       mkdirSync(cwd, { recursive: true });
-      writeFileSync(join(cwd, 'x'.repeat(160) + '.txt'), 'Wide listing');
+      writeFileSync(join(cwd, longPath), 'Wide listing');
       writeFileSync(join(cwd, 'sample.txt'), 'A second tool result');
       mkdirSync(join(cwd, 'docs'));
       writeFileSync(join(cwd, 'docs', 'Sample File.txt'), 'Assistant link preview');
@@ -233,8 +260,8 @@ Below display math`,
 
     export function apply(ctx) {
       ctx.miniSlots.inject('conversation.tool-view', function* () {
-        yield ctx.miniSlots.register({ name: 'conversation.tool-view', key: 'ls', priority: 1, locale: 'common' }, ToolCard);
-        yield ctx.miniSlots.register({ name: 'conversation.tool-view', key: 'ls' }, BrokenOutput);
+        yield ctx.miniSlots.register({ name: 'conversation.tool-view', key: 'ls', priority: -1, locale: 'common' }, ToolCard);
+        yield ctx.miniSlots.register({ name: 'conversation.tool-view', key: 'ls', priority: -2 }, BrokenOutput);
       });
     }
 
@@ -272,6 +299,8 @@ Below display math`,
     history.locator('[data-tool-call]').filter({ has: page.getByText(name, { exact: true }) });
   const listCard = toolCard('ls');
   const shellCard = toolCard('shell');
+  const readCard = toolCard('read');
+  const grepCard = toolCard('grep');
   const list = listCard.locator('[data-disclosure-row]').first();
   const shell = shellCard.locator('[data-disclosure-row]').first();
   const execution = history.locator('[data-execution]');
@@ -279,12 +308,27 @@ Below display math`,
   const reasoning = page.locator('[data-reasoning]');
   const reasonHeader = reasoning.locator('[data-disclosure-row]');
   try {
+    const preview = reasoning.locator('[data-disclosure-preview]');
+    try {
+      await expect(preview).toHaveText(firstThought);
+      await reasonHeader.click();
+      await expect(preview).toHaveCount(0);
+      thinkingNext.resolve();
+      await expect(reasoning.locator('p')).toContainText('Ready to list the directory.');
+      await reasonHeader.click();
+      await expect(preview).toHaveText(/Ready to list the directory\.$/);
+      await expect(history.locator('[data-message-row=assistant] [role=group]')).toHaveCount(0);
+    } finally {
+      thinkingNext.resolve();
+      thinkingDone.resolve();
+    }
     await expect(execution.locator('[data-execution-parts] > *')).toHaveText([
-      /Reasoning/,
+      /Thinking/,
       'Checking the workspace (intermediate file).',
       'Tool progress record',
       /ls/,
     ]);
+    await expect(history.locator('[data-message-row=assistant] [role=group]')).toHaveCount(0);
     const intermediateLink = execution.getByRole('link', { name: 'intermediate file' });
     await expect(executionHeader).toHaveText('Execution details');
     await expect(intermediateLink).toBeVisible();
@@ -298,10 +342,23 @@ Below display math`,
     continueTools();
   }
   await expect(page.getByRole('heading', { name: 'Workspace' })).toBeVisible();
+  await expect(page.getByLabel('Session status')).toHaveAttribute('data-state', 'completed');
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  const copyFinal = async () => {
+    const copy = history
+      .locator('[data-message-row=assistant]')
+      .getByRole('button', { name: 'Copy message', exact: true });
+    await copy.click();
+    await expect
+      .poll(() => page.evaluate(async () => (await navigator.clipboard.readText()).replace(/\r\n/g, '\n')))
+      .toBe(finalMarkdown);
+  };
   await expect(execution).toHaveAttribute('data-open', 'true');
+  await copyFinal();
   await executionHeader.click();
   await expect(list).toBeHidden();
   await expect(page.getByRole('heading', { name: 'Workspace' })).toBeVisible();
+  await copyFinal();
   await executionHeader.click();
   await expect(listCard).toHaveAttribute('data-open', 'false');
   await expect(shell).toBeVisible();
@@ -356,8 +413,22 @@ Below display math`,
     }
     const before = await horizontalLayout();
     expect(before.overflow).toBe(0);
+    await expect(shellCard.locator('[data-disclosure-preview]')).toHaveText('echo ' + longLine);
+    await expect(readCard.locator('[data-disclosure-preview]')).toContainText(longPath);
+    await expect(readCard.locator('[data-disclosure-preview]')).toContainText('L1 +1');
+    await expect(grepCard.locator('[data-disclosure-preview]')).toHaveText(longPattern + ' · . · sample.txt');
+    for (const card of [readCard, grepCard]) {
+      await card.locator('[data-disclosure-row]').click();
+      await expect(card.locator('[data-disclosure-preview]')).toHaveCount(0);
+    }
+    await expect(readCard).toContainText('Wide listing');
+    await expect(grepCard).toContainText('A second tool result');
+    await expect.poll(horizontalLayout).toEqual(before);
+    for (const card of [readCard, grepCard]) await card.locator('[data-disclosure-row]').click();
+    await expect(reasoning.locator('[data-disclosure-preview]')).toHaveText(/Ready to list the directory\.$/);
     await list.click();
     await shell.click();
+    await expect(shellCard.locator('[data-disclosure-preview]')).toHaveCount(0);
     await expect.poll(horizontalLayout).toEqual(before);
     const output = shellCard.locator('pre').last();
     await expect(output).toContainText(longLine);
@@ -385,10 +456,11 @@ Below display math`,
   await expect(tasks.last()).toBeDisabled();
   await expect(page.locator('[data-message-role] input')).toHaveCount(2);
   await expect(listCard.locator('[data-disclosure-header]').first()).toContainText('Done');
-  await expect(reasonHeader).toHaveText('Reasoning');
+  await expect(reasoning.locator('[data-disclosure-preview]')).toHaveText(/Ready to list the directory\.$/);
   await expect(reasoning.locator('p')).toBeHidden();
   await reasonHeader.click();
-  await expect(reasoning.locator('p')).toHaveText('Inspect the workspace first.');
+  await expect(reasonHeader).toHaveText('Thinking');
+  await expect(reasoning.locator('p')).toHaveText(firstThought + nextThought);
   await expect(reasoning.locator('p')).toBeVisible();
   await reasonHeader.click();
   await expect(reasoning.locator('p')).toBeHidden();
@@ -409,13 +481,50 @@ Below display math`,
   await expect(execution).toHaveAttribute('data-open', 'true');
   await expect(executionHeader).toHaveText('Execution details');
   await expect(execution.getByRole('link', { name: 'intermediate file' })).toBeVisible();
+  await copyFinal();
+  await expect(reasoning.locator('[data-disclosure-preview]')).toHaveText(/Ready to list the directory\.$/);
 
   const prompt = page.getByRole('textbox', { name: 'Message' });
   await prompt.fill('Add latest notes. ' + 'More workspace details. '.repeat(300));
   await page.getByRole('button', { name: 'Send', exact: true }).click();
   await expect(page.getByText('Added notes', { exact: true })).toBeVisible();
-  await expect(page.getByLabel('Latest run')).toHaveAttribute('data-state', 'completed');
+  await expect(page.getByLabel('Session status')).toHaveAttribute('data-state', 'completed');
   await prompt.fill('  /compact  ');
+  await prompt.press('Enter');
+  try {
+    const summary = page.getByLabel('Session status');
+    await expect(summary).toContainText('Compacting context');
+    await expect(summary).toHaveAttribute('data-state', 'running');
+    await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeVisible();
+    await expect(summary.locator('time')).toHaveText(/^[1-9]\d* s$/);
+    await page.reload();
+    await expect(summary).toContainText('Compacting context');
+    const stop = page.getByRole('button', { name: 'Stop', exact: true });
+    const send = page.getByRole('button', { name: 'Send', exact: true });
+    await expect(stop).toBeVisible();
+    await prompt.fill('Add latest notes after cancellation');
+    await page.locator('#composer input[type=file]').setInputFiles({
+      name: 'draft.txt',
+      mimeType: 'text/plain',
+      buffer: Buffer.from('Keep this attachment'),
+    });
+    const attachment = page.getByRole('button', { name: 'Remove draft.txt' });
+    await expect(attachment).toBeVisible();
+    await expect(stop).toBeEnabled();
+    await prompt.press('Enter');
+    await expect(send).toHaveCount(0);
+    await expect(prompt).toHaveText('Add latest notes after cancellation');
+    await stop.click();
+    await expect(send).toBeEnabled();
+    await expect(prompt).toHaveText('Add latest notes after cancellation');
+    await expect(attachment).toBeVisible();
+  } finally {
+    summaryGate.resolve();
+  }
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect(page.getByText('Added notes', { exact: true })).toHaveCount(2);
+  await expect(page.getByLabel('Session status')).toHaveAttribute('data-state', 'completed');
+  await prompt.fill('/compact');
   await prompt.press('Enter');
   const checkpoint = page.getByText('Context compacted', { exact: true });
   const checkpointHeading = page.getByRole('heading', { name: 'Goal and constraints' });

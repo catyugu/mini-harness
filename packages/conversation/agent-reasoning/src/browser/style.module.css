@@ -3,3 +3,13 @@
   line-height: var(--line-ui);
   white-space: pre-wrap;
 }
+
+.thinking-tail {
+  display: flex;
+  justify-content: flex-end;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.thinking-tail > span {
+  flex: none;
+}

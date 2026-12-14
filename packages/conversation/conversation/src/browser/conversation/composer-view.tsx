@@ -10,11 +10,11 @@ import type {
 } from '@mini-harness/ui-slots';
 import type { Context } from '@mini-harness/cordis';
 import { createComposer, emptySuggestions, type Suggestions } from './composer.ts';
-import { isRunning } from '../../shared/stream.ts';
 import { decodedSize } from '@mini-harness/input';
 import type { PreviewResource } from '@mini-harness/file-preview';
 import type { DraftAttachment } from '../client.ts';
 import { FileAttachment } from './attachment-view.tsx';
+import { hasPluginTask } from './composer-model.ts';
 
 function SuggestionList({
   state: { entries, selected, emptyText, error },
@@ -159,11 +159,11 @@ export function registerComposer(ctx: Context) {
     send: () => model.send(),
     addFiles: (files: File[]) => model.addFiles(files),
     cancelEdit: () => model.cancelEdit(),
-    cancelRun: (signal: AbortSignal) => {
+    cancelTask: (taskId: string, signal: AbortSignal) => {
       const visit = current.signal;
       void current
         .current()
-        ?.cancel()
+        ?.cancel(taskId)
         .catch((error) => {
           if (!signal.aborted && !visit.aborted) report(error);
         });
@@ -198,7 +198,7 @@ export function Composer({
   send,
   addFiles,
   cancelEdit,
-  cancelRun,
+  cancelTask,
   report,
   visit,
   t,
@@ -210,7 +210,8 @@ export function Composer({
   const { attachments, revision } = draft;
   useSelection((value) => value);
   const run = useSession((value) => value);
-  const showStop = isRunning(run?.data?.run) && !draft.hasInput;
+  const task = run?.data?.summary.task;
+  const showStop = Boolean(task && (hasPluginTask(run?.data) || !draft.hasInput));
   const disabled =
     !draft.hasInput ||
     draft.loading ||
@@ -339,11 +340,11 @@ export function Composer({
             <Button
               id="stop"
               icon="stop"
-              label={t('stopResponse')}
+              label={t('stop')}
               variant="primary"
-              disabled={run?.operation === 'cancel'}
+              disabled={run?.operation === 'cancel' || task?.cancellationRequested}
               onClick={() => {
-                if (!signal.aborted) cancelRun(signal);
+                if (!signal.aborted && task) cancelTask(task.id, signal);
               }}
             />
           ) : (

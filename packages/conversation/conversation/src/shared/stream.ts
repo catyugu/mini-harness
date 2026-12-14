@@ -1,6 +1,7 @@
 import type { HistoryEntry } from './message.ts';
 import type { LiveRecord, RecordPublisher } from '@mini-harness/sessions/display-record';
 import type { Static } from 'typebox';
+import { terminal } from '@mini-harness/tasks';
 import type {
   QueueEntrySchema,
   SessionEventSchema,
@@ -17,8 +18,7 @@ export type RunInfo = Static<typeof RunInfoSchema>;
 export type RunTermination = Static<typeof RunTerminationSchema>;
 export type RunSummary = Static<typeof RunSummarySchema>;
 
-export const isRunning = (run?: Pick<RunInfo, 'state'>) =>
-  run?.state === 'queued' || run?.state === 'running' || run?.state === 'waiting';
+export const isRunning = (run?: Pick<RunInfo, 'state'>) => run !== undefined && !terminal(run.state);
 
 export type RunHistoryEntry = HistoryEntry | RunTermination;
 
@@ -31,7 +31,7 @@ export type RunHistory = Omit<Static<typeof RunHistorySchema>, 'timeline'> & {
   timeline: RunHistoryEntry[];
 };
 
-export interface RunActivity {
+export interface SessionActivity {
   partial: string;
   records: readonly Readonly<LiveRecord>[];
 }
@@ -92,16 +92,24 @@ function updateRecords(records: readonly LiveRecord[], event: RecordUpdate): Liv
   return next;
 }
 
-function commitActivity({ partial, records }: RunActivity, entries: readonly HistoryEntry[]): RunActivity {
+function commitActivity(
+  { partial, records }: SessionActivity,
+  entries: readonly HistoryEntry[],
+): SessionActivity {
   for (const entry of entries) {
     if (entry.type === 'record') records = records.filter(({ id }) => id !== entry.id);
-    else if (entry.role === 'assistant') partial = '';
+    else if (entry.type === 'message' && entry.role === 'assistant') partial = '';
   }
   return { partial, records };
 }
 
-export function applyActivity({ partial, records }: RunActivity, event: StreamEvent): RunActivity {
+export function applyActivity({ partial, records }: SessionActivity, event: StreamEvent): SessionActivity {
   switch (event.type) {
+    case 'snapshot':
+      return { partial: event.partial, records: event.records };
+    case 'summary':
+    case 'run':
+      return event.summary.task ? { partial, records } : { partial: '', records: [] };
     case 'assistant-start':
       return { partial: '', records };
     case 'delta':
@@ -156,7 +164,7 @@ export function applySessionEvent(state: SessionSnapshot, event: SessionEvent): 
   }
   switch (event.type) {
     case 'summary':
-      return { ...metadata, ...version, ...(!isRunning(event.run) ? { partial: '', records: [] } : {}) };
+      return { ...metadata, ...version, ...applyActivity(state, event) };
     case 'inputs':
       return {
         ...metadata,
@@ -165,7 +173,6 @@ export function applySessionEvent(state: SessionSnapshot, event: SessionEvent): 
         timeline: [...state.timeline.filter((entry) => entry.type !== 'input'), ...event.inputs],
       };
     case 'run': {
-      const changed = state.run?.id !== event.run.id;
       const run = event.run;
       const inputs = state.timeline.filter((entry) => entry.type === 'input');
       const timeline = state.timeline.filter(
@@ -179,7 +186,7 @@ export function applySessionEvent(state: SessionSnapshot, event: SessionEvent): 
         run,
         summary: event.summary,
         timeline: [...timeline, ...inputs],
-        ...(changed || !isRunning(run) ? { partial: '', records: [] } : {}),
+        ...applyActivity(state, event),
       };
     }
     case 'branch': {

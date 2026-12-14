@@ -8,7 +8,7 @@ export const en = {
   remaining: '{seconds} s remaining',
   once: 'Allow once',
   session: 'Allow for session and forks',
-  stopResponse: 'Stop response',
+  stop: 'Stop',
   saveConfiguration: 'Save configuration',
   saved: 'Saved.',
 } as const;
@@ -22,7 +22,7 @@ export const zh: Record<keyof typeof en, string> = {
   remaining: '剩余 {seconds} 秒',
   once: '允许一次',
   session: '允许此对话及分支',
-  stopResponse: '停止回复',
+  stop: '停止',
   saveConfiguration: '保存配置',
   saved: '已保存。',
 };

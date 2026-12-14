@@ -192,7 +192,7 @@ export interface ClientSession {
   subscribe(listener: () => void): () => void;
   submit(input: Omit<RunSubmission, 'target'>, revision?: RevisionTarget): Promise<{ messageId: string }>;
   retry(options?: ModelOptions): Promise<void>;
-  cancel(): Promise<void>;
+  cancel(taskId: string): Promise<void>;
   cancelQueue(item?: string): Promise<void>;
   fork(sourceEntryId: string): Promise<SessionRecord>;
 }

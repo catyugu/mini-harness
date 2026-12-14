@@ -5,6 +5,7 @@ import { displayMessage } from './message-view.ts';
 import { runTermination } from './shared/stream.ts';
 import type { HistoryEntry } from './shared/message.ts';
 import { transcriptMessage } from './transcript.ts';
+import { eventDelivery } from './session-events.ts';
 import { defineProjection, displayRecords } from '@mini-harness/sessions/projection';
 import { projectToolResult, type ToolContentProjection } from './tool-projection.ts';
 import type { SessionEntry, SessionLogReader } from '@mini-harness/sessions/log-api';
@@ -73,6 +74,8 @@ function projectEntry(
   const entries: HistoryEntry[] = displayRecords(entry).map((record) =>
     displayRunId === undefined ? record : { ...record, runId: displayRunId },
   );
+  const delivery = eventDelivery(entry);
+  if (delivery) entries.push({ type: 'continuation', id: entry.id, runId: delivery.runId });
   if (stored) {
     const { message, runId } = stored;
     if (message.role !== 'toolResult') entries.push(displayMessage(entry, message, runId));

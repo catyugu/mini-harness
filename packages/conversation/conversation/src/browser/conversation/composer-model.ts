@@ -4,7 +4,19 @@ import type { ModelOptions } from '@mini-harness/llm';
 import type { Attachment } from '@mini-harness/input';
 import type { RunSubmission, RevisionTarget } from '../../index.ts';
 import { en, zh } from '../locale.ts';
-import type { Completer, ComposerCommand, ComposerDraft, ComposerModel, DraftAttachment } from '../client.ts';
+import type {
+  Completer,
+  ComposerCommand,
+  ComposerDraft,
+  ComposerModel,
+  DraftAttachment,
+  SessionState,
+} from '../client.ts';
+
+export function hasPluginTask(data: SessionState['data']) {
+  const task = data?.summary.task;
+  return Boolean(task && task.id !== data?.run?.id);
+}
 
 interface DraftContent {
   text: string;
@@ -171,6 +183,7 @@ export function createComposerModel(ctx: Context): ComposerModel {
           run(complete) {
             if (signal.aborted) return;
             if (command.run && !complete) {
+              if (hasPluginTask(selected.getSnapshot()?.data)) return;
               replace('');
               void execute(command.run);
             } else {
@@ -182,6 +195,7 @@ export function createComposerModel(ctx: Context): ComposerModel {
   }
 
   async function send() {
+    if (hasPluginTask(selected.getSnapshot()?.data)) return;
     const owner = entry();
     const current = owner.edit ?? owner.input;
     const command = exactCommand();

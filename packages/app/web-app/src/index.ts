@@ -3,14 +3,17 @@ import { spawn } from 'node:child_process';
 import { parseArgs } from 'node:util';
 import { DomainError } from '@mini-harness/platform/errors';
 import { defineConfig } from '@mini-harness/platform/config';
-import { Type, type Static } from '@mini-harness/transport/endpoint';
+import { Check, Type, type Static } from '@mini-harness/transport/endpoint';
 import { webServer } from './server.ts';
 import { detachWeb } from './detached.ts';
 
 const openedPorts = new WeakMap<Context['harnessLaunch'], number>();
 
+const defaultPort = 3837;
 const schema = Type.Object({
-  port: Type.Integer({ minimum: 1024, maximum: 65535, default: 3837 }),
+  port: Type.Union([Type.Literal(0), Type.Integer({ minimum: 1024, maximum: 65535 })], {
+    default: defaultPort,
+  }),
   libraries: Type.Optional(Type.Array(Type.String({ minLength: 1 }))),
 });
 
@@ -42,8 +45,7 @@ const plugin: Plugin.Object = {
     ctx.effect(() => () => web.close());
     async function listen(port: number) {
       try {
-        const listening = await web.listen(port);
-        return 'http://127.0.0.1:' + listening;
+        return await web.listen(port);
       } catch (error) {
         if ((error as NodeJS.ErrnoException).code === 'EADDRINUSE')
           throw new Error('The requested HTTP port is already in use. Choose another with --port.');
@@ -71,7 +73,7 @@ const plugin: Plugin.Object = {
       });
       if (values.help) {
         console.log(`Web options:
-  --port <number>  Listen port (default 3837)
+  --port <number>  Listen port (default ${defaultPort}; 0 selects an OS-assigned port)
   --detached       Run independently of the terminal
   --no-open        Do not open a browser
   --reset-token    Replace the stored browser credential`);
@@ -79,7 +81,8 @@ const plugin: Plugin.Object = {
         return;
       }
       const port = values.port === undefined ? config.port : Number(values.port);
-      if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error('Invalid port');
+      if ((values.port !== undefined && !/^\d+$/.test(values.port)) || !Check(schema.properties.port, port))
+        throw new Error('Invalid port');
       const background = values.detached && process.env.MINI_HARNESS_WEB_BACKGROUND === '1';
       if (background) delete process.env.MINI_HARNESS_WEB_BACKGROUND;
       if (values.detached && !background) {
@@ -89,8 +92,9 @@ const plugin: Plugin.Object = {
       }
       ctx.on('harness/open', async () => {
         const token = ctx.harnessWebToken(values['reset-token']);
-        const url = await listen(port);
-        openedPorts.set(launch, port);
+        const listening = await listen(port);
+        openedPorts.set(launch, listening);
+        const url = 'http://127.0.0.1:' + listening;
         const address = url + '/#token=' + token;
         console.log('mini-harness listening at ' + (background ? url : address));
         if (values.detached || values['no-open']) return;

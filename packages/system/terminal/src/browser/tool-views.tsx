@@ -52,15 +52,21 @@ function registerToolViews(ctx: Context) {
   const slots = ctx.miniSlots;
   function View(props: SlotComponentPropsOf<'conversation.tool-view'> & PropsLocale<'terminal'>) {
     const tool = toolView(props);
+    const args = tool.arguments as Record<string, unknown> | undefined;
+    const value =
+      tool.name === 'shell' ? args?.command : tool.name === 'terminal_open' ? args?.shell : args?.id;
+    const preview = typeof value === 'string' ? value : undefined;
+    if (tool.name === 'terminal_open' || tool.name === 'terminal_close')
+      return <ToolCard {...props} preview={preview} />;
     return (
-      <ToolCard {...props} summaryContent={renderExitCode(tool, props.t)}>
+      <ToolCard {...props} preview={preview} headerAccessory={renderExitCode(tool, props.t)}>
         {(tool.name === 'shell' ? renderResult(tool, props.t) : renderTerminalOutput(tool, props.t)) ?? (
           <ToolOutput tool={tool} text={props.text} />
         )}
       </ToolCard>
     );
   }
-  for (const key of ['shell', 'terminal_send', 'terminal_read'])
+  for (const key of ['shell', 'terminal_open', 'terminal_send', 'terminal_read', 'terminal_close'])
     slots.inject('conversation.tool-view', () =>
       slots.register({ name: 'conversation.tool-view', key, locale: 'terminal' }, View),
     );

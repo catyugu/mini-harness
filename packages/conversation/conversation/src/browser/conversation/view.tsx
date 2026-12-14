@@ -1,9 +1,8 @@
 import css from '../style.module.css';
 import type { Context } from '@mini-harness/cordis';
-import { isRunning } from '../../shared/stream.ts';
 import { Composer, type registerComposer } from './composer-view.tsx';
 import { hasContent } from './timeline.ts';
-import { RunSummary } from './run-summary.tsx';
+import { SessionStatus } from './session-status.tsx';
 import { QueueView } from './queue-view.tsx';
 import { createNotifier } from '@mini-harness/ui-runtime';
 
@@ -87,6 +86,7 @@ export function mountConversationLayout(ctx: Context, composerFace: ReturnType<t
           renderSlotChain,
           cancelQueue,
           t,
+          text,
           formatError,
         } = props;
         const state = useSession((value) => value);
@@ -98,7 +98,7 @@ export function mountConversationLayout(ctx: Context, composerFace: ReturnType<t
         if (typeof message === 'string') feedback = message;
         else if (message !== undefined) feedback = formatError(message);
         const busy = state?.connection === 'loading' || draft.awaitingAcceptance;
-        const showWelcome = !busy && !isRunning(state?.data?.run) && !state?.data?.timeline.some(hasContent);
+        const showWelcome = !busy && !session?.task && !state?.data?.timeline.some(hasContent);
         return (
           <SessionProvider session={session?.id}>
             <div id="conversation" className={css.conversation!}>
@@ -122,7 +122,12 @@ export function mountConversationLayout(ctx: Context, composerFace: ReturnType<t
                   ),
                 },
               )}
-              <RunSummary t={t} state={state} waitingForUser={session?.waitingForUser ?? false} />
+              <SessionStatus
+                t={t}
+                text={text}
+                state={state}
+                waitingForUser={session?.waitingForUser ?? false}
+              />
               <div className={css['composer-wrap']!}>
                 <div id="composerHeader" className={css['composer-panes']!}>
                   {renderSlot('conversation.composer-header', {})}
@@ -154,7 +159,7 @@ export function mountConversationLayout(ctx: Context, composerFace: ReturnType<t
                 <div id="composerOutlet">
                   {renderSlotChain(
                     'conversation.composer-view',
-                    { running: isRunning(state?.data?.run), hasInput: draft.hasInput },
+                    { running: Boolean(session?.task), hasInput: draft.hasInput },
                     { fallback: <Composer {...props} />, overlay: true },
                   )}
                 </div>

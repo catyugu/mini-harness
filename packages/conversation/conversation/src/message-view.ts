@@ -22,6 +22,7 @@ export function displayMessage(
       return {
         ...fields,
         role: 'user',
+        runId,
         text: userText,
         attachments,
         ...(data.messageId === undefined ? {} : { messageId: data.messageId }),

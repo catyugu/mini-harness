@@ -8,13 +8,25 @@ function recordedArgs(args: unknown) {
   return args && typeof args === 'object' ? (args as Record<string, unknown>) : {};
 }
 
-function FileSummary({ tool }: { tool: ToolView }) {
-  const { path } = recordedArgs(tool.arguments);
+function FilePreview({ tool }: { tool: ToolView }) {
+  const { path, pattern, glob, offset, limit } = recordedArgs(tool.arguments);
+  if (tool.name === 'grep' || tool.name === 'find')
+    return [pattern, path, glob]
+      .filter((value): value is string => typeof value === 'string' && Boolean(value))
+      .map((value) => value.replace(/\s+/g, ' ').trim())
+      .join(' · ');
+  const range =
+    tool.name === 'read'
+      ? [typeof offset === 'number' ? 'L' + offset : '', typeof limit === 'number' ? '+' + limit : '']
+          .filter(Boolean)
+          .join(' ')
+      : '';
   if (typeof path !== 'string') return null;
   return (
-    <span className={css['mutation-path']!}>
-      <FileTypeIcon path={path} />
-      <PathLabel path={path} />
+    <span className={css['tool-path']!}>
+      <FileTypeIcon path={path} kind={tool.name === 'ls' ? 'folder' : 'file'} />
+      <PathLabel path={path.replace(/\s+/g, ' ')} />
+      {range && <span>{range}</span>}
     </span>
   );
 }
@@ -74,17 +86,19 @@ function editInput({ arguments: args }: ToolView, t: TranslateNS<'files'>) {
   return parts.length ? <DiffBlock parts={parts} /> : null;
 }
 
-export function registerMutationRecords(ctx: Context) {
+export function registerToolViews(ctx: Context) {
   const slots = ctx.miniSlots;
   function View(props: SlotComponentPropsOf<'conversation.tool-view'> & PropsLocale<'files'>) {
     const tool = toolView(props);
     let input;
-    if (tool.state === 'running') input = null;
-    else if (tool.state === 'finished')
-      input = tool.name === 'write' ? writeInput(tool) : editInput(tool, props.t);
-    return <ToolCard {...props} summaryContent={<FileSummary tool={tool} />} input={input} />;
+    if (tool.name === 'write' || tool.name === 'edit') {
+      if (tool.state === 'running') input = null;
+      else if (tool.state === 'finished')
+        input = tool.name === 'write' ? writeInput(tool) : editInput(tool, props.t);
+    }
+    return <ToolCard {...props} preview={<FilePreview tool={tool} />} input={input} />;
   }
-  for (const key of ['write', 'edit'])
+  for (const key of ['read', 'read_image', 'write', 'edit', 'ls', 'find', 'grep'])
     slots.inject('conversation.tool-view', () =>
       slots.register({ name: 'conversation.tool-view', key, locale: 'files' }, View),
     );

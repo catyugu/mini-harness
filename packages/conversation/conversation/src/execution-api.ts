@@ -55,7 +55,7 @@ export interface RunExecution {
 declare module '@mini-harness/cordis' {
   interface Context {
     harnessRunExecution: RunExecution;
-    /** Available only inside a live conversation Run. */
-    harnessRunRecords: RecordPublisher;
+    /** Available only inside a live conversation task, including plugin tasks. */
+    harnessTaskRecords: RecordPublisher;
   }
 }

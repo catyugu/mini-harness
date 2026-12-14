@@ -5,6 +5,7 @@
   font-variant-numeric: tabular-nums;
 }
 .tool-state {
+  flex-shrink: 0;
   padding: 1px 3px;
   color: var(--muted);
   font-size: var(--font-caption);

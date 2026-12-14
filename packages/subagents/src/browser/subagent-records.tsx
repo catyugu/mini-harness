@@ -42,16 +42,19 @@ function registerChildToolViews(ctx: Context, sessions: ClientSessions, selectio
       PropsLocale<'subagents'>,
   ) {
     const { sessionId: ownerId, signal, useSessions, open, t } = props;
-    const receipt = childReceipt(toolView(props));
+    const tool = toolView(props);
+    const args = tool.arguments as Record<string, unknown> | undefined;
+    const preview = typeof args?.task === 'string' ? args.task : undefined;
+    const receipt = childReceipt(tool);
     const child = useSessions((entries) =>
       entries.find((item) => item.id === receipt?.sessionId && item.ownerId === ownerId),
     );
-    if (!receipt) return <ToolCard {...props} status={undefined} />;
+    if (!receipt) return <ToolCard {...props} preview={preview} />;
     let summary: string;
     if (child) summary = child.title + ' · ' + runStatus(child.run, child.waitingForUser, t);
     else summary = t('receipt', receipt);
     return (
-      <ToolCard {...props} status={t('accepted')}>
+      <ToolCard {...props} preview={preview} status={t('accepted')}>
         <div>
           <span className={css['subagent-receipt']!}>{summary}</span>
           {child && (
@@ -73,6 +76,19 @@ function registerChildToolViews(ctx: Context, sessions: ClientSessions, selectio
   for (const key of ['spawn', 'fork'])
     ctx.miniSlots.inject('conversation.tool-view', () =>
       ctx.miniSlots.register({ name: 'conversation.tool-view', key, inject, locale: 'subagents' }, View),
+    );
+  for (const key of ['send_message', 'subagent_control'])
+    ctx.miniSlots.inject('conversation.tool-view', () =>
+      ctx.miniSlots.register(
+        { name: 'conversation.tool-view', key, locale: 'subagents' },
+        function AgentControl(props) {
+          const args = toolView(props).arguments as Record<string, unknown> | undefined;
+          const preview = [args?.action, args?.sessionId, args?.mode]
+            .filter((value): value is string => typeof value === 'string')
+            .join(' · ');
+          return <ToolCard {...props} preview={preview} />;
+        },
+      ),
     );
 }
 

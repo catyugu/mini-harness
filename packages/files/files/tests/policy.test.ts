@@ -59,6 +59,28 @@ test('explicit reads use native paths while searches and writes use the view', a
     JSON.stringify(await execute('grep', { path: '.', pattern: 'marked text', glob: '*.txt' })),
     /src\/note.txt/,
   );
+  writeFileSync(join(cwd, 'src/search.log'), 'before\n[a] FIRST\n[a] second\nafter\r\n\r\nlast\r\n');
+  assert.deepEqual(
+    (await execute('grep', { pattern: '[a]', literal: true, glob: 'src/*.log', context: 1, limit: 2 }))
+      .content,
+    [
+      {
+        type: 'text',
+        text: 'src/search.log-1: before\nsrc/search.log:2: [a] FIRST\nsrc/search.log:3: [a] second\nsrc/search.log-4: after\n[Match limit reached]',
+      },
+    ],
+  );
+  assert.deepEqual(
+    (await execute('grep', { path: 'src/search.log', pattern: 'first$', ignoreCase: true })).content,
+    [{ type: 'text', text: 'search.log:2: [a] FIRST' }],
+  );
+  assert.deepEqual((await execute('grep', { path: 'src/search.log', pattern: 'first$' })).content, [
+    { type: 'text', text: 'No matches found' },
+  ]);
+  writeFileSync(join(cwd, 'src/empty.log'), '');
+  assert.deepEqual((await execute('grep', { pattern: '^$', glob: '*.log' })).content, [
+    { type: 'text', text: 'src/search.log:5: ' },
+  ]);
   const found = await execute('find', { path: '.', pattern: '*.txt' });
   assert.deepEqual(found.content, [{ type: 'text', text: 'src/note.txt' }]);
   assert.deepEqual((await execute('find', { pattern: 'src' })).content, [{ type: 'text', text: 'src/' }]);

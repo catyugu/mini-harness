@@ -223,7 +223,7 @@ export function apply(ctx) {
     await expect(page.locator('body')).toHaveAttribute('data-retained-session', 'released');
     await page.getByRole('button', { name: 'Keep working', exact: true }).click();
     await expect(heading).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Stop response' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Stop' })).toBeVisible();
     await prompt.fill('Draft during streaming');
     const originalEditor = await prompt.elementHandle();
     await page.evaluate(() => window.dispatchEvent(new Event('replace-composer')));
@@ -234,7 +234,7 @@ export function apply(ctx) {
     expect(await prompt.evaluate((node, original) => node === original, originalEditor)).toBe(true);
     await prompt.fill('');
     finish();
-    await expect(page.getByLabel('Latest run')).toHaveAttribute('data-state', 'completed');
+    await expect(page.getByLabel('Session status')).toHaveAttribute('data-state', 'completed');
     await expect(answers).toHaveCount(1);
     await expect(history.getByText('Final paragraph', { exact: true })).toBeVisible();
     await expect(formula).toHaveCount(1);
@@ -245,14 +245,14 @@ export function apply(ctx) {
     await send.click();
     await expect(formula).toHaveCount(2);
     expect(await answers.last().innerHTML()).toBe(finalHtml);
-    await expect(page.getByLabel('Latest run')).toHaveAttribute('data-state', 'completed');
+    await expect(page.getByLabel('Session status')).toHaveAttribute('data-state', 'completed');
     const beforeReconnect = connections;
     const beforeBaseline = baselines;
     await page.getByRole('button', { name: 'New conversation', exact: true }).click();
     disconnectIdle = true;
     await page.getByRole('button', { name: 'Keep working', exact: true }).click();
     await expect.poll(() => connections).toBeGreaterThan(beforeReconnect + 1);
-    await expect(page.getByLabel('Latest run')).toContainText('Completed');
+    await expect(page.getByLabel('Session status')).toContainText('Completed');
     await expect(page.locator('#runError')).toBeEmpty();
     expect(baselines).toBe(beforeBaseline + 1);
   } finally {
@@ -310,7 +310,7 @@ test('the composer can queue, stop and interrupt responses without mixing their 
       await expect(mode).toBeEnabled();
       await page.getByRole('button', { name: 'Close settings' }).click();
     };
-    const stop = page.getByRole('button', { name: 'Stop response' });
+    const stop = page.getByRole('button', { name: 'Stop' });
     const answers = page.locator('[data-message-role=assistant]');
     await prompt.fill('Wait for the queue');
     await page.getByRole('button', { name: 'Send', exact: true }).click();
@@ -353,21 +353,23 @@ test('the composer can queue, stop and interrupt responses without mixing their 
     await page.getByRole('button', { name: 'Send', exact: true }).click();
     const stopped = page.getByRole('heading', { name: 'Stoppable response' });
     await expect(stopped).toBeVisible();
+    const stoppedTurn = page.locator('[data-message-row=assistant]').filter({ has: stopped });
+    await expect(stoppedTurn.getByRole('group', { name: 'Message actions' })).toHaveCount(0);
     await expect(answers.locator('.katex')).toHaveCount(0);
-    const stopRoute = '**/api/sessions/*/runs/*/cancel';
+    const stopRoute = '**/api/sessions/*/tasks/*/cancel';
     await page.route(stopRoute, async (route) => {
       const response = await route.fetch();
       expect(response.ok()).toBe(true);
       await stopReceipt.promise;
       await route.fulfill({ status: 503, json: { error: 'Old conversation stop receipt failed' } });
     });
-    await page.getByRole('button', { name: 'Stop response' }).click();
-    await expect(page.getByLabel('Latest run')).toHaveAttribute('data-state', 'cancelled');
+    await page.getByRole('button', { name: 'Stop' }).click();
+    await expect(page.getByLabel('Session status')).toHaveAttribute('data-state', 'cancelled');
     await page.getByRole('button', { name: 'New conversation', exact: true }).click();
     await expect(prompt).toHaveText('Independent draft');
     await expect(send).toBeEnabled();
     await page.getByRole('button', { name: 'Wait for the queue', exact: true }).click();
-    await expect(page.getByLabel('Latest run')).toHaveAttribute('data-state', 'cancelled');
+    await expect(page.getByLabel('Session status')).toHaveAttribute('data-state', 'cancelled');
     await prompt.fill('Wait to interrupt');
     await expect(send).toBeDisabled();
     const released = page.waitForEvent('requestfailed', (request) =>
@@ -386,6 +388,7 @@ test('the composer can queue, stop and interrupt responses without mixing their 
     await expect(send).toBeEnabled();
     await expect(answers.locator('.katex')).toHaveCount(1);
     await expect(stopped).toHaveCount(1);
+    await expect(stoppedTurn.getByRole('button', { name: 'Copy message', exact: true })).toBeVisible();
     finish();
     await page.getByRole('button', { name: 'Send', exact: true }).click();
     const interrupted = page.getByRole('heading', { name: 'Interrupted response' });
@@ -397,6 +400,12 @@ test('the composer can queue, stop and interrupt responses without mixing their 
     await expect(answers).toHaveCount(5);
     await expect(answers.last()).toHaveText('New reply after interruption');
     await expect(interrupted).toHaveCount(1);
+    await expect(
+      page
+        .locator('[data-message-row=assistant]')
+        .filter({ has: interrupted })
+        .getByRole('group', { name: 'Message actions' }),
+    ).toHaveCount(1);
     await expect(stopped).toHaveCount(1);
   } finally {
     discardRequest.resolve();
@@ -470,7 +479,7 @@ test('accepted steering is visible once in history and clearing the queue preser
     await openApp(page, host);
     const prompt = page.getByRole('textbox', { name: 'Message', exact: true });
     const send = page.getByRole('button', { name: 'Send', exact: true });
-    const stop = page.getByRole('button', { name: 'Stop response' });
+    const stop = page.getByRole('button', { name: 'Stop' });
     const mode = async (value: 'steer' | 'queue') => {
       await page.getByRole('button', { name: 'Settings', exact: true }).click();
       await settingsSection(page, 'General').click();
@@ -496,7 +505,7 @@ test('accepted steering is visible once in history and clearing the queue preser
     await expect(page.locator('#queuedMessages')).toBeHidden();
     await prompt.press('Enter');
     await expect(stop).toBeVisible();
-    await expect(page.getByLabel('Latest run')).toHaveAttribute('data-state', 'running');
+    await expect(page.getByLabel('Session status')).toHaveAttribute('data-state', 'running');
     await mode('queue');
     for (const text of ['Discard first', 'Discard second']) {
       await prompt.fill(text);
@@ -510,7 +519,7 @@ test('accepted steering is visible once in history and clearing the queue preser
       'Second steer',
     ]);
     held.resolve();
-    await expect(page.getByLabel('Latest run')).toHaveAttribute('data-state', 'completed');
+    await expect(page.getByLabel('Session status')).toHaveAttribute('data-state', 'completed');
     await expect(page.locator('[data-message-role=user]')).toHaveText([
       'Start steering',
       'First steer',
@@ -532,13 +541,21 @@ test('terminal indicators acknowledge visible results, persist receipts, and ign
   let finish = () => {};
   const { host } = await launch({
     reply({ messages }) {
-      const input = messages.at(-1)?.content;
+      const last = messages.at(-1);
+      const input = last?.content;
+      if (last?.role === 'user' && input === 'Fail unseen')
+        return {
+          tool: 'ls',
+          args: { path: '.' },
+          text: 'Working on Fail unseen',
+          thinking: 'Inspect the directory before continuing.',
+        };
       return (async function* () {
-        yield 'Working on ' + input;
+        yield last?.role === 'tool' ? 'Provider checking result' : 'Working on ' + input;
         await new Promise<void>((resolve) => {
           finish = resolve;
         });
-        if (input === 'Fail unseen') throw new Error('Provider failed');
+        if (last?.role === 'tool') throw new Error('Provider failed');
         yield '\nDone';
       })();
     },
@@ -576,21 +593,28 @@ test('terminal indicators acknowledge visible results, persist receipts, and ign
     await expect(indicator).toHaveCount(0);
     await prompt.fill('Fail unseen');
     await send.click();
-    await expect(page.locator('[data-message-role=assistant]').last()).toContainText(
-      'Working on Fail unseen',
-    );
+    const failedTurn = page
+      .locator('[data-message-row=assistant]')
+      .filter({ hasText: 'Working on Fail unseen' });
+    await expect(failedTurn).toBeVisible();
+    await expect(page.getByText('Provider checking result', { exact: true })).toBeVisible();
+    await expect(failedTurn.getByRole('group')).toHaveCount(0);
     await page.getByRole('button', { name: 'New conversation', exact: true }).click();
     finish();
     await expect(indicator).toHaveAccessibleName('Failed');
     await expect(indicator.locator('[data-state]')).toHaveAttribute('data-state', 'error');
     await session.click();
     await expect(page.locator('[data-run-termination][data-state=failed]')).toBeVisible();
+    await expect(failedTurn.getByRole('group')).toBeVisible();
+    await expect(failedTurn.locator('[data-reasoning] [data-disclosure-preview]')).toHaveText(
+      'Inspect the directory before continuing.',
+    );
     await expect(indicator).toHaveCount(0);
     await prompt.fill('Stop this');
     await send.click();
     await expect(page.locator('[data-message-role=assistant]').last()).toContainText('Working on Stop this');
-    await page.getByRole('button', { name: 'Stop response' }).click();
-    await expect(page.getByLabel('Latest run')).toHaveAttribute('data-state', 'cancelled');
+    await page.getByRole('button', { name: 'Stop' }).click();
+    await expect(page.getByLabel('Session status')).toHaveAttribute('data-state', 'cancelled');
     await page.getByRole('button', { name: 'New conversation', exact: true }).click();
     await expect(indicator).toHaveCount(0);
   } finally {

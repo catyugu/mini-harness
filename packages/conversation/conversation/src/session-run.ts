@@ -41,7 +41,7 @@ async function executeSession(sessions: Sessions, scope: Context, id: string, in
     'harnessModelSelection',
     'harnessAgent',
     'harnessToolExecutor',
-    'harnessRunRecords',
+    'harnessTaskRecords',
   ];
   const dependencies = scope.inject(required, () => {});
   try {
@@ -119,7 +119,7 @@ async function runAgent(
     });
   if (!(await advance())) return;
   const audit = ctx.get('harnessModelAudit');
-  const publisher = ctx.harnessRunRecords;
+  const publisher = ctx.harnessTaskRecords;
   const target = scopeTarget(ctx);
   const toolTransforms = () => ctx.events.listeners('runs/tool-result', target);
   const prepareTurn = async (turn: number): Promise<AgentTurn> => {

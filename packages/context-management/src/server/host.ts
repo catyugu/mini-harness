@@ -10,7 +10,7 @@ import { DomainError } from '@mini-harness/platform/errors';
 import { Type } from 'typebox';
 import type { ContextSettings, ContextState } from '../shared/state.ts';
 import { Config, validateSettings } from './config.ts';
-import { configuration, ContextManagement } from './management.ts';
+import { configuration, ContextManagement, withCompaction } from './management.ts';
 import { statistics } from './statistics.ts';
 
 function setup(ctx: Context) {
@@ -42,6 +42,7 @@ function setup(ctx: Context) {
       configuration(settings(step.sessionId), defaults()).settings,
       step.taskId,
       reason,
+      step.context.harnessTaskRecords,
     );
     return prepared;
   };
@@ -52,49 +53,56 @@ function setup(ctx: Context) {
   });
 
   async function compact(id: string) {
-    const task = execution.runTask(ctx, id, async (scoped, { signal, id: taskId }) => {
-      const log = sessions.log(id);
-      const messages = modelMessages(log);
-      if (!messages.length) throw new DomainError('invalid_input', 'Nothing to compact in this conversation');
-      const settingsForRequest = latestRequestSettings(log);
-      if (!settingsForRequest)
-        throw new DomainError('invalid_input', 'No model request has been prepared for this branch');
-      const models = scoped.get('harnessModels');
-      if (!models) throw new DomainError('unavailable', 'Context management requires the model runtime');
-      const binding = models.resolve(settingsForRequest.model);
-      if (!binding) throw new DomainError('invalid_input', 'Selected model is no longer available');
-      const { model, capabilities } = binding;
-      const manager = new ContextManagement(
-        models,
-        binding,
-        execution.retryPolicy(scoped, id),
-        scoped.get('harnessModelAudit')?.request,
-      );
-      const projectMessages = async (messages: ModelRequestSnapshot['messages']) =>
-        prepareModelMessages(capabilities, messages);
-      const request = await manager.prune(
-        log,
-        {
-          ...settingsForRequest,
-          model,
-          messages: await projectMessages(messages),
-          signal,
-        },
-        projectMessages,
-      );
-      return manager.compact(
-        log,
-        request,
-        projectMessages,
-        configuration(settings(id), defaults()).settings,
-        taskId,
-      );
-    });
+    const task = execution.runTask(ctx, id, (scoped, { signal, id: taskId }) =>
+      withCompaction(scoped.harnessTaskRecords, async (recordId) => {
+        const log = sessions.log(id);
+        const messages = modelMessages(log);
+        if (!messages.length) return;
+        const settingsForRequest = latestRequestSettings(log);
+        if (!settingsForRequest)
+          throw new DomainError('invalid_input', 'No model request has been prepared for this branch');
+        const models = scoped.get('harnessModels');
+        if (!models) throw new DomainError('unavailable', 'Context management requires the model runtime');
+        const binding = models.resolve(settingsForRequest.model);
+        if (!binding) throw new DomainError('invalid_input', 'Selected model is no longer available');
+        const { model, capabilities } = binding;
+        const manager = new ContextManagement(
+          models,
+          binding,
+          execution.retryPolicy(scoped, id),
+          scoped.get('harnessModelAudit')?.request,
+        );
+        const projectMessages = async (messages: ModelRequestSnapshot['messages']) =>
+          prepareModelMessages(capabilities, messages);
+        const request = await manager.prune(
+          log,
+          {
+            ...settingsForRequest,
+            model,
+            messages: await projectMessages(messages),
+            signal,
+          },
+          projectMessages,
+        );
+        return manager.compact(
+          log,
+          request,
+          projectMessages,
+          configuration(settings(id), defaults()).settings,
+          taskId,
+          recordId,
+        );
+      }),
+    );
     try {
-      return Boolean(await task.result);
+      return (await task.result) ? ('compacted' as const) : ('unchanged' as const);
     } catch (error) {
-      if (task.signal.aborted && error === task.signal.reason)
-        throw new DomainError('unavailable', 'Compaction interrupted', { cause: error });
+      if (task.signal.aborted) {
+        if (ctx.fiber.signal.aborted)
+          throw new DomainError('unavailable', 'Compaction interrupted', { cause: error });
+        if (error === task.signal.reason || task.snapshot().state === 'cancelled')
+          return 'cancelled' as const;
+      }
       throw error;
     }
   }

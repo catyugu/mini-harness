@@ -59,13 +59,15 @@ const states = {
 export function ToolCard({
   record,
   text,
-  summaryContent,
+  preview,
+  headerAccessory,
   status,
   input,
   children,
 }: RecordViewProps &
   Pick<PropsLocale<'common'>, 'text'> & {
-    summaryContent?: ReactNode;
+    preview?: ReactNode;
+    headerAccessory?: ReactNode;
     status?: ReactNode;
     input?: ReactNode;
     children?: ReactNode;
@@ -82,9 +84,10 @@ export function ToolCard({
       running={tool.state === 'running'}
       data-state={tool.state}
       title={tool.name.replaceAll('_', ' ')}
+      collapsedContent={preview}
       headerAccessory={
         <>
-          {summaryContent}
+          {headerAccessory}
           {elapsed !== undefined && Number.isFinite(elapsed) && (
             <span className={css['tool-duration']!}>
               {elapsed < 1000 ? Math.round(elapsed) + ' ms' : (elapsed / 1000).toFixed(1) + ' s'}

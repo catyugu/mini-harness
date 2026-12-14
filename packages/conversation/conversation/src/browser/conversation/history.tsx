@@ -2,7 +2,7 @@ import css from '../style.module.css';
 import { Fragment, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Context } from '@mini-harness/cordis';
 import type { ViewMessage } from '../../shared/message.ts';
-import type { LiveRecord, RunTermination, InputMessage } from '../../shared/stream.ts';
+import { type LiveRecord, type RunTermination, type InputMessage } from '../../shared/stream.ts';
 import { bindMarkdownNavigation, workspaceLinkPath } from '@mini-harness/workspaces/navigation';
 import type { PreviewResource } from '@mini-harness/file-preview';
 import {
@@ -552,7 +552,7 @@ export function registerHistory(ctx: Context) {
               case 'message':
                 return <Fragment key={key}>{userMessage(row, visit)}</Fragment>;
               case 'turn': {
-                const { execution, reply, messages } = row;
+                const { execution, reply, footer } = row;
                 return (
                   <div
                     key={key}
@@ -574,20 +574,7 @@ export function registerHistory(ctx: Context) {
                       </DisclosureRow>
                     )}
                     {reply.map(part)}
-                    {messages && (
-                      <Footer
-                        renderSlot={renderSlot}
-                        t={t}
-                        visit={visit}
-                        target={{
-                          type: 'assistant-turn',
-                          messages,
-                          rawText: [...execution, ...reply]
-                            .flatMap((part) => (part.type === 'text' ? [part.text] : []))
-                            .join('\n\n'),
-                        }}
-                      />
-                    )}
+                    {footer && <Footer renderSlot={renderSlot} t={t} visit={visit} target={footer} />}
                   </div>
                 );
               }

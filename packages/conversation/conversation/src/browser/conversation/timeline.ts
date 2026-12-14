@@ -1,32 +1,63 @@
-import type { InputMessage, LiveRecord, RunHistoryEntry } from '../../shared/stream.ts';
-import type { MessageContent, ViewMessage } from '../../shared/message.ts';
+import { isRunning, type InputMessage, type LiveRecord, type RunHistoryEntry } from '../../shared/stream.ts';
+import { assistantTextParts, deliveredAnswer } from '../../shared/message.ts';
 import { createNotifier, type Observable } from '@mini-harness/ui-runtime';
-import type { RecordPlacement } from '../client.ts';
-import type { SessionState } from '../client.ts';
-
-export const textOf = (content: MessageContent = []) =>
-  content
-    .filter((part) => part.type === 'text')
-    .map(({ text }) => text)
-    .join('\n');
+import type { MessageFooterTarget, RecordPlacement, SessionState } from '../client.ts';
 
 export function hasContent(entry: RunHistoryEntry | InputMessage) {
+  if (entry.type === 'continuation') return false;
   if (entry.type !== 'message') return true;
   if (entry.role === 'user') return Boolean(entry.text || entry.attachments.length);
   return entry.content.some((part) => part.type === 'text' && Boolean(part.text));
 }
 
 export type TurnPart = { type: 'text'; id: string; text: string } | { type: 'partial' } | LiveRecord;
-type AssistantMessage = Extract<ViewMessage, { role: 'assistant' }>;
+type AssistantFooter = Extract<MessageFooterTarget, { type: 'assistant-turn' }>;
+
+const responseIdentity = (runId: string, boundary: string | null = null) => JSON.stringify([runId, boundary]);
+
+/** Committed delivery facts determine response spans, regardless of record placement. */
+function projectResponses(entries: readonly (RunHistoryEntry | InputMessage)[]) {
+  const byRun = new Map<string, string>();
+  const byEntry = new Map<string, string>();
+  const footers = new Map<string, AssistantFooter>();
+  for (const entry of entries) {
+    if (entry.type === 'input' || entry.type === 'termination') continue;
+    const { runId } = entry;
+    if (!runId) continue;
+    if (entry.type === 'message' && entry.role === 'user') {
+      byRun.set(runId, responseIdentity(runId, entry.id));
+      continue;
+    }
+    if (entry.type === 'continuation' && !byRun.has(runId))
+      byRun.set(runId, responseIdentity(runId, entry.id));
+    const identity = byRun.get(runId) ?? responseIdentity(runId);
+    byEntry.set(entry.id, identity);
+    const previous = footers.get(identity);
+    if (entry.type === 'continuation') {
+      if (previous) footers.set(identity, { ...previous, rawText: '' });
+    } else if (entry.type === 'message' && entry.role === 'assistant') {
+      footers.set(identity, {
+        type: 'assistant-turn',
+        messages: previous ? [...previous.messages, entry] : [entry],
+        rawText: deliveredAnswer(entry.content) ?? '',
+      });
+    }
+  }
+  return { byRun, byEntry, footers };
+}
+
 interface Turn {
   type: 'turn';
   id: string;
-  runId: string | undefined;
+  responseId: string;
   execution: TurnPart[];
   reply: TurnPart[];
-  messages?: [AssistantMessage, ...AssistantMessage[]];
+  footer?: AssistantFooter;
 }
-export type HistoryRow = Exclude<RunHistoryEntry, { role: 'assistant' }> | InputMessage | Turn;
+export type HistoryRow =
+  | Exclude<RunHistoryEntry, { role: 'assistant' } | { type: 'continuation' }>
+  | InputMessage
+  | Turn;
 
 function clone(turn: Turn | undefined): Turn | undefined {
   return (
@@ -36,12 +67,6 @@ function clone(turn: Turn | undefined): Turn | undefined {
       reply: [...turn.reply],
     }
   );
-}
-function appendMessage(
-  messages: NonNullable<Turn['messages']>,
-  entry: AssistantMessage,
-): NonNullable<Turn['messages']> {
-  return [...messages, entry];
 }
 function appendRecord(turn: Turn, record: LiveRecord) {
   turn.execution.push(...turn.reply, record);
@@ -58,7 +83,9 @@ export function createTimeline(
   let rows: readonly HistoryRow[] = [];
   let prefix: HistoryRow[] = [];
   let turn: Turn | undefined;
-  let boundary: string | undefined;
+  let segment = 0;
+  let logical = projectResponses([]);
+  const decorated = new WeakMap<Turn, { footer: AssistantFooter; row: Turn }>();
   let processed = 0;
   let last: RunHistoryEntry | undefined;
   let previous: Readonly<SessionState>['data'];
@@ -74,28 +101,30 @@ export function createTimeline(
       data?.timeline === previous?.timeline &&
       data?.records === previous?.records &&
       Boolean(data?.partial) === Boolean(previous?.partial) &&
-      data?.run?.id === previous?.run?.id
+      data?.run?.id === previous?.run?.id &&
+      data?.run?.state === previous?.run?.state
     )
       return rows;
     const entries = data?.timeline ?? [];
+    if (data?.timeline !== previous?.timeline) logical = projectResponses(entries);
     let count = entries.length;
     while (entries[count - 1]?.type === 'input') count--;
     if (placementChanged || count < processed || (processed && entries[processed - 1] !== last)) {
       prefix = [];
       turn = undefined;
-      boundary = undefined;
+      segment = 0;
       processed = 0;
     } else turn = clone(turn);
     function finish(target: HistoryRow[]) {
       if (turn && (turn.execution.length || turn.reply.length)) target.push(turn);
       turn = undefined;
     }
-    function response(target: HistoryRow[], runId?: string): Turn {
-      if (turn?.runId !== runId) finish(target);
+    function response(target: HistoryRow[], identity: string): Turn {
+      if (turn?.responseId !== identity) finish(target);
       return (turn ??= {
         type: 'turn',
-        id: JSON.stringify([boundary, runId]),
-        runId,
+        id: JSON.stringify([identity, segment++]),
+        responseId: identity,
         execution: [],
         reply: [],
       });
@@ -108,46 +137,72 @@ export function createTimeline(
     }
     for (; processed < count; processed++) {
       const entry = entries[processed]!;
-      if (entry.type === 'record' && entry.runId && grouped(entry)) {
-        appendRecord(response(prefix, entry.runId), entry);
+      const identity = logical.byEntry.get(entry.id);
+      if (entry.type === 'continuation') {
+        if (turn && turn.responseId === identity) {
+          turn.execution.push(...turn.reply);
+          turn.reply = [];
+        }
+      } else if (entry.type === 'record' && identity && grouped(entry)) {
+        appendRecord(response(prefix, identity), entry);
       } else if (entry.type !== 'message' || entry.role === 'user') {
         finish(prefix);
-        boundary = entry.id;
         if (hasContent(entry)) prefix.push(entry);
       } else {
-        const current = response(prefix, entry.runId);
-        current.messages = current.messages ? appendMessage(current.messages, entry) : [entry];
-        let adjacent = true;
-        for (const [index, block] of entry.content.entries()) {
-          if (block.type === 'text' && block.text) {
-            const previous = current.reply.at(-1);
-            if (adjacent && previous?.type === 'text')
-              current.reply[current.reply.length - 1] = {
-                ...previous,
-                text: previous.text + (index === 0 ? '\n\n' : '') + block.text,
-              };
-            else current.reply.push({ type: 'text', id: entry.id + ':' + index, text: block.text });
-            adjacent = true;
-          } else adjacent = false;
+        const current = response(prefix, identity!);
+        const parts: Extract<TurnPart, { type: 'text' }>[] = assistantTextParts(entry.content).map(
+          ({ index, text }) => ({ type: 'text', id: entry.id + ':' + index, text }),
+        );
+        const first = parts[0];
+        const previous = current.reply.at(-1);
+        if (first && first.id === entry.id + ':0' && previous?.type === 'text') {
+          current.reply[current.reply.length - 1] = {
+            ...previous,
+            text: previous.text + '\n\n' + first.text,
+          };
+          current.reply.push(...parts.slice(1));
+        } else current.reply.push(...parts);
+        if (entry.content.some((part) => part.type === 'toolCall')) {
+          current.execution.push(...current.reply);
+          current.reply = [];
         }
       }
     }
     const committed = entries[count - 1];
     last = committed?.type === 'input' ? undefined : committed;
     const active = turn;
+    const committedSegment = segment;
     turn = clone(active);
     const tail: HistoryRow[] = [];
+    const running = data?.run && isRunning(data.run) ? data.run : undefined;
+    const openResponse = running && (logical.byRun.get(running.id) ?? responseIdentity(running.id));
     for (const record of data?.records ?? []) {
-      if (grouped(record)) appendRecord(response(tail, data?.run?.id), record);
+      if (openResponse && grouped(record)) appendRecord(response(tail, openResponse), record);
       else {
         finish(tail);
         tail.push(record);
       }
     }
-    if (data?.partial) response(tail, data.run?.id).reply.push({ type: 'partial' });
+    if (data?.partial && openResponse) response(tail, openResponse).reply.push({ type: 'partial' });
     finish(tail);
     turn = active;
-    rows = [...prefix, ...tail, ...entries.slice(count).filter((entry) => entry.type === 'input')];
+    segment = committedSegment;
+    const next = [...prefix, ...tail, ...entries.slice(count).filter((entry) => entry.type === 'input')];
+    const seen = new Set<string>();
+    for (let index = next.length - 1; index >= 0; index--) {
+      const row = next[index]!;
+      if (row.type !== 'turn' || seen.has(row.responseId)) continue;
+      seen.add(row.responseId);
+      const footer = logical.footers.get(row.responseId);
+      if (!footer || row.responseId === openResponse) continue;
+      let cached = decorated.get(row);
+      if (cached?.footer !== footer) {
+        cached = { footer, row: { ...row, footer } };
+        decorated.set(row, cached);
+      }
+      next[index] = cached.row;
+    }
+    rows = next;
     previous = data;
     return rows;
   }
