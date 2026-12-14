@@ -23,7 +23,12 @@ import {
   type NativeMessage,
   type NativeUserMessage,
 } from '@mini-harness/llm';
-import type { RecordDisplay, RecordOwner, RecordPresentation, RecordPublisher } from '@mini-harness/sessions/display-record';
+import type {
+  RecordDisplay,
+  RecordOwner,
+  RecordPresentation,
+  RecordPublisher,
+} from '@mini-harness/sessions/display-record';
 import { validateRecordPresentation } from '@mini-harness/sessions/projection';
 import { messageRecord } from './transcript.ts';
 import { observeModel, recordModelRequests } from './model-requests.ts';
@@ -48,7 +53,11 @@ interface RequestRecovery extends RequestPreparation {
 
 declare module '@mini-harness/cordis' {
   interface Events {
-    'runs/agent-event'(event: AgentEvent, sink: RecordPublisher, owner: RecordOwner): readonly RecordDisplay[] | void;
+    'runs/agent-event'(
+      event: AgentEvent,
+      sink: RecordPublisher,
+      owner: RecordOwner,
+    ): readonly RecordDisplay[] | void;
     'runs/prepare-request': Transform<ModelRequestSnapshot, RequestPreparation>;
     'runs/recover-request': Transform<ModelRequestSnapshot, RequestRecovery>;
   }
@@ -173,9 +182,16 @@ async function runAgent(
     const sink: RecordPublisher = {
       set(record) {
         context.fiber.signal.throwIfAborted();
-        if (record.plugin !== owner.pluginId || record.instanceId !== owner.instanceId ||
-            typeof record.id !== 'string' || !record.id || typeof record.kind !== 'string' ||
-            !record.kind || typeof record.title !== 'string' || !record.title)
+        if (
+          record.plugin !== owner.pluginId ||
+          record.instanceId !== owner.instanceId ||
+          typeof record.id !== 'string' ||
+          !record.id ||
+          typeof record.kind !== 'string' ||
+          !record.kind ||
+          typeof record.title !== 'string' ||
+          !record.title
+        )
           throw new Error('Invalid observer record identity');
         publisher.set(structuredClone(record));
         ids.add(record.id);
@@ -338,9 +354,12 @@ async function runAgent(
           for (const value of contribution) {
             const display = { ...JSON.parse(JSON.stringify(value)), owner } as RecordPresentation;
             validateRecordPresentation(record, display);
-            if (display.id && (displays.some(other => other.id === display.id) ||
-                accepted.some(other => other.id === display.id) ||
-                [...observers.values()].some(other => other.ids !== ids && other.ids.has(display.id!))))
+            if (
+              display.id &&
+              (displays.some((other) => other.id === display.id) ||
+                accepted.some((other) => other.id === display.id) ||
+                [...observers.values()].some((other) => other.ids !== ids && other.ids.has(display.id!)))
+            )
               throw new Error('Conflicting observer record identity');
             accepted.push(display);
           }

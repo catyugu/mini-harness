@@ -41,11 +41,14 @@ function messagePatch(base: NativeMessage[], actual: NativeMessage[]): MessagePa
 }
 
 function auditRecord(entry: SessionEntry) {
-  if (entry.type !== 'plugin-record' || entry.category !== 'execution' ||
-      !entry.namespace.startsWith('plugin:')) return;
+  if (
+    entry.type !== 'plugin-record' ||
+    entry.category !== 'execution' ||
+    !entry.namespace.startsWith('plugin:')
+  )
+    return;
   const data = entry.data as AuditedRequest | ModelDiagnostic | undefined;
-  if (data?.type === 'model-audit/request-replay' || data?.type === 'model-audit/diagnostic')
-    return data;
+  if (data?.type === 'model-audit/request-replay' || data?.type === 'model-audit/diagnostic') return data;
 }
 
 type AuditEntry =
@@ -68,7 +71,10 @@ const auditProjection = defineProjection({
     if (entry.type !== 'plugin-record' || !entry.key) return;
     const request = modelRecord(log.entry(entry.key));
     if (request?.type === 'model-request')
-      entries.set(request.id, { ...request, ...(record.messagesPatch ? { messagesPatch: record.messagesPatch } : {}) });
+      entries.set(request.id, {
+        ...request,
+        ...(record.messagesPatch ? { messagesPatch: record.messagesPatch } : {}),
+      });
   },
   view: (entries) => entries,
 });
@@ -103,7 +109,10 @@ export default {
       const { entry, snapshot } = observation;
       const base = ctx.harnessSessions.inspectLog(id, (log) => modelMessages(log, entry.parentId));
       const messagesPatch = messagePatch(base, snapshot.messages);
-      const data: AuditedRequest = { type: 'model-audit/request-replay', ...(messagesPatch ? { messagesPatch } : {}) };
+      const data: AuditedRequest = {
+        type: 'model-audit/request-replay',
+        ...(messagesPatch ? { messagesPatch } : {}),
+      };
       return { key: entry.id, data };
     });
   },

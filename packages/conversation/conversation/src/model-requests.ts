@@ -55,8 +55,7 @@ export function observeModel(ctx: Context, log: SessionLogPort, observation: Mod
       const contribution = callback(log.sessionId, structuredClone(observation));
       if (!contribution) continue;
       const { key, data } = contribution;
-      if (key !== undefined && (typeof key !== 'string' || !key))
-        throw new Error('Invalid observation key');
+      if (key !== undefined && (typeof key !== 'string' || !key)) throw new Error('Invalid observation key');
       const owner = entryAddress(context.fiber).path.join('/');
       record = {
         type: 'plugin-record',

@@ -21,25 +21,25 @@ export function displayContent(event: object, display: RecordPresentation): unkn
 }
 
 export function validateRecordPresentation(event: object, display: RecordPresentation) {
-    if (!display || typeof display !== 'object') throw new Error('Invalid record presentation');
-    const { owner } = display;
-    if (
-      !owner ||
-      typeof owner.pluginId !== 'string' ||
-      !pluginIdPattern.test(owner.pluginId) ||
-      typeof owner.instanceId !== 'string' ||
-      !ownsRecord(owner.pluginId, owner.instanceId) ||
-      (display.id !== undefined && (typeof display.id !== 'string' || !display.id.trim())) ||
-      typeof display.kind !== 'string' ||
-      !display.kind.trim() ||
-      typeof display.title !== 'string' ||
-      !display.title.trim() ||
-      display.title.length > 140 ||
-      (display.source !== undefined &&
-        (!Array.isArray(display.source) || !display.source.length || Object.hasOwn(display, 'content')))
-    )
-      throw new Error('Invalid record presentation');
-    displayContent(event, display);
+  if (!display || typeof display !== 'object') throw new Error('Invalid record presentation');
+  const { owner } = display;
+  if (
+    !owner ||
+    typeof owner.pluginId !== 'string' ||
+    !pluginIdPattern.test(owner.pluginId) ||
+    typeof owner.instanceId !== 'string' ||
+    !ownsRecord(owner.pluginId, owner.instanceId) ||
+    (display.id !== undefined && (typeof display.id !== 'string' || !display.id.trim())) ||
+    typeof display.kind !== 'string' ||
+    !display.kind.trim() ||
+    typeof display.title !== 'string' ||
+    !display.title.trim() ||
+    display.title.length > 140 ||
+    (display.source !== undefined &&
+      (!Array.isArray(display.source) || !display.source.length || Object.hasOwn(display, 'content')))
+  )
+    throw new Error('Invalid record presentation');
+  displayContent(event, display);
 }
 
 function ownsRecord(pluginId: string, instanceId: string) {
