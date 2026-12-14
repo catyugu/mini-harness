@@ -8,7 +8,7 @@ import {
 import { publicConfigSchema } from '@mini-harness/platform/config';
 
 export const modes = ['off', 'recovery', 'loop'] as const;
-const mode = Type.Enum(['default', ...modes] as const);
+const mode = Type.Enum(modes);
 export type Mode = Static<typeof mode>;
 const duration = (value: number) => Type.Integer({ minimum: 0, maximum: 2147483647, default: value });
 const prompt = (value: string) =>
@@ -43,7 +43,7 @@ export const continuation = defineRemoteService('remote.continuation', {
     path,
     input: Type.Object({
       id: Type.String(),
-      action: Type.Enum(['default', ...modes, 'pause', 'resume'] as const),
+      action: Type.Enum([...modes, 'pause', 'resume'] as const),
     }),
     output,
   }),

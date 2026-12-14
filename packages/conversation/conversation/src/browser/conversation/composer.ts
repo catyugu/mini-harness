@@ -5,14 +5,21 @@ import { promptState } from './prompt-editor.ts';
 import { EditorView } from '@codemirror/view';
 import type { Suggestion } from '../client.ts';
 
+type Candidate = Suggestion & { name: string; section: string };
+
 export interface Suggestions {
-  entries: readonly Suggestion[];
+  entries: readonly Candidate[];
   selected: number;
   emptyText: string;
   error?: unknown;
 }
 
 export const emptySuggestions: Suggestions = { entries: [], selected: -1, emptyText: '' };
+
+function sectionKey(group: Suggestion['group']) {
+  if (!group) return '';
+  return JSON.stringify(typeof group === 'string' ? [group, group] : [group.en, group.zh ?? group.en]);
+}
 
 export function createComposer(
   ctx: Context,
@@ -56,12 +63,32 @@ export function createComposer(
   );
   type Token = { start: number; end: number; query: string; kind: string };
   let token: Token | undefined;
-  function show(entries: Suggestion[], emptyText = '') {
+  function show(suggestions: Suggestion[], emptyText = '') {
+    const commands = token?.kind === '/';
+    let entries = suggestions.map((entry) => ({
+      ...entry,
+      name: (commands && entry.label.replace(/^\/(?:[\w-]+:)*/, '')) || entry.label,
+      section: sectionKey(entry.group),
+    }));
+    if (commands) {
+      const groups = new Map<string, Candidate[]>();
+      const names = new Map<string, number>();
+      for (const entry of entries) {
+        const group = groups.get(entry.section) ?? [];
+        group.push(entry);
+        groups.set(entry.section, group);
+        names.set(entry.name, (names.get(entry.name) ?? 0) + 1);
+      }
+      entries = [...groups.values()].flat();
+      for (const entry of entries) if (names.get(entry.name)! > 1) entry.name = entry.label;
+    }
     setSuggestions((previous) => {
       if (!entries.length && !emptyText) return emptySuggestions;
+      const active = commands ? previous.entries[previous.selected]?.label : undefined;
+      const index = entries.findIndex((entry) => entry.label === active);
       return {
         entries,
-        selected: entries.length ? Math.min(Math.max(previous.selected, 0), entries.length - 1) : -1,
+        selected: index >= 0 ? index : Math.min(Math.max(previous.selected, 0), entries.length - 1),
         emptyText,
       };
     });
@@ -130,30 +157,33 @@ export function createComposer(
 
   function refresh(force = false) {
     const match = currentToken();
-    if (
-      !force &&
+    const same =
       token &&
       match &&
       token.start === match.start &&
       token.end === match.end &&
       token.query === match.query &&
-      token.kind === match.kind
-    )
-      return;
-    hide();
+      token.kind === match.kind;
+    if (same && !force) return;
+    if (!same) hide();
+    else completion?.abort();
     if (!match) return;
     const provider = model.completer(match.kind);
-    if (!provider) return;
+    if (!provider) return hide();
     token = match;
     const controller = new AbortController();
     completion = controller;
     void Promise.resolve()
-      .then(() =>
-        provider({
+      .then(() => {
+        if (controller.signal.aborted) return;
+        let published = false;
+        const result = provider({
           query: match.query,
           signal: controller.signal,
           show: (entries, emptyText) => {
-            if (!controller.signal.aborted) show(entries, emptyText);
+            if (controller.signal.aborted) return;
+            published = true;
+            show(entries, emptyText);
           },
           replace: (value, mode) => {
             if (controller.signal.aborted) return;
@@ -167,8 +197,10 @@ export function createComposer(
             });
             if (!mode) hide();
           },
-        }),
-      )
+        });
+        if (!published && !controller.signal.aborted) setSuggestions(emptySuggestions);
+        return result;
+      })
       .catch((error) => {
         if (!controller.signal.aborted) setSuggestions({ ...emptySuggestions, error });
       });
@@ -206,18 +238,21 @@ export function createComposer(
       hide();
     } else if (entries.length && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
       event.preventDefault();
+      event.stopPropagation();
       const index = (selected + (event.key === 'ArrowDown' ? 1 : -1) + entries.length) % entries.length;
       setSuggestions((previous) => ({ ...previous, selected: index }));
-      suggestions.children.item(index)?.scrollIntoView({ block: 'nearest' });
+      suggestions.querySelector('#input-option-' + index)?.scrollIntoView({ block: 'nearest' });
     } else if (
       !event.shiftKey &&
       selectedEntry &&
       (event.key === 'Tab' || (event.key === 'Enter' && !model.isCommand()))
     ) {
       event.preventDefault();
+      event.stopPropagation();
       selectedEntry.run(event.key === 'Tab');
     } else if (!event.shiftKey && event.key === 'Enter') {
       event.preventDefault();
+      event.stopPropagation();
       form.requestSubmit();
     }
   }

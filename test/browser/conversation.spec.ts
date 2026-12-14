@@ -25,21 +25,67 @@ test('workspace references and uploaded files preserve draft identity and previe
       mkdirSync(workspace, { recursive: true });
       writeFileSync(join(workspace, 'notes.md'), '# Notes\nTask details');
       writeFileSync(join(workspace, 'clip.webm'), video);
-      const skill = join(paths.home, 'skills', 'review');
-      mkdirSync(skill, { recursive: true });
-      writeFileSync(
-        join(skill, 'SKILL.md'),
-        '---\nname: review\ndescription: Review the work\n---\n\nReview carefully.',
-      );
+      for (const [name, description] of [
+        ['review', 'Review the work ' + 'carefully '.repeat(30).trim()],
+        ['very-long-skill-name-for-checking-single-line-command-truncation', 'Long name'],
+        ['file', 'Conflicting skill'],
+      ] as const) {
+        const skill = join(paths.home, 'skills', name);
+        mkdirSync(skill, { recursive: true });
+        writeFileSync(
+          join(skill, 'SKILL.md'),
+          `---\nname: ${name}\ndescription: ${description}\n---\n\nReview carefully.`,
+        );
+      }
     },
   });
   await page.setViewportSize({ width: 1440, height: 760 });
   await openApp(page, host);
   const draft = page.getByRole('textbox', { name: 'Message', exact: true });
+  await page.mouse.move(0, 0);
+  await draft.fill('/');
+  const palette = suggestions(page);
+  const review = palette.getByRole('group', { name: 'Skill', exact: true }).getByRole('option', {
+    name: /Review the work/,
+  });
+  await expect(review.locator('strong')).toHaveText('review');
+  const conflict = palette.getByRole('option', { name: /Conflicting skill/ });
+  await expect(conflict.locator('strong')).toHaveText('/skill:file');
+  const ids = await palette.getByRole('option').evaluateAll((rows) => rows.map((row) => row.id));
+  const target = ids.indexOf((await review.getAttribute('id'))!);
+  await expect(draft).toHaveAttribute('aria-activedescendant', ids[0]!);
+  for (let index = 1; index <= target; index++) {
+    await draft.press('ArrowDown');
+    await expect(draft).toHaveAttribute('aria-activedescendant', ids[index]!);
+  }
+  await expect(review.locator('svg')).toHaveCount(0);
+  for (const [width, colorScheme] of [
+    [1440, 'light'],
+    [390, 'dark'],
+  ] as const) {
+    await page.setViewportSize({ width, height: 760 });
+    await page.emulateMedia({ colorScheme });
+    await expect(page.locator('html')).toHaveCSS('color-scheme', colorScheme);
+    await expectInViewport(palette, { width, height: 760 });
+    await expect(review).toHaveAttribute('aria-selected', 'true');
+    expect(
+      await palette.evaluate((node) => {
+        const color = getComputedStyle(node).backgroundColor;
+        return (
+          color !== 'rgba(0, 0, 0, 0)' && color === getComputedStyle(node.closest('form')!).backgroundColor
+        );
+      }),
+    ).toBe(true);
+  }
+  await expect(review.locator('small')).toHaveCSS('white-space', 'nowrap');
+  const longLabel = palette.getByRole('option', { name: /Long name/ }).locator('strong');
+  await expect(longLabel).toHaveCSS('text-overflow', 'ellipsis');
+  await draft.press('Tab');
+  await expect(draft).toHaveText('/skill:review');
+  await page.setViewportSize({ width: 1440, height: 760 });
+  await page.emulateMedia({ colorScheme: 'light' });
   await draft.fill('/rev');
-  await suggestions(page)
-    .getByRole('option', { name: /Review the work/ })
-    .click();
+  await review.click();
   await draft.press('End');
   await draft.press('Space');
   await draft.press('@');
@@ -234,6 +280,14 @@ test('the model picker filters providers and restores an accepted choice after r
   await page.reload();
   await expect(modelButton(page)).toHaveAccessibleName('Model: Second Model');
   await expect(modelButton(page).getByText('High', { exact: true })).toBeVisible();
+  await patchSettings(host, [{ id: 'locale', config: { preference: 'zh' } }]);
+  const translatedModel = page.getByRole('button', { name: '模型：Second Model', exact: true });
+  await expect(translatedModel.getByText('High', { exact: true })).toBeVisible();
+  await translatedModel.click();
+  await page.getByRole('menuitem', { name: /^思考强度/ }).click();
+  const translatedLevels = page.getByRole('menu', { name: '思考强度', exact: true });
+  await expect(translatedLevels.getByRole('menuitemradio', { name: 'Default', exact: true })).toBeVisible();
+  await expect(translatedLevels.getByRole('menuitemradio', { name: 'High', exact: true })).toBeChecked();
 });
 
 test('unavailable conversation permissions do not appear as Normal', async ({ page, launch }) => {
@@ -284,7 +338,7 @@ test('unavailable conversation permissions do not appear as Normal', async ({ pa
   await page.keyboard.press('ArrowDown');
   const accessOptions = page.getByRole('listbox', { name: 'Tool access' });
   await expect(accessOptions.getByRole('option', { name: /Read-only/ })).toHaveAttribute(
-    'aria-selected',
+    'aria-checked',
     'true',
   );
   await page.keyboard.press('ArrowUp');
@@ -322,16 +376,38 @@ test('the optional continuation menu follows the active session', async ({ page,
   await draft.press('Enter');
   await expect(page.getByText('Ready for review.', { exact: true }).first()).toBeVisible();
   const button = page.getByRole('button', { name: /Auto continue/i });
-  await expect(button).toBeVisible();
+  await expect(button).toHaveAccessibleName(/Recovery only/);
   for (const width of [1240, 390]) {
     await page.setViewportSize({ width, height: 800 });
     await button.click();
-    await expectInViewport(page.getByText('Autonomous loop', { exact: true }), { width, height: 800 });
+    const menu = page.getByRole('menu', { name: /Auto continue/ });
+    await expectInViewport(menu, { width, height: 800 });
+    await expect(menu.getByRole('menuitemradio', { checked: true })).toHaveText('Recovery only');
+    await expect(menu.getByRole('menuitemradio')).toHaveCount(3);
     await page.keyboard.press('Escape');
   }
   await button.click();
-  await page.getByText('Recovery only', { exact: true }).click();
-  await expect(button).toHaveAccessibleName(/Recovery only/);
+  await page.keyboard.press('Enter');
+  await expect(button).toBeFocused();
+  await patchSettings(host, [{ id: 'auto-continue', config: { defaultMode: 'off' } }]);
+  await expect(button).toHaveAccessibleName(/Off/);
+  await button.click();
+  await page.getByRole('menuitemradio', { name: 'Autonomous loop', exact: true }).click();
+  await expect(button).toHaveAccessibleName(/Autonomous loop/);
+  await button.click();
+  await expect(page.getByRole('menuitemradio', { checked: true })).toHaveText('Autonomous loop');
+  await page.getByRole('menuitem', { name: 'Pause', exact: true }).click();
+  await expect(button).toHaveAccessibleName(/Autonomous loop.*Paused/);
+  await button.click();
+  await expect(page.getByRole('menuitemradio', { checked: true })).toHaveText('Autonomous loop');
+  await page.keyboard.press('Enter');
+  await expect(button).toHaveAccessibleName(/Autonomous loop.*Paused/);
+  await expect(button).toBeFocused();
+  await button.click();
+  await page.keyboard.press('End');
+  await page.keyboard.press('Tab');
+  await expect(button).not.toHaveAccessibleName(/Paused/);
+  await expect(button).toBeFocused();
   await patchSettings(host, [{ id: 'auto-continue', disabled: true }]);
   await expect(button).toHaveCount(0);
   await expect(draft).toBeVisible();

@@ -5,7 +5,7 @@
     min-width: 0;
     anchor-name: var(--menu-anchor);
   }
-  .surface {
+  .surface[popover] {
     position-anchor: var(--menu-anchor);
     position-area: bottom span-right;
     position-try-fallbacks: flip-block, flip-inline;
@@ -14,6 +14,8 @@
     position: fixed;
     inset: auto;
     margin: 6px 0;
+  }
+  .surface {
     max-width: calc(100vw - 16px);
     max-height: min(65dvh, 520px);
     overflow: auto;
@@ -56,18 +58,14 @@
     flex: 0 0 16px;
     height: 16px;
   }
-  .item:is(
-    [aria-selected='true'],
-    [role='menuitemradio'][aria-checked='true'],
-    [role='menuitemcheckbox'][aria-checked='true']
-  ) {
+  .item[aria-checked='true'] {
     background: var(--selected);
   }
   .check {
     margin-inline-start: auto;
     color: var(--focus);
   }
-  .item:is(:hover, :focus-visible, [data-highlighted]) {
+  .item:is(:hover, :focus-visible, [data-highlighted], [aria-selected='true']) {
     background: var(--hover);
   }
   .item[data-danger] {
@@ -94,7 +92,8 @@
   .group {
     position: sticky;
     top: calc(-1 * var(--space));
-    margin: 12px 10px 5px;
+    margin: 8px 10px 4px;
+    background: var(--menu-surface-fill);
     color: var(--muted);
     font-size: var(--font-caption);
     line-height: 1.4;

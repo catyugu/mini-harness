@@ -1,6 +1,13 @@
 import css from '../style.module.css';
 import { useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from 'react';
-import { FileTypeIcon, Icon, Button, MenuItemButton } from '@mini-harness/ui-primitives';
+import {
+  FileTypeIcon,
+  Icon,
+  Button,
+  MenuSurface,
+  MenuGroup,
+  MenuItemButton,
+} from '@mini-harness/ui-primitives';
 import type {
   SlotViewProps,
   TranslateNS,
@@ -32,8 +39,50 @@ function SuggestionList({
   formatError: PropsLocale<'conversation'>['formatError'];
 }) {
   const notice = error === undefined ? emptyText : formatError(error);
+  function item(entry: Suggestions['entries'][number], index: number) {
+    const description = entry.description ? text(entry.description) : '';
+    const suffix =
+      entry.expanded === undefined
+        ? description && ' ' + description
+        : t(entry.expanded ? 'collapseFolder' : 'expandFolder');
+    return (
+      <MenuItemButton
+        key={index}
+        id={'input-option-' + index}
+        className={entry.icon ? css['reference-option']! : undefined}
+        role="option"
+        aria-selected={index === selected}
+        aria-label={entry.label + suffix}
+        style={entry.icon ? ({ '--file-depth': Math.min(entry.depth ?? 0, 8) } as CSSProperties) : undefined}
+        onMouseDown={(event) => event.preventDefault()}
+        onPointerMove={() => highlight(index)}
+        onClick={() => entry.run()}
+      >
+        {entry.expanded !== undefined && (
+          <Icon
+            name="chevron"
+            className={entry.expanded ? `${css['folder-chevron']!} ${css.expanded!}` : css['folder-chevron']!}
+          />
+        )}
+        {entry.icon && <FileTypeIcon path={entry.label} kind={entry.icon} size={15} />}
+        <strong title={entry.label}>{entry.name}</strong>
+        {description && <small className={css['suggestion-description']!}>{description}</small>}
+      </MenuItemButton>
+    );
+  }
+  const sections = entries.flatMap((entry, index) => {
+    if (!entry.group) return item(entry, index);
+    if (entries[index - 1]?.section === entry.section) return [];
+    let end = index + 1;
+    while (entries[end]?.section === entry.section) end++;
+    return (
+      <MenuGroup key={index} label={text(entry.group)}>
+        {entries.slice(index, end).map((row, offset) => item(row, index + offset))}
+      </MenuGroup>
+    );
+  });
   return (
-    <div
+    <MenuSurface
       id="suggestions"
       className={css.suggestions!}
       role="listbox"
@@ -41,46 +90,13 @@ function SuggestionList({
       ref={host}
       hidden={!entries.length && !notice}
     >
-      {entries.map((entry, index) => {
-        const action = entry.expanded ? t('collapseFolder') : t('expandFolder');
-        return (
-          <MenuItemButton
-            key={index}
-            id={'input-option-' + index}
-            className={entry.icon ? css['reference-option']! : undefined}
-            role="option"
-            aria-selected={index === selected}
-            aria-label={entry.expanded === undefined ? undefined : entry.label + action}
-            style={
-              entry.icon ? ({ '--file-depth': Math.min(entry.depth ?? 0, 8) } as CSSProperties) : undefined
-            }
-            onMouseDown={(event) => event.preventDefault()}
-            onPointerMove={() => highlight(index)}
-            onClick={() => entry.run()}
-          >
-            {entry.expanded !== undefined && (
-              <Icon
-                name="chevron"
-                className={
-                  entry.expanded ? `${css['folder-chevron']!} ${css.expanded!}` : css['folder-chevron']!
-                }
-              />
-            )}
-            {entry.icon && <FileTypeIcon path={entry.label} kind={entry.icon} size={15} />}
-            <strong>{entry.label}</strong>
-            {entry.group && <small className={css['suggestion-group']!}>{text(entry.group)}</small>}
-            {entry.description && (
-              <small className={css['suggestion-description']!}>{text(entry.description)}</small>
-            )}
-          </MenuItemButton>
-        );
-      })}
+      {sections}
       {!entries.length && notice && (
         <p className={css['suggestions-empty']!} role="status">
           {notice}
         </p>
       )}
-    </div>
+    </MenuSurface>
   );
 }
 
