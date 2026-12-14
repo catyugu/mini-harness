@@ -18,11 +18,11 @@ import {
 import { DomainError } from '@mini-harness/platform/errors';
 import type { Sessions } from '@mini-harness/sessions';
 import { validateNativeMessage, type NativeMessage, type NativeUserMessage } from '@mini-harness/llm';
-import type { RecordDisplay, RecordPublisher } from '@mini-harness/sessions/display-record';
+import type { RecordPublisher } from '@mini-harness/sessions/display-record';
 import { observeModel, recordModelRequests } from './model-requests.ts';
 import { modelRetryPolicy, type ModelFailure, type ModelRequestLifecycle } from '@mini-harness/llm/request';
 import { applyTransforms, recoverRequest, type Transform } from './transforms.ts';
-import type { PreparedInput, RunExecutionInput } from './execution-api.ts';
+import type { PrepareDelivery, RunExecutionInput } from './execution-api.ts';
 import { prepareModelMessages, resolveThinking, imageInputError } from '@mini-harness/llm';
 
 /** Extensions of the default request preparation strategy, not of RunExecution. */
@@ -40,7 +40,7 @@ interface RequestRecovery extends RequestPreparation {
 
 declare module '@mini-harness/cordis' {
   interface Events {
-    'runs/agent-event'(event: AgentEvent, sink: RecordPublisher): readonly RecordDisplay[] | void;
+    'runs/agent-event'(event: AgentEvent, sink: RecordPublisher): void;
     'runs/prepare-request': Transform<ModelRequestSnapshot, RequestPreparation>;
     'runs/recover-request': Transform<ModelRequestSnapshot, RequestRecovery>;
   }
@@ -98,11 +98,8 @@ async function runAgent(
   const { harnessModels: models, harnessAgent: agent, harnessToolScheduler: scheduleTools } = ctx;
   signal.throwIfAborted();
   const log = sessions.log(id);
-  const selection = (item: PreparedInput, leafId = log.leafId) =>
-    selectInput(ctx, item, transcriptSelection(log, leafId), item.images.length);
-
-  const prepare = async (item: PreparedInput, leafId = log.leafId) => {
-    const selected = selection(item, leafId);
+  const prepare: PrepareDelivery = async (item, { leafId }) => {
+    const selected = selectInput(ctx, item, transcriptSelection(log, leafId), item.images.length);
     if (typeof selected === 'string') return selected;
     const {
       binding: { model, capabilities },
@@ -136,7 +133,7 @@ async function runAgent(
 
   const advance = () =>
     options.advance({
-      prepare: (item, { leafId }) => prepare(item, leafId),
+      prepare,
       selectEvents: (requested) => {
         signal.throwIfAborted();
         const selected = selectInput(ctx, requested, transcriptSelection(log));
@@ -221,11 +218,7 @@ async function runAgent(
         async waitFor(id, signal) {
           await waitFor(id, signal);
         },
-        start(call) {
-          if (signal.aborted) return { state: 'skipped', reason: 'Agent run cancelled' };
-          publishTool({ type: 'progress', call });
-          return undefined;
-        },
+        start: (call) => { publishTool({ type: 'progress', call }); },
         update: (call, update) => {
           if (!toolTransforms().length)
             publishTool({ type: 'progress', call, ...(update.content ? { content: update.content } : {}) });
@@ -260,9 +253,7 @@ async function runAgent(
       const observe = () => {
         for (const { context, callback } of ctx.events.listeners('runs/agent-event', target)) {
           try {
-            const sink = context.get('harnessConversation')!.records(id);
-            const contribution = callback(structuredClone(event), sink);
-            if (contribution?.length) sink.present(contribution);
+            callback(structuredClone(event), context.get('harnessConversation')!.records(id));
           } catch (error) {
             context.logger.warn('Agent observation failed: %s', String(error));
           }

@@ -139,6 +139,13 @@ export async function withExecutionInput(
     },
     assistant(message, observe) {
       assertActive();
+      const calls = new Set<string>();
+      for (const part of message.content) {
+        if (part.type !== 'toolCall') continue;
+        if (calls.has(part.id) || toolCall(log, task.id, part.id))
+          throw new Error('Duplicate tool call: ' + part.id);
+        calls.add(part.id);
+      }
       replay.commit(log, messageRecord({ message, runId: task.id }), observe);
     },
     bindToolExecution({ id, name }, tool) {
@@ -183,7 +190,9 @@ export async function withExecutionInput(
             [
               {
                 type: 'text',
-                text: 'Tool execution completed, but the model-visible result transformation failed.',
+                text: signal.aborted
+                  ? 'Tool execution completed, but model delivery was cancelled.'
+                  : 'Tool execution completed, but the model-visible result transformation failed.',
               },
             ],
             signal.aborted ? 'cancelled' : 'error',

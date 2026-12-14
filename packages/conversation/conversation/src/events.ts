@@ -59,22 +59,19 @@ export class SessionReplay {
   sequence = 0;
   private live: SessionActivity = { partial: '', records: Object.freeze([]) };
   private readonly claims = new Map<AbortSignal, Set<string>>();
-  private collecting:
-    | { event: LogRecord; displays: RecordPresentation[]; rollback: (() => void)[] }
-    | undefined;
+  private collecting: { event: LogRecord; records: { display: RecordPresentation; claims: Set<string> }[] } | undefined;
 
   /** Only contributions from a publisher in this commit reach the durable message. */
   commit(log: SessionLogPort, event: LogRecord, observe?: () => void) {
     if (this.collecting) throw new Error('Nested record contribution');
-    const batch = { event, displays: [] as RecordPresentation[], rollback: [] as (() => void)[] };
+    const batch: NonNullable<SessionReplay['collecting']> = { event, records: [] };
     this.collecting = batch;
     try {
       observe?.();
-      this.collecting = undefined;
-      log.append(batch.displays.length ? { ...event, displays: batch.displays } : event);
-    } catch (error) {
-      for (const undo of batch.rollback) undo();
-      throw error;
+      const displays = batch.records.map(({ display }) => display);
+      log.append(displays.length ? { ...event, displays } : event);
+      for (const { display: { id }, claims } of batch.records)
+        if (id !== undefined) claims.add(id);
     } finally {
       this.collecting = undefined;
     }
@@ -108,11 +105,15 @@ export class SessionReplay {
       void task.result.then(detach, detach);
     }
     const visible = (id: string) => this.live.records.some((record) => record.id === id);
-    const check = (id?: string) => {
+    const check = () => {
       lifetime.throwIfAborted();
       if (!active()) throw new Error('Session task has settled');
-      if (id !== undefined && !claimed.has(id) && [...this.claims.values()].some((ids) => ids.has(id)))
-        throw new Error('Record identity belongs to another producer: ' + id);
+    };
+    const claim = (id: string) => {
+      check();
+      if (this.collecting?.records.some(({ display }) => display.id === id) ||
+          (claimed.has(id) ? !visible(id) : [...this.claims.values()].some((ids) => ids.has(id))))
+        throw new Error('Conflicting record identity: ' + id);
     };
     return {
       owner: Object.freeze(owner),
@@ -122,9 +123,7 @@ export class SessionReplay {
       },
       set: (draft) => {
         const record = ownedRecord(owner, draft);
-        check(record.id);
-        if (claimed.has(record.id) && !visible(record.id))
-          throw new Error('Record has already settled: ' + record.id);
+        claim(record.id);
         claimed.add(record.id);
         this.publish({ type: 'record-update', operation: 'set', record });
       },
@@ -139,26 +138,14 @@ export class SessionReplay {
         if (!claimed.delete(id)) throw new Error('Record identity belongs to another producer: ' + id);
         this.publish({ type: 'record-update', operation: 'remove', id });
       },
-      present: (displays) => {
+      present: ({ id, kind, title, content, source }) => {
         const batch = this.collecting;
-        if (!batch) throw new Error('Record presentations require a committed assistant message');
-        const ids = new Set(batch.displays.map(({ id }) => id));
-        const accepted = displays.map(({ id, kind, title, content, source }): RecordPresentation => {
-          const value = JSON.parse(JSON.stringify({ id, kind, title, content, source, owner }));
-          validateRecordPresentation(batch.event, value);
-          check(value.id);
-          if (id !== undefined && (ids.has(id) || (claimed.has(id) && !visible(id))))
-            throw new Error('Conflicting record identity: ' + id);
-          ids.add(id);
-          return value;
-        });
-        for (const { id } of accepted) {
-          if (id !== undefined && !claimed.has(id)) {
-            claimed.add(id);
-            batch.rollback.push(() => claimed.delete(id));
-          }
-        }
-        batch.displays.push(...accepted);
+        if (!batch) throw new Error('Record presentations require an assistant commit');
+        const display: RecordPresentation = JSON.parse(JSON.stringify({ id, kind, title, content, source, owner }));
+        validateRecordPresentation(batch.event, display);
+        if (display.id === undefined) check();
+        else claim(display.id);
+        batch.records.push({ display, claims: claimed });
       },
     };
   }

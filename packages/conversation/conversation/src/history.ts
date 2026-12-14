@@ -19,35 +19,33 @@ import type { RunHistoryEntry } from './shared/stream.ts';
 
 import type { RunHistory } from './run-records.ts';
 
-interface TimelineState {
-  rows: { seq: number; entries: HistoryEntry[] }[];
-}
+type TimelineRow = { seq: number; entries: HistoryEntry[] };
 
 export function createTimelineProjection(projectTool?: ProjectTool) {
   const read = defineProjection<
-    TimelineState,
-    { state: TimelineState; ancestry: ReadonlySet<string | null> }
+    TimelineRow[],
+    { rows: TimelineRow[]; ancestry: ReadonlySet<string | null> }
   >({
     source: 'branch',
-    initial: () => ({ rows: [] }),
-    apply(state, entry, log) {
+    initial: () => [],
+    apply(rows, entry, log) {
       const entries = projectEntry(log, entry, projectTool);
       freezeJson(entries);
-      state.rows.push({ seq: entry.seq, entries });
+      rows.push({ seq: entry.seq, entries });
     },
-    view: (state, _log, _leaf, ancestry) => ({ state, ancestry }),
+    view: (rows, _log, _leaf, ancestry) => ({ rows, ancestry }),
   });
   return {
     entry(log: SessionLogReader, entry: SessionEntry) {
-      const { state } = read(log, entry.id);
+      const { rows } = read(log, entry.id);
       const selection = transcriptSelection(log, entry.id);
       return {
-        entries: state.rows.at(-1)!.entries,
+        entries: rows.at(-1)!.entries,
         ...(selection ? { selection } : {}),
       };
     },
     history(log: SessionLogReader, runs?: RunHistory, leafId = log.leafId) {
-      const { state, ancestry } = read(log, leafId);
+      const { rows, ancestry } = read(log, leafId);
       const selection = transcriptSelection(log, leafId);
       const settlements = runs?.settlements({ leafId, contains: (id) => ancestry.has(id) }) ?? [];
       const timeline = new Map<string, RunHistoryEntry>();
@@ -58,7 +56,7 @@ export function createTimelineProjection(projectTool?: ProjectTool) {
           if (termination) mergeTimeline(timeline, [termination]);
         }
       }
-      for (const row of state.rows) {
+      for (const row of rows) {
         advance(row.seq);
         mergeTimeline(timeline, row.entries);
       }

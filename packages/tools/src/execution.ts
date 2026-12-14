@@ -17,8 +17,8 @@ export interface ToolExecution {
   readonly signal: AbortSignal;
   readonly executionId?: string;
   waitFor?: ToolInvocation['waitFor'];
-  /** Decides whether to start the call. A rejection still produces a model-visible result. */
-  start?(call: ToolCallPart): { state: 'skipped' | 'denied'; reason: string } | undefined;
+  /** Observe the start of an invocation that has not been cancelled. */
+  start?(call: ToolCallPart): void;
   update?(call: ToolCallPart, result: ToolUpdate): void;
   write?(call: ToolCallPart, text: string, channel: string): void;
   /** Bind this call to its selected tool before invocation. */
@@ -74,13 +74,7 @@ export async function executeToolCalls(
         parallel,
         async run(batchSignal) {
           admit();
-          const skipped = execution.start?.(call);
-          await settle(
-            skipped
-              ? toolFailure(call, skipped.reason, skipped.state)
-              : await executeTool(call, prepared, execution, batchSignal),
-            batchSignal,
-          );
+          await settle(await executeTool(call, prepared, execution, batchSignal), batchSignal);
         },
         async skip(reason, workSignal) {
           admit();
@@ -106,6 +100,7 @@ async function executeTool(
       signal.reason instanceof Error ? signal.reason.message : String(signal.reason),
       'skipped',
     );
+  execution.start?.(call);
   const start = performance.now();
   if (typeof prepared === 'string')
     return { ...toolFailure(call, prepared), elapsedMs: performance.now() - start };

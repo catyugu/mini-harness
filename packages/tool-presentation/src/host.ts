@@ -41,13 +41,13 @@ export default {
         const message = event.message;
         return record(runId, toolCallId, {
           name: toolName,
-          state: message?.state ?? 'pending',
+          state: event.fact.state === 'finished' && message?.state !== 'finished' ? 'pending' : event.fact.state,
           ...(message
             ? { content: projectTool(this, { sessionId, tool: toolName, content: message.content }) }
             : {}),
           arguments: event.arguments,
           ...(elapsedMs === undefined ? {} : { elapsedMs }),
-          ...(message && details !== undefined ? { details } : {}),
+          ...(message?.state === event.fact.state && details !== undefined ? { details } : {}),
         });
       }
       const records = ctx.harnessConversation.records(sessionId);

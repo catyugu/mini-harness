@@ -67,7 +67,6 @@ test('a fatal pipeline failure stops dispatch and drains active calls', async ()
         signal: new AbortController().signal,
         start(call) {
           started.push(call.id);
-          return undefined;
         },
         update() {},
         bind: () => async (result, signal) => {

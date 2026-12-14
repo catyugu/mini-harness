@@ -6,24 +6,22 @@ const kind = 'reasoning';
 const title = 'Thinking';
 
 /** Associate live reasoning with its single durable assistant message. */
-export function reasoningRecords() {
-  return (event: AgentEvent, sink: RecordPublisher) => {
-    let id = sink.live.find((record) => record.kind === kind)?.id;
-    if (event.type === 'thinking') {
-      if (!id) {
-        id = randomUUID();
-        sink.set({ id, kind, title });
-      }
-      sink.append(id, 'text', event.text);
-      return;
+export function reasoningRecords(event: AgentEvent, sink: RecordPublisher) {
+  let id = sink.live.find((record) => record.kind === kind)?.id;
+  if (event.type === 'thinking') {
+    if (!id) {
+      id = randomUUID();
+      sink.set({ id, kind, title });
     }
-    if (event.type === 'assistant-start') {
-      if (id) sink.remove(id);
-      return;
-    }
-    if (event.type !== 'assistant') return;
-    if (event.message.content.some((part) => part.type === 'thinking' && part.thinking && !part.redacted))
-      return [{ kind, title, id: id ?? randomUUID(), source: ['data', 'message', 'content'] }];
+    sink.append(id, 'text', event.text);
+    return;
+  }
+  if (event.type === 'assistant-start') {
     if (id) sink.remove(id);
-  };
+    return;
+  }
+  if (event.type !== 'assistant') return;
+  if (event.message.content.some((part) => part.type === 'thinking' && part.thinking && !part.redacted))
+    sink.present({ kind, title, ...(id === undefined ? {} : { id }), source: ['data', 'message', 'content'] });
+  else if (id) sink.remove(id);
 }

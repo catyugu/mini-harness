@@ -33,7 +33,7 @@ export interface RecordPublisher {
   readonly owner: Readonly<RecordOwner>;
   readonly live: readonly LiveRecord[];
   set(record: Omit<LiveRecord, 'streams' | 'type' | 'plugin' | 'instanceId'>): void;
-  present(displays: readonly RecordDisplay[]): void;
+  present(display: RecordDisplay): void;
   append(id: string, channel: string, text: string): void;
   remove(id: string): void;
 }
