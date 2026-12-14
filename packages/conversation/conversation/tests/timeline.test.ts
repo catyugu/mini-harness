@@ -26,6 +26,7 @@ function observable<T>(value: T) {
 const user = (id: string): ViewMessage => ({
   type: 'message',
   role: 'user',
+  runId: id.startsWith('user-') ? id.replace('user-', 'run-') : 'active',
   id,
   parentId: null,
   timestamp: 1,

@@ -1,7 +1,9 @@
 import { defineProjection } from '@mini-harness/sessions/projection';
 import { recordIn, type PluginEntry } from '@mini-harness/sessions/log-api';
 import type { SessionHistoryPosition, Sessions } from '@mini-harness/sessions';
-import { transcriptMessage } from './transcript.ts';
+import { isUserRecord, transcriptMessage } from './transcript.ts';
+import { eventDelivery } from './session-events.ts';
+import { deliveredAnswer } from './shared/message.ts';
 import { isRunning, type RunInfo } from './shared/stream.ts';
 
 export const runNamespace = 'runs/history';
@@ -57,11 +59,35 @@ export const runProjection = defineProjection<
   }),
 });
 
+export const runMessages = defineProjection({
+  source: 'branch',
+  initial: () => new Map<string, Pick<RunInfo, 'inputEntryId' | 'answerEntryId'>>(),
+  apply(runs, entry) {
+    const message = transcriptMessage(entry);
+    const event = eventDelivery(entry);
+    const runId = message?.runId ?? event?.runId;
+    if (!runId) return;
+    const current = runs.get(runId) ?? { inputEntryId: null };
+    if (isUserRecord(message)) {
+      current.inputEntryId = entry.id;
+      delete current.answerEntryId;
+    } else if (event) {
+      if (current.inputEntryId === null) current.inputEntryId = entry.id;
+      delete current.answerEntryId;
+    } else if (message?.message.role === 'assistant') {
+      if (deliveredAnswer(message.message.content)) current.answerEntryId = entry.id;
+      else delete current.answerEntryId;
+    }
+    runs.set(runId, current);
+  },
+  view: (runs) => runs,
+});
+
 export function runAnswer(sessions: Sessions, run: RunInfo): string | undefined {
   if (run.state !== 'completed' || !run.answerEntryId) return;
   const message = transcriptMessage(sessions.entry(run.sessionId, run.answerEntryId))?.message;
   if (message?.role === 'assistant')
-    return message.content.flatMap((part) => (part.type === 'text' ? [part.text] : [])).join('');
+    return deliveredAnswer(message.content);
 }
 
 export function recordRun(sessions: Sessions, run: RunInfo) {

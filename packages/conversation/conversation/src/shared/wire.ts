@@ -65,6 +65,7 @@ export const HistoryEntrySchema = Type.Union([
   Type.Object({
     ...message,
     role: Type.Literal('user'),
+    runId: Type.String(),
     text: Type.String(),
     attachments: Type.Array(StoredAttachmentSchema),
     messageId: Type.Optional(Type.String()),
@@ -77,6 +78,7 @@ export const HistoryEntrySchema = Type.Union([
     content: AssistantContentSchema,
   }),
   Type.Object({ ...DisplayRecordSchema.properties, runId: Type.Optional(Type.String()) }),
+  Type.Object({ type: Type.Literal('continuation'), id: Type.String(), runId: Type.String() }),
 ]);
 export const MessageModeSchema = Type.Enum(messageModes);
 export const QueueEntrySchema = Type.Object({

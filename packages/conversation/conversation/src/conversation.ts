@@ -1,6 +1,6 @@
-import { branchEntries, defineProjection } from '@mini-harness/sessions/projection';
+import { branchEntries } from '@mini-harness/sessions/projection';
 import { searchSessions } from './search.ts';
-import { eventDelivery, hasEvent, pendingEvents, postEvent, type SessionEvent } from './session-events.ts';
+import { hasEvent, pendingEvents, postEvent, type SessionEvent } from './session-events.ts';
 import type { SessionCreation, SessionInitialization } from '@mini-harness/sessions';
 import type { ModelOptions, ResolvedModelOptions } from '@mini-harness/llm';
 import type { PreparedInput } from './execution-api.ts';
@@ -32,7 +32,7 @@ import { ActiveRun, SessionReplay } from './events.ts';
 import { toolCall } from './tool-journal.ts';
 import { createTimelineProjection } from './history.ts';
 import { projectTool, type ToolContentProjection } from './tool-projection.ts';
-import { recordRun, runAnswer, runProjection, runNamespace } from './run-records.ts';
+import { recordRun, runAnswer, runProjection, runNamespace, runMessages } from './run-records.ts';
 import { withExecutionInput } from './execution-input.ts';
 import { retryPolicy } from './retry-policy.ts';
 import { entryIdPattern } from '@mini-harness/sessions/log-api';
@@ -53,23 +53,6 @@ function pendingWork(log: SessionLogReader) {
     events: new Set(pendingEvents(log)),
   };
 }
-
-const runMessages = defineProjection({
-  source: 'branch',
-  initial: () => new Map<string, Pick<RunInfo, 'inputEntryId' | 'answerEntryId'>>(),
-  apply(runs, entry) {
-    const message = transcriptMessage(entry);
-    const event = eventDelivery(entry);
-    const runId = message?.runId ?? event?.runId;
-    if (!runId) return;
-    const current = runs.get(runId) ?? { inputEntryId: null };
-    if (isUserRecord(message)) current.inputEntryId = entry.id;
-    else if (message?.message.role === 'assistant') current.answerEntryId = entry.id;
-    else if (event && current.inputEntryId === null) current.inputEntryId = entry.id;
-    runs.set(runId, current);
-  },
-  view: (runs) => runs,
-});
 
 class Conversation implements ConversationPort {
   private timeline = createTimelineProjection((id) => this.toolContent(id));
@@ -621,8 +604,9 @@ class Conversation implements ConversationPort {
 
   private interruptedRun(log: SessionLogReader, run: RunInfo): RunInfo {
     const messages = runMessages(log).get(run.id);
+    const { answerEntryId: _answer, ...unfinished } = run;
     return {
-      ...run,
+      ...unfinished,
       ...messages,
       inputEntryId: messages?.inputEntryId ?? run.inputEntryId,
       state: 'interrupted',

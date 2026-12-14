@@ -342,7 +342,7 @@ Below display math`,
     continueTools();
   }
   await expect(page.getByRole('heading', { name: 'Workspace' })).toBeVisible();
-  await expect(page.getByLabel('Latest run')).toHaveAttribute('data-state', 'completed');
+  await expect(page.getByLabel('Session status')).toHaveAttribute('data-state', 'completed');
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
   const copyFinal = async () => {
     const copy = history
@@ -488,11 +488,11 @@ Below display math`,
   await prompt.fill('Add latest notes. ' + 'More workspace details. '.repeat(300));
   await page.getByRole('button', { name: 'Send', exact: true }).click();
   await expect(page.getByText('Added notes', { exact: true })).toBeVisible();
-  await expect(page.getByLabel('Latest run')).toHaveAttribute('data-state', 'completed');
+  await expect(page.getByLabel('Session status')).toHaveAttribute('data-state', 'completed');
   await prompt.fill('  /compact  ');
   await prompt.press('Enter');
   try {
-    const summary = page.getByLabel('Latest run');
+    const summary = page.getByLabel('Session status');
     await expect(summary).toContainText('Compacting context');
     await expect(summary).toHaveAttribute('data-state', 'running');
     await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeVisible();
