@@ -218,7 +218,9 @@ async function runAgent(
         async waitFor(id, signal) {
           await waitFor(id, signal);
         },
-        start: (call) => { publishTool({ type: 'progress', call }); },
+        start: (call) => {
+          publishTool({ type: 'progress', call });
+        },
         update: (call, update) => {
           if (!toolTransforms().length)
             publishTool({ type: 'progress', call, ...(update.content ? { content: update.content } : {}) });

@@ -22,19 +22,18 @@ import type { RunHistory } from './run-records.ts';
 type TimelineRow = { seq: number; entries: HistoryEntry[] };
 
 export function createTimelineProjection(projectTool?: ProjectTool) {
-  const read = defineProjection<
-    TimelineRow[],
-    { rows: TimelineRow[]; ancestry: ReadonlySet<string | null> }
-  >({
-    source: 'branch',
-    initial: () => [],
-    apply(rows, entry, log) {
-      const entries = projectEntry(log, entry, projectTool);
-      freezeJson(entries);
-      rows.push({ seq: entry.seq, entries });
+  const read = defineProjection<TimelineRow[], { rows: TimelineRow[]; ancestry: ReadonlySet<string | null> }>(
+    {
+      source: 'branch',
+      initial: () => [],
+      apply(rows, entry, log) {
+        const entries = projectEntry(log, entry, projectTool);
+        freezeJson(entries);
+        rows.push({ seq: entry.seq, entries });
+      },
+      view: (rows, _log, _leaf, ancestry) => ({ rows, ancestry }),
     },
-    view: (rows, _log, _leaf, ancestry) => ({ rows, ancestry }),
-  });
+  );
   return {
     entry(log: SessionLogReader, entry: SessionEntry) {
       const { rows } = read(log, entry.id);

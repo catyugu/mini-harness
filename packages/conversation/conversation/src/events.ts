@@ -59,7 +59,9 @@ export class SessionReplay {
   sequence = 0;
   private live: SessionActivity = { partial: '', records: Object.freeze([]) };
   private readonly claims = new Map<AbortSignal, Set<string>>();
-  private collecting: { event: LogRecord; records: { display: RecordPresentation; claims: Set<string> }[] } | undefined;
+  private collecting:
+    | { event: LogRecord; records: { display: RecordPresentation; claims: Set<string> }[] }
+    | undefined;
 
   /** Only contributions from a publisher in this commit reach the durable message. */
   commit(log: SessionLogPort, event: LogRecord, observe?: () => void) {
@@ -70,7 +72,10 @@ export class SessionReplay {
       observe?.();
       const displays = batch.records.map(({ display }) => display);
       log.append(displays.length ? { ...event, displays } : event);
-      for (const { display: { id }, claims } of batch.records)
+      for (const {
+        display: { id },
+        claims,
+      } of batch.records)
         if (id !== undefined) claims.add(id);
     } finally {
       this.collecting = undefined;
@@ -111,8 +116,10 @@ export class SessionReplay {
     };
     const claim = (id: string) => {
       check();
-      if (this.collecting?.records.some(({ display }) => display.id === id) ||
-          (claimed.has(id) ? !visible(id) : [...this.claims.values()].some((ids) => ids.has(id))))
+      if (
+        this.collecting?.records.some(({ display }) => display.id === id) ||
+        (claimed.has(id) ? !visible(id) : [...this.claims.values()].some((ids) => ids.has(id)))
+      )
         throw new Error('Conflicting record identity: ' + id);
     };
     return {
@@ -141,7 +148,9 @@ export class SessionReplay {
       present: ({ id, kind, title, content, source }) => {
         const batch = this.collecting;
         if (!batch) throw new Error('Record presentations require an assistant commit');
-        const display: RecordPresentation = JSON.parse(JSON.stringify({ id, kind, title, content, source, owner }));
+        const display: RecordPresentation = JSON.parse(
+          JSON.stringify({ id, kind, title, content, source, owner }),
+        );
         validateRecordPresentation(batch.event, display);
         if (display.id === undefined) check();
         else claim(display.id);

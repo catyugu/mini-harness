@@ -41,7 +41,8 @@ export default {
         const message = event.message;
         return record(runId, toolCallId, {
           name: toolName,
-          state: event.fact.state === 'finished' && message?.state !== 'finished' ? 'pending' : event.fact.state,
+          state:
+            event.fact.state === 'finished' && message?.state !== 'finished' ? 'pending' : event.fact.state,
           ...(message
             ? { content: projectTool(this, { sessionId, tool: toolName, content: message.content }) }
             : {}),

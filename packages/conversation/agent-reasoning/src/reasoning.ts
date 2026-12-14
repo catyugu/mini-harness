@@ -22,6 +22,11 @@ export function reasoningRecords(event: AgentEvent, sink: RecordPublisher) {
   }
   if (event.type !== 'assistant') return;
   if (event.message.content.some((part) => part.type === 'thinking' && part.thinking && !part.redacted))
-    sink.present({ kind, title, ...(id === undefined ? {} : { id }), source: ['data', 'message', 'content'] });
+    sink.present({
+      kind,
+      title,
+      ...(id === undefined ? {} : { id }),
+      source: ['data', 'message', 'content'],
+    });
   else if (id) sink.remove(id);
 }
