@@ -186,16 +186,20 @@ export async function withExecutionInput(
         } catch (error) {
           state = signal.aborted ? 'cancelled' : 'error';
           failure = error;
-          content = [{
-            type: 'text',
-            text: state === 'cancelled'
-              ? 'Tool execution completed, but model delivery was cancelled.'
-              : 'Tool execution completed, but the model-visible result transformation failed.',
-          }];
+          content = [
+            {
+              type: 'text',
+              text:
+                state === 'cancelled'
+                  ? 'Tool execution completed, but model delivery was cancelled.'
+                  : 'Tool execution completed, but the model-visible result transformation failed.',
+            },
+          ];
         }
         assertActive();
         acceptToolResult(log, task.id, executionId, content, state);
-        if (state === 'error') throw new Error('Could not transform the result of ' + name, { cause: failure });
+        if (state === 'error')
+          throw new Error('Could not transform the result of ' + name, { cause: failure });
       };
     },
     emit(event) {
