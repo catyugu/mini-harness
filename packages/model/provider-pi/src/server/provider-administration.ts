@@ -119,8 +119,10 @@ export class ProviderCollection implements ProviderAdministration {
       const generations = [...this.generations.values()];
       await this.ctx.harnessModels.available();
       await Promise.all(generations.map(({ provider }) => provider.available()));
-      if (generations.length !== this.generations.size ||
-          generations.some((generation) => this.generations.get(generation.provider.catalog.id) !== generation))
+      if (
+        generations.length !== this.generations.size ||
+        generations.some((generation) => this.generations.get(generation.provider.catalog.id) !== generation)
+      )
         continue;
       return {
         providers: this.providers(),

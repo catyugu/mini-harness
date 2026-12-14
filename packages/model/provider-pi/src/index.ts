@@ -13,22 +13,27 @@ export function modelCapacity(value: unknown): value is number {
 }
 
 // Pi owns these JSON schemas and types; TypeBox validates their actual schema at the wire boundary.
-const thinkingLevelMap =
-  Type.Unsafe<NonNullable<Model<Api>['thinkingLevelMap']>>(ThinkingLevelMapSchema);
-const compat = Type.Unsafe<NonNullable<Model<Api>['compat']>>({ ...ProviderCompatSchema, additionalProperties: false });
+const thinkingLevelMap = Type.Unsafe<NonNullable<Model<Api>['thinkingLevelMap']>>(ThinkingLevelMapSchema);
+const compat = Type.Unsafe<NonNullable<Model<Api>['compat']>>({
+  ...ProviderCompatSchema,
+  additionalProperties: false,
+});
 const cost = Type.Unsafe<NonNullable<Model<Api>['cost']>>(ModelCostSchema);
-export const ProviderModelSchema = Type.Object({
-  id: Type.String(),
-  name: Type.String({ minLength: 1, maxLength: 160 }),
-  input: Type.Array(Type.Enum(['text', 'image']), { minItems: 1, uniqueItems: true }),
-  contextWindow: Type.Integer({ minimum: 1, maximum: maxModelTokens }),
-  maxTokens: Type.Integer({ minimum: 1, maximum: maxModelTokens }),
-  reasoning: Type.Boolean(),
-  thinkingLevelMap: Type.Optional(thinkingLevelMap),
-  compat: Type.Optional(compat),
-  cost: Type.Optional(cost),
-  templateId: Type.Optional(Type.String()),
-}, { additionalProperties: false });
+export const ProviderModelSchema = Type.Object(
+  {
+    id: Type.String(),
+    name: Type.String({ minLength: 1, maxLength: 160 }),
+    input: Type.Array(Type.Enum(['text', 'image']), { minItems: 1, uniqueItems: true }),
+    contextWindow: Type.Integer({ minimum: 1, maximum: maxModelTokens }),
+    maxTokens: Type.Integer({ minimum: 1, maximum: maxModelTokens }),
+    reasoning: Type.Boolean(),
+    thinkingLevelMap: Type.Optional(thinkingLevelMap),
+    compat: Type.Optional(compat),
+    cost: Type.Optional(cost),
+    templateId: Type.Optional(Type.String()),
+  },
+  { additionalProperties: false },
+);
 export const ProviderInfoSchema = Type.Object({
   id: Type.String(),
   version: Type.String(),
