@@ -64,14 +64,14 @@ export class SessionReplay {
   /** Only contributions from a publisher in this commit reach the durable message. */
   commit(log: SessionLogPort, event: LogRecord, observe?: () => void) {
     if (this.collecting) throw new Error('Nested record contribution');
-    const batch = { event, displays: [] as RecordPresentation[] };
-    this.collecting = batch;
+    const displays: RecordPresentation[] = [];
+    this.collecting = { event, displays };
     try {
       observe?.();
-      log.append(batch.displays.length ? { ...event, displays: batch.displays } : event);
     } finally {
       this.collecting = undefined;
     }
+    log.append(displays.length ? { ...event, displays } : event);
   }
 
   activity() {

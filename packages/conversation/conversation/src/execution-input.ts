@@ -29,7 +29,6 @@ export async function withExecutionInput(
 ): Promise<void> {
   const submissions = new AbortController();
   const signal = AbortSignal.any([submissions.signal, task.signal]);
-  const assertActive = () => submissions.signal.throwIfAborted();
   let starting = true;
   const inbox = new Inbox(log);
   const bindings = new Set<string>();
@@ -138,7 +137,7 @@ export async function withExecutionInput(
       return received || events === true;
     },
     assistant(message, observe) {
-      assertActive();
+      submissions.signal.throwIfAborted();
       const calls = new Set<string>();
       for (const part of message.content) {
         if (part.type !== 'toolCall') continue;
@@ -149,7 +148,7 @@ export async function withExecutionInput(
       replay.commit(log, messageRecord({ message, runId: task.id }), observe);
     },
     bindToolExecution(id, tool) {
-      assertActive();
+      submissions.signal.throwIfAborted();
       const issued = toolCall(log, task.id, id);
       if (!issued || (tool && tool.name !== issued.call.name))
         throw new Error('Tool binding does not match an assistant call: ' + id);
@@ -158,7 +157,7 @@ export async function withExecutionInput(
       bindings.add(id);
       const acknowledge = toolAcknowledgements(ctx, tool);
       return async (fact, signal, transform) => {
-        assertActive();
+        submissions.signal.throwIfAborted();
         if (
           toolCall(log, task.id, id)?.entry.id !== issued.entry.id ||
           fact.toolCallId !== id ||
@@ -196,14 +195,14 @@ export async function withExecutionInput(
             },
           ];
         }
-        assertActive();
+        submissions.signal.throwIfAborted();
         acceptToolResult(log, task.id, executionId, content, state);
         if (state === 'error')
           throw new Error('Could not transform the result of ' + name, { cause: failure });
       };
     },
     emit(event) {
-      assertActive();
+      submissions.signal.throwIfAborted();
       replay.publish(event);
     },
   };

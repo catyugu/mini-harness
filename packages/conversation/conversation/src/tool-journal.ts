@@ -119,7 +119,8 @@ export function toolEventAcknowledgements(entry: SessionEntry) {
 /** Read the actual execution even when a delivery entry identifies it. */
 export function originalToolExecution(log: Pick<SessionLogReader, 'entry'>, entry: SessionEntry | undefined) {
   const record = toolRecord(entry);
-  return toolExecution(record?.type === 'accepted' ? log.entry(record.executionId) : entry);
+  if (record?.type === 'accepted') return toolExecution(log.entry(record.executionId));
+  if (record?.type === 'execution') return { runId: record.runId, fact: record.fact };
 }
 
 /** Model delivery and its stable association with the actual execution. */

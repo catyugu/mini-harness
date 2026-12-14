@@ -14,19 +14,13 @@ export function reasoningRecords(event: AgentEvent, sink: RecordPublisher) {
       sink.set({ id, kind, title });
     }
     sink.append(id, 'text', event.text);
-    return;
-  }
-  if (event.type === 'assistant-start') {
-    if (id) sink.remove(id);
-    return;
-  }
-  if (event.type !== 'assistant') return;
-  if (event.message.content.some((part) => part.type === 'thinking' && part.thinking && !part.redacted))
+  } else if (event.type === 'assistant' &&
+    event.message.content.some((part) => part.type === 'thinking' && part.thinking && !part.redacted)) {
     sink.present({
       kind,
       title,
       ...(id === undefined ? {} : { id }),
       source: ['data', 'message', 'content'],
     });
-  else if (id) sink.remove(id);
+  } else if (id && (event.type === 'assistant' || event.type === 'assistant-start')) sink.remove(id);
 }
