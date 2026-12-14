@@ -40,7 +40,6 @@ export function toolAcknowledgements(ctx: Context, tool: ResolvedTool | undefine
   const activation = fiber.signal;
   return (source: ToolAcknowledgementSource, fact: ToolExecutionFact) => {
     const events: SessionEventIdentity[] = [];
-    if (tool.name !== fact.toolName) throw new Error('Tool settlement does not match its binding');
     if (fact.state !== 'finished') return events;
     Object.freeze(source);
     for (const { context, callback } of ctx.events.listeners(
@@ -57,7 +56,7 @@ export function toolAcknowledgements(ctx: Context, tool: ResolvedTool | undefine
           )
         )
           throw new Error('Invalid session event acknowledgement');
-        events.push(...contribution);
+        events.push(...contribution.map(({ namespace, key }) => ({ namespace, key })));
       } catch (error) {
         context.logger.warn('Tool acknowledgement failed: %s', String(error));
       }

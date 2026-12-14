@@ -1,8 +1,8 @@
 import { freezeJson } from '@mini-harness/platform/json';
 import { transcriptSelection } from './model-context.ts';
-import { deliveredToolResult } from './tool-journal.ts';
+import { deliveredToolResult, toolExecution } from './tool-journal.ts';
 import { displayMessage } from './message-view.ts';
-import { runTermination } from './shared/stream.ts';
+import { runTermination, latestRecords } from './shared/stream.ts';
 import type { HistoryEntry } from './shared/message.ts';
 import { toolCall, transcriptMessage } from './transcript.ts';
 import { eventDelivery } from './session-events.ts';
@@ -63,7 +63,7 @@ export function createTimelineProjection(projectTool?: ProjectTool) {
         timeline.push(...row.entries);
       }
       advance(Infinity);
-      return { timeline, leafId, ...(selection ? { selection } : {}) };
+      return { timeline: latestRecords(timeline), leafId, ...(selection ? { selection } : {}) };
     },
   };
 }
@@ -71,29 +71,23 @@ export function createTimelineProjection(projectTool?: ProjectTool) {
 /** Project the same committed entry for history and incremental replay. */
 function projectEntry(log: SessionLogReader, entry: SessionEntry, projectTool: ProjectTool | undefined) {
   const data = transcriptMessage(entry);
-  const tool = deliveredToolResult(log, entry);
-  const stored = tool ?? data;
-  const displayRunId = stored?.runId ?? entry.displayGroup;
+  const delivered = deliveredToolResult(log, entry);
+  const tool = delivered ?? toolExecution(entry);
+  const displayRunId = (tool ?? data)?.runId ?? entry.displayGroup;
   const entries: HistoryEntry[] = displayRecords(entry).map((record) =>
     displayRunId === undefined ? record : { ...record, runId: displayRunId },
   );
   const delivery = eventDelivery(entry);
   if (delivery) entries.push({ type: 'continuation', id: entry.id, runId: delivery.runId });
-  if (stored) {
-    const { message, runId } = stored;
-    if (message.role !== 'toolResult') entries.push(displayMessage(entry, message, runId));
-    else if (tool) {
-      const record = projectTool?.(
-        { sessionId: log.sessionId, runId },
-        {
-          type: 'history',
-          message,
-          fact: tool.fact,
-          arguments: toolCall(log, runId, message.toolCallId, entry.id)?.arguments,
-        },
-      );
-      if (record) entries.push({ ...record, runId });
-    }
+  if (data) entries.push(displayMessage(entry, data.message, data.runId));
+  if (tool) {
+    const { fact, runId } = tool;
+    const record = projectTool?.({ sessionId: log.sessionId, runId }, {
+      type: 'history', fact,
+      ...(delivered ? { message: delivered.message } : {}),
+      arguments: toolCall(log, runId, fact.toolCallId, entry.id)?.arguments,
+    });
+    if (record) entries.push({ ...record, runId });
   }
   return entries;
 }

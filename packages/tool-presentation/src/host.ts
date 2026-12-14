@@ -12,7 +12,7 @@ function projectTool(target: Context, projection: ToolProjection) {
       const result = callback(structuredClone({ ...projection, content }));
       if (result === undefined) continue;
       if (!isTextImageContent(result)) throw new Error('Invalid tool projection');
-      content = structuredClone(result);
+      content = JSON.parse(JSON.stringify(result));
     } catch (error) {
       context.logger.warn('Tool projection failed: %s', String(error));
     }
@@ -35,15 +35,15 @@ export default {
     });
     ctx.on('conversation/tool-display', function ({ sessionId, runId }, event: ToolPresentationActivity) {
       if (event.type === 'history') {
-        const { toolName, toolCallId, content } = event.message;
-        const { state, details, elapsedMs } = event.fact;
+        const { toolName, toolCallId, details, elapsedMs } = event.fact;
+        const message = event.message;
         return record(runId, toolCallId, {
           name: toolName,
-          state,
-          content: projectTool(this, { sessionId, tool: toolName, content }),
+          state: message?.state ?? 'pending',
+          ...(message ? { content: projectTool(this, { sessionId, tool: toolName, content: message.content }) } : {}),
           arguments: event.arguments,
           ...(elapsedMs === undefined ? {} : { elapsedMs }),
-          ...(details === undefined ? {} : { details }),
+          ...(message && details !== undefined ? { details } : {}),
         });
       }
       const { activity, records } = event;

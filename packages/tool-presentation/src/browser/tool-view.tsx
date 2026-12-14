@@ -49,6 +49,7 @@ export function ToolOutput({ tool, text }: { tool: ToolView } & Pick<PropsLocale
 const states = {
   finished: { en: 'Done', zh: '完成' },
   running: { en: 'Running', zh: '运行中' },
+  pending: { en: 'Not delivered', zh: '未交付' },
   denied: { en: 'Denied', zh: '已拒绝' },
   skipped: { en: 'Skipped', zh: '已跳过' },
   cancelled: { en: 'Cancelled', zh: '已取消' },

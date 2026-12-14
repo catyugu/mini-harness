@@ -133,6 +133,18 @@ export function applyActivity({ partial, records }: SessionActivity, event: Stre
   }
 }
 
+/** Later presentations of the same owned record replace its earlier projection. */
+export function latestRecords<T extends RunHistoryEntry | InputMessage>(timeline: T[]): T[] {
+  const seen = new Set<string>();
+  return timeline.slice().reverse().filter((entry) => {
+    if (entry.type !== 'record') return true;
+    const key = JSON.stringify([entry.plugin, entry.instanceId, entry.id]);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  }).reverse();
+}
+
 /** Keep durable history and incremental mirrors on the same termination contract. */
 export function runTermination(run: RunInfo): RunTermination | undefined {
   const { id, state, createdAt, finishedAt, error, cancellationReason } = run;
@@ -203,7 +215,7 @@ export function applySessionEvent(state: SessionSnapshot, event: SessionEvent): 
         ...version,
         ...applyActivity(state, event),
         leafId: event.leafId,
-        timeline: [...committed, ...event.entries, ...inputs],
+        timeline: latestRecords([...committed, ...event.entries, ...inputs]),
         ...(event.selection ? { selection: event.selection } : {}),
       };
     }

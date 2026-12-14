@@ -37,7 +37,7 @@ const compacting = { en: 'Compacting context…', zh: '正在压缩上下文…'
 
 export async function withCompaction<T>(
   records: RecordPublisher,
-  work: (recordId: string, records: RecordPublisher) => Promise<T>,
+  work: (recordId: string) => Promise<T>,
 ) {
   const id = randomUUID();
   records.set({
@@ -48,7 +48,7 @@ export async function withCompaction<T>(
     content: Date.now(),
   });
   try {
-    return await work(id, records);
+    return await work(id);
   } finally {
     records.remove(id);
   }

@@ -19,22 +19,19 @@ export function recordOwner(context: Context): RecordOwner {
     const id = 'fiber-' + context.fiber.uid;
     return { pluginId: id, instanceId: id };
   }
-  const { id, path } = entryAddress(entry);
-  return { pluginId: id, instanceId: path.join('/') };
+  const { id, scope } = entryAddress(entry);
+  return { pluginId: id, instanceId: scope ? scope + '/' + id : id };
 }
 
 export function ownedRecord(
   owner: RecordOwner,
   draft: Omit<LiveRecord, 'type' | 'plugin' | 'instanceId' | 'streams'>,
 ): LiveRecord {
-  const record = JSON.parse(
-    JSON.stringify({
-      ...draft,
-      type: 'record',
-      plugin: owner.pluginId,
-      instanceId: owner.instanceId,
-    }),
-  ) as LiveRecord;
+  const { id, kind, title, content, activity } = draft;
+  const record = JSON.parse(JSON.stringify({
+    type: 'record', id, kind, title, content, activity,
+    plugin: owner.pluginId, instanceId: owner.instanceId,
+  })) as LiveRecord;
   if (!Check(LiveRecordSchema, record)) throw new Error('Invalid display record');
   validateRecordPresentation({}, { ...record, owner });
   return record;
@@ -79,8 +76,8 @@ export function recordPublisher(
           check(record.id);
           if (claims.has(record.id) && !visible(record.id))
             throw new Error('Record has already settled: ' + record.id);
-          claims.set(record.id, lifetime);
           emit({ type: 'record-update', operation: 'set', record });
+          claims.set(record.id, lifetime);
         },
         append(id, channel, text) {
           check(id);

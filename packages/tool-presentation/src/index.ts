@@ -14,7 +14,7 @@ declare module '@mini-harness/cordis' {
 
 export interface ToolDisplay {
   name: string;
-  state: ToolResultState | 'running';
+  state: ToolResultState | 'running' | 'pending';
   content?: NativeToolMessage['content'];
   arguments?: unknown;
   details?: Record<string, unknown>;

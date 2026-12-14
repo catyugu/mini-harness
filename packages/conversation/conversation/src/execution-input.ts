@@ -30,7 +30,7 @@ export async function withExecutionInput(
   const assertActive = () => submissions.signal.throwIfAborted();
   let starting = true;
   const inbox = new Inbox(log);
-  const bindings = new Map<string, 'bound' | 'submitted'>();
+  const bindings = new Set<string>();
 
   async function atDelivery<T>(apply: () => T) {
     for (;;) {
@@ -139,27 +139,23 @@ export async function withExecutionInput(
       assertActive();
       log.append({ ...messageRecord({ message, runId: task.id }), ...(displays ? { displays } : {}) });
     },
-    bindToolExecution(call, tool) {
+    bindToolExecution({ id, name }, tool) {
       assertActive();
-      const issued = toolCall(log, task.id, call.id);
-      if (!issued || issued.name !== call.name || issued.executionId || (tool && tool.name !== call.name))
-        throw new Error('Tool binding does not match an unsettled assistant call: ' + call.id);
-      const key = JSON.stringify([issued.entryId, call.id]);
-      if (bindings.has(key)) throw new Error('Tool call is already bound: ' + call.id);
-      bindings.set(key, 'bound');
+      const issued = toolCall(log, task.id, id);
+      if (!issued || issued.name !== name || (tool && tool.name !== name))
+        throw new Error('Tool binding does not match an assistant call: ' + id);
+      const key = JSON.stringify([issued.entryId, id]);
+      if (bindings.has(key)) throw new Error('Tool call is already bound: ' + id);
+      bindings.add(key);
+      let submitted = false;
       const acknowledge = toolAcknowledgements(ctx, tool);
       return (fact, delivery) => {
         assertActive();
-        const current = toolCall(log, task.id, call.id);
         if (
-          current?.entryId !== issued.entryId ||
-          current.executionId ||
-          fact.toolCallId !== call.id ||
-          fact.toolName !== call.name ||
-          bindings.get(key) !== 'bound'
-        )
-          throw new Error('Tool settlement does not match an unsettled bound call: ' + call.id);
-        bindings.set(key, 'submitted');
+          submitted || toolCall(log, task.id, id)?.entryId !== issued.entryId ||
+          fact.toolCallId !== id || fact.toolName !== name || (!tool && fact.state === 'finished')
+        ) throw new Error('Tool settlement does not match an unsettled bound call: ' + id);
+        submitted = true;
         return recordToolExecution(
           log,
           task.id,

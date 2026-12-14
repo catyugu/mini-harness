@@ -1,5 +1,6 @@
 import type { Context } from '@mini-harness/cordis';
-import { entryAddress, scopeTarget } from '@mini-harness/scopes';
+import { scopeTarget } from '@mini-harness/scopes';
+import { recordOwner } from './events.ts';
 import { defineProjection } from '@mini-harness/sessions/projection';
 import { createHash } from 'node:crypto';
 import type {
@@ -56,7 +57,7 @@ export function observeModel(ctx: Context, log: SessionLogPort, observation: Mod
       if (!contribution) continue;
       const { key, data } = contribution;
       if (key !== undefined && (typeof key !== 'string' || !key)) throw new Error('Invalid observation key');
-      const owner = entryAddress(context.fiber).path.join('/');
+      const owner = recordOwner(context).instanceId;
       record = {
         type: 'plugin-record',
         category: 'execution',
