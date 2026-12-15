@@ -47,12 +47,9 @@ test('mobile approvals render above the composer and retain message, attachment 
       await sendPrompt('Ask questions');
       const panes = page.locator('#composerHeader [data-disclosure]');
       await expect(panes).toHaveCount(2);
-      const execution = page.locator('[data-execution]').last();
-      await expect(execution).toHaveAttribute('data-open', 'true');
-      await execution.locator('[data-disclosure-row]').first().click();
-      await expect(execution.locator('[data-execution-parts]')).toHaveCount(0);
       await expect(panes.first().locator('[data-disclosure-header]')).toContainText('to answer');
       await expect(panes.nth(1).locator('[data-disclosure-header]')).toContainText('to answer');
+      await expect(page.getByText('Continued', { exact: true })).toBeVisible();
       await panes.nth(1).locator('[data-disclosure-row]').click();
       const custom = panes.first().getByRole('textbox', { name: 'Custom answer' });
       await expect(panes.first().getByRole('radio').last()).toHaveAccessibleName(/Recommended choice/);
