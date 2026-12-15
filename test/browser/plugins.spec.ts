@@ -257,7 +257,15 @@ export function apply(ctx) {
   await expect(
     page.getByRole('button', { name: 'Recovered UI', exact: true, includeHidden: true }),
   ).toHaveCount(0);
+  const diagnostic = page.getByRole('button', { name: 'Retry Ui: Failed', exact: true });
+  await expect(page.getByText(/Browser setup failed.*Not ready/)).toHaveCount(0);
+  await diagnostic.click();
   await expect(page.getByText(/Browser setup failed.*Not ready/)).toBeVisible();
+  await expect(control).toBeChecked();
+  await expect(page.locator('button[data-plugin-row="retry-ui"]')).toBeVisible();
+  await page.screenshot({ path: 'test-results/plugin-diagnostic-after.png' });
+  await page.keyboard.press('Escape');
+  await expect(page.getByText(/Browser setup failed.*Not ready/)).toHaveCount(0);
   await expect(page.locator('body')).toHaveAttribute('data-retry-effect', 'released');
   await expect(page.locator('body')).toHaveCSS('--retry-style', '');
   const retry = await fetch(host.url + '/api/settings', {

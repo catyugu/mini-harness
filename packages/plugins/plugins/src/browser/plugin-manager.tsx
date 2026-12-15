@@ -7,7 +7,7 @@ import type { PluginMetadata } from '../index.ts';
 import { patchSettings } from '@mini-harness/settings';
 import { RemoteStore } from '@mini-harness/ui-runtime';
 import { createNotifier } from '@mini-harness/ui-runtime';
-import { Button, Icon, Switch } from '@mini-harness/ui-primitives';
+import { Button, Icon, Menu, StateDot, Switch } from '@mini-harness/ui-primitives';
 import { en, zh } from './locale.ts';
 
 type PendingToggle = { id: string; enabled: boolean };
@@ -19,8 +19,73 @@ function outcomeText(value: Outcome, t: TranslateNS<'plugins'>, formatError: (er
   return t(value.kind, { error });
 }
 
-function stateText(state: PluginMetadata['state'], t: TranslateNS<'plugins'>) {
-  return state === 'ready' || state === 'declared' ? '' : t(state);
+function PluginDiagnostic({
+  plugin,
+  browserError,
+  title,
+  switchVisible,
+  t,
+}: {
+  plugin: PluginMetadata;
+  browserError: string | undefined;
+  title: string;
+  switchVisible: boolean;
+  t: TranslateNS<'plugins'>;
+}) {
+  const [open, setOpen] = useState(false);
+  const error = browserError ?? plugin.error;
+  const state = browserError ? 'failed' : plugin.state;
+  const label =
+    state === 'failed'
+      ? t('failed')
+      : error
+        ? t('warning')
+        : state === 'inactive'
+          ? t('inactive')
+          : state === 'disabled' && !switchVisible
+            ? t('disabled')
+            : '';
+  if (!label) return null;
+  const tone = state === 'failed' ? 'error' : error ? 'warning' : 'idle';
+  const indicator = (
+    <>
+      {tone !== 'idle' && <StateDot state={tone} />}
+      {label}
+    </>
+  );
+  if (!error)
+    return (
+      <span className={css['diagnostic']!} data-tone={tone}>
+        {indicator}
+      </span>
+    );
+  const name = title + ': ' + label;
+  return (
+    <Menu
+      open={open}
+      onClose={() => setOpen(false)}
+      align="end"
+      role="presentation"
+      label={name}
+      className={css['diagnostic']!}
+      listClassName={css['diagnostic-panel']!}
+      anchor={
+        <Button
+          size="sm"
+          data-tone={tone}
+          aria-label={name}
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+        >
+          {indicator}
+        </Button>
+      }
+    >
+      <div role="region" aria-label={name} tabIndex={0}>
+        {error}
+      </div>
+    </Menu>
+  );
 }
 
 function Toggle({
@@ -228,8 +293,19 @@ export const setup = async (ctx: Context) => {
                   </div>
                   <h1>{text(entry.title)}</h1>
                   <p>{text(entry.description)}</p>
-                  {entryError && <p role="status">{entryError}</p>}
                 </header>
+                {entryError && (
+                  <aside className={css['detail-diagnostic']!} aria-label={t('diagnostics')}>
+                    <strong>{t('diagnostics')}</strong>
+                    <PluginDiagnostic
+                      plugin={entry}
+                      browserError={failures.get(entry.id)}
+                      title={text(entry.title)}
+                      switchVisible={false}
+                      t={t}
+                    />
+                  </aside>
+                )}
                 {views.some(({ key }) => key === entry.id) &&
                   renderSlot('settings.plugin', {}, { entryKey: entry.id })}
               </section>
@@ -239,20 +315,16 @@ export const setup = async (ctx: Context) => {
                   <h2>{t(group.id)}</h2>
                   {!group.items.length && <p className={css['catalog-empty']!}>{t('empty')}</p>}
                   {group.items.map((plugin) => {
-                    const description = failures.get(plugin.id) ?? plugin.error ?? text(plugin.description);
-                    const summary = [
-                      stateText(failures.has(plugin.id) ? 'failed' : plugin.state, t),
-                      description,
-                    ]
-                      .filter(Boolean)
-                      .join(' · ');
+                    const title = text(plugin.title);
+                    const description = text(plugin.description);
+                    const switchVisible = plugin.external && plugin.toggle;
                     return (
                       <article className={css['catalog-row']!} key={plugin.id}>
                         <button
                           className={css['catalog-description']!}
                           type="button"
                           data-plugin-row={plugin.id}
-                          aria-label={t('pluginSettings', { name: text(plugin.title) })}
+                          aria-label={t('pluginSettings', { name: title })}
                           disabled={Boolean(pending)}
                           onClick={() => {
                             setStatus(null);
@@ -263,14 +335,21 @@ export const setup = async (ctx: Context) => {
                             <Icon name={plugin.icon ?? 'plugin'} />
                           </span>
                           <span className={css['plugin-copy']!}>
-                            <strong>{text(plugin.title)}</strong>
-                            {summary && <small>{summary}</small>}
+                            <strong>{title}</strong>
+                            {description && <small>{description}</small>}
                           </span>
                         </button>
-                        {plugin.external && plugin.toggle && (
+                        <PluginDiagnostic
+                          plugin={plugin}
+                          browserError={failures.get(plugin.id)}
+                          title={title}
+                          switchVisible={switchVisible}
+                          t={t}
+                        />
+                        {switchVisible && (
                           <Toggle
                             plugin={plugin}
-                            title={text(plugin.title)}
+                            title={title}
                             signal={signal}
                             pending={pending}
                             setEnabled={setEnabled}
@@ -306,9 +385,8 @@ export const setup = async (ctx: Context) => {
         const [status, setStatus] = useState<Outcome>(null);
         const other = builtin.filter((plugin) => !plugin.toggle);
         const renderPlugin = (plugin: PluginMetadata) => {
-          const state = failures.has(plugin.id) ? 'failed' : plugin.state;
-          const description = failures.get(plugin.id) ?? plugin.error ?? text(plugin.description);
-          const summary = [stateText(state, t), description].filter(Boolean).join(' · ');
+          const title = text(plugin.title);
+          const description = text(plugin.description);
           return (
             <div
               className={css[plugin.toggle ? 'builtin-row' : 'builtin-card']!}
@@ -316,13 +394,20 @@ export const setup = async (ctx: Context) => {
               key={plugin.id}
             >
               <div className={css['plugin-copy']!}>
-                <strong>{text(plugin.title)}</strong>
-                {summary && <small>{summary}</small>}
+                <strong>{title}</strong>
+                {description && <small>{description}</small>}
               </div>
+              <PluginDiagnostic
+                plugin={plugin}
+                browserError={failures.get(plugin.id)}
+                title={title}
+                switchVisible={plugin.toggle}
+                t={t}
+              />
               {plugin.toggle && (
                 <Toggle
                   plugin={plugin}
-                  title={text(plugin.title)}
+                  title={title}
                   signal={signal}
                   pending={pending}
                   setEnabled={setEnabled}
