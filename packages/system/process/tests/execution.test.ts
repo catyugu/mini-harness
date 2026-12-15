@@ -19,7 +19,9 @@ const node = (code: string): ProcessCommand => ({
 });
 
 test('a subprocess supports concurrent stdin, stdout and stderr streams', async () => {
-  const { child, released } = startProcess(node('process.stdin.pipe(process.stdout); process.stderr.write("diagnostic")'));
+  const { child, released } = startProcess(
+    node('process.stdin.pipe(process.stdout); process.stderr.write("diagnostic")'),
+  );
   child.stdin.write('part one');
   child.stdin.end(' and part two');
   const [stdout, stderr, exit, empty, complete] = await Promise.all([
@@ -85,7 +87,9 @@ function parent(code: string, exit: boolean, detached = false) {
     '],{stdio:"inherit",detached:' +
     detached +
     '}).unref(); console.log("pid " + process.pid); ' +
-    (exit ? 'process.stdin.once("data",()=>process.exit(0));process.stdin.resume()' : 'setInterval(()=>{},1000)')
+    (exit
+      ? 'process.stdin.once("data",()=>process.exit(0));process.stdin.resume()'
+      : 'setInterval(()=>{},1000)')
   );
 }
 
@@ -162,8 +166,15 @@ test(
     assert.throws(() => startProcess(node(blocked), immediate.signal), { name: 'AbortError' });
 
     // A startup or infrastructure failure is distinct from cancellation.
-    const { child: missing, released: missingReleased } = startProcess({ ...node(''), file: 'mini-harness-no-such-executable' });
-    await Promise.all([assert.rejects(missing.finished), assert.rejects(missing.waitForExit()), missingReleased]);
+    const { child: missing, released: missingReleased } = startProcess({
+      ...node(''),
+      file: 'mini-harness-no-such-executable',
+    });
+    await Promise.all([
+      assert.rejects(missing.finished),
+      assert.rejects(missing.waitForExit()),
+      missingReleased,
+    ]);
 
     if (process.platform === 'win32') {
       const { child, released } = startProcess(node('console.log("pid " + process.ppid); ' + blocked));
@@ -190,7 +201,11 @@ test(
     }
 
     const failedSignal = new AbortController();
-    const { child: held, released: heldReleased } = startProcess(node(blocked), failedSignal.signal, () => {});
+    const { child: held, released: heldReleased } = startProcess(
+      node(blocked),
+      failedSignal.signal,
+      () => {},
+    );
     held.stdin.end();
     const heldOutput = watchPids(held.stdout, 1);
     await heldOutput.ready;
@@ -207,7 +222,9 @@ test(
       await assert.rejects(held.waitForExit(), denied);
       await heldOutput.collected;
       let released = false;
-      void heldReleased.then(() => { released = true; });
+      void heldReleased.then(() => {
+        released = true;
+      });
       await Promise.resolve();
       assert.equal(released, false, 'Caller failure does not release native ownership');
       assert.equal(alive(pid), true);

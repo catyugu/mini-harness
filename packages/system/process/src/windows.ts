@@ -24,7 +24,10 @@ export function startWindows(
   let exited = false;
   let disconnected = false;
   let cleanupTimer: NodeJS.Timeout | undefined;
-  const startupTimer = setTimeout(() => fail(new Error('Windows process runner startup timed out')), budgetMs);
+  const startupTimer = setTimeout(
+    () => fail(new Error('Windows process runner startup timed out')),
+    budgetMs,
+  );
 
   function release() {
     phase = 'closed';
@@ -95,9 +98,13 @@ export function startWindows(
       return;
     }
     if (
-      value.type === 'exit' && phase === 'running' && 'code' in value &&
-      typeof value.code === 'number' && Number.isInteger(value.code) &&
-      value.code >= 0 && value.code <= 0xffffffff
+      value.type === 'exit' &&
+      phase === 'running' &&
+      'code' in value &&
+      typeof value.code === 'number' &&
+      Number.isInteger(value.code) &&
+      value.code >= 0 &&
+      value.code <= 0xffffffff
     ) {
       phase = 'direct-exited';
       direct.resolve({ code: value.code, signal: null });

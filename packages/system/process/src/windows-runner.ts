@@ -41,8 +41,17 @@ function targetEnvironment(env: NodeJS.ProcessEnv) {
   const values = environment(env);
   const host = environment(process.env);
   for (const key of [
-    'HOMEDRIVE', 'HOMEPATH', 'LOGONSERVER', 'PATH', 'SYSTEMDRIVE', 'SYSTEMROOT',
-    'TEMP', 'USERDOMAIN', 'USERNAME', 'USERPROFILE', 'WINDIR',
+    'HOMEDRIVE',
+    'HOMEPATH',
+    'LOGONSERVER',
+    'PATH',
+    'SYSTEMDRIVE',
+    'SYSTEMROOT',
+    'TEMP',
+    'USERDOMAIN',
+    'USERNAME',
+    'USERPROFILE',
+    'WINDIR',
   ]) {
     const entry = host.get(key);
     if (entry && !values.has(key)) values.set(key, entry);
@@ -151,8 +160,14 @@ function createJob(command: ProcessCommand) {
     attributes = k.alloc('uint8', length);
     check(initialize(attributes, 2, 0, size), 'InitializeProcThreadAttributeList');
     initialized = true;
-    check(update(attributes, 0, 0x20002, handles, handles.length, null, null), 'UpdateProcThreadAttribute(HANDLE_LIST)');
-    check(update(attributes, 0, 0x2000d, jobs, jobs.length, null, null), 'UpdateProcThreadAttribute(JOB_LIST)');
+    check(
+      update(attributes, 0, 0x20002, handles, handles.length, null, null),
+      'UpdateProcThreadAttribute(HANDLE_LIST)',
+    );
+    check(
+      update(attributes, 0, 0x2000d, jobs, jobs.length, null, null),
+      'UpdateProcThreadAttribute(JOB_LIST)',
+    );
 
     const startup = Buffer.alloc(112);
     startup.writeUInt32LE(startup.length);
