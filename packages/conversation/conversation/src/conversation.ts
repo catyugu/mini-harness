@@ -9,7 +9,13 @@ import { FiberState, Service, type Context, type Plugin } from '@mini-harness/co
 import { DomainError } from '@mini-harness/platform/errors';
 import type { SessionCommit, SessionHistoryPosition, Sessions } from '@mini-harness/sessions';
 import { tagScope, scopeTarget } from '@mini-harness/scopes';
-import { terminal, type TaskContext, type TaskEvent, type TaskOptions, type TaskSnapshot } from '@mini-harness/tasks';
+import {
+  terminal,
+  type TaskContext,
+  type TaskEvent,
+  type TaskOptions,
+  type TaskSnapshot,
+} from '@mini-harness/tasks';
 import type { RecordPublisher } from '@mini-harness/sessions/display-record';
 import type { SessionLogReader, SessionLogPort } from '@mini-harness/sessions/log-api';
 import {
@@ -539,7 +545,9 @@ class Conversation implements ConversationPort {
       if (run) {
         if (
           !inbox.paused &&
-          [...inbox.pending.values()].some(({ id, mode }) => mode === 'interrupt' && !run.pending.inputs.has(id))
+          [...inbox.pending.values()].some(
+            ({ id, mode }) => mode === 'interrupt' && !run.pending.inputs.has(id),
+          )
         )
           run.handle.cancel(interruptReason);
         return run.handle;

@@ -41,8 +41,7 @@ export class RunHistory {
 
   latest(branch: Branch) {
     let latest: RunInfo | undefined;
-    for (const record of this.records.values())
-      if (onBranch(record, branch)) latest = record.data;
+    for (const record of this.records.values()) if (onBranch(record, branch)) latest = record.data;
     return latest;
   }
 }
