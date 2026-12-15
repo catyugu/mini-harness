@@ -257,7 +257,11 @@ test('bundle and home patches use declaration paths while CLI overrides stay tem
       write();
       await waitUntil(read, (value) => value === expected);
     };
-    await update(() => writeJson(extra, [{ id: 'provider', config: { value: 'overlay-live' } }]), result, 'overlay-live?');
+    await update(
+      () => writeJson(extra, [{ id: 'provider', config: { value: 'overlay-live' } }]),
+      result,
+      'overlay-live?',
+    );
     await update(() => writeJson(extra, []), result, 'home?');
     await update(() => rmSync(home), result, 'user?');
     await update(() => writeAtomic(home, homeSource), result, 'home?');
@@ -270,7 +274,11 @@ test('bundle and home patches use declaration paths while CLI overrides stay tem
       () => app.ctx.get('liveBundle'),
       'bundle',
     );
-    await update(() => writeAtomic(fragment, bundleSource), () => app.ctx.get('liveBundle'), undefined);
+    await update(
+      () => writeAtomic(fragment, bundleSource),
+      () => app.ctx.get('liveBundle'),
+      undefined,
+    );
   } finally {
     await app.close();
   }
@@ -412,8 +420,10 @@ test('native patches replace group children, preserve expressions and serialize 
     await write(livePatch('external') + '- id: live\n  disabled: true\n', undefined);
     assert.ok(acceptedSignal.aborted);
     writeAtomic(file, source);
-    await waitUntil(() => loader.get('group/live'), (entry) => entry === undefined);
-
+    await waitUntil(
+      () => loader.get('group/live'),
+      (entry) => entry === undefined,
+    );
   } finally {
     await app.close();
   }

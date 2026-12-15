@@ -556,7 +556,10 @@ function profileStore(ctx: Context, config: IncludeConfig) {
       return;
     }
     const validate = () =>
-      ctx.emit('profile/validate', profileEntries(structuredClone(candidate.settings.plugins), defaultRuntime));
+      ctx.emit(
+        'profile/validate',
+        profileEntries(structuredClone(candidate.settings.plugins), defaultRuntime),
+      );
     validate();
     await composition.children(ctx, loaderEntries(candidate.settings.plugins, config), () => {
       checkRequiredEntries(ctx, candidate.settings, config);
@@ -656,7 +659,10 @@ function profileStore(ctx: Context, config: IncludeConfig) {
           signal?.throwIfAborted();
           if (!isDeepStrictEqual(readSources(file, patches, false, accepted.sources), sources)) {
             scheduleReload();
-            throw new DomainError('conflict', 'Profile source changed; reload before saving: ' + destination.file);
+            throw new DomainError(
+              'conflict',
+              'Profile source changed; reload before saving: ' + destination.file,
+            );
           }
           writeAtomic(destination.file, source);
         });
@@ -733,10 +739,7 @@ function profileStore(ctx: Context, config: IncludeConfig) {
             const after = declaration.layer === layers.target ? declaration.position : -1;
             const inheritedDocument = document.clone();
             removeConfigOverrides(inheritedDocument, target, after);
-            const inherited = compose([
-              ...layers.before,
-              { ...layers.target, document: inheritedDocument },
-            ]);
+            const inherited = compose([...layers.before, { ...layers.target, document: inheritedDocument }]);
             const base = inherited.index.get(id)?.config ?? {};
             if (isDeepStrictEqual(next, base)) {
               removeConfigOverrides(document, target, after);
@@ -756,10 +759,7 @@ function profileStore(ctx: Context, config: IncludeConfig) {
     async remove(ids, signal, version) {
       signal = callerSignal(this, signal);
       await change((document, current, layers) => {
-        if (
-          version !== undefined &&
-          (ids.length !== 1 || configuration(layers, ids[0]!).version !== version)
-        )
+        if (version !== undefined && (ids.length !== 1 || configuration(layers, ids[0]!).version !== version))
           throw new DomainError('conflict', 'Configuration changed; reload before removing');
         const rows = flatten(current.settings.plugins);
         const targets = rows.filter(({ id }) => ids.includes(id));
