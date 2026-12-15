@@ -19,7 +19,7 @@ const node = (code: string): ProcessCommand => ({
 });
 
 test('a subprocess supports concurrent stdin, stdout and stderr streams', async () => {
-  const child = startProcess(node('process.stdin.pipe(process.stdout); process.stderr.write("diagnostic")'));
+  const { child, released } = startProcess(node('process.stdin.pipe(process.stdout); process.stderr.write("diagnostic")'));
   child.stdin.write('part one');
   child.stdin.end(' and part two');
   const [stdout, stderr, exit, empty, complete] = await Promise.all([
@@ -34,6 +34,7 @@ test('a subprocess supports concurrent stdin, stdout and stderr streams', async 
   assert.equal(stdout, 'part one and part two');
   assert.equal(stderr, 'diagnostic');
   assert.deepEqual(exit, { code: 0, signal: null });
+  await released;
 });
 
 function alive(pid: number) {
@@ -84,21 +85,24 @@ function parent(code: string, exit: boolean, detached = false) {
     '],{stdio:"inherit",detached:' +
     detached +
     '}).unref(); console.log("pid " + process.pid); ' +
-    (exit ? '' : 'setInterval(()=>{},1000)')
+    (exit ? 'process.stdin.once("data",()=>process.exit(0));process.stdin.resume()' : 'setInterval(()=>{},1000)')
   );
 }
 
 test(
-  'aborting a subprocess confirms the whole range, including after its direct process exits',
+  'ordinary process cancellation and direct exit both release the whole managed range',
   { timeout: 45000 },
   async (t) => {
     for (const rootExits of [false, true]) {
       const controller = new AbortController();
-      const child = startProcess(
-        node(parent(parent(blocked, false, process.platform === 'win32'), rootExits)),
+      // Windows libuv owns non-detached children of a Node parent separately.
+      // A detached child remains in our outer Job but survives the Node root's exit.
+      const windows = process.platform === 'win32';
+      const { child, released } = startProcess(
+        node(parent(parent(blocked, false, windows), rootExits, windows)),
         controller.signal,
       );
-      child.stdin.end();
+      if (!rootExits) child.stdin.end();
       const output = watchPids(child.stdout, 3);
       const stderr = text(child.stderr);
       let verified = false;
@@ -109,17 +113,17 @@ test(
         for (const pid of output.pids) if (alive(pid)) process.kill(pid, 'SIGKILL');
       });
       await output.ready;
-      if (rootExits) {
-        assert.deepEqual(await child.finished, { code: 0, signal: null });
-        const observer = new AbortController();
-        const waiting = child.waitForExit(observer.signal);
-        observer.abort();
-        assert.equal(await waiting, false);
-        assert.ok([...output.pids].some(alive), 'Descendants still own the range');
-      }
+      assert.ok([...output.pids].every(alive), 'All three processes are active before cleanup');
+      const observer = new AbortController();
+      const waiting = child.waitForExit(observer.signal);
+      observer.abort();
+      assert.equal(await waiting, false);
       const start = performance.now();
-      controller.abort();
-      controller.abort();
+      if (rootExits) child.stdin.end('exit');
+      else {
+        controller.abort();
+        controller.abort();
+      }
       const [out, err, status, empty] = await Promise.all([
         output.collected,
         stderr,
@@ -128,12 +132,14 @@ test(
       ]);
       assert.equal(empty, true);
       assert.equal(err, '');
-      if (!rootExits) assert.notEqual(status.code, 0);
+      if (rootExits) assert.deepEqual(status, { code: 0, signal: null });
+      else assert.notEqual(status.code, 0);
+      await released;
       assert.equal(out.match(/pid /g)?.length, 3);
       for (const pid of output.pids) await inactive(pid);
       verified = true;
       console.log(
-        'Managed range cancellation (' +
+        'Managed range cleanup (' +
           process.platform +
           ', direct exited=' +
           rootExits +
@@ -145,21 +151,22 @@ test(
     }
 
     const immediate = new AbortController();
-    const starting = startProcess(node(blocked), immediate.signal);
+    const { child: starting, released: startingReleased } = startProcess(node(blocked), immediate.signal);
     immediate.abort();
     const status = starting.finished.catch((error: unknown) => {
       assert.ok(error instanceof Error && error.name === 'AbortError');
     });
     await Promise.all([status, text(starting.stdout), text(starting.stderr)]);
     assert.equal(await starting.waitForExit(), true);
+    await startingReleased;
     assert.throws(() => startProcess(node(blocked), immediate.signal), { name: 'AbortError' });
 
     // A startup or infrastructure failure is distinct from cancellation.
-    const missing = startProcess({ ...node(''), file: 'mini-harness-no-such-executable' });
-    await Promise.all([assert.rejects(missing.finished), assert.rejects(missing.waitForExit())]);
+    const { child: missing, released: missingReleased } = startProcess({ ...node(''), file: 'mini-harness-no-such-executable' });
+    await Promise.all([assert.rejects(missing.finished), assert.rejects(missing.waitForExit()), missingReleased]);
 
     if (process.platform === 'win32') {
-      const child = startProcess(node('console.log("pid " + process.ppid); ' + blocked));
+      const { child, released } = startProcess(node('console.log("pid " + process.ppid); ' + blocked));
       child.stdin.end();
       const output = watchPids(child.stdout, 2);
       await output.ready;
@@ -175,6 +182,7 @@ test(
         assert.rejects(child.finished),
         assert.rejects(child.waitForExit()),
         output.collected,
+        released,
       ]);
       await inactive(target);
       assert.ok(performance.now() - start < 10000);
@@ -182,15 +190,15 @@ test(
     }
 
     const failedSignal = new AbortController();
-    const held = startProcess(node(blocked), failedSignal.signal, () => {});
+    const { child: held, released: heldReleased } = startProcess(node(blocked), failedSignal.signal, () => {});
     held.stdin.end();
     const heldOutput = watchPids(held.stdout, 1);
     await heldOutput.ready;
     const pid = [...heldOutput.pids][0]!;
     const kill = process.kill.bind(process);
-    const denied = Object.assign(new Error('Cannot observe process group'), { code: 'EPERM' });
+    const denied = Object.assign(new Error('Cannot signal process group'), { code: 'EPERM' });
     const mock = t.mock.method(process, 'kill', (target: number, signal?: NodeJS.Signals | number) => {
-      if (target === -pid && signal === 0) throw denied;
+      if (target === -pid && (signal === 'SIGTERM' || signal === 'SIGKILL')) throw denied;
       return kill(target, signal);
     });
     try {
@@ -198,26 +206,33 @@ test(
       failedSignal.abort();
       await assert.rejects(held.waitForExit(), denied);
       await heldOutput.collected;
+      let released = false;
+      void heldReleased.then(() => { released = true; });
+      await Promise.resolve();
+      assert.equal(released, false, 'Caller failure does not release native ownership');
+      assert.equal(alive(pid), true);
       assert.ok(performance.now() - started < 10000);
     } finally {
       mock.mock.restore();
       if (alive(pid)) kill(pid, 'SIGKILL');
     }
+    await heldReleased;
     await inactive(pid);
 
     // An escaped POSIX session may hold inherited output open. It is deliberately
     // outside the PGID contract; draining must preserve bytes and mark the gap.
-    const child = startProcess(node(parent(blocked, true, true)));
-    child.stdin.end();
+    const { child, released } = startProcess(node(parent(blocked, true, true)));
     const output = watchPids(child.stdout, 2);
     t.after(() => {
       for (const pid of output.pids) if (alive(pid)) process.kill(pid, 'SIGKILL');
     });
     await output.ready;
+    child.stdin.end('exit');
     assert.equal((await child.finished).code, 0);
     assert.equal(await child.waitForExit(), true);
     assert.equal(await child.outputComplete, false);
     assert.equal((await output.collected).match(/pid /g)?.length, 2);
+    await released;
   },
 );
 
@@ -349,12 +364,12 @@ test(
     const processes = context.harnessProcess;
     const code =
       'console.log((process.stdin.isTTY ? "tty-ready " : "pipe-ready ") + process.pid); setInterval(() => {}, 1000)';
-    const child = processes.start(node(parent(blocked, true)));
-    child.stdin.end();
+    const child = processes.start(node(parent(blocked, true, process.platform === 'win32')));
     const output = watchPids(child.stdout, 2);
     const terminal = processes.startTerminal?.(node(code));
     assert.ok(terminal, 'Process provides a native terminal');
     const [, terminalPid] = await Promise.all([output.ready, readyPid(terminal.output, 'tty-ready')]);
+    child.stdin.end('exit');
     assert.equal((await child.finished).code, 0);
     const pids = [...output.pids, terminalPid];
     const starting = processes.start(node(code));

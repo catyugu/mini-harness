@@ -49,6 +49,7 @@ export interface RunningTerminal {
 }
 
 export interface ProcessPort {
+  /** Owns the ordinary process range until cleanup, including descendants after direct exit. */
   start(command: ProcessCommand, signal?: AbortSignal): RunningProcess;
   /** Only providers with native terminal support supply this capability. */
   startTerminal?(command: ProcessLaunch, signal?: AbortSignal): RunningTerminal;

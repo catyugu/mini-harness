@@ -13,6 +13,7 @@ export interface NativeProcess {
   stderr: Readable;
   finished: Promise<ProcessExit>;
   empty: Promise<void>;
+  released: Promise<void>;
   terminate(): void;
   abandon(): void;
 }
@@ -21,39 +22,44 @@ export function startProcess(
   command: ProcessCommand,
   signal?: AbortSignal,
   warn: (message: string) => void = (message) => console.warn(message),
-): RunningProcess {
+): { child: RunningProcess; released: Promise<void> } {
   signal?.throwIfAborted();
   const native =
     process.platform === 'win32'
-      ? startWindows(command, terminationBudgetMs)
+      ? startWindows(command, terminationBudgetMs, graceMs, warn)
       : startPosix(command, graceMs, warn);
   const direct = Promise.withResolvers<ProcessExit>();
   const drained = Promise.withResolvers<boolean>();
   const settled = Promise.withResolvers<void>();
+  const ioReleased = Promise.withResolvers<void>();
+  const released = Promise.all([native.released, ioReleased.promise]).then(() => {});
   // Raw stdio clients need not await every observation to own their resources.
   void direct.promise.catch(() => {});
   void settled.promise.catch(() => {});
   let empty = false;
   let stdinClosed = false;
-  let outputClosed = false;
+  let remaining = 2;
   let complete = true;
   let done = false;
   let deadline: NodeJS.Timeout | undefined;
   let drainTimer: NodeJS.Timeout | undefined;
   let closeTimer: NodeJS.Timeout | undefined;
-  let remaining = 2;
+  let ioCleanupTimer: NodeJS.Timeout | undefined;
 
-  function release() {
+  function finishObservation() {
     done = true;
     clearTimeout(deadline);
     clearTimeout(drainTimer);
     clearTimeout(closeTimer);
-    signal?.removeEventListener('abort', abort);
+    signal?.removeEventListener('abort', terminate);
   }
 
   function settle() {
-    if (!done && empty && outputClosed && stdinClosed) {
-      release();
+    if (remaining !== 0 || !stdinClosed) return;
+    clearTimeout(ioCleanupTimer);
+    ioReleased.resolve();
+    if (!done && empty) {
+      finishObservation();
       settled.resolve();
     }
   }
@@ -62,7 +68,7 @@ export function startProcess(
     for (const { source, stream } of outputs) {
       if (!source.readableEnded) complete = false;
       source.unpipe(stream);
-      stream.end();
+      if (!stream.destroyed && !stream.writableEnded) stream.end();
       source.destroy();
     }
   }
@@ -70,26 +76,33 @@ export function startProcess(
   function fail(error: unknown) {
     if (done) return;
     const failure = error instanceof Error ? error : new Error(String(error));
-    release();
+    finishObservation();
     warn('Ordinary process lifecycle failure: ' + failure.message);
+    direct.reject(failure);
+    drained.resolve(false);
+    settled.reject(failure);
+    // The caller has settled, but the provider still owns native and I/O cleanup.
+    if (remaining || !stdinClosed) {
+      ioCleanupTimer = setTimeout(() => {
+        warn('Could not confirm ordinary process I/O was released');
+        ioReleased.resolve();
+      }, graceMs);
+    }
+    native.stdin.destroy();
+    closeOutput();
     try {
       native.abandon();
     } catch (cleanup) {
       warn('Ordinary process cleanup failed: ' + String(cleanup));
     }
-    native.stdin.destroy();
-    closeOutput();
-    direct.reject(failure);
-    drained.resolve(false);
-    settled.reject(failure);
   }
 
   function drain() {
     native.stdin.destroy();
-    if (done || (outputClosed && stdinClosed)) return;
+    if (done || (!remaining && stdinClosed)) return;
     drainTimer = setTimeout(() => {
       closeOutput();
-      if (!outputClosed || !stdinClosed)
+      if (remaining || !stdinClosed)
         closeTimer = setTimeout(() => fail(new Error('Process I/O handles did not close')), 1000);
     }, graceMs);
   }
@@ -99,9 +112,8 @@ export function startProcess(
     source.on('error', fail);
     source.once('close', () => {
       if (!source.readableEnded) complete = false;
-      stream.end();
+      if (!stream.destroyed && !stream.writableEnded) stream.end();
       if (--remaining !== 0) return;
-      outputClosed = true;
       drained.resolve(complete);
       settle();
     });
@@ -119,12 +131,13 @@ export function startProcess(
     settle();
   });
   native.stdin.on('error', (error: NodeJS.ErrnoException) => {
-    // A target may exit before consuming all the caller's input.
     if (error.code !== 'EPIPE' && error.code !== 'ERR_STREAM_DESTROYED') fail(error);
   });
   void native.finished.then(
     (status) => {
       direct.resolve(status);
+      // Every ordinary process owns its remaining descendants after direct exit.
+      terminate();
       drain();
     },
     (error: unknown) => {
@@ -138,10 +151,10 @@ export function startProcess(
     settle();
   }, fail);
 
-  function abort() {
+  function terminate() {
     if (done || deadline) return;
     deadline = setTimeout(
-      () => fail(new Error('Process range termination exceeded 10000ms')),
+      () => fail(new Error('Process range termination exceeded ' + terminationBudgetMs + 'ms')),
       terminationBudgetMs,
     );
     if (!empty) {
@@ -152,10 +165,10 @@ export function startProcess(
       }
     }
   }
-  signal?.addEventListener('abort', abort, { once: true });
-  if (signal?.aborted) abort();
+  signal?.addEventListener('abort', terminate, { once: true });
+  if (signal?.aborted) terminate();
 
-  return {
+  const child: RunningProcess = {
     stdin: native.stdin,
     stdout: outputs[0].stream,
     stderr: outputs[1].stream,
@@ -180,4 +193,5 @@ export function startProcess(
       });
     },
   };
+  return { child, released };
 }

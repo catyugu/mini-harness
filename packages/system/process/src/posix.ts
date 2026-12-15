@@ -14,19 +14,22 @@ export function startPosix(
   const child = spawn(file, args, { cwd, env, stdio: 'pipe', detached: true });
   const direct = Promise.withResolvers<ProcessExit>();
   const empty = Promise.withResolvers<void>();
+  const released = Promise.withResolvers<void>();
   const pid = child.pid;
   let exited = false;
-  let closed = false;
+  let phase: 'active' | 'terminating' | 'abandoning' | 'released' = 'active';
   let observing = false;
   let polling: NodeJS.Timeout | undefined;
   let escalation: NodeJS.Timeout | undefined;
   let abandonTimer: NodeJS.Timeout | undefined;
 
-  function release() {
-    closed = true;
+  function release(confirmed: boolean) {
+    phase = 'released';
     clearTimeout(polling);
     clearTimeout(escalation);
     clearTimeout(abandonTimer);
+    if (confirmed) empty.resolve();
+    released.resolve();
   }
 
   function send(signal: NodeJS.Signals | 0) {
@@ -39,14 +42,16 @@ export function startPosix(
     }
   }
 
+  const isReleased = () => phase === 'released';
+
   async function observe() {
-    if (closed || !exited || observing) return;
+    if (isReleased() || !exited || observing) return;
     observing = true;
     try {
       let live = send(0);
       if (live) {
-        // kill(0) also sees zombies; they no longer execute or own pipes.
-        // A process group is not containment: setsid can leave it.
+        // kill(0) includes zombies; they no longer execute or own pipes.
+        // This scan only runs during the bounded termination/recovery window.
         const { stdout } = await exec('ps', ['-ax', '-o', 'pgid=', '-o', 'stat='], {
           timeout: 1000,
           maxBuffer: 4 * 1024 * 1024,
@@ -56,32 +61,29 @@ export function startPosix(
           return Number(group) === pid && state !== undefined && !state.startsWith('Z');
         });
       }
-      if (closed) return;
+      if (isReleased()) return;
       if (!live) {
-        release();
-        empty.resolve();
+        release(true);
         return;
       }
     } catch (error) {
       empty.reject(error);
-      if (!abandonTimer) return;
+      if (phase !== 'abandoning') return;
     } finally {
       observing = false;
     }
-    polling = setTimeout(() => void observe(), 100);
-    if (abandonTimer) polling.unref();
+    if (!isReleased()) polling = setTimeout(() => void observe(), 100);
   }
 
   child.once('error', (error) => {
     direct.reject(error);
-    if (pid === undefined) {
-      release();
-      empty.resolve();
-    } else empty.reject(error);
+    if (pid === undefined) release(true);
+    else empty.reject(error);
   });
   child.once('exit', (code, signal) => {
     exited = true;
     direct.resolve({ code, signal });
+    // Check for an empty range before signalling a now-exited root.
     void observe();
   });
 
@@ -91,31 +93,34 @@ export function startPosix(
     stderr: child.stderr,
     finished: direct.promise,
     empty: empty.promise,
+    released: released.promise,
     terminate() {
-      if (closed || escalation) return;
-      if (!send('SIGTERM')) return;
+      if (phase !== 'active') return;
+      phase = 'terminating';
+      if (!send('SIGTERM')) {
+        if (exited) release(true);
+        return;
+      }
       escalation = setTimeout(() => {
-        if (closed) return;
+        if (phase !== 'terminating') return;
         try {
-          send('SIGKILL');
+          if (!send('SIGKILL') && exited) release(true);
         } catch (error) {
           empty.reject(error);
         }
       }, graceMs);
     },
     abandon() {
-      if (closed || abandonTimer) return;
+      if (phase === 'released' || phase === 'abandoning') return;
+      phase = 'abandoning';
       clearTimeout(escalation);
-      child.unref();
-      // The caller has already received an explicit failure. Keep observing
-      // remaining resources for a short, non-blocking best-effort cleanup.
       abandonTimer = setTimeout(() => {
         warn('Could not confirm POSIX process group ' + pid + ' was released');
-        release();
+        child.unref();
+        release(false);
       }, graceMs);
-      abandonTimer.unref();
       try {
-        send('SIGKILL');
+        if (!send('SIGKILL') && exited) release(true);
       } finally {
         void observe();
       }

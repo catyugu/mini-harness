@@ -19,8 +19,8 @@ export default {
     const lifetime = (signal?: AbortSignal) => (signal ? AbortSignal.any([owner, signal]) : owner);
     const port: ProcessPort = {
       start(command, signal) {
-        const child = startProcess(command, lifetime(signal), (message) => ctx.logger.warn('%s', message));
-        own(child.waitForExit());
+        const { child, released } = startProcess(command, lifetime(signal), (message) => ctx.logger.warn('%s', message));
+        own(released);
         return child;
       },
       startTerminal(command, signal) {

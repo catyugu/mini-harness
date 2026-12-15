@@ -99,19 +99,7 @@ export function createShellRunner(maxOutputBytes: number, legacyEncoding = syste
         (text) => write?.(text, channel),
         () => controller.abort(),
       );
-    const direct = child.finished.then(
-      (status) => {
-        clearTimeout(timeout);
-        // A one-shot shell owns its descendants even after the direct process exits.
-        controller.abort();
-        return status;
-      },
-      (error: unknown) => {
-        clearTimeout(timeout);
-        controller.abort();
-        throw error;
-      },
-    );
+    const direct = child.finished.finally(() => clearTimeout(timeout));
     const pending = [
       direct,
       collect('stdout'),

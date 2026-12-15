@@ -5,98 +5,112 @@ import type { Readable, Writable } from 'node:stream';
 import type { ProcessCommand, ProcessExit } from './index.ts';
 import type { NativeProcess } from './executor.ts';
 
-export function startWindows(command: ProcessCommand, budgetMs: number): NativeProcess {
+export function startWindows(
+  command: ProcessCommand,
+  budgetMs: number,
+  graceMs: number,
+  warn: (message: string) => void,
+): NativeProcess {
   const runner = spawn(process.execPath, [fileURLToPath(new URL('./windows-runner.js', import.meta.url))], {
     stdio: ['ignore', 'ignore', 'ignore', 'ipc', 'pipe', 'pipe', 'pipe'],
     windowsHide: true,
   });
   const direct = Promise.withResolvers<ProcessExit>();
   const empty = Promise.withResolvers<void>();
-  let spawned = false;
-  let cancelled = false;
-  let started = false;
-  let result = false;
-  let confirmed = false;
+  const released = Promise.withResolvers<void>();
+  type Phase = 'spawning' | 'starting' | 'running' | 'direct-exited' | 'confirmed' | 'failed' | 'closed';
+  let phase: Phase = 'spawning';
+  let terminationRequested = false;
   let exited = false;
   let disconnected = false;
-  let closed = false;
-  let finishTimer: NodeJS.Timeout | undefined;
-  const startupTimer = setTimeout(
-    () => fail(new Error('Windows process runner startup timed out')),
-    budgetMs,
-  );
+  let cleanupTimer: NodeJS.Timeout | undefined;
+  const startupTimer = setTimeout(() => fail(new Error('Windows process runner startup timed out')), budgetMs);
 
-  function stopRunner() {
+  function release() {
+    phase = 'closed';
     clearTimeout(startupTimer);
-    clearTimeout(finishTimer);
-    if (runner.connected) runner.disconnect();
-    if (!exited) runner.kill('SIGKILL');
-    runner.unref();
-  }
-
-  function fail(error: Error) {
-    if (closed) return;
-    closed = true;
-    direct.reject(error);
-    empty.reject(error);
-    stopRunner();
-  }
-
-  function send(message: object) {
-    if (closed || confirmed) return;
-    if (!runner.connected) return fail(new Error('Windows process runner IPC is disconnected'));
-    runner.send(message, (error) => {
-      if (error && !confirmed) fail(new Error('Windows process runner IPC send failed: ' + error.message));
-    });
+    clearTimeout(cleanupTimer);
+    released.resolve();
   }
 
   function settle() {
-    if (closed || !exited || !disconnected) return;
-    if (!confirmed || !result)
-      return fail(new Error('Windows process runner exited without range confirmation'));
-    closed = true;
+    if (phase === 'closed' || !exited || !disconnected) return;
+    if (phase === 'confirmed') {
+      empty.resolve();
+      release();
+    } else if (phase === 'failed') release();
+    else fail(new Error('Windows process runner exited without range confirmation'));
+  }
+
+  function fail(error: Error) {
+    if (phase === 'closed' || phase === 'failed') return;
+    phase = 'failed';
     clearTimeout(startupTimer);
-    clearTimeout(finishTimer);
-    empty.resolve();
+    direct.reject(error);
+    empty.reject(error);
+    // Callers receive the failure now; the provider retains the runner until
+    // exit/disconnect or the bounded best-effort cleanup has run.
+    clearTimeout(cleanupTimer);
+    cleanupTimer = setTimeout(() => {
+      warn('Could not confirm Windows process runner was released');
+      runner.unref();
+      release();
+    }, graceMs);
+    try {
+      if (!exited && runner.pid !== undefined) runner.kill('SIGKILL');
+      if (runner.connected) runner.disconnect();
+    } catch (error) {
+      warn('Windows process runner cleanup failed: ' + String(error));
+    }
+    if (!runner.connected) disconnected = true;
+    settle();
+  }
+
+  function send(message: { type: 'start'; command: ProcessCommand } | { type: 'terminate' }) {
+    if (!runner.connected) {
+      if (message.type === 'start') fail(new Error('Windows process runner IPC is disconnected'));
+      return;
+    }
+    runner.send(message, (error) => {
+      // A termination request may race the runner's normal confirmation.
+      // Exit/disconnect and the range deadline, not send success, decide the result.
+      if (error && message.type === 'start' && phase === 'starting')
+        fail(new Error('Windows process runner IPC send failed: ' + error.message));
+    });
   }
 
   runner.once('spawn', () => {
-    spawned = true;
-    if (cancelled) send({ type: 'terminate' });
+    if (phase !== 'spawning') return;
+    phase = 'starting';
+    if (terminationRequested) send({ type: 'terminate' });
     else send({ type: 'start', command });
   });
   runner.on('message', (value: unknown) => {
-    if (closed) return;
+    if (phase === 'closed' || phase === 'failed') return;
     if (typeof value !== 'object' || value === null || !('type' in value))
       return fail(new Error('Invalid Windows process runner message'));
-    if (value.type === 'started' && !started && !result) {
-      started = true;
+    if (value.type === 'started' && phase === 'starting') {
+      phase = 'running';
       clearTimeout(startupTimer);
       return;
     }
     if (
-      value.type === 'exit' &&
-      started &&
-      !result &&
-      'code' in value &&
-      typeof value.code === 'number' &&
-      Number.isInteger(value.code) &&
-      value.code >= 0 &&
-      value.code <= 0xffffffff
+      value.type === 'exit' && phase === 'running' && 'code' in value &&
+      typeof value.code === 'number' && Number.isInteger(value.code) &&
+      value.code >= 0 && value.code <= 0xffffffff
     ) {
-      result = true;
+      phase = 'direct-exited';
       direct.resolve({ code: value.code, signal: null });
       return;
     }
-    if (value.type === 'not-started' && cancelled && !started && !result) {
-      result = true;
+    if (value.type === 'not-started' && terminationRequested && phase === 'starting') {
+      phase = 'direct-exited';
       clearTimeout(startupTimer);
       direct.reject(new DOMException('Process start cancelled', 'AbortError'));
       return;
     }
-    if (value.type === 'empty' && result && !confirmed) {
-      confirmed = true;
-      finishTimer = setTimeout(() => fail(new Error('Windows process runner did not release IPC')), budgetMs);
+    if (value.type === 'empty' && phase === 'direct-exited') {
+      phase = 'confirmed';
       settle();
       return;
     }
@@ -104,16 +118,18 @@ export function startWindows(command: ProcessCommand, budgetMs: number): NativeP
       return fail(new Error(value.message));
     fail(new Error('Unexpected Windows process runner message'));
   });
-  runner.once('error', fail);
+  runner.once('error', (error) => {
+    if (runner.pid === undefined) exited = true;
+    fail(error);
+  });
   runner.once('exit', (code) => {
     exited = true;
     if (code !== 0) fail(new Error('Windows process runner failed (exit ' + code + ')'));
-    else settle();
+    settle();
   });
   runner.once('disconnect', () => {
     disconnected = true;
-    if (!confirmed) fail(new Error('Windows process runner disconnected before range confirmation'));
-    else settle();
+    settle();
   });
 
   // Node supports arbitrary stdio descriptors, but its declaration stops at fd 4.
@@ -124,15 +140,14 @@ export function startWindows(command: ProcessCommand, budgetMs: number): NativeP
     stderr: pipes[6] as Readable,
     finished: direct.promise,
     empty: empty.promise,
+    released: released.promise,
     terminate() {
-      if (cancelled || closed || confirmed) return;
-      cancelled = true;
-      if (spawned) send({ type: 'terminate' });
+      if (terminationRequested || !['spawning', 'starting', 'running'].includes(phase)) return;
+      terminationRequested = true;
+      if (phase !== 'spawning') send({ type: 'terminate' });
     },
     abandon() {
-      if (closed) return;
-      closed = true;
-      stopRunner();
+      fail(new Error('Windows process range could not be confirmed'));
     },
   };
 }

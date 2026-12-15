@@ -48,11 +48,7 @@ export class GitInspection {
         /* Drain without retaining stderr. */
       }
     };
-    const direct = child.finished.then((status) => {
-      bounded.abort();
-      return status;
-    });
-    const pending = [direct, collect(), discard(), child.waitForExit(), child.outputComplete] as const;
+    const pending = [child.finished, collect(), discard(), child.waitForExit(), child.outputComplete] as const;
     try {
       const [{ code }, , , , outputComplete] = await Promise.all(pending);
       truncated ||= !outputComplete;
