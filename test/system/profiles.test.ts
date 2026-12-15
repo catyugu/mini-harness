@@ -43,10 +43,6 @@ test('Web runs with management disabled and persists edits to the sole user laye
     const { harnessLoader: loader, harnessProfile: profile } = app.ctx;
     assert.equal(loader.get('plugins')?.fiber, undefined);
     assert.ok(app.ctx.get('harnessWeb'));
-    await assert.rejects(
-      profile.update([{ id: 'core:transport', disabled: true }]),
-      /Required service harnessWeb is unavailable/,
-    );
     const beforeInvalid = readFileSync(file, 'utf8');
     await assert.rejects(profile.update([{ id: 'agent', disabled: true }]), /Required service harnessAgent/);
     assert.equal(readFileSync(file, 'utf8'), beforeInvalid);
@@ -57,6 +53,14 @@ test('Web runs with management disabled and persists edits to the sole user laye
     assert.equal(readFileSync(file, 'utf8'), beforeInvalid);
     const web = app.ctx.harnessWeb;
     const base = 'http://127.0.0.1:' + (await web.listen(0));
+    const rejectedTransport = await fetch(base + '/api/settings', {
+      method: 'PATCH',
+      headers: { Authorization: 'Bearer ' + web.token, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ patches: [{ id: 'core:transport', disabled: true }] }),
+    });
+    assert.equal(rejectedTransport.status, 400);
+    assert.match(await rejectedTransport.text(), /Required service harnessWeb is unavailable/);
+    assert.equal(readFileSync(file, 'utf8'), beforeInvalid);
     const readBootstrap = async (): Promise<
       import('@mini-harness/transport/client-bootstrap').BrowserBootstrap
     > => (await fetch(base + '/api/bootstrap', { headers: { Authorization: 'Bearer ' + web.token } })).json();
@@ -152,9 +156,14 @@ test('bundle and home patches use declaration paths while CLI overrides stay tem
     export function apply(ctx, config) { ctx.provide('profileResult', ctx.profileValue + config.suffix); }
   `,
   );
+  writeAtomic(
+    join(bundle, 'pending.mjs'),
+    "export const inject = ['missingService']; export function apply() {}",
+  );
   writeJson(fragment, [
     {
       insert: [
+        { id: 'pending', name: './pending.mjs' },
         { id: 'consumer', name: 'profile-bundle/consumer', config: { suffix: '!' } },
         { id: 'provider', name: './provider.mjs', config: { value: 'base', inheritedOnly: true } },
         { id: 'disabled', name: './disabled.mjs', disabled: true },
@@ -215,13 +224,21 @@ test('bundle and home patches use declaration paths while CLI overrides stay tem
   assert.deepEqual(selected, ['other-runtime']);
   const manifest = join(directory, 'package.json');
   const metadata = JSON.parse(readFileSync(manifest, 'utf8'));
+  const boot = () => bootProfile('custom', paths, { ...launch, patches: [extra] });
+  const original = readFileSync(file, 'utf8');
+  for (const id of ['absent', 'disabled', 'pending']) {
+    metadata.miniHarness.profile.requires = { services: ['profileValue'], entries: [id] };
+    writeJson(manifest, metadata);
+    await assert.rejects(boot(), new RegExp('Required plugin ' + id + ' is inactive'));
+    assert.equal(readFileSync(file, 'utf8'), original);
+  }
   metadata.miniHarness.profile.requires = { services: ['profileValue'], entries: ['consumer'] };
   writeJson(manifest, metadata);
   writeAtomic(
     join(directory, 'replacement.mjs'),
     "export function apply(ctx) { ctx.provide('profileValue', 'replacement'); }",
   );
-  const app = await bootProfile('custom', paths, { ...launch, patches: [extra] });
+  const app = await boot();
   try {
     assert.equal(app.ctx.get('profileResult'), 'temporary!');
     assert.equal(app.ctx.get('bundleDependency'), 'bundle');
@@ -232,6 +249,7 @@ test('bundle and home patches use declaration paths while CLI overrides stay tem
     assert.equal(nested(), 'group.');
     assert.equal(existsSync(disabledTrace), false);
     assert.equal(loader.get('other-runtime'), undefined);
+    assert.equal(loader.get('pending')?.active, false);
     const profile = app.ctx.harnessProfile;
     await assert.rejects(
       profile.update([{ id: 'provider', config: { value: 'ignored' } }]),
@@ -244,6 +262,11 @@ test('bundle and home patches use declaration paths while CLI overrides stay tem
     await profile.update([{ id: 'consumer', config: { suffix: '?' } }]);
     assert.equal(app.ctx.get('profileResult'), 'temporary?');
     const beforeSwap = readFileSync(file, 'utf8');
+    await assert.rejects(
+      profile.update([{ id: 'consumer', disabled: true }]),
+      /Required plugin consumer is inactive/,
+    );
+    assert.equal(readFileSync(file, 'utf8'), beforeSwap);
     await assert.rejects(
       profile.update([{ id: 'provider', disabled: true }]),
       /Required service profileValue/,
