@@ -195,6 +195,7 @@
   color: var(--muted);
 }
 .composer :global(.cm-content) {
+  caret-color: var(--ink);
   display: block;
   font-size: var(--font-body);
   line-height: var(--line-body);
