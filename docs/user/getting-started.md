@@ -15,13 +15,13 @@ Open the URL printed by the detached command. If that terminal is gone, `mini-ha
 
 Configuration and conversation data live in `~/.mini-harness`, or the directory selected by `MINI_HARNESS_HOME`. One process owns that directory at a time. Select the Web [Profile](../profiles.md) explicitly to start the browser interface.
 
-| Command                               | Effect                                                               |
-| ------------------------------------- | -------------------------------------------------------------------- |
+| Command                                   | Effect                                                               |
+| ----------------------------------------- | -------------------------------------------------------------------- |
 | `mini-harness web --cwd /path/to/project` | Use a working directory for unbound conversations and tools          |
 | `mini-harness web --port 3838`            | Use a different Web port                                             |
 | `mini-harness web --detached`             | Start Web independently of the current terminal                      |
-| `mini-harness status`                 | Show the running instance's phase, Profile, PID and openable address |
-| `mini-harness stop`                   | Stop the instance                                                    |
+| `mini-harness status`                     | Show the running instance's phase, Profile, PID and openable address |
+| `mini-harness stop`                       | Stop the instance                                                    |
 
 `status` and `stop` are Home-level commands; use them without a Profile name.
 
