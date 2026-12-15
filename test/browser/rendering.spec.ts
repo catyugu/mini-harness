@@ -27,7 +27,12 @@ test('keeps record and message-footer occurrences across History re-renders', as
     reply: async ({ messages }) => {
       const last = messages.at(-1);
       if (last?.role === 'user')
-        return { tool: 'ls', args: { path: '.' }, text: 'Checking the workspace.', thinking: 'Inspect first.' };
+        return {
+          tool: 'ls',
+          args: { path: '.' },
+          text: 'Checking the workspace.',
+          thinking: 'Inspect first.',
+        };
       if (last?.role === 'tool' && modelSteps++ === 0)
         return { tool: 'await_probe', args: {}, text: 'Waiting for the probe.' };
       await modelReleased;
@@ -373,11 +378,16 @@ Below display math`,
     await expect(execution.getByText('Progress entry 23', { exact: true })).toBeAttached();
     await expect(listCard).toBeAttached();
     const scroller = execution.locator('[data-execution-parts]').locator('..');
-    await expect.poll(() => scroller.evaluate((node) =>
-      node.clientHeight <= Math.min(400, innerHeight / 2) &&
-      node.scrollHeight > node.clientHeight &&
-      node.scrollHeight - node.clientHeight - node.scrollTop <= 24,
-    )).toBe(true);
+    await expect
+      .poll(() =>
+        scroller.evaluate(
+          (node) =>
+            node.clientHeight <= Math.min(400, innerHeight / 2) &&
+            node.scrollHeight > node.clientHeight &&
+            node.scrollHeight - node.clientHeight - node.scrollTop <= 24,
+        ),
+      )
+      .toBe(true);
     await expect(history.locator('[data-message-row=assistant] [role=group]')).toHaveCount(0);
     const intermediateLink = history.getByRole('link', { name: 'intermediate file' });
     await expect(executionHeader).toHaveText('Execution details');

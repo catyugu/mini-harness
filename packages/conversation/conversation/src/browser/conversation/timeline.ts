@@ -122,8 +122,7 @@ export function createTimeline(
     if (placementChanged || count < processed || (processed && entries[processed - 1] !== last)) {
       if (previous?.timeline !== data?.timeline) {
         const messages = new Set(entries.filter((entry) => entry.type === 'message').map(({ id }) => id));
-        if (previous?.timeline.some((entry) => entry.type === 'message' && !messages.has(entry.id)))
-          branch++;
+        if (previous?.timeline.some((entry) => entry.type === 'message' && !messages.has(entry.id))) branch++;
       }
       prefix = [];
       turn = undefined;
