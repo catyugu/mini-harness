@@ -154,37 +154,28 @@ export function applySessionEvent(state: SessionSnapshot, event: SessionEvent): 
   }
   if (event.epoch !== state.epoch || event.sequence !== state.sequence + 1)
     throw new Error('Conversation event sequence has a gap');
-  const version = { sequence: event.sequence, epoch: event.epoch };
   const { run: _run, ...withoutRun } = state;
-  let metadata = state;
-  if ('summary' in event) {
-    metadata = { ...withoutRun, summary: event.summary };
-    if (event.run) metadata.run = event.run;
-  }
+  const next: SessionSnapshot = {
+    ...('summary' in event
+      ? { ...withoutRun, summary: event.summary, ...(event.run ? { run: event.run } : {}) }
+      : state),
+    sequence: event.sequence,
+    epoch: event.epoch,
+    ...applyActivity(state, event),
+  };
   switch (event.type) {
-    case 'summary':
-      return { ...metadata, ...version, ...applyActivity(state, event) };
     case 'inputs':
-      return { ...metadata, ...version, inputs: event.inputs };
+      return { ...next, inputs: event.inputs };
     case 'run': {
       const run = event.run;
       const timeline = state.timeline.filter((entry) => entry.type !== 'termination' || entry.id !== run.id);
       const termination = runTermination(run);
       if (termination) timeline.push(termination);
-      return {
-        ...state,
-        ...version,
-        run,
-        summary: event.summary,
-        timeline,
-        ...applyActivity(state, event),
-      };
+      return { ...next, timeline };
     }
     case 'branch': {
       return {
-        ...metadata,
-        ...version,
-        ...applyActivity(state, event),
+        ...next,
         leafId: event.leafId,
         timeline: [
           ...mergeTimeline(new Map<string, RunHistoryEntry>(), [
@@ -197,6 +188,6 @@ export function applySessionEvent(state: SessionSnapshot, event: SessionEvent): 
       };
     }
     default:
-      return { ...state, ...version, ...applyActivity(state, event) };
+      return next;
   }
 }

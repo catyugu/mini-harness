@@ -107,17 +107,16 @@ export const SessionSummarySchema = Type.Object({
   logError: Type.Optional(Type.String()),
   run: Type.Optional(RunSummarySchema),
 });
+const sequence = { epoch: Type.String(), sequence: Type.Integer({ minimum: 0 }) };
+const status = { summary: SessionSummarySchema, run: Type.Optional(RunInfoSchema) };
 export const SessionSnapshotSchema = Type.Object({
+  ...sequence,
+  ...status,
   ...RunHistorySchema.properties,
   partial: Type.String(),
   records: Type.Array(LiveRecordSchema),
-  run: Type.Optional(RunInfoSchema),
   inputs: Type.Array(InboxEntrySchema),
-  summary: SessionSummarySchema,
-  epoch: Type.String(),
-  sequence: Type.Integer({ minimum: 0 }),
 });
-const sequence = { epoch: Type.String(), sequence: Type.Integer({ minimum: 0 }) };
 export const SessionEventSchema = Type.Union([
   Type.Object({ ...sequence, type: Type.Literal('assistant-start') }),
   Type.Object({ ...sequence, type: Type.Literal('delta'), text: Type.String() }),
@@ -142,24 +141,17 @@ export const SessionEventSchema = Type.Union([
     id: Type.String(),
   }),
   Type.Object({ ...sequence, type: Type.Literal('run'), run: RunInfoSchema, summary: SessionSummarySchema }),
+  Type.Object({ ...sequence, ...status, type: Type.Literal('summary') }),
   Type.Object({
     ...sequence,
-    type: Type.Literal('summary'),
-    summary: SessionSummarySchema,
-    run: Type.Optional(RunInfoSchema),
-  }),
-  Type.Object({
-    ...sequence,
+    ...status,
     type: Type.Literal('inputs'),
-    summary: SessionSummarySchema,
-    run: Type.Optional(RunInfoSchema),
     inputs: Type.Array(InboxEntrySchema),
   }),
   Type.Object({
     ...sequence,
+    ...status,
     type: Type.Literal('branch'),
-    summary: SessionSummarySchema,
-    run: Type.Optional(RunInfoSchema),
     leafId: Type.String(),
     entries: Type.Array(HistoryEntrySchema),
     inputs: Type.Optional(Type.Array(InboxEntrySchema)),
