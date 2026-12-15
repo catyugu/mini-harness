@@ -43,13 +43,15 @@ test('conversation navigation searches, renames, switches and deletes visits', a
   await expect(statistics).toBeVisible();
   const bottom = await composerBottom();
   const { promise, resolve } = Promise.withResolvers<void>();
-  await page.route('**/api/sessions/*/context', async (route) => {
+  const delayed = /\/api\/sessions\/[^/]+\/(history|context)(?:\?|$)/;
+  await page.route(delayed, async (route) => {
     await promise;
     await route.continue();
   });
   try {
     await drawer.getByRole('button', { name: 'Renamed chat', exact: true }).click();
     await expect(drawer).toBeHidden();
+    await expect(statistics).toHaveCount(1);
     await expect(statistics).toBeHidden();
     expect(await composerBottom()).toBeCloseTo(bottom, 0);
   } finally {
@@ -58,7 +60,7 @@ test('conversation navigation searches, renames, switches and deletes visits', a
   await expect(page.locator('[data-message-role=user]')).toHaveText('Find the violet-sparrow detail');
   await expect(statistics).toBeVisible();
   expect(await composerBottom()).toBeCloseTo(bottom, 0);
-  await page.unroute('**/api/sessions/*/context');
+  await page.unroute(delayed);
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const title = page.locator('#viewTitle');
