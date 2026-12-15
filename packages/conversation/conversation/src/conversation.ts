@@ -12,7 +12,13 @@ import { tagScope, scopeTarget } from '@mini-harness/scopes';
 import { terminal, type TaskContext, type TaskEvent, type TaskOptions } from '@mini-harness/tasks';
 import type { RecordPublisher } from '@mini-harness/sessions/display-record';
 import type { SessionLogReader, SessionLogPort } from '@mini-harness/sessions/log-api';
-import { isUserRecord, toolCall, transcriptMessage, transcriptNamespace, transcriptSelection } from './transcript.ts';
+import {
+  isUserRecord,
+  toolCall,
+  transcriptMessage,
+  transcriptNamespace,
+  transcriptSelection,
+} from './transcript.ts';
 import {
   submissionIdentity,
   prepareInboxSubmission,
@@ -163,8 +169,9 @@ class Conversation implements ConversationPort {
     });
     run = new ActiveRun({ ...task, result }, log, pending);
     void result.catch(() => {});
-    const info = this.projectRun(id, run);
+    let info: RunInfo;
     try {
+      info = this.projectRun(id, run);
       recordRun(this.registry, info);
     } catch (error) {
       task.cancel(error);
