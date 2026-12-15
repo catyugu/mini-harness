@@ -20,8 +20,12 @@ export interface RunningProcess {
   readonly stdin: Writable;
   readonly stdout: Readable;
   readonly stderr: Readable;
-  /** Settles after the child and its stdio close. */
+  /** The direct process result, independent of descendants and inherited pipes. */
   readonly finished: Promise<ProcessExit>;
+  /** True if both output pipes reached EOF without forced drain. */
+  readonly outputComplete: Promise<boolean>;
+  /** Confirm range exit and local I/O release; false only cancels this observation. */
+  waitForExit(signal?: AbortSignal): Promise<boolean>;
 }
 
 export interface TerminalSize {

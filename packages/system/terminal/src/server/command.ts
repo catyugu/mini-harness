@@ -1,4 +1,4 @@
-import { mkdtemp, open, rm, type FileHandle } from 'node:fs/promises';
+import { mkdtemp, open, type FileHandle } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { ProcessCommand, ProcessPort } from '@mini-harness/process';
@@ -8,15 +8,21 @@ async function capture(
   texts: AsyncIterable<string>,
   limit: number,
   spill: () => Promise<string>,
-  write?: (text: string) => void,
+  write: (text: string) => void,
+  abort: () => void,
 ) {
   let output = '';
   let bytes = 0;
   let overflow: string | undefined;
   let file: FileHandle | undefined;
+  let failure: string | undefined;
+  const failed = (error: unknown) => {
+    abort();
+    failure ??= error instanceof Error ? error.message : String(error);
+  };
   try {
     for await (let text of texts) {
-      write?.(text);
+      write(text);
       if (!file) {
         const size = Buffer.byteLength(text);
         if (size <= limit - bytes) {
@@ -33,15 +39,18 @@ async function capture(
         }
         output += text.slice(0, end);
         text = text.slice(end);
-        overflow = await spill();
-        file = await open(overflow, 'wx', 0o600);
+        const path = await spill();
+        file = await open(path, 'wx', 0o600);
+        overflow = path;
       }
       await file.writeFile(text, 'utf8');
     }
-    return { text: output, overflow };
+  } catch (error) {
+    failed(error);
   } finally {
-    await file?.close();
+    await file?.close().catch(failed);
   }
+  return { text: output, overflow, failure };
 }
 
 const clixml = /#< CLIXML\r?\n<Objs [^>]*>[\s\S]*?<\/Objs>\r?\n?/g;
@@ -88,27 +97,54 @@ export function createShellRunner(maxOutputBytes: number, legacyEncoding = syste
         maxOutputBytes,
         () => spill(channel),
         (text) => write?.(text, channel),
+        () => controller.abort(),
       );
-    const pending = [child.finished, collect('stdout'), collect('stderr')] as const;
+    const direct = child.finished.then(
+      (status) => {
+        clearTimeout(timeout);
+        // A one-shot shell owns its descendants even after the direct process exits.
+        controller.abort();
+        return status;
+      },
+      (error: unknown) => {
+        clearTimeout(timeout);
+        controller.abort();
+        throw error;
+      },
+    );
+    const pending = [
+      direct,
+      collect('stdout'),
+      collect('stderr'),
+      child.waitForExit(),
+      child.outputComplete,
+    ] as const;
     try {
-      const [status, stdout, stderr] = await Promise.all(pending);
+      const [status, stdout, stderr, range, output] = await Promise.allSettled(pending);
+      const failed = [range, stdout, stderr, output, status].find(
+        (result) =>
+          result.status === 'rejected' &&
+          !(result === status && reason && result.reason instanceof Error && result.reason.name === 'AbortError'),
+      );
+      const failure =
+        failed?.status === 'rejected'
+          ? (failed.reason instanceof Error ? failed.reason.message : String(failed.reason))
+          : undefined;
+      const out = stdout.status === 'fulfilled' ? stdout.value : undefined;
+      const err = stderr.status === 'fulfilled' ? stderr.value : undefined;
+      const exit = status.status === 'fulfilled' ? status.value : undefined;
+      const outputComplete = output.status === 'fulfilled' && output.value;
       return {
-        ...status,
+        ...exit,
         reason,
-        stdout: stripClixml(stdout.text),
-        stderr: stripClixml(stderr.text),
-        stdoutOverflow: stdout.overflow,
-        stderrOverflow: stderr.overflow,
-        truncated: Boolean(stdout.overflow || stderr.overflow),
+        failure: failure ?? out?.failure ?? err?.failure,
+        stdout: stripClixml(out?.text ?? ''),
+        stderr: stripClixml(err?.text ?? ''),
+        stdoutOverflow: out?.overflow,
+        stderrOverflow: err?.overflow,
+        outputComplete,
+        truncated: !outputComplete || Boolean(out?.overflow || err?.overflow || out?.failure || err?.failure),
       };
-    } catch (error) {
-      controller.abort();
-      await Promise.allSettled(pending);
-      if (temporary) {
-        const directory = await temporary.catch(() => undefined);
-        if (directory) await rm(directory, { recursive: true, force: true });
-      }
-      throw error;
     } finally {
       clearTimeout(timeout);
       signal?.removeEventListener('abort', cancel);

@@ -474,6 +474,7 @@ test('a third-party plugin uses tools, models and subprocesses from a Profile wi
             Array.fromAsync(child.stdout),
             Array.fromAsync(child.stderr),
             child.finished,
+            child.waitForExit(),
           ]);
           if (status.code !== 0) throw new Error(Buffer.concat(stderr).toString());
           return { state: 'finished', content: [{ type: 'text', text: Buffer.concat(stdout).toString() }] };

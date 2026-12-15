@@ -87,11 +87,12 @@ function apply(ctx: Context) {
           try {
             const output = await runShellCommand(execution, command, timeoutMs, signal, write);
             let state: ToolResult['state'] = 'finished';
-            if (output.reason === 'cancelled') state = 'cancelled';
+            if (output.failure) state = 'error';
+            else if (output.reason === 'cancelled') state = 'cancelled';
             else if (output.reason || output.code !== 0) state = 'error';
             return {
               content: [{ type: 'text', text: JSON.stringify(output) }],
-              summary: output.reason ?? 'Exit ' + output.code,
+              summary: output.failure ?? output.reason ?? 'Exit ' + output.code,
               state,
               details: {
                 exitCode: output.code,

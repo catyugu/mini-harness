@@ -31,6 +31,8 @@ export function processProvider(output: string): Context['harnessProcess'] {
         stdout: Readable.from([Buffer.from(output)]),
         stderr: Readable.from([]),
         finished: Promise.resolve({ code: 0, signal: null }),
+        outputComplete: Promise.resolve(true),
+        waitForExit: (observer) => Promise.resolve(!observer?.aborted),
       };
     },
   };
