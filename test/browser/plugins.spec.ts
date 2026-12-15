@@ -259,6 +259,8 @@ export function apply(ctx) {
   ).toHaveCount(0);
   const diagnostic = page.getByRole('button', { name: 'Retry Ui: Failed', exact: true });
   await expect(page.getByText(/Browser setup failed.*Not ready/)).toHaveCount(0);
+  const diagnosticBox = (await diagnostic.boundingBox())!;
+  expect(diagnosticBox.x + diagnosticBox.width).toBeLessThanOrEqual((await control.boundingBox())!.x);
   await diagnostic.click();
   await expect(page.getByText(/Browser setup failed.*Not ready/)).toBeVisible();
   await expect(control).toBeChecked();

@@ -33,29 +33,21 @@ function PluginDiagnostic({
   t: TranslateNS<'plugins'>;
 }) {
   const [open, setOpen] = useState(false);
-  const error = browserError ?? plugin.error;
-  const state = browserError ? 'failed' : plugin.state;
-  const label =
-    state === 'failed'
-      ? t('failed')
-      : error
-        ? t('warning')
-        : state === 'inactive'
-          ? t('inactive')
-          : state === 'disabled' && !switchVisible
-            ? t('disabled')
-            : '';
-  if (!label) return null;
-  const tone = state === 'failed' ? 'error' : error ? 'warning' : 'idle';
+  const error = [plugin.error, browserError].filter(Boolean).join('\n\n');
+  const failed = browserError !== undefined || plugin.state === 'failed';
+  const state = failed ? 'failed' : error ? 'warning' : plugin.state;
+  if (open && !error) setOpen(false);
+  if (state === 'ready' || state === 'declared' || (state === 'disabled' && switchVisible)) return null;
+  const label = t(state);
   const indicator = (
     <>
-      {tone !== 'idle' && <StateDot state={tone} />}
+      {(failed || error) && <StateDot state={failed ? 'error' : 'warning'} />}
       {label}
     </>
   );
   if (!error)
     return (
-      <span className={css['diagnostic']!} data-tone={tone}>
+      <span className={css['diagnostic']!} data-danger={failed || undefined}>
         {indicator}
       </span>
     );
@@ -72,7 +64,7 @@ function PluginDiagnostic({
       anchor={
         <Button
           size="sm"
-          data-tone={tone}
+          data-danger={failed || undefined}
           aria-label={name}
           aria-expanded={open}
           onClick={() => setOpen(!open)}
