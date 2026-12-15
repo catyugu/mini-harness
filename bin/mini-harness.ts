@@ -45,13 +45,13 @@ type Invocation =
   | { kind: 'npm'; profile: string; args: string[] }
   | (Selection & ({ kind: 'dump'; defaults: boolean } | { kind: 'launch'; args: string[] }));
 
-const globals = new Map([
+const globals = new Map<string, 'help' | 'version' | 'schema'>([
   ['--help', 'help'],
   ['-h', 'help'],
   ['--version', 'version'],
   ['-V', 'version'],
   ['--dump-config-schema', 'schema'],
-] as const);
+]);
 const launcherOptions = new Set([
   'cwd',
   'patch',
@@ -68,7 +68,7 @@ function usage(message: string): never {
 function parse(argv: string[]): Invocation {
   const [profile, ...rest] = argv;
   if (profile === undefined) return { kind: 'global', action: 'help' };
-  const action = globals.get(profile as Parameters<typeof globals.get>[0]);
+  const action = globals.get(profile);
   if (action || profile === 'status' || profile === 'stop') {
     if (rest.length) usage('Unexpected arguments after ' + profile);
     if (action) return { kind: 'global', action };
@@ -83,7 +83,7 @@ function parse(argv: string[]): Invocation {
   }
   const selection: Selection = { profile, cwd: process.cwd(), patches: [] };
   const seen = new Set<string>();
-  let dump: 'config' | 'default' | undefined;
+  let defaults: boolean | undefined;
   let i = 0;
   for (; i < rest.length; i++) {
     const flag = rest[i]!;
@@ -96,8 +96,8 @@ function parse(argv: string[]): Invocation {
     if (option !== 'patch' && seen.has(option)) usage('Repeated option: ' + flag);
     seen.add(option);
     if (option === 'dump-config' || option === 'dump-default-config') {
-      if (dump) usage('Specify one dump mode');
-      dump = option === 'dump-config' ? 'config' : 'default';
+      if (defaults !== undefined) usage('Specify one dump mode');
+      defaults = option === 'dump-default-config';
       continue;
     }
     const value = rest[++i];
@@ -107,10 +107,10 @@ function parse(argv: string[]): Invocation {
     else selection.template = value;
   }
   const args = rest.slice(i);
-  if (dump) {
-    if (args.length || (dump === 'default' && selection.patches.length))
+  if (defaults !== undefined) {
+    if (args.length || (defaults && selection.patches.length))
       usage('Conflicting dump options or application arguments');
-    return { ...selection, kind: 'dump', defaults: dump === 'default' };
+    return { ...selection, kind: 'dump', defaults };
   }
   return { ...selection, kind: 'launch', args };
 }
@@ -176,22 +176,13 @@ async function preflight(selection: Selection & { args: string[] }, paths: Retur
   const values = Object.freeze(parsed as CliValues);
   if (values.help) {
     if (template !== undefined) usage('Cannot combine help with Profile replacement');
-    const lines = Object.entries(options).map(
-      ([name, { type, short, description, value }]) =>
-        '  ' +
-        (short ? '-' + short + ', ' : '') +
-        '--' +
-        name +
-        (type === 'string' ? ' <' + (value ?? 'value') + '>' : '') +
-        '  ' +
-        description,
-    );
+    const lines = Object.entries(options).map(([name, { type, short, description, value }]) => {
+      const label = short ? `-${short}, --${name}` : `--${name}`;
+      const argument = type === 'string' ? ` <${value ?? 'value'}>` : '';
+      return `  ${label}${argument}  ${description}`;
+    });
     return {
-      help:
-        'Usage: mini-harness ' +
-        profile +
-        ' [launcher-options] [plugin-options]\n\nPlugin options:\n' +
-        lines.join('\n'),
+      help: `Usage: mini-harness ${profile} [launcher-options] [plugin-options]\n\nPlugin options:\n${lines.join('\n')}`,
     };
   }
   checkRequiredDeclarations(inspected.settings, inspected.manifest, hostPlacement);

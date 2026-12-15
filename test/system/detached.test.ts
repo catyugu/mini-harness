@@ -243,6 +243,11 @@ export function apply(ctx) {
     writeFileSync(file, source + '    - id: conflict\n      name: ./conflict.mjs\n');
     await assert.rejects(command(...prefix, '--help'), pattern);
   }
+  writeFileSync(
+    join(profile, 'conflict.mjs'),
+    "export const cli = { options: { option: { type: 'boolean', description: 'Invalid', multiple: true } } }; export function apply() {}",
+  );
+  await assert.rejects(command(...prefix, '--help'), /Invalid CLI declaration/);
   writeFileSync(file, source);
   await assert.rejects(command('independent', '--detached'), /Unknown option/);
   assert.equal(existsSync(join(home, 'server.json')), false);

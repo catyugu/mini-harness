@@ -693,6 +693,14 @@ test('launcher exports effective and default YAML without importing plugins', (t
   assert.equal(existsSync(env.MINI_HARNESS_HOME), false);
   assert.throws(() => cli('web', '--patch', extra, '--help'), /not-installed-server/);
   assert.equal(existsSync(env.MINI_HARNESS_HOME), false);
+  const local = join(env.MINI_HARNESS_HOME, 'local.mjs');
+  writeAtomic(local, "import '@catyugu/mini-harness/cordis'; export function apply() {}");
+  const homePatch = join(env.MINI_HARNESS_HOME, 'cordis.patch.yml');
+  writeJson(homePatch, [{ insert: [{ id: 'local', name: './local.mjs' }] }]);
+  assert.throws(() => cli('web', '--help'), /Prepare its dependencies with the Profile plugin command/);
+  assert.equal(existsSync(join(env.MINI_HARNESS_HOME, 'node_modules')), false);
+  assert.equal(existsSync(join(env.MINI_HARNESS_HOME, 'profiles')), false);
+  rmSync(homePatch);
   const config = cli('rescue', '--from-default-profile', 'web', '--patch', extra, '--dump-config');
   const gitDiff = (yaml: string) => parse(yaml).find(({ id }: { id: string }) => id === 'git-diff');
   assert.equal(gitDiff(config).disabled, true);
@@ -729,4 +737,20 @@ test('launcher exports effective and default YAML without importing plugins', (t
   assert.ok(existsSync(ownOverlay));
   assert.match(cli('rescue', '--from-default-profile', 'headless', '--dump-config'), /id: headless/);
   assert.equal(readFileSync(file, 'utf8'), '[]\n');
+  const validManifest = readFileSync(manifest, 'utf8');
+  for (const invalid of [
+    { requires: ['entry'] },
+    { requires: { services: ['service', 'service'] } },
+    { requires: { entries: ['group/child'] } },
+    { toggles: ['group/child'] },
+  ]) {
+    const data = JSON.parse(validManifest);
+    Object.assign(data.miniHarness.profile, invalid);
+    writeJson(manifest, data);
+    const invalidManifest = readFileSync(manifest, 'utf8');
+    assert.throws(() => cli('rescue', '--dump-config'), /Invalid Profile manifest/);
+    assert.throws(() => cli('rescue', '--help'), /Invalid Profile manifest/);
+    assert.equal(readFileSync(manifest, 'utf8'), invalidManifest);
+  }
+  writeAtomic(manifest, validManifest);
 });

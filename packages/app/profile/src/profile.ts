@@ -58,11 +58,6 @@ function prepareDependencies(directory: string, paths: Paths) {
   return directory;
 }
 
-function defaultFile(name: string) {
-  if (!/^[a-z0-9][a-z0-9._-]*$/i.test(name)) throw new Error('Invalid Profile template name: ' + name);
-  return fileURLToPath(import.meta.resolve('@catyugu/mini-harness/profiles/defaults/' + name + '.yml'));
-}
-
 export function initializeProfile(name: string, paths: Paths, bundles: readonly string[] = []) {
   return createProfile(name, paths, normalizeProfileManifest({ bundles: [...bundles] }, name));
 }
@@ -85,7 +80,8 @@ function createProfile(name: string, paths: Paths, profile: ProfileManifest) {
 }
 
 function templateManifest(name: string) {
-  const file = defaultFile(name);
+  if (!/^[a-z0-9][a-z0-9._-]*$/i.test(name)) throw new Error('Invalid Profile template name: ' + name);
+  const file = fileURLToPath(import.meta.resolve('@catyugu/mini-harness/profiles/defaults/' + name + '.yml'));
   if (!existsSync(file)) throw new Error('Unknown Profile: ' + name);
   return normalizeProfileManifest(parse(readFileSync(file, 'utf8')), file);
 }
@@ -187,11 +183,7 @@ export async function* cliModules(
       seen.add(url);
       const namespace = await import(url).catch((error: unknown) => {
         throw new Error(
-          'Cannot import Profile plugin ' +
-            url +
-            ': ' +
-            String(error) +
-            '. Prepare its dependencies with the Profile plugin command.',
+          `Cannot import Profile plugin ${url}: ${String(error)}. Prepare its dependencies with the Profile plugin command.`,
           { cause: error },
         );
       });
