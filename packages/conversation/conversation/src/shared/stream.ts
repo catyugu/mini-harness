@@ -36,8 +36,12 @@ export interface SessionActivity {
 }
 
 export type SessionSummary = Static<typeof SessionSummarySchema>;
-export type SessionSnapshot = Omit<Static<typeof SessionSnapshotSchema>, keyof RunHistory | keyof SessionActivity> &
-  RunHistory & SessionActivity;
+export type SessionSnapshot = Omit<
+  Static<typeof SessionSnapshotSchema>,
+  keyof RunHistory | keyof SessionActivity
+> &
+  RunHistory &
+  SessionActivity;
 
 type WireEvent = Static<typeof SessionEventSchema>;
 /** Session versions order durable commits and transient changes in one sequence. */
