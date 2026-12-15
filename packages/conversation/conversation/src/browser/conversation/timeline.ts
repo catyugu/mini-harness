@@ -20,6 +20,9 @@ export type TurnPart = { type: 'text'; id: string; text: string } | { type: 'par
 type AssistantFooter = Extract<MessageFooterTarget, { type: 'assistant-turn' }>;
 
 const responseIdentity = (runId: string, boundary: string | null = null) => JSON.stringify([runId, boundary]);
+export const recordIdentity = (record: LiveRecord) => JSON.stringify([record.instanceId, record.id]);
+const entryIdentity = (entry: RunHistoryEntry) =>
+  entry.type === 'record' ? recordIdentity(entry) : entry.type + ':' + entry.id;
 
 /** Committed delivery facts determine response spans, regardless of record placement. */
 function projectResponses(entries: readonly RunHistoryEntry[]) {
@@ -37,7 +40,7 @@ function projectResponses(entries: readonly RunHistoryEntry[]) {
     if (entry.type === 'continuation' && !byRun.has(runId))
       byRun.set(runId, responseIdentity(runId, entry.id));
     const identity = byRun.get(runId) ?? responseIdentity(runId);
-    byEntry.set(entry.id, identity);
+    byEntry.set(entryIdentity(entry), identity);
     const previous = footers.get(identity);
     if (entry.type === 'continuation') {
       if (previous) footers.set(identity, { ...previous, rawText: '' });
@@ -93,7 +96,6 @@ export function createTimeline(
   let prefix: HistoryRow[] = [];
   let turn: Turn | undefined;
   let boundary: string | null = null;
-  let branch = 0;
   let logical = projectResponses([]);
   const decorated = new WeakMap<Turn, { footer: AssistantFooter; row: Turn }>();
   let processed = 0;
@@ -120,10 +122,6 @@ export function createTimeline(
     if (data?.timeline !== previous?.timeline) logical = projectResponses(entries);
     const count = entries.length;
     if (placementChanged || count < processed || (processed && entries[processed - 1] !== last)) {
-      if (previous?.timeline !== data?.timeline) {
-        const messages = new Set(entries.filter((entry) => entry.type === 'message').map(({ id }) => id));
-        if (previous?.timeline.some((entry) => entry.type === 'message' && !messages.has(entry.id))) branch++;
-      }
       prefix = [];
       turn = undefined;
       boundary = null;
@@ -137,7 +135,7 @@ export function createTimeline(
       if (turn?.responseId !== identity) finish(target);
       return (turn ??= {
         type: 'turn',
-        id: JSON.stringify([identity, boundary, branch]),
+        id: JSON.stringify([identity, boundary]),
         responseId: identity,
         parts: [],
       });
@@ -150,15 +148,15 @@ export function createTimeline(
     }
     for (; processed < count; processed++) {
       const entry = entries[processed]!;
-      const identity = logical.byEntry.get(entry.id);
+      const identity = logical.byEntry.get(entryIdentity(entry));
       if (entry.type === 'continuation') {
         finish(prefix);
-        boundary = entry.id;
+        boundary = entryIdentity(entry);
       } else if (entry.type === 'record' && identity && grouped(entry)) {
         appendRecord(response(prefix, identity), entry);
       } else if (entry.type !== 'message' || entry.role === 'user') {
         finish(prefix);
-        boundary = entry.id;
+        boundary = entryIdentity(entry);
         if (hasContent(entry)) prefix.push(entry);
       } else {
         const current = response(prefix, identity!);
@@ -187,7 +185,7 @@ export function createTimeline(
       if (openResponse && grouped(record)) appendRecord(response(tail, openResponse), record);
       else {
         finish(tail);
-        boundary = record.id;
+        boundary = recordIdentity(record);
         tail.push(record);
       }
     }

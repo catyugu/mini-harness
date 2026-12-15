@@ -25,7 +25,7 @@ import { FileAttachment } from './attachment-view.tsx';
 import { references } from './file-references.ts';
 import { notificationLabel } from './notification.ts';
 import { terminalResult } from '../session-data/receipts.ts';
-import { createTimeline, type ExecutionPart, type TurnPart } from './timeline.ts';
+import { createTimeline, recordIdentity, type ExecutionPart, type TurnPart } from './timeline.ts';
 
 interface Visit {
   workspaceId: string | undefined;
@@ -108,6 +108,17 @@ function RecordView({
   );
 }
 
+function atBottom(view: HTMLElement) {
+  return view.scrollHeight - view.clientHeight - view.scrollTop <= 24;
+}
+
+function scrollToBottom(view: HTMLElement, offset: { current: number | undefined }) {
+  if (view.clientHeight) {
+    view.scrollTop = view.scrollHeight;
+    offset.current = view.scrollTop;
+  }
+}
+
 function ExecutionBody({ active, children }: { active: boolean; children: ReactNode }) {
   const viewport = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
@@ -115,18 +126,17 @@ function ExecutionBody({ active, children }: { active: boolean; children: ReactN
   const followedOffset = useRef<number>(undefined);
 
   useLayoutEffect(() => {
+    if (!active) return;
     const view = viewport.current!;
     const follow = () => {
-      if (!following.current || !view.clientHeight) return;
-      view.scrollTop = view.scrollHeight;
-      followedOffset.current = view.scrollTop;
+      if (following.current) scrollToBottom(view, followedOffset);
     };
     follow();
     const resize = new ResizeObserver(follow);
     resize.observe(view);
     resize.observe(content.current!);
     return () => resize.disconnect();
-  }, []);
+  }, [active]);
 
   return (
     <div
@@ -134,8 +144,7 @@ function ExecutionBody({ active, children }: { active: boolean; children: ReactN
       className={css['execution-scroll']!}
       onScroll={({ currentTarget: node }) => {
         if (following.current && node.scrollTop === followedOffset.current) return;
-        if (node.clientHeight)
-          following.current = node.scrollHeight - node.clientHeight - node.scrollTop <= 24;
+        if (node.clientHeight) following.current = atBottom(node);
       }}
     >
       <div ref={content} data-execution-parts className={css['execution-parts']!}>
@@ -166,7 +175,7 @@ function ExecutionDetails({
         <ExecutionBody active={group.active}>
           {group.records.map((record) => (
             <RecordView
-              key={JSON.stringify([record.instanceId, record.id])}
+              key={recordIdentity(record)}
               renderSlot={renderSlot}
               record={record}
               visit={visit}
@@ -396,11 +405,7 @@ export function registerHistory(ctx: Context) {
         const [disclosures, setDisclosures] = useState<Readonly<Record<string, boolean>>>({});
         const followedOffset = useRef<number>(undefined);
         const scroll = useCallback(() => {
-          const view = viewport.current!;
-          if (view.clientHeight) {
-            view.scrollTop = view.scrollHeight;
-            followedOffset.current = view.scrollTop;
-          }
+          scrollToBottom(viewport.current!, followedOffset);
         }, []);
         const returnToBottom = useCallback(() => {
           setFollowing(true);
@@ -424,11 +429,7 @@ export function registerHistory(ctx: Context) {
           const parent = viewport.current!;
           const resize = new ResizeObserver(() => {
             if (following) scroll();
-            else if (
-              parent.clientHeight &&
-              parent.scrollHeight - parent.clientHeight - parent.scrollTop <= 24
-            )
-              returnToBottom();
+            else if (parent.clientHeight && atBottom(parent)) returnToBottom();
           });
           resize.observe(parent);
           resize.observe(messages.current!);
@@ -603,7 +604,13 @@ export function registerHistory(ctx: Context) {
             switch (row.type) {
               case 'record':
                 return (
-                  <RecordView key={key} renderSlot={renderSlot} record={row} visit={visit} labels={labels} />
+                  <RecordView
+                    key={'record:' + recordIdentity(row)}
+                    renderSlot={renderSlot}
+                    record={row}
+                    visit={visit}
+                    labels={labels}
+                  />
                 );
               case 'termination':
                 return (
@@ -649,8 +656,7 @@ export function registerHistory(ctx: Context) {
               ref={viewport}
               onScroll={({ currentTarget: node }) => {
                 if (following && node.scrollTop === followedOffset.current) return;
-                if (node.clientHeight)
-                  setFollowing(node.scrollHeight - node.clientHeight - node.scrollTop <= 24);
+                if (node.clientHeight) setFollowing(atBottom(node));
               }}
             >
               <div className={css['message-list']!} ref={messages}>

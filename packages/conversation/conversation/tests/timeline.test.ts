@@ -221,11 +221,6 @@ test('timeline streaming, placement and branch updates retain committed group id
     groups().map((group) => group.active),
     [false, false],
   );
-  const previousBranch = groups()[0]?.id;
-  source.set(
-    state(snapshot([firstMessage, record, assistant('edited', [{ type: 'text', text: 'Edited' }])])),
-  );
-  assert.notEqual(groups()[0]?.id, previousBranch, 'a branch replacement resets shared ancestor disclosures');
 
   const footers = () =>
     timeline

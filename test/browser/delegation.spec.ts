@@ -95,8 +95,10 @@ test('child trees preserve fork ownership and can be opened, exported and delete
   await expect(openChild(spawn)).toBeVisible();
   await draft.fill('Continue from history');
   await page.getByRole('button', { name: 'Send', exact: true }).click();
-  await expect(page.getByLabel('Session status')).toHaveAttribute('data-state', 'completed');
-  await history.locator('[data-execution]').last().locator('[data-disclosure-row]').first().click();
+  await expect(history.getByText('Child accepted', { exact: true })).toHaveCount(2);
+  const forkGroup = history.locator('[data-execution]').last();
+  await expect(forkGroup).toHaveAttribute('data-open', 'false');
+  await forkGroup.locator('[data-disclosure-row]').first().click();
   const fork = await openReceipt('fork');
   await expect(fork.getByText('Fork child · Completed', { exact: true })).toBeVisible();
   await openChild(fork).click();

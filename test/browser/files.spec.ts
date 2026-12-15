@@ -268,6 +268,7 @@ test('file tool cards replay mutations and refresh workspace views', async ({ pa
   await expect(page.getByLabel('Session status')).toHaveAttribute('data-state', 'completed');
   const groups = page.locator('[data-execution]');
   await expect(groups).toHaveCount(3);
+  await expect(groups.last()).toHaveAttribute('data-open', 'false');
   await groups.last().locator('[data-disclosure-row]').first().click();
   const failed = card('edit', 'Failed');
   const pathPreview = failed.locator('[data-disclosure-preview]');
