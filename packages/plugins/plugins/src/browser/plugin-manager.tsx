@@ -19,6 +19,10 @@ function outcomeText(value: Outcome, t: TranslateNS<'plugins'>, formatError: (er
   return t(value.kind, { error });
 }
 
+function stateText(state: PluginMetadata['state'], t: TranslateNS<'plugins'>) {
+  return state === 'ready' || state === 'declared' ? '' : t(state);
+}
+
 function Toggle({
   plugin,
   title,
@@ -174,6 +178,8 @@ export const setup = async (ctx: Context) => {
         ];
         const entry = groups.flatMap(({ items }) => items).find(({ id }) => id === detail);
         if (detail !== undefined && !entry) setDetail(undefined);
+        const entryStatus = entry && stateText(failures.has(entry.id) ? 'failed' : entry.state, t);
+        const entryError = entry && (failures.get(entry.id) ?? entry.error);
         const root = useRef<HTMLElement>(null);
         const back = useRef<HTMLButtonElement>(null);
         const previous = useRef<string>(undefined);
@@ -224,8 +230,8 @@ export const setup = async (ctx: Context) => {
                   <h1>{text(entry.title)}</h1>
                   <p>{text(entry.description)}</p>
                 </header>
-                <p>{t(failures.has(entry.id) ? 'failed' : entry.state)}</p>
-                <p>{failures.get(entry.id) ?? entry.error}</p>
+                {entryStatus && <p>{entryStatus}</p>}
+                {entryError && <p>{entryError}</p>}
                 {views.some(({ key }) => key === entry.id) &&
                   renderSlot('settings.plugin', {}, { entryKey: entry.id })}
               </section>
@@ -236,6 +242,12 @@ export const setup = async (ctx: Context) => {
                   {!group.items.length && <p className={css['catalog-empty']!}>{t('empty')}</p>}
                   {group.items.map((plugin) => {
                     const description = failures.get(plugin.id) ?? plugin.error ?? text(plugin.description);
+                    const summary = [
+                      stateText(failures.has(plugin.id) ? 'failed' : plugin.state, t),
+                      description,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ');
                     return (
                       <article className={css['catalog-row']!} key={plugin.id}>
                         <button
@@ -254,10 +266,7 @@ export const setup = async (ctx: Context) => {
                           </span>
                           <span className={css['plugin-copy']!}>
                             <strong>{text(plugin.title)}</strong>
-                            <small>
-                              {t(failures.has(plugin.id) ? 'failed' : plugin.state)}
-                              {description ? ' · ' + description : ''}
-                            </small>
+                            {summary && <small>{summary}</small>}
                           </span>
                         </button>
                         {plugin.external && plugin.toggle && (
@@ -301,10 +310,7 @@ export const setup = async (ctx: Context) => {
         const renderPlugin = (plugin: PluginMetadata) => {
           const state = failures.has(plugin.id) ? 'failed' : plugin.state;
           const description = failures.get(plugin.id) ?? plugin.error ?? text(plugin.description);
-          const summary =
-            state === 'ready' || state === 'declared'
-              ? description
-              : [t(state), description].filter(Boolean).join(' · ');
+          const summary = [stateText(state, t), description].filter(Boolean).join(' · ');
           return (
             <div
               className={css[plugin.toggle ? 'builtin-row' : 'builtin-card']!}
