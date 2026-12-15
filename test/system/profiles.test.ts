@@ -402,6 +402,7 @@ test('native patches replace group children, preserve expressions and serialize 
       const previous = errors();
       writeAtomic(file, contents);
       await waitUntil(errors, (count) => count > previous);
+      await loader.idle();
     }
     assert.equal(value(), 'updated');
     await write(livePatch('recovered'), 'recovered');
