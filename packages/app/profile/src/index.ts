@@ -13,7 +13,10 @@ export {
 export type CliValues = Readonly<Record<string, string | boolean | undefined>>;
 
 export interface CliDeclaration {
-  options: Record<string, { type: 'string' | 'boolean'; description: string; short?: string; value?: string }>;
+  options: Record<
+    string,
+    { type: 'string' | 'boolean'; description: string; short?: string; value?: string }
+  >;
   validate?(values: CliValues): string | undefined;
 }
 

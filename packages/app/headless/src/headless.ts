@@ -14,8 +14,16 @@ function parseModel(value: string): NonNullable<RunSubmission['model']> {
 
 export const cli: CliDeclaration = {
   options: {
-    prompt: { type: 'string', value: 'text', description: 'Send one prompt (defaults to reading piped stdin)' },
-    model: { type: 'string', value: 'provider/id', description: 'Use a configured model (defaults to the recent model)' },
+    prompt: {
+      type: 'string',
+      value: 'text',
+      description: 'Send one prompt (defaults to reading piped stdin)',
+    },
+    model: {
+      type: 'string',
+      value: 'provider/id',
+      description: 'Use a configured model (defaults to the recent model)',
+    },
   },
   validate({ prompt, model }) {
     if (typeof model === 'string' && (model.indexOf('/') <= 0 || model.indexOf('/') === model.length - 1))
@@ -53,7 +61,10 @@ export default {
       try {
         const { values } = launch;
         const model = typeof values.model === 'string' ? parseModel(values.model) : undefined;
-        const message = await readPrompt(typeof values.prompt === 'string' ? values.prompt : undefined, launch.signal);
+        const message = await readPrompt(
+          typeof values.prompt === 'string' ? values.prompt : undefined,
+          launch.signal,
+        );
         const { id: workspaceId } = ctx.harnessWorkspaces.register(ctx.harnessState.paths.cwd);
         const { id: sessionId } = await ctx.harnessSessions.create({ workspaceId });
         const execution = ctx.harnessConversation;

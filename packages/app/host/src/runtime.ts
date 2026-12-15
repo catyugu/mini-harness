@@ -31,7 +31,7 @@ export async function serve(
   });
   const signal = () => shutdown();
   function close() {
-    return ending ??= (async () => {
+    return (ending ??= (async () => {
       try {
         await runtime?.close();
       } finally {
@@ -39,17 +39,18 @@ export async function serve(
         process.off('SIGINT', signal);
         await unlock();
       }
-    })();
+    })());
   }
   function shutdown(exitCode?: number) {
     if (controller.signal.aborted) return;
     if (exitCode !== undefined) process.exitCode = exitCode;
     phase = 'stopping';
     controller.abort();
-    if (runtime) void close().catch((error: unknown) => {
-      console.error('mini-harness:', error);
-      process.exitCode = 1;
-    });
+    if (runtime)
+      void close().catch((error: unknown) => {
+        console.error('mini-harness:', error);
+        process.exitCode = 1;
+      });
   }
   process.on('SIGTERM', signal);
   process.on('SIGINT', signal);
@@ -59,7 +60,12 @@ export async function serve(
     if (template === undefined) ensureProfile(profile, paths);
     else recreateProfile(profile, template, paths);
     runtime = await bootProfile(profile, paths, {
-      interactive: true, values, background, patches, signal: controller.signal, shutdown,
+      interactive: true,
+      values,
+      background,
+      patches,
+      signal: controller.signal,
+      shutdown,
     });
     if (controller.signal.aborted) await close();
     else phase = 'running';

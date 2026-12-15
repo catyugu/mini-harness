@@ -102,7 +102,9 @@ function selectedManifest(name: string, paths: Paths, template?: string) {
 
 export function ensureProfile(name: string, paths: Paths) {
   const { manifest, virtual } = selectedManifest(name, paths);
-  return virtual ? createProfile(name, paths, manifest) : prepareDependencies(profileDirectory(name, paths), paths);
+  return virtual
+    ? createProfile(name, paths, manifest)
+    : prepareDependencies(profileDirectory(name, paths), paths);
 }
 
 export function recreateProfile(name: string, template: string, paths: Paths) {
@@ -117,7 +119,13 @@ export function profileFile(name: string, paths: Paths) {
 
 export const hostPlacement = { runtime: 'host', defaultRuntime: 'host' };
 
-export function inspectProfile(name: string, paths: Paths, patches: readonly string[], defaults = false, template?: string) {
+export function inspectProfile(
+  name: string,
+  paths: Paths,
+  patches: readonly string[],
+  defaults = false,
+  template?: string,
+) {
   const file = profileFile(name, paths);
   const candidate = selectedManifest(name, paths, template);
   const settings = readProfile(file, patches, defaults, candidate);
@@ -136,7 +144,10 @@ export function pluginUrl(
   const relative = name.startsWith('./') || name.startsWith('../');
   if (virtual && relative && containsPath(directory, parent))
     throw new Error('Module belongs to the replaced Profile: ' + name);
-  const url = resolveProfileModule(name, virtual && parent === file ? join(dirname(directory), 'package.json') : parent);
+  const url = resolveProfileModule(
+    name,
+    virtual && parent === file ? join(dirname(directory), 'package.json') : parent,
+  );
   if (virtual && url.startsWith('file:') && containsPath(directory, fileURLToPath(url)))
     throw new Error('Module belongs to the replaced Profile: ' + name);
   return url;

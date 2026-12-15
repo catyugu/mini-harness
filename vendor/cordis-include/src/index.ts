@@ -175,7 +175,9 @@ function readSources(
   const bundles =
     previous?.bundles.map(({ file }) => file) ??
     (manifest ?? readProfileManifest(directory)).bundles.map((name) =>
-      fileURLToPath(resolveProfileModule(name, join(virtual ? dirname(directory) : directory, 'package.json'))),
+      fileURLToPath(
+        resolveProfileModule(name, join(virtual ? dirname(directory) : directory, 'package.json')),
+      ),
     );
   const profile = previous?.profile.file ?? file;
   const home = previous?.home.file ?? join(dirname(dirname(directory)), PROFILE_PATCH_FILENAME);
@@ -319,7 +321,11 @@ function loaderEntry(entry: ProfileEntry, placement: Placement, prefix: string):
 
 type Placement = Pick<IncludeConfig, 'runtime' | 'defaultRuntime'>;
 
-export function loaderEntries(entries: readonly ProfileEntry[], placement: Placement, prefix = ''): EntryOptions[] {
+export function loaderEntries(
+  entries: readonly ProfileEntry[],
+  placement: Placement,
+  prefix = '',
+): EntryOptions[] {
   return entries
     .filter((entry) => entryRuntime(entry, placement.defaultRuntime) === placement.runtime)
     .map((entry) => loaderEntry(entry, placement, prefix));

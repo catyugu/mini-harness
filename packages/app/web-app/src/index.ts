@@ -19,12 +19,19 @@ const schema = Type.Object({
 
 export const cli: CliDeclaration = {
   options: {
-    port: { type: 'string', value: 'number', description: 'Listen port (default ' + defaultPort + '; 0 selects an OS-assigned port)' },
+    port: {
+      type: 'string',
+      value: 'number',
+      description: 'Listen port (default ' + defaultPort + '; 0 selects an OS-assigned port)',
+    },
     detached: { type: 'boolean', description: 'Run independently of the terminal' },
     'no-open': { type: 'boolean', description: 'Do not open a browser' },
   },
   validate({ port }) {
-    if (port !== undefined && (typeof port !== 'string' || !/^\d+$/.test(port) || !Check(schema.properties.port, Number(port))))
+    if (
+      port !== undefined &&
+      (typeof port !== 'string' || !/^\d+$/.test(port) || !Check(schema.properties.port, Number(port)))
+    )
       return 'Invalid port';
   },
 };
