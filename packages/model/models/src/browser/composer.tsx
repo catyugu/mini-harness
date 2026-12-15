@@ -8,17 +8,8 @@ import type { ModelPickerHandle } from '../client.ts';
 
 export function registerModelControls(ctx: Context) {
   const model: ComposerModel = ctx.miniComposer;
-  const { miniSelection: selection, miniModels: catalog } = ctx;
+  const catalog = ctx.miniModels;
   const picker = { current: null as ModelPickerHandle | null };
-  function adoptRecent() {
-    const draft = model.getSnapshot();
-    if (selection.activeConversation || draft.options.model || draft.awaitingAcceptance) return;
-    const { recent } = catalog.getSnapshot();
-    if (recent) model.setOptions({ ...draft.options, model: recent });
-  }
-  ctx.on('composer/changed', adoptRecent);
-  ctx.effect(() => catalog.subscribe(adoptRecent));
-  adoptRecent();
   model.command({
     name: 'model',
     group: { en: 'Conversation', zh: '对话' },
@@ -40,7 +31,7 @@ export function registerModelControls(ctx: Context) {
           'conversation.model.pane': { kind: 'keyed', scope: 'optional-resource' },
         },
         inject: (sessionId) => ({
-          hooks: { composer: model, selection, catalog, session: ctx.miniSessions.source(sessionId) },
+          hooks: { composer: model, catalog, session: ctx.miniSessions.source(sessionId) },
           picker,
           select: (next: ModelChoice) => {
             const options = model.getSnapshot().options;
@@ -67,7 +58,7 @@ export function registerModelControls(ctx: Context) {
       function ModelControls({
         signal,
         useComposer,
-        useSelection,
+        scopeId: sessionId,
         useCatalog,
         useSession,
         renderSlot,
@@ -78,13 +69,13 @@ export function registerModelControls(ctx: Context) {
         text,
         formatError,
       }) {
-        const sessionId = useSelection((value) => value.sessionId);
         const draft = useComposer((value) => value);
         const options = draft.options;
         const directory = useCatalog((value) => value);
         const state = useSession((value) => value);
         const previous = state?.data?.selection?.model;
-        const choice = options.model ?? previous ?? (sessionId ? directory.recent : undefined);
+        const choice =
+          options.model ?? previous ?? (sessionId && !state?.data ? undefined : directory.recent);
         const summary = directory.models.find(
           (entry) => entry.provider === choice?.provider && entry.id === choice.id,
         );
@@ -102,7 +93,7 @@ export function registerModelControls(ctx: Context) {
               think={think}
               thinking={thinking && levels.includes(thinking) ? thinking : null}
               levels={levels}
-              locked={draft.loading || draft.awaitingAcceptance}
+              locked={Boolean(sessionId && !state?.data) || draft.loading || draft.awaitingAcceptance}
               signal={signal}
               ref={picker}
               renderSlot={renderSlot}

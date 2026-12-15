@@ -38,28 +38,42 @@ test('conversation navigation searches, renames, switches and deletes visits', a
   await expect(drawer.getByText('1 selected')).toBeVisible();
   await drawer.getByRole('button', { name: 'Cancel', exact: true }).click();
   const statistics = page.locator('#contextStatus');
-  const composerBottom = () =>
-    page.locator('#composer').evaluate((node) => node.getBoundingClientRect().bottom);
-  await expect(statistics).toBeVisible();
-  const bottom = await composerBottom();
-  const { promise, resolve } = Promise.withResolvers<void>();
-  await page.route('**/api/sessions/*/context', async (route) => {
-    await promise;
-    await route.continue();
-  });
-  try {
-    await drawer.getByRole('button', { name: 'Renamed chat', exact: true }).click();
-    await expect(drawer).toBeHidden();
-    await expect(statistics).toBeHidden();
-    expect(await composerBottom()).toBeCloseTo(bottom, 0);
-  } finally {
-    resolve();
+  const composerBounds = () =>
+    page.locator('#composer').evaluate((node) => {
+      const { top, bottom } = node.getBoundingClientRect();
+      return { top, bottom };
+    });
+  const delayed = /\/api\/sessions\/[^/]+\/(history|context)(?:\?|$)/;
+  for (const [width, name, message] of [
+    [390, 'Renamed chat', 'Find the violet-sparrow detail'],
+    [1280, 'Another conversation', 'Another conversation'],
+  ] as const) {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 720 });
+    await expect(statistics).toBeVisible();
+    const before = await composerBounds();
+    const { promise, resolve } = Promise.withResolvers<void>();
+    await page.route(delayed, async (route) => {
+      await promise;
+      await route.continue();
+    });
+    try {
+      await (width === 390 ? drawer : page).getByRole('button', { name, exact: true }).click();
+      if (width === 390) await expect(drawer).toBeHidden();
+      await expect(statistics).toHaveCount(1);
+      await expect(statistics).toBeHidden();
+      const loading = await composerBounds();
+      expect(loading.top).toBeCloseTo(before.top, 0);
+      expect(loading.bottom).toBeCloseTo(before.bottom, 0);
+    } finally {
+      resolve();
+    }
+    await expect(page.locator('[data-message-role=user]')).toHaveText(message);
+    await expect(statistics).toBeVisible();
+    const settled = await composerBounds();
+    expect(settled.top).toBeCloseTo(before.top, 0);
+    expect(settled.bottom).toBeCloseTo(before.bottom, 0);
+    await page.unroute(delayed);
   }
-  await expect(page.locator('[data-message-role=user]')).toHaveText('Find the violet-sparrow detail');
-  await expect(statistics).toBeVisible();
-  expect(await composerBottom()).toBeCloseTo(bottom, 0);
-  await page.unroute('**/api/sessions/*/context');
-  await page.setViewportSize({ width: 1280, height: 720 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const title = page.locator('#viewTitle');
   const missingResources: string[] = [];
@@ -72,7 +86,7 @@ test('conversation navigation searches, renames, switches and deletes visits', a
     titlesAtDeletion.push(await title.textContent());
     await route.continue();
   });
-  for (const name of ['Another conversation', 'Renamed chat']) {
+  for (const name of ['Renamed chat', 'Another conversation']) {
     await page.getByRole('button', { name, exact: true }).hover();
     await page.getByRole('button', { name: 'Delete ' + name, exact: true }).click();
     const dialog = page.getByRole('dialog', { name: 'Delete conversation' });
@@ -91,7 +105,7 @@ test('conversation navigation searches, renames, switches and deletes visits', a
     await confirm.click();
     await expect(page.getByRole('button', { name, exact: true })).toHaveCount(0);
   }
-  expect(titlesAtDeletion).toEqual(['Renamed chat', 'New conversation']);
+  expect(titlesAtDeletion).toEqual(['Another conversation', 'New conversation']);
   expect(missingResources).toEqual([]);
   await expect(prompt).toBeEnabled();
 });

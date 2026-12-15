@@ -81,6 +81,7 @@ export function mountConversationLayout(ctx: Context, composerFace: ReturnType<t
           signal,
           ScopeProvider,
           useSession,
+          useSelection,
           useComposer,
           useFeedback,
           renderSlot,
@@ -90,6 +91,7 @@ export function mountConversationLayout(ctx: Context, composerFace: ReturnType<t
           text,
           formatError,
         } = props;
+        const sessionId = useSelection((value) => value.sessionId);
         const state = useSession((value) => value);
         const draft = useComposer((value) => value);
         const session = state?.data?.summary;
@@ -98,10 +100,10 @@ export function mountConversationLayout(ctx: Context, composerFace: ReturnType<t
         let feedback = '';
         if (typeof message === 'string') feedback = message;
         else if (message !== undefined) feedback = formatError(message);
-        const busy = state?.connection === 'loading' || draft.awaitingAcceptance;
+        const busy = Boolean(sessionId && !state?.data) || draft.awaitingAcceptance;
         const showWelcome = !busy && !session?.task && !state?.data?.timeline.some(hasContent);
         return (
-          <ScopeProvider id={session?.id}>
+          <ScopeProvider id={sessionId}>
             <div id="conversation" className={css.conversation!}>
               {renderSlot(
                 'conversation.hero.frame',
