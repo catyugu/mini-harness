@@ -172,19 +172,38 @@ test('a delivery commit replaces the pending input and appends history in one ev
   const { type: _type, ...initial } = snapshot(replay);
   const state: SessionSnapshot = {
     ...initial,
-    inputs: [{
-      id: 'accepted', mode: 'steer', origin: { source: 'user' },
-      timestamp: 1, text: 'Steer', attachments: [], state: 'pending',
-    }],
+    inputs: [
+      {
+        id: 'accepted',
+        mode: 'steer',
+        origin: { source: 'user' },
+        timestamp: 1,
+        text: 'Steer',
+        attachments: [],
+        state: 'pending',
+      },
+    ],
   };
   const next = applySessionEvent(state, {
-    type: 'branch', epoch: state.epoch, sequence: state.sequence + 1,
-    summary: state.summary, leafId: 'delivered',
-    entries: [{
-      type: 'message', role: 'user', id: 'delivered', runId: 'run',
-      parentId: null, timestamp: 2, messageId: 'accepted',
-      origin: { source: 'user' }, text: 'Steer', attachments: [],
-    }],
+    type: 'branch',
+    epoch: state.epoch,
+    sequence: state.sequence + 1,
+    summary: state.summary,
+    leafId: 'delivered',
+    entries: [
+      {
+        type: 'message',
+        role: 'user',
+        id: 'delivered',
+        runId: 'run',
+        parentId: null,
+        timestamp: 2,
+        messageId: 'accepted',
+        origin: { source: 'user' },
+        text: 'Steer',
+        attachments: [],
+      },
+    ],
     inputs: [],
   });
   assert.equal(next.timeline[0]?.id, 'delivered');

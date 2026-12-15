@@ -266,9 +266,8 @@ class Conversation implements ConversationPort {
       try {
         const message = transcriptMessage(entry);
         const commit = this.timeline.entry(this.registry.log(id), entry);
-        const inputs = inboxChanged || (isUserRecord(message) && message.messageId)
-          ? { inputs: this.inputs(id) }
-          : {};
+        const inputs =
+          inboxChanged || (isUserRecord(message) && message.messageId) ? { inputs: this.inputs(id) } : {};
         this.replay(id).publish({ type: 'branch', leafId, ...commit, ...inputs, ...this.status(id) });
       } catch (error) {
         this.ctx.logger.error('Could not process conversation commit ' + entry.id, error);
@@ -406,7 +405,11 @@ class Conversation implements ConversationPort {
     return { session: this.summary(session.id), messageId: prepared.messageId };
   }
 
-  private validateInput(scope: Context, input: PreparedInput | SessionEvent, previous?: ResolvedModelOptions) {
+  private validateInput(
+    scope: Context,
+    input: PreparedInput | SessionEvent,
+    previous?: ResolvedModelOptions,
+  ) {
     const reason = scope.get('harnessRunExecution')?.validateInput?.(scope, input, previous);
     if (reason) throw new DomainError('invalid_input', reason);
   }

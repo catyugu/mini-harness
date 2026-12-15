@@ -124,11 +124,14 @@ class InboxProjection {
     });
     return [
       ...Array.from(this.pending.values(), (item): InboxEntry => ({ ...view(item), state: 'pending' })),
-      ...Array.from(this.failures.values(), ({ item, reason }): InboxEntry => ({
-        ...view(item),
-        state: 'failed',
-        reason,
-      })),
+      ...Array.from(
+        this.failures.values(),
+        ({ item, reason }): InboxEntry => ({
+          ...view(item),
+          state: 'failed',
+          reason,
+        }),
+      ),
     ];
   }
 }

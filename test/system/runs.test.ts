@@ -405,7 +405,10 @@ test('the configured sending mode applies when a user submission omits its mode'
     assert.equal(steer.status, 202);
     const endpoint = '/sessions/' + session.id + '/queue';
     const remaining = await request(endpoint, 'DELETE');
-    assert.deepEqual(remaining.body.map(({ id }: { id: string }) => id), [steer.body.messageId]);
+    assert.deepEqual(
+      remaining.body.map(({ id }: { id: string }) => id),
+      [steer.body.messageId],
+    );
     const pending = (await request('/sessions/' + session.id + '/history')).body.inputs;
     assert.deepEqual(
       pending.map(({ id, text }: { id: string; text: string }) => ({ id, text })),
@@ -1100,9 +1103,7 @@ test('delivery failures retain their Message IDs across retry, discard and resta
   const failed = expectPresent(conversation.currentRun(id), 'failed delivery');
   await assert.rejects(failed.result, /Unknown model/);
   assert.ok(
-    conversation
-      .snapshot(id)
-      .inputs.some((entry) => entry.id === messageId && entry.state === 'failed'),
+    conversation.snapshot(id).inputs.some((entry) => entry.id === messageId && entry.state === 'failed'),
   );
   blocked = false;
   conversation.retry(id, failed.id, sessions.log(id).leafId, {
@@ -1133,10 +1134,7 @@ test('delivery failures retain their Message IDs across retry, discard and resta
   const failure = expectPresent(conversation.currentRun(id), 'delivery to discard');
   await assert.rejects(failure.result, /Delivery blocked/);
   conversation.cancelQueue(id, discarded);
-  assert.equal(
-    conversation.snapshot(id).inputs.length > 0,
-    false,
-  );
+  assert.equal(conversation.snapshot(id).inputs.length > 0, false);
   assert.equal(conversation.info(id)?.retryable, undefined);
   assert.throws(
     () =>
@@ -1163,9 +1161,7 @@ test('delivery failures retain their Message IDs across retry, discard and resta
   );
   assert.equal(restored.currentRun(id), undefined);
   assert.deepEqual(
-    restored
-      .snapshot(id)
-      .inputs.flatMap((entry) => (entry.state === 'failed' ? [entry.id] : [])),
+    restored.snapshot(id).inputs.flatMap((entry) => (entry.state === 'failed' ? [entry.id] : [])),
     messages,
   );
   assert.equal(mock.requests.length, requests);

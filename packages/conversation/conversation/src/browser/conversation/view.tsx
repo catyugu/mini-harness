@@ -102,7 +102,9 @@ export function mountConversationLayout(ctx: Context, composerFace: ReturnType<t
         else if (message !== undefined) feedback = formatError(message);
         const busy = Boolean(sessionId && !state?.data) || draft.awaitingAcceptance;
         const showWelcome =
-          !busy && !session?.task && !state?.data?.timeline.some(hasContent) &&
+          !busy &&
+          !session?.task &&
+          !state?.data?.timeline.some(hasContent) &&
           !state?.data?.inputs.some((item) => item.mode === 'steer');
         return (
           <ScopeProvider id={sessionId}>
@@ -137,7 +139,11 @@ export function mountConversationLayout(ctx: Context, composerFace: ReturnType<t
                 <div id="composerHeader" className={css['composer-panes']!}>
                   {renderSlot('conversation.composer-header', {})}
                 </div>
-                <QueueView queue={state?.data?.inputs.filter((item) => item.mode !== 'steer') ?? []} cancel={(id) => cancelQueue(signal, id)} t={t} />
+                <QueueView
+                  queue={state?.data?.inputs.filter((item) => item.mode !== 'steer') ?? []}
+                  cancel={(id) => cancelQueue(signal, id)}
+                  t={t}
+                />
                 <div id="runError" className={`${css.status!} ${css.error!}`} role="status">
                   {runError === undefined ? '' : formatError(runError)}
                 </div>

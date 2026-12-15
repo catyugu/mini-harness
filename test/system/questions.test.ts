@@ -50,9 +50,7 @@ test('a read-only root can answer a waiting tool while ordinary input remains av
     ['queue', 'steer'],
   );
   assert.ok(
-    execution
-      .snapshot(id)
-      .inputs.some((entry) => entry.mode === 'steer' && entry.text === 'steer follow-up'),
+    execution.snapshot(id).inputs.some((entry) => entry.mode === 'steer' && entry.text === 'steer follow-up'),
   );
   assert.equal((await request(path)).body.batches[0].state, 'waiting');
   const valid = { runId: batch.runId, callId: batch.callId, answers: [{ options: [1] }, null] };

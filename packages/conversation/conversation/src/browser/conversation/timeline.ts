@@ -189,10 +189,12 @@ export function createTimeline(
     const next: HistoryRow[] = [
       ...prefix,
       ...tail,
-      ...(data?.inputs ?? []).filter((entry) => entry.mode === 'steer').map((entry) => ({
-        ...entry,
-        type: 'input' as const,
-      })),
+      ...(data?.inputs ?? [])
+        .filter((entry) => entry.mode === 'steer')
+        .map((entry) => ({
+          ...entry,
+          type: 'input' as const,
+        })),
     ];
     const seen = new Set<string>();
     for (let index = next.length - 1; index >= 0; index--) {
