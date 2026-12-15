@@ -97,15 +97,13 @@ const plugin: Plugin.Object = {
           port: { type: 'string' },
           detached: { type: 'boolean' },
           'no-open': { type: 'boolean' },
-          'reset-token': { type: 'boolean' },
         },
       });
       if (values.help) {
         console.log(`Web options:
   --port <number>  Listen port (default ${defaultPort}; 0 selects an OS-assigned port)
   --detached       Run independently of the terminal
-  --no-open        Do not open a browser
-  --reset-token    Replace the stored browser credential`);
+  --no-open        Do not open a browser`);
         launch.shutdown();
         return;
       }
@@ -120,11 +118,10 @@ const plugin: Plugin.Object = {
         return;
       }
       ctx.on('harness/open', async () => {
-        const token = ctx.harnessWebToken(values['reset-token']);
         const listening = await listen(port);
         openedPorts.set(launch, listening);
         const url = 'http://127.0.0.1:' + listening;
-        const address = url + '/#token=' + token;
+        const address = url + '/#token=' + web.token;
         console.log('mini-harness listening at ' + (background ? url : address));
         if (values.detached || values['no-open']) return;
         let command = 'xdg-open';

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import { mkdtempSync, mkdirSync, existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { promisify } from 'node:util';
@@ -26,7 +26,7 @@ test('--detached starts an independent, accessible server', { timeout: 50000 }, 
   mkdirSync(home, { mode: 0o700 });
   await assert.rejects(command('status'), { code: 1, stdout: 'mini-harness is not running\n' });
   const args = ['--cwd', cwd, '--detached', '--port', '0'];
-  const start = (...extra: string[]) => withStartupDiagnostics(home, () => command(...args, ...extra));
+  const start = () => withStartupDiagnostics(home, () => command(...args));
   const { stdout } = await start();
   const pid = /started independently \(PID (\d+)\)/.exec(stdout)?.[1];
   assert.ok(pid);
@@ -44,14 +44,7 @@ test('--detached starts an independent, accessible server', { timeout: 50000 }, 
   const shell = await fetch(announced);
   assert.equal(shell.status, 200);
   assert.match(await shell.text(), /<div id="viewRoot">/);
-  const credentialPath = join(home, 'instance-credential.json');
-  renameSync(credentialPath, credentialPath + '.held');
-  try {
-    // Status is a query of the authenticated live process, not of the persisted browser token.
-    assert.equal((await command('status')).stdout, reported);
-  } finally {
-    renameSync(credentialPath + '.held', credentialPath);
-  }
+  assert.equal(existsSync(join(home, 'instance-credential.json')), false);
   const response = await fetch(base + '/api/bootstrap', {
     headers: { Authorization: 'Bearer ' + token },
   });
@@ -79,17 +72,20 @@ test('--detached starts an independent, accessible server', { timeout: 50000 }, 
   assert.equal(existsSync(join(home, 'server.json')), false);
   await assert.rejects(command('status'), /Command failed/);
   const restarted = await start();
-  assert.match(restarted.stdout, new RegExp('#token=' + token));
-  await command('stop');
-  const reset = await start('--reset-token');
-  const replacement = /#token=([a-f0-9]{64})/.exec(reset.stdout)?.[1];
+  const replacement = /#token=([a-f0-9]{64})/.exec(restarted.stdout)?.[1];
   assert.ok(replacement);
   assert.notEqual(replacement, token);
-  const resetAddress = /http:\/\/\S+/.exec(reset.stdout)?.[0];
-  assert.ok(resetAddress);
+  const restartedAddress = /http:\/\/\S+/.exec(restarted.stdout)?.[0];
+  assert.ok(restartedAddress);
+  const restartedBase = new URL(restartedAddress).origin;
+  assert.equal(
+    (await fetch(restartedBase + '/api/bootstrap', { headers: { Authorization: 'Bearer ' + replacement } }))
+      .status,
+    200,
+  );
   assert.equal(
     (
-      await fetch(new URL(resetAddress).origin + '/api/bootstrap', {
+      await fetch(restartedBase + '/api/bootstrap', {
         headers: { Authorization: 'Bearer ' + token },
       })
     ).status,
@@ -129,7 +125,6 @@ test('an empty Profile and an unrelated plugin require no Web runtime', { timeou
     ),
   ]);
   assert.doesNotMatch(status, /https?:/);
-  assert.equal(existsSync(join(home, 'instance-credential.json')), false);
   assert.equal(existsSync(join(home, 'sessions')), false);
   assert.match((await command('stop')).stdout, /stopped/);
   await running;
@@ -156,7 +151,6 @@ export function apply(ctx) {
   const appArgs = ['--detached', '--version', '--cwd', 'status', '--', '--help'];
   assert.equal((await command('independent', ...appArgs)).stdout, JSON.stringify(appArgs) + '\n');
   assert.equal(existsSync(join(home, 'server.json')), false);
-  assert.equal(existsSync(join(home, 'instance-credential.json')), false);
   assert.equal(existsSync(join(home, 'sessions')), false);
   writeFileSync(
     join(profile, 'entry.mjs'),

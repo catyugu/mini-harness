@@ -22,11 +22,10 @@ Configuration and conversation data live in `~/.mini-harness`, or the directory 
 | `mini-harness --detached`             | Start Web independently of the current terminal                      |
 | `mini-harness status`                 | Show the running instance's phase, Profile, PID and openable address |
 | `mini-harness stop`                   | Stop the instance                                                    |
-| `mini-harness web --reset-token`      | Start Web with a new browser credential after stopping the instance  |
 
 `status` and `stop` describe the configuration directory, so a Profile name before either changes nothing.
 
-An open tab reconnects after restart on the same port and application home if the credential is unchanged. After rotating it, open the new launch URL. Closing the terminal does not stop a detached instance.
+Every restart generates a new Web credential. To reconnect an open tab, open the new launch URL from `mini-harness status`. Closing the terminal does not stop a detached instance.
 
 To run one prompt without a browser, use `mini-harness headless --prompt 'Summarize this workspace'`. Headless uses configured providers and remembers its model selection separately from Web. See [Headless](../../packages/app/headless/README.md).
 
