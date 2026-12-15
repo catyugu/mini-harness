@@ -92,7 +92,7 @@ jobs:
           DIST_TAG: ${{ needs.build.outputs.tag }}
         run: |
           test -n "$NODE_AUTH_TOKEN" || { echo 'Configure NPM_STAGE_TOKEN in the npm-release environment' >&2; exit 1; }
-          npm stage publish ./release/mini-harness.tgz --access public --tag "$DIST_TAG"
+          npm stage publish ./release/mini-harness.tgz --access public --tag latest
 
   github-release:
     needs: [build, stage]
