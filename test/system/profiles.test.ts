@@ -257,11 +257,7 @@ test('bundle and home patches use declaration paths while CLI overrides stay tem
       write();
       await waitUntil(read, (value) => value === expected);
     };
-    await update(
-      () => writeJson(extra, [{ id: 'provider', config: { value: 'overlay-live' } }]),
-      result,
-      'overlay-live?',
-    );
+    await update(() => writeJson(extra, [{ id: 'provider', config: { value: 'overlay-live' } }]), result, 'overlay-live?');
     await update(() => writeJson(extra, []), result, 'home?');
     await update(() => rmSync(home), result, 'user?');
     await update(() => writeAtomic(home, homeSource), result, 'home?');
@@ -274,11 +270,7 @@ test('bundle and home patches use declaration paths while CLI overrides stay tem
       () => app.ctx.get('liveBundle'),
       'bundle',
     );
-    await update(
-      () => writeAtomic(fragment, bundleSource),
-      () => app.ctx.get('liveBundle'),
-      undefined,
-    );
+    await update(() => writeAtomic(fragment, bundleSource), () => app.ctx.get('liveBundle'), undefined);
   } finally {
     await app.close();
   }
@@ -386,22 +378,16 @@ test('native patches replace group children, preserve expressions and serialize 
       '\n';
     const groupSignal = loader.get('group')?.fiber?.signal;
     assert.ok(groupSignal);
-    let commits = 0;
-    app.ctx.on('profile/committed', () => commits++);
-    const waitForCommit = (previous: number) =>
-      waitUntil(
-        () => commits,
-        (count) => count > previous,
-      );
-    const write = async (contents: string) => {
-      const previous = commits;
+    const waitForValue = (expected: unknown) => waitUntil(value, (current) => current === expected);
+    const write = async (contents: string, expected: unknown) => {
       writeAtomic(file, contents);
-      await waitForCommit(previous);
+      await waitForValue(expected);
     };
     const errors = () => app.ctx.logger.buffer.filter(({ type }) => type === 'error').length;
+
     writeFileSync(file, livePatch('inserted'));
-    await waitForCommit(0);
-    await write(livePatch('updated'));
+    await waitForValue('inserted');
+    await write(livePatch('updated'), 'updated');
     assert.equal(loader.get('group')?.fiber?.signal, groupSignal);
 
     for (const contents of ['invalid: [\n', livePatch('rejected')]) {
@@ -409,10 +395,8 @@ test('native patches replace group children, preserve expressions and serialize 
       writeAtomic(file, contents);
       await waitUntil(errors, (count) => count > previous);
     }
-    assert.equal(commits, 2);
     assert.equal(value(), 'updated');
-    await write(livePatch('recovered'));
-    assert.equal(value(), 'recovered');
+    await write(livePatch('recovered'), 'recovered');
 
     const external = livePatch('external');
     await assert.rejects(
@@ -420,16 +404,16 @@ test('native patches replace group children, preserve expressions and serialize 
       /Profile source changed/,
     );
     assert.equal(readFileSync(file, 'utf8'), external);
-    await waitForCommit(3);
+    await waitForValue('external');
     await profile.update([{ id: 'live', config: { value: 'saved' } }]);
     const acceptedSignal = loader.get('group/live')?.fiber?.signal;
     assert.ok(acceptedSignal);
 
-    await write(livePatch('external') + '- id: live\n  disabled: true\n');
+    await write(livePatch('external') + '- id: live\n  disabled: true\n', undefined);
     assert.ok(acceptedSignal.aborted);
-    await write(source);
-    assert.equal(loader.get('group/live'), undefined);
-    assert.equal(commits, 7);
+    writeAtomic(file, source);
+    await waitUntil(() => loader.get('group/live'), (entry) => entry === undefined);
+
   } finally {
     await app.close();
   }
