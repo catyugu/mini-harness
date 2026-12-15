@@ -53,6 +53,24 @@ test('Web runs with management disabled and persists edits to the sole user laye
     assert.ok((await readBootstrap()).ui.some(({ id }) => id === 'ui-files'));
     assert.equal(loader.get('layout'), undefined);
     assert.ok((await readBootstrap()).ui.some(({ id }) => id === 'layout'));
+
+    const accepted = await readBootstrap();
+    const before = app.ctx.logger.buffer.at(-1)?.sn ?? 0;
+    writeAtomic(file, 'invalid: [\n');
+    await waitUntil(
+      () =>
+        app.ctx.logger.buffer.some(
+          ({ sn, args }) => sn > before && args[0] === 'Could not reload Profile configuration: %s',
+        ),
+      Boolean,
+    );
+    await loader.idle();
+    const rejected = await readBootstrap();
+    assert.deepEqual(rejected.ui, accepted.ui);
+    assert.deepEqual(rejected.settings, accepted.settings);
+    assert.equal(readFileSync(file, 'utf8'), 'invalid: [\n');
+    writeAtomic(file, beforeInvalid);
+
     await profile.update([
       { id: 'layout', disabled: true },
       { id: 'file-preview', disabled: true },
@@ -388,11 +406,14 @@ test('native patches replace group children, preserve expressions and serialize 
     assert.equal(loader.get('group')?.fiber?.signal, groupSignal);
 
     const rejectSave = async (contents: string) => {
-      const before = settled;
+      const before = app.ctx.logger.buffer.at(-1)?.sn ?? 0;
       writeAtomic(file, contents);
       await waitUntil(
-        () => settled,
-        (current) => current > before,
+        () =>
+          app.ctx.logger.buffer.some(
+            ({ sn, args }) => sn > before && args[0] === 'Could not reload Profile configuration: %s',
+          ),
+        Boolean,
       );
       await loader.idle();
       assert.equal(value(), 'updated');
@@ -431,6 +452,7 @@ test('native patches replace group children, preserve expressions and serialize 
 
     writeAtomic(file, livePatch('external') + '- id: live\n  disabled: true\n');
     await waitUntil(value, (current) => current === undefined);
+    await loader.idle();
     assert.ok(acceptedSignal.aborted);
     writeAtomic(file, source);
     await waitUntil(

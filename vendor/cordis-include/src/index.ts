@@ -187,24 +187,19 @@ function readLayers(
   file: string,
   overlays: readonly string[],
   defaults = false,
-  target: ConfigurationTarget = 'profile',
 ) {
   const directory = dirname(file);
   const manifest = readProfileManifest(directory);
   const bundles = manifest.bundles.map((name) =>
     layer(fileURLToPath(resolveModule(name, join(directory, 'package.json')))),
   );
-  let user = defaults ? { file, source: undefined, document: entryDocument('[]') } : layer(file, true);
+  const user = defaults ? { file, source: undefined, document: entryDocument('[]') } : layer(file, true);
   const higher = defaults
     ? []
     : [
         layer(join(dirname(dirname(directory)), PROFILE_PATCH_FILENAME), true),
         ...overlays.map((path) => layer(resolve(path))),
       ];
-  if (target === 'home' && !defaults) {
-    bundles.push(user);
-    user = higher.shift()!;
-  }
   return { bundles, user, higher };
 }
 
@@ -319,6 +314,18 @@ function deleteItem(document: Document, path: NodePath) {
 
 type Layers = ReturnType<typeof readLayers>;
 type Composition = ReturnType<typeof compose>;
+
+function targetLayers(layers: Layers, target: ConfigurationTarget): Layers {
+  if (target === 'profile') return layers;
+  const [home, ...higher] = layers.higher;
+  if (!home) throw new Error('Missing Home layer');
+  return { bundles: [...layers.bundles, layers.user], user: home, higher };
+}
+
+function cloneLayers({ bundles, user, higher }: Layers): Layers {
+  const copy = (layer: Layer) => ({ ...layer, document: layer.document.clone() });
+  return { bundles: bundles.map(copy), user: copy(user), higher: higher.map(copy) };
+}
 
 function originOf(composition: Composition, owner: EntryOwner) {
   const origin = composition.origins[owner.index];
@@ -503,25 +510,27 @@ function profileStore(ctx: Context, config: IncludeConfig) {
   const initial = readLayers(file, patches);
   const inputs = [...initial.bundles, initial.user, ...initial.higher];
   const warn = (...args: [string, ...any[]]) => ctx.logger.warn(...args);
-  let accepted = compose(inputs, warn).settings;
+  let accepted = { layers: initial, settings: compose(inputs, warn).settings };
   let closing = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const watches = new Map<string, { watcher: FSWatcher; names: Set<string> }>();
 
   async function accept(
     composition: EntryComposition,
-    candidate: ProfileConfiguration,
+    candidate: typeof accepted,
     persist?: () => void,
   ) {
-    if (isDeepStrictEqual(accepted, candidate)) {
+    const { settings } = candidate;
+    if (isDeepStrictEqual(accepted.settings, settings)) {
       persist?.();
+      accepted = candidate;
       return;
     }
     const validate = () =>
-      ctx.emit('profile/validate', profileEntries(structuredClone(candidate.plugins), defaultRuntime));
+      ctx.emit('profile/validate', profileEntries(structuredClone(settings.plugins), defaultRuntime));
     validate();
-    await composition.children(ctx, loaderEntries(candidate.plugins, config), () => {
-      checkRequiredEntries(ctx, candidate, config);
+    await composition.children(ctx, loaderEntries(settings.plugins, config), () => {
+      checkRequiredEntries(ctx, settings, config);
       // The candidate can activate a new runtime validator.
       validate();
       persist?.();
@@ -539,9 +548,9 @@ function profileStore(ctx: Context, config: IncludeConfig) {
         .run((composition) =>
           runProfileLifecycle(loader, async () => {
             if (closing) return;
-            const { bundles, user, higher } = readLayers(file, patches);
-            const all = [...bundles, user, ...higher];
-            await accept(composition, compose(all, warn).settings);
+            const layers = readLayers(file, patches);
+            const all = [...layers.bundles, layers.user, ...layers.higher];
+            await accept(composition, { layers, settings: compose(all, warn).settings });
             watchLayers(all);
           }),
         )
@@ -615,7 +624,8 @@ function profileStore(ctx: Context, config: IncludeConfig) {
     const operation = loader.run((composition) =>
       runProfileLifecycle(loader, async () => {
         signal?.throwIfAborted();
-        const layers = readLayers(file, patches, false, target);
+        const sources = readLayers(file, patches);
+        const layers = targetLayers(sources, target);
         const { user, bundles, higher } = layers;
         const lower = [...bundles, user];
         const all = [...lower, ...higher];
@@ -627,14 +637,16 @@ function profileStore(ctx: Context, config: IncludeConfig) {
         if (String(user.document) === before) return;
         const candidate = compose(all, warn).settings;
         if (masked) assertVisible(previous, compose(lower, warn).settings, candidate);
-        await accept(composition, candidate, () => {
+        await accept(composition, { layers: sources, settings: candidate }, () => {
           signal?.throwIfAborted();
           for (const layer of all) {
             if (readSource(layer.file, true) === layer.source) continue;
             scheduleReload();
             throw new DomainError('conflict', 'Profile source changed; reload before saving: ' + layer.file);
           }
-          writeAtomic(user.file, String(user.document));
+          const source = String(user.document);
+          writeAtomic(user.file, source);
+          user.source = source;
         });
         watchLayers(all);
       }),
@@ -665,12 +677,12 @@ function profileStore(ctx: Context, config: IncludeConfig) {
   const profile = Service.track<ProfileConfigurationStore>({
     assertWritable,
     runtime,
-    entries: () => profileEntries(structuredClone(accepted.plugins), defaultRuntime),
+    entries: () => profileEntries(structuredClone(accepted.settings.plugins), defaultRuntime),
     get settings() {
-      return structuredClone(accepted);
+      return structuredClone(accepted.settings);
     },
     configuration(id, target = 'profile') {
-      return configuration(readLayers(file, patches, false, target), id);
+      return configuration(targetLayers(cloneLayers(accepted.layers), target), id);
     },
     async update(input, signal) {
       signal = callerSignal(this, signal);
