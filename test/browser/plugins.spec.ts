@@ -261,7 +261,7 @@ test('unmounting browser plugins releases pages and restores replaced slot contr
   page,
   launch,
 }) => {
-  const { host } = await launch({
+  const { host, paths } = await launch({
     async prepare(paths) {
       const folder = join(paths.plugins, 'replace-new');
       mkdirSync(folder);
@@ -306,22 +306,25 @@ export function apply(ctx) {
         }),
       );
       installClientFixture(paths, 'browser-panel', 'dist/plugin.js', [], 'dist/browser');
-      addWebProfileEntries(paths, [
-        { insert: [{ id: 'replace-new', name: 'replace-new/frontend/browser', runtime: 'browser' }] },
-        {
-          insert: [
-            {
-              id: 'browser-panel',
-              name: 'browser-panel',
-              config: { replaceComposer: true },
-            },
-          ],
-        },
-      ]);
     },
   });
   await openApp(page, host);
-  await expect(page.getByRole('button', { name: 'Replacement conversation' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'New conversation', exact: true })).toBeVisible();
+  addWebProfileEntries(paths, [
+    { insert: [{ id: 'replace-new', name: 'replace-new/frontend/browser', runtime: 'browser' }] },
+    {
+      insert: [
+        {
+          id: 'browser-panel',
+          name: 'browser-panel',
+          config: { replaceComposer: true },
+        },
+      ],
+    },
+  ]);
+  await expect(page.getByRole('button', { name: 'Replacement conversation' })).toBeVisible({
+    timeout: 15000,
+  });
   const replacement = page.getByRole('textbox', { name: 'Replacement message' });
   const native = page.getByRole('textbox', { name: 'Message', exact: true });
   await expect(native).toHaveCount(0);
@@ -344,17 +347,10 @@ export function apply(ctx) {
   await expect(page.getByText('Example panel is ready.')).toBeVisible();
   await page.getByRole('button', { name: 'Preview', exact: true }).click();
   await expect(page.getByRole('dialog', { name: 'Example preview' })).toBeVisible();
-  const settings = await fetch(host.url + '/api/settings', {
-    method: 'PATCH',
-    headers: { Authorization: 'Bearer ' + host.token, 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      patches: [
-        { id: 'replace-new', disabled: true },
-        { id: 'browser-panel', disabled: true },
-      ],
-    }),
-  });
-  expect(settings.status).toBe(200);
+  addWebProfileEntries(paths, [
+    { id: 'replace-new', disabled: true },
+    { id: 'browser-panel', disabled: true },
+  ]);
   await expect(page.getByRole('dialog', { name: 'Example preview' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Example panel', exact: true })).toHaveCount(0);
   await expect(page.getByText('Example panel is ready.')).toHaveCount(0);

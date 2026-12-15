@@ -1,11 +1,16 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, watch, type FSWatcher } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import { isMap, isSeq, isNode, type Document, type YAMLSeq } from 'yaml';
 import { FiberState, Service, type Context, type Plugin } from '@mini-harness/cordis';
-import { EntryUpdateError, isJsExpr, type EntryOptions } from '@mini-harness/cordis-loader';
+import {
+  EntryUpdateError,
+  isJsExpr,
+  type EntryComposition,
+  type EntryOptions,
+} from '@mini-harness/cordis-loader';
 import { waitFor } from '@mini-harness/platform/wait';
 import { DomainError } from '@mini-harness/platform/errors';
 import { writeAtomic } from '@mini-harness/platform/json';
@@ -117,15 +122,13 @@ function checkPatches(input: unknown): PatchOptions[] {
   return input;
 }
 
-function readDocument(file: string, optional: boolean) {
-  let text: string;
+function readSource(file: string, optional: boolean): string | undefined {
   try {
-    text = readFileSync(file, 'utf8');
+    return readFileSync(file, 'utf8');
   } catch (error) {
     if (!optional || (error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
-    text = '[]\n';
+    return undefined;
   }
-  return entryDocument(text);
 }
 
 /** Anonymous IDs belong to the declaration, not to shared YAML alias objects. */
@@ -167,11 +170,17 @@ function identifyEntries(
 
 interface Layer {
   file: string;
+  source: string | undefined;
   document: Document;
 }
 
 function layer(file: string, optional = false): Layer {
-  return { file, document: readDocument(file, optional) };
+  const source = readSource(file, optional);
+  try {
+    return { file, source, document: entryDocument(source ?? '[]\n') };
+  } catch (error) {
+    throw new Error('Invalid Profile YAML ' + file + ': ' + String(error), { cause: error });
+  }
 }
 
 function readLayers(
@@ -185,7 +194,7 @@ function readLayers(
   const bundles = manifest.bundles.map((name) =>
     layer(fileURLToPath(resolveModule(name, join(directory, 'package.json')))),
   );
-  let user = defaults ? { file, document: entryDocument('[]') } : layer(file, true);
+  let user = defaults ? { file, source: undefined, document: entryDocument('[]') } : layer(file, true);
   const higher = defaults
     ? []
     : [
@@ -490,14 +499,109 @@ function assertVisible(
 
 function profileStore(ctx: Context, config: IncludeConfig) {
   const { file, patches, runtime, defaultRuntime } = config;
+  const loader = ctx.harnessLoader;
   const initial = readLayers(file, patches);
-  let accepted = compose([...initial.bundles, initial.user, ...initial.higher], (...args) =>
-    ctx.logger.warn(...args),
-  ).settings;
+  const inputs = [...initial.bundles, initial.user, ...initial.higher];
+  const warn = (...args: [string, ...any[]]) => ctx.logger.warn(...args);
+  let accepted = compose(inputs, warn).settings;
   let closing = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const watches = new Map<string, { watcher: FSWatcher; names: Set<string> }>();
+
+  async function accept(
+    composition: EntryComposition,
+    candidate: ProfileConfiguration,
+    persist?: () => void,
+  ) {
+    if (isDeepStrictEqual(accepted, candidate)) {
+      persist?.();
+      return;
+    }
+    const validate = () =>
+      ctx.emit('profile/validate', profileEntries(structuredClone(candidate.plugins), defaultRuntime));
+    validate();
+    await composition.children(ctx, loaderEntries(candidate.plugins, config), () => {
+      checkRequiredEntries(ctx, candidate, config);
+      // The candidate can activate a new runtime validator.
+      validate();
+      persist?.();
+      accepted = candidate;
+    });
+    void ctx.parallel('profile/committed').catch((error) => ctx.logger.error(error));
+  }
+
+  function scheduleReload() {
+    if (closing) return;
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      timer = undefined;
+      void loader
+        .run((composition) =>
+          runProfileLifecycle(loader, async () => {
+            if (closing) return;
+            const { bundles, user, higher } = readLayers(file, patches);
+            const all = [...bundles, user, ...higher];
+            await accept(composition, compose(all, warn).settings);
+            watchLayers(all);
+          }),
+        )
+        .catch((error) => ctx.logger.error('Could not reload Profile configuration: %s', error));
+    }, 100);
+    timer.unref();
+  }
+
+  const watchName = (name: string) => (process.platform === 'win32' ? name.toLowerCase() : name);
+
+  function watchLayers(layers: readonly Layer[]) {
+    if (closing) return;
+    const directories = new Map<string, Set<string>>();
+    for (const { file } of layers) {
+      const directory = dirname(file);
+      const names = directories.get(directory) ?? new Set<string>();
+      names.add(watchName(basename(file)));
+      directories.set(directory, names);
+    }
+    for (const [directory, { watcher }] of watches) {
+      if (directories.has(directory)) continue;
+      watcher.close();
+      watches.delete(directory);
+    }
+    for (const [directory, names] of directories) {
+      const existing = watches.get(directory);
+      if (existing) {
+        if (!isDeepStrictEqual(existing.names, names)) scheduleReload();
+        existing.names = names;
+        continue;
+      }
+      try {
+        // Watch the directory, not the inode: editors commonly replace a file by rename.
+        const watcher = watch(directory, { persistent: false }, (_, filename) => {
+          if (filename === null || watches.get(directory)?.names.has(watchName(filename))) scheduleReload();
+        });
+        watches.set(directory, { watcher, names });
+        watcher.on('error', (error) => {
+          ctx.logger.error('Profile watcher %s: %s', directory, error);
+          if (watches.get(directory)?.watcher !== watcher) return;
+          watches.delete(directory);
+          watcher.close();
+        });
+        // Cover writes between reading the layer and installing its watcher, including startup.
+        scheduleReload();
+      } catch (error) {
+        ctx.logger.error('Profile watcher %s: %s', directory, error);
+      }
+    }
+  }
+
+  function stopWatching() {
+    closing = true;
+    clearTimeout(timer);
+    for (const { watcher } of watches.values()) watcher.close();
+    watches.clear();
+  }
 
   function assertWritable() {
-    if (inProfileLifecycle(ctx.harnessLoader))
+    if (inProfileLifecycle(loader))
       throw new DomainError('conflict', 'A plugin cannot wait for its own Profile update');
     if (closing) throw new DomainError('unavailable', 'Profile is closing');
   }
@@ -508,7 +612,6 @@ function profileStore(ctx: Context, config: IncludeConfig) {
     target: ConfigurationTarget = 'profile',
   ) {
     assertWritable();
-    const loader = ctx.harnessLoader;
     const operation = loader.run((composition) =>
       runProfileLifecycle(loader, async () => {
         signal?.throwIfAborted();
@@ -516,7 +619,6 @@ function profileStore(ctx: Context, config: IncludeConfig) {
         const { user, bundles, higher } = layers;
         const lower = [...bundles, user];
         const all = [...lower, ...higher];
-        const warn = (...args: [string, ...any[]]) => ctx.logger.warn(...args);
         const current = compose(all, warn);
         const before = String(user.document);
         const masked = current.origins.some(({ layer }) => higher.includes(layer));
@@ -525,18 +627,16 @@ function profileStore(ctx: Context, config: IncludeConfig) {
         if (String(user.document) === before) return;
         const candidate = compose(all, warn).settings;
         if (masked) assertVisible(previous, compose(lower, warn).settings, candidate);
-        const validate = () =>
-          ctx.emit('profile/validate', profileEntries(structuredClone(candidate.plugins), defaultRuntime));
-        validate();
-        await composition.children(ctx, loaderEntries(candidate.plugins, config), () => {
-          checkRequiredEntries(ctx, candidate, config);
-          // The candidate can activate a new runtime validator.
-          validate();
+        await accept(composition, candidate, () => {
           signal?.throwIfAborted();
+          for (const layer of all) {
+            if (readSource(layer.file, true) === layer.source) continue;
+            scheduleReload();
+            throw new DomainError('conflict', 'Profile source changed; reload before saving: ' + layer.file);
+          }
           writeAtomic(user.file, String(user.document));
-          accepted = candidate;
         });
-        void ctx.parallel('profile/committed').catch((error) => ctx.logger.error(error));
+        watchLayers(all);
       }),
     );
     return waitFor(operation, signal).catch((error: unknown) => {
@@ -655,10 +755,12 @@ function profileStore(ctx: Context, config: IncludeConfig) {
       }, signal);
     },
   });
+  ctx.effect(() => stopWatching);
   ctx.on('harness/drain', () => {
-    closing = true;
-    return ctx.harnessLoader.idle();
+    stopWatching();
+    return loader.idle();
   });
+  watchLayers(inputs);
   return profile;
 }
 

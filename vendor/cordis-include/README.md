@@ -8,6 +8,8 @@ The caller selects a runtime and supplies the default for declarations that omit
 
 ## Configuration edits
 
+Include owns file observation for the resolved YAML layers and routes invalidations through the same Loader transaction as editor changes. Its watchers follow the Include activation and stop at drain. See [Live configuration](../../docs/profiles.md#live-configuration) for the observable contract.
+
 `harnessProfile.configuration(id, target)` reads raw current, inherited and target-owned configuration independently, together with an Entry version and editability. The inherited composition removes only that target's configuration fields, retaining declarations, other fields, raw expressions and other layers.
 
 `editConfig` accepts optional `{ version, target, restore }` editor options. Inside the native Loader queue it reloads source layers, checks the same Entry version, rejects higher-layer masking, validates/reconciles the complete candidate and writes the selected YAML document atomically. The Loader rolls back accepted runtime changes if activation or persistence fails. `restore` removes the target's own configuration and reveals the original inherited source. User-facing field contracts live in the native Config schema, outside this layer.

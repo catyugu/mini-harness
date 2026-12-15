@@ -6,7 +6,7 @@ import { runTool } from '@mini-harness/tools/execution';
 import type { NativeMessage } from '@mini-harness/llm';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -15,6 +15,7 @@ import { writeAtomic, writeJson } from '@mini-harness/platform/json';
 import { getPaths, ensurePaths } from '@mini-harness/platform/paths';
 import { initializeProfile, bootProfile } from '@mini-harness/host';
 import { createFixturePaths, createMockProvider } from '../support/mock-provider.ts';
+import { waitUntil } from '../support/api-fixture.ts';
 
 const launch = { interactive: false as const, shutdown() {} };
 
@@ -233,6 +234,29 @@ test('bundle and home patches use declaration paths while CLI overrides stay tem
     assert.equal(nested(), undefined);
     assert.match(readFileSync(file, 'utf8'), /# user declarations/);
     assert.doesNotMatch(readFileSync(file, 'utf8'), /temporary/);
+
+    const home = join(paths.home, 'cordis.patch.yml');
+    const homeSource = readFileSync(home, 'utf8');
+    const bundleSource = readFileSync(fragment, 'utf8');
+    const overlaySource = readFileSync(extra, 'utf8');
+    const result = () => app.ctx.get('profileResult');
+    writeJson(extra, [{ id: 'provider', config: { value: 'overlay-live' } }]);
+    await waitUntil(result, (value) => value === 'overlay-live?');
+    writeJson(extra, []);
+    await waitUntil(result, (value) => value === 'home?');
+    rmSync(home);
+    await waitUntil(result, (value) => value === 'user?');
+    writeAtomic(home, homeSource);
+    await waitUntil(result, (value) => value === 'home?');
+    writeJson(fragment, [
+      ...parse(bundleSource),
+      { insert: [{ id: 'live-bundle', name: dependency, config: { service: 'liveBundle' } }] },
+    ]);
+    await waitUntil(() => app.ctx.get('liveBundle'), (value) => value === 'bundle');
+    writeAtomic(fragment, bundleSource);
+    await waitUntil(() => app.ctx.get('liveBundle'), (value) => value === undefined);
+    writeAtomic(extra, overlaySource);
+    await waitUntil(result, (value) => value === 'temporary?');
   } finally {
     await app.close();
   }
@@ -260,7 +284,10 @@ test('native patches replace group children, preserve expressions and serialize 
   writeAtomic(
     join(directory, 'fixture.mjs'),
     `
+    import { writeFileSync } from 'node:fs';
     export default function(ctx, config) {
+      if (config.value === 'rejected') throw new Error('Rejected fixture configuration');
+      if (config.external !== undefined) writeFileSync(${JSON.stringify(file)}, config.external);
       ctx.provide('patchValue', config.value);
     }
   `,
@@ -328,6 +355,75 @@ test('native patches replace group children, preserve expressions and serialize 
     assert.equal(loader.get('group/child'), undefined);
     assert.equal(value(), undefined);
     assert.ok(profile.settings.plugins.some(({ id }) => id === anonymous));
+
+    const source = readFileSync(file, 'utf8');
+    const livePatch = (value: string) =>
+      source +
+      '\n- id: group\n  insert:\n    - id: live\n      name: ./fixture.mjs\n      config: ' +
+      JSON.stringify({ value }) +
+      '\n';
+    const groupSignal = loader.get('group')?.fiber?.signal;
+    assert.ok(groupSignal);
+    let commits = 0;
+    let settled = 0;
+    app.ctx.on('profile/committed', () => {
+      commits++;
+    });
+    app.ctx.on('loader/settled', () => {
+      settled++;
+    });
+    writeFileSync(file, livePatch('inserted'));
+    await waitUntil(value, (current) => current === 'inserted');
+    await loader.idle();
+    writeAtomic(file, livePatch('updated'));
+    await waitUntil(value, (current) => current === 'updated');
+    await loader.idle();
+    assert.equal(commits, 2);
+    assert.equal(loader.get('group')?.fiber?.signal, groupSignal);
+
+    const rejectSave = async (contents: string) => {
+      const before = settled;
+      writeAtomic(file, contents);
+      await waitUntil(() => settled, (current) => current > before);
+      await loader.idle();
+      assert.equal(value(), 'updated');
+      assert.equal(readFileSync(file, 'utf8'), contents);
+      assert.equal(commits, 2);
+    };
+    await rejectSave('invalid: [\n');
+    await rejectSave(livePatch('rejected'));
+    writeAtomic(file, livePatch('recovered'));
+    await waitUntil(value, (current) => current === 'recovered');
+    await loader.idle();
+
+    // A concurrent author writes while the UI candidate is activating, before its persistence.
+    const external = livePatch('external');
+    await assert.rejects(
+      profile.update([{ id: 'live', config: { value: 'ui', external } }]),
+      /Profile source changed/,
+    );
+    assert.equal(readFileSync(file, 'utf8'), external);
+    await waitUntil(value, (current) => current === 'external');
+    await loader.idle();
+    assert.equal(commits, 4);
+
+    await profile.update([{ id: 'live', config: { value: 'saved' } }]);
+    const acceptedSignal = loader.get('group/live')?.fiber?.signal;
+    assert.ok(acceptedSignal);
+    const before = settled;
+    await waitUntil(() => settled, (current) => current > before);
+    await loader.idle();
+    assert.equal(commits, 5);
+    assert.equal(value(), 'saved');
+    assert.equal(loader.get('group/live')?.fiber?.signal, acceptedSignal);
+
+    writeAtomic(file, livePatch('external') + '- id: live\n  disabled: true\n');
+    await waitUntil(value, (current) => current === undefined);
+    assert.ok(acceptedSignal.aborted);
+    writeAtomic(file, source);
+    await waitUntil(() => loader.get('group/live'), (entry) => entry === undefined);
+    await loader.idle();
+    assert.equal(commits, 7);
   } finally {
     await app.close();
   }
