@@ -40,7 +40,7 @@ A custom Profile manifest can declare:
 
 The `bundles` array contains ordinary module specifiers resolving to YAML patch resources, in composition order. Third-party packages export these resources using standard `package.json` exports, for example `"./patch": "./provider.patch.yml"`. Bundle entries resolve from the declaring bundle's environment, preserving its installed dependencies. Bare module names selected in the Profile, Home or CLI overlay resolve from the selected Profile's npm environment. Explicit relative plugin paths always resolve from their declaring file. There is no lookup in a second environment after resolution fails.
 
-`--from-default-profile` replaces the selected Profile directory, including its dependencies and user patches. Shared credentials and domain state outside the directory survive. The candidate is inspected before replacement; invalid startup arguments do not destroy the existing Profile. The effective dump does not import plugins or apply native schema defaults. Replacement itself is a write operation and requires exclusive Home ownership.
+`--from-default-profile` replaces the selected Profile directory, including its dependencies and user patches. Shared credentials and domain state outside the directory survive. The candidate is inspected before replacement; invalid startup arguments do not destroy the existing Profile. Direct module paths must not refer to the old Profile, even when a symbolic link points outside it. Arbitrary transitive imports and activation behavior cannot be guaranteed by preflight. The effective dump does not import plugins or apply native schema defaults. Replacement itself is a write operation and requires exclusive Home ownership.
 
 ## Requirements and switches
 

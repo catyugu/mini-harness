@@ -12,7 +12,7 @@ import {
   unlinkSync,
 } from 'node:fs';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parse } from 'yaml';
 import { writeJson, writeAtomic } from '@mini-harness/platform/json';
 import { containsPath, profileDirectory } from '@mini-harness/platform/paths';
@@ -148,7 +148,11 @@ export function pluginUrl(
   const parent = profileModuleParent(name, source, file, paths.home, patches);
   const directory = dirname(file);
   const relative = name.startsWith('./') || name.startsWith('../');
-  const target = isAbsolute(name) ? name : name.startsWith('file:') ? fileURLToPath(name) : undefined;
+  const target = relative || name.startsWith('file:')
+    ? fileURLToPath(new URL(name, pathToFileURL(parent)))
+    : isAbsolute(name)
+      ? name
+      : undefined;
   if (
     virtual &&
     ((relative && containsPath(directory, parent)) || (target && containsPath(directory, target)))

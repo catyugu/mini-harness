@@ -6,7 +6,7 @@ import { runTool } from '@mini-harness/tools/execution';
 import type { NativeMessage } from '@mini-harness/llm';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -683,7 +683,7 @@ test('launcher exports effective and default YAML without importing plugins', (t
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const env = { ...process.env, MINI_HARNESS_HOME: join(root, 'home') };
   const cli = (...args: string[]) =>
-    execFileSync(process.execPath, ['dist/bin/mini-harness.js', ...args], { env, encoding: 'utf8' });
+    execFileSync(process.execPath, ['dist/bin/mini-harness.js', ...args], { env, encoding: 'utf8', timeout: 30000 });
   const extra = join(root, 'extra.yml');
   writeJson(extra, [
     { id: 'git-diff', disabled: true },
@@ -727,6 +727,23 @@ test('launcher exports effective and default YAML without importing plugins', (t
   assert.equal(readFileSync(manifest, 'utf8'), before);
   assert.equal(readFileSync(file, 'utf8'), 'not: a valid layer');
   assert.ok(existsSync(old));
+
+  // Node resolves the junction to a surviving directory, but its original path will disappear.
+  const external = join(root, 'external-plugin');
+  writeAtomic(join(external, 'index.mjs'), 'export function apply() {}');
+  const linked = join(old, '..', 'linked-plugin');
+  symlinkSync(external, linked, 'junction');
+  writeJson(extra, [{
+    insert: [{ id: 'linked', name: './home/profiles/rescue/node_modules/linked-plugin/index.mjs' }],
+  }]);
+  assert.throws(
+    () => cli('rescue', '--from-default-profile', 'web', '--patch', extra, '--port', '0', '--no-open'),
+    /Module belongs to the replaced Profile: .*linked-plugin/,
+  );
+  assert.equal(readFileSync(manifest, 'utf8'), before);
+  assert.equal(readFileSync(file, 'utf8'), 'not: a valid layer');
+  assert.ok(existsSync(join(linked, 'index.mjs')));
+
   const ownOverlay = join(env.MINI_HARNESS_HOME, 'profiles', 'rescue', 'overlay.yml');
   writeJson(ownOverlay, []);
   assert.throws(
