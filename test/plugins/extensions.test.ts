@@ -161,9 +161,9 @@ export const apply = (ctx) => {
     expectPresent(
       ctx.harnessConversation
         .snapshot(session.id)
-        .inputs.find((entry) => entry.id === 'blocked' && entry.state === 'failed'),
+        .inputs.filter((entry) => entry.state === 'failed').find((entry) => entry.id === 'blocked'),
       'rejected queue item',
-    ).reason ?? '',
+    ).reason,
     /fixture input denied/,
   );
   const messages = conversationHistory(app.runtime.ctx, session.id)

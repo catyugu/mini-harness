@@ -36,18 +36,15 @@ export interface SessionActivity {
 }
 
 export type SessionSummary = Static<typeof SessionSummarySchema>;
-export type SessionSnapshot = Omit<Static<typeof SessionSnapshotSchema>, 'timeline' | 'records'> & {
-  timeline: RunHistoryEntry[];
-  records: readonly Readonly<LiveRecord>[];
-};
+export type SessionSnapshot = Omit<Static<typeof SessionSnapshotSchema>, keyof RunHistory | keyof SessionActivity> &
+  RunHistory & SessionActivity;
 
 type WireEvent = Static<typeof SessionEventSchema>;
 /** Session versions order durable commits and transient changes in one sequence. */
 export type SessionEvent =
   | Exclude<WireEvent, { type: 'branch' | 'snapshot' }>
   | (Omit<Extract<WireEvent, { type: 'branch' }>, 'entries'> & { entries: HistoryEntry[] })
-  | (Omit<Extract<WireEvent, { type: 'snapshot' }>, 'timeline' | 'records'> &
-      Pick<SessionSnapshot, 'timeline' | 'records'>);
+  | (SessionSnapshot & { type: 'snapshot' });
 type Unsequenced<E> = E extends { sequence: number } ? Omit<E, 'sequence' | 'epoch'> : never;
 export type StreamEvent = Unsequenced<SessionEvent>;
 export type AssistantStreamEvent = Extract<StreamEvent, { type: 'assistant-start' | 'delta' }>;
@@ -120,7 +117,7 @@ export function applyActivity({ partial, records }: SessionActivity, event: Stre
 }
 
 /** Apply history entries in commit order; a new presentation replaces the same owned record. */
-export function mergeTimeline<T extends RunHistoryEntry>(timeline: Map<string, T>, entries: readonly T[]) {
+export function mergeTimeline(timeline: Map<string, RunHistoryEntry>, entries: readonly RunHistoryEntry[]) {
   for (const entry of entries) {
     const key =
       entry.type === 'record' ? JSON.stringify([entry.instanceId, entry.id]) : entry.type + ':' + entry.id;

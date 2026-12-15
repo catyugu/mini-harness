@@ -280,8 +280,7 @@ class Conversation implements ConversationPort {
       try {
         const message = transcriptMessage(entry);
         const commit = this.timeline.entry(this.registry.log(id), entry);
-        const inputs =
-          inboxChanged || (isUserRecord(message) && message.messageId) ? { inputs: this.inputs(id) } : {};
+        const inputs = isUserRecord(message) && message.messageId ? { inputs: this.inputs(id) } : {};
         this.replay(id).publish({ type: 'branch', leafId, ...commit, ...inputs, ...this.status(id) });
       } catch (error) {
         this.ctx.logger.error('Could not process conversation commit ' + entry.id, error);

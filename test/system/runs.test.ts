@@ -502,7 +502,17 @@ test('a Session subscription spans runs and Profile refreshes, then resets after
     undefined,
     (event) => {
       events.push(event);
+      const before = mirror.inputs;
       mirror = applySessionEvent(mirror, event);
+      if (event.type === 'branch') {
+        for (const entry of event.entries) {
+          if (entry.type !== 'message' || entry.role !== 'user' || !entry.messageId) continue;
+          assert.ok(before.some(({ id }) => id === entry.messageId));
+          assert.ok(event.inputs, 'delivery must publish the Inbox change in the branch event');
+          assert.ok(!mirror.inputs.some(({ id }) => id === entry.messageId));
+          assert.ok(mirror.timeline.includes(entry));
+        }
+      }
       if (event.type === 'snapshot') for (const other of others) execution.snapshot(other.id);
     },
     () => {

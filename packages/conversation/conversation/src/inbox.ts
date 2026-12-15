@@ -123,17 +123,11 @@ class InboxProjection {
       text: item.original.userText,
       attachments: [...item.original.attachments],
     });
-    return [
-      ...Array.from(this.pending.values(), (item): InboxEntry => ({ ...view(item), state: 'pending' })),
-      ...Array.from(
-        this.failures.values(),
-        ({ item, reason }): InboxEntry => ({
-          ...view(item),
-          state: 'failed',
-          reason,
-        }),
-      ),
-    ];
+    const entries: InboxEntry[] = [];
+    for (const item of this.pending.values()) entries.push({ ...view(item), state: 'pending' });
+    for (const { item, reason } of this.failures.values())
+      entries.push({ ...view(item), state: 'failed', reason });
+    return entries;
   }
 }
 

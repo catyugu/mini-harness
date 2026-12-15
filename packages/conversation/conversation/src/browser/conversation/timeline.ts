@@ -186,16 +186,9 @@ export function createTimeline(
     finish(tail);
     turn = active;
     segment = committedSegment;
-    const next: HistoryRow[] = [
-      ...prefix,
-      ...tail,
-      ...(data?.inputs ?? [])
-        .filter((entry) => entry.mode === 'steer')
-        .map((entry) => ({
-          ...entry,
-          type: 'input' as const,
-        })),
-    ];
+    const next = [...prefix, ...tail];
+    for (const entry of data?.inputs ?? [])
+      if (entry.mode === 'steer') next.push({ ...entry, type: 'input' });
     const seen = new Set<string>();
     for (let index = next.length - 1; index >= 0; index--) {
       const row = next[index]!;
