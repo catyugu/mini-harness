@@ -76,9 +76,15 @@ test('settings and plugin configuration have distinct entries and persist change
   };
   await openCatalog();
   await expect(context).toBeVisible();
+  const artwork = context.locator('img');
+  await expect
+    .poll(() => artwork.evaluate((image: HTMLImageElement) => image.naturalWidth))
+    .toBeGreaterThan(0);
+  const contextIcon = await artwork.getAttribute('src');
   await expect(catalog.locator('button[data-plugin-row="run-execution"]')).toHaveCount(0);
   await page.screenshot({ path: 'test-results/plugin-catalog-after.png' });
   await context.click();
+  await expect(catalog.locator('header img')).toHaveAttribute('src', contextIcon!);
   const autoCompact = catalog.getByRole('switch', { name: 'Auto compaction' });
   const threshold = catalog.getByRole('spinbutton', { name: 'Trigger threshold (%)' });
   const summary = catalog.getByRole('combobox', { name: 'Summary model', exact: true });

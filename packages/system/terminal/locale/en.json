@@ -2,23 +2,19 @@
   "meta": {
     "@catyugu/mini-harness/terminal/host": {
       "title": "Terminal",
-      "description": "Run commands and persistent interactive terminals with the host user’s permissions.",
-      "icon": "terminal"
+      "description": "Run commands and persistent interactive terminals with the host user’s permissions."
     },
     "@catyugu/mini-harness/terminal/web-host": {
       "title": "Terminal API",
-      "description": "Expose available shell interpreters.",
-      "icon": "terminal"
+      "description": "Expose available shell interpreters."
     },
     "ui-terminal": {
       "title": "Terminal UI",
-      "description": "Inspect and interact with persistent terminals in the browser.",
-      "icon": "terminal"
+      "description": "Inspect and interact with persistent terminals in the browser."
     },
     "@catyugu/mini-harness/terminal/approval-policy": {
       "title": "Terminal approval policy",
-      "description": "Classify dangerous commands and interactive terminal openings for approval.",
-      "icon": "terminal"
+      "description": "Classify dangerous commands and interactive terminal openings for approval."
     }
   }
 }

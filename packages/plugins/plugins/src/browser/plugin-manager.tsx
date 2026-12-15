@@ -19,6 +19,19 @@ function outcomeText(value: Outcome, t: TranslateNS<'plugins'>, formatError: (er
   return t(value.kind, { error });
 }
 
+function PluginArtwork({ src }: { src: string | undefined }) {
+  const [failed, setFailed] = useState<string>();
+  return (
+    <span className={css['plugin-symbol']!}>
+      {src && src !== failed ? (
+        <img src={src} alt="" onError={() => setFailed(src)} />
+      ) : (
+        <Icon name="plugin" />
+      )}
+    </span>
+  );
+}
+
 function PluginDiagnostic({
   plugin,
   browserError,
@@ -280,9 +293,7 @@ export const setup = async (ctx: Context) => {
                   {t('allPlugins')}
                 </Button>
                 <header className={css['catalog-detail-header']!}>
-                  <div className={css['plugin-symbol']!}>
-                    <Icon name={entry.icon ?? 'plugin'} />
-                  </div>
+                  <PluginArtwork src={entry.icon} />
                   <h1>{text(entry.title)}</h1>
                   <p>{text(entry.description)}</p>
                 </header>
@@ -323,9 +334,7 @@ export const setup = async (ctx: Context) => {
                             setDetail(plugin.id);
                           }}
                         >
-                          <span className={css['plugin-symbol']!}>
-                            <Icon name={plugin.icon ?? 'plugin'} />
-                          </span>
+                          <PluginArtwork src={plugin.icon} />
                           <span className={css['plugin-copy']!}>
                             <strong>{title}</strong>
                             {description && <small>{description}</small>}

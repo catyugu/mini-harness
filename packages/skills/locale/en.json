@@ -2,18 +2,15 @@
   "meta": {
     "@catyugu/mini-harness/skills/host": {
       "title": "Skills",
-      "description": "Discover Agent Skills from home and the workspace.",
-      "icon": "skills"
+      "description": "Discover Agent Skills from home and the workspace."
     },
     "@catyugu/mini-harness/skills/web": {
       "title": "Skills API",
-      "description": "Expose skills available in a workspace.",
-      "icon": "skills"
+      "description": "Expose skills available in a workspace."
     },
     "ui-skills": {
       "title": "Skills UI",
-      "description": "Expose available skills and skill controls to the browser.",
-      "icon": "skills"
+      "description": "Expose available skills and skill controls to the browser."
     }
   }
 }

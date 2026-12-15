@@ -122,9 +122,10 @@
   color: var(--focus);
   background: var(--surface);
 }
-.plugin-symbol svg {
+.plugin-symbol :is(svg, img) {
   width: 20px;
   height: 20px;
+  object-fit: contain;
 }
 .catalog-back {
   padding: 4px 2px;

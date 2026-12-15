@@ -8,7 +8,8 @@
     ".": "./src/index.ts",
     "./locale/zh.json": "./locale/zh.json",
     "./host": "./src/server/delegation.ts",
-    "./frontend/browser": "./src/frontend.ts"
+    "./frontend/browser": "./src/frontend.ts",
+    "./icon": "./icon.svg"
   },
   "dependencies": {
     "@mini-harness/conversation": "workspace:*",

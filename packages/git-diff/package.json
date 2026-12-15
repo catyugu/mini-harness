@@ -11,7 +11,8 @@
     "./locale/en.json": "./locale/en.json",
     "./locale/zh.json": "./locale/zh.json",
     "./host": "./src/server/host.ts",
-    "./frontend/browser": "./src/browser/diff-view.tsx"
+    "./frontend/browser": "./src/browser/diff-view.tsx",
+    "./icon": "./icon.svg"
   },
   "dependencies": {
     "@mini-harness/file-access": "workspace:*",

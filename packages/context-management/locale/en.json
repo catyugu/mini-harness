@@ -2,10 +2,7 @@
   "meta": {
     "@catyugu/mini-harness/context-management/host": {
       "title": "Context Management",
-      "description": "Prepare model context, compact history and track conversation usage",
-      "icon": {
-        "path": "M12 3 2.5 8 12 13l9.5-5L12 3zM2.5 12 12 17l9.5-5M2.5 16 12 21l9.5-5"
-      }
+      "description": "Prepare model context, compact history and track conversation usage"
     },
     "@catyugu/mini-harness/context-management/web": {
       "title": "Context management API",

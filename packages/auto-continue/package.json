@@ -11,7 +11,8 @@
     "./locale/en.json": "./locale/en.json",
     "./locale/zh.json": "./locale/zh.json",
     "./host": "./src/host.ts",
-    "./frontend/browser": "./src/browser.tsx"
+    "./frontend/browser": "./src/browser.tsx",
+    "./icon": "./icon.svg"
   },
   "dependencies": {
     "@mini-harness/conversation": "workspace:*",

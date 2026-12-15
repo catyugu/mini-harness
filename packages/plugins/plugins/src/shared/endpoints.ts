@@ -18,9 +18,7 @@ export const PluginMetadataSchema = Type.Object({
   state: Type.Enum(['disabled', 'inactive', 'declared', 'ready', 'failed']),
   title: text,
   description: text,
-  icon: Type.Optional(
-    Type.Union([Type.String(), Type.Object({ path: Type.String(), viewBox: Type.Optional(Type.String()) })]),
-  ),
+  icon: Type.Optional(Type.String()),
 });
 export const pluginRemote = defineRemoteService('remote.plugins', {
   list: endpoint({

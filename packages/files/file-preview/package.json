@@ -10,7 +10,8 @@
     },
     "./locale/en.json": "./locale/en.json",
     "./locale/zh.json": "./locale/zh.json",
-    "./host": "./src/server/routes.ts"
+    "./host": "./src/server/routes.ts",
+    "./icon": "./icon.svg"
   },
   "dependencies": {
     "@mini-harness/file-access": "workspace:*",

@@ -2,8 +2,7 @@
   "meta": {
     "@catyugu/mini-harness/file-preview/host": {
       "title": "文件预览",
-      "description": "预览和下载工作区文件与附件。",
-      "icon": "file-image"
+      "description": "预览和下载工作区文件与附件。"
     }
   }
 }
