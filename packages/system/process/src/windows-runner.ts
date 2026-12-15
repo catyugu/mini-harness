@@ -44,7 +44,9 @@ function executable(file: string, cwd: string, env: ReturnType<typeof environmen
   }
   for (const root of roots) {
     const candidate = resolve(cwd, root.replace(/^"|"$/g, ''), file);
-    for (const path of extname(candidate) ? [candidate] : [candidate + '.exe', candidate + '.com', candidate]) {
+    for (const path of extname(candidate)
+      ? [candidate]
+      : [candidate + '.exe', candidate + '.com', candidate]) {
       if (statSync(path, { throwIfNoEntry: false })?.isFile()) return path;
     }
   }
@@ -69,13 +71,33 @@ function createJob(command: ProcessCommand) {
   const wait = bind('WaitForSingleObject', 'uint32', ['void *', 'uint32']);
   const exitCode = bind('GetExitCodeProcess', 'int', ['void *', 'void *']);
   const inherit = bind('SetHandleInformation', 'int', ['void *', 'uint32', 'uint32']);
-  const initialize = bind('InitializeProcThreadAttributeList', 'int', ['void *', 'uint32', 'uint32', 'void *']);
+  const initialize = bind('InitializeProcThreadAttributeList', 'int', [
+    'void *',
+    'uint32',
+    'uint32',
+    'void *',
+  ]);
   const update = bind('UpdateProcThreadAttribute', 'int', [
-    'void *', 'uint32', 'uint64', 'void *', 'uint64', 'void *', 'void *',
+    'void *',
+    'uint32',
+    'uint64',
+    'void *',
+    'uint64',
+    'void *',
+    'void *',
   ]);
   const deleteList = bind('DeleteProcThreadAttributeList', 'void', ['void *']);
   const create = bind('CreateProcessW', 'int', [
-    'str16', 'str16', 'void *', 'void *', 'int', 'uint32', 'void *', 'str16', 'void *', 'void *',
+    'str16',
+    'str16',
+    'void *',
+    'void *',
+    'int',
+    'uint32',
+    'void *',
+    'str16',
+    'void *',
+    'void *',
   ]);
   const getHandle = k.load(null).func('uv_get_osfhandle', k.pointer('void'), ['int']);
   const failure = (name: string) => new Error(name + ' failed (Win32 ' + lastError() + ')');
@@ -127,11 +149,16 @@ function createJob(command: ProcessCommand) {
     const argv = command.windowsVerbatimArguments ? args : args.map(quoteArg);
     const line = [quoteArg(command.file), ...argv].join(' ');
     const block = Buffer.from(
-      [...env].sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)
-        .map(([, [key, value]]) => key + '=' + value).join('\0') + '\0\0',
+      [...env]
+        .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+        .map(([, [key, value]]) => key + '=' + value)
+        .join('\0') + '\0\0',
       'utf16le',
     );
-    check(create(application, line, null, null, 1, 0x80404, block, command.cwd, startup, info), 'CreateProcessW');
+    check(
+      create(application, line, null, null, 1, 0x80404, block, command.cwd, startup, info),
+      'CreateProcessW',
+    );
     target = info.readBigUInt64LE(0);
     thread = info.readBigUInt64LE(8);
     if (!target || !thread) throw new Error('CreateProcessW returned invalid handles');
@@ -184,7 +211,8 @@ function validCommand(value: unknown): value is ProcessCommand {
   if (typeof value !== 'object' || value === null || !('file' in value) || !('cwd' in value)) return false;
   if (!string(value.file) || !value.file || !string(value.cwd)) return false;
   if ('args' in value && (!Array.isArray(value.args) || !value.args.every(string))) return false;
-  if ('windowsVerbatimArguments' in value && typeof value.windowsVerbatimArguments !== 'boolean') return false;
+  if ('windowsVerbatimArguments' in value && typeof value.windowsVerbatimArguments !== 'boolean')
+    return false;
   if ('env' in value) {
     if (typeof value.env !== 'object' || value.env === null || Array.isArray(value.env)) return false;
     if (!Object.entries(value.env).every(([key, val]) => string(key) && string(val))) return false;
@@ -237,7 +265,10 @@ function fail(error: unknown) {
   if (closed || finishing) return;
   finishing = true;
   clearInterval(timer);
-  send({ type: 'failure', message: error instanceof Error ? error.message : 'Windows process runner failed' }, 1);
+  send(
+    { type: 'failure', message: error instanceof Error ? error.message : 'Windows process runner failed' },
+    1,
+  );
 }
 
 function confirmEmpty() {
@@ -267,7 +298,8 @@ function poll() {
 
 function onMessage(value: unknown) {
   if (closed || finishing) return;
-  if (typeof value !== 'object' || value === null || !('type' in value)) return fail(new Error('Invalid runner request'));
+  if (typeof value !== 'object' || value === null || !('type' in value))
+    return fail(new Error('Invalid runner request'));
   if (value.type === 'terminate') {
     if (terminated) return;
     terminated = true;
