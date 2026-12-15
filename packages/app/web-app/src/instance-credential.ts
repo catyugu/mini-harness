@@ -1,40 +1,24 @@
 import { randomBytes } from 'node:crypto';
-import { join } from 'node:path';
 import type { Context, Plugin } from '@mini-harness/cordis';
-import { readLocalSecret, writeLocalSecret } from '@mini-harness/platform/local-secret';
+
+// Keep the credential for the launch lifetime, including plugin reactivation.
+const tokens = new WeakMap<Context['harnessLaunch'], string>();
 
 const authentication: Plugin.Object = {
-  inject: ['harnessState', 'harnessLaunch'],
+  inject: ['harnessLaunch'],
   provide: ['harnessWebToken'],
   apply(ctx: Context) {
     const launch = ctx.harnessLaunch;
-    const file = join(ctx.harnessState.paths.home, 'instance-credential.json');
-    let token: string | undefined;
-    ctx.provide('harnessWebToken', (reset = false) => {
-      if (!launch.interactive) return (token ??= newToken());
-      if (!reset) {
-        if (token) return token;
-        const stored = readLocalSecret(file);
-        if (stored !== undefined) {
-          if (!/^[a-f0-9]{64}$/.test(stored)) throw new Error('Invalid instance credential');
-          return (token = stored);
-        }
-      }
-      const next = newToken();
-      writeLocalSecret(file, next);
-      return (token = next);
-    });
+    const token = tokens.get(launch) ?? randomBytes(32).toString('hex');
+    tokens.set(launch, token);
+    ctx.provide('harnessWebToken', () => token);
   },
 };
-
-function newToken() {
-  return randomBytes(32).toString('hex');
-}
 
 export default authentication;
 
 declare module '@mini-harness/cordis' {
   interface Context {
-    harnessWebToken(reset?: boolean): string;
+    harnessWebToken(): string;
   }
 }

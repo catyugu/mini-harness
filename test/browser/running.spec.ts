@@ -416,7 +416,7 @@ test('the composer can queue, stop and interrupt responses without mixing their 
   }
 });
 
-test('an open tab recovers credentials and reconnects to the same instance after restart', async ({
+test('an open tab recovers with a new credential after restart', async ({
   page,
   launch,
 }) => {
@@ -451,7 +451,11 @@ test('an open tab recovers credentials and reconnects to the same instance after
   );
   const restarted = await startIsolatedHost(paths, Number(new URL(host.url).port));
   try {
-    expect(restarted.token).toBe(host.token);
+    expect(restarted.token).not.toBe(host.token);
+    await expect(page.locator('#startupStatus')).toContainText('Session authorization expired', {
+      timeout: 10000,
+    });
+    await page.evaluate((token) => (location.hash = 'token=' + token), restarted.token);
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
     await composer.fill('After restart');
     await send.click();
