@@ -1,12 +1,9 @@
 import { Context } from '@mini-harness/cordis';
 import { EntryTree, pluginModule } from '@mini-harness/cordis-loader';
-import { profileModuleParent, resolveModule } from '@mini-harness/platform/modules';
 import { resolve } from 'node:path';
 import type { Paths } from '@mini-harness/platform';
 import type { LaunchOptions } from './index.ts';
-import { profileFile } from './profile.ts';
-
-const hostRuntime = 'host';
+import { profileFile, pluginUrl, hostPlacement } from './profile.ts';
 
 export async function bootProfile(name: string, paths: Paths, launch: LaunchOptions) {
   const ctx = new Context();
@@ -14,8 +11,7 @@ export async function bootProfile(name: string, paths: Paths, launch: LaunchOpti
   const { patches: overlays = [], ...runtime } = launch;
   const patches = Object.freeze(overlays.map((path) => resolve(path)));
   const loader = new EntryTree(ctx, async ({ name, source }) => {
-    const parent = profileModuleParent(name, source, file, paths.home, patches);
-    const url = resolveModule(name, parent);
+    const url = pluginUrl({ name, ...(source === undefined ? {} : { source }) }, file, paths, patches);
     const namespace = await import(url);
     return {
       url,
@@ -39,17 +35,7 @@ export async function bootProfile(name: string, paths: Paths, launch: LaunchOpti
     })());
   try {
     ctx.provide('harnessState', { paths });
-    const invocation = Object.freeze(
-      runtime.interactive
-        ? {
-            ...runtime,
-            args: Object.freeze([...runtime.args]),
-            argv: Object.freeze([...runtime.argv]),
-            profile: name,
-            patches,
-          }
-        : { ...runtime, profile: name, patches },
-    );
+    const invocation = Object.freeze({ ...runtime, profile: name, patches });
     ctx.provide('harnessLaunch', invocation);
     ctx.provide('harnessLoader', loader);
     const errors = await loader.update([
@@ -59,8 +45,7 @@ export async function bootProfile(name: string, paths: Paths, launch: LaunchOpti
         config: {
           file,
           patches,
-          runtime: hostRuntime,
-          defaultRuntime: hostRuntime,
+          ...hostPlacement,
         },
       },
     ]);

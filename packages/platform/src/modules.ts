@@ -27,6 +27,14 @@ export function resolveModule(name: string, source?: string, conditions?: readon
   }
 }
 
+/** The Profile runtime link always denotes this installation, including during read-only inspection. */
+export function resolveProfileModule(name: string, parent: string) {
+  return resolveModule(
+    name,
+    name === '@catyugu/mini-harness' || name.startsWith('@catyugu/mini-harness/') ? undefined : parent,
+  );
+}
+
 /** User layers select Profile packages; installed bundles own their own dependencies. */
 export function profileModuleParent(
   name: string,

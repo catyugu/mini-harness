@@ -14,7 +14,7 @@ import {
 import { waitFor } from '@mini-harness/platform/wait';
 import { DomainError } from '@mini-harness/platform/errors';
 import { writeAtomic } from '@mini-harness/platform/json';
-import { resolveModule } from '@mini-harness/platform/modules';
+import { resolveModule, resolveProfileModule } from '@mini-harness/platform/modules';
 import {
   entryRuntime,
   profileEntries,
@@ -169,19 +169,20 @@ function readSources(
   defaults = false,
   previous?: ProfileSources,
   manifest?: ProfileManifest,
+  virtual = false,
 ): ProfileSources {
   const directory = dirname(file);
   const bundles =
     previous?.bundles.map(({ file }) => file) ??
     (manifest ?? readProfileManifest(directory)).bundles.map((name) =>
-      fileURLToPath(resolveModule(name, join(directory, 'package.json'))),
+      fileURLToPath(resolveProfileModule(name, join(virtual ? dirname(directory) : directory, 'package.json'))),
     );
   const profile = previous?.profile.file ?? file;
   const home = previous?.home.file ?? join(dirname(dirname(directory)), PROFILE_PATCH_FILENAME);
   const overlayFiles = previous?.overlays.map(({ file }) => file) ?? overlays.map((path) => resolve(path));
   return {
     bundles: bundles.map((file) => readSource(file)),
-    profile: defaults ? { file: profile, text: undefined } : readSource(profile, true),
+    profile: defaults || virtual ? { file: profile, text: undefined } : readSource(profile, true),
     home: defaults ? { file: home, text: undefined } : readSource(home, true),
     overlays: defaults ? [] : overlayFiles.map((file) => readSource(file)),
   };
@@ -318,7 +319,7 @@ function loaderEntry(entry: ProfileEntry, placement: Placement, prefix: string):
 
 type Placement = Pick<IncludeConfig, 'runtime' | 'defaultRuntime'>;
 
-function loaderEntries(entries: readonly ProfileEntry[], placement: Placement, prefix = ''): EntryOptions[] {
+export function loaderEntries(entries: readonly ProfileEntry[], placement: Placement, prefix = ''): EntryOptions[] {
   return entries
     .filter((entry) => entryRuntime(entry, placement.defaultRuntime) === placement.runtime)
     .map((entry) => loaderEntry(entry, placement, prefix));
@@ -375,8 +376,13 @@ function exportEntry(entry: ProfileEntry): Record<string, unknown> {
   };
 }
 
-export function readProfile(file: string, patches: readonly string[] = [], defaults = false) {
-  const sources = readSources(file, patches, defaults);
+export function readProfile(
+  file: string,
+  patches: readonly string[] = [],
+  defaults = false,
+  candidate?: { manifest: ProfileManifest; virtual: boolean },
+) {
+  const sources = readSources(file, patches, defaults, undefined, candidate?.manifest, candidate?.virtual);
   return compose(allLayers(parseLayers(sources))).settings;
 }
 
