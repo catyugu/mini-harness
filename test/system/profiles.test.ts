@@ -44,6 +44,11 @@ test('Web runs with management disabled and persists edits to the sole user laye
     assert.equal(loader.get('plugins')?.fiber, undefined);
     assert.ok(app.ctx.get('harnessWeb'));
     const beforeInvalid = readFileSync(file, 'utf8');
+    await assert.rejects(
+      profile.update([{ id: 'core:transport', disabled: true }]),
+      /Required service harnessWeb is unavailable/,
+    );
+    assert.equal(readFileSync(file, 'utf8'), beforeInvalid);
     await assert.rejects(profile.update([{ id: 'agent', disabled: true }]), /Required service harnessAgent/);
     assert.equal(readFileSync(file, 'utf8'), beforeInvalid);
     await assert.rejects(
@@ -53,14 +58,6 @@ test('Web runs with management disabled and persists edits to the sole user laye
     assert.equal(readFileSync(file, 'utf8'), beforeInvalid);
     const web = app.ctx.harnessWeb;
     const base = 'http://127.0.0.1:' + (await web.listen(0));
-    const rejectedTransport = await fetch(base + '/api/settings', {
-      method: 'PATCH',
-      headers: { Authorization: 'Bearer ' + web.token, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ patches: [{ id: 'core:transport', disabled: true }] }),
-    });
-    assert.equal(rejectedTransport.status, 400);
-    assert.match(await rejectedTransport.text(), /Required service harnessWeb is unavailable/);
-    assert.equal(readFileSync(file, 'utf8'), beforeInvalid);
     const readBootstrap = async (): Promise<
       import('@mini-harness/transport/client-bootstrap').BrowserBootstrap
     > => (await fetch(base + '/api/bootstrap', { headers: { Authorization: 'Bearer ' + web.token } })).json();
