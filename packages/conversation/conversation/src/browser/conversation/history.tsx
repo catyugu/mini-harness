@@ -1,5 +1,5 @@
 import css from '../style.module.css';
-import { Fragment, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Context } from '@mini-harness/cordis';
 import type { ViewMessage } from '../../shared/message.ts';
 import { type LiveRecord, type RunTermination, type InboxEntry } from '../../shared/stream.ts';
@@ -25,7 +25,7 @@ import { FileAttachment } from './attachment-view.tsx';
 import { references } from './file-references.ts';
 import { notificationLabel } from './notification.ts';
 import { terminalResult } from '../session-data/receipts.ts';
-import { createTimeline, type TurnPart } from './timeline.ts';
+import { createTimeline, type ExecutionPart, type TurnPart } from './timeline.ts';
 
 interface Visit {
   workspaceId: string | undefined;
@@ -105,6 +105,77 @@ function RecordView({
         fallback,
       })}
     </div>
+  );
+}
+
+function ExecutionBody({ active, children }: { active: boolean; children: ReactNode }) {
+  const viewport = useRef<HTMLDivElement>(null);
+  const content = useRef<HTMLDivElement>(null);
+  const following = useRef(active);
+  const followedOffset = useRef<number>(undefined);
+
+  useLayoutEffect(() => {
+    const view = viewport.current!;
+    const follow = () => {
+      if (!following.current || !view.clientHeight) return;
+      view.scrollTop = view.scrollHeight;
+      followedOffset.current = view.scrollTop;
+    };
+    follow();
+    const resize = new ResizeObserver(follow);
+    resize.observe(view);
+    resize.observe(content.current!);
+    return () => resize.disconnect();
+  }, []);
+
+  return (
+    <div
+      ref={viewport}
+      className={css['execution-scroll']!}
+      onScroll={({ currentTarget: node }) => {
+        if (following.current && node.scrollTop === followedOffset.current) return;
+        if (node.clientHeight)
+          following.current = node.scrollHeight - node.clientHeight - node.scrollTop <= 24;
+      }}
+    >
+      <div ref={content} data-execution-parts className={css['execution-parts']!}>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function ExecutionDetails({
+  group,
+  title,
+  renderSlot,
+  visit,
+  labels,
+}: {
+  group: ExecutionPart;
+  title: string;
+  renderSlot: RenderSlot<'conversation.record' | 'conversation.message-footer'>;
+  visit: Visit;
+  labels: MarkdownLabels;
+}) {
+  const [choice, setChoice] = useState<boolean>();
+  const open = choice ?? group.active;
+  return (
+    <DisclosureRow data-execution title={title} open={open} onToggle={() => setChoice(!open)}>
+      {open && (
+        <ExecutionBody active={group.active}>
+          {group.records.map((record) => (
+            <RecordView
+              key={JSON.stringify([record.instanceId, record.id])}
+              renderSlot={renderSlot}
+              record={record}
+              visit={visit}
+              labels={labels}
+            />
+          ))}
+        </ExecutionBody>
+      )}
+    </DisclosureRow>
   );
 }
 
@@ -501,12 +572,13 @@ export function registerHistory(ctx: Context) {
 
         function renderRows(visit: Visit) {
           const part = (entry: TurnPart) => {
-            if (entry.type === 'record')
+            if (entry.type === 'execution')
               return (
-                <RecordView
-                  key={'record:' + entry.id}
+                <ExecutionDetails
+                  key={'execution:' + entry.id}
+                  group={entry}
+                  title={t('executionDetails')}
                   renderSlot={renderSlot}
-                  record={entry}
                   visit={visit}
                   labels={labels}
                 />
@@ -552,28 +624,14 @@ export function registerHistory(ctx: Context) {
               case 'message':
                 return <Fragment key={key}>{userMessage(row, visit)}</Fragment>;
               case 'turn': {
-                const { execution, reply, footer } = row;
+                const { parts, footer } = row;
                 return (
                   <div
                     key={key}
                     data-message-row="assistant"
                     className={`${css['message-row']!} ${css['assistant-turn']!}`}
                   >
-                    {execution.length > 0 && (
-                      <DisclosureRow
-                        data-execution
-                        title={t('executionDetails')}
-                        open={disclosures[key] ?? true}
-                        onToggle={() =>
-                          setDisclosures({ ...disclosures, [key]: !(disclosures[key] ?? true) })
-                        }
-                      >
-                        <div data-execution-parts className={css['execution-parts']!}>
-                          {execution.map(part)}
-                        </div>
-                      </DisclosureRow>
-                    )}
-                    {reply.map(part)}
+                    {parts.map(part)}
                     {footer && <Footer renderSlot={renderSlot} t={t} visit={visit} target={footer} />}
                   </div>
                 );

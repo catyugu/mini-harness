@@ -10,7 +10,13 @@ export function hasContent(entry: RunHistoryEntry) {
   return entry.content.some((part) => part.type === 'text' && Boolean(part.text));
 }
 
-export type TurnPart = { type: 'text'; id: string; text: string } | { type: 'partial' } | LiveRecord;
+export interface ExecutionPart {
+  type: 'execution';
+  id: string;
+  records: LiveRecord[];
+  active: boolean;
+}
+export type TurnPart = { type: 'text'; id: string; text: string } | { type: 'partial' } | ExecutionPart;
 type AssistantFooter = Extract<MessageFooterTarget, { type: 'assistant-turn' }>;
 
 const responseIdentity = (runId: string, boundary: string | null = null) => JSON.stringify([runId, boundary]);
@@ -50,8 +56,7 @@ interface Turn {
   type: 'turn';
   id: string;
   responseId: string;
-  execution: TurnPart[];
-  reply: TurnPart[];
+  parts: TurnPart[];
   footer?: AssistantFooter;
 }
 export type HistoryRow =
@@ -60,17 +65,21 @@ export type HistoryRow =
   | Turn;
 
 function clone(turn: Turn | undefined): Turn | undefined {
-  return (
-    turn && {
-      ...turn,
-      execution: [...turn.execution],
-      reply: [...turn.reply],
-    }
-  );
+  if (!turn) return;
+  const parts = [...turn.parts];
+  const last = parts.at(-1);
+  if (last?.type === 'execution') parts[parts.length - 1] = { ...last, records: [...last.records] };
+  return { ...turn, parts };
 }
+
 function appendRecord(turn: Turn, record: LiveRecord) {
-  turn.execution.push(...turn.reply, record);
-  turn.reply = [];
+  const last = turn.parts.at(-1);
+  if (last?.type === 'execution') last.records.push(record);
+  else {
+    // The preceding boundary, not the first record, survives out-of-order tool settlement.
+    const id = last?.type === 'text' ? last.id : turn.id;
+    turn.parts.push({ type: 'execution', id, records: [record], active: false });
+  }
 }
 
 /** Immutable completed groups survive streaming updates; only the open tail is assembled again. */
@@ -83,7 +92,7 @@ export function createTimeline(
   let rows: readonly HistoryRow[] = [];
   let prefix: HistoryRow[] = [];
   let turn: Turn | undefined;
-  let segment = 0;
+  let boundary: string | null = null;
   let logical = projectResponses([]);
   const decorated = new WeakMap<Turn, { footer: AssistantFooter; row: Turn }>();
   let processed = 0;
@@ -112,21 +121,20 @@ export function createTimeline(
     if (placementChanged || count < processed || (processed && entries[processed - 1] !== last)) {
       prefix = [];
       turn = undefined;
-      segment = 0;
+      boundary = null;
       processed = 0;
     } else turn = clone(turn);
     function finish(target: HistoryRow[]) {
-      if (turn && (turn.execution.length || turn.reply.length)) target.push(turn);
+      if (turn?.parts.length) target.push(turn);
       turn = undefined;
     }
     function response(target: HistoryRow[], identity: string): Turn {
       if (turn?.responseId !== identity) finish(target);
       return (turn ??= {
         type: 'turn',
-        id: JSON.stringify([identity, segment++]),
+        id: JSON.stringify([identity, boundary]),
         responseId: identity,
-        execution: [],
-        reply: [],
+        parts: [],
       });
     }
     function grouped(record: LiveRecord) {
@@ -139,14 +147,13 @@ export function createTimeline(
       const entry = entries[processed]!;
       const identity = logical.byEntry.get(entry.id);
       if (entry.type === 'continuation') {
-        if (turn && turn.responseId === identity) {
-          turn.execution.push(...turn.reply);
-          turn.reply = [];
-        }
+        finish(prefix);
+        boundary = entry.id;
       } else if (entry.type === 'record' && identity && grouped(entry)) {
         appendRecord(response(prefix, identity), entry);
       } else if (entry.type !== 'message' || entry.role === 'user') {
         finish(prefix);
+        boundary = entry.id;
         if (hasContent(entry)) prefix.push(entry);
       } else {
         const current = response(prefix, identity!);
@@ -154,23 +161,19 @@ export function createTimeline(
           ({ index, text }) => ({ type: 'text', id: entry.id + ':' + index, text }),
         );
         const first = parts[0];
-        const previous = current.reply.at(-1);
+        const previous = current.parts.at(-1);
         if (first && first.id === entry.id + ':0' && previous?.type === 'text') {
-          current.reply[current.reply.length - 1] = {
+          current.parts[current.parts.length - 1] = {
             ...previous,
             text: previous.text + '\n\n' + first.text,
           };
-          current.reply.push(...parts.slice(1));
-        } else current.reply.push(...parts);
-        if (entry.content.some((part) => part.type === 'toolCall')) {
-          current.execution.push(...current.reply);
-          current.reply = [];
-        }
+          current.parts.push(...parts.slice(1));
+        } else current.parts.push(...parts);
       }
     }
     last = entries[count - 1];
     const active = turn;
-    const committedSegment = segment;
+    const committedBoundary = boundary;
     turn = clone(active);
     const tail: HistoryRow[] = [];
     const running = data?.run && isRunning(data.run) ? data.run : undefined;
@@ -179,13 +182,17 @@ export function createTimeline(
       if (openResponse && grouped(record)) appendRecord(response(tail, openResponse), record);
       else {
         finish(tail);
+        boundary = record.id;
         tail.push(record);
       }
     }
-    if (data?.partial && openResponse) response(tail, openResponse).reply.push({ type: 'partial' });
+    if (data?.partial && openResponse) response(tail, openResponse).parts.push({ type: 'partial' });
+    const lastPart = turn?.parts.at(-1);
+    if (openResponse && turn?.responseId === openResponse && lastPart?.type === 'execution')
+      lastPart.active = true;
     finish(tail);
     turn = active;
-    segment = committedSegment;
+    boundary = committedBoundary;
     const next = [...prefix, ...tail];
     for (const entry of data?.inputs ?? [])
       if (entry.mode === 'steer') next.push({ ...entry, type: 'input' });
