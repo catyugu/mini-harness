@@ -588,8 +588,10 @@ test('steered and queued inputs apply the selected model and thinking level at d
   ]);
   assert.deepEqual(projectTimeline(log).selection?.model, { ...model, id: 'new-model' });
   assert.equal(
-    log.entries().map(transcriptMessage).find((entry) => entry?.presentation?.userText === 'Actual instruction')
-      ?.selection?.thinkingLevel,
+    log
+      .entries()
+      .map(transcriptMessage)
+      .find((entry) => entry?.presentation?.userText === 'Actual instruction')?.selection?.thinkingLevel,
     'off',
   );
   assert.equal(

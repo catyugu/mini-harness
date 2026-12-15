@@ -1,4 +1,9 @@
-import { deliveredMessage, messageRecord, transcriptMessage, transcriptSelection } from '../src/transcript.ts';
+import {
+  deliveredMessage,
+  messageRecord,
+  transcriptMessage,
+  transcriptSelection,
+} from '../src/transcript.ts';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { scopeParentOf } from '@mini-harness/scopes';
@@ -37,7 +42,10 @@ test('transcript rejects invalid presentation and shares each immutable committe
       /Invalid transcript input presentation/,
     );
   }
-  for (const model of [{ provider: '', id: 'one' }, { provider: 'fixture', id: '' }]) {
+  for (const model of [
+    { provider: '', id: 'one' },
+    { provider: 'fixture', id: '' },
+  ]) {
     assert.throws(
       () =>
         messageRecord({
