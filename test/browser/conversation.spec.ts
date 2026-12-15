@@ -111,7 +111,7 @@ test('workspace references and uploaded files preserve draft identity and previe
   expect(JSON.stringify(mock.requests[0])).toContain('Review carefully.');
 
   await draft.fill('Keep this draft');
-  await page.getByRole('button', { name: 'New conversation', exact: true }).click();
+  await page.getByLabel('New conversation', { exact: true }).click();
   await expect(draft.locator('.cm-placeholder')).toBeVisible();
   await page
     .getByRole('navigation', { name: 'Conversation tree' })
@@ -147,7 +147,7 @@ test('workspace references and uploaded files preserve draft identity and previe
   await expect(panel.getByRole('tab', { name: 'task.txt' })).toHaveAttribute('aria-selected', 'true');
   await expect(panel.getByText('ATTACHED TASK', { exact: true })).toBeVisible();
   await panel.getByRole('button', { name: 'Close workspace panel' }).click();
-  await page.getByRole('button', { name: 'New conversation', exact: true }).click();
+  await page.getByLabel('New conversation', { exact: true }).click();
   await page.setViewportSize({ width: 390, height: 700 });
   await page.locator('#composer input[type=file]').setInputFiles({
     name: 'upload.webm',
@@ -237,7 +237,7 @@ test('the model picker filters providers and restores an accepted choice after r
   await expect(page.locator('[data-message-role=assistant]')).toHaveText('Mock response', firstAnswerTimeout);
   expect(mock.requests.at(-1)?.model).toBe('second-model');
 
-  await page.getByRole('button', { name: 'New conversation', exact: true }).click();
+  await page.getByLabel('New conversation', { exact: true }).click();
   await expect(modelButton(page)).toHaveAccessibleName('Model: Second Model');
   await chooseModel(page, 'local-mock second-model');
   const updated = page.waitForResponse(
