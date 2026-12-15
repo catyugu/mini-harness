@@ -12,6 +12,8 @@ export function apply(ctx: Context) {
         stdout: Readable.from([Buffer.from('[' + cwd + '] ' + [file, ...args].join(' '))]),
         stderr: Readable.from([]),
         finished: Promise.resolve({ code: 0, signal: null }),
+        outputComplete: Promise.resolve(true),
+        waitForExit: (observer) => Promise.resolve(!observer?.aborted),
       };
     },
   };

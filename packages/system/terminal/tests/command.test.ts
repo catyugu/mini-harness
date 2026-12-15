@@ -31,20 +31,45 @@ async function processExecution(t: TestContext) {
   return app.ctx.harnessProcess;
 }
 
-test('shell reports cancellation and timeouts', { timeout: 15000 }, async (t) => {
+test('shell reports cancellation and timeouts', { timeout: 30000 }, async (t) => {
   const execution = await processExecution(t);
   const runShellCommand = createShellRunner(64000, 'utf-8');
-  const long = 'setTimeout(() => {}, 10000)';
+  const long =
+    'require("node:child_process").spawn(process.execPath,["-e","setInterval(()=>{},1000)"],{stdio:"inherit"}).unref(); ' +
+    'setTimeout(() => {}, 20000)';
+  const ready = 'console.log("ready:0123456789"); process.stderr.write("diagnostic"); ';
   const controller = new AbortController();
-  const cancelled = await runShellCommand(
+  const cancelled = await createShellRunner(8, 'utf-8')(
     execution,
-    node('console.log("ready"); ' + long),
+    node(ready + long),
     60000,
     controller.signal,
     () => controller.abort(),
   );
   assert.equal(cancelled.reason, 'cancelled');
-  assert.equal((await runShellCommand(execution, node(long), 100)).reason, 'timeout');
+  assert.equal(cancelled.failure, undefined);
+  assert.equal(cancelled.stdout, 'ready:01');
+  assert.ok(cancelled.stdoutOverflow);
+  t.after(() => rm(dirname(cancelled.stdoutOverflow!), { recursive: true, force: true }));
+  assert.match(await readFile(cancelled.stdoutOverflow, 'utf8'), /23456789/);
+  const timed = await runShellCommand(execution, node(ready + long), 1000);
+  assert.equal(timed.reason, 'timeout');
+  assert.equal(timed.failure, undefined);
+  const exited = await runShellCommand(
+    execution,
+    node(long.replace('setTimeout(() => {}, 20000)', '')),
+    10000,
+  );
+  assert.equal(exited.code, 0);
+  assert.equal(exited.reason, undefined);
+  assert.equal(exited.failure, undefined);
+  const missing = await runShellCommand(
+    execution,
+    { ...node(''), file: 'mini-harness-no-such-executable' },
+    10000,
+  );
+  assert.ok(missing.failure);
+  assert.equal(missing.reason, undefined);
 });
 
 test('shell independently decodes UTF-8 and legacy streams, spilling complete characters', async (t) => {

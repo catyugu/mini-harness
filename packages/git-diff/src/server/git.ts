@@ -48,9 +48,16 @@ export class GitInspection {
         /* Drain without retaining stderr. */
       }
     };
-    const pending = [child.finished, collect(), discard()] as const;
+    const pending = [
+      child.finished,
+      collect(),
+      discard(),
+      child.waitForExit(),
+      child.outputComplete,
+    ] as const;
     try {
-      const [{ code }] = await Promise.all(pending);
+      const [{ code }, , , , outputComplete] = await Promise.all(pending);
+      truncated ||= !outputComplete;
       signal.throwIfAborted();
       if (!truncated && code !== 0) throw new Error('Git command failed: ' + args[0]);
       return { content: Buffer.concat(chunks).toString('utf8'), truncated };

@@ -7,8 +7,11 @@ export default {
   provide: ['harnessProcess'],
   apply(ctx) {
     const owner = ctx.fiber.signal;
-    function own(...pending: Promise<unknown>[]) {
-      const drained = Promise.allSettled(pending).then(() => {});
+    function own(pending: Promise<unknown>) {
+      const drained = pending.then(
+        () => {},
+        () => {},
+      );
       // Register before returning the handle so unload also drains immediate starts.
       const release = ctx.effect(() => () => drained);
       void drained.then(release);
@@ -16,8 +19,10 @@ export default {
     const lifetime = (signal?: AbortSignal) => (signal ? AbortSignal.any([owner, signal]) : owner);
     const port: ProcessPort = {
       start(command, signal) {
-        const child = startProcess(command, lifetime(signal));
-        own(child.finished);
+        const { child, released } = startProcess(command, lifetime(signal), (message) =>
+          ctx.logger.warn('%s', message),
+        );
+        own(released);
         return child;
       },
       startTerminal(command, signal) {
