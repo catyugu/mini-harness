@@ -183,11 +183,7 @@ function layer(file: string, optional = false): Layer {
   }
 }
 
-function readLayers(
-  file: string,
-  overlays: readonly string[],
-  defaults = false,
-) {
+function readLayers(file: string, overlays: readonly string[], defaults = false) {
   const directory = dirname(file);
   const manifest = readProfileManifest(directory);
   const bundles = manifest.bundles.map((name) =>
@@ -515,11 +511,7 @@ function profileStore(ctx: Context, config: IncludeConfig) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const watches = new Map<string, { watcher: FSWatcher; names: Set<string> }>();
 
-  async function accept(
-    composition: EntryComposition,
-    candidate: typeof accepted,
-    persist?: () => void,
-  ) {
+  async function accept(composition: EntryComposition, candidate: typeof accepted, persist?: () => void) {
     const { settings } = candidate;
     if (isDeepStrictEqual(accepted.settings, settings)) {
       persist?.();
