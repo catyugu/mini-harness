@@ -93,6 +93,7 @@ export function createTimeline(
   let prefix: HistoryRow[] = [];
   let turn: Turn | undefined;
   let boundary: string | null = null;
+  let branch = 0;
   let logical = projectResponses([]);
   const decorated = new WeakMap<Turn, { footer: AssistantFooter; row: Turn }>();
   let processed = 0;
@@ -119,6 +120,11 @@ export function createTimeline(
     if (data?.timeline !== previous?.timeline) logical = projectResponses(entries);
     const count = entries.length;
     if (placementChanged || count < processed || (processed && entries[processed - 1] !== last)) {
+      if (previous?.timeline !== data?.timeline) {
+        const messages = new Set(entries.filter((entry) => entry.type === 'message').map(({ id }) => id));
+        if (previous?.timeline.some((entry) => entry.type === 'message' && !messages.has(entry.id)))
+          branch++;
+      }
       prefix = [];
       turn = undefined;
       boundary = null;
@@ -132,7 +138,7 @@ export function createTimeline(
       if (turn?.responseId !== identity) finish(target);
       return (turn ??= {
         type: 'turn',
-        id: JSON.stringify([identity, boundary]),
+        id: JSON.stringify([identity, boundary, branch]),
         responseId: identity,
         parts: [],
       });

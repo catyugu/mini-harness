@@ -166,6 +166,38 @@ test('timeline streaming, placement and branch updates retain committed group id
     { type: 'text', text: 'Second paragraph.' },
   ]);
   const delivered = [user('first'), preamble, record, final];
+  const parts = () => timeline.getSnapshot().flatMap((row) => (row.type === 'turn' ? row.parts : []));
+  const groups = () => parts().filter((part) => part.type === 'execution');
+  const progress = { ...record, id: 'second-tool', kind: 'progress' };
+  const firstMessage = user('first');
+  source.set(state({ ...snapshot([firstMessage]), records: [record] }));
+  const initialGroup = groups()[0]!;
+  assert.equal(initialGroup.active, true);
+  source.set(state({ ...snapshot([firstMessage, record]), partial: 'Checking files.' }));
+  assert.deepEqual(parts().map((part) => part.type), ['execution', 'partial']);
+  assert.equal(groups()[0]?.id, initialGroup.id);
+  assert.equal(groups()[0]?.active, false);
+  source.set(state({ ...snapshot([firstMessage, record, preamble]), records: [progress] }));
+  const secondGroup = groups()[1]!;
+  assert.deepEqual(groups().map((group) => group.active), [false, true]);
+  const later = { ...progress, id: 'third-tool' };
+  const textless = assistant('tool-step', [{ type: 'toolCall', id: 'next-call', name: 'read', arguments: {} }]);
+  source.set(state({ ...snapshot([firstMessage, record, preamble, later, textless]), records: [progress] }));
+  assert.equal(groups()[1]?.id, secondGroup.id, 'parallel settlement and textless steps retain group identity');
+  assert.deepEqual(groups()[1]?.records.map(({ id }) => id), ['third-tool', 'second-tool']);
+  const fresh = createTimeline(source, renderers, owner.signal);
+  assert.deepEqual(
+    fresh.getSnapshot().flatMap((row) => row.type === 'turn' ? row.parts.filter((part) => part.type === 'execution').map((part) => part.active) : []),
+    [false, true],
+  );
+  source.set(state(snapshot([firstMessage, record, preamble, later, textless, progress, final])));
+  assert.deepEqual(parts().map((part) => part.type), ['execution', 'text', 'execution', 'text', 'text']);
+  assert.equal(groups()[1]?.id, secondGroup.id);
+  assert.deepEqual(groups().map((group) => group.active), [false, false]);
+  const previousBranch = groups()[0]?.id;
+  source.set(state(snapshot([firstMessage, record, assistant('edited', [{ type: 'text', text: 'Edited' }])])));
+  assert.notEqual(groups()[0]?.id, previousBranch, 'a branch replacement resets shared ancestor disclosures');
+
   const footers = () =>
     timeline
       .getSnapshot()
