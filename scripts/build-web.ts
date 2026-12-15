@@ -32,8 +32,8 @@ function copyLicenses(modules: Iterable<string>) {
 }
 
 export async function buildWeb(workspace: ReturnType<typeof workspacePackages>, packageName: string) {
-  const shell = 'apps/web';
-  const root = 'apps/web/libraries';
+  const shell = 'packages/app/web-app/src/browser';
+  const root = 'web-app/libraries';
   const runtime = {
     react: './react.ts',
     'react/jsx-runtime': './jsx-runtime.ts',
@@ -55,7 +55,7 @@ export async function buildWeb(workspace: ReturnType<typeof workspacePackages>, 
       else specifiers.set(owner + (key === '.' ? '' : key.slice(1)), address);
     }
   }
-  for (const [name, file] of Object.entries(runtime)) inputs[name] = resolve(shell, 'src/react', file);
+  for (const [name, file] of Object.entries(runtime)) inputs[name] = resolve(shell, 'react', file);
 
   const licenses: Plugin = {
     name: 'bundled-licenses',
@@ -111,12 +111,15 @@ export async function buildWeb(workspace: ReturnType<typeof workspacePackages>, 
   const imports = new Map([...specifiers.values(), ...Object.keys(runtime)].map(resource));
   const frontendExports = new Map(features.map(resource));
 
-  const publicRoot = 'apps/web/shell';
+  const publicRoot = 'web-app/shell';
   await build({
     root: resolve(shell),
-    configFile: resolve(shell, 'vite.config.ts'),
+    configFile: false,
+    base: './',
     resolve: { dedupe: ['react', 'react-dom'] },
     build: {
+      target: 'es2022',
+      modulePreload: false,
       outDir: resolve('dist', publicRoot),
       emptyOutDir: true,
       rollupOptions: {

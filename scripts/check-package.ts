@@ -103,7 +103,7 @@ async function checkPackage() {
       'profiles/headless.patch.yml',
       'profiles/defaults/web.yml',
       'profiles/defaults/headless.yml',
-      'apps/web/libraries/manifest.json',
+      'web-app/libraries/manifest.json',
       'browser-licenses/react.LICENSE',
       'browser-licenses/react-dom.LICENSE',
       'browser-licenses/scheduler.LICENSE',
@@ -147,7 +147,7 @@ async function checkPackage() {
       ),
       'Published package must exclude private manifests and test artifacts',
     );
-    const publicFiles = normalFiles.filter(({ path }) => /^apps\/web\/(?:shell|libraries)\//.test(path));
+    const publicFiles = normalFiles.filter(({ path }) => /^web-app\/(?:shell|libraries)\//.test(path));
     assert.ok(publicFiles.length);
     assert.ok(publicFiles.every(({ path }) => !/\.(?:ts|tsx|map)$/.test(path)));
     const bytes = async (entries: { path: string }[]) =>
@@ -172,8 +172,8 @@ async function checkPackage() {
       packages: 'runtime-capabilities',
       vendor: 'runtime-framework',
       types: 'declarations',
-      'apps/web/shell': 'web-page',
-      'apps/web/libraries': 'web-resources',
+      'web-app/shell': 'web-page',
+      'web-app/libraries': 'web-resources',
     };
     function relocate(path: string) {
       for (const [from, to] of Object.entries(roots)) {
@@ -624,9 +624,8 @@ async function checkPackage() {
       (await npm(['pack', '--json', '--pack-destination', work], { cwd: plugin })).stdout,
     );
     await cli(
-      'plugin',
-      '--profile',
       'web',
+      'plugin',
       'add',
       join(work, pluginPack.filename),
       ...additional.map(({ filename }) => join(work, filename)),
@@ -681,7 +680,7 @@ async function checkPackage() {
       ]),
     );
     const port = await availablePort();
-    const launch = await cli('--cwd', paths.cwd, '--detached', '--port', String(port));
+    const launch = await cli('web', '--cwd', paths.cwd, '--detached', '--port', String(port));
     assert.match(launch.stdout, /started independently/);
     started = true;
     const origin = 'http://127.0.0.1:' + port;
@@ -895,9 +894,8 @@ async function checkPackage() {
     assert.match((await cli('stop')).stdout, /stopped/);
     started = false;
     await cli(
-      'plugin',
-      '--profile',
       'web',
+      'plugin',
       'remove',
       pluginPack.name,
       ...additional.map(({ name }) => name),

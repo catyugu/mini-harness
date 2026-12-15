@@ -1,6 +1,6 @@
 import { copyFileSync, cpSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, posix } from 'node:path';
-import { buildWeb } from '../apps/web/build.ts';
+import { buildWeb } from './build-web.ts';
 import {
   entryTarget,
   installedAddress,
@@ -110,6 +110,8 @@ const manifest = {
     'docs/',
     '!**/tests/**',
     '!packages/**/package.json',
+    '!packages/app/web-app/src/browser/**',
+    '!types/packages/app/web-app/src/browser/**',
     '!vendor/**/package.json',
     '!**/*.test.js',
     '!**/*.spec.js',

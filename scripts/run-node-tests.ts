@@ -10,7 +10,7 @@ function discover(directory: string): string[] {
     return entry.isFile() && entry.name.endsWith('.test.js') ? [path] : [];
   });
 }
-const tests = [...discover('dist/test'), ...discover('dist/packages'), ...discover('dist/apps')].sort();
+const tests = [...discover('dist/test'), ...discover('dist/packages')].sort();
 if (!tests.length) throw new Error('No Node tests found');
 // Every suite owns an isolated application home and port, so the runner process is the only
 // shared resource. Four files is the reviewed ceiling: higher values looked faster locally but

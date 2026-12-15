@@ -139,21 +139,6 @@ importers:
         specifier: 7.3.8
         version: 7.3.8(@types/node@22.20.5)(yaml@2.8.2)
 
-  apps/web:
-    dependencies:
-      '@mini-harness/cordis':
-        specifier: workspace:*
-        version: link:../../vendor/cordis
-      '@mini-harness/cordis-loader':
-        specifier: workspace:*
-        version: link:../../vendor/cordis-loader
-      '@mini-harness/transport':
-        specifier: workspace:*
-        version: link:../../packages/transport
-      '@mini-harness/ui-runtime':
-        specifier: workspace:*
-        version: link:../../packages/client/ui-runtime
-
   packages/agent/agent:
     dependencies:
       '@mini-harness/cordis':
@@ -252,6 +237,9 @@ importers:
       '@mini-harness/cordis-include':
         specifier: workspace:*
         version: link:../../../vendor/cordis-include
+      '@mini-harness/cordis-loader':
+        specifier: workspace:*
+        version: link:../../../vendor/cordis-loader
       '@mini-harness/platform':
         specifier: workspace:*
         version: link:../../platform
@@ -261,6 +249,9 @@ importers:
       '@mini-harness/transport':
         specifier: workspace:*
         version: link:../../transport
+      '@mini-harness/ui-runtime':
+        specifier: workspace:*
+        version: link:../../client/ui-runtime
 
   packages/auto-continue:
     dependencies:
