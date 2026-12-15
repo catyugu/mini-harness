@@ -11,7 +11,7 @@ mini-harness web --detached
 
 Use the same install command to update to the latest alpha. To uninstall, stop the instance and run `npm uninstall -g @catyugu/mini-harness`. Your application home is not removed by npm.
 
-Open the URL printed by the detached command. If that terminal is gone, `mini-harness status` prints the same address, credential included. Foreground startup (`mini-harness`) opens the browser automatically; `--no-open` keeps it closed. The server listens on `127.0.0.1`, and the browser keeps the access token in tab storage. For a source checkout, follow the [development guide](../development.md).
+Open the URL printed by the detached command. If that terminal is gone, `mini-harness status` prints the same address, credential included. Foreground startup (`mini-harness web`) opens the browser automatically; `--no-open` keeps it closed. The server listens on `127.0.0.1`, and the browser keeps the access token in tab storage. For a source checkout, follow the [development guide](../development.md).
 
 Configuration and conversation data live in `~/.mini-harness`, or the directory selected by `MINI_HARNESS_HOME`. One process owns that directory at a time. Select the Web [Profile](../profiles.md) explicitly to start the browser interface.
 
