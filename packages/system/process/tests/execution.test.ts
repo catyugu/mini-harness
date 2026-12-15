@@ -180,7 +180,8 @@ test(
     if (process.platform === 'win32') {
       const controller = new AbortController();
       const { child, released } = startProcess(
-        node('console.log("pid " + process.ppid); ' + blocked), controller.signal,
+        node('console.log("pid " + process.ppid); ' + blocked),
+        controller.signal,
       );
       child.stdin.end();
       const output = watchPids(child.stdout, 2);
@@ -211,7 +212,11 @@ test(
 
     for (const operation of ['signal', 'observe'] as const) {
       const controller = new AbortController();
-      const { child: held, released: heldReleased } = startProcess(node(blocked), controller.signal, () => {});
+      const { child: held, released: heldReleased } = startProcess(
+        node(blocked),
+        controller.signal,
+        () => {},
+      );
       held.stdin.end();
       const output = watchPids(held.stdout, 1);
       const kill = process.kill.bind(process);
@@ -226,8 +231,11 @@ test(
       const pid = [...output.pids][0]!;
       const denied = Object.assign(new Error('Cannot ' + operation + ' process group'), { code: 'EPERM' });
       const mock = t.mock.method(process, 'kill', (target: number, signal?: NodeJS.Signals | number) => {
-        if (target === -pid &&
-          (operation === 'signal' ? signal === 'SIGTERM' || signal === 'SIGKILL' : signal === 0)) throw denied;
+        if (
+          target === -pid &&
+          (operation === 'signal' ? signal === 'SIGTERM' || signal === 'SIGKILL' : signal === 0)
+        )
+          throw denied;
         return kill(target, signal);
       });
       try {
@@ -237,7 +245,9 @@ test(
         await output.collected;
         if (operation === 'signal') {
           let released = false;
-          void heldReleased.then(() => { released = true; });
+          void heldReleased.then(() => {
+            released = true;
+          });
           await Promise.resolve();
           assert.equal(released, false, 'Caller failure does not release native ownership');
           assert.equal(alive(pid), true);
