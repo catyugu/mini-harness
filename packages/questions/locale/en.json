@@ -2,7 +2,10 @@
   "meta": {
     "@catyugu/mini-harness/questions/host": {
       "title": "Questions",
-      "description": "Let the agent ask multiple-choice questions and receive answers after it continues."
+      "description": "Let the agent ask multiple-choice questions and receive answers after it continues.",
+      "icon": {
+        "path": "M20 11.5a8 8 0 0 1-8 8 9 9 0 0 1-3.5-.7L4 20l1.2-4.5a8 8 0 1 1 14.8-4zM9.5 9a2.5 2.5 0 1 1 4 2c-1 .7-1.5 1-1.5 2M12 16h.01"
+      }
     }
   }
 }
