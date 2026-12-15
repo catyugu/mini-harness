@@ -135,8 +135,13 @@ async function runAgent(
   const advance = () =>
     options.advance({
       prepare,
-      selectEvents: (requested) => {
+      selectEvents: (events) => {
         signal.throwIfAborted();
+        const requested: ModelOptions = {};
+        for (const event of events) {
+          if (event.model !== undefined) requested.model = event.model;
+          if (event.thinkingLevel !== undefined) requested.thinkingLevel = event.thinkingLevel;
+        }
         const selected = selectInput(ctx, requested, transcriptSelection(log));
         if (typeof selected === 'string') throw new DomainError('invalid_input', selected);
         const { binding, ...settings } = selected;
@@ -278,7 +283,7 @@ const plugin: Plugin.Object = {
   apply(ctx) {
     ctx.provide('harnessRunExecution', {
       validateInput(scope, input, previous) {
-        const selected = selectInput(scope, input, previous, input.images.length);
+        const selected = selectInput(scope, input, previous, 'images' in input ? input.images.length : 0);
         return typeof selected === 'string' ? selected : undefined;
       },
       execute: (scope, id, input) => executeSession(ctx.harnessSessions, scope, id, input),

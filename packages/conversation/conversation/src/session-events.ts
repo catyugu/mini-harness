@@ -143,17 +143,12 @@ export function pendingEvents(log: SessionLogReader) {
 export function deliverEvents(
   log: SessionLogPort,
   runId: string,
-  select: (options: ModelOptions) => ResolvedModelOptions,
+  select: (events: readonly SessionEvent[]) => ResolvedModelOptions,
 ) {
   const eventIds = pendingEvents(log);
   if (!eventIds.length) return false;
-  const options: ModelOptions = {};
-  for (const id of eventIds) {
-    const event = sessionEvent(log.entry(id))!;
-    if (event.model !== undefined) options.model = event.model;
-    if (event.thinkingLevel !== undefined) options.thinkingLevel = event.thinkingLevel;
-  }
-  const data: EventDelivery = { eventIds, runId, selection: select(options) };
+  const events = eventIds.map((id) => sessionEvent(log.entry(id))!);
+  const data: EventDelivery = { eventIds, runId, selection: select(events) };
   log.append({ type: 'plugin-record', namespace: deliveryNamespace, data });
   return true;
 }

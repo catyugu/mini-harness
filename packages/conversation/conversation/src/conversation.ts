@@ -406,7 +406,7 @@ class Conversation implements ConversationPort {
     return { session: this.summary(session.id), messageId: prepared.messageId };
   }
 
-  private validateInput(scope: Context, input: PreparedInput, previous?: ResolvedModelOptions) {
+  private validateInput(scope: Context, input: PreparedInput | SessionEvent, previous?: ResolvedModelOptions) {
     const reason = scope.get('harnessRunExecution')?.validateInput?.(scope, input, previous);
     if (reason) throw new DomainError('invalid_input', reason);
   }
@@ -682,20 +682,16 @@ class Conversation implements ConversationPort {
       this.wake(id);
       return;
     }
-    const { message: text, origin } = requested;
-    this.validateInput(
-      scope,
-      { ...options, text, images: [], original: { userText: text, attachments: [] }, origin },
-      transcriptSelection(log),
-    );
-    new Inbox(log).resume();
-    this.postEvent(id, {
+    const event: SessionEvent = {
       namespace: 'conversation',
       key: 'retry:' + runId,
       title: 'Retry',
-      text,
+      text: requested.message,
       ...options,
-    });
+    };
+    this.validateInput(scope, event, transcriptSelection(log));
+    new Inbox(log).resume();
+    this.postEvent(id, event);
   }
 
   history(id: string, leafId?: string | null) {
