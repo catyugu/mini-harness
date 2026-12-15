@@ -21,10 +21,9 @@ const schema = Type.Object({
 function validateWebEntries(entries: ReturnType<typeof profileEntries>) {
   for (const { id, runtime, declaration } of entries) {
     if (runtime !== 'browser') continue;
-    const { group, required, disabled, inject, isolate, intercept, config } = declaration;
+    const { group, disabled, inject, isolate, intercept, config } = declaration;
     if (
       group ||
-      required ||
       inject ||
       isolate ||
       intercept ||

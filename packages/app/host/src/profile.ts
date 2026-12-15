@@ -21,6 +21,7 @@ import {
   exportProfile,
   readProfile,
   readProfileManifest,
+  normalizeProfileManifest,
   PROFILE_PATCH_FILENAME,
   type ProfileManifest,
 } from '@mini-harness/cordis-include';
@@ -63,7 +64,7 @@ function defaultFile(name: string) {
 }
 
 export function initializeProfile(name: string, paths: Paths, bundles: readonly string[] = []) {
-  return createProfile(name, paths, { bundles: [...bundles] });
+  return createProfile(name, paths, normalizeProfileManifest({ bundles: [...bundles] }, name));
 }
 
 function createProfile(name: string, paths: Paths, profile: ProfileManifest) {
@@ -91,14 +92,14 @@ export function ensureProfile(name: string, paths: Paths) {
   }
   const template = defaultFile(name);
   if (!existsSync(template)) throw new Error('Unknown Profile: ' + name);
-  return createProfile(name, paths, parse(readFileSync(template, 'utf8')));
+  return createProfile(name, paths, normalizeProfileManifest(parse(readFileSync(template, 'utf8')), template));
 }
 
 export function recreateProfile(name: string, template: string, paths: Paths) {
   const file = defaultFile(template);
   if (!existsSync(file)) throw new Error('Unknown shipped Profile template: ' + template);
   const directory = profileDirectory(name, paths);
-  const profile = parse(readFileSync(file, 'utf8'));
+  const profile = normalizeProfileManifest(parse(readFileSync(file, 'utf8')), file);
   rmSync(directory, { recursive: true, force: true });
   return createProfile(name, paths, profile);
 }

@@ -4,7 +4,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import { isMap, isSeq, isNode, type Document, type YAMLSeq } from 'yaml';
-import { FiberState, Service, type Context, type Plugin } from '@mini-harness/cordis';
+import { Context, FiberState, Service, type Plugin } from '@mini-harness/cordis';
 import {
   EntryUpdateError,
   isJsExpr,
@@ -42,18 +42,38 @@ export const profileSchema = {
 
 export interface ProfileManifest {
   bundles: string[];
+  requires: { services: readonly string[]; entries: readonly string[] };
+  toggles: readonly string[];
+}
+
+export function normalizeProfileManifest(value: unknown, file: string): ProfileManifest {
+  const fail = () => new Error('Invalid Profile manifest: ' + file);
+  const names = (input: unknown, ids = false): string[] => {
+    if (
+      !Array.isArray(input) ||
+      input.some((name) => typeof name !== 'string' || !name.trim() || (ids && name.includes('/'))) ||
+      new Set(input).size !== input.length
+    )
+      throw fail();
+    return input;
+  };
+  if (!mapping(value)) throw fail();
+  const requires = value.requires === undefined ? {} : value.requires;
+  if (!mapping(requires) || Object.keys(requires).some((key) => key !== 'services' && key !== 'entries'))
+    throw fail();
+  return {
+    bundles: names(value.bundles),
+    requires: {
+      services: Object.freeze(names(requires.services === undefined ? [] : requires.services)),
+      entries: Object.freeze(names(requires.entries === undefined ? [] : requires.entries, true)),
+    },
+    toggles: Object.freeze(names(value.toggles === undefined ? [] : value.toggles, true)),
+  };
 }
 
 export function readProfileManifest(directory: string): ProfileManifest {
   const file = join(directory, 'package.json');
-  const value = JSON.parse(readFileSync(file, 'utf8')).miniHarness?.profile;
-  if (
-    !value ||
-    !Array.isArray(value.bundles) ||
-    value.bundles.some((name: unknown) => typeof name !== 'string' || !name)
-  )
-    throw new Error('Invalid Profile manifest: ' + file);
-  return value;
+  return normalizeProfileManifest(JSON.parse(readFileSync(file, 'utf8')).miniHarness?.profile, file);
 }
 
 function invalid(message: string) {
@@ -73,7 +93,6 @@ const fields = new Set([
   'inject',
   'isolate',
   'intercept',
-  'required',
   'runtime',
 ]);
 
@@ -83,7 +102,7 @@ function checkEntry(value: unknown, patch = false) {
     if (!fields.has(key) && !(patch && key === 'insert'))
       throw invalid('Invalid Profile entry field: ' + key);
   }
-  const { id, name, group, config, disabled, inject, isolate, intercept, required, runtime } = value;
+  const { id, name, group, config, disabled, inject, isolate, intercept, runtime } = value;
   if (id != null && (typeof id !== 'string' || !id || id.includes('/')))
     throw invalid('Invalid Profile entry ID');
   if (name != null && (typeof name !== 'string' || !name)) throw invalid('Invalid Profile plugin name');
@@ -105,7 +124,6 @@ function checkEntry(value: unknown, patch = false) {
   )
     throw invalid('Invalid isolate option');
   if (intercept != null && !mapping(intercept)) throw invalid('Invalid intercept option');
-  if (required !== undefined && typeof required !== 'boolean') throw invalid('Invalid required option');
   if (group && !patch && !Array.isArray(config)) throw invalid('Group configuration must be an entry list');
   if (group && Array.isArray(config)) for (const row of config) checkEntry(row);
 }
@@ -150,11 +168,12 @@ function readSources(
   overlays: readonly string[],
   defaults = false,
   previous?: ProfileSources,
+  manifest?: ProfileManifest,
 ): ProfileSources {
   const directory = dirname(file);
   const bundles =
     previous?.bundles.map(({ file }) => file) ??
-    readProfileManifest(directory).bundles.map((name) =>
+    (manifest ?? readProfileManifest(directory)).bundles.map((name) =>
       fileURLToPath(resolveModule(name, join(directory, 'package.json'))),
     );
   const profile = previous?.profile.file ?? file;
@@ -286,7 +305,7 @@ function viewLayers(view: LayerView): Layer[] {
 }
 
 function loaderEntry(entry: ProfileEntry, placement: Placement, prefix: string): EntryOptions {
-  const { id: localId, name, config, required: _required, runtime: _runtime, ...options } = entry;
+  const { id: localId, name, config, runtime: _runtime, ...options } = entry;
   const id = prefix + localId;
   if (!name) throw invalid('Loader entry requires a name: ' + id);
   return {
@@ -305,11 +324,34 @@ function loaderEntries(entries: readonly ProfileEntry[], placement: Placement, p
     .map((entry) => loaderEntry(entry, placement, prefix));
 }
 
-function checkRequiredEntries(ctx: Context, { plugins }: ProfileConfiguration, placement: Placement) {
-  for (const declaration of plugins) {
-    if (!declaration.required || entryRuntime(declaration, placement.defaultRuntime) !== placement.runtime)
-      continue;
-    const { id } = declaration;
+export function checkRequiredDeclarations(
+  { plugins }: ProfileConfiguration,
+  manifest: ProfileManifest,
+  placement: Placement,
+) {
+  for (const id of manifest.requires.entries) {
+    const declaration = plugins.find((row) => row.id === id);
+    if (
+      !declaration ||
+      entryRuntime(declaration, placement.defaultRuntime) !== placement.runtime ||
+      declaration.disabled === true
+    )
+      throw invalid('Required plugin ' + id + ' is inactive');
+  }
+}
+
+function checkRequirements(
+  ctx: Context,
+  settings: ProfileConfiguration,
+  manifest: ProfileManifest,
+  placement: Placement,
+) {
+  checkRequiredDeclarations(settings, manifest, placement);
+  for (const name of manifest.requires.services) {
+    if (ctx[Context.root].get(name) === undefined)
+      throw invalid('Required service ' + name + ' is unavailable');
+  }
+  for (const id of manifest.requires.entries) {
     const entry = ctx.harnessLoader.get(id);
     if (!entry?.active || entry.error !== undefined)
       throw invalid(
@@ -538,10 +580,10 @@ function assertVisible(
   }
 }
 
-function profileStore(ctx: Context, config: IncludeConfig) {
+function profileStore(ctx: Context, config: IncludeConfig, manifest: ProfileManifest) {
   const { file, patches, runtime, defaultRuntime } = config;
   const loader = ctx.harnessLoader;
-  const initial = readSources(file, patches);
+  const initial = readSources(file, patches, false, undefined, manifest);
   const warn = (...args: [string, ...any[]]) => ctx.logger.warn(...args);
   let accepted = { sources: initial, settings: compose(allLayers(parseLayers(initial)), warn).settings };
   let closing = false;
@@ -565,7 +607,7 @@ function profileStore(ctx: Context, config: IncludeConfig) {
       );
     validate();
     await composition.children(ctx, loaderEntries(candidate.settings.plugins, config), () => {
-      checkRequiredEntries(ctx, candidate.settings, config);
+      checkRequirements(ctx, candidate.settings, manifest, config);
       validate();
       persist?.();
       accepted = candidate;
@@ -697,6 +739,7 @@ function profileStore(ctx: Context, config: IncludeConfig) {
   const profile = Service.track<ProfileConfigurationStore>({
     assertWritable,
     runtime,
+    toggles: manifest.toggles,
     entries: () => profileEntries(structuredClone(accepted.settings.plugins), defaultRuntime),
     get settings() {
       return structuredClone(accepted.settings);
@@ -801,7 +844,8 @@ export default {
   inject: ['harnessLoader'],
   provide: ['harnessProfile'],
   apply(ctx, config: IncludeConfig) {
-    const profile = profileStore(ctx, config);
+    const manifest = readProfileManifest(dirname(config.file));
+    const profile = profileStore(ctx, config, manifest);
     const loader = ctx.harnessLoader;
     ctx.provide('harnessProfile', profile);
     loader.compose(ctx, (_, composition) =>
@@ -809,7 +853,7 @@ export default {
         const settings = profile.settings;
         const errors = await composition.children(ctx, loaderEntries(settings.plugins, config));
         for (const [id, error] of errors) ctx.logger.error('Plugin %s: %s', id, error);
-        checkRequiredEntries(ctx, settings, config);
+        checkRequirements(ctx, settings, manifest, config);
         ctx.emit('profile/validate', profileEntries(settings.plugins, config.defaultRuntime));
       }),
     );

@@ -146,7 +146,7 @@ export function apply(ctx) {
   );
   writeFileSync(
     join(profile, 'cordis.patch.yml'),
-    JSON.stringify([{ insert: [{ id: 'entry', name: './entry.mjs', required: true }] }]),
+    JSON.stringify([{ insert: [{ id: 'entry', name: './entry.mjs' }] }]),
   );
   const appArgs = ['--detached', '--version', '--cwd', 'status', '--', '--help'];
   assert.equal((await command('independent', ...appArgs)).stdout, JSON.stringify(appArgs) + '\n');
@@ -158,7 +158,11 @@ export function apply(ctx) {
   );
   writeFileSync(
     join(profile, 'cordis.patch.yml'),
-    JSON.stringify([{ insert: [{ id: 'entry', name: './entry.mjs', required: true }] }]),
+    JSON.stringify([{ insert: [{ id: 'entry', name: './entry.mjs' }] }]),
+  );
+  writeFileSync(
+    join(profile, 'package.json'),
+    JSON.stringify({ miniHarness: { profile: { bundles: [], requires: { entries: ['entry'] } } } }),
   );
   await assert.rejects(command('independent'), /Required plugin entry is inactive/);
   await assert.rejects(command('status'), { code: 1 });

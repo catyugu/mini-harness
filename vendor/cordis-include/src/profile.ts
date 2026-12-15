@@ -52,6 +52,7 @@ export interface ConfigurationEdit {
 export interface ProfileConfigurationStore {
   readonly settings: ProfileConfiguration;
   readonly runtime: string | undefined;
+  readonly toggles: readonly string[];
   entries(): ReturnType<typeof profileEntries>;
   assertWritable(): void;
   configuration(id: string, target?: ConfigurationTarget): EntryConfiguration;
@@ -67,7 +68,6 @@ export interface ProfileConfigurationStore {
 
 export type ProfileEntry = Partial<Omit<EntryOptions, 'id' | 'resources' | 'placement'>> & {
   id: string;
-  required?: boolean;
   runtime?: string;
 };
 

@@ -249,12 +249,12 @@ export function createFixturePaths(mockUrl: string) {
       private: true,
       type: 'module',
       miniHarness: {
-        profile: {
-          bundles: [
-            '@catyugu/mini-harness/profiles/base.patch.yml',
-            '@catyugu/mini-harness/profiles/' + name + '.patch.yml',
-          ],
-        },
+        profile: parse(
+          readFileSync(
+            new URL(import.meta.resolve('@catyugu/mini-harness/profiles/defaults/' + name + '.yml')),
+            'utf8',
+          ),
+        ),
       },
     });
     writeJson(join(profile, 'cordis.patch.yml'), shared);

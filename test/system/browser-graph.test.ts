@@ -28,7 +28,7 @@ test('native configuration rejects a browser settings proposal before publishing
     runtime: 'browser',
   };
   const invalidWeb = await request('/settings', 'PATCH', {
-    patches: [{ insert: [{ ...webEntry, required: true }] }],
+    patches: [{ insert: [{ ...webEntry, inject: ['missing'] }] }],
   });
   assert.equal(invalidWeb.status, 400);
   assert.equal(readFileSync(profileFile, 'utf8'), previous);

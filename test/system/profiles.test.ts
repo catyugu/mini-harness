@@ -37,11 +37,11 @@ test('Web runs with management disabled and persists edits to the sole user laye
     assert.ok(app.ctx.get('harnessWeb'));
     await assert.rejects(
       profile.update([{ id: 'core:transport', disabled: true }]),
-      /Required plugin core:web-server is inactive/,
+      /Required service harnessWeb is unavailable/,
     );
     const beforeInvalid = readFileSync(file, 'utf8');
     await assert.rejects(
-      profile.update([{ id: 'layout', required: true }]),
+      profile.update([{ id: 'layout', inject: ['missing'] }]),
       /Web entry requires a module and data configuration/,
     );
     assert.equal(readFileSync(file, 'utf8'), beforeInvalid);
