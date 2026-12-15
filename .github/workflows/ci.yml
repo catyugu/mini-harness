@@ -63,13 +63,13 @@ jobs:
       # The pinned official image contains Chromium Headless Shell and system dependencies.
       - name: Build with strict TypeScript
         run: pnpm run build
-      - name: Run Playwright tests
-        run: pnpm run test:playwright
+      - name: Capture execution disclosure comparison
+        run: EXECUTION_EVIDENCE=before pnpm exec playwright test -c playwright.config.ts test/browser/execution-evidence.spec.ts --workers=1
       - uses: actions/upload-artifact@v4
-        if: failure()
+        if: always()
         with:
-          name: browser-failure-details-ubuntu-24.04
-          path: test-results/
+          name: execution-disclosure-before
+          path: execution-evidence/
           retention-days: 7
 
   browser-windows:

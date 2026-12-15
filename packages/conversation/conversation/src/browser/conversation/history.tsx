@@ -1,5 +1,5 @@
 import css from '../style.module.css';
-import { Fragment, useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Context } from '@mini-harness/cordis';
 import type { ViewMessage } from '../../shared/message.ts';
 import { type LiveRecord, type RunTermination, type InboxEntry } from '../../shared/stream.ts';
@@ -25,7 +25,7 @@ import { FileAttachment } from './attachment-view.tsx';
 import { references } from './file-references.ts';
 import { notificationLabel } from './notification.ts';
 import { terminalResult } from '../session-data/receipts.ts';
-import { createTimeline, recordIdentity, type ExecutionPart, type TurnPart } from './timeline.ts';
+import { createTimeline, type TurnPart } from './timeline.ts';
 
 interface Visit {
   workspaceId: string | undefined;
@@ -105,86 +105,6 @@ function RecordView({
         fallback,
       })}
     </div>
-  );
-}
-
-function atBottom(view: HTMLElement) {
-  return view.scrollHeight - view.clientHeight - view.scrollTop <= 24;
-}
-
-function scrollToBottom(view: HTMLElement, offset: { current: number | undefined }) {
-  if (view.clientHeight) {
-    view.scrollTop = view.scrollHeight;
-    offset.current = view.scrollTop;
-  }
-}
-
-function ExecutionBody({ active, children }: { active: boolean; children: ReactNode }) {
-  const viewport = useRef<HTMLDivElement>(null);
-  const content = useRef<HTMLDivElement>(null);
-  const following = useRef(active);
-  const followedOffset = useRef<number>(undefined);
-
-  useLayoutEffect(() => {
-    if (!active) return;
-    const view = viewport.current!;
-    const follow = () => {
-      if (following.current) scrollToBottom(view, followedOffset);
-    };
-    follow();
-    const resize = new ResizeObserver(follow);
-    resize.observe(view);
-    resize.observe(content.current!);
-    return () => resize.disconnect();
-  }, [active]);
-
-  return (
-    <div
-      ref={viewport}
-      className={css['execution-scroll']!}
-      onScroll={({ currentTarget: node }) => {
-        if (following.current && node.scrollTop === followedOffset.current) return;
-        if (node.clientHeight) following.current = atBottom(node);
-      }}
-    >
-      <div ref={content} data-execution-parts className={css['execution-parts']!}>
-        {children}
-      </div>
-    </div>
-  );
-}
-
-function ExecutionDetails({
-  group,
-  title,
-  renderSlot,
-  visit,
-  labels,
-}: {
-  group: ExecutionPart;
-  title: string;
-  renderSlot: RenderSlot<'conversation.record' | 'conversation.message-footer'>;
-  visit: Visit;
-  labels: MarkdownLabels;
-}) {
-  const [choice, setChoice] = useState<boolean>();
-  const open = choice ?? group.active;
-  return (
-    <DisclosureRow data-execution title={title} open={open} onToggle={() => setChoice(!open)}>
-      {open && (
-        <ExecutionBody active={group.active}>
-          {group.records.map((record) => (
-            <RecordView
-              key={recordIdentity(record)}
-              renderSlot={renderSlot}
-              record={record}
-              visit={visit}
-              labels={labels}
-            />
-          ))}
-        </ExecutionBody>
-      )}
-    </DisclosureRow>
   );
 }
 
@@ -405,7 +325,11 @@ export function registerHistory(ctx: Context) {
         const [disclosures, setDisclosures] = useState<Readonly<Record<string, boolean>>>({});
         const followedOffset = useRef<number>(undefined);
         const scroll = useCallback(() => {
-          scrollToBottom(viewport.current!, followedOffset);
+          const view = viewport.current!;
+          if (view.clientHeight) {
+            view.scrollTop = view.scrollHeight;
+            followedOffset.current = view.scrollTop;
+          }
         }, []);
         const returnToBottom = useCallback(() => {
           setFollowing(true);
@@ -429,7 +353,11 @@ export function registerHistory(ctx: Context) {
           const parent = viewport.current!;
           const resize = new ResizeObserver(() => {
             if (following) scroll();
-            else if (parent.clientHeight && atBottom(parent)) returnToBottom();
+            else if (
+              parent.clientHeight &&
+              parent.scrollHeight - parent.clientHeight - parent.scrollTop <= 24
+            )
+              returnToBottom();
           });
           resize.observe(parent);
           resize.observe(messages.current!);
@@ -573,13 +501,12 @@ export function registerHistory(ctx: Context) {
 
         function renderRows(visit: Visit) {
           const part = (entry: TurnPart) => {
-            if (entry.type === 'execution')
+            if (entry.type === 'record')
               return (
-                <ExecutionDetails
-                  key={'execution:' + entry.id}
-                  group={entry}
-                  title={t('executionDetails')}
+                <RecordView
+                  key={'record:' + entry.id}
                   renderSlot={renderSlot}
+                  record={entry}
                   visit={visit}
                   labels={labels}
                 />
@@ -604,13 +531,7 @@ export function registerHistory(ctx: Context) {
             switch (row.type) {
               case 'record':
                 return (
-                  <RecordView
-                    key={'record:' + recordIdentity(row)}
-                    renderSlot={renderSlot}
-                    record={row}
-                    visit={visit}
-                    labels={labels}
-                  />
+                  <RecordView key={key} renderSlot={renderSlot} record={row} visit={visit} labels={labels} />
                 );
               case 'termination':
                 return (
@@ -631,14 +552,28 @@ export function registerHistory(ctx: Context) {
               case 'message':
                 return <Fragment key={key}>{userMessage(row, visit)}</Fragment>;
               case 'turn': {
-                const { parts, footer } = row;
+                const { execution, reply, footer } = row;
                 return (
                   <div
                     key={key}
                     data-message-row="assistant"
                     className={`${css['message-row']!} ${css['assistant-turn']!}`}
                   >
-                    {parts.map(part)}
+                    {execution.length > 0 && (
+                      <DisclosureRow
+                        data-execution
+                        title={t('executionDetails')}
+                        open={disclosures[key] ?? true}
+                        onToggle={() =>
+                          setDisclosures({ ...disclosures, [key]: !(disclosures[key] ?? true) })
+                        }
+                      >
+                        <div data-execution-parts className={css['execution-parts']!}>
+                          {execution.map(part)}
+                        </div>
+                      </DisclosureRow>
+                    )}
+                    {reply.map(part)}
                     {footer && <Footer renderSlot={renderSlot} t={t} visit={visit} target={footer} />}
                   </div>
                 );
@@ -656,7 +591,8 @@ export function registerHistory(ctx: Context) {
               ref={viewport}
               onScroll={({ currentTarget: node }) => {
                 if (following && node.scrollTop === followedOffset.current) return;
-                if (node.clientHeight) setFollowing(atBottom(node));
+                if (node.clientHeight)
+                  setFollowing(node.scrollHeight - node.clientHeight - node.scrollTop <= 24);
               }}
             >
               <div className={css['message-list']!} ref={messages}>

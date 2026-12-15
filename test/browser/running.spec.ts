@@ -608,8 +608,6 @@ test('terminal indicators acknowledge visible results, persist receipts, and ign
     await session.click();
     await expect(page.locator('[data-run-termination][data-state=failed]')).toBeVisible();
     await expect(failedTurn.getByRole('group')).toBeVisible();
-    await expect(failedTurn.locator('[data-execution][data-open=true]')).toHaveCount(0);
-    await failedTurn.locator('[data-execution]').first().locator('[data-disclosure-row]').first().click();
     await expect(failedTurn.locator('[data-reasoning] [data-disclosure-preview]')).toHaveText(
       'Inspect the directory before continuing.',
     );

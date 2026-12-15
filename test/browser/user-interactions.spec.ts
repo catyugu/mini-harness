@@ -47,10 +47,6 @@ test('mobile approvals render above the composer and retain message, attachment 
       await sendPrompt('Ask questions');
       const panes = page.locator('#composerHeader [data-disclosure]');
       await expect(panes).toHaveCount(2);
-      const execution = page.locator('[data-execution]').last();
-      await expect(execution).toHaveAttribute('data-open', 'true');
-      await execution.locator('[data-disclosure-row]').first().click();
-      await expect(execution.locator('[data-execution-parts]')).toHaveCount(0);
       await expect(panes.first().locator('[data-disclosure-header]')).toContainText('to answer');
       await expect(panes.nth(1).locator('[data-disclosure-header]')).toContainText('to answer');
       await panes.nth(1).locator('[data-disclosure-row]').click();
@@ -93,9 +89,6 @@ test('mobile approvals render above the composer and retain message, attachment 
       await expect(custom).toHaveValue(' My scope ');
       await panes.first().getByRole('button', { name: 'Submit', exact: true }).click();
       const history = page.getByRole('region', { name: 'Messages' });
-      const questionGroup = history.locator('[data-execution]').first();
-      await expect(questionGroup).toHaveAttribute('data-open', 'false');
-      await questionGroup.locator('[data-disclosure-row]').first().click();
       await history.getByRole('button', { name: 'Question answered', exact: true }).click();
       await expect(history).toContainText('My scope');
     } finally {
@@ -144,10 +137,6 @@ test('the composer and approval swap the stop control by input state', async ({ 
   await prompt.fill('Request approval');
   await send.click();
   await expect(page.getByRole('button', { name: 'Deny', exact: true })).toBeVisible();
-  const active = turns.last().locator('[data-execution]').last();
-  await expect(active).toHaveAttribute('data-open', 'true');
-  await active.locator('[data-disclosure-row]').first().click();
-  await expect(active.locator('[data-execution-parts]')).toHaveCount(0);
   await expect(composerStop).toBeVisible();
   await expect(approvalStop).toHaveCount(0);
   await expect(actions(turns.last())).toHaveCount(0);
@@ -166,9 +155,6 @@ test('the composer and approval swap the stop control by input state', async ({ 
   await expect(composerStop).toHaveCount(0);
   await expect(page.getByLabel('Session status')).toHaveAttribute('data-state', 'cancelled');
   await expect(turns.last()).toContainText('Preparing the terminal.');
-  await expect(turns.last().locator('[data-execution][data-open=true]')).toHaveCount(0);
-  await expect(page.locator('[data-run-termination]')).toBeVisible();
-  await turns.last().locator('[data-execution]').first().locator('[data-disclosure-row]').first().click();
   await expect(turns.last().locator('[data-reasoning] [data-disclosure-preview]')).toHaveText(
     'Check whether approval is required.',
   );

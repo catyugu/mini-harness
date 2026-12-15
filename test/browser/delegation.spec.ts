@@ -89,22 +89,16 @@ test('child trees preserve fork ownership and can be opened, exported and delete
 
   await page.getByRole('button', { name: 'Parent task', exact: true }).first().click();
   await expect(history.getByText('Child report received', { exact: true })).toBeVisible();
-  await history.locator('[data-execution]').first().locator('[data-disclosure-row]').first().click();
   const spawn = await openReceipt('spawn');
   await expect(spawn.getByText('Child task · Completed', { exact: true })).toBeVisible();
   await expect(openChild(spawn)).toBeVisible();
   await draft.fill('Continue from history');
   await page.getByRole('button', { name: 'Send', exact: true }).click();
-  await expect(history.getByText('Child accepted', { exact: true })).toHaveCount(2);
-  const forkGroup = history.locator('[data-execution]').last();
-  await expect(forkGroup).toHaveAttribute('data-open', 'false');
-  await forkGroup.locator('[data-disclosure-row]').first().click();
   const fork = await openReceipt('fork');
   await expect(fork.getByText('Fork child · Completed', { exact: true })).toBeVisible();
   await openChild(fork).click();
   await expect(history.getByText('Fork child completed', { exact: true })).toBeVisible();
 
-  await history.locator('[data-execution]').first().locator('[data-disclosure-row]').first().click();
   const inherited = await openReceipt('spawn');
   await expect(inherited.getByText(/^Session .+ · Run .+$/)).toBeVisible();
   await expect(inherited.getByText('Child task · Completed', { exact: true })).toHaveCount(0);
