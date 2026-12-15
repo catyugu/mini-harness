@@ -6,7 +6,15 @@ import { runTool } from '@mini-harness/tools/execution';
 import type { NativeMessage } from '@mini-harness/llm';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -683,7 +691,11 @@ test('launcher exports effective and default YAML without importing plugins', (t
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const env = { ...process.env, MINI_HARNESS_HOME: join(root, 'home') };
   const cli = (...args: string[]) =>
-    execFileSync(process.execPath, ['dist/bin/mini-harness.js', ...args], { env, encoding: 'utf8', timeout: 30000 });
+    execFileSync(process.execPath, ['dist/bin/mini-harness.js', ...args], {
+      env,
+      encoding: 'utf8',
+      timeout: 30000,
+    });
   const extra = join(root, 'extra.yml');
   writeJson(extra, [
     { id: 'git-diff', disabled: true },
@@ -733,9 +745,11 @@ test('launcher exports effective and default YAML without importing plugins', (t
   writeAtomic(join(external, 'index.mjs'), 'export function apply() {}');
   const linked = join(old, '..', 'linked-plugin');
   symlinkSync(external, linked, 'junction');
-  writeJson(extra, [{
-    insert: [{ id: 'linked', name: './home/profiles/rescue/node_modules/linked-plugin/index.mjs' }],
-  }]);
+  writeJson(extra, [
+    {
+      insert: [{ id: 'linked', name: './home/profiles/rescue/node_modules/linked-plugin/index.mjs' }],
+    },
+  ]);
   assert.throws(
     () => cli('rescue', '--from-default-profile', 'web', '--patch', extra, '--port', '0', '--no-open'),
     /Module belongs to the replaced Profile: .*linked-plugin/,

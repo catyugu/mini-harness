@@ -148,11 +148,12 @@ export function pluginUrl(
   const parent = profileModuleParent(name, source, file, paths.home, patches);
   const directory = dirname(file);
   const relative = name.startsWith('./') || name.startsWith('../');
-  const target = relative || name.startsWith('file:')
-    ? fileURLToPath(new URL(name, pathToFileURL(parent)))
-    : isAbsolute(name)
-      ? name
-      : undefined;
+  const target =
+    relative || name.startsWith('file:')
+      ? fileURLToPath(new URL(name, pathToFileURL(parent)))
+      : isAbsolute(name)
+        ? name
+        : undefined;
   if (
     virtual &&
     ((relative && containsPath(directory, parent)) || (target && containsPath(directory, target)))
