@@ -252,9 +252,15 @@ test('bundle and home patches use declaration paths while CLI overrides stay tem
       ...parse(bundleSource),
       { insert: [{ id: 'live-bundle', name: dependency, config: { service: 'liveBundle' } }] },
     ]);
-    await waitUntil(() => app.ctx.get('liveBundle'), (value) => value === 'bundle');
+    await waitUntil(
+      () => app.ctx.get('liveBundle'),
+      (value) => value === 'bundle',
+    );
     writeAtomic(fragment, bundleSource);
-    await waitUntil(() => app.ctx.get('liveBundle'), (value) => value === undefined);
+    await waitUntil(
+      () => app.ctx.get('liveBundle'),
+      (value) => value === undefined,
+    );
     writeAtomic(extra, overlaySource);
     await waitUntil(result, (value) => value === 'temporary?');
   } finally {
@@ -384,7 +390,10 @@ test('native patches replace group children, preserve expressions and serialize 
     const rejectSave = async (contents: string) => {
       const before = settled;
       writeAtomic(file, contents);
-      await waitUntil(() => settled, (current) => current > before);
+      await waitUntil(
+        () => settled,
+        (current) => current > before,
+      );
       await loader.idle();
       assert.equal(value(), 'updated');
       assert.equal(readFileSync(file, 'utf8'), contents);
@@ -411,7 +420,10 @@ test('native patches replace group children, preserve expressions and serialize 
     const acceptedSignal = loader.get('group/live')?.fiber?.signal;
     assert.ok(acceptedSignal);
     const before = settled;
-    await waitUntil(() => settled, (current) => current > before);
+    await waitUntil(
+      () => settled,
+      (current) => current > before,
+    );
     await loader.idle();
     assert.equal(commits, 5);
     assert.equal(value(), 'saved');
@@ -421,7 +433,10 @@ test('native patches replace group children, preserve expressions and serialize 
     await waitUntil(value, (current) => current === undefined);
     assert.ok(acceptedSignal.aborted);
     writeAtomic(file, source);
-    await waitUntil(() => loader.get('group/live'), (entry) => entry === undefined);
+    await waitUntil(
+      () => loader.get('group/live'),
+      (entry) => entry === undefined,
+    );
     await loader.idle();
     assert.equal(commits, 7);
   } finally {
