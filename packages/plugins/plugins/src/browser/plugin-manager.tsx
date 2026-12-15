@@ -222,6 +222,7 @@ export const setup = async (ctx: Context) => {
                     <h1>{text(entry.title)}</h1>
                     <p>{text(entry.description)}</p>
                   </header>
+                  <p>{t(failures.has(entry.id) ? 'failed' : entry.state)}</p>
                   <p>{failures.get(entry.id) ?? entry.error}</p>
                   {views.some(({ key }) => key === entry.id) &&
                     renderSlot('settings.plugin', {}, { entryKey: entry.id })}
@@ -251,7 +252,10 @@ export const setup = async (ctx: Context) => {
                             </span>
                             <span>
                               <strong>{text(plugin.title)}</strong>
-                              <small hidden={!description}>{description}</small>
+                              <small>
+                                {t(failures.has(plugin.id) ? 'failed' : plugin.state)}
+                                {description ? ' · ' + description : ''}
+                              </small>
                             </span>
                           </button>
                           {plugin.toggle && (

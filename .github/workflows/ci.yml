@@ -71,6 +71,34 @@ jobs:
           name: browser-failure-details-ubuntu-24.04
           path: test-results/
           retention-days: 7
+      # One-time visual evidence for PR #231; removed after capture.
+      - uses: actions/checkout@v4
+        with:
+          ref: cfda04c626c97645923f1c37791a23ada5ce096a
+          path: profile-before
+          persist-credentials: false
+      - name: Capture pre-refactor plugin settings
+        working-directory: profile-before
+        run: |
+          node --input-type=module <<'NODE'
+          import { readFileSync, writeFileSync } from 'node:fs';
+          const file = 'test/browser/settings.spec.ts';
+          const source = readFileSync(file, 'utf8');
+          writeFileSync(file, source
+            .replace("  await expect(settingsSection(page, 'Built-in plugins')).toBeVisible();", "  await settingsSection(page, 'Built-in plugins').click();\n  await page.screenshot({ path: 'test-results/built-in-plugins-before.png' });")
+            .replace("    await expect(context).toBeVisible();", "    await expect(context).toBeVisible();\n    await page.screenshot({ path: 'test-results/plugin-catalog-before.png' });"));
+          NODE
+          pnpm install --frozen-lockfile
+          pnpm run build
+          pnpm run test:playwright test/browser/settings.spec.ts
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: profile-plugin-ui-comparison
+          path: |
+            test-results/*-after.png
+            profile-before/test-results/*-before.png
+          retention-days: 7
 
   browser-windows:
     needs: format

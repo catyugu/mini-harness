@@ -160,7 +160,7 @@ test('a failed browser plugin reports the saved state and can be retried', async
     prepare(paths) {
       const manifest = join(paths.home, 'profiles', 'web', 'package.json');
       const value = JSON.parse(readFileSync(manifest, 'utf8'));
-      value.miniHarness.profile.toggles.push('retry-ui');
+      value.miniHarness.profile.toggles.push('retry-ui', 'agent');
       writeFileSync(manifest, JSON.stringify(value));
       const folder = join(paths.plugins, 'retry-ui');
       mkdirSync(folder);
@@ -234,6 +234,11 @@ export function apply(ctx) {
   });
   await openApp(page, host);
   await page.getByRole('button', { name: 'Browse plugins' }).click();
+  const required = page.locator('[data-plugin-toggle="agent"]');
+  await expect(required).toBeChecked();
+  await required.click();
+  await expect(page.getByText(/Required service harnessAgent/)).toBeVisible();
+  await expect(required).toBeChecked();
   const control = page.getByRole('switch', { name: 'Retry Ui' });
   await expect(page.locator('button[data-plugin-row="retry-dependent"]')).toBeAttached();
   await expect(page.locator('[data-plugin-toggle="retry-dependent"]')).toHaveCount(0);
