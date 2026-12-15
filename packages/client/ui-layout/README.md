@@ -43,6 +43,8 @@ Page IDs occupy the `main` keyed slot. Features register their page and sidebar 
 
 Register tab content directly in `panel.tab` and optional title content in `panel.tab.title`, using the tab type as their key. The title seat receives current data and the localized title; without a contribution it renders the title string. Each ordinary registration supplies its own injection and locale and can be replaced independently through `miniSlots.register`. Titles are presentation-only and must not contain interactive controls.
 
+Panel entries supply their own artwork through `iconUrl`, a browser image URL. A feature can use `new URL('../../icon.svg', import.meta.url).href` from its browser source to reuse its package's exported icon through Vite's asset pipeline. This does not change file type or control icons.
+
 Tab types and panel entries belong to the registering Cordis fiber. Choose a stable, namespaced string for each type. A tab is identified by workspace, type and key. Opening the same identity selects the existing tab. An optional `signal` bounds the lifetime of a temporary tab.
 
 The workspace panel owns open state, tab order and selection. It stores those values per workspace in browser local storage. Tab types opt in with a `persistence` codec. `save` runs when opening a tab and returns a JSON resource descriptor or `undefined` for a temporary tab. Supplying a lifetime signal always makes a tab temporary. `restore` validates the stored data and reconstructs the renderer's input using the workspace scope. Keep resource contents and view objects in the feature that owns them. When a temporary tab is active, reload selects the last restorable tab or Start.

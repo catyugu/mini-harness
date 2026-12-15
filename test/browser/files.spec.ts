@@ -42,7 +42,15 @@ test('workspace previews follow relative links and restore canonical tabs', asyn
   await openApp(page, host);
   await page.getByRole('button', { name: 'Open workspace panel' }).click();
   const panel = page.getByRole('complementary', { name: 'Workspace panel' });
-  await panel.getByRole('button', { name: /Workspace files/ }).click();
+  const filesEntry = panel.getByRole('button', { name: /Workspace files/ });
+  const changesEntry = panel.getByRole('button', { name: /Git changes/ });
+  for (const entry of [filesEntry, changesEntry]) {
+    const icon = entry.locator('img');
+    await expect(icon).toHaveAttribute('src', /\/assets\/icon-[\w-]+\.svg$/);
+    await expect.poll(() => icon.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+  }
+  await page.screenshot({ path: 'test-results/workspace-panel-start-after.png' });
+  await filesEntry.click();
   const folder = panel.getByRole('button', { name: 'docs', exact: true });
   const guideEntry = panel.getByRole('button', { name: 'guide.md', exact: true });
   await expect(folder).toHaveAttribute('aria-expanded', 'false');

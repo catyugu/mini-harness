@@ -1,6 +1,6 @@
 import css from './style.module.css';
 import { useLayoutEffect, useRef } from 'react';
-import { Button, Icon } from '@mini-harness/ui-primitives';
+import { Button } from '@mini-harness/ui-primitives';
 import type { PanelView } from './right-tabs.ts';
 import type { PropsLocale, RenderSlot } from '@mini-harness/ui-slots';
 type PanelProps = Pick<PropsLocale<'layout'>, 't' | 'text'> & {
@@ -164,7 +164,7 @@ export function RightTabsBody({
           {state.scope &&
             state.entries.map(([id, entry]) => (
               <Button className={css['start-action']!} key={id} onClick={() => entry.open(state.scope!)}>
-                <Icon name={entry.icon} />
+                <img src={entry.iconUrl} alt="" />
                 <span>
                   <strong>{text(entry.title)}</strong>
                   <small>{text(entry.description)}</small>

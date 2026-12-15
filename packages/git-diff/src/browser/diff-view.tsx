@@ -202,7 +202,7 @@ function setup(ctx: Context) {
 
   tabs.contribute('changes', {
     title: { en: en.changes, zh: zh.changes },
-    icon: 'list-checks',
+    iconUrl: new URL('../../icon.svg', import.meta.url).href,
     description: { en: en.inspect, zh: zh.inspect },
     order: 10,
     open: (workspaceId) => changes.open({ owner: workspaceId, key: 'changes', data: null }),
