@@ -92,7 +92,11 @@ export function ensureProfile(name: string, paths: Paths) {
   }
   const template = defaultFile(name);
   if (!existsSync(template)) throw new Error('Unknown Profile: ' + name);
-  return createProfile(name, paths, normalizeProfileManifest(parse(readFileSync(template, 'utf8')), template));
+  return createProfile(
+    name,
+    paths,
+    normalizeProfileManifest(parse(readFileSync(template, 'utf8')), template),
+  );
 }
 
 export function recreateProfile(name: string, template: string, paths: Paths) {

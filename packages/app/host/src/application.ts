@@ -64,8 +64,7 @@ export async function bootProfile(name: string, paths: Paths, launch: LaunchOpti
         },
       },
     ]);
-    if (errors.size)
-      throw new Error([...errors].map(([id, error]) => id + ': ' + String(error)).join('; '));
+    if (errors.size) throw new Error([...errors].map(([id, error]) => id + ': ' + String(error)).join('; '));
     if (!loader.get('@profile')?.active) throw new Error('Profile Include is inactive');
     for (const event of ['harness/ready', 'harness/start', 'harness/open'] as const) {
       if (invocation.interactive && invocation.signal.aborted) break;

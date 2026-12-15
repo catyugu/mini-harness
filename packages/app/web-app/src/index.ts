@@ -22,13 +22,7 @@ function validateWebEntries(entries: ReturnType<typeof profileEntries>) {
   for (const { id, runtime, declaration } of entries) {
     if (runtime !== 'browser') continue;
     const { group, disabled, inject, isolate, intercept, config } = declaration;
-    if (
-      group ||
-      inject ||
-      isolate ||
-      intercept ||
-      (disabled != null && typeof disabled !== 'boolean')
-    )
+    if (group || inject || isolate || intercept || (disabled != null && typeof disabled !== 'boolean'))
       throw new DomainError('invalid_input', 'Web entry requires a module and data configuration: ' + id);
     assertData(config);
   }
