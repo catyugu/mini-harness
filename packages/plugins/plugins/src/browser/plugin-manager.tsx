@@ -323,7 +323,10 @@ export const setup = async (ctx: Context) => {
                     {items.map((plugin) => {
                       const state = failures.has(plugin.id) ? 'failed' : plugin.state;
                       const description = text(plugin.description);
-                      const diagnostic = [state !== 'ready' && t(state), failures.get(plugin.id) ?? plugin.error]
+                      const diagnostic = [
+                        state !== 'ready' && t(state),
+                        failures.get(plugin.id) ?? plugin.error,
+                      ]
                         .filter(Boolean)
                         .join(' · ');
                       return (
