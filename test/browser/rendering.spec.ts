@@ -523,9 +523,7 @@ Below display math`,
     await expect.poll(horizontalLayout).toEqual(before);
     const output = shellCard.locator('pre').last();
     await expect(output).toContainText(longLine);
-    await expect
-      .poll(() => output.evaluate((node) => node.scrollWidth - node.clientWidth))
-      .toBeGreaterThan(0);
+    await expect.poll(() => output.evaluate((node) => node.scrollWidth - node.clientWidth)).toBe(0);
     await shell.click();
     await list.click();
   }
