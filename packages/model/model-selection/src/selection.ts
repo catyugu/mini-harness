@@ -37,7 +37,8 @@ export function resolveThinking(
 ): Pick<ResolvedModelOptions, 'thinkingLevel'> | string {
   const level = thinkingPreference(explicit, inherited);
   if (level === undefined) return {};
-  if (supportsThinking(level, capabilities.reasoning ? capabilities.thinkingLevels : [])) return { thinkingLevel: level };
+  if (supportsThinking(level, capabilities.reasoning ? capabilities.thinkingLevels : []))
+    return { thinkingLevel: level };
   if (explicit !== undefined) return 'The selected model does not support thinking level: ' + explicit;
   return {};
 }
