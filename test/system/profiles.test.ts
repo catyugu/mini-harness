@@ -257,7 +257,11 @@ test('bundle and home patches use declaration paths while CLI overrides stay tem
       write();
       await waitUntil(read, (value) => value === expected);
     };
-    await update(() => writeJson(extra, [{ id: 'provider', config: { value: 'overlay-live' } }]), result, 'overlay-live?');
+    await update(
+      () => writeJson(extra, [{ id: 'provider', config: { value: 'overlay-live' } }]),
+      result,
+      'overlay-live?',
+    );
     await update(() => writeJson(extra, []), result, 'home?');
     await update(() => rmSync(home), result, 'user?');
     await update(() => writeAtomic(home, homeSource), result, 'home?');
@@ -270,7 +274,11 @@ test('bundle and home patches use declaration paths while CLI overrides stay tem
       () => app.ctx.get('liveBundle'),
       'bundle',
     );
-    await update(() => writeAtomic(fragment, bundleSource), () => app.ctx.get('liveBundle'), undefined);
+    await update(
+      () => writeAtomic(fragment, bundleSource),
+      () => app.ctx.get('liveBundle'),
+      undefined,
+    );
   } finally {
     await app.close();
   }
@@ -380,7 +388,11 @@ test('native patches replace group children, preserve expressions and serialize 
     assert.ok(groupSignal);
     let commits = 0;
     app.ctx.on('profile/committed', () => commits++);
-    const waitForCommit = (previous: number) => waitUntil(() => commits, (count) => count > previous);
+    const waitForCommit = (previous: number) =>
+      waitUntil(
+        () => commits,
+        (count) => count > previous,
+      );
     const write = async (contents: string) => {
       const previous = commits;
       writeAtomic(file, contents);
