@@ -121,8 +121,16 @@ test('keeps record and message-footer occurrences across History re-renders', as
   await expect(executions).toHaveCount(3);
   await expect(page.locator('[data-execution][data-open=true]')).toHaveCount(1);
   await expect(
-    page.locator('[data-message-row=assistant] > [data-execution], [data-message-row=assistant] > [data-message-role=assistant]'),
-  ).toHaveText(['Execution details', 'Checking the workspace.', 'Execution details', 'Waiting for the probe.', /Execution details/]);
+    page.locator(
+      '[data-message-row=assistant] > [data-execution], [data-message-row=assistant] > [data-message-role=assistant]',
+    ),
+  ).toHaveText([
+    'Execution details',
+    'Checking the workspace.',
+    'Execution details',
+    'Waiting for the probe.',
+    /Execution details/,
+  ]);
   await expect(active).toHaveAttribute('data-open', 'true');
   await expect(record).toHaveCount(0);
   await header(firstToolGroup).click();
