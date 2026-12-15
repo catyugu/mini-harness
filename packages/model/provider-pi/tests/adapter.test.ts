@@ -372,6 +372,7 @@ test('built-in edits retain native routing and credentials, including after rest
     models: [
       { ...first, id: model.id, contextWindow: 32768, maxTokens: 1024 },
       { ...first, id: 'disabled', thinkingLevels: {} },
+      { ...first, id: 'off-only', thinkingLevels: { off: null } },
       { ...first, id: 'required', thinkingLevels: { max: 'custom' } },
     ],
   });
@@ -379,6 +380,7 @@ test('built-in edits retain native routing and credentials, including after rest
   assert.deepEqual(store.resolve(model)?.capabilities.thinkingLevels, inherited);
   for (const [name, expected] of [
     ['disabled', []],
+    ['off-only', ['off']],
     ['required', ['max']],
   ] as const) {
     assert.deepEqual(store.resolve({ provider: id, id: name })?.capabilities.thinkingLevels, expected);

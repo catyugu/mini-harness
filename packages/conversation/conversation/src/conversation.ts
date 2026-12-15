@@ -178,28 +178,26 @@ class Conversation implements ConversationPort {
     });
     run = new ActiveRun({ ...task, result }, log, pending);
     void result.catch(() => {});
+    const snapshot = task.snapshot();
     let info: RunInfo;
     try {
-      info = this.projectRun(id, run, task.snapshot());
+      info = this.projectRun(run, snapshot);
       recordRun(this.registry, info);
     } catch (error) {
       task.cancel(error);
       throw error;
     }
     this.activeRuns.set(id, run);
-    this.replay(id).publish({ type: 'run', ...this.status(id, info), run: info });
+    this.replay(id).publish({ type: 'run', ...this.status(id, info, snapshot), run: info });
     this.changed(id);
     return run.handle;
   }
 
-  private projectRun(
-    id: string,
-    run: ActiveRun,
-    { owner: _owner, lane: _lane, cancellationRequested: _requested, ...task }: TaskSnapshot,
-  ): RunInfo {
+  private projectRun(run: ActiveRun, snapshot: TaskSnapshot): RunInfo {
+    const { owner: _owner, lane: _lane, cancellationRequested: _requested, ...task } = snapshot;
     const info: RunInfo = {
       ...task,
-      sessionId: id,
+      sessionId: run.log.sessionId,
       inputEntryId: null,
       ...runMessages(run.log).get(task.id),
     };
@@ -217,7 +215,7 @@ class Conversation implements ConversationPort {
     let info: RunInfo | undefined;
     try {
       if (run && type === 'transition') {
-        info = this.projectRun(id, run, task);
+        info = this.projectRun(run, task);
         if (ended) {
           try {
             recordRun(this.registry, info);
@@ -227,9 +225,12 @@ class Conversation implements ConversationPort {
           }
           this.activeRuns.delete(id);
         }
-        const status = ended ? this.status(id) : this.status(id, info);
+        const status = this.status(id, ended ? undefined : info, task);
         this.replay(id).publish({ type: 'run', ...status, run: status.run ?? info });
-      } else this.metadataChanged(id);
+      } else if (this.registry.get(id)) {
+        const current = run && this.projectRun(run, task);
+        this.replay(id).publish({ type: 'summary', ...this.status(id, current, task) });
+      }
     } finally {
       if (ended) {
         if (info && !run?.writeError) this.runEnded(info);
@@ -258,7 +259,7 @@ class Conversation implements ConversationPort {
 
   info(id: string) {
     const run = this.activeRuns.get(id);
-    if (run) return this.projectRun(id, run, run.handle.snapshot());
+    if (run) return this.projectRun(run, run.handle.snapshot());
     if (this.registry.logError(id)) return;
     const position = this.registry.historyPosition(id);
     const runs = position && this.runHistory(id, position);
@@ -348,7 +349,7 @@ class Conversation implements ConversationPort {
     if (this.registry.get(id)) this.replay(id).publish({ type: 'summary', ...this.status(id) });
   }
 
-  private status(id: string, info = this.info(id)) {
+  private status(id: string, info = this.info(id), active = this.laneTask(id)?.snapshot()) {
     const record = this.registry.get(id);
     if (!record) throw new DomainError('not_found', 'Conversation not found');
     const modified = this.registry.modifiedAt(record);
@@ -360,7 +361,6 @@ class Conversation implements ConversationPort {
       ...(info.error === undefined ? {} : { error: info.error }),
     };
     const lastRun = run?.finishedAt ?? run?.createdAt;
-    const active = this.laneTask(id)?.snapshot();
     const task =
       active && !terminal(active.state)
         ? {

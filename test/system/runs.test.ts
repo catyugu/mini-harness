@@ -396,9 +396,9 @@ test('the configured sending mode applies when a user submission omits its mode'
     });
     assert.equal(next.status, 202);
     const {
-      body: { queue },
+      body: { inputs },
     } = await request('/sessions/' + session.id + '/history');
-    const queued = queue.find(({ id }: { id: string }) => id === next.body.messageId);
+    const queued = inputs.find(({ id }: { id: string }) => id === next.body.messageId);
     assert.equal(queued?.mode, 'queue');
     assert.equal((await editConfiguration(request, 'sending-mode', { messageMode: 'steer' })).status, 200);
     const steer = await request(runs, 'POST', { message: 'Steering input', target: { runId: run.id } });
