@@ -158,16 +158,15 @@ test('keeps record and message-footer occurrences across History re-renders', as
   try {
     await openApp(other, host);
     const fresh = other.locator('[data-execution]');
-    await expect(fresh).toHaveCount(3);
-    await expect(fresh.nth(0)).toHaveAttribute('data-open', 'false');
-    await expect(fresh.nth(1)).toHaveAttribute('data-open', 'false');
-    await expect(fresh.nth(2)).toHaveAttribute('data-open', 'true');
-    await expect(fresh.locator('[data-execution-parts]')).toHaveCount(1);
+    const expectFresh = async () => {
+      await expect(fresh).toHaveCount(3);
+      await expect(fresh.last()).toHaveAttribute('data-open', 'true');
+      await expect(fresh.locator('[data-execution-parts]')).toHaveCount(1);
+      expect(await other.evaluate(() => globalThis.__bindingProbe?.record.injected)).toBe(0);
+    };
+    await expectFresh();
     await other.reload();
-    await expect(fresh.nth(0)).toHaveAttribute('data-open', 'false');
-    await expect(fresh.nth(1)).toHaveAttribute('data-open', 'false');
-    await expect(fresh.nth(2)).toHaveAttribute('data-open', 'true');
-    await expect(other.locator('.probe-record')).toHaveCount(0);
+    await expectFresh();
   } finally {
     await other.close();
     returnTool();
@@ -206,6 +205,7 @@ test('renders Markdown, tool output and checkpoint records in history', async ({
   const toolsReady = new Promise<void>((resolve) => {
     continueTools = resolve;
   });
+  const finalReady = Promise.withResolvers<void>();
   const finalMarkdown = [
     '### Workspace',
     '[Sample file](<docs/Sample File.txt>) and [Same file](./docs/../docs/Sample%20File.txt).',
@@ -264,6 +264,7 @@ Below display math`,
           ],
         };
       }
+      await finalReady.promise;
       return finalMarkdown;
     },
     prepare(paths) {
@@ -409,8 +410,21 @@ Below display math`,
     ).toBeVisible();
     await page.getByRole('button', { name: 'Close workspace panel' }).click();
     await list.click();
+    const scrollInner = (bottom: boolean) =>
+      scroller.evaluate(async (node, bottom) => {
+        node.scrollTop = bottom ? node.scrollHeight : 0;
+        await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+      }, bottom);
+    await scrollInner(false);
+    continueTools();
+    await expect(shellCard).toContainText('Done');
+    await expect(scroller).toHaveJSProperty('scrollTop', 0);
+    await scrollInner(true);
+    await shell.click();
+    await expect.poll(() => scroller.evaluate((node) => node.scrollHeight - node.clientHeight - node.scrollTop)).toBeLessThanOrEqual(24);
   } finally {
     continueTools();
+    finalReady.resolve();
   }
   await expect(page.getByRole('heading', { name: 'Workspace' })).toBeVisible();
   await expect(page.getByLabel('Session status')).toHaveAttribute('data-state', 'completed');

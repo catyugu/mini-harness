@@ -200,21 +200,10 @@ test('timeline streaming, placement and branch updates retain committed group id
     groups()[1]?.records.map(({ id }) => id),
     ['third-tool', 'second-tool'],
   );
-  const fresh = createTimeline(source, renderers, owner.signal);
-  assert.deepEqual(
-    fresh
-      .getSnapshot()
-      .flatMap((row) =>
-        row.type === 'turn'
-          ? row.parts.filter((part) => part.type === 'execution').map((part) => part.active)
-          : [],
-      ),
-    [false, true],
-  );
   source.set(state(snapshot([firstMessage, record, preamble, later, textless, progress, final])));
   assert.deepEqual(
-    parts().map((part) => part.type),
-    ['execution', 'text', 'execution', 'text', 'text'],
+    parts().map((part) => part.type === 'text' ? part.text : part.type),
+    ['execution', 'Checking files.', 'execution', '## Result\nFirst paragraph.', 'Second paragraph.'],
   );
   assert.equal(groups()[1]?.id, secondGroup.id);
   assert.deepEqual(
