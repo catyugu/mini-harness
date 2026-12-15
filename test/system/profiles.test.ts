@@ -6,7 +6,7 @@ import { runTool } from '@mini-harness/tools/execution';
 import type { NativeMessage } from '@mini-harness/llm';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -15,6 +15,7 @@ import { writeAtomic, writeJson } from '@mini-harness/platform/json';
 import { getPaths, ensurePaths } from '@mini-harness/platform/paths';
 import { initializeProfile, bootProfile } from '@mini-harness/host';
 import { createFixturePaths, createMockProvider } from '../support/mock-provider.ts';
+import { waitUntil } from '../support/api-fixture.ts';
 
 const launch = { interactive: false as const, shutdown() {} };
 
@@ -52,6 +53,20 @@ test('Web runs with management disabled and persists edits to the sole user laye
     assert.ok((await readBootstrap()).ui.some(({ id }) => id === 'ui-files'));
     assert.equal(loader.get('layout'), undefined);
     assert.ok((await readBootstrap()).ui.some(({ id }) => id === 'layout'));
+
+    const accepted = await readBootstrap();
+    const acceptedConfig = profile.configuration('layout');
+    const errors = () => app.ctx.logger.buffer.filter(({ type }) => type === 'error').length;
+    const before = errors();
+    writeAtomic(file, 'invalid: [\n');
+    await waitUntil(errors, (count) => count > before);
+    const rejected = await readBootstrap();
+    assert.deepEqual(rejected.ui, accepted.ui);
+    assert.deepEqual(rejected.settings, accepted.settings);
+    assert.deepEqual(profile.configuration('layout'), acceptedConfig);
+    assert.equal(readFileSync(file, 'utf8'), 'invalid: [\n');
+    writeAtomic(file, beforeInvalid);
+
     await profile.update([
       { id: 'layout', disabled: true },
       { id: 'file-preview', disabled: true },
@@ -233,6 +248,37 @@ test('bundle and home patches use declaration paths while CLI overrides stay tem
     assert.equal(nested(), undefined);
     assert.match(readFileSync(file, 'utf8'), /# user declarations/);
     assert.doesNotMatch(readFileSync(file, 'utf8'), /temporary/);
+
+    const home = join(paths.home, 'cordis.patch.yml');
+    const homeSource = readFileSync(home, 'utf8');
+    const bundleSource = readFileSync(fragment, 'utf8');
+    const result = () => app.ctx.get('profileResult');
+    const update = async (write: () => void, read: () => unknown, expected: unknown) => {
+      write();
+      await waitUntil(read, (value) => value === expected);
+    };
+    await update(
+      () => writeJson(extra, [{ id: 'provider', config: { value: 'overlay-live' } }]),
+      result,
+      'overlay-live?',
+    );
+    await update(() => writeJson(extra, []), result, 'home?');
+    await update(() => rmSync(home), result, 'user?');
+    await update(() => writeAtomic(home, homeSource), result, 'home?');
+    await update(
+      () =>
+        writeJson(fragment, [
+          ...parse(bundleSource),
+          { insert: [{ id: 'live-bundle', name: dependency, config: { service: 'liveBundle' } }] },
+        ]),
+      () => app.ctx.get('liveBundle'),
+      'bundle',
+    );
+    await update(
+      () => writeAtomic(fragment, bundleSource),
+      () => app.ctx.get('liveBundle'),
+      undefined,
+    );
   } finally {
     await app.close();
   }
@@ -260,7 +306,10 @@ test('native patches replace group children, preserve expressions and serialize 
   writeAtomic(
     join(directory, 'fixture.mjs'),
     `
+    import { writeFileSync } from 'node:fs';
     export default function(ctx, config) {
+      if (config.value === 'rejected') throw new Error('Rejected fixture configuration');
+      if (config.external !== undefined) writeFileSync(${JSON.stringify(file)}, config.external);
       ctx.provide('patchValue', config.value);
     }
   `,
@@ -328,6 +377,54 @@ test('native patches replace group children, preserve expressions and serialize 
     assert.equal(loader.get('group/child'), undefined);
     assert.equal(value(), undefined);
     assert.ok(profile.settings.plugins.some(({ id }) => id === anonymous));
+
+    const source = readFileSync(file, 'utf8');
+    const livePatch = (value: string) =>
+      source +
+      '\n- id: group\n  insert:\n    - id: live\n      name: ./fixture.mjs\n      config: ' +
+      JSON.stringify({ value }) +
+      '\n';
+    const groupSignal = loader.get('group')?.fiber?.signal;
+    assert.ok(groupSignal);
+    const waitForValue = (expected: unknown) => waitUntil(value, (current) => current === expected);
+    const write = async (contents: string, expected: unknown) => {
+      writeAtomic(file, contents);
+      await waitForValue(expected);
+    };
+    const errors = () => app.ctx.logger.buffer.filter(({ type }) => type === 'error').length;
+
+    writeFileSync(file, livePatch('inserted'));
+    await waitForValue('inserted');
+    await write(livePatch('updated'), 'updated');
+    assert.equal(loader.get('group')?.fiber?.signal, groupSignal);
+
+    for (const contents of ['invalid: [\n', livePatch('rejected')]) {
+      const previous = errors();
+      writeAtomic(file, contents);
+      await waitUntil(errors, (count) => count > previous);
+      await loader.idle();
+    }
+    assert.equal(value(), 'updated');
+    await write(livePatch('recovered'), 'recovered');
+
+    const external = livePatch('external');
+    await assert.rejects(
+      profile.update([{ id: 'live', config: { value: 'ui', external } }]),
+      /Profile source changed/,
+    );
+    assert.equal(readFileSync(file, 'utf8'), external);
+    await waitForValue('external');
+    await profile.update([{ id: 'live', config: { value: 'saved' } }]);
+    const acceptedSignal = loader.get('group/live')?.fiber?.signal;
+    assert.ok(acceptedSignal);
+
+    await write(livePatch('external') + '- id: live\n  disabled: true\n', undefined);
+    assert.ok(acceptedSignal.aborted);
+    writeAtomic(file, source);
+    await waitUntil(
+      () => loader.get('group/live'),
+      (entry) => entry === undefined,
+    );
   } finally {
     await app.close();
   }

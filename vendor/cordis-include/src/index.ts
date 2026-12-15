@@ -1,11 +1,16 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, watch, type FSWatcher } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import { isMap, isSeq, isNode, type Document, type YAMLSeq } from 'yaml';
 import { FiberState, Service, type Context, type Plugin } from '@mini-harness/cordis';
-import { EntryUpdateError, isJsExpr, type EntryOptions } from '@mini-harness/cordis-loader';
+import {
+  EntryUpdateError,
+  isJsExpr,
+  type EntryComposition,
+  type EntryOptions,
+} from '@mini-harness/cordis-loader';
 import { waitFor } from '@mini-harness/platform/wait';
 import { DomainError } from '@mini-harness/platform/errors';
 import { writeAtomic } from '@mini-harness/platform/json';
@@ -117,15 +122,50 @@ function checkPatches(input: unknown): PatchOptions[] {
   return input;
 }
 
-function readDocument(file: string, optional: boolean) {
-  let text: string;
+interface ProfileLayers<T> {
+  readonly bundles: readonly T[];
+  readonly profile: T;
+  readonly home: T;
+  readonly overlays: readonly T[];
+}
+
+type ProfileSources = ProfileLayers<ProfileSource>;
+
+interface ProfileSource {
+  readonly file: string;
+  readonly text: string | undefined;
+}
+
+function readSource(file: string, optional = false): ProfileSource {
   try {
-    text = readFileSync(file, 'utf8');
+    return { file, text: readFileSync(file, 'utf8') };
   } catch (error) {
     if (!optional || (error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
-    text = '[]\n';
+    return { file, text: undefined };
   }
-  return entryDocument(text);
+}
+
+function readSources(
+  file: string,
+  overlays: readonly string[],
+  defaults = false,
+  previous?: ProfileSources,
+): ProfileSources {
+  const directory = dirname(file);
+  const bundles =
+    previous?.bundles.map(({ file }) => file) ??
+    readProfileManifest(directory).bundles.map((name) =>
+      fileURLToPath(resolveModule(name, join(directory, 'package.json'))),
+    );
+  const profile = previous?.profile.file ?? file;
+  const home = previous?.home.file ?? join(dirname(dirname(directory)), PROFILE_PATCH_FILENAME);
+  const overlayFiles = previous?.overlays.map(({ file }) => file) ?? overlays.map((path) => resolve(path));
+  return {
+    bundles: bundles.map((file) => readSource(file)),
+    profile: defaults ? { file: profile, text: undefined } : readSource(profile, true),
+    home: defaults ? { file: home, text: undefined } : readSource(home, true),
+    overlays: defaults ? [] : overlayFiles.map((file) => readSource(file)),
+  };
 }
 
 /** Anonymous IDs belong to the declaration, not to shared YAML alias objects. */
@@ -170,33 +210,24 @@ interface Layer {
   document: Document;
 }
 
-function layer(file: string, optional = false): Layer {
-  return { file, document: readDocument(file, optional) };
+type Layers = ProfileLayers<Layer>;
+type LayerView = { before: readonly Layer[]; target: Layer; after: readonly Layer[] };
+
+function parseLayer({ file, text }: ProfileSource): Layer {
+  try {
+    return { file, document: entryDocument(text ?? '[]\n') };
+  } catch (error) {
+    throw new Error('Invalid Profile YAML ' + file + ': ' + String(error), { cause: error });
+  }
 }
 
-function readLayers(
-  file: string,
-  overlays: readonly string[],
-  defaults = false,
-  target: ConfigurationTarget = 'profile',
-) {
-  const directory = dirname(file);
-  const manifest = readProfileManifest(directory);
-  const bundles = manifest.bundles.map((name) =>
-    layer(fileURLToPath(resolveModule(name, join(directory, 'package.json')))),
-  );
-  let user = defaults ? { file, document: entryDocument('[]') } : layer(file, true);
-  const higher = defaults
-    ? []
-    : [
-        layer(join(dirname(dirname(directory)), PROFILE_PATCH_FILENAME), true),
-        ...overlays.map((path) => layer(resolve(path))),
-      ];
-  if (target === 'home' && !defaults) {
-    bundles.push(user);
-    user = higher.shift()!;
-  }
-  return { bundles, user, higher };
+function parseLayers(sources: ProfileSources): Layers {
+  return {
+    bundles: sources.bundles.map(parseLayer),
+    profile: parseLayer(sources.profile),
+    home: parseLayer(sources.home),
+    overlays: sources.overlays.map(parseLayer),
+  };
 }
 
 function declared({ document }: Layer): PatchOptions[] {
@@ -235,6 +266,20 @@ function compose(layers: readonly Layer[], warn: (message: string, ...args: any[
   }
   const settings: ProfileConfiguration = { plugins };
   return { settings, index, origins };
+}
+
+function allLayers(layers: Layers): Layer[] {
+  return [...layers.bundles, layers.profile, layers.home, ...layers.overlays];
+}
+
+function layerView(layers: Layers, target: ConfigurationTarget): LayerView {
+  return target === 'profile'
+    ? { before: layers.bundles, target: layers.profile, after: [layers.home, ...layers.overlays] }
+    : { before: [...layers.bundles, layers.profile], target: layers.home, after: layers.overlays };
+}
+
+function viewLayers(view: LayerView): Layer[] {
+  return [...view.before, view.target, ...view.after];
 }
 
 function loaderEntry(entry: ProfileEntry, placement: Placement, prefix: string): EntryOptions {
@@ -286,8 +331,8 @@ function exportEntry(entry: ProfileEntry): Record<string, unknown> {
 }
 
 export function readProfile(file: string, patches: readonly string[] = [], defaults = false) {
-  const { bundles, user, higher } = readLayers(file, patches, defaults);
-  return compose([...bundles, user, ...higher]).settings;
+  const sources = readSources(file, patches, defaults);
+  return compose(allLayers(parseLayers(sources))).settings;
 }
 
 export function exportProfile(configuration: ProfileConfiguration) {
@@ -308,7 +353,6 @@ function deleteItem(document: Document, path: NodePath) {
   else document.comment = document.comment ? comment + '\n' + document.comment : comment;
 }
 
-type Layers = ReturnType<typeof readLayers>;
 type Composition = ReturnType<typeof compose>;
 
 function originOf(composition: Composition, owner: EntryOwner) {
@@ -342,9 +386,9 @@ function writeValue(document: Document, path: NodePath, previous: unknown, value
   document.setIn(path, replacement);
 }
 
-function editRow(layers: Layers, current: Composition, patch: PatchOptions) {
-  const { user } = layers;
-  const { document } = user;
+function editRow(layers: LayerView, current: Composition, patch: PatchOptions) {
+  const targetLayer = layers.target;
+  const { document } = targetLayer;
   const items = document.contents;
   if (!isSeq(items)) throw invalid('Profile patch must be a YAML sequence');
   // Insertions and changes to the child list retain their ordered patch semantics.
@@ -366,9 +410,9 @@ function editRow(layers: Layers, current: Composition, patch: PatchOptions) {
     if (isDeepStrictEqual(previous, value)) continue;
     const owner = current.index.key(target.id, key);
     const origin = originOf(current, owner);
-    if (layers.higher.includes(origin.layer))
+    if (layers.after.includes(origin.layer))
       throw new DomainError('conflict', 'Higher patch overrides plugin: ' + target.id);
-    if (origin.layer !== user) {
+    if (origin.layer !== targetLayer) {
       overrides[key] = value;
       continue;
     }
@@ -394,39 +438,42 @@ function removeConfigOverrides(document: Document, target: ProfileEntry, after: 
 }
 
 /** Remove only this target's configuration, preserving declarations and unrelated fields. */
-function inheritConfig(layers: Layers, current: Composition, id: string) {
+function inheritConfig(layers: LayerView, current: Composition, id: string) {
   const target = current.index.get(id);
   if (!target || target.group) throw new DomainError('not_found', 'Plugin configuration not found: ' + id);
   const declaration = current.index.entry(id);
   const origin = originOf(current, declaration);
-  const own = origin.layer.file === layers.user.file;
-  removeConfigOverrides(layers.user.document, target, own ? origin.position : -1);
+  const own = origin.layer.file === layers.target.file;
+  removeConfigOverrides(layers.target.document, target, own ? origin.position : -1);
   if (own) {
     const path = [origin.position, ...declaration.path, 'config'];
-    writableNode(layers.user.document, path);
-    layers.user.document.deleteIn(path);
+    writableNode(layers.target.document, path);
+    layers.target.document.deleteIn(path);
   }
 }
 
-function configuration(layers: Layers, id: string): EntryConfiguration {
-  const current = compose([...layers.bundles, layers.user, ...layers.higher], () => {});
+function configuration(layers: LayerView, id: string): EntryConfiguration {
+  const current = compose(viewLayers(layers), () => {});
   const row = current.index.get(id);
   if (!row || row.group) throw new DomainError('not_found', 'Plugin configuration not found: ' + id);
-  const lower = compose([...layers.bundles, layers.user], () => {});
+  const lower = compose([...layers.before, layers.target], () => {});
   const local = lower.index.get(id);
   const owner = local && originOf(lower, lower.index.key(id, 'config'));
-  const override = owner?.layer === layers.user && local?.config !== undefined ? local.config : null;
+  const override = owner?.layer === layers.target && local?.config !== undefined ? local.config : null;
   const origin = originOf(current, current.index.key(id, 'config'));
-  const editable = !layers.higher.includes(origin.layer);
-  const inheritedLayers = { ...layers, user: { ...layers.user, document: layers.user.document.clone() } };
+  const editable = !layers.after.includes(origin.layer);
+  const inheritedLayers = {
+    ...layers,
+    target: { ...layers.target, document: layers.target.document.clone() },
+  };
   if (local) inheritConfig(inheritedLayers, lower, id);
-  const inherited = compose([...inheritedLayers.bundles, inheritedLayers.user], () => {});
+  const inherited = compose([...inheritedLayers.before, inheritedLayers.target], () => {});
   return {
     config: structuredClone(row.config ?? {}),
     inherited: structuredClone(inherited.index.get(id)?.config ?? {}),
     override: structuredClone(override),
     version: createHash('sha256')
-      .update(JSON.stringify([row, inherited.index.get(id), override, editable, layers.user.file]))
+      .update(JSON.stringify([row, inherited.index.get(id), override, editable, layers.target.file]))
       .digest('hex'),
     editable,
     ...(!editable ? { reason: 'A higher patch owns this configuration' } : {}),
@@ -490,53 +537,135 @@ function assertVisible(
 
 function profileStore(ctx: Context, config: IncludeConfig) {
   const { file, patches, runtime, defaultRuntime } = config;
-  const initial = readLayers(file, patches);
-  let accepted = compose([...initial.bundles, initial.user, ...initial.higher], (...args) =>
-    ctx.logger.warn(...args),
-  ).settings;
+  const loader = ctx.harnessLoader;
+  const initial = readSources(file, patches);
+  const warn = (...args: [string, ...any[]]) => ctx.logger.warn(...args);
+  let accepted = { sources: initial, settings: compose(allLayers(parseLayers(initial)), warn).settings };
   let closing = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const watchers: FSWatcher[] = [];
+
+  async function accept(
+    composition: EntryComposition,
+    candidate: { sources: ProfileSources; settings: ProfileConfiguration },
+    persist?: () => void,
+  ) {
+    if (isDeepStrictEqual(accepted.settings, candidate.settings)) {
+      persist?.();
+      accepted = candidate;
+      return;
+    }
+    const validate = () =>
+      ctx.emit(
+        'profile/validate',
+        profileEntries(structuredClone(candidate.settings.plugins), defaultRuntime),
+      );
+    validate();
+    await composition.children(ctx, loaderEntries(candidate.settings.plugins, config), () => {
+      checkRequiredEntries(ctx, candidate.settings, config);
+      validate();
+      persist?.();
+      accepted = candidate;
+    });
+    void ctx.parallel('profile/committed').catch((error) => ctx.logger.error(error));
+  }
+
+  async function reload() {
+    const observed = readSources(file, patches, false, accepted.sources);
+    if (isDeepStrictEqual(accepted.sources, observed)) return;
+    await loader.run((composition) =>
+      runProfileLifecycle(loader, async () => {
+        if (closing) return;
+        const sources = readSources(file, patches, false, accepted.sources);
+        if (isDeepStrictEqual(accepted.sources, sources)) return;
+        const settings = compose(allLayers(parseLayers(sources)), warn).settings;
+        await accept(composition, { sources, settings });
+      }),
+    );
+  }
+
+  function scheduleReload() {
+    if (closing) return;
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      timer = undefined;
+      void reload().catch((error) => ctx.logger.error('Could not reload Profile configuration: %s', error));
+    }, 100);
+    timer.unref();
+  }
+
+  const watchName = (name: string) => (process.platform === 'win32' ? name.toLowerCase() : name);
+  const directories = new Map<string, Set<string>>();
+  const watchPaths = [
+    ...initial.bundles.map(({ file }) => file),
+    initial.profile.file,
+    initial.home.file,
+    ...initial.overlays.map(({ file }) => file),
+  ];
+  for (const path of watchPaths) {
+    const directory = dirname(path);
+    const names = directories.get(directory) ?? new Set<string>();
+    names.add(watchName(basename(path)));
+    directories.set(directory, names);
+  }
+  for (const [directory, names] of directories) {
+    try {
+      const watcher = watch(directory, { persistent: false, encoding: 'utf8' }, (_, filename) => {
+        const name = filename?.toString();
+        if (name === undefined || names.has(watchName(name))) scheduleReload();
+      });
+      watcher.on('error', (error) => ctx.logger.error('Profile watcher %s: %s', directory, error));
+      watchers.push(watcher);
+    } catch (error) {
+      ctx.logger.error('Profile watcher %s: %s', directory, error);
+    }
+  }
+
+  function stopWatching() {
+    closing = true;
+    clearTimeout(timer);
+    for (const watcher of watchers) watcher.close();
+  }
 
   function assertWritable() {
-    if (inProfileLifecycle(ctx.harnessLoader))
+    if (inProfileLifecycle(loader))
       throw new DomainError('conflict', 'A plugin cannot wait for its own Profile update');
     if (closing) throw new DomainError('unavailable', 'Profile is closing');
   }
 
   function change(
-    edit: (document: Document, current: Composition, layers: Layers) => void,
+    edit: (document: Document, current: Composition, layers: LayerView) => void,
     signal?: AbortSignal,
     target: ConfigurationTarget = 'profile',
   ) {
     assertWritable();
-    const loader = ctx.harnessLoader;
     const operation = loader.run((composition) =>
       runProfileLifecycle(loader, async () => {
         signal?.throwIfAborted();
-        const layers = readLayers(file, patches, false, target);
-        const { user, bundles, higher } = layers;
-        const lower = [...bundles, user];
-        const all = [...lower, ...higher];
-        const warn = (...args: [string, ...any[]]) => ctx.logger.warn(...args);
-        const current = compose(all, warn);
-        const before = String(user.document);
-        const masked = current.origins.some(({ layer }) => higher.includes(layer));
-        const previous = masked ? compose(lower, warn).settings : current.settings;
-        edit(user.document, current, layers);
-        if (String(user.document) === before) return;
-        const candidate = compose(all, warn).settings;
-        if (masked) assertVisible(previous, compose(lower, warn).settings, candidate);
-        const validate = () =>
-          ctx.emit('profile/validate', profileEntries(structuredClone(candidate.plugins), defaultRuntime));
-        validate();
-        await composition.children(ctx, loaderEntries(candidate.plugins, config), () => {
-          checkRequiredEntries(ctx, candidate, config);
-          // The candidate can activate a new runtime validator.
-          validate();
+        const sources = readSources(file, patches, false, accepted.sources);
+        const layers = layerView(parseLayers(sources), target);
+        const { target: destination, before, after } = layers;
+        const current = compose(viewLayers(layers), warn);
+        const masked = current.origins.some(({ layer }) => after.includes(layer));
+        const previous = masked ? compose([...before, destination], warn).settings : current.settings;
+        const original = String(destination.document);
+        edit(destination.document, current, layers);
+        const source = String(destination.document);
+        if (source === original) return;
+        const settings = compose(viewLayers(layers), warn).settings;
+        if (masked) assertVisible(previous, compose([...before, destination], warn).settings, settings);
+        const candidateSources = { ...sources, [target]: { ...sources[target], text: source } };
+        await accept(composition, { sources: candidateSources, settings }, () => {
           signal?.throwIfAborted();
-          writeAtomic(user.file, String(user.document));
-          accepted = candidate;
+          if (!isDeepStrictEqual(readSources(file, patches, false, accepted.sources), sources)) {
+            scheduleReload();
+            throw new DomainError(
+              'conflict',
+              'Profile source changed; reload before saving: ' + destination.file,
+            );
+          }
+          writeAtomic(destination.file, source);
         });
-        void ctx.parallel('profile/committed').catch((error) => ctx.logger.error(error));
       }),
     );
     return waitFor(operation, signal).catch((error: unknown) => {
@@ -565,19 +694,19 @@ function profileStore(ctx: Context, config: IncludeConfig) {
   const profile = Service.track<ProfileConfigurationStore>({
     assertWritable,
     runtime,
-    entries: () => profileEntries(structuredClone(accepted.plugins), defaultRuntime),
+    entries: () => profileEntries(structuredClone(accepted.settings.plugins), defaultRuntime),
     get settings() {
-      return structuredClone(accepted);
+      return structuredClone(accepted.settings);
     },
     configuration(id, target = 'profile') {
-      return configuration(readLayers(file, patches, false, target), id);
+      return configuration(layerView(parseLayers(accepted.sources), target), id);
     },
     async update(input, signal) {
       signal = callerSignal(this, signal);
       const edits = checkPatches(structuredClone(input));
       await change((_, current, layers) => {
         for (const [index, patch] of edits.entries()) {
-          if (index) current = compose([...layers.bundles, layers.user, ...layers.higher], () => {});
+          if (index) current = compose(viewLayers(layers), () => {});
           editRow(layers, current, patch);
         }
       }, signal);
@@ -598,27 +727,21 @@ function profileStore(ctx: Context, config: IncludeConfig) {
           if (!target || target.group)
             throw new DomainError('not_found', 'Plugin configuration not found: ' + id);
           const previous = target.config ?? {};
-          const config = edit(structuredClone(previous));
+          const next = edit(structuredClone(previous));
           if (options?.enable && target.disabled) editRow(layers, current, { id, disabled: false });
-          if (isDeepStrictEqual(config, previous)) return;
+          if (isDeepStrictEqual(next, previous)) return;
           const owner = current.index.key(id, 'config');
           const origin = originOf(current, owner);
-          if (layers.higher.includes(origin.layer))
+          if (layers.after.includes(origin.layer))
             throw new DomainError('conflict', 'Higher patch overrides plugin: ' + id);
-          if (!owner.path.length && origin.layer === layers.user) {
+          if (!owner.path.length && origin.layer === layers.target) {
             const declaration = originOf(current, current.index.entry(id));
-            const after = declaration.layer === layers.user ? declaration.position : -1;
+            const after = declaration.layer === layers.target ? declaration.position : -1;
             const inheritedDocument = document.clone();
             removeConfigOverrides(inheritedDocument, target, after);
-            const inherited = compose([
-              ...layers.bundles,
-              {
-                ...layers.user,
-                document: inheritedDocument,
-              },
-            ]);
+            const inherited = compose([...layers.before, { ...layers.target, document: inheritedDocument }]);
             const base = inherited.index.get(id)?.config ?? {};
-            if (isDeepStrictEqual(config, base)) {
+            if (isDeepStrictEqual(next, base)) {
               removeConfigOverrides(document, target, after);
               return;
             }
@@ -626,7 +749,7 @@ function profileStore(ctx: Context, config: IncludeConfig) {
           editRow(layers, current, {
             id,
             ...(target.name === undefined ? {} : { name: target.name }),
-            config,
+            config: next,
           });
         },
         signal,
@@ -642,23 +765,25 @@ function profileStore(ctx: Context, config: IncludeConfig) {
         const targets = rows.filter(({ id }) => ids.includes(id));
         for (const target of targets) {
           const origin = originOf(current, current.index.entry(target.id));
-          if (layers.higher.includes(origin.layer))
+          if (layers.after.includes(origin.layer))
             throw new DomainError('conflict', 'Higher patch overrides plugin: ' + target.id);
         }
         const removed = new Set([...ids, ...flatten(targets).map(({ id }) => id)]);
         const groups = new Set(rows.filter(({ group }) => group).map(({ id }) => id));
         removeRows(document, removed, groups);
-        const inherited = compose([...layers.bundles, layers.user]);
+        const inherited = compose([...layers.before, layers.target]);
         for (const id of ids) {
           if (inherited.index.get(id)) editRow(layers, inherited, { id, disabled: true });
         }
       }, signal);
     },
   });
+  ctx.effect(() => stopWatching);
   ctx.on('harness/drain', () => {
-    closing = true;
-    return ctx.harnessLoader.idle();
+    stopWatching();
+    return loader.idle();
   });
+  scheduleReload();
   return profile;
 }
 
