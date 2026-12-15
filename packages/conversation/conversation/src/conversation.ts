@@ -1,7 +1,6 @@
 import { Check } from 'typebox/value';
 import { SubmissionTarget } from './shared/wire.ts';
 import { branchEntry } from '@mini-harness/sessions/projection';
-import { searchSessions } from './search.ts';
 import { hasEvent, pendingEvents, postEvent, type SessionEvent } from './session-events.ts';
 import type { SessionCreation, SessionInitialization } from '@mini-harness/sessions';
 import type { ModelOptions, ResolvedModelOptions } from '@mini-harness/llm';
@@ -164,14 +163,15 @@ class Conversation implements ConversationPort {
     });
     run = new ActiveRun({ ...task, result }, log, pending);
     void result.catch(() => {});
+    const info = this.projectRun(id, run);
     try {
-      recordRun(this.registry, this.projectRun(id, run));
+      recordRun(this.registry, info);
     } catch (error) {
       task.cancel(error);
       throw error;
     }
     this.activeRuns.set(id, run);
-    this.replay(id).publish({ type: 'run', run: this.projectRun(id, run), summary: this.summary(id) });
+    this.replay(id).publish({ type: 'run', ...this.status(id, info), run: info });
     this.changed(id);
     return run.handle;
   }
@@ -208,11 +208,8 @@ class Conversation implements ConversationPort {
           }
           this.activeRuns.delete(id);
         }
-        this.replay(id).publish({
-          type: 'run',
-          run: ended ? (this.info(id) ?? info) : info,
-          summary: this.summary(id),
-        });
+        const status = ended ? this.status(id) : this.status(id, info);
+        this.replay(id).publish({ type: 'run', ...status, run: status.run ?? info });
       } else this.metadataChanged(id);
     } finally {
       if (ended) {
@@ -334,19 +331,9 @@ class Conversation implements ConversationPort {
     if (this.registry.get(id)) this.replay(id).publish({ type: 'summary', ...this.status(id) });
   }
 
-  private status(id: string) {
-    const run = this.info(id);
-    return { summary: this.summary(id), ...(run ? { run } : {}) };
-  }
-
-  search(query: string, signal: AbortSignal) {
-    return searchSessions(this.registry, query, signal);
-  }
-
-  summary(id: string) {
+  private status(id: string, info = this.info(id)) {
     const record = this.registry.get(id);
     if (!record) throw new DomainError('not_found', 'Conversation not found');
-    const info = this.info(id);
     const modified = this.registry.modifiedAt(record);
     const run = info && {
       id: info.id,
@@ -369,25 +356,20 @@ class Conversation implements ConversationPort {
     const scope = scopeTarget(this.ctx, this.registry.runScope(id));
     const logError = this.registry.logError(id);
     return {
-      ...record,
-      updatedAt: lastRun && lastRun > modified ? lastRun : modified,
-      waitingForUser: scope.bail(scope, 'conversation/waiting-for-user', id) === true,
-      ...(logError === undefined ? {} : { logError }),
-      ...(run === undefined ? {} : { run }),
-      ...(task === undefined ? {} : { task }),
+      summary: {
+        ...record,
+        updatedAt: lastRun && lastRun > modified ? lastRun : modified,
+        waitingForUser: scope.bail(scope, 'conversation/waiting-for-user', id) === true,
+        ...(logError === undefined ? {} : { logError }),
+        ...(run === undefined ? {} : { run }),
+        ...(task === undefined ? {} : { task }),
+      },
+      ...(info === undefined ? {} : { run: info }),
     };
   }
 
-  summaries(ids: readonly string[] = []) {
-    const records = ids.length
-      ? [...new Set(ids)].flatMap((id) => this.registry.get(id) ?? [])
-      : this.registry.list();
-    return records.map(({ id }) => this.summary(id));
-  }
-
-  branches(id: string) {
-    this.registry.assertAvailable(id);
-    return this.registry.inspectLog(id, (log) => ({ leafId: log.leafId, heads: log.heads() }));
+  summary(id: string) {
+    return this.status(id).summary;
   }
 
   async create(input: Omit<RunSubmission, 'target'> & Pick<SessionCreation, 'workspaceId' | 'options'>) {
@@ -742,7 +724,7 @@ class Conversation implements ConversationPort {
 
   snapshot(id: string): SessionSnapshot {
     const history = this.history(id);
-    const run = this.info(id);
+    const status = this.status(id);
     const { inputs, queue } = this.inputViews(id);
     const replay = this.replay(id);
     return {
@@ -750,10 +732,9 @@ class Conversation implements ConversationPort {
       timeline: [...history.timeline, ...inputs],
       queue,
       ...replay.activity(),
-      ...(run ? { run } : {}),
+      ...status,
       epoch: replay.epoch,
       sequence: replay.sequence,
-      summary: this.summary(id),
     };
   }
 
