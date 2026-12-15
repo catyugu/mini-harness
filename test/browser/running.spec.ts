@@ -416,10 +416,7 @@ test('the composer can queue, stop and interrupt responses without mixing their 
   }
 });
 
-test('an open tab recovers with a new credential after restart', async ({
-  page,
-  launch,
-}) => {
+test('an open tab recovers with a new credential after restart', async ({ page, launch }) => {
   const { host, paths } = await launch();
   await openApp(page, host);
   const composer = page.getByRole('textbox', { name: 'Message' });
