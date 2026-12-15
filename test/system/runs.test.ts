@@ -1469,9 +1469,9 @@ test('a run without delivered input belongs to its settlement point and summarie
   const restored = app.runtime.ctx;
   const readHistory = t.mock.method(restored.harnessSessionPersistence, 'readHistory');
   const readEntry = t.mock.method(restored.harnessSessionPersistence, 'readEntry');
-  const summary = () => restored.harnessConversation.info(id);
-  assert.equal(summary()?.id, second.id);
-  assert.equal(summary()?.id, second.id);
+  const summary = () => restored.harnessConversation.summary(id);
+  assert.equal(summary().run?.id, second.id);
+  assert.equal(summary().run?.id, second.id);
   assert.equal(readHistory.mock.callCount(), 0);
   assert.equal(readEntry.mock.callCount(), 0);
 });

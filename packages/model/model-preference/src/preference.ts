@@ -8,9 +8,7 @@ import type { ModelPreference } from '@mini-harness/model-selection';
 
 const schema = Type.Object({ model: Type.Union([ModelChoiceSchema, Type.Null()], { default: null }) });
 type Config = Static<typeof schema>;
-const Config = defineConfig(schema, ({ model }) =>
-  model && (!model.provider || !model.id) ? 'Invalid default model selection' : undefined,
-);
+const Config = defineConfig(schema);
 
 export default {
   Config,

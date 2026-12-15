@@ -73,7 +73,7 @@ The read projection exposes:
 
 - `timeline`: the selected branch's visible messages and display records, plus applicable run terminations, with stable identities and presentation metadata.
 - `entries`: effective model messages paired with their source entry IDs after applying branch replacements. A checkpoint uses its replacement record's ID.
-- `selection` and `leafId`: the selected branch's resolved model settings and identity.
+- `selection` and `leafId`: the last delivered model settings and identity of the selected branch. Selection comes from `conversation/message` or `runs/event-delivery`, not from context splice or model request records.
 - `run`: the current Task state or the latest settlement on the selected path. A settled attempt with no delivered input is visible only at the history node referenced by its settlement.
 
 Conversation exposes pending and failed deliveries through the `queue` field of `harnessConversation.snapshot()`.
