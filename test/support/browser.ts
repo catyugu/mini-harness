@@ -32,7 +32,7 @@ export function addWebProfileEntries(
 export async function startIsolatedHost(paths: ReturnType<typeof createFixturePaths>['paths'], port = 0) {
   const child: ChildProcess = spawn(
     process.execPath,
-    [resolve('dist/bin/mini-harness.js'), '--cwd', paths.cwd, '--no-open', '--port', String(port)],
+    [resolve('dist/bin/mini-harness.js'), 'web', '--cwd', paths.cwd, '--no-open', '--port', String(port)],
     {
       env: { ...process.env, MINI_HARNESS_HOME: paths.home },
       stdio: ['ignore', 'pipe', 'pipe'],

@@ -5,6 +5,7 @@ import { mkdirSync, writeFileSync, readFileSync, existsSync, realpathSync } from
 import { join } from 'node:path';
 
 import { fixture } from '../support/api-fixture.ts';
+import { setWebRequirements } from '../support/profile.ts';
 import { toolRecords } from '../support/runs.ts';
 
 test('workspace registration, session navigation and scoped tools leave an active run executing', async (t) => {
@@ -157,7 +158,7 @@ test('workspace registration, session navigation and scoped tools leave an activ
 });
 
 test('workspace removal requires the authoritative session provider', async (t) => {
-  const { app } = await fixture(t);
+  const { app } = await fixture(t, undefined, paths => setWebRequirements(paths, ['harnessWeb', 'harnessWorkspaces']));
   const ctx = app.runtime.ctx;
   const workspaces = ctx.harnessWorkspaces;
   const workspaceId = expectPresent(workspaces.defaultId, 'startup workspace');

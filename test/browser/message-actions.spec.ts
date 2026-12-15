@@ -11,7 +11,7 @@ import {
 } from '../support/browser.ts';
 import { expectPresent } from '../support/required.ts';
 
-const picture = resolve('apps/web/public/icon-192.png');
+const picture = resolve('packages/app/web-app/src/browser/public/icon-192.png');
 
 function addVisionModel({ home }: { home: string }) {
   const config = readProviderConfiguration(home);

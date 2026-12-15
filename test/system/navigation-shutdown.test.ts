@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fixture } from '../support/api-fixture.ts';
+import { setWebRequirements } from '../support/profile.ts';
 
 test('HTTP shutdown cancels active requests and closes projection streams', { timeout: 15000 }, async (t) => {
   const { app, base, headers } = await fixture(t);
@@ -55,7 +56,7 @@ test(
       entered.resolve();
       await release.promise;
       return 'Finished';
-    });
+    }, paths => setWebRequirements(paths, ['harnessWeb', 'harnessConversation']));
     try {
       const { id } = await app.runtime.ctx.harnessSessions.create();
       await request('/sessions/' + id + '/runs', 'POST', { message: 'Wait', target: { leafId: null } });

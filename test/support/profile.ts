@@ -1,4 +1,4 @@
-import { bootProfile, initializeProfile, profileFile } from '@mini-harness/profile';
+import { bootProfile, ensureProfile, initializeProfile, profileFile } from '@mini-harness/profile';
 import { readProfile } from '@mini-harness/cordis-include';
 import { writeJson } from '@mini-harness/platform/json';
 import type { Paths } from '@mini-harness/platform';
@@ -12,6 +12,14 @@ export async function startTestProfile(paths: Paths, name: string, plugins: read
   return bootProfile(name, paths, { interactive: false, shutdown() {} });
 }
 
+/** Use a deliberately incomplete custom composition for lifecycle-boundary tests. */
+export function setWebRequirements(paths: Paths, services: readonly string[]) {
+  const file = join(paths.home, 'profiles', 'web', 'package.json');
+  const manifest = JSON.parse(readFileSync(file, 'utf8'));
+  manifest.miniHarness.profile.requires = { services };
+  writeJson(file, manifest);
+}
+
 export function storedProfile(paths: Paths, name = 'web') {
   return readProfile(profileFile(name, paths));
 }
@@ -20,6 +28,7 @@ export class MiniHarnessRuntime {
   private app?: Awaited<ReturnType<typeof bootProfile>>;
   constructor(readonly paths: Paths) {}
   async start() {
+    ensureProfile('web', this.paths);
     this.app = await bootProfile('web', this.paths, {
       interactive: false,
       shutdown: () => void this.stop(),
