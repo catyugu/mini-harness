@@ -6,24 +6,24 @@ Requires Node.js 22.19 or later, with npm available for plugin installation. Win
 
 ```sh
 npm install -g @catyugu/mini-harness@alpha
-mini-harness --detached
+mini-harness web --detached
 ```
 
 Use the same install command to update to the latest alpha. To uninstall, stop the instance and run `npm uninstall -g @catyugu/mini-harness`. Your application home is not removed by npm.
 
 Open the URL printed by the detached command. If that terminal is gone, `mini-harness status` prints the same address, credential included. Foreground startup (`mini-harness`) opens the browser automatically; `--no-open` keeps it closed. The server listens on `127.0.0.1`, and the browser keeps the access token in tab storage. For a source checkout, follow the [development guide](../development.md).
 
-Configuration and conversation data live in `~/.mini-harness`, or the directory selected by `MINI_HARNESS_HOME`. One process owns that directory at a time. The default application uses the Web [Profile](../profiles.md).
+Configuration and conversation data live in `~/.mini-harness`, or the directory selected by `MINI_HARNESS_HOME`. One process owns that directory at a time. Select the Web [Profile](../profiles.md) explicitly to start the browser interface.
 
 | Command                               | Effect                                                               |
 | ------------------------------------- | -------------------------------------------------------------------- |
-| `mini-harness --cwd /path/to/project` | Use a working directory for unbound conversations and tools          |
-| `mini-harness --port 3838`            | Use a different Web port                                             |
-| `mini-harness --detached`             | Start Web independently of the current terminal                      |
+| `mini-harness web --cwd /path/to/project` | Use a working directory for unbound conversations and tools          |
+| `mini-harness web --port 3838`            | Use a different Web port                                             |
+| `mini-harness web --detached`             | Start Web independently of the current terminal                      |
 | `mini-harness status`                 | Show the running instance's phase, Profile, PID and openable address |
 | `mini-harness stop`                   | Stop the instance                                                    |
 
-`status` and `stop` describe the configuration directory, so a Profile name before either changes nothing.
+`status` and `stop` are Home-level commands; use them without a Profile name.
 
 Every restart generates a new Web credential. To reconnect an open tab, open the new launch URL from `mini-harness status`. Closing the terminal does not stop a detached instance.
 
@@ -77,7 +77,7 @@ Expand the conversation tree to view descendants. Use checkboxes for bulk export
 
 ## Enable tools and set permissions
 
-Use **Settings → Built-in plugins → Optional plugins** to toggle Files, Skills, Subagents, Terminal, Session helper and other optional bundled capabilities. Configure Agent and enabled Subagents or Terminal from the Plugins page, which also manages local plugins. Built-in infrastructure is listed for reference in Settings. Session helper supplies message copy and edit/resend actions. Tool availability updates at the next model turn. Unloading a tool revokes its outstanding invocations while unrelated work can continue.
+Use **Settings → Built-in plugins** for the feature switches selected by the Profile. The Plugins page lists all entries, including local plugins and built-in infrastructure, and offers configuration views and explicitly selected switches. Edits that would remove a required capability are rejected. Session helper supplies message copy and edit/resend actions. Tool availability updates at the next model turn. Unloading a tool revokes its outstanding invocations while unrelated work can continue.
 
 The tool-access icon on the left side of the composer opens **Normal** and **Read-only** choices. Read-only excludes tools requiring normal access and restricts descendants. The adjacent shield icon opens the independent approval mode: **Ask when needed** or **Auto-approve**. Automatic approval never overrides read-only access.
 

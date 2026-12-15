@@ -6,7 +6,7 @@ The Web bundle loads `@catyugu/mini-harness/plugins/ui-plugins` as `plugins`. Se
 
 ## Configuration views
 
-A plugin registers its own controls through [Settings](../../settings/README.md#contributing-controls). The Plugins page contains local entries and built-ins with an explicit `settings.plugin` configuration view. Contributions to `settings.section` appear only in Settings. **Settings → Built-in plugins** lists all bundled entries and offers switches for optional entries. The `core:` prefix groups infrastructure entries. Edit scoped entries and any plugin without an active configuration view in [Profile YAML](../../../docs/profiles.md).
+A plugin registers its own controls through [Settings](../../settings/README.md#contributing-controls). The Plugins page contains all declared entries, with configuration views where available. Contributions to `settings.section` appear only in Settings. **Settings → Built-in plugins** lists the built-in entries explicitly selected by the Profile's `toggles` policy. The catalog also exposes switches only for selected entries. Composition requirements are enforced by the Profile independently of switch visibility. Edit scoped entries and any plugin without an active configuration view in [Profile YAML](../../../docs/profiles.md).
 
 The catalog keeps the page-owned row and separate icon layout used by [DSH's PluginManagerPage](https://github.com/deepseek-ai/deepseek-harness/blob/741a7ae1a55f760398cf93ae3fd9dbd97cb07e90/packages/client/ui-plugin-manager/src/client/PluginManagerPage.tsx). Built-in configuration and local entries share rectangular row backgrounds with 12px horizontal padding while their icon frames retain rounded corners. The Built-in plugins settings list uses the same horizontal inset.
 
