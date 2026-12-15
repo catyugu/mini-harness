@@ -149,7 +149,9 @@ async function checkPackage() {
       ),
       'Published package must exclude private manifests and test artifacts',
     );
-    const publicFiles = normalFiles.filter(({ path }) => /^(?:browser|packages\/app\/web-app\/public)\//.test(path));
+    const publicFiles = normalFiles.filter(({ path }) =>
+      /^(?:browser|packages\/app\/web-app\/public)\//.test(path),
+    );
     assert.ok(publicFiles.length);
     assert.ok(publicFiles.every(({ path }) => !/\.(?:ts|tsx|map)$/.test(path)));
     const bytes = async (entries: { path: string }[]) =>
@@ -745,7 +747,9 @@ async function checkPackage() {
     assert.ok(panel?.browser);
     const pageResponse = await get('/');
     assert.equal(pageResponse.status, 200);
-    const bootstrapUrl = /<script type="module" src="([^"]+)"><\/script>/.exec(await pageResponse.text())?.[1];
+    const bootstrapUrl = /<script type="module" src="([^"]+)"><\/script>/.exec(
+      await pageResponse.text(),
+    )?.[1];
     assert.ok(bootstrapUrl?.startsWith('/plugin-assets/'));
     assert.equal((await get(bootstrapUrl!)).status, 200);
     const panelStylesheet = panel.styles?.[0];
