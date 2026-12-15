@@ -1,4 +1,6 @@
 import { expect } from '@playwright/test';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import {
   browserTest as test,
   expectInViewport,
@@ -11,7 +13,14 @@ test('settings and plugin configuration have distinct entries and persist change
   page,
   launch,
 }) => {
-  const { host, paths } = await launch();
+  const { host, paths } = await launch({
+    prepare(paths) {
+      const manifest = join(paths.home, 'profiles', 'web', 'package.json');
+      const value = JSON.parse(readFileSync(manifest, 'utf8'));
+      value.miniHarness.profile.toggles.push('context-management');
+      writeFileSync(manifest, JSON.stringify(value));
+    },
+  });
   const viewport = { width: 320, height: 568 };
   await page.setViewportSize(viewport);
   await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
@@ -52,8 +61,15 @@ test('settings and plugin configuration have distinct entries and persist change
   await expect(settingsSection(page, 'Context')).toHaveCount(0);
   await expect(settingsSection(page, 'Model')).toBeVisible();
   await settingsSection(page, 'Built-in plugins').click();
-  for (const id of ['agent', 'model-runtime', 'run-execution'])
+  await expect(dialog.getByRole('heading', { name: 'Other built-in plugins' })).toBeVisible();
+  for (const id of ['agent', 'model-runtime', 'run-execution']) {
+    await expect(dialog.locator('[data-plugin-inventory="' + id + '"]')).toHaveCount(1);
     await expect(dialog.locator('[data-plugin-toggle="' + id + '"]')).toHaveCount(0);
+  }
+  await expect(dialog.locator('[data-plugin-inventory="context-management"]')).toHaveCount(1);
+  await expect(dialog.locator('[data-plugin-toggle="context-management"]')).toBeChecked();
+  await expect(dialog.locator('[data-plugin-inventory="auto-continue"]')).toHaveCount(1);
+  expect(await dialog.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
   const continuation = dialog.locator('[data-plugin-toggle="auto-continue"]');
   await expect(continuation).toBeChecked();
   await continuation.click();
@@ -69,10 +85,10 @@ test('settings and plugin configuration have distinct entries and persist change
     await page.getByRole('button', { name: 'Toggle navigation' }).click();
     await page.getByRole('button', { name: 'Browse plugins', exact: true }).click();
     await expect(context).toBeVisible();
-    for (const id of ['settings', 'model-admin', 'plugins', 'agent', 'model-runtime', 'run-execution']) {
-      await expect(catalog.locator('button[data-plugin-row="' + id + '"]')).toBeAttached();
-      await expect(catalog.locator('[data-plugin-toggle="' + id + '"]')).toHaveCount(0);
-    }
+    for (const id of ['settings', 'model-admin', 'plugins', 'agent', 'model-runtime', 'run-execution'])
+      await expect(catalog.locator('button[data-plugin-row="' + id + '"]')).toHaveCount(0);
+    await expect(catalog.locator('[data-plugin-toggle="context-management"]')).toHaveCount(0);
+    expect(await catalog.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
     await page.screenshot({ path: 'test-results/plugin-catalog-after.png' });
     await context.click();
   };
@@ -150,6 +166,14 @@ test('settings and plugin configuration have distinct entries and persist change
   await context.click();
   await expect(threshold).toHaveValue('85');
   await page.setViewportSize({ width: 1280, height: 720 });
+  await allPlugins.click();
+  await page.screenshot({ path: 'test-results/plugin-catalog-desktop-after.png' });
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await settingsSection(page, 'Built-in plugins').click();
+  await expect(dialog.locator('[data-plugin-inventory="agent"]')).toHaveCount(1);
+  await page.screenshot({ path: 'test-results/built-in-plugins-desktop-after.png' });
+  await close.click();
+  await context.click();
   await threshold.fill('95');
   await expect(apply).toBeEnabled();
   for (const colorScheme of ['light', 'dark'] as const) {
