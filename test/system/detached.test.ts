@@ -208,9 +208,16 @@ export function apply(ctx) {
 `;
   writeFileSync(file, source);
   const overlay = join(root, 'cli.yml');
-  writeFileSync(overlay, JSON.stringify([{ insert: [
-    { id: 'group', name: 'cordis:group', group: true, config: [{ id: 'quiet', name: './quiet.mjs' }] },
-  ] }]));
+  writeFileSync(
+    overlay,
+    JSON.stringify([
+      {
+        insert: [
+          { id: 'group', name: 'cordis:group', group: true, config: [{ id: 'quiet', name: './quiet.mjs' }] },
+        ],
+      },
+    ]),
+  );
   const prefix = ['independent', '--patch', overlay];
   const help = (await command(...prefix, '--help')).stdout;
   for (const option of ['--message', '--quiet', '--dynamic']) assert.ok(help.includes(option));
@@ -229,7 +236,10 @@ export function apply(ctx) {
     ['other', 'm', /Conflicting CLI alias -m/],
     ['cwd', 'q', /Conflicting CLI option --cwd/],
   ] as const) {
-    writeFileSync(join(profile, 'conflict.mjs'), `export const cli = { options: { "${name}": { type: 'boolean', short: "${short}", description: 'Conflict' } } }; export function apply() {}`);
+    writeFileSync(
+      join(profile, 'conflict.mjs'),
+      `export const cli = { options: { "${name}": { type: 'boolean', short: "${short}", description: 'Conflict' } } }; export function apply() {}`,
+    );
     writeFileSync(file, source + '    - id: conflict\n      name: ./conflict.mjs\n');
     await assert.rejects(command(...prefix, '--help'), pattern);
   }

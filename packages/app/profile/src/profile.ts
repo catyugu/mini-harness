@@ -143,7 +143,10 @@ export function pluginUrl(
   const directory = dirname(file);
   const relative = name.startsWith('./') || name.startsWith('../');
   const target = isAbsolute(name) ? name : name.startsWith('file:') ? fileURLToPath(name) : undefined;
-  if (virtual && ((relative && containsPath(directory, parent)) || (target && containsPath(directory, target))))
+  if (
+    virtual &&
+    ((relative && containsPath(directory, parent)) || (target && containsPath(directory, target)))
+  )
     throw new Error('Module belongs to the replaced Profile: ' + name);
   const url = resolveProfileModule(
     name,

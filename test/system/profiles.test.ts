@@ -712,7 +712,10 @@ test('launcher exports effective and default YAML without importing plugins', (t
   writeJson(join(old, 'package.json'), { name: 'old-plugin', type: 'module', exports: './index.mjs' });
   writeAtomic(join(old, 'index.mjs'), 'export function apply() {}');
   writeJson(extra, [{ insert: [{ id: 'old', name: 'old-plugin' }] }]);
-  assert.throws(() => cli('rescue', '--from-default-profile', 'web', '--patch', extra, '--port', '0'), /old-plugin/);
+  assert.throws(
+    () => cli('rescue', '--from-default-profile', 'web', '--patch', extra, '--port', '0'),
+    /old-plugin/,
+  );
   assert.equal(readFileSync(manifest, 'utf8'), before);
   assert.equal(readFileSync(file, 'utf8'), 'not: a valid layer');
   assert.ok(existsSync(old));
