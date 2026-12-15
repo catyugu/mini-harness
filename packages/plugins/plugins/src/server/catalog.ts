@@ -130,6 +130,7 @@ function setup(ctx: Context) {
           ...(module === undefined ? {} : { module }),
           ...(diagnostic === undefined ? {} : { error: diagnostic }),
           external: !builtIn(module ?? ''),
+          toggle: profile.toggles.includes(declaration.id),
           state,
         };
       }),

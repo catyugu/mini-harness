@@ -228,7 +228,7 @@ test('cyclic services stay waiting without activating either plugin', async (t) 
   }
 });
 
-test('disabled malformed and failed optional plugins do not block the Profile and can be changed independently', async (t) => {
+test('disabled malformed plugins remain valid while actual activation failures reject startup and edits', async (t) => {
   const mock = await createMockProvider();
   const { root, paths } = createFixturePaths(mock.url);
   t.after(async () => {
@@ -254,6 +254,9 @@ test('disabled malformed and failed optional plugins do not block the Profile an
     },
   ]);
   const restored = new MiniHarnessRuntime(paths);
+  await assert.rejects(restored.start(), /fails-to-start.*Startup failed/);
+  const file = join(paths.home, 'profiles', 'web', 'cordis.patch.yml');
+  writeJson(file, [...parse(readFileSync(file, 'utf8')), { id: 'fails-to-start', disabled: true }]);
   await restored.start();
   writePlugin(paths.plugins, 'invalid-module', 'export const setup = () => {};');
   await assert.rejects(
@@ -286,7 +289,12 @@ test('disabled malformed and failed optional plugins do not block the Profile an
       })
       .some(({ name }) => name === 'spawn'),
   );
-  assert.match(String(restored.loader.get('fails-to-start')?.error), /Startup failed/);
+  const accepted = readFileSync(file, 'utf8');
+  await assert.rejects(
+    restored.configuration.update([{ id: 'fails-to-start', disabled: false }]),
+    /Startup failed/,
+  );
+  assert.equal(readFileSync(file, 'utf8'), accepted);
   const port = await restored.ctx.harnessWeb.listen(0);
   const response = await fetch('http://127.0.0.1:' + port + '/api/bootstrap', {
     headers: { Authorization: 'Bearer ' + restored.ctx.harnessWeb.token },

@@ -2,7 +2,7 @@
   "name": "@catyugu/mini-harness",
   "version": "0.1.0-alpha.5",
   "private": true,
-  "description": "A minimal, plugin-first Web harness with a native agent kernel",
+  "description": "A minimal, plugin-first Cordis harness with a native agent kernel",
   "license": "MIT",
   "type": "module",
   "engines": {
@@ -44,6 +44,7 @@
     "@mini-harness/agent": "workspace:*",
     "@mini-harness/cordis-include": "workspace:*",
     "@mini-harness/host": "workspace:*",
+    "@mini-harness/profile": "workspace:*",
     "@mini-harness/input": "workspace:*",
     "@mini-harness/llm": "workspace:*",
     "@mini-harness/platform": "workspace:*",

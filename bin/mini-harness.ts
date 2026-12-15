@@ -1,273 +1,283 @@
 #!/usr/bin/env node
+import { controlInstance, detachProfile, lockInstance, serve } from '@mini-harness/host';
 import {
-  bootProfile,
-  dumpProfile,
+  cliModules,
   ensureProfile,
+  hostPlacement,
+  inspectProfile,
   recreateProfile,
-  lockInstance,
-  requestInstance,
   runPackageManager,
-} from '@mini-harness/host';
-import { profileSchema } from '@mini-harness/cordis-include';
+  type CliDeclaration,
+  type CliValues,
+} from '@mini-harness/profile';
+import { checkRequiredDeclarations, exportProfile, profileSchema } from '@mini-harness/cordis-include';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { setTimeout as sleep } from 'node:timers/promises';
-import { getPaths, ensurePaths } from '@mini-harness/platform/paths';
+import { parseArgs } from 'node:util';
+import { getPaths, ensurePaths, profileDirectory } from '@mini-harness/platform/paths';
 
 const executable = fileURLToPath(import.meta.url);
-
-function help() {
-  console.log(`mini-harness — minimal native agent harness
+const launcherHelp = `mini-harness — minimal native agent harness
 
 Usage:
-  mini-harness [--profile] <name> [options] [app-args...]
-  mini-harness plugin --profile <name> <npm-args...>
+  mini-harness <profile> [launcher-options] [plugin-options]
+  mini-harness <profile> plugin <npm-args...>
+  mini-harness status | stop
+  mini-harness --help | --version | --dump-config-schema
 
-Options:
-  -V, --version                    Print version
-  --profile <name>                 Select a Profile package (default: web)
+Launcher options:
   --from-default-profile <name>    Replace the selected Profile with a shipped template
   --patch <path>                   Apply an extra YAML overlay (repeatable)
   --dump-config                    Print the composed configuration without mounting
-  --dump-config-schema             Print the Profile layer JSON Schema
   --dump-default-config            Print configuration without user or extra overlays
   --cwd <path>                     Select the workspace
-  -h, --help                       Show launcher help (or the selected application's help)
+  -h, --help                       Show help
 
-Launcher options must precede application arguments. The selected Profile's
-plugins own everything from the first unrecognized argument onward.
-
-Examples:
-  mini-harness web
-  mini-harness rescue --from-default-profile web
-  mini-harness web --patch ./extra.yml
-  mini-harness web --help
-
-Commands: status, stop (a Profile name may precede them)
+Launcher options must precede plugin options. Use -- to explicitly hand off arguments.
 Profiles: ~/.mini-harness/profiles/<name> (or MINI_HARNESS_HOME)
-`);
+`;
+
+type Selection = { profile: string; cwd: string; patches: string[]; template?: string };
+type Invocation =
+  | { kind: 'global'; action: 'help' | 'version' | 'schema' }
+  | { kind: 'control'; operation: 'status' | 'stop' }
+  | { kind: 'npm'; profile: string; args: string[] }
+  | (Selection & ({ kind: 'dump'; defaults: boolean } | { kind: 'launch'; args: string[] }));
+
+const globals = new Map<string, 'help' | 'version' | 'schema'>([
+  ['--help', 'help'],
+  ['-h', 'help'],
+  ['--version', 'version'],
+  ['-V', 'version'],
+  ['--dump-config-schema', 'schema'],
+]);
+const launcherOptions = new Set([
+  'cwd',
+  'patch',
+  'from-default-profile',
+  'dump-config',
+  'dump-default-config',
+]);
+const reserved = new Set([...launcherOptions, 'help', 'version', 'dump-config-schema', 'profile']);
+
+function usage(message: string): never {
+  throw new Error(message + '\nUsage: mini-harness <profile> [options] (see --help)');
 }
 
-function parse(argv: string[]) {
-  const args: {
-    help?: boolean;
-    version?: boolean;
-    template?: string;
-    dump?: 'config' | 'schema' | 'default';
-    cwd: string;
-    profile: string;
-    patches: string[];
-    appArgs: string[];
-    command?: 'status' | 'stop';
-    named: boolean;
-  } = {
-    cwd: process.cwd(),
-    profile: 'web',
-    patches: [],
-    appArgs: [],
-    named: false,
-  };
-  const value = (index: number, option: string) => {
-    const next = argv[index + 1];
-    if (!next || next.startsWith('--')) throw new Error(option + ' requires a value');
-    return next;
-  };
-  for (let i = 0, flag: string | undefined; (flag = argv[i]) !== undefined; i++) {
+function parse(argv: string[]): Invocation {
+  const [profile, ...rest] = argv;
+  if (profile === undefined) return { kind: 'global', action: 'help' };
+  const action = globals.get(profile);
+  if (action || profile === 'status' || profile === 'stop') {
+    if (rest.length) usage('Unexpected arguments after ' + profile);
+    if (action) return { kind: 'global', action };
+    return { kind: 'control', operation: profile as 'status' | 'stop' };
+  }
+  if (profile.startsWith('-') || profile === 'plugin') usage('An explicit Profile is required');
+  profileDirectory(profile, getPaths());
+  if (rest[0] === 'plugin') {
+    const args = rest.slice(1);
+    if (!args.length) usage('Profile plugin requires npm arguments');
+    return { kind: 'npm', profile, args };
+  }
+  const selection: Selection = { profile, cwd: process.cwd(), patches: [] };
+  const seen = new Set<string>();
+  let defaults: boolean | undefined;
+  let i = 0;
+  for (; i < rest.length; i++) {
+    const flag = rest[i]!;
     if (flag === '--') {
-      args.appArgs.push(...argv.slice(i + 1));
-      break;
-    } else if (flag === '--profile') {
-      if (args.named) throw new Error('Specify one Profile');
-      args.profile = value(i++, flag);
-      args.named = true;
-    } else if (flag === '--from-default-profile') args.template = value(i++, flag);
-    else if (flag === '--patch') args.patches.push(resolve(value(i++, flag)));
-    else if (flag === '--dump-config') args.dump = 'config';
-    else if (flag === '--dump-config-schema') args.dump = 'schema';
-    else if (flag === '--dump-default-config') args.dump = 'default';
-    else if (flag === '--version' || flag === '-V') args.version = true;
-    else if ((flag === '--help' || flag === '-h') && !args.named) args.help = true;
-    else if (flag === '--cwd') args.cwd = resolve(value(i++, flag));
-    else if (flag === 'status' || flag === 'stop') {
-      if (args.command) throw new Error('Specify one command');
-      args.command = flag;
-    } else if (!args.named && !args.command && !flag.startsWith('-')) {
-      args.profile = flag;
-      args.named = true;
-    } else {
-      args.appArgs.push(...argv.slice(i));
+      i++;
       break;
     }
+    const option = flag.startsWith('--') ? flag.slice(2) : '';
+    if (!launcherOptions.has(option)) break;
+    if (option !== 'patch' && seen.has(option)) usage('Repeated option: ' + flag);
+    seen.add(option);
+    if (option === 'dump-config' || option === 'dump-default-config') {
+      if (defaults !== undefined) usage('Specify one dump mode');
+      defaults = option === 'dump-default-config';
+      continue;
+    }
+    const value = rest[++i];
+    if (!value || value.startsWith('-')) usage(flag + ' requires a value');
+    if (option === 'cwd') selection.cwd = resolve(value);
+    else if (option === 'patch') selection.patches.push(resolve(value));
+    else selection.template = value;
   }
-  if (args.command && (args.appArgs.length || args.patches.length || args.template || args.dump))
-    throw new Error('Profile startup options require the start command');
-  return args;
+  const args = rest.slice(i);
+  if (defaults !== undefined) {
+    if (args.length || (defaults && selection.patches.length))
+      usage('Conflicting dump options or application arguments');
+    return { ...selection, kind: 'dump', defaults };
+  }
+  return { ...selection, kind: 'launch', args };
 }
 
-async function serve(
-  paths: ReturnType<typeof getPaths>,
-  profile: string,
-  appArgs: string[],
-  patches: string[],
-) {
-  let phase: 'starting' | 'running' | 'stopping' = 'starting';
-  let runtime: Awaited<ReturnType<typeof bootProfile>> | undefined;
-  const unlock = await lockInstance(paths.home, {
-    status(operation) {
-      const details: string[] = [];
-      if (operation === 'status' && runtime) {
-        for (const { callback } of runtime.ctx.events.listeners('harness/status')) {
-          try {
-            const detail = callback();
-            if (detail) details.push(detail);
-          } catch (error) {
-            details.push('Status unavailable: ' + (error instanceof Error ? error.message : String(error)));
-          }
-        }
-      }
-      return { pid: process.pid, profile, phase, details };
-    },
-    shutdown: () => shutdown(),
-  });
-  const controller = new AbortController();
-  let ending: Promise<void> | undefined;
-  const signal = () => shutdown();
-  function shutdown(exitCode?: number, afterClose?: () => void | Promise<void>) {
-    if (ending) return;
-    if (exitCode !== undefined) process.exitCode = exitCode;
-    phase = 'stopping';
-    const release = async () => {
-      process.off('SIGTERM', signal);
-      process.off('SIGINT', signal);
-      await unlock();
-    };
-    ending = boot
-      .then(async (app) => {
-        try {
-          await app.close();
-        } finally {
-          await release();
-        }
-        await afterClose?.();
-      }, release)
-      .catch((error) => {
-        console.error('mini-harness:', error.message);
-        process.exitCode = 1;
-      });
-    controller.abort();
-  }
-  process.on('SIGTERM', signal);
-  process.on('SIGINT', signal);
-  const boot = bootProfile(profile, paths, {
-    interactive: true,
-    args: appArgs,
-    argv: [
-      executable,
-      '--profile',
-      profile,
-      '--cwd',
-      paths.cwd,
-      ...patches.flatMap((patch) => ['--patch', patch]),
-      '--',
-      ...appArgs,
-    ],
-    patches,
-    signal: controller.signal,
-    shutdown,
-  });
+function record(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === 'object' && !Array.isArray(value);
+}
 
-  try {
-    runtime = await boot;
-    if (ending) await ending;
-    else phase = 'running';
-  } catch (error) {
-    shutdown(1);
-    await ending;
-    throw error;
+async function preflight(selection: Selection & { args: string[] }, paths: ReturnType<typeof getPaths>) {
+  const { profile, patches, template, args } = selection;
+  const inspected = inspectProfile(profile, paths, patches, false, template);
+  const options: Record<string, CliDeclaration['options'][string]> = {
+    help: { type: 'boolean', short: 'h', description: 'Show help' },
+  };
+  const owners = new Map<string, string>();
+  const aliases = new Map([
+    ['h', 'launcher'],
+    ['V', 'launcher'],
+  ]);
+  const declarations: CliDeclaration[] = [];
+  for await (const { url, cli } of cliModules(inspected, profile, paths, patches)) {
+    const invalid = () => new Error('Invalid CLI declaration: ' + url);
+    if (
+      !record(cli) ||
+      !record(cli.options) ||
+      (cli.validate !== undefined && typeof cli.validate !== 'function')
+    )
+      throw invalid();
+    for (const [name, option] of Object.entries(cli.options)) {
+      if (
+        !/^[a-z][a-z0-9-]*$/.test(name) ||
+        !record(option) ||
+        Object.keys(option).some((key) => !['type', 'description', 'short', 'value'].includes(key)) ||
+        (option.type !== 'string' && option.type !== 'boolean') ||
+        typeof option.description !== 'string' ||
+        !option.description.trim() ||
+        (option.short !== undefined &&
+          (typeof option.short !== 'string' || !/^[a-zA-Z]$/.test(option.short))) ||
+        (option.value !== undefined && (typeof option.value !== 'string' || option.type !== 'string')) ||
+        (name === 'detached' && option.type !== 'boolean')
+      )
+        throw invalid();
+      const owner = reserved.has(name) ? 'launcher' : owners.get(name);
+      if (owner) throw new Error('Conflicting CLI option --' + name + ': ' + owner + ', ' + url);
+      if (typeof option.short === 'string') {
+        const previous = aliases.get(option.short);
+        if (previous)
+          throw new Error('Conflicting CLI alias -' + option.short + ': ' + previous + ', ' + url);
+        aliases.set(option.short, url);
+      }
+      owners.set(name, url);
+      options[name] = option as CliDeclaration['options'][string];
+    }
+    declarations.push(cli as unknown as CliDeclaration);
   }
+  const grammar = Object.fromEntries(
+    Object.entries(options).map(([name, { type, short }]) => [
+      name,
+      { type, ...(short === undefined ? {} : { short }) },
+    ]),
+  );
+  const { values: parsed } = parseArgs({ args, options: grammar });
+  const values = Object.freeze(parsed as CliValues);
+  if (values.help) {
+    if (template !== undefined) usage('Cannot combine help with Profile replacement');
+    const lines = Object.entries(options).map(([name, { type, short, description, value }]) => {
+      const label = short ? `-${short}, --${name}` : `--${name}`;
+      const argument = type === 'string' ? ` <${value ?? 'value'}>` : '';
+      return `  ${label}${argument}  ${description}`;
+    });
+    return {
+      help: `Usage: mini-harness ${profile} [launcher-options] [plugin-options]\n\nPlugin options:\n${lines.join('\n')}`,
+    };
+  }
+  checkRequiredDeclarations(inspected.settings, inspected.manifest, hostPlacement);
+  for (const declaration of declarations) {
+    const own = Object.freeze(
+      Object.fromEntries(Object.keys(declaration.options).map((name) => [name, values[name]])),
+    );
+    const error = declaration.validate?.(own);
+    if (error !== undefined) throw new Error(error);
+  }
+  return { values };
 }
 
 async function main() {
-  const argv = process.argv.slice(2);
-  if (argv[0] === 'plugin') {
-    const [, option, name, ...npmArgs] = argv;
-    if (option !== '--profile' || !name || !npmArgs.length)
-      throw new Error('Usage: mini-harness plugin --profile <name> <npm-args...>');
+  const invocation = parse(process.argv.slice(2));
+  if (invocation.kind === 'global') {
+    if (invocation.action === 'help') console.log(launcherHelp);
+    else if (invocation.action === 'schema') console.log(JSON.stringify(profileSchema, null, 2));
+    else
+      console.log(
+        JSON.parse(readFileSync(new URL(import.meta.resolve('@catyugu/mini-harness/package.json')), 'utf8'))
+          .version,
+      );
+    return;
+  }
+  if (invocation.kind === 'control') {
+    process.exitCode = await controlInstance(getPaths().home, invocation.operation);
+    return;
+  }
+  if (invocation.kind === 'npm') {
     const paths = getPaths();
     ensurePaths(paths);
     const unlock = await lockInstance(paths.home);
     try {
-      await runPackageManager(ensureProfile(name, paths), npmArgs);
+      await runPackageManager(ensureProfile(invocation.profile, paths), invocation.args);
     } finally {
       await unlock();
     }
     return;
   }
-  const args = parse(argv);
-  if (args.version) {
-    console.log(
-      JSON.parse(readFileSync(new URL(import.meta.resolve('@catyugu/mini-harness/package.json')), 'utf8'))
-        .version,
+  const { profile, cwd, patches, template } = invocation;
+  const paths = getPaths(cwd);
+  if (invocation.kind === 'dump') {
+    const dump = () =>
+      exportProfile(inspectProfile(profile, paths, patches, invocation.defaults, template).settings);
+    if (template === undefined) process.stdout.write(dump());
+    else {
+      dump();
+      ensurePaths(paths);
+      const unlock = await lockInstance(paths.home);
+      try {
+        const output = dump();
+        recreateProfile(profile, template, paths);
+        process.stdout.write(output);
+      } finally {
+        await unlock();
+      }
+    }
+    return;
+  }
+  const checked = await preflight(invocation, paths);
+  if ('help' in checked) {
+    console.log(checked.help);
+    return;
+  }
+  const background = process.env.MINI_HARNESS_DETACHED_CHILD === '1';
+  delete process.env.MINI_HARNESS_DETACHED_CHILD;
+  ensurePaths(paths);
+  if (checked.values.detached && !background) {
+    await detachProfile(
+      [
+        executable,
+        profile,
+        '--cwd',
+        paths.cwd,
+        ...(template === undefined ? [] : ['--from-default-profile', template]),
+        ...patches.flatMap((patch) => ['--patch', patch]),
+        '--',
+        ...invocation.args,
+      ],
+      paths,
     );
     return;
   }
-  if (args.help) return help();
-  if (args.dump === 'schema') {
-    console.log(JSON.stringify(profileSchema, null, 2));
-    return;
-  }
-  const paths = getPaths(args.cwd);
-  ensurePaths(paths);
-  if (args.template) {
-    const unlock = await lockInstance(paths.home);
-    try {
-      recreateProfile(args.profile, args.template, paths);
-    } finally {
-      await unlock();
-    }
-  }
-  // A named Profile must resolve before any command runs: an unknown or invalid Profile is a
-  // configuration error, never a statement about whether this configuration directory is in use.
-  if (args.named) ensureProfile(args.profile, paths);
-  if (args.dump) {
-    process.stdout.write(dumpProfile(args.profile, paths, args.patches, args.dump === 'default'));
-    return;
-  }
-  if (args.command) {
-    const status = await requestInstance(paths.home, args.command);
-    if (!status) {
-      console.log('mini-harness is not running');
-      if (args.command === 'status') process.exitCode = 1;
-      return;
-    }
-    if (args.command === 'status') {
-      const line = `mini-harness is ${status.phase} (Profile ${status.profile}, PID ${status.pid})`;
-      console.log([line, ...status.details].join(' '));
-      return;
-    }
-    const deadline = Date.now() + 10000;
-    do {
-      await sleep(100);
-      const current = await requestInstance(paths.home, 'status');
-      if (current?.pid === status.pid) continue;
-      if (!current) {
-        // The control credential is removed before the instance releases its lock.
-        // Confirm release rather than reporting a successful stop during that interval.
-        try {
-          const unlock = await lockInstance(paths.home);
-          await unlock();
-        } catch (error) {
-          if ((error as NodeJS.ErrnoException).code === 'EADDRINUSE') continue;
-          throw error;
-        }
-      }
-      console.log('mini-harness stopped');
-      return;
-    } while (Date.now() < deadline);
-    throw new Error('mini-harness is still shutting down');
-  }
-  await serve(paths, args.profile, args.appArgs, args.patches);
+  await serve(
+    paths,
+    { profile, patches, background, ...(template === undefined ? {} : { template }) },
+    async () => {
+      const current = await preflight(invocation, paths);
+      if ('help' in current) throw new Error('Unexpected help during launch');
+      if (Boolean(current.values.detached) !== Boolean(checked.values.detached))
+        throw new Error('Profile CLI changed during startup');
+      return current.values;
+    },
+  );
 }
 
 main().catch((error) => {

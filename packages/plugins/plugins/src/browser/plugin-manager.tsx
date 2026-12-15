@@ -10,7 +10,6 @@ import { createNotifier } from '@mini-harness/ui-runtime';
 import { Button, Icon, Switch } from '@mini-harness/ui-primitives';
 import { en, zh } from './locale.ts';
 
-const optional = (item: PluginMetadata) => !item.id.startsWith('core:');
 interface ControlState {
   pending?: { id: string; enabled: boolean };
 }
@@ -189,10 +188,8 @@ export const setup = async (ctx: Context) => {
         }, [entry?.id]);
         const groups = [
           {
-            id: 'builtinConfiguration' as const,
-            items: snapshot.filter(
-              (plugin) => !plugin.external && views.some(({ key }) => key === plugin.id),
-            ),
+            id: 'builtinPlugins' as const,
+            items: snapshot.filter((plugin) => !plugin.external),
           },
           { id: 'localPlugins' as const, items: snapshot.filter((plugin) => plugin.external) },
         ];
@@ -225,6 +222,7 @@ export const setup = async (ctx: Context) => {
                     <h1>{text(entry.title)}</h1>
                     <p>{text(entry.description)}</p>
                   </header>
+                  <p>{t(failures.has(entry.id) ? 'failed' : entry.state)}</p>
                   <p>{failures.get(entry.id) ?? entry.error}</p>
                   {views.some(({ key }) => key === entry.id) &&
                     renderSlot('settings.plugin', {}, { entryKey: entry.id })}
@@ -254,10 +252,13 @@ export const setup = async (ctx: Context) => {
                             </span>
                             <span>
                               <strong>{text(plugin.title)}</strong>
-                              <small hidden={!description}>{description}</small>
+                              <small>
+                                {t(failures.has(plugin.id) ? 'failed' : plugin.state)}
+                                {description ? ' · ' + description : ''}
+                              </small>
                             </span>
                           </button>
-                          {plugin.external && (
+                          {plugin.toggle && (
                             <Toggle
                               plugin={plugin}
                               title={text(plugin.title)}
@@ -294,47 +295,27 @@ export const setup = async (ctx: Context) => {
         const snapshot = usePlugins((value) => value);
         const pending = useControls((value) => value.pending);
         const [status, setStatus] = useState<Outcome>(null);
-        const builtin = snapshot.filter((plugin) => !plugin.external);
+        const builtin = snapshot.filter((plugin) => !plugin.external && plugin.toggle);
         return (
           <div>
             <p data-plugin-status className={css['catalog-status']!} role="status">
               {outcomeText(status, t, formatError)}
             </p>
             <div>
-              {[
-                { id: 'optionalPlugins' as const, items: builtin.filter(optional), optional: true },
-                {
-                  id: 'corePlugins' as const,
-                  items: builtin.filter((plugin) => !optional(plugin)),
-                  optional: false,
-                },
-              ].map((group) => (
-                <div className={css['builtin-group']!} key={group.id}>
-                  <h4>{t(group.id)}</h4>
-                  {group.items.map((plugin) => (
-                    <div className={css['builtin-row']!} key={plugin.id}>
-                      <div>
-                        <strong>{text(plugin.title)}</strong>
-                        <small>
-                          {plugin.id} · {text(plugin.description)}
-                        </small>
-                      </div>
-                      {group.optional && (
-                        <Toggle
-                          plugin={plugin}
-                          title={
-                            snapshot.filter((entry) => text(entry.title) === text(plugin.title)).length > 1
-                              ? text(plugin.title) + ' · ' + plugin.id
-                              : text(plugin.title)
-                          }
-                          signal={signal}
-                          pending={pending}
-                          setEnabled={setEnabled}
-                          outcome={setStatus}
-                        />
-                      )}
-                    </div>
-                  ))}
+              {builtin.map((plugin) => (
+                <div className={css['builtin-row']!} key={plugin.id}>
+                  <div>
+                    <strong>{text(plugin.title)}</strong>
+                    <small>{text(plugin.description)}</small>
+                  </div>
+                  <Toggle
+                    plugin={plugin}
+                    title={text(plugin.title)}
+                    signal={signal}
+                    pending={pending}
+                    setEnabled={setEnabled}
+                    outcome={setStatus}
+                  />
                 </div>
               ))}
             </div>

@@ -4,7 +4,8 @@ The source tree keeps related private packages together at any workspace depth. 
 
 ## Composition and platform
 
-- [host](../packages/app/host/README.md): Profile selection, Loader setup and process lifecycle; vendored Include owns persistence.
+- [profile](../packages/app/profile/README.md): Profile addressing, inspection, module resolution and Cordis boot/close.
+- [host](../packages/app/host/README.md): Home process ownership, instance control and detached startup.
 - [scopes](../packages/plugins/scopes/README.md): Scope identity, ranking and resource bindings.
 - [plugin-data](../packages/plugins/plugin-data/README.md): Entry-owned data and credentials.
 - [plugins](../packages/plugins/plugins/README.md): Optional Web plugin catalog and controls for configured entries.
@@ -60,7 +61,7 @@ The Library/Feature rules in [Architecture](architecture.md#library-and-feature-
 
 - [transport](../packages/transport/README.md): Host HTTP registration, authenticated Client calls and projection revision transport.
 - [web-app](../packages/app/web-app/README.md): HTTP listener, shell hosting and browser publication.
-- [Web Shell](../apps/web/index.html): Browser Cordis startup, activation and projection delivery.
+- [Web Shell](../packages/app/web-app/public/index.html): Browser Cordis startup, activation and projection delivery.
 - [ui-runtime](../packages/client/ui-runtime/README.md): Client observables, remote stores and configuration models.
 - [ui-slots](../packages/client/ui-slots/README.md): Outlets, ordered contributions and renderer lifetimes.
 - [ui-layout](../packages/client/ui-layout/README.md): Responsive frame, pages, tabs and dialogs.

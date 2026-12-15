@@ -4,7 +4,7 @@ A Profile is a private npm project under `$MINI_HARNESS_HOME/profiles/<name>/` (
 
 ## Select and inspect
 
-The first launch of `web` or `headless` creates a manifest from the shipped template and an empty user patch list.
+The launcher requires an explicit Profile name to start. With no arguments, it prints launcher help. The first launch of `web` or `headless` creates a manifest from the shipped template and an empty user patch list. Help and declaration dumps inspect the composition without creating or modifying Home or Profile directories, including while another instance is running. An unknown custom Profile must be initialized explicitly.
 
 | Command                                                        | Effect                                                                             |
 | -------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
@@ -27,7 +27,12 @@ A custom Profile manifest can declare:
       "bundles": [
         "@catyugu/mini-harness/profiles/base.patch.yml",
         "@catyugu/mini-harness/profiles/web.patch.yml"
-      ]
+      ],
+      "requires": {
+        "services": ["harnessWeb"],
+        "entries": []
+      },
+      "toggles": ["subagents"]
     }
   }
 }
@@ -35,11 +40,17 @@ A custom Profile manifest can declare:
 
 The `bundles` array contains ordinary module specifiers resolving to YAML patch resources, in composition order. Third-party packages export these resources using standard `package.json` exports, for example `"./patch": "./provider.patch.yml"`. Bundle entries resolve from the declaring bundle's environment, preserving its installed dependencies. Bare module names selected in the Profile, Home or CLI overlay resolve from the selected Profile's npm environment. Explicit relative plugin paths always resolve from their declaring file. There is no lookup in a second environment after resolution fails.
 
-`--from-default-profile` replaces the selected Profile directory, including its dependencies and user patches. Shared credentials and domain state outside the directory survive. The effective dump does not import plugins or apply native schema defaults.
+`--from-default-profile` replaces the selected Profile directory, including its dependencies and user patches. Shared credentials and domain state outside the directory survive. The candidate is inspected before replacement; invalid startup arguments do not destroy the existing Profile. Direct module paths must not refer to the old Profile, even when a symbolic link points outside it. Arbitrary transitive imports and activation behavior cannot be guaranteed by preflight. The effective dump does not import plugins or apply native schema defaults. Replacement itself is a write operation and requires exclusive Home ownership.
+
+## Requirements and switches
+
+`requires.services` lists Cordis services that must be available in the root Context; any compatible provider can satisfy a requirement. `requires.entries` lists root Host Entry IDs that must be active for essential behavior without a service contract. The Profile checks these requirements after startup and on each candidate configuration transaction. Actual activation failures also reject the transaction. Disabled or pending non-required entries do not by themselves prevent startup. Replace a required provider by enabling its replacement and disabling the old provider in one patch transaction. Missing requirements mean no additional composition constraints.
+
+`miniHarness.profile.toggles` in the Profile's `package.json` independently lists declaration IDs exposed as switches in the GUI. It is a presentation policy, not authorization or a declaration that a plugin is dispensable. An omitted list exposes no switches. All entries remain inspectable in Plugins, and the same transaction checks apply to GUI and YAML edits. Changes to manifest policy require a restart.
 
 ## Patch composition
 
-Put launcher options (`--profile`, `--patch`, `--cwd`) before application arguments. The first unrecognized argument and everything after it belong verbatim to the selected Profile's application plugins. For example, `mini-harness --cwd ./project web --detached --port 3838` forwards both `--detached` and `--port` to the Web application. Run `mini-harness web --help` or `mini-harness headless --help` for the corresponding application's options.
+Put launcher options (`--cwd`, `--patch`, `--from-default-profile`) after the Profile name and before plugin options. For example, `mini-harness web --cwd ./project --detached --port 3838`. Use `--` to explicitly end launcher options. The launcher composes one grammar from the declarative CLI exports of selected Host modules, validates it before mutation and revalidates under the Home lock. The runtime receives only the immutable parsed values. Browser entries and statically disabled subtrees are skipped. Only intrinsic group children are discovered; custom group children are opaque, and dynamic disabled expressions are not evaluated during inspection. A dynamically disabled plugin may have no active consumer for a syntactically valid option. Profile help imports these trusted modules without activating plugins. Top-level definitions, schemas and CLI metadata must not acquire resources, write files, connect, start timers or install process handlers; those belong to plugin activation. If an import needs a dependency or runtime link, prepare the Profile with its `plugin` command before launch. New CLI declarations or options take effect only at the next launch. Run `mini-harness web --help` or `mini-harness headless --help` for the selected grammar.
 
 Patches apply in this order: the manifest's bundles, the selected Profile's `cordis.patch.yml`, the application home's `cordis.patch.yml`, then CLI `--patch` files in argument order. Each document is a top-level list.
 
@@ -75,9 +86,8 @@ Patches apply in this order: the manifest's bundles, the selected Profile's `cor
 | `inject`    | Additional Cordis service dependencies                                 |
 | `isolate`   | Mapping of service names to `true` (fresh slot) or a named shared slot |
 | `intercept` | Cordis service interception options                                    |
-| `required`  | Require the server Entry to be active                                  |
 
-Web Entries are activated in the browser. Their `config` is public data passed to the browser plugin itself. Use the plugin’s native injection declaration for its dependencies. Groups, required startup checks and local JavaScript expressions apply to Host Entries. A Web Entry inside a Host group is selected while that group is active.
+Web Entries are activated in the browser. Their `config` is public data passed to the browser plugin itself. Use the plugin’s native injection declaration for its dependencies. Groups and local JavaScript expressions apply to Host Entries. A Web Entry inside a Host group is selected while that group is active.
 
 A group owns the lifetime of its child Entries.
 
@@ -111,7 +121,7 @@ Stop the instance and use npm through the Profile's package environment. Add an 
 
 ```sh
 mini-harness stop
-mini-harness plugin --profile rescue add @example/greeting
+mini-harness rescue plugin add @example/greeting
 ```
 
 The package command accepts update, remove, local directories, tarballs and standard npm options. Lifecycle scripts are disabled by default. Set `--ignore-scripts=false` to opt in. Remove declarations before uninstalling dependencies.

@@ -1,11 +1,14 @@
 {
-  "name": "@mini-harness/web-shell",
+  "name": "@mini-harness/profile",
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
   "dependencies": {
-    "@mini-harness/transport": "workspace:*",
-    "@mini-harness/ui-runtime": "workspace:*",
+    "@mini-harness/cordis-include": "workspace:*",
+    "@mini-harness/platform": "workspace:*",
     "@mini-harness/cordis": "workspace:*",
     "@mini-harness/cordis-loader": "workspace:*"
   }

@@ -1,4 +1,4 @@
-import { scopeComposition, scopeDeclarations } from '../support/profile.ts';
+import { scopeComposition, scopeDeclarations, setWebRequirements } from '../support/profile.ts';
 import { toolRecords, conversationHistory, sendRun } from '../support/runs.ts';
 import { runTool } from '@mini-harness/tools/execution';
 import { expectPresent } from '../support/required.ts';
@@ -817,7 +817,9 @@ export function apply(ctx) {
 });
 
 test('existing sessions inherit workspace contributions after the workspace plugin is reactivated', async (t) => {
-  const { app, paths, request, mock } = await fixture(t);
+  const { app, paths, request, mock } = await fixture(t, undefined, (paths) =>
+    setWebRequirements(paths, ['harnessWeb']),
+  );
   writePlugin(
     paths.plugins,
     'workspace-reload',

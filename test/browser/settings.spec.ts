@@ -51,7 +51,16 @@ test('settings and plugin configuration have distinct entries and persist change
   await expect(settingsSection(page, 'General')).toBeFocused();
   await expect(settingsSection(page, 'Context')).toHaveCount(0);
   await expect(settingsSection(page, 'Model')).toBeVisible();
-  await expect(settingsSection(page, 'Built-in plugins')).toBeVisible();
+  await settingsSection(page, 'Built-in plugins').click();
+  for (const id of ['agent', 'model-runtime', 'run-execution'])
+    await expect(dialog.locator('[data-plugin-toggle="' + id + '"]')).toHaveCount(0);
+  const continuation = dialog.locator('[data-plugin-toggle="auto-continue"]');
+  await expect(continuation).toBeChecked();
+  await continuation.click();
+  await expect(continuation).not.toBeChecked();
+  await continuation.click();
+  await expect(continuation).toBeChecked();
+  await page.screenshot({ path: 'test-results/built-in-plugins-after.png' });
   await close.click();
   const catalog = page.locator('#pluginCatalog');
   const context = catalog.locator('button[data-plugin-row="context-management"]');
@@ -60,9 +69,11 @@ test('settings and plugin configuration have distinct entries and persist change
     await page.getByRole('button', { name: 'Toggle navigation' }).click();
     await page.getByRole('button', { name: 'Browse plugins', exact: true }).click();
     await expect(context).toBeVisible();
-    for (const id of ['settings', 'model-admin', 'plugins']) {
-      await expect(catalog.locator('button[data-plugin-row="' + id + '"]')).toHaveCount(0);
+    for (const id of ['settings', 'model-admin', 'plugins', 'agent', 'model-runtime', 'run-execution']) {
+      await expect(catalog.locator('button[data-plugin-row="' + id + '"]')).toBeAttached();
+      await expect(catalog.locator('[data-plugin-toggle="' + id + '"]')).toHaveCount(0);
     }
+    await page.screenshot({ path: 'test-results/plugin-catalog-after.png' });
     await context.click();
   };
   await openContext();

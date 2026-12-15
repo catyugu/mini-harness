@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Context, Service } from '@mini-harness/cordis';
-import { browserModules } from '../src/modules.ts';
-import { BrowserProjections } from '../src/projections.ts';
+import { browserModules } from '../src/browser/modules.ts';
+import { BrowserProjections } from '../src/browser/projections.ts';
 import { RemoteStore } from '@mini-harness/ui-runtime';
 import { defineRemoteService, endpoint, Type } from '@mini-harness/transport/endpoint';
 

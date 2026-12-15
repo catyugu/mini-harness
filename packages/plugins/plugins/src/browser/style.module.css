@@ -155,13 +155,6 @@
 .catalog-status:empty {
   display: none;
 }
-.builtin-group + .builtin-group {
-  margin-top: 24px;
-}
-.builtin-group h4 {
-  margin: 0 0 8px;
-  font-size: var(--font-ui);
-}
 .builtin-row {
   display: flex;
   align-items: center;

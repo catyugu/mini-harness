@@ -1,3 +1,15 @@
 bundles:
   - '@catyugu/mini-harness/profiles/base.patch.yml'
   - '@catyugu/mini-harness/profiles/headless.patch.yml'
+requires:
+  services:
+    - harnessWorkspaces
+    - harnessSessions
+    - harnessConversation
+    - harnessRunExecution
+    - harnessModels
+    - harnessModelSelection
+    - harnessAgent
+    - harnessToolScheduler
+  entries:
+    - headless

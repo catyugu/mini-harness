@@ -97,7 +97,7 @@ test(
       npm_config_ignore_scripts: 'true',
     };
     const run = (...args: string[]) =>
-      execFile(process.execPath, [cli, 'plugin', '--profile', 'web', ...args], {
+      execFile(process.execPath, [cli, 'web', 'plugin', ...args], {
         env,
         cwd: paths.cwd,
         timeout: 12000,

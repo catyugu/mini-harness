@@ -1,21 +1,18 @@
 import { Context } from '@mini-harness/cordis';
 import { EntryTree, pluginModule } from '@mini-harness/cordis-loader';
-import { profileModuleParent, resolveModule } from '@mini-harness/platform/modules';
 import { resolve } from 'node:path';
 import type { Paths } from '@mini-harness/platform';
 import type { LaunchOptions } from './index.ts';
-import { profileFile } from './profile.ts';
-
-const hostRuntime = 'host';
+import { profileFile, pluginUrl, hostPlacement } from './profile.ts';
 
 export async function bootProfile(name: string, paths: Paths, launch: LaunchOptions) {
   const ctx = new Context();
   const file = profileFile(name, paths);
   const { patches: overlays = [], ...runtime } = launch;
   const patches = Object.freeze(overlays.map((path) => resolve(path)));
+  if (runtime.interactive) Object.freeze(runtime.values);
   const loader = new EntryTree(ctx, async ({ name, source }) => {
-    const parent = profileModuleParent(name, source, file, paths.home, patches);
-    const url = resolveModule(name, parent);
+    const url = pluginUrl({ name, ...(source === undefined ? {} : { source }) }, file, paths, patches);
     const namespace = await import(url);
     return {
       url,
@@ -33,23 +30,16 @@ export async function bootProfile(name: string, paths: Paths, launch: LaunchOpti
           await ctx.parallel('harness/drain');
         }
       } finally {
-        await loader.close();
-        await ctx.fiber.dispose();
+        try {
+          await loader.close();
+        } finally {
+          await ctx.fiber.dispose();
+        }
       }
     })());
   try {
     ctx.provide('harnessState', { paths });
-    const invocation = Object.freeze(
-      runtime.interactive
-        ? {
-            ...runtime,
-            args: Object.freeze([...runtime.args]),
-            argv: Object.freeze([...runtime.argv]),
-            profile: name,
-            patches,
-          }
-        : { ...runtime, profile: name, patches },
-    );
+    const invocation = Object.freeze({ ...runtime, profile: name, patches });
     ctx.provide('harnessLaunch', invocation);
     ctx.provide('harnessLoader', loader);
     const errors = await loader.update([
@@ -59,19 +49,20 @@ export async function bootProfile(name: string, paths: Paths, launch: LaunchOpti
         config: {
           file,
           patches,
-          runtime: hostRuntime,
-          defaultRuntime: hostRuntime,
+          ...hostPlacement,
         },
       },
     ]);
-    if (errors.has('@profile') || !loader.get('@profile')?.active)
-      throw errors.get('@profile') ?? new Error('Profile Include is inactive');
+    if (errors.size) throw new Error([...errors].map(([id, error]) => id + ': ' + String(error)).join('; '));
+    if (!loader.get('@profile')?.active) throw new Error('Profile Include is inactive');
     for (const event of ['harness/ready', 'harness/start', 'harness/open'] as const) {
       if (invocation.interactive && invocation.signal.aborted) break;
       await ctx.parallel(event);
     }
   } catch (error) {
-    await close();
+    await close().catch((cleanup: unknown) => {
+      throw new AggregateError([error, cleanup], String(error) + '; cleanup failed: ' + String(cleanup));
+    });
     if (error instanceof AggregateError)
       throw new Error(error.message + ': ' + error.errors.map(String).join('; '), { cause: error });
     throw error;

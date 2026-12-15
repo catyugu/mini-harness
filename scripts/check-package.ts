@@ -103,7 +103,9 @@ async function checkPackage() {
       'profiles/headless.patch.yml',
       'profiles/defaults/web.yml',
       'profiles/defaults/headless.yml',
-      'apps/web/libraries/manifest.json',
+      'browser/manifest.json',
+      'packages/app/web-app/public/index.html',
+      'packages/app/web-app/public/manifest.webmanifest',
       'browser-licenses/react.LICENSE',
       'browser-licenses/react-dom.LICENSE',
       'browser-licenses/scheduler.LICENSE',
@@ -147,7 +149,9 @@ async function checkPackage() {
       ),
       'Published package must exclude private manifests and test artifacts',
     );
-    const publicFiles = normalFiles.filter(({ path }) => /^apps\/web\/(?:shell|libraries)\//.test(path));
+    const publicFiles = normalFiles.filter(({ path }) =>
+      /^(?:browser|packages\/app\/web-app\/public)\//.test(path),
+    );
     assert.ok(publicFiles.length);
     assert.ok(publicFiles.every(({ path }) => !/\.(?:ts|tsx|map)$/.test(path)));
     const bytes = async (entries: { path: string }[]) =>
@@ -172,8 +176,7 @@ async function checkPackage() {
       packages: 'runtime-capabilities',
       vendor: 'runtime-framework',
       types: 'declarations',
-      'apps/web/shell': 'web-page',
-      'apps/web/libraries': 'web-resources',
+      browser: 'web-resources',
     };
     function relocate(path: string) {
       for (const [from, to] of Object.entries(roots)) {
@@ -252,7 +255,7 @@ async function checkPackage() {
       if (specifier === './profiles/*') continue;
       for (const path of typeof target === 'string' ? [target] : Object.values(target)) {
         assert.ok(
-          files.some((file) => file.path === path.slice(2)),
+          files.some((file) => file.path === path.slice(2) || file.path.startsWith(path.slice(2) + '/')),
           'Missing public export: ' + path,
         );
       }
@@ -313,6 +316,11 @@ async function checkPackage() {
     );
     assert.match((await cli('--help')).stdout, /minimal native agent harness/);
     assert.equal((await cli('--version')).stdout.trim(), manifest.version);
+    const freshHome = join(work, 'uninitialized-home');
+    assert.match((await cliWithHome(freshHome, 'web', '--help')).stdout, /--port <number>/);
+    assert.match((await cliWithHome(freshHome, 'headless', '--help')).stdout, /--prompt <text>/);
+    assert.match((await cliWithHome(freshHome, 'web', '--dump-config')).stdout, /core:web-server/);
+    await assert.rejects(stat(freshHome), { code: 'ENOENT' });
     // Exercise the ordinary Process provider in the relocated installed package,
     // including the private Job runner on Windows and its native dependency.
     await execFile(
@@ -624,9 +632,8 @@ async function checkPackage() {
       (await npm(['pack', '--json', '--pack-destination', work], { cwd: plugin })).stdout,
     );
     await cli(
-      'plugin',
-      '--profile',
       'web',
+      'plugin',
       'add',
       join(work, pluginPack.filename),
       ...additional.map(({ filename }) => join(work, filename)),
@@ -681,9 +688,15 @@ async function checkPackage() {
       ]),
     );
     const port = await availablePort();
-    const launch = await cli('--cwd', paths.cwd, '--detached', '--port', String(port));
+    const launch = await cli('web', '--cwd', paths.cwd, '--detached', '--port', String(port));
     assert.match(launch.stdout, /started independently/);
     started = true;
+    const runningStatus = (await cli('status')).stdout;
+    assert.match((await cli('web', '--help')).stdout, /--detached/);
+    assert.match((await cli('headless', '--help')).stdout, /--prompt <text>/);
+    assert.match((await cli('web', '--dump-config')).stdout, /core:web-server/);
+    assert.equal((await cli('status')).stdout, runningStatus);
+    await assert.rejects(cli('web', 'plugin', 'list'), /already running/);
     const origin = 'http://127.0.0.1:' + port;
     const token = /#token=([a-f0-9]{64})/.exec(launch.stdout)?.[1];
     assert.ok(token);
@@ -732,7 +745,13 @@ async function checkPackage() {
     assert.equal(bootstrap.settings['task-notes']?.config.label, 'Progress update');
     const panel = bootstrap.ui.find(({ id }) => id === 'browser-panel');
     assert.ok(panel?.browser);
-    assert.equal((await get('/')).status, 200);
+    const pageResponse = await get('/');
+    assert.equal(pageResponse.status, 200);
+    const bootstrapUrl = /<script type="module" src="([^"]+)"><\/script>/.exec(
+      await pageResponse.text(),
+    )?.[1];
+    assert.ok(bootstrapUrl?.startsWith('/plugin-assets/'));
+    assert.equal((await get(bootstrapUrl!)).status, 200);
     const panelStylesheet = panel.styles?.[0];
     assert.ok(panelStylesheet);
     assert.equal((await get(panelStylesheet)).status, 200);
@@ -895,9 +914,8 @@ async function checkPackage() {
     assert.match((await cli('stop')).stdout, /stopped/);
     started = false;
     await cli(
-      'plugin',
-      '--profile',
       'web',
+      'plugin',
       'remove',
       pluginPack.name,
       ...additional.map(({ name }) => name),

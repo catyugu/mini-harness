@@ -87,6 +87,9 @@ importers:
       '@mini-harness/plugins':
         specifier: workspace:*
         version: link:packages/plugins/plugins
+      '@mini-harness/profile':
+        specifier: workspace:*
+        version: link:packages/app/profile
       '@mini-harness/provider-pi':
         specifier: workspace:*
         version: link:packages/model/provider-pi
@@ -135,21 +138,6 @@ importers:
       vite:
         specifier: 7.3.8
         version: 7.3.8(@types/node@22.20.5)(yaml@2.8.2)
-
-  apps/web:
-    dependencies:
-      '@mini-harness/cordis':
-        specifier: workspace:*
-        version: link:../../vendor/cordis
-      '@mini-harness/cordis-loader':
-        specifier: workspace:*
-        version: link:../../vendor/cordis-loader
-      '@mini-harness/transport':
-        specifier: workspace:*
-        version: link:../../packages/transport
-      '@mini-harness/ui-runtime':
-        specifier: workspace:*
-        version: link:../../packages/client/ui-runtime
 
   packages/agent/agent:
     dependencies:
@@ -204,12 +192,12 @@ importers:
       '@mini-harness/cordis':
         specifier: workspace:*
         version: link:../../../vendor/cordis
-      '@mini-harness/host':
-        specifier: workspace:*
-        version: link:../host
       '@mini-harness/platform':
         specifier: workspace:*
         version: link:../../platform
+      '@mini-harness/profile':
+        specifier: workspace:*
+        version: link:../profile
       '@mini-harness/sessions':
         specifier: workspace:*
         version: link:../../session/sessions
@@ -218,6 +206,15 @@ importers:
         version: link:../../workspaces
 
   packages/app/host:
+    dependencies:
+      '@mini-harness/platform':
+        specifier: workspace:*
+        version: link:../../platform
+      '@mini-harness/profile':
+        specifier: workspace:*
+        version: link:../profile
+
+  packages/app/profile:
     dependencies:
       '@mini-harness/cordis':
         specifier: workspace:*
@@ -240,15 +237,21 @@ importers:
       '@mini-harness/cordis-include':
         specifier: workspace:*
         version: link:../../../vendor/cordis-include
-      '@mini-harness/host':
+      '@mini-harness/cordis-loader':
         specifier: workspace:*
-        version: link:../host
+        version: link:../../../vendor/cordis-loader
       '@mini-harness/platform':
         specifier: workspace:*
         version: link:../../platform
+      '@mini-harness/profile':
+        specifier: workspace:*
+        version: link:../profile
       '@mini-harness/transport':
         specifier: workspace:*
         version: link:../../transport
+      '@mini-harness/ui-runtime':
+        specifier: workspace:*
+        version: link:../../client/ui-runtime
 
   packages/auto-continue:
     dependencies:

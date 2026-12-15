@@ -6,14 +6,22 @@ import { runTool } from '@mini-harness/tools/execution';
 import type { NativeMessage } from '@mini-harness/llm';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { parse } from 'yaml';
 import { writeAtomic, writeJson } from '@mini-harness/platform/json';
 import { getPaths, ensurePaths } from '@mini-harness/platform/paths';
-import { initializeProfile, bootProfile } from '@mini-harness/host';
+import { initializeProfile, bootProfile } from '@mini-harness/profile';
 import { createFixturePaths, createMockProvider } from '../support/mock-provider.ts';
 import { waitUntil } from '../support/api-fixture.ts';
 
@@ -35,13 +43,16 @@ test('Web runs with management disabled and persists edits to the sole user laye
     const { harnessLoader: loader, harnessProfile: profile } = app.ctx;
     assert.equal(loader.get('plugins')?.fiber, undefined);
     assert.ok(app.ctx.get('harnessWeb'));
-    await assert.rejects(
-      profile.update([{ id: 'core:transport', disabled: true }]),
-      /Required plugin core:web-server is inactive/,
-    );
     const beforeInvalid = readFileSync(file, 'utf8');
     await assert.rejects(
-      profile.update([{ id: 'layout', required: true }]),
+      profile.update([{ id: 'core:transport', disabled: true }]),
+      /Required service harnessWeb is unavailable/,
+    );
+    assert.equal(readFileSync(file, 'utf8'), beforeInvalid);
+    await assert.rejects(profile.update([{ id: 'agent', disabled: true }]), /Required service harnessAgent/);
+    assert.equal(readFileSync(file, 'utf8'), beforeInvalid);
+    await assert.rejects(
+      profile.update([{ id: 'layout', inject: ['missing'] }]),
       /Web entry requires a module and data configuration/,
     );
     assert.equal(readFileSync(file, 'utf8'), beforeInvalid);
@@ -142,9 +153,14 @@ test('bundle and home patches use declaration paths while CLI overrides stay tem
     export function apply(ctx, config) { ctx.provide('profileResult', ctx.profileValue + config.suffix); }
   `,
   );
+  writeAtomic(
+    join(bundle, 'pending.mjs'),
+    "export const inject = ['missingService']; export function apply() {}",
+  );
   writeJson(fragment, [
     {
       insert: [
+        { id: 'pending', name: './pending.mjs' },
         { id: 'consumer', name: 'profile-bundle/consumer', config: { suffix: '!' } },
         { id: 'provider', name: './provider.mjs', config: { value: 'base', inheritedOnly: true } },
         { id: 'disabled', name: './disabled.mjs', disabled: true },
@@ -203,7 +219,23 @@ test('bundle and home patches use declaration paths while CLI overrides stay tem
     new Map(),
   );
   assert.deepEqual(selected, ['other-runtime']);
-  const app = await bootProfile('custom', paths, { ...launch, patches: [extra] });
+  const manifest = join(directory, 'package.json');
+  const metadata = JSON.parse(readFileSync(manifest, 'utf8'));
+  const boot = () => bootProfile('custom', paths, { ...launch, patches: [extra] });
+  const original = readFileSync(file, 'utf8');
+  for (const id of ['absent', 'disabled', 'pending']) {
+    metadata.miniHarness.profile.requires = { services: ['profileValue'], entries: [id] };
+    writeJson(manifest, metadata);
+    await assert.rejects(boot(), new RegExp('Required plugin ' + id + ' is inactive'));
+    assert.equal(readFileSync(file, 'utf8'), original);
+  }
+  metadata.miniHarness.profile.requires = { services: ['profileValue'], entries: ['consumer'] };
+  writeJson(manifest, metadata);
+  writeAtomic(
+    join(directory, 'replacement.mjs'),
+    "export function apply(ctx) { ctx.provide('profileValue', 'replacement'); }",
+  );
+  const app = await boot();
   try {
     assert.equal(app.ctx.get('profileResult'), 'temporary!');
     assert.equal(app.ctx.get('bundleDependency'), 'bundle');
@@ -214,6 +246,7 @@ test('bundle and home patches use declaration paths while CLI overrides stay tem
     assert.equal(nested(), 'group.');
     assert.equal(existsSync(disabledTrace), false);
     assert.equal(loader.get('other-runtime'), undefined);
+    assert.equal(loader.get('pending')?.active, false);
     const profile = app.ctx.harnessProfile;
     await assert.rejects(
       profile.update([{ id: 'provider', config: { value: 'ignored' } }]),
@@ -224,6 +257,34 @@ test('bundle and home patches use declaration paths while CLI overrides stay tem
       /Higher patch overrides plugin/,
     );
     await profile.update([{ id: 'consumer', config: { suffix: '?' } }]);
+    assert.equal(app.ctx.get('profileResult'), 'temporary?');
+    const beforeSwap = readFileSync(file, 'utf8');
+    await assert.rejects(
+      profile.update([{ id: 'consumer', disabled: true }]),
+      /Required plugin consumer is inactive/,
+    );
+    assert.equal(readFileSync(file, 'utf8'), beforeSwap);
+    await assert.rejects(
+      profile.update([{ id: 'provider', disabled: true }]),
+      /Required service profileValue/,
+    );
+    assert.equal(readFileSync(file, 'utf8'), beforeSwap);
+    assert.equal(app.ctx.get('profileResult'), 'temporary?');
+    await profile.update([
+      { id: 'provider', disabled: true },
+      { insert: [{ id: 'replacement-provider', name: './replacement.mjs' }] },
+    ]);
+    assert.equal(app.ctx.get('profileResult'), 'replacement?');
+    const swapped = readFileSync(file, 'utf8');
+    assert.match(swapped, /replacement-provider/);
+    await assert.rejects(profile.update([{ id: 'provider', disabled: false }]));
+    assert.equal(readFileSync(file, 'utf8'), swapped);
+    assert.equal(app.ctx.get('profileResult'), 'replacement?');
+    await profile.update([
+      { id: 'provider', disabled: false },
+      { id: 'replacement-provider', disabled: true },
+    ]);
+    await profile.remove(['replacement-provider']);
     assert.equal(app.ctx.get('profileResult'), 'temporary?');
     await profile.update([{ id: 'group-provider', config: { value: 'changed' } }]);
     assert.equal(nested(), 'changed.');
@@ -650,12 +711,28 @@ test('launcher exports effective and default YAML without importing plugins', (t
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const env = { ...process.env, MINI_HARNESS_HOME: join(root, 'home') };
   const cli = (...args: string[]) =>
-    execFileSync(process.execPath, ['dist/bin/mini-harness.js', ...args], { env, encoding: 'utf8' });
+    execFileSync(process.execPath, ['dist/bin/mini-harness.js', ...args], {
+      env,
+      encoding: 'utf8',
+      timeout: 30000,
+    });
   const extra = join(root, 'extra.yml');
   writeJson(extra, [
     { id: 'git-diff', disabled: true },
     { insert: [{ id: 'missing-server', name: 'not-installed-server' }] },
   ]);
+  assert.match(cli('web', '--dump-config'), /core:web-server/);
+  assert.equal(existsSync(env.MINI_HARNESS_HOME), false);
+  assert.throws(() => cli('web', '--patch', extra, '--help'), /not-installed-server/);
+  assert.equal(existsSync(env.MINI_HARNESS_HOME), false);
+  const local = join(env.MINI_HARNESS_HOME, 'local.mjs');
+  writeAtomic(local, "import '@catyugu/mini-harness/cordis'; export function apply() {}");
+  const homePatch = join(env.MINI_HARNESS_HOME, 'cordis.patch.yml');
+  writeJson(homePatch, [{ insert: [{ id: 'local', name: './local.mjs' }] }]);
+  assert.throws(() => cli('web', '--help'), /Prepare its dependencies with the Profile plugin command/);
+  assert.equal(existsSync(join(env.MINI_HARNESS_HOME, 'node_modules')), false);
+  assert.equal(existsSync(join(env.MINI_HARNESS_HOME, 'profiles')), false);
+  rmSync(homePatch);
   const config = cli('rescue', '--from-default-profile', 'web', '--patch', extra, '--dump-config');
   const gitDiff = (yaml: string) => parse(yaml).find(({ id }: { id: string }) => id === 'git-diff');
   assert.equal(gitDiff(config).disabled, true);
@@ -665,5 +742,66 @@ test('launcher exports effective and default YAML without importing plugins', (t
   assert.doesNotMatch(readFileSync(file, 'utf8'), /git-diff/);
   writeAtomic(file, 'not: a valid layer');
   assert.throws(() => cli('rescue', '--dump-config'), /Invalid Profile configuration/);
-  assert.throws(() => cli('--profile', extra, '--dump-config'), /Invalid Profile name/);
+  assert.throws(() => cli('--profile', extra, '--dump-config'), /explicit Profile/);
+  const manifest = join(env.MINI_HARNESS_HOME, 'profiles', 'rescue', 'package.json');
+  const before = readFileSync(manifest, 'utf8');
+  assert.throws(() => cli('rescue', '--from-default-profile', 'web', '--port', 'invalid'), /Invalid port/);
+  assert.equal(readFileSync(manifest, 'utf8'), before);
+  assert.equal(readFileSync(file, 'utf8'), 'not: a valid layer');
+  const old = join(env.MINI_HARNESS_HOME, 'profiles', 'rescue', 'node_modules', 'old-plugin');
+  writeJson(join(old, 'package.json'), { name: 'old-plugin', type: 'module', exports: './index.mjs' });
+  writeAtomic(join(old, 'index.mjs'), 'export function apply() {}');
+  writeJson(extra, [{ insert: [{ id: 'old', name: 'old-plugin' }] }]);
+  assert.throws(
+    () => cli('rescue', '--from-default-profile', 'web', '--patch', extra, '--port', '0'),
+    /old-plugin/,
+  );
+  assert.equal(readFileSync(manifest, 'utf8'), before);
+  assert.equal(readFileSync(file, 'utf8'), 'not: a valid layer');
+  assert.ok(existsSync(old));
+
+  // Node resolves the junction to a surviving directory, but its original path will disappear.
+  const external = join(root, 'external-plugin');
+  writeAtomic(join(external, 'index.mjs'), 'export function apply() {}');
+  const linked = join(old, '..', 'linked-plugin');
+  symlinkSync(external, linked, 'junction');
+  writeJson(extra, [
+    {
+      insert: [{ id: 'linked', name: './home/profiles/rescue/node_modules/linked-plugin/index.mjs' }],
+    },
+  ]);
+  assert.throws(
+    () => cli('rescue', '--from-default-profile', 'web', '--patch', extra, '--port', '0', '--no-open'),
+    /Module belongs to the replaced Profile: .*linked-plugin/,
+  );
+  assert.equal(readFileSync(manifest, 'utf8'), before);
+  assert.equal(readFileSync(file, 'utf8'), 'not: a valid layer');
+  assert.ok(existsSync(join(linked, 'index.mjs')));
+
+  const ownOverlay = join(env.MINI_HARNESS_HOME, 'profiles', 'rescue', 'overlay.yml');
+  writeJson(ownOverlay, []);
+  assert.throws(
+    () => cli('rescue', '--from-default-profile', 'web', '--patch', ownOverlay, '--dump-config'),
+    /Patch belongs to the replaced Profile/,
+  );
+  assert.equal(readFileSync(manifest, 'utf8'), before);
+  assert.ok(existsSync(ownOverlay));
+  assert.match(cli('rescue', '--from-default-profile', 'headless', '--dump-config'), /id: headless/);
+  assert.equal(readFileSync(file, 'utf8'), '[]\n');
+  const validManifest = readFileSync(manifest, 'utf8');
+  for (const invalid of [
+    { requires: ['entry'] },
+    { requires: { services: ['service', 'service'] } },
+    { requires: { entries: ['group/child'] } },
+    { toggles: ['group/child'] },
+  ]) {
+    const data = JSON.parse(validManifest);
+    Object.assign(data.miniHarness.profile, invalid);
+    writeJson(manifest, data);
+    const invalidManifest = readFileSync(manifest, 'utf8');
+    assert.throws(() => cli('rescue', '--dump-config'), /Invalid Profile manifest/);
+    assert.throws(() => cli('rescue', '--help'), /Invalid Profile manifest/);
+    assert.equal(readFileSync(manifest, 'utf8'), invalidManifest);
+  }
+  writeAtomic(manifest, validManifest);
 });

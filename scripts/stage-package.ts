@@ -1,6 +1,6 @@
 import { copyFileSync, cpSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { join, posix } from 'node:path';
-import { buildWeb } from '../apps/web/build.ts';
+import { join } from 'node:path';
+import { buildBrowser } from './build-browser.ts';
 import {
   entryTarget,
   installedAddress,
@@ -15,7 +15,7 @@ const { name, version, description, license, type, engines, dependencies, reposi
   readFileSync('package.json', 'utf8'),
 );
 resolveImports('dist', name, workspace);
-const browser = await buildWeb(workspace, name);
+const browser = await buildBrowser(workspace, name);
 for (const { directory, exports } of workspace.values()) {
   for (const entry of Object.values(exports ?? {})) {
     for (const target of new Set(typeof entry === 'string' ? [entry] : Object.values(entry))) {
@@ -36,7 +36,6 @@ const exports: Record<string, string | { types: string; browser?: string; node?:
   {
     './package.json': './package.json',
     './profiles/*': './profiles/*',
-    './web-app/shell': './' + browser.shell,
   };
 function publish(specifier: string, directory: string, entry: WorkspaceEntry) {
   if (Object.hasOwn(exports, specifier)) throw new Error('Duplicate installed export: ' + specifier);
@@ -99,7 +98,6 @@ const manifest = {
   bin: { 'mini-harness': './bin/mini-harness.js' },
   files: [
     'bin/',
-    posix.dirname(browser.shell) + '/',
     browser.resources + '/',
     'browser-licenses/',
     'packages/',

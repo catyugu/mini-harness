@@ -17,7 +17,7 @@ For a scoped example, declare child Entries under the scope binding plugin in [s
 
 ## Independent frontend
 
-Copy [Workbench](workbench/) to a separate npm project. Install its dependencies using the compatible mini-harness distribution, then run `npm run build` and `npm pack`. Install the resulting `mini-harness-example-workbench-1.0.0.tgz` into an initialized Web Profile with `mini-harness plugin --profile docs-example add ./mini-harness-example-workbench-1.0.0.tgz`.
+Copy [Workbench](workbench/) to a separate npm project. Install its dependencies using the compatible mini-harness distribution, then run `npm run build` and `npm pack`. Install the resulting `mini-harness-example-workbench-1.0.0.tgz` into an initialized Web Profile with `mini-harness docs-example plugin add ./mini-harness-example-workbench-1.0.0.tgz`.
 
 ```yaml
 - insert:

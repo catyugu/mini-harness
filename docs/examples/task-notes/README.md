@@ -15,7 +15,7 @@ mini-harness docs-task-notes --from-default-profile web --dump-config
 Use a fresh Profile name because `--from-default-profile` replaces the selected directory. Install the compiled package into that Profile:
 
 ```sh
-mini-harness plugin --profile docs-task-notes add /absolute/path/to/task-notes
+mini-harness docs-task-notes plugin add /absolute/path/to/task-notes
 ```
 
 Add this insert patch to `~/.mini-harness/profiles/docs-task-notes/cordis.patch.yml`:
@@ -26,7 +26,7 @@ Add this insert patch to `~/.mini-harness/profiles/docs-task-notes/cordis.patch.
       name: mini-harness-task-notes/host
 ```
 
-Keep the Entry ID `task-notes` for this example because its server records use that explicit owner. Start with `mini-harness --profile docs-task-notes`. Configure a tool-capable model, send a parent conversation message, and ask it to save a task note. Change **Task note label** under Settings → Task notes; new notes use the accepted label. A blank label is rejected.
+Keep the Entry ID `task-notes` for this example because its server records use that explicit owner. Start with `mini-harness docs-task-notes`. Configure a tool-capable model, send a parent conversation message, and ask it to save a task note. Change **Task note label** under Settings → Task notes; new notes use the accepted label. A blank label is rejected.
 
 ## Try the server capabilities
 

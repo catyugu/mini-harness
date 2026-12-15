@@ -5,7 +5,6 @@
       name: '@catyugu/mini-harness/web-app/web-authentication'
     - id: core:web-server
       name: '@catyugu/mini-harness/web-app'
-      required: true
     - id: core:renderer
       name: '@catyugu/mini-harness/ui-slots/frontend/browser'
       runtime: browser
