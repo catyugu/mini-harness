@@ -2,7 +2,7 @@ import { build, mergeConfig } from 'vite';
 import { browserLibrary } from '@mini-harness/build';
 import { writeClientFixture, installClientFixture } from '../support/plugin-fixture.ts';
 import { expect } from '@playwright/test';
-import { mkdirSync, writeFileSync, cpSync } from 'node:fs';
+import { mkdirSync, writeFileSync, cpSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import {
   addWebProfileEntries,
@@ -18,6 +18,10 @@ test('settings sections remain independent of the plugin catalog and release ina
 }) => {
   const { host } = await launch({
     prepare(paths) {
+      const manifest = join(paths.home, 'profiles', 'web', 'package.json');
+      const value = JSON.parse(readFileSync(manifest, 'utf8'));
+      value.miniHarness.profile.toggles.push('ui-example');
+      writeFileSync(manifest, JSON.stringify(value));
       const folder = join(paths.plugins, 'ui-example');
       mkdirSync(folder);
       writeClientFixture(
@@ -154,6 +158,10 @@ export function apply(ctx) {
 test('a failed browser plugin reports the saved state and can be retried', async ({ page, launch }) => {
   const { host } = await launch({
     prepare(paths) {
+      const manifest = join(paths.home, 'profiles', 'web', 'package.json');
+      const value = JSON.parse(readFileSync(manifest, 'utf8'));
+      value.miniHarness.profile.toggles.push('retry-ui');
+      writeFileSync(manifest, JSON.stringify(value));
       const folder = join(paths.plugins, 'retry-ui');
       mkdirSync(folder);
       writeFileSync(
