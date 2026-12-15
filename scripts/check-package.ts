@@ -317,7 +317,10 @@ async function checkPackage() {
     // including the private Job runner on Windows and its native dependency.
     await execFile(
       process.execPath,
-      ['--input-type=module', '-e', `
+      [
+        '--input-type=module',
+        '-e',
+        `
         import { Context } from '@catyugu/mini-harness/cordis';
         import { EntryTree } from '@catyugu/mini-harness/cordis-loader';
         import provider from '@catyugu/mini-harness/process/host';
@@ -340,7 +343,8 @@ async function checkPackage() {
         } finally {
           await entries.update([]);
         }
-      `],
+      `,
+      ],
       { cwd: installed, timeout: 20000 },
     );
     await cp(resolve('docs/examples/task-notes'), plugin, { recursive: true });

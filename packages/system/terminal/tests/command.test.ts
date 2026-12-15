@@ -39,8 +39,12 @@ test('shell reports cancellation and timeouts', { timeout: 30000 }, async (t) =>
     'setTimeout(() => {}, 20000)';
   const ready = 'console.log("ready:0123456789"); process.stderr.write("diagnostic"); ';
   const controller = new AbortController();
-  const cancelled = await createShellRunner(8, 'utf-8')(execution, node(ready + long), 60000, controller.signal, () =>
-    controller.abort(),
+  const cancelled = await createShellRunner(8, 'utf-8')(
+    execution,
+    node(ready + long),
+    60000,
+    controller.signal,
+    () => controller.abort(),
   );
   assert.equal(cancelled.reason, 'cancelled');
   assert.equal(cancelled.failure, undefined);

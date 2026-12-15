@@ -94,7 +94,10 @@ test(
   async (t) => {
     for (const rootExits of [false, true]) {
       const controller = new AbortController();
-      const child = startProcess(node(parent(parent(blocked, false, process.platform === 'win32'), rootExits)), controller.signal);
+      const child = startProcess(
+        node(parent(parent(blocked, false, process.platform === 'win32'), rootExits)),
+        controller.signal,
+      );
       child.stdin.end();
       const output = watchPids(child.stdout, 3);
       const stderr = text(child.stderr);
