@@ -202,7 +202,7 @@ test('timeline streaming, placement and branch updates retain committed group id
   );
   source.set(state(snapshot([firstMessage, record, preamble, later, textless, progress, final])));
   assert.deepEqual(
-    parts().map((part) => part.type === 'text' ? part.text : part.type),
+    parts().map((part) => (part.type === 'text' ? part.text : part.type)),
     ['execution', 'Checking files.', 'execution', '## Result\nFirst paragraph.', 'Second paragraph.'],
   );
   assert.equal(groups()[1]?.id, secondGroup.id);

@@ -413,7 +413,9 @@ Below display math`,
     const scrollInner = (bottom: boolean) =>
       scroller.evaluate(async (node, bottom) => {
         node.scrollTop = bottom ? node.scrollHeight : 0;
-        await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+        await new Promise<void>((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+        );
       }, bottom);
     await scrollInner(false);
     continueTools();
@@ -421,7 +423,9 @@ Below display math`,
     await expect(scroller).toHaveJSProperty('scrollTop', 0);
     await scrollInner(true);
     await shell.click();
-    await expect.poll(() => scroller.evaluate((node) => node.scrollHeight - node.clientHeight - node.scrollTop)).toBeLessThanOrEqual(24);
+    await expect
+      .poll(() => scroller.evaluate((node) => node.scrollHeight - node.clientHeight - node.scrollTop))
+      .toBeLessThanOrEqual(24);
   } finally {
     continueTools();
     finalReady.resolve();
