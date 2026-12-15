@@ -178,7 +178,6 @@ export const setup = async (ctx: Context) => {
         ];
         const entry = groups.flatMap(({ items }) => items).find(({ id }) => id === detail);
         if (detail !== undefined && !entry) setDetail(undefined);
-        const entryStatus = entry && stateText(failures.has(entry.id) ? 'failed' : entry.state, t);
         const entryError = entry && (failures.get(entry.id) ?? entry.error);
         const root = useRef<HTMLElement>(null);
         const back = useRef<HTMLButtonElement>(null);
@@ -213,7 +212,7 @@ export const setup = async (ctx: Context) => {
               {outcomeText(status, t, formatError)}
             </p>
             {entry ? (
-              <section className={css['catalog-detail']!}>
+              <section>
                 <Button
                   ref={back}
                   variant="ghost"
@@ -229,9 +228,8 @@ export const setup = async (ctx: Context) => {
                   </div>
                   <h1>{text(entry.title)}</h1>
                   <p>{text(entry.description)}</p>
+                  {entryError && <p role="status">{entryError}</p>}
                 </header>
-                {entryStatus && <p>{entryStatus}</p>}
-                {entryError && <p>{entryError}</p>}
                 {views.some(({ key }) => key === entry.id) &&
                   renderSlot('settings.plugin', {}, { entryKey: entry.id })}
               </section>

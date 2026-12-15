@@ -22,8 +22,7 @@
     display: none;
   }
 }
-.catalog-status,
-.catalog-detail > p {
+.catalog-status {
   margin: 0;
   color: var(--muted);
   font-size: var(--font-meta);
@@ -134,7 +133,7 @@
 .catalog-detail-header {
   display: grid;
   gap: 7px;
-  margin-top: 26px;
+  margin-block: var(--space-6);
 }
 .catalog-detail-header .plugin-symbol {
   width: 48px;
@@ -146,6 +145,7 @@
   margin: 0;
   font-size: var(--font-ui);
   line-height: 1.55;
+  overflow-wrap: anywhere;
 }
 .catalog-back svg {
   transform: rotate(180deg);
