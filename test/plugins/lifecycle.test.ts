@@ -290,7 +290,10 @@ test('disabled malformed plugins remain valid while actual activation failures r
       .some(({ name }) => name === 'spawn'),
   );
   const accepted = readFileSync(file, 'utf8');
-  await assert.rejects(restored.configuration.update([{ id: 'fails-to-start', disabled: false }]), /Startup failed/);
+  await assert.rejects(
+    restored.configuration.update([{ id: 'fails-to-start', disabled: false }]),
+    /Startup failed/,
+  );
   assert.equal(readFileSync(file, 'utf8'), accepted);
   const port = await restored.ctx.harnessWeb.listen(0);
   const response = await fetch('http://127.0.0.1:' + port + '/api/bootstrap', {

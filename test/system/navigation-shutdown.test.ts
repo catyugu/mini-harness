@@ -52,11 +52,15 @@ test(
   async (t) => {
     const entered = Promise.withResolvers<void>();
     const release = Promise.withResolvers<void>();
-    const { app, request, base, headers } = await fixture(t, async () => {
-      entered.resolve();
-      await release.promise;
-      return 'Finished';
-    }, paths => setWebRequirements(paths, ['harnessWeb', 'harnessConversation']));
+    const { app, request, base, headers } = await fixture(
+      t,
+      async () => {
+        entered.resolve();
+        await release.promise;
+        return 'Finished';
+      },
+      (paths) => setWebRequirements(paths, ['harnessWeb', 'harnessConversation']),
+    );
     try {
       const { id } = await app.runtime.ctx.harnessSessions.create();
       await request('/sessions/' + id + '/runs', 'POST', { message: 'Wait', target: { leafId: null } });

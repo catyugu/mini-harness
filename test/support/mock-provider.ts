@@ -255,7 +255,10 @@ export function createFixturePaths(mockUrl: string) {
     writeJson(join(profile, 'cordis.patch.yml'), shared);
   }
   // The fixture represents an already prepared local plugin environment.
-  for (const directory of [paths.home, ...['web', 'headless'].map(name => join(paths.home, 'profiles', name))]) {
+  for (const directory of [
+    paths.home,
+    ...['web', 'headless'].map((name) => join(paths.home, 'profiles', name)),
+  ]) {
     const scope = join(directory, 'node_modules', '@catyugu');
     mkdirSync(scope, { recursive: true });
     symlinkSync(resolve('dist'), join(scope, 'mini-harness'), 'junction');

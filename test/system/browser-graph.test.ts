@@ -184,7 +184,9 @@ test('explicit browser module declarations never import browser code in Node and
   assert.equal(published.errors?.['metadata-free'], undefined);
   assert.ok(app.runtime.loader.get('unrelated')?.active);
   assert.equal(app.runtime.loader.get('browser-only')?.active, false);
-  const rejectedHost = await request('/settings', 'PATCH', { patches: [{ id: 'browser-only', disabled: false }] });
+  const rejectedHost = await request('/settings', 'PATCH', {
+    patches: [{ id: 'browser-only', disabled: false }],
+  });
   assert.equal(rejectedHost.status, 400);
   assert.match(rejectedHost.body.error, /browser-only/);
   assert.ok(!published.ui.some(({ id }) => id === 'unrelated' || id === 'browser-only'));
