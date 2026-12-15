@@ -107,6 +107,8 @@ async function checkPackage() {
       'browser-licenses/react.LICENSE',
       'browser-licenses/react-dom.LICENSE',
       'browser-licenses/scheduler.LICENSE',
+      'packages/system/process/src/windows-runner.js',
+      'packages/system/process/THIRD_PARTY_NOTICES.md',
       'vendor/cordis/LICENSE',
       'vendor/cordis-loader/LICENSE',
       'vendor/cordis-include/LICENSE',

@@ -116,10 +116,12 @@ export function startWindows(command: ProcessCommand, budgetMs: number): NativeP
     else settle();
   });
 
+  // Node supports arbitrary stdio descriptors, but its declaration stops at fd 4.
+  const pipes: readonly (Readable | Writable | null | undefined)[] = runner.stdio;
   return {
-    stdin: runner.stdio[4] as Writable,
-    stdout: runner.stdio[5] as Readable,
-    stderr: runner.stdio[6] as Readable,
+    stdin: pipes[4] as Writable,
+    stdout: pipes[5] as Readable,
+    stderr: pipes[6] as Readable,
     finished: direct.promise,
     empty: empty.promise,
     terminate() {
