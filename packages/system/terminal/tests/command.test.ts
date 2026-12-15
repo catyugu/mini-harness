@@ -39,12 +39,8 @@ test('shell reports cancellation and timeouts', { timeout: 30000 }, async (t) =>
     'setTimeout(() => {}, 20000)';
   const ready = 'console.log("ready"); process.stderr.write("diagnostic"); ';
   const controller = new AbortController();
-  const cancelled = await runShellCommand(
-    execution,
-    node(ready + long),
-    60000,
-    controller.signal,
-    () => controller.abort(),
+  const cancelled = await runShellCommand(execution, node(ready + long), 60000, controller.signal, () =>
+    controller.abort(),
   );
   assert.equal(cancelled.reason, 'cancelled');
   assert.equal(cancelled.failure, undefined);
@@ -52,11 +48,19 @@ test('shell reports cancellation and timeouts', { timeout: 30000 }, async (t) =>
   const timed = await runShellCommand(execution, node(ready + long), 1000);
   assert.equal(timed.reason, 'timeout');
   assert.equal(timed.failure, undefined);
-  const exited = await runShellCommand(execution, node(long.replace('setTimeout(() => {}, 20000)', '')), 10000);
+  const exited = await runShellCommand(
+    execution,
+    node(long.replace('setTimeout(() => {}, 20000)', '')),
+    10000,
+  );
   assert.equal(exited.code, 0);
   assert.equal(exited.reason, undefined);
   assert.equal(exited.failure, undefined);
-  const missing = await runShellCommand(execution, { ...node(''), file: 'mini-harness-no-such-executable' }, 10000);
+  const missing = await runShellCommand(
+    execution,
+    { ...node(''), file: 'mini-harness-no-such-executable' },
+    10000,
+  );
   assert.ok(missing.failure);
   assert.equal(missing.reason, undefined);
 });
