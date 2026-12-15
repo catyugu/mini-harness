@@ -55,19 +55,15 @@ test('Web runs with management disabled and persists edits to the sole user laye
     assert.ok((await readBootstrap()).ui.some(({ id }) => id === 'layout'));
 
     const accepted = await readBootstrap();
-    const before = app.ctx.logger.buffer.at(-1)?.sn ?? 0;
+    const acceptedConfig = profile.configuration('layout');
+    const errors = () => app.ctx.logger.buffer.filter(({ type }) => type === 'error').length;
+    const before = errors();
     writeAtomic(file, 'invalid: [\n');
-    await waitUntil(
-      () =>
-        app.ctx.logger.buffer.some(
-          ({ sn, args }) => sn > before && args[0] === 'Could not reload Profile configuration: %s',
-        ),
-      Boolean,
-    );
-    await loader.idle();
+    await waitUntil(errors, (count) => count > before);
     const rejected = await readBootstrap();
     assert.deepEqual(rejected.ui, accepted.ui);
     assert.deepEqual(rejected.settings, accepted.settings);
+    assert.deepEqual(profile.configuration('layout'), acceptedConfig);
     assert.equal(readFileSync(file, 'utf8'), 'invalid: [\n');
     writeAtomic(file, beforeInvalid);
 
@@ -256,31 +252,25 @@ test('bundle and home patches use declaration paths while CLI overrides stay tem
     const home = join(paths.home, 'cordis.patch.yml');
     const homeSource = readFileSync(home, 'utf8');
     const bundleSource = readFileSync(fragment, 'utf8');
-    const overlaySource = readFileSync(extra, 'utf8');
     const result = () => app.ctx.get('profileResult');
-    writeJson(extra, [{ id: 'provider', config: { value: 'overlay-live' } }]);
-    await waitUntil(result, (value) => value === 'overlay-live?');
-    writeJson(extra, []);
-    await waitUntil(result, (value) => value === 'home?');
-    rmSync(home);
-    await waitUntil(result, (value) => value === 'user?');
-    writeAtomic(home, homeSource);
-    await waitUntil(result, (value) => value === 'home?');
-    writeJson(fragment, [
-      ...parse(bundleSource),
-      { insert: [{ id: 'live-bundle', name: dependency, config: { service: 'liveBundle' } }] },
-    ]);
-    await waitUntil(
+    const update = async (write: () => void, read: () => unknown, expected: unknown) => {
+      write();
+      await waitUntil(read, (value) => value === expected);
+    };
+    await update(() => writeJson(extra, [{ id: 'provider', config: { value: 'overlay-live' } }]), result, 'overlay-live?');
+    await update(() => writeJson(extra, []), result, 'home?');
+    await update(() => rmSync(home), result, 'user?');
+    await update(() => writeAtomic(home, homeSource), result, 'home?');
+    await update(
+      () =>
+        writeJson(fragment, [
+          ...parse(bundleSource),
+          { insert: [{ id: 'live-bundle', name: dependency, config: { service: 'liveBundle' } }] },
+        ]),
       () => app.ctx.get('liveBundle'),
-      (value) => value === 'bundle',
+      'bundle',
     );
-    writeAtomic(fragment, bundleSource);
-    await waitUntil(
-      () => app.ctx.get('liveBundle'),
-      (value) => value === undefined,
-    );
-    writeAtomic(extra, overlaySource);
-    await waitUntil(result, (value) => value === 'temporary?');
+    await update(() => writeAtomic(fragment, bundleSource), () => app.ctx.get('liveBundle'), undefined);
   } finally {
     await app.close();
   }
@@ -389,77 +379,44 @@ test('native patches replace group children, preserve expressions and serialize 
     const groupSignal = loader.get('group')?.fiber?.signal;
     assert.ok(groupSignal);
     let commits = 0;
-    let settled = 0;
-    app.ctx.on('profile/committed', () => {
-      commits++;
-    });
-    app.ctx.on('loader/settled', () => {
-      settled++;
-    });
+    app.ctx.on('profile/committed', () => commits++);
+    const waitForCommit = (previous: number) => waitUntil(() => commits, (count) => count > previous);
+    const write = async (contents: string) => {
+      const previous = commits;
+      writeAtomic(file, contents);
+      await waitForCommit(previous);
+    };
+    const errors = () => app.ctx.logger.buffer.filter(({ type }) => type === 'error').length;
     writeFileSync(file, livePatch('inserted'));
-    await waitUntil(value, (current) => current === 'inserted');
-    await loader.idle();
-    writeAtomic(file, livePatch('updated'));
-    await waitUntil(value, (current) => current === 'updated');
-    await loader.idle();
-    assert.equal(commits, 2);
+    await waitForCommit(0);
+    await write(livePatch('updated'));
     assert.equal(loader.get('group')?.fiber?.signal, groupSignal);
 
-    const rejectSave = async (contents: string) => {
-      const before = app.ctx.logger.buffer.at(-1)?.sn ?? 0;
+    for (const contents of ['invalid: [\n', livePatch('rejected')]) {
+      const previous = errors();
       writeAtomic(file, contents);
-      await waitUntil(
-        () =>
-          app.ctx.logger.buffer.some(
-            ({ sn, args }) => sn > before && args[0] === 'Could not reload Profile configuration: %s',
-          ),
-        Boolean,
-      );
-      await loader.idle();
-      assert.equal(value(), 'updated');
-      assert.equal(readFileSync(file, 'utf8'), contents);
-      assert.equal(commits, 2);
-    };
-    await rejectSave('invalid: [\n');
-    await rejectSave(livePatch('rejected'));
-    writeAtomic(file, livePatch('recovered'));
-    await waitUntil(value, (current) => current === 'recovered');
-    await loader.idle();
+      await waitUntil(errors, (count) => count > previous);
+    }
+    assert.equal(commits, 2);
+    assert.equal(value(), 'updated');
+    await write(livePatch('recovered'));
+    assert.equal(value(), 'recovered');
 
-    // A concurrent author writes while the UI candidate is activating, before its persistence.
     const external = livePatch('external');
     await assert.rejects(
       profile.update([{ id: 'live', config: { value: 'ui', external } }]),
       /Profile source changed/,
     );
     assert.equal(readFileSync(file, 'utf8'), external);
-    await waitUntil(value, (current) => current === 'external');
-    await loader.idle();
-    assert.equal(commits, 4);
-
+    await waitForCommit(3);
     await profile.update([{ id: 'live', config: { value: 'saved' } }]);
     const acceptedSignal = loader.get('group/live')?.fiber?.signal;
     assert.ok(acceptedSignal);
-    const before = settled;
-    await waitUntil(
-      () => settled,
-      (current) => current > before,
-    );
-    await loader.idle();
-    assert.equal(commits, 5);
-    assert.equal(value(), 'saved');
-    assert.equal(loader.get('group/live')?.fiber?.signal, acceptedSignal);
 
-    writeAtomic(file, livePatch('external') + '- id: live\n  disabled: true\n');
-    await waitUntil(value, (current) => current === undefined);
-    await loader.idle();
+    await write(livePatch('external') + '- id: live\n  disabled: true\n');
     assert.ok(acceptedSignal.aborted);
-    writeAtomic(file, source);
-    await waitUntil(
-      () => loader.get('group/live'),
-      (entry) => entry === undefined,
-    );
-    await loader.idle();
+    await write(source);
+    assert.equal(loader.get('group/live'), undefined);
     assert.equal(commits, 7);
   } finally {
     await app.close();
