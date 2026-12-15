@@ -27,8 +27,11 @@ test('--detached starts an independent, accessible server', { timeout: 50000 }, 
   await assert.rejects(command('status'), { code: 1, stdout: 'mini-harness is not running\n' });
   const marker = join(root, 'activation.log');
   const overlay = join(root, 'extra.yml');
-  writeFileSync(join(root, 'observe.mjs'), `import { appendFileSync } from 'node:fs';
-    export function apply() { appendFileSync(${JSON.stringify(marker)}, process.pid + '\\n'); }`);
+  writeFileSync(
+    join(root, 'observe.mjs'),
+    `import { appendFileSync } from 'node:fs';
+    export function apply() { appendFileSync(${JSON.stringify(marker)}, process.pid + '\\n'); }`,
+  );
   writeFileSync(overlay, JSON.stringify([{ insert: [{ id: 'observe', name: './observe.mjs' }] }]));
   const args = ['--cwd', cwd, '--patch', overlay, '--detached', '--port', '0'];
   const { stdout } = await withStartupDiagnostics(home, () => command('web', ...args));
@@ -166,7 +169,10 @@ export function apply(ctx) {
     JSON.stringify([{ insert: [{ id: 'entry', name: './entry.mjs' }] }]),
   );
   const appArgs = ['--', '--message', 'status', '--quiet'];
-  assert.equal((await command('independent', ...appArgs)).stdout, JSON.stringify({ message: 'status', quiet: true }) + '\n');
+  assert.equal(
+    (await command('independent', ...appArgs)).stdout,
+    JSON.stringify({ message: 'status', quiet: true }) + '\n',
+  );
   await assert.rejects(command('independent', '--detached'), /Unknown option/);
   assert.equal(existsSync(join(home, 'server.json')), false);
   assert.equal(existsSync(join(home, 'sessions')), false);
@@ -179,18 +185,37 @@ export function apply(ctx) {
     JSON.stringify([{ insert: [{ id: 'entry', name: './entry.mjs' }] }]),
   );
   const optional = command('independent');
-  await waitUntil(() => command('status').then(({ stdout }) => stdout, () => ''), text => text.includes('is running (Profile independent'));
+  await waitUntil(
+    () =>
+      command('status').then(
+        ({ stdout }) => stdout,
+        () => '',
+      ),
+    (text) => text.includes('is running (Profile independent'),
+  );
   await command('stop');
   await optional;
   const manifest = join(profile, 'package.json');
-  writeFileSync(manifest, JSON.stringify({ miniHarness: { profile: { bundles: [], requires: { entries: ['entry'] } } } }));
+  writeFileSync(
+    manifest,
+    JSON.stringify({ miniHarness: { profile: { bundles: [], requires: { entries: ['entry'] } } } }),
+  );
   await assert.rejects(command('independent'), /Required plugin entry is inactive/);
   writeFileSync(join(profile, 'cordis.patch.yml'), '[]\n');
   await assert.rejects(command('independent'), /Required plugin entry is inactive/);
-  writeFileSync(join(profile, 'cordis.patch.yml'), JSON.stringify([{ insert: [{ id: 'entry', name: './entry.mjs', disabled: true }] }]));
+  writeFileSync(
+    join(profile, 'cordis.patch.yml'),
+    JSON.stringify([{ insert: [{ id: 'entry', name: './entry.mjs', disabled: true }] }]),
+  );
   await assert.rejects(command('independent'), /Required plugin entry is inactive/);
-  writeFileSync(join(profile, 'cordis.patch.yml'), JSON.stringify([{ insert: [{ id: 'entry', name: './entry.mjs' }] }]));
-  writeFileSync(join(profile, 'entry.mjs'), "export function apply() { throw new Error('Actual startup failure'); }");
+  writeFileSync(
+    join(profile, 'cordis.patch.yml'),
+    JSON.stringify([{ insert: [{ id: 'entry', name: './entry.mjs' }] }]),
+  );
+  writeFileSync(
+    join(profile, 'entry.mjs'),
+    "export function apply() { throw new Error('Actual startup failure'); }",
+  );
   await assert.rejects(command('independent'), /Actual startup failure/);
   await assert.rejects(command('status'), { code: 1 });
 });

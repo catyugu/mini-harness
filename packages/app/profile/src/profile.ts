@@ -172,7 +172,14 @@ export async function* cliModules(
       if (seen.has(url)) continue;
       seen.add(url);
       const namespace = await import(url).catch((error: unknown) => {
-        throw new Error('Cannot import Profile plugin ' + url + ': ' + String(error) + '. Prepare its dependencies with the Profile plugin command.', { cause: error });
+        throw new Error(
+          'Cannot import Profile plugin ' +
+            url +
+            ': ' +
+            String(error) +
+            '. Prepare its dependencies with the Profile plugin command.',
+          { cause: error },
+        );
       });
       pluginModule(namespace);
       if ('cli' in namespace) yield { url, cli: namespace.cli };

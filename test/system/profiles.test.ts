@@ -207,7 +207,10 @@ test('bundle and home patches use declaration paths while CLI overrides stay tem
   const metadata = JSON.parse(readFileSync(manifest, 'utf8'));
   metadata.miniHarness.profile.requires = { services: ['profileValue'], entries: ['consumer'] };
   writeJson(manifest, metadata);
-  writeAtomic(join(directory, 'replacement.mjs'), "export function apply(ctx) { ctx.provide('profileValue', 'replacement'); }");
+  writeAtomic(
+    join(directory, 'replacement.mjs'),
+    "export function apply(ctx) { ctx.provide('profileValue', 'replacement'); }",
+  );
   const app = await bootProfile('custom', paths, { ...launch, patches: [extra] });
   try {
     assert.equal(app.ctx.get('profileResult'), 'temporary!');
@@ -231,7 +234,10 @@ test('bundle and home patches use declaration paths while CLI overrides stay tem
     await profile.update([{ id: 'consumer', config: { suffix: '?' } }]);
     assert.equal(app.ctx.get('profileResult'), 'temporary?');
     const beforeSwap = readFileSync(file, 'utf8');
-    await assert.rejects(profile.update([{ id: 'provider', disabled: true }]), /Required service profileValue/);
+    await assert.rejects(
+      profile.update([{ id: 'provider', disabled: true }]),
+      /Required service profileValue/,
+    );
     assert.equal(readFileSync(file, 'utf8'), beforeSwap);
     assert.equal(app.ctx.get('profileResult'), 'temporary?');
     await profile.update([
@@ -244,7 +250,10 @@ test('bundle and home patches use declaration paths while CLI overrides stay tem
     await assert.rejects(profile.update([{ id: 'provider', disabled: false }]));
     assert.equal(readFileSync(file, 'utf8'), swapped);
     assert.equal(app.ctx.get('profileResult'), 'replacement?');
-    await profile.update([{ id: 'provider', disabled: false }, { id: 'replacement-provider', disabled: true }]);
+    await profile.update([
+      { id: 'provider', disabled: false },
+      { id: 'replacement-provider', disabled: true },
+    ]);
     await profile.remove(['replacement-provider']);
     assert.equal(app.ctx.get('profileResult'), 'temporary?');
     await profile.update([{ id: 'group-provider', config: { value: 'changed' } }]);
