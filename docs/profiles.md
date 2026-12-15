@@ -46,7 +46,7 @@ The `bundles` array contains ordinary module specifiers resolving to YAML patch 
 
 `requires.services` lists Cordis services that must be available in the root Context; any compatible provider can satisfy a requirement. `requires.entries` lists root Host Entry IDs that must be active for essential behavior without a service contract. The Profile checks these requirements after startup and on each candidate configuration transaction. Actual activation failures also reject the transaction. Disabled or pending non-required entries do not by themselves prevent startup. Replace a required provider by enabling its replacement and disabling the old provider in one patch transaction. Missing requirements mean no additional composition constraints.
 
-`miniHarness.profile.toggles` in the Profile's `package.json` independently lists declaration IDs exposed as switches in the GUI. It is a presentation policy, not authorization or a declaration that a plugin is dispensable. An omitted list exposes no switches. All entries remain inspectable in Plugins, and the same transaction checks apply to GUI and YAML edits. Changes to manifest policy require a restart.
+`miniHarness.profile.toggles` in the Profile's `package.json` independently lists declaration IDs exposed as switches in the GUI. It is a presentation policy, not authorization or a declaration that a plugin is dispensable. An omitted list exposes no switches. Built-in entries are listed in Settings → Built-in plugins; the Plugins page lists configurable built-ins and all external entries. Built-in switches appear only in Settings, external switches only in Plugins. The same transaction checks apply to GUI and YAML edits. Changes to manifest policy require a restart.
 
 ## Patch composition
 

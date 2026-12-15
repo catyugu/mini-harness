@@ -95,6 +95,8 @@ export function apply(ctx) {
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await expect(dialog.getByRole('group', { name: 'Theme', exact: true })).toBeVisible();
   await expect.poll(occurrences).toEqual({ acquired: 0, released: 0, subscribed: 0 });
+  await settingsSection(page, 'Built-in plugins').click();
+  await expect(dialog.locator('[data-plugin-inventory="ui-example-group/ui-example"]')).toHaveCount(0);
   await settingsSection(page, 'Example settings').click();
   const input = dialog.getByRole('textbox', { name: 'Display name' });
   await expect(input).toHaveValue('Accepted name');
@@ -233,12 +235,18 @@ export function apply(ctx) {
     },
   });
   await openApp(page, host);
-  await page.getByRole('button', { name: 'Browse plugins' }).click();
-  const required = page.locator('[data-plugin-toggle="agent"]');
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await settingsSection(page, 'Built-in plugins').click();
+  const dialog = page.getByRole('dialog');
+  const required = dialog.locator('[data-plugin-toggle="agent"]');
   await expect(required).toBeChecked();
   await required.click();
   await expect(page.getByText(/Required service harnessAgent/)).toBeVisible();
   await expect(required).toBeChecked();
+  await dialog.getByRole('button', { name: 'Close settings' }).click();
+  await page.getByRole('button', { name: 'Browse plugins' }).click();
+  await expect(page.locator('button[data-plugin-row="agent"]')).toBeAttached();
+  await expect(page.locator('[data-plugin-toggle="agent"]')).toHaveCount(0);
   const control = page.getByRole('switch', { name: 'Retry Ui' });
   await expect(page.locator('button[data-plugin-row="retry-dependent"]')).toBeAttached();
   await expect(page.locator('[data-plugin-toggle="retry-dependent"]')).toHaveCount(0);
@@ -249,7 +257,17 @@ export function apply(ctx) {
   await expect(
     page.getByRole('button', { name: 'Recovered UI', exact: true, includeHidden: true }),
   ).toHaveCount(0);
+  const diagnostic = page.getByRole('button', { name: 'Retry Ui: Failed', exact: true });
+  await expect(page.getByText(/Browser setup failed.*Not ready/)).toHaveCount(0);
+  const diagnosticBox = (await diagnostic.boundingBox())!;
+  expect(diagnosticBox.x + diagnosticBox.width).toBeLessThanOrEqual((await control.boundingBox())!.x);
+  await diagnostic.click();
   await expect(page.getByText(/Browser setup failed.*Not ready/)).toBeVisible();
+  await expect(control).toBeChecked();
+  await expect(page.locator('button[data-plugin-row="retry-ui"]')).toBeVisible();
+  await page.screenshot({ path: 'test-results/plugin-diagnostic-after.png' });
+  await page.keyboard.press('Escape');
+  await expect(page.getByText(/Browser setup failed.*Not ready/)).toHaveCount(0);
   await expect(page.locator('body')).toHaveAttribute('data-retry-effect', 'released');
   await expect(page.locator('body')).toHaveCSS('--retry-style', '');
   const retry = await fetch(host.url + '/api/settings', {
