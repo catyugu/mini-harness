@@ -3,7 +3,7 @@ import type { Context, Plugin } from '@mini-harness/cordis';
 import { contributeFrontend } from '@mini-harness/platform/modules';
 import { defineConfig } from '@mini-harness/platform/config';
 import { isRunning } from '@mini-harness/conversation';
-import { transcriptSelection } from '@mini-harness/conversation/model-context';
+import { transcriptSelection } from '@mini-harness/conversation';
 import type { ModelChoice, ModelSelection } from '@mini-harness/llm';
 import { DomainError } from '@mini-harness/platform/errors';
 import type { SessionOrigin, SessionRecord } from '@mini-harness/sessions/identity';

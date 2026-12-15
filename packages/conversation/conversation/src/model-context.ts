@@ -1,5 +1,5 @@
-import { eventDelivery, eventMessage } from './session-events.ts';
-import { deliveredMessage, transcriptMessage } from './transcript.ts';
+import { eventMessage } from './session-events.ts';
+import { deliveredMessage } from './transcript.ts';
 import { defineProjection } from '@mini-harness/sessions/projection';
 import { freezeJson } from '@mini-harness/platform/json';
 import {
@@ -8,7 +8,7 @@ import {
   type NativeMessage,
   type ToolCallPart,
 } from '@mini-harness/llm';
-import type { ModelChoice, ResolvedModelOptions } from '@mini-harness/llm';
+import type { ModelChoice } from '@mini-harness/llm';
 import {
   recordIn,
   type SessionLogPort,
@@ -152,18 +152,6 @@ export const modelContext = contextProjection;
 export function modelMessages(log: SessionLogReader, leafId = log.leafId) {
   return modelContext(log, leafId).entries.map(({ message }) => message);
 }
-
-const selectionProjection = defineProjection({
-  source: 'branch',
-  initial: (): { selection?: ResolvedModelOptions } => ({}),
-  apply(state, entry) {
-    const selection = transcriptMessage(entry)?.selection ?? eventDelivery(entry)?.selection;
-    if (selection) state.selection = selection;
-  },
-  view: (state) => state.selection,
-});
-
-export const transcriptSelection = selectionProjection;
 
 export function replaceContext(
   log: SessionLogPort,

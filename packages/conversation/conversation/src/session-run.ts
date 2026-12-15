@@ -1,4 +1,5 @@
-import { modelMessages, transcriptSelection } from './model-context.ts';
+import { modelMessages } from './model-context.ts';
+import { transcriptSelection } from './transcript.ts';
 import { FiberState, type Context, type Plugin } from '@mini-harness/cordis';
 import { scopeOf, scopeTarget } from '@mini-harness/scopes';
 import type {

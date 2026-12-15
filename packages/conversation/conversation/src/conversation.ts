@@ -6,7 +6,6 @@ import { hasEvent, pendingEvents, postEvent, type SessionEvent } from './session
 import type { SessionCreation, SessionInitialization } from '@mini-harness/sessions';
 import type { ModelOptions, ResolvedModelOptions } from '@mini-harness/llm';
 import type { PreparedInput } from './execution-api.ts';
-import { transcriptSelection } from './model-context.ts';
 import { FiberState, Service, type Context, type Plugin } from '@mini-harness/cordis';
 import { DomainError } from '@mini-harness/platform/errors';
 import type { SessionCommit, SessionHistoryPosition, Sessions } from '@mini-harness/sessions';
@@ -14,7 +13,7 @@ import { tagScope, scopeTarget } from '@mini-harness/scopes';
 import { terminal, type TaskContext, type TaskEvent, type TaskOptions } from '@mini-harness/tasks';
 import type { RecordPublisher } from '@mini-harness/sessions/display-record';
 import type { SessionLogReader, SessionLogPort } from '@mini-harness/sessions/log-api';
-import { isUserRecord, toolCall, transcriptMessage, transcriptNamespace } from './transcript.ts';
+import { isUserRecord, toolCall, transcriptMessage, transcriptNamespace, transcriptSelection } from './transcript.ts';
 import {
   submissionIdentity,
   prepareInboxSubmission,

@@ -1,10 +1,9 @@
 import { freezeJson } from '@mini-harness/platform/json';
-import { transcriptSelection } from './model-context.ts';
 import { deliveredToolResult, toolExecution } from './tool-journal.ts';
 import { displayMessage } from './message-view.ts';
 import { runTermination, mergeTimeline } from './shared/stream.ts';
 import type { HistoryEntry } from './shared/message.ts';
-import { toolCall, transcriptMessage } from './transcript.ts';
+import { toolCall, transcriptMessage, transcriptSelection } from './transcript.ts';
 import { eventDelivery } from './session-events.ts';
 import { defineProjection, displayRecords } from '@mini-harness/sessions/projection';
 import type { ToolPresentationActivity } from './execution-events.ts';

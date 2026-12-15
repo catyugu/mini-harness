@@ -19,6 +19,7 @@ import { sha256Pattern } from '@mini-harness/platform/content-address';
 import type { PluginRecord } from '@mini-harness/sessions';
 import { defineProjection } from '@mini-harness/sessions/projection';
 import { deliveredToolResult } from './tool-journal.ts';
+import { eventDelivery } from './session-events.ts';
 
 export const transcriptNamespace = 'conversation/message';
 
@@ -123,6 +124,17 @@ export function messageRecord(input: MessageRecord): PluginRecord<MessageRecord>
     ...(input.presentation ? { attachments: input.presentation.attachments.map(({ id }) => id) } : {}),
   };
 }
+
+/** Last delivered selection on the chosen branch, independent of effective context edits. */
+export const transcriptSelection = defineProjection({
+  source: 'branch',
+  initial: (): { selection?: ResolvedModelOptions } => ({}),
+  apply(state, entry) {
+    const selection = transcriptMessage(entry)?.selection ?? eventDelivery(entry)?.selection;
+    if (selection) state.selection = selection;
+  },
+  view: (state) => state.selection,
+});
 
 const callKey = (runId: string, callId: string) => JSON.stringify([runId, callId]);
 const calls = defineProjection({
