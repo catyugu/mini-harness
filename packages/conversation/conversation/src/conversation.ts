@@ -31,7 +31,6 @@ import {
   type SessionEvent as ConversationEvent,
   type SessionSnapshot,
   type RunInfo,
-  type InputMessage,
 } from './shared/stream.ts';
 import { ActiveRun, SessionReplay, recordOwner } from './events.ts';
 import { createTimelineProjection } from './history.ts';
@@ -260,25 +259,24 @@ class Conversation implements ConversationPort {
   }
 
   committed(id: string, { entry, previousLeafId, leafId }: SessionCommit) {
-    let inboxChanged = entry.type === 'plugin-record' && entry.namespace === inboxNamespace;
+    if (entry.type === 'branch-selection') return this.publishSnapshot(id);
+    const inboxChanged = entry.type === 'plugin-record' && entry.namespace === inboxNamespace;
     if (entry.id === leafId) {
+      if (entry.parentId !== previousLeafId) return this.publishSnapshot(id);
       try {
         const message = transcriptMessage(entry);
-        if (isUserRecord(message) && message.messageId) inboxChanged = true;
         const commit = this.timeline.entry(this.registry.log(id), entry);
-        if (entry.parentId === previousLeafId) {
-          const delta = { type: 'branch' as const, leafId, ...commit, ...this.status(id) };
-          this.replay(id).publish(delta);
-        } else this.publishSnapshot(id);
+        const inputs = inboxChanged || (isUserRecord(message) && message.messageId)
+          ? { inputs: this.inputs(id) }
+          : {};
+        this.replay(id).publish({ type: 'branch', leafId, ...commit, ...inputs, ...this.status(id) });
       } catch (error) {
         this.ctx.logger.error('Could not process conversation commit ' + entry.id, error);
         this.publishSnapshot(id);
       }
-    }
-    if (entry.type === 'branch-selection') this.publishSnapshot(id);
-    if (inboxChanged) {
-      this.replay(id).publish({ type: 'inputs', ...this.inputViews(id), ...this.status(id) });
-    } else if (entry.id !== leafId && entry.type !== 'branch-selection') this.metadataChanged(id);
+    } else if (inboxChanged) {
+      this.replay(id).publish({ type: 'inputs', inputs: this.inputs(id), ...this.status(id) });
+    } else this.metadataChanged(id);
   }
 
   settlements(id: string) {
@@ -709,35 +707,17 @@ class Conversation implements ConversationPort {
     });
   }
 
-  private inputViews(id: string) {
-    return this.registry.inspectLog(id, (log) => {
-      const state = inboxProjection(log);
-      const queue = state.queue();
-      const inputs: InputMessage[] = queue
-        .filter((item) => item.mode === 'steer')
-        .map((item) => ({
-          type: 'input',
-          id: item.id,
-          text: item.text,
-          attachments: item.attachments,
-          origin: item.origin,
-          state: item.state,
-          timestamp: state.accepted.get(item.id)!.timestamp,
-          ...(item.reason === undefined ? {} : { reason: item.reason }),
-        }));
-      return { inputs, queue: queue.filter((item) => item.mode !== 'steer') };
-    });
+  private inputs(id: string) {
+    return this.registry.inspectLog(id, (log) => inboxProjection(log).inputs());
   }
 
   snapshot(id: string): SessionSnapshot {
     const history = this.history(id);
     const status = this.status(id);
-    const { inputs, queue } = this.inputViews(id);
     const replay = this.replay(id);
     return {
       ...history,
-      timeline: [...history.timeline, ...inputs],
-      queue,
+      inputs: this.inputs(id),
       ...replay.activity(),
       ...status,
       epoch: replay.epoch,
@@ -780,7 +760,7 @@ class Conversation implements ConversationPort {
     signal?.throwIfAborted();
     this.assertOpen();
     new Inbox(this.registry.log(id)).cancel(itemId);
-    return this.inputViews(id).queue;
+    return this.inputs(id);
   }
 
   private async withTaskContext<T>(id: string, task: TaskContext, work: (ctx: Context) => Promise<T>) {

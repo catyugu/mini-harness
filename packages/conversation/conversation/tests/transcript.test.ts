@@ -412,7 +412,7 @@ test('fork inherits complete context, accepted tool results and original uploads
     transcriptMessage(forkLog.entry(original.inputEntryId))?.messageId,
     transcriptMessage(log.entry(original.inputEntryId))?.messageId,
   );
-  assert.deepEqual(execution.snapshot(fork.id).queue, []);
+  assert.deepEqual(execution.snapshot(fork.id).inputs, []);
   assert.equal(execution.result(fork.id, original.id), undefined);
   assert.equal(execution.info(fork.id), undefined);
   assert.throws(

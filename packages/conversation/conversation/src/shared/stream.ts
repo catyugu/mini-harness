@@ -3,10 +3,9 @@ import type { LiveRecord } from '@mini-harness/sessions/display-record';
 import type { Static } from 'typebox';
 import { terminal } from '@mini-harness/tasks';
 import type {
-  QueueEntrySchema,
+  InboxEntrySchema,
   SessionEventSchema,
   SessionSnapshotSchema,
-  InputMessageSchema,
   SessionSummarySchema,
   RunHistorySchema,
   RunInfoSchema,
@@ -26,7 +25,7 @@ export const messageModes = ['steer', 'interrupt', 'queue'] as const;
 export type MessageMode = (typeof messageModes)[number];
 export const defaultMessageMode: MessageMode = 'interrupt';
 
-export type QueueEntry = Static<typeof QueueEntrySchema>;
+export type InboxEntry = Static<typeof InboxEntrySchema>;
 export type RunHistory = Omit<Static<typeof RunHistorySchema>, 'timeline'> & {
   timeline: RunHistoryEntry[];
 };
@@ -36,23 +35,19 @@ export interface SessionActivity {
   records: readonly Readonly<LiveRecord>[];
 }
 
-export type InputMessage = Omit<Static<typeof InputMessageSchema>, 'attachments'> & {
-  attachments: readonly import('@mini-harness/input').StoredAttachment[];
-};
 export type SessionSummary = Static<typeof SessionSummarySchema>;
 export type SessionSnapshot = Omit<Static<typeof SessionSnapshotSchema>, 'timeline' | 'records'> & {
-  timeline: (RunHistoryEntry | InputMessage)[];
+  timeline: RunHistoryEntry[];
   records: readonly Readonly<LiveRecord>[];
 };
 
 type WireEvent = Static<typeof SessionEventSchema>;
 /** Session versions order durable commits and transient changes in one sequence. */
 export type SessionEvent =
-  | Exclude<WireEvent, { type: 'branch' | 'snapshot' | 'inputs' }>
+  | Exclude<WireEvent, { type: 'branch' | 'snapshot' }>
   | (Omit<Extract<WireEvent, { type: 'branch' }>, 'entries'> & { entries: HistoryEntry[] })
   | (Omit<Extract<WireEvent, { type: 'snapshot' }>, 'timeline' | 'records'> &
-      Pick<SessionSnapshot, 'timeline' | 'records'>)
-  | (Omit<Extract<WireEvent, { type: 'inputs' }>, 'inputs'> & { inputs: InputMessage[] });
+      Pick<SessionSnapshot, 'timeline' | 'records'>);
 type Unsequenced<E> = E extends { sequence: number } ? Omit<E, 'sequence' | 'epoch'> : never;
 export type StreamEvent = Unsequenced<SessionEvent>;
 export type AssistantStreamEvent = Extract<StreamEvent, { type: 'assistant-start' | 'delta' }>;
@@ -125,7 +120,7 @@ export function applyActivity({ partial, records }: SessionActivity, event: Stre
 }
 
 /** Apply history entries in commit order; a new presentation replaces the same owned record. */
-export function mergeTimeline<T extends RunHistoryEntry | InputMessage>(
+export function mergeTimeline<T extends RunHistoryEntry>(
   timeline: Map<string, T>,
   entries: readonly T[],
 ) {
@@ -172,18 +167,10 @@ export function applySessionEvent(state: SessionSnapshot, event: SessionEvent): 
     case 'summary':
       return { ...metadata, ...version, ...applyActivity(state, event) };
     case 'inputs':
-      return {
-        ...metadata,
-        ...version,
-        queue: event.queue,
-        timeline: [...state.timeline.filter((entry) => entry.type !== 'input'), ...event.inputs],
-      };
+      return { ...metadata, ...version, inputs: event.inputs };
     case 'run': {
       const run = event.run;
-      const inputs = state.timeline.filter((entry) => entry.type === 'input');
-      const timeline = state.timeline.filter(
-        (entry) => entry.type !== 'input' && (entry.type !== 'termination' || entry.id !== run.id),
-      );
+      const timeline = state.timeline.filter((entry) => entry.type !== 'termination' || entry.id !== run.id);
       const termination = runTermination(run);
       if (termination) timeline.push(termination);
       return {
@@ -191,30 +178,20 @@ export function applySessionEvent(state: SessionSnapshot, event: SessionEvent): 
         ...version,
         run,
         summary: event.summary,
-        timeline: [...timeline, ...inputs],
+        timeline,
         ...applyActivity(state, event),
       };
     }
     case 'branch': {
-      const delivered = new Set(
-        event.entries.flatMap((entry) =>
-          entry.type === 'message' && entry.role === 'user' && entry.messageId ? [entry.messageId] : [],
-        ),
-      );
-      const committed = state.timeline.filter((entry) => entry.type !== 'input');
-      const inputs = state.timeline.filter((entry) => entry.type === 'input' && !delivered.has(entry.id));
       return {
         ...metadata,
         ...version,
         ...applyActivity(state, event),
         leafId: event.leafId,
         timeline: [
-          ...mergeTimeline(new Map<string, RunHistoryEntry | InputMessage>(), [
-            ...committed,
-            ...event.entries,
-            ...inputs,
-          ]).values(),
+          ...mergeTimeline(new Map<string, RunHistoryEntry>(), [...state.timeline, ...event.entries]).values(),
         ],
+        ...(event.inputs === undefined ? {} : { inputs: event.inputs }),
         ...(event.selection ? { selection: event.selection } : {}),
       };
     }

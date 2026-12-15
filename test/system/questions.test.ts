@@ -46,13 +46,13 @@ test('a read-only root can answer a waiting tool while ordinary input remains av
   for (const mode of ['queue', 'steer'] as const)
     execution.send(id, { message: mode + ' follow-up', mode, origin: { source: 'user' } });
   assert.deepEqual(
-    execution.snapshot(id).queue.map(({ mode }) => mode),
-    ['queue'],
+    execution.snapshot(id).inputs.map(({ mode }) => mode),
+    ['queue', 'steer'],
   );
   assert.ok(
     execution
       .snapshot(id)
-      .timeline.some((entry) => entry.type === 'input' && entry.text === 'steer follow-up'),
+      .inputs.some((entry) => entry.mode === 'steer' && entry.text === 'steer follow-up'),
   );
   assert.equal((await request(path)).body.batches[0].state, 'waiting');
   const valid = { runId: batch.runId, callId: batch.callId, answers: [{ options: [1] }, null] };
@@ -190,7 +190,7 @@ test(
     assert.equal((await request(path, 'POST', valid)).status, 200);
     assert.equal((await request(path)).body.batches[0].state, 'answered');
     assert.equal((await request(path, 'POST', valid)).status, 409);
-    assert.deepEqual(execution.snapshot(id).queue, []);
+    assert.deepEqual(execution.snapshot(id).inputs, []);
     execution.stop(id, stopped.id);
     await assert.rejects(stopped.result);
     assert.deepEqual(

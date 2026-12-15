@@ -156,10 +156,10 @@ export const apply = (ctx) => {
     'prepare Manual',
     'model Manual[z][a]',
   ]);
-  assert.ok(ctx.harnessConversation.snapshot(session.id).queue.every(({ state }) => state === 'failed'));
+  assert.ok(ctx.harnessConversation.snapshot(session.id).inputs.every(({ state }) => state === 'failed'));
   assert.match(
     expectPresent(
-      ctx.harnessConversation.snapshot(session.id).queue.find(({ id }) => id === 'blocked'),
+      ctx.harnessConversation.snapshot(session.id).inputs.find((entry) => entry.id === 'blocked' && entry.state === 'failed'),
       'rejected queue item',
     ).reason ?? '',
     /fixture input denied/,

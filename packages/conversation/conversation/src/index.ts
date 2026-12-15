@@ -21,7 +21,7 @@ import type { RecordPublisher } from '@mini-harness/sessions/display-record';
 import type { TaskContext, TaskHandle, TaskOptions } from '@mini-harness/tasks';
 import type {
   MessageMode,
-  QueueEntry,
+  InboxEntry,
   SessionEvent as SessionDelta,
   SessionSnapshot,
   SessionSummary,
@@ -30,7 +30,7 @@ import type {
 } from './shared/stream.ts';
 
 export { defaultMessageMode, messageModes, isRunning } from './shared/stream.ts';
-export type { MessageMode, QueueEntry, RunInfo } from './shared/stream.ts';
+export type { MessageMode, InboxEntry, RunInfo } from './shared/stream.ts';
 
 export interface RunSubmission extends ModelOptions {
   message: string;
@@ -108,7 +108,7 @@ export interface ConversationPort {
     emit: (event: SessionDelta) => void,
     end?: () => void,
   ): () => void;
-  cancelQueue(id: string, itemId?: string, signal?: AbortSignal): QueueEntry[];
+  cancelQueue(id: string, itemId?: string, signal?: AbortSignal): InboxEntry[];
 }
 
 declare module '@mini-harness/cordis' {

@@ -1,6 +1,6 @@
 import css from '../style.module.css';
 import { Button } from '@mini-harness/ui-primitives';
-import type { QueueEntry } from '../../shared/stream.ts';
+import type { InboxEntry } from '../../shared/stream.ts';
 import { notificationLabel } from './notification.ts';
 
 import type { TranslateNS } from '@mini-harness/ui-slots';
@@ -10,7 +10,7 @@ export function QueueView({
   cancel,
   t,
 }: {
-  queue: readonly QueueEntry[];
+  queue: readonly InboxEntry[];
   cancel(id?: string): void;
   t: TranslateNS<'conversation'>;
 }) {
@@ -24,7 +24,7 @@ export function QueueView({
             <span>
               {t(item.mode)} · {summary}
             </span>
-            {item.state === 'failed' && <span role="status">{item.reason ?? t('deliveryFailed')}</span>}
+            {item.state === 'failed' && <span role="status">{item.reason}</span>}
             <Button size="sm" aria-label={t('cancelQueued', { summary })} onClick={() => cancel(item.id)}>
               {t('cancel')}
             </Button>

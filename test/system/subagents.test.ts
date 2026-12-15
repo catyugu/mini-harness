@@ -117,7 +117,7 @@ test(
       if (sessions.get(id)?.ownerId === root.id)
         published.set(
           id,
-          execution.snapshot(id).queue.map(({ text }) => text),
+          execution.snapshot(id).inputs.map(({ text }) => text),
         );
     };
     t.after(ctx.on('session/membership-changed', observe));
@@ -287,14 +287,14 @@ test('child initialization distinguishes uncommitted input from uncertain catalo
     const [run] = execution.settlements(child.id);
     assert.ok(run);
     assert.equal(run.state, 'completed');
-    assert.deepEqual(execution.snapshot(child.id).queue, []);
+    assert.deepEqual(execution.snapshot(child.id).inputs, []);
     assert.equal(inputs(runtime.ctx, child.id).length, 1);
     const events = await waitUntil(
       () => notices(runtime.ctx, parent.id),
       (items) => items.length === 1,
     );
     assert.equal(events[0]?.key, run.id + ':settled');
-    assert.deepEqual(execution.snapshot(parent.id).queue, []);
+    assert.deepEqual(execution.snapshot(parent.id).inputs, []);
   }
   assert.equal(mock.requests.length, 1);
 });
@@ -555,7 +555,7 @@ test('child queues honor live limits and run-specific cancellation', { timeout: 
     mode: 'interrupt',
   });
   assert.equal(execution.currentRun(cancelled.sessionId), undefined);
-  assert.ok(execution.snapshot(cancelled.sessionId).queue.some(({ text }) => text === 'Stay queued'));
+  assert.ok(execution.snapshot(cancelled.sessionId).inputs.some(({ text }) => text === 'Stay queued'));
 
   await app.runtime.configuration.update([{ id: 'subagents', config: { maxParallel: 2 } }]);
   await secondEntered.promise;
@@ -655,7 +655,7 @@ test(
     await followUpEntered.promise;
     const replay = await runTool(message, 'cross-level', followUpInput);
     assert.deepEqual(finishedJson(replay), finishedJson(firstDelivery));
-    assert.deepEqual(execution.snapshot(receiver.sessionId).queue, []);
+    assert.deepEqual(execution.snapshot(receiver.sessionId).inputs, []);
     const historical = finishedJson(
       await runTool(senderControl, 'wait-settled-peer', { action: 'wait', ...receiver }),
     );
@@ -821,7 +821,7 @@ test('agent messages wake an idle owner without stopping the sender', { timeout:
     inputs(ctx, parentId).map(({ text }) => text),
     ['Work started'],
   );
-  assert.deepEqual(execution.snapshot(parentId).queue, []);
+  assert.deepEqual(execution.snapshot(parentId).inputs, []);
 });
 
 test(
@@ -863,7 +863,7 @@ test(
       ),
     );
     assert.deepEqual(inputs(ctx, parent.id), []);
-    assert.deepEqual(execution.snapshot(parent.id).queue, []);
+    assert.deepEqual(execution.snapshot(parent.id).inputs, []);
 
     await runtime.configuration.update([{ id: 'subagents', disabled: false }]);
     const [notice] = await waitUntil(
@@ -881,7 +881,7 @@ test(
     );
     assert.deepEqual(notices(ctx, parent.id), [notice]);
     assert.deepEqual(inputs(ctx, parent.id), []);
-    assert.deepEqual(execution.snapshot(parent.id).queue, []);
+    assert.deepEqual(execution.snapshot(parent.id).inputs, []);
 
     seedInboxPause(sessions.log(parent.id));
     const interrupted = await spawn(ctx, parent.id, 'Start before shutdown');
@@ -909,7 +909,7 @@ test(
     assert.equal(second.key, interrupted.runId + ':settled');
     assert.match(second.text, /^Child run interrupted/);
     assert.deepEqual(inputs(restored, parent.id), []);
-    assert.deepEqual(restoredExecution.snapshot(parent.id).queue, []);
+    assert.deepEqual(restoredExecution.snapshot(parent.id).inputs, []);
     const historical = finishedJson(
       await runTool(agentTool(restored, parent.id, 'subagent_control'), 'historical-status', {
         action: 'status',

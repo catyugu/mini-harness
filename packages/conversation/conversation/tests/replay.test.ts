@@ -12,7 +12,7 @@ function snapshot(replay: SessionReplay, partial = ''): Extract<SessionEvent, { 
     timeline: [],
     partial,
     records: [],
-    queue: [],
+    inputs: [],
     summary: {
       id: 'session',
       title: 'Session',
@@ -165,4 +165,30 @@ test('oversized events reach live mirrors and require a snapshot on reconnect', 
   replay.publish({ type: 'delta', text: ' continued' });
   assert.deepEqual(restored, live);
   assert.equal(live.partial, text + ' continued');
+});
+
+test('a delivery commit replaces the pending input and appends history in one event', () => {
+  const replay = new SessionReplay();
+  const { type: _type, ...initial } = snapshot(replay);
+  const state: SessionSnapshot = {
+    ...initial,
+    inputs: [{
+      id: 'accepted', mode: 'steer', origin: { source: 'user' },
+      timestamp: 1, text: 'Steer', attachments: [], state: 'pending',
+    }],
+  };
+  const next = applySessionEvent(state, {
+    type: 'branch', epoch: state.epoch, sequence: state.sequence + 1,
+    summary: state.summary, leafId: 'delivered',
+    entries: [{
+      type: 'message', role: 'user', id: 'delivered', runId: 'run',
+      parentId: null, timestamp: 2, messageId: 'accepted',
+      origin: { source: 'user' }, text: 'Steer', attachments: [],
+    }],
+    inputs: [],
+  });
+  assert.equal(next.timeline[0]?.id, 'delivered');
+  assert.deepEqual(next.inputs, []);
+  assert.equal(next.leafId, 'delivered');
+  assert.deepEqual(applySessionEvent(state, { ...next, type: 'snapshot' }), next);
 });

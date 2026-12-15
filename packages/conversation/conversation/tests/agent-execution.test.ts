@@ -200,7 +200,7 @@ function queueInput(
       },
     }),
   );
-  return inboxProjection(log).queue();
+  return inboxProjection(log).inputs();
 }
 
 test('a custom tool scheduler skips a call and the registered tool never executes', async (t) => {
@@ -477,7 +477,7 @@ test('identical queued text preserves each attachment identity and is delivered 
         ?.toString('base64'),
     );
   assert.deepEqual(stored, [data, data]);
-  assert.deepEqual(inboxProjection(sessions.log(record.id)).queue(), []);
+  assert.deepEqual(inboxProjection(sessions.log(record.id)).inputs(), []);
 });
 
 test('steered and queued inputs apply the selected model and thinking level at delivery', async (t) => {
@@ -602,7 +602,7 @@ test('steered and queued inputs apply the selected model and thinking level at d
   assert.deepEqual(new Inbox(log).pending(), []);
   assert.deepEqual(
     inboxProjection(log)
-      .queue()
+      .inputs()
       .map(({ id, state }) => [id, state]),
     [['stale-level', 'failed']],
   );

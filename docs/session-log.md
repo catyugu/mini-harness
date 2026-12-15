@@ -76,7 +76,7 @@ The read projection exposes:
 - `selection` and `leafId`: the last delivered model settings and identity of the selected branch. Selection comes from `conversation/message` or `runs/event-delivery`, not from context splice or model request records.
 - `run`: the current Task state or the latest settlement on the selected path. A settled attempt with no delivered input is visible only at the history node referenced by its settlement.
 
-Conversation exposes pending and failed deliveries through the `queue` field of `harnessConversation.snapshot()`.
+Conversation exposes all pending and failed deliveries through the `inputs` field of `harnessConversation.snapshot()`, independently of committed history. A delivery that advances the branch publishes both the committed history and the updated inputs in the same sequenced event. The Inbox records themselves are unchanged.
 
 A context splice record applies one or more ordered replacements to the parent branch's effective model messages as one durable write. A splice can preserve source identities for one-for-one edits. Full history continues to use the original records. A branch-scoped record can carry plugin-owned display descriptors, independently of its domain fields. Each descriptor selects its own content or a source path within the event. Context Management uses this mechanism to display a committed summary without storing it twice. The effective context is updated incrementally as the branch advances and can be read without building the display timeline.
 

@@ -7,7 +7,7 @@ import {
   type SessionLogReader,
   type SessionEntry,
 } from '@mini-harness/sessions/log-api';
-import { defaultMessageMode, messageModes, type MessageMode, type QueueEntry } from './shared/stream.ts';
+import { defaultMessageMode, messageModes, type MessageMode, type InboxEntry } from './shared/stream.ts';
 
 import { DomainError } from '@mini-harness/platform/errors';
 import type { ModelOptions } from '@mini-harness/llm';
@@ -48,19 +48,8 @@ export function failedSubmission(log: SessionLogReader, runId: string) {
     ?.item;
 }
 
-function queueEntry(item: InboxItem): QueueEntry {
-  return {
-    id: item.id,
-    mode: item.mode,
-    origin: item.origin,
-    state: 'pending',
-    text: item.original.userText,
-    attachments: [...item.original.attachments],
-  };
-}
-
 class InboxProjection {
-  readonly accepted = new Map<string, { item: InboxItem; timestamp: number }>();
+  readonly accepted = new Map<string, number>();
   readonly pending = new Map<string, InboxItem>();
   readonly failures = new Map<string, { item: InboxItem; runId: string; reason: string }>();
   paused = false;
@@ -83,7 +72,7 @@ class InboxProjection {
         )
           throw new Error('Invalid queued input');
         if (item.origin.source === 'user') this.discardFollowups();
-        this.accepted.set(item.id, { item, timestamp: Date.parse(entry.timestamp) });
+        this.accepted.set(item.id, Date.parse(entry.timestamp));
         this.pending.set(item.id, item);
         if (item.origin.source === 'user') this.paused = false;
         break;
@@ -124,12 +113,20 @@ class InboxProjection {
       if (origin.source === 'plugin' && origin.taskId) this.pending.delete(id);
   }
 
-  queue() {
+  inputs(): InboxEntry[] {
+    const view = (item: InboxItem) => ({
+      id: item.id,
+      mode: item.mode,
+      origin: item.origin,
+      timestamp: this.accepted.get(item.id)!,
+      text: item.original.userText,
+      attachments: [...item.original.attachments],
+    });
     return [
-      ...Array.from(this.pending.values(), queueEntry),
-      ...[...this.failures.values()].map(({ item, reason }) => ({
-        ...queueEntry(item),
-        state: 'failed' as const,
+      ...Array.from(this.pending.values(), (item): InboxEntry => ({ ...view(item), state: 'pending' })),
+      ...Array.from(this.failures.values(), ({ item, reason }): InboxEntry => ({
+        ...view(item),
+        state: 'failed',
         reason,
       })),
     ];

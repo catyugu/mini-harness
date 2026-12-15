@@ -142,8 +142,8 @@ test('conversation edits branch the native session instead of appending and enfo
     assert.equal(rejected.status, status);
   }
   assert.equal(execution.history(session.id).leafId, after.leafId);
-  assert.equal(execution.snapshot(session.id).queue.length, acceptedFailures);
-  assert.ok(execution.snapshot(session.id).queue.every(({ state }) => state === 'failed'));
+  assert.equal(execution.snapshot(session.id).inputs.length, acceptedFailures);
+  assert.ok(execution.snapshot(session.id).inputs.every(({ state }) => state === 'failed'));
   const exportFile = expectPresent(
     app.runtime.ctx.harnessSessions.export([session.id])[0],
     'exported session',

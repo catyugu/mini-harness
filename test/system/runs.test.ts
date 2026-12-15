@@ -354,7 +354,7 @@ test(
       message: 'After the first run',
       mode: 'queue',
     });
-    assert.equal(app.runtime.ctx.harnessConversation.snapshot(parent.id).queue.at(-1)?.id, queued);
+    assert.equal(app.runtime.ctx.harnessConversation.snapshot(parent.id).inputs.at(-1)?.id, queued);
     const child = await app.runtime.ctx.harnessSessions.create({ ownerId: parent.id });
     const childWork = sendRun(app.runtime.ctx, child.id, 'Child');
     const childCancelled = assert.rejects(childWork, /cancelled/);
@@ -405,10 +405,8 @@ test('the configured sending mode applies when a user submission omits its mode'
     assert.equal(steer.status, 202);
     const endpoint = '/sessions/' + session.id + '/queue';
     const remaining = await request(endpoint, 'DELETE');
-    assert.deepEqual(remaining.body, []);
-    const pending = (await request('/sessions/' + session.id + '/history')).body.timeline.filter(
-      ({ type }: { type: string }) => type === 'input',
-    );
+    assert.deepEqual(remaining.body.map(({ id }: { id: string }) => id), [steer.body.messageId]);
+    const pending = (await request('/sessions/' + session.id + '/history')).body.inputs;
     assert.deepEqual(
       pending.map(({ id, text }: { id: string; text: string }) => ({ id, text })),
       [{ id: steer.body.messageId, text: 'Steering input' }],
@@ -418,11 +416,7 @@ test('the configured sending mode applies when a user submission omits its mode'
       200,
     );
     const stopped = (await request('/sessions/' + session.id + '/history')).body;
-    assert.deepEqual(stopped.queue, []);
-    assert.equal(
-      stopped.timeline.some(({ type }: { type: string }) => type === 'input'),
-      false,
-    );
+    assert.deepEqual(stopped.inputs, []);
   } finally {
     held.release();
   }
@@ -481,7 +475,7 @@ test('startup durably interrupts runs and delivers pending inbox messages', asyn
       false,
     );
     assert.deepEqual(
-      restarted.runtime.ctx.harnessConversation.snapshot(child.id).queue.map(({ id, state }) => [id, state]),
+      restarted.runtime.ctx.harnessConversation.snapshot(child.id).inputs.map(({ id, state }) => [id, state]),
       [],
     );
   } finally {
@@ -648,7 +642,7 @@ test('append, torn write and fsync failures evict the writer without acknowledgi
     const reopened = app.runtime.ctx.harnessSessions.log(session.id);
     assert.notStrictEqual(reopened, log);
     assert.equal(app.runtime.ctx.harnessConversation.info(session.id), undefined);
-    for (const item of app.runtime.ctx.harnessConversation.snapshot(session.id).queue)
+    for (const item of app.runtime.ctx.harnessConversation.snapshot(session.id).inputs)
       await app.runtime.ctx.harnessConversation.cancelQueue(session.id, item.id);
     if (fault === 'torn') assert.deepEqual(readFileSync(file), original);
     assert.equal(await sendRun(app.runtime.ctx, session.id, 'Accepted retry'), 'Mock response');
@@ -722,13 +716,13 @@ test('Stop targets only the current Run and preserves a paused Inbox across rest
   const receipt = restored.send(id, message);
   assert.equal(receipt, message.messageId);
   assert.deepEqual(
-    restored.snapshot(id).queue.map(({ id }) => id),
+    restored.snapshot(id).inputs.map(({ id }) => id),
     [receipt],
   );
   await sendRun(app.runtime.ctx, id, 'Resume', undefined, { mode: 'queue' });
   await restored.currentRun(id)?.result;
   assert.deepEqual(restored.send(id, message), receipt);
-  assert.deepEqual(restored.snapshot(id).queue, []);
+  assert.deepEqual(restored.snapshot(id).inputs, []);
   assert.deepEqual(
     conversationHistory(app.runtime.ctx, id)
       .timeline.filter(isViewMessage)
@@ -882,7 +876,7 @@ test('a terminal observer can start the next Run without losing its live owner',
   held.release();
   await second.result;
   assert.equal(execution.result(id, second.id)?.answer, 'Second answer');
-  assert.deepEqual(execution.snapshot(id).queue, []);
+  assert.deepEqual(execution.snapshot(id).inputs, []);
 });
 
 test('an Interrupt Message ID cannot alias the event Entry ID that started a Run', async (t) => {
@@ -921,7 +915,7 @@ test('an Interrupt Message ID cannot alias the event Entry ID that started a Run
   const second = expectPresent(execution.currentRun(id), 'interrupt Run');
   await second.result;
   assert.equal(execution.result(id, second.id)?.answer, 'Interrupt answer');
-  assert.deepEqual(execution.snapshot(id).queue, []);
+  assert.deepEqual(execution.snapshot(id).inputs, []);
 });
 
 test('Stop cancels its Task even when durable Inbox updates fail', async (t) => {
@@ -996,7 +990,7 @@ test('retry continues an accepted failure without duplicating its user input', a
     /pending input/,
   );
   assert.deepEqual(
-    execution.snapshot(session.id).queue.map(({ id }) => id),
+    execution.snapshot(session.id).inputs.map(({ id }) => id),
     ['pending'],
   );
   execution.cancelQueue(session.id, 'pending');
@@ -1108,7 +1102,7 @@ test('delivery failures retain their Message IDs across retry, discard and resta
   assert.ok(
     conversation
       .snapshot(id)
-      .timeline.some((entry) => entry.type === 'input' && entry.id === messageId && entry.state === 'failed'),
+      .inputs.some((entry) => entry.id === messageId && entry.state === 'failed'),
   );
   blocked = false;
   conversation.retry(id, failed.id, sessions.log(id).leafId, {
@@ -1140,7 +1134,7 @@ test('delivery failures retain their Message IDs across retry, discard and resta
   await assert.rejects(failure.result, /Delivery blocked/);
   conversation.cancelQueue(id, discarded);
   assert.equal(
-    conversation.snapshot(id).timeline.some((entry) => entry.type === 'input'),
+    conversation.snapshot(id).inputs.length > 0,
     false,
   );
   assert.equal(conversation.info(id)?.retryable, undefined);
@@ -1171,7 +1165,7 @@ test('delivery failures retain their Message IDs across retry, discard and resta
   assert.deepEqual(
     restored
       .snapshot(id)
-      .timeline.flatMap((entry) => (entry.type === 'input' && entry.state === 'failed' ? [entry.id] : [])),
+      .inputs.flatMap((entry) => (entry.state === 'failed' ? [entry.id] : [])),
     messages,
   );
   assert.equal(mock.requests.length, requests);
@@ -1324,7 +1318,7 @@ test('independent work releases the conversation lane without consuming or inter
   assert.equal(execution.currentRun(id), undefined);
   assert.equal(independent.signal.aborted, false);
   assert.deepEqual(
-    execution.snapshot(id).queue.map(({ id }) => id),
+    execution.snapshot(id).inputs.map(({ id }) => id),
     [receipt],
   );
   assert.equal(mock.requests.length, 0);
@@ -1334,7 +1328,7 @@ test('independent work releases the conversation lane without consuming or inter
   assert.notEqual(next.id, independent.id);
   await next.result;
   assert.equal(execution.result(id, next.id)?.answer, 'Delivered');
-  assert.deepEqual(execution.snapshot(id).queue, []);
+  assert.deepEqual(execution.snapshot(id).inputs, []);
   assert.deepEqual(
     execution.settlements(id).map(({ id }) => id),
     [next.id],
@@ -1361,7 +1355,7 @@ test('revision cannot take pending input onto a different branch', async (t) => 
   assert.deepEqual(
     execution
       .snapshot(id)
-      .timeline.filter(({ type }) => type === 'input')
+      .inputs.filter(({ mode }) => mode === 'steer')
       .map(({ id }) => id),
     ['old-steer'],
   );
@@ -1398,7 +1392,7 @@ test('revision cannot take pending input onto a different branch', async (t) => 
     ctx.emit('conversation/input-restriction-changed', id);
   }
   await rejected;
-  assert.ok(execution.snapshot(id).queue.some(({ id, state }) => id === revision && state === 'failed'));
+  assert.ok(execution.snapshot(id).inputs.some(({ id, state }) => id === revision && state === 'failed'));
   await waitUntil(
     () => execution.info(id),
     (run) => run?.state === 'completed' && run.id !== original.id,
@@ -1501,7 +1495,7 @@ test('plugin events are visible before delivery and continue the same Run at a t
   const event = { namespace: 'fixture', key: 'done', title: 'Fixture completed', text: 'Fixture result' };
   execution.postEvent(id, event);
   execution.postEvent(id, event);
-  assert.deepEqual(execution.snapshot(id).queue, []);
+  assert.deepEqual(execution.snapshot(id).inputs, []);
   assert.equal(
     execution.history(id).timeline.filter((entry) => entry.type === 'record' && entry.title === event.title)
       .length,
