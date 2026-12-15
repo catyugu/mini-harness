@@ -265,6 +265,11 @@ test('file tool cards replay mutations and refresh workspace views', async ({ pa
   await send('Edit twice');
   await expect(source).toContainText('const updated = 3;');
   await send('Fail to edit');
+  await expect(page.getByLabel('Session status')).toHaveAttribute('data-state', 'completed');
+  const groups = page.locator('[data-execution]');
+  await expect(groups).toHaveCount(3);
+  await expect(groups.last()).toHaveAttribute('data-open', 'false');
+  await groups.last().locator('[data-disclosure-row]').first().click();
   const failed = card('edit', 'Failed');
   const pathPreview = failed.locator('[data-disclosure-preview]');
   await expect(pathPreview).toHaveText(longPath);
@@ -282,6 +287,9 @@ test('file tool cards replay mutations and refresh workspace views', async ({ pa
 
   await page.reload();
   await activeTab('update.js');
+  await expect(groups).toHaveCount(3);
+  await groups.nth(0).locator('[data-disclosure-row]').first().click();
+  await groups.nth(1).locator('[data-disclosure-row]').first().click();
   const write = card('write');
   await openTool(write);
   await expect(write.locator('pre').first()).toHaveJSProperty('textContent', written);
