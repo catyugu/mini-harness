@@ -63,18 +63,13 @@ jobs:
       # The pinned official image contains Chromium Headless Shell and system dependencies.
       - name: Build with strict TypeScript
         run: pnpm run build
-      - name: Capture execution disclosure comparison
-        run: |
-          EXECUTION_EVIDENCE=after pnpm exec playwright test -c playwright.config.ts test/browser/execution-evidence.spec.ts --workers=1
-          git fetch --depth=1 origin 0d676862faa26d04451a19c5fdb14b2911d86ebd
-          git restore --source=FETCH_HEAD -- packages/conversation/conversation/src/browser/conversation/history.tsx packages/conversation/conversation/src/browser/conversation/timeline.ts packages/conversation/conversation/src/browser/style.module.css packages/conversation/conversation/tests/timeline.test.ts test/browser/delegation.spec.ts test/browser/files.spec.ts test/browser/rendering.spec.ts test/browser/running.spec.ts test/browser/user-interactions.spec.ts
-          pnpm run build
-          EXECUTION_EVIDENCE=before pnpm exec playwright test -c playwright.config.ts test/browser/execution-evidence.spec.ts --workers=1
+      - name: Run Playwright tests
+        run: pnpm run test:playwright
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: failure()
         with:
-          name: execution-disclosure-before-after
-          path: execution-evidence/
+          name: browser-failure-details-ubuntu-24.04
+          path: test-results/
           retention-days: 7
 
   browser-windows:
