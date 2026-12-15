@@ -283,6 +283,11 @@ test('file tool cards replay mutations and refresh workspace views', async ({ pa
   await openTool(failed);
   await expect(failed.getByText(/Text to replace was not found/)).toBeVisible();
   await expect(failed.getByText(/"newText": "Never applied"/)).toBeVisible();
+  const argumentsBlock = failed.locator('pre').filter({ hasText: longPath }).first();
+  await expect(argumentsBlock).toBeVisible();
+  await expect
+    .poll(() => argumentsBlock.evaluate((node) => node.scrollWidth - node.clientWidth))
+    .toBeLessThanOrEqual(1);
   await expect(failed.locator('pre[data-code-block]')).toHaveCount(0);
 
   await page.reload();
