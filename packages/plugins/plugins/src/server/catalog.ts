@@ -48,7 +48,10 @@ function readIcon(specifier: string, source: string) {
   const url = resolveResource(specifier, 'icon', source);
   if (!url) return;
   const file = realpathSync.native(fileURLToPath(url));
-  const packageName = specifier.split('/').slice(0, specifier.startsWith('@') ? 2 : 1).join('/');
+  const packageName = specifier
+    .split('/')
+    .slice(0, specifier.startsWith('@') ? 2 : 1)
+    .join('/');
   const manifest = findPackageJSON(pathToFileURL(file));
   if (!manifest || JSON.parse(readFileSync(manifest, 'utf8')).name !== packageName)
     throw new Error('Icon must remain inside its owning package');
