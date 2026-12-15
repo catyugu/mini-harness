@@ -7,6 +7,16 @@ import { deliveredAnswer } from './shared/message.ts';
 import { isRunning, type RunInfo } from './shared/stream.ts';
 
 export const runNamespace = 'runs/history';
+type Branch = { leafId: string | null; contains: (id: string) => boolean };
+
+function onBranch({ parentId, data }: PluginEntry<RunInfo>, branch?: Branch) {
+  if (isRunning(data)) return false;
+  if (!branch) return true;
+  return data.inputEntryId === null
+    ? parentId === branch.leafId
+    : branch.contains(data.inputEntryId) && (parentId === null || branch.contains(parentId));
+}
+
 export class RunHistory {
   private readonly records = new Map<string, PluginEntry<RunInfo>>();
 
@@ -25,26 +35,21 @@ export class RunHistory {
     if (run && !isRunning(run)) return run;
   }
 
-  settlements(branch?: { leafId: string | null; contains: (id: string) => boolean }) {
-    return [...this.records.values()].filter((record) => {
-      const { parentId, data } = record;
-      if (isRunning(data)) return false;
-      if (!branch) return true;
-      const { leafId, contains } = branch;
-      return data.inputEntryId === null
-        ? parentId === leafId
-        : contains(data.inputEntryId) && (parentId === null || contains(parentId));
-    });
+  settlements(branch?: Branch) {
+    return [...this.records.values()].filter((record) => onBranch(record, branch));
   }
 
-  latest(branch: { leafId: string | null; contains: (id: string) => boolean }) {
-    return this.settlements(branch).at(-1)?.data;
+  latest(branch: Branch) {
+    let latest: RunInfo | undefined;
+    for (const record of this.records.values())
+      if (onBranch(record, branch)) latest = record.data;
+    return latest;
   }
 }
 
 export const runProjection = defineProjection<
   RunHistory,
-  { history: RunHistory; latest: RunInfo | undefined },
+  { history: RunHistory; branch: Branch },
   SessionHistoryPosition
 >({
   source: 'log',
@@ -55,7 +60,7 @@ export const runProjection = defineProjection<
   },
   view: (history, position, _, ancestry) => ({
     history,
-    latest: history.latest({ leafId: position.leafId, contains: (id) => ancestry.has(id) }),
+    branch: { leafId: position.leafId, contains: (id) => ancestry.has(id) },
   }),
 });
 

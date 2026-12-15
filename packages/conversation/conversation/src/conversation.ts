@@ -9,7 +9,7 @@ import { FiberState, Service, type Context, type Plugin } from '@mini-harness/co
 import { DomainError } from '@mini-harness/platform/errors';
 import type { SessionCommit, SessionHistoryPosition, Sessions } from '@mini-harness/sessions';
 import { tagScope, scopeTarget } from '@mini-harness/scopes';
-import { terminal, type TaskContext, type TaskEvent, type TaskOptions } from '@mini-harness/tasks';
+import { terminal, type TaskContext, type TaskEvent, type TaskOptions, type TaskSnapshot } from '@mini-harness/tasks';
 import type { RecordPublisher } from '@mini-harness/sessions/display-record';
 import type { SessionLogReader, SessionLogPort } from '@mini-harness/sessions/log-api';
 import {
@@ -25,7 +25,14 @@ import {
   prepareRevision,
   prepareModelOptions,
 } from './inputs.ts';
-import { assertNoPendingInput, failedSubmission, Inbox, inboxNamespace, inboxProjection } from './inbox.ts';
+import {
+  assertNoPendingInput,
+  failedSubmission,
+  Inbox,
+  inboxNamespace,
+  inboxProjection,
+  recoverInbox,
+} from './inbox.ts';
 import {
   isRunning,
   type SessionEvent as ConversationEvent,
@@ -49,9 +56,9 @@ function assertHistoryPointer(value: unknown): asserts value is string | null {
     throw new DomainError('invalid_input', 'Invalid history position');
 }
 
-function pendingWork(log: SessionLogReader) {
+function pendingWork(log: SessionLogReader, inbox = inboxProjection(log)) {
   return {
-    inputs: new Set(inboxProjection(log).pending.keys()),
+    inputs: new Set(inbox.pending.keys()),
     events: new Set(pendingEvents(log)),
   };
 }
@@ -130,12 +137,9 @@ class Conversation implements ConversationPort {
     });
   }
 
-  private launch(id: string) {
-    this.registry.assertAvailable(id);
-    const log = this.registry.log(id);
+  private launch(id: string, log: SessionLogPort, pending: ActiveRun['pending']) {
     const position = this.registry.historyPosition(id);
-    if (position) this.recoverRun(id, position);
-    const pending = pendingWork(log);
+    if (position && this.recoverRun(id, position)) pending = pendingWork(log);
     const policy = this.ctx.harnessProfileScopes.context(`session:${id}`).bail('runs/policy', id);
     let run: ActiveRun;
     const task = this.startTask(
@@ -170,7 +174,7 @@ class Conversation implements ConversationPort {
     void result.catch(() => {});
     let info: RunInfo;
     try {
-      info = this.projectRun(id, run);
+      info = this.projectRun(id, run, task.snapshot());
       recordRun(this.registry, info);
     } catch (error) {
       task.cancel(error);
@@ -182,8 +186,11 @@ class Conversation implements ConversationPort {
     return run.handle;
   }
 
-  private projectRun(id: string, run: ActiveRun): RunInfo {
-    const { owner: _owner, lane: _lane, cancellationRequested: _requested, ...task } = run.handle.snapshot();
+  private projectRun(
+    id: string,
+    run: ActiveRun,
+    { owner: _owner, lane: _lane, cancellationRequested: _requested, ...task }: TaskSnapshot,
+  ): RunInfo {
     const info: RunInfo = {
       ...task,
       sessionId: id,
@@ -204,7 +211,7 @@ class Conversation implements ConversationPort {
     let info: RunInfo | undefined;
     try {
       if (run && type === 'transition') {
-        info = this.projectRun(id, run);
+        info = this.projectRun(id, run, task);
         if (ended) {
           try {
             recordRun(this.registry, info);
@@ -245,10 +252,11 @@ class Conversation implements ConversationPort {
 
   info(id: string) {
     const run = this.activeRuns.get(id);
-    if (run) return this.projectRun(id, run);
+    if (run) return this.projectRun(id, run, run.handle.snapshot());
     if (this.registry.logError(id)) return;
     const position = this.registry.historyPosition(id);
-    const latest = position && this.runHistory(id, position).latest;
+    const runs = position && this.runHistory(id, position);
+    const latest = runs?.history.latest(runs.branch);
     if (
       (latest?.state === 'failed' || latest?.state === 'interrupted') &&
       (latest.inputEntryId !== null ||
@@ -527,18 +535,18 @@ class Conversation implements ConversationPort {
       this.registry.assertAvailable(id);
       if (this.inputRestriction(id)) return active;
       const log = this.registry.log(id);
-      const inbox = new Inbox(log);
-      const pending = inbox.pending();
+      const inbox = inboxProjection(log);
       if (run) {
         if (
           !inbox.paused &&
-          pending.some(({ id, mode }) => mode === 'interrupt' && !run.pending.inputs.has(id))
+          [...inbox.pending.values()].some(({ id, mode }) => mode === 'interrupt' && !run.pending.inputs.has(id))
         )
           run.handle.cancel(interruptReason);
         return run.handle;
       }
-      const work = pendingWork(log);
-      if (inbox.paused || (!work.inputs.size && !work.events.size)) return;
+      if (inbox.paused) return;
+      const work = pendingWork(log, inbox);
+      if (!work.inputs.size && !work.events.size) return;
       // Retry only when the previous executor advanced pending work or new work arrived.
       if (
         previous &&
@@ -548,7 +556,7 @@ class Conversation implements ConversationPort {
         [...work.events].every((id) => previous.events.has(id))
       )
         return;
-      return this.launch(id);
+      return this.launch(id, log, work);
     } catch (error) {
       if (error instanceof DomainError && ['not_found', 'conflict', 'unavailable'].includes(error.code))
         return;
@@ -564,15 +572,7 @@ class Conversation implements ConversationPort {
       try {
         const position = this.registry.historyPosition(id);
         if (!position) continue;
-        const inbox = inboxProjection.indexed(position, (after) =>
-          [
-            ...this.registry.pluginRecords(id, inboxNamespace, { after }),
-            ...this.registry.pluginRecords(id, transcriptNamespace, { after }),
-          ].sort((left, right) => left.seq - right.seq),
-        );
-        for (const item of inbox.pending.values())
-          if (item.origin.source === 'plugin' && item.origin.taskId)
-            new Inbox(this.registry.log(id)).cancel(item.id);
+        const inbox = recoverInbox(this.registry, id, position);
         this.recoverRun(id, position);
         if (
           !inbox.paused &&
@@ -599,6 +599,7 @@ class Conversation implements ConversationPort {
     };
     recordRun(this.registry, interrupted);
     this.runEnded(interrupted);
+    return true;
   }
 
   revise(id: string, input: RevisionInput) {

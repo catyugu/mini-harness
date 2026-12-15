@@ -1,5 +1,6 @@
 import { defineProjection } from '@mini-harness/sessions/projection';
-import { transcriptMessage } from './transcript.ts';
+import { transcriptMessage, transcriptNamespace } from './transcript.ts';
+import type { SessionHistoryPosition, Sessions } from '@mini-harness/sessions';
 import {
   recordIn,
   type PluginRecord,
@@ -142,6 +143,22 @@ export const inboxProjection = defineProjection<InboxProjection, InboxProjection
   apply: (state, entry) => state.apply(entry),
   view: (state) => state,
 });
+
+export function recoverInbox(sessions: Sessions, id: string, position: SessionHistoryPosition) {
+  const inbox = inboxProjection.indexed(position, (after) =>
+    [
+      ...sessions.pluginRecords(id, inboxNamespace, { after }),
+      ...sessions.pluginRecords(id, transcriptNamespace, { after }),
+    ].sort((left, right) => left.seq - right.seq),
+  );
+  const expired = [...inbox.pending.values()]
+    .filter(({ origin }) => origin.source === 'plugin' && origin.taskId)
+    .map(({ id }) => id);
+  if (!expired.length) return inbox;
+  const log = sessions.log(id);
+  log.append(inboxRecord({ type: 'cancel', ids: expired }));
+  return inboxProjection(log);
+}
 
 /** Acceptance and delivery acknowledgements live in the session log. */
 export function assertNoPendingInput(log: SessionLogReader, except?: string) {
