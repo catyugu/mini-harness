@@ -223,11 +223,31 @@ test('the model picker filters providers and restores an accepted choice after r
   const draft = page.getByRole('textbox', { name: 'Message' });
   await draft.fill('New model conversation');
   await draft.press('Enter');
-  await expect(page.getByText('Choose a model before starting a conversation.')).toBeVisible();
+  await expect(page.locator('#submissionError')).toContainText('Configure a model before sending a message');
   await patchSettings(host, [
     { id: 'recent-model', config: { model: { provider: 'local-mock', id: 'mock-model' } } },
   ]);
   await expect(modelButton(page)).toHaveAccessibleName('Model: Mock Model');
+  await patchSettings(host, [
+    { id: 'recent-model', config: { model: { provider: 'local-mock', id: 'second-model' } } },
+  ]);
+  await expect(modelButton(page)).toHaveAccessibleName('Model: Second Model');
+  await expect(draft).toHaveText('New model conversation');
+  await draft.press('Enter');
+  await expect(page.locator('[data-message-role=assistant]')).toHaveText('Mock response', firstAnswerTimeout);
+  expect(mock.requests.at(-1)?.model).toBe('second-model');
+
+  await page.getByRole('button', { name: 'New conversation', exact: true }).click();
+  await expect(modelButton(page)).toHaveAccessibleName('Model: Second Model');
+  await chooseModel(page, 'local-mock second-model');
+  const updated = page.waitForResponse(
+    (response) => new URL(response.url()).pathname === '/api/models' && response.ok(),
+  );
+  await patchSettings(host, [
+    { id: 'recent-model', config: { model: { provider: 'local-mock', id: 'mock-model' } } },
+  ]);
+  await updated;
+  await expect(modelButton(page)).toHaveAccessibleName('Model: Second Model');
   await modelButton(page).click();
   const rootMenu = page.getByRole('menu', { name: 'Choose model', exact: true });
   await rootMenu.locator('[data-model-root]').click();
@@ -235,7 +255,7 @@ test('the model picker filters providers and restores an accepted choice after r
   const search = modelSearch(page);
   await expect(search).toBeFocused();
   await expect(models.getByRole('menuitemradio')).toHaveCount(3);
-  await expect(models.getByRole('menuitemradio', { checked: true })).toContainText('Mock Model');
+  await expect(models.getByRole('menuitemradio', { checked: true })).toContainText('Second Model');
   await expect(models).toHaveCSS('width', '320px');
   await search.fill('MOCK-MODEL');
   await expect(models.getByRole('menuitemradio')).toHaveCount(2);

@@ -18,7 +18,7 @@ const setup = async (ctx: Context) => {
   ctx.inject(['miniSettings'], (scope) => {
     if (!state.getSnapshot().models.some((model) => model.configured)) scope.miniSettings.open('model');
   });
-  ctx.inject(['miniComposer', 'miniSessions', 'miniSelection', 'miniSlots', 'locale'], registerModelControls);
+  ctx.inject(['miniComposer', 'miniSessions', 'miniSlots', 'locale'], registerModelControls);
 };
 
 export default {
