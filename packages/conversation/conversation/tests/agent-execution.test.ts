@@ -52,7 +52,7 @@ async function fixture(
   t: TestContext,
   llm: Pick<LlmAdapter, 'stream'>,
   retryModel?: () => Promise<number>,
-  thinkingLevels: (id: string) => ThinkingLevel[] | undefined = () => undefined,
+  thinkingLevels: (id: string) => ThinkingLevel[] = () => [],
   scheduler: ToolScheduler = scheduleTools,
 ) {
   const { root, paths } = createFixturePaths('http://127.0.0.1:1/v1');
@@ -89,7 +89,6 @@ async function fixture(
         input: choice.id === 'text-only' ? ['text'] : ['text', 'image'],
         contextWindow: 32000,
         maxTokens: 1024,
-        reasoning: true,
         thinkingLevels: thinkingLevels(choice.id ?? model.id),
       },
       async stream(request, emit) {
@@ -521,7 +520,7 @@ test('steered and queued inputs apply the selected model and thinking level at d
       },
     },
     undefined,
-    (id) => (id === 'new-model' ? ['low'] : ['low', 'medium', 'high', 'xhigh', 'max']),
+    (id) => (id === 'new-model' ? ['low'] : ['off', 'low', 'medium', 'high', 'xhigh', 'max']),
   );
   tools.register(
     defineTool({

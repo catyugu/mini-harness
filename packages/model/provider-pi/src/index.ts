@@ -1,13 +1,20 @@
 import type { Api, Model } from '@earendil-works/pi-ai';
+import { thinkingLevels } from '@mini-harness/llm';
 import { Type, type Static } from 'typebox';
-import { ThinkingLevelMapSchema, ModelCostSchema } from '@earendil-works/pi-ai/providers/model-schema';
+import { ModelCostSchema } from '@earendil-works/pi-ai/providers/model-schema';
 import { ProviderCompatSchema } from '@earendil-works/pi-ai/providers/compat-schema';
 
 export const modelDefaults = { contextWindow: 128000, maxTokens: 8192 } as const;
 export const maxModelTokens = 10000000;
 
-// Pi owns these JSON schemas and types; TypeBox validates their actual schema at the wire boundary.
-const thinkingLevelMap = Type.Unsafe<NonNullable<Model<Api>['thinkingLevelMap']>>(ThinkingLevelMapSchema);
+const wire = Type.String({ minLength: 1 });
+const levels = Type.Object(
+  {
+    ...Type.Partial(Type.Record(Type.Enum(thinkingLevels), wire)).properties,
+    off: Type.Optional(Type.Union([wire, Type.Null()])),
+  },
+  { additionalProperties: false },
+);
 const compat = Type.Unsafe<NonNullable<Model<Api>['compat']>>({
   ...ProviderCompatSchema,
   additionalProperties: false,
@@ -20,8 +27,7 @@ export const ProviderModelSchema = Type.Object(
     input: Type.Array(Type.Enum(['text', 'image']), { minItems: 1, uniqueItems: true }),
     contextWindow: Type.Integer({ minimum: 1, maximum: maxModelTokens }),
     maxTokens: Type.Integer({ minimum: 1, maximum: maxModelTokens }),
-    reasoning: Type.Boolean(),
-    thinkingLevelMap: Type.Optional(thinkingLevelMap),
+    thinkingLevels: Type.Optional(levels),
     compat: Type.Optional(compat),
     cost: Type.Optional(cost),
     templateId: Type.Optional(Type.String()),

@@ -205,12 +205,10 @@ function EditorForm({
       if (
         selected?.custom &&
         selected.api !== api &&
-        definitions?.some(
-          ({ compat, thinkingLevelMap }) => compat !== undefined || thinkingLevelMap !== undefined,
-        )
+        definitions?.some(({ compat }) => compat !== undefined)
       ) {
         if (!(await actions.confirmProtocol(own))) return;
-        definitions = definitions.map(({ compat: _compat, thinkingLevelMap: _mapping, ...model }) => model);
+        definitions = definitions.map(({ compat: _compat, ...model }) => model);
       }
       const { id: savedId } = await actions.save(
         {

@@ -46,7 +46,8 @@ export function ModelPicker({
   ref?: Ref<ModelPickerHandle>;
 }) {
   const [open, setOpen] = useState(false);
-  const [pane, setPane] = useState<Pane>('root');
+  const [active, setPane] = useState<Pane>('root');
+  const pane = active === 'thinking' && !levels.length ? 'root' : active;
   const [query, setQuery] = useState('');
   const [cursor, setCursor] = useState<string>();
   const [notice, setNotice] = useState('');
@@ -158,7 +159,7 @@ export function ModelPicker({
             onClick={() => (open ? dismiss() : show())}
           >
             <span>{caption}</span>
-            {levels.length > 1 && <small>{thinkingLabel(thinking)}</small>}
+            {levels.length > 0 && <small>{thinkingLabel(thinking)}</small>}
             <Icon name="chevron" />
           </Button>
         }
@@ -189,7 +190,7 @@ export function ModelPicker({
                 <span className={css['model-value']}>{selected ? label(selected, 'menu') : name}</span>
                 <Icon name="chevron" />
               </MenuItemButton>
-              {levels.length > 1 && (
+              {levels.length > 0 && (
                 <MenuItemButton className={css['model-setting']} onClick={() => show('thinking')}>
                   <span>{t('thinking')}</span>
                   <span className={css['model-value']}>{thinkingLabel(thinking)}</span>

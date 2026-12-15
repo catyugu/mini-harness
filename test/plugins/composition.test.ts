@@ -589,7 +589,7 @@ export const apply = (ctx) => {
         list, available: async () => list(),
         resolve(choice) {
           const model = resolve(choice);
-          return model && { model, capabilities: { id: model.id, name: model.id, input: ['text'], contextWindow: 32000, maxTokens: 1024, reasoning: false } };
+          return model && { model, capabilities: { id: model.id, name: model.id, input: ['text'], contextWindow: 32000, maxTokens: 1024, thinkingLevels: ['off'] } };
         }
       };
       const adapter = {
@@ -882,7 +882,10 @@ test('scoped Pi collections override only explicit provider identities and retai
     name: '@catyugu/mini-harness/provider-pi/host',
     config: {
       providers: {
-        [id]: { ...connection, models: [{ ...connection.models[0]!, name }] },
+        [id]: {
+          ...connection,
+          models: [{ ...connection.models[0]!, name, thinkingLevels: { max: 'ultra' } }],
+        },
       },
     },
   });
@@ -904,6 +907,8 @@ test('scoped Pi collections override only explicit provider identities and retai
   assert.equal(await modelName(child.id), 'Child');
   assert.equal(await modelName(sibling.id), 'Workspace');
   const parentScope = await ctx.harnessProfileScopes.resolve(`session:${parent.id}`);
+  assert.deepEqual(parentScope.get('harnessModels')?.resolve(choice)?.capabilities.thinkingLevels, ['max']);
+  assert.deepEqual(ctx.harnessModels.resolve(choice)?.capabilities.thinkingLevels, ['off']);
   assert.equal(
     expectPresent(parentScope.get('harnessModels'), 'scoped catalog')
       .list()

@@ -594,7 +594,7 @@ export function apply(ctx) {
     list: () => [{ provider: 'local-fixture', id: 'one', name: 'One', configured: true, thinkingLevels: [], input: ['text'] }],
     resolve: (choice) => {
       const model = resolve(choice);
-      return model && { model, capabilities: { ...model, name: model.id, input: ['text'], contextWindow: 32000, maxTokens: 1024, reasoning: false } };
+      return model && { model, capabilities: { ...model, name: model.id, input: ['text'], contextWindow: 32000, maxTokens: 1024, thinkingLevels: [] } };
     },
   }, {
     async *stream() {
@@ -656,7 +656,7 @@ export function apply(ctx) {
   const resolve = (choice) => choice.provider === model.provider && choice.id === model.id ? model : undefined;
   ctx.harnessModels.register({
     list: () => [{ ...model, name: ${JSON.stringify(name)}, configured: true, input, thinkingLevels: [] }],
-    resolve: (choice) => resolve(choice) && { model, capabilities: { id: model.id, name: ${JSON.stringify(name)}, input, contextWindow: 64000, maxTokens: 4096, reasoning: false } },
+    resolve: (choice) => resolve(choice) && { model, capabilities: { id: model.id, name: ${JSON.stringify(name)}, input, contextWindow: 64000, maxTokens: 4096, thinkingLevels: [] } },
   }, {
     async *stream() {
       yield { type: 'done', message: { role: 'assistant', content: [{ type: 'text', text: ${JSON.stringify(name)} }], timestamp: Date.now(), stopReason: 'stop' } };
@@ -684,7 +684,21 @@ export function apply(ctx) {
   await toggle('model-low', false);
   assert.equal(catalogChanges, 1);
   assert.equal(list()[0]?.name, 'model-low');
-  assert.deepEqual(ctx.harnessModels.resolve(model)?.capabilities.input, ['text']);
+  const binding = ctx.harnessModels.resolve(model);
+  assert.ok(binding);
+  assert.deepEqual(binding.capabilities.input, ['text']);
+  const invalid = {
+    model,
+    messages: [],
+    systemPrompt: '',
+    signal: new AbortController().signal,
+    thinkingLevel: 'off' as const,
+  };
+  await assert.rejects(binding.countInputTokens(invalid), /does not support/);
+  await assert.rejects(
+    binding.stream(invalid, () => assert.fail()),
+    /does not support/,
+  );
   assert.equal(await sendRun(ctx, session.id, 'Low priority', undefined, { model }), 'model-low');
   await toggle('model-high', false);
   assert.equal(list()[0]?.name, 'model-high');
@@ -803,7 +817,7 @@ test(
                     input: ['text'],
                     contextWindow: 8192,
                     maxTokens: 1024,
-                    reasoning: false,
+                    thinkingLevels: [],
                   },
                 }
               : undefined,

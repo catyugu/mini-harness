@@ -1,7 +1,6 @@
 import type { DeliveredInput } from '@mini-harness/input';
 import type { Plugin } from '@mini-harness/cordis';
 import { assistantFailed, type NativeAssistantMessage } from '@mini-harness/llm';
-import { thinkingLevels } from '@mini-harness/llm';
 import { firstInputText } from './input.ts';
 
 export default {
@@ -22,8 +21,6 @@ export default {
         const binding = models.resolve(model);
         if (!binding) throw new Error('Selected model is no longer available');
         const { capabilities } = binding;
-        const thinkingLevel =
-          thinkingLevels.find((level) => capabilities.thinkingLevels?.includes(level)) ?? 'off';
         let answer: NativeAssistantMessage | undefined;
         await binding.stream(
           {
@@ -32,7 +29,7 @@ export default {
             messages: [
               { role: 'user', content: [{ type: 'text', text: text.slice(0, 2000) }], timestamp: Date.now() },
             ],
-            thinkingLevel,
+            ...(capabilities.thinkingLevels.includes('off') ? { thinkingLevel: 'off' as const } : {}),
             maxTokens: Math.min(64, capabilities.maxTokens),
             signal,
           },

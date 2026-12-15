@@ -1,4 +1,5 @@
 import type { Static } from 'typebox';
+import { isThinkingLevel } from './schema.ts';
 import type {
   ImagePart,
   ModelChoice,
@@ -162,8 +163,7 @@ export function validateRequestMetadata(request: ModelRequestMetadata) {
     typeof request.model.id !== 'string' ||
     !request.model.id ||
     typeof request.systemPrompt !== 'string' ||
-    (request.thinkingLevel !== undefined &&
-      !['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'].includes(request.thinkingLevel)) ||
+    (request.thinkingLevel !== undefined && !isThinkingLevel(request.thinkingLevel)) ||
     (request.maxTokens !== undefined && (!Number.isSafeInteger(request.maxTokens) || request.maxTokens < 1))
   )
     throw new Error('Invalid model request');
@@ -192,6 +192,15 @@ export function validateRequestSnapshot(request: ModelRequestSnapshot) {
   const checker = new RequestMessages();
   checker.append(request.messages);
   return checker.complete();
+}
+
+export function validateBoundRequest({ model, capabilities }: ResolvedModel, request: ModelRequestSnapshot) {
+  const ids = validateRequestSnapshot(request);
+  if (request.model.provider !== model.provider || request.model.id !== model.id)
+    throw new Error('Request does not match its selected model');
+  if (request.thinkingLevel !== undefined && !capabilities.thinkingLevels.includes(request.thinkingLevel))
+    throw new Error('The selected model does not support thinking level: ' + request.thinkingLevel);
+  return ids;
 }
 
 /** Incremental tool-call validation for a single linear request context. */

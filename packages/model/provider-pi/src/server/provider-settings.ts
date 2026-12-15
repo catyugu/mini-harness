@@ -1,3 +1,4 @@
+import { thinkingLevels } from '@mini-harness/llm';
 import { DomainError } from '@mini-harness/platform/errors';
 import { mapValues } from '@mini-harness/cosmokit';
 import { Check } from 'typebox/value';
@@ -78,11 +79,6 @@ function parseModel(entry: RecordValue): ModelConfig {
   if (typeof entry.name !== 'string' || !entry.name.trim())
     throw invalid('Missing model display name for ' + id);
   if (Object.hasOwn(entry, 'templateId') || !Check(ProviderModelSchema, entry)) {
-    if (
-      entry.thinkingLevelMap !== undefined &&
-      !Check(ProviderModelSchema.properties.thinkingLevelMap, entry.thinkingLevelMap)
-    )
-      throw invalid('Invalid thinking level map for ' + id);
     throw invalid('Invalid model configuration for ' + id);
   }
   return { ...entry, id, name: modelName(entry.name, id) };
@@ -192,12 +188,24 @@ export function resolveModel(
   baseline?: CatalogModel,
 ): CatalogModel {
   validateCompatibility(model, baseline?.api ?? api);
+  const { thinkingLevels: levels, ...metadata } = model;
   return {
+    reasoning: false,
     api,
     baseUrl,
     cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
     ...baseline,
-    ...model,
+    ...metadata,
+    ...(levels === undefined
+      ? {}
+      : {
+          reasoning: Object.keys(levels).length > 0,
+          thinkingLevelMap: Object.fromEntries(
+            thinkingLevels
+              .filter((level) => levels[level] !== null)
+              .map((level) => [level, levels[level] ?? null]),
+          ),
+        }),
     provider,
     input: [...model.input],
   };

@@ -25,7 +25,6 @@ import { modelRetryPolicy, type ModelFailure, type ModelRequestLifecycle } from 
 import { applyTransforms, recoverRequest, type Transform } from './transforms.ts';
 import type { PrepareDelivery, RunExecutionInput } from './execution-api.ts';
 import { prepareModelMessages, imageInputError } from '@mini-harness/llm';
-import { resolveThinking } from '@mini-harness/model-selection';
 
 /** Extensions of the default request preparation strategy, not of RunExecution. */
 export interface RequestPreparation extends StepContext {
@@ -198,8 +197,6 @@ async function runAgent(
       },
       preparation,
     );
-    const thinking = resolveThinking(capabilities, request.thinkingLevel);
-    if (typeof thinking === 'string') throw new DomainError('invalid_input', thinking);
     const source = Object.freeze({ sessionId: id, runId });
     const publishTool = (activity: Exclude<ToolPresentationActivity, { type: 'history' }>) =>
       presentTool(ctx, scopeOf(ctx), source, activity);

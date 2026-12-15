@@ -1,7 +1,8 @@
 import css from './style.module.css';
+import { thinkingLevels } from '@mini-harness/llm';
 import type { TranslateNS } from '@mini-harness/ui-slots';
 import { useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
-import { Input, Button, Checkbox, Icon, Modal, Switch } from '@mini-harness/ui-primitives';
+import { Input, Button, Checkbox, Icon, Modal } from '@mini-harness/ui-primitives';
 import { maxModelTokens, modelDefaults, type ProviderModelDefinition } from '../index.ts';
 
 interface Row {
@@ -129,13 +130,7 @@ export function CatalogEditor({
             t={t}
             row={row}
             drag={drag}
-            change={(patch) =>
-              update(
-                rows.map((item) =>
-                  item.key === row.key ? { ...item, model: { ...item.model, ...patch } } : item,
-                ),
-              )
-            }
+            change={(model) => update(rows.map((item) => (item.key === row.key ? { ...item, model } : item)))}
             remove={() => {
               focus.current = (rows[index + 1] ?? rows[index - 1])?.key ?? 'add';
               update(rows.filter((item) => item.key !== row.key));
@@ -147,7 +142,7 @@ export function CatalogEditor({
         variant="ghost"
         ref={add}
         onClick={() => {
-          const added = newRows([{ id: '', name: '', ...modelDefaults, input: ['text'], reasoning: false }]);
+          const added = newRows([{ id: '', name: '', ...modelDefaults, input: ['text'] }]);
           focus.current = added[0]?.key ?? 'add';
           update([...rows, ...added]);
         }}
@@ -167,11 +162,12 @@ function ModelRow({
 }: {
   row: Row;
   drag: Drag | undefined;
-  change(patch: Partial<ProviderModelDefinition>): void;
+  change(model: ProviderModelDefinition): void;
   remove(): void;
   t: TranslateNS<'providers'>;
 }) {
   const [expanded, setExpanded] = useState(!model.id);
+  const { thinkingLevels: levels, ...inherited } = model;
   return (
     <div
       className={css['model-catalog-entry']!}
@@ -196,7 +192,7 @@ function ModelRow({
           maxLength={160}
           required
           value={model.id}
-          onChange={(event) => change({ id: event.currentTarget.value })}
+          onChange={(event) => change({ ...model, id: event.currentTarget.value })}
         />
         <Input
           className={css['model-catalog-name']!}
@@ -204,7 +200,7 @@ function ModelRow({
           placeholder={t('displayName')}
           maxLength={160}
           value={model.name}
-          onChange={(event) => change({ name: event.currentTarget.value })}
+          onChange={(event) => change({ ...model, name: event.currentTarget.value })}
         />
         <Button
           icon="chevron"
@@ -230,7 +226,7 @@ function ModelRow({
                 max={maxModelTokens}
                 required
                 value={Number.isNaN(model[field]) ? '' : model[field]}
-                onChange={(event) => change({ [field]: event.currentTarget.valueAsNumber })}
+                onChange={(event) => change({ ...model, [field]: event.currentTarget.valueAsNumber })}
               />
             </label>
           ))}
@@ -244,20 +240,58 @@ function ModelRow({
               checked={model.input.includes(type)}
               onChange={(checked) =>
                 change({
+                  ...model,
                   input: checked ? [...model.input, type] : model.input.filter((item) => item !== type),
                 })
               }
             />
           ))}
         </div>
-        <label>
-          {t('reasoning')}
-          <Switch
-            label={t('reasoning')}
-            checked={model.reasoning}
-            onChange={(reasoning) => change({ reasoning })}
+        <div className={css['model-catalog-capabilities']!}>
+          <Checkbox
+            label={t('customizeLevels')}
+            checked={levels !== undefined}
+            onChange={(checked) => change(checked ? { ...model, thinkingLevels: {} } : inherited)}
           />
-        </label>
+          {levels && (
+            <>
+              <span>{t('levelHint')}</span>
+              {thinkingLevels.map((level) => (
+                <Checkbox
+                  key={level}
+                  label={level}
+                  checked={levels[level] !== undefined}
+                  onChange={(checked) => {
+                    const next = { ...levels };
+                    if (checked) next[level] = level;
+                    else delete next[level];
+                    change({ ...model, thinkingLevels: next });
+                  }}
+                />
+              ))}
+            </>
+          )}
+        </div>
+        {levels &&
+          thinkingLevels.map(
+            (level) =>
+              levels[level] !== undefined && (
+                <label key={level}>
+                  {level}
+                  <Input
+                    required={level !== 'off'}
+                    placeholder={level === 'off' ? t('nativeOff') : level}
+                    value={levels[level] ?? ''}
+                    onChange={({ currentTarget: { value } }) =>
+                      change({
+                        ...model,
+                        thinkingLevels: { ...levels, [level]: level === 'off' && !value ? null : value },
+                      })
+                    }
+                  />
+                </label>
+              ),
+          )}
       </div>
     </div>
   );

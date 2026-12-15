@@ -6,6 +6,8 @@ A provider pairs model discovery with a streaming adapter. The complete [local e
 
 Implement `ModelSource` from `@catyugu/mini-harness/llm`. The example lists `example/echo` and resolves that choice to its text-only capabilities. Use the optional `available` method when model discovery is asynchronous.
 
+Publish only the effective `thinkingLevels` list in both discovery and resolution. Follow the exported enumeration order and omit duplicates. Keep SDK mappings private to the adapter.
+
 Use the catalog to publish choices and capabilities. Keep connection details and credentials in the provider implementation. [LLM](../../packages/model/llm/README.md) owns catalog selection and the relationship between model sources and adapters.
 
 ## 2. Translate the native stream

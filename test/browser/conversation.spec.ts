@@ -199,13 +199,13 @@ test('the model picker filters providers and restores an accepted choice after r
         ...first,
         id: 'second-model',
         name: 'Second Model',
-        reasoning: true,
+        thinkingLevels: { high: 'high' },
       });
       writeProviderConfiguration(paths.home, {
         ...models,
         id: 'alt-catalog',
         name: 'Secondary Provider',
-        models: [{ ...first, name: secondaryName }],
+        models: [{ ...first, name: secondaryName, thinkingLevels: {} }],
       });
       writeProviderConfiguration(paths.home, {
         id: 'unconfigured-fixture',
@@ -271,6 +271,7 @@ test('the model picker filters providers and restores an accepted choice after r
   await expectInViewport(modelButton(page), mobile);
   await modelButton(page).click();
   await expectInViewport(rootMenu, mobile);
+  await expect(rootMenu.getByRole('menuitem', { name: /^Thinking level/ })).toHaveCount(0);
   await rootMenu.locator('[data-model-root]').click();
   await expectInViewport(models, mobile);
   await page.setViewportSize({ width: 1280, height: 720 });
@@ -297,6 +298,7 @@ test('the model picker filters providers and restores an accepted choice after r
   await rootMenu.getByRole('menuitem', { name: /^Thinking level/ }).click();
   const levels = page.getByRole('menu', { name: 'Thinking level', exact: true });
   await expect(levels).toBeVisible();
+  await expect(levels.getByRole('menuitemradio')).toHaveCount(2);
   await expect(levels.getByRole('menuitemradio', { name: 'Default', exact: true })).toBeChecked();
   await levels.getByRole('menuitemradio', { name: 'High', exact: true }).click();
   await expect(modelButton(page).getByText('High', { exact: true })).toBeVisible();

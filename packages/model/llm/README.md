@@ -36,6 +36,8 @@ Removing a registration prevents future selection. `harnessModels.resolve(choice
 
 ## Native protocol
 
+Model summaries and resolved capabilities publish the same ordered, duplicate-free `thinkingLevels` list. An empty list permits only the provider default. LLM checks identity and explicit levels before opening each request version, including recovery, and on direct binding streams and token counts. A declaration does not guarantee remote support.
+
 A stream yields text or thinking deltas, tool calls and a final `done` event containing the complete assistant message. The final message preserves provider continuation data, text/thinking signatures and tool identities. Treat native messages and their content as read-only values. Consumers leave opaque provider fields to the adapter.
 
 `validateNativeMessage` checks message shape. `validateRequestSnapshot` and `RequestMessages` validate a complete or incrementally built request, including unique tool-call IDs and exactly matched tool results. A partial tool exchange cannot become the next model request.
