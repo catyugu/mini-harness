@@ -148,11 +148,16 @@ test('an empty Profile and an unrelated plugin require no Web runtime', { timeou
   assert.match((await command('stop')).stdout, /stopped/);
   await running;
 
+  const imported = join(root, 'imported');
+  const applied = join(root, 'applied');
   writeFileSync(
     join(profile, 'entry.mjs'),
-    `export const cli = { options: { message: { type: 'string', description: 'Message' }, quiet: { type: 'boolean', description: 'Quiet' } } };
+    `import { appendFileSync } from 'node:fs';
+appendFileSync(${JSON.stringify(imported)}, 'entry');
+export const cli = { options: { message: { type: 'string', short: 'm', description: 'Message' } } };
 export const inject = ['harnessLaunch'];
 export function apply(ctx) {
+  appendFileSync(${JSON.stringify(applied)}, 'entry');
   for (const name of ['harnessAgent', 'harnessSessions', 'harnessWeb']) {
     if (ctx.get(name) !== undefined) throw new Error('Unexpected service: ' + name);
   }
@@ -165,14 +170,70 @@ export function apply(ctx) {
 }`,
   );
   writeFileSync(
-    join(profile, 'cordis.patch.yml'),
-    JSON.stringify([{ insert: [{ id: 'entry', name: './entry.mjs' }] }]),
+    join(root, 'quiet.mjs'),
+    "export const cli = { options: { quiet: { type: 'boolean', description: 'Quiet' } } }; export function apply() {}",
   );
-  const appArgs = ['--', '--message', 'status', '--quiet'];
+  writeFileSync(
+    join(profile, 'dynamic.mjs'),
+    "export const cli = { options: { dynamic: { type: 'boolean', description: 'Potentially enabled' } } }; export function apply() { throw Error('Disabled plugin activated'); }",
+  );
+  writeFileSync(join(profile, 'opaque.mjs'), 'export function apply() {}');
+  const file = join(profile, 'cordis.patch.yml');
+  const source = `- insert:
+    - id: entry
+      name: ./entry.mjs
+    - id: same-module
+      name: ./entry.mjs
+      disabled: !!js "true"
+    - id: dynamic
+      name: ./dynamic.mjs
+      disabled: !!js "true"
+    - id: disabled-group
+      name: cordis:group
+      group: true
+      disabled: true
+      config:
+        - id: absent
+          name: ./missing.mjs
+    - id: opaque
+      name: ./opaque.mjs
+      group: true
+      disabled: !!js "true"
+      config:
+        - id: opaque-child
+          name: ./missing.mjs
+    - id: browser
+      name: ./missing.mjs
+      runtime: browser
+`;
+  writeFileSync(file, source);
+  const overlay = join(root, 'cli.yml');
+  writeFileSync(overlay, JSON.stringify([{ insert: [
+    { id: 'group', name: 'cordis:group', group: true, config: [{ id: 'quiet', name: './quiet.mjs' }] },
+  ] }]));
+  const prefix = ['independent', '--patch', overlay];
+  const help = (await command(...prefix, '--help')).stdout;
+  for (const option of ['--message', '--quiet', '--dynamic']) assert.ok(help.includes(option));
+  assert.equal(help.match(/--message/g)?.length, 1);
+  assert.equal(readFileSync(imported, 'utf8'), 'entry');
+  assert.equal(existsSync(applied), false);
+  assert.equal(readFileSync(file, 'utf8'), source);
+  const appArgs = ['--', '-m', 'status', '--quiet', '--dynamic'];
   assert.equal(
-    (await command('independent', ...appArgs)).stdout,
-    JSON.stringify({ message: 'status', quiet: true }) + '\n',
+    (await command(...prefix, ...appArgs)).stdout,
+    JSON.stringify({ message: 'status', quiet: true, dynamic: true }) + '\n',
   );
+  assert.equal(readFileSync(applied, 'utf8'), 'entry');
+  for (const [name, short, pattern] of [
+    ['message', 'q', /Conflicting CLI option --message/],
+    ['other', 'm', /Conflicting CLI alias -m/],
+    ['cwd', 'q', /Conflicting CLI option --cwd/],
+  ] as const) {
+    writeFileSync(join(profile, 'conflict.mjs'), `export const cli = { options: { "${name}": { type: 'boolean', short: "${short}", description: 'Conflict' } } }; export function apply() {}`);
+    writeFileSync(file, source + '    - id: conflict\n      name: ./conflict.mjs\n');
+    await assert.rejects(command(...prefix, '--help'), pattern);
+  }
+  writeFileSync(file, source);
   await assert.rejects(command('independent', '--detached'), /Unknown option/);
   assert.equal(existsSync(join(home, 'server.json')), false);
   assert.equal(existsSync(join(home, 'sessions')), false);

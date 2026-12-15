@@ -11,7 +11,7 @@ import {
   symlinkSync,
   unlinkSync,
 } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
 import { writeJson, writeAtomic } from '@mini-harness/platform/json';
@@ -142,7 +142,8 @@ export function pluginUrl(
   const parent = profileModuleParent(name, source, file, paths.home, patches);
   const directory = dirname(file);
   const relative = name.startsWith('./') || name.startsWith('../');
-  if (virtual && relative && containsPath(directory, parent))
+  const target = isAbsolute(name) ? name : name.startsWith('file:') ? fileURLToPath(name) : undefined;
+  if (virtual && ((relative && containsPath(directory, parent)) || (target && containsPath(directory, target))))
     throw new Error('Module belongs to the replaced Profile: ' + name);
   const url = resolveProfileModule(
     name,

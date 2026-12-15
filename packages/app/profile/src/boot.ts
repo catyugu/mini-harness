@@ -59,7 +59,9 @@ export async function bootProfile(name: string, paths: Paths, launch: LaunchOpti
       await ctx.parallel(event);
     }
   } catch (error) {
-    await close();
+    await close().catch((cleanup: unknown) => {
+      throw new AggregateError([error, cleanup], String(error) + '; cleanup failed: ' + String(cleanup));
+    });
     if (error instanceof AggregateError)
       throw new Error(error.message + ': ' + error.errors.map(String).join('; '), { cause: error });
     throw error;

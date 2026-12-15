@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, existsSync, readFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
@@ -61,6 +61,11 @@ test('launcher dispatches a command before it consults the instance lock', { tim
   assert.match(await run('headless', '--help'), /--prompt <text>/);
   assert.match(await run('web', '--dump-config'), /core:web-server/);
   assert.match(await run('headless', '--dump-default-config'), /id: headless/);
+  const custom = join(home, 'profiles', 'custom');
+  mkdirSync(custom);
+  writeFileSync(join(custom, 'package.json'), JSON.stringify({ miniHarness: { profile: { bundles: [] } } }));
+  assert.match(await run('custom', '--help'), /mini-harness custom/);
+  assert.equal(existsSync(join(custom, 'node_modules')), false);
   assert.equal(existsSync(join(home, 'profiles', 'headless')), false);
   await usageError(['web', 'status'], /Unexpected argument/);
   await usageError(['web', 'stop'], /Unexpected argument/);

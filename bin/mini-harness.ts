@@ -143,6 +143,7 @@ async function preflight(selection: Selection & { args: string[] }, paths: Retur
       if (
         !/^[a-z][a-z0-9-]*$/.test(name) ||
         !record(option) ||
+        Object.keys(option).some((key) => !['type', 'description', 'short', 'value'].includes(key)) ||
         (option.type !== 'string' && option.type !== 'boolean') ||
         typeof option.description !== 'string' ||
         !option.description.trim() ||

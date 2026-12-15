@@ -40,6 +40,8 @@ test('Web runs with management disabled and persists edits to the sole user laye
       /Required service harnessWeb is unavailable/,
     );
     const beforeInvalid = readFileSync(file, 'utf8');
+    await assert.rejects(profile.update([{ id: 'agent', disabled: true }]), /Required service harnessAgent/);
+    assert.equal(readFileSync(file, 'utf8'), beforeInvalid);
     await assert.rejects(
       profile.update([{ id: 'layout', inject: ['missing'] }]),
       /Web entry requires a module and data configuration/,
@@ -689,6 +691,8 @@ test('launcher exports effective and default YAML without importing plugins', (t
   ]);
   assert.match(cli('web', '--dump-config'), /core:web-server/);
   assert.equal(existsSync(env.MINI_HARNESS_HOME), false);
+  assert.throws(() => cli('web', '--patch', extra, '--help'), /not-installed-server/);
+  assert.equal(existsSync(env.MINI_HARNESS_HOME), false);
   const config = cli('rescue', '--from-default-profile', 'web', '--patch', extra, '--dump-config');
   const gitDiff = (yaml: string) => parse(yaml).find(({ id }: { id: string }) => id === 'git-diff');
   assert.equal(gitDiff(config).disabled, true);
@@ -704,6 +708,14 @@ test('launcher exports effective and default YAML without importing plugins', (t
   assert.throws(() => cli('rescue', '--from-default-profile', 'web', '--port', 'invalid'), /Invalid port/);
   assert.equal(readFileSync(manifest, 'utf8'), before);
   assert.equal(readFileSync(file, 'utf8'), 'not: a valid layer');
+  const old = join(env.MINI_HARNESS_HOME, 'profiles', 'rescue', 'node_modules', 'old-plugin');
+  writeJson(join(old, 'package.json'), { name: 'old-plugin', type: 'module', exports: './index.mjs' });
+  writeAtomic(join(old, 'index.mjs'), 'export function apply() {}');
+  writeJson(extra, [{ insert: [{ id: 'old', name: 'old-plugin' }] }]);
+  assert.throws(() => cli('rescue', '--from-default-profile', 'web', '--patch', extra, '--port', '0'), /old-plugin/);
+  assert.equal(readFileSync(manifest, 'utf8'), before);
+  assert.equal(readFileSync(file, 'utf8'), 'not: a valid layer');
+  assert.ok(existsSync(old));
   assert.match(cli('rescue', '--from-default-profile', 'headless', '--dump-config'), /id: headless/);
   assert.equal(readFileSync(file, 'utf8'), '[]\n');
 });
