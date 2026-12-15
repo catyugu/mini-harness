@@ -313,6 +313,11 @@ async function checkPackage() {
     );
     assert.match((await cli('--help')).stdout, /minimal native agent harness/);
     assert.equal((await cli('--version')).stdout.trim(), manifest.version);
+    const freshHome = join(work, 'uninitialized-home');
+    assert.match((await cliWithHome(freshHome, 'web', '--help')).stdout, /--port <number>/);
+    assert.match((await cliWithHome(freshHome, 'headless', '--help')).stdout, /--prompt <text>/);
+    assert.match((await cliWithHome(freshHome, 'web', '--dump-config')).stdout, /core:web-server/);
+    await assert.rejects(stat(freshHome), { code: 'ENOENT' });
     // Exercise the ordinary Process provider in the relocated installed package,
     // including the private Job runner on Windows and its native dependency.
     await execFile(
@@ -683,6 +688,12 @@ async function checkPackage() {
     const launch = await cli('web', '--cwd', paths.cwd, '--detached', '--port', String(port));
     assert.match(launch.stdout, /started independently/);
     started = true;
+    const runningStatus = (await cli('status')).stdout;
+    assert.match((await cli('web', '--help')).stdout, /--detached/);
+    assert.match((await cli('headless', '--help')).stdout, /--prompt <text>/);
+    assert.match((await cli('web', '--dump-config')).stdout, /core:web-server/);
+    assert.equal((await cli('status')).stdout, runningStatus);
+    await assert.rejects(cli('web', 'plugin', 'list'), /already running/);
     const origin = 'http://127.0.0.1:' + port;
     const token = /#token=([a-f0-9]{64})/.exec(launch.stdout)?.[1];
     assert.ok(token);

@@ -128,6 +128,11 @@ export function inspectProfile(
 ) {
   const file = profileFile(name, paths);
   const candidate = selectedManifest(name, paths, template);
+  const directory = dirname(file);
+  if (template !== undefined && patches.some((patch) =>
+    containsPath(directory, patch) ||
+    (existsSync(directory) && containsPath(realpathSync(directory), realpathSync(patch))),
+  )) throw new Error('Patch belongs to the replaced Profile');
   const settings = readProfile(file, patches, defaults, candidate);
   return { ...candidate, settings };
 }
