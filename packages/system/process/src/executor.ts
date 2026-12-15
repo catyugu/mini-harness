@@ -140,7 +140,10 @@ export function startProcess(
 
   function abort() {
     if (done || deadline) return;
-    deadline = setTimeout(() => fail(new Error('Process range termination exceeded 10000ms')), terminationBudgetMs);
+    deadline = setTimeout(
+      () => fail(new Error('Process range termination exceeded 10000ms')),
+      terminationBudgetMs,
+    );
     if (!empty) {
       try {
         native.terminate();

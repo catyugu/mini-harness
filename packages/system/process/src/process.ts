@@ -8,7 +8,10 @@ export default {
   apply(ctx) {
     const owner = ctx.fiber.signal;
     function own(pending: Promise<unknown>) {
-      const drained = pending.then(() => {}, () => {});
+      const drained = pending.then(
+        () => {},
+        () => {},
+      );
       // Register before returning the handle so unload also drains immediate starts.
       const release = ctx.effect(() => () => drained);
       void drained.then(release);

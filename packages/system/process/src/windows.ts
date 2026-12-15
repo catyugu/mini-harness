@@ -21,7 +21,10 @@ export function startWindows(command: ProcessCommand, budgetMs: number): NativeP
   let disconnected = false;
   let closed = false;
   let finishTimer: NodeJS.Timeout | undefined;
-  const startupTimer = setTimeout(() => fail(new Error('Windows process runner startup timed out')), budgetMs);
+  const startupTimer = setTimeout(
+    () => fail(new Error('Windows process runner startup timed out')),
+    budgetMs,
+  );
 
   function stopRunner() {
     clearTimeout(startupTimer);
@@ -49,7 +52,8 @@ export function startWindows(command: ProcessCommand, budgetMs: number): NativeP
 
   function settle() {
     if (closed || !exited || !disconnected) return;
-    if (!confirmed || !result) return fail(new Error('Windows process runner exited without range confirmation'));
+    if (!confirmed || !result)
+      return fail(new Error('Windows process runner exited without range confirmation'));
     closed = true;
     clearTimeout(startupTimer);
     clearTimeout(finishTimer);
@@ -71,9 +75,14 @@ export function startWindows(command: ProcessCommand, budgetMs: number): NativeP
       return;
     }
     if (
-      value.type === 'exit' && started && !result && 'code' in value &&
-      typeof value.code === 'number' && Number.isInteger(value.code) &&
-      value.code >= 0 && value.code <= 0xffffffff
+      value.type === 'exit' &&
+      started &&
+      !result &&
+      'code' in value &&
+      typeof value.code === 'number' &&
+      Number.isInteger(value.code) &&
+      value.code >= 0 &&
+      value.code <= 0xffffffff
     ) {
       result = true;
       direct.resolve({ code: value.code, signal: null });

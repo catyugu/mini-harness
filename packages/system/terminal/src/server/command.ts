@@ -124,11 +124,18 @@ export function createShellRunner(maxOutputBytes: number, legacyEncoding = syste
       const failed = [range, stdout, stderr, output, status].find(
         (result) =>
           result.status === 'rejected' &&
-          !(result === status && reason && result.reason instanceof Error && result.reason.name === 'AbortError'),
+          !(
+            result === status &&
+            reason &&
+            result.reason instanceof Error &&
+            result.reason.name === 'AbortError'
+          ),
       );
       const failure =
         failed?.status === 'rejected'
-          ? (failed.reason instanceof Error ? failed.reason.message : String(failed.reason))
+          ? failed.reason instanceof Error
+            ? failed.reason.message
+            : String(failed.reason)
           : undefined;
       const out = stdout.status === 'fulfilled' ? stdout.value : undefined;
       const err = stderr.status === 'fulfilled' ? stderr.value : undefined;
