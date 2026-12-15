@@ -6,7 +6,7 @@ LLM owns the harness message protocol and scoped adapter selection. It translate
 
 ## Public API and usage
 
-[`@catyugu/mini-harness/llm`](src/index.ts) exports requests, native user/assistant/tool messages, stream events, validation helpers and the `LlmAdapter`, `ModelCatalogPort` and request-scoped `ModelBinding` contracts. The same entry supplies model choices, thinking levels, schemas and pure model selection contracts, independently of the concrete Models plugin.
+[`@catyugu/mini-harness/llm`](src/index.ts) exports requests, native user/assistant/tool messages, stream events, validation helpers and the `LlmAdapter`, `ModelCatalogPort` and request-scoped `ModelBinding` contracts. The same entry supplies model choices, thinking levels, schemas and image-capability helpers. Application selection contracts belong to [Model selection](../model-selection/README.md).
 
 An adapter implements `stream(request)`; a transport-only override also supplies a synchronous `accepts(model)` predicate. It can supply `countInputTokens(request)` for exact system, tool and message totals, and classify failures as transient, permanent, context overflow or image limit. Report known usage with uncached input, cached reads, cached writes and output as disjoint counts. For a transport-only replacement, inject `harnessModels` and bind its registration to the plugin's activation:
 
@@ -46,4 +46,4 @@ The `model-runtime` entry supplies selection without installing a provider. The 
 
 ## Verification
 
-[Extension tests](../../../test/plugins/extensions.test.ts) exercise replacement and scoped adapters; [adapter tests](../models/tests/adapter.test.ts) verify the default transport. See the [execution reference](../../../docs/subsystems/execution.md) and [package index](../../../docs/packages.md).
+[Extension tests](../../../test/plugins/extensions.test.ts) exercise replacement and scoped adapters; [adapter tests](../provider-pi/tests/adapter.test.ts) verify the default transport. See the [execution reference](../../../docs/subsystems/execution.md) and [package index](../../../docs/packages.md).

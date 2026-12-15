@@ -558,6 +558,9 @@ importers:
       '@mini-harness/llm':
         specifier: workspace:*
         version: link:../../model/llm
+      '@mini-harness/model-selection':
+        specifier: workspace:*
+        version: link:../../model/model-selection
       '@mini-harness/platform':
         specifier: workspace:*
         version: link:../../platform
@@ -831,6 +834,9 @@ importers:
       '@mini-harness/llm':
         specifier: workspace:*
         version: link:../llm
+      '@mini-harness/model-selection':
+        specifier: workspace:*
+        version: link:../model-selection
       '@mini-harness/platform':
         specifier: workspace:*
         version: link:../../platform
@@ -858,6 +864,9 @@ importers:
       '@mini-harness/llm':
         specifier: workspace:*
         version: link:../llm
+      '@mini-harness/model-selection':
+        specifier: workspace:*
+        version: link:../model-selection
       '@mini-harness/platform':
         specifier: workspace:*
         version: link:../../platform

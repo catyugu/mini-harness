@@ -2,7 +2,7 @@ import type { Static } from 'typebox';
 import type { SubmissionTarget } from './shared/wire.ts';
 import type { SessionEvent } from './session-events.ts';
 export { sessionEvent } from './session-events.ts';
-export { transcriptMessage, isUserRecord, deliveredMessage } from './transcript.ts';
+export { transcriptMessage, isUserRecord, deliveredMessage, transcriptSelection } from './transcript.ts';
 export { toolExecution, originalToolExecution, deliveredToolResult } from './tool-journal.ts';
 export type { SessionEvent } from './session-events.ts';
 export type {
@@ -56,11 +56,6 @@ export interface BranchSelectionInput {
   expectedLeafId: string | null;
 }
 
-export interface Branches {
-  leafId: string | null;
-  heads: string[];
-}
-
 export interface ConversationPort {
   /** Live Task handle, available after the admitted Run launches. */
   currentRun(id: string): TaskHandle<void> | undefined;
@@ -99,16 +94,10 @@ export interface ConversationPort {
   /** Read the history position immediately before the Assistant message that issued a tool call. */
   toolCallParent(id: string, runId: string, callId: string): string | null;
   history(id: string, leafId?: string | null): RunHistory;
-  search(
-    query: string,
-    signal: AbortSignal,
-  ): Promise<import('@mini-harness/sessions/identity').SessionSearchResult[]>;
   summary(id: string): SessionSummary;
-  summaries(ids?: readonly string[]): SessionSummary[];
   create(
     input: Omit<RunSubmission, 'target'> & Pick<SessionCreation, 'workspaceId' | 'options'>,
   ): Promise<{ session: SessionSummary; messageId: string }>;
-  branches(id: string): Branches;
   snapshot(id: string): SessionSnapshot;
   /** Read one settled run and its answer from the original Assistant message. */
   result(id: string, runId: string): { run: RunInfo; answer?: string } | undefined;

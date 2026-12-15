@@ -1,11 +1,12 @@
 import {
   validateNativeMessage,
+  ResolvedModelOptionsSchema,
+  type ResolvedModelOptions,
   type NativeAssistantMessage,
   type NativeMessage,
   type NativeUserMessage,
   type ToolCallPart,
 } from '@mini-harness/llm';
-import { isThinkingLevel, type ResolvedModelOptions } from '@mini-harness/llm';
 import { MessageOriginSchema, type MessageOrigin, type PreparedMessage } from '@mini-harness/input';
 import { Check } from 'typebox/value';
 import {
@@ -18,6 +19,7 @@ import { sha256Pattern } from '@mini-harness/platform/content-address';
 import type { PluginRecord } from '@mini-harness/sessions';
 import { defineProjection } from '@mini-harness/sessions/projection';
 import { deliveredToolResult } from './tool-journal.ts';
+import { eventDelivery } from './session-events.ts';
 
 export const transcriptNamespace = 'conversation/message';
 
@@ -89,16 +91,7 @@ function validate(data: unknown): asserts data is StoredData<MessageRecord> {
     (messageId !== undefined && (typeof messageId !== 'string' || !messageId))
   )
     throw new Error('Invalid transcript input origin');
-  if (
-    selection !== undefined &&
-    (!object(selection) ||
-      !object(selection.model) ||
-      typeof selection.model.provider !== 'string' ||
-      !selection.model.provider ||
-      typeof selection.model.id !== 'string' ||
-      !selection.model.id ||
-      (selection.thinkingLevel !== undefined && !isThinkingLevel(selection.thinkingLevel)))
-  )
+  if (selection !== undefined && !Check(ResolvedModelOptionsSchema, selection))
     throw new Error('Invalid transcript model selection');
 }
 
@@ -131,6 +124,17 @@ export function messageRecord(input: MessageRecord): PluginRecord<MessageRecord>
     ...(input.presentation ? { attachments: input.presentation.attachments.map(({ id }) => id) } : {}),
   };
 }
+
+/** Last delivered selection on the chosen branch, independent of effective context edits. */
+export const transcriptSelection = defineProjection({
+  source: 'branch',
+  initial: (): { selection?: ResolvedModelOptions } => ({}),
+  apply(state, entry) {
+    const selection = transcriptMessage(entry)?.selection ?? eventDelivery(entry)?.selection;
+    if (selection) state.selection = selection;
+  },
+  view: (state) => state.selection,
+});
 
 const callKey = (runId: string, callId: string) => JSON.stringify([runId, callId]);
 const calls = defineProjection({

@@ -29,6 +29,8 @@ export {
   type ModelBinding,
   type ModelCatalogPort,
   validateNativeMessage,
+  imageInputError,
+  prepareModelMessages,
 } from './shared/protocol.ts';
 
 export {
@@ -51,11 +53,3 @@ export {
   TextPartSchema,
   AssistantContentSchema,
 } from './shared/schema.ts';
-export {
-  type ModelSelectionPolicy,
-  type ModelPreference,
-  thinkingPreference,
-  resolveThinking,
-  imageInputError,
-  prepareModelMessages,
-} from './shared/selection.ts';

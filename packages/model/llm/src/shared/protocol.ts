@@ -115,6 +115,30 @@ export interface NativeToolMessage {
   readonly state: ToolResultState;
 }
 export type NativeMessage = NativeUserMessage | NativeAssistantMessage | NativeToolMessage;
+
+export function imageInputError(
+  capabilities: Pick<ProviderModel, 'input'>,
+  count: number,
+): string | undefined {
+  if (count && !capabilities.input.includes('image'))
+    return 'The selected model does not support image input. Choose an image-capable model and retry.';
+}
+
+export function prepareModelMessages(
+  capabilities: ProviderModel,
+  messages: NativeMessage[],
+): NativeMessage[] {
+  if (capabilities.input.includes('image')) return messages;
+  return messages.map((message) => {
+    if (message.role === 'assistant' || !message.content.some(({ type }) => type === 'image')) return message;
+    return {
+      ...message,
+      content: message.content.map((part) =>
+        part.type === 'image' ? { type: 'text' as const, text: '[Image unavailable to this model]' } : part,
+      ),
+    };
+  });
+}
 export interface LlmRequest {
   model: ModelChoice;
   systemPrompt: string;

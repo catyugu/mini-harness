@@ -1,4 +1,9 @@
-import { deliveredMessage, messageRecord, transcriptMessage } from '../src/transcript.ts';
+import {
+  deliveredMessage,
+  messageRecord,
+  transcriptMessage,
+  transcriptSelection,
+} from '../src/transcript.ts';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { scopeParentOf } from '@mini-harness/scopes';
@@ -35,6 +40,22 @@ test('transcript rejects invalid presentation and shares each immutable committe
           }),
         ),
       /Invalid transcript input presentation/,
+    );
+  }
+  for (const model of [
+    { provider: '', id: 'one' },
+    { provider: 'fixture', id: '' },
+  ]) {
+    assert.throws(
+      () =>
+        messageRecord({
+          runId: 'historical-run',
+          message: user('invalid selection'),
+          presentation: { userText: 'invalid selection', attachments: [] },
+          origin: { source: 'user' },
+          selection: { model },
+        }),
+      /Invalid transcript model selection/,
     );
   }
   assert.deepEqual(log.entries(), []);
@@ -82,10 +103,12 @@ test('compaction and context edits change model context without deleting convers
       origin: { source: 'user' },
     }),
   );
+  const selection = { model: { provider: 'fixture', id: 'recent' }, thinkingLevel: 'off' as const };
   const keep = log.append(
     messageRecord({
       runId: 'historical-run',
       message: user('recent context'),
+      selection,
       presentation: { userText: 'recent context', attachments: [] },
       origin: { source: 'user' },
     }),
@@ -100,13 +123,16 @@ test('compaction and context edits change model context without deleting convers
     },
     log.leafId,
   );
+  assert.deepEqual(transcriptSelection(log), selection);
   assert.deepEqual(deliveredMessage(log, log.entry(keep.id))?.message.content, [
     { type: 'text', text: 'recent context' },
   ]);
+  const nextSelection = { model: { provider: 'fixture', id: 'next' } };
   log.append(
     messageRecord({
       runId: 'historical-run',
       message: user('new question'),
+      selection: nextSelection,
       presentation: { userText: 'new question', attachments: [] },
       origin: { source: 'user' },
     }),
@@ -141,6 +167,8 @@ test('compaction and context edits change model context without deleting convers
     ['old context', 'recent context', 'new branch'].map((text) => [{ type: 'text', text }]),
   );
   assert.deepEqual(modelContext(log, compacted.leafId), compacted);
+  assert.deepEqual(transcriptSelection(log), selection);
+  assert.deepEqual(transcriptSelection(log, compacted.leafId), nextSelection);
 });
 
 test('context replacement resets request validation to the effective messages', async (t) => {

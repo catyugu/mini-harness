@@ -116,13 +116,8 @@ export function createComposerModel(ctx: Context): ComposerModel {
     }
     if (entry() === owner) change();
   }
-  async function submit(
-    input: Omit<RunSubmission, 'target'>,
-    options: ModelOptions,
-    revision?: RevisionTarget,
-  ) {
+  async function submit(input: Omit<RunSubmission, 'target'>, revision?: RevisionTarget) {
     const id = selection.activeConversation;
-    input = { ...input, ...options };
     if (id) return sessions.submit(id, input, revision);
     const workspace = selection.selectedWorkspace;
     if (!workspace) throw inputError('workspaceRequired');
@@ -210,9 +205,9 @@ export function createComposerModel(ctx: Context): ComposerModel {
     const { revision, text } = submitted;
     const attachments = submitted.attachments.map(({ name, mimeType, data }) => ({ name, mimeType, data }));
     if (!text.trim() && !attachments.length) return;
-    const input = { message: text, attachments };
+    const input = { message: text, attachments, ...submitted.options };
     await withSubmission(owner, current, async () => {
-      await submit(input, submitted.options, revision);
+      await submit(input, revision);
       clearAccepted(owner, current, submitted);
     });
   }
@@ -221,10 +216,7 @@ export function createComposerModel(ctx: Context): ComposerModel {
     getSnapshot: () => snapshot,
     subscribe: (listener) => ctx.on('composer/changed', listener),
     setOptions(options) {
-      const current = draft();
-      current.content = { ...current.content, options: Object.freeze(structuredClone(options)) };
-      delete current.submissionError;
-      change();
+      edit(draft(), { options: Object.freeze(structuredClone(options)) });
     },
     setText(text, start = text.length, end = start) {
       const current = draft();

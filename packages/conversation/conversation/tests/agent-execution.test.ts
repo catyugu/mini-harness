@@ -555,7 +555,13 @@ test('steered and queued inputs apply the selected model and thinking level at d
       },
     }),
   );
-  postEvent(log, { namespace: 'fixture', key: 'event', title: 'Event', text: 'Background event' });
+  postEvent(log, {
+    namespace: 'fixture',
+    key: 'event',
+    title: 'Event',
+    text: 'Background event',
+    thinkingLevel: null,
+  });
   await queueInput(sessions, record.id, 'Actual instruction', 'steer');
   await queueInput(sessions, record.id, 'Another instruction', 'steer');
   await queueInput(sessions, record.id, 'Switch to a reasoning model', 'queue', undefined, {
@@ -576,11 +582,18 @@ test('steered and queued inputs apply the selected model and thinking level at d
   await run;
   assert.deepEqual(requests, [
     ['native', 'off'],
-    ['native', 'off'],
+    ['native', undefined],
     ['reasoning-model', 'high'],
     ['new-model', undefined],
   ]);
   assert.deepEqual(projectTimeline(log).selection?.model, { ...model, id: 'new-model' });
+  assert.equal(
+    log
+      .entries()
+      .map(transcriptMessage)
+      .find((entry) => entry?.presentation?.userText === 'Actual instruction')?.selection?.thinkingLevel,
+    'off',
+  );
   assert.equal(
     modelMessages(log)
       .filter((message) => message.role === 'toolResult')
