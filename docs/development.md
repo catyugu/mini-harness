@@ -43,7 +43,7 @@ The [release workflow](../.github/workflows/release.yml) runs only on version ta
 
 The repository owner configures the `npm-release` GitHub environment to allow only `v*` tags and stores an npm granular access token with staging access as its `NPM_STAGE_TOKEN` secret. Use the same credential for the first and later releases, rotating it before expiration. A stage-only token without bypass 2FA is recommended. No trusted publisher or OIDC configuration is required.
 
-After the version change is merged and main CI succeeds, the repository owner creates and pushes the matching tag (for example, `v0.1.0-alpha.1`). Once npm staging succeeds, the workflow creates a GitHub Release draft with GitHub-generated release notes and the same verified tarball as an asset. Alpha, beta and RC versions are marked as prereleases; stable releases use GitHub's default latest-release selection.
+After the version change is merged and main CI succeeds, the repository owner creates and pushes the matching tag (for example, `v0.1.0-alpha.2`). Once npm staging succeeds, the workflow creates a GitHub Release draft with GitHub-generated release notes and the same verified tarball as an asset. Alpha, beta and RC versions are marked as prereleases; stable releases use GitHub's default latest-release selection.
 
 Review and approve the staged version on npmjs.com with 2FA. Edit the GitHub Release draft if needed, then publish it after the npm version is available. The workflow neither publishes the npm package nor publishes the GitHub draft. A token that also permits direct publishing is not itself a stage-only security boundary.
 
