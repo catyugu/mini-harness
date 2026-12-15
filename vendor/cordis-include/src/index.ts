@@ -215,12 +215,15 @@ type LayerView = { before: readonly Layer[]; target: Layer; after: readonly Laye
 
 function parseLayer({ file, text }: ProfileSource): Layer {
   try {
-    return { file, document: entryDocument(text ?? '[]\n') };
+    const document = entryDocument(text ?? '[]\n');
+    if (isSeq(document.contents) && !document.contents.items.length) {
+      document.contents.flow = false;
+    }
+    return { file, document };
   } catch (error) {
     throw new Error('Invalid Profile YAML ' + file + ': ' + String(error), { cause: error });
   }
 }
-
 function parseLayers(sources: ProfileSources): Layers {
   return {
     bundles: sources.bundles.map(parseLayer),
