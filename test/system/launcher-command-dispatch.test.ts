@@ -98,47 +98,53 @@ test('launcher dispatches a command before it consults the instance lock', { tim
   await assert.rejects(run('status'), { code: 1 });
 });
 
-test('custom Profile CLI discovers module options without activation during help', { timeout: 50000 }, async (t) => {
-  const root = mkdtempSync(join(tmpdir(), 'mini-harness-process-'));
-  const home = join(root, 'home');
-  const profile = join(home, 'profiles', 'independent');
-  mkdirSync(home, { mode: 0o700 });
-  mkdirSync(profile, { recursive: true, mode: 0o700 });
-  writeFileSync(join(profile, 'package.json'), JSON.stringify({ miniHarness: { profile: { bundles: [] } } }));
-  writeFileSync(join(profile, 'cordis.patch.yml'), '[]\n');
-  const command = (...args: string[]) =>
-    execute(process.execPath, [resolve('dist/bin/mini-harness.js'), ...args], {
-      env: { ...process.env, MINI_HARNESS_HOME: home },
-      timeout: 35000,
+test(
+  'custom Profile CLI discovers module options without activation during help',
+  { timeout: 50000 },
+  async (t) => {
+    const root = mkdtempSync(join(tmpdir(), 'mini-harness-process-'));
+    const home = join(root, 'home');
+    const profile = join(home, 'profiles', 'independent');
+    mkdirSync(home, { mode: 0o700 });
+    mkdirSync(profile, { recursive: true, mode: 0o700 });
+    writeFileSync(
+      join(profile, 'package.json'),
+      JSON.stringify({ miniHarness: { profile: { bundles: [] } } }),
+    );
+    writeFileSync(join(profile, 'cordis.patch.yml'), '[]\n');
+    const command = (...args: string[]) =>
+      execute(process.execPath, [resolve('dist/bin/mini-harness.js'), ...args], {
+        env: { ...process.env, MINI_HARNESS_HOME: home },
+        timeout: 35000,
+      });
+    t.after(async () => {
+      await command('stop');
+      rmSync(root, { recursive: true, force: true });
     });
-  t.after(async () => {
-    await command('stop');
-    rmSync(root, { recursive: true, force: true });
-  });
-  const running = command('independent', '--cwd', root);
-  const status = await Promise.race([
-    running.then(() => {
-      throw new Error('Empty Profile exited before Stop');
-    }),
-    waitUntil(
-      () =>
-        command('status').then(
-          ({ stdout }) => stdout,
-          () => '',
-        ),
-      (stdout) => stdout.includes('is running (Profile independent, PID '),
-    ),
-  ]);
-  assert.doesNotMatch(status, /https?:/);
-  assert.equal(existsSync(join(home, 'sessions')), false);
-  assert.match((await command('stop')).stdout, /stopped/);
-  await running;
+    const running = command('independent', '--cwd', root);
+    const status = await Promise.race([
+      running.then(() => {
+        throw new Error('Empty Profile exited before Stop');
+      }),
+      waitUntil(
+        () =>
+          command('status').then(
+            ({ stdout }) => stdout,
+            () => '',
+          ),
+        (stdout) => stdout.includes('is running (Profile independent, PID '),
+      ),
+    ]);
+    assert.doesNotMatch(status, /https?:/);
+    assert.equal(existsSync(join(home, 'sessions')), false);
+    assert.match((await command('stop')).stdout, /stopped/);
+    await running;
 
-  const imported = join(root, 'imported');
-  const applied = join(root, 'applied');
-  writeFileSync(
-    join(profile, 'entry.mjs'),
-    `import { appendFileSync } from 'node:fs';
+    const imported = join(root, 'imported');
+    const applied = join(root, 'applied');
+    writeFileSync(
+      join(profile, 'entry.mjs'),
+      `import { appendFileSync } from 'node:fs';
 appendFileSync(${JSON.stringify(imported)}, 'entry');
 export const cli = { options: { message: { type: 'string', short: 'm', description: 'Message' } } };
 export const inject = ['harnessLaunch'];
@@ -154,18 +160,18 @@ export function apply(ctx) {
     ctx.harnessLaunch.shutdown();
   });
 }`,
-  );
-  writeFileSync(
-    join(root, 'quiet.mjs'),
-    "export const cli = { options: { quiet: { type: 'boolean', description: 'Quiet' } } }; export function apply() {}",
-  );
-  writeFileSync(
-    join(profile, 'dynamic.mjs'),
-    "export const cli = { options: { dynamic: { type: 'boolean', description: 'Potentially enabled' } } }; export function apply() { throw Error('Disabled plugin activated'); }",
-  );
-  writeFileSync(join(profile, 'opaque.mjs'), 'export function apply() {}');
-  const file = join(profile, 'cordis.patch.yml');
-  const source = `- insert:
+    );
+    writeFileSync(
+      join(root, 'quiet.mjs'),
+      "export const cli = { options: { quiet: { type: 'boolean', description: 'Quiet' } } }; export function apply() {}",
+    );
+    writeFileSync(
+      join(profile, 'dynamic.mjs'),
+      "export const cli = { options: { dynamic: { type: 'boolean', description: 'Potentially enabled' } } }; export function apply() { throw Error('Disabled plugin activated'); }",
+    );
+    writeFileSync(join(profile, 'opaque.mjs'), 'export function apply() {}');
+    const file = join(profile, 'cordis.patch.yml');
+    const source = `- insert:
     - id: entry
       name: ./entry.mjs
     - id: same-module
@@ -192,53 +198,59 @@ export function apply(ctx) {
       name: ./missing.mjs
       runtime: browser
 `;
-  writeFileSync(file, source);
-  const overlay = join(root, 'cli.yml');
-  writeFileSync(
-    overlay,
-    JSON.stringify([
-      {
-        insert: [
-          { id: 'group', name: 'cordis:group', group: true, config: [{ id: 'quiet', name: './quiet.mjs' }] },
-        ],
-      },
-    ]),
-  );
-  const prefix = ['independent', '--patch', overlay];
-  const help = (await command(...prefix, '--help')).stdout;
-  for (const option of ['--message', '--quiet', '--dynamic']) assert.ok(help.includes(option));
-  assert.equal(help.match(/--message/g)?.length, 1);
-  assert.equal(readFileSync(imported, 'utf8'), 'entry');
-  assert.equal(existsSync(applied), false);
-  assert.equal(readFileSync(file, 'utf8'), source);
-  const appArgs = ['--', '-m', 'status', '--quiet', '--dynamic'];
-  assert.equal(
-    (await command(...prefix, ...appArgs)).stdout,
-    JSON.stringify({ message: 'status', quiet: true, dynamic: true }) + '\n',
-  );
-  assert.equal(readFileSync(applied, 'utf8'), 'entry');
-  for (const [name, short, pattern] of [
-    ['message', 'q', /Conflicting CLI option --message/],
-    ['other', 'm', /Conflicting CLI alias -m/],
-    ['cwd', 'q', /Conflicting CLI option --cwd/],
-  ] as const) {
+    writeFileSync(file, source);
+    const overlay = join(root, 'cli.yml');
+    writeFileSync(
+      overlay,
+      JSON.stringify([
+        {
+          insert: [
+            {
+              id: 'group',
+              name: 'cordis:group',
+              group: true,
+              config: [{ id: 'quiet', name: './quiet.mjs' }],
+            },
+          ],
+        },
+      ]),
+    );
+    const prefix = ['independent', '--patch', overlay];
+    const help = (await command(...prefix, '--help')).stdout;
+    for (const option of ['--message', '--quiet', '--dynamic']) assert.ok(help.includes(option));
+    assert.equal(help.match(/--message/g)?.length, 1);
+    assert.equal(readFileSync(imported, 'utf8'), 'entry');
+    assert.equal(existsSync(applied), false);
+    assert.equal(readFileSync(file, 'utf8'), source);
+    const appArgs = ['--', '-m', 'status', '--quiet', '--dynamic'];
+    assert.equal(
+      (await command(...prefix, ...appArgs)).stdout,
+      JSON.stringify({ message: 'status', quiet: true, dynamic: true }) + '\n',
+    );
+    assert.equal(readFileSync(applied, 'utf8'), 'entry');
+    for (const [name, short, pattern] of [
+      ['message', 'q', /Conflicting CLI option --message/],
+      ['other', 'm', /Conflicting CLI alias -m/],
+      ['cwd', 'q', /Conflicting CLI option --cwd/],
+    ] as const) {
+      writeFileSync(
+        join(profile, 'conflict.mjs'),
+        `export const cli = { options: { "${name}": { type: 'boolean', short: "${short}", description: 'Conflict' } } }; export function apply() {}`,
+      );
+      writeFileSync(file, source + '    - id: conflict\n      name: ./conflict.mjs\n');
+      await assert.rejects(command(...prefix, '--help'), pattern);
+    }
     writeFileSync(
       join(profile, 'conflict.mjs'),
-      `export const cli = { options: { "${name}": { type: 'boolean', short: "${short}", description: 'Conflict' } } }; export function apply() {}`,
+      "export const cli = { options: { option: { type: 'boolean', description: 'Invalid', multiple: true } } }; export function apply() {}",
     );
-    writeFileSync(file, source + '    - id: conflict\n      name: ./conflict.mjs\n');
-    await assert.rejects(command(...prefix, '--help'), pattern);
-  }
-  writeFileSync(
-    join(profile, 'conflict.mjs'),
-    "export const cli = { options: { option: { type: 'boolean', description: 'Invalid', multiple: true } } }; export function apply() {}",
-  );
-  await assert.rejects(command(...prefix, '--help'), /Invalid CLI declaration/);
-  writeFileSync(file, source);
-  await assert.rejects(command('independent', '--detached'), /Unknown option/);
-  assert.equal(existsSync(join(home, 'server.json')), false);
-  assert.equal(existsSync(join(home, 'sessions')), false);
-});
+    await assert.rejects(command(...prefix, '--help'), /Invalid CLI declaration/);
+    writeFileSync(file, source);
+    await assert.rejects(command('independent', '--detached'), /Unknown option/);
+    assert.equal(existsSync(join(home, 'server.json')), false);
+    assert.equal(existsSync(join(home, 'sessions')), false);
+  },
+);
 
 test('port collisions fail promptly and release the instance lock', { timeout: 20000 }, async (t) => {
   const root = mkdtempSync(join(tmpdir(), 'mini-harness-port-test-'));
