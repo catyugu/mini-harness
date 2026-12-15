@@ -13,7 +13,7 @@ import { execFileSync } from 'node:child_process';
 import { parse } from 'yaml';
 import { writeAtomic, writeJson } from '@mini-harness/platform/json';
 import { getPaths, ensurePaths } from '@mini-harness/platform/paths';
-import { initializeProfile, bootProfile } from '@mini-harness/host';
+import { initializeProfile, bootProfile } from '@mini-harness/profile';
 import { createFixturePaths, createMockProvider } from '../support/mock-provider.ts';
 import { waitUntil } from '../support/api-fixture.ts';
 

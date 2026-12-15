@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { getPaths, ensurePaths } from '@mini-harness/platform/paths';
 import { writeAtomic, writeJson } from '@mini-harness/platform/json';
+import { ensureProfile } from '@mini-harness/profile';
 import type { ProviderModelDefinition } from '@mini-harness/provider-pi';
 
 export interface MockProvider {
@@ -258,6 +259,7 @@ export function createFixturePaths(mockUrl: string) {
       },
     });
     writeJson(join(profile, 'cordis.patch.yml'), shared);
+    ensureProfile(name, paths);
   }
   return { root, paths };
 }

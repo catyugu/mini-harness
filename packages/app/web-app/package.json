@@ -10,7 +10,7 @@
     "./web-authentication": "./src/instance-credential.ts"
   },
   "dependencies": {
-    "@mini-harness/host": "workspace:*",
+    "@mini-harness/profile": "workspace:*",
     "@mini-harness/platform": "workspace:*",
     "@mini-harness/transport": "workspace:*",
     "@mini-harness/cordis-include": "workspace:*",
