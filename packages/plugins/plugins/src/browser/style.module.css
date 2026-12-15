@@ -23,7 +23,7 @@
   }
 }
 .catalog-status,
-.catalog-content > section > p {
+.catalog-detail > p {
   margin: 0;
   color: var(--muted);
   font-size: var(--font-meta);
@@ -40,11 +40,10 @@
   outline: 0;
 }
 .catalog-header {
-  display: grid;
-  gap: var(--space-1);
+  margin-bottom: var(--space-8);
 }
-.catalog-intro {
-  margin: 0;
+.catalog-header p {
+  margin: var(--space-1) 0 0;
   font-size: var(--font-ui);
 }
 .catalog-header h1,
@@ -55,9 +54,6 @@
   font-weight: 600;
   letter-spacing: -0.025em;
 }
-.catalog-header:not([hidden]) ~ .catalog-content {
-  margin-top: var(--space-8);
-}
 .catalog-group + .catalog-group {
   margin-top: clamp(var(--space-8), 4vw, 40px);
 }
@@ -65,7 +61,6 @@
   margin: 0 0 14px;
   font-size: var(--font-ui);
   font-weight: 600;
-  color: var(--ink);
 }
 .catalog-empty {
   margin: 12px 0 0;
@@ -80,8 +75,6 @@
   min-width: 0;
   text-align: left;
   color: inherit;
-  font-size: var(--font-ui);
-  line-height: var(--line-ui);
   flex: 1;
   display: flex;
   align-items: center;
@@ -190,7 +183,7 @@
   gap: var(--space);
 }
 .builtin-card {
-  padding: var(--space-3);
+  padding: var(--space) var(--space-3);
   border: 0.5px solid var(--border);
   border-radius: var(--radius);
 }

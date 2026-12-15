@@ -10,9 +10,7 @@ import { createNotifier } from '@mini-harness/ui-runtime';
 import { Button, Icon, Switch } from '@mini-harness/ui-primitives';
 import { en, zh } from './locale.ts';
 
-interface ControlState {
-  pending?: { id: string; enabled: boolean };
-}
+type PendingToggle = { id: string; enabled: boolean };
 type Outcome = { kind: 'savedServer' | 'failedToStart' | 'error'; error: unknown } | null;
 function outcomeText(value: Outcome, t: TranslateNS<'plugins'>, formatError: (error: unknown) => string) {
   if (!value) return '';
@@ -32,7 +30,7 @@ function Toggle({
   plugin: PluginMetadata;
   title: string;
   signal: AbortSignal;
-  pending: ControlState['pending'];
+  pending: PendingToggle | undefined;
   setEnabled(id: string, enabled: boolean, signal: AbortSignal): Promise<Outcome>;
   outcome(message: Outcome): void;
 }) {
@@ -60,18 +58,18 @@ export const setup = async (ctx: Context) => {
   await plugins.refresh();
   ctx.miniProjections.register('plugins', plugins);
   const notifications = createNotifier(ctx.fiber.signal, (error) => ctx.logger.error(error));
-  let state: ControlState = {};
+  let pending: PendingToggle | undefined;
   const controls = {
-    getSnapshot: () => state,
+    getSnapshot: () => pending,
     subscribe: notifications.subscribe,
   };
-  function publish(next: ControlState) {
-    state = next;
+  function publish(next?: PendingToggle) {
+    pending = next;
     notifications.notify();
   }
   async function setEnabled(id: string, enabled: boolean, signal: AbortSignal): Promise<Outcome> {
-    if (state.pending) return null;
-    publish({ ...state, pending: { id, enabled } });
+    if (pending) return null;
+    publish({ id, enabled });
     try {
       // Runtime IDs include group ancestors; Profile patches address globally unique source IDs.
       const sourceId = id.split('/').at(-1)!;
@@ -92,15 +90,12 @@ export const setup = async (ctx: Context) => {
       } catch (error) {
         return { kind: 'savedServer', error };
       }
-      const error =
-        browserProfile.failures.getSnapshot().get(id) ??
-        plugins.getSnapshot().find((plugin) => plugin.id === id)?.error;
+      const error = plugins.getSnapshot().find((plugin) => plugin.id === id)?.error;
       return enabled && error ? { kind: 'failedToStart', error } : null;
     } catch (error) {
       return { kind: 'error', error };
     } finally {
-      const { pending: _, ...next } = state;
-      publish(next);
+      publish();
     }
   }
 
@@ -163,7 +158,7 @@ export const setup = async (ctx: Context) => {
         formatError,
       }) {
         const snapshot = usePlugins((value) => value);
-        const { pending } = useControls((value) => value);
+        const pending = useControls((value) => value);
         const failures = useFailures((value) => value);
         const views = useConfiguration((value) => value);
         const [detail, setDetail] = useState<string>();
@@ -202,85 +197,85 @@ export const setup = async (ctx: Context) => {
             tabIndex={-1}
             aria-label={t('pluginCatalog')}
           >
-            <header className={css['catalog-header']!} hidden={Boolean(entry)}>
-              <h1>{t('plugins')}</h1>
-              <p className={css['catalog-intro']!}>{t('introduction')}</p>
-            </header>
+            {!entry && (
+              <header className={css['catalog-header']!}>
+                <h1>{t('plugins')}</h1>
+                <p>{t('introduction')}</p>
+              </header>
+            )}
             <p data-plugin-status className={css['catalog-status']!} role="status">
               {outcomeText(status, t, formatError)}
             </p>
-            <div className={css['catalog-content']!}>
-              {entry ? (
-                <section>
-                  <Button
-                    ref={back}
-                    variant="ghost"
-                    className={css['catalog-back']!}
-                    onClick={() => setDetail(undefined)}
-                  >
-                    <Icon name="chevron" />
-                    {t('allPlugins')}
-                  </Button>
-                  <header className={css['catalog-detail-header']!}>
-                    <div className={css['plugin-symbol']!}>
-                      <Icon name={entry.icon ?? 'plugin'} />
-                    </div>
-                    <h1>{text(entry.title)}</h1>
-                    <p>{text(entry.description)}</p>
-                  </header>
-                  <p>{t(failures.has(entry.id) ? 'failed' : entry.state)}</p>
-                  <p>{failures.get(entry.id) ?? entry.error}</p>
-                  {views.some(({ key }) => key === entry.id) &&
-                    renderSlot('settings.plugin', {}, { entryKey: entry.id })}
+            {entry ? (
+              <section className={css['catalog-detail']!}>
+                <Button
+                  ref={back}
+                  variant="ghost"
+                  className={css['catalog-back']!}
+                  onClick={() => setDetail(undefined)}
+                >
+                  <Icon name="chevron" />
+                  {t('allPlugins')}
+                </Button>
+                <header className={css['catalog-detail-header']!}>
+                  <div className={css['plugin-symbol']!}>
+                    <Icon name={entry.icon ?? 'plugin'} />
+                  </div>
+                  <h1>{text(entry.title)}</h1>
+                  <p>{text(entry.description)}</p>
+                </header>
+                <p>{t(failures.has(entry.id) ? 'failed' : entry.state)}</p>
+                <p>{failures.get(entry.id) ?? entry.error}</p>
+                {views.some(({ key }) => key === entry.id) &&
+                  renderSlot('settings.plugin', {}, { entryKey: entry.id })}
+              </section>
+            ) : (
+              groups.map((group) => (
+                <section className={css['catalog-group']!} key={group.id}>
+                  <h2>{t(group.id)}</h2>
+                  {!group.items.length && <p className={css['catalog-empty']!}>{t('empty')}</p>}
+                  {group.items.map((plugin) => {
+                    const description = failures.get(plugin.id) ?? plugin.error ?? text(plugin.description);
+                    return (
+                      <article className={css['catalog-row']!} key={plugin.id}>
+                        <button
+                          className={css['catalog-description']!}
+                          type="button"
+                          data-plugin-row={plugin.id}
+                          aria-label={t('pluginSettings', { name: text(plugin.title) })}
+                          disabled={Boolean(pending)}
+                          onClick={() => {
+                            setStatus(null);
+                            setDetail(plugin.id);
+                          }}
+                        >
+                          <span className={css['plugin-symbol']!}>
+                            <Icon name={plugin.icon ?? 'plugin'} />
+                          </span>
+                          <span className={css['plugin-copy']!}>
+                            <strong>{text(plugin.title)}</strong>
+                            <small>
+                              {t(failures.has(plugin.id) ? 'failed' : plugin.state)}
+                              {description ? ' · ' + description : ''}
+                            </small>
+                          </span>
+                        </button>
+                        {plugin.external && plugin.toggle && (
+                          <Toggle
+                            plugin={plugin}
+                            title={text(plugin.title)}
+                            signal={signal}
+                            pending={pending}
+                            setEnabled={setEnabled}
+                            outcome={setStatus}
+                          />
+                        )}
+                      </article>
+                    );
+                  })}
                 </section>
-              ) : (
-                groups.map((group) => (
-                  <section className={css['catalog-group']!} key={group.id}>
-                    <h2>{t(group.id)}</h2>
-                    {!group.items.length && <p className={css['catalog-empty']!}>{t('empty')}</p>}
-                    {group.items.map((plugin) => {
-                      const description = failures.get(plugin.id) ?? plugin.error ?? text(plugin.description);
-                      return (
-                        <article className={css['catalog-row']!} key={plugin.id}>
-                          <button
-                            className={css['catalog-description']!}
-                            type="button"
-                            data-plugin-row={plugin.id}
-                            aria-label={t('pluginSettings', { name: text(plugin.title) })}
-                            disabled={Boolean(pending)}
-                            onClick={() => {
-                              setStatus(null);
-                              setDetail(plugin.id);
-                            }}
-                          >
-                            <span className={css['plugin-symbol']!}>
-                              <Icon name={plugin.icon ?? 'plugin'} />
-                            </span>
-                            <span className={css['plugin-copy']!}>
-                              <strong>{text(plugin.title)}</strong>
-                              <small>
-                                {t(failures.has(plugin.id) ? 'failed' : plugin.state)}
-                                {description ? ' · ' + description : ''}
-                              </small>
-                            </span>
-                          </button>
-                          {plugin.external && plugin.toggle && (
-                            <Toggle
-                              plugin={plugin}
-                              title={text(plugin.title)}
-                              signal={signal}
-                              pending={pending}
-                              setEnabled={setEnabled}
-                              outcome={setStatus}
-                            />
-                          )}
-                        </article>
-                      );
-                    })}
-                  </section>
-                ))
-              )}
-            </div>
+              ))
+            )}
           </section>
         );
       },
@@ -299,13 +294,17 @@ export const setup = async (ctx: Context) => {
       },
       function Builtins({ signal, usePlugins, useControls, useFailures, setEnabled, t, text, formatError }) {
         const builtin = usePlugins((value) => value).filter((plugin) => !plugin.external);
-        const pending = useControls((value) => value.pending);
+        const pending = useControls((value) => value);
         const failures = useFailures((value) => value);
         const [status, setStatus] = useState<Outcome>(null);
         const other = builtin.filter((plugin) => !plugin.toggle);
         const renderPlugin = (plugin: PluginMetadata) => {
           const state = failures.has(plugin.id) ? 'failed' : plugin.state;
           const description = failures.get(plugin.id) ?? plugin.error ?? text(plugin.description);
+          const summary =
+            state === 'ready' || state === 'declared'
+              ? description
+              : [t(state), description].filter(Boolean).join(' · ');
           return (
             <div
               className={css[plugin.toggle ? 'builtin-row' : 'builtin-card']!}
@@ -314,11 +313,7 @@ export const setup = async (ctx: Context) => {
             >
               <div className={css['plugin-copy']!}>
                 <strong>{text(plugin.title)}</strong>
-                <small>
-                  {[state !== 'ready' && state !== 'declared' && t(state), description]
-                    .filter(Boolean)
-                    .join(' · ')}
-                </small>
+                {summary && <small>{summary}</small>}
               </div>
               {plugin.toggle && (
                 <Toggle

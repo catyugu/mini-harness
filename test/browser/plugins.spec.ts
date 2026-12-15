@@ -95,6 +95,8 @@ export function apply(ctx) {
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await expect(dialog.getByRole('group', { name: 'Theme', exact: true })).toBeVisible();
   await expect.poll(occurrences).toEqual({ acquired: 0, released: 0, subscribed: 0 });
+  await settingsSection(page, 'Built-in plugins').click();
+  await expect(dialog.locator('[data-plugin-inventory="ui-example-group/ui-example"]')).toHaveCount(0);
   await settingsSection(page, 'Example settings').click();
   const input = dialog.getByRole('textbox', { name: 'Display name' });
   await expect(input).toHaveValue('Accepted name');
@@ -124,10 +126,6 @@ export function apply(ctx) {
   await expect(dialog).toHaveCount(0);
   await expect.poll(occurrences).toEqual({ acquired: 3, released: 3, subscribed: 0 });
 
-  await page.getByRole('button', { name: '设置', exact: true }).click();
-  await settingsSection(page, '内置插件', '设置分类').click();
-  await expect(dialog.locator('[data-plugin-inventory="ui-example-group/ui-example"]')).toHaveCount(0);
-  await dialog.getByRole('button', { name: '关闭设置' }).click();
   await page.getByRole('button', { name: '浏览插件' }).click();
   await page.locator('button[data-plugin-row="ui-example-group/ui-example"]').click();
   await expect(page.getByRole('textbox', { name: '显示名称' })).toHaveCount(0);
@@ -247,6 +245,7 @@ export function apply(ctx) {
   await expect(required).toBeChecked();
   await dialog.getByRole('button', { name: 'Close settings' }).click();
   await page.getByRole('button', { name: 'Browse plugins' }).click();
+  await expect(page.locator('button[data-plugin-row="agent"]')).toBeAttached();
   await expect(page.locator('[data-plugin-toggle="agent"]')).toHaveCount(0);
   const control = page.getByRole('switch', { name: 'Retry Ui' });
   await expect(page.locator('button[data-plugin-row="retry-dependent"]')).toBeAttached();

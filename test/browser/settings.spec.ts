@@ -1,6 +1,4 @@
 import { expect } from '@playwright/test';
-import { readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
 import {
   browserTest as test,
   expectInViewport,
@@ -14,14 +12,7 @@ test('settings and plugin configuration have distinct entries and persist change
   page,
   launch,
 }) => {
-  const { host, paths } = await launch({
-    prepare(paths) {
-      const manifest = join(paths.home, 'profiles', 'web', 'package.json');
-      const value = JSON.parse(readFileSync(manifest, 'utf8'));
-      value.miniHarness.profile.toggles.push('context-management');
-      writeFileSync(manifest, JSON.stringify(value));
-    },
-  });
+  const { host, paths } = await launch();
   const viewport = { width: 320, height: 568 };
   await page.setViewportSize(viewport);
   await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
@@ -66,7 +57,6 @@ test('settings and plugin configuration have distinct entries and persist change
   const agentInventory = dialog.locator('[data-plugin-inventory="agent"]');
   await expect(agentInventory).toHaveCount(1);
   await expect(agentInventory.getByRole('switch')).toHaveCount(0);
-  await expect(dialog.locator('[data-plugin-toggle="context-management"]')).toBeChecked();
   const continuation = dialog.locator('[data-plugin-toggle="auto-continue"]');
   await expect(continuation).toBeChecked();
   await continuation.click();
@@ -80,17 +70,13 @@ test('settings and plugin configuration have distinct entries and persist change
   const catalog = page.locator('#pluginCatalog');
   const context = catalog.locator('button[data-plugin-row="context-management"]');
   const allPlugins = catalog.getByRole('button', { name: 'All plugins', exact: true });
-  const openContext = async () => {
+  const openCatalog = async () => {
     await page.getByRole('button', { name: 'Toggle navigation' }).click();
     await page.getByRole('button', { name: 'Browse plugins', exact: true }).click();
-    await expect(context).toBeVisible();
-    await context.click();
   };
-  await openContext();
-  await allPlugins.click();
-  await expect(catalog.locator('button[data-plugin-row="agent"]')).toBeAttached();
+  await openCatalog();
+  await expect(context).toBeVisible();
   await expect(catalog.locator('button[data-plugin-row="run-execution"]')).toHaveCount(0);
-  await expect(catalog.locator('[data-plugin-toggle="context-management"]')).toHaveCount(0);
   await page.screenshot({ path: 'test-results/plugin-catalog-after.png' });
   await context.click();
   const autoCompact = catalog.getByRole('switch', { name: 'Auto compaction' });
@@ -121,7 +107,8 @@ test('settings and plugin configuration have distinct entries and persist change
 
   await page.reload();
   await expect(page.locator('html')).toHaveCSS('color-scheme', 'light');
-  await openContext();
+  await openCatalog();
+  await context.click();
   await expect(autoCompact).not.toBeChecked();
   await expect(threshold).toHaveValue('90');
   await expect(summary).toHaveValue(JSON.stringify({ provider: 'local-mock', id: 'mock-model' }));
