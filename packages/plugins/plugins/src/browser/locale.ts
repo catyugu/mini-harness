@@ -2,12 +2,10 @@ export const en = {
   plugins: 'Plugins',
   browsePlugins: 'Browse plugins',
   pluginCatalog: 'Plugin catalog',
-  introduction:
-    'Configure built-in plugins and manage local plugins. Find the full built-in inventory in Settings.',
+  introduction: 'Configure plugins and manage local plugins. See the built-in inventory in Settings.',
   builtinPlugins: 'Built-in plugins',
   otherBuiltins: 'Other built-in plugins',
-  builtinGuidance:
-    'Manage enablement in Profile configuration. Plugin-specific settings are available in the Plugins page.',
+  builtinGuidance: 'Manage enablement in Profile YAML and plugin-specific settings in Plugins.',
   ready: 'Active',
   inactive: 'Inactive',
   disabled: 'Disabled',

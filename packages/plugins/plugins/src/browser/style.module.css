@@ -28,6 +28,7 @@
   color: var(--muted);
   font-size: var(--font-meta);
   line-height: var(--line-ui);
+  overflow-wrap: anywhere;
 }
 .catalog-page {
   --content-gutter: clamp(var(--space-4), 2vw, var(--space-6));
@@ -60,7 +61,8 @@
 .catalog-group + .catalog-group {
   margin-top: clamp(var(--space-8), 4vw, 40px);
 }
-.catalog-group h2 {
+.catalog-group h2,
+.builtin-group h4 {
   margin: 0 0 14px;
   font-size: var(--font-ui);
   font-weight: 600;
@@ -103,11 +105,14 @@
   min-width: 0;
 }
 .catalog-description strong,
-.catalog-description small {
+.catalog-description small,
+.builtin-row strong,
+.builtin-row small {
   display: block;
   overflow-wrap: anywhere;
 }
-.catalog-description small {
+.catalog-description small,
+.builtin-row small {
   margin-top: 3px;
   color: var(--muted);
   font-size: var(--font-meta);
@@ -152,9 +157,6 @@
 .catalog-back svg {
   transform: rotate(180deg);
 }
-.catalog-status {
-  overflow-wrap: anywhere;
-}
 .catalog-status:empty {
   display: none;
 }
@@ -169,20 +171,9 @@
 .builtin-row > div {
   min-width: 0;
 }
-.builtin-row strong,
-.builtin-row small {
-  display: block;
-  overflow-wrap: anywhere;
-}
 .builtin-row strong {
   font-size: var(--font-ui);
   font-weight: 550;
-}
-.builtin-row small {
-  color: var(--muted);
-  font-size: var(--font-meta);
-  line-height: 1.4;
-  margin-top: 3px;
 }
 .builtin-group + .builtin-group {
   margin-top: var(--space-4);
@@ -190,9 +181,7 @@
   border-top: 0.5px solid var(--border);
 }
 .builtin-group h4 {
-  margin: 0;
-  font-size: var(--font-ui);
-  font-weight: 600;
+  margin-bottom: 0;
 }
 .builtin-guidance {
   margin: var(--space-1) 0 var(--space-3);

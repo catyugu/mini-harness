@@ -1,6 +1,6 @@
 import css from './style.module.css';
 import type { TranslateNS } from '@mini-harness/ui-slots';
-import { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { remoteCall } from '@mini-harness/transport/client';
 import type { Context } from '@mini-harness/cordis';
 import type { PluginMetadata } from '../index.ts';
@@ -168,7 +168,6 @@ export const setup = async (ctx: Context) => {
         const views = useConfiguration((value) => value);
         const [detail, setDetail] = useState<string>();
         const [status, setStatus] = useState<Outcome>(null);
-        const close = useCallback(() => setDetail(undefined), []);
         const groups = [
           {
             id: 'builtinPlugins' as const,
@@ -183,21 +182,17 @@ export const setup = async (ctx: Context) => {
         const root = useRef<HTMLElement>(null);
         const back = useRef<HTMLButtonElement>(null);
         const previous = useRef<string>(undefined);
-        const content = useRef<HTMLDivElement>(null);
         useLayoutEffect(() => {
-          root.current?.focus();
-        }, []);
-        useLayoutEffect(() => {
-          if (entry) {
-            previous.current = entry.id;
-            back.current?.focus();
-          } else if (previous.current) {
-            const row = content.current?.querySelector<HTMLButtonElement>(
-              '[data-plugin-row="' + CSS.escape(previous.current) + '"]',
-            );
+          if (entry) back.current?.focus();
+          else {
+            const row = previous.current
+              ? root.current?.querySelector<HTMLButtonElement>(
+                  '[data-plugin-row="' + CSS.escape(previous.current) + '"]',
+                )
+              : undefined;
             (row && !row.disabled ? row : root.current)?.focus();
-            previous.current = undefined;
           }
+          previous.current = entry?.id;
         }, [entry?.id]);
         return (
           <section
@@ -214,10 +209,15 @@ export const setup = async (ctx: Context) => {
             <p data-plugin-status className={css['catalog-status']!} role="status">
               {outcomeText(status, t, formatError)}
             </p>
-            <div className={css['catalog-content']!} ref={content}>
+            <div className={css['catalog-content']!}>
               {entry ? (
                 <section>
-                  <Button ref={back} variant="ghost" className={css['catalog-back']!} onClick={close}>
+                  <Button
+                    ref={back}
+                    variant="ghost"
+                    className={css['catalog-back']!}
+                    onClick={() => setDetail(undefined)}
+                  >
                     <Icon name="chevron" />
                     {t('allPlugins')}
                   </Button>
@@ -322,7 +322,10 @@ export const setup = async (ctx: Context) => {
                   <div className={toggle ? undefined : css['builtin-grid']}>
                     {items.map((plugin) => {
                       const state = failures.has(plugin.id) ? 'failed' : plugin.state;
-                      const error = failures.get(plugin.id) ?? plugin.error;
+                      const description = text(plugin.description);
+                      const diagnostic = [state !== 'ready' && t(state), failures.get(plugin.id) ?? plugin.error]
+                        .filter(Boolean)
+                        .join(' · ');
                       return (
                         <div
                           className={css['builtin-row']!}
@@ -331,14 +334,8 @@ export const setup = async (ctx: Context) => {
                         >
                           <div>
                             <strong>{text(plugin.title)}</strong>
-                            {plugin.description && <small>{text(plugin.description)}</small>}
-                            {(state !== 'ready' || error) && (
-                              <small>
-                                {state !== 'ready' && t(state)}
-                                {state !== 'ready' && error && ' · '}
-                                {error}
-                              </small>
-                            )}
+                            {description && <small>{description}</small>}
+                            {diagnostic && <small>{diagnostic}</small>}
                           </div>
                           {toggle && (
                             <Toggle
