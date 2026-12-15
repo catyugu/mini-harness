@@ -18,11 +18,11 @@ function setupRoutes(ctx: Context) {
   ctx.on('conversation/waiting-for-user-changed', (id) => changes.invalidate('sessions', id));
   ctx.on('session/changed', ({ id }) => changes.invalidate('sessions', id));
   ctx.on('conversation/execution-changed', (id) => changes.invalidate('sessions', id));
-  routes.register(conversationEndpoints.search, ({ q }, { signal }) => searchSessions(sessions, q.trim(), signal));
+  routes.register(conversationEndpoints.search, ({ q }, { signal }) =>
+    searchSessions(sessions, q.trim(), signal),
+  );
   routes.register(conversationEndpoints.summaries, ({ id }) => {
-    const records = id?.length
-      ? [...new Set(id)].flatMap((key) => sessions.get(key) ?? [])
-      : sessions.list();
+    const records = id?.length ? [...new Set(id)].flatMap((key) => sessions.get(key) ?? []) : sessions.list();
     return records.map(({ id }) => execution.summary(id));
   });
   routes.register(conversationEndpoints.create, (input) => execution.create(input));
