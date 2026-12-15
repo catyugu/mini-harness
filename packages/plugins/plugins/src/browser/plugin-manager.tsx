@@ -169,7 +169,15 @@ export const setup = async (ctx: Context) => {
         const [detail, setDetail] = useState<string>();
         const [status, setStatus] = useState<Outcome>(null);
         const close = useCallback(() => setDetail(undefined), []);
-        const entry = snapshot.find(({ id }) => id === detail);
+        const groups = [
+          {
+            id: 'builtinPlugins' as const,
+            items: snapshot.filter((plugin) => !plugin.external && views.some(({ key }) => key === plugin.id)),
+          },
+          { id: 'localPlugins' as const, items: snapshot.filter((plugin) => plugin.external) },
+        ];
+        const entry = groups.flatMap(({ items }) => items).find(({ id }) => id === detail);
+        if (detail !== undefined && !entry) setDetail(undefined);
         const root = useRef<HTMLElement>(null);
         const back = useRef<HTMLButtonElement>(null);
         const previous = useRef<string>(undefined);
@@ -181,18 +189,14 @@ export const setup = async (ctx: Context) => {
           if (entry) {
             previous.current = entry.id;
             back.current?.focus();
-          } else if (previous.current)
-            content.current
-              ?.querySelector<HTMLButtonElement>('[data-plugin-row="' + CSS.escape(previous.current) + '"]')
-              ?.focus();
+          } else if (previous.current) {
+            const row = content.current?.querySelector<HTMLButtonElement>(
+              '[data-plugin-row="' + CSS.escape(previous.current) + '"]',
+            );
+            (row && !row.disabled ? row : root.current)?.focus();
+            previous.current = undefined;
+          }
         }, [entry?.id]);
-        const groups = [
-          {
-            id: 'builtinPlugins' as const,
-            items: snapshot.filter((plugin) => !plugin.external),
-          },
-          { id: 'localPlugins' as const, items: snapshot.filter((plugin) => plugin.external) },
-        ];
         return (
           <section
             id="pluginCatalog"
@@ -258,7 +262,7 @@ export const setup = async (ctx: Context) => {
                               </small>
                             </span>
                           </button>
-                          {plugin.toggle && (
+                          {plugin.external && plugin.toggle && (
                             <Toggle
                               plugin={plugin}
                               title={text(plugin.title)}
@@ -288,37 +292,65 @@ export const setup = async (ctx: Context) => {
         label: { en: 'Built-in plugins', zh: '内置插件' },
         metadata: { icon: 'plugin' },
         order: 30,
-        inject: () => ({ hooks: { plugins, controls }, setEnabled }),
+        inject: () => ({ hooks: { plugins, controls, failures: browserProfile.failures }, setEnabled }),
         locale: 'plugins',
       },
-      function Builtins({ signal, usePlugins, useControls, setEnabled, t, text, formatError }) {
-        const snapshot = usePlugins((value) => value);
+      function Builtins({ signal, usePlugins, useControls, useFailures, setEnabled, t, text, formatError }) {
+        const builtin = usePlugins((value) => value).filter((plugin) => !plugin.external);
         const pending = useControls((value) => value.pending);
+        const failures = useFailures((value) => value);
         const [status, setStatus] = useState<Outcome>(null);
-        const builtin = snapshot.filter((plugin) => !plugin.external && plugin.toggle);
         return (
           <div>
             <p data-plugin-status className={css['catalog-status']!} role="status">
               {outcomeText(status, t, formatError)}
             </p>
-            <div>
-              {builtin.map((plugin) => (
-                <div className={css['builtin-row']!} key={plugin.id}>
-                  <div>
-                    <strong>{text(plugin.title)}</strong>
-                    <small>{text(plugin.description)}</small>
+            {!builtin.length && <p className={css['catalog-empty']!}>{t('empty')}</p>}
+            {[true, false].map((toggle) => {
+              const items = builtin.filter((plugin) => plugin.toggle === toggle);
+              if (!items.length) return null;
+              return (
+                <section className={css['builtin-group']!} key={String(toggle)}>
+                  {!toggle && (
+                    <>
+                      <h4>{t('otherBuiltins')}</h4>
+                      <p className={css['builtin-guidance']!}>{t('builtinGuidance')}</p>
+                    </>
+                  )}
+                  <div className={toggle ? undefined : css['builtin-grid']}>
+                    {items.map((plugin) => {
+                      const state = failures.has(plugin.id) ? 'failed' : plugin.state;
+                      const error = failures.get(plugin.id) ?? plugin.error;
+                      return (
+                        <div className={css['builtin-row']!} data-plugin-inventory={plugin.id} key={plugin.id}>
+                          <div>
+                            <strong>{text(plugin.title)}</strong>
+                            {plugin.description && <small>{text(plugin.description)}</small>}
+                            {(state !== 'ready' || error) && (
+                              <small>
+                                {state !== 'ready' && t(state)}
+                                {state !== 'ready' && error && ' · '}
+                                {error}
+                              </small>
+                            )}
+                          </div>
+                          {toggle && (
+                            <Toggle
+                              plugin={plugin}
+                              title={text(plugin.title)}
+                              signal={signal}
+                              pending={pending}
+                              setEnabled={setEnabled}
+                              outcome={setStatus}
+                            />
+                          )}
+                        </div>
+                      );
+                    })}
                   </div>
-                  <Toggle
-                    plugin={plugin}
-                    title={text(plugin.title)}
-                    signal={signal}
-                    pending={pending}
-                    setEnabled={setEnabled}
-                    outcome={setStatus}
-                  />
-                </div>
-              ))}
-            </div>
+                </section>
+              );
+            })}
           </div>
         );
       },
