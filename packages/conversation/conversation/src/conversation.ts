@@ -18,13 +18,7 @@ import {
 } from '@mini-harness/tasks';
 import type { RecordPublisher } from '@mini-harness/sessions/display-record';
 import type { SessionLogReader, SessionLogPort } from '@mini-harness/sessions/log-api';
-import {
-  isUserRecord,
-  toolCall,
-  transcriptMessage,
-  transcriptNamespace,
-  transcriptSelection,
-} from './transcript.ts';
+import { toolCall, transcriptMessage, transcriptNamespace, transcriptSelection } from './transcript.ts';
 import {
   submissionIdentity,
   prepareInboxSubmission,
@@ -279,9 +273,8 @@ class Conversation implements ConversationPort {
     if (entry.id === leafId) {
       if (entry.parentId !== previousLeafId) return this.publishSnapshot(id);
       try {
-        const message = transcriptMessage(entry);
         const commit = this.timeline.entry(this.registry.log(id), entry);
-        const inputs = isUserRecord(message) && message.messageId ? { inputs: this.inputs(id) } : {};
+        const inputs = transcriptMessage(entry)?.messageId ? { inputs: this.inputs(id) } : {};
         this.replay(id).publish({ type: 'branch', leafId, ...commit, ...inputs, ...this.status(id) });
       } catch (error) {
         this.ctx.logger.error('Could not process conversation commit ' + entry.id, error);
