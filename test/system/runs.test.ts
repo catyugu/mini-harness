@@ -1416,7 +1416,7 @@ test('revision cannot take pending input onto a different branch', async (t) => 
   assert.ok(log.branch().some(({ id }) => id === originalLeaf));
 });
 
-test('a run without delivered input belongs to its settlement point and summaries do not read stored history', async (t) => {
+test('a run without delivered input belongs to its settlement point and run lookup does not read stored history', async (t) => {
   const { app } = await fixture(t);
   const ctx = app.runtime.ctx;
   const { harnessSessions: sessions, harnessConversation: execution } = ctx;
@@ -1469,11 +1469,13 @@ test('a run without delivered input belongs to its settlement point and summarie
   const restored = app.runtime.ctx;
   const readHistory = t.mock.method(restored.harnessSessionPersistence, 'readHistory');
   const readEntry = t.mock.method(restored.harnessSessionPersistence, 'readEntry');
-  const summary = () => restored.harnessConversation.summary(id);
-  assert.equal(summary().run?.id, second.id);
-  assert.equal(summary().run?.id, second.id);
+  const run = () => restored.harnessConversation.info(id);
+  assert.equal(run()?.id, second.id);
+  assert.equal(run()?.id, second.id);
   assert.equal(readHistory.mock.callCount(), 0);
   assert.equal(readEntry.mock.callCount(), 0);
+  // Summary also invokes plugin-owned waiting-for-user projections.
+  assert.equal(restored.harnessConversation.summary(id).run?.id, second.id);
 });
 
 test('plugin events are visible before delivery and continue the same Run at a turn boundary', async (t) => {
