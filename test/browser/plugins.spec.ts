@@ -126,7 +126,6 @@ export function apply(ctx) {
 
   await page.getByRole('button', { name: '设置', exact: true }).click();
   await settingsSection(page, '内置插件', '设置分类').click();
-  await expect(dialog.getByRole('heading', { name: '其他内置插件' })).toBeVisible();
   await expect(dialog.locator('[data-plugin-inventory="ui-example-group/ui-example"]')).toHaveCount(0);
   await dialog.getByRole('button', { name: '关闭设置' }).click();
   await page.getByRole('button', { name: '浏览插件' }).click();

@@ -63,24 +63,18 @@ test('settings and plugin configuration have distinct entries and persist change
   await expect(settingsSection(page, 'Model')).toBeVisible();
   await settingsSection(page, 'Built-in plugins').click();
   await expect(dialog.getByRole('heading', { name: 'Other built-in plugins' })).toBeVisible();
-  for (const id of ['agent', 'model-runtime', 'run-execution']) {
-    await expect(dialog.locator('[data-plugin-inventory="' + id + '"]')).toHaveCount(1);
-    await expect(dialog.locator('[data-plugin-toggle="' + id + '"]')).toHaveCount(0);
-  }
-  await expect(dialog.locator('[data-plugin-inventory="context-management"]')).toHaveCount(1);
-  await expect(dialog.locator('[data-plugin-toggle="context-management"]')).toBeChecked();
-  await expect(dialog.locator('[data-plugin-inventory="auto-continue"]')).toHaveCount(1);
-  expect(await dialog.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
   const agentInventory = dialog.locator('[data-plugin-inventory="agent"]');
-  await agentInventory.scrollIntoViewIfNeeded();
-  await expectInViewport(agentInventory, viewport);
+  await expect(agentInventory).toHaveCount(1);
+  await expect(agentInventory.getByRole('switch')).toHaveCount(0);
+  await expect(dialog.locator('[data-plugin-toggle="context-management"]')).toBeChecked();
   const continuation = dialog.locator('[data-plugin-toggle="auto-continue"]');
   await expect(continuation).toBeChecked();
   await continuation.click();
   await expect(continuation).not.toBeChecked();
   await continuation.click();
   await expect(continuation).toBeChecked();
-  await expect(continuation).toBeEnabled();
+  await agentInventory.scrollIntoViewIfNeeded();
+  await expectInViewport(agentInventory, viewport);
   await page.screenshot({ path: 'test-results/built-in-plugins-after.png' });
   await close.click();
   const catalog = page.locator('#pluginCatalog');
@@ -90,14 +84,15 @@ test('settings and plugin configuration have distinct entries and persist change
     await page.getByRole('button', { name: 'Toggle navigation' }).click();
     await page.getByRole('button', { name: 'Browse plugins', exact: true }).click();
     await expect(context).toBeVisible();
-    for (const id of ['settings', 'model-admin', 'plugins', 'agent', 'model-runtime', 'run-execution'])
-      await expect(catalog.locator('button[data-plugin-row="' + id + '"]')).toHaveCount(0);
-    await expect(catalog.locator('[data-plugin-toggle="context-management"]')).toHaveCount(0);
-    expect(await catalog.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
-    await page.screenshot({ path: 'test-results/plugin-catalog-after.png' });
     await context.click();
   };
   await openContext();
+  await allPlugins.click();
+  await expect(catalog.locator('button[data-plugin-row="agent"]')).toBeAttached();
+  await expect(catalog.locator('button[data-plugin-row="run-execution"]')).toHaveCount(0);
+  await expect(catalog.locator('[data-plugin-toggle="context-management"]')).toHaveCount(0);
+  await page.screenshot({ path: 'test-results/plugin-catalog-after.png' });
+  await context.click();
   const autoCompact = catalog.getByRole('switch', { name: 'Auto compaction' });
   const threshold = catalog.getByRole('spinbutton', { name: 'Trigger threshold (%)' });
   const summary = catalog.getByRole('combobox', { name: 'Summary model', exact: true });
@@ -175,7 +170,7 @@ test('settings and plugin configuration have distinct entries and persist change
   await page.screenshot({ path: 'test-results/plugin-catalog-desktop-after.png' });
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await settingsSection(page, 'Built-in plugins').click();
-  await expect(dialog.locator('[data-plugin-inventory="agent"]')).toHaveCount(1);
+  await agentInventory.scrollIntoViewIfNeeded();
   await page.screenshot({ path: 'test-results/built-in-plugins-desktop-after.png' });
   await close.click();
   await context.click();

@@ -61,8 +61,7 @@
 .catalog-group + .catalog-group {
   margin-top: clamp(var(--space-8), 4vw, 40px);
 }
-.catalog-group h2,
-.builtin-group h4 {
+.catalog-group h2 {
   margin: 0 0 14px;
   font-size: var(--font-ui);
   font-weight: 600;
@@ -101,22 +100,23 @@
 .catalog-description:not(:disabled):is(:active, :focus-visible) {
   background: var(--hover);
 }
-.catalog-description > span:last-child {
+.plugin-copy {
   min-width: 0;
-}
-.catalog-description strong,
-.catalog-description small,
-.builtin-row strong,
-.builtin-row small {
-  display: block;
+  font-size: var(--font-ui);
+  line-height: var(--line-ui);
   overflow-wrap: anywhere;
 }
-.catalog-description small,
-.builtin-row small {
-  margin-top: 3px;
+.plugin-copy strong,
+.plugin-copy small {
+  display: block;
+}
+.plugin-copy strong {
+  font-weight: 550;
+}
+.plugin-copy small {
+  margin-top: var(--space-1);
   color: var(--muted);
   font-size: var(--font-meta);
-  line-height: 1.5;
 }
 .plugin-symbol {
   flex-shrink: 0;
@@ -164,26 +164,21 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--space-3);
   min-height: 48px;
   padding: var(--space) var(--space-3);
 }
-.builtin-row > div {
-  min-width: 0;
-}
-.builtin-row strong {
-  font-size: var(--font-ui);
-  font-weight: 550;
-}
-.builtin-group + .builtin-group {
+.builtin-row + .builtin-inventory {
   margin-top: var(--space-4);
   padding-top: var(--space-4);
   border-top: 0.5px solid var(--border);
 }
-.builtin-group h4 {
-  margin-bottom: 0;
+.builtin-inventory h4 {
+  margin: 0;
+  font-size: var(--font-ui);
+  font-weight: 600;
 }
-.builtin-guidance {
+.builtin-inventory p {
   margin: var(--space-1) 0 var(--space-3);
   color: var(--muted);
   font-size: var(--font-meta);
@@ -191,15 +186,11 @@
 }
 .builtin-grid {
   display: grid;
-  gap: var(--space-2);
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: var(--space);
 }
-@container (inline-size >= 420px) {
-  .builtin-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-.builtin-grid > .builtin-row {
-  align-items: start;
+.builtin-card {
+  padding: var(--space-3);
   border: 0.5px solid var(--border);
+  border-radius: var(--radius);
 }
