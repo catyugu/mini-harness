@@ -235,6 +235,8 @@ export function apply(ctx) {
   await openApp(page, host);
   await page.getByRole('button', { name: 'Browse plugins' }).click();
   const control = page.getByRole('switch', { name: 'Retry Ui' });
+  await expect(page.locator('button[data-plugin-row="retry-dependent"]')).toBeAttached();
+  await expect(page.locator('[data-plugin-toggle="retry-dependent"]')).toHaveCount(0);
   await expect(control).not.toBeChecked();
   await control.click();
   await expect(page.getByText('Saved on the server. Browser plugins failed: retry-ui')).toBeVisible();

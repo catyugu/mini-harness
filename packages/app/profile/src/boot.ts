@@ -29,8 +29,11 @@ export async function bootProfile(name: string, paths: Paths, launch: LaunchOpti
           await ctx.parallel('harness/drain');
         }
       } finally {
-        await loader.close();
-        await ctx.fiber.dispose();
+        try {
+          await loader.close();
+        } finally {
+          await ctx.fiber.dispose();
+        }
       }
     })());
   try {

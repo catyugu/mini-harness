@@ -25,11 +25,16 @@ test('--detached starts an independent, accessible server', { timeout: 50000 }, 
   });
   mkdirSync(home, { mode: 0o700 });
   await assert.rejects(command('status'), { code: 1, stdout: 'mini-harness is not running\n' });
-  const args = ['--cwd', cwd, '--detached', '--port', '0'];
-  const start = () => withStartupDiagnostics(home, () => command(...args));
-  const { stdout } = await start();
+  const marker = join(root, 'activation.log');
+  const overlay = join(root, 'extra.yml');
+  writeFileSync(join(root, 'observe.mjs'), `import { appendFileSync } from 'node:fs';
+    export function apply() { appendFileSync(${JSON.stringify(marker)}, process.pid + '\\n'); }`);
+  writeFileSync(overlay, JSON.stringify([{ insert: [{ id: 'observe', name: './observe.mjs' }] }]));
+  const args = ['--cwd', cwd, '--patch', overlay, '--detached', '--port', '0'];
+  const { stdout } = await withStartupDiagnostics(home, () => command('web', ...args));
   const pid = /started independently \(PID (\d+)\)/.exec(stdout)?.[1];
   assert.ok(pid);
+  assert.equal(readFileSync(marker, 'utf8').trim(), pid);
   const token = /#token=([a-f0-9]{64})/.exec(stdout)?.[1];
   assert.ok(token);
   assert.equal(existsSync(join(home, 'server.json')), false);
@@ -58,7 +63,7 @@ test('--detached starts an independent, accessible server', { timeout: 50000 }, 
   await fetch(base + '/api/settings', {
     method: 'PATCH',
     headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ patches: { plugins: [{ id: 'core:transport', disabled: true }] } }),
+    body: JSON.stringify({ patches: [{ id: 'core:transport', disabled: true }] }),
   }).catch(() => {});
   await waitUntil(bootstrap, (response) => response?.ok === true);
   assert.doesNotMatch(
@@ -66,12 +71,23 @@ test('--detached starts an independent, accessible server', { timeout: 50000 }, 
     /core:transport/,
   );
   assert.match((await command('status')).stdout, new RegExp(String(pid)));
-  await assert.rejects(command('--cwd', cwd, '--port', '0'), /already running/);
+  await assert.rejects(command('web', '--cwd', cwd, '--port', '0'), /already running/);
   assert.equal((await fetch(base + '/api/shutdown', { method: 'POST' })).status, 401);
   assert.match((await command('stop')).stdout, /stopped/);
   assert.equal(existsSync(join(home, 'server.json')), false);
   await assert.rejects(command('status'), /Command failed/);
-  const restarted = await start();
+  const rescue = join(home, 'profiles', 'rescue');
+  mkdirSync(rescue, { recursive: true });
+  writeFileSync(join(rescue, 'package.json'), '{"old":true}');
+  writeFileSync(join(rescue, 'cordis.patch.yml'), 'old invalid patch');
+  const restarted = await withStartupDiagnostics(home, () =>
+    command('rescue', '--from-default-profile', 'web', ...args),
+  );
+  const newPid = /started independently \(PID (\d+)\)/.exec(restarted.stdout)?.[1];
+  assert.ok(newPid);
+  assert.match((await command('status')).stdout, /Profile rescue/);
+  assert.deepEqual(readFileSync(marker, 'utf8').trim().split('\n'), [pid, newPid]);
+  assert.equal(readFileSync(join(rescue, 'cordis.patch.yml'), 'utf8'), '[]\n');
   const replacement = /#token=([a-f0-9]{64})/.exec(restarted.stdout)?.[1];
   assert.ok(replacement);
   assert.notEqual(replacement, token);
@@ -131,15 +147,16 @@ test('an empty Profile and an unrelated plugin require no Web runtime', { timeou
 
   writeFileSync(
     join(profile, 'entry.mjs'),
-    `export const inject = ['harnessLaunch'];
+    `export const cli = { options: { message: { type: 'string', description: 'Message' }, quiet: { type: 'boolean', description: 'Quiet' } } };
+export const inject = ['harnessLaunch'];
 export function apply(ctx) {
   for (const name of ['harnessAgent', 'harnessSessions', 'harnessWeb']) {
     if (ctx.get(name) !== undefined) throw new Error('Unexpected service: ' + name);
   }
-  const args = ctx.harnessLaunch.args;
-  if (!Object.isFrozen(args)) throw new Error('Invocation arguments must be immutable');
+  const values = ctx.harnessLaunch.values;
+  if (!Object.isFrozen(values)) throw new Error('Invocation arguments must be immutable');
   ctx.on('harness/open', () => {
-    console.log(JSON.stringify(args));
+    console.log(JSON.stringify(values));
     ctx.harnessLaunch.shutdown();
   });
 }`,
@@ -148,8 +165,9 @@ export function apply(ctx) {
     join(profile, 'cordis.patch.yml'),
     JSON.stringify([{ insert: [{ id: 'entry', name: './entry.mjs' }] }]),
   );
-  const appArgs = ['--detached', '--version', '--cwd', 'status', '--', '--help'];
-  assert.equal((await command('independent', ...appArgs)).stdout, JSON.stringify(appArgs) + '\n');
+  const appArgs = ['--', '--message', 'status', '--quiet'];
+  assert.equal((await command('independent', ...appArgs)).stdout, JSON.stringify({ message: 'status', quiet: true }) + '\n');
+  await assert.rejects(command('independent', '--detached'), /Unknown option/);
   assert.equal(existsSync(join(home, 'server.json')), false);
   assert.equal(existsSync(join(home, 'sessions')), false);
   writeFileSync(
@@ -160,11 +178,20 @@ export function apply(ctx) {
     join(profile, 'cordis.patch.yml'),
     JSON.stringify([{ insert: [{ id: 'entry', name: './entry.mjs' }] }]),
   );
-  writeFileSync(
-    join(profile, 'package.json'),
-    JSON.stringify({ miniHarness: { profile: { bundles: [], requires: { entries: ['entry'] } } } }),
-  );
+  const optional = command('independent');
+  await waitUntil(() => command('status').then(({ stdout }) => stdout, () => ''), text => text.includes('is running (Profile independent'));
+  await command('stop');
+  await optional;
+  const manifest = join(profile, 'package.json');
+  writeFileSync(manifest, JSON.stringify({ miniHarness: { profile: { bundles: [], requires: { entries: ['entry'] } } } }));
   await assert.rejects(command('independent'), /Required plugin entry is inactive/);
+  writeFileSync(join(profile, 'cordis.patch.yml'), '[]\n');
+  await assert.rejects(command('independent'), /Required plugin entry is inactive/);
+  writeFileSync(join(profile, 'cordis.patch.yml'), JSON.stringify([{ insert: [{ id: 'entry', name: './entry.mjs', disabled: true }] }]));
+  await assert.rejects(command('independent'), /Required plugin entry is inactive/);
+  writeFileSync(join(profile, 'cordis.patch.yml'), JSON.stringify([{ insert: [{ id: 'entry', name: './entry.mjs' }] }]));
+  writeFileSync(join(profile, 'entry.mjs'), "export function apply() { throw new Error('Actual startup failure'); }");
+  await assert.rejects(command('independent'), /Actual startup failure/);
   await assert.rejects(command('status'), { code: 1 });
 });
 
@@ -181,7 +208,7 @@ test('port collisions fail promptly and release the instance lock', { timeout: 2
   const call = () =>
     execute(
       process.execPath,
-      [resolve('dist/bin/mini-harness.js'), '--cwd', root, '--port', String(address.port)],
+      [resolve('dist/bin/mini-harness.js'), 'web', '--cwd', root, '--port', String(address.port)],
       { env: { ...process.env, MINI_HARNESS_HOME: join(root, 'home') }, timeout: 6000 },
     );
   await assert.rejects(call(), /HTTP port is already in use/);
