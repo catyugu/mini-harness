@@ -254,7 +254,7 @@ test('a replacement strategy can recover once, yield to the user and release sch
   runs.send(id, { message: 'take over', origin: { source: 'user' }, mode: 'queue' });
   await pending;
   assert.deepEqual(sources.slice(-2), ['user', 'user']);
-  assert.deepEqual(runs.snapshot(id).queue, []);
+  assert.deepEqual(runs.snapshot(id).inputs, []);
   reply = 'incomplete';
   await send();
   await expectPresent(app.ctx.harnessLoader.get('auto-continue')?.fiber, 'policy').dispose();

@@ -147,7 +147,7 @@ export class ContextManagement {
         capabilities.maxTokens +
         ' tokens of checkpoint text.',
       messages: [],
-      thinkingLevel: 'off',
+      ...(capabilities.thinkingLevels.includes('off') ? { thinkingLevel: 'off' as const } : {}),
       signal: request.signal,
     };
     const summaryLimit = await checkpointOutputLimit(summaryRequest, binding, summaryCalibration);

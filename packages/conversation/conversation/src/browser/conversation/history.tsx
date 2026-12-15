@@ -2,7 +2,7 @@ import css from '../style.module.css';
 import { Fragment, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Context } from '@mini-harness/cordis';
 import type { ViewMessage } from '../../shared/message.ts';
-import { type LiveRecord, type RunTermination, type InputMessage } from '../../shared/stream.ts';
+import { type LiveRecord, type RunTermination, type InboxEntry } from '../../shared/stream.ts';
 import { bindMarkdownNavigation, workspaceLinkPath } from '@mini-harness/workspaces/navigation';
 import type { PreviewResource } from '@mini-harness/file-preview';
 import {
@@ -424,7 +424,7 @@ export function registerHistory(ctx: Context) {
           };
         }, [sessionId, result, signal, visitSignal]);
 
-        function userMessage(message: UserMessage | InputMessage, visit: Visit) {
+        function userMessage(message: UserMessage | (InboxEntry & { type: 'input' }), visit: Visit) {
           const text = message.text;
           const notification = notificationLabel(message.origin, t);
           const attachments = message.attachments;
@@ -487,7 +487,7 @@ export function registerHistory(ctx: Context) {
           } else if (message.state === 'failed') {
             footer = (
               <span className={`${css.status!} ${css.error!}`} role="status">
-                {message.reason ?? t('deliveryFailed')}
+                {message.reason}
               </span>
             );
           }

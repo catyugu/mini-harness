@@ -9,29 +9,35 @@ import { FiberState, Service, type Context, type Plugin } from '@mini-harness/co
 import { DomainError } from '@mini-harness/platform/errors';
 import type { SessionCommit, SessionHistoryPosition, Sessions } from '@mini-harness/sessions';
 import { tagScope, scopeTarget } from '@mini-harness/scopes';
-import { terminal, type TaskContext, type TaskEvent, type TaskOptions } from '@mini-harness/tasks';
+import {
+  terminal,
+  type TaskContext,
+  type TaskEvent,
+  type TaskOptions,
+  type TaskSnapshot,
+} from '@mini-harness/tasks';
 import type { RecordPublisher } from '@mini-harness/sessions/display-record';
 import type { SessionLogReader, SessionLogPort } from '@mini-harness/sessions/log-api';
-import {
-  isUserRecord,
-  toolCall,
-  transcriptMessage,
-  transcriptNamespace,
-  transcriptSelection,
-} from './transcript.ts';
+import { toolCall, transcriptMessage, transcriptNamespace, transcriptSelection } from './transcript.ts';
 import {
   submissionIdentity,
   prepareInboxSubmission,
   prepareRevision,
   prepareModelOptions,
 } from './inputs.ts';
-import { assertNoPendingInput, failedSubmission, Inbox, inboxNamespace, inboxProjection } from './inbox.ts';
+import {
+  assertNoPendingInput,
+  failedSubmission,
+  Inbox,
+  inboxNamespace,
+  inboxProjection,
+  recoverInbox,
+} from './inbox.ts';
 import {
   isRunning,
   type SessionEvent as ConversationEvent,
   type SessionSnapshot,
   type RunInfo,
-  type InputMessage,
 } from './shared/stream.ts';
 import { ActiveRun, SessionReplay, recordOwner } from './events.ts';
 import { createTimelineProjection } from './history.ts';
@@ -50,9 +56,9 @@ function assertHistoryPointer(value: unknown): asserts value is string | null {
     throw new DomainError('invalid_input', 'Invalid history position');
 }
 
-function pendingWork(log: SessionLogReader) {
+function pendingWork(log: SessionLogReader, inbox = inboxProjection(log)) {
   return {
-    inputs: new Set(inboxProjection(log).pending.keys()),
+    inputs: new Set(inbox.pending.keys()),
     events: new Set(pendingEvents(log)),
   };
 }
@@ -131,12 +137,9 @@ class Conversation implements ConversationPort {
     });
   }
 
-  private launch(id: string) {
-    this.registry.assertAvailable(id);
-    const log = this.registry.log(id);
+  private launch(id: string, log: SessionLogPort, pending: ActiveRun['pending']) {
     const position = this.registry.historyPosition(id);
-    if (position) this.recoverRun(id, position);
-    const pending = pendingWork(log);
+    if (position && this.recoverRun(id, position)) pending = pendingWork(log);
     const policy = this.ctx.harnessProfileScopes.context(`session:${id}`).bail('runs/policy', id);
     let run: ActiveRun;
     const task = this.startTask(
@@ -169,25 +172,26 @@ class Conversation implements ConversationPort {
     });
     run = new ActiveRun({ ...task, result }, log, pending);
     void result.catch(() => {});
+    const snapshot = task.snapshot();
     let info: RunInfo;
     try {
-      info = this.projectRun(id, run);
+      info = this.projectRun(run, snapshot);
       recordRun(this.registry, info);
     } catch (error) {
       task.cancel(error);
       throw error;
     }
     this.activeRuns.set(id, run);
-    this.replay(id).publish({ type: 'run', ...this.status(id, info), run: info });
+    this.replay(id).publish({ type: 'run', ...this.status(id, info, snapshot), run: info });
     this.changed(id);
     return run.handle;
   }
 
-  private projectRun(id: string, run: ActiveRun): RunInfo {
-    const { owner: _owner, lane: _lane, cancellationRequested: _requested, ...task } = run.handle.snapshot();
+  private projectRun(run: ActiveRun, snapshot: TaskSnapshot): RunInfo {
+    const { owner: _owner, lane: _lane, cancellationRequested: _requested, ...task } = snapshot;
     const info: RunInfo = {
       ...task,
-      sessionId: id,
+      sessionId: run.log.sessionId,
       inputEntryId: null,
       ...runMessages(run.log).get(task.id),
     };
@@ -205,7 +209,7 @@ class Conversation implements ConversationPort {
     let info: RunInfo | undefined;
     try {
       if (run && type === 'transition') {
-        info = this.projectRun(id, run);
+        info = this.projectRun(run, task);
         if (ended) {
           try {
             recordRun(this.registry, info);
@@ -215,9 +219,12 @@ class Conversation implements ConversationPort {
           }
           this.activeRuns.delete(id);
         }
-        const status = ended ? this.status(id) : this.status(id, info);
+        const status = this.status(id, ended ? undefined : info, task);
         this.replay(id).publish({ type: 'run', ...status, run: status.run ?? info });
-      } else this.metadataChanged(id);
+      } else if (this.registry.get(id)) {
+        const current = run && this.projectRun(run, task);
+        this.replay(id).publish({ type: 'summary', ...this.status(id, current, task) });
+      }
     } finally {
       if (ended) {
         if (info && !run?.writeError) this.runEnded(info);
@@ -246,10 +253,11 @@ class Conversation implements ConversationPort {
 
   info(id: string) {
     const run = this.activeRuns.get(id);
-    if (run) return this.projectRun(id, run);
+    if (run) return this.projectRun(run, run.handle.snapshot());
     if (this.registry.logError(id)) return;
     const position = this.registry.historyPosition(id);
-    const latest = position && this.runHistory(id, position).latest;
+    const runs = position && this.runHistory(id, position);
+    const latest = runs?.history.latest(runs.branch);
     if (
       (latest?.state === 'failed' || latest?.state === 'interrupted') &&
       (latest.inputEntryId !== null ||
@@ -260,25 +268,21 @@ class Conversation implements ConversationPort {
   }
 
   committed(id: string, { entry, previousLeafId, leafId }: SessionCommit) {
-    let inboxChanged = entry.type === 'plugin-record' && entry.namespace === inboxNamespace;
+    if (entry.type === 'branch-selection') return this.publishSnapshot(id);
+    const inboxChanged = entry.type === 'plugin-record' && entry.namespace === inboxNamespace;
     if (entry.id === leafId) {
+      if (entry.parentId !== previousLeafId) return this.publishSnapshot(id);
       try {
-        const message = transcriptMessage(entry);
-        if (isUserRecord(message) && message.messageId) inboxChanged = true;
         const commit = this.timeline.entry(this.registry.log(id), entry);
-        if (entry.parentId === previousLeafId) {
-          const delta = { type: 'branch' as const, leafId, ...commit, ...this.status(id) };
-          this.replay(id).publish(delta);
-        } else this.publishSnapshot(id);
+        const inputs = transcriptMessage(entry)?.messageId ? { inputs: this.inputs(id) } : {};
+        this.replay(id).publish({ type: 'branch', leafId, ...commit, ...inputs, ...this.status(id) });
       } catch (error) {
         this.ctx.logger.error('Could not process conversation commit ' + entry.id, error);
         this.publishSnapshot(id);
       }
-    }
-    if (entry.type === 'branch-selection') this.publishSnapshot(id);
-    if (inboxChanged) {
-      this.replay(id).publish({ type: 'inputs', ...this.inputViews(id), ...this.status(id) });
-    } else if (entry.id !== leafId && entry.type !== 'branch-selection') this.metadataChanged(id);
+    } else if (inboxChanged) {
+      this.replay(id).publish({ type: 'inputs', inputs: this.inputs(id), ...this.status(id) });
+    } else this.metadataChanged(id);
   }
 
   settlements(id: string) {
@@ -338,7 +342,7 @@ class Conversation implements ConversationPort {
     if (this.registry.get(id)) this.replay(id).publish({ type: 'summary', ...this.status(id) });
   }
 
-  private status(id: string, info = this.info(id)) {
+  private status(id: string, info = this.info(id), active = this.laneTask(id)?.snapshot()) {
     const record = this.registry.get(id);
     if (!record) throw new DomainError('not_found', 'Conversation not found');
     const modified = this.registry.modifiedAt(record);
@@ -350,7 +354,6 @@ class Conversation implements ConversationPort {
       ...(info.error === undefined ? {} : { error: info.error }),
     };
     const lastRun = run?.finishedAt ?? run?.createdAt;
-    const active = this.laneTask(id)?.snapshot();
     const task =
       active && !terminal(active.state)
         ? {
@@ -408,7 +411,11 @@ class Conversation implements ConversationPort {
     return { session: this.summary(session.id), messageId: prepared.messageId };
   }
 
-  private validateInput(scope: Context, input: PreparedInput, previous?: ResolvedModelOptions) {
+  private validateInput(
+    scope: Context,
+    input: PreparedInput | SessionEvent,
+    previous?: ResolvedModelOptions,
+  ) {
     const reason = scope.get('harnessRunExecution')?.validateInput?.(scope, input, previous);
     if (reason) throw new DomainError('invalid_input', reason);
   }
@@ -526,18 +533,20 @@ class Conversation implements ConversationPort {
       this.registry.assertAvailable(id);
       if (this.inputRestriction(id)) return active;
       const log = this.registry.log(id);
-      const inbox = new Inbox(log);
-      const pending = inbox.pending();
+      const inbox = inboxProjection(log);
       if (run) {
         if (
           !inbox.paused &&
-          pending.some(({ id, mode }) => mode === 'interrupt' && !run.pending.inputs.has(id))
+          [...inbox.pending.values()].some(
+            ({ id, mode }) => mode === 'interrupt' && !run.pending.inputs.has(id),
+          )
         )
           run.handle.cancel(interruptReason);
         return run.handle;
       }
-      const work = pendingWork(log);
-      if (inbox.paused || (!work.inputs.size && !work.events.size)) return;
+      if (inbox.paused) return;
+      const work = pendingWork(log, inbox);
+      if (!work.inputs.size && !work.events.size) return;
       // Retry only when the previous executor advanced pending work or new work arrived.
       if (
         previous &&
@@ -547,7 +556,7 @@ class Conversation implements ConversationPort {
         [...work.events].every((id) => previous.events.has(id))
       )
         return;
-      return this.launch(id);
+      return this.launch(id, log, work);
     } catch (error) {
       if (error instanceof DomainError && ['not_found', 'conflict', 'unavailable'].includes(error.code))
         return;
@@ -563,15 +572,7 @@ class Conversation implements ConversationPort {
       try {
         const position = this.registry.historyPosition(id);
         if (!position) continue;
-        const inbox = inboxProjection.indexed(position, (after) =>
-          [
-            ...this.registry.pluginRecords(id, inboxNamespace, { after }),
-            ...this.registry.pluginRecords(id, transcriptNamespace, { after }),
-          ].sort((left, right) => left.seq - right.seq),
-        );
-        for (const item of inbox.pending.values())
-          if (item.origin.source === 'plugin' && item.origin.taskId)
-            new Inbox(this.registry.log(id)).cancel(item.id);
+        const inbox = recoverInbox(this.registry, id, position);
         this.recoverRun(id, position);
         if (
           !inbox.paused &&
@@ -598,6 +599,7 @@ class Conversation implements ConversationPort {
     };
     recordRun(this.registry, interrupted);
     this.runEnded(interrupted);
+    return true;
   }
 
   revise(id: string, input: RevisionInput) {
@@ -684,20 +686,16 @@ class Conversation implements ConversationPort {
       this.wake(id);
       return;
     }
-    const { message: text, origin } = requested;
-    this.validateInput(
-      scope,
-      { ...options, text, images: [], original: { userText: text, attachments: [] }, origin },
-      transcriptSelection(log),
-    );
-    new Inbox(log).resume();
-    this.postEvent(id, {
+    const event: SessionEvent = {
       namespace: 'conversation',
       key: 'retry:' + runId,
       title: 'Retry',
-      text,
+      text: requested.message,
       ...options,
-    });
+    };
+    this.validateInput(scope, event, transcriptSelection(log));
+    new Inbox(log).resume();
+    this.postEvent(id, event);
   }
 
   history(id: string, leafId?: string | null) {
@@ -709,35 +707,17 @@ class Conversation implements ConversationPort {
     });
   }
 
-  private inputViews(id: string) {
-    return this.registry.inspectLog(id, (log) => {
-      const state = inboxProjection(log);
-      const queue = state.queue();
-      const inputs: InputMessage[] = queue
-        .filter((item) => item.mode === 'steer')
-        .map((item) => ({
-          type: 'input',
-          id: item.id,
-          text: item.text,
-          attachments: item.attachments,
-          origin: item.origin,
-          state: item.state,
-          timestamp: state.accepted.get(item.id)!.timestamp,
-          ...(item.reason === undefined ? {} : { reason: item.reason }),
-        }));
-      return { inputs, queue: queue.filter((item) => item.mode !== 'steer') };
-    });
+  private inputs(id: string) {
+    return this.registry.inspectLog(id, (log) => inboxProjection(log).inputs());
   }
 
   snapshot(id: string): SessionSnapshot {
     const history = this.history(id);
     const status = this.status(id);
-    const { inputs, queue } = this.inputViews(id);
     const replay = this.replay(id);
     return {
       ...history,
-      timeline: [...history.timeline, ...inputs],
-      queue,
+      inputs: this.inputs(id),
       ...replay.activity(),
       ...status,
       epoch: replay.epoch,
@@ -780,7 +760,7 @@ class Conversation implements ConversationPort {
     signal?.throwIfAborted();
     this.assertOpen();
     new Inbox(this.registry.log(id)).cancel(itemId);
-    return this.inputViews(id).queue;
+    return this.inputs(id);
   }
 
   private async withTaskContext<T>(id: string, task: TaskContext, work: (ctx: Context) => Promise<T>) {

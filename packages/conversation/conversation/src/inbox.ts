@@ -1,5 +1,6 @@
 import { defineProjection } from '@mini-harness/sessions/projection';
-import { transcriptMessage } from './transcript.ts';
+import { transcriptMessage, transcriptNamespace } from './transcript.ts';
+import type { SessionHistoryPosition, Sessions } from '@mini-harness/sessions';
 import {
   recordIn,
   type PluginRecord,
@@ -7,7 +8,7 @@ import {
   type SessionLogReader,
   type SessionEntry,
 } from '@mini-harness/sessions/log-api';
-import { defaultMessageMode, messageModes, type MessageMode, type QueueEntry } from './shared/stream.ts';
+import { defaultMessageMode, messageModes, type MessageMode, type InboxEntry } from './shared/stream.ts';
 
 import { DomainError } from '@mini-harness/platform/errors';
 import type { ModelOptions } from '@mini-harness/llm';
@@ -48,19 +49,8 @@ export function failedSubmission(log: SessionLogReader, runId: string) {
     ?.item;
 }
 
-function queueEntry(item: InboxItem): QueueEntry {
-  return {
-    id: item.id,
-    mode: item.mode,
-    origin: item.origin,
-    state: 'pending',
-    text: item.original.userText,
-    attachments: [...item.original.attachments],
-  };
-}
-
 class InboxProjection {
-  readonly accepted = new Map<string, { item: InboxItem; timestamp: number }>();
+  readonly accepted = new Map<string, number>();
   readonly pending = new Map<string, InboxItem>();
   readonly failures = new Map<string, { item: InboxItem; runId: string; reason: string }>();
   paused = false;
@@ -83,7 +73,7 @@ class InboxProjection {
         )
           throw new Error('Invalid queued input');
         if (item.origin.source === 'user') this.discardFollowups();
-        this.accepted.set(item.id, { item, timestamp: Date.parse(entry.timestamp) });
+        this.accepted.set(item.id, Date.parse(entry.timestamp));
         this.pending.set(item.id, item);
         if (item.origin.source === 'user') this.paused = false;
         break;
@@ -124,15 +114,20 @@ class InboxProjection {
       if (origin.source === 'plugin' && origin.taskId) this.pending.delete(id);
   }
 
-  queue() {
-    return [
-      ...Array.from(this.pending.values(), queueEntry),
-      ...[...this.failures.values()].map(({ item, reason }) => ({
-        ...queueEntry(item),
-        state: 'failed' as const,
-        reason,
-      })),
-    ];
+  inputs(): InboxEntry[] {
+    const view = (item: InboxItem) => ({
+      id: item.id,
+      mode: item.mode,
+      origin: item.origin,
+      timestamp: this.accepted.get(item.id)!,
+      text: item.original.userText,
+      attachments: [...item.original.attachments],
+    });
+    const entries: InboxEntry[] = [];
+    for (const item of this.pending.values()) entries.push({ ...view(item), state: 'pending' });
+    for (const { item, reason } of this.failures.values())
+      entries.push({ ...view(item), state: 'failed', reason });
+    return entries;
   }
 }
 
@@ -142,6 +137,22 @@ export const inboxProjection = defineProjection<InboxProjection, InboxProjection
   apply: (state, entry) => state.apply(entry),
   view: (state) => state,
 });
+
+export function recoverInbox(sessions: Sessions, id: string, position: SessionHistoryPosition) {
+  const inbox = inboxProjection.indexed(position, (after) =>
+    [
+      ...sessions.pluginRecords(id, inboxNamespace, { after }),
+      ...sessions.pluginRecords(id, transcriptNamespace, { after }),
+    ].sort((left, right) => left.seq - right.seq),
+  );
+  const expired = [...inbox.pending.values()]
+    .filter(({ origin }) => origin.source === 'plugin' && origin.taskId)
+    .map(({ id }) => id);
+  if (!expired.length) return inbox;
+  const log = sessions.log(id);
+  log.append(inboxRecord({ type: 'cancel', ids: expired }));
+  return inboxProjection(log);
+}
 
 /** Acceptance and delivery acknowledgements live in the session log. */
 export function assertNoPendingInput(log: SessionLogReader, except?: string) {

@@ -3,6 +3,7 @@ import type { MessageOrigin, PreparedMessage } from '@mini-harness/input';
 import type { ImagePart, ModelOptions, ResolvedModelOptions } from '@mini-harness/llm';
 import type { ResolvedTool, ToolExecutionFact } from '@mini-harness/tools';
 import type { TaskContext } from '@mini-harness/tasks';
+import type { SessionEvent } from './session-events.ts';
 import type { AssistantStreamEvent, MessageMode } from './shared/stream.ts';
 import type { NativeAssistantMessage, NativeToolMessage, NativeUserMessage } from '@mini-harness/llm';
 
@@ -29,7 +30,7 @@ export interface RunExecutionInput {
   /** Admit initial work once, then drain Steer and plugin events at a complete execution boundary. */
   advance(options?: {
     prepare?: PrepareDelivery;
-    selectEvents?: (options: ModelOptions) => ResolvedModelOptions;
+    selectEvents?: (events: readonly SessionEvent[]) => ResolvedModelOptions;
   }): Promise<boolean>;
   /** Commit the assistant message with synchronous, owner-bound record contributions. */
   assistant(message: NativeAssistantMessage, observe?: () => void): void;
@@ -50,7 +51,7 @@ export interface RunExecution {
   /** Pure admission checks; delivery transforms run only at an execution boundary. */
   validateInput?(
     ctx: Context,
-    input: PreparedInput,
+    input: PreparedInput | SessionEvent,
     previous: ResolvedModelOptions | undefined,
   ): string | undefined;
   execute(ctx: Context, sessionId: string, input: RunExecutionInput): Promise<void>;

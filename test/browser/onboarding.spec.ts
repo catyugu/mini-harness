@@ -12,7 +12,7 @@ test('create and edit a provider, reconcile its discovered catalog, and use the 
       const config = readProviderConfiguration(paths.home);
       Object.assign(config.models[0]!, {
         compat: { requiresToolResultName: true },
-        thinkingLevelMap: { high: 'high' },
+        thinkingLevels: { high: 'high' },
         cost,
       });
       writeProviderConfiguration(paths.home, config);
@@ -100,6 +100,11 @@ test('create and edit a provider, reconcile its discovered catalog, and use the 
   await settings.getByRole('button', { name: 'Edit local-mock', exact: true }).click();
   const native = settings.getByRole('form', { name: 'Edit local-mock' });
   const protocol = native.getByRole('combobox', { name: 'API protocol', exact: true });
+  const model = native.getByRole('group', { name: 'Model', exact: true }).first();
+  await model.getByRole('button', { name: 'Advanced model settings' }).click();
+  await model.getByRole('checkbox', { name: 'off', exact: true }).check();
+  await model.getByRole('textbox', { name: 'off', exact: true }).clear();
+  await model.getByRole('textbox', { name: 'high', exact: true }).fill('ultra');
   await protocol.selectOption('google-generative-ai');
   await expect(protocol).toHaveValue('google-generative-ai');
   await native.getByRole('button', { name: 'Save changes' }).click();
@@ -112,7 +117,7 @@ test('create and edit a provider, reconcile its discovered catalog, and use the 
   expect(saved.api).toBe('google-generative-ai');
   expect(saved.models[0]!.cost).toEqual(cost);
   expect(saved.models[0]!).not.toHaveProperty('compat');
-  expect(saved.models[0]!).not.toHaveProperty('thinkingLevelMap');
+  expect(saved.models[0]!.thinkingLevels).toEqual({ off: null, high: 'ultra' });
   await page.getByRole('button', { name: 'Close settings' }).click();
   await page.setViewportSize({ width: 1440, height: 820 });
   await chooseModel(page, 'GUI Model edited');

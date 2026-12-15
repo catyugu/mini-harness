@@ -1,9 +1,9 @@
-import { isRunning, type InputMessage, type LiveRecord, type RunHistoryEntry } from '../../shared/stream.ts';
+import { isRunning, type InboxEntry, type LiveRecord, type RunHistoryEntry } from '../../shared/stream.ts';
 import { assistantTextParts, deliveredAnswer } from '../../shared/message.ts';
 import { createNotifier, type Observable } from '@mini-harness/ui-runtime';
 import type { MessageFooterTarget, RecordPlacement, SessionState } from '../client.ts';
 
-export function hasContent(entry: RunHistoryEntry | InputMessage) {
+export function hasContent(entry: RunHistoryEntry) {
   if (entry.type === 'continuation') return false;
   if (entry.type !== 'message') return true;
   if (entry.role === 'user') return Boolean(entry.text || entry.attachments.length);
@@ -16,12 +16,12 @@ type AssistantFooter = Extract<MessageFooterTarget, { type: 'assistant-turn' }>;
 const responseIdentity = (runId: string, boundary: string | null = null) => JSON.stringify([runId, boundary]);
 
 /** Committed delivery facts determine response spans, regardless of record placement. */
-function projectResponses(entries: readonly (RunHistoryEntry | InputMessage)[]) {
+function projectResponses(entries: readonly RunHistoryEntry[]) {
   const byRun = new Map<string, string>();
   const byEntry = new Map<string, string>();
   const footers = new Map<string, AssistantFooter>();
   for (const entry of entries) {
-    if (entry.type === 'input' || entry.type === 'termination') continue;
+    if (entry.type === 'termination') continue;
     const { runId } = entry;
     if (!runId) continue;
     if (entry.type === 'message' && entry.role === 'user') {
@@ -56,7 +56,7 @@ interface Turn {
 }
 export type HistoryRow =
   | Exclude<RunHistoryEntry, { role: 'assistant' } | { type: 'continuation' }>
-  | InputMessage
+  | (InboxEntry & { type: 'input' })
   | Turn;
 
 function clone(turn: Turn | undefined): Turn | undefined {
@@ -99,6 +99,7 @@ export function createTimeline(
     if (
       !placementChanged &&
       data?.timeline === previous?.timeline &&
+      data?.inputs === previous?.inputs &&
       data?.records === previous?.records &&
       Boolean(data?.partial) === Boolean(previous?.partial) &&
       data?.run?.id === previous?.run?.id &&
@@ -107,8 +108,7 @@ export function createTimeline(
       return rows;
     const entries = data?.timeline ?? [];
     if (data?.timeline !== previous?.timeline) logical = projectResponses(entries);
-    let count = entries.length;
-    while (entries[count - 1]?.type === 'input') count--;
+    const count = entries.length;
     if (placementChanged || count < processed || (processed && entries[processed - 1] !== last)) {
       prefix = [];
       turn = undefined;
@@ -168,8 +168,7 @@ export function createTimeline(
         }
       }
     }
-    const committed = entries[count - 1];
-    last = committed?.type === 'input' ? undefined : committed;
+    last = entries[count - 1];
     const active = turn;
     const committedSegment = segment;
     turn = clone(active);
@@ -187,7 +186,9 @@ export function createTimeline(
     finish(tail);
     turn = active;
     segment = committedSegment;
-    const next = [...prefix, ...tail, ...entries.slice(count).filter((entry) => entry.type === 'input')];
+    const next = [...prefix, ...tail];
+    for (const entry of data?.inputs ?? [])
+      if (entry.mode === 'steer') next.push({ ...entry, type: 'input' });
     const seen = new Set<string>();
     for (let index = next.length - 1; index >= 0; index--) {
       const row = next[index]!;

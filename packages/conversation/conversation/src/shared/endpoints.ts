@@ -10,12 +10,12 @@ import {
   HistoryPositionSchema,
   BranchesSchema,
   MessageInputProperties,
-  QueueEntrySchema,
+  InboxEntrySchema,
   MessageModeSchema,
 } from './wire.ts';
 const id = { id: Type.String() };
 const run = { ...id, run: Type.String() };
-const queue = Type.Array(QueueEntrySchema);
+const inputs = Type.Array(InboxEntrySchema);
 export const executionEndpoints = {
   branches: endpoint({
     method: 'GET',
@@ -63,13 +63,13 @@ export const executionEndpoints = {
     method: 'DELETE',
     path: '/api/sessions/:id/queue',
     input: Type.Object(id),
-    output: queue,
+    output: inputs,
   }),
   discardInput: endpoint({
     method: 'DELETE',
     path: '/api/sessions/:id/queue/:item',
     input: Type.Object({ ...id, item: Type.String() }),
-    output: queue,
+    output: inputs,
   }),
   cancel: endpoint({
     method: 'POST',

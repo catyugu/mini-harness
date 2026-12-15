@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { SessionSnapshot, InputMessage } from '../src/shared/stream.ts';
+import type { SessionSnapshot, InboxEntry } from '../src/shared/stream.ts';
 import type { ViewMessage } from '../src/shared/message.ts';
 import { createTimeline } from '../src/browser/conversation/timeline.ts';
 import type { SessionState } from '../src/browser/client.ts';
@@ -34,14 +34,14 @@ const user = (id: string): ViewMessage => ({
   attachments: [],
   origin: { source: 'user' },
 });
-const snapshot = (timeline: SessionSnapshot['timeline']): SessionSnapshot => ({
+const snapshot = (timeline: SessionSnapshot['timeline'], inputs: InboxEntry[] = []): SessionSnapshot => ({
   epoch: 'one',
   sequence: 1,
   leafId: timeline.at(-1)?.id ?? null,
   timeline,
   records: [],
   partial: '',
-  queue: [],
+  inputs,
   summary: {
     id: 'session',
     workspaceId: null,
@@ -120,8 +120,8 @@ test('timeline streaming, placement and branch updates retain committed group id
     title: 'Summary',
     runId: 'active',
   };
-  const input: InputMessage = {
-    type: 'input',
+  const input: InboxEntry = {
+    mode: 'steer',
     id: 'accepted',
     timestamp: 2,
     text: 'Steer',
@@ -130,13 +130,13 @@ test('timeline streaming, placement and branch updates retain committed group id
     state: 'failed',
     reason: 'Delivery failed',
   };
-  source.set(state({ ...snapshot([user('first'), record, input]), partial: 'Working' }));
+  source.set(state({ ...snapshot([user('first'), record], [input]), partial: 'Working' }));
   renderers.set([{ key: 'example:checkpoint', metadata: { placement: 'standalone' } }]);
   assert.deepEqual(
     timeline.getSnapshot().map(({ type }) => type),
     ['message', 'record', 'turn', 'input'],
   );
-  assert.equal(timeline.getSnapshot().at(-1), input);
+  assert.deepEqual(timeline.getSnapshot().at(-1), { ...input, type: 'input' });
   renderers.set([]);
   assert.deepEqual(
     timeline.getSnapshot().map(({ type }) => type),
@@ -174,7 +174,7 @@ test('timeline streaming, placement and branch updates retain committed group id
           ? [{ identity: row.responseId, copy: row.footer.rawText, fork: row.footer.messages.at(-1)?.id }]
           : [],
       );
-  source.set(state(snapshot([...delivered, input])));
+  source.set(state(snapshot(delivered, [input])));
   assert.deepEqual(footers(), [], 'pending input and display records cannot settle a response');
   const steered = [...delivered, user('steered'), assistant('next', [{ type: 'text', text: 'Progress' }])];
   source.set(state(snapshot(steered)));

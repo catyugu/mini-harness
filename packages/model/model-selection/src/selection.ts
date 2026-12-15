@@ -1,6 +1,5 @@
 import type { Context } from '@mini-harness/cordis';
 import {
-  isThinkingLevel,
   type ModelBinding,
   type ModelCatalogPort,
   type ModelChoice,
@@ -26,10 +25,6 @@ export function thinkingPreference(explicit?: ThinkingLevel | null, inherited?: 
   return explicit === undefined ? inherited : (explicit ?? undefined);
 }
 
-export function supportsThinking(level: ThinkingLevel, levels: readonly ThinkingLevel[] | undefined) {
-  return level === 'off' || (isThinkingLevel(level) && (!levels || levels.includes(level)));
-}
-
 export function resolveThinking(
   capabilities: ProviderModel,
   explicit?: ThinkingLevel | null,
@@ -37,8 +32,7 @@ export function resolveThinking(
 ): Pick<ResolvedModelOptions, 'thinkingLevel'> | string {
   const level = thinkingPreference(explicit, inherited);
   if (level === undefined) return {};
-  if (supportsThinking(level, capabilities.reasoning ? capabilities.thinkingLevels : []))
-    return { thinkingLevel: level };
+  if (capabilities.thinkingLevels.includes(level)) return { thinkingLevel: level };
   if (explicit !== undefined) return 'The selected model does not support thinking level: ' + explicit;
   return {};
 }

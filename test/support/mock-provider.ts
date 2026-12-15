@@ -226,7 +226,7 @@ export function createFixturePaths(mockUrl: string) {
       {
         id: 'mock-model',
         name: 'Mock Model',
-        reasoning: false,
+        thinkingLevels: { off: null },
         input: ['text'],
         contextWindow: 32768,
         maxTokens: 1024,

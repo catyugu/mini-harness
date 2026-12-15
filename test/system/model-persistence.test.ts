@@ -168,7 +168,8 @@ test('Pi provider edits retain private source expressions and persist the ordere
   const { root, paths } = createFixturePaths(mock.url);
   const config = readProviderConfiguration(paths.home);
   const models = config.models;
-  models.push({ ...models[0]!, id: 'second-model', name: 'Second Model' });
+  models.push({ ...models[0]!, id: 'second-model', name: 'Second Model', thinkingLevels: { off: null } });
+  models[0]!.thinkingLevels = {};
   writeProviderConfiguration(paths.home, config);
   const file = fixtureProfileFile(paths.home);
   const source = readFileSync(file, 'utf8')
@@ -236,10 +237,10 @@ test('Pi provider edits retain private source expressions and persist the ordere
   );
   assert.equal(reopened.name, 'Renamed provider');
   assert.deepEqual(
-    reopened.models.map(({ id, name }) => [id, name]),
+    reopened.models.map(({ id, name, thinkingLevels }) => [id, name, thinkingLevels]),
     [
-      ['second-model', 'Second Model'],
-      ['mock-model', 'Mock Model'],
+      ['second-model', 'Second Model', { off: null }],
+      ['mock-model', 'Mock Model', {}],
     ],
   );
   assert.equal(

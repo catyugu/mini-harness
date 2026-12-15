@@ -35,7 +35,7 @@ test('a segmented checkpoint reserves input for its own previous output', async 
       input: ['text'],
       contextWindow: 5500,
       maxTokens: 4000,
-      reasoning: false,
+      thinkingLevels: [],
     },
     countInputTokens: async (request) => estimate(request),
     async stream() {

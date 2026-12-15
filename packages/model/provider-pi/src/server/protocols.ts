@@ -165,7 +165,9 @@ function parseModel(raw: unknown, gemini = false): ProviderModelDefinition | und
         provider?.max_completion_tokens,
       ].find(modelCapacity) ?? modelDefaults.maxTokens,
     input: modalities.length ? modalities : ['text'],
-    reasoning: entry.reasoning === true || entry.supports_reasoning === true || entry.thinking === true,
+    ...(entry.reasoning === true || entry.supports_reasoning === true || entry.thinking === true
+      ? { thinkingLevels: { off: null, minimal: 'minimal', low: 'low', medium: 'medium', high: 'high' } }
+      : {}),
   };
 }
 

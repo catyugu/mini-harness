@@ -158,7 +158,7 @@ export class ProviderCollection implements ProviderAdministration {
   defaultModels(id: string) {
     const native = this.pi.native(id);
     if (!native) throw new DomainError('not_found', 'Unknown built-in provider');
-    return native.models.map((model) => ({ ...definition(model), templateId: model.id }));
+    return native.models.map(definition);
   }
 
   private checkVersion(values: Record<string, unknown>, raw: unknown) {

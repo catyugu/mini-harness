@@ -26,7 +26,8 @@ export function isThinkingLevel(value: unknown): value is ThinkingLevel {
 
 export const toolNamePattern = /^[a-zA-Z0-9_-]{1,64}$/;
 
-export type ModelSummary = Omit<Static<typeof ModelSummarySchema>, 'input'> & Pick<ProviderModel, 'input'>;
+export type ModelSummary = Omit<Static<typeof ModelSummarySchema>, 'input' | 'thinkingLevels'> &
+  Pick<ProviderModel, 'input' | 'thinkingLevels'>;
 
 export interface ProviderModel {
   id: string;
@@ -34,8 +35,7 @@ export interface ProviderModel {
   input: readonly ('text' | 'image')[];
   contextWindow: number;
   maxTokens: number;
-  reasoning: boolean;
-  thinkingLevels?: ThinkingLevel[];
+  thinkingLevels: readonly ThinkingLevel[];
 }
 
 export const ThinkingLevelSchema = Type.Enum(thinkingLevels);
@@ -61,7 +61,7 @@ export const ModelSummarySchema = Type.Object({
   name: Type.String(),
   providerName: Type.Optional(Type.String()),
   configured: Type.Boolean(),
-  thinkingLevels: Type.Array(ThinkingLevelSchema),
+  thinkingLevels: Type.Array(ThinkingLevelSchema, { uniqueItems: true }),
   input: Type.Array(Type.Union([Type.Literal('text'), Type.Literal('image')])),
 });
 export const TextPartSchema = Type.Object({

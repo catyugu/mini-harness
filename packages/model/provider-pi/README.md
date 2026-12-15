@@ -23,12 +23,14 @@ The [base Profile](../../../profiles/base.patch.yml) enables one `@catyugu/mini-
           - id: local-model
             name: Local model
             input: [text]
-            reasoning: false
+            thinkingLevels: { off: null, low: low, max: ultra }
             contextWindow: 32768
             maxTokens: 4096
 ```
 
-The mapping key is the provider identity, shared with the credential namespace. Omitted native `models` inherits Pi's catalog; an explicit empty array publishes no models. Native derivatives specify `templateId` to preserve the template protocol and metadata. Independent models use the connection protocol. For a native catalog containing multiple protocols, new independent models use a standard compatible protocol when available; unsupported combinations are rejected. `thinkingLevelMap`, `compat` and `cost` use Pi's actual schemas.
+The mapping key is the provider identity, shared with the credential namespace. Omitted native `models` inherits Pi's catalog; an explicit empty array publishes no models. Native derivatives specify `templateId` to preserve the template protocol and metadata. Independent models use the connection protocol. For a native catalog containing multiple protocols, new independent models use a standard compatible protocol when available; unsupported combinations are rejected. `compat` and `cost` use Pi's actual schemas.
+
+Omit `thinkingLevels` to inherit a template (no explicit controls for independent models). An explicit mapping replaces all levels. Use `{}` for no controls, `{ high: deep }` to expose only high, and `off: null` for Pi's native off behavior. Strings such as `max: ultra` and `off: none` specify protocol values. Pi receives no reasoning option for either off or an unspecified level. Protocols can impose their own limits and remote support is checked only by making a request.
 
 Each enabled connection contributes its own generation to `harnessModels`. A configuration update validates the candidate and replaces only changed generations. Existing bindings through other connections are unaffected. Removal withdraws the selected contribution and aborts its authentication work. A scoped Pi plugin contributes only the connections explicitly configured in that scope, using the same priority and scope resolution as third-party plugins. Disable the application Pi entry without disabling independent model plugins.
 

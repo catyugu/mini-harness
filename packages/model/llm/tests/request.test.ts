@@ -12,6 +12,21 @@ function request(signal: AbortSignal): LlmRequest {
   return { model: { provider: 'test', id: 'model' }, systemPrompt: '', messages: [], signal };
 }
 
+const selected: Omit<ModelBinding, 'stream'> = {
+  model: { provider: 'test', id: 'model' },
+  capabilities: {
+    id: 'model',
+    name: 'Test',
+    input: ['text'],
+    thinkingLevels: [],
+    contextWindow: 8192,
+    maxTokens: 512,
+  },
+  async countInputTokens() {
+    return undefined;
+  },
+};
+
 const answer: NativeAssistantMessage = {
   role: 'assistant',
   content: [],
@@ -24,7 +39,8 @@ test('cancellation records metrics only for stream invocations that started', as
   const controller = new AbortController();
   const attempts: ModelAttemptMetrics[] = [];
   let requests = 0;
-  const binding: Pick<ModelBinding, 'stream'> = {
+  const binding: ModelBinding = {
+    ...selected,
     async stream({ signal }) {
       controller.abort();
       signal.throwIfAborted();
@@ -68,7 +84,8 @@ test('cancellation records metrics only for stream invocations that started', as
 test('recovery opens a separate request version within the bounded retry budget', async () => {
   const versions: { systemPrompt: string; attempts: ModelAttemptMetrics[] }[] = [];
   const prompts: string[] = [];
-  const binding: Pick<ModelBinding, 'stream'> = {
+  const binding: ModelBinding = {
+    ...selected,
     async stream({ systemPrompt }, emit) {
       prompts.push(systemPrompt);
       const { usage, ...response } = answer;
@@ -81,23 +98,37 @@ test('recovery opens a separate request version within the bounded retry budget'
       emit({ type: 'done', message });
     },
   };
-  const result = await requestModel(
-    binding,
-    { ...request(new AbortController().signal), systemPrompt: 'original' },
-    {
-      onRequest({ systemPrompt }) {
-        const attempts: ModelAttemptMetrics[] = [];
-        versions.push({ systemPrompt, attempts });
-        return (metrics) => attempts.push(metrics);
-      },
-      async recover(failed, failure) {
-        assert.equal('signal' in failed, false);
-        assert.ok(failure.signal);
-        return { ...failed, systemPrompt: 'recovered' };
-      },
-      retry: () => 0,
-    },
+  const original = { ...request(new AbortController().signal), systemPrompt: 'original' };
+  await assert.rejects(
+    requestModel(binding, { ...original, thinkingLevel: 'off' }, { onRequest: () => assert.fail() }),
+    /does not support/,
   );
+  await assert.rejects(
+    requestModel(binding, original, {
+      async recover(snapshot) {
+        return { ...snapshot, thinkingLevel: 'high' };
+      },
+      onRequest(snapshot) {
+        assert.equal(snapshot.thinkingLevel, undefined);
+        return undefined;
+      },
+    }),
+    /does not support/,
+  );
+  assert.deepEqual(prompts.splice(0), ['original']);
+  const result = await requestModel(binding, original, {
+    onRequest({ systemPrompt }) {
+      const attempts: ModelAttemptMetrics[] = [];
+      versions.push({ systemPrompt, attempts });
+      return (metrics) => attempts.push(metrics);
+    },
+    async recover(failed, failure) {
+      assert.equal('signal' in failed, false);
+      assert.ok(failure.signal);
+      return { ...failed, systemPrompt: 'recovered' };
+    },
+    retry: () => 0,
+  });
 
   assert.equal(result.stopReason, 'error');
   assert.deepEqual(prompts, ['original', ...Array<string>(4).fill('recovered')]);

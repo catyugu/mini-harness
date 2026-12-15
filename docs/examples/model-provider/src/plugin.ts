@@ -12,14 +12,13 @@ const model: ProviderModel = {
   input: ['text'],
   contextWindow: 8192,
   maxTokens: 1024,
-  reasoning: false,
-  thinkingLevels: ['off'],
+  thinkingLevels: [],
 };
 const accepts = (candidate: Readonly<ModelChoice>) =>
   candidate.provider === choice.provider && candidate.id === choice.id;
 
 const source: ModelSource = {
-  list: () => [{ ...choice, name: model.name, configured: true, thinkingLevels: ['off'], input: ['text'] }],
+  list: () => [{ ...choice, name: model.name, configured: true, thinkingLevels: [], input: ['text'] }],
   resolve: (candidate) => (accepts(candidate) ? { model: choice, capabilities: model } : undefined),
 };
 

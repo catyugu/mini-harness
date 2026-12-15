@@ -25,7 +25,6 @@ import { modelRetryPolicy, type ModelFailure, type ModelRequestLifecycle } from 
 import { applyTransforms, recoverRequest, type Transform } from './transforms.ts';
 import type { PrepareDelivery, RunExecutionInput } from './execution-api.ts';
 import { prepareModelMessages, imageInputError } from '@mini-harness/llm';
-import { resolveThinking } from '@mini-harness/model-selection';
 
 /** Extensions of the default request preparation strategy, not of RunExecution. */
 export interface RequestPreparation extends StepContext {
@@ -136,8 +135,13 @@ async function runAgent(
   const advance = () =>
     options.advance({
       prepare,
-      selectEvents: (requested) => {
+      selectEvents: (events) => {
         signal.throwIfAborted();
+        const requested: ModelOptions = {};
+        for (const event of events) {
+          if (event.model !== undefined) requested.model = event.model;
+          if (event.thinkingLevel !== undefined) requested.thinkingLevel = event.thinkingLevel;
+        }
         const selected = selectInput(ctx, requested, transcriptSelection(log));
         if (typeof selected === 'string') throw new DomainError('invalid_input', selected);
         const { binding, ...settings } = selected;
@@ -198,8 +202,6 @@ async function runAgent(
       },
       preparation,
     );
-    const thinking = resolveThinking(capabilities, request.thinkingLevel);
-    if (typeof thinking === 'string') throw new DomainError('invalid_input', thinking);
     const source = Object.freeze({ sessionId: id, runId });
     const publishTool = (activity: Exclude<ToolPresentationActivity, { type: 'history' }>) =>
       presentTool(ctx, scopeOf(ctx), source, activity);
@@ -281,7 +283,7 @@ const plugin: Plugin.Object = {
   apply(ctx) {
     ctx.provide('harnessRunExecution', {
       validateInput(scope, input, previous) {
-        const selected = selectInput(scope, input, previous, input.images.length);
+        const selected = selectInput(scope, input, previous, 'images' in input ? input.images.length : 0);
         return typeof selected === 'string' ? selected : undefined;
       },
       execute: (scope, id, input) => executeSession(ctx.harnessSessions, scope, id, input),

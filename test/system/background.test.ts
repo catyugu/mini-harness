@@ -99,7 +99,7 @@ test('Background recovers unfinished work and delivers only missed durable repor
         syncBuiltinESMExports();
       }
     }
-    assert.deepEqual(harnessConversation.snapshot(id).queue, []);
+    assert.deepEqual(harnessConversation.snapshot(id).inputs, []);
     assert.deepEqual(
       harnessSessions.inspectLog(id, (log) =>
         log.branch().flatMap((entry) => sessionEvent(entry)?.key ?? []),

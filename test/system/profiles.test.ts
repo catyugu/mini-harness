@@ -439,7 +439,7 @@ test('a third-party plugin uses tools, models and subprocesses from a Profile wi
           : undefined;
         const capabilities = (choice) => ({
           id: choice.id, name: choice.id, input: ['text'],
-          contextWindow: 32000, maxTokens: 1024, reasoning: false,
+          contextWindow: 32000, maxTokens: 1024, thinkingLevels: [],
         });
         ctx.harnessModels.register({
           list: () => [{ provider: id, id: 'fixture', name: 'fixture', configured: true, thinkingLevels: [], input: ['text'] }],

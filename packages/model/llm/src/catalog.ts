@@ -2,6 +2,7 @@ import { Service, type Context, type Plugin } from '@mini-harness/cordis';
 import { rankScoped, sameRank, scopeOf, type ScopeKey } from '@mini-harness/scopes';
 import {
   ModelStreamError,
+  validateBoundRequest,
   type LlmAdapter,
   type ModelBinding,
   type LlmRequest,
@@ -63,8 +64,7 @@ export default {
       const { model, capabilities } = definition.model;
       const signals = [transport.signal, definition.entry.signal];
       function requestSignal(request: LlmRequest) {
-        if (request.model.provider !== model.provider || request.model.id !== model.id)
-          throw new Error('Request does not match its selected model');
+        validateBoundRequest(definition.model, request);
         const signal = AbortSignal.any([request.signal, ...signals]);
         signal.throwIfAborted();
         return signal;

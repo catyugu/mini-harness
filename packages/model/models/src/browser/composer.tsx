@@ -3,7 +3,7 @@ import type { ComposerModel } from '@mini-harness/conversation/client';
 import type { Context } from '@mini-harness/cordis';
 import type { ModelChoice, ThinkingLevel } from '@mini-harness/llm';
 import { ModelPicker } from './model-picker-view.tsx';
-import { thinkingPreference, supportsThinking } from '@mini-harness/model-selection';
+import { thinkingPreference } from '@mini-harness/model-selection';
 import type { ModelPickerHandle } from '../client.ts';
 
 export function registerModelControls(ctx: Context) {
@@ -35,18 +35,16 @@ export function registerModelControls(ctx: Context) {
           picker,
           select: (next: ModelChoice) => {
             const options = model.getSnapshot().options;
-            if (options.model?.provider === next.provider && options.model.id === next.id) return;
             const { thinkingLevel } = options;
             const levels = catalog
               .getSnapshot()
               .models.find(
                 ({ provider, id }) => provider === next.provider && id === next.id,
               )?.thinkingLevels;
-            model.setOptions(
-              thinkingLevel != null && !supportsThinking(thinkingLevel, levels ?? [])
-                ? { ...options, model: next, thinkingLevel: null }
-                : { ...options, model: next },
-            );
+            if (thinkingLevel != null && levels && !levels.includes(thinkingLevel))
+              model.setOptions({ ...options, model: next, thinkingLevel: null });
+            else if (options.model?.provider !== next.provider || options.model.id !== next.id)
+              model.setOptions({ ...options, model: next });
           },
           think: (thinkingLevel: ThinkingLevel | null) => {
             const options = model.getSnapshot().options;
@@ -80,10 +78,7 @@ export function registerModelControls(ctx: Context) {
           (entry) => entry.provider === choice?.provider && entry.id === choice.id,
         );
         const thinking = thinkingPreference(options.thinkingLevel, state?.data?.selection?.thinkingLevel);
-        const levels: ThinkingLevel[] = [
-          'off',
-          ...(summary?.thinkingLevels ?? []).filter((level) => level !== 'off'),
-        ];
+        const levels = summary?.thinkingLevels ?? [];
         return (
           <div className={css['model-controls']!}>
             <ModelPicker
@@ -91,7 +86,7 @@ export function registerModelControls(ctx: Context) {
               choice={choice ?? null}
               select={select}
               think={think}
-              thinking={thinking !== undefined && supportsThinking(thinking, levels) ? thinking : null}
+              thinking={thinking !== undefined && levels.includes(thinking) ? thinking : null}
               levels={levels}
               locked={Boolean(sessionId && !state?.data) || draft.loading || draft.awaitingAcceptance}
               signal={signal}

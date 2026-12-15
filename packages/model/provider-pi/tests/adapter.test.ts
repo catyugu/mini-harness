@@ -172,14 +172,29 @@ test('model adapter streams native messages, tool calls and metadata through the
   );
   const advanced = {
     ...models[0],
-    reasoning: true,
-    thinkingLevelMap: { minimal: null, xhigh: 'max' },
+    thinkingLevels: { off: null, max: 'ultra' },
     cost: { input: 1, output: 2, cacheRead: 0, cacheWrite: 0 },
   };
-  await assert.rejects(
-    adapter.saveProvider({ ...edit, models: [{ ...advanced, thinkingLevelMap: { high: 5 } }] }),
-    /Invalid thinking level map/,
+  for (const thinkingLevels of [{ high: 5 }, { high: null }, { bad: 'bad' }, { off: '' }, null, [], false]) {
+    await assert.rejects(
+      adapter.saveProvider({ ...edit, models: [{ ...advanced, thinkingLevels }] }),
+      /Invalid model configuration/,
+    );
+  }
+  assert.deepEqual(
+    adapter.list().find((m) => m.provider === choice.provider),
+    configured,
   );
+  await adapter.saveProvider({
+    ...connection,
+    id: choice.provider,
+    name: edit.name,
+    models: [{ ...advanced, thinkingLevels: { max: 'ultra', off: 'none' } }],
+  });
+  for (const thinkingLevel of ['max', 'off'] as const) {
+    for await (const event of adapter.stream({ ...request, thinkingLevel })) if (event.type === 'done') break;
+    assert.equal(mock.requests.at(-1)?.reasoning_effort, thinkingLevel === 'max' ? 'ultra' : 'none');
+  }
   await assert.rejects(
     adapter.saveProvider({
       ...edit,
@@ -195,19 +210,19 @@ test('model adapter streams native messages, tool calls and metadata through the
 
   const restored = (await adapter.providers()).find(({ id }) => id === choice.provider)?.models[0];
   assert.ok(restored);
-  assert.deepEqual(restored.thinkingLevelMap, advanced.thinkingLevelMap);
+  assert.deepEqual(restored.thinkingLevels, advanced.thinkingLevels);
   assert.deepEqual(restored.cost, advanced.cost);
   assert.deepEqual(restored.compat, { supportsDeveloperRole: false });
-  assert.deepEqual(adapter.resolve(choice)?.capabilities?.thinkingLevels, [
-    'off',
-    'low',
-    'medium',
-    'high',
-    'xhigh',
-  ]);
+  assert.deepEqual(adapter.resolve(choice)?.capabilities?.thinkingLevels, ['off', 'max']);
   const selected = adapter.definition(choice);
+  assert.equal(selected?.thinkingLevelMap?.off, undefined);
   assert.equal(selected?.api, 'openai-responses');
   assert.equal(selected?.baseUrl, mock.url + '/new');
+  const failed: LlmEvent[] = [];
+  for await (const event of adapter.stream({ ...request, thinkingLevel: 'max' })) failed.push(event);
+  const terminal = failed.find((event) => event.type === 'done');
+  assert.equal(terminal?.message.stopReason, 'error');
+  assert.match(terminal?.message.errorMessage ?? '', /404/);
 });
 
 test('model discovery and validation preserve credentials and working model bindings', async (t) => {
@@ -344,6 +359,8 @@ test('built-in edits retain native routing and credentials, including after rest
   const defaults = store.defaultModels(id);
   const [first, second] = defaults;
   assert.ok(first && second);
+  assert.equal(first.thinkingLevels, undefined);
+  const inherited = store.resolve({ provider: id, id: first.id })?.capabilities.thinkingLevels;
 
   await store.saveProvider({ id, baseUrl: mock.url, key: 'groq-local-key', models: [] });
   assert.deepEqual((await store.providers()).find((provider) => provider.id === id)?.models, []);
@@ -352,9 +369,23 @@ test('built-in edits retain native routing and credentials, including after rest
   await store.saveProvider({
     id,
     baseUrl: mock.url,
-    models: [{ ...first, id: model.id, contextWindow: 32768, maxTokens: 1024 }],
+    models: [
+      { ...first, id: model.id, contextWindow: 32768, maxTokens: 1024 },
+      { ...first, id: 'disabled', thinkingLevels: {} },
+      { ...first, id: 'off-only', thinkingLevels: { off: null } },
+      { ...first, id: 'required', thinkingLevels: { max: 'custom' } },
+    ],
   });
 
+  assert.deepEqual(store.resolve(model)?.capabilities.thinkingLevels, inherited);
+  for (const [name, expected] of [
+    ['disabled', []],
+    ['off-only', ['off']],
+    ['required', ['max']],
+  ] as const) {
+    assert.deepEqual(store.resolve({ provider: id, id: name })?.capabilities.thinkingLevels, expected);
+    assert.deepEqual(store.list().find((m) => m.provider === id && m.id === name)?.thinkingLevels, expected);
+  }
   assert.deepEqual(store.resolve(model)?.model, model);
   assert.equal(store.resolve(model)?.capabilities.name, first.name);
   assert.equal(store.resolve({ ...model, id: 'unregistered-model' }), undefined);

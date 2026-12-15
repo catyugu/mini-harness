@@ -5,6 +5,10 @@ import type { CatalogModel, CatalogProvider } from './pi-adapter.ts';
 import type { ProviderConfig } from './provider-settings.ts';
 import { credentialPrefix, type PiCredentials } from './credentials.ts';
 
+function levels(model: CatalogModel) {
+  return model.reasoning ? getSupportedThinkingLevels(model) : [];
+}
+
 /** One provider owns one catalog generation and one bounded authentication task. */
 export class Provider implements ModelSource {
   private authenticated = false;
@@ -74,7 +78,7 @@ export class Provider implements ModelSource {
       providerName: this.catalog.name,
       input: model.input,
       configured: this.configured,
-      thinkingLevels: getSupportedThinkingLevels(model),
+      thinkingLevels: levels(model),
     }));
   }
   async available() {
@@ -93,8 +97,7 @@ export class Provider implements ModelSource {
           input: model.input,
           contextWindow: model.contextWindow,
           maxTokens: model.maxTokens,
-          reasoning: model.reasoning,
-          thinkingLevels: getSupportedThinkingLevels(model),
+          thinkingLevels: levels(model),
         },
       }
     );
@@ -116,9 +119,7 @@ export function providerDetails(catalog: CatalogProvider, config: ProviderConfig
     baseUrl,
     api,
     custom: !native,
-    models: structuredClone(
-      config.models ?? native?.models.map((model) => ({ ...definition(model), templateId: model.id })) ?? [],
-    ),
+    models: structuredClone(config.models ?? native?.models.map(definition) ?? []),
     defaultBaseUrl: native?.baseUrl ?? '',
     endpointCustomized: Boolean(native && config.baseUrl !== undefined),
     modelsCustomized: Boolean(native && config.models !== undefined),
@@ -131,19 +132,16 @@ export function definition({
   input,
   contextWindow,
   maxTokens,
-  reasoning,
-  thinkingLevelMap,
   compat,
   cost,
 }: CatalogModel): ProviderModelDefinition {
   return {
     id,
+    templateId: id,
     name,
     input: [...input],
     contextWindow,
     maxTokens,
-    reasoning,
-    ...(thinkingLevelMap === undefined ? {} : { thinkingLevelMap }),
     ...(compat === undefined ? {} : { compat }),
     ...(cost === undefined ? {} : { cost }),
   };

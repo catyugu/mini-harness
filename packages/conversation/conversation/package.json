@@ -25,7 +25,6 @@
     "@mini-harness/agent": "workspace:*",
     "@mini-harness/input": "workspace:*",
     "@mini-harness/llm": "workspace:*",
-    "@mini-harness/model-selection": "workspace:*",
     "@mini-harness/platform": "workspace:*",
     "@mini-harness/sessions": "workspace:*",
     "@mini-harness/tasks": "workspace:*",

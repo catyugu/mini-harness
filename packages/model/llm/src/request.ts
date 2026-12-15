@@ -1,7 +1,7 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import type { Context } from '@mini-harness/cordis';
 import { scopeTarget } from '@mini-harness/scopes';
-import { ModelStreamError, validateNativeMessage, validateRequestSnapshot } from './shared/protocol.ts';
+import { ModelStreamError, validateNativeMessage, validateBoundRequest } from './shared/protocol.ts';
 import type {
   ModelBinding,
   LlmRequest,
@@ -65,7 +65,7 @@ function failedMessage(
 }
 
 export async function requestModel(
-  llm: Pick<ModelBinding, 'stream'>,
+  llm: ModelBinding,
   request: LlmRequest,
   options: {
     onRequest?: ModelRequestLifecycle;
@@ -77,7 +77,7 @@ export async function requestModel(
 ): Promise<NativeAssistantMessage> {
   const { signal, ...initial } = request;
   function openVersion(snapshot: ModelRequestSnapshot) {
-    const toolCallIds = validateRequestSnapshot(snapshot);
+    const toolCallIds = validateBoundRequest(llm, snapshot);
     return options.onRequest?.(snapshot, toolCallIds);
   }
 

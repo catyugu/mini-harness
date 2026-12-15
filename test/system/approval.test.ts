@@ -262,11 +262,11 @@ test(
     const assertPending = () => {
       const snapshot = execution.snapshot(id);
       assert.deepEqual(
-        snapshot.timeline.filter((entry) => entry.type === 'input').map(({ id }) => id),
+        snapshot.inputs.filter((entry) => entry.mode === 'steer').map(({ id }) => id),
         [queued, agentNotice],
       );
       assert.deepEqual(
-        snapshot.queue.map(({ id }) => id),
+        snapshot.inputs.filter((entry) => entry.mode !== 'steer').map(({ id }) => id),
         [taskNotice, pluginNotice],
       );
     };
@@ -285,7 +285,7 @@ test(
     await Promise.all(approvals);
     await run.result;
     await waitUntil(
-      () => execution.snapshot(id).queue,
+      () => execution.snapshot(id).inputs,
       (queue) => queue.length === 0,
     );
     await execution.currentRun(id)?.result;
@@ -324,12 +324,12 @@ test('an internal interrupt takes effect once approval clears', { timeout: 15000
   const approval = await pendingApproval(request);
   const messageId = execution.send(id, { message: 'Interrupt after approval', mode: 'interrupt' });
   assert.equal(run.signal.aborted, false);
-  assert.equal(execution.snapshot(id).queue[0]?.id, messageId);
+  assert.equal(execution.snapshot(id).inputs[0]?.id, messageId);
   await decideApproval(request, approval.id, 'deny');
   await assert.rejects(run.result, /Interrupted by a new message/);
   await waitUntil(
     () => execution.info(id),
     (next) => next?.id !== run.id && next?.state === 'completed',
   );
-  assert.deepEqual(execution.snapshot(id).queue, []);
+  assert.deepEqual(execution.snapshot(id).inputs, []);
 });

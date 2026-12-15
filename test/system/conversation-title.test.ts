@@ -22,7 +22,6 @@ test(
       input: ['text' as const],
       contextWindow: 32000,
       maxTokens: 1024,
-      reasoning: true,
       thinkingLevels: ['low', 'medium'] as const,
     };
     const requests: LlmRequest[] = [];
@@ -51,13 +50,11 @@ test(
             input: capabilities.input,
             name: capabilities.name,
             configured: true,
-            thinkingLevels: [...capabilities.thinkingLevels],
+            thinkingLevels: capabilities.thinkingLevels,
           },
         ],
         resolve: (choice) =>
-          choice.provider === model.provider && choice.id === model.id
-            ? { model, capabilities: { ...capabilities, thinkingLevels: [...capabilities.thinkingLevels] } }
-            : undefined,
+          choice.provider === model.provider && choice.id === model.id ? { model, capabilities } : undefined,
       },
       {
         async *stream(request) {
@@ -123,7 +120,7 @@ test(
     assert.ok(first);
     assert.deepEqual(first.model, model);
     assert.equal(first.tools, undefined);
-    assert.equal(first.thinkingLevel, 'low');
+    assert.equal(first.thinkingLevel, undefined);
     assert.deepEqual(
       first.messages.map(({ content }) => content),
       [[{ type: 'text', text: 'report.txt' }]],
