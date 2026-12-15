@@ -10,7 +10,7 @@ Copy [greeting-service](../examples/greeting-service/) to any project directory.
 npm install
 npm run build
 npm pack
-mini-harness plugin --profile docs-example add ./mini-harness-example-greeting-service-1.0.0.tgz
+mini-harness docs-example plugin add ./mini-harness-example-greeting-service-1.0.0.tgz
 ```
 
 In an initialized Web Profile, add an entry with `id: greeting-service`, `name: mini-harness-example-greeting-service`, and optional `config: { prefix: Hello }`. Its public module is the ordinary npm root, regardless of the emitted file name. The companion greeting route consumes its Cordis service; disabling the provider disposes the dependent route. The packed integration executes this build and checks the service and route lifetimes. For a mixed package use [Task notes](../examples/task-notes/); for a frontend-only package use [Workbench](../examples/README.md#independent-frontend).

@@ -1,6 +1,6 @@
 # Questions
 
-Questions lets the main Agent ask a batch of multiple-choice questions in the Web Profile. The built-in entry is enabled by default and can be turned off in Built-in plugins. The tool stays available in Read-only mode.
+Questions lets the main Agent ask a batch of multiple-choice questions in the Web Profile. The built-in entry is enabled by default and can be disabled in Profile YAML. The tool stays available in Read-only mode.
 
 The public question, answer, configuration and Endpoint contracts are available from `@catyugu/mini-harness/questions`.
 

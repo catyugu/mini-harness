@@ -28,7 +28,7 @@ export function apply(ctx: Context) {
 
 The [greeting route example](../../docs/examples/greeting-route/src/plugin.ts) shows a route consuming another plugin's service.
 
-The internal [`client-bootstrap` contract](src/shared/client-bootstrap.ts) is the wire format a browser host reads from `GET /api/bootstrap`: the published browser entries, their per-entry publication errors and the epoch/revision a browser reconciles. Its TypeBox schema derives the wire type and validates the boundary; [Web App](../app/web-app/README.md) produces it and [Web Shell](../../apps/web/index.html) consumes it.
+The internal [`client-bootstrap` contract](src/shared/client-bootstrap.ts) is the wire format a browser host reads from `GET /api/bootstrap`: the published browser entries, their per-entry publication errors and the epoch/revision a browser reconciles. Its TypeBox schema derives the wire type and validates the boundary; [Web App](../app/web-app/README.md) produces it and [Web Shell](../app/web-app/src/browser/index.html) consumes it.
 
 ## Routes, errors and cancellation
 
@@ -44,7 +44,7 @@ Handler work ends when its returned promise settles. A stream or upgraded connec
 
 The native [`harnessChanges` contract](src/index.ts) registers domains, increments revisions on invalidation and publishes snapshots or change notices with an optional resource ID. Registering a domain and subscribing to notices both return disposers. Revision counters remain process-local; notices carry no authoritative feature payload and are not durable history.
 
-Features own the corresponding snapshot routes. Transport registers and streams `/api/changes`, and [Web Shell](../../apps/web/index.html) routes them to browser projection owners. The internal [`eventStream`](src/http.ts) helper uses newline-delimited JSON with heartbeats and closes slow readers when buffered output exceeds its limit. Return its `closed` promise from a streaming route so route withdrawal closes and drains the stream. It is not a separate public SDK export.
+Features own the corresponding snapshot routes. Transport registers and streams `/api/changes`, and [Web Shell](../app/web-app/src/browser/index.html) routes them to browser projection owners. The internal [`eventStream`](src/http.ts) helper uses newline-delimited JSON with heartbeats and closes slow readers when buffered output exceeds its limit. Return its `closed` promise from a streaming route so route withdrawal closes and drains the stream. It is not a separate public SDK export.
 
 ## Verification
 

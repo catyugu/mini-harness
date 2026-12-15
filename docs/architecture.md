@@ -43,7 +43,7 @@ Library 提供可复用机制，Feature 拥有业务语义。库不得反向依�
 
 ## Application composition
 
-Runtime capabilities supply Cordis composition, task scheduling, transports and the browser host. Domain services own sessions, runs, tools, models and workspace state. The default application selects execution, policy and views in its Profile. The `core:` identifier prefix groups runtime entries in Settings. Profile entries use the same service, configuration and replacement rules regardless of their identifiers.
+Runtime capabilities supply Cordis composition, task scheduling, transports and the browser host. Domain services own sessions, runs, tools, models and workspace state. The selected Profile composes execution, policy and views. Manifest requirements constrain root capabilities independently of the `toggles` presentation policy. Profile entries use the same service, configuration and replacement rules regardless of their identifiers.
 
 ```mermaid
 flowchart TD
@@ -57,7 +57,7 @@ flowchart TD
   Browser --> Views[Layout and UI contributions]
 ```
 
-The launcher supplies paths and process controls. Host mounts the Profile Include plugin, which owns YAML declarations and reconciles its children through the Loader. The Web App owns HTTP listening, authentication, shell hosting, and the selection of published browser contributions. The transport provider owns route and upgrade registration. The Vite Web Shell starts a browser Context and mounts frontend plugins. Feature packages own their Client logic and Web views. The Web App publishes the Client roster separately from public configuration mirrors; ordinary configuration changes update the affected mirror without remounting successful Client Entries. Failed Client Entries may retry when their own mirrored configuration changes. Profile changes validate and reconcile a candidate before accepting it. Shutdown drains work before closing the Loader. See [composition](subsystems/composition.md) and [Cordis](cordis.md).
+The launcher supplies paths and process controls. Profile boot mounts the Profile Include plugin, which owns YAML declarations and reconciles its children through the Loader. The Web App owns HTTP listening, authentication, shell hosting, and the selection of published browser contributions. The transport provider owns route and upgrade registration. The Vite Web Shell starts a browser Context and mounts frontend plugins. Feature packages own their Client logic and Web views. The Web App publishes the Client roster separately from public configuration mirrors; ordinary configuration changes update the affected mirror without remounting successful Client Entries. Failed Client Entries may retry when their own mirrored configuration changes. Profile changes validate and reconcile a candidate before accepting it. Shutdown drains work before closing the Loader. See [composition](subsystems/composition.md) and [Cordis](cordis.md).
 
 ## Conversation admission, execution and synchronization
 
@@ -86,7 +86,7 @@ Sessions drives deterministic domain projections from its branch-aware log/index
 
 | State or resource                                                            | Owner                         |
 | ---------------------------------------------------------------------------- | ----------------------------- |
-| Profile selection and launch resources                                       | Host                          |
+| Profile selection and launch resources                                       | CLI and Profile               |
 | Layer reconciliation and accepted YAML persistence                           | Profile Include               |
 | Entry Tree, module activation, reconciliation and scoped groups              | Cordis Loader                 |
 | Service injection and Fiber effects                                          | Cordis                        |
