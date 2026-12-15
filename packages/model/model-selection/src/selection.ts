@@ -1,10 +1,56 @@
 import type { Context } from '@mini-harness/cordis';
 import {
-  resolveThinking,
-  type ModelSelectionPolicy,
+  isThinkingLevel,
+  type ModelBinding,
+  type ModelCatalogPort,
   type ModelChoice,
+  type ModelOptions,
   type ModelSelection,
+  type ProviderModel,
+  type ResolvedModelOptions,
+  type ThinkingLevel,
 } from '@mini-harness/llm';
+
+/** Pure choice over supplied catalog capabilities and preferences, independent of the caller's DI context. */
+export type ModelSelectionPolicy = (
+  sources: { models: Pick<ModelCatalogPort, 'list' | 'resolve'>; recent: ModelChoice | undefined },
+  requested: ModelOptions,
+  previous: ResolvedModelOptions | undefined,
+) => { binding: ModelBinding; thinkingLevel?: ThinkingLevel } | string;
+
+export interface ModelPreference {
+  recent(): ModelChoice | null;
+}
+
+export function thinkingPreference(explicit?: ThinkingLevel | null, inherited?: ThinkingLevel) {
+  return explicit === undefined ? inherited : (explicit ?? undefined);
+}
+
+export function supportsThinking(level: ThinkingLevel, levels: readonly ThinkingLevel[] | undefined) {
+  return level === 'off' || (isThinkingLevel(level) && (!levels || levels.includes(level)));
+}
+
+export function resolveThinking(
+  capabilities: ProviderModel,
+  explicit?: ThinkingLevel | null,
+  inherited?: ThinkingLevel,
+): Pick<ResolvedModelOptions, 'thinkingLevel'> | string {
+  const level = thinkingPreference(explicit, inherited);
+  if (level === undefined) return {};
+  if (supportsThinking(level, capabilities.reasoning ? capabilities.thinkingLevels : [])) return { thinkingLevel: level };
+  if (explicit !== undefined) return 'The selected model does not support thinking level: ' + explicit;
+  return {};
+}
+
+declare module '@mini-harness/cordis' {
+  interface Context {
+    harnessModelPreference: ModelPreference;
+    harnessModelSelection: ModelSelectionPolicy;
+  }
+  interface Events {
+    'models/recent-changed'(): void;
+  }
+}
 
 function modelCandidates(
   requested: ModelSelection | undefined,

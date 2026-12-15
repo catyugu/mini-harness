@@ -4,6 +4,7 @@ import { defineConfig } from '@mini-harness/platform/config';
 import { entryAddress } from '@mini-harness/scopes';
 import type { DeliveredInput } from '@mini-harness/input';
 import { ModelChoiceSchema } from '@mini-harness/llm';
+import type { ModelPreference } from '@mini-harness/model-selection';
 
 const schema = Type.Object({ model: Type.Union([ModelChoiceSchema, Type.Null()], { default: null }) });
 type Config = Static<typeof schema>;
@@ -37,6 +38,6 @@ export default {
         const model = current();
         return model ? { ...model } : null;
       },
-    });
+    } satisfies ModelPreference);
   },
 } satisfies Plugin.Object<Config>;

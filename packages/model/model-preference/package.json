@@ -12,6 +12,7 @@
     "@mini-harness/platform": "workspace:*",
     "@mini-harness/input": "workspace:*",
     "@mini-harness/llm": "workspace:*",
+    "@mini-harness/model-selection": "workspace:*",
     "@mini-harness/scopes": "workspace:*",
     "@mini-harness/cordis": "workspace:*"
   }

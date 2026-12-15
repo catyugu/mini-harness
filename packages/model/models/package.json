@@ -15,6 +15,7 @@
   },
   "dependencies": {
     "@mini-harness/llm": "workspace:*",
+    "@mini-harness/model-selection": "workspace:*",
     "@mini-harness/platform": "workspace:*",
     "@mini-harness/transport": "workspace:*",
     "@mini-harness/cordis": "workspace:*",

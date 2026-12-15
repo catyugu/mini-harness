@@ -1,11 +1,12 @@
 import {
   validateNativeMessage,
+  ResolvedModelOptionsSchema,
+  type ResolvedModelOptions,
   type NativeAssistantMessage,
   type NativeMessage,
   type NativeUserMessage,
   type ToolCallPart,
 } from '@mini-harness/llm';
-import { isThinkingLevel, type ResolvedModelOptions } from '@mini-harness/llm';
 import { MessageOriginSchema, type MessageOrigin, type PreparedMessage } from '@mini-harness/input';
 import { Check } from 'typebox/value';
 import {
@@ -89,16 +90,7 @@ function validate(data: unknown): asserts data is StoredData<MessageRecord> {
     (messageId !== undefined && (typeof messageId !== 'string' || !messageId))
   )
     throw new Error('Invalid transcript input origin');
-  if (
-    selection !== undefined &&
-    (!object(selection) ||
-      !object(selection.model) ||
-      typeof selection.model.provider !== 'string' ||
-      !selection.model.provider ||
-      typeof selection.model.id !== 'string' ||
-      !selection.model.id ||
-      (selection.thinkingLevel !== undefined && !isThinkingLevel(selection.thinkingLevel)))
-  )
+  if (selection !== undefined && !Check(ResolvedModelOptionsSchema, selection))
     throw new Error('Invalid transcript model selection');
 }
 

@@ -23,7 +23,8 @@ import { observeModel, recordModelRequests } from './model-requests.ts';
 import { modelRetryPolicy, type ModelFailure, type ModelRequestLifecycle } from '@mini-harness/llm/request';
 import { applyTransforms, recoverRequest, type Transform } from './transforms.ts';
 import type { PrepareDelivery, RunExecutionInput } from './execution-api.ts';
-import { prepareModelMessages, resolveThinking, imageInputError } from '@mini-harness/llm';
+import { prepareModelMessages, imageInputError } from '@mini-harness/llm';
+import { resolveThinking } from '@mini-harness/model-selection';
 
 /** Extensions of the default request preparation strategy, not of RunExecution. */
 export interface RequestPreparation extends StepContext {

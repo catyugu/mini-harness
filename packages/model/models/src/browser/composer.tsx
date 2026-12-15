@@ -3,7 +3,7 @@ import type { ComposerModel } from '@mini-harness/conversation/client';
 import type { Context } from '@mini-harness/cordis';
 import type { ModelChoice, ThinkingLevel } from '@mini-harness/llm';
 import { ModelPicker } from './model-picker-view.tsx';
-import { thinkingPreference } from '@mini-harness/llm';
+import { thinkingPreference, supportsThinking } from '@mini-harness/model-selection';
 import type { ModelPickerHandle } from '../client.ts';
 
 export function registerModelControls(ctx: Context) {
@@ -43,7 +43,7 @@ export function registerModelControls(ctx: Context) {
                 ({ provider, id }) => provider === next.provider && id === next.id,
               )?.thinkingLevels;
             model.setOptions(
-              thinkingLevel && thinkingLevel !== 'off' && !levels?.includes(thinkingLevel)
+              thinkingLevel != null && !supportsThinking(thinkingLevel, levels ?? [])
                 ? { ...options, model: next, thinkingLevel: null }
                 : { ...options, model: next },
             );
@@ -91,7 +91,7 @@ export function registerModelControls(ctx: Context) {
               choice={choice ?? null}
               select={select}
               think={think}
-              thinking={thinking && levels.includes(thinking) ? thinking : null}
+              thinking={thinking !== undefined && supportsThinking(thinking, levels) ? thinking : null}
               levels={levels}
               locked={Boolean(sessionId && !state?.data) || draft.loading || draft.awaitingAcceptance}
               signal={signal}
