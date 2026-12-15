@@ -721,7 +721,10 @@ test('launcher exports effective and default YAML without importing plugins', (t
   assert.ok(existsSync(old));
   const ownOverlay = join(env.MINI_HARNESS_HOME, 'profiles', 'rescue', 'overlay.yml');
   writeJson(ownOverlay, []);
-  assert.throws(() => cli('rescue', '--from-default-profile', 'web', '--patch', ownOverlay, '--dump-config'), /Patch belongs to the replaced Profile/);
+  assert.throws(
+    () => cli('rescue', '--from-default-profile', 'web', '--patch', ownOverlay, '--dump-config'),
+    /Patch belongs to the replaced Profile/,
+  );
   assert.equal(readFileSync(manifest, 'utf8'), before);
   assert.ok(existsSync(ownOverlay));
   assert.match(cli('rescue', '--from-default-profile', 'headless', '--dump-config'), /id: headless/);
