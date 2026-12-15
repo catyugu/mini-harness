@@ -1,6 +1,6 @@
 # UI Runtime
 
-Supplies browser configuration editors, observable sources, remote stores and Fiber-scoped resource providers. The [Web Shell](../../app/web-app/src/browser/index.html) starts the browser Cordis graph. Feature plugins own their snapshots and views.
+Supplies browser configuration editors, observable sources, remote stores and Fiber-scoped resource providers. The [Web Shell](../../app/web-app/public/index.html) starts the browser Cordis graph. Feature plugins own their snapshots and views.
 
 ## Public contracts
 

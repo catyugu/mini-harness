@@ -5,6 +5,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./bootstrap": { "browser": "./src/browser/main.ts" },
+    "./public": "./public",
     "./locale/en.json": "./locale/en.json",
     "./locale/zh.json": "./locale/zh.json",
     "./web-authentication": "./src/instance-credential.ts"

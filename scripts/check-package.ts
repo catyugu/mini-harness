@@ -103,7 +103,9 @@ async function checkPackage() {
       'profiles/headless.patch.yml',
       'profiles/defaults/web.yml',
       'profiles/defaults/headless.yml',
-      'web-app/libraries/manifest.json',
+      'browser/manifest.json',
+      'packages/app/web-app/public/index.html',
+      'packages/app/web-app/public/manifest.webmanifest',
       'browser-licenses/react.LICENSE',
       'browser-licenses/react-dom.LICENSE',
       'browser-licenses/scheduler.LICENSE',
@@ -147,7 +149,7 @@ async function checkPackage() {
       ),
       'Published package must exclude private manifests and test artifacts',
     );
-    const publicFiles = normalFiles.filter(({ path }) => /^web-app\/(?:shell|libraries)\//.test(path));
+    const publicFiles = normalFiles.filter(({ path }) => /^(?:browser|packages\/app\/web-app\/public)\//.test(path));
     assert.ok(publicFiles.length);
     assert.ok(publicFiles.every(({ path }) => !/\.(?:ts|tsx|map)$/.test(path)));
     const bytes = async (entries: { path: string }[]) =>
@@ -172,8 +174,7 @@ async function checkPackage() {
       packages: 'runtime-capabilities',
       vendor: 'runtime-framework',
       types: 'declarations',
-      'web-app/shell': 'web-page',
-      'web-app/libraries': 'web-resources',
+      browser: 'web-resources',
     };
     function relocate(path: string) {
       for (const [from, to] of Object.entries(roots)) {
@@ -252,7 +253,7 @@ async function checkPackage() {
       if (specifier === './profiles/*') continue;
       for (const path of typeof target === 'string' ? [target] : Object.values(target)) {
         assert.ok(
-          files.some((file) => file.path === path.slice(2)),
+          files.some((file) => file.path === path.slice(2) || file.path.startsWith(path.slice(2) + '/')),
           'Missing public export: ' + path,
         );
       }
@@ -742,7 +743,11 @@ async function checkPackage() {
     assert.equal(bootstrap.settings['task-notes']?.config.label, 'Progress update');
     const panel = bootstrap.ui.find(({ id }) => id === 'browser-panel');
     assert.ok(panel?.browser);
-    assert.equal((await get('/')).status, 200);
+    const pageResponse = await get('/');
+    assert.equal(pageResponse.status, 200);
+    const bootstrapUrl = /<script type="module" src="([^"]+)"><\/script>/.exec(await pageResponse.text())?.[1];
+    assert.ok(bootstrapUrl?.startsWith('/plugin-assets/'));
+    assert.equal((await get(bootstrapUrl!)).status, 200);
     const panelStylesheet = panel.styles?.[0];
     assert.ok(panelStylesheet);
     assert.equal((await get(panelStylesheet)).status, 200);
