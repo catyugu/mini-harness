@@ -172,7 +172,9 @@ export const setup = async (ctx: Context) => {
         const groups = [
           {
             id: 'builtinPlugins' as const,
-            items: snapshot.filter((plugin) => !plugin.external && views.some(({ key }) => key === plugin.id)),
+            items: snapshot.filter(
+              (plugin) => !plugin.external && views.some(({ key }) => key === plugin.id),
+            ),
           },
           { id: 'localPlugins' as const, items: snapshot.filter((plugin) => plugin.external) },
         ];
@@ -322,7 +324,11 @@ export const setup = async (ctx: Context) => {
                       const state = failures.has(plugin.id) ? 'failed' : plugin.state;
                       const error = failures.get(plugin.id) ?? plugin.error;
                       return (
-                        <div className={css['builtin-row']!} data-plugin-inventory={plugin.id} key={plugin.id}>
+                        <div
+                          className={css['builtin-row']!}
+                          data-plugin-inventory={plugin.id}
+                          key={plugin.id}
+                        >
                           <div>
                             <strong>{text(plugin.title)}</strong>
                             {plugin.description && <small>{text(plugin.description)}</small>}
