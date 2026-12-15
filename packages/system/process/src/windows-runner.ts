@@ -150,7 +150,10 @@ function createJob(command: ProcessCommand) {
     const line = [quoteArg(command.file), ...argv].join(' ');
     const block = Buffer.from(
       [...env]
-        .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+        .sort(([a], [b]) => {
+        if (a === b) return 0;
+        return a < b ? -1 : 1;
+      })
         .map(([, [key, value]]) => key + '=' + value)
         .join('\0') + '\0\0',
       'utf16le',

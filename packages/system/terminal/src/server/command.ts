@@ -131,12 +131,9 @@ export function createShellRunner(maxOutputBytes: number, legacyEncoding = syste
             result.reason.name === 'AbortError'
           ),
       );
-      const failure =
-        failed?.status === 'rejected'
-          ? failed.reason instanceof Error
-            ? failed.reason.message
-            : String(failed.reason)
-          : undefined;
+      let failure: string | undefined;
+      if (failed?.status === 'rejected')
+        failure = failed.reason instanceof Error ? failed.reason.message : String(failed.reason);
       const out = stdout.status === 'fulfilled' ? stdout.value : undefined;
       const err = stderr.status === 'fulfilled' ? stderr.value : undefined;
       const exit = status.status === 'fulfilled' ? status.value : undefined;

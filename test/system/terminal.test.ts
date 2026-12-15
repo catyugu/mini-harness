@@ -211,12 +211,17 @@ test('independent shell calls use one task, retain output channels and do not du
   assert.equal((await request(base)).status, 404);
 });
 
-test('foreground Shell streams live output and commits one final result', async (t) => {
+test('foreground Shell streams output and releases managed work on Stop and Interrupt', { timeout: 35000 }, async (t) => {
   const command =
     "node -e \"console.log('live-shell-output');const timer=setInterval(()=>{if(require('node:fs').existsSync('release-shell-test')){clearInterval(timer);console.error('final-shell-output')}},20)\"";
-  const { app, request } = await fixture(t, ({ messages }) =>
-    messages.at(-1)?.role === 'tool' ? 'Done' : { tool: 'shell', args: { command, timeoutMs: 15000 } },
-  );
+  const heldCommand = 'node -e "console.log(\'held-shell-ready\');setInterval(()=>{},1000)"';
+  const { app, request } = await fixture(t, ({ messages }) => {
+    const last = messages.at(-1);
+    if (last?.role === 'tool') return 'Done';
+    if (last?.content === 'Reply after Interrupt') return 'Resumed';
+    if (last?.content === 'Hold shell') return { tool: 'shell', args: { command: heldCommand, timeoutMs: 60000 } };
+    return { tool: 'shell', args: { command, timeoutMs: 15000 } };
+  });
   const { harnessConversation: runs, harnessSessions: sessions } = app.runtime.ctx;
   const { id } = await sessions.create();
   const root = workspaceRoot(app.runtime.ctx);
@@ -250,6 +255,34 @@ test('foreground Shell streams live output and commits one final result', async 
   } finally {
     release();
     await work.catch(() => {});
+  }
+
+  for (const mode of ['stop', 'interrupt'] as const) {
+    const { id: held } = await sessions.create();
+    const cancelled = assert.rejects(sendRun(app.runtime.ctx, held, 'Hold shell'), /Stopped by the user|Interrupted by a new message/);
+    await waitUntil(
+      () => runs.snapshot(held).records,
+      (records) => records.some((record) => record.streams?.stdout?.includes('held-shell-ready')),
+    );
+    const previous = expectPresent(runs.currentRun(held), 'running shell');
+    const started = performance.now();
+    if (mode === 'stop') assert.equal(runs.stop(held, previous.id), true);
+    else runs.send(held, { message: 'Reply after Interrupt', origin: { source: 'user' }, mode: 'interrupt' });
+    await cancelled;
+    assert.ok(performance.now() - started < 10000);
+    if (mode === 'interrupt') {
+      const replacement = runs.currentRun(held);
+      if (replacement) await replacement.result;
+      await waitUntil(
+        async () => (await request('/sessions/' + held + '/history')).body,
+        (history) => JSON.stringify(history.timeline).includes('Resumed'),
+      );
+    } else assert.equal(runs.currentRun(held), undefined);
+    const history = (await request('/sessions/' + held + '/history')).body;
+    const records = toolRecords(history.timeline);
+    assert.equal(records.length, 1);
+    assert.equal(records[0]?.content.state, 'cancelled');
+    assert.match(JSON.stringify(records[0]?.content.content), /held-shell-ready/);
   }
 });
 

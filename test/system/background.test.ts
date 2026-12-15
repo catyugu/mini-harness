@@ -124,25 +124,21 @@ test('Background can wait and cancel independently with Subagents disabled', asy
   });
   const { app, request } = await fixture(t, async ({ messages }) => {
     if (messages.at(-1)?.role !== 'tool')
-      return { tool: 'start_background', args: { tool: 'fixture_work', arguments: {} } };
+      return {
+        tool: 'start_background',
+        args: {
+          tool: 'shell',
+          arguments: {
+            command: 'node -e "process.stdout.write(\'Still running\');setInterval(()=>{},1000)"',
+            timeoutMs: 60000,
+          },
+        },
+      };
     await held;
     return 'Started';
   });
   const ctx = app.runtime.ctx;
   await app.runtime.configuration.update([{ id: 'subagents', disabled: true }]);
-  ctx.harnessTools.register({
-    name: 'fixture_work',
-    access: 'normal',
-    description: 'Produce output until cancelled',
-    parameters: { type: 'object' },
-    tags: ['background'],
-    async execute(_, { signal, write }) {
-      write('Still running', 'stdout');
-      return new Promise((_, reject) => {
-        signal.addEventListener('abort', () => reject(signal.reason), { once: true });
-      });
-    },
-  });
   const { id } = await ctx.harnessSessions.create();
   const { harnessConversation: execution } = ctx;
   const stopped = assert.rejects(sendRun(ctx, id, 'Start work'), /Stopped by the user/);
@@ -161,7 +157,7 @@ test('Background can wait and cancel independently with Subagents disabled', asy
     release();
   }
   const { body: output } = await request(route + '/' + workId + '/output?after=6');
-  assert.equal(output.chunks[0]?.text, 'running');
+  assert.equal(output.chunks.map(({ text }: { text: string }) => text).join(''), 'running');
 
   const control = expectPresent(
     ctx.harnessTools.list({ resourceId: id }).find(({ name }) => name === 'background_control'),

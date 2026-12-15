@@ -94,11 +94,13 @@ test(
   async (t) => {
     for (const rootExits of [false, true]) {
       const controller = new AbortController();
-      const child = startProcess(node(parent(parent(blocked, false), rootExits)), controller.signal);
+      const child = startProcess(node(parent(parent(blocked, false, process.platform === 'win32'), rootExits)), controller.signal);
       child.stdin.end();
       const output = watchPids(child.stdout, 3);
       const stderr = text(child.stderr);
+      let verified = false;
       t.after(async () => {
+        if (verified) return;
         controller.abort();
         await child.waitForExit().catch(() => {});
         for (const pid of output.pids) if (alive(pid)) process.kill(pid, 'SIGKILL');
@@ -126,6 +128,7 @@ test(
       if (!rootExits) assert.notEqual(status.code, 0);
       assert.equal(out.match(/pid /g)?.length, 3);
       for (const pid of output.pids) await inactive(pid);
+      verified = true;
       console.log(
         'Managed range cancellation (' +
           process.platform +
@@ -174,6 +177,30 @@ test(
       assert.ok(performance.now() - start < 10000);
       return;
     }
+
+    const failedSignal = new AbortController();
+    const held = startProcess(node(blocked), failedSignal.signal, () => {});
+    held.stdin.end();
+    const heldOutput = watchPids(held.stdout, 1);
+    await heldOutput.ready;
+    const pid = [...heldOutput.pids][0]!;
+    const kill = process.kill.bind(process);
+    const denied = Object.assign(new Error('Cannot observe process group'), { code: 'EPERM' });
+    const mock = t.mock.method(process, 'kill', (target: number, signal?: NodeJS.Signals | number) => {
+      if (target === -pid && signal === 0) throw denied;
+      return kill(target, signal);
+    });
+    try {
+      const started = performance.now();
+      failedSignal.abort();
+      await assert.rejects(held.waitForExit(), denied);
+      await heldOutput.collected;
+      assert.ok(performance.now() - started < 10000);
+    } finally {
+      mock.mock.restore();
+      if (alive(pid)) kill(pid, 'SIGKILL');
+    }
+    await inactive(pid);
 
     // An escaped POSIX session may hold inherited output open. It is deliberately
     // outside the PGID contract; draining must preserve bytes and mark the gap.
@@ -319,13 +346,14 @@ test(
     const processes = context.harnessProcess;
     const code =
       'console.log((process.stdin.isTTY ? "tty-ready " : "pipe-ready ") + process.pid); setInterval(() => {}, 1000)';
-    const child = processes.start(node(code));
+    const child = processes.start(node(parent(blocked, true)));
+    child.stdin.end();
+    const output = watchPids(child.stdout, 2);
     const terminal = processes.startTerminal?.(node(code));
     assert.ok(terminal, 'Process provides a native terminal');
-    const pids = await Promise.all([
-      readyPid(child.stdout, 'pipe-ready'),
-      readyPid(terminal.output, 'tty-ready'),
-    ]);
+    const [, terminalPid] = await Promise.all([output.ready, readyPid(terminal.output, 'tty-ready')]);
+    assert.equal((await child.finished).code, 0);
+    const pids = [...output.pids, terminalPid];
     const starting = processes.start(node(code));
     let startingFinished = false;
     void starting.finished.then(
@@ -342,6 +370,7 @@ test(
     assert.equal(terminal.signal.aborted, true);
     await Promise.all([child.finished, child.waitForExit(), starting.waitForExit(), terminal.finished]);
     assert.equal(terminal.write('exit\r'), false, 'A released terminal accepts no input');
-    for (const pid of pids) assert.throws(() => process.kill(pid, 0), { code: 'ESRCH' });
+    await output.collected;
+    for (const pid of pids) await inactive(pid);
   },
 );

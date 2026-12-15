@@ -313,6 +313,36 @@ async function checkPackage() {
     );
     assert.match((await cli('--help')).stdout, /minimal native agent harness/);
     assert.equal((await cli('--version')).stdout.trim(), manifest.version);
+    // Exercise the ordinary Process provider in the relocated installed package,
+    // including the private Job runner on Windows and its native dependency.
+    await execFile(
+      process.execPath,
+      ['--input-type=module', '-e', `
+        import { Context } from '@catyugu/mini-harness/cordis';
+        import { EntryTree } from '@catyugu/mini-harness/cordis-loader';
+        import provider from '@catyugu/mini-harness/process/host';
+        import { text } from 'node:stream/consumers';
+        const ctx = new Context();
+        const entries = new EntryTree(ctx, () => ({ plugin: provider }));
+        await entries.update([{ id: 'process', name: 'process' }]);
+        try {
+          const child = ctx.harnessProcess.start({
+            file: process.execPath,
+            args: ['-e', 'process.stdin.pipe(process.stdout)'],
+            cwd: process.cwd(),
+          });
+          child.stdin.end('installed process');
+          const [stdout, stderr, status, empty, complete] = await Promise.all([
+            text(child.stdout), text(child.stderr), child.finished, child.waitForExit(), child.outputComplete,
+          ]);
+          if (stdout !== 'installed process' || stderr || status.code !== 0 || !empty || !complete)
+            throw new Error('Installed process contract failed');
+        } finally {
+          await entries.update([]);
+        }
+      `],
+      { cwd: installed, timeout: 20000 },
+    );
     await cp(resolve('docs/examples/task-notes'), plugin, { recursive: true });
     await npm(['run', 'build'], { cwd: plugin });
     const examples = join(installed, 'plugin-examples');

@@ -37,14 +37,17 @@ test('shell reports cancellation and timeouts', { timeout: 30000 }, async (t) =>
   const long =
     'require("node:child_process").spawn(process.execPath,["-e","setInterval(()=>{},1000)"],{stdio:"inherit"}).unref(); ' +
     'setTimeout(() => {}, 20000)';
-  const ready = 'console.log("ready"); process.stderr.write("diagnostic"); ';
+  const ready = 'console.log("ready:0123456789"); process.stderr.write("diagnostic"); ';
   const controller = new AbortController();
-  const cancelled = await runShellCommand(execution, node(ready + long), 60000, controller.signal, () =>
+  const cancelled = await createShellRunner(8, 'utf-8')(execution, node(ready + long), 60000, controller.signal, () =>
     controller.abort(),
   );
   assert.equal(cancelled.reason, 'cancelled');
   assert.equal(cancelled.failure, undefined);
-  assert.match(cancelled.stdout, /ready/);
+  assert.equal(cancelled.stdout, 'ready:01');
+  assert.ok(cancelled.stdoutOverflow);
+  t.after(() => rm(dirname(cancelled.stdoutOverflow!), { recursive: true, force: true }));
+  assert.match(await readFile(cancelled.stdoutOverflow, 'utf8'), /23456789/);
   const timed = await runShellCommand(execution, node(ready + long), 1000);
   assert.equal(timed.reason, 'timeout');
   assert.equal(timed.failure, undefined);
