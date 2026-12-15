@@ -14,6 +14,8 @@
     margin: 0;
     padding: 12px;
     overflow: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
     font: var(--font-code) / 1.5 var(--font-mono);
   }
   .block pre > code,
@@ -23,8 +25,6 @@
   .diff > span {
     display: block;
     min-height: 1lh;
-    width: max-content;
-    min-width: 100%;
   }
   .diff > [data-tone='added'] {
     color: var(--diff-added-text);
@@ -63,13 +63,18 @@
     display: block;
     min-height: 1.5em;
   }
+  .line[data-line] {
+    position: relative;
+    padding-inline-start: 5.5ch;
+  }
   .lineNumber::before {
     content: attr(data-number);
   }
   .lineNumber {
-    display: inline-block;
-    min-width: 4ch;
-    margin-inline-end: 1.5ch;
+    position: absolute;
+    inset-inline-start: 0;
+    width: 4ch;
+    white-space: nowrap;
     color: var(--muted);
     text-align: end;
     user-select: none;

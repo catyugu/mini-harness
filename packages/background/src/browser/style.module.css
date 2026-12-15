@@ -203,11 +203,11 @@
 
 .background-task-list {
   position: absolute;
-  position-area: bottom span-left;
+  position-area: bottom span-right;
   position-try-fallbacks: flip-block, flip-inline;
   inset: auto;
   margin: 6px;
-  width: min(340px, calc(100vw - 20px));
+  width: min(440px, calc(100vw - 20px));
   max-height: min(65dvh, 510px);
   box-sizing: border-box;
   overflow: auto;

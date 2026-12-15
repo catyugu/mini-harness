@@ -113,6 +113,8 @@
     --ink: light-dark(var(--palette-neutral-825), var(--palette-neutral-125));
     --muted: light-dark(var(--palette-neutral-600), var(--palette-neutral-400));
     --border: light-dark(var(--palette-neutral-200), var(--palette-neutral-750));
+    --scrollbar-thumb: light-dark(var(--palette-neutral-200), var(--palette-neutral-750));
+    --scrollbar-thumb-hover: light-dark(var(--palette-neutral-250), var(--palette-neutral-600));
     --hover: light-dark(var(--palette-neutral-100), var(--palette-neutral-800));
     --selected: light-dark(var(--palette-neutral-175), var(--palette-neutral-725));
     --bubble: light-dark(var(--palette-neutral-75), var(--palette-neutral-805));

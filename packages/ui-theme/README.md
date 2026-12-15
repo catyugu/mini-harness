@@ -22,7 +22,7 @@ Theme contributes three native Light, Dark, and System buttons in `settings.gene
 
 ## Design foundation
 
-`style.css` defines a static color palette and semantic tokens mapped directly to that palette. `foundation.css` defines only the native reset. Components and features import their own CSS Modules for layout and surface styles; there is no global feature utility stylesheet. Theme-dependent colors use `light-dark()` with the active `color-scheme`. Components consume semantic colors; do not add intermediate forwarding aliases or compatibility names. Keep local geometry and one-off decorative colors beside their owner.
+`style.css` defines a static color palette and semantic tokens mapped directly to that palette. `foundation.css` defines the native reset and shared scrollbar skin, following [DSH](https://github.com/deepseek-ai/deepseek-harness/blob/741a7ae1a55f760398cf93ae3fd9dbd97cb07e90/packages/client/ui-theme/src/styles/scrollbar.css): 5px native scrollbars with transparent tracks and subdued theme colors that strengthen on hover, with a standard thin-scrollbar fallback and native forced-colors behavior. Features own their scroll containers and may override the native defaults. Components and features import their own CSS Modules for layout and surface styles; there is no global feature utility stylesheet. Theme-dependent colors use `light-dark()` with the active `color-scheme`. Components consume semantic colors; do not add intermediate forwarding aliases or compatibility names. Keep local geometry and one-off decorative colors beside their owner.
 
 ## Typography
 
