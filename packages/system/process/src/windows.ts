@@ -56,6 +56,7 @@ export function startWindows(
     clearTimeout(cleanupTimer);
     cleanupTimer = setTimeout(() => {
       warn('Could not confirm Windows process runner was released');
+      runner.channel?.unref();
       runner.unref();
       release();
     }, graceMs);
@@ -65,7 +66,7 @@ export function startWindows(
     } catch (error) {
       warn('Windows process runner cleanup failed: ' + String(error));
     }
-    if (!runner.connected) disconnected = true;
+    if (!runner.channel) disconnected = true;
     settle();
   }
 
@@ -132,10 +133,18 @@ export function startWindows(
   runner.once('exit', (code) => {
     exited = true;
     if (code !== 0) fail(new Error('Windows process runner failed (exit ' + code + ')'));
+    else if (!disconnected && phase !== 'closed' && phase !== 'failed') {
+      // Exit can precede the final IPC message, but a missing disconnect
+      // must not leave an already-dead runner holding the invocation open.
+      clearTimeout(cleanupTimer);
+      cleanupTimer = setTimeout(() => fail(new Error('Windows process runner IPC did not close')), graceMs);
+    }
     settle();
   });
   runner.once('disconnect', () => {
     disconnected = true;
+    if (phase !== 'confirmed' && phase !== 'failed' && phase !== 'closed')
+      fail(new Error('Windows process runner disconnected before range confirmation'));
     settle();
   });
 

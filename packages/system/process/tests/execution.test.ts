@@ -76,6 +76,7 @@ function watchPids(output: Readable, count: number) {
     if (pids.size !== count) ready.reject(new Error('Process exited before ready: ' + seen));
     return seen;
   })();
+  void collected.catch(ready.reject);
   return { pids, collected, ready: ready.promise };
 }
 
@@ -113,7 +114,7 @@ test(
       t.after(async () => {
         if (verified) return;
         controller.abort();
-        await child.waitForExit().catch(() => {});
+        await released;
         for (const pid of output.pids) if (alive(pid)) process.kill(pid, 'SIGKILL');
       });
       await output.ready;
@@ -177,16 +178,22 @@ test(
     ]);
 
     if (process.platform === 'win32') {
-      const { child, released } = startProcess(node('console.log("pid " + process.ppid); ' + blocked));
+      const controller = new AbortController();
+      const { child, released } = startProcess(
+        node('console.log("pid " + process.ppid); ' + blocked), controller.signal,
+      );
       child.stdin.end();
       const output = watchPids(child.stdout, 2);
+      let verified = false;
+      t.after(async () => {
+        if (verified) return;
+        controller.abort();
+        await released;
+        for (const pid of output.pids) if (alive(pid)) process.kill(pid, 'SIGKILL');
+      });
       await output.ready;
       const [runner, target] = [...output.pids];
       assert.ok(runner && target);
-      t.after(() => {
-        if (alive(runner)) process.kill(runner, 'SIGKILL');
-        if (alive(target)) process.kill(target, 'SIGKILL');
-      });
       const start = performance.now();
       process.kill(runner, 'SIGKILL');
       await Promise.all([
@@ -196,52 +203,64 @@ test(
         released,
       ]);
       await inactive(target);
+      await inactive(runner);
+      verified = true;
       assert.ok(performance.now() - start < 10000);
       return;
     }
 
-    const failedSignal = new AbortController();
-    const { child: held, released: heldReleased } = startProcess(
-      node(blocked),
-      failedSignal.signal,
-      () => {},
-    );
-    held.stdin.end();
-    const heldOutput = watchPids(held.stdout, 1);
-    await heldOutput.ready;
-    const pid = [...heldOutput.pids][0]!;
-    const kill = process.kill.bind(process);
-    const denied = Object.assign(new Error('Cannot signal process group'), { code: 'EPERM' });
-    const mock = t.mock.method(process, 'kill', (target: number, signal?: NodeJS.Signals | number) => {
-      if (target === -pid && (signal === 'SIGTERM' || signal === 'SIGKILL')) throw denied;
-      return kill(target, signal);
-    });
-    try {
-      const started = performance.now();
-      failedSignal.abort();
-      await assert.rejects(held.waitForExit(), denied);
-      await heldOutput.collected;
-      let released = false;
-      void heldReleased.then(() => {
-        released = true;
+    for (const operation of ['signal', 'observe'] as const) {
+      const controller = new AbortController();
+      const { child: held, released: heldReleased } = startProcess(node(blocked), controller.signal, () => {});
+      held.stdin.end();
+      const output = watchPids(held.stdout, 1);
+      const kill = process.kill.bind(process);
+      let verified = false;
+      t.after(async () => {
+        if (verified) return;
+        controller.abort();
+        for (const pid of output.pids) if (alive(pid)) kill(pid, 'SIGKILL');
+        await heldReleased;
       });
-      await Promise.resolve();
-      assert.equal(released, false, 'Caller failure does not release native ownership');
-      assert.equal(alive(pid), true);
-      assert.ok(performance.now() - started < 10000);
-    } finally {
-      mock.mock.restore();
-      if (alive(pid)) kill(pid, 'SIGKILL');
+      await output.ready;
+      const pid = [...output.pids][0]!;
+      const denied = Object.assign(new Error('Cannot ' + operation + ' process group'), { code: 'EPERM' });
+      const mock = t.mock.method(process, 'kill', (target: number, signal?: NodeJS.Signals | number) => {
+        if (target === -pid &&
+          (operation === 'signal' ? signal === 'SIGTERM' || signal === 'SIGKILL' : signal === 0)) throw denied;
+        return kill(target, signal);
+      });
+      try {
+        const started = performance.now();
+        controller.abort();
+        await assert.rejects(held.waitForExit(), denied);
+        await output.collected;
+        if (operation === 'signal') {
+          let released = false;
+          void heldReleased.then(() => { released = true; });
+          await Promise.resolve();
+          assert.equal(released, false, 'Caller failure does not release native ownership');
+          assert.equal(alive(pid), true);
+        }
+        assert.ok(performance.now() - started < 10000);
+      } finally {
+        mock.mock.restore();
+        if (alive(pid)) kill(pid, 'SIGKILL');
+      }
+      await heldReleased;
+      await inactive(pid);
+      verified = true;
     }
-    await heldReleased;
-    await inactive(pid);
 
     // An escaped POSIX session may hold inherited output open. It is deliberately
     // outside the PGID contract; draining must preserve bytes and mark the gap.
-    const { child, released } = startProcess(node(parent(blocked, true, true)));
+    const controller = new AbortController();
+    const { child, released } = startProcess(node(parent(blocked, true, true)), controller.signal);
     const output = watchPids(child.stdout, 2);
-    t.after(() => {
+    t.after(async () => {
+      controller.abort();
       for (const pid of output.pids) if (alive(pid)) process.kill(pid, 'SIGKILL');
+      await released;
     });
     await output.ready;
     child.stdin.end('exit');
