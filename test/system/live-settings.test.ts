@@ -1,5 +1,5 @@
 import { scopeComposition, scopeDeclarations } from '../support/profile.ts';
-import { conversationHistory, sendRun } from '../support/runs.ts';
+import { conversationHistory, sendRun, sessionTools } from '../support/runs.ts';
 import { isViewMessage } from '@mini-harness/conversation/message';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -57,10 +57,7 @@ test('plugin settings update without interrupting a running session', async (t) 
     allowModelSelection: true,
     allowedModels: [{ provider: 'missing', id: 'unavailable' }],
   }));
-  const tools = runtime.ctx.harnessTools.list({
-    resourceId: item.id,
-    scope: runtime.ctx.harnessSessions.runScope(item.id),
-  });
+  const tools = sessionTools(runtime.ctx, item.id);
   for (const name of ['spawn', 'fork']) {
     const tool = tools.find((tool) => tool.name === name);
     assert.ok(tool);
@@ -89,8 +86,7 @@ test('plugin settings update without interrupting a running session', async (t) 
     false,
   );
   assert.ok(
-    !runtime.ctx.harnessTools
-      .list({ resourceId: item.id, scope: runtime.ctx.harnessSessions.runScope(item.id) })
+    !sessionTools(runtime.ctx, item.id)
       .map(({ name }) => name)
       .includes('read'),
   );

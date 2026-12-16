@@ -1,7 +1,6 @@
 import { isTextImageContent, toolResultStates } from '@mini-harness/llm';
 import type { ImagePart } from '@mini-harness/llm';
 import type { Context, Fiber } from '@mini-harness/cordis';
-import type { ScopeKey } from '@mini-harness/scopes';
 import type { Static, TSchema } from 'typebox';
 import type { TextPart, ToolCallPart, ToolResultState } from '@mini-harness/llm';
 
@@ -71,12 +70,6 @@ export interface ToolFactory {
   visible?(resourceId: string, caller: Context): boolean;
 }
 
-export interface ToolSelection {
-  /** An omitted scope inherits the caller scope; explicit undefined selects the global scope. */
-  scope?: ScopeKey | undefined;
-  resourceId?: string;
-}
-
 export interface ToolContext {
   callId: string;
   executionId?: string;
@@ -109,7 +102,8 @@ export interface ToolPort {
    * Dispose the provider Fiber before releasing resources used by active calls.
    */
   register(tool: ToolDefinition | ToolFactory, fiber?: Fiber): () => void;
-  list(selection?: ToolSelection): ResolvedTool[];
+  /** Select in the caller's Context. Omit the ID only for standalone, static tools. */
+  list(resourceId?: string): ResolvedTool[];
 }
 
 /** Infer argument types from a JSON schema without binding plugins to a model SDK. */

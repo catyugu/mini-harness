@@ -18,29 +18,64 @@ const make = (text: string) =>
     },
   });
 
-test('standalone tools support scoped replacement and restore inheritance on withdrawal', async () => {
+test('caller layers select visible tools in order and invalidate superseded bindings', async () => {
   const parent = createScopeKey();
   const child = createScopeKey(() => parent);
   const context = new Context();
   await context.plugin(toolsPlugin);
   const registry = context.harnessTools;
-  const scoped = tagScope(context.extend(), parent).harnessTools;
+  const owner = tagScope(context.extend(), parent);
+  const scoped = owner.harnessTools;
+  const target = tagScope(owner.isolate('harnessToolPolicy'), child);
+  const tools = target.harnessTools;
   registry.register(make('application'));
-  assert.deepEqual(registry.list({ resourceId: 'resource' }), []);
-  const original = registry.list({ scope: child })[0];
+  assert.deepEqual(registry.list('resource'), []);
+  const original = tools.list()[0];
   assert.ok(original);
   assert.deepEqual((await runTool(original, 'base', {})).content, [{ type: 'text', text: 'application' }]);
   const remove = scoped.register(make('scoped'));
   assert.throws(() => scoped.register(make('duplicate')), /Duplicate entry in scope/);
   assert.equal(original.binding.available(), false);
   await assert.rejects(runTool(original, 'old', {}), /no longer available/);
-  const replacement = registry.list({ scope: child })[0];
+  const replacement = tools.list()[0];
   assert.ok(replacement);
   assert.deepEqual((await runTool(replacement, 'call', {})).content, [{ type: 'text', text: 'scoped' }]);
   assert.equal(registry.list()[0]?.description, 'application');
   remove();
   await assert.rejects(runTool(replacement, 'disposed', {}), /no longer available/);
-  assert.equal(registry.list({ scope: child })[0]?.description, 'application');
+  assert.equal(tools.list()[0]?.description, 'application');
+
+  let writable = true;
+  target.provide('harnessToolPolicy', (_, tool) => writable || tool.access === 'always');
+  registry.register({ ...make('second'), name: 'second' });
+  scoped.register({ ...make('local'), name: 'local' });
+  let visible = true;
+  scoped.register({
+    name: 'inspect',
+    visible: (id, caller) => visible && id === 'resource' && caller === target,
+    resolve(id, caller) {
+      assert.equal(id, 'resource');
+      assert.equal(caller, target);
+      return { ...make('factory'), access: 'normal' };
+    },
+  });
+  assert.equal(tools.list()[0]?.description, 'application');
+  const selected = tools.list('resource');
+  assert.deepEqual(
+    selected.map((tool) => tool.description),
+    ['factory', 'second', 'local'],
+  );
+  const [factory] = selected;
+  assert.ok(factory);
+  writable = false;
+  assert.deepEqual(
+    tools.list('resource').map((tool) => tool.name),
+    ['second', 'local'],
+  );
+  assert.equal((await runTool(factory, 'denied', {})).state, 'denied');
+  visible = false;
+  assert.equal(tools.list('resource')[0]?.description, 'application');
+  await assert.rejects(runTool(factory, 'hidden', {}), /no longer available/);
 });
 
 test('unregister cancels immediately and provider disposal drains before resource cleanup', async () => {
@@ -117,12 +152,12 @@ test('tool admission applies to discovery, stale selections and resumed calls', 
     }),
   );
   try {
-    const tool = ctx.harnessTools.list({ resourceId: 'resource' })[0];
+    const tool = ctx.harnessTools.list('resource')[0];
     assert.ok(tool);
     const pending = runTool(tool, 'pending', {});
     await entered.promise;
     allowed = false;
-    assert.deepEqual(ctx.harnessTools.list({ resourceId: 'resource' }), []);
+    assert.deepEqual(ctx.harnessTools.list('resource'), []);
     assert.equal((await runTool(tool, 'stale', {})).state, 'denied');
     resume.resolve();
     assert.equal((await pending).state, 'denied');

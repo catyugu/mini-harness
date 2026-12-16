@@ -62,4 +62,4 @@ mini-harness docs-example plugin add ./mini-harness-example-greeting-service-1.0
 
 仅当两种权限模式都安全时才用 `access: 'always'`。写操作需要 `access: 'normal'`。异步准备结束后，先调用 `context.assertAllowed()` 再产生副作用。将 `context.signal` 传给可取消的 I/O。移除工具会拒绝后续调用并请求取消在途操作，但不会回滚已完成的操作。只有彼此独立的调用才应允许并发。
 
-关于工厂解析和释放，请看[工具契约](../../packages/tools/README.zh.md)。在 `documentation` 中先打开 `services/harnessTools`，再打开 `modules/tools`，查看已安装版本的 `ToolPort.register` 声明。可以把[原来的会话工具](../../examples/greeting-service/src/tool.ts)与上面的替代实现对照阅读。
+需要会话服务时，注册 `ToolFactory`，在 `visible` 和 `resolve` 中从 `caller` 取得服务，不要沿用注册插件的上下文。关于工厂解析和释放，请看[工具契约](../../packages/tools/README.zh.md)。在 `documentation` 中先打开 `services/harnessTools`，再打开 `modules/tools`，查看已安装版本的 `ToolPort.register` 声明。可以把[原来的会话工具](../../examples/greeting-service/src/tool.ts)与上面的替代实现对照阅读。

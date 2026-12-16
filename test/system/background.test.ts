@@ -6,8 +6,8 @@ import { syncBuiltinESMExports } from 'node:module';
 import { runTool } from '@mini-harness/tools/execution';
 import { fixture, waitUntil } from '../support/api-fixture.ts';
 import { expectPresent } from '../support/required.ts';
-import { seedInboxPause, sendRun } from '../support/runs.ts';
-import { createMiniHarnessServer } from '../support/profile.ts';
+import { seedInboxPause, sendRun, sessionTools } from '../support/runs.ts';
+import { createMiniHarnessServer, scopeComposition } from '../support/profile.ts';
 import { createFixturePaths, createMockProvider } from '../support/mock-provider.ts';
 
 test('Background recovers unfinished work and delivers only missed durable reports', async (t) => {
@@ -69,9 +69,7 @@ test('Background recovers unfinished work and delivers only missed durable repor
     assert.deepEqual(harnessTasks.list(), []);
     if (restart === 1) {
       const control = expectPresent(
-        app.runtime.ctx.harnessTools
-          .list({ resourceId: id })
-          .find(({ name }) => name === 'background_control'),
+        sessionTools(app.runtime.ctx, id).find(({ name }) => name === 'background_control'),
         'background control',
       );
       const read = fs.readSync;
@@ -138,8 +136,16 @@ test('Background can wait and cancel independently with Subagents disabled', asy
     return 'Started';
   });
   const ctx = app.runtime.ctx;
-  await app.runtime.configuration.update([{ id: 'subagents', disabled: true }]);
   const { id } = await ctx.harnessSessions.create();
+  await app.runtime.configuration.update([
+    { id: 'subagents', disabled: true },
+    scopeComposition({
+      [`session:${id}`]: {
+        isolate: { harnessProcess: true },
+        config: [{ id: 'session-process', name: '@catyugu/mini-harness/process/host' }],
+      },
+    }),
+  ]);
   const { harnessConversation: execution } = ctx;
   const stopped = assert.rejects(sendRun(ctx, id, 'Start work'), /Stopped by the user/);
   const route = '/sessions/' + id + '/background';
@@ -160,7 +166,7 @@ test('Background can wait and cancel independently with Subagents disabled', asy
   assert.equal(output.chunks.map(({ text }: { text: string }) => text).join(''), 'running');
 
   const control = expectPresent(
-    ctx.harnessTools.list({ resourceId: id }).find(({ name }) => name === 'background_control'),
+    sessionTools(ctx, id).find(({ name }) => name === 'background_control'),
     'background control',
   );
   const waiting = runTool(control, 'wait', { action: 'wait', workId });
