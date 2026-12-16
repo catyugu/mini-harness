@@ -1,0 +1,13 @@
+# 模型发现与选择
+
+[English](README.md) | 中文
+
+模型能否被发现和某次请求选用哪个模型是两个问题。接入新提供方时无需改写选择策略。
+
+| 子包                                              | 职责                                                     |
+| ------------------------------------------------- | -------------------------------------------------------- |
+| [llm](llm/README.zh.md)                           | 定义原生消息、提供方适配器、目录契约和流式事件。         |
+| [provider-pi](provider-pi/README.zh.md)           | 接入 Pi 连接并管理认证。                                 |
+| [models](models/README.zh.md)                     | 提供不依赖特定提供方的目录和模型选择器。                 |
+| [model-selection](model-selection/README.zh.md)   | 在当前作用域内根据显式请求、分支历史和最近偏好选择模型。 |
+| [model-preference](model-preference/README.zh.md) | 在输入交付时记录最近一次显式选择。                       |

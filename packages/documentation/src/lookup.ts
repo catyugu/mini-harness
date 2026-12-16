@@ -106,18 +106,6 @@ export async function lookup(input: string, preference: unknown, signal: AbortSi
       const order = own(modules, id);
       if (!order) throw new Error('Missing module');
       const parts = [manifest.name + '/' + id, order.join(' → ')];
-      if (order.includes('browser') && !order.includes('default') && !order.includes('node'))
-        parts.push(zh ? '仅浏览器，不可在 Node 中运行时导入' : 'Browser only, not a Node runtime import');
-      else if (order.includes('default') || order.includes('node'))
-        parts.push(
-          order.includes('browser')
-            ? zh
-              ? 'Host 和浏览器均可解析'
-              : 'Resolves in Host and Browser'
-            : zh
-              ? 'Host 可解析'
-              : 'Resolves in Host',
-        );
       if (index.activations.includes(id)) parts.push(zh ? '插件激活入口' : 'Plugin activation entry');
       return parts.join(' · ');
     }
