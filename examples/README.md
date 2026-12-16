@@ -29,4 +29,4 @@ Run the project's `plugin add` command, append its YAML to `~/.mini-harness/prof
 
 ## Repository checks
 
-The product build ships the example projects as source. [`pnpm run test:examples`](../test/examples/check.ts) builds and packs all four from the installed distribution and checks that they work as local Web Profile plugins. It covers Profile CLI installation and removal, as well as Workbench panel teardown and draft preservation. See [development](../docs/development.md#distribution) for setup.
+The product build ships the example projects as source. [`pnpm run test:examples`](../scripts/check-package.ts) builds and packs all four from the installed distribution and checks that they work as local Web Profile plugins. It covers Profile CLI installation and removal, as well as Workbench panel teardown and draft preservation. See [development](../docs/development.md#distribution) for setup.

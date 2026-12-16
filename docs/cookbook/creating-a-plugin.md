@@ -44,7 +44,7 @@ Open the printed URL. Plugins should show both entries as active. An authenticat
 
 While the example runs, send an authenticated `PATCH /api/settings` request with `{"patches":[{"id":"greeting-service","config":{"prefix":"Hi"}}]}`. The provider restarts and Cordis remounts the route consumer. To expose a GUI switch for this example, add `greeting-service` to `miniHarness.profile.toggles` in the Profile's `package.json` before starting. Disable the provider from the Plugins page. The consumer waits for its dependency and its route disappears. Re-enable the provider to restore the service and route. Finally run `mini-harness stop`.
 
-The [composition tests](../../test/plugins/composition.test.ts) cover replacement and disposal with local fixtures. The [examples suite](../../test/examples/check.ts) builds and exercises the installed example. When adapting it, check the corresponding visible behavior and failure path.
+The [composition tests](../../test/plugins/composition.test.ts) cover replacement and disposal with local fixtures. The [examples suite](../../scripts/check-package.ts) builds and exercises the installed example. When adapting it, check the corresponding visible behavior and failure path.
 
 ## 5. Package or extend it
 
