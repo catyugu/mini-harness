@@ -198,6 +198,9 @@ test('Inspect checks direct installations, source grants and exact caller scope 
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const paths = getPaths(root, { MINI_HARNESS_HOME: join(root, 'home') });
   ensurePaths(paths);
+  writeJson(join(paths.home, 'cordis.patch.yml'), [
+    { insert: [{ id: 'foreign', name: './linked/front.js', disabled: true }] },
+  ]);
   const app = await startTestProfile(paths, 'a', [
     { id: 'tools', name: '@catyugu/mini-harness/tools/host' },
     { id: 'inspect', name: '@catyugu/mini-harness/inspect' },
@@ -260,9 +263,15 @@ test('Inspect checks direct installations, source grants and exact caller scope 
   symlinkSync(local, join(a, 'node_modules', 'linked'), 'junction');
   writeJson(manifest(foreign), { name, version: '2.0.0', exports: { './front': { browser: './front.js' } } });
   writeAtomic(join(foreign, 'README.md'), 'Foreign reference');
+  writeAtomic(join(foreign, 'front.js'), 'throw new Error("Must not import")');
+  symlinkSync(foreign, join(paths.home, 'linked'), 'junction');
   writeJson(manifest(join(paths.home, 'node_modules', 'missing')), { name: 'missing', version: '3.0.0' });
   writeJson(manifest(join(a, 'node_modules', 'wrong')), { name: 'other', version: '4.0.0' });
-  writeJson(manifest(join(a, 'node_modules', 'alias')), { name: 'real', version: '5.0.0' });
+  writeJson(manifest(join(a, 'node_modules', 'alias')), {
+    name: 'real',
+    version: '5.0.0',
+    exports: { './host': './host.js' },
+  });
   mkdirSync(join(a, 'node_modules', '@fixture'), { recursive: true });
   symlinkSync(local, join(a, 'node_modules', name), 'junction');
   Object.assign(aProject.dependencies, {
@@ -279,6 +288,9 @@ test('Inspect checks direct installations, source grants and exact caller scope 
   const list = await read('packages');
   assert.ok(list.includes(first));
   assert.match(list, /alias=real@5.0.0/);
+  assert.match(await read('packages/real'), /alias\/host · unconditional/);
+  assert.doesNotMatch(list, /entry:foreign/);
+  await read('packages/entry:foreign/' + name + '@2.0.0/README.md', 'error');
   assert.match(list, /missing \(declared, unavailable\)/);
   assert.match(list, /wrong \(declared, unavailable\)/);
   assert.doesNotMatch(list, /profile:b|3\.0\.0|4\.0\.0|linked/);

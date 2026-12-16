@@ -48,6 +48,11 @@ async function manifest(root: string, signal: AbortSignal) {
   }
 }
 
+// A local declaration or file: link must not silently acquire another Profile's installations.
+function outsideOtherProfiles(directory: string, path: string) {
+  return !containsPath(dirname(directory), path) || containsPath(directory, path);
+}
+
 async function dependency(directory: string, slot: string, spec: string) {
   const modules = join(directory, 'node_modules');
   const path = join(modules, slot);
@@ -55,6 +60,7 @@ async function dependency(directory: string, slot: string, spec: string) {
     // Node's parent fallback is not evidence of an installation in this project.
     if ((await realpath(dirname(path))) !== dirname(path)) return;
     const root = await realpath(path);
+    if (!outsideOtherProfiles(directory, root)) return;
     if (containsPath(modules, root)) return root;
     if (
       /^(file|link):(?![/\\]{2})/.test(spec) &&
@@ -147,7 +153,7 @@ export async function installed(ctx: Context, path: string, signal: AbortSignal)
       path.startsWith(address + '/')
     ) {
       roots.add(root);
-      found.push({ root, address, name: data.name, data });
+      found.push({ root, address, name: slot ?? data.name, data });
     }
   }
   await add('release', release);
@@ -195,15 +201,7 @@ export async function installed(ctx: Context, path: string, signal: AbortSignal)
         patches,
       );
       if (slot === runtime.name || (slot && parent === patch)) continue;
-      const base = dirname(parent);
-      // In particular, a Home overlay is not authority to inspect its sibling Profiles.
-      if (
-        !slot &&
-        containsPath(join(paths.home, 'profiles'), resolve(base, name)) &&
-        !containsPath(current, resolve(base, name))
-      )
-        continue;
-      const root = await declaredRoot(name, slot, parent);
+      const root = await declaredRoot(name, slot, parent, current);
       if (root && root !== current && root !== release && !roots.has(root))
         await add(origin, root, undefined, slot);
     }
@@ -216,23 +214,28 @@ export async function installed(ctx: Context, path: string, signal: AbortSignal)
 }
 
 // A local file or a bundle-owned dependency belongs to its declaring layer, not the Profile's npm list.
-async function declaredRoot(name: string, slot: string | undefined, parent: string) {
+async function declaredRoot(name: string, slot: string | undefined, parent: string, current: string) {
+  if (!outsideOtherProfiles(current, parent)) return;
   try {
     if (slot) {
       const owner = findPackageJSON(pathToFileURL(parent));
       if (!owner) return;
-      const directory = dirname(owner);
+      // findPackageJSON may return a Win32 extended-length path for the same directory.
+      const directory = await realpath(dirname(owner));
       const installed = findPackageJSON(slot, pathToFileURL(parent));
       if (!installed) return;
       const root = await realpath(dirname(installed));
-      if (containsPath(directory, root)) return root;
+      if (containsPath(directory, root) && outsideOtherProfiles(current, root)) return root;
     } else if (name.startsWith('./') || name.startsWith('../')) {
       const base = dirname(parent);
-      if (!containsPath(base, resolve(base, name))) return;
+      const local = (path: string) => containsPath(base, path) && outsideOtherProfiles(current, path);
+      if (!local(resolve(base, name))) return;
       const target = fileURLToPath(resolveProfileModule(name, parent));
-      if (!containsPath(base, target)) return;
+      if (!local(target)) return;
       const owner = findPackageJSON(pathToFileURL(target));
-      if (owner && containsPath(base, owner)) return dirname(owner);
+      if (!owner) return;
+      const root = await realpath(dirname(owner));
+      if (local(root)) return root;
     }
   } catch {
     // A loose or unresolved module can still be described as an Entry.
