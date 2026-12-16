@@ -4,6 +4,8 @@
 
 通过这些链接查找行为归属。源码分组不是公开导入路径。要核对准确声明，请在[文档工具](../packages/documentation/README.zh.md)中打开 `modules`。组合和运行时边界见[架构](architecture.zh.md)。
 
+按源码目录浏览：[agent](../packages/agent/README.zh.md)、[app](../packages/app/README.zh.md)、[client](../packages/client/README.zh.md)、[conversation](../packages/conversation/README.zh.md)、[files](../packages/files/README.zh.md)、[model](../packages/model/README.zh.md)、[plugins](../packages/plugins/README.zh.md)、[session](../packages/session/README.zh.md)、[system](../packages/system/README.zh.md)、[tooling](../packages/tooling/README.zh.md)。
+
 ## Profile 与平台
 
 - [profile](../packages/app/profile/README.zh.md): Profile 启动与解析
@@ -16,6 +18,7 @@
 - [platform](../packages/platform/README.zh.md): 路径、存储和 Host 机制
 - [settings](../packages/settings/README.zh.md): 版本化编辑和设置视图
 - [documentation](../packages/documentation/README.zh.md): 安装版本的指南和声明
+- [inspect](../packages/inspect/README.zh.md): 已安装包、条目状态及公开配置结构
 
 ## 执行
 

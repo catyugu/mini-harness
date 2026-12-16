@@ -4,6 +4,8 @@ English | [中文](packages.zh.md)
 
 Use these links to find who owns a behavior. Source grouping is not a public import path. For exact declarations, open `modules` in [Documentation](../packages/documentation/README.md). For composition and runtime boundaries see [architecture](architecture.md).
 
+Browse by source directory: [agent](../packages/agent/README.md), [app](../packages/app/README.md), [client](../packages/client/README.md), [conversation](../packages/conversation/README.md), [files](../packages/files/README.md), [model](../packages/model/README.md), [plugins](../packages/plugins/README.md), [session](../packages/session/README.md), [system](../packages/system/README.md), [tooling](../packages/tooling/README.md).
+
 ## Profiles and platform
 
 - [profile](../packages/app/profile/README.md): Profile boot and resolution
@@ -16,6 +18,7 @@ Use these links to find who owns a behavior. Source grouping is not a public imp
 - [platform](../packages/platform/README.md): Paths, storage and host mechanisms
 - [settings](../packages/settings/README.md): Versioned edits and settings views
 - [documentation](../packages/documentation/README.md): Installed guides and declarations
+- [inspect](../packages/inspect/README.md): Installed packages, Entry status and public configuration schemas
 
 ## Execution
 

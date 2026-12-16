@@ -1,0 +1,12 @@
+# Starting a Profile
+
+English | [中文](README.zh.md)
+
+The Host owns the process. The Profile selects a composition. Web and Headless are two ways to use that composition, not separate plugin systems.
+
+| Package                        | Responsibility                                                                         |
+| ------------------------------ | -------------------------------------------------------------------------------------- |
+| [host](host/README.md)         | Holds the Home lease and coordinates status, stop and shutdown.                        |
+| [profile](profile/README.md)   | Prepares the npm project, resolves declarations and starts or closes the Cordis graph. |
+| [web-app](web-app/README.md)   | Starts the listener, serves browser resources and publishes active companions.         |
+| [headless](headless/README.md) | Runs a single prompt in the foreground without a browser.                              |
