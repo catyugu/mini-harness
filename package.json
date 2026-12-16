@@ -22,6 +22,7 @@
     "pack:verify": "node dist/scripts/check-package.js",
     "test:examples": "node dist/scripts/check-package.js --examples",
     "test:playwright": "playwright test -c playwright.config.ts",
+    "check:i18n": "node scripts/check-i18n.ts",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },

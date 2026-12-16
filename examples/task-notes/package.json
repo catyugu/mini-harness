@@ -23,7 +23,8 @@
     "./frontend/browser": {
       "browser": "./dist/browser/browser.js"
     },
-    "./locale/en.json": "./locale/en.json"
+    "./locale/en.json": "./locale/en.json",
+    "./locale/zh.json": "./locale/zh.json"
   },
   "files": [
     "dist/plugin.js",
